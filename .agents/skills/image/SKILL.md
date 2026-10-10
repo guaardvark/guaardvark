@@ -62,11 +62,12 @@ about three minutes on a 16 GB card, and a job waits its turn while another rend
 ## New scene from a face: `generate_identity` (chat only)
 
 - Always registered in Guaardvark's chat, not offered over MCP: the tool requires approval and
-  the MCP server hides approval-gated tools by default (`hide_approval_required` in
-  `data/config/mcp.json`; an operator can list it under `tools.allow`). If it is absent from
-  your tool list, say so and offer `edit_image` instead, or point the user to the Studio chat.
-- It runs only when a consent record exists for the reference image, written by the chat
-  consent card or a Cast upload; `consented: true` from a caller is not proof, and without the
+  the MCP server hides approval-gated tools by default (`server.tools.hide_approval_required`
+  in `data/config/mcp.json`; an operator can list it under `server.tools.allow`). If it is
+  absent from your tool list, say so and offer `edit_image` instead, or point the user to the
+  Studio chat.
+- It runs only when a consent record exists for the reference image, and only the chat
+  consent card writes one; `consented: true` from a caller is not proof, and without the
   record the tool refuses with `needs_consent` in its metadata. Attach a likeness the user has
   the right to use (their photo or a Cast subject they uploaded). Refuse if they have not
   confirmed that.
