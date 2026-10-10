@@ -53,6 +53,26 @@ def _get_telemetry_path() -> str:
     return os.path.join(_TELEMETRY_DIR, "tier_telemetry.jsonl")
 
 
+def _emit_with_step_budget(emit_fn: Callable, budget: StepBudget) -> Callable:
+    """Wrap ``emit_fn`` so every ``chat:complete`` payload carries the turn's
+    step budget as ``{"remaining": n, "total": n}``.
+
+    The numbers are read when the event is emitted, after the tier has run,
+    so ``remaining`` is what the turn left over. Every tier emits its own
+    ``chat:complete`` (the screen loop, the Tier 3 executor, the engine's
+    many exits), and this is the one place they all pass through. A payload
+    that already names a budget keeps it; other events are untouched.
+    """
+    def emit(event, payload):
+        if event == "chat:complete" and isinstance(payload, dict):
+            payload.setdefault("budget", {
+                "remaining": budget.remaining,
+                "total": budget.total,
+            })
+        return emit_fn(event, payload)
+    return emit
+
+
 def _log_telemetry(telemetry: TierTelemetry):
     """Append one telemetry record to the JSONL log."""
     try:
@@ -347,6 +367,17 @@ class AgentBrain:
                 budget = StepBudget(total=hw_b.total)
         except Exception:
             pass
+
+        # In agent mode the Chat page shows how many steps a message may use
+        # and how many the last one left, so the budget rides on every
+        # chat:complete of this turn. Plain chat payloads stay as they were.
+        # agent_mode is the page's sticky /agent toggle; session_mode is the
+        # persisted mode the HTTP route merges in.
+        _agent_mode = bool(options and (
+            options.get("agent_mode") or options.get("session_mode") == "agent"
+        ))
+        if _agent_mode:
+            emit_fn = _emit_with_step_budget(emit_fn, budget)
 
         # === Direct slash / direct_tool bypass (e.g. /imagine) ===
         # Must short-circuit BEFORE any LLM or tier routing. This avoids the
