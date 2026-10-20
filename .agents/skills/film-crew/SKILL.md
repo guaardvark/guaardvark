@@ -27,7 +27,7 @@ Read `setup` first. Needs `comfyui`; casting with trained characters needs
 
 | stage | call | note |
 |---|---|---|
-| status | `GET $B/api/production/$P` | stage, subjects, shots, errors |
+| status | `GET $B/api/production/$P` | stage, subjects, shots, errors; `final_video` (its `url` and `path`) once the film is cut |
 | subjects found by the writer | `GET $B/api/production/$P/subjects` | characters, environments, props |
 | cast one subject | `POST $B/api/production/$P/cast/<subject_id>` with `{"action": ...}` | link to an existing Cast Library subject or plan a new one |
 | **confirm casting** | `POST $B/api/production/$P/casting/confirm` | user gate: every subject needs a cast plan first |
@@ -45,5 +45,6 @@ Without the MCP tool: `POST $B/api/production` with `{"name", "script_text", "se
 2. Consistent faces come from trained LoRAs. If a subject has no Cast entry, offer to create and
    train one (the cast skill) or cast it "as described" and warn identity may drift.
 3. State the render cost before the storyboard approval: shots × seconds × model speed.
-4. The editor assembles the shots in the Video Editor; the result appears in the media library.
+4. The editor cuts the shots together. The finished film plays on the production's page in Film Crew
+   and is filed in Documents under `productions/<id>/final`; `final_video` in the status gives its path.
 5. Nothing posts or uploads. The film stays on the machine unless the user moves it.
