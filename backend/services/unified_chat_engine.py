@@ -383,6 +383,25 @@ def set_approval_response(
 # decline. Tests shorten it.
 APPROVAL_TIMEOUT_S = 300
 
+# What a tool result says when its approval card closed without a yes. The card
+# can close three ways, and the person reading the result (or a plan card's
+# failed step) should see which one happened.
+_NOT_APPROVED_TEXT = {
+    "declined": "USER REJECTED: This action was not approved by the user.",
+    "timed_out": ("NOT APPROVED: Nobody answered the approval card within {wait}, "
+                  "so this action did not run."),
+    "stopped": "STOPPED: The turn was stopped before this action was approved.",
+}
+# The same three cases, as the note the model reads in place of the results.
+_NOT_APPROVED_MODEL_NOTE = {
+    "declined": ("[USER REJECTED: The user did not approve these actions. "
+                 "Please explain why they were needed or suggest an alternative that doesn't "
+                 "require these permissions.]"),
+    "timed_out": ("[NOT APPROVED: Nobody answered the approval card in time, so these "
+                  "actions did not run. Say so, and that the user can ask again.]"),
+    "stopped": "[STOPPED: The user stopped this turn, so these actions did not run.]",
+}
+
 # Chat templates that accept a system message only as the first message (the
 # Qwen3.5 Jinja template raises this). The engine adds system lines later in a
 # turn (code-search nudge, retries), so such a model is learned from its first
@@ -463,6 +482,7 @@ def _decline_waiting_approval(session_id: str) -> None:
         if meta and meta.get("pending"):
             meta["pending"] = False
             meta["approved"] = False
+            meta["stopped"] = True
         _approval_responses[session_id] = False
         event.set()
 
@@ -518,6 +538,19 @@ def end_turn(session_id: str) -> None:
         if stack[i][0] == session_id:
             del stack[i]
             return
+
+
+def _last_approval_outcome() -> str:
+    """How the last approval card this thread waited on closed: approved,
+    declined, timed_out or stopped."""
+    return getattr(_turn_local, "approval_outcome", "declined")
+
+
+def _not_approved_text(outcome: str) -> str:
+    """The tool-result error for a card that closed without a yes."""
+    minutes = APPROVAL_TIMEOUT_S / 60
+    wait = f"{minutes:g} minutes" if minutes >= 2 else f"{APPROVAL_TIMEOUT_S:g} seconds"
+    return _NOT_APPROVED_TEXT.get(outcome, _NOT_APPROVED_TEXT["declined"]).format(wait=wait)
 
 
 def is_aborted(session_id: str) -> bool:
@@ -3597,16 +3630,19 @@ class UnifiedChatEngine:
                 if not approved:
                     # Synthetic rejection results for all approval-required tools
                     rejected_observations = []
+                    outcome = _last_approval_outcome()
+                    refusal = _not_approved_text(outcome)
+                    refusal_label = refusal.split(":", 1)[0]
                     for tc, tool_name, params in tool_jobs:
                         tool = self.registry.get_tool(tool_name)
                         if _needs_card(session_id, tool, tool_name, params, _pre):
                             emit_fn("chat:tool_result", {
                                 "tool": tool_name,
-                                "result": {"success": False, "error": "USER REJECTED: This action was not approved by the user."},
+                                "result": {"success": False, "error": refusal},
                                 "duration_ms": 0,
                             })
                             # Record result with guard
-                            guard.record_result(tool_name, params, False, "USER REJECTED", iteration)
+                            guard.record_result(tool_name, params, False, refusal_label, iteration)
                             
                             # Add to steps
                             step_info["tool_calls"].append({
@@ -3614,7 +3650,7 @@ class UnifiedChatEngine:
                                 "params": params,
                                 "success": False,
                                 "duration_ms": 0,
-                                "output_preview": "USER REJECTED",
+                                "output_preview": refusal_label,
                             })
                     
                     # Remove rejected jobs from tool_jobs so they aren't executed
@@ -3632,11 +3668,8 @@ class UnifiedChatEngine:
                         })
                         ollama_messages.append({
                             "role": "user",
-                            "content": (
-                                "Tool results:\n[USER REJECTED: The user did not approve these actions. "
-                                "Please explain why they were needed or suggest an alternative that doesn't "
-                                "require these permissions.]"
-                            )
+                            "content": "Tool results:\n" + _NOT_APPROVED_MODEL_NOTE.get(
+                                outcome, _NOT_APPROVED_MODEL_NOTE["declined"]),
                         })
                         continue # Next ReACT iteration
 
@@ -4420,7 +4453,8 @@ class UnifiedChatEngine:
         event). The wait slot is armed before the card is emitted so an answer
         that arrives at once is not discarded. Silence for
         ``APPROVAL_TIMEOUT_S`` counts as a decline. Shared by the tool loop and
-        the direct (no-model) path.
+        the direct (no-model) path. How the card closed is kept for this
+        thread in ``_last_approval_outcome()``.
         """
         approval_jobs = [d["tool"] for d in approval_details]
         consent = any(d.get("consent") for d in approval_details)
@@ -4459,18 +4493,29 @@ class UnifiedChatEngine:
             payload["consent"] = True
         emit_fn("chat:tool_approval_request", payload)
 
-        event.wait(timeout=APPROVAL_TIMEOUT_S)
+        answered = event.wait(timeout=APPROVAL_TIMEOUT_S)
 
         with _approval_lock:
             # The card is closed either way: a late answer must not grant anything.
             meta = _approval_batch_meta.get(session_id)
-            if meta and meta.get("approval_id") == approval_id:
+            ours = bool(meta) and meta.get("approval_id") == approval_id
+            if ours:
                 meta["pending"] = False
+            stopped = ours and bool(meta.get("stopped"))
             if _approval_events.get(session_id) is event:
                 _approval_events.pop(session_id, None)
             approved = bool(_approval_responses.pop(session_id, False))
+        if approved:
+            outcome = "approved"
+        elif stopped:
+            outcome = "stopped"
+        elif not answered:
+            outcome = "timed_out"
+        else:
+            outcome = "declined"
+        _turn_local.approval_outcome = outcome
         if not approved:
-            logger.warning(f"Session {session_id} tool approval REJECTED or TIMED OUT")
+            logger.warning(f"Session {session_id} tool approval not given: {outcome}")
         return approved
 
     def _direct_tool_declined(
@@ -4489,7 +4534,7 @@ class UnifiedChatEngine:
                 "Only your own photo, or a Cast subject you uploaded, can be used."
             )
         else:
-            error = "USER REJECTED: This action was not approved by the user."
+            error = _not_approved_text(_last_approval_outcome())
         result_payload: Dict[str, Any] = {"success": False, "output": None, "error": error}
         if detail.get("consent"):
             result_payload["needs_consent"] = True
