@@ -121,7 +121,7 @@ if [ "$use_snap" = true ]; then
                   DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus")
     fi
     nohup env "${snap_env[@]}" snap run --shell firefox -c '
-        export DISPLAY="$0" GDK_BACKEND=x11 MOZ_ENABLE_WAYLAND=0
+        export DISPLAY="$0" GDK_BACKEND=x11 MOZ_ENABLE_WAYLAND=0 MOZ_REMOTE_SETTINGS_DEVTOOLS=1
         unset WAYLAND_DISPLAY
         if [ -n "$1" ]; then export DBUS_SESSION_BUS_ADDRESS="$1"; else unset DBUS_SESSION_BUS_ADDRESS; fi
         shift
@@ -132,7 +132,7 @@ if [ "$use_snap" = true ]; then
         --profile "$PROFILE_DIR" \
         >/dev/null 2>&1 9>&- &
 else
-    nohup firefox \
+    MOZ_REMOTE_SETTINGS_DEVTOOLS=1 nohup firefox \
         --no-remote \
         "${CDP_ARGS[@]}" \
         --profile "$PROFILE_DIR" \

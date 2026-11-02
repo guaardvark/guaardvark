@@ -552,6 +552,8 @@ class DOMMetadataExtractor:
             "XDG_SESSION_TYPE": "x11",
             "MOZ_ENABLE_WAYLAND": "0",
             "GDK_BACKEND": "x11",
+            # Lets the profile's services.settings.server stop Remote Settings calls.
+            "MOZ_REMOTE_SETTINGS_DEVTOOLS": "1",
             # Don't share DBus with the host session — that's how a stray
             # `firefox --no-remote` ends up rendering on the user's screen.
             "DBUS_SESSION_BUS_ADDRESS": "",
