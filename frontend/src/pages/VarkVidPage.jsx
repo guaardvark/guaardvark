@@ -194,14 +194,14 @@ const RunCard = ({ run, t, onShotcut }) => {
               component="video"
               controls
               preload="metadata"
-              src={`${info.video}?inline=1`}
+              src={info.video}
               sx={{ width: "100%", maxHeight: 420, borderRadius: 1, bgcolor: "black", display: "block" }}
             />
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
-              <Button size="small" startIcon={<DownloadIcon />} href={info.video} download>
+              <Button size="small" startIcon={<DownloadIcon />} href={`${info.video}?download=1`}>
                 {t("varkvid.run.video")}
               </Button>
-              <Button size="small" startIcon={<DownloadIcon />} href={info.captions} download>
+              <Button size="small" startIcon={<DownloadIcon />} href={`${info.captions}?download=1`}>
                 {t("varkvid.run.captions")}
               </Button>
               <Button size="small" startIcon={<ShotcutIcon />} onClick={() => onShotcut(run.id, shape)}>
@@ -475,8 +475,9 @@ export default function VarkVidPage() {
               <ToggleButton value="tall" sx={{ textTransform: "none" }}>{t("varkvid.shapes.tall")}</ToggleButton>
             </ToggleButtonGroup>
             <FormControl size="small" sx={{ minWidth: 150 }}>
-              <InputLabel>{t("varkvid.brief.look")}</InputLabel>
+              <InputLabel shrink>{t("varkvid.brief.look")}</InputLabel>
               <Select
+                notched
                 label={t("varkvid.brief.look")}
                 value={look}
                 onChange={(e) => {
@@ -568,8 +569,8 @@ export default function VarkVidPage() {
             <Divider />
             <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
               <FormControl size="small" sx={{ minWidth: 190 }}>
-                <InputLabel>{t("varkvid.plan.voice")}</InputLabel>
-                <Select label={t("varkvid.plan.voice")} value={voiceId} onChange={(e) => setVoiceId(e.target.value)} displayEmpty>
+                <InputLabel shrink>{t("varkvid.plan.voice")}</InputLabel>
+                <Select notched label={t("varkvid.plan.voice")} value={voiceId} onChange={(e) => setVoiceId(e.target.value)} displayEmpty>
                   <MenuItem value="">{t("varkvid.plan.voiceAuto")}</MenuItem>
                   {allVoices.map((v) => <MenuItem key={v} value={v}>{v}</MenuItem>)}
                 </Select>

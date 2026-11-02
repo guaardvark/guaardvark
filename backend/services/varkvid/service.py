@@ -22,6 +22,7 @@ from backend.services.varkvid.templates import FIELDS
 logger = logging.getLogger(__name__)
 
 RATE_HISTORY = 6
+SERVED_FILES = ("video.mp4", "captions.srt")
 
 _progress: Dict[str, Dict] = {}
 _progress_lock = threading.Lock()
@@ -200,17 +201,36 @@ def _pick_track(choice: Optional[str], mood: str) -> Optional[music.Track]:
     return music.choose([t for t in available if t.mood != "own"], mood)
 
 
-def _served(path: Path) -> str:
-    from backend.config import OUTPUT_DIR
-    return "/api/outputs/" + str(path.relative_to(OUTPUT_DIR)).replace(os.sep, "/")
+def _served(run_id: str, shape: str, name: str) -> str:
+    return f"/api/varkvid/files/{run_id}/{shape}/{name}"
 
 
-def _register(video: Path, title: str, shape: str) -> None:
-    """List the finished video in Files and Media with everything else this install made."""
+def served_file(run_id: str, shape: str, name: str) -> Optional[Path]:
+    """A finished run's video or captions; nothing else in a run folder is served."""
+    if name not in SERVED_FILES or shape not in render.SHAPES:
+        return None
+    path = outputs_root() / Path(run_id).name / shape / name
+    return path if path.is_file() else None
+
+
+def _register(video: Path, run_id: str, title: str, shape: str) -> None:
+    """List the finished video in Files and Media with everything else this install made.
+
+    Files reads from the uploads folder, so the video is linked in there rather
+    than copied: a person deleting it from Files leaves the run folder whole.
+    """
     try:
+        from backend.config import UPLOAD_DIR
         from backend.services.output_registration import register_file
-        register_file(str(video), "Videos", filename=f"{title} ({shape}).mp4", subfolder_name="VarkVid",
-                      file_metadata={"source": "varkvid", "shape": shape})
+        folder = Path(UPLOAD_DIR) / "Videos" / "VarkVid"
+        folder.mkdir(parents=True, exist_ok=True)
+        listed = folder / f"{run_id}-{shape}.mp4"
+        try:
+            os.link(video, listed)
+        except OSError:
+            shutil.copy2(video, listed)
+        register_file(str(listed), "Videos", filename=f"{title} ({shape}).mp4", subfolder_name="VarkVid",
+                      file_metadata={"source": "varkvid", "shape": shape, "run": run_id})
     except Exception as e:  # noqa: BLE001 - the video exists either way
         logger.warning("VarkVid video not registered: %s", e)
 
@@ -225,7 +245,8 @@ def _describe(folder: Path) -> Optional[Dict]:
         video = folder / shape / "video.mp4"
         if video.exists():
             shapes[shape] = {
-                "video": _served(video), "captions": _served(folder / shape / "captions.srt"),
+                "video": _served(folder.name, shape, "video.mp4"),
+                "captions": _served(folder.name, shape, "captions.srt"),
                 "project": str(folder / shape / "project.mlt"),
                 "bytes": video.stat().st_size,
             }
@@ -288,7 +309,7 @@ def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], e
             spoken = result.spoken
         _record_rate(shape, result.duration, time.monotonic() - started)
         timings[shape] = result.timings
-        _register(Path(result.video), title, shape)
+        _register(Path(result.video), folder.name, title, shape)
     info = _describe(folder) or {}
     return ToolResult(True, output=info, metadata={"timings": timings})
 

@@ -160,7 +160,7 @@ def title(ctx: SceneContext, shot: Dict) -> None:
     bar_h = 12 * u
     total = block.height + gap + bar_h + (64 * u if kicker else 0)
     y = f.top + (f.box_h - total) / 2
-    t = 0.12
+    t = 0.04
     if kicker:
         ctx.add(_kicker(ctx, kicker, f.left, y), "kicker", t, enter="slide_left", enter_s=0.5)
         y += 64 * u
@@ -184,7 +184,7 @@ def statement(ctx: SceneContext, shot: Dict) -> None:
     block = _block(shot["heading"], look.heading, f.box_w * (1.0 if f.portrait else 0.92), f.box_h,
                    128 * u, 62 * u, 7)
     y = f.top + (f.box_h - block.height) / 2
-    t = 0.1
+    t = 0.02
     words = shot.get("highlight") or ()
     # The words sit dim, then fill in as the voice reaches them.
     windows = ctx.line_windows(block.lines)
@@ -276,7 +276,7 @@ def _heading(ctx: SceneContext, text: str, y: float, *, width: Optional[float] =
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
     width = width or f.box_w
     picture, height = _one(ctx, text, look.heading, f.left, y, width, 220 * u, 84 * u, 46 * u, _ink(look), max_lines=3)
-    ctx.add(picture, "heading", 0.08, enter="rise", enter_s=0.5)
+    ctx.add(picture, "heading", 0.0, enter="rise", enter_s=0.45)
     return y + height + 42 * u
 
 
@@ -365,7 +365,7 @@ def steps(ctx: SceneContext, shot: Dict) -> None:
     ctx.add(rail, "rail", 0.25, enter="fade", enter_s=0.6)
     text_w = column - 36 * u
     text_h = f.bottom - rail_y - disc_size / 2 - 30 * u
-    blocks = [_block(item, look.body, text_w, text_h, 54 * u, 28 * u, 5, balanced=True) for item in items]
+    blocks = [_block(item, look.body, text_w, text_h, 60 * u, 28 * u, 5, balanced=True) for item in items]
     size = min(b.size for b in blocks)
     blocks = [_block(item, look.body, text_w, text_h, size, 28 * u, 5, balanced=True) for item in items]
     for i, block in enumerate(blocks):
@@ -544,7 +544,7 @@ def closing(ctx: SceneContext, shot: Dict) -> None:
     pill_h = int(110 * u) if action else 0
     gap = 60 * u if action else 0
     y = f.top + (f.box_h - block.height - gap - pill_h) / 2
-    t = 0.1
+    t = 0.02
     for i, picture in enumerate(_text_layer(ctx, block, f.left, y, f.box_w, _ink(look), align="center",
                                             highlight=shot.get("highlight") or ())):
         ctx.add(picture, f"line{i}", t, enter="rise", enter_s=0.5)

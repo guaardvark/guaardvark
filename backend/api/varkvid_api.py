@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from typing import Dict, List
 
-from flask import Blueprint, request
+from flask import Blueprint, request, send_file
 
 from backend.services import tool_jobs, varkvid
 from backend.utils.response_utils import error_response, success_response
@@ -106,6 +106,14 @@ def progress_route(key: str):
 @varkvid_bp.route("/runs", methods=["GET"])
 def runs_route():
     return success_response({"runs": _service().list_runs()})
+
+
+@varkvid_bp.route("/files/<run_id>/<shape>/<name>", methods=["GET"])
+def file_route(run_id: str, shape: str, name: str):
+    path = _service().served_file(run_id, shape, name)
+    if path is None:
+        return error_response("No such file.", 404, "NOT_FOUND")
+    return send_file(path, conditional=True, as_attachment=request.args.get("download") == "1")
 
 
 @varkvid_bp.route("/tracks", methods=["POST"])

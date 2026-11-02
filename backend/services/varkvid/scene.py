@@ -36,7 +36,7 @@ class Layer:
     enter: str = "fade"
     enter_s: float = 0.4
     exit: str = "fade"
-    exit_s: float = 0.22
+    exit_s: float = 0.16
     # Centre of what this layer shows, as fractions of the frame; pop and wipe work from it.
     anchor: Tuple[float, float] = (0.5, 0.5)
     # Slow scale across the layer's life, for soft backgrounds and photographs.
