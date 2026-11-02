@@ -184,6 +184,43 @@ def test_text_arrives_quickly_and_then_holds_still():
     assert keys[1].split("=")[1] == keys[2].split("=")[1]
 
 
+def test_a_preview_is_a_picture():
+    from backend.services.varkvid import render
+    shot = {"template": "statement", "heading": "Small steps add up", "narration": "Small steps add up over a year."}
+    image = render.preview(shot, "midnight", "wide", 1, 3)
+    assert image[:2] == b"\xff\xd8"
+
+
+def test_a_percent_inside_a_line_becomes_a_counting_figure():
+    reply = _reply({"kind": "statement", "show": "Sales rose 40 percent", "say": "Sales went up by 40 percent this year."})
+    result = plan.normalise(reply, BRIEF, seconds=30)
+    shot = [s for s in result["shots"] if s["template"] == "stat"][0]
+    assert shot["value"] == "40%"
+    assert shot["label"] == "Sales rose"
+
+
+def test_field_names_typed_into_a_sentence_are_cut():
+    assert plan.clean_text("We bake every day. show: Fresh bread items: [") == "We bake every day."
+
+
+def test_every_layout_commits_the_model_to_its_fields():
+    from backend.services.varkvid import writer
+    branches = writer.schema(4)["properties"]["middle"]["items"]["anyOf"]
+    required = {b["properties"]["kind"]["enum"][0]: b["required"] for b in branches}
+    assert "items" in required["list"]
+    assert "left_items" in required["compare"]
+    assert "stat" not in required
+    assert "stat" in {b["properties"]["kind"]["enum"][0] for b in writer.schema(4, True)["properties"]["middle"]["items"]["anyOf"]}
+
+
+def test_word_times_line_up_with_punctuation_split_off():
+    from backend.services.varkvid import voice
+    tokens = [{"text": "Hello", "start": 0.0, "end": 0.4}, {"text": ",", "start": 0.4, "end": 0.4},
+              {"text": "world", "start": 0.5, "end": 0.9}, {"text": ".", "start": 0.9, "end": 0.9}]
+    assert voice.match_words("Hello, world.", tokens) == [("Hello,", 0.0, 0.4), ("world.", 0.5, 0.9)]
+    assert voice.match_words("Something else", tokens) is None
+
+
 def test_the_flag_hides_the_page(monkeypatch):
     from backend import profiles
     monkeypatch.delenv("GUAARDVARK_VARKVID", raising=False)
