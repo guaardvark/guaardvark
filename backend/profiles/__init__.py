@@ -62,6 +62,12 @@ STARTUP_KEYS = {
 DEFAULT_MODEL_ENV = {"chat": "GUAARDVARK_DEFAULT_LLM", "embed": "GUAARDVARK_EMBEDDING_MODEL"}
 
 
+def _off_feature_routes() -> list[str]:
+    """Pages of features that are off on this install, so no list offers them."""
+    from backend.services import varkvid
+    return [] if varkvid.enabled() else [varkvid.ROUTE]
+
+
 @dataclass
 class Profile:
     name: str
@@ -91,7 +97,7 @@ class Profile:
             "label": self.label or self.name,
             "description": self.description,
             "source": self.source,
-            "hidden_routes": list(self.hidden_routes),
+            "hidden_routes": list(self.hidden_routes) + _off_feature_routes(),
             "landing_route": self.landing_route,
             "chat_surfaces": list(self.chat_surfaces) if self.chat_surfaces is not None else None,
             "brand": {k: v for k, v in self.brand.items() if v},

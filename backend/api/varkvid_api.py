@@ -1,0 +1,130 @@
+"""VarkVid: plan a narrated motion-graphics video, approve it, render it.
+
+Off unless GUAARDVARK_VARKVID is set. Plans and renders start tool jobs, read
+back over GET /api/tools/jobs/<id>; the render's stage is on /progress/<key>.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Dict, List
+
+from flask import Blueprint, request
+
+from backend.services import tool_jobs, varkvid
+from backend.utils.response_utils import error_response, success_response
+
+logger = logging.getLogger(__name__)
+
+varkvid_bp = Blueprint("varkvid", __name__, url_prefix="/api/varkvid")
+
+MAX_BRIEF_CHARS = 2000
+MAX_FACTS_CHARS = 8000
+ENGINES = ("auto", "kokoro", "piper")
+
+
+def _service():
+    from backend.services.varkvid import service
+    return service
+
+
+@varkvid_bp.before_request
+def _only_when_enabled():
+    if request.endpoint == "varkvid.status_route" or varkvid.enabled():
+        return None
+    return error_response("VarkVid is off.", 404, "VARKVID_OFF")
+
+
+def _shapes(body: Dict) -> List[str]:
+    from backend.services.varkvid.render import SHAPES
+    wanted = body.get("shapes") or ["wide"]
+    shapes = [s for s in dict.fromkeys(wanted) if s in SHAPES]
+    return shapes or ["wide"]
+
+
+@varkvid_bp.route("/status", methods=["GET"])
+def status_route():
+    if not varkvid.enabled():
+        return success_response({"enabled": False})
+    return success_response(_service().status())
+
+
+@varkvid_bp.route("/plan", methods=["POST"])
+def plan_route():
+    from backend.services.varkvid.plan import LENGTHS
+    body = request.get_json(silent=True) or {}
+    brief = str(body.get("brief") or "").strip()
+    if len(brief) < 10:
+        return error_response("Say what the video is about, in a sentence or two.", 400, "BRIEF_TOO_SHORT")
+    if len(brief) > MAX_BRIEF_CHARS:
+        return error_response(f"Keep the brief under {MAX_BRIEF_CHARS} characters.", 400, "BRIEF_TOO_LONG")
+    seconds = body.get("seconds")
+    seconds = seconds if seconds in LENGTHS else 60
+    try:
+        job = _service().start_plan(
+            brief, seconds=seconds, shapes=_shapes(body), look=body.get("look") or None,
+            facts=str(body.get("facts") or "")[:MAX_FACTS_CHARS], notes=str(body.get("notes") or "")[:500])
+    except tool_jobs.ToolJobsBusy as e:
+        return error_response(str(e), 429, "BUSY")
+    return success_response(job, message="Planning", status_code=202)
+
+
+@varkvid_bp.route("/review", methods=["POST"])
+def review_route():
+    body = request.get_json(silent=True) or {}
+    planned = body.get("plan")
+    if not isinstance(planned, dict):
+        return error_response("A plan is required.", 400, "NO_PLAN")
+    return success_response({"problems": _service().review(planned, _shapes(body))})
+
+
+@varkvid_bp.route("/render", methods=["POST"])
+def render_route():
+    body = request.get_json(silent=True) or {}
+    planned = body.get("plan")
+    if not isinstance(planned, dict) or not planned.get("shots"):
+        return error_response("A plan is required.", 400, "NO_PLAN")
+    service = _service()
+    shapes = _shapes(body)
+    problems = service.review(planned, shapes)
+    if problems:
+        return error_response("Fix the marked shots first.", 400, "PLAN_HAS_PROBLEMS", details={"problems": problems})
+    engine = body.get("engine") if body.get("engine") in ENGINES else "auto"
+    try:
+        job = service.start_render(planned, shapes=shapes, voice_id=body.get("voice") or None, engine=engine,
+                                   track=body.get("track") or None)
+    except tool_jobs.ToolJobsBusy as e:
+        return error_response(str(e), 429, "BUSY")
+    return success_response(job, message="Rendering", status_code=202)
+
+
+@varkvid_bp.route("/progress/<key>", methods=["GET"])
+def progress_route(key: str):
+    return success_response(_service().progress(key) or {"stage": "", "share": 0})
+
+
+@varkvid_bp.route("/runs", methods=["GET"])
+def runs_route():
+    return success_response({"runs": _service().list_runs()})
+
+
+@varkvid_bp.route("/tracks", methods=["POST"])
+def tracks_route():
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return error_response("Choose an audio file.", 400, "NO_FILE")
+    try:
+        return success_response(_service().add_track(upload.filename, upload.save), status_code=201)
+    except ValueError as e:
+        return error_response(str(e), 400, "BAD_FILE")
+
+
+@varkvid_bp.route("/runs/<run_id>/open/<shape>", methods=["POST"])
+def open_route(run_id: str, shape: str):
+    try:
+        opened = _service().open_in_shotcut(run_id, shape)
+    except FileNotFoundError as e:
+        return error_response(str(e), 404, "NO_SHOTCUT")
+    if not opened:
+        return error_response("That video has no project file.", 404, "NOT_FOUND")
+    return success_response({"opened": True})

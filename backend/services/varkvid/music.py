@@ -35,6 +35,7 @@ DUCK_UP_S = 0.6
 # A gap shorter than this keeps the bed down; pumping up between sentences is distracting.
 HOLD_GAP_S = 1.4
 SPLICE_S = 0.09
+AUDIO_SUFFIXES = (".mp3", ".wav", ".flac", ".ogg", ".m4a")
 
 
 @dataclass

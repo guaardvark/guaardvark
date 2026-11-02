@@ -50,6 +50,7 @@ const ClientPage = lazyWithReload(() => import("./pages/ClientPage"));
 const UploadPage = lazyWithReload(() => import("./pages/UploadPage"));
 const TrainingPage = lazyWithReload(() => import("./pages/TrainingPage"));
 const ImagesPage = lazyWithReload(() => import("./pages/ImagesPage"));
+const VarkVidPage = lazyWithReload(() => import("./pages/VarkVidPage"));
 const AudioFoundryPage = lazyWithReload(() => import("./pages/AudioFoundryPage"));
 const VideoTextOverlayPage = lazyWithReload(() => import("./pages/VideoTextOverlayPage"));
 const VideoEditorPage = lazyWithReload(() => import("./pages/VideoEditorPage"));
@@ -434,6 +435,16 @@ const AppContainer = () => {
                           <AppLayout>
                             <ErrorBoundary>
                               <VideoTextOverlayPage />
+                            </ErrorBoundary>
+                          </AppLayout>
+                        }
+                      />
+                      <Route
+                        path="/varkvid"
+                        element={
+                          <AppLayout>
+                            <ErrorBoundary>
+                              <VarkVidPage />
                             </ErrorBoundary>
                           </AppLayout>
                         }

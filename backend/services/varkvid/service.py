@@ -1,0 +1,330 @@
+"""VarkVid jobs: plans and renders run as tool jobs, and every run stays on disk."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import shutil
+import threading
+import time
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
+
+from backend.services import footer_jobs, tool_jobs, varkvid
+from backend.services.agent_tools import ToolResult
+from backend.services.varkvid import design, music, plan as plan_module, render, voice, writer
+from backend.services.varkvid.templates import FIELDS
+
+logger = logging.getLogger(__name__)
+
+RATE_HISTORY = 6
+
+_progress: Dict[str, Dict] = {}
+_progress_lock = threading.Lock()
+# melt already uses most of the cores, so a second render would only slow both.
+_render_lock = threading.Lock()
+
+
+def data_root() -> Path:
+    from backend.config import GUAARDVARK_ROOT
+    return Path(GUAARDVARK_ROOT) / "data" / "varkvid"
+
+
+def outputs_root() -> Path:
+    from backend.config import OUTPUT_DIR
+    return Path(OUTPUT_DIR) / "varkvid"
+
+
+def planner_model() -> Optional[str]:
+    override = os.environ.get("GUAARDVARK_VARKVID_MODEL")
+    if override:
+        return override
+    from backend.services.plan_mode import active_chat_model
+    return active_chat_model()
+
+
+def _cpu_planner() -> bool:
+    """Keep the planner off the GPU, for a machine where a render owns the card."""
+    return os.environ.get("GUAARDVARK_VARKVID_PLANNER_CPU", "").strip() in ("1", "true")
+
+
+def tracks() -> List[music.Track]:
+    """Music available here: an installed pack if there is one, then the person's own files."""
+    folder = data_root() / "music"
+    found: List[music.Track] = []
+    manifest = folder / "manifest.json"
+    if manifest.exists():
+        try:
+            found.extend(t for t in music.load_manifest(manifest) if os.path.exists(t.path))
+        except (ValueError, KeyError, OSError) as e:
+            logger.warning("VarkVid music manifest unreadable: %s", e)
+    own = folder / "own"
+    if own.is_dir():
+        for path in sorted(own.iterdir()):
+            if path.suffix.lower() in music.AUDIO_SUFFIXES:
+                found.append(music.Track(path=str(path), id=f"own:{path.name}", title=path.stem, mood="own"))
+    return found
+
+
+def _rates_path() -> Path:
+    return data_root() / "rates.json"
+
+
+def _read_rates() -> Dict[str, List[float]]:
+    try:
+        return json.loads(_rates_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _record_rate(shape: str, seconds_of_video: float, seconds_taken: float) -> None:
+    rates = _read_rates()
+    rows = rates.get(shape, [])
+    rows.append(round(seconds_taken / max(1.0, seconds_of_video), 3))
+    rates[shape] = rows[-RATE_HISTORY:]
+    path = _rates_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rates), encoding="utf-8")
+
+
+def estimate(video_seconds: float, shapes: Sequence[str]) -> Optional[Dict]:
+    """How long a render should take here, from renders this machine has done, or None."""
+    rates = _read_rates()
+    total = 0.0
+    runs = 0
+    for shape in shapes:
+        rows = rates.get(shape)
+        if not rows:
+            return None
+        total += sum(rows) / len(rows) * video_seconds
+        runs += len(rows)
+    return {"seconds": round(total), "from_renders": runs}
+
+
+def status() -> Dict:
+    from backend.services.audio_foundry_models import kokoro_voice_ids
+    engines = voice.engines()
+    try:
+        kokoro = sorted(kokoro_voice_ids())
+    except Exception:  # noqa: BLE001 - the catalog is optional here
+        kokoro = []
+    return {
+        "enabled": varkvid.enabled(),
+        "melt": bool(render.resolve_melt()),
+        "engines": engines,
+        "voices": {"kokoro": kokoro if engines["kokoro"] else [],
+                   "piper": [p.name.replace(".onnx", "") for p in voice.piper_models()]},
+        "model": planner_model(),
+        "looks": [{"id": l.id, "label": l.label, "dark": l.dark, "base": l.base, "accent": l.accent}
+                  for l in design.LOOKS.values()],
+        "lengths": list(plan_module.LENGTHS),
+        "templates": list(FIELDS),
+        "tracks": [{"id": t.id or t.path, "title": t.title or Path(t.path).stem, "mood": t.mood} for t in tracks()],
+    }
+
+
+def _set_progress(job_key: str, stage: str, share: float) -> None:
+    with _progress_lock:
+        _progress[job_key] = {"stage": stage, "share": round(share, 3)}
+    entry = footer_jobs.current()
+    if entry is not None:
+        entry.update(stage, int(share * 100))
+
+
+def progress(job_key: str) -> Optional[Dict]:
+    with _progress_lock:
+        return _progress.get(job_key)
+
+
+def start_plan(brief: str, *, seconds: int, shapes: Sequence[str], look: Optional[str], facts: str,
+               notes: str = "") -> Dict:
+    model = planner_model()
+
+    def run() -> ToolResult:
+        if not model:
+            return ToolResult(False, error="No chat model is set. Pick one in Settings.")
+        planned = writer.write_plan(brief, model=model, seconds=seconds, shapes=shapes, look=look, facts=facts,
+                                    notes=notes, cpu_only=_cpu_planner())
+        planned["estimate"] = estimate(planned["estimated_seconds"], shapes)
+        return ToolResult(True, output=planned)
+
+    return tool_jobs.submit("varkvid_plan", run, for_mcp=False, title="VarkVid: planning", footer_type="production")
+
+
+def review(planned: Dict, shapes: Sequence[str]) -> List[Dict]:
+    """What would stop this plan rendering, shot by shot, after a person has edited it."""
+    problems: List[Dict] = []
+    look = design.get_look(planned.get("look"))
+    frames = [render.SHAPES[s] for s in shapes if s in render.SHAPES]
+    for index, shot in enumerate(planned.get("shots") or []):
+        if shot.get("template") not in FIELDS:
+            problems.append({"shot": index, "code": "unknown_template"})
+            continue
+        if not str(shot.get("narration") or "").strip():
+            problems.append({"shot": index, "code": "no_narration"})
+            continue
+        spec = FIELDS[shot["template"]]
+        missing = [name for name, rule in spec.items() if rule.get("required") and not str(shot.get(name) or "").strip()]
+        missing += [name for name, rule in spec.items()
+                    if "min" in rule and len(shot.get(name) or []) < rule["min"]]
+        if missing:
+            problems.append({"shot": index, "code": "missing", "fields": missing})
+            continue
+        for frame in frames:
+            ok, _reason = plan_module.fits(shot, frame, look)
+            if not ok:
+                problems.append({"shot": index, "code": "too_long"})
+                break
+    return problems
+
+
+_SLUG = re.compile(r"[^a-z0-9]+")
+
+
+def _run_folder(title: str) -> Path:
+    slug = _SLUG.sub("-", title.lower()).strip("-")[:40] or "video"
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    return outputs_root() / f"{stamp}-{slug}"
+
+
+def _pick_track(choice: Optional[str], mood: str) -> Optional[music.Track]:
+    available = tracks()
+    if choice == "none":
+        return None
+    if choice and choice != "auto":
+        return next((t for t in available if (t.id or t.path) == choice), None)
+    return music.choose([t for t in available if t.mood != "own"], mood)
+
+
+def _served(path: Path) -> str:
+    from backend.config import OUTPUT_DIR
+    return "/api/outputs/" + str(path.relative_to(OUTPUT_DIR)).replace(os.sep, "/")
+
+
+def _register(video: Path, title: str, shape: str) -> None:
+    """List the finished video in Files and Media with everything else this install made."""
+    try:
+        from backend.services.output_registration import register_file
+        register_file(str(video), "Videos", filename=f"{title} ({shape}).mp4", subfolder_name="VarkVid",
+                      file_metadata={"source": "varkvid", "shape": shape})
+    except Exception as e:  # noqa: BLE001 - the video exists either way
+        logger.warning("VarkVid video not registered: %s", e)
+
+
+def _describe(folder: Path) -> Optional[Dict]:
+    try:
+        planned = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    shapes = {}
+    for shape in render.SHAPES:
+        video = folder / shape / "video.mp4"
+        if video.exists():
+            shapes[shape] = {
+                "video": _served(video), "captions": _served(folder / shape / "captions.srt"),
+                "project": str(folder / shape / "project.mlt"),
+                "bytes": video.stat().st_size,
+            }
+    return {"id": folder.name, "title": planned.get("title"), "summary": planned.get("summary"),
+            "created": folder.stat().st_mtime, "shapes": shapes, "plan": planned}
+
+
+def run_info(run_id: str) -> Optional[Dict]:
+    folder = outputs_root() / Path(run_id).name
+    return _describe(folder) if folder.is_dir() else None
+
+
+def list_runs(limit: int = 30) -> List[Dict]:
+    root = outputs_root()
+    if not root.is_dir():
+        return []
+    rows = (_describe(p) for p in sorted(root.iterdir(), reverse=True) if p.is_dir())
+    return [row for row in rows if row and row["shapes"]][:limit]
+
+
+def start_render(planned: Dict, *, shapes: Sequence[str], voice_id: Optional[str], engine: str,
+                 track: Optional[str]) -> Dict:
+    job_key = uuid.uuid4().hex[:12]
+    title = str(planned.get("title") or "Video")[:60]
+
+    def run() -> ToolResult:
+        with _render_lock:
+            return _render_all(planned, shapes, voice_id, engine, track, job_key, title)
+
+    snapshot = tool_jobs.submit("varkvid_render", run, for_mcp=False, title=f"VarkVid: {title}", footer_type="production")
+    return {**snapshot, "progress_key": job_key}
+
+
+def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], engine: str, track: Optional[str],
+                job_key: str, title: str) -> ToolResult:
+    folder = _run_folder(title)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "plan.json").write_text(json.dumps(planned, indent=2, ensure_ascii=False), encoding="utf-8")
+    chosen = _pick_track(track, planned.get("music") or "")
+    spoken = None
+    timings: Dict[str, Dict] = {}
+    count = len(shapes)
+    for position, shape in enumerate(shapes):
+        target = folder / shape
+        started = time.monotonic()
+
+        def report(stage: str, share: float, place: int = position) -> None:
+            _set_progress(job_key, stage, (place + share) / count)
+
+        if spoken is not None:
+            spoken = _copy_voice(spoken, target / "voice")
+        try:
+            result = render.render(planned, target, shape=shape, voice_id=voice_id, engine=engine,
+                                   music_track=chosen, spoken=spoken, progress=report)
+        except voice.VoiceUnavailable as e:
+            return ToolResult(False, error=str(e))
+        except render.RenderFailed as e:
+            return ToolResult(False, error=str(e))
+        if spoken is None:
+            spoken = result.spoken
+        _record_rate(shape, result.duration, time.monotonic() - started)
+        timings[shape] = result.timings
+        _register(Path(result.video), title, shape)
+    info = _describe(folder) or {}
+    return ToolResult(True, output=info, metadata={"timings": timings})
+
+
+def _copy_voice(rows: List[List[voice.Spoken]], folder: Path) -> List[List[voice.Spoken]]:
+    """Each shape's folder keeps its own narration, so it can be moved or zipped alone."""
+    folder.mkdir(parents=True, exist_ok=True)
+    out = []
+    for row in rows:
+        copied = []
+        for spoken in row:
+            destination = folder / Path(spoken.path).name
+            shutil.copy2(spoken.path, destination)
+            copied.append(voice.Spoken(spoken.text, str(destination), spoken.duration))
+        out.append(copied)
+    return out
+
+
+def add_track(name: str, saver) -> Dict:
+    """Keep a person's own music file for use as a bed."""
+    safe = re.sub(r"[^\w.\- ]", "", Path(name).name) or "track"
+    if Path(safe).suffix.lower() not in music.AUDIO_SUFFIXES:
+        raise ValueError("Use an MP3, WAV, FLAC, OGG or M4A file.")
+    folder = data_root() / "music" / "own"
+    folder.mkdir(parents=True, exist_ok=True)
+    saver(str(folder / safe))
+    return {"id": f"own:{safe}", "title": Path(safe).stem, "mood": "own"}
+
+
+def open_in_shotcut(run_id: str, shape: str) -> bool:
+    project = outputs_root() / Path(run_id).name / shape / "project.mlt"
+    if not project.exists():
+        return False
+    binary = shutil.which("shotcut") or ("/snap/bin/shotcut" if os.path.exists("/snap/bin/shotcut") else None)
+    if binary is None:
+        raise FileNotFoundError("Shotcut is not installed.")
+    import subprocess
+    subprocess.Popen([binary, str(project)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return True

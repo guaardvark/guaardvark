@@ -15,7 +15,7 @@ export const DEFAULT_PROFILE = Object.freeze({
   label: "Workstation",
   description: "",
   source: "core",
-  hidden_routes: [],
+  hidden_routes: ["/varkvid"],
   landing_route: null,
   chat_surfaces: null,
   brand: {},

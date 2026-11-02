@@ -1,0 +1,103 @@
+{
+  "title": "VarkVid",
+  "subtitle": "Describe a video in a sentence or two. You get a plan to approve, then a narrated video with motion graphics, captions and music. No GPU needed.",
+  "off": "VarkVid is off on this install. Set GUAARDVARK_VARKVID=1 in .env and restart to turn it on.",
+  "needsMelt": "VarkVid renders with melt, which is not installed here. Install Shotcut or the melt package, then reload this page.",
+  "needsVoice": "No voice is available. Start Audio Foundry on the Plugins page, or install a Piper voice in Settings.",
+  "planning": "Writing the plan. On a CPU this usually takes under a minute.",
+  "rendering": "Rendering",
+  "failed": "That did not finish.",
+  "jobLost": "The server restarted and that job was lost. Start it again.",
+  "brief": {
+    "label": "What is the video about?",
+    "placeholder": "A one-minute video on why backing up your photos matters, for people who have never done it.",
+    "factsToggle": "Add facts or figures",
+    "facts": "Facts the video may use",
+    "factsHelp": "Paste notes or numbers. A number only appears in a stat or chart if it is here or in your brief.",
+    "length": "Length",
+    "shape": "Shape",
+    "look": "Look",
+    "lookAuto": "Match the mood",
+    "plan": "Write a plan",
+    "model": "Planned by {{model}}"
+  },
+  "shapes": {
+    "wide": "Wide 16:9",
+    "tall": "Tall 9:16"
+  },
+  "looks": {
+    "midnight": "Midnight",
+    "ember": "Ember",
+    "forest": "Forest",
+    "paper": "Paper",
+    "signal": "Signal",
+    "tide": "Tide"
+  },
+  "plan": {
+    "heading": "The plan",
+    "title": "Title",
+    "summary": "Summary",
+    "spoken": "About {{time}} long",
+    "renderTime": "Renders in about {{time}} here, from {{count}} past renders",
+    "renderUnmeasured": "Render time not measured on this machine yet",
+    "addShot": "Add a shot",
+    "voice": "Voice",
+    "voiceAuto": "Best available",
+    "music": "Music",
+    "musicAuto": "Match the mood",
+    "musicNone": "No music",
+    "addMusic": "Use my own track",
+    "redoNote": "What should change? (optional)",
+    "redo": "Redo the plan",
+    "approve": "Approve and render"
+  },
+  "shot": {
+    "layout": "Layout",
+    "narration": "Narration",
+    "onePerLine": "One per line",
+    "up": "Move up",
+    "down": "Move down",
+    "remove": "Remove this shot"
+  },
+  "layouts": {
+    "title": "Title",
+    "statement": "Big line",
+    "stat": "Big number",
+    "list": "List",
+    "steps": "Steps",
+    "compare": "Compare",
+    "quote": "Quote",
+    "chart": "Chart",
+    "still": "Picture",
+    "closing": "Closing"
+  },
+  "fields": {
+    "heading": "Words on screen",
+    "kicker": "Small label",
+    "value": "Number",
+    "label": "What it measures",
+    "items": "Items",
+    "left_title": "Left heading",
+    "right_title": "Right heading",
+    "left_items": "Left items",
+    "right_items": "Right items",
+    "attribution": "Who said it",
+    "action": "Button text"
+  },
+  "notes": {
+    "number_not_in_brief": "Check this number: {{value}} is not in your brief",
+    "shorter_than_asked": "This plan runs about {{value}}s, shorter than you asked for."
+  },
+  "problems": {
+    "too_long": "This text does not fit the layout. Shorten it.",
+    "missing": "This layout needs more text.",
+    "no_narration": "Add narration for this shot.",
+    "unknown_template": "Choose a layout."
+  },
+  "run": {
+    "heading": "Your videos",
+    "video": "Video",
+    "captions": "Captions",
+    "shotcut": "Open in Shotcut"
+  }
+}

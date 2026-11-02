@@ -1,0 +1,44 @@
+// frontend/src/api/varkvidService.js
+// VarkVid's backend (backend/api/varkvid_api.py). Plans and renders start tool
+// jobs, read from /api/tools/jobs/<id>.
+
+import { BASE_URL as API_BASE_URL, handleResponse } from "./apiClient";
+
+const BASE_URL = `${API_BASE_URL}/varkvid`;
+
+const postJson = async (path, body) => {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  return handleResponse(response);
+};
+
+const getJson = async (path) => handleResponse(await fetch(`${BASE_URL}${path}`, { method: "GET" }));
+
+export const getStatus = () => getJson("/status");
+export const listRuns = () => getJson("/runs");
+export const getProgress = (key) => getJson(`/progress/${encodeURIComponent(key)}`);
+
+// { brief, seconds, shapes, look, facts, notes } -> the job's first snapshot
+export const startPlan = (payload) => postJson("/plan", payload);
+export const reviewPlan = (plan, shapes) => postJson("/review", { plan, shapes });
+export const startRender = (payload) => postJson("/render", payload);
+export const openInShotcut = (runId, shape) =>
+  postJson(`/runs/${encodeURIComponent(runId)}/open/${encodeURIComponent(shape)}`);
+
+export const addTrack = async (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return handleResponse(await fetch(`${BASE_URL}/tracks`, { method: "POST", body: formData }));
+};
+
+// The job's snapshot; waitS holds the answer until it finishes (at most 60 s).
+export const getJob = async (jobId, waitS = 0) => {
+  const query = waitS > 0 ? `?wait_s=${waitS}` : "";
+  const response = await fetch(`${API_BASE_URL}/tools/jobs/${encodeURIComponent(jobId)}${query}`, {
+    method: "GET",
+  });
+  return handleResponse(response);
+};

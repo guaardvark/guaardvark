@@ -65,6 +65,7 @@ class Result:
     captions: str
     duration: float
     timings: Dict[str, float] = field(default_factory=dict)
+    spoken: List[List[voice.Spoken]] = field(default_factory=list)
 
 
 def _background(ctx: SceneContext, look: design.Look, cache: Dict) -> None:
@@ -278,7 +279,7 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
     _melt_render(melt_path, project_path, video, lambda share: report("Rendering the video", 0.46 + 0.52 * share), project.length)
     timings["render_s"] = time.monotonic() - started
     report("Done", 1.0)
-    return Result(str(video), str(project_path), str(folder / "captions.srt"), total, timings)
+    return Result(str(video), str(project_path), str(folder / "captions.srt"), total, timings, spoken)
 
 
 def _no_overlap(cues: List[captions.Cue]) -> List[captions.Cue]:
