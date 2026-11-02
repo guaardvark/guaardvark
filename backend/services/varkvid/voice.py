@@ -25,9 +25,9 @@ import soundfile
 logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = 48000
-# Narration level. -19 dBFS RMS measured -19.6 LUFS once mixed with a bed, so
-# -16 lands near the -16 LUFS spoken video is normally delivered at.
-TARGET_RMS_DB = -16.0
+# Narration level. -16 dBFS RMS measured -18 LUFS once mixed with a bed, so
+# -14.5 lands near the -16 LUFS spoken video is normally delivered at.
+TARGET_RMS_DB = -14.5
 PEAK_LIMIT = 0.89
 
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")

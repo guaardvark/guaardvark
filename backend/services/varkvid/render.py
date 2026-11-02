@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from PIL import Image
+
 from backend.services.varkvid import captions, design, mlt, music, voice
 from backend.services.varkvid.scene import (
     CROSSFADE_S, FPS, Frame, Layer, Scene, SceneContext,
@@ -36,6 +38,7 @@ SENTENCE_GAP_S = 0.14
 _BACKGROUND_DRIFT = (1.03, 1.09)
 # The swipe between shots, in seconds; it hides the cut at its midpoint.
 SWIPE_S = 0.7
+ENDING_FADE_S = 0.8
 
 
 class RenderFailed(RuntimeError):
@@ -85,7 +88,11 @@ def _background(ctx: SceneContext, look: design.Look, cache: Dict) -> None:
         path = ctx.assets / f"background_{variant}.jpg"
         composed.convert("RGB").save(path, quality=94, subsampling=0)
         cache[key] = path
-    layer = Layer(str(path), -CROSSFADE_S / 2, ctx.duration + CROSSFADE_S / 2, "fade", CROSSFADE_S, "none",
+    # Odd shots sit on the upper background track, so they fade in over the shot before
+    # and out over the shot after. Even shots run underneath and need no fade of their own.
+    upper = ctx.scene.index % 2 == 1
+    layer = Layer(str(path), -CROSSFADE_S / 2, ctx.duration + CROSSFADE_S / 2,
+                  "fade" if upper else "none", CROSSFADE_S, "fade" if upper else "none", exit_s=CROSSFADE_S,
                   drift=_BACKGROUND_DRIFT, role="background", z=0,
                   anchor=(0.5 + 0.12 * ((ctx.scene.index % 3) - 1), 0.5))
     ctx.scene.layers.append(layer)
@@ -126,6 +133,15 @@ def _voice_layout(rows: List[List[voice.Spoken]], last: int) -> List[Dict]:
 def _floods(shot: Dict, index: int, count: int) -> bool:
     """Every statement in the middle of a video sits on the accent colour, for rhythm."""
     return shot["template"] == "statement" and 0 < index < count - 1
+
+
+def _ending(total: float, frame: Frame, assets: Path) -> mlt.Clip:
+    """The last moments fade to black, so a video ends rather than stops."""
+    path = assets / "ending.png"
+    Image.new("RGB", (frame.width, frame.height), (0, 0, 0)).save(path)
+    length = mlt.frames(ENDING_FADE_S)
+    return mlt.Clip(Layer(str(path), 0, ENDING_FADE_S, "fade", ENDING_FADE_S, "none", role="swipe"),
+                    mlt.frames(total) - length, length, "swipe")
 
 
 def _swipes(scenes: Sequence[Scene], look: design.Look, frame: Frame, assets: Path) -> List[mlt.Clip]:
@@ -283,7 +299,8 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
     if swipes:
         swoosh = music.write_swoosh(folder / "swoosh.wav", SWIPE_S)
         audio_tracks.append(("Sound effects", [mlt.AudioClip(str(swoosh), clip.start, clip.length) for clip in swipes]))
-    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, cues, cue_paths, swipes), audio_tracks)
+    moves = [*swipes, _ending(total, frame, assets)]
+    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, cues, cue_paths, moves), audio_tracks)
     project_path = mlt.write_project(project, folder / "project.mlt")
     captions.write_srt(cues, folder / "captions.srt")
     (folder / "plan.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
