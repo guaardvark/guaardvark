@@ -100,20 +100,30 @@ def facexlib_weight_dirs() -> list:
     return unique
 
 
+def rife_weight_dir() -> Path:
+    """Where the RIFE weights are: models/rife, which ComfyUI's start links into the
+    Frame-Interpolation node, or the node's own folder on an install that has not
+    started ComfyUI since the node fetched them itself."""
+    node_dir = comfyui_models_dir().parent / "custom_nodes" / "ComfyUI-Frame-Interpolation" / "ckpts" / "rife"
+    return node_dir if (node_dir / "rife49.pth").exists() else comfyui_models_dir() / "rife"
+
+
 def resolve_entry_dir(entry: dict) -> Path:
     """Directory an entry's files land in and are checked from.
 
     Default: ComfyUI/models/<local_subdir>. `dest` names another loader's home
     when the code that reads the file is not ComfyUI: "facexlib" (facexlib
     downloads into its own package folder unless the file is already there;
-    the first of facexlib_weight_dirs), "bgremove" (the backend's
-    background-removal service), "hf_cache" (the Hugging Face cache, for nodes
+    the first of facexlib_weight_dirs), "rife" (see rife_weight_dir), "bgremove"
+    (the backend's background-removal service), "hf_cache" (the Hugging Face cache, for nodes
     that call hf_hub_download; the directory is only used for progress, the
     ready check goes through the cache probe).
     """
     dest = entry.get("dest")
     if dest == "facexlib":
         return facexlib_weight_dirs()[0]
+    if dest == "rife":
+        return rife_weight_dir()
     if dest == "bgremove":
         return background_removal_dir()
     if dest == "hf_cache":
@@ -186,6 +196,8 @@ def install_plan(model_id: str) -> list:
             _add(dep)
 
     _add(model_id)
+    if VIDEO_MODEL_REGISTRY.get(model_id, {}).get("type") in GENERATION_TYPES:
+        _add("rife49")
     return plan
 
 
@@ -1341,6 +1353,25 @@ VIDEO_MODEL_REGISTRY = {
         # Published sizes in bytes (Content-Length of each file's URL, read 2026-11-23).
         "file_bytes": {"detection_Resnet50_Final.pth": 109497761, "parsing_parsenet.pth": 85331193},
         "size_gb": 0.19,
+        "vram_mb": 0,
+        "type": "encoder",
+    },
+    # The Frame-Interpolation node fetches this from GitHub the first time a render
+    # interpolates when it is missing, so every video model's Install brings it.
+    "rife49": {
+        "name": "RIFE 4.9 frame interpolation",
+        "description": "Doubles a clip's frame rate after generation. Comes with every video model.",
+        "dest": "rife",
+        "local_subdir": "rife",
+        "direct_urls": [
+            {
+                "url": "https://github.com/Fannovel16/ComfyUI-Frame-Interpolation/releases/download/models/rife49.pth",
+                "dst": "rife49.pth",
+            }
+        ],
+        "check_files": ["rife49.pth"],
+        "file_bytes": {"rife49.pth": 21345274},
+        "size_gb": 0.02,
         "vram_mb": 0,
         "type": "encoder",
     },
@@ -3056,6 +3087,13 @@ def prepare_video_model(model_id: str) -> tuple[bool, str]:
     (comfyui_down_failure). A ComfyUI the user runs themselves (the card's
     GUAARDVARK_COMFYUI_EXTERNAL switch) is never started here either.
     """
+    entry = VIDEO_MODEL_REGISTRY.get(model_id or "") or {}
+    if entry.get("type") in GENERATION_TYPES and is_model_installed(model_id) and not is_model_installed("rife49"):
+        # Frame interpolation would otherwise fail at the very end of a render.
+        return False, RenderFailure(RenderErrorKind.COMPANION_MISSING, (
+            f"{entry.get('name') or model_id} is missing companion 'RIFE 4.9 frame interpolation'. "
+            f"Open Manage Video Models and Install again (companions auto-pull)."
+        ))
     ready, err = preflight_video_model(model_id)
     if ready or "ComfyUI" not in (err or ""):
         return ready, err

@@ -135,6 +135,20 @@ ensure_custom_nodes() {
     _apply_custom_node_patches "$PLUGIN_ROOT" "$CN_DIR"
 }
 
+# RIFE weights install into models/rife through Manage Video Models. The node reads
+# its own ckpts folder and downloads when the file is missing there, so link it in. A
+# real file in ckpts, from before the Install existed, moves across first.
+_link_rife_weights() {
+    local home="$1/models/rife" ckpts="$1/custom_nodes/ComfyUI-Frame-Interpolation/ckpts/rife"
+    [ -d "$1/custom_nodes/ComfyUI-Frame-Interpolation" ] || return 0
+    mkdir -p "$home" "$ckpts"
+    if [ -f "$ckpts/rife49.pth" ] && [ ! -L "$ckpts/rife49.pth" ] && [ ! -f "$home/rife49.pth" ]; then
+        mv "$ckpts/rife49.pth" "$home/rife49.pth"
+    fi
+    [ -f "$home/rife49.pth" ] && ln -sfn "$home/rife49.pth" "$ckpts/rife49.pth"
+    return 0
+}
+
 # Apply the plugin's patches to pinned custom nodes. A node pinned to a
 # revision that predates a ComfyUI change is fixed here instead of forked:
 # plugins/comfyui/custom_nodes.patches/<node>.patch is a `git diff` against
@@ -202,6 +216,7 @@ install_comfyui_python_deps() {
     # Required custom nodes BEFORE the reqs loop below, so freshly fetched
     # nodes get their requirements installed in the same pass.
     ensure_custom_nodes "$COMFYUI_DIR"
+    _link_rife_weights "$COMFYUI_DIR"
 
     local COMFYUI_REQS REQS_STAMP CN_DIR CN_STAMP
     COMFYUI_REQS="$COMFYUI_DIR/requirements.txt"
