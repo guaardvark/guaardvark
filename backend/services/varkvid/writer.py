@@ -68,8 +68,10 @@ EXAMPLE = {
 def schema(middle_shots: int) -> Dict:
     text = {"type": "string"}
     strings = {"type": "array", "items": text}
-    said = {"type": "string", "minLength": 50, "maxLength": 240}
-    shown = {"type": "string", "minLength": 3, "maxLength": 70}
+    # No minimum on "say": a floor makes the grammar push a short sentence on, and the
+    # model then writes the next fields inside the string (seen on qwen3.5:4b, 2026-11-01).
+    said = {"type": "string", "maxLength": 260}
+    shown = {"type": "string", "maxLength": 70}
     end = {"type": "object", "properties": {"show": shown, "say": said}, "required": ["show", "say"]}
     return {
         "type": "object",

@@ -50,8 +50,15 @@ _NUMBER_WORDS = {
 }
 
 
+# A field name typed inside a sentence marks where a small model lost the thread.
+_FIELD_LEAK = re.compile(r"\b(?:show|say|items|kind|number|bars|left_?title|right_?title|left_?items|right_?items)\s*:", re.IGNORECASE)
+
+
 def clean_text(value: Any) -> str:
     text = str(value or "")
+    leak = _FIELD_LEAK.search(text)
+    if leak:
+        text = text[:leak.start()]
     text = _EMOJI.sub("", _MARKUP.sub("", text))
     text = _LABEL.sub("", text)
     text = " ".join(text.split()).strip(" -–—:;,")
@@ -367,10 +374,16 @@ def normalise(raw: Any, brief: str, *, seconds: int = 60, shapes: Sequence[str] 
 
     raw_shots = _reply_shots(data)
     shots: List[Dict] = []
+    said_before: Set[str] = set()
     for i, item in enumerate(raw_shots[:MAX_SHOTS]):
         if isinstance(item, dict):
             shot = _shape_shot(item, i, known, report)
             if shot:
+                key = word_key(shot["narration"])
+                if key in said_before:
+                    report.changed("repeated_shot_removed", i)
+                    continue
+                said_before.add(key)
                 _covers_items(shot, i, report)
                 _limit_words(shot, i, report)
                 shots.append(shot)
