@@ -25,10 +25,12 @@ import soundfile
 from backend.services.varkvid.mlt import frames
 from backend.services.varkvid.voice import SAMPLE_RATE
 
-# The bed's level alone and under speech, in dB. Measured on spoken sentences at
-# -19 dB RMS: -23 keeps every word clear and the music still audible.
-BED_OPEN_DB = -13.0
-BED_UNDER_VOICE_DB = -23.0
+# The bed's level alone and under speech, in dB, on a bed set to BED_RMS_DB. Under
+# speech that is about 17 dB below the voice: every word stays clear and the music
+# is still there.
+BED_RMS_DB = -16.0
+BED_OPEN_DB = -8.0
+BED_UNDER_VOICE_DB = -19.0
 # How quickly the bed dips before a sentence and comes back after one.
 DUCK_DOWN_S = 0.25
 DUCK_UP_S = 0.6
@@ -74,6 +76,13 @@ def _decode(path: str) -> np.ndarray:
     return np.frombuffer(run.stdout, dtype=np.float32).reshape(-1, 2).copy()
 
 
+def _without_trailing_silence(audio: np.ndarray) -> np.ndarray:
+    """Generated tracks can end in seconds of silence, which would leave the last shot mute."""
+    level = np.abs(audio).max(axis=1)
+    audible = np.nonzero(level > 10 ** (-48 / 20))[0]
+    return audio[:audible[-1] + 1] if audible.size else audio
+
+
 def _splice(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Join two pieces with an equal-power crossfade."""
     n = min(int(SPLICE_S * SAMPLE_RATE), a.shape[0], b.shape[0])
@@ -90,7 +99,7 @@ def _bars(track: Track) -> float:
 
 def fit(track: Track, seconds: float) -> np.ndarray:
     """The track at exactly ``seconds``, ending on its own ending when the manifest marks one."""
-    audio = _decode(track.path)
+    audio = _without_trailing_silence(_decode(track.path))
     rate = SAMPLE_RATE
     want = int(seconds * rate)
     length = audio.shape[0]
@@ -134,8 +143,12 @@ def _fade_out(audio: np.ndarray, seconds: float) -> np.ndarray:
 
 def write_bed(track: Track, seconds: float, output: Path) -> Path:
     audio = fit(track, seconds)
-    peak = float(np.abs(audio).max()) or 1.0
-    soundfile.write(str(output), audio / max(peak, 1e-3) * 0.95, SAMPLE_RATE, subtype="PCM_16")
+    rms = float(np.sqrt(np.mean(audio ** 2))) or 1e-3
+    gain = 10 ** (BED_RMS_DB / 20) / rms
+    peak = float(np.abs(audio).max()) * gain
+    if peak > 0.95:
+        gain *= 0.95 / peak
+    soundfile.write(str(output), audio * gain, SAMPLE_RATE, subtype="PCM_16")
     return output
 
 

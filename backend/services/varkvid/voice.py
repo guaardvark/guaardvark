@@ -25,9 +25,10 @@ import soundfile
 logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = 48000
-# Narration level. -16 dBFS RMS measured -18 LUFS once mixed with a bed, so
-# -14.5 lands near the -16 LUFS spoken video is normally delivered at.
-TARGET_RMS_DB = -14.5
+# Narration level, written in stereo because melt lowers a mono clip 3 dB when it
+# spreads it across two channels. Sets the video near -16 LUFS, where spoken
+# video is normally delivered, with peaks under -1 dBFS.
+TARGET_RMS_DB = -18.5
 PEAK_LIMIT = 0.89
 
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
@@ -151,7 +152,7 @@ def level_lines(paths: Sequence[Path]) -> None:
             ramp = np.linspace(0, 1, fade, dtype=np.float32)
             out[:fade] *= ramp
             out[-fade:] *= ramp[::-1]
-        soundfile.write(str(path), out, SAMPLE_RATE, subtype="PCM_16")
+        soundfile.write(str(path), np.stack([out, out], axis=1), SAMPLE_RATE, subtype="PCM_16")
 
 
 def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, engine: str = "auto",
