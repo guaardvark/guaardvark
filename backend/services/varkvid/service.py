@@ -320,6 +320,9 @@ def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], e
             return ToolResult(False, error=str(e))
         except render.RenderFailed as e:
             return ToolResult(False, error=str(e))
+        except render.RenderStopped:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
         if spoken is None:
             spoken = result.spoken
         _record_rate(shape, result.duration, time.monotonic() - started)
