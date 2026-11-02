@@ -1,0 +1,192 @@
+"""VarkVid's plan repair, timing and project writing. No model, GPU or melt needed."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+import soundfile
+
+from backend.services.varkvid import captions, design, mlt, music, plan
+from backend.services.varkvid.render import SHAPES
+from backend.services.varkvid.scene import FPS, Frame, Layer, Scene, SceneContext, format_number, parse_number
+from backend.services.varkvid.templates import BUILDERS, FIELDS, Overflow
+
+BRIEF = "Why local flour matters. Sales rose 40 percent."
+
+
+def _reply(*middle):
+    return {
+        "title": "Local flour",
+        "summary": "Why it matters.",
+        "mood": "warm",
+        "open": {"show": "Why local flour matters", "say": "Good bread starts close to home. Here is why it matters."},
+        "middle": list(middle),
+        "close": {"show": "Buy from your mill", "say": "Find the mill nearest you. Start with one bag."},
+    }
+
+
+def test_any_reply_gives_a_plan_that_opens_and_closes():
+    for reply in (None, "garbage", {}, {"shots": []}, {"shots": [{"kind": "nope"}]}):
+        result = plan.normalise(reply, BRIEF, seconds=30)
+        assert result["shots"][0]["template"] == "title"
+        assert result["shots"][-1]["template"] == "closing"
+
+
+def test_a_failed_planner_is_reported_to_the_person():
+    result = plan.normalise(None, BRIEF, seconds=30)
+    assert any(n["code"] == "planner_fallback" and n["level"] == "check" for n in result["notes"])
+
+
+def test_a_stat_the_brief_never_gave_is_removed():
+    reply = _reply({"kind": "stat", "number": "73%", "show": "of bakers agree", "say": "Most bakers agree on this."})
+    result = plan.normalise(reply, BRIEF, seconds=30)
+    assert "stat" not in [s["template"] for s in result["shots"]]
+    assert any(n["code"] == "stat_number_not_given" for n in result["notes"])
+
+
+def test_a_stat_from_the_brief_stays():
+    reply = _reply({"kind": "stat", "number": "40%", "show": "rise in sales", "say": "Sales went up by 40 percent."})
+    result = plan.normalise(reply, BRIEF, seconds=30)
+    assert [s for s in result["shots"] if s["template"] == "stat"][0]["value"] == "40%"
+
+
+def test_a_chart_of_invented_numbers_is_removed():
+    reply = _reply({"kind": "chart", "show": "Sales", "say": "Sales grew.",
+                    "bars": [{"label": "Before", "value": "100"}, {"label": "After", "value": "140"}]})
+    result = plan.normalise(reply, BRIEF, seconds=30)
+    assert "chart" not in [s["template"] for s in result["shots"]]
+
+
+def test_an_invented_number_in_narration_is_flagged_not_hidden():
+    reply = _reply({"kind": "statement", "show": "A long tradition", "say": "Bakers here have milled flour for 300 years."})
+    result = plan.normalise(reply, BRIEF, seconds=30)
+    assert any(n["code"] == "number_not_in_brief" and n["value"] == "300" for n in result["notes"])
+
+
+def test_list_items_the_voice_skips_are_read_out():
+    reply = _reply({"kind": "list", "show": "Three reasons", "items": ["Fresher taste", "Shorter trucks"],
+                    "say": "There are good reasons to change."})
+    result = plan.normalise(reply, BRIEF, seconds=30)
+    shot = [s for s in result["shots"] if s["template"] == "list"][0]
+    assert "Fresher taste" in shot["narration"]
+
+
+def test_markup_and_stage_directions_are_cleaned():
+    assert plan.clean_text("**Bold** [music swells] Narrator: hello") == "Bold  hello".replace("  ", " ")
+
+
+def test_shorten_never_cuts_a_word():
+    assert plan.shorten("one two three four", 9) == "one two"
+
+
+@pytest.mark.parametrize("shape", list(SHAPES))
+@pytest.mark.parametrize("look", list(design.LOOKS))
+def test_every_planned_shot_fits_every_look_and_shape(shape, look):
+    reply = _reply(
+        {"kind": "statement", "show": "Flour does the quiet work in every loaf", "say": "Flour matters most."},
+        {"kind": "list", "show": "Why it helps", "items": ["Fresher taste", "Shorter trucks", "A local job"], "say": "Fresher taste. Shorter trucks. A local job."},
+        {"kind": "steps", "show": "How to switch", "items": ["Find a mill", "Order a sack", "Bake a test loaf"], "say": "Find a mill. Order a sack. Bake a test loaf."},
+    )
+    result = plan.normalise(reply, BRIEF, seconds=60, shapes=(shape,), look=look)
+    for shot in result["shots"]:
+        ok, reason = plan.fits(shot, SHAPES[shape], design.get_look(look))
+        assert ok, reason
+
+
+def test_text_too_long_for_a_layout_is_refused_by_the_layout():
+    frame = Frame(1920, 1080)
+    scene = Scene(0, "statement", 0.0, 5.0)
+    ctx = plan._Dry(scene, frame, design.get_look("midnight"), Path("."), [], 0.4, 4.0)
+    with pytest.raises(Overflow):
+        BUILDERS["statement"](ctx, {"heading": " ".join(["word"] * 400)})
+
+
+def test_every_template_has_a_builder():
+    assert set(FIELDS) == set(BUILDERS)
+
+
+def test_numbers_count_up_in_their_own_format():
+    info = parse_number("$2.4M")
+    assert format_number(info, 1.25) == "$1.2M" or format_number(info, 1.25) == "$1.3M"
+    assert parse_number("no number") is None
+
+
+def test_word_times_fill_the_sentence():
+    words = captions.word_times("One two three.", 1.0, 2.0)
+    assert words[0][1] == 1.0
+    assert words[-1][2] == pytest.approx(2.0)
+
+
+def test_captions_stay_short_and_keep_no_lone_word():
+    timed = captions.word_times("Backing up your photos takes less time than you might think today.", 0.0, 5.0)
+    cues = captions.phrases(timed, captions.MAX_CHARS_TALL)
+    assert all(len(c.text) <= captions.MAX_CHARS_TALL + 12 for c in cues)
+    assert all(len(c.text.split()) > 1 for c in cues)
+
+
+def test_srt_times(tmp_path):
+    path = tmp_path / "c.srt"
+    captions.write_srt([captions.Cue("Hello there", 1.5, 2.25)], path)
+    assert "00:00:01,500 --> 00:00:02,250" in path.read_text()
+
+
+def test_the_bed_ducks_under_speech():
+    level = music.duck_level([(1.0, 3.0)], 6.0)
+    pairs = dict((int(a), float(b)) for a, b in (p.split("=") for p in level.split(";")))
+    assert pairs[0] == music.BED_OPEN_DB
+    assert pairs[mlt.frames(2.0) if mlt.frames(2.0) in pairs else mlt.frames(1.0)] == music.BED_UNDER_VOICE_DB
+
+
+def test_short_gaps_keep_the_bed_down():
+    level = music.duck_level([(1.0, 2.0), (2.5, 3.0)], 6.0)
+    assert level.count(str(int(music.BED_OPEN_DB))) <= 4
+
+
+def _tone(path: Path, seconds: float) -> None:
+    t = np.linspace(0, seconds, int(seconds * 48000), dtype=np.float32)
+    soundfile.write(str(path), np.stack([np.sin(t * 440 * 6.28)] * 2, axis=1) * 0.3, 48000)
+
+
+def test_a_track_is_fitted_to_the_exact_length(tmp_path):
+    source = tmp_path / "t.wav"
+    _tone(source, 30.0)
+    track = music.Track(path=str(source), bpm=120.0, loop_start=4.0, loop_end=26.0)
+    for seconds in (12.0, 30.0, 75.0):
+        assert music.fit(track, seconds).shape[0] == int(seconds * music.SAMPLE_RATE)
+
+
+def test_a_person_s_own_track_is_cut_and_faded(tmp_path):
+    source = tmp_path / "t.wav"
+    _tone(source, 5.0)
+    audio = music.fit(music.Track(path=str(source)), 12.0)
+    assert audio.shape[0] == int(12.0 * music.SAMPLE_RATE)
+    assert abs(float(audio[-1, 0])) < 0.01
+
+
+def test_project_uses_relative_paths_and_shotcut_marks(tmp_path):
+    picture = tmp_path / "a.png"
+    picture.write_bytes(b"x")
+    frame = Frame(1920, 1080)
+    clip = mlt.Clip(Layer(str(picture), 0, 2, "rise"), 0, 60, "element")
+    project = mlt.Project(frame, 60, [("V1", [clip])], [])
+    text = mlt.write_project(project, tmp_path / "project.mlt").read_text()
+    assert str(tmp_path) not in text
+    assert 'name="shotcut">1' in text
+    assert "qtblend" in text
+
+
+def test_text_arrives_quickly_and_then_holds_still():
+    frame = Frame(1920, 1080)
+    rect, distort = mlt.layer_rect(Layer("x", 0, 4, "rise", 0.5, "fade"), frame, 120)
+    assert not distort
+    assert rect.startswith("0q=")
+    keys = rect.split(";")
+    assert keys[1].split("=")[1] == keys[2].split("=")[1]
+
+
+def test_the_flag_hides_the_page(monkeypatch):
+    from backend import profiles
+    monkeypatch.delenv("GUAARDVARK_VARKVID", raising=False)
+    assert "/varkvid" in profiles._off_feature_routes()
+    monkeypatch.setenv("GUAARDVARK_VARKVID", "1")
+    assert profiles._off_feature_routes() == []
