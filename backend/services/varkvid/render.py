@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import logging
 import os
@@ -317,6 +318,50 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
     timings["render_s"] = time.monotonic() - started
     report("Done", 1.0)
     return Result(str(video), str(project_path), str(folder / "captions.srt"), total, timings, spoken)
+
+
+class _Preview(SceneContext):
+    """A context that keeps the pictures in memory, in order, for a still of the finished shot."""
+
+    dry = True
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.pictures: List[Tuple[Image.Image, Optional[Tuple[float, float, float, float]]]] = []
+
+    def add(self, picture, name, start=0.0, **kwargs):  # noqa: D102
+        self.pictures.append((picture, kwargs.get("box")))
+        return Layer("", start, 1.0)
+
+    def add_sequence(self, pictures, name, start):  # noqa: D102
+        return Layer("", start, 1.0)
+
+    def place(self, path, **kwargs):  # noqa: D102
+        return Layer("", 0.0, 1.0)
+
+
+def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: int) -> bytes:
+    """A small still of a shot as it will look once everything has arrived, as JPEG."""
+    full = SHAPES[shape]
+    frame = Frame(full.width // 2, full.height // 2)
+    base = design.get_look(look_id)
+    flood = _floods(shot, index, count)
+    look = design.flooded(base) if flood else base
+    scene = Scene(index, shot["template"], 0.0, 8.0)
+    words = captions.word_times(shot.get("narration", ""), 0.4, 7.4)
+    ctx = _Preview(scene, frame, look, Path("."), words, 0.4, 7.4, flood=flood)
+    BUILDERS[shot["template"]](ctx, dict(shot))
+    canvas = design.mesh_background(look, frame.width, frame.height, seed=7 + index % 4 * 13).convert("RGBA")
+    canvas.alpha_composite(design.vignette(frame.width, frame.height, 0.55 if look.dark else 0.14))
+    for picture, box in ctx.pictures:
+        if box:
+            layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+            layer.paste(picture, (int(box[0]), int(box[1])), picture)
+            picture = layer
+        canvas.alpha_composite(picture)
+    buffer = io.BytesIO()
+    canvas.convert("RGB").save(buffer, "JPEG", quality=84)
+    return buffer.getvalue()
 
 
 def _no_overlap(cues: List[captions.Cue]) -> List[captions.Cue]:

@@ -29,6 +29,18 @@ export const startRender = (payload) => postJson("/render", payload);
 export const openInShotcut = (runId, shape) =>
   postJson(`/runs/${encodeURIComponent(runId)}/open/${encodeURIComponent(shape)}`);
 
+// A still of the shot as it will look, as an object URL; null when it cannot be drawn yet.
+export const previewShot = async (payload, signal) => {
+  const response = await fetch(`${BASE_URL}/preview`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  if (!response.ok) return null;
+  return URL.createObjectURL(await response.blob());
+};
+
 export const addTrack = async (file) => {
   const formData = new FormData();
   formData.append("file", file);

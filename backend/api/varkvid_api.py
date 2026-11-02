@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from typing import Dict, List
 
-from flask import Blueprint, request, send_file
+from flask import Blueprint, Response, request, send_file
 
 from backend.services import tool_jobs, varkvid
 from backend.utils.response_utils import error_response, success_response
@@ -76,6 +76,22 @@ def review_route():
     if not isinstance(planned, dict):
         return error_response("A plan is required.", 400, "NO_PLAN")
     return success_response({"problems": _service().review(planned, _shapes(body))})
+
+
+@varkvid_bp.route("/preview", methods=["POST"])
+def preview_route():
+    from backend.services.varkvid import render
+    from backend.services.varkvid.templates import BUILDERS, Overflow
+    body = request.get_json(silent=True) or {}
+    shot = body.get("shot")
+    if not isinstance(shot, dict) or shot.get("template") not in BUILDERS:
+        return error_response("A shot is required.", 400, "NO_SHOT")
+    shape = body.get("shape") if body.get("shape") in render.SHAPES else "wide"
+    try:
+        image = render.preview(shot, body.get("look"), shape, int(body.get("index") or 0), int(body.get("count") or 1))
+    except (Overflow, KeyError, TypeError, ValueError) as e:
+        return error_response(str(e), 422, "NO_PREVIEW")
+    return Response(image, mimetype="image/jpeg")
 
 
 @varkvid_bp.route("/render", methods=["POST"])

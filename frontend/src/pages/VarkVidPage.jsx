@@ -46,6 +46,7 @@ import {
   getStatus,
   listRuns,
   openInShotcut,
+  previewShot,
   reviewPlan,
   startPlan,
   startRender,
@@ -54,6 +55,7 @@ import {
 import { useUiTranslation } from "../i18n";
 
 const POLL_WAIT_S = 3;
+const PREVIEW_DELAY_MS = 500;
 const PENDING_KEY = "varkvid.pendingJob.v1";
 const DRAFT_KEY = "varkvid.plan.v1";
 
@@ -96,7 +98,46 @@ const minutes = (seconds) => {
   return whole < 60 ? `${whole}s` : `${Math.floor(whole / 60)}m ${String(whole % 60).padStart(2, "0")}s`;
 };
 
-const ShotCard = React.memo(function ShotCard({ shot, index, count, notes, problem, onChange, onMove, onRemove, onError, t }) {
+/** A still of the shot, redrawn a moment after its text stops changing. */
+const ShotPreview = ({ shot, index, count, look, shape, t }) => {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    let made = null;
+    const timer = setTimeout(async () => {
+      try {
+        made = await previewShot({ shot, look, shape, index, count }, controller.signal);
+        setUrl(made);
+      } catch {
+        // A cancelled or failed still only leaves the last one showing.
+      }
+    }, PREVIEW_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [shot, look, shape, index, count]);
+  const tall = shape === "tall";
+  return (
+    <Box
+      sx={{
+        flex: "0 0 auto",
+        width: tall ? 120 : 256,
+        aspectRatio: tall ? "9 / 16" : "16 / 9",
+        borderRadius: 1,
+        overflow: "hidden",
+        bgcolor: "action.hover",
+      }}
+    >
+      {url && (
+        <Box component="img" src={url} alt={t("varkvid.shot.preview")} sx={{ width: "100%", height: "100%", display: "block" }} />
+      )}
+    </Box>
+  );
+};
+
+const ShotCard = React.memo(function ShotCard({ shot, index, count, look, shape, notes, problem, onChange, onMove, onRemove, onError, t }) {
   const fields = LAYOUT_FIELDS[shot.template];
   const set = (name, value) => onChange(index, { ...shot, [name]: value });
   const mediaRef = useRef(null);
@@ -154,7 +195,9 @@ const ShotCard = React.memo(function ShotCard({ shot, index, count, notes, probl
           </span>
         </Tooltip>
       </Stack>
-      <Stack spacing={1}>
+      <Stack direction={{ xs: "column", md: "row" }} spacing={1.5}>
+        <ShotPreview shot={shot} index={index} count={count} look={look} shape={shape} t={t} />
+        <Stack spacing={1} sx={{ flex: "1 1 0", minWidth: 0 }}>
         {MEDIA_LAYOUTS.has(shot.template) && (
           <Stack direction="row" spacing={1} alignItems="center">
             <input
@@ -199,6 +242,7 @@ const ShotCard = React.memo(function ShotCard({ shot, index, count, notes, probl
             onBlur={isList ? () => set(name, (shot[name] || []).map((s) => s.trim()).filter(Boolean)) : undefined}
           />
         ))}
+      </Stack>
       </Stack>
       {problem && (
         <Alert severity="error" sx={{ mt: 1, py: 0 }}>{t(`varkvid.problems.${problem.code}`)}</Alert>
@@ -610,6 +654,8 @@ export default function VarkVidPage() {
                 shot={shot}
                 index={index}
                 count={plan.shots.length}
+                look={plan.look}
+                shape={shapes[0]}
                 notes={notesByShot[index] || []}
                 problem={problems.find((p) => p.shot === index)}
                 onChange={changeShot}

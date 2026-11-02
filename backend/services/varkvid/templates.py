@@ -259,7 +259,7 @@ def stat(ctx: SceneContext, shot: Dict) -> None:
         raise Overflow(f"'{value}' does not fit")
     start = 0.18
     final = _stat_face(ctx, value, cx, cy, size, ring_size, (info["value"] / 100 if percent else None))
-    if info:
+    if info and not ctx.dry:
         count_frames = 26
         pictures = []
         for i in range(count_frames):
