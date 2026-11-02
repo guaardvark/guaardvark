@@ -15,11 +15,17 @@ export const DEFAULT_PROFILE = Object.freeze({
   label: "Workstation",
   description: "",
   source: "core",
-  hidden_routes: ["/varkvid"],
+  hidden_routes: [],
   landing_route: null,
   chat_surfaces: null,
   brand: {},
 });
+
+/**
+ * What the lists show until /api/settings/branding answers. A page behind a
+ * feature flag stays out of them until the backend says it is on.
+ */
+export const STARTUP_PROFILE = Object.freeze({ ...DEFAULT_PROFILE, hidden_routes: ["/varkvid"] });
 
 /** Drop nav items whose path the profile hides, and groups left empty. */
 export const filterNavGroups = (groups, hiddenRoutes = []) => {

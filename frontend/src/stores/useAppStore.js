@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage, subscribeWithSelector, devtools } from "zustand/middleware";
 import brand from "../config/brand";
-import { DEFAULT_PROFILE } from "../config/profile";
+import { DEFAULT_PROFILE, STARTUP_PROFILE } from "../config/profile";
 import { extensionStoreSlices } from "../extensions";
 import { DEFAULT_ACTIVATION_MODE, isActivationMode } from "../config/voiceDefaults";
 import { translate } from "../i18n";
@@ -133,7 +133,7 @@ const createDataSlice = (set, get) => ({
   systemLogo: null,
   // The active profile from /api/settings/branding. Deliberately not
   // persisted: a stale copy must not outlive a change to .env.
-  profile: DEFAULT_PROFILE,
+  profile: STARTUP_PROFILE,
   // First run: no profile chosen yet (no .env key, no marker, no extension). Not persisted.
   profileFirstRun: false,
   // The first branding fetch has finished (either way), so profileFirstRun can be trusted. Not persisted.
@@ -178,7 +178,7 @@ const createDataSlice = (set, get) => ({
       set({
         systemName: data.system_name || null,
         systemLogo: data.logo_path || null,
-        profile: data.profile ? { ...DEFAULT_PROFILE, ...data.profile } : DEFAULT_PROFILE,
+        profile: data.profile ? { ...DEFAULT_PROFILE, ...data.profile } : STARTUP_PROFILE,
         profileFirstRun: Boolean(data.profile_first_run),
       });
       clearError();
