@@ -34,11 +34,8 @@ SENTENCE_GAP_S = 0.14
 # Tracks: two backgrounds that overlap to crossfade, one of drifting light, then
 # one per element of the busiest shot, then captions.
 _BACKGROUND_DRIFT = (1.03, 1.09)
-_MIN_REVEAL_GAP_S = 0.4
-_STOP_WORDS = {
-    "the", "and", "for", "with", "that", "this", "from", "your", "you", "are", "was", "were", "have",
-    "has", "not", "but", "they", "them", "then", "than", "into", "over", "about", "what", "when", "will",
-}
+# The swipe between shots, in seconds; it hides the cut at its midpoint.
+SWIPE_S = 0.7
 
 
 class RenderFailed(RuntimeError):
@@ -70,47 +67,17 @@ class Result:
     timings: Dict[str, float] = field(default_factory=dict)
 
 
-def _word_key(word: str) -> str:
-    return "".join(c for c in word.lower() if c.isalnum())
-
-
-def reveal_times(words: Sequence[Tuple[str, float, float]], voice_start: float, voice_end: float,
-                 duration: float, texts: Sequence[str]) -> List[float]:
-    """When each text should appear, scene-relative: where the voice first says it, else evenly."""
-    n = len(texts)
-    span = max(0.1, voice_end - voice_start)
-    evenly = [voice_start + span * (i / max(1, n)) * 0.9 for i in range(n)]
-    keys = [(_word_key(w), start) for w, start, _ in words]
-    times: List[float] = []
-    cursor = 0
-    for i, text in enumerate(texts):
-        wanted = [k for k in (_word_key(w) for w in str(text).split()) if len(k) > 2 and k not in _STOP_WORDS]
-        found = None
-        for j in range(cursor, len(keys)):
-            if keys[j][0] in wanted:
-                found, cursor = keys[j][1] - 0.12, j + 1
-                break
-        times.append(found if found is not None else evenly[i])
-    latest = max(voice_start, duration - 0.9)
-    out: List[float] = []
-    for i, t in enumerate(times):
-        t = max(0.25, min(t, latest))
-        if out:
-            t = max(t, out[-1] + _MIN_REVEAL_GAP_S)
-        out.append(min(t, duration - 0.5))
-    return out
-
-
 def _background(ctx: SceneContext, look: design.Look, cache: Dict) -> None:
     frame = ctx.frame
-    key = (look.id, frame.width, frame.height, ctx.scene.index % 4)
+    variant = "flood" if ctx.flood else ctx.scene.index % 4
+    key = (look.id, frame.width, frame.height, variant)
     path = cache.get(key)
     if path is None:
         picture = design.mesh_background(look, frame.width, frame.height, seed=7 + ctx.scene.index % 4 * 13)
         shade = design.vignette(frame.width, frame.height, 0.55 if look.dark else 0.14)
         composed = picture.convert("RGBA")
         composed.alpha_composite(shade)
-        path = ctx.assets / f"background_{ctx.scene.index % 4}.jpg"
+        path = ctx.assets / f"background_{variant}.jpg"
         composed.convert("RGB").save(path, quality=94, subsampling=0)
         cache[key] = path
     layer = Layer(str(path), -CROSSFADE_S / 2, ctx.duration + CROSSFADE_S / 2, "fade", CROSSFADE_S, "none",
@@ -151,7 +118,31 @@ def _voice_layout(rows: List[List[voice.Spoken]], last: int) -> List[Dict]:
     return out
 
 
-def _tracks(scenes: Sequence[Scene], cues: Sequence[captions.Cue], cue_paths: Sequence[str]) -> List[Tuple[str, List[mlt.Clip]]]:
+def _floods(shot: Dict, index: int, count: int) -> bool:
+    """Every statement in the middle of a video sits on the accent colour, for rhythm."""
+    return shot["template"] == "statement" and 0 < index < count - 1
+
+
+def _swipes(scenes: Sequence[Scene], look: design.Look, frame: Frame, assets: Path) -> List[mlt.Clip]:
+    """A coloured panel across every other cut; the shots change while it covers the frame."""
+    path = assets / "swipe.png"
+    design.swipe_panel(frame.width, frame.height, look).save(path, compress_level=1)
+    span = mlt.frames(SWIPE_S)
+    w = frame.width
+    clips = []
+    for scene in scenes[1:]:
+        if scene.index % 2 == 0:
+            continue
+        start = mlt.frames(scene.start) - span // 2
+        rect = (f"0i={-1.75 * w:.1f} 0 {1.75 * w:.1f} {frame.height} 1;"
+                f"{span - 1}={w:.1f} 0 {1.75 * w:.1f} {frame.height} 1")
+        layer = Layer(str(path), 0, SWIPE_S, "none", 0, "none", role="swipe", rect=rect)
+        clips.append(mlt.Clip(layer, start, span, "swipe"))
+    return clips
+
+
+def _tracks(scenes: Sequence[Scene], cues: Sequence[captions.Cue], cue_paths: Sequence[str],
+            swipes: Sequence[mlt.Clip]) -> List[Tuple[str, List[mlt.Clip]]]:
     backgrounds: Tuple[List[mlt.Clip], List[mlt.Clip]] = ([], [])
     light: List[mlt.Clip] = []
     elements: List[List[mlt.Clip]] = []
@@ -175,6 +166,8 @@ def _tracks(scenes: Sequence[Scene], cues: Sequence[captions.Cue], cue_paths: Se
                                                 ("Light", light)]
     for i, clips in enumerate(elements, 1):
         tracks.append((f"Element {i}", clips))
+    if swipes:
+        tracks.append(("Swipes", list(swipes)))
     caption_clips = []
     for cue, path in zip(cues, cue_paths):
         start = mlt.frames(cue.start)
@@ -252,10 +245,10 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
             voice_clips.append(mlt.AudioClip(said.path, mlt.frames(place["start"] + start),
                                              max(1, mlt.frames(end - start))))
             voice_spans.append((place["start"] + start, place["start"] + end))
-        ctx = SceneContext(scene, frame, look, assets,
-                           lambda texts, w=scene_words, p=place: reveal_times(w, p["voice_start"], p["voice_end"], p["duration"], texts),
-                           place["voice_start"], place["voice_end"])
-        _background(ctx, look, cache)
+        flood = _floods(shot, index, len(shots))
+        ctx = SceneContext(scene, frame, design.flooded(look) if flood else look, assets, scene_words,
+                           place["voice_start"], place["voice_end"], flood=flood)
+        _background(ctx, ctx.look, cache)
         BUILDERS[shot["template"]](ctx, shot)
         scenes.append(scene)
         report("Drawing the shots", 0.32 + 0.12 * (index + 1) / len(shots))
@@ -273,7 +266,8 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         bed = music.write_bed(music_track, total, folder / "music_bed.wav")
         audio_tracks.append(("Music", [mlt.AudioClip(str(bed), 0, mlt.frames(total), music.duck_level(voice_spans, total))]))
 
-    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, cues, cue_paths), audio_tracks)
+    swipes = _swipes(scenes, look, frame, assets)
+    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, cues, cue_paths, swipes), audio_tracks)
     project_path = mlt.write_project(project, folder / "project.mlt")
     captions.write_srt(cues, folder / "captions.srt")
     (folder / "plan.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")

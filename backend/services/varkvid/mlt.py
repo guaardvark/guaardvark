@@ -58,6 +58,16 @@ def layer_rect(layer: Layer, frame: Frame, length: int) -> Tuple[Optional[str], 
     rest = _rect(0, 0, frame.width, frame.height, 1)
     distort = False
 
+    if layer.rect:
+        return layer.rect, True
+
+    if layer.box:
+        x, y, w, h = layer.box
+        points = [f"0={_rect(x, y, w, h, 0)}", f"{min(enter, last)}={_rect(x, y, w, h, 1)}"]
+        if last - leave > enter:
+            points += [f"{last - leave}={_rect(x, y, w, h, 1)}", f"{last}={_rect(x, y, w, h, 0)}"]
+        return ";".join(points), False
+
     if layer.drift:
         s0, s1 = layer.drift
         at = lambda t: s0 + (s1 - s0) * t / last
@@ -185,6 +195,19 @@ class _Writer:
         else:
             _prop(producer, "resource", self._rel(layer.path))
         _prop(producer, "shotcut:caption", Path(layer.path).stem)
+        if layer.reveal_box and layer.reveal_span:
+            x, y, w, h = layer.reveal_box
+            begin = max(0, frames(layer.reveal_span[0]) - frames(layer.start))
+            end = min(clip.length - 1, max(begin + 1, frames(layer.reveal_span[1]) - frames(layer.start)))
+            crop = etree.SubElement(producer, "filter")
+            _prop(crop, "mlt_service", "qtcrop")
+            spots = [f"{begin}={x:.1f} {y:.1f} 0 {h:.1f} 1", f"{end}={x:.1f} {y:.1f} {w:.1f} {h:.1f} 1"]
+            if begin > 0:
+                spots.insert(0, f"0={x:.1f} {y:.1f} 0 {h:.1f} 1")
+            _prop(crop, "rect", ";".join(spots))
+            _prop(crop, "color", "#00000000")
+            _prop(crop, "radius", 0)
+            _prop(crop, "circle", 0)
         rect, distort = layer_rect(layer, self.project.frame, clip.length)
         if rect:
             flt = etree.SubElement(producer, "filter")
@@ -192,6 +215,9 @@ class _Writer:
             _prop(flt, "rect", rect)
             _prop(flt, "distort", 1 if distort else 0)
             _prop(flt, "compositing", 0)
+            if layer.spin:
+                _prop(flt, "rotation", f"0={layer.spin[0]:.3f};{clip.length - 1}={layer.spin[1]:.3f}")
+                _prop(flt, "rotate_center", 1)
         return pid
 
     def sound(self, clip: AudioClip) -> str:

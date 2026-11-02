@@ -14,7 +14,7 @@ import functools
 import random
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
@@ -105,6 +105,26 @@ DEFAULT_LOOK = "midnight"
 
 def get_look(look_id: Optional[str]) -> Look:
     return LOOKS.get(look_id or "", LOOKS[DEFAULT_LOOK])
+
+
+def _shade(colour: str, factor: float) -> str:
+    r, g, b = rgb(colour)
+    return "#%02x%02x%02x" % (int(r * factor), int(g * factor), int(b * factor))
+
+
+def _mix(a: str, b: str, share: float) -> str:
+    ra, ga, ba = rgb(a)
+    rb, gb, bb = rgb(b)
+    return "#%02x%02x%02x" % (int(ra + (rb - ra) * share), int(ga + (gb - ga) * share), int(ba + (bb - ba) * share))
+
+
+def flooded(look: Look) -> Look:
+    """The same look turned inside out: its accent as the ground, for a shot that should hit."""
+    return replace(
+        look, id=f"{look.id}-flood", dark=False, base=look.accent,
+        glows=(_shade(look.accent, 0.82), _mix(look.accent, "#ffffff", 0.3), _shade(look.accent, 0.9)),
+        ink=look.accent_ink, muted=look.accent_ink, accent="#ffffff" if look.dark else look.base,
+        accent_ink=look.accent_ink, card=("#000000", 0.08))
 
 
 # ------------------------------------------------------------------ fonts
@@ -375,6 +395,40 @@ def orb(width: int, height: int, colour: str, radius: float, cx: float, cy: floa
     out = np.zeros((height, width, 4), dtype=np.uint8)
     out[..., 0], out[..., 1], out[..., 2], out[..., 3] = r, g, b, alpha_px
     return Image.fromarray(out, mode="RGBA")
+
+
+def swipe_panel(width: int, height: int, look: Look) -> Image.Image:
+    """The panel that crosses a cut: a slanted block of the accent with a thin leading strip."""
+    scale = 2
+    big = Image.new("RGBA", (width * scale, height * scale), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(big)
+    w, h = big.size
+    slant = int(w * 0.1)
+    edge = int(w * 0.03)
+    draw.polygon([(slant + edge, 0), (w, 0), (w - slant, h), (edge, h)], fill=rgba(look.accent))
+    draw.polygon([(slant, 0), (slant + edge, 0), (edge, h), (0, h)], fill=rgba(look.ink, 0.9))
+    return big.resize((width, height), Image.LANCZOS)
+
+
+def arcs(size: int, thickness: int, colour: RGBA, seed: int) -> Image.Image:
+    """Concentric broken rings; they read as motion when turned slowly."""
+    rng = random.Random(seed)
+    scale = 2
+    s = size * scale
+    big = Image.new("L", (s, s), 0)
+    draw = ImageDraw.Draw(big)
+    gap = int(s * 0.1)
+    for ring_index in range(3):
+        inset = ring_index * gap
+        box = (inset, inset, s - 1 - inset, s - 1 - inset)
+        start = rng.uniform(0, 360)
+        for _ in range(2):
+            sweep = rng.uniform(50, 130)
+            draw.arc(box, start, start + sweep, fill=255, width=thickness * scale)
+            start += sweep + rng.uniform(30, 80)
+    out = Image.new("RGBA", (size, size), colour[:3] + (0,))
+    out.putalpha(big.resize((size, size), Image.LANCZOS).point(lambda v: v * colour[3] // 255))
+    return out
 
 
 def dot_grid(width: int, height: int, cols: int, rows: int, gap: int, dot: int, colour: RGBA) -> Image.Image:

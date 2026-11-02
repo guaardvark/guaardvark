@@ -9,6 +9,7 @@ shaking on text. Text arrives quickly and then holds still.
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import re
 from dataclasses import dataclass, field
@@ -47,6 +48,14 @@ class Layer:
     z: int = 0
     # Fraction of the frame the wipe grows from (wipe_x: left edge; wipe_y: bottom edge).
     wipe_from: float = 0.0
+    # A box of the frame revealed left to right between two scene-relative times.
+    reveal_box: Optional[Tuple[float, float, float, float]] = None
+    reveal_span: Optional[Tuple[float, float]] = None
+    # Placed in this box of the frame rather than filling it, turning from one angle to another.
+    box: Optional[Tuple[float, float, float, float]] = None
+    spin: Optional[Tuple[float, float]] = None
+    # Keyframes written directly, for a move no enter style describes.
+    rect: Optional[str] = None
 
 
 @dataclass
@@ -102,17 +111,29 @@ class Frame:
 
 _SEQ_NAME = "%04d.png"
 
+MIN_REVEAL_GAP_S = 0.4
+STOP_WORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "your", "you", "are", "was", "were", "have",
+    "has", "not", "but", "they", "them", "then", "than", "into", "over", "about", "what", "when", "will",
+}
+
+
+def word_key(word: str) -> str:
+    return "".join(c for c in word.lower() if c.isalnum())
+
 
 class SceneContext:
     """What a template draws with: the frame, the look, the timing, and ``add``."""
 
     def __init__(self, scene: Scene, frame: Frame, look: design.Look, assets: Path,
-                 reveal_times: Callable[[Sequence[str]], List[float]], voice_start: float, voice_end: float):
+                 words: Sequence[Tuple[str, float, float]], voice_start: float, voice_end: float,
+                 *, flood: bool = False):
         self.scene = scene
+        self.flood = flood
         self.frame = frame
         self.look = look
         self.assets = assets
-        self._reveal_times = reveal_times
+        self.words = list(words)
         self.voice_start = voice_start
         self.voice_end = voice_end
         self._z = 10
@@ -127,15 +148,62 @@ class SceneContext:
 
     def reveals(self, texts: Sequence[str]) -> List[float]:
         """When each of ``texts`` should appear, tied to where the voice says it."""
-        return self._reveal_times(texts)
+        n = len(texts)
+        span = max(0.1, self.voice_end - self.voice_start)
+        evenly = [self.voice_start + span * (i / max(1, n)) * 0.9 for i in range(n)]
+        keys = [(word_key(w), start) for w, start, _ in self.words]
+        times: List[float] = []
+        cursor = 0
+        for i, text in enumerate(texts):
+            wanted = [k for k in (word_key(w) for w in str(text).split()) if len(k) > 2 and k not in STOP_WORDS]
+            found = None
+            for j in range(cursor, len(keys)):
+                if keys[j][0] in wanted:
+                    found, cursor = keys[j][1] - 0.12, j + 1
+                    break
+            times.append(found if found is not None else evenly[i])
+        latest = max(self.voice_start, self.duration - 0.9)
+        out: List[float] = []
+        for t in times:
+            t = max(0.25, min(t, latest))
+            if out:
+                t = max(t, out[-1] + MIN_REVEAL_GAP_S)
+            out.append(min(t, self.duration - 0.5))
+        return out
+
+    def line_windows(self, lines: Sequence[str]) -> List[Tuple[float, float]]:
+        """When the voice says each line of on-screen text, or an even share of the speech."""
+        line_words = [[word_key(w) for w in line.split()] for line in lines]
+        flat = [(i, k) for i, row in enumerate(line_words) for k in row]
+        spoken = [word_key(w) for w, _, _ in self.words]
+        matcher = difflib.SequenceMatcher(None, [k for _, k in flat], spoken, autojunk=False)
+        hits: Dict[int, List[Tuple[float, float]]] = {}
+        matched = 0
+        for block in matcher.get_matching_blocks():
+            for offset in range(block.size):
+                line = flat[block.a + offset][0]
+                _, start, end = self.words[block.b + offset]
+                hits.setdefault(line, []).append((start, end))
+                matched += 1
+        if len(flat) == 0 or matched / len(flat) < 0.6 or len(hits) < len(lines):
+            weights = [max(1, len(line)) for line in lines]
+            total = sum(weights)
+            span = self.voice_end - self.voice_start
+            out, cursor = [], self.voice_start
+            for weight in weights:
+                length = span * weight / total
+                out.append((cursor, cursor + length))
+                cursor += length
+            return out
+        return [(min(a for a, _ in hits[i]), max(b for _, b in hits[i])) for i in range(len(lines))]
 
     def add(self, picture: Image.Image, name: str, start: float = 0.0, *, enter: str = "rise",
             enter_s: float = 0.45, exit: str = "fade", anchor: Tuple[float, float] = (0.5, 0.5),
-            end: Optional[float] = None, wipe_from: float = 0.0) -> Layer:
+            end: Optional[float] = None, wipe_from: float = 0.0, **extra) -> Layer:
         path = self.assets / f"s{self.scene.index:02d}_{self._z:02d}_{name}.png"
         picture.save(path, compress_level=1)
         layer = Layer(str(path), start, self.duration if end is None else end, enter, enter_s, exit,
-                      anchor=anchor, z=self._z, wipe_from=wipe_from)
+                      anchor=anchor, z=self._z, wipe_from=wipe_from, **extra)
         self._z += 1
         self.scene.layers.append(layer)
         return layer

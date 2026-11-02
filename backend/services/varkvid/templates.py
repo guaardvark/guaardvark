@@ -109,17 +109,16 @@ def _kicker(ctx: SceneContext, text: str, x: float, y: float, *, align: str = "l
 
 
 def _decor(ctx: SceneContext) -> None:
-    """A big soft ring and a dot grid, placed differently per shot so frames do not repeat."""
+    """Slowly turning arcs and a dot grid, placed differently per shot so frames do not repeat."""
     frame, look, u = ctx.frame, ctx.look, ctx.frame.u
     rng = random.Random(ctx.seed)
-    size = int(rng.uniform(620, 860) * u)
+    size = int(rng.uniform(760, 980) * u)
     corners = [(frame.width - size * 0.62, -size * 0.34), (frame.width - size * 0.58, frame.height - size * 0.62),
                (-size * 0.45, frame.height - size * 0.55)]
     x, y = rng.choice(corners)
-    circle = ctx.canvas()
-    paste_box = design.ring(size, int(46 * u), _accent(look, 0.13))
-    _paste_clipped(circle, paste_box, x, y)
-    ctx.add(circle, "ring", 0.0, enter="pop", enter_s=0.9, anchor=centre_of(circle)).exit_s = 0.3
+    picture = design.arcs(size, int(9 * u), _accent(look, 0.3), ctx.seed)
+    turn = 5.0 * ctx.duration * rng.choice((-1, 1))
+    ctx.add(picture, "arcs", 0.0, enter="fade", enter_s=0.9, box=(x, y, size, size), spin=(0.0, turn)).exit_s = 0.3
     dots = ctx.canvas()
     grid = design.dot_grid(frame.width, frame.height, 7, 5, int(30 * u), max(4, int(6 * u)), _ink(look, 0.20))
     gx = frame.right - grid.width if x < frame.width / 2 else frame.left
@@ -170,9 +169,16 @@ def statement(ctx: SceneContext, shot: Dict) -> None:
     y = f.top + (f.box_h - block.height) / 2
     t = 0.1
     words = shot.get("highlight") or ()
-    for i, picture in enumerate(_text_layer(ctx, block, f.left, y, f.box_w, _ink(look), highlight=words)):
-        ctx.add(picture, f"line{i}", t, enter="rise", enter_s=0.5)
-        t += 0.16
+    # The words sit dim, then fill in as the voice reaches them.
+    windows = ctx.line_windows(block.lines)
+    for i, picture in enumerate(_text_layer(ctx, block, f.left, y, f.box_w, _ink(look, 0.26), shadow=False)):
+        ctx.add(picture, f"dim{i}", t, enter="rise", enter_s=0.5)
+        t += 0.1
+    bright = _text_layer(ctx, block, f.left, y, f.box_w, _ink(look), highlight=words)
+    for i, (picture, (line, _), window) in enumerate(zip(bright, design.block_lines(block), windows)):
+        top = y + block.line_height * i - 10 * u
+        ctx.add(picture, f"line{i}", 0.0, enter="none", enter_s=0.0,
+                reveal_box=(0, top, f.width, block.line_height + 20 * u), reveal_span=window)
 
 
 # ---------------------------------------------------------------- stat
@@ -262,15 +268,18 @@ def list_shot(ctx: SceneContext, shot: Dict) -> None:
     items = shot["items"]
     n = len(items)
     y = _heading(ctx, shot["heading"], f.top)
-    gap = 20 * u
+    gap = 22 * u
     area = f.bottom - y
-    row_h = min((area - gap * (n - 1)) / n, 150 * u)
-    badge = int(min(row_h * 0.6, 66 * u))
-    text_w = f.box_w - badge - 96 * u
-    pad = 30 * u
-    blocks = [_block(item, look.body, text_w, row_h - 16 * u, 42 * u, 26 * u, 2, balanced=False) for item in items]
+    tallest = 250 * u if f.portrait else 170 * u
+    row_h = min((area - gap * (n - 1)) / n, tallest)
+    badge = int(min(row_h * 0.6, 84 * u))
+    text_w = f.box_w - badge - 110 * u
+    pad = 34 * u
+    largest = 62 * u if f.portrait else 56 * u
+    max_lines = 3 if f.portrait else 2
+    blocks = [_block(item, look.body, text_w, row_h - 16 * u, largest, 28 * u, max_lines, balanced=False) for item in items]
     size = min(b.size for b in blocks)
-    blocks = [_block(item, look.body, text_w, row_h - 16 * u, size, 26 * u, 2, balanced=False) for item in items]
+    blocks = [_block(item, look.body, text_w, row_h - 16 * u, size, 28 * u, max_lines, balanced=False) for item in items]
     times = ctx.reveals(items)
     total = row_h * n + gap * (n - 1)
     y += max(0.0, (area - total) / 2)
@@ -323,15 +332,17 @@ def steps(ctx: SceneContext, shot: Dict) -> None:
         return
     area = f.bottom - y
     column = f.box_w / n
-    rail_y = y + area * 0.2
+    disc_size = int(120 * u)
+    number_font = design.face(look.label_font, int(disc_size * 0.46))
+    rail_y = y + area * 0.26
     rail = ctx.canvas()
     ImageDraw.Draw(rail).rectangle((f.left + column / 2, rail_y - 3 * u, f.right - column / 2, rail_y + 3 * u), fill=line_colour)
     ctx.add(rail, "rail", 0.25, enter="fade", enter_s=0.6)
     text_w = column - 36 * u
     text_h = f.bottom - rail_y - disc_size / 2 - 30 * u
-    blocks = [_block(item, look.body, text_w, text_h, 42 * u, 26 * u, 5, balanced=True) for item in items]
+    blocks = [_block(item, look.body, text_w, text_h, 54 * u, 28 * u, 5, balanced=True) for item in items]
     size = min(b.size for b in blocks)
-    blocks = [_block(item, look.body, text_w, text_h, size, 26 * u, 5, balanced=True) for item in items]
+    blocks = [_block(item, look.body, text_w, text_h, size, 28 * u, 5, balanced=True) for item in items]
     for i, block in enumerate(blocks):
         cx = f.left + column * (i + 0.5)
         picture = ctx.canvas()
@@ -360,9 +371,10 @@ def compare(ctx: SceneContext, shot: Dict) -> None:
     columns = [(shot["left_title"], shot["left_items"], False), (shot["right_title"], shot["right_items"], True)]
     times = ctx.reveals([shot["left_title"], shot["right_title"]])
     text_w = card_w - pad * 2 - 54 * u
-    row_h = (card_h - pad * 2 - 110 * u) / 3
+    rows = max(len(shot["left_items"]), len(shot["right_items"]))
+    row_h = (card_h - pad * 2 - 130 * u) / rows
     all_items = [i for _, items, _ in columns for i in items]
-    size = min(_block(i, look.body, text_w, row_h, 40 * u, 26 * u, 3, balanced=False).size for i in all_items)
+    size = min(_block(i, look.body, text_w, row_h - 12 * u, 52 * u, 28 * u, 3, balanced=False).size for i in all_items)
     for index, ((heading, items, chosen), (x, y)) in enumerate(zip(columns, boxes)):
         picture = ctx.canvas()
         fill = rgba(look.card[0], look.card[1])
@@ -375,15 +387,16 @@ def compare(ctx: SceneContext, shot: Dict) -> None:
         label = heading.upper() if look.heading.upper else heading
         ImageDraw.Draw(picture).text((x + pad, y + pad + 50 * u), label, font=font,
                                      fill=_accent(look) if chosen else _ink(look, 0.72), anchor="ls")
-        row_y = y + pad + 104 * u
+        row_y = y + pad + 124 * u
         for item in items:
-            block = _block(item, look.body, text_w, row_h, size, 26 * u, 3, balanced=False)
-            mark = design.ellipse(int(16 * u), _accent(look) if chosen else _ink(look, 0.4))
-            paste(picture, mark, x + pad, row_y + block.size * 0.48)
+            block = _block(item, look.body, text_w, row_h - 12 * u, size, 28 * u, 3, balanced=False)
+            mark = design.ellipse(int(18 * u), _accent(look) if chosen else _ink(look, 0.4))
+            text_top = row_y + (row_h - block.height) / 2
+            paste(picture, mark, x + pad, text_top + block.size * 0.42)
             for line, baseline in design.block_lines(block):
-                draw_line(picture, x + pad + 40 * u, row_y + baseline, line, look.body, block.size,
-                          _ink(look, 1.0 if chosen else 0.78))
-            row_y += max(row_h * 0.86, block.height + 18 * u)
+                draw_line(picture, x + pad + 44 * u, text_top + baseline, line, look.body, block.size,
+                          _ink(look, 1.0 if chosen else 0.8))
+            row_y += row_h
         ctx.add(picture, f"card{index}", times[index], enter="rise", enter_s=0.5)
 
 
@@ -457,19 +470,17 @@ def chart(ctx: SceneContext, shot: Dict) -> None:
     for i, (bar, value) in enumerate(zip(bars, values)):
         cx = f.left + slot * (i + 0.5)
         bar_h = max(10 * u, height * value / top)
-        name = _block(names[i], look.body, slot - 24 * u, label_h - 12 * u, 34 * u, 22 * u, 2)
+        name = _block(names[i], look.body, slot - 24 * u, label_h - 12 * u, 38 * u, 22 * u, 2)
+        column = ctx.canvas()
+        paste(column, design.rounded_rect((int(width), int(bar_h)), int(14 * u), _accent(look)), cx - width / 2, base - bar_h)
+        ctx.add(column, f"bar{i}", times[i], enter="wipe_y", enter_s=0.65, wipe_from=base / f.height)
         picture = ctx.canvas()
         for line, line_base in design.block_lines(name):
             draw_line(picture, cx - slot / 2, base + 14 * u + line_base, line, look.body, name.size, rgba(look.muted),
                       align="center", width=slot)
-        ctx.add(picture, f"name{i}", times[i], enter="fade", enter_s=0.3)
-        column = ctx.canvas()
-        paste(column, design.rounded_rect((int(width), int(bar_h)), int(14 * u), _accent(look)), cx - width / 2, base - bar_h)
-        ctx.add(column, f"bar{i}", times[i] + 0.05, enter="wipe_y", enter_s=0.65, wipe_from=base / f.height)
-        tag = ctx.canvas()
-        ImageDraw.Draw(tag).text((cx, base - bar_h - 22 * u), str(bar["value"]), fill=_ink(look),
-                                 font=design.face(look.label_font, int(40 * u)), anchor="ms")
-        ctx.add(tag, f"value{i}", times[i] + 0.55, enter="rise", enter_s=0.3)
+        ImageDraw.Draw(picture).text((cx, base - bar_h - 22 * u), str(bar["value"]), fill=_ink(look),
+                                     font=design.face(look.label_font, int(46 * u)), anchor="ms")
+        ctx.add(picture, f"label{i}", times[i] + 0.3, enter="fade", enter_s=0.4)
 
 
 # ---------------------------------------------------------------- still
