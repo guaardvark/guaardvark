@@ -20,6 +20,7 @@ const getJson = async (path) => handleResponse(await fetch(`${BASE_URL}${path}`,
 export const getStatus = () => getJson("/status");
 export const listRuns = () => getJson("/runs");
 export const getProgress = (key) => getJson(`/progress/${encodeURIComponent(key)}`);
+export const stopRender = (key) => postJson(`/progress/${encodeURIComponent(key)}/stop`);
 
 // { brief, seconds, shapes, look, facts, notes } -> the job's first snapshot
 export const startPlan = (payload) => postJson("/plan", payload);
@@ -32,6 +33,12 @@ export const addTrack = async (file) => {
   const formData = new FormData();
   formData.append("file", file);
   return handleResponse(await fetch(`${BASE_URL}/tracks`, { method: "POST", body: formData }));
+};
+
+export const addMedia = async (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return handleResponse(await fetch(`${BASE_URL}/media`, { method: "POST", body: formData }));
 };
 
 // The job's snapshot; waitS holds the answer until it finishes (at most 60 s).

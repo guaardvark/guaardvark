@@ -103,6 +103,12 @@ def progress_route(key: str):
     return success_response(_service().progress(key) or {"stage": "", "share": 0})
 
 
+@varkvid_bp.route("/progress/<key>/stop", methods=["POST"])
+def stop_route(key: str):
+    _service().request_stop(key)
+    return success_response({"stopping": True})
+
+
 @varkvid_bp.route("/runs", methods=["GET"])
 def runs_route():
     return success_response({"runs": _service().list_runs()})
@@ -125,6 +131,25 @@ def tracks_route():
         return success_response(_service().add_track(upload.filename, upload.save), status_code=201)
     except ValueError as e:
         return error_response(str(e), 400, "BAD_FILE")
+
+
+@varkvid_bp.route("/media", methods=["POST"])
+def media_route():
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return error_response("Choose a picture or clip.", 400, "NO_FILE")
+    try:
+        return success_response(_service().add_media(upload.filename, upload.save), status_code=201)
+    except ValueError as e:
+        return error_response(str(e), 400, "BAD_FILE")
+
+
+@varkvid_bp.route("/media/<media_id>", methods=["GET"])
+def media_file_route(media_id: str):
+    path = _service().media_path(media_id)
+    if path is None:
+        return error_response("No such file.", 404, "NOT_FOUND")
+    return send_file(path, conditional=True)
 
 
 @varkvid_bp.route("/runs/<run_id>/open/<shape>", methods=["POST"])

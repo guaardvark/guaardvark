@@ -26,6 +26,7 @@ SERVED_FILES = ("video.mp4", "captions.srt")
 
 _progress: Dict[str, Dict] = {}
 _progress_lock = threading.Lock()
+_stop_requests: set = set()
 # melt already uses most of the cores, so a second render would only slow both.
 _render_lock = threading.Lock()
 
@@ -141,6 +142,16 @@ def progress(job_key: str) -> Optional[Dict]:
         return _progress.get(job_key)
 
 
+def request_stop(job_key: str) -> None:
+    with _progress_lock:
+        _stop_requests.add(job_key)
+
+
+def _stop_asked(job_key: str) -> bool:
+    with _progress_lock:
+        return job_key in _stop_requests
+
+
 def start_plan(brief: str, *, seconds: int, shapes: Sequence[str], look: Optional[str], facts: str,
                notes: str = "") -> Dict:
     model = planner_model()
@@ -174,6 +185,9 @@ def review(planned: Dict, shapes: Sequence[str]) -> List[Dict]:
                     if "min" in rule and len(shot.get(name) or []) < rule["min"]]
         if missing:
             problems.append({"shot": index, "code": "missing", "fields": missing})
+            continue
+        if "media" in spec and media_path(shot.get("media")) is None:
+            problems.append({"shot": index, "code": "no_media"})
             continue
         for frame in frames:
             ok, _reason = plan_module.fits(shot, frame, look)
@@ -299,8 +313,9 @@ def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], e
         if spoken is not None:
             spoken = _copy_voice(spoken, target / "voice")
         try:
-            result = render.render(planned, target, shape=shape, voice_id=voice_id, engine=engine,
-                                   music_track=chosen, spoken=spoken, progress=report)
+            result = render.render(_with_media(planned), target, shape=shape, voice_id=voice_id, engine=engine,
+                                   music_track=chosen, spoken=spoken, progress=report,
+                                   stopped=lambda: _stop_asked(job_key))
         except voice.VoiceUnavailable as e:
             return ToolResult(False, error=str(e))
         except render.RenderFailed as e:
@@ -326,6 +341,38 @@ def _copy_voice(rows: List[List[voice.Spoken]], folder: Path) -> List[List[voice
             copied.append(voice.Spoken(spoken.text, str(destination), spoken.duration))
         out.append(copied)
     return out
+
+
+MEDIA_KINDS = {".jpg": "image", ".jpeg": "image", ".png": "image", ".webp": "image",
+               ".mp4": "video", ".webm": "video", ".mov": "video", ".mkv": "video"}
+
+
+def media_path(media_id: str) -> Optional[Path]:
+    """A stored picture or clip by its id; a plan can only ever name files kept here."""
+    path = data_root() / "media" / Path(str(media_id)).name
+    return path if media_id and path.is_file() else None
+
+
+def add_media(name: str, saver) -> Dict:
+    """Keep a person's picture or clip for a shot."""
+    suffix = Path(name).suffix.lower()
+    if suffix not in MEDIA_KINDS:
+        raise ValueError("Use a JPG, PNG or WebP picture, or an MP4, WebM, MOV or MKV clip.")
+    folder = data_root() / "media"
+    folder.mkdir(parents=True, exist_ok=True)
+    media_id = f"{uuid.uuid4().hex[:12]}{suffix}"
+    saver(str(folder / media_id))
+    return {"id": media_id, "kind": MEDIA_KINDS[suffix], "url": f"/api/varkvid/media/{media_id}"}
+
+
+def _with_media(planned: Dict) -> Dict:
+    """The plan with each picture or clip id turned into its stored file, for the renderer."""
+    shots = []
+    for shot in planned["shots"]:
+        if shot["template"] in ("still", "clip"):
+            shot = {**shot, ("image" if shot["template"] == "still" else "video"): str(media_path(shot["media"]))}
+        shots.append(shot)
+    return {**planned, "shots": shots}
 
 
 def add_track(name: str, saver) -> Dict:

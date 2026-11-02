@@ -188,8 +188,13 @@ class _Writer:
         _prop(producer, "length", smpte(clip.length))
         _prop(producer, "eof", "pause")
         _prop(producer, "aspect_ratio", 1)
-        _prop(producer, "mlt_service", "qimage")
-        _prop(producer, "ttl", 1)
+        if layer.video:
+            _prop(producer, "mlt_service", "avformat-novalidate")
+            _prop(producer, "audio_index", -1)
+            _prop(producer, "video_index", 0)
+        else:
+            _prop(producer, "mlt_service", "qimage")
+            _prop(producer, "ttl", 1)
         if layer.frames:
             _prop(producer, "resource", self._rel(layer.path) + "?begin=0")
         else:

@@ -56,6 +56,8 @@ class Layer:
     spin: Optional[Tuple[float, float]] = None
     # Keyframes written directly, for a move no enter style describes.
     rect: Optional[str] = None
+    # A video file rather than a picture.
+    video: bool = False
 
 
 @dataclass
@@ -124,6 +126,9 @@ def word_key(word: str) -> str:
 
 class SceneContext:
     """What a template draws with: the frame, the look, the timing, and ``add``."""
+
+    # True when a shot is only being measured: nothing a template reads from disk exists yet.
+    dry = False
 
     def __init__(self, scene: Scene, frame: Frame, look: design.Look, assets: Path,
                  words: Sequence[Tuple[str, float, float]], voice_start: float, voice_end: float,
@@ -204,6 +209,13 @@ class SceneContext:
         picture.save(path, compress_level=1)
         layer = Layer(str(path), start, self.duration if end is None else end, enter, enter_s, exit,
                       anchor=anchor, z=self._z, wipe_from=wipe_from, **extra)
+        self._z += 1
+        self.scene.layers.append(layer)
+        return layer
+
+    def place(self, path: Path, *, drift: Optional[Tuple[float, float]] = None, video: bool = False) -> Layer:
+        """A file already on disk filling the frame for the whole shot."""
+        layer = Layer(str(path), 0.0, self.duration, "fade", 0.3, "none", z=self._z, drift=drift, video=video)
         self._z += 1
         self.scene.layers.append(layer)
         return layer

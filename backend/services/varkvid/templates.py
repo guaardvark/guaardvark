@@ -9,7 +9,9 @@ render will, so a shot that would overflow is caught while it can still be fixed
 from __future__ import annotations
 
 import math
+import os
 import random
+import subprocess
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
@@ -33,7 +35,8 @@ FIELDS: Dict[str, Dict] = {
                 "left_items": {"min": 1, "max": 3, "chars": 40}, "right_items": {"min": 1, "max": 3, "chars": 40}},
     "quote": {"heading": {"chars": 150, "required": True}, "attribution": {"chars": 50}},
     "chart": {"heading": {"chars": 60, "required": True}, "bars": {"min": 2, "max": 6}},
-    "still": {"heading": {"chars": 70, "required": True}, "image": {}},
+    "still": {"heading": {"chars": 70, "required": True}, "media": {"required": True}},
+    "clip": {"heading": {"chars": 70, "required": True}, "media": {"required": True}},
     "closing": {"heading": {"chars": 70, "required": True}, "action": {"chars": 46}},
 }
 TEMPLATES = tuple(FIELDS)
@@ -508,17 +511,12 @@ def chart(ctx: SceneContext, shot: Dict) -> None:
         ctx.add(picture, f"label{i}", times[i] + 0.3, enter="fade", enter_s=0.4)
 
 
-# ---------------------------------------------------------------- still
+# ---------------------------------------------------------------- still and clip
 
 
-def still(ctx: SceneContext, shot: Dict) -> None:
+def _lower_third(ctx: SceneContext, heading: str) -> None:
+    """Words low in the frame over a soft shade, so they read on any picture."""
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
-    photo = ImageOps.fit(Image.open(shot["image"]).convert("RGB"), (f.width, f.height), Image.LANCZOS)
-    path = ctx.assets / f"s{ctx.scene.index:02d}_photo.jpg"
-    photo.save(path, quality=93)
-    layer = ctx.add(photo.convert("RGBA"), "photo", 0.0, enter="fade", enter_s=0.4)
-    layer.drift = (1.0, 1.07)
-    layer.exit = "none"
     scrim = ctx.canvas()
     height = int(f.height * 0.5)
     fade = Image.linear_gradient("L").resize((f.width, height))
@@ -527,10 +525,36 @@ def still(ctx: SceneContext, shot: Dict) -> None:
     y_top = int(f.bottom + 150 * u) - height if not f.portrait else int(f.height * 0.72) - height
     scrim.paste(shade, (0, y_top), shade)
     ctx.add(scrim, "scrim", 0.1, enter="fade", enter_s=0.5)
-    block = _block(shot["heading"], look.heading, f.box_w * 0.86, f.box_h * 0.4, 112 * u, 54 * u, 4)
+    block = _block(heading, look.heading, f.box_w * 0.86, f.box_h * 0.4, 112 * u, 54 * u, 4)
     y = f.bottom - block.height
     for i, picture in enumerate(_text_layer(ctx, block, f.left, y, f.box_w, rgba("#ffffff"))):
         ctx.add(picture, f"line{i}", 0.3 + i * 0.13, enter="rise", enter_s=0.5)
+
+
+def still(ctx: SceneContext, shot: Dict) -> None:
+    """A person's picture filling the frame, with a slow push in."""
+    f = ctx.frame
+    if not ctx.dry:
+        photo = ImageOps.fit(Image.open(shot["image"]).convert("RGB"), (f.width, f.height), Image.LANCZOS)
+        path = ctx.assets / f"s{ctx.scene.index:02d}_photo.jpg"
+        photo.save(path, quality=93)
+        ctx.place(path, drift=(1.0, 1.07))
+    _lower_third(ctx, shot["heading"])
+
+
+def clip(ctx: SceneContext, shot: Dict) -> None:
+    """A person's video clip filling the frame; its last frame holds if the voice runs longer."""
+    f = ctx.frame
+    if not ctx.dry:
+        path = ctx.assets / f"s{ctx.scene.index:02d}_clip.mp4"
+        filters = (f"scale={f.width}:{f.height}:force_original_aspect_ratio=increase,"
+                   f"crop={f.width}:{f.height},fps={FPS},"
+                   f"tpad=stop_mode=clone:stop_duration={ctx.duration + 1:.2f},format=yuv420p")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", shot["video"], "-vf", filters, "-t", f"{ctx.duration + 0.2:.2f}",
+                        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", str(path)],
+                       check=True, timeout=600, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
+        ctx.place(path, video=True)
+    _lower_third(ctx, shot["heading"])
 
 
 # ---------------------------------------------------------------- closing
@@ -575,5 +599,6 @@ BUILDERS: Dict[str, Callable[[SceneContext, Dict], None]] = {
     "quote": quote,
     "chart": chart,
     "still": still,
+    "clip": clip,
     "closing": closing,
 }

@@ -35,6 +35,7 @@ DUCK_UP_S = 0.6
 # A gap shorter than this keeps the bed down; pumping up between sentences is distracting.
 HOLD_GAP_S = 1.4
 SPLICE_S = 0.09
+SWOOSH_PEAK = 0.12
 AUDIO_SUFFIXES = (".mp3", ".wav", ".flac", ".ogg", ".m4a")
 
 
@@ -135,6 +136,25 @@ def write_bed(track: Track, seconds: float, output: Path) -> Path:
     audio = fit(track, seconds)
     peak = float(np.abs(audio).max()) or 1.0
     soundfile.write(str(output), audio / max(peak, 1e-3) * 0.95, SAMPLE_RATE, subtype="PCM_16")
+    return output
+
+
+def write_swoosh(output: Path, seconds: float) -> Path:
+    """A soft rush of filtered noise for a swipe, made here so nothing needs a sound library."""
+    n = int(seconds * SAMPLE_RATE)
+    rng = np.random.default_rng(11)
+    noise = rng.normal(0.0, 1.0, n + 2048).astype(np.float32)
+    spectrum = np.fft.rfft(noise)
+    freqs = np.fft.rfftfreq(noise.size, 1 / SAMPLE_RATE)
+    band = np.exp(-((np.log(np.maximum(freqs, 20)) - np.log(1800)) ** 2) / 1.2)
+    rushed = np.fft.irfft(spectrum * band)[:n].astype(np.float32)
+    t = np.linspace(0, 1, n, dtype=np.float32)
+    envelope = np.sin(np.pi * t ** 1.3) ** 2
+    mono = rushed * envelope
+    mono = mono / (np.abs(mono).max() or 1.0) * SWOOSH_PEAK
+    pan = np.linspace(0.25, 0.75, n, dtype=np.float32)
+    stereo = np.stack([mono * np.cos(pan * np.pi / 2), mono * np.sin(pan * np.pi / 2)], axis=1)
+    soundfile.write(str(output), stereo, SAMPLE_RATE, subtype="PCM_16")
     return output
 
 

@@ -277,6 +277,8 @@ def _fit_length(shots: List[Dict], seconds: int, report: _Report) -> List[Dict]:
 class _Dry(SceneContext):
     """A context that lays a shot out and throws the pictures away."""
 
+    dry = True
+
     def add(self, picture, name, start=0.0, **kwargs):  # noqa: D102
         from backend.services.varkvid.scene import Layer
         return Layer("", start, 1.0)
@@ -291,12 +293,8 @@ def fits(shot: Dict, frame: Frame, look: design.Look) -> Tuple[bool, str]:
     words = [(w, i * 0.3, i * 0.3 + 0.28) for i, w in enumerate(shot.get("narration", "").split())]
     scene = Scene(0, shot["template"], 0.0, 8.0)
     ctx = _Dry(scene, frame, look, Path("."), words, 0.4, 7.4)
-    # Pictures are drawn at a quarter of the work: stat's count-up is the only heavy part.
-    probe = dict(shot)
-    if shot["template"] == "still":
-        return True, ""
     try:
-        BUILDERS[shot["template"]](ctx, probe)
+        BUILDERS[shot["template"]](ctx, dict(shot))
     except Overflow as e:
         return False, str(e)
     return True, ""
@@ -377,7 +375,7 @@ def normalise(raw: Any, brief: str, *, seconds: int = 60, shapes: Sequence[str] 
                 _limit_words(shot, i, report)
                 shots.append(shot)
     if len(shots) < MIN_SHOTS:
-        report.changed("planner_fallback", None)
+        report.check("planner_fallback", None)
         shots = _from_brief(brief, title)
 
     _opening(shots, title, report)

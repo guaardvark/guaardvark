@@ -39,6 +39,7 @@ import {
   UploadFile as UploadIcon,
 } from "@mui/icons-material";
 import {
+  addMedia,
   addTrack,
   getJob,
   getProgress,
@@ -48,6 +49,7 @@ import {
   reviewPlan,
   startPlan,
   startRender,
+  stopRender,
 } from "../api/varkvidService";
 import { useUiTranslation } from "../i18n";
 
@@ -64,9 +66,12 @@ const LAYOUT_FIELDS = {
   steps: [["heading", 60], ["items", 44, true]],
   compare: [["left_title", 22], ["right_title", 22], ["left_items", 40, true], ["right_items", 40, true]],
   quote: [["heading", 150], ["attribution", 50]],
+  still: [["heading", 70]],
+  clip: [["heading", 70]],
   closing: [["heading", 70], ["action", 46]],
 };
 const LAYOUTS = Object.keys(LAYOUT_FIELDS);
+const MEDIA_LAYOUTS = new Set(["still", "clip"]);
 
 const readStored = (key) => {
   try {
@@ -91,9 +96,21 @@ const minutes = (seconds) => {
   return whole < 60 ? `${whole}s` : `${Math.floor(whole / 60)}m ${String(whole % 60).padStart(2, "0")}s`;
 };
 
-const ShotCard = React.memo(function ShotCard({ shot, index, count, notes, problem, onChange, onMove, onRemove, t }) {
+const ShotCard = React.memo(function ShotCard({ shot, index, count, notes, problem, onChange, onMove, onRemove, onError, t }) {
   const fields = LAYOUT_FIELDS[shot.template];
   const set = (name, value) => onChange(index, { ...shot, [name]: value });
+  const mediaRef = useRef(null);
+  const onMedia = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const res = await addMedia(file);
+      onChange(index, { ...shot, media: res.data.id, media_url: res.data.url, media_kind: res.data.kind });
+    } catch (err) {
+      onError(err.message);
+    }
+  };
   return (
     <Paper variant="outlined" sx={{ p: 1.5, borderColor: problem ? "error.main" : undefined }}>
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
@@ -138,6 +155,28 @@ const ShotCard = React.memo(function ShotCard({ shot, index, count, notes, probl
         </Tooltip>
       </Stack>
       <Stack spacing={1}>
+        {MEDIA_LAYOUTS.has(shot.template) && (
+          <Stack direction="row" spacing={1} alignItems="center">
+            <input
+              ref={mediaRef}
+              type="file"
+              hidden
+              accept={shot.template === "still" ? "image/*" : "video/*"}
+              onChange={onMedia}
+            />
+            <Button size="small" startIcon={<UploadIcon />} onClick={() => mediaRef.current?.click()}>
+              {t(shot.template === "still" ? "varkvid.shot.choosePicture" : "varkvid.shot.chooseClip")}
+            </Button>
+            {shot.media_url && (
+              <Box
+                component={shot.media_kind === "video" ? "video" : "img"}
+                src={shot.media_url}
+                alt=""
+                sx={{ height: 56, borderRadius: 0.5 }}
+              />
+            )}
+          </Stack>
+        )}
         <TextField
           size="small"
           multiline
@@ -235,6 +274,8 @@ export default function VarkVidPage() {
   const [problems, setProblems] = useState([]);
   const [runs, setRuns] = useState([]);
   const pollingRef = useRef(null);
+  const stoppingRef = useRef(false);
+  const progressKeyRef = useRef(null);
   const fileRef = useRef(null);
 
   const refreshRuns = useCallback(async () => {
@@ -267,6 +308,8 @@ export default function VarkVidPage() {
 
   const follow = useCallback(async (kind, jobId, progressKey) => {
     pollingRef.current = jobId;
+    progressKeyRef.current = progressKey || null;
+    stoppingRef.current = false;
     setBusy(kind);
     while (pollingRef.current === jobId) {
       let snapshot;
@@ -296,7 +339,7 @@ export default function VarkVidPage() {
         setProgress(null);
         const result = snapshot.result || {};
         if (!result.success) {
-          setError(result.error || t("varkvid.failed"));
+          if (!stoppingRef.current) setError(result.error || t("varkvid.failed"));
         } else if (kind === "plan") {
           setPlan(result.output);
           setProblems([]);
@@ -343,6 +386,15 @@ export default function VarkVidPage() {
       });
       writeStored(PENDING_KEY, { kind: "render", jobId: res.data.job_id, progressKey: res.data.progress_key });
       follow("render", res.data.job_id, res.data.progress_key);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const stop = async () => {
+    stoppingRef.current = true;
+    try {
+      await stopRender(progressKeyRef.current);
     } catch (err) {
       setError(err.message);
     }
@@ -546,7 +598,7 @@ export default function VarkVidPage() {
             />
             {planNotes.map((note, i) => (
               <Alert key={i} severity="warning" sx={{ py: 0 }}>
-                {t(`varkvid.notes.${note.code}`, { value: note.seconds, defaultValue: note.code })}
+                {t(`varkvid.notes.${note.code}`, { value: note.seconds ?? note.value, defaultValue: note.code })}
               </Alert>
             ))}
             {plan.shots.map((shot, index) => (
@@ -560,6 +612,7 @@ export default function VarkVidPage() {
                 onChange={changeShot}
                 onMove={moveShot}
                 onRemove={removeShot}
+                onError={setError}
                 t={t}
               />
             ))}
@@ -612,7 +665,10 @@ export default function VarkVidPage() {
                   variant={progress?.share ? "determinate" : "indeterminate"}
                   value={Math.round((progress?.share || 0) * 100)}
                 />
-                <Typography variant="caption" color="text.secondary">{progress?.stage || t("varkvid.rendering")}</Typography>
+                <Stack direction="row" alignItems="center" justifyContent="space-between">
+                  <Typography variant="caption" color="text.secondary">{progress?.stage || t("varkvid.rendering")}</Typography>
+                  <Button size="small" onClick={stop}>{t("varkvid.stop")}</Button>
+                </Stack>
               </Box>
             )}
           </Stack>

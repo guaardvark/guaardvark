@@ -6,6 +6,7 @@
   "needsVoice": "No voice is available. Start Audio Foundry on the Plugins page, or install a Piper voice in Settings.",
   "planning": "Writing the plan. On a CPU this usually takes under a minute.",
   "rendering": "Rendering",
+  "stop": "Stop",
   "failed": "That did not finish.",
   "jobLost": "The server restarted and that job was lost. Start it again.",
   "brief": {
@@ -58,7 +59,9 @@
     "onePerLine": "One per line",
     "up": "Move up",
     "down": "Move down",
-    "remove": "Remove this shot"
+    "remove": "Remove this shot",
+    "choosePicture": "Choose a picture",
+    "chooseClip": "Choose a clip"
   },
   "layouts": {
     "title": "Title",
@@ -70,6 +73,7 @@
     "quote": "Quote",
     "chart": "Chart",
     "still": "Picture",
+    "clip": "Video clip",
     "closing": "Closing"
   },
   "fields": {
@@ -87,12 +91,14 @@
   },
   "notes": {
     "number_not_in_brief": "Check this number: {{value}} is not in your brief",
-    "shorter_than_asked": "This plan runs about {{value}}s, shorter than you asked for."
+    "shorter_than_asked": "This plan runs about {{value}}s, shorter than you asked for.",
+    "planner_fallback": "The planner did not give a usable plan, so this one is built from your own words. Edit it, or redo the plan."
   },
   "problems": {
     "too_long": "This text does not fit the layout. Shorten it.",
     "missing": "This layout needs more text.",
     "no_narration": "Add narration for this shot.",
+    "no_media": "Choose a file for this shot.",
     "unknown_template": "Choose a layout."
   },
   "run": {

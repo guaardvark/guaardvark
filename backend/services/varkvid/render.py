@@ -42,6 +42,10 @@ class RenderFailed(RuntimeError):
     pass
 
 
+class RenderStopped(RuntimeError):
+    """The person stopped the render. The progress footer knows this name."""
+
+
 def resolve_melt() -> Optional[str]:
     """Same search as the Video Editor plugin: explicit setting, PATH, the usual installs."""
     for key in ("VIDEO_EDITOR_MELT_PATH", "MELT_PATH"):
@@ -180,7 +184,7 @@ def _tracks(scenes: Sequence[Scene], cues: Sequence[captions.Cue], cue_paths: Se
 
 
 def _melt_render(melt_path: str, project: Path, video: Path, progress: Optional[Callable[[float], None]], total_frames: int,
-                 threads: Optional[int] = None) -> None:
+                 threads: Optional[int] = None, stopped: Optional[Callable[[], bool]] = None) -> None:
     command = [
         melt_path, "-progress", str(project.resolve()), "-consumer", f"avformat:{video.resolve()}",
         "vcodec=libx264", "crf=19", "preset=medium", "pix_fmt=yuv420p", "movflags=+faststart",
@@ -192,6 +196,11 @@ def _melt_render(melt_path: str, project: Path, video: Path, progress: Optional[
     tail: List[str] = []
     assert proc.stdout is not None
     for line in proc.stdout:
+        if stopped and stopped():
+            proc.terminate()
+            proc.wait(timeout=20)
+            video.unlink(missing_ok=True)
+            raise RenderStopped("Stopped")
         line = line.strip()
         match = re.search(r"Current Frame:\s+(\d+)", line)
         if match:
@@ -205,7 +214,8 @@ def _melt_render(melt_path: str, project: Path, video: Path, progress: Optional[
 
 def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[str] = None, engine: str = "auto",
            music_track: Optional[music.Track] = None, spoken: Optional[List[List[voice.Spoken]]] = None,
-           progress: Optional[Callable[[str, float], None]] = None) -> Result:
+           progress: Optional[Callable[[str, float], None]] = None,
+           stopped: Optional[Callable[[], bool]] = None) -> Result:
     """Render ``plan`` into ``folder``. ``spoken`` reuses a narration already read for another shape."""
     report = progress or (lambda stage, share: None)
     melt_path = resolve_melt()
@@ -236,6 +246,8 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
     cache: Dict = {}
     max_chars = captions.MAX_CHARS_TALL if frame.portrait else captions.MAX_CHARS_WIDE
     for index, (shot, place) in enumerate(zip(shots, layout)):
+        if stopped and stopped():
+            raise RenderStopped("Stopped")
         scene = Scene(index, shot["template"], place["start"], place["duration"])
         scene_words: List[Tuple[str, float, float]] = []
         for said, start, end in place["lines"]:
@@ -268,6 +280,9 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         audio_tracks.append(("Music", [mlt.AudioClip(str(bed), 0, mlt.frames(total), music.duck_level(voice_spans, total))]))
 
     swipes = _swipes(scenes, look, frame, assets)
+    if swipes:
+        swoosh = music.write_swoosh(folder / "swoosh.wav", SWIPE_S)
+        audio_tracks.append(("Sound effects", [mlt.AudioClip(str(swoosh), clip.start, clip.length) for clip in swipes]))
     project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, cues, cue_paths, swipes), audio_tracks)
     project_path = mlt.write_project(project, folder / "project.mlt")
     captions.write_srt(cues, folder / "captions.srt")
@@ -276,7 +291,8 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
     started = time.monotonic()
     video = folder / "video.mp4"
     report("Rendering the video", 0.46)
-    _melt_render(melt_path, project_path, video, lambda share: report("Rendering the video", 0.46 + 0.52 * share), project.length)
+    _melt_render(melt_path, project_path, video, lambda share: report("Rendering the video", 0.46 + 0.52 * share),
+                 project.length, stopped=stopped)
     timings["render_s"] = time.monotonic() - started
     report("Done", 1.0)
     return Result(str(video), str(project_path), str(folder / "captions.srt"), total, timings, spoken)
