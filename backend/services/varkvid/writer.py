@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import requests
 
-from backend.services.varkvid.plan import MOODS, PLANNED_KINDS, SECONDS_PER_SHOT, normalise
+from backend.services.varkvid.plan import MOODS, SECONDS_PER_SHOT, normalise
 
 logger = logging.getLogger(__name__)
 
@@ -65,14 +65,34 @@ EXAMPLE = {
 }
 
 
-def schema(middle_shots: int) -> Dict:
-    text = {"type": "string"}
-    strings = {"type": "array", "items": text}
+def schema(middle_shots: int, has_numbers: bool = False) -> Dict:
     # The floor on "say" sets the video's length: with none, a 60 s brief came back about
     # 45 s long. Too high and the grammar pushes short sentences on until the model writes
     # the next fields inside the string (qwen3.5:4b, every plan at 50 with figures, 2026-11-01).
     said = {"type": "string", "minLength": 35, "maxLength": 260}
     shown = {"type": "string", "maxLength": 70}
+    phrase = {"type": "string", "minLength": 3, "maxLength": 58}
+    text = {"type": "string"}
+
+    def phrases(low: int, high: int) -> Dict:
+        return {"type": "array", "items": phrase, "minItems": low, "maxItems": high}
+
+    def kind(name: str, **extra: Dict) -> Dict:
+        # One branch per layout, so choosing a layout commits the model to filling it.
+        properties = {"kind": {"type": "string", "enum": [name]}, "show": shown, **extra, "say": said}
+        return {"type": "object", "properties": properties, "required": list(properties)}
+
+    bars = {"type": "array", "minItems": 2, "maxItems": 6,
+            "items": {"type": "object", "properties": {"label": text, "value": text}, "required": ["label", "value"]}}
+    branches = [
+        kind("statement"),
+        kind("list", items=phrases(2, 5)),
+        kind("steps", items=phrases(2, 4)),
+        kind("compare", left_title=text, right_title=text, left_items=phrases(1, 3), right_items=phrases(1, 3)),
+        kind("quote"),
+    ]
+    if has_numbers:
+        branches += [kind("stat", number=text), kind("chart", bars=bars)]
     end = {"type": "object", "properties": {"show": shown, "say": said}, "required": ["show", "say"]}
     return {
         "type": "object",
@@ -80,20 +100,8 @@ def schema(middle_shots: int) -> Dict:
             "title": text, "summary": text,
             "mood": {"type": "string", "enum": list(MOODS)},
             "open": end,
-            "middle": {
-                "type": "array", "minItems": max(1, middle_shots - 1), "maxItems": middle_shots + 1,
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "kind": {"type": "string", "enum": [k for k in PLANNED_KINDS if k not in ("title", "closing")]},
-                        "say": said, "show": shown, "items": strings, "number": text,
-                        "left_title": text, "right_title": text, "left_items": strings, "right_items": strings,
-                        "bars": {"type": "array", "items": {"type": "object", "properties": {"label": text, "value": text},
-                                                            "required": ["label", "value"]}},
-                    },
-                    "required": ["kind", "say", "show"],
-                },
-            },
+            "middle": {"type": "array", "minItems": max(1, middle_shots - 1), "maxItems": middle_shots + 1,
+                       "items": {"anyOf": branches}},
             "close": end,
         },
         "required": ["title", "summary", "mood", "open", "middle", "close"],
@@ -108,6 +116,10 @@ def _ollama_url() -> str:
         return os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 
 
+def _has_numbers(text: str) -> bool:
+    return bool(re.search(r"\d", text))
+
+
 def shot_count(seconds: int) -> int:
     """Middle shots for a length: the hook and close take about ten seconds between them."""
     return max(1, min(12, int(round((seconds - 10) / SECONDS_PER_SHOT))))
@@ -115,7 +127,7 @@ def shot_count(seconds: int) -> int:
 
 def build_messages(brief: str, seconds: int, facts: str, notes: str = "") -> List[Dict]:
     shots = shot_count(seconds)
-    has_numbers = bool(re.search(r"\d", f"{brief} {facts}"))
+    has_numbers = _has_numbers(f"{brief} {facts}")
     system = SYSTEM.format(moods=", ".join(MOODS), numbers="" if has_numbers else _NO_NUMBERS,
                            number_kinds=_NUMBER_KINDS if has_numbers else "")
     user = (f"Brief: {brief.strip()}\n"
@@ -130,14 +142,14 @@ def build_messages(brief: str, seconds: int, facts: str, notes: str = "") -> Lis
     ]
 
 
-def ask(model: str, messages: Sequence[Dict], middle_shots: int, *, timeout: float = 900.0,
-        cpu_only: bool = False) -> Tuple[Optional[Dict], Dict]:
+def ask(model: str, messages: Sequence[Dict], middle_shots: int, *, has_numbers: bool = False,
+        timeout: float = 900.0, cpu_only: bool = False) -> Tuple[Optional[Dict], Dict]:
     """One planner call. Returns the parsed reply (None if unusable) and what it cost."""
     options: Dict[str, Any] = {"temperature": 0.5, "num_ctx": 8192, "num_predict": 2400}
     if cpu_only:
         options["num_gpu"] = 0
     body = {"model": model, "messages": list(messages), "stream": False, "think": False,
-            "format": schema(middle_shots), "options": options}
+            "format": schema(middle_shots, has_numbers), "options": options}
     started = time.monotonic()
     response = requests.post(f"{_ollama_url()}/api/chat", json=body, timeout=(5, timeout))
     elapsed = time.monotonic() - started
@@ -164,7 +176,8 @@ def write_plan(brief: str, *, model: str, seconds: int = 60, shapes: Sequence[st
     """Brief to checked plan. A planner that fails still gives a plan, from the brief itself."""
     messages = build_messages(brief, seconds, facts, notes)
     try:
-        raw, info = ask(model, messages, shot_count(seconds), cpu_only=cpu_only)
+        raw, info = ask(model, messages, shot_count(seconds), has_numbers=_has_numbers(f"{brief} {facts}"),
+                        cpu_only=cpu_only)
     except requests.exceptions.RequestException as e:
         logger.warning("VarkVid planner call failed: %s", e)
         raw, info = None, {"error": str(e)[:200]}

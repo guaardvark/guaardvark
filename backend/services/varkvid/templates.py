@@ -155,7 +155,7 @@ def _ghost_icon(ctx: SceneContext, text: str) -> None:
 def title(ctx: SceneContext, shot: Dict) -> None:
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
     _decor(ctx)
-    _ghost_icon(ctx, f'{shot["heading"]} {shot.get("narration", "")}')
+    _ghost_icon(ctx, shot["heading"])
     kicker = shot.get("kicker") or ""
     width = f.box_w * (1.0 if f.portrait else 0.84)
     block = _block(shot["heading"], look.heading, width, f.box_h * 0.72, 176 * u, 74 * u, 5)
@@ -183,7 +183,7 @@ def title(ctx: SceneContext, shot: Dict) -> None:
 def statement(ctx: SceneContext, shot: Dict) -> None:
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
     _decor(ctx)
-    name = icons.find(f'{shot["heading"]} {shot.get("narration", "")}')
+    name = icons.find(shot["heading"])
     disc = 0
     width = f.box_w * (1.0 if f.portrait else 0.92)
     if name:
@@ -411,6 +411,8 @@ def compare(ctx: SceneContext, shot: Dict) -> None:
     pad = 44 * u
     columns = [(shot["left_title"], shot["left_items"], False), (shot["right_title"], shot["right_items"], True)]
     times = ctx.reveals([shot["left_title"], shot["right_title"]])
+    # Nothing else is on screen in this layout, so the first card does not wait for the voice.
+    times[0] = 0.05
     text_w = card_w - pad * 2 - 54 * u
     rows = max(len(shot["left_items"]), len(shot["right_items"]))
     row_h = (card_h - pad * 2 - 130 * u) / rows
