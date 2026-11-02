@@ -278,22 +278,14 @@ install_comfyui_python_deps() {
         fi
     fi
 
-    # facerestore_cf node + weights (video face-restore path)
-    local FACERESTORE_DIR FR_MODELS_DIR
+    # facerestore_cf node (video face-restore path). Its weights come from the
+    # CodeFormer Install in Manage Video Models.
+    local FACERESTORE_DIR
     FACERESTORE_DIR="$CN_DIR/facerestore_cf"
     if [ ! -f "$FACERESTORE_DIR/__init__.py" ] && _comfyui_may_download "the facerestore_cf custom node"; then
         echo "Installing facerestore_cf custom node (face restore / CodeFormer)..."
         rm -rf "$FACERESTORE_DIR"
         git clone --depth 1 https://github.com/mav-rik/facerestore_cf.git "$FACERESTORE_DIR" 2>&1 | tail -3
-    fi
-    FR_MODELS_DIR="$COMFYUI_DIR/models/facerestore_models"
-    mkdir -p "$FR_MODELS_DIR"
-    if [ ! -f "$FR_MODELS_DIR/codeformer.pth" ] && _comfyui_may_download "codeformer.pth for face restore"; then
-        echo "Downloading codeformer.pth for face restore..."
-        curl -fsSL -o "$FR_MODELS_DIR/codeformer.pth" \
-            "https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth" \
-            || wget -q -O "$FR_MODELS_DIR/codeformer.pth" \
-            "https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth"
     fi
 
     # Requirements of the REQUIRED custom nodes (custom_nodes.manifest) → backend
