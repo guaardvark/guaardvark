@@ -54,7 +54,8 @@ def _foundry_url() -> str:
 
 def foundry_voice(text: str, voice: Optional[str], output: Path) -> bool:
     """Kokoro through Audio Foundry. False when the plugin is off or refuses."""
-    payload: Dict = {"text": text, "backend": "kokoro", "output_format": "wav"}
+    # The run folder keeps the narration; a script is too many lines for Files.
+    payload: Dict = {"text": text, "backend": "kokoro", "output_format": "wav", "register": False}
     if voice:
         payload["voice_id"] = voice
     try:
@@ -65,12 +66,18 @@ def foundry_voice(text: str, voice: Optional[str], output: Path) -> bool:
         logger.info("Audio Foundry refused a VarkVid line: %s", response.text[:200])
         return False
     try:
-        source = response.json()["path"]
+        body = response.json()
+        source = body["path"]
     except (ValueError, KeyError):
         return False
     if not os.path.exists(source):
         return False
-    shutil.copy2(source, output)
+    # A plugin started before the register field existed still files the clip, so
+    # the original has to stay where its library entry points.
+    if body.get("document_id"):
+        shutil.copy2(source, output)
+    else:
+        shutil.move(source, output)
     return True
 
 

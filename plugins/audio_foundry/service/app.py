@@ -70,6 +70,9 @@ class VoiceRequest(BaseModel):
     # gets a job id to poll (MCP's generate_speech, which must answer before
     # its client's call timeout even on a cold model load).
     queue: bool = False
+    # False leaves the clip out of the media library, for a caller that keeps
+    # the file itself and speaks a whole script a sentence at a time.
+    register: bool = True
 
 
 class MusicRequest(BaseModel):
@@ -163,7 +166,7 @@ _FX_RT_FACTOR = float(_async_cfg.get("fx_realtime_factor", 1.2))
 _ASYNC_ENABLED = bool(_async_cfg.get("enabled", True))
 
 
-def _finalize(result, intent: Intent | None = None, params: dict | None = None) -> dict:
+def _finalize(result, intent: Intent | None = None, params: dict | None = None, register: bool = True) -> dict:
     """Register the output and build the response dict. Shared by the inline
     path and the async worker so the shape is identical.
 
@@ -172,7 +175,7 @@ def _finalize(result, intent: Intent | None = None, params: dict | None = None) 
     reg_cfg = _config.get("runtime", {}).get("registration", {})
     doc = None
     registration_error = None
-    if reg_cfg.get("enabled", True):
+    if reg_cfg.get("enabled", True) and register:
         backend_url = resolve_backend_url(reg_cfg.get("backend_url"))
         subfolder = filename = None
         if intent == Intent.VOICE:
@@ -242,6 +245,7 @@ def _dispatch(intent: Intent, req) -> Any:
     params = req.model_dump(exclude_none=True)
     want_async = bool(params.pop("async_mode", False))
     always_queue = bool(params.pop("queue", False))
+    register = bool(params.pop("register", True))
     est = _estimate_seconds(intent, params)
     if _ASYNC_ENABLED and want_async and (always_queue or est >= _ASYNC_THRESHOLD_S):
         job_id = _jobs.submit(intent.value, params)
@@ -252,7 +256,7 @@ def _dispatch(intent: Intent, req) -> Any:
             "estimate_s": round(est, 1),
             "poll_url": f"/jobs/{job_id}",
         })
-    return _run(intent, params)
+    return _run(intent, params, register=register)
 
 
 # ---------- endpoints --------------------------------------------------------
@@ -391,6 +395,7 @@ def generate_voice_stream(req: VoiceRequest) -> Any:
     """
     from starlette.responses import StreamingResponse
     params = _checked_voice_request(req).model_dump(exclude_none=True)
+    params.pop("register", None)
     # The status is sent with the first byte, so every error that can happen
     # before audio exists maps to the same codes as /generate/voice.
     with _http_errors(Intent.VOICE):
@@ -479,7 +484,7 @@ def clear_jobs() -> dict[str, Any]:
 
 # ---------- helpers ----------------------------------------------------------
 
-def _run(intent: Intent, params: dict[str, Any]) -> dict[str, Any]:
+def _run(intent: Intent, params: dict[str, Any], register: bool = True) -> dict[str, Any]:
     """Synchronous generate (short inputs / async not requested).
 
     Translates NotWired to 501, an unknown Kokoro voice id to 400, a clip
@@ -492,7 +497,7 @@ def _run(intent: Intent, params: dict[str, Any]) -> dict[str, Any]:
     params.pop("cancel_event", None)
     with _http_errors(intent):
         result = _dispatcher.generate(intent, **params)
-    return _finalize(result, intent, params)
+    return _finalize(result, intent, params, register=register)
 
 
 @contextmanager

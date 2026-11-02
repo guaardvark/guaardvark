@@ -292,6 +292,9 @@ export default function VarkVidPage() {
       const res = await getStatus();
       setStatus(res.data);
       setStatusError("");
+      if (!(res.data?.tracks || []).some((x) => x.mood !== "own")) {
+        setTrack((current) => (current === "auto" ? "none" : current));
+      }
     } catch (err) {
       setStatusError(err.message);
     }
@@ -631,9 +634,9 @@ export default function VarkVidPage() {
               <FormControl size="small" sx={{ minWidth: 210 }}>
                 <InputLabel>{t("varkvid.plan.music")}</InputLabel>
                 <Select label={t("varkvid.plan.music")} value={track} onChange={(e) => setTrack(e.target.value)}>
-                  <MenuItem value="auto" disabled={!(status?.tracks || []).some((x) => x.mood !== "own")}>
-                    {t("varkvid.plan.musicAuto")}
-                  </MenuItem>
+                  {(status?.tracks || []).some((x) => x.mood !== "own") && (
+                    <MenuItem value="auto">{t("varkvid.plan.musicAuto")}</MenuItem>
+                  )}
                   <MenuItem value="none">{t("varkvid.plan.musicNone")}</MenuItem>
                   {(status?.tracks || []).map((x) => <MenuItem key={x.id} value={x.id}>{x.title}</MenuItem>)}
                 </Select>
