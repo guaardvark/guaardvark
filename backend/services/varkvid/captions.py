@@ -14,7 +14,7 @@ from backend.services.varkvid.scene import Frame
 
 # Longest caption on one line. Past this a phrase is hard to read in the time it shows.
 MAX_CHARS_WIDE = 46
-MAX_CHARS_TALL = 28
+MAX_CHARS_TALL = 32
 # A caption stays up at least this long, or it flashes past before it can be read.
 MIN_SECONDS = 0.7
 
@@ -78,7 +78,22 @@ def phrases(timed_words: Sequence[Tuple[str, float, float]], max_chars: int) -> 
         elif following in _SOFT_BEFORE and length >= max_chars * 0.6:
             flush()
     flush()
-    return _hold_long_enough(cues)
+    return _hold_long_enough(_no_lone_word(cues))
+
+
+def _no_lone_word(cues: List[Cue]) -> List[Cue]:
+    """Pull a word down so no caption is a single stranded word."""
+    for i in range(1, len(cues)):
+        previous, cue = cues[i - 1], cues[i]
+        words = previous.text.split()
+        if len(cue.text.split()) == 1 and len(words) >= 3 and abs(previous.end - cue.start) < 0.05:
+            moved = words.pop()
+            share = (previous.end - previous.start) * (len(moved) + 1) / max(1, len(previous.text))
+            previous.text = " ".join(words)
+            previous.end -= share
+            cue.text = f"{moved} {cue.text}"
+            cue.start = previous.end
+    return cues
 
 
 def _hold_long_enough(cues: List[Cue]) -> List[Cue]:

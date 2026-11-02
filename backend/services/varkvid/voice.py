@@ -25,9 +25,9 @@ import soundfile
 logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = 48000
-# Narration level. Podcast and spoken-video loudness sits near -16 LUFS; an RMS
-# of -19 dBFS on this material measured about -17 LUFS once mixed with a bed.
-TARGET_RMS_DB = -19.0
+# Narration level. -19 dBFS RMS measured -19.6 LUFS once mixed with a bed, so
+# -16 lands near the -16 LUFS spoken video is normally delivered at.
+TARGET_RMS_DB = -16.0
 PEAK_LIMIT = 0.89
 
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
