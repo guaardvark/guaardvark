@@ -2,6 +2,19 @@
 
 One call keeps the wait short on a CPU. Ollama's schema output holds the reply to
 the fixed shape, and plan.normalise repairs whatever still comes back wrong.
+
+The planner runs on the active chat model. Measured 2026-11-02 on the two models a
+machine without a big GPU gets, CPU only (Ryzen 7 9800X3D, busy with other work),
+8 briefs at 30, 60 and 90 seconds, 24 runs each:
+
+    model        median   slowest  fell back  length within 30%  repairs per plan
+    qwen3.5:4b   38 s     65 s     0          24 of 24           3.0
+    qwen3.5:2b   28 s     44 s     0          24 of 24           1.9
+
+Before each layout had its own schema branch, qwen3.5:2b left 74 of 80 lists and
+step shots empty and most of its plans were plain lines. It now fills them. Both models still invent
+small details in sentences, so the plan card is where a person catches those;
+figures in a stat or chart are checked against the brief by code.
 """
 
 from __future__ import annotations

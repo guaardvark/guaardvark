@@ -175,7 +175,7 @@ def _shape_shot(raw: Dict, index: int, known: Set[str], report: _Report) -> Opti
                 value = clean_text(bar.get("value"))
                 if not _unbacked(value, known):
                     bars.append({"label": shorten(bar.get("label", ""), 24), "value": value})
-        if len(bars) >= FIELDS["chart"]["bars"]["min"]:
+        if len(bars) >= FIELDS["chart"]["bars"]["min"] and len({b["value"] for b in bars}) > 1:
             shot.update(heading=shorten(show, FIELDS["chart"]["heading"]["chars"]),
                         bars=bars[:FIELDS["chart"]["bars"]["max"]])
             return shot
