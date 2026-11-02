@@ -1,0 +1,293 @@
+"""Turn an approved plan into a finished video and a Shotcut project."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+from backend.services.varkvid import captions, design, mlt, music, voice
+from backend.services.varkvid.scene import (
+    CROSSFADE_S, FPS, Frame, Layer, Scene, SceneContext,
+)
+from backend.services.varkvid.templates import BUILDERS
+
+logger = logging.getLogger(__name__)
+
+SHAPES = {"wide": Frame(1920, 1080), "tall": Frame(1080, 1920)}
+
+# Silence around a shot's narration. The first shot starts a little later so the
+# title lands before the voice; the last holds so the video does not stop dead.
+LEAD_S = 0.4
+FIRST_LEAD_S = 0.7
+TAIL_S = 0.55
+LAST_TAIL_S = 1.9
+SENTENCE_GAP_S = 0.14
+
+# Tracks: two backgrounds that overlap to crossfade, one of drifting light, then
+# one per element of the busiest shot, then captions.
+_BACKGROUND_DRIFT = (1.03, 1.09)
+_MIN_REVEAL_GAP_S = 0.4
+_STOP_WORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "your", "you", "are", "was", "were", "have",
+    "has", "not", "but", "they", "them", "then", "than", "into", "over", "about", "what", "when", "will",
+}
+
+
+class RenderFailed(RuntimeError):
+    pass
+
+
+def resolve_melt() -> Optional[str]:
+    """Same search as the Video Editor plugin: explicit setting, PATH, the usual installs."""
+    for key in ("VIDEO_EDITOR_MELT_PATH", "MELT_PATH"):
+        value = os.environ.get(key)
+        if value and os.access(value, os.X_OK):
+            return value
+    found = shutil.which("melt")
+    if found:
+        return found
+    for candidate in ("/snap/shotcut/current/melt", "/usr/local/bin/melt", "/opt/homebrew/bin/melt",
+                      "/Applications/Shotcut.app/Contents/MacOS/melt"):
+        if os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+@dataclass
+class Result:
+    video: str
+    project: str
+    captions: str
+    duration: float
+    timings: Dict[str, float] = field(default_factory=dict)
+
+
+def _word_key(word: str) -> str:
+    return "".join(c for c in word.lower() if c.isalnum())
+
+
+def reveal_times(words: Sequence[Tuple[str, float, float]], voice_start: float, voice_end: float,
+                 duration: float, texts: Sequence[str]) -> List[float]:
+    """When each text should appear, scene-relative: where the voice first says it, else evenly."""
+    n = len(texts)
+    span = max(0.1, voice_end - voice_start)
+    evenly = [voice_start + span * (i / max(1, n)) * 0.9 for i in range(n)]
+    keys = [(_word_key(w), start) for w, start, _ in words]
+    times: List[float] = []
+    cursor = 0
+    for i, text in enumerate(texts):
+        wanted = [k for k in (_word_key(w) for w in str(text).split()) if len(k) > 2 and k not in _STOP_WORDS]
+        found = None
+        for j in range(cursor, len(keys)):
+            if keys[j][0] in wanted:
+                found, cursor = keys[j][1] - 0.12, j + 1
+                break
+        times.append(found if found is not None else evenly[i])
+    latest = max(voice_start, duration - 0.9)
+    out: List[float] = []
+    for i, t in enumerate(times):
+        t = max(0.25, min(t, latest))
+        if out:
+            t = max(t, out[-1] + _MIN_REVEAL_GAP_S)
+        out.append(min(t, duration - 0.5))
+    return out
+
+
+def _background(ctx: SceneContext, look: design.Look, cache: Dict) -> None:
+    frame = ctx.frame
+    key = (look.id, frame.width, frame.height, ctx.scene.index % 4)
+    path = cache.get(key)
+    if path is None:
+        picture = design.mesh_background(look, frame.width, frame.height, seed=7 + ctx.scene.index % 4 * 13)
+        shade = design.vignette(frame.width, frame.height, 0.55 if look.dark else 0.14)
+        composed = picture.convert("RGBA")
+        composed.alpha_composite(shade)
+        path = ctx.assets / f"background_{ctx.scene.index % 4}.jpg"
+        composed.convert("RGB").save(path, quality=94, subsampling=0)
+        cache[key] = path
+    layer = Layer(str(path), -CROSSFADE_S / 2, ctx.duration + CROSSFADE_S / 2, "fade", CROSSFADE_S, "none",
+                  drift=_BACKGROUND_DRIFT, role="background", z=0,
+                  anchor=(0.5 + 0.12 * ((ctx.scene.index % 3) - 1), 0.5))
+    ctx.scene.layers.append(layer)
+    light_key = ("light", look.id, frame.width, frame.height, ctx.scene.index % 3)
+    light = cache.get(light_key)
+    if light is None:
+        spots = [(0.2, 0.3), (0.78, 0.68), (0.72, 0.22)]
+        cx, cy = spots[ctx.scene.index % 3]
+        colour = look.accent if look.dark else look.glows[0]
+        picture = design.orb(frame.width, frame.height, colour, 0.55, cx, cy, 0.16 if look.dark else 0.34)
+        light = ctx.assets / f"light_{ctx.scene.index % 3}.png"
+        picture.save(light, compress_level=1)
+        cache[light_key] = light
+    ctx.scene.layers.append(Layer(str(light), 0.0, ctx.duration, "fade", 0.7, "fade", exit_s=0.4,
+                                  drift=(1.0, 1.22), role="light", z=1,
+                                  anchor=(0.5, 0.5)))
+
+
+def _voice_layout(rows: List[List[voice.Spoken]], last: int) -> List[Dict]:
+    """Where each shot and each sentence falls on the timeline."""
+    out = []
+    cursor = 0.0
+    for i, row in enumerate(rows):
+        lead = FIRST_LEAD_S if i == 0 else LEAD_S
+        t = lead
+        lines = []
+        for spoken in row:
+            lines.append((spoken, t, t + spoken.duration))
+            t += spoken.duration + SENTENCE_GAP_S
+        voice_end = t - SENTENCE_GAP_S if row else t
+        tail = LAST_TAIL_S if i == last else TAIL_S
+        duration = voice_end + tail
+        out.append({"start": cursor, "duration": duration, "lines": lines, "voice_start": lead, "voice_end": voice_end})
+        cursor += duration
+    return out
+
+
+def _tracks(scenes: Sequence[Scene], cues: Sequence[captions.Cue], cue_paths: Sequence[str]) -> List[Tuple[str, List[mlt.Clip]]]:
+    backgrounds: Tuple[List[mlt.Clip], List[mlt.Clip]] = ([], [])
+    light: List[mlt.Clip] = []
+    elements: List[List[mlt.Clip]] = []
+    total = sum(s.duration for s in scenes)
+    for scene in scenes:
+        position = 0
+        for layer in sorted(scene.layers, key=lambda l: l.z):
+            start = max(0.0, scene.start + layer.start)
+            end = min(total, scene.start + layer.end)
+            clip = mlt.Clip(layer, mlt.frames(start), max(1, mlt.frames(end) - mlt.frames(start)), layer.role)
+            if layer.role == "background":
+                backgrounds[scene.index % 2].append(clip)
+            elif layer.role == "light":
+                light.append(clip)
+            else:
+                while len(elements) <= position:
+                    elements.append([])
+                elements[position].append(clip)
+                position += 1
+    tracks: List[Tuple[str, List[mlt.Clip]]] = [("Background A", backgrounds[0]), ("Background B", backgrounds[1]),
+                                                ("Light", light)]
+    for i, clips in enumerate(elements, 1):
+        tracks.append((f"Element {i}", clips))
+    caption_clips = []
+    for cue, path in zip(cues, cue_paths):
+        start = mlt.frames(cue.start)
+        length = max(1, mlt.frames(cue.end) - start)
+        caption_clips.append(mlt.Clip(Layer(path, 0, cue.end - cue.start, "none", 0, "none", role="caption"), start, length, "caption"))
+    if caption_clips:
+        tracks.append(("Captions", caption_clips))
+    return tracks
+
+
+def _melt_render(melt_path: str, project: Path, video: Path, progress: Optional[Callable[[float], None]], total_frames: int,
+                 threads: Optional[int] = None) -> None:
+    command = [
+        melt_path, "-progress", str(project.resolve()), "-consumer", f"avformat:{video.resolve()}",
+        "vcodec=libx264", "crf=19", "preset=medium", "pix_fmt=yuv420p", "movflags=+faststart",
+        "acodec=aac", "ab=192k", "ar=48000", "channels=2", "real_time=-1",
+        f"threads={threads or max(1, (os.cpu_count() or 2) - 2)}",
+    ]
+    env = {**os.environ, "CUDA_VISIBLE_DEVICES": "", "LIBGL_ALWAYS_SOFTWARE": "1", "QT_QPA_PLATFORM": "offscreen"}
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    tail: List[str] = []
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        line = line.strip()
+        match = re.search(r"Current Frame:\s+(\d+)", line)
+        if match:
+            if progress:
+                progress(min(1.0, int(match.group(1)) / max(1, total_frames)))
+        elif line:
+            tail = (tail + [line])[-12:]
+    if proc.wait() != 0 or not video.exists():
+        raise RenderFailed("melt could not render the video: " + " ".join(tail)[-400:])
+
+
+def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[str] = None, engine: str = "auto",
+           music_track: Optional[music.Track] = None, spoken: Optional[List[List[voice.Spoken]]] = None,
+           progress: Optional[Callable[[str, float], None]] = None) -> Result:
+    """Render ``plan`` into ``folder``. ``spoken`` reuses a narration already read for another shape."""
+    report = progress or (lambda stage, share: None)
+    melt_path = resolve_melt()
+    if melt_path is None:
+        raise RenderFailed("VarkVid renders with melt, which is not installed. Install the Shotcut or melt package.")
+    frame = SHAPES[shape]
+    look = design.get_look(plan.get("look"))
+    folder.mkdir(parents=True, exist_ok=True)
+    assets = folder / "assets"
+    assets.mkdir(exist_ok=True)
+    shots = plan["shots"]
+    timings: Dict[str, float] = {}
+
+    started = time.monotonic()
+    if spoken is None:
+        report("Reading the script aloud", 0.02)
+        spoken = voice.speak([s["narration"] for s in shots], folder / "voice", voice=voice_id, engine=engine,
+                             progress=lambda done, total: report("Reading the script aloud", 0.02 + 0.28 * done / total))
+    timings["voice_s"] = time.monotonic() - started
+
+    started = time.monotonic()
+    report("Drawing the shots", 0.32)
+    layout = _voice_layout(spoken, len(shots) - 1)
+    scenes: List[Scene] = []
+    cues: List[captions.Cue] = []
+    voice_clips: List[mlt.AudioClip] = []
+    voice_spans: List[Tuple[float, float]] = []
+    cache: Dict = {}
+    max_chars = captions.MAX_CHARS_TALL if frame.portrait else captions.MAX_CHARS_WIDE
+    for index, (shot, place) in enumerate(zip(shots, layout)):
+        scene = Scene(index, shot["template"], place["start"], place["duration"])
+        scene_words: List[Tuple[str, float, float]] = []
+        for said, start, end in place["lines"]:
+            timed = captions.word_times(said.text, start, end)
+            scene_words.extend(timed)
+            absolute = [(w, a + place["start"], b + place["start"]) for w, a, b in timed]
+            cues.extend(captions.phrases(absolute, max_chars))
+            voice_clips.append(mlt.AudioClip(said.path, mlt.frames(place["start"] + start),
+                                             max(1, mlt.frames(end - start))))
+            voice_spans.append((place["start"] + start, place["start"] + end))
+        ctx = SceneContext(scene, frame, look, assets,
+                           lambda texts, w=scene_words, p=place: reveal_times(w, p["voice_start"], p["voice_end"], p["duration"], texts),
+                           place["voice_start"], place["voice_end"])
+        _background(ctx, look, cache)
+        BUILDERS[shot["template"]](ctx, shot)
+        scenes.append(scene)
+        report("Drawing the shots", 0.32 + 0.12 * (index + 1) / len(shots))
+    total = layout[-1]["start"] + layout[-1]["duration"]
+    cue_paths = []
+    cues = _no_overlap(cues)
+    for i, cue in enumerate(cues):
+        path = assets / f"caption_{i:03d}.png"
+        captions.draw_cue(cue, frame).save(path, compress_level=1)
+        cue_paths.append(str(path))
+    timings["draw_s"] = time.monotonic() - started
+
+    audio_tracks: List[Tuple[str, List[mlt.AudioClip]]] = [("Voice", voice_clips)]
+    if music_track is not None:
+        bed = music.write_bed(music_track, total, folder / "music_bed.wav")
+        audio_tracks.append(("Music", [mlt.AudioClip(str(bed), 0, mlt.frames(total), music.duck_level(voice_spans, total))]))
+
+    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, cues, cue_paths), audio_tracks)
+    project_path = mlt.write_project(project, folder / "project.mlt")
+    captions.write_srt(cues, folder / "captions.srt")
+    (folder / "plan.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    started = time.monotonic()
+    video = folder / "video.mp4"
+    report("Rendering the video", 0.46)
+    _melt_render(melt_path, project_path, video, lambda share: report("Rendering the video", 0.46 + 0.52 * share), project.length)
+    timings["render_s"] = time.monotonic() - started
+    report("Done", 1.0)
+    return Result(str(video), str(project_path), str(folder / "captions.srt"), total, timings)
+
+
+def _no_overlap(cues: List[captions.Cue]) -> List[captions.Cue]:
+    for current, following in zip(cues, cues[1:]):
+        current.end = min(current.end, following.start)
+    return cues
