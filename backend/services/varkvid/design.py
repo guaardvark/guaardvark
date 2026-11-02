@@ -62,6 +62,9 @@ class Look:
     body: Font
     label_font: Font
     numeral: Font
+    # On a flooded shot white on the accent is too faint to read, so the key word
+    # sits in a dark block instead of changing colour.
+    marker: Optional[str] = None
 
 
 INTER_900 = Font("inter-latin-900-normal.woff2", 1.08, -18)
@@ -124,7 +127,7 @@ def flooded(look: Look) -> Look:
         look, id=f"{look.id}-flood", dark=False, base=look.accent,
         glows=(_shade(look.accent, 0.82), _mix(look.accent, "#ffffff", 0.3), _shade(look.accent, 0.9)),
         ink=look.accent_ink, muted=look.accent_ink, accent="#ffffff" if look.dark else look.base,
-        accent_ink=look.accent_ink, card=("#000000", 0.08))
+        accent_ink=look.accent_ink, card=("#000000", 0.08), marker=look.accent_ink)
 
 
 # ------------------------------------------------------------------ fonts
@@ -254,8 +257,12 @@ def _tracked(draw: ImageDraw.ImageDraw, xy, text: str, font, fill, tracking_px: 
 
 def draw_line(canvas: Image.Image, x: float, baseline: float, text: str, font: Font, size: int,
               fill: RGBA, *, align: str = "left", width: float = 0.0,
-              highlight: Sequence[str] = (), accent: Optional[RGBA] = None) -> None:
-    """One line of text, with any words in ``highlight`` drawn in ``accent``."""
+              highlight: Sequence[str] = (), accent: Optional[RGBA] = None,
+              marker: Optional[RGBA] = None) -> None:
+    """One line of text, with any words in ``highlight`` drawn in ``accent``.
+
+    With ``marker``, a highlighted word sits in a block of that colour instead.
+    """
     pil_font = face(font, size, text)
     tracking = size * font.tracking / 1000
     draw = ImageDraw.Draw(canvas)
@@ -271,7 +278,14 @@ def draw_line(canvas: Image.Image, x: float, baseline: float, text: str, font: F
     cursor = x
     for i, word in enumerate(text.split(" ")):
         chunk = word if i == 0 else f" {word}"
-        colour = accent if _bare(word) in wanted else fill
+        chosen = _bare(word) in wanted
+        if chosen and marker is not None:
+            start = cursor + (text_width(chunk, pil_font, tracking) - text_width(word, pil_font, tracking))
+            pad = size * 0.14
+            block = rounded_rect((int(text_width(word, pil_font, tracking) + pad * 2), int(size * 1.03)),
+                                 int(size * 0.12), marker)
+            paste(canvas, block, start - pad, baseline - size * 0.76)
+        colour = accent if chosen else fill
         _tracked(draw, (cursor, baseline), chunk, pil_font, colour, tracking)
         cursor += text_width(chunk, pil_font, tracking) + tracking
 

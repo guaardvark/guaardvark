@@ -55,10 +55,12 @@ def _text_layer(ctx: SceneContext, block: TextBlock, x: float, y: float, width: 
     """One picture per line of ``block``, so lines can arrive one after another."""
     pictures = []
     look = ctx.look
+    marker = rgba(look.marker) if look.marker else None
+    word_colour = rgba(look.base) if look.marker else _accent(look)
     for line, baseline in design.block_lines(block):
         picture = ctx.canvas()
         draw_line(picture, x, y + baseline, line, block.font, block.size, fill, align=align,
-                  width=width, highlight=highlight, accent=_accent(look))
+                  width=width, highlight=highlight, accent=word_colour, marker=marker)
         if shadow and look.dark:
             picture = design.soft_shadow(picture, 14 * ctx.frame.u, 0.5, (0, int(5 * ctx.frame.u)))
         pictures.append(picture)
