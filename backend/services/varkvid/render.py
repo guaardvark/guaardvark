@@ -162,7 +162,7 @@ def _swipes(scenes: Sequence[Scene], look: design.Look, frame: Frame, assets: Pa
     return clips
 
 
-def _tracks(scenes: Sequence[Scene], cues: Sequence[captions.Cue], cue_paths: Sequence[str],
+def _tracks(scenes: Sequence[Scene], caption_clips: Sequence[mlt.Clip],
             swipes: Sequence[mlt.Clip]) -> List[Tuple[str, List[mlt.Clip]]]:
     backgrounds: Tuple[List[mlt.Clip], List[mlt.Clip]] = ([], [])
     light: List[mlt.Clip] = []
@@ -189,13 +189,8 @@ def _tracks(scenes: Sequence[Scene], cues: Sequence[captions.Cue], cue_paths: Se
         tracks.append((f"Element {i}", clips))
     if swipes:
         tracks.append(("Swipes", list(swipes)))
-    caption_clips = []
-    for cue, path in zip(cues, cue_paths):
-        start = mlt.frames(cue.start)
-        length = max(1, mlt.frames(cue.end) - start)
-        caption_clips.append(mlt.Clip(Layer(path, 0, cue.end - cue.start, "none", 0, "none", role="caption"), start, length, "caption"))
     if caption_clips:
-        tracks.append(("Captions", caption_clips))
+        tracks.append(("Captions", list(caption_clips)))
     return tracks
 
 
@@ -267,7 +262,8 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         scene = Scene(index, shot["template"], place["start"], place["duration"])
         scene_words: List[Tuple[str, float, float]] = []
         for said, start, end in place["lines"]:
-            timed = captions.word_times(said.text, start, end)
+            timed = ([(w, start + a, start + b) for w, a, b in said.words] if said.words
+                     else captions.word_times(said.text, start, end))
             scene_words.extend(timed)
             absolute = [(w, a + place["start"], b + place["start"]) for w, a, b in timed]
             cues.extend(captions.phrases(absolute, max_chars))
@@ -282,12 +278,18 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         scenes.append(scene)
         report("Drawing the shots", 0.32 + 0.12 * (index + 1) / len(shots))
     total = layout[-1]["start"] + layout[-1]["duration"]
-    cue_paths = []
     cues = _no_overlap(cues)
+    lit = captions.lit_colour(look)
+    caption_clips: List[mlt.Clip] = []
     for i, cue in enumerate(cues):
-        path = assets / f"caption_{i:03d}.png"
-        captions.draw_cue(cue, frame).save(path, compress_level=1)
-        cue_paths.append(str(path))
+        for step, (word, start, end) in enumerate(captions.lit_steps(cue)):
+            path = assets / f"caption_{i:03d}_{step:02d}.png"
+            captions.draw_cue(cue, frame, word, lit).save(path, compress_level=1)
+            first = mlt.frames(start)
+            length = mlt.frames(end) - first
+            if length > 0:
+                caption_clips.append(mlt.Clip(Layer(str(path), 0, end - start, "none", 0, "none", role="caption"),
+                                              first, length, "caption"))
     timings["draw_s"] = time.monotonic() - started
 
     audio_tracks: List[Tuple[str, List[mlt.AudioClip]]] = [("Voice", voice_clips)]
@@ -300,7 +302,7 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         swoosh = music.write_swoosh(folder / "swoosh.wav", SWIPE_S)
         audio_tracks.append(("Sound effects", [mlt.AudioClip(str(swoosh), clip.start, clip.length) for clip in swipes]))
     moves = [*swipes, _ending(total, frame, assets)]
-    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, cues, cue_paths, moves), audio_tracks)
+    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, caption_clips, moves), audio_tracks)
     project_path = mlt.write_project(project, folder / "project.mlt")
     captions.write_srt(cues, folder / "captions.srt")
     (folder / "plan.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")

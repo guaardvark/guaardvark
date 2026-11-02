@@ -183,18 +183,31 @@ def title(ctx: SceneContext, shot: Dict) -> None:
 def statement(ctx: SceneContext, shot: Dict) -> None:
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
     _decor(ctx)
-    _ghost_icon(ctx, f'{shot["heading"]} {shot.get("narration", "")}')
-    block = _block(shot["heading"], look.heading, f.box_w * (1.0 if f.portrait else 0.92), f.box_h,
-                   128 * u, 62 * u, 7)
-    y = f.top + (f.box_h - block.height) / 2
+    name = icons.find(f'{shot["heading"]} {shot.get("narration", "")}')
+    disc = 0
+    width = f.box_w * (1.0 if f.portrait else 0.92)
+    if name:
+        disc = int((360 if f.portrait else 400) * u)
+        width = f.box_w - (0 if f.portrait else disc + 70 * u)
+    height = f.box_h - (disc + 60 * u if f.portrait else 0)
+    block = _block(shot["heading"], look.heading, width, height, 128 * u, 62 * u, 7)
+    if name:
+        picture = ctx.canvas()
+        x = f.right - disc if not f.portrait else f.left
+        top = f.top + (f.box_h - disc) / 2 if not f.portrait else f.top + (f.box_h - disc - 60 * u - block.height) / 2
+        paste(picture, design.ellipse(disc, _accent(look, 0.16 if look.dark else 0.3)), x, top)
+        glyph = int(disc * 0.56)
+        paste(picture, icons.draw(name, glyph, _accent(look)), x + (disc - glyph) / 2, top + (disc - glyph) / 2)
+        ctx.add(picture, "feature", 0.1, enter="pop", enter_s=0.6, anchor=((x + disc / 2) / f.width, (top + disc / 2) / f.height))
+    y = (top + disc + 60 * u) if (name and f.portrait) else f.top + (f.box_h - block.height) / 2
     t = 0.02
     words = shot.get("highlight") or ()
     # The words sit dim, then fill in as the voice reaches them.
     windows = ctx.line_windows(block.lines)
-    for i, picture in enumerate(_text_layer(ctx, block, f.left, y, f.box_w, _ink(look, 0.26), shadow=False)):
+    for i, picture in enumerate(_text_layer(ctx, block, f.left, y, width, _ink(look, 0.26), shadow=False)):
         ctx.add(picture, f"dim{i}", t, enter="rise", enter_s=0.5)
         t += 0.1
-    bright = _text_layer(ctx, block, f.left, y, f.box_w, _ink(look), highlight=words)
+    bright = _text_layer(ctx, block, f.left, y, width, _ink(look), highlight=words)
     for i, (picture, (line, _), window) in enumerate(zip(bright, design.block_lines(block), windows)):
         top = y + block.line_height * i - 10 * u
         ctx.add(picture, f"line{i}", 0.0, enter="none", enter_s=0.0,

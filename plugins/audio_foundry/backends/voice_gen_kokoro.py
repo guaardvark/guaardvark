@@ -218,9 +218,18 @@ class KokoroBackend(AudioBackend):
         # KPipeline streams tuples: (graphemes, phonemes, audio_tensor).
         # We concatenate all audio chunks; each is a 1-D float tensor at 24 kHz.
         segments = []
-        for _, _, audio_tensor in pipeline(text, voice=voice_path):
+        words: list[dict[str, Any]] = []
+        spoken_s = 0.0
+        for result in pipeline(text, voice=voice_path):
+            _, _, audio_tensor = result
             arr = audio_tensor.cpu().numpy() if hasattr(audio_tensor, "cpu") else np.asarray(audio_tensor)
             segments.append(arr)
+            if params.get("word_times"):
+                for token in getattr(result, "tokens", None) or []:
+                    if token.start_ts is not None and token.end_ts is not None:
+                        words.append({"text": token.text, "start": round(spoken_s + token.start_ts, 3),
+                                      "end": round(spoken_s + token.end_ts, 3)})
+                spoken_s += arr.shape[0] / self._sample_rate
         gen_seconds = time.monotonic() - t0
 
         if not segments:
@@ -260,6 +269,7 @@ class KokoroBackend(AudioBackend):
                 "requested_output_format": requested_format,
                 "actual_output_format": actual_format,
                 "generation_seconds": round(gen_seconds, 2),
+                **({"words": words} if words else {}),
             },
         )
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw
 
@@ -26,6 +26,8 @@ class Cue:
     text: str
     start: float
     end: float
+    # Each word with its time, so the word being said can be lit.
+    words: Optional[List[Tuple[str, float, float]]] = None
 
 
 def spoken_weight(word: str) -> float:
@@ -62,7 +64,7 @@ def phrases(timed_words: Sequence[Tuple[str, float, float]], max_chars: int) -> 
 
     def flush() -> None:
         if current:
-            cues.append(Cue(" ".join(w for w, _, _ in current), current[0][1], current[-1][2]))
+            cues.append(Cue(" ".join(w for w, _, _ in current), current[0][1], current[-1][2], list(current)))
             current.clear()
 
     for i, item in enumerate(timed_words):
@@ -88,11 +90,16 @@ def _no_lone_word(cues: List[Cue]) -> List[Cue]:
         words = previous.text.split()
         if len(cue.text.split()) == 1 and len(words) >= 3 and abs(previous.end - cue.start) < 0.05:
             moved = words.pop()
-            share = (previous.end - previous.start) * (len(moved) + 1) / max(1, len(previous.text))
             previous.text = " ".join(words)
-            previous.end -= share
             cue.text = f"{moved} {cue.text}"
-            cue.start = previous.end
+            if previous.words and cue.words:
+                cue.words.insert(0, previous.words.pop())
+                previous.end = previous.words[-1][2]
+                cue.start = cue.words[0][1]
+            else:
+                share = (previous.end - previous.start) * (len(moved) + 1) / max(1, len(previous.text))
+                previous.end -= share
+                cue.start = previous.end
     return cues
 
 
@@ -104,8 +111,20 @@ def _hold_long_enough(cues: List[Cue]) -> List[Cue]:
     return cues
 
 
-def draw_cue(cue: Cue, frame: Frame) -> Image.Image:
-    """White words on a dark pill, low in the frame and clear of a tall video's buttons."""
+def lit_colour(look: design.Look) -> Tuple[int, int, int, int]:
+    """The colour of the word being said: the accent, lifted until it reads on the dark pill."""
+    r, g, b = design.rgb(look.accent)
+    while (0.299 * r + 0.587 * g + 0.114 * b) < 150:
+        r, g, b = min(255, r + 18), min(255, g + 18), min(255, b + 18)
+    return (r, g, b, 255)
+
+
+def draw_cue(cue: Cue, frame: Frame, lit: Optional[int] = None,
+             colour: Tuple[int, int, int, int] = (255, 214, 102, 255)) -> Image.Image:
+    """White words on a dark pill, low in the frame and clear of a tall video's buttons.
+
+    ``lit`` picks the word currently being said.
+    """
     u = frame.u
     picture = Image.new("RGBA", (frame.width, frame.height), (0, 0, 0, 0))
     size = int((58 if frame.portrait else 46) * u)
@@ -125,9 +144,32 @@ def draw_cue(cue: Cue, frame: Frame) -> Image.Image:
     x, y = (frame.width - box_w) / 2, centre_y - box_h / 2
     design.paste(picture, design.rounded_rect((box_w, box_h), int(16 * u), (0, 0, 0, 176)), x, y)
     draw = ImageDraw.Draw(picture)
+    index = 0
+    white = (255, 255, 255, 255)
     for i, line in enumerate(lines):
-        draw.text((frame.width / 2, y + pad_y + line_h * (i + 0.5)), line, font=font, fill=(255, 255, 255, 255), anchor="mm")
+        centre = y + pad_y + line_h * (i + 0.5)
+        words = line.split(" ")
+        if lit is None or not index <= lit < index + len(words):
+            draw.text((frame.width / 2, centre), line, font=font, fill=white, anchor="mm")
+        else:
+            x_at = (frame.width - font.getlength(line)) / 2
+            for position, word in enumerate(words):
+                chunk = word if position == len(words) - 1 else f"{word} "
+                draw.text((x_at, centre), word, font=font, fill=colour if index + position == lit else white, anchor="lm")
+                x_at += font.getlength(chunk)
+        index += len(words)
     return picture
+
+
+def lit_steps(cue: Cue) -> List[Tuple[Optional[int], float, float]]:
+    """The spans of a caption, one per word being said, covering the caption's whole time."""
+    if not cue.words:
+        return [(None, cue.start, cue.end)]
+    steps: List[Tuple[Optional[int], float, float]] = []
+    for i, (_, start, _end) in enumerate(cue.words):
+        stop = cue.words[i + 1][1] if i + 1 < len(cue.words) else cue.end
+        steps.append((i, cue.start if i == 0 else start, stop))
+    return steps
 
 
 def _srt_time(seconds: float) -> str:

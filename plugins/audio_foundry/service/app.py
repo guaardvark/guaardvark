@@ -73,6 +73,8 @@ class VoiceRequest(BaseModel):
     # False leaves the clip out of the media library, for a caller that keeps
     # the file itself and speaks a whole script a sentence at a time.
     register: bool = True
+    # Kokoro: return when each word starts and ends, in meta.words.
+    word_times: bool = False
 
 
 class MusicRequest(BaseModel):
@@ -396,6 +398,7 @@ def generate_voice_stream(req: VoiceRequest) -> Any:
     from starlette.responses import StreamingResponse
     params = _checked_voice_request(req).model_dump(exclude_none=True)
     params.pop("register", None)
+    params.pop("word_times", None)
     # The status is sent with the first byte, so every error that can happen
     # before audio exists maps to the same codes as /generate/voice.
     with _http_errors(Intent.VOICE):
