@@ -14,7 +14,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
-from backend.services.varkvid import design
+from backend.services.varkvid import design, icons
 from backend.services.varkvid.design import Font, TextBlock, draw_line, fit_text, paste, rgba
 from backend.services.varkvid.scene import (
     FPS, Frame, SceneContext, centre_of, format_number, parse_number,
@@ -131,12 +131,28 @@ def _paste_clipped(canvas: Image.Image, piece: Image.Image, x: float, y: float) 
     canvas.paste(piece, (int(x), int(y)), piece)
 
 
+def _ghost_icon(ctx: SceneContext, text: str) -> None:
+    """A large quiet picture of what the shot is about, behind the words."""
+    name = icons.find(text)
+    if name is None:
+        return
+    f, look, u = ctx.frame, ctx.look, ctx.frame.u
+    size = int((620 if f.portrait else 640) * u)
+    picture = ctx.canvas()
+    glyph = icons.draw(name, size, _accent(look, 0.12 if look.dark else 0.16))
+    x = f.width - size - (40 if f.portrait else 70) * u
+    y = (f.height * 0.56 if f.portrait else (f.height - size) / 2 - 20 * u)
+    _paste_clipped(picture, glyph, x, y)
+    ctx.add(picture, "ghost", 0.0, enter="pop", enter_s=1.0, anchor=centre_of(picture)).exit_s = 0.3
+
+
 # ---------------------------------------------------------------- title
 
 
 def title(ctx: SceneContext, shot: Dict) -> None:
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
     _decor(ctx)
+    _ghost_icon(ctx, f'{shot["heading"]} {shot.get("narration", "")}')
     kicker = shot.get("kicker") or ""
     width = f.box_w * (1.0 if f.portrait else 0.84)
     block = _block(shot["heading"], look.heading, width, f.box_h * 0.72, 176 * u, 74 * u, 5)
@@ -164,6 +180,7 @@ def title(ctx: SceneContext, shot: Dict) -> None:
 def statement(ctx: SceneContext, shot: Dict) -> None:
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
     _decor(ctx)
+    _ghost_icon(ctx, f'{shot["heading"]} {shot.get("narration", "")}')
     block = _block(shot["heading"], look.heading, f.box_w * (1.0 if f.portrait else 0.92), f.box_h,
                    128 * u, 62 * u, 7)
     y = f.top + (f.box_h - block.height) / 2
@@ -283,6 +300,10 @@ def list_shot(ctx: SceneContext, shot: Dict) -> None:
     times = ctx.reveals(items)
     total = row_h * n + gap * (n - 1)
     y += max(0.0, (area - total) / 2)
+    pictures: List[Optional[str]] = []
+    for item in items:
+        pictures.append(icons.find(item, pictures))
+    use_icons = all(pictures)
     for i, (item, block) in enumerate(zip(items, blocks)):
         picture = ctx.canvas()
         card = design.rounded_rect((int(f.box_w), int(row_h)), int(20 * u), rgba(look.card[0], look.card[1]))
@@ -290,9 +311,13 @@ def list_shot(ctx: SceneContext, shot: Dict) -> None:
         disc = design.ellipse(badge, _accent(look))
         bx, by = f.left + pad, y + (row_h - badge) / 2
         paste(picture, disc, bx, by)
-        number_font = design.face(look.label_font, int(badge * 0.5))
-        ImageDraw.Draw(picture).text((bx + badge / 2, by + badge / 2), str(i + 1), font=number_font,
-                                     fill=rgba(look.accent_ink), anchor="mm")
+        if use_icons:
+            glyph = int(badge * 0.62)
+            paste(picture, icons.draw(pictures[i], glyph, rgba(look.accent_ink)), bx + (badge - glyph) / 2, by + (badge - glyph) / 2)
+        else:
+            number_font = design.face(look.label_font, int(badge * 0.5))
+            ImageDraw.Draw(picture).text((bx + badge / 2, by + badge / 2), str(i + 1), font=number_font,
+                                         fill=rgba(look.accent_ink), anchor="mm")
         text_y = y + (row_h - block.height) / 2
         for line, baseline in design.block_lines(block):
             draw_line(picture, bx + badge + 32 * u, text_y + baseline, line, look.body, block.size, _ink(look))
@@ -320,7 +345,7 @@ def steps(ctx: SceneContext, shot: Dict) -> None:
         text_w = f.box_w - disc_size - 36 * u
         for i, item in enumerate(items):
             top = y + row * i
-            block = _block(item, look.body, text_w, row - 24 * u, 52 * u, 30 * u, 4, balanced=False)
+            block = _block(item, look.body, text_w, row - 24 * u, 64 * u, 30 * u, 4, balanced=False)
             picture = ctx.canvas()
             paste(picture, design.ellipse(disc_size, _accent(look)), f.left, top)
             ImageDraw.Draw(picture).text((f.left + disc_size / 2, top + disc_size / 2), str(i + 1),
@@ -443,13 +468,13 @@ def chart(ctx: SceneContext, shot: Dict) -> None:
     if f.portrait:
         area = f.bottom - y
         row = min(area / n, 190 * u)
-        name_h = 54 * u
+        name_h = 66 * u
         track_w = f.box_w
         for i, (bar, value) in enumerate(zip(bars, values)):
             row_y = y + row * i
             label = ctx.canvas()
-            draw_line(label, f.left, row_y + 42 * u, names[i], look.body, int(40 * u), _ink(look))
-            draw_line(label, f.left, row_y + 42 * u, str(bar["value"]), look.label_font, int(42 * u), _accent(look),
+            draw_line(label, f.left, row_y + 46 * u, names[i], look.body, int(50 * u), _ink(look))
+            draw_line(label, f.left, row_y + 46 * u, str(bar["value"]), look.label_font, int(52 * u), _accent(look),
                       align="right", width=track_w)
             ctx.add(label, f"label{i}", times[i], enter="fade", enter_s=0.3)
             length = max(14 * u, track_w * value / top)

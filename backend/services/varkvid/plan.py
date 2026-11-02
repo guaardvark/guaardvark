@@ -39,7 +39,7 @@ MOODS = {
 
 PLANNED_KINDS = ("title", "statement", "stat", "list", "steps", "compare", "quote", "chart", "closing")
 
-_MARKUP = re.compile(r"[*_#`~]|\[[^\]]*\]|\([^)]*(?:music|pause|sfx|beat)[^)]*\)", re.IGNORECASE)
+_MARKUP = re.compile(r"[*_#`~|]|\[[^\]]*\]|\([^)]*(?:music|pause|sfx|beat)[^)]*\)", re.IGNORECASE)
 _LABEL = re.compile(r"^\s*(?:narrator|voice\s*over|vo|shot\s*\d+|scene\s*\d+)\s*[:\-]\s*", re.IGNORECASE)
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿]")
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
