@@ -78,6 +78,10 @@ GLOBAL_IGNORE_PATTERNS = [
 
 # Same as GLOBAL_IGNORE_PATTERNS but WITHOUT database file exclusions (*.db, *.sqlite, *.sqlite3)
 # Used when copying data directories.
+# pg_restore runs in one transaction, so a run stopped by either limit changes nothing.
+RESTORE_LOCK_TIMEOUT = "60s"
+RESTORE_TIMEOUT_S = 3600
+
 DATA_IGNORE_PATTERNS = [
     '__pycache__', '*.pyc', '*.pyo', 'node_modules', 'dist', 'build',
     '.git',
@@ -644,6 +648,40 @@ def _verify_pg_dump(dump_path: Path) -> bool:
     return True
 
 
+def _end_other_sessions(params: Dict[str, str]) -> None:
+    """Release every lock on this database so pg_restore can take its own.
+
+    --clean needs an exclusive lock on each table, and a session left idle in a
+    transaction holds a lock on whatever it last read, so with the app running
+    pg_restore otherwise waits on it until it is killed. Workers reconnect on
+    their next query (pool_pre_ping).
+    """
+    if has_app_context():
+        try:
+            models.db.session.remove()
+            models.db.engine.dispose()
+        except Exception as e:  # noqa: BLE001 — pg_restore's lock timeout still bounds the wait
+            logger.warning("Could not release this process's database sessions: %s", e)
+    try:
+        import psycopg2
+
+        conn = psycopg2.connect(
+            host=params["host"], port=params["port"], user=params["user"],
+            password=params["password"], dbname=params["dbname"],
+        )
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                "WHERE datname = current_database() AND usename = current_user "
+                "AND pid <> pg_backend_pid()"
+            )
+            logger.info("Ended %d session(s) before pg_restore", cur.rowcount)
+        conn.close()
+    except Exception as e:  # noqa: BLE001 — pg_restore's lock timeout still bounds the wait
+        logger.warning("Could not end other database sessions before restore: %s", e)
+
+
 def _restore_pg_dump(dump_path: Path, sanity_check=None) -> bool:
     """Restore a PostgreSQL dump file using pg_restore.
 
@@ -698,8 +736,11 @@ def _restore_pg_dump(dump_path: Path, sanity_check=None) -> bool:
     toc_path = dump_path.with_suffix(".toc")
     if not _write_restore_toc(dump_path, toc_path):
         return False
+    _end_other_sessions(params)
     env = os.environ.copy()
     env["PGPASSWORD"] = params["password"]
+    # A session that comes back mid-restore makes it wait, never hang.
+    env["PGOPTIONS"] = f"-c lock_timeout={RESTORE_LOCK_TIMEOUT}"
 
     try:
         result = subprocess.run(
@@ -713,14 +754,17 @@ def _restore_pg_dump(dump_path: Path, sanity_check=None) -> bool:
                 "--no-acl",
                 "--clean",
                 "--if-exists",
-                "--exit-on-error",  # stop on the first real restore error
+                # All of it or none of it, and stops at the first error. --clean
+                # runs first, so without this a restore that stops part-way leaves
+                # the database without its foreign keys and indexes.
+                "--single-transaction",
                 "-L", str(toc_path),
                 str(dump_path),
             ],
             env=env,
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=RESTORE_TIMEOUT_S,
         )
 
         restore_ok = False
@@ -728,7 +772,7 @@ def _restore_pg_dump(dump_path: Path, sanity_check=None) -> bool:
             logger.info("PostgreSQL restore completed successfully")
             restore_ok = True
         else:
-            # With --exit-on-error a non-zero rc is a genuine failure. We no
+            # With --single-transaction a non-zero rc is a genuine failure. We no
             # longer treat "stderr merely mentions a warning" as success — that
             # heuristic let partial/failed restores report success. The only
             # benign non-zero case we still tolerate is the post-restore summary
@@ -794,7 +838,7 @@ def _restore_pg_dump(dump_path: Path, sanity_check=None) -> bool:
         logger.error("pg_restore command not found. Install postgresql-client.")
         return False
     except subprocess.TimeoutExpired:
-        logger.error("pg_restore timed out after 300 seconds")
+        logger.error("pg_restore timed out after %d seconds", RESTORE_TIMEOUT_S)
         return False
     except Exception as e:
         logger.error("pg_restore failed: %s", e)
@@ -972,6 +1016,7 @@ def create_data_backup(components: List[str] | None = None, name: str | None = N
                         shutil.copytree(
                             src_path, dest_dir,
                             ignore=_data_ignore(project_root),
+                            dirs_exist_ok=True,
                         )
                     except Exception as e:
                         logger.warning("Failed to copy data directory %s: %s", data_dir, e)
@@ -1395,6 +1440,7 @@ def create_full_backup(name: str | None = None) -> str:
                             src_path,
                             dest_dir,
                             ignore=_data_ignore(project_root),
+                            dirs_exist_ok=True,
                         )
                         logger.info("Copied data directory: %s", data_path)
                     except Exception as e:
@@ -1926,6 +1972,11 @@ def _safe_extract(zf: ZipFile, member: str, dest_root: Path) -> Path | None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     with zf.open(member) as src, open(dest, "wb") as dst:
         dst.write(src.read())
+    # The archive records each file's mode. Without it every script loses its
+    # execute bit, so ./start.sh cannot run after a restore, and .env turns readable.
+    mode = (zf.getinfo(member).external_attr >> 16) & 0o777
+    if mode:
+        os.chmod(dest, mode)
     return dest
 
 
@@ -2022,22 +2073,22 @@ def _restore_clients(data: list[dict]) -> int:
             project_root = Path(config.GUAARDVARK_ROOT)
             extracted_logo = project_root / logo_path
 
-        if extracted_logo.is_file():
-            try:
-                if extracted_logo.resolve().is_relative_to(upload_base.resolve()):
-                    rel_path = extracted_logo.resolve().relative_to(upload_base.resolve())
-                    client.logo_path = rel_path.as_posix()
-                else:
-                    # Legacy backup path – place under logos/ using original name
-                    rel_path = Path("logos") / extracted_logo.name
-                    dest_file = upload_base / rel_path
-                    dest_file.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(extracted_logo, dest_file)
-                    client.logo_path = rel_path.as_posix()
-                logger.info("Restored logo for client %s: %s", name, client.logo_path)
-            except Exception as e:
-                logger.warning("Failed to restore logo for client %s: %s", name, e)
-                client.logo_path = None
+            if extracted_logo.is_file():
+                try:
+                    if extracted_logo.resolve().is_relative_to(upload_base.resolve()):
+                        rel_path = extracted_logo.resolve().relative_to(upload_base.resolve())
+                        client.logo_path = rel_path.as_posix()
+                    else:
+                        # Legacy backup path – place under logos/ using original name
+                        rel_path = Path("logos") / extracted_logo.name
+                        dest_file = upload_base / rel_path
+                        dest_file.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(extracted_logo, dest_file)
+                        client.logo_path = rel_path.as_posix()
+                    logger.info("Restored logo for client %s: %s", name, client.logo_path)
+                except Exception as e:
+                    logger.warning("Failed to restore logo for client %s: %s", name, e)
+                    client.logo_path = None
             else:
                 logger.warning("Logo file not found for client %s: %s", name, extracted_logo)
                 client.logo_path = None
@@ -2238,7 +2289,8 @@ def _restore_system_settings(data: list[dict]) -> int:
 # database URL, no secret key), generated install notes and README stand-ins
 # for empty folders. Restored over an install that already has them, the .env
 # breaks the next start and the stand-ins replace real files, so a code
-# release restore leaves the existing ones in place.
+# release restore leaves the existing ones in place. A full backup writes the same
+# stand-ins, so its restore keeps them too, but its .env is the real one.
 _RELEASE_STAND_INS = frozenset({
     ".env", "INSTALL.md", "logs/README.md", "pids/README.md", "docs/README.md",
     "data/outputs/README.md", "data/models/README.md", "data/context/README.md",
@@ -2331,10 +2383,11 @@ def restore_backup(zip_file: str) -> Dict[str, int]:
                     raise ValueError(f"Restore refused: {refused}") from refused
 
             code_release = data.get("backup_type") == "code_release"
+            stand_ins = _RELEASE_STAND_INS if code_release else _RELEASE_STAND_INS - {".env"}
             for member in zf.namelist():
                 if member.endswith("/") or member == "guaardvark_backup.json":
                     continue
-                if code_release and member in _RELEASE_STAND_INS and (project_root / member).exists():
+                if member in stand_ins and (project_root / member).exists():
                     summary.setdefault("kept_existing", []).append(member)
                     continue
 
