@@ -141,6 +141,8 @@ def _shape_shot(raw: Dict, index: int, known: Set[str], report: _Report) -> Opti
     if kind not in PLANNED_KINDS:
         report.changed("unknown_kind", index, kind=kind)
         kind = "statement"
+    if _FIELD_LEAK.search(str(raw.get("say") or "")):
+        report.changed("field_name_cut_from_narration", index)
     say = clean_text(raw.get("say") or raw.get("narration"))
     show = clean_text(raw.get("show") or raw.get("heading") or raw.get("title"))
     items = _strings(raw.get("items"))
@@ -154,6 +156,8 @@ def _shape_shot(raw: Dict, index: int, known: Set[str], report: _Report) -> Opti
 
     if kind == "stat":
         value = clean_text(raw.get("number") or raw.get("value"))
+        if not value:
+            value, show = _number_in(show, known, show)
         info = parse_number(value)
         if not info or _unbacked(value, known):
             report.changed("stat_number_not_given", index, value=value)
@@ -211,6 +215,47 @@ def _shape_shot(raw: Dict, index: int, known: Set[str], report: _Report) -> Opti
     if kind == "quote" and raw.get("attribution"):
         shot["attribution"] = shorten(raw["attribution"], 50)
     return shot
+
+
+_LEADING_NUMBER = re.compile(r"^(?P<prefix>[$€£]?)(?P<number>\d[\d,]*(?:\.\d+)?)\s*(?P<unit>%|percent\b)?\s*(?P<rest>.*)$", re.IGNORECASE)
+
+
+def _number_in(text: str, known: Set[str], fallback_label: str) -> Tuple[str, str]:
+    """A figure at the front of a line, split from what it measures, if the person gave it."""
+    match = _LEADING_NUMBER.match(text.strip())
+    if not match or not match.group("rest").strip():
+        return "", fallback_label
+    number = match.group("number").replace(",", "")
+    if number not in known:
+        return "", fallback_label
+    unit = "%" if match.group("unit") else ""
+    return f'{match.group("prefix")}{match.group("number")}{unit}', match.group("rest").strip()
+
+
+_PERCENT_INSIDE = re.compile(r"^(?P<before>.*?)\b(?P<number>\d[\d,]*(?:\.\d+)?)\s*(?:%|percent\b)(?P<after>.*)$", re.IGNORECASE)
+
+
+def _percent_in(text: str, known: Set[str]) -> Tuple[str, str]:
+    """A percentage anywhere in a line, as the figure and the words around it."""
+    match = _PERCENT_INSIDE.match(text.strip())
+    if not match or match.group("number").replace(",", "") not in known:
+        return "", ""
+    label = " ".join(f'{match.group("before")} {match.group("after")}'.split()).strip(" ,.:;-")
+    return (f'{match.group("number")}%', label) if label else ("", "")
+
+
+def _promote_numbers(shots: List[Dict], known: Set[str]) -> None:
+    """A big line built on a real figure reads better as that figure counting up."""
+    for i, shot in enumerate(shots):
+        if shot["template"] != "statement" or (i and shots[i - 1]["template"] == "stat"):
+            continue
+        value, label = _number_in(shot.get("heading", ""), known, "")
+        if not value:
+            value, label = _percent_in(shot.get("heading", ""), known)
+        if value and len(value) <= FIELDS["stat"]["value"]["chars"]:
+            shot.pop("heading", None)
+            shot.pop("highlight", None)
+            shot.update(template="stat", value=value, label=shorten(label, FIELDS["stat"]["label"]["chars"]))
 
 
 def _limit_words(shot: Dict, index: int, report: _Report) -> None:
@@ -394,6 +439,7 @@ def normalise(raw: Any, brief: str, *, seconds: int = 60, shapes: Sequence[str] 
     _opening(shots, title, report)
     _ending(shots, summary, report)
     _middle_only(shots, report)
+    _promote_numbers(shots, known)
     shots = _fit_length(shots, seconds, report)
 
     look_obj = design.get_look(chosen_look)

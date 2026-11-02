@@ -44,7 +44,7 @@ Use a different kind from the shot before it. "mood" is one of: {moods}."""
 
 _NO_NUMBERS = 'The brief gives no figures, so do not write any number that is not in it.'
 _NUMBER_KINDS = """
-- stat: one number from the brief in "number", and "show" says what it measures.
+- stat: the brief's most striking number in "number", and "show" says what it measures.
 - chart: 2 to 6 numbers from the brief in "bars", each with "label" and "value"."""
 
 EXAMPLE_BRIEF = "A short video on why sourdough needs a starter, for home bakers."
@@ -68,9 +68,10 @@ EXAMPLE = {
 def schema(middle_shots: int) -> Dict:
     text = {"type": "string"}
     strings = {"type": "array", "items": text}
-    # No minimum on "say": a floor makes the grammar push a short sentence on, and the
-    # model then writes the next fields inside the string (seen on qwen3.5:4b, 2026-11-01).
-    said = {"type": "string", "maxLength": 260}
+    # The floor on "say" sets the video's length: with none, a 60 s brief came back about
+    # 45 s long. Too high and the grammar pushes short sentences on until the model writes
+    # the next fields inside the string (qwen3.5:4b, every plan at 50 with figures, 2026-11-01).
+    said = {"type": "string", "minLength": 35, "maxLength": 260}
     shown = {"type": "string", "maxLength": 70}
     end = {"type": "object", "properties": {"show": shown, "say": said}, "required": ["show", "say"]}
     return {
