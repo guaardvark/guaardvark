@@ -43,6 +43,8 @@ from backend.services.job_registry import (
     adapt_unified_progress,
     adapt_video_gen,
     adapt_music_video,
+    adapt_image_batch,
+    adapt_video_render,
     get_job,
     parse_job_id,
 )
@@ -199,7 +201,66 @@ def _collect_unified_progress(*, since, limit) -> Iterable[Job]:
         payload = event if isinstance(event, dict) else getattr(event, "__dict__", {})
         if not payload.get("process_id"):
             payload = {**payload, "process_id": process_id}
+        # Editor renders have their own kind. Leaving them here would list the
+        # same render twice, once as a generic progress row.
+        if _event_process_type(payload) == "video_render":
+            continue
         yield adapt_unified_progress(payload)
+        count += 1
+
+
+def _event_process_type(payload: dict) -> str:
+    process_type = payload.get("process_type") or payload.get("processType") or ""
+    return getattr(process_type, "value", process_type) or ""
+
+
+def _progress_snapshot() -> dict:
+    try:
+        from backend.utils.unified_progress_system import get_unified_progress
+    except ImportError:
+        return {}
+    ups = get_unified_progress()
+    if not hasattr(ups, "get_active_processes"):
+        return {}
+    return ups.get_active_processes() or {}
+
+
+def _collect_video_render(*, since, limit) -> Iterable[Job]:
+    """Editor renders that are still in the progress map. Finished ones are not stored."""
+    count = 0
+    for process_id, event in _progress_snapshot().items():
+        if count >= limit:
+            break
+        payload = event if isinstance(event, dict) else getattr(event, "__dict__", {})
+        if not payload.get("process_id"):
+            payload = {**payload, "process_id": process_id}
+        if _event_process_type(payload) != "video_render":
+            continue
+        yield adapt_video_render(payload)
+        count += 1
+
+
+def _collect_image_batch(*, since, limit) -> Iterable[Job]:
+    """Image and infographic batches, active ones and recent finished ones."""
+    try:
+        from backend.services.batch_image_generator import get_batch_image_generator
+    except ImportError:
+        return
+    rows = get_batch_image_generator().list_batches_for_jobs(limit=limit)
+    count = 0
+    for row in rows:
+        if count >= limit:
+            break
+        if since:
+            raw_ts = row.get("start_time") or row.get("end_time")
+            if raw_ts:
+                try:
+                    ts = datetime.fromisoformat(str(raw_ts).replace("Z", "+00:00"))
+                    if ts.replace(tzinfo=None) < since.replace(tzinfo=None):
+                        continue
+                except ValueError:
+                    pass
+        yield adapt_image_batch(row)
         count += 1
 
 
@@ -278,6 +339,8 @@ _COLLECTORS = {
     JobKind.UNIFIED_PROGRESS: _collect_unified_progress,
     JobKind.VIDEO_GEN: _collect_video_gen,
     JobKind.MUSIC_VIDEO: _collect_music_video,
+    JobKind.VIDEO_RENDER: _collect_video_render,
+    JobKind.IMAGE_BATCH: _collect_image_batch,
     JobKind.VIDEO_ANALYSIS: _collect_video_analysis,
 }
 

@@ -524,6 +524,90 @@ def adapt_video_gen(status) -> Job:
     )
 
 
+def _batch_counts(status):
+    """Fields shared by an in-memory batch status and a metadata dict."""
+    if isinstance(status, dict):
+        return {
+            "batch_id": status.get("batch_id") or status.get("id") or "unknown",
+            "native_status": status.get("status"),
+            "total": int(status.get("total_images") or 0),
+            "completed": int(status.get("completed_images") or 0),
+            "failed": int(status.get("failed_images") or 0),
+            "display": status.get("display_name") or status.get("batch_id") or "unknown",
+            "error": status.get("error"),
+            "start": _parse_ts(status.get("start_time")),
+            "end": _parse_ts(status.get("end_time")),
+            "batch_kind": status.get("kind") or "image",
+        }
+    return {
+        "batch_id": status.batch_id,
+        "native_status": status.status,
+        "total": int(status.total_images or 0),
+        "completed": int(status.completed_images or 0),
+        "failed": int(status.failed_images or 0),
+        "display": status.display_name or status.batch_id,
+        "error": status.error,
+        "start": status.start_time,
+        "end": status.end_time,
+        "batch_kind": getattr(status, "kind", None) or "image",
+    }
+
+
+def adapt_image_batch(status) -> Job:
+    """BatchGenerationStatus (or a jobs-list dict) → Job."""
+    fields = _batch_counts(status)
+    status_enum = map_status(JobKind.IMAGE_BATCH, fields["native_status"])
+    total = fields["total"]
+    progress = round((fields["completed"] + fields["failed"]) / total * 100, 1) if total else None
+    prefix = "Infographic" if fields["batch_kind"] == "infographic" else "Images"
+    finished = fields["end"] if status_enum.is_terminal else None
+    return Job(
+        id=f"image_batch:{fields['batch_id']}",
+        kind=JobKind.IMAGE_BATCH,
+        native_id=fields["batch_id"],
+        status=status_enum,
+        label=f"{prefix}: {fields['display']}",
+        progress=progress,
+        started_at=fields["start"],
+        finished_at=finished,
+        duration_s=_compute_duration(fields["start"], finished),
+        cancellable=status_enum.is_active,
+        error_message=fields["error"] if status_enum in (JobStatus.FAILED, JobStatus.CANCELLED) else None,
+        metadata={
+            "batch_id": fields["batch_id"],
+            "batch_kind": fields["batch_kind"],
+            "total_images": total,
+            "completed_images": fields["completed"],
+            "failed_images": fields["failed"],
+        },
+    )
+
+
+def adapt_video_render(event: dict[str, Any]) -> Job:
+    """A live editor render from the progress map. Finished renders are not stored."""
+    process_id = event.get("process_id") or event.get("job_id") or "unknown"
+    status = map_status(JobKind.VIDEO_RENDER, event.get("status"))
+    progress = event.get("progress")
+    if progress is not None:
+        try:
+            progress = float(progress)
+        except (TypeError, ValueError):
+            progress = None
+    return Job(
+        id=f"video_render:{process_id}",
+        kind=JobKind.VIDEO_RENDER,
+        native_id=process_id,
+        status=status,
+        label=event.get("message") or "Render",
+        progress=progress,
+        started_at=_parse_ts(event.get("timestamp")),
+        # The cancel transport does not stop the ffmpeg process.
+        cancellable=False,
+        error_message=event.get("error"),
+        metadata={"process_type": "video_render", "process_id": process_id},
+    )
+
+
 def adapt_batch_csv(row: dict[str, Any]) -> Job:
     """batch_job_rows → Job. The bare-SQL table has no SQLAlchemy model,
     so callers pass a dict from the row's column read."""
@@ -600,6 +684,15 @@ def _load_video_gen(batch_id):
     return get_batch_video_generator().get_batch_status(str(batch_id))
 
 
+def _load_image_batch(batch_id):
+    from backend.services.batch_image_generator import get_batch_image_generator
+    return get_batch_image_generator().find_batch_status(str(batch_id))
+
+
+def _load_video_render(process_id):
+    return _load_unified_progress(process_id)
+
+
 def _load_music_video(native_id):
     from backend.models import MusicVideo, db
     return db.session.get(MusicVideo, int(native_id))
@@ -670,6 +763,8 @@ REGISTRY: dict[JobKind, tuple[LoaderFn, AdapterFn]] = {
     JobKind.UNIFIED_PROGRESS: (_load_unified_progress, adapt_unified_progress),
     JobKind.VIDEO_GEN: (_load_video_gen, adapt_video_gen),
     JobKind.MUSIC_VIDEO: (_load_music_video, adapt_music_video),
+    JobKind.VIDEO_RENDER: (_load_video_render, adapt_video_render),
+    JobKind.IMAGE_BATCH: (_load_image_batch, adapt_image_batch),
     JobKind.VIDEO_ANALYSIS: (_load_video_analysis, adapt_video_analysis),
 }
 

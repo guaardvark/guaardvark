@@ -33,7 +33,8 @@ class JobKind(str, Enum):
     BATCH_CSV = "batch_csv"             # batch_job_rows (bare SQL)
     VIDEO_GEN = "video_gen"             # batch video generation (BatchVideoGenerator)
     MUSIC_VIDEO = "music_video"         # song-driven music video pipeline (MusicVideo row)
-    VIDEO_RENDER = "video_render"       # editor renders (lands in Phase 7 of editor plan)
+    VIDEO_RENDER = "video_render"       # editor renders, live in the progress map
+    IMAGE_BATCH = "image_batch"         # batch image generation (BatchImageGenerator)
     PRODUCTION = "production"           # ViMax-style production pipeline parent
     LORA_TRAIN = "lora_train"           # Per-Subject LoRA training (child of PRODUCTION)
     OUTREACH = "outreach"               # Social outreach Task rows and progress events
@@ -225,6 +226,7 @@ def map_status(kind: JobKind, native_status: str | None) -> JobStatus:
         JobKind.VIDEO_GEN: _GENERIC_STATUS_MAP,
         JobKind.MUSIC_VIDEO: _GENERIC_STATUS_MAP,
         JobKind.VIDEO_RENDER: _UNIFIED_PROGRESS_STATUS_MAP,
+        JobKind.IMAGE_BATCH: _GENERIC_STATUS_MAP,
         JobKind.LORA_TRAIN: _TRAINING_STATUS_MAP,
     }.get(kind, _GENERIC_STATUS_MAP)
 

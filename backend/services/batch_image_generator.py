@@ -2930,6 +2930,35 @@ class BatchImageGenerator:
         
         return all_batches
 
+    def list_batches_for_jobs(self, *, limit: int = 100) -> list:
+        """Image and infographic batches for /api/jobs.
+
+        A batch that is still queued or running is listed before finished
+        ones, so a long history cannot push it past the limit.
+        """
+        active_status = {"queued", "running", "pending", "paused"}
+        ranked = self.list_all_batches()
+        active = [status for status in ranked if str(status.status or "").lower() in active_status]
+        active_ids = {id(status) for status in active}
+        finished = [status for status in ranked if id(status) not in active_ids]
+        rows = []
+        for status in active + finished:
+            rows.append({
+                "batch_id": status.batch_id,
+                "status": status.status,
+                "total_images": status.total_images,
+                "completed_images": status.completed_images,
+                "failed_images": status.failed_images,
+                "display_name": status.display_name,
+                "error": status.error,
+                "kind": getattr(status, "kind", None) or "image",
+                "start_time": status.start_time.isoformat() if status.start_time else None,
+                "end_time": status.end_time.isoformat() if status.end_time else None,
+            })
+            if len(rows) >= limit:
+                break
+        return rows
+
     def create_batch_from_csv(self, csv_content: str, **kwargs) -> BatchImageRequest:
         # Form-level knobs fill empty CSV cells (model/size/steps/guidance).
         prompts = self._parse_csv_prompts(

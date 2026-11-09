@@ -1,5 +1,6 @@
 // frontend/src/pages/TaskPage.jsx
-// Jobs: scheduler tasks the person creates, plus the video batches already running.
+// Jobs: scheduler tasks the person creates, plus media jobs (video, music
+// video, image batch, and a live editor render). Finished batches stay listed.
 
 import { formatUiError } from "../utils/uiError";
 import ActionButton from "../components/settings/ui/ActionButton";
@@ -7,13 +8,10 @@ import ChoiceChips from "../components/settings/ui/ChoiceChips";
 import ConfirmActionDialog from "../components/settings/ui/ConfirmActionDialog";
 import DashboardStrip, { DashboardTile } from "../components/settings/ui/DashboardStrip";
 import SettingsPanel from "../components/settings/ui/SettingsPanel";
-import StatusPill from "../components/settings/ui/StatusPill";
 import {
   Alert,
   Box,
   Chip,
-  IconButton,
-  LinearProgress,
   ListItemIcon,
   ListItemText,
   Menu,
@@ -21,22 +19,12 @@ import {
   Alert as MuiAlert,
   Paper,
   Snackbar,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Typography,
 } from "@mui/material";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import AddIcon from "@mui/icons-material/Add";
-import CancelIcon from "@mui/icons-material/Cancel";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import PauseIcon from "@mui/icons-material/Pause";
-import RefreshIcon from "@mui/icons-material/Refresh";
 import CodeIcon from "@mui/icons-material/Code";
 import TableChartIcon from "@mui/icons-material/TableChart";
 import ClearAllIcon from "@mui/icons-material/ClearAll";
@@ -54,7 +42,6 @@ import {
   getWebsite,
 } from "../api";
 import { TASK_PARAMS } from "../utils/entityLinks";
-import { listJobs, cancelJob as cancelUnifiedJob, pauseJob, resumeJob, JOB_KINDS } from "../api/jobsService";
 import { processTaskQueue } from "../api/taskService";
 import { useStatus } from "../contexts/StatusContext";
 import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
@@ -70,22 +57,12 @@ import ScheduledJobsCard from "../components/jobs/ScheduledJobsCard";
 import VideoJobModal from "../components/jobs/VideoJobModal";
 import { isVideoJob } from "../components/jobs/videoJob";
 import ImageJobModal from "../components/jobs/ImageJobModal";
+import MediaJobsPanel from "../components/jobs/MediaJobsPanel";
 import { isImageJob } from "../components/jobs/imageJob";
 import { jobKind, jobSummary, kindLabel } from "../components/jobs/jobSummary";
 import { scheduleJob, WHEN } from "../api/nightShiftService";
 import useNightShift, { scheduledCount } from "../hooks/useNightShift";
-import { translate, useUiTranslation } from "../i18n";
-
-// A video batch job's status as shown; the value from the API stays the one compared.
-const jobStatusLabel = (status) =>
-  ({
-    pending: translate("jobs.status.pending"),
-    running: translate("jobs.status.running"),
-    paused: translate("jobs.status.paused"),
-    completed: translate("jobs.status.completed"),
-    failed: translate("jobs.status.failed"),
-    cancelled: translate("jobs.status.cancelled"),
-  })[status] ?? status;
+import { useUiTranslation } from "../i18n";
 
 // The status filter chips; the ids stay the ones filtered on.
 // The statuses each filter chip and dashboard tile counts.
@@ -179,9 +156,7 @@ const TaskPage = () => {
 
   const nightShift = useNightShift();
 
-  const [videoGenJobs, setVideoGenJobs] = useState([]);
-  const [videoGenLoading, setVideoGenLoading] = useState(false);
-  const [videoGenError, setVideoGenError] = useState(null);
+  const [mediaJobs, setMediaJobs] = useState([]);
 
   // Fetch tasks
   const fetchTasks = useCallback(async () => {
@@ -230,87 +205,10 @@ const TaskPage = () => {
     }
   }, []);
 
-  const fetchVideoGenJobs = useCallback(async () => {
-    setVideoGenLoading(true);
-    setVideoGenError(null);
-    try {
-      const data = await listJobs({
-        kinds: [JOB_KINDS.VIDEO_GEN],
-        statuses: ["pending", "running", "paused"],
-        limit: 50,
-      });
-      setVideoGenJobs(data?.jobs || []);
-    } catch (err) {
-      setVideoGenError(formatUiError(err.response?.data?.error) || err.message || t("tasks.video.loadFailed"));
-    } finally {
-      setVideoGenLoading(false);
-    }
-  }, []);
-
-  const requestCancelVideoGenJob = (job) => {
-    setPendingConfirm({
-      title: t("tasks.video.cancelTitle", { label: job.label || job.id }),
-      description: t("tasks.video.cancelDescription"),
-      keeps: t("tasks.video.cancelKeeps"),
-      confirmLabel: t("tasks.video.cancel"),
-      run: () => handleCancelVideoGenJob(job.id),
-    });
-  };
-
-  // Pause keeps the batch and its finished clips; a running batch stops after
-  // the clip in progress. Resume sends it to the back of the queue.
-  const handlePauseVideoGenJob = async (job, paused) => {
-    try {
-      const res = await (paused ? pauseJob(job.id) : resumeJob(job.id));
-      const ok = paused ? res?.paused : res?.resumed;
-      setFeedback({
-        open: true,
-        message: ok
-          ? t(paused ? (job.status === "running" ? "tasks.video.pausing" : "tasks.video.paused") : "tasks.video.resumed")
-          : res?.reason || t("tasks.video.pauseRefused"),
-        severity: ok ? "success" : "warning",
-      });
-      fetchVideoGenJobs();
-    } catch (err) {
-      setFeedback({
-        open: true,
-        message: formatUiError(err.response?.data?.error) || err.message || t("tasks.video.pauseRefused"),
-        severity: "error",
-      });
-    }
-  };
-
-  const handleCancelVideoGenJob = async (jobId) => {
-    try {
-      const res = await cancelUnifiedJob(jobId);
-      if (res?.cancelled) {
-        setFeedback({
-          open: true,
-          message: t("tasks.video.cancelled"),
-          severity: "success",
-        });
-        fetchVideoGenJobs();
-      } else {
-        setFeedback({
-          open: true,
-          message: res?.reason || t("tasks.video.cancelRefused"),
-          severity: "warning",
-        });
-      }
-    } catch (err) {
-      setFeedback({
-        open: true,
-        message: formatUiError(err.response?.data?.error) || err.message || t("tasks.video.cancelFailed"),
-        severity: "error",
-      });
-    }
-  };
-
   // Load data on component mount
   useEffect(() => {
     fetchProjects();
-    fetchVideoGenJobs();
-  }, [fetchVideoGenJobs]);
+  }, [fetchProjects]);
 
   useEffect(() => {
     fetchTasks();
@@ -386,12 +284,6 @@ const TaskPage = () => {
     const interval = setInterval(() => { fetchTasks(); }, 10000);
     return () => clearInterval(interval);
   }, [tasks, fetchTasks]);
-
-  useEffect(() => {
-    if (videoGenJobs.length === 0) return;
-    const interval = setInterval(() => { fetchVideoGenJobs(); }, 10000);
-    return () => clearInterval(interval);
-  }, [videoGenJobs.length, fetchVideoGenJobs]);
 
   // Process queue
   const processQueue = async () => {
@@ -809,14 +701,15 @@ const TaskPage = () => {
   const statusOf = (task) => task.status?.toLowerCase();
   const countIn = (group) => tasks.filter((task) => STATUS_GROUPS[group].includes(statusOf(task))).length;
   const queuedCount = tasks.filter((task) => ["pending", "queued"].includes(statusOf(task))).length;
-  // Video batches are not Task rows; count the running ones a task is not already following.
+  // Media jobs (video and image batches, music videos, renders) are not Task rows;
+  // count the running ones a task is not already following. The Media jobs card loads them.
   const followedBatches = new Set(tasks
     .map((task) => task.handler_config?.handoff?.batch_id)
     .filter(Boolean)
     .map(String));
-  const runningVideoCount = videoGenJobs.filter((job) =>
+  const runningMediaCount = mediaJobs.filter((job) =>
     job.status === "running" && !followedBatches.has(String(job.native_id))).length;
-  const runningCount = countIn("active") - queuedCount + runningVideoCount;
+  const runningCount = countIn("active") - queuedCount + runningMediaCount;
   // tasks.updated_at is UTC without a zone.
   const dayStart = new Date().setHours(0, 0, 0, 0);
   const endedToday = (group) => tasks.filter((task) =>
@@ -829,7 +722,7 @@ const TaskPage = () => {
   const scheduledTotal = scheduledCount(nightShift.status);
   const statusOptions = ["history", "scheduled", "active", "completed", "failed"].map((value) => ({
     value,
-    label: `${t(`jobs.page.filter.${value}`)} ${countIn(value) + (value === "active" ? runningVideoCount : 0)}`,
+    label: `${t(`jobs.page.filter.${value}`)} ${countIn(value) + (value === "active" ? runningMediaCount : 0)}`,
   }));
   // One chip per kind of job that is in the list.
   const kindsPresent = [...new Set(tasks.map(jobKind))];
@@ -840,13 +733,6 @@ const TaskPage = () => {
       .sort((a, b) => a.label.localeCompare(b.label)),
   ];
   const taskById = new Map(tasks.map((task) => [task.id, task]));
-  const videoTone = (status) => ({
-    running: "info",
-    paused: "warn",
-    failed: "error",
-    completed: "ok",
-    cancelled: "warn",
-  })[status] || "neutral";
 
   return (
     <PageLayout
@@ -1153,100 +1039,9 @@ const TaskPage = () => {
             },
             {
               id: "video",
-              title: t("tasks.video.title"),
+              title: t("tasks.media.title"),
               layout: { x: 0, y: 70, w: 80, h: 30 },
-              body: (
-                <Box sx={{ p: 1.5 }}>
-          <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 1.5 }}>
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              {t("tasks.video.intro")}
-            </Typography>
-            <IconButton size="small" onClick={fetchVideoGenJobs} title={t("tasks.video.refresh")}>
-              <RefreshIcon fontSize="small" />
-            </IconButton>
-          </Stack>
-
-          {videoGenError && (
-            <Alert severity="error" sx={{ mb: 1.5 }}>{videoGenError}</Alert>
-          )}
-          {videoGenLoading && <LinearProgress sx={{ mb: 1 }} />}
-
-          {videoGenJobs.length === 0 && !videoGenLoading ? (
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("tasks.video.empty")}
-            </Typography>
-          ) : (
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 600 }}>{t("tasks.video.label")}</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>{t("tasks.video.status")}</TableCell>
-                  <TableCell sx={{ fontWeight: 600, width: 180 }}>{t("tasks.video.progress")}</TableCell>
-                  <TableCell sx={{ fontWeight: 600, width: 120 }} align="right">{t("tasks.video.actions")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {videoGenJobs.map((job) => (
-                  <TableRow key={job.id} hover>
-                    <TableCell>{job.label}</TableCell>
-                    <TableCell>
-                      <StatusPill label={jobStatusLabel(job.status)} tone={videoTone(job.status)} />
-                    </TableCell>
-                    <TableCell>
-                      {job.progress != null ? (
-                        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                          <Box sx={{ width: 80 }}>
-                            <LinearProgress
-                              variant="determinate"
-                              value={Math.max(0, Math.min(100, job.progress))}
-                              sx={{ height: 6, borderRadius: 3 }}
-                            />
-                          </Box>
-                          <Typography variant="caption">{Math.round(job.progress)}%</Typography>
-                        </Stack>
-                      ) : (
-                        <Typography variant="caption" sx={{ color: "text.secondary" }}>—</Typography>
-                      )}
-                    </TableCell>
-                    <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                      {job.metadata?.pausable && (
-                        <ActionButton
-                          startIcon={<PauseIcon />}
-                          onClick={() => handlePauseVideoGenJob(job, true)}
-                          tooltip={t(job.status === "running" ? "tasks.video.pauseRunningHelp" : "tasks.video.pauseHelp")}
-                          sx={{ mr: 1 }}
-                          data-testid={`video-job-pause-${job.native_id}`}
-                        >
-                          {t("tasks.video.pause")}
-                        </ActionButton>
-                      )}
-                      {job.metadata?.resumable && (
-                        <ActionButton
-                          startIcon={<PlayArrowIcon />}
-                          onClick={() => handlePauseVideoGenJob(job, false)}
-                          tooltip={t(job.metadata?.pause_requested ? "tasks.video.keepGoingHelp" : "tasks.video.resumeHelp")}
-                          sx={{ mr: 1 }}
-                          data-testid={`video-job-resume-${job.native_id}`}
-                        >
-                          {t(job.metadata?.pause_requested ? "tasks.video.keepGoing" : "tasks.video.resume")}
-                        </ActionButton>
-                      )}
-                      {job.cancellable && (
-                        <ActionButton
-                          startIcon={<CancelIcon />}
-                          onClick={() => requestCancelVideoGenJob(job)}
-                        >
-                          {t("tasks.video.cancel")}
-                        </ActionButton>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-                </Box>
-              ),
+              body: <MediaJobsPanel embedded onJobsChange={setMediaJobs} />,
             },
           ]}
         />

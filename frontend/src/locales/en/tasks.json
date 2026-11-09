@@ -43,6 +43,43 @@
     "resumeHelp": "Goes to the back of the queue and renders the clips it has not finished.",
     "keepGoingHelp": "Calls off the pause; the batch carries on."
   },
+  "media": {
+    "title": "Media jobs",
+    "intro": "Video batches, music videos, image batches, and an editor render while it is running. Finished batches stay in this list.",
+    "refresh": "Refresh media jobs",
+    "empty": "No media jobs yet.",
+    "emptyFiltered": "No media jobs match.",
+    "showAll": "Show all",
+    "kind": "Kind",
+    "kinds": {
+      "all": "All",
+      "video": "Video",
+      "musicVideo": "Music video",
+      "render": "Render",
+      "image": "Image batch"
+    },
+    "state": {
+      "label": "State",
+      "all": "All",
+      "active": "Active",
+      "finished": "Finished"
+    },
+    "label": "Label",
+    "status": "Status",
+    "progress": "Progress",
+    "actions": "Actions",
+    "cancel": "Cancel",
+    "cancelTitle": "Cancel {{label}}",
+    "cancelDescription": "This job stops. A picture or clip that is rendering now is interrupted.",
+    "keeps": {
+      "clips": "clips already written",
+      "images": "images already written"
+    },
+    "cancelled": "Media job cancelled",
+    "cancelRefused": "Could not cancel this job",
+    "cancelFailed": "Cancel failed",
+    "loadFailed": "Media jobs could not be loaded"
+  },
   "notFound": "Job {{id}} was not found",
   "queue": {
     "started": "Job queue processing started",
