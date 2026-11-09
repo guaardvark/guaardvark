@@ -225,9 +225,11 @@ def create_task():
         config = data.get("config", {})
         # TODO: Add JSON schema validation
 
-        # Create task
+        # Create task (tasks.name is NOT NULL)
+        description = data.get("description", f"{handler.display_name} task")
         task = Task(
-            description=data.get("description", f"{handler.display_name} task"),
+            name=(data.get("name") or description or f"{handler.display_name} task")[:255],
+            description=description,
             status="pending",
             task_handler=handler_name,
             handler_config=config,
