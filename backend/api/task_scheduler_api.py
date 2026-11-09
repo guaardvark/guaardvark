@@ -3,48 +3,18 @@
 # Version 1.0 - Phase 3 implementation
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Dict, Any, Optional, List
 
 from flask import Blueprint, request, jsonify
 from backend.utils.response_utils import success_response, error_response
 from backend.models import Task, db
 from backend.services.task_handlers import get_handler_registry, register_all_handlers
+from backend.services.cron_schedule import CronUnavailable, next_cron_run as _next_cron_run
 
 logger = logging.getLogger(__name__)
 
 task_scheduler_bp = Blueprint("task_scheduler_api", __name__, url_prefix="/api/scheduler")
-
-
-class CronUnavailable(RuntimeError):
-    """croniter is missing from the backend venv, so no cron schedule can be read."""
-
-
-def _next_cron_run(expression: str) -> tuple[datetime, datetime]:
-    """The next time ``expression`` fires, read in the server's local time.
-
-    Returns (local naive, UTC naive): next_run_at is shown in local time, and
-    the scheduler beat compares due_date with the UTC clock. Raises
-    CronUnavailable when croniter is not installed and ValueError for an
-    expression it cannot read.
-    """
-    try:
-        from croniter import croniter
-    except ImportError as e:
-        logger.error("Cron task refused: croniter is not installed in the backend venv (%s)", e)
-        raise CronUnavailable(
-            "Cron schedules need the croniter package, which is not installed in the "
-            "backend venv. It is listed in backend/requirements.txt; run ./start.sh "
-            "to reinstall the backend requirements."
-        ) from e
-    try:
-        local_run = croniter(expression, datetime.now().astimezone()).get_next(datetime)
-    except (ValueError, KeyError, TypeError, AttributeError) as e:  # a non-string raises AttributeError
-        raise ValueError(f"Cron expression {expression!r} is not valid: {e}") from e
-    return (
-        local_run.replace(tzinfo=None),
-        local_run.astimezone(timezone.utc).replace(tzinfo=None),
-    )
 
 
 def _ensure_handlers_registered():

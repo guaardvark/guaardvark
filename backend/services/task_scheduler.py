@@ -273,8 +273,24 @@ def _write_output(app, filename: str, content: str) -> None:
         logger.error("Failed to write task output: %s", e)
 
 
+def _rearm_cron_tasks(app) -> None:
+    """Cron tasks whose run ended become pending again at their next run time."""
+    if db is None:
+        return
+    from backend.services.cron_schedule import rearm_finished_cron_tasks
+    with app.app_context():
+        try:
+            rearm_finished_cron_tasks(db.session)
+        except Exception as e:
+            db.session.rollback()
+            logger.error("Failed to re-arm cron tasks: %s", e)
+        finally:
+            db.session.remove()
+
+
 def process_pending_tasks(app) -> None:
     """Process all tasks in the pending state that are due."""
+    _rearm_cron_tasks(app)
     # Job order on: while a chat or voice turn runs, due rows wait for a later pass.
     from backend.services import job_arbiter
     if job_arbiter.should_yield("scheduled_task"):

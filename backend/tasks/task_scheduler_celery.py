@@ -227,6 +227,19 @@ def check_celery_task_active(job_id: str) -> bool:
         return False
 
 
+def _rearm_cron_tasks() -> int:
+    from backend.services.cron_schedule import rearm_finished_cron_tasks
+    session = get_db_session()
+    try:
+        return rearm_finished_cron_tasks(session)
+    except Exception as e:
+        session.rollback()
+        logger.error(f"Failed to re-arm cron tasks: {e}")
+        return 0
+    finally:
+        session.close()
+
+
 @shared_task(bind=True)
 def check_scheduled_tasks(self):
     """
@@ -239,6 +252,9 @@ def check_scheduled_tasks(self):
     Returns dict with stats about processed tasks.
     """
     logger.info("Running scheduled task check...")
+
+    # Cron tasks whose run ended become pending again at their next run time.
+    _rearm_cron_tasks()
 
     # Job order on: scheduled work is background; while a chat or voice turn
     # runs the due rows stay pending for the next pass.
