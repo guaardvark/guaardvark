@@ -44,6 +44,16 @@ import { translate, useUiTranslation } from "../../i18n";
 
 export const API_KEY_SECTION_ID = "settings-api-key";
 
+// The key field is a text input masked with CSS, not a password input:
+// browsers offer to save any password field's value as a site password once
+// the page stores it (and take the nearest text field above as the user name),
+// and ignore autocomplete="off" on password fields. A browser without the CSS
+// property keeps the password input.
+const MASK_WITH_CSS =
+  typeof CSS !== "undefined" &&
+  typeof CSS.supports === "function" &&
+  CSS.supports("-webkit-text-security", "disc");
+
 const machineOf = (status) => status?.machine || translate("settingsAccess.apiKey.theMachine");
 
 const noKeyElsewhere = (docker, machine = translate("settingsAccess.apiKey.theMachine")) =>
@@ -334,7 +344,7 @@ export default function ApiKeySection() {
             size="small"
             label={t("settingsAccess.apiKey.keyLabel")}
             placeholder={t("settingsAccess.apiKey.keyPlaceholder")}
-            type={showKey ? "text" : "password"}
+            type={MASK_WITH_CSS || showKey ? "text" : "password"}
             value={draft}
             autoComplete="off"
             onChange={(e) => {
@@ -364,7 +374,13 @@ export default function ApiKeySection() {
                 ),
               },
 
-              htmlInput: { spellCheck: false, "aria-label": t("settingsAccess.apiKey.keyLabel") }
+              htmlInput: {
+                spellCheck: false,
+                autoCapitalize: "off",
+                autoCorrect: "off",
+                "aria-label": t("settingsAccess.apiKey.keyLabel"),
+                style: MASK_WITH_CSS && !showKey ? { WebkitTextSecurity: "disc" } : undefined,
+              },
             }} />
           {typed && (
             <ActionButton
