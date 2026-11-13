@@ -386,6 +386,36 @@ def _start_frames(refs):
     return frames, None
 
 
+def _guides(data):
+    """Per-item guides with each file resolved like a start image, or
+    (None, why): a library document or link, a served URL, or a path inside
+    the install, uploads or outputs; a path anywhere else only from a caller
+    on this machine, and never a file named like a credential."""
+    import os
+    from backend.utils.path_safety import is_sensitive
+    raw = data.get("guides") if isinstance(data.get("guides"), list) else []
+    resolved = []
+    for per_item in raw:
+        if not isinstance(per_item, list):
+            resolved.append(per_item)
+            continue
+        item_guides = []
+        for guide in per_item:
+            text = str(guide.get("path") or "").strip() if isinstance(guide, dict) else ""
+            if text:
+                path, err = _media_path(text, "Guide file")
+                if err:
+                    if not _caller_is_this_machine() or not os.path.isfile(text):
+                        return None, err
+                    if is_sensitive(text) or is_sensitive(os.path.realpath(text)):
+                        return None, err
+                    path = text
+                guide = {**guide, "path": str(path)}
+            item_guides.append(guide)
+        resolved.append(item_guides)
+    return resolved, None
+
+
 def _last_frames(data, model_id: str):
     """Index-paired end frames, resolved, or (None, why) on a model without
     a last-frame mode or a frame that cannot be read."""
@@ -439,7 +469,9 @@ def generate_text_to_video_batch():
             return _failure_response(preflight_err)
         # Per-prompt guides (audio or image anchors) on models that declare
         # audio_in: a list per prompt of {"kind", "path", "frame_idx", ...}.
-        guides = data.get("guides") if isinstance(data.get("guides"), list) else []
+        guides, guide_err = _guides(data)
+        if guide_err:
+            return _failure_response(guide_err)
         # Per-prompt end frames on models that declare l2v: video that ends
         # on a picture, with no start image.
         last_frame_paths, frame_err = _last_frames(data, model_id)
@@ -497,7 +529,9 @@ def generate_image_to_video_batch():
             return _failure_response(start_err)
         # Index-paired with image_paths on models that declare l2v/flf2v and
         # audio_in. guides is a list per item of {"kind", "path", "frame_idx", ...}.
-        guides = data.get("guides") if isinstance(data.get("guides"), list) else []
+        guides, guide_err = _guides(data)
+        if guide_err:
+            return _failure_response(guide_err)
 
         model_id, resolve_err = _resolve_request_model(data, "i2v")
         if resolve_err:
