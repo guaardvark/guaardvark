@@ -898,10 +898,8 @@ class AgentControlService:
             block = self._NATIVE_POINT_RULE.format(field=native[1]) + "\n\n" + block
         return block
 
-    # The sighted brain places its own clicks. Before this it could only name
-    # a target, and a second vision call guessed the place from the name
-    # (AGENT_TEST_001, 2026-11-09: it saw five circles in a paint file and
-    # every click landed beside one).
+    # The sighted brain places its own clicks: a point it gives from the frame
+    # it sees is closer than one a second vision call infers from a description.
     _NATIVE_POINT_RULE = (
         "You see this screenshot yourself, so you aim your own clicks: with click, "
         "right_click or double_click give target_description and {field}. The click "
@@ -1534,8 +1532,8 @@ class AgentControlService:
                     # The person's word ends the task: a done that answers their
                     # note is theirs to give. And a brain that sees the screen is
                     # the judge of it: its done was decided on the frame it just
-                    # looked at, so nothing re-asks it. (AGENT_TEST_001: "Ok you did
-                    # good, complete task" was rejected 13 times by a proof check.)
+                    # looked at, so nothing re-asks it. A proof check on top of
+                    # either would keep refusing a done the person asked for.
                     on_note = self._done_on_note(decision)
                     blocked = (not on_note and self._brain_sees and (
                         (decision.status or "").upper() == "BLOCKED"
@@ -2026,8 +2024,8 @@ class AgentControlService:
                     if not failed and self._brain_sees:
                         # The brain looks at the next screenshot itself; no pixel
                         # count or second vision call is put between it and what
-                        # the click did. A pencil dot is under the change threshold
-                        # but plainly visible (AGENT_TEST_001).
+                        # the click did. A small mark can be under the pixel-change
+                        # threshold and still plainly visible.
                         if expected_effect:
                             result["expected_effect"] = expected_effect
                         result["post_action_effect"] = "pending_observation"
@@ -4181,8 +4179,7 @@ class AgentControlService:
             return "NO CHANGE"
         if getattr(step.action, "native_point", None) and effect in ("pending_observation", "changed"):
             # Sent where the model aimed. Whether it hit is for its own eyes:
-            # tagged [OK], it read a click beside the circle as a hit
-            # (2026-11-09 pencil-dots trial).
+            # an [OK] tag here reads as a confirmed hit, and a near miss passes.
             return "SENT"
         return "OK"
 
@@ -4433,9 +4430,9 @@ class AgentControlService:
         if not history or len(history) < 2:
             return ""
         if any(h.action.action_type == "wait_until_visible" for h in history[-2:]):
-            # Rows the done check writes when it rejects a proof. Threatening a
-            # hard abort over them was untrue (the loop breaker never sees them)
-            # and sent the model pressing Escape (AGENT_TEST_001).
+            # Rows the done check writes when it rejects a proof. The loop
+            # breaker never sees them, so an abort warning over them is untrue
+            # and pushes the model into escape keypresses.
             return ""
         last_full = [
             (h.action.action_type, h.action.target_description, h.action.text, tuple(h.action.keys or []),
@@ -4524,8 +4521,8 @@ class AgentControlService:
     @staticmethod
     def _chat_context_block(chat_context: str) -> str:
         # Labelled as history: unlabelled above the Task line, a previous
-        # request ("click the notification bell") was pursued as the goal of the
-        # next one (AGENT_TEST_001). It still carries what "try again" refers to.
+        # request reads as the goal of the next one. It still carries what
+        # "try again" refers to.
         return (
             "Earlier messages in this chat (already handled; use them only when the Task "
             f"below refers back to them, e.g. \"try again\"):\n{chat_context}\n\n"
@@ -4628,8 +4625,8 @@ Reply ONLY with JSON:
 """
 
     # A sighted model's done ends the task, so a done that means "I can't" has
-    # to be said as such: "No notification bell icon is visible" came back as
-    # a done and was reported as success (2026-11-09 trial).
+    # to be said as such; a plain done whose proof says the target is not
+    # visible is otherwise reported as success.
     _SIGHTED_RULE = (
         "Your done ends the task, so success_proof says what you see on this screenshot "
         "now that shows it finished, not what earlier steps did. If you can see that the "
@@ -4637,9 +4634,8 @@ Reply ONLY with JSON:
         "can do will bring it), reply action=\"done\" with status=\"BLOCKED\" and say what "
         "you see in success_proof."
     )
-    # A proof that only recounts the model's own steps is not something it saw:
-    # "notification bell icon was successfully targeted and clicked in previous
-    # steps", on a page with no bell (2026-11-09 trial).
+    # A proof that only recounts the model's own steps ("was successfully
+    # clicked in previous steps") is not something it saw on this frame.
     _HISTORY_PROOF = re.compile(
         r"\b(?:in|from|during)\s+(?:the\s+)?(?:previous|earlier|prior|last)\s+steps?\b|"
         r"\b(?:previous|earlier|prior)\s+(?:steps?|clicks?|actions?|attempts?)\b|"
