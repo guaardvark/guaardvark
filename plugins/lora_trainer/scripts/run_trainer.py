@@ -57,7 +57,11 @@ def _do_train(cmd):
     params = cmd.get("params", {})
     if _pipeline is None:
         return {"ok": False, "error": "model not loaded — call op=load first"}
-        
+
+    # Read before the try: the error handlers below name it, and an OOM while
+    # encoding happens before the training loop sets anything.
+    steps = params.get("steps", 400)
+
     try:
         from peft import LoraConfig, get_peft_model
         
@@ -150,8 +154,6 @@ def _do_train(cmd):
             filter(lambda p: p.requires_grad, unet.parameters()),
             lr=params.get("learning_rate", 1.0e-4)
         )
-
-        steps = params.get("steps", 400)
 
         from accelerate import Accelerator
         # bf16 mixed precision is CUDA-only; MPS falls back to no mixed precision
