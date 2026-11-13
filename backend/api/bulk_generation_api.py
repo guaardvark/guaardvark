@@ -1132,6 +1132,9 @@ def generate_bulk_csv_original():
         natural_language = data.get("natural_language")
         context_template_name = data.get("context_template")
         context_variables = data.get("context_variables", {})
+        # Read for every branch below: the task builder takes it whichever
+        # way the request describes the job.
+        client_notes = data.get("client_notes")
         
         if natural_language:
             # Extract context from natural language
