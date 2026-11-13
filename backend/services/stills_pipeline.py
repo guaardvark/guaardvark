@@ -16,6 +16,7 @@ Internal ladder:
 from __future__ import annotations
 
 import logging
+import random
 import os
 import shutil
 import tempfile
@@ -600,13 +601,16 @@ def _generate_comfy_flux(
         out_path = None
         if output_dir:
             out_path = str(Path(output_dir) / f"flux_{uuid.uuid4().hex[:8]}.png")
+        if seed is None:
+            # A fixed fallback seed returned the same picture for every repeat of a prompt.
+            seed = random.randint(1, 2 ** 31 - 1)
         path = gen.generate_image(
             prompt=prompt,
             output_path=out_path or str(Path("/tmp") / f"flux_{uuid.uuid4().hex[:8]}.png"),
             width=width,
             height=height,
             negative_prompt=negative or None,
-            seed=seed if seed is not None else 42,
+            seed=seed,
             model=model_tag,
             steps=steps,
             steps_explicit=steps_explicit,
@@ -754,13 +758,16 @@ def _generate_comfy_zimage(
         _cfg_default = float(os.environ.get("GUAARDVARK_ZIMAGE_CFG", "1.0"))
         cfg = float(guidance) if guidance is not None and float(guidance) >= 1.0 else _cfg_default
 
+        if seed is None:
+            # A fixed fallback seed returned the same picture for every repeat of a prompt.
+            seed = random.randint(1, 2 ** 31 - 1)
         path = gen.generate_image(
             prompt=prompt,
             output_path=out_path or str(Path(tmp_dir) / f"zimage_{uuid.uuid4().hex[:8]}.png"),
             width=width,
             height=height,
             negative_prompt=negative or "",
-            seed=seed if seed is not None else 42,
+            seed=seed,
             model="zimage",
             steps=steps,
             cfg=cfg,
