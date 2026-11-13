@@ -1546,8 +1546,8 @@ class InterconnectorSyncService:
             else:
                 client_dt = client_updated
 
-            if master_updated > client_dt:
-                # Master is newer -- skip
+            if master_updated >= client_dt:
+                # Master is newer, or the copies are the same version -- skip
                 stats["skipped"] = True
                 return True, None, stats
             else:
