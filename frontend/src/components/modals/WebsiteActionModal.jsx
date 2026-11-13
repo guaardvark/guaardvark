@@ -443,7 +443,9 @@ const WebsiteActionModal = ({
   };
   
   const handleTestWpConnection = async () => {
-    if (!wpFormData.url || !wpFormData.username || !wpFormData.api_key) {
+    // A registered site is tested by its id; the form holds no username and
+    // never shows a stored key, so this check could not pass for one.
+    if (!wpSite && (!wpFormData.url || !wpFormData.username || !wpFormData.api_key)) {
       setWpFormError(t("dialogs.websiteAction.testFieldsRequired"));
       return;
     }
