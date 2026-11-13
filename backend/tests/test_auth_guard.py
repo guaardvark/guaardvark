@@ -789,6 +789,7 @@ INTERCONNECTOR_OPERATOR_ROUTES = (
     ("POST", "/api/interconnector/sync/preferences"),
     ("GET", "/api/interconnector/sync/files/test"),
     ("POST", "/api/interconnector/sync/files/verify"),
+    ("GET", "/api/interconnector/sync/inventory"),
     ("GET", "/api/interconnector/backups"),
     ("POST", "/api/interconnector/transition"),
 )
@@ -807,6 +808,7 @@ INTERCONNECTOR_OPERATOR_PREFIXES = (
     "/api/interconnector/updates/apply",
     "/api/interconnector/sync/files/test",
     "/api/interconnector/sync/files/verify",
+    "/api/interconnector/sync/inventory",
     "/api/interconnector/backups",
     "/api/interconnector/transition",
 )

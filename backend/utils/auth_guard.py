@@ -120,13 +120,15 @@ FLEET_PREFIXES = (
     # rule for a while, or closing that window.
     '/api/interconnector/transition',
     # The node list's debug view, probing a master's address, applying
-    # master code here, the master's file-scan test and file check, and the
-    # list of pre-sync code backups.
+    # master code here, the master's file-scan test, file check and file
+    # inventory (install path and file names), and the list of pre-sync code
+    # backups.
     '/api/interconnector/debug/',
     '/api/interconnector/test-connection',
     '/api/interconnector/updates/apply',
     '/api/interconnector/sync/files/test',
     '/api/interconnector/sync/files/verify',
+    '/api/interconnector/sync/inventory',
     '/api/interconnector/backups',
 )
 # Matched whole, any method: the master's list of nodes (hosts and ports).
