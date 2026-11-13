@@ -206,14 +206,14 @@ class OutreachCog(commands.Cog):
             # target_url format: https://discord.com/channels/{guild}/{channel}/{msg.id}
             parts = target_url.split("/")
             if len(parts) < 3:
-                await self.api._post(f"/social-outreach/reject/{audit_id}")
+                await self._give_up(audit_id)
                 continue
 
             try:
                 channel_id = int(parts[-2])
                 msg_id = int(parts[-1])
             except ValueError:
-                await self.api._post(f"/social-outreach/reject/{audit_id}")
+                await self._give_up(audit_id)
                 continue
 
             channel = self.bot.get_channel(channel_id)
@@ -221,7 +221,7 @@ class OutreachCog(commands.Cog):
                 try:
                     channel = await self.bot.fetch_channel(channel_id)
                 except Exception:
-                    await self.api._post(f"/social-outreach/reject/{audit_id}")
+                    await self._give_up(audit_id)
                     continue
 
             try:
