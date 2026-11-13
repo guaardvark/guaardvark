@@ -209,3 +209,61 @@ def family_health(
 
     except LlxError as e:
         raise output.fail(e)
+
+
+@family_app.command("inventory")
+def family_inventory(
+    server: str = typer.Option(None, "--server", "-s"),
+    json_out: bool = typer.Option(False, "--json", "-j"),
+    full: bool = typer.Option(False, "--full", help="List every file instead of a sample."),
+):
+    """Dry run: files a sync covers today against what the repository lists. Sends nothing."""
+    server = server or get_global_server()
+    json_out = json_out or get_global_json()
+    output.set_json_mode(json_out)
+    try:
+        client = get_client(server)
+        data = client.get("/api/interconnector/sync/inventory", full="1" if full else "0")
+        report = data if "counts" in data else data.get("data", data)
+
+        if json_out or output.is_pipe():
+            output.print_json({"status": "success", "data": report})
+            return
+
+        counts = report.get("counts", {})
+        switch = report.get("switch", {})
+        output.print_kv({
+            "Install": report.get("root", "?"),
+            "Inventory source": report.get("source", "?"),
+            "Sync covers today": counts.get("allowlist_sync_today", "?"),
+            "Repository tracks": counts.get("repository_tracked", "?"),
+            "With the switch on": counts.get("with_inventory_switch_on", "?"),
+            f"Switch ({switch.get('key', 'sync_inventory_from_repo')})": "on" if switch.get("on") else "off",
+        }, title="Sync inventory")
+
+        sections = [
+            ("missed_today", "Missed today (tracked, allowed, outside the sync paths)"),
+            ("withheld_by_never_sync", "Withheld by the never-sync list"),
+            ("tracked_but_excluded", "Tracked but stopped by the exclude rules"),
+            ("untracked_outside_allowlist", "Untracked outside the sync paths (not sent until committed)"),
+            ("synced_today_git_ignored", "Synced today though git ignores them"),
+            ("synced_today_looks_sensitive", "Synced today and named like a credential or local notes"),
+        ]
+        limit = None if full else 25
+        for key, title in sections:
+            section = report.get(key) or []
+            files = section.get("files", []) if isinstance(section, dict) else section
+            count = section.get("count", len(files)) if isinstance(section, dict) else len(files)
+            if not count:
+                continue
+            console.print(f"\n[llx.accent]{title}: {count}[/llx.accent]")
+            for item in files[:limit]:
+                if isinstance(item, dict):
+                    console.print(f"  {item.get('path')}  [llx.dim]({item.get('reason')})[/llx.dim]", markup=True, highlight=False)
+                else:
+                    console.print(f"  {item}", markup=False, highlight=False)
+            if limit and count > limit:
+                console.print(f"  [llx.dim]... {count - limit} more (--full)[/llx.dim]")
+
+    except LlxError as e:
+        raise output.fail(e)

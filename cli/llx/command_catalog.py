@@ -66,7 +66,7 @@ COMMAND_TREE: dict[str, list[str]] = OrderedDict(
         ("models", ["list", "active", "set"]),
         ("index", ["document", "status", "entity", "all"]),
         ("backup", ["create", "list", "download", "restore", "delete"]),
-        ("family", ["list", "status", "sync", "health"]),
+        ("family", ["list", "status", "sync", "health", "inventory"]),
         ("logs", ["tail", "search", "stats"]),
         ("rag", ["status", "query", "entities", "eval"]),
         ("clients", ["list", "create", "info", "delete"]),

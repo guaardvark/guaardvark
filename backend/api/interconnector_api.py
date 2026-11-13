@@ -37,7 +37,10 @@ from backend.utils import network_access as na
 from backend.utils import node_auth
 from backend.services import interconnector_transition
 from backend.services.interconnector_sync_service import get_sync_service
-from backend.services.interconnector_file_sync_service import get_file_sync_service
+from backend.services.interconnector_file_sync_service import (
+    INVENTORY_SWITCH_KEY,
+    get_file_sync_service,
+)
 from backend.services.interconnector_sync_registry import (
     MasterCoreFilesRegistry,
     classify_against_master,
@@ -134,6 +137,10 @@ DEFAULT_CONFIG = {
     # UI) are not read.
     "images_on_master": False,
     "require_file_approval": True,
+    # Off: a sync carries the paths named in default_sync_paths. On: it also
+    # carries every other file the repository tracks that passes the exclude
+    # rules (GET /sync/inventory shows the difference before turning it on).
+    INVENTORY_SWITCH_KEY: False,
 }
 
 def _is_production():
@@ -2666,6 +2673,30 @@ def test_file_scanning():
     except Exception as e:
         logger.error(f"[SYNC] Error in file scan test: {e}", exc_info=True)
         return error_response(f"File scan test failed: {str(e)}", 500)
+
+
+@interconnector_bp.route("/sync/inventory", methods=["GET"])
+def sync_inventory_report():
+    """Dry run: what the sync allowlist covers against what the repository lists.
+
+    Reads the local checkout only; nothing is hashed, sent or changed.
+    """
+    try:
+        from backend.services.interconnector_sync_inventory import build_report
+
+        full = request.args.get("full", "").lower() in ("1", "true", "yes")
+        file_sync_service = get_file_sync_service()
+        report = build_report(
+            file_sync_service, file_sync_service.get_project_root(), full=full
+        )
+        report["switch"] = {
+            "key": INVENTORY_SWITCH_KEY,
+            "on": _get_config().get(INVENTORY_SWITCH_KEY) is True,
+        }
+        return success_response(report, "Sync inventory report")
+    except Exception as e:
+        logger.error(f"[SYNC] Error building the inventory report: {e}", exc_info=True)
+        return error_response(f"Inventory report failed: {str(e)}", 500)
 
 
 @interconnector_bp.route("/sync/files/verify", methods=["POST"])

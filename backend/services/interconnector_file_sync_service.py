@@ -47,6 +47,10 @@ _SENTINEL_FILE = _SENTINEL_DIR / ".sync_in_progress"
 # an atomic write.
 SYNC_TEMP_SUFFIX = ".sync-tmp"
 
+# Key in the Interconnector config (Setting "interconnector_config") that adds the
+# repository inventory to the default sync set. Off unless the operator sets it.
+INVENTORY_SWITCH_KEY = "sync_inventory_from_repo"
+
 # Applied last: rewriting it restarts a Vite dev server, which reloads open pages.
 _WRITE_LAST = "frontend/vite.config.js"
 
@@ -382,6 +386,24 @@ class InterconnectorFileSyncService:
         
         return False
 
+    @staticmethod
+    def inventory_switch_on() -> bool:
+        """Whether the operator turned on the repository inventory for real syncs."""
+        try:
+            from flask import has_app_context
+
+            if not has_app_context():
+                return False
+            from backend.models import Setting, db
+
+            row = db.session.get(Setting, "interconnector_config")
+            if not row or not row.value:
+                return False
+            return json.loads(row.value).get(INVENTORY_SWITCH_KEY) is True
+        except Exception as e:
+            logger.warning(f"[FILE_SYNC] Could not read the inventory switch, leaving it off: {e}")
+            return False
+
     def get_project_root(self) -> Path:
         logger.debug("[FILE_SYNC] Detecting project root...")
         
@@ -427,10 +449,12 @@ class InterconnectorFileSyncService:
         include_content: bool = True,
         include_patterns: Optional[List[str]] = None,
         exclude_patterns: Optional[List[str]] = None,
+        use_inventory: Optional[bool] = None,
     ) -> List[Dict]:
         project_root = self.get_project_root()
         logger.info(f"[FILE_SYNC] Scanning files from project root: {project_root}")
         
+        default_set = not sync_paths
         if not sync_paths:
             sync_paths = self.default_sync_paths
             logger.info(f"[FILE_SYNC] Using default sync paths: {sync_paths}")
@@ -440,6 +464,21 @@ class InterconnectorFileSyncService:
         sync_paths, include_patterns = complete_frontend_sync_paths(
             sync_paths, include_patterns
         )
+
+        # Only the default set grows; a caller that names its paths gets those.
+        if default_set and (
+            self.inventory_switch_on() if use_inventory is None else use_inventory
+        ):
+            from backend.services.interconnector_sync_inventory import inventory_additions
+
+            extra, source = inventory_additions(
+                self, project_root, sync_paths, exclude_patterns
+            )
+            sync_paths = list(sync_paths) + extra
+            logger.info(
+                f"[FILE_SYNC] Repository inventory ({source}) adds {len(extra)} "
+                f"file(s) outside the default sync paths"
+            )
         
         if since:
             logger.info(f"[FILE_SYNC] Filtering files modified after: {since}")
