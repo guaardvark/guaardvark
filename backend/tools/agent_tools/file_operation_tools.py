@@ -247,6 +247,14 @@ PLAIN_TEXT_SUFFIXES = {
 MAX_PLAIN_TEXT_BYTES = 10 * 1024 * 1024
 
 
+def paged_text(page_texts) -> str:
+    """A PDF's pages as one text, each under the '[Page N of M]' line that
+    research_workspace.page_starts reads back."""
+    total = len(page_texts)
+    return "\n\n".join(
+        f"[Page {n} of {total}]\n{(text or '').strip()}" for n, text in enumerate(page_texts, 1))
+
+
 class ProcessFileTool(BaseTool):
     """Extract the text of a document or image the user points at."""
 
@@ -258,7 +266,8 @@ class ProcessFileTool(BaseTool):
     description = (
         "Extract the text of one document or image, after a header line 'Text of <path> (<format>, "
         "[N pages,] M words)'; nothing is written or indexed. PDF: the text layer of every page, no OCR "
-        "(a scanned PDF comes back empty). DOCX: body paragraphs, then table rows. XML: the text of its "
+        "(a scanned PDF comes back empty), each page under its own line '[Page N of M]' counted from the "
+        "first page of the file; cite that page. DOCX: body paragraphs, then table rows. XML: the text of its "
         "elements, tags dropped. SVG: its title, desc and text elements, one per line. CSV, .txt, .md, .rst, .json, .yaml, .toml, .ini, .log and .html: the "
         "file as-is (UTF-8, up to 10 MB). Excel (.xlsx, .xlsm): a workbook summary, then for each sheet "
         "with data its size, column names and first 20 rows (up to 50 sheets and 10,000 rows a sheet "
@@ -439,6 +448,10 @@ class ProcessFileTool(BaseTool):
                 return ToolResult(success=False, error=f"Could not read text from {shown}: {reason}")
             if not extraction.get("text_content"):
                 text = "(no text found in the image)"
+
+        # A PDF with no text layer stays empty rather than a list of page lines.
+        if fmt == "pdf" and result.page_texts and text.strip():
+            text = paged_text(result.page_texts)
 
         counts = [fmt]
         if meta.page_count:

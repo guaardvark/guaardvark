@@ -154,6 +154,9 @@ class ProcessedContent:
     extraction_results: Optional[Dict[str, Any]] = None
     # Tables extracted from documents (CSV, DOCX, Excel)
     tables: Optional[List[List[List[str]]]] = None
+    # PDF only: the text of each page in order (index 0 is page 1), for callers
+    # that need to say which page a passage is on. text_content is these joined.
+    page_texts: Optional[List[str]] = None
 
 class FileProcessor(ABC):
     """Abstract base class for file processors"""
@@ -268,9 +271,8 @@ class PDFProcessor(FileProcessor):
                 page_count = len(pdf_reader.pages)
                 
                 # Extract text from all pages
-                text_content = ""
-                for page in pdf_reader.pages:
-                    text_content += page.extract_text() + "\n"
+                page_texts = [page.extract_text() for page in pdf_reader.pages]
+                text_content = "".join(text + "\n" for text in page_texts)
                 
                 metadata = FileMetadata(
                     format=FileFormat.PDF,
@@ -285,7 +287,8 @@ class PDFProcessor(FileProcessor):
                 
                 return ProcessedContent(
                     text_content=text_content.strip(),
-                    metadata=metadata
+                    metadata=metadata,
+                    page_texts=page_texts,
                 )
                 
         except ImportError:

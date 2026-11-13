@@ -16,6 +16,7 @@ TTL_DAYS after it was last written.
 
 from __future__ import annotations
 
+import bisect
 import json
 import logging
 import os
@@ -24,7 +25,7 @@ import shutil
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -213,20 +214,44 @@ def read_lines(text: str, start_line: Optional[int], end_line: Optional[int],
     return {"text": "\n".join(out), "first": first, "last": last, "total": total, "past_end": False}
 
 
-def find_lines(text: str, pattern: str, max_hits: int = MAX_PATTERN_HITS) -> Dict[str, Any]:
+# The line process_file puts above each page of a PDF.
+_PAGE_LINE = re.compile(r"^\[Page (\d+) of \d+\]$")
+
+
+def page_starts(text: str) -> List[Tuple[int, int]]:
+    """(line number, page) for each '[Page N of M]' line of ``text``, in order.
+    Empty when the text has no page lines."""
+    return [(n, int(m.group(1))) for n, line in enumerate(text.split("\n"), 1)
+            if (m := _PAGE_LINE.match(line))]
+
+
+def page_of(starts: List[Tuple[int, int]], line_number: int) -> Optional[int]:
+    """The page ``line_number`` is on, given page_starts(); None above the first page line."""
+    at = bisect.bisect_right(starts, (line_number, float("inf"))) - 1
+    return starts[at][1] if at >= 0 else None
+
+
+def find_lines(text: str, pattern: str, max_hits: int = MAX_PATTERN_HITS,
+               pages: bool = False) -> Dict[str, Any]:
     """Lines of ``text`` that match ``pattern`` (a regex, or plain words when
-    it is not a valid regex), numbered, case-insensitive."""
+    it is not a valid regex), numbered, case-insensitive. With ``pages`` and a
+    text that has page lines, each hit also names its page: '4414 (page 131): ...'."""
     try:
         rx = re.compile(pattern, re.I)
     except re.error:
         rx = re.compile(re.escape(pattern), re.I)
+    starts = page_starts(text) if pages else []
     hits, count = [], 0
     for n, line in enumerate(text.split("\n"), 1):
+        if _PAGE_LINE.match(line) and starts:
+            continue
         if rx.search(line):
             count += 1
             if len(hits) < max_hits:
-                hits.append(f"{n}: {line[:300]}")
-    return {"text": "\n".join(hits), "count": count, "shown": len(hits)}
+                page = page_of(starts, n) if starts else None
+                where = f"{n} (page {page})" if page else str(n)
+                hits.append(f"{where}: {line[:300]}")
+    return {"text": "\n".join(hits), "count": count, "shown": len(hits), "paged": bool(starts)}
 
 
 # --- Notes and reading log -------------------------------------------------

@@ -63,15 +63,20 @@ class ReadResultTool(BaseTool):
         args = ", ".join(f"{k}={v}" for k, v in (info.get("params") or {}).items())
         head = f"{rid} ({source}{'(' + args + ')' if args else ''}), {info.get('lines', '?')} lines"
 
+        # A PDF read by process_file carries a '[Page N of M]' line above each
+        # page; the answer should name that page, not a line of the extraction.
+        paged = source == "process_file"
+
         if pattern:
-            found = rw.find_lines(text, pattern)
+            found = rw.find_lines(text, pattern, pages=paged)
             if not found["count"]:
                 return ToolResult(success=True, output=f"{head}. No line matches '{pattern}'.")
             more = (f" Showing the first {found['shown']}; narrow the pattern for the rest."
                     if found["count"] > found["shown"] else "")
+            cite = " Cite the page, not the line number." if found.get("paged") else ""
             return ToolResult(success=True, output=(
                 f"{head}. {found['count']} lines match '{pattern}'.{more}\n{found['text']}\n"
-                f"[Read around a match with read_result(id=\"{rid}\", start_line=<its number>).]"))
+                f"[Read around a match with read_result(id=\"{rid}\", start_line=<its number>).{cite}]"))
 
         try:
             page = rw.read_lines(text, start_line, end_line)
@@ -81,11 +86,19 @@ class ReadResultTool(BaseTool):
         if page["past_end"]:
             return ToolResult(success=True, output=(
                 f"{head}. Nothing after line {page['total']}: that was the end of {rid}."))
+        pages_note = ""
+        starts = rw.page_starts(text) if paged else []
+        if starts:
+            first_page = rw.page_of(starts, page["first"])
+            last_page = rw.page_of(starts, page["last"])
+            if first_page and last_page:
+                span = f"page {first_page}" if first_page == last_page else f"pages {first_page}-{last_page}"
+                pages_note = f" These lines are {span} of the document; cite the page, not the line number."
         footer = (f"[Lines {page['first']}-{page['last']} of {page['total']}. Next: "
                   f"read_result(id=\"{rid}\", start_line={page['last'] + 1})]"
                   if page["last"] < page["total"] else f"[Lines {page['first']}-{page['last']} of "
                                                        f"{page['total']}: the end of {rid}.]")
-        return ToolResult(success=True, output=f"{head}.\n{page['text']}\n{footer}",
+        return ToolResult(success=True, output=f"{head}.{pages_note}\n{page['text']}\n{footer}",
                           metadata={"id": rid, "first": page["first"], "last": page["last"],
                                     "total": page["total"]})
 
