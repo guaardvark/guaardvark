@@ -2482,11 +2482,21 @@ def download_batch_results(batch_id: str):
                     except OSError:
                         pass
 
-            return Response(
+            def remove_archive():
+                try:
+                    os.unlink(temp_zip.name)
+                except OSError:
+                    pass
+
+            response = Response(
                 stream_with_context(generate()),
                 mimetype='application/zip',
                 headers={'Content-Disposition': f'attachment; filename="{zip_filename}"'}
             )
+            # A HEAD request, or a client gone before the first chunk, never
+            # starts generate(), so its finally cannot remove the archive.
+            response.call_on_close(remove_archive)
+            return response
 
     except Exception as e:
         logger.error(f"Error downloading batch results: {e}")
