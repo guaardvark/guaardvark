@@ -116,6 +116,18 @@ def test_manifest_stands_in_when_there_is_no_git(tmp_path, monkeypatch, svc):
     assert extra == ["newpkg/__init__.py"]
 
 
+def test_manifest_lines_that_leave_the_install_are_dropped(tmp_path):
+    root = tmp_path / "unpacked"
+    root.mkdir()
+    _write(tmp_path, "outside.py")
+    _write(root, "kept.py")
+    _write(root, inventory.MANIFEST_NAME, "\n".join([
+        "kept.py", str(tmp_path / "outside.py"), "../outside.py", "sub/../../outside.py",
+        "C:/Windows/win.ini", "..\\outside.py"]) + "\n")
+    assert inventory.read_manifest(root) == ["kept.py"]
+    assert inventory.repository_files(root)["tracked"] == ["kept.py"]
+
+
 def test_no_git_and_no_manifest_adds_nothing(tmp_path, monkeypatch, svc):
     root = tmp_path / "bare"
     root.mkdir()

@@ -101,7 +101,15 @@ def read_manifest(root: Path) -> Optional[List[str]]:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
         return None
-    return [ln.strip() for ln in lines if ln.strip() and not ln.startswith("#")]
+    entries = (ln.strip() for ln in lines if not ln.startswith("#"))
+    return [e for e in entries if e and _stays_inside(e)]
+
+
+def _stays_inside(rel_path: str) -> bool:
+    """Whether a manifest line names a path under the install: not absolute
+    (POSIX or drive-lettered) and with no parent step."""
+    parts = rel_path.replace("\\", "/").split("/")
+    return bool(parts[0]) and not parts[0].endswith(":") and ".." not in parts
 
 
 def repository_files(root: Path) -> Dict[str, object]:
