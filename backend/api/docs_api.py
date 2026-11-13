@@ -920,6 +920,11 @@ def upload_document():
         }
         if not indexing_queued:
             payload["indexing_error"] = document.error_message
+        if getattr(document, "reused_existing", False):
+            payload["message"] = "This document is already here; the existing copy was kept"
+            payload["reused_existing"] = True
+            payload["indexing_queued"] = False
+            return jsonify(payload), 200
         return jsonify(payload), 201
 
     except ValueError as e:

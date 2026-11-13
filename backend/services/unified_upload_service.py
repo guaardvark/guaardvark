@@ -3,6 +3,7 @@
 # Handles file uploads with support for both folder-based and project-based uploads
 
 import datetime
+import hashlib
 import json
 import logging
 import os
@@ -87,6 +88,79 @@ def _read_file_content(file_path: str, max_size_mb: int = 100) -> Optional[str]:
         return None
 
 
+# Statuses of an existing copy that an identical upload may be answered with.
+# A copy whose indexing failed or never ran is not reused: the new upload is
+# the user's retry and is stored and queued as usual.
+_REUSABLE_STATUSES = {"INDEXED", "INDEXING", "PENDING", "STORED", "STORED_TRUNCATED"}
+
+
+def reuse_duplicates_enabled() -> bool:
+    """Whether an upload identical to a file already in the same place is
+    answered with that file instead of a second copy. Off by default
+    (setting upload_reuse_duplicates, or GUAARDVARK_UPLOAD_REUSE_DUPLICATES)."""
+    try:
+        from backend.utils.settings_utils import get_setting
+        return bool(get_setting("upload_reuse_duplicates", default=False, cast=bool))
+    except Exception as e:
+        logger.warning(f"Could not read upload_reuse_duplicates: {e}")
+        return False
+
+
+def file_sha256(file_path: str) -> str:
+    digest = hashlib.sha256()
+    with open(file_path, "rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def find_same_content(
+    upload_folder: str,
+    new_file_path: str,
+    folder_id: Optional[int],
+    project_id: Optional[int] = None,
+    client_id: Optional[int] = None,
+    website_id: Optional[int] = None,
+) -> Optional[DBDocument]:
+    """The document already holding exactly this file's bytes in the same
+    folder and with the same project, client and website, or None.
+
+    Only rows of the same size are read from disk, so an upload with no
+    same-size sibling costs one query. The oldest match wins.
+    """
+    size = os.path.getsize(new_file_path)
+    candidates = (
+        DBDocument.query
+        .filter(
+            DBDocument.folder_id.is_(None) if folder_id is None else DBDocument.folder_id == folder_id,
+            DBDocument.size == size,
+            DBDocument.project_id.is_(None) if project_id is None else DBDocument.project_id == project_id,
+            DBDocument.client_id.is_(None) if client_id is None else DBDocument.client_id == client_id,
+            DBDocument.website_id.is_(None) if website_id is None else DBDocument.website_id == website_id,
+            DBDocument.index_status.in_(_REUSABLE_STATUSES),
+        )
+        .order_by(DBDocument.id)
+        .all()
+    )
+    if not candidates:
+        return None
+    new_real = os.path.realpath(new_file_path)
+    new_digest = None
+    for candidate in candidates:
+        try:
+            existing_path = contained_path(upload_folder, candidate.path)
+            if os.path.realpath(existing_path) == new_real or not os.path.isfile(existing_path):
+                continue
+            if os.path.getsize(existing_path) != size:
+                continue
+            new_digest = new_digest or file_sha256(new_file_path)
+            if file_sha256(existing_path) == new_digest:
+                return candidate
+        except (OSError, ValueError, PathEscapesRoot) as e:
+            logger.debug(f"Duplicate check skipped document {candidate.id}: {e}")
+    return None
+
+
 class UnifiedUploadService:
     """Unified service for handling file uploads with all features"""
     
@@ -102,6 +176,7 @@ class UnifiedUploadService:
         store_content: bool = True,  # Whether to store content in DB for text/code files
         auto_index: bool = True,     # Whether to automatically trigger indexing
         onto_existing_file: bool = False,  # the upload is the file already at that name in uploads
+        allow_reuse: bool = True,    # Whether the duplicate check may answer with an existing copy
     ) -> Tuple[DBDocument, Optional[str]]:
         """
         Upload a file with unified handling
@@ -116,6 +191,9 @@ class UnifiedUploadService:
             metadata: Optional metadata dict
             store_content: Whether to store file content in database (for text/code files)
             auto_index: Whether to automatically trigger indexing
+            allow_reuse: With the upload_reuse_duplicates setting on, return the
+                document that already holds the same bytes in the same place
+                (marked reused_existing) instead of storing a second copy
             
         Returns:
             Tuple of (document, job_id) where job_id is None if auto_index is False
@@ -189,6 +267,20 @@ class UnifiedUploadService:
         file.save(file_path)
         file_size = os.path.getsize(file_path)
         logger.info(f"Saved file to: {file_path} ({file_size} bytes)")
+
+        # A file written onto itself is its own source: removing it as a
+        # duplicate would delete the only copy.
+        if allow_reuse and not onto_existing_file and reuse_duplicates_enabled():
+            existing = find_same_content(
+                upload_folder, file_path, folder_id, project_id, client_id, website_id)
+            if existing is not None:
+                os.remove(file_path)
+                logger.info(
+                    f"Upload {original_filename!r} has the same content as document {existing.id} "
+                    f"({existing.filename}); kept the existing copy")
+                # Read by the upload routes to say so in their reply.
+                existing.reused_existing = True
+                return existing, None
 
         # Get file size for progress tracking (use actual saved size)
         total_size = file_size

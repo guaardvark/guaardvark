@@ -1223,7 +1223,12 @@ def upload_file():
         response_data = document.to_dict()
         if job_id:
             response_data['job_id'] = job_id
-        
+        if getattr(document, "reused_existing", False):
+            response_data['reused_existing'] = True
+            logger.info(f"Upload matched existing file {document.filename} (ID: {document.id})")
+            return success_response(
+                response_data, "This file is already here; the existing copy was kept", status_code=200)
+
         logger.info(f"Successfully uploaded file {document.filename} (ID: {document.id})")
         return success_response(response_data, "File uploaded successfully", status_code=201)
         

@@ -369,5 +369,8 @@ def _queue_for_index(path, project_id):
         document, _job_id = UnifiedUploadService.upload_file(
             FileStorage(stream=stream, filename=path.name), project_id=project_id,
             onto_existing_file=in_place,
+            # An in-place file is its own upload target; the duplicate check
+            # removes the file it just wrote, which here would be the source.
+            allow_reuse=False,
         )
     return document, not in_place

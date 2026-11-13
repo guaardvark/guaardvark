@@ -148,6 +148,10 @@ ENV_VAR_MAP = {
     # Off by default: tell the user when chat could not search their documents
     # (unified_chat_engine, RAG_SEARCH_FAILED_NOTE).
     "chat_say_rag_failed": "GUAARDVARK_CHAT_SAY_RAG_FAILED",
+    # Off by default: an upload identical to a file already in the same folder
+    # is answered with that file instead of a "name (2)" copy
+    # (unified_upload_service.find_same_content).
+    "upload_reuse_duplicates": "GUAARDVARK_UPLOAD_REUSE_DUPLICATES",
     "enhanced_context_enabled": "GUAARDVARK_ENHANCED_CONTEXT",
     "advanced_rag_enabled": "GUAARDVARK_ADVANCED_RAG",
     "claude_escalation_mode": "GUAARDVARK_CLAUDE_ESCALATION_MODE",
