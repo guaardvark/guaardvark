@@ -975,8 +975,10 @@ if not SECRET_KEY:
     if GUAARDVARK_MODE == "production":
         raise ValueError("SECRET_KEY environment variable must be set in production mode")
     else:
+        # Not logged here: every `python -m backend...` one-shot imports this
+        # module. The server reports a default key in its startup security
+        # checks (backend/app.py).
         SECRET_KEY = "dev-secret-key-change-in-production"
-        logging.warning("Using default SECRET_KEY for development. Set SECRET_KEY environment variable for production.")
 
 METRICS_LOG_LEVEL = os.environ.get("GUAARDVARK_METRICS_LOG_LEVEL", "WARNING").upper()
 

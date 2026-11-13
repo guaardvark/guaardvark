@@ -8,6 +8,19 @@ import os
 # through start.sh, and for everything those processes launch.
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 
+import warnings  # noqa: E402
+
+# `python -m backend.services.hardware_policy <key>` is a documented command and
+# the installers call it. Importing this package can already have loaded that
+# module (backend.config asks it for the default chat model when Ollama offers
+# none), and runpy then warns about running it again as __main__. It holds only
+# pure functions, so the second copy is harmless.
+warnings.filterwarnings(
+    "ignore",
+    message=r"'backend\.services\.hardware_policy' found in sys\.modules",
+    category=RuntimeWarning,
+)
+
 from .no_netrc import install as _install_no_netrc  # noqa: E402
 
 # Before anything opens a connection: no request this process makes sends a
