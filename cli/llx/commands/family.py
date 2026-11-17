@@ -133,6 +133,14 @@ def family_status(
         raise output.fail(e)
 
 
+def _print_preflight(check: dict) -> None:
+    """Warnings of the sync preflight, one line each."""
+    for warning in check.get("warnings") or []:
+        style = "llx.warning" if warning.get("level") == "warning" else "llx.dim"
+        mark = f"{ICON_WARNING} " if warning.get("level") == "warning" else ""
+        console.print(f"  [{style}]{mark}{warning.get('message', '')}[/{style}]", highlight=False)
+
+
 @family_app.command("sync")
 def family_sync(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
@@ -217,7 +225,7 @@ def family_inventory(
     json_out: bool = typer.Option(False, "--json", "-j"),
     full: bool = typer.Option(False, "--full", help="List every file instead of a sample."),
 ):
-    """Dry run: files a sync covers today against what the repository lists. Sends nothing."""
+    """Preflight: what a sync sends, what stays behind and why, what is not committed. Sends nothing."""
     server = server or get_global_server()
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
@@ -232,26 +240,29 @@ def family_inventory(
 
         counts = report.get("counts", {})
         switch = report.get("switch", {})
+        check = report.get("preflight") or {}
         output.print_kv({
             "Install": report.get("root", "?"),
             "Inventory source": report.get("source", "?"),
-            "Sync covers today": counts.get("allowlist_sync_today", "?"),
+            f"Repository inventory ({switch.get('key', 'sync_inventory_from_repo')})": "on" if switch.get("on") else "off",
+            "A sync sends": (check.get("will_send") or {}).get("count", "?"),
+            "Sync paths alone": counts.get("allowlist_sync_today", "?"),
             "Repository tracks": counts.get("repository_tracked", "?"),
-            "With the switch on": counts.get("with_inventory_switch_on", "?"),
-            f"Switch ({switch.get('key', 'sync_inventory_from_repo')})": "on" if switch.get("on") else "off",
+            "Preflight": "OK" if check.get("ok") else "warnings",
         }, title="Sync inventory")
+        _print_preflight(check)
 
         sections = [
-            ("missed_today", "Missed today (tracked, allowed, outside the sync paths)"),
-            ("withheld_by_never_sync", "Withheld by the never-sync list"),
-            ("tracked_but_excluded", "Tracked but stopped by the exclude rules"),
-            ("untracked_outside_allowlist", "Untracked outside the sync paths (not sent until committed)"),
-            ("synced_today_git_ignored", "Synced today though git ignores them"),
-            ("synced_today_looks_sensitive", "Synced today and named like a credential or local notes"),
+            (check, "uncommitted_not_sent", "Not committed and outside the sync paths (NOT sent)"),
+            (check, "uncommitted_sent_from_disk", "Not committed, sent from this disk only"),
+            (check, "tracked_not_sent", "Tracked files a sync will not send"),
+            (report, "missed_today", "Outside the sync paths (sent only with the repository inventory on)"),
+            (check, "ignored_sent_from_disk", "Ignored by git, inside the sync paths (sent from this disk)"),
+            (report, "synced_today_looks_sensitive", "Inside the sync paths and named like a credential or local notes"),
         ]
         limit = None if full else 25
-        for key, title in sections:
-            section = report.get(key) or []
+        for holder, key, title in sections:
+            section = holder.get(key) or []
             files = section.get("files", []) if isinstance(section, dict) else section
             count = section.get("count", len(files)) if isinstance(section, dict) else len(files)
             if not count:
