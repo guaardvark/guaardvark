@@ -314,3 +314,24 @@ def test_a_synced_tree_holds_the_whole_sync_set(checkout, svc, tmp_path, monkeyp
     for kept_back in ("deploy/server.pem", "data/agent/recipes.json", "loose_note.txt", ".env.example"):
         assert kept_back not in arrived
 
+
+def test_a_new_script_arrives_executable(checkout, svc, tmp_path, monkeypatch):
+    _write(checkout, "scripts/run_me.sh", "#!/bin/sh\n")
+    (checkout / "scripts" / "run_me.sh").chmod(0o755)
+    _write(checkout, "scripts/plain.sh", "#!/bin/sh\n")
+    (checkout / "scripts" / "plain.sh").chmod(0o644)
+    manifest = {f["path"]: f for f in svc.scan_files(include_content=False)}
+    assert manifest["scripts/run_me.sh"]["executable"] is True
+    assert "executable" not in manifest["scripts/plain.sh"]
+
+    files = svc.fetch_files_by_paths(["scripts/run_me.sh", "scripts/plain.sh"])
+    target = tmp_path / "other-box"
+    (target / "scripts").mkdir(parents=True)
+    # Already there without the bit, as an earlier sync left it.
+    (target / "scripts" / "run_me.sh").write_text("old\n")
+    (target / "scripts" / "run_me.sh").chmod(0o644)
+    monkeypatch.setenv("GUAARDVARK_ROOT", str(target))
+    for file_data in files:
+        svc.apply_file(file_data, conflict_strategy="remote_wins", create_backup=False)
+    assert (target / "scripts" / "run_me.sh").stat().st_mode & 0o777 == 0o755
+    assert (target / "scripts" / "plain.sh").stat().st_mode & 0o111 == 0

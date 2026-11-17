@@ -695,6 +695,9 @@ class InterconnectorFileSyncService:
                     "size": stat.st_size,
                     "modified_at": modified_time.isoformat(),
                 }
+            # A script the receiving machine creates must be runnable there.
+            if stat.st_mode & 0o100:
+                entry["executable"] = True
             files_list.append(entry)
             
         except Exception as e:
@@ -902,7 +905,7 @@ class InterconnectorFileSyncService:
                 if create_backup:
                     self._create_backup(file_path)
                     stats["backed_up"] = True
-                self._write_file(file_path, self._get_file_content(file_data))
+                self._write_synced(file_path, file_data)
                 stats["updated"] = True
                 return True, None, stats
 
@@ -928,7 +931,7 @@ class InterconnectorFileSyncService:
                         self._create_backup(file_path)
                         stats["backed_up"] = True
 
-                    self._write_file(file_path, self._get_file_content(file_data))
+                    self._write_synced(file_path, file_data)
                     stats["updated"] = True
                     return True, None, stats
                 else:
@@ -941,7 +944,7 @@ class InterconnectorFileSyncService:
                 return False, conflict_id, stats
         else:
             logger.info(f"[FILE_SYNC] Creating new file: {relative_path}")
-            self._write_file(file_path, self._get_file_content(file_data))
+            self._write_synced(file_path, file_data)
             stats["created"] = True
             return True, None, stats
 
@@ -1212,6 +1215,16 @@ class InterconnectorFileSyncService:
                 logger.info(f"[FILE_SYNC] Removed {count} __pycache__ directories")
         except Exception as e:
             logger.warning(f"[FILE_SYNC] Error clearing pycache: {e}")
+
+    def _write_synced(self, file_path: Path, file_data: Dict) -> None:
+        """Write one synced file, runnable here when it is on the sending machine."""
+        self._write_file(file_path, self._get_file_content(file_data))
+        if file_data.get("executable") is True:
+            # Execute for everyone who may read; a bit is never taken away.
+            mode = S_IMODE(Path(file_path).stat().st_mode)
+            wanted = mode | ((mode & 0o444) >> 2)
+            if wanted != mode:
+                os.chmod(file_path, wanted)
 
     def _write_file(self, file_path: Path, content):
         """Replace ``file_path`` atomically: a reader sees the old file or the new one.
