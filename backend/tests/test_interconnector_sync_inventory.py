@@ -89,12 +89,13 @@ def test_scan_adds_inventory_only_when_asked(checkout, svc):
     assert not {"deploy/server.pem", "data/agent/recipes.json", "loose_note.txt"} & on
 
 
-def test_switch_is_off_without_a_setting(checkout, svc):
-    # No app context here, as in any script: the switch reads as off and the
-    # default scan is the allowlist scan.
-    assert svc.inventory_switch_on() is False
+def test_inventory_is_on_without_a_setting(checkout, svc):
+    # No app context here, as in any script: the default applies, so a default
+    # scan carries tracked files outside the hand-kept paths.
+    assert svc.inventory_switch_on() is True
     default = {f["path"] for f in svc.scan_files(include_content=False)}
-    assert "newpkg/__init__.py" not in default
+    assert {"newpkg/__init__.py", "docker/entrypoint.sh", "cli/llx/banner_art.py"} <= default
+    assert not {"deploy/server.pem", "data/agent/recipes.json", "loose_note.txt"} & default
 
 
 def test_named_paths_are_not_widened(checkout, svc):
@@ -157,3 +158,159 @@ def test_never_sync_refuses(path):
 ])
 def test_never_sync_leaves_source_alone(path):
     assert inventory.never_sync_reason(path) is None
+
+
+def _reasons(check):
+    return {item["path"]: item["reason"] for item in check["tracked_not_sent"]["files"]}
+
+
+def test_preflight_names_every_tracked_file_left_behind(checkout, svc):
+    check = inventory.preflight(svc, checkout, inventory_on=True, full=True)
+    reasons = _reasons(check)
+    assert set(reasons) == {
+        "data/agent/recipes.json", ".env.example", "deploy/server.pem",
+        "docs/local-workspace-only/n.md", ".gitignore",
+    }
+    assert reasons["data/agent/recipes.json"] == "exclude rule data/"
+    assert reasons[".env.example"] == "exclude rule .env"
+    assert reasons["deploy/server.pem"] == "never-sync list: name matches *.pem"
+    assert reasons["docs/local-workspace-only/n.md"] == "never-sync list: under local-workspace-only/"
+    # Sent plus left behind is everything the repository tracks.
+    tracked = set(inventory.repository_files(checkout)["tracked"])
+    sent = {f["path"] for f in svc.scan_files(include_content=False, use_inventory=True)}
+    assert tracked - sent == set(reasons)
+    assert check["will_send"]["count"] == len(sent)
+
+
+def test_preflight_with_inventory_off_says_so(checkout, svc):
+    check = inventory.preflight(svc, checkout, inventory_on=False, full=True)
+    reasons = _reasons(check)
+    assert reasons["newpkg/__init__.py"] == inventory.REASON_OUTSIDE_PATHS
+    assert reasons["docker/entrypoint.sh"] == inventory.REASON_OUTSIDE_PATHS
+    assert check["ok"] is False
+    assert "inventory_off" in {w["code"] for w in check["warnings"]}
+
+
+def test_preflight_warns_about_files_that_are_not_committed(checkout, svc):
+    _write(checkout, "cli/llx/new_command.py")       # inside the sync paths
+    _write(checkout, "brandnew/__init__.py")         # a new top-level package
+    _write(checkout, "ignored/more_scratch.py")      # git ignores it
+    check = inventory.preflight(svc, checkout, inventory_on=True, full=True)
+    assert check["ok"] is False
+    assert check["uncommitted_not_sent"]["files"] == ["brandnew/__init__.py", "loose_note.txt"]
+    assert check["uncommitted_sent_from_disk"]["files"] == ["cli/llx/new_command.py"]
+    codes = {w["code"]: w for w in check["warnings"]}
+    assert codes["uncommitted_not_sent"]["level"] == "warning"
+    assert codes["uncommitted_not_sent"]["count"] == 2
+    assert codes["uncommitted_sent_from_disk"]["count"] == 1
+    # The scan agrees: the file inside the paths travels, the new package does not.
+    sent = {f["path"] for f in svc.scan_files(include_content=False, use_inventory=True)}
+    assert "cli/llx/new_command.py" in sent
+    assert "brandnew/__init__.py" not in sent
+
+    subprocess.run(["git", "-C", str(checkout), "add", "--", "brandnew/__init__.py"], check=True)
+    sent = {f["path"] for f in svc.scan_files(include_content=False, use_inventory=True)}
+    assert "brandnew/__init__.py" in sent
+
+
+def test_preflight_is_ok_on_a_clean_checkout(checkout, svc):
+    (checkout / "loose_note.txt").unlink()
+    check = inventory.preflight(svc, checkout, inventory_on=True)
+    assert check["ok"] is True
+    assert {w["level"] for w in check["warnings"]} == {"info"}
+
+
+def test_preflight_reports_changed_deleted_oversized_and_linked(checkout, svc, monkeypatch):
+    _write(checkout, "backend/app.py", "changed\n")
+    (checkout / "newpkg" / "__init__.py").unlink()
+    _write(checkout, "docker/big.bin", "x" * 64)
+    _write(checkout, "docs/demo.mp4", "x" * 64)
+    (checkout / "linked").symlink_to(checkout / "newpkg", target_is_directory=True)
+    subprocess.run(
+        ["git", "-C", str(checkout), "add", "--", "docker/big.bin", "docs/demo.mp4", "linked"],
+        check=True,
+    )
+    monkeypatch.setattr(
+        "backend.services.interconnector_file_sync_service.MAX_FILE_SIZE_BYTES", 32
+    )
+    check = inventory.preflight(svc, checkout, inventory_on=True, full=True)
+    reasons = _reasons(check)
+    assert reasons["newpkg/__init__.py"] == inventory.REASON_MISSING
+    assert reasons["linked"] == inventory.REASON_LINK
+    assert reasons["docker/big.bin"].startswith("larger than")
+    assert check["modified_not_committed"]["files"] == ["backend/app.py"]
+    codes = {w["code"]: w["level"] for w in check["warnings"]}
+    assert codes["too_large"] == "warning"
+    assert codes["missing_on_disk"] == "warning"
+    assert codes["too_large_media"] == "info"
+    assert codes["links"] == "info"
+    assert codes["modified_not_committed"] == "info"
+
+
+def test_preflight_without_a_repository_warns(tmp_path, monkeypatch, svc):
+    root = tmp_path / "bare"
+    root.mkdir()
+    monkeypatch.setenv("GUAARDVARK_ROOT", str(root))
+    _write(root, "backend/app.py")
+    check = inventory.preflight(svc, root, inventory_on=True)
+    assert check["source"] == inventory.SOURCE_NONE
+    assert "no_repository" in {w["code"] for w in check["warnings"]}
+    assert check["will_send"]["count"] == 1
+
+
+@pytest.mark.parametrize("path, sent, reason", [
+    ("cli/llx/banner_art.py", True, "inside the sync path cli/"),
+    ("newpkg/__init__.py", True, "tracked by the repository (git)"),
+    ("data/agent/recipes.json", False, "exclude rule data/"),
+    ("deploy/server.pem", False, "never-sync list: name matches *.pem"),
+    ("loose_note.txt", False, "not committed, and outside the sync paths"),
+    ("nowhere.py", False, "not a file in this install"),
+    ("../outside.py", False, "not a file in this install"),
+])
+def test_explain_path(checkout, svc, path, sent, reason):
+    answer = inventory.explain_path(svc, checkout, path, inventory_on=True)
+    assert (answer["sent"], answer["reason"]) == (sent, reason)
+
+
+def test_explain_path_flags_an_uncommitted_file_inside_the_paths(checkout, svc):
+    _write(checkout, "scripts/lib/new_helper.sh")
+    answer = inventory.explain_path(svc, checkout, "scripts/lib/new_helper.sh", inventory_on=True)
+    assert answer["sent"] is True and answer["tracked"] is False
+    assert answer["reason"].endswith("sent from disk though not committed")
+
+
+@pytest.mark.parametrize("path, reason", [
+    ("plugins/x/venv-torch/lib/a.py", "under the virtualenv folder venv-torch/"),
+    ("frontend/node_modules/a/index.js", "exclude rule node_modules"),
+    ("backend/app.log", "exclude rule *.log"),
+    ("frontend/dist/app.js", "exclude rule dist/"),
+    ("frontend/src/utils/buildPlanRequest.js", None),
+    ("scripts/setup_venv.sh", None),
+])
+def test_exclusion_reason_names_the_rule(svc, path, reason):
+    assert svc.exclusion_reason(path) == reason
+    assert svc.should_exclude_file(path) is (reason is not None)
+
+
+def test_a_synced_tree_holds_the_whole_sync_set(checkout, svc, tmp_path, monkeypatch):
+    """Send from the checkout, apply into an empty folder with the client's own apply."""
+    target = tmp_path / "other-box"
+    target.mkdir()
+    paths = [f["path"] for f in svc.scan_files(include_content=False)]
+    files = svc.fetch_files_by_paths(paths)
+    monkeypatch.setenv("GUAARDVARK_ROOT", str(target))
+    monkeypatch.setattr(
+        "backend.services.interconnector_file_sync_service._SENTINEL_DIR", tmp_path / "sentinel"
+    )
+    monkeypatch.setattr(
+        "backend.services.interconnector_file_sync_service._SENTINEL_FILE",
+        tmp_path / "sentinel" / ".sync_in_progress",
+    )
+    ok, result = svc.apply_files_atomic(files, conflict_strategy="remote_wins")
+    assert ok, result["summary"]
+    arrived = sorted(p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file())
+    for expected in ("cli/llx/banner_art.py", "newpkg/__init__.py", "docker/entrypoint.sh", "backend/app.py"):
+        assert expected in arrived
+    for kept_back in ("deploy/server.pem", "data/agent/recipes.json", "loose_note.txt", ".env.example"):
+        assert kept_back not in arrived
+

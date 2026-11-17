@@ -47,9 +47,13 @@ _SENTINEL_FILE = _SENTINEL_DIR / ".sync_in_progress"
 # an atomic write.
 SYNC_TEMP_SUFFIX = ".sync-tmp"
 
-# Key in the Interconnector config (Setting "interconnector_config") that adds the
-# repository inventory to the default sync set. Off unless the operator sets it.
+# Key in the Interconnector config (Setting "interconnector_config") for the
+# repository inventory: with it on, the default sync set is default_sync_paths
+# plus every other file the repository tracks that passes the exclude rules.
 INVENTORY_SWITCH_KEY = "sync_inventory_from_repo"
+# Used when the config does not set the key. On, so a new top-level file or
+# package travels without a line in default_sync_paths.
+INVENTORY_DEFAULT_ON = True
 
 # Applied last: rewriting it restarts a Vite dev server, which reloads open pages.
 _WRITE_LAST = "frontend/vite.config.js"
@@ -338,71 +342,70 @@ class InterconnectorFileSyncService:
         return norm
 
     def should_exclude_file(self, file_path: str, patterns: Optional[List[str]] = None) -> bool:
+        return self.exclusion_reason(file_path, patterns) is not None
+
+    def exclusion_reason(self, file_path: str, patterns: Optional[List[str]] = None) -> Optional[str]:
+        """The rule that keeps ``file_path`` out of a sync, or None when it may travel."""
         file_path = self._path_inside_install(file_path)
         file_path_lower = file_path.lower()
         file_name = Path(file_path).name.lower()
         active_patterns = patterns or self.exclude_patterns
 
-        # Exclude anything living under a virtualenv directory regardless of the
-        # venv's exact name. The literal "venv/" dir pattern below only matches
-        # the "/venv/" segment, so suffixed plugin venvs (venv-torch, venv-music)
-        # leaked into sync. Match on NON-LEAF segments only so source files whose
-        # name contains "venv" (setup_venv.sh, torch_venv.py) still sync.
+        # Anything under a virtualenv directory, whatever its exact name: the
+        # literal "venv/" pattern below misses suffixed plugin venvs (venv-torch,
+        # venv-music). Non-leaf segments only, so source files whose name
+        # contains "venv" (setup_venv.sh, torch_venv.py) still sync.
         segments = file_path_lower.replace("\\", "/").strip("/").split("/")
         for seg in segments[:-1]:
             if self._is_venv_dir_segment(seg):
-                logger.debug(f"[FILE_SYNC] File excluded (under venv dir '{seg}'): {file_path}")
-                return True
+                return f"under the virtualenv folder {seg}/"
 
         for pattern in active_patterns:
             pattern_lower = pattern.lower()
-            
+
             if pattern_lower.startswith("*."):
-                extension = pattern_lower[1:]  # Remove "*"
-                if file_path_lower.endswith(extension):
-                    logger.debug(f"[FILE_SYNC] File excluded by pattern '{pattern}': {file_path}")
-                    return True
-            
+                if file_path_lower.endswith(pattern_lower[1:]):
+                    return f"exclude rule {pattern}"
+
             elif pattern_lower.endswith("/"):
-                # Directory pattern: match on PATH SEGMENT boundaries, not a bare
-                # substring. The old `rstrip("/") in file_path_lower` excluded any
-                # path that merely CONTAINED the word — e.g. "build/" silently
-                # dropped frontend/.../buildPlanRequest.js (broke a client rebuild),
-                # "data/" would drop dataService.js, "dist/" -> distance.js, etc.
-                # Wrap both sides in "/" so "build/" matches .../build/... only.
+                # Directory pattern: matched on path segment boundaries. A bare
+                # substring test let "build/" drop buildPlanRequest.js, "data/"
+                # dataService.js, "dist/" distance.js.
                 norm = "/" + file_path_lower.replace("\\", "/").strip("/") + "/"
                 needle = "/" + pattern_lower.strip("/") + "/"
                 if needle in norm:
-                    logger.debug(f"[FILE_SYNC] File excluded by dir pattern '{pattern}': {file_path}")
-                    return True
-            
-            else:
-                if pattern_lower in file_path_lower:
-                    logger.debug(f"[FILE_SYNC] File excluded by pattern '{pattern}': {file_path}")
-                    return True
-                if pattern_lower in file_name:
-                    logger.debug(f"[FILE_SYNC] File excluded by pattern '{pattern}' (filename match): {file_path}")
-                    return True
-        
-        return False
+                    return f"exclude rule {pattern}"
+
+            elif pattern_lower in file_path_lower or pattern_lower in file_name:
+                return f"exclude rule {pattern}"
+
+        return None
 
     @staticmethod
     def inventory_switch_on() -> bool:
-        """Whether the operator turned on the repository inventory for real syncs."""
+        """Whether a default sync carries the repository inventory.
+
+        The stored Interconnector config decides when it names the key;
+        otherwise, and outside an app context, INVENTORY_DEFAULT_ON does.
+        """
         try:
             from flask import has_app_context
 
             if not has_app_context():
-                return False
+                return INVENTORY_DEFAULT_ON
             from backend.models import Setting, db
 
             row = db.session.get(Setting, "interconnector_config")
             if not row or not row.value:
-                return False
-            return json.loads(row.value).get(INVENTORY_SWITCH_KEY) is True
+                return INVENTORY_DEFAULT_ON
+            value = json.loads(row.value).get(INVENTORY_SWITCH_KEY)
+            return INVENTORY_DEFAULT_ON if value is None else value is True
         except Exception as e:
-            logger.warning(f"[FILE_SYNC] Could not read the inventory switch, leaving it off: {e}")
-            return False
+            logger.warning(
+                f"[FILE_SYNC] Could not read the inventory switch, using the default "
+                f"({'on' if INVENTORY_DEFAULT_ON else 'off'}): {e}"
+            )
+            return INVENTORY_DEFAULT_ON
 
     def get_project_root(self) -> Path:
         logger.debug("[FILE_SYNC] Detecting project root...")
@@ -685,14 +688,14 @@ class InterconnectorFileSyncService:
                     raw.decode('utf-8')
                 except UnicodeDecodeError:
                     entry["content_type"] = "binary"
-                files_list.append(entry)
             else:
-                files_list.append({
+                entry = {
                     "path": str(rel_path),
                     "hash": file_hash,
                     "size": stat.st_size,
                     "modified_at": modified_time.isoformat(),
-                })
+                }
+            files_list.append(entry)
             
         except Exception as e:
             logger.error(f"[FILE_SYNC] Error scanning file {file_path}: {e}", exc_info=True)

@@ -1,10 +1,15 @@
 """What the Interconnector should carry, derived from the checkout itself.
 
-``default_sync_paths`` in the file sync service is a hand-kept allowlist: a
-file or package outside it never reaches a client. This module lists the
-files the repository says exist (git, or a manifest written at release time
-for installs without ``.git``), applies the sync's exclude rules plus a short
-never-sync list, and compares the result with what the allowlist covers.
+``default_sync_paths`` in the file sync service is a hand-kept list of folders
+walked on disk. This module lists the files the repository says exist (git, or
+a manifest written at release time for installs without ``.git``) and applies
+the sync's exclude rules plus a short never-sync list. A default sync carries
+both: the walked folders and every other tracked file that passes the rules,
+so a new top-level file or package travels without a line in the hand list.
+
+``preflight`` is the check to read before starting a sync: every tracked file
+that will stay behind with the rule that stops it, and every file that is on
+disk but not committed.
 
 Everything here reads the local disk only. Nothing is hashed, sent or written.
 """
@@ -60,6 +65,7 @@ def never_sync_reason(rel_path: str) -> Optional[str]:
 
 
 def _git_ls_files(root: Path, *args: str) -> Optional[List[str]]:
+    # core.quotePath does not apply under -z, so names arrive as they are on disk.
     env = dict(os.environ, GIT_OPTIONAL_LOCKS="0")
     try:
         out = subprocess.run(
@@ -113,30 +119,41 @@ def _stays_inside(rel_path: str) -> bool:
 
 
 def repository_files(root: Path) -> Dict[str, object]:
-    """Files the checkout declares: ``{"source", "tracked", "untracked"}``.
+    """Files the checkout declares.
 
     ``tracked`` is what git has in its index (or the manifest's list);
-    ``untracked`` is what git sees on disk and does not ignore. Paths are
-    relative, forward-slashed, and exist as files on disk.
+    ``untracked`` is what git sees on disk and does not ignore; ``modified``
+    are tracked files whose content on disk differs from the index;
+    ``links`` are tracked symbolic links that do not lead to a file (a link
+    to a folder; the sync carries regular files); ``missing`` are tracked
+    files no longer on disk. Paths are relative and forward-slashed.
     """
     root = Path(root)
     tracked: Optional[List[str]] = None
     untracked: List[str] = []
+    modified: List[str] = []
     source = SOURCE_NONE
     if _git_toplevel_is(root):
         tracked = _git_ls_files(root, "--cached")
         if tracked is not None:
             source = SOURCE_GIT
             untracked = _git_ls_files(root, "--others", "--exclude-standard") or []
+            modified = _git_ls_files(root, "--modified") or []
     if tracked is None:
         tracked = read_manifest(root)
         if tracked is not None:
             source = SOURCE_MANIFEST
     present = lambda paths: sorted({p for p in paths if (root / p).is_file()})
+    on_disk = present(tracked or [])
+    absent = set(tracked or []) - set(on_disk)
+    links = {p for p in absent if (root / p).is_symlink()}
     return {
         "source": source,
-        "tracked": present(tracked or []),
+        "tracked": on_disk,
         "untracked": present(untracked),
+        "modified": present(modified),
+        "links": sorted(links),
+        "missing": sorted(absent - links),
     }
 
 
@@ -154,7 +171,7 @@ def inventory_additions(
 ) -> Tuple[List[str], str]:
     """Tracked files that pass every exclude and lie outside ``sync_paths``.
 
-    These are the paths a real sync adds when the inventory switch is on.
+    These are the paths a default sync adds to the walked folders.
     Untracked files are left out: outside the allowlisted folders, a file
     travels only once the repository has it.
     """
@@ -233,19 +250,23 @@ def _listed(paths: List[str], full: bool) -> Dict[str, object]:
     }
 
 
-def build_report(service, root: Path, full: bool = False) -> Dict[str, object]:
-    """Dry run: today's allowlist against the repository inventory for ``root``.
+def build_report(
+    service, root: Path, full: bool = False, listing=None, walked=None,
+) -> Dict[str, object]:
+    """Dry run: the hand-kept path list against the repository inventory for ``root``.
 
-    ``service`` is an InterconnectorFileSyncService (its allowlist and exclude
+    ``service`` is an InterconnectorFileSyncService (its path list and exclude
     rules are the ones compared). Lists are capped unless ``full``.
+    ``listing`` and ``walked`` take the results of ``repository_files`` and
+    ``allowlist_files`` when the caller already has them.
     """
     from backend.services.interconnector_file_sync_service import MAX_FILE_SIZE_BYTES
 
     root = Path(root)
-    listing = repository_files(root)
+    listing = listing or repository_files(root)
     tracked, untracked = listing["tracked"], listing["untracked"]
     tracked_set, untracked_set = set(tracked), set(untracked)
-    allow, allow_too_large = allowlist_files(service, root)
+    allow, allow_too_large = walked or allowlist_files(service, root)
     allow_set = set(allow) | set(allow_too_large)
 
     missed, withheld, excluded, missed_too_large = [], [], [], []
@@ -314,3 +335,220 @@ def build_report(service, root: Path, full: bool = False) -> Dict[str, object]:
         "synced_today_looks_sensitive": sensitive_today,
         "allowlist_too_large": allow_too_large,
     }
+
+
+REASON_OUTSIDE_PATHS = "outside the sync paths, and the repository inventory is off"
+REASON_MISSING = "tracked, but no longer on disk"
+REASON_LINK = "symbolic link to a folder (the sync carries regular files)"
+
+# Over the per-file limit these are reported, not warned about: no install
+# needs a demo clip to run.
+_MEDIA_SUFFIXES = (".mp4", ".mov", ".webm", ".mkv", ".gif", ".wav", ".mp3", ".flac")
+
+
+def _too_large_reason(limit: int) -> str:
+    return f"larger than the {limit // (1024 * 1024)} MB per-file limit"
+
+
+def _size(root: Path, rel_path: str) -> int:
+    try:
+        return (root / rel_path).stat().st_size
+    except OSError:
+        return 0
+
+
+def _reasoned(items: List[Dict[str, str]], full: bool) -> Dict[str, object]:
+    by_reason: Dict[str, int] = {}
+    for item in items:
+        by_reason[item["reason"]] = by_reason.get(item["reason"], 0) + 1
+    shown = items if full else items[:_SAMPLE_LIMIT]
+    return {
+        "count": len(items),
+        "by_reason": dict(sorted(by_reason.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "files": shown,
+        "truncated": len(shown) < len(items),
+    }
+
+
+def preflight(
+    service, root: Path, inventory_on: Optional[bool] = None, full: bool = False,
+    listing=None, walked=None,
+) -> Dict[str, object]:
+    """What a default sync from ``root`` will and will not carry, read before starting one.
+
+    ``tracked_not_sent`` names every tracked file that stays behind, each with
+    the rule that stops it. The ``uncommitted_*`` lists are files on disk that
+    the repository does not have: outside the sync paths they are not sent at
+    all, inside them they are sent from this disk only. ``warnings`` is the
+    short form of the same, ``ok`` is true when it holds no warning.
+    """
+    from backend.services.interconnector_file_sync_service import (
+        MAX_FILE_COUNT, MAX_FILE_SIZE_BYTES, MAX_TOTAL_BYTES,
+    )
+
+    root = Path(root)
+    if inventory_on is None:
+        inventory_on = service.inventory_switch_on()
+    listing = listing or repository_files(root)
+    source = listing["source"]
+    tracked, untracked = listing["tracked"], listing["untracked"]
+    tracked_set, untracked_set = set(tracked), set(untracked)
+    allow, allow_too_large = walked or allowlist_files(service, root)
+    allow_set, allow_too_large_set = set(allow), set(allow_too_large)
+    too_large = _too_large_reason(MAX_FILE_SIZE_BYTES)
+
+    sent = set(allow)
+    not_sent: List[Dict[str, str]] = []
+    for p in tracked:
+        if p in allow_set:
+            continue
+        reason = service.exclusion_reason(p)
+        if reason is None and p in allow_too_large_set:
+            reason = too_large
+        if reason is None:
+            never = never_sync_reason(p)
+            if never:
+                reason = f"never-sync list: {never}"
+            elif _size(root, p) > MAX_FILE_SIZE_BYTES:
+                reason = too_large
+            elif not inventory_on:
+                reason = REASON_OUTSIDE_PATHS
+        if reason is None:
+            sent.add(p)
+        else:
+            not_sent.append({"path": p, "reason": reason})
+    not_sent.extend({"path": p, "reason": REASON_MISSING} for p in listing["missing"])
+    not_sent.extend({"path": p, "reason": REASON_LINK} for p in listing.get("links", []))
+    not_sent.sort(key=lambda item: item["path"])
+
+    uncommitted_not_sent = [
+        p for p in untracked
+        if p not in allow_set and service.exclusion_reason(p) is None
+    ]
+    uncommitted_sent = [p for p in untracked if p in allow_set]
+    ignored_sent = (
+        [p for p in allow if p not in tracked_set and p not in untracked_set]
+        if source == SOURCE_GIT else []
+    )
+    modified = [p for p in listing["modified"] if p in sent]
+    total_bytes = sum(_size(root, p) for p in sent)
+
+    warnings: List[Dict[str, object]] = []
+
+    def warn(code: str, count: int, message: str, level: str = "warning"):
+        warnings.append({"level": level, "code": code, "count": count, "message": message})
+
+    if source == SOURCE_NONE:
+        warn("no_repository", 0,
+             "This install has no git checkout and no .sync-manifest, so only the "
+             "folders named in the sync paths are sent. A new top-level file or "
+             "package will not travel.")
+    outside = [i for i in not_sent if i["reason"] == REASON_OUTSIDE_PATHS]
+    if outside:
+        warn("inventory_off", len(outside),
+             f"{len(outside)} tracked file(s) lie outside the sync paths and are not "
+             f"sent because the repository inventory is switched off.")
+    if uncommitted_not_sent:
+        warn("uncommitted_not_sent", len(uncommitted_not_sent),
+             f"{len(uncommitted_not_sent)} file(s) are not committed and lie outside "
+             f"the sync paths: they will NOT be sent. Commit them first.")
+    if uncommitted_sent:
+        warn("uncommitted_sent_from_disk", len(uncommitted_sent),
+             f"{len(uncommitted_sent)} file(s) are not committed. They are sent from "
+             f"this disk, but the repository does not have them.")
+    big = [i for i in not_sent if i["reason"] == too_large]
+    big_media = [i for i in big if i["path"].lower().endswith(_MEDIA_SUFFIXES)]
+    if len(big) > len(big_media):
+        warn("too_large", len(big) - len(big_media),
+             f"{len(big) - len(big_media)} tracked file(s) stay behind: {too_large}.")
+    gone = [i for i in not_sent if i["reason"] == REASON_MISSING]
+    if gone:
+        warn("missing_on_disk", len(gone),
+             f"{len(gone)} tracked file(s) are missing from this disk, so the other "
+             f"machine keeps whatever copy it has.")
+    if len(sent) > MAX_FILE_COUNT or total_bytes > MAX_TOTAL_BYTES:
+        warn("over_bulk_limit", len(sent),
+             f"The sync set ({len(sent)} files, {total_bytes // (1024 * 1024)} MB) is over "
+             f"the single-request limit ({MAX_FILE_COUNT} files, "
+             f"{MAX_TOTAL_BYTES // (1024 * 1024)} MB): a one-request file pull is cut "
+             f"short. Update Now fetches by path and is not affected.")
+    linked = [i for i in not_sent if i["reason"] == REASON_LINK]
+    held_back = len(not_sent) - len(outside) - len(big) - len(gone) - len(linked)
+    if held_back:
+        warn("kept_back_by_rule", held_back,
+             f"{held_back} tracked file(s) are kept back by an exclude rule or the "
+             f"never-sync list (data, secrets, repository housekeeping).", level="info")
+    if big_media:
+        warn("too_large_media", len(big_media),
+             f"{len(big_media)} tracked media file(s) stay behind: {too_large}.", level="info")
+    if linked:
+        warn("links", len(linked),
+             f"{len(linked)} tracked symbolic link(s) to folders are not recreated on "
+             f"the other machine; the files they lead to are sent.", level="info")
+    if modified:
+        warn("modified_not_committed", len(modified),
+             f"{len(modified)} tracked file(s) have changes that are not committed; "
+             f"the version on this disk is the one sent.", level="info")
+    if ignored_sent:
+        warn("ignored_sent_from_disk", len(ignored_sent),
+             f"{len(ignored_sent)} file(s) git ignores sit inside the sync paths and "
+             f"are sent from this disk.", level="info")
+
+    return {
+        "root": str(root),
+        "source": source,
+        "inventory_on": bool(inventory_on),
+        "ok": not any(w["level"] == "warning" for w in warnings),
+        "will_send": {"count": len(sent), "bytes": total_bytes, "by_top": _by_top(sent)},
+        "limits": {
+            "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
+            "max_file_count": MAX_FILE_COUNT,
+            "max_total_bytes": MAX_TOTAL_BYTES,
+        },
+        "warnings": warnings,
+        "tracked_not_sent": _reasoned(not_sent, full),
+        "uncommitted_not_sent": _listed(uncommitted_not_sent, full),
+        "uncommitted_sent_from_disk": _listed(uncommitted_sent, full),
+        "modified_not_committed": _listed(modified, full),
+        "ignored_sent_from_disk": _listed(ignored_sent, full),
+    }
+
+
+def explain_path(
+    service, root: Path, rel_path: str, inventory_on: Optional[bool] = None, listing=None,
+) -> Dict[str, object]:
+    """Whether a default sync from ``root`` carries ``rel_path``, and the rule that decides."""
+    from backend.services.interconnector_file_sync_service import (
+        MAX_FILE_SIZE_BYTES, complete_frontend_sync_paths,
+    )
+
+    root = Path(root)
+    rel_path = rel_path.replace("\\", "/").strip("/")
+    if inventory_on is None:
+        inventory_on = service.inventory_switch_on()
+    listing = listing or repository_files(root)
+    committed = rel_path in set(listing["tracked"])
+
+    def answer(sent: bool, reason: str) -> Dict[str, object]:
+        return {"path": rel_path, "sent": sent, "tracked": committed, "reason": reason}
+
+    if not _stays_inside(rel_path) or not (root / rel_path).is_file():
+        return answer(False, "not a file in this install")
+    excluded = service.exclusion_reason(rel_path)
+    if excluded:
+        return answer(False, excluded)
+    if _size(root, rel_path) > MAX_FILE_SIZE_BYTES:
+        return answer(False, _too_large_reason(MAX_FILE_SIZE_BYTES))
+    sync_paths, _ = complete_frontend_sync_paths(service.default_sync_paths)
+    for entry in sync_paths:
+        if _covered_by(rel_path, [entry]):
+            note = "" if committed or listing["source"] == SOURCE_NONE else ", sent from disk though not committed"
+            return answer(True, f"inside the sync path {entry}{note}")
+    if not committed:
+        return answer(False, "not committed, and outside the sync paths")
+    never = never_sync_reason(rel_path)
+    if never:
+        return answer(False, f"never-sync list: {never}")
+    if not inventory_on:
+        return answer(False, REASON_OUTSIDE_PATHS)
+    return answer(True, f"tracked by the repository ({listing['source']})")
