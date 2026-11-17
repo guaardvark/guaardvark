@@ -51,9 +51,9 @@ SYNC_TEMP_SUFFIX = ".sync-tmp"
 # repository inventory: with it on, the default sync set is default_sync_paths
 # plus every other file the repository tracks that passes the exclude rules.
 INVENTORY_SWITCH_KEY = "sync_inventory_from_repo"
-# Used when the config does not set the key. On, so a new top-level file or
+# Used when the config does not set the key. Off by default; on, a new top-level file or
 # package travels without a line in default_sync_paths.
-INVENTORY_DEFAULT_ON = True
+INVENTORY_DEFAULT_ON = False
 
 # Applied last: rewriting it restarts a Vite dev server, which reloads open pages.
 _WRITE_LAST = "frontend/vite.config.js"

@@ -89,9 +89,13 @@ def test_scan_adds_inventory_only_when_asked(checkout, svc):
     assert not {"deploy/server.pem", "data/agent/recipes.json", "loose_note.txt"} & on
 
 
-def test_inventory_is_on_without_a_setting(checkout, svc):
-    # No app context here, as in any script: the default applies, so a default
-    # scan carries tracked files outside the hand-kept paths.
+def test_inventory_is_off_without_a_setting(checkout, svc):
+    # No app context here, as in any script: the default applies, and it is off.
+    assert svc.inventory_switch_on() is False
+
+
+def test_inventory_on_carries_tracked_files_outside_the_paths(checkout, svc, monkeypatch):
+    monkeypatch.setattr("backend.services.interconnector_file_sync_service.INVENTORY_DEFAULT_ON", True)
     assert svc.inventory_switch_on() is True
     default = {f["path"] for f in svc.scan_files(include_content=False)}
     assert {"newpkg/__init__.py", "docker/entrypoint.sh", "cli/llx/banner_art.py"} <= default
@@ -294,6 +298,7 @@ def test_exclusion_reason_names_the_rule(svc, path, reason):
 
 def test_a_synced_tree_holds_the_whole_sync_set(checkout, svc, tmp_path, monkeypatch):
     """Send from the checkout, apply into an empty folder with the client's own apply."""
+    monkeypatch.setattr("backend.services.interconnector_file_sync_service.INVENTORY_DEFAULT_ON", True)
     target = tmp_path / "other-box"
     target.mkdir()
     paths = [f["path"] for f in svc.scan_files(include_content=False)]
