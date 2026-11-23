@@ -130,3 +130,23 @@ def test_node_uses_apt_when_it_offers_a_supported_version(tmp_path):
     r = _bash(script)
     log = calls.read_text().splitlines()
     assert "apt-get install -y nodejs npm" in log
+
+
+def _ready_card(*args: str) -> str:
+    quoted = " ".join(f'"{a}"' for a in args)
+    r = _bash(f'. "{UI_SH}"; _VADER_COLOR=0; vader_ready_card {quoted}')
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+def test_ready_card_default_headline_lists_the_studio():
+    out = _ready_card("38", "http://localhost:5173", "http://localhost:5000", "", "logs/x.log")
+    assert "studio is up" in out
+    assert "http://localhost:5173" in out
+
+
+def test_ready_card_without_a_studio_says_so():
+    out = _ready_card("38", "", "http://localhost:5000", "", "logs/x.log", "api is up, studio is not")
+    assert "studio is up" not in out
+    assert "api is up, studio is not" in out
+    assert "5173" not in out

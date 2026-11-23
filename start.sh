@@ -3863,11 +3863,27 @@ if progress_on; then
     fi
 fi
 
+# Only list the studio URL when something of ours answers on it.
+READY_HEADLINE="studio is up"
+READY_STUDIO_URL="http://localhost:$VITE_PORT"
+STUDIO_UP=1
+if [ "$FRONTEND_CAN_SERVE" -ne 1 ] || ! check_frontend_health "$VITE_PORT" 2; then
+    STUDIO_UP=0
+    READY_HEADLINE="api is up, studio is not"
+    READY_STUDIO_URL=""
+    LAN_IPS_PRINTED=""
+fi
+
 vader_ready_card "$DURATION" \
-    "http://localhost:$VITE_PORT" \
+    "$READY_STUDIO_URL" \
     "http://localhost:$FLASK_PORT" \
     "$LAN_IPS_PRINTED" \
-    "$BACKEND_STARTUP_LOG_FILE"
+    "$BACKEND_STARTUP_LOG_FILE" \
+    "$READY_HEADLINE"
+
+if [ "$STUDIO_UP" -ne 1 ]; then
+    vader_error "The studio (web UI) is not running, so http://localhost:$VITE_PORT will not open. Cause: $FRONTEND_LOG_FILE (build) and $SETUP_LOG (npm install). Fix it, then run ./start.sh again."
+fi
 
 if [ "$WSL_NAT_LAN" = 1 ]; then
     wsl_network_note "$VITE_PORT"
