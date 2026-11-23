@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { formatVideoStamp } from "./videoBatchStamp";
+import { uiLocale } from "../i18n";
 
 describe("formatVideoStamp", () => {
   const now = new Date("2026-10-10T20:00:00");
@@ -9,7 +10,9 @@ describe("formatVideoStamp", () => {
     const b = formatVideoStamp("2026-10-10T19:47:00", now);
     expect(a).not.toBe(b);
     expect(a).toMatch(/42/);
-    expect(a).toMatch(/Oct/);
+    // With an English UI the month follows the runtime's locale, so read it from Intl.
+    const month = new Date(2026, 9, 10).toLocaleDateString(uiLocale(), { month: "short" });
+    expect(a).toContain(month);
   });
 
   it("adds the year only when it is not this one", () => {

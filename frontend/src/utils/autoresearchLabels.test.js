@@ -97,9 +97,15 @@ describe("status lines", () => {
     expect(baselineText({ baseline_score: 2.3938 })).toBe(
       "Baseline: 2.394 (measurement time not recorded)",
     );
+    // The backend's naive timestamp is UTC; the line shows it in the runner's local time.
+    const at = new Date("2026-10-07T12:00:00Z");
+    const pad = (n) => String(n).padStart(2, "0");
+    const local =
+      `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ` +
+      `${pad(at.getHours())}:${pad(at.getMinutes())}`;
     expect(
       baselineText({ baseline_score: 2.3938, baseline_measured_at: "2026-10-07T12:00:00" }),
-    ).toMatch(/^Baseline: 2\.394 \(measured 2026-10-07 \d\d:\d\d\)$/);
+    ).toBe(`Baseline: 2.394 (measured ${local})`);
   });
 
   it("gives one eval-pair count with the unindexed share", () => {
