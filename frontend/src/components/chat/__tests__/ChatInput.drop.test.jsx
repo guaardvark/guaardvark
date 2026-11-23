@@ -35,8 +35,8 @@ vi.mock("../../../utils/chatAttachment", async (importOriginal) => ({
   ...(await importOriginal()),
   fetchAttachmentMaxBytes: async () => 8 * 1024 * 1024,
   downscaleChatAttachment: async (file) => {
-    // A test may make a picture slow to resize.
-    if (file.__delay) await new Promise((r) => setTimeout(r, file.__delay));
+    // A test may hold a picture's resize until it releases the gate.
+    if (file.__gate) await file.__gate;
     return {
       file,
       preview: "data:image/png;base64,AAAA",
@@ -70,6 +70,12 @@ function ChatSurface({ onSendMessage, disabled = false, codeGenMode = false }) {
 
 const pdf = () => new File(["%PDF-1.4"], "report.pdf", { type: "application/pdf" });
 const png = (name = "photo.png") => new File(["png"], name, { type: "image/png" });
+// A picture whose resize finishes only when the test calls release().
+const gatedPng = (name) => {
+  let release;
+  const file = Object.assign(png(name), { __gate: new Promise((r) => { release = r; }) });
+  return { file, release };
+};
 const drop = (el, files) => fireEvent.drop(el, { dataTransfer: { files, types: ["Files"] } });
 
 beforeEach(() => {
@@ -203,9 +209,11 @@ describe("Chat page drop", () => {
     const send = vi.fn();
     render(<ChatSurface onSendMessage={send} />);
     // a.png is attached first but resizes last.
-    const slow = Object.assign(png("a.png"), { __delay: 60 });
-    drop(screen.getByTestId("message-list"), [slow, png("b.png")]);
+    const slow = gatedPng("a.png");
+    drop(screen.getByTestId("message-list"), [slow.file, png("b.png")]);
     expect(await screen.findByAltText("b.png")).toBeInTheDocument();
+    expect(screen.queryByAltText("a.png")).not.toBeInTheDocument();
+    slow.release();
     expect(await screen.findByAltText("a.png")).toBeInTheDocument();
 
     fireEvent.click(await screen.findByRole("button", { name: "Analyze image" }));
@@ -219,8 +227,8 @@ describe("Chat page drop", () => {
   it("holds Send while a dropped picture is still being resized, then sends it too", async () => {
     const send = vi.fn();
     render(<ChatSurface onSendMessage={send} />);
-    const slow = Object.assign(png("slow.png"), { __delay: 80 });
-    drop(screen.getByTestId("message-list"), [png("fast.png"), slow]);
+    const slow = gatedPng("slow.png");
+    drop(screen.getByTestId("message-list"), [png("fast.png"), slow.file]);
     expect(await screen.findByAltText("fast.png")).toBeInTheDocument();
     expect(screen.getByLabelText("Preparing slow.png")).toBeInTheDocument();
 
@@ -233,6 +241,7 @@ describe("Chat page drop", () => {
     fireEvent.keyPress(screen.getByRole("textbox"), { key: "Enter", code: "Enter", charCode: 13 });
     expect(send).not.toHaveBeenCalled();
 
+    slow.release();
     expect(await screen.findByAltText("slow.png")).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Analyze image" }));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
