@@ -2504,7 +2504,8 @@ OLLAMA_DROPIN_TEMPLATE="$SCRIPT_DIR/scripts/ollama-systemd-dropin.conf"
 OLLAMA_DROPIN_RENDERED="$SCRIPT_DIR/data/ollama-dropin.rendered.conf"
 OLLAMA_DROPIN_DST="/etc/systemd/system/ollama.service.d/guaardvark-tuning.conf"
 
-if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl && command_exists ollama; then
+# The drop-in only matters to a systemd-managed Ollama; containers and WSL without systemd run it directly.
+if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl && [ -d /run/systemd/system ] && command_exists ollama; then
     DROPIN_SRC="$OLLAMA_DROPIN_TEMPLATE"
     if [ -x "$VENV_DIR/bin/python" ]; then
         # Try to render from policy (best: includes current NUM_PARALLEL + VULKAN etc.)
