@@ -57,10 +57,15 @@ class ClaudeAdvisorService:
             return cls._instance
 
     def __init__(self):
-        if self._initialized:
-            return
-        self._initialized = True
+        # Under the lock and marked done last: a second thread must not see a
+        # half-built instance, and a failed first build is retried.
+        with self._lock:
+            if self._initialized:
+                return
+            self._init_state()
+            self._initialized = True
 
+    def _init_state(self):
         self._api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip() or None
         self._client = None
         self._model = os.environ.get("GUAARDVARK_CLAUDE_MODEL", "claude-sonnet-5-5")
