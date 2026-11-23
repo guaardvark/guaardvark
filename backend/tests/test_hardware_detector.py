@@ -87,6 +87,17 @@ def test_gpu_probe_nvidia_carries_no_integrated_entry():
     assert "integrated" not in gpu
 
 
+def test_gpu_probe_none_when_path_has_unreadable_dir():
+    """subprocess raises PermissionError, not FileNotFoundError, when a tool is
+    missing and an unreadable directory sits on PATH; that still means no GPU."""
+    d = HardwareDetector()
+    with patch("subprocess.run", side_effect=PermissionError(13, "Permission denied", "nvidia-smi")), \
+         patch("shutil.which", return_value=None), \
+         patch("backend.services.hardware_detector.display_vendors", return_value=set()):
+        gpu = d._probe_gpu()
+    assert gpu == {"vendor": "none"}
+
+
 def test_gpu_probe_nvidia_parses_smi_output():
     smi_out = "NVIDIA GeForce RTX 4080 SUPER, 16384, 565.57.01, 8.9\n"
     mock_run = MagicMock(return_value=MagicMock(returncode=0, stdout=smi_out, stderr=""))
