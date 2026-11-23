@@ -2504,7 +2504,7 @@ OLLAMA_DROPIN_TEMPLATE="$SCRIPT_DIR/scripts/ollama-systemd-dropin.conf"
 OLLAMA_DROPIN_RENDERED="$SCRIPT_DIR/data/ollama-dropin.rendered.conf"
 OLLAMA_DROPIN_DST="/etc/systemd/system/ollama.service.d/guaardvark-tuning.conf"
 
-if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl; then
+if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl && command_exists ollama; then
     DROPIN_SRC="$OLLAMA_DROPIN_TEMPLATE"
     if [ -x "$VENV_DIR/bin/python" ]; then
         # Try to render from policy (best: includes current NUM_PARALLEL + VULKAN etc.)
@@ -3268,7 +3268,8 @@ if [ "$BACKEND_ADOPTED" -eq 0 ]; then
     vader_info "Launching Flask backend in background..."
     export GUAARDVARK_ROOT="$SCRIPT_DIR"
 
-    ulimit -n 65535
+    # An unprivileged shell may not raise past its hard limit; take the hard limit then.
+    ulimit -n 65535 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
     vader_info "File descriptor limit set to: $(ulimit -n)"
 
     nohup env GUAARDVARK_ROOT="$SCRIPT_DIR" FLASK_PORT="$FLASK_PORT" VITE_PORT="$VITE_PORT" GUAARDVARK_MIGRATIONS_VERIFIED="${GUAARDVARK_MIGRATIONS_VERIFIED:-}" "$VENV_DIR/bin/python" -m backend.app >> "$BACKEND_STARTUP_LOG_FILE" 2>&1 &
@@ -3345,7 +3346,7 @@ else
     export GUAARDVARK_ENHANCED_MODE=true
     export GUAARDVARK_ROOT="$SCRIPT_DIR"
 
-    ulimit -n 65535
+    ulimit -n 65535 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
 
     # --concurrency=1 --pool=solo: prefork forks workers AFTER the parent may have initialized
     # CUDA, which is the documented leaked-semaphore death class (PIDs 3047360/3065470). solo +
