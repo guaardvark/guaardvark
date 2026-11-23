@@ -57,7 +57,8 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe("RulesPage with more rules than one page", () => {
+// Each test renders 100 to 230 rows; 3 to 4 s on an idle 4-CPU runner, against a 5 s default.
+describe("RulesPage with more rules than one page", { timeout: 20000 }, () => {
   it("asks for pages of 100, shows the API's real total and loads more on request", async () => {
     render(<RulesPage />);
     await screen.findByText(/Total Rules: 230/);
@@ -74,7 +75,7 @@ describe("RulesPage with more rules than one page", () => {
     await waitFor(() => expect(screen.queryByText(/showing/)).toBeNull());
     expect(screen.getByText(/Total Rules: 230/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Load more/ })).toBeNull();
-  }, 20000);
+  });
 
   it("filters Learned rules with the same paging", async () => {
     render(<RulesPage />);
