@@ -20,7 +20,8 @@ const page = (url) => {
 
 const params = (call) => new URL(call.url).searchParams;
 
-describe("Agent Memory list past the first page", () => {
+// Each test renders 100 to 230 rows; 3 to 4 s on an idle 4-CPU runner, against a 5 s default.
+describe("Agent Memory list past the first page", { timeout: 20000 }, () => {
   let calls;
   beforeEach(() => {
     calls = [];
@@ -58,7 +59,7 @@ describe("Agent Memory list past the first page", () => {
     await screen.findByText("fact 230");
     await waitFor(() => expect(screen.queryByText(/showing/)).toBeNull());
     expect(screen.queryByRole("button", { name: /Load more/ })).toBeNull();
-  }, 20000);
+  });
 
   it("skips no row after a row on screen was marked wrong", async () => {
     render(<MemoryManagementSection />);
