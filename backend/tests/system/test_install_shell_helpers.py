@@ -150,3 +150,34 @@ def test_ready_card_without_a_studio_says_so():
     assert "studio is up" not in out
     assert "api is up, studio is not" in out
     assert "5173" not in out
+
+
+def _verify_tree(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    (root / "scripts").mkdir(parents=True)
+    (root / "backend" / "services").mkdir(parents=True)
+    shutil.copy(VERIFY_SH, root / "scripts" / "verify_gpu_stack.sh")
+    shutil.copy(DETECTOR, root / "backend" / "services" / "hardware_detector.py")
+    return root
+
+
+def test_verify_gpu_stack_on_a_machine_without_a_gpu(tmp_path):
+    root = _verify_tree(tmp_path)
+    hw = tmp_path / "hardware.json"
+    hw.write_text(json.dumps({"gpu": {"vendor": "none"}}))
+    r = _bash(f'bash "{root}/scripts/verify_gpu_stack.sh"', env={"GUAARDVARK_HARDWARE_JSON": str(hw)})
+    assert r.returncode == 0
+    assert "No GPU found" in r.stdout
+    assert "DEGRADED" not in r.stdout and "CUDA" not in r.stdout
+    status = json.loads((root / "data" / "gpu_stack_status.json").read_text())
+    assert status == {"degraded": False, "cpu_only": True, "components": []}
+
+
+def test_verify_gpu_stack_still_checks_a_gpu_machine(tmp_path):
+    root = _verify_tree(tmp_path)
+    hw = tmp_path / "hardware.json"
+    hw.write_text(json.dumps({"gpu": {"vendor": "nvidia"}}))
+    r = _bash(f'bash "{root}/scripts/verify_gpu_stack.sh"', env={"GUAARDVARK_HARDWARE_JSON": str(hw)})
+    assert r.returncode == 0
+    assert "No GPU found" not in r.stdout
+    assert "GPU stack verification" in r.stdout
