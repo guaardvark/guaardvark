@@ -444,6 +444,13 @@ export UNSLOTH_DISABLE_STATISTICS="${UNSLOTH_DISABLE_STATISTICS:-1}"
 export PIP_DISABLE_PIP_VERSION_CHECK="${PIP_DISABLE_PIP_VERSION_CHECK:-1}"
 export NPM_CONFIG_UPDATE_NOTIFIER="${NPM_CONFIG_UPDATE_NOTIFIER:-false}"
 
+# Node uses its own CA list, not the system store, so behind a proxy that
+# re-signs HTTPS npm fails with SELF_SIGNED_CERT_IN_CHAIN while curl, apt and
+# pip work. Trust the system store as well (it adds to Node's list).
+if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -r /etc/ssl/certs/ca-certificates.crt ]; then
+    export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
+fi
+
 BACKEND_STARTUP_LOG_FILE="$LOGS_DIR/backend_startup.log"
 FRONTEND_LOG_FILE="$LOGS_DIR/frontend.log"
 
@@ -1860,6 +1867,25 @@ ensure_backend_python_environment() {
     return 0
 }
 
+# npm_failure_cause: one plain sentence for the last failed npm run, read from
+# npm's own debug log (npm itself often prints only "Exit handler never called!").
+npm_failure_cause() {
+    local logdir newest text
+    logdir="$(npm config get cache 2>/dev/null)/_logs"
+    newest=$(ls -t "$logdir"/*-debug-*.log 2>/dev/null | head -1)
+    text="$(tail -n 300 "$newest" 2>/dev/null; tail -n 200 "$SETUP_LOG" 2>/dev/null)"
+    case "$text" in
+        *SELF_SIGNED_CERT_IN_CHAIN*|*UNABLE_TO_GET_ISSUER_CERT*|*UNABLE_TO_VERIFY_LEAF_SIGNATURE*|*CERT_HAS_EXPIRED*)
+            echo "npm does not trust the HTTPS certificate on this network (a proxy that re-signs HTTPS?). Set NODE_EXTRA_CA_CERTS to that CA file and run ./start.sh again." ;;
+        *ENOSPC*)
+            echo "The disk is full. Free some space and run ./start.sh again." ;;
+        *ENOTFOUND*|*EAI_AGAIN*|*ETIMEDOUT*|*ECONNRESET*|*ECONNREFUSED*)
+            echo "npm could not reach registry.npmjs.org. Check the network connection and run ./start.sh again." ;;
+        *EACCES*|*EPERM*|*"error writing to the directory"*)
+            echo "npm cannot write to its cache ($(npm config get cache 2>/dev/null)). Fix its ownership, or set npm_config_cache to a folder you own, and run ./start.sh again." ;;
+    esac
+}
+
 ensure_frontend_deps() {
     local nm="$FRONTEND_DIR/node_modules"
     local lock="$FRONTEND_DIR/package-lock.json"
@@ -1907,6 +1933,9 @@ ensure_frontend_deps() {
                 GUAARDVARK_NODE_REPLACED=0
             else
                 vader_error "Frontend dependency installation failed. See $SETUP_LOG"
+                local _npm_cause
+                _npm_cause="$(npm_failure_cause)"
+                [ -n "$_npm_cause" ] && vader_error "Cause: $_npm_cause"
                 return 1
             fi
         fi
