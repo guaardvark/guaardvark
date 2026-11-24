@@ -266,6 +266,27 @@ describe("InboundGuardReviewDialog", () => {
       fireEvent.click(approve);
       await waitFor(() => expect(approveScan).toHaveBeenCalledWith(2, { note: "our own docs host", overrideBlock: false }));
     });
+
+    it("does not take a note typed while another item was open", async () => {
+      await renderDialog();
+      fireEvent.click(screen.getByTestId("row-s1"));
+      const noteBox = screen.getByLabelText("Note (kept with your decision)");
+      fireEvent.change(noteBox, { target: { value: "meant for item 1" } });
+      fireEvent.click(screen.getByTestId("row-s2"));
+      expect(noteBox).toHaveValue("");
+      expect(screen.getByRole("button", { name: "Record approval" })).toBeDisabled();
+    });
+
+    it("does not keep a batch's note for the next item", async () => {
+      approveBatch.mockResolvedValue({ success: true, data: { approved: 1, skipped: 0, failed: 0, results: [] } });
+      await renderDialog();
+      fireEvent.change(screen.getByLabelText("Note (kept with your decision)"), { target: { value: "batch note" } });
+      fireEvent.click(screen.getByRole("button", { name: "Approve all (2)" }));
+      const confirm = await screen.findByRole("dialog", { name: /Approve 1 item\?/ });
+      fireEvent.click(within(confirm).getByRole("button", { name: "Approve 1" }));
+      await waitFor(() => expect(approveBatch).toHaveBeenCalledWith({ ids: [1], gitDigests: [], note: "batch note", includeBlocks: false }));
+      await waitFor(() => expect(screen.getByLabelText("Note (kept with your decision)")).toHaveValue(""));
+    });
   });
 
   describe("the decided list", () => {

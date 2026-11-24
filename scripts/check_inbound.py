@@ -230,6 +230,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 
 def cmd_approve(args: argparse.Namespace) -> int:
+    if not args.note.strip():
+        print("check_inbound.py: an approval needs a note saying why it may land (--note \"...\").",
+              file=sys.stderr)
+        return 2
     repo = repo_root()
     path = _ledger(repo)
     last = None
