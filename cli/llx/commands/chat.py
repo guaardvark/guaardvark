@@ -19,6 +19,17 @@ from llx import output
 console = make_console()
 
 
+def _stdin_has_data(wait_s: float = 0.2) -> bool:
+    """True when stdin has data or has ended; False when it is open and silent."""
+    import select
+
+    try:
+        return bool(select.select([sys.stdin], [], [], wait_s)[0])
+    except (OSError, ValueError):
+        # Not selectable, as under pytest's captured stdin: nothing to wait on.
+        return False
+
+
 def chat(
     message: str = typer.Argument(None, help="Message to send"),
     resume: bool = typer.Option(False, "--resume", "-r", help="Continue last conversation"),
@@ -67,9 +78,10 @@ def chat(
     else:
         session_id = str(uuid.uuid4())
 
-    # Read piped input
+    # Read piped input. An agent or service often runs this with stdin left open and
+    # nothing coming, so a message on the command line never waits on it.
     piped_input = ""
-    if not sys.stdin.isatty():
+    if not sys.stdin.isatty() and (not message or _stdin_has_data()):
         piped_input = sys.stdin.read()
 
     # Build final message
