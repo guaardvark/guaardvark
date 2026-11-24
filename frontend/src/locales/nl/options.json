@@ -267,7 +267,7 @@
     "models": {
       "wan225b": {
         "label": "Wan 2.2 5B TI2V (Aanbevolen)",
-        "description": "Snelle clips van 5s, past in 16GB — geen offload. Tekst + afbeelding naar video."
+        "description": "Snelle clips van 5s, werkt vanaf kaarten van 6GB. Tekst + afbeelding naar video."
       },
       "wan2214b": {
         "description": "Beste kwaliteit, 5s video's (16GB VRAM)"

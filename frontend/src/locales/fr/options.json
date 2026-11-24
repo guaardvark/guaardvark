@@ -267,7 +267,7 @@
     "models": {
       "wan225b": {
         "label": "Wan 2.2 5B TI2V (Recommandé)",
-        "description": "Clips rapides de 5s, convient à 16Go — sans déchargement. Texte + image vers vidéo."
+        "description": "Clips rapides de 5s, fonctionne dès les cartes de 6Go. Texte + image vers vidéo."
       },
       "wan2214b": {
         "description": "Meilleure qualité, vidéos de 5s (16Go VRAM)"

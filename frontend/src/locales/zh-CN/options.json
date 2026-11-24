@@ -265,7 +265,7 @@
     "models": {
       "wan225b": {
         "label": "Wan 2.2 5B TI2V (推荐)",
-        "description": "快速生成 5 秒片段，适配 16GB 显存 — 无需卸载。支持文本 + 图像转视频。"
+        "description": "快速生成 5 秒片段，6GB 及以上显卡即可运行。支持文本 + 图像转视频。"
       },
       "wan2214b": {
         "description": "最佳质量，5 秒视频 (16GB VRAM)"

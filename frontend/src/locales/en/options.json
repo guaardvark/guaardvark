@@ -268,7 +268,7 @@
     "models": {
       "wan225b": {
         "label": "Wan 2.2 5B TI2V (Recommended)",
-        "description": "Fast 5s clips, fits 16GB — no offload. Text + image to video."
+        "description": "Fast 5s clips, runs on 6GB cards and up. Text + image to video."
       },
       "wan2214b": {
         "description": "Best quality, 5s videos (16GB VRAM)"

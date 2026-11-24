@@ -265,7 +265,7 @@
     "models": {
       "wan225b": {
         "label": "Wan 2.2 5B TI2V (推奨)",
-        "description": "高速な5秒のクリップ、16GBで動作（オフロード不要）。テキスト＋画像から動画へ。"
+        "description": "高速な5秒のクリップ、6GB以上のカードで動作。テキスト＋画像から動画へ。"
       },
       "wan2214b": {
         "description": "最高品質、5秒の動画 (16GB VRAM)"

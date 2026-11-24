@@ -269,7 +269,7 @@
     "models": {
       "wan225b": {
         "label": "Wan 2.2 5B TI2V (Polecane)",
-        "description": "Szybkie 5-sekundowe klipy, pasuje na 16GB — bez odciążania. Tekst + obraz na wideo."
+        "description": "Szybkie 5-sekundowe klipy, działa na kartach od 6GB. Tekst + obraz na wideo."
       },
       "wan2214b": {
         "description": "Najwyższa jakość, 5-sekundowe filmy (16GB VRAM)"

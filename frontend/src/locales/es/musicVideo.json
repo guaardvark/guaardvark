@@ -143,7 +143,7 @@
     "keyframeFluxDefault": "FLUX.1-schnell (imágenes fijas rápidas y hermosas) — por defecto",
     "keyframeSdxlNoLora": "SDXL (sin LoRA)",
     "i2vWan5bLabel": "Wan 2.2 5B TI2V — por defecto",
-    "i2vWan5bDescription": "Texto + imagen a video, ~5s, compatible con 16GB",
+    "i2vWan5bDescription": "Texto + imagen a video, ~5s, funciona desde 6GB",
     "i2vWan14bDescription": "Movimiento cinematográfico, clips de ~5s",
     "i2vCogDescription": "clips de 5 s a 1360x768, 16fps",
     "i2vHunyuanDescription": "Sigue el fotograma clave de cerca, 24fps, clips de ~3s",

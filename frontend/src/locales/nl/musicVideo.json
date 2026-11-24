@@ -143,7 +143,7 @@
     "keyframeFluxDefault": "FLUX.1-schnell (snelle, mooie stilstaande beelden) — standaard",
     "keyframeSdxlNoLora": "SDXL (geen LoRA)",
     "i2vWan5bLabel": "Wan 2.2 5B TI2V — standaard",
-    "i2vWan5bDescription": "Tekst + afbeelding naar video, ~5s, past bij 16GB",
+    "i2vWan5bDescription": "Tekst + afbeelding naar video, ~5s, werkt vanaf 6GB",
     "i2vWan14bDescription": "Cinematische beweging, ~5s clips",
     "i2vCogDescription": "5 s clips op 1360x768, 16fps",
     "i2vHunyuanDescription": "Volgt het keyframe nauwkeurig, 24fps, ~3s clips",
