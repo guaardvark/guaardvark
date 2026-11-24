@@ -32,6 +32,7 @@ invent an endpoint.
 | a reply drafted for a social thread | `outreach` | MCP `outreach_draft_post` (never posts) |
 | GPU, logs, plugins, sync, autoresearch, an infographic | `ops` | MCP `inspect_gpu`, `read_logs`; REST `/api/plugins`, … |
 | is a queued render done | any of the above | MCP `get_generation_status` |
+| stop a queued or running render | any of the above | MCP `cancel_generation` |
 
 Setup, one line each:
 

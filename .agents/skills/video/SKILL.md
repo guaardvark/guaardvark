@@ -44,7 +44,8 @@ Never pass a step count below the model's `min_steps`; the server raises it and 
 - `wait_for_result` default false: the tool returns a batch id and a Studio deep link at once.
   Give the user the link; poll `get_generation_status(batch_id=...)` (MCP) or
   `GET /api/batch-video/status/<batch_id>` if they ask you to wait. `wait_for_result: true`
-  blocks for the clip, up to 30 minutes.
+  blocks for the clip, up to 30 minutes. `cancel_generation(batch_id=...)` stops a queued or
+  running batch when the user asks; the clip in progress is interrupted.
 
 ## Looping animation: MCP `generate_animation`
 

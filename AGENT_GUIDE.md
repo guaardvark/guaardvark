@@ -130,7 +130,8 @@ Outreach never posts from an agent: drafts queue, the user approves in the Studi
   (`review: true` stops at the plan; `render_varkvid(run_id)` renders it and
   `revise_varkvid(run_id, instruction)` changes it). Poll `get_generation_status(batch_id)` every few seconds; it returns
   status, counts and file URLs. Pass `wait_for_result: true` only when the user wants you to
-  block, and expect minutes.
+  block, and expect minutes. `cancel_generation(batch_id)` stops a queued or running job when
+  the user asks; it sends the Studio's own Cancel.
 - **A failed call carries the reason.** Read it and act on it. 503 is a plugin that is off;
   "out of memory" means another job holds the card or the size is too big; "not ready" names
   the model to install.
@@ -209,6 +210,7 @@ Declared next to the models in the registry; the skills repeat them. The ones th
 | a reply drafted for a social thread | `outreach` | MCP `outreach_draft_post` (never posts) |
 | GPU, logs, plugins, sync, autoresearch, infographic | `ops` | MCP `inspect_gpu`, `read_logs`; REST `/api/plugins`, … |
 | is it done yet | any | MCP `get_generation_status` |
+| stop a render that is queued or running | any | MCP `cancel_generation` |
 | what can this box do | `setup` | health, plugins, models, `inspect_gpu` |
 
 ## 11. What not to do

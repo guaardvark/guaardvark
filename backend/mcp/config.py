@@ -71,7 +71,7 @@ TOOLSETS: Dict[str, Toolset] = {
         ("generate_image", "edit_image", "outpaint_image", "remove_background",
          "generate_3d_model", "generate_animation", "generate_video", "generate_music_video", "analyze_video_style",
          "start_film_crew", "generate_music", "generate_speech", "get_generation_status",
-         "schedule_job", "scheduled_jobs"),
+         "cancel_generation", "schedule_job", "scheduled_jobs"),
     ),
     "knowledge": Toolset(
         "the user's indexed documents, Guaardvark's records and memory",
@@ -97,9 +97,9 @@ TOOLSETS: Dict[str, Toolset] = {
          "outreach_draft_post", "outreach_reject_draft", "request_publish"),
     ),
     "ops": Toolset(
-        "GPU state, logs, render status, scheduled jobs, swarms and self-improvement status",
-        ("inspect_gpu", "read_logs", "get_generation_status", "schedule_job", "scheduled_jobs",
-         "swarm_status", "self_improvement_status"),
+        "GPU state, logs, render status and cancel, scheduled jobs, swarms and self-improvement status",
+        ("inspect_gpu", "read_logs", "get_generation_status", "cancel_generation", "schedule_job",
+         "scheduled_jobs", "swarm_status", "self_improvement_status"),
     ),
     "desktop": Toolset(
         "the media player and, where mcp.json allows them, desktop and app control",

@@ -1556,6 +1556,117 @@ class GenerationStatusTool(BaseTool):
         return ToolResult(success=True, output="\n".join(lines), metadata=info)
 
 
+_VIDEO_STYLE_JOB_ID = re.compile(r"^[0-9a-f]{12}$")
+
+
+class CancelGenerationTool(BaseTool):
+    """Stop a queued or running generation through the backend's own cancel routes."""
+
+    name = "cancel_generation"
+    read_only = False
+    destructive = True
+    repeat_safe = True
+    open_world = False
+    description = (
+        "Stop a queued or running generation by the id a generate tool returned, the id "
+        "get_generation_status reads: an image batch (ImageBatch_...) from generate_image, a video "
+        "batch from generate_video, a bulk CSV job (bulk_gen_...) from generate_bulk_csv, a song or "
+        "speech job (a 32-character id) from generate_music or generate_speech, a style analysis "
+        "(a 12-character id) from analyze_video_style, or a music video (music_video:<id>) from "
+        "generate_music_video. It sends the cancel the Studio's Cancel button sends: a video batch "
+        "stops its clip at once, while an image or music-video clip already rendering finishes "
+        "first; files already made are kept. Returns 'Cancelled <kind> <id>.'; a job that already "
+        "ended, or an id nothing knows, is an error that says so. Film Crew productions "
+        "(production:<id>) and tool jobs (tooljob_...) from edit_image, outpaint_image, "
+        "remove_background and generate_animation have no cancel and are refused with the reason. "
+        "Needs the Guaardvark backend running."
+    )
+    parameters = {
+        "batch_id": ToolParameter(
+            name="batch_id",
+            type="string",
+            description=("The id a generate tool returned, e.g. ImageBatch_09-11-2026_132620_013, "
+                         "bulk_gen_1790556697_3fa2c1, a song's job id or music_video:12."),
+            required=True,
+        ),
+    }
+
+    @staticmethod
+    def _post(path: str):
+        """(status, body) of one cancel route; a 4xx is an answer, not a failure."""
+        from backend.utils.backend_http import request_json
+        try:
+            reply = request_json("POST", path)
+        except BackendError as e:
+            if e.kind != "http" or e.status is None or e.status >= 500:
+                raise
+            return e.status, e.body if isinstance(e.body, dict) else {}
+        return reply.status, reply.body if isinstance(reply.body, dict) else {}
+
+    @staticmethod
+    def _said(body: dict) -> str:
+        return str(body.get("error") or body.get("detail") or body.get("message") or body.get("reason") or "")
+
+    def _cancel(self, batch_id: str):
+        """(cancelled, message) for one id, or raises BackendError when the backend cannot answer."""
+        from urllib.parse import quote
+
+        from backend.services.pipeline_status import parse_pipeline_id
+        ref = quote(batch_id, safe="")
+        pipeline = parse_pipeline_id(batch_id)
+        if pipeline:
+            kind, row_id = pipeline
+            if kind != "music_video":
+                return False, f"{batch_id} is a Film Crew production; Guaardvark has no cancel for one."
+            status, body = self._post(f"/api/music-video/{row_id}/cancel")
+            if status == 200:
+                return True, f"Cancelled music video {batch_id}. A clip already rendering finishes first."
+            if status == 404:
+                return False, f"No music video {batch_id}."
+            return False, f"Music video {batch_id} was not cancelled: {self._said(body) or f'HTTP {status}'}."
+        if _tool_jobs.is_job_id(batch_id):
+            return False, (f"{batch_id} is a tool job, which cannot be cancelled; it ends on its own, and "
+                           "get_generation_status reports it.")
+        if batch_id.startswith("bulk_gen_"):
+            status, body = self._post(f"/api/jobs/unified:{ref}/cancel")
+            if status == 200 and body.get("cancelled"):
+                return True, f"Cancelled bulk CSV job {batch_id}. It stops before its next round of rows."
+            return False, f"No running bulk CSV job {batch_id}; it may have finished (get_generation_status shows it)."
+        if GenerationStatusTool._AUDIO_JOB_ID.match(batch_id):
+            status, body = self._post(f"/api/audio-foundry/jobs/{ref}/cancel")
+            if status == 200:
+                return True, f"Cancelled audio job {batch_id}."
+            if status == 404:
+                return False, (f"Audio Foundry has no running job {batch_id}: it has ended, or it is a MiniMax "
+                               "Music song rendered through ComfyUI, which cannot be cancelled.")
+            return False, f"Audio job {batch_id} was not cancelled: {self._said(body) or f'HTTP {status}'}."
+        if _VIDEO_STYLE_JOB_ID.match(batch_id):
+            status, body = self._post(f"/api/video-style/{ref}/cancel")
+            if status == 200:
+                return True, f"Cancelled style analysis {batch_id}; it stops before its next stage."
+            return False, f"No running style analysis {batch_id}; it may have finished."
+        status, body = self._post(f"/api/batch-image/cancel/{ref}")
+        if status == 200:
+            return True, f"Cancelled image batch {batch_id}. An image already rendering finishes first."
+        status, body = self._post(f"/api/batch-video/batch/{ref}/cancel")
+        if status == 200:
+            return True, f"Cancelled video batch {batch_id}."
+        return False, (f"No queued or running image or video batch named {batch_id}: it has ended "
+                       "(get_generation_status shows how), or the id is wrong.")
+
+    def execute(self, batch_id: str = "", **kwargs) -> ToolResult:
+        batch_id = (batch_id or "").strip()
+        if not batch_id:
+            return ToolResult(success=False, error="batch_id is required")
+        try:
+            cancelled, message = self._cancel(batch_id)
+        except BackendError as e:
+            return ToolResult(success=False, error=f"Could not cancel {batch_id}: {e}")
+        if not cancelled:
+            return ToolResult(success=False, error=message, metadata={"batch_id": batch_id})
+        return ToolResult(success=True, output=message, metadata={"batch_id": batch_id, "cancelled": True})
+
+
 class AnimationGeneratorTool(BaseTool):
     """
     Generate an animated GIF/video from a text description with motion.
