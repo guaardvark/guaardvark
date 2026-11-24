@@ -102,3 +102,23 @@ def test_scheduler_code_path_puts_the_rule_in_the_system_message(session, monkey
     assert task_scheduler._generate_code_file_fallback(task, "m") == "print(1)"
     assert sent["messages"][0].content.endswith("\n\nAnswer in French.")
     assert "Print one" in sent["messages"][1].content
+
+
+def test_a_long_rule_is_cut_to_the_cap(session):
+    session.execute(text("INSERT INTO rules VALUES (3, :t, 1)"), {"t": "x" * (task_scheduler.MAX_RULE_CHARS + 500)})
+    got = task_rule_text({"workflow_config": {"prompt_rule_id": 3}}, session)
+    assert len(got) == task_scheduler.MAX_RULE_CHARS
+
+
+def test_a_failed_read_rolls_the_session_back():
+    calls = []
+
+    class BrokenSession:
+        def execute(self, *a, **k):
+            raise RuntimeError("relation does not exist")
+
+        def rollback(self):
+            calls.append("rollback")
+
+    assert task_rule_text({"workflow_config": {"prompt_rule_id": 1}}, BrokenSession()) == ""
+    assert calls == ["rollback"]

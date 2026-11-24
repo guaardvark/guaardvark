@@ -79,21 +79,14 @@ export const pageCountHelp = (t, pageCount, itemsText) => {
   return t("dialogs.taskAction.pageCountMore", { pages, items });
 };
 
-/** workflow_config for a Text or Code file job: what it had, with the chosen Prompt Rule. */
-export const promptJobConfig = (existing, promptRuleId) => {
-  let config = {};
-  if (existing && typeof existing === "object") config = { ...existing };
-  else if (typeof existing === "string" && existing) {
-    try {
-      const parsed = JSON.parse(existing);
-      if (parsed && typeof parsed === "object") config = parsed;
-    } catch {
-      config = {};
-    }
-  }
-  if (promptRuleId) config.prompt_rule_id = promptRuleId;
-  else delete config.prompt_rule_id;
-  return Object.keys(config).length ? JSON.stringify(config) : null;
+/**
+ * The description to save with a Text or Code file job's prompt. A saved job whose
+ * description says something other than its prompt keeps it; otherwise the prompt is used.
+ */
+export const descriptionToSave = (saved, prompt) => {
+  const description = (saved?.description || "").trim();
+  const savedPrompt = (saved?.prompt_text || "").trim();
+  return savedPrompt && description && description !== savedPrompt ? description : prompt;
 };
 
 const TaskActionModal = ({
@@ -176,6 +169,9 @@ const TaskActionModal = ({
   const isFileGeneration = formData.type === "file_generation";
   const isCodeGeneration = formData.type === "code_generation";
   const isText = formType(formData.type) === TEXT_TYPE;
+  // Jobs of other kinds (a scheduled tool, outreach or website job) open here too;
+  // the form leaves their prompt and Prompt Rule alone.
+  const isFormType = isText || isCodeGeneration || isFileGeneration;
   
   // Get real-time progress data
   const processData = taskData?.job_id ? getProcess(taskData.job_id) : null;
@@ -531,7 +527,10 @@ const TaskActionModal = ({
       return t("dialogs.taskAction.errors.nameRequired");
     }
     
-    if (isText && !formData.description.trim()) {
+    // A saved job of a retired type that never had a prompt can still be renamed.
+    const promptOptional = isEditMode && RUNS_AS_TEXT.has(formData.type) && formData.type !== TEXT_TYPE
+      && !taskData?.prompt_text && !taskData?.description;
+    if (isText && !promptOptional && !formData.description.trim()) {
       return t("dialogs.taskAction.errors.promptRequired");
     }
 
@@ -609,7 +608,12 @@ const TaskActionModal = ({
       page_count: isFileGeneration ? formData.page_count : null,
     };
     // The runners read prompt_text first; a CSV file job's box is its description.
-    if (!isFileGeneration) taskPayload.prompt_text = taskPayload.description;
+    if (isText || isCodeGeneration) {
+      taskPayload.prompt_text = taskPayload.description;
+      if (isEditMode) taskPayload.description = descriptionToSave(taskData, taskPayload.prompt_text);
+    }
+    // The server keeps prompt_rule_id inside the job's stored workflow_config.
+    if (!isFormType) delete taskPayload.prompt_rule_id;
     // Links to the client and website records; the update endpoint does not take them.
     if (!isEditMode) {
       if (formData.client_id) taskPayload.client_id = formData.client_id;
@@ -635,10 +639,6 @@ const TaskActionModal = ({
         batch_size: batchSize,
       };
       taskPayload.workflow_config = JSON.stringify(workflowConfig);
-    } else {
-      // The generic runner reads the Prompt Rule from workflow_config.
-      const config = promptJobConfig(isEditMode ? taskData?.workflow_config : null, formData.prompt_rule_id);
-      if (config || (isEditMode && taskData?.workflow_config)) taskPayload.workflow_config = config;
     }
 
     // A new job this form starts itself (below) is created queued. Both task
@@ -912,45 +912,47 @@ const TaskActionModal = ({
               )}
               disabled={anyActionInProgress || isLoadingProjects}
             />
-            <Autocomplete
-              options={availableRules}
-              loading={isLoadingRules}
-              getOptionLabel={(option) => option.name || t("dialogs.taskAction.ruleId", { id: option.id })}
-              value={formRuleValue}
-              onChange={handleRuleChange}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label={t("dialogs.taskAction.promptRule")}
-                  margin="dense"
-                  helperText={t("dialogs.taskAction.promptRuleHelp")}
-                  slotProps={{
-                    ...params.slotProps,
+            {isFormType && (
+              <Autocomplete
+                options={availableRules}
+                loading={isLoadingRules}
+                getOptionLabel={(option) => option.name || t("dialogs.taskAction.ruleId", { id: option.id })}
+                value={formRuleValue}
+                onChange={handleRuleChange}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label={t("dialogs.taskAction.promptRule")}
+                    margin="dense"
+                    helperText={t("dialogs.taskAction.promptRuleHelp")}
+                    slotProps={{
+                      ...params.slotProps,
 
-                    input: {
-                      ...params.slotProps.input,
-                      endAdornment: (
-                        <>
-                          {isLoadingRules ? <CircularProgress size={20} /> : null}
-                          {params.slotProps.input.endAdornment}
-                        </>
-                      ),
-                    }
-                  }}
-                />
-              )}
-              renderOption={(props, option) => (
-                <Box component="li" {...props}>
-                  <Box>
-                    <Typography variant="body2">{option.name}</Typography>
-                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                      {option.description || `${(option.rule_text || "").substring(0, 100)}...`}
-                    </Typography>
+                      input: {
+                        ...params.slotProps.input,
+                        endAdornment: (
+                          <>
+                            {isLoadingRules ? <CircularProgress size={20} /> : null}
+                            {params.slotProps.input.endAdornment}
+                          </>
+                        ),
+                      }
+                    }}
+                  />
+                )}
+                renderOption={(props, option) => (
+                  <Box component="li" {...props}>
+                    <Box>
+                      <Typography variant="body2">{option.name}</Typography>
+                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                        {option.description || `${(option.rule_text || "").substring(0, 100)}...`}
+                      </Typography>
+                    </Box>
                   </Box>
-                </Box>
-              )}
-              disabled={anyActionInProgress || isLoadingRules}
-            />
+                )}
+                disabled={anyActionInProgress || isLoadingRules}
+              />
+            )}
             {isFileGeneration && (
               <Autocomplete
                 options={availableWebsites}

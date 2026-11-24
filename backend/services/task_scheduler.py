@@ -239,8 +239,17 @@ def task_rule_id(task) -> Optional[int]:
         return None
 
 
+# Longest Prompt Rule text sent with a job, in characters. Roughly 2,000 tokens at
+# about four characters a token (a rule of thumb, not measured), so a rule cannot
+# crowd the job's own prompt out of a small context window. Rules may be 50,000.
+MAX_RULE_CHARS = 8000
+
+
 def task_rule_text(task, session) -> str:
-    """The text of the job's Prompt Rule when that rule exists and is active, else ""."""
+    """The text of the job's Prompt Rule when that rule exists and is active, else "".
+
+    Text past MAX_RULE_CHARS is cut off, with a warning in the log.
+    """
     rule_id = task_rule_id(task)
     if not rule_id:
         return ""
@@ -251,11 +260,20 @@ def task_rule_text(task, session) -> str:
         ).fetchone()
     except Exception as e:
         logger.warning("Prompt Rule %s could not be read: %s", rule_id, e)
+        # A failed statement leaves a Postgres transaction aborted; the caller still commits on this session.
+        try:
+            session.rollback()
+        except Exception:
+            pass
         return ""
     if not row or not (row[0] or "").strip():
         logger.warning("Prompt Rule %s is missing or inactive; the job runs without it", rule_id)
         return ""
-    return row[0].strip()
+    text = row[0].strip()
+    if len(text) > MAX_RULE_CHARS:
+        logger.warning("Prompt Rule %s is %d characters; sending the first %d", rule_id, len(text), MAX_RULE_CHARS)
+        text = text[:MAX_RULE_CHARS].rstrip()
+    return text
 
 
 def with_rule(prompt: str, rule_text: str) -> str:

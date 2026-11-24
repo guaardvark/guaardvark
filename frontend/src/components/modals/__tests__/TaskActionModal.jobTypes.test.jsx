@@ -15,7 +15,7 @@ vi.mock("../../../contexts/UnifiedProgressContext", () => ({
   useUnifiedProgress: () => ({ getProcess: () => null }),
 }));
 
-import TaskActionModal, { formType, pageCountHelp, promptJobConfig, newOutputFilename } from "../TaskActionModal";
+import TaskActionModal, { descriptionToSave, formType, pageCountHelp, newOutputFilename } from "../TaskActionModal";
 import { generateStructuredCSV } from "../../../api/bulkGenerationService";
 import { translate } from "../../../i18n";
 
@@ -80,7 +80,8 @@ describe("TaskActionModal Text job", () => {
     await waitFor(() => expect(startCalls()).toHaveLength(1));
     const payload = onSave.mock.calls[0][1];
     expect(payload).toMatchObject({ type: "content_generation", prompt_text: "A haiku about rain", status: "queued" });
-    expect(JSON.parse(payload.workflow_config)).toEqual({ prompt_rule_id: 12 });
+    expect(payload.prompt_rule_id).toBe(12);
+    expect(payload).not.toHaveProperty("workflow_config");
     expect(payload.output_filename).toMatch(/^text_\d{8}_\d{4}\.txt$/);
     expect(startCalls()[0][0]).toBe("/api/tasks/99/start");
   });
@@ -133,14 +134,70 @@ describe("TaskActionModal helpers", () => {
     expect(pageCountHelp(translate, 2, "a\nb\nc")).toBe("Only the first 2 of the 3 items get a page.");
   });
 
-  it("promptJobConfig keeps other settings and drops a cleared rule", () => {
-    expect(promptJobConfig('{"keep":1,"prompt_rule_id":3}', null)).toBe('{"keep":1}');
-    expect(promptJobConfig(null, null)).toBeNull();
-    expect(promptJobConfig({ keep: 1 }, 5)).toBe('{"keep":1,"prompt_rule_id":5}');
+  it("descriptionToSave keeps a description that differs from the saved prompt", () => {
+    expect(descriptionToSave({ description: "For the shop", prompt_text: "Old prompt" }, "New prompt")).toBe("For the shop");
+    expect(descriptionToSave({ description: "Old prompt", prompt_text: "Old prompt" }, "New prompt")).toBe("New prompt");
+    expect(descriptionToSave({ description: "Only a note" }, "New prompt")).toBe("New prompt");
   });
 
   it("newOutputFilename follows the type unless a name was typed", () => {
     expect(newOutputFilename({ output_filename: "generated_file.jsx" }, "file_generation")).toMatch(/^content_\d{8}_\d{4}\.csv$/);
     expect(newOutputFilename({ output_filename: "mine.py" }, "content_generation")).toBe("mine.py");
+  });
+});
+
+// Saved jobs as GET /api/tasks returns them: workflow_config_parsed, never workflow_config.
+describe("TaskActionModal editing a saved job", () => {
+  const openSaved = (task) => {
+    const onSave = vi.fn(async () => ({ id: task.id }));
+    render(<TaskActionModal open taskData={task} onSave={onSave} onClose={() => {}} />);
+    return onSave;
+  };
+  const save = async (onSave) => {
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/ }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    return onSave.mock.calls[0][1];
+  };
+
+  it("leaves a scheduled tool job's settings, prompt and rule alone", async () => {
+    const onSave = openSaved({
+      id: 7, name: "Chat request", type: "tool_call", status: "waiting", description: "From chat",
+      workflow_config_parsed: { request: { tool: "generate_image" }, variant: "a" },
+    });
+    expect(screen.queryByLabelText(/Prompt Rule/)).toBeNull();
+    const payload = await save(onSave);
+    expect(payload).not.toHaveProperty("workflow_config");
+    expect(payload).not.toHaveProperty("prompt_rule_id");
+    expect(payload).not.toHaveProperty("prompt_text");
+  });
+
+  it("sends a cleared Prompt Rule as null so the server removes it", async () => {
+    const onSave = openSaved({
+      id: 8, name: "Poem", type: "content_generation", status: "waiting", prompt_text: "A poem", description: "A poem",
+      prompt_rule_id: 12, workflow_config_parsed: { prompt_rule_id: 12 },
+    });
+    const rule = screen.getByLabelText(/Prompt Rule/);
+    await waitFor(() => expect(rule).toHaveValue("House style"));
+    rule.focus();
+    fireEvent.click(await screen.findByRole("button", { name: /Clear/i, hidden: true }));
+    const payload = await save(onSave);
+    expect(payload.prompt_rule_id).toBeNull();
+    expect(payload).not.toHaveProperty("workflow_config");
+  });
+
+  it("keeps a description that is not the prompt", async () => {
+    const onSave = openSaved({
+      id: 9, name: "Pan copy", type: "content_generation", status: "waiting",
+      prompt_text: "Describe the pan", description: "For the shop page",
+    });
+    const payload = await save(onSave);
+    expect(payload).toMatchObject({ prompt_text: "Describe the pan", description: "For the shop page" });
+  });
+
+  it("lets a retired-type job with no prompt be renamed", async () => {
+    const onSave = openSaved({ id: 10, name: "Old", type: "custom", status: "failed", description: "", prompt_text: null });
+    fireEvent.change(screen.getByLabelText(/Job name/), { target: { name: "name", value: "Renamed" } });
+    const payload = await save(onSave);
+    expect(payload).toMatchObject({ name: "Renamed", type: "custom" });
   });
 });
