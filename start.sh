@@ -3269,9 +3269,12 @@ if [ "$FRONTEND_CAN_SERVE" -eq 1 ]; then
     # Vite's dev server exits when its terminal hangs up or its stdin closes, and
     # npm does not pass nohup's ignore on to it. On WSL that takes the studio down
     # with the window, so there it runs in its own session with stdin detached;
-    # CI=true is Vite's own switch for "do not watch stdin".
+    # CI=true is Vite's own switch for "do not watch stdin". Elsewhere a session of
+    # its own is enough. macOS has no setsid.
     if [ "${GUAARDVARK_IS_WSL:-0}" = 1 ] && command -v setsid >/dev/null 2>&1; then
         setsid nohup env CI=true $NPM_CMD run dev -- --host --port=$VITE_PORT >> "$FRONTEND_LOG_FILE" 2>&1 < /dev/null &
+    elif command -v setsid >/dev/null 2>&1; then
+        nohup setsid $NPM_CMD run dev -- --host --port=$VITE_PORT >> "$FRONTEND_LOG_FILE" 2>&1 &
     else
         nohup $NPM_CMD run dev -- --host --port=$VITE_PORT >> "$FRONTEND_LOG_FILE" 2>&1 &
     fi
