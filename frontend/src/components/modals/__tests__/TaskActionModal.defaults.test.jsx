@@ -29,10 +29,10 @@ describe("TaskActionModal defaults for a new task", () => {
     render(
       <TaskActionModal open taskData={null} defaults={{ website_id: 5 }} onSave={onSave} onClose={() => {}} />,
     );
-    await waitFor(() => expect(screen.getByLabelText(/Client Name/)).toHaveValue("Acme"));
+    await waitFor(() => expect(screen.getByLabelText(/Client name/)).toHaveValue("Acme"));
     expect(screen.getByLabelText(/Target Website/)).toHaveValue("https://example.com");
 
-    fireEvent.change(screen.getByLabelText(/Task Name/), { target: { name: "name", value: "Site copy" } });
+    fireEvent.change(screen.getByLabelText(/Job name/), { target: { name: "name", value: "Site copy" } });
     fireEvent.click(screen.getByRole("button", { name: /Create/ }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
@@ -51,6 +51,6 @@ describe("TaskActionModal defaults for a new task", () => {
         onClose={() => {}}
       />,
     );
-    await waitFor(() => expect(screen.getByLabelText(/Client Name/)).toHaveValue("Acme"));
+    await waitFor(() => expect(screen.getByLabelText(/Client name/)).toHaveValue("Acme"));
   });
 });

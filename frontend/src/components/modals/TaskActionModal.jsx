@@ -1,5 +1,6 @@
 // frontend/src/components/modals/TaskActionModal.jsx
-// New job and edit dialog. Creating a file or code job can queue and start it.
+// New job and edit dialog for Text, Code file and CSV file jobs. A new job
+// starts when created, or waits for Start, the night shift or a set time.
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -36,15 +37,64 @@ import { translate, uiLocale, useUiTranslation } from "../../i18n";
 import { AtTimeDialog } from "../jobs/ScheduleButton";
 import { scheduleJob, WHEN } from "../../api/nightShiftService";
 
+const TEXT_TYPE = "content_generation";
+
 const taskTypes = () => [
-  { value: "file_generation", label: translate("dialogs.taskAction.types.fileGeneration"), description: translate("dialogs.taskAction.types.fileGenerationDescription") },
+  { value: TEXT_TYPE, label: translate("dialogs.taskAction.types.text"), description: translate("dialogs.taskAction.types.textDescription") },
   { value: "code_generation", label: translate("dialogs.taskAction.types.codeGeneration"), description: translate("dialogs.taskAction.types.codeGenerationDescription") },
-  { value: "content_generation", label: translate("dialogs.taskAction.types.contentGeneration"), description: translate("dialogs.taskAction.types.contentGenerationDescription") },
-  { value: "bulk_content_generation", label: translate("dialogs.taskAction.types.bulkContentGeneration"), description: translate("dialogs.taskAction.types.bulkContentGenerationDescription") },
-  { value: "data_analysis", label: translate("dialogs.taskAction.types.dataAnalysis"), description: translate("dialogs.taskAction.types.dataAnalysisDescription") },
-  { value: "website_analysis", label: translate("dialogs.taskAction.types.websiteAnalysis"), description: translate("dialogs.taskAction.types.websiteAnalysisDescription") },
-  { value: "custom", label: translate("dialogs.taskAction.types.custom"), description: translate("dialogs.taskAction.types.customDescription") },
+  { value: "file_generation", label: translate("dialogs.taskAction.types.fileGeneration"), description: translate("dialogs.taskAction.types.fileGenerationDescription") },
 ];
+
+// Saved jobs of these types run on the same prompt-in, text-out runner as Text,
+// so the form shows them as Text and keeps their stored type unless it is changed.
+const RUNS_AS_TEXT = new Set(["content_generation", "bulk_content_generation", "data_analysis", "website_analysis", "custom"]);
+
+/** The type chip a job's stored type is shown under. */
+export const formType = (type) => (RUNS_AS_TEXT.has(type) ? TEXT_TYPE : type || "file_generation");
+
+const stamp = () => new Date().toISOString().slice(0, 16).replace("T", "_").replace(/[-:]/g, "");
+
+/** The file a new job of this type writes unless the person names another. */
+export const defaultFilename = (type) =>
+  type === "code_generation" ? "generated_file.jsx"
+    : type === "file_generation" ? `content_${stamp()}.csv`
+      : `text_${stamp()}.txt`;
+
+const DEFAULT_FILENAME = /^(generated_file\.jsx|content_\d{8}_\d{4}\.csv|text_\d{8}_\d{4}\.txt)$/;
+
+/** The filename after a type change: a default follows the type, a typed name is kept. */
+export const newOutputFilename = (prev, nextType) => {
+  const current = (prev.output_filename || "").trim();
+  if (current && !DEFAULT_FILENAME.test(current)) return prev.output_filename;
+  return defaultFilename(formType(nextType));
+};
+
+/** How Page Count and the item list combine, said for the numbers in the form. */
+export const pageCountHelp = (t, pageCount, itemsText) => {
+  const items = String(itemsText || "").split("\n").filter((line) => line.trim()).length;
+  const pages = Number(pageCount) || 0;
+  if (!items) return t("dialogs.taskAction.pageCountNoItems");
+  if (pages === items) return t("dialogs.taskAction.pageCountOnePerItem");
+  if (pages < items) return t("dialogs.taskAction.pageCountFewer", { pages, items });
+  return t("dialogs.taskAction.pageCountMore", { pages, items });
+};
+
+/** workflow_config for a Text or Code file job: what it had, with the chosen Prompt Rule. */
+export const promptJobConfig = (existing, promptRuleId) => {
+  let config = {};
+  if (existing && typeof existing === "object") config = { ...existing };
+  else if (typeof existing === "string" && existing) {
+    try {
+      const parsed = JSON.parse(existing);
+      if (parsed && typeof parsed === "object") config = parsed;
+    } catch {
+      config = {};
+    }
+  }
+  if (promptRuleId) config.prompt_rule_id = promptRuleId;
+  else delete config.prompt_rule_id;
+  return Object.keys(config).length ? JSON.stringify(config) : null;
+};
 
 const TaskActionModal = ({
   open,
@@ -125,6 +175,7 @@ const TaskActionModal = ({
   const isEditMode = Boolean(taskData?.id);
   const isFileGeneration = formData.type === "file_generation";
   const isCodeGeneration = formData.type === "code_generation";
+  const isText = formType(formData.type) === TEXT_TYPE;
   
   // Get real-time progress data
   const processData = taskData?.job_id ? getProcess(taskData.job_id) : null;
@@ -259,7 +310,7 @@ const TaskActionModal = ({
         setFormData({
           id: taskData.id,
           name: taskData.name || "",
-          description: taskData.description || "",
+          description: (taskData.type !== "file_generation" && taskData.prompt_text) || taskData.description || "",
           type: taskData.type || "file_generation",
           project_id: taskData.project_id || "",
           client_name: taskData.client_name || workflowConfig.client_name || "",
@@ -311,7 +362,6 @@ const TaskActionModal = ({
         // Create mode with smart defaults, or with a quick action's template
         const template = taskData || {};
         const type = template.type || "file_generation";
-        const timestamp = new Date().toISOString().slice(0, 16).replace('T', '_').replace(/[-:]/g, '');
         setFormData({
           id: null,
           name: template.name || "",
@@ -320,8 +370,7 @@ const TaskActionModal = ({
           project_id: defaults?.project_id ?? "",
           client_name: defaults?.client_name ?? "",
           target_website: "",
-          output_filename: template.output_filename
-            || (type === "code_generation" ? `generated_file.jsx` : `content_${timestamp}.csv`),
+          output_filename: template.output_filename || defaultFilename(formType(type)),
           model_name: "",
           prompt_rule_id: null,
           page_count: 50,
@@ -482,10 +531,11 @@ const TaskActionModal = ({
       return t("dialogs.taskAction.errors.nameRequired");
     }
     
+    if (isText && !formData.description.trim()) {
+      return t("dialogs.taskAction.errors.promptRequired");
+    }
+
     if (isFileGeneration) {
-      if (!formData.client_name.trim()) {
-        return t("dialogs.taskAction.errors.clientRequired");
-      }
       if (!formData.output_filename.trim()) {
         return t("dialogs.taskAction.errors.fileOutputRequired");
       }
@@ -499,7 +549,7 @@ const TaskActionModal = ({
         return t("dialogs.taskAction.errors.codeOutputRequired");
       }
       if (!formData.description.trim()) {
-        return t("dialogs.taskAction.errors.codeDescriptionRequired");
+        return t("dialogs.taskAction.errors.promptRequired");
       }
       // Validate file extension for code generation
       const filename = formData.output_filename.toLowerCase();
@@ -558,6 +608,8 @@ const TaskActionModal = ({
       prompt_rule_id: formData.prompt_rule_id,
       page_count: isFileGeneration ? formData.page_count : null,
     };
+    // The runners read prompt_text first; a CSV file job's box is its description.
+    if (!isFileGeneration) taskPayload.prompt_text = taskPayload.description;
     // Links to the client and website records; the update endpoint does not take them.
     if (!isEditMode) {
       if (formData.client_id) taskPayload.client_id = formData.client_id;
@@ -583,21 +635,21 @@ const TaskActionModal = ({
         batch_size: batchSize,
       };
       taskPayload.workflow_config = JSON.stringify(workflowConfig);
-    } else if (isEditMode && taskData && taskData.workflow_config) {
-      // Preserve existing workflow_config for non-file-generation tasks
-      taskPayload.workflow_config = taskData.workflow_config;
+    } else {
+      // The generic runner reads the Prompt Rule from workflow_config.
+      const config = promptJobConfig(isEditMode ? taskData?.workflow_config : null, formData.prompt_rule_id);
+      if (config || (isEditMode && taskData?.workflow_config)) taskPayload.workflow_config = config;
     }
 
-    // A new task this form starts itself (below) is created queued. Both task
-    // schedulers run any pending task with no job_id within seconds, so a
-    // pending create followed by the start ran the task twice.
+    // A new job this form starts itself (below) is created queued. Both task
+    // schedulers run any pending job with no job_id within seconds, so a
+    // pending create followed by the start ran the job twice.
     const scheduled = !isEditMode && runWhen.when !== WHEN.NOW;
-    const startsHere =
-      !isEditMode && !scheduled && (isFileGeneration || isCodeGeneration) && formData.auto_start_job;
+    const startsHere = !isEditMode && !scheduled && formData.auto_start_job;
     if (startsHere) taskPayload.status = "queued";
     // Held: for the night shift or a time, or with "Start when created" off.
-    // A waiting job is started only by the scheduler or by Run now.
-    else if (scheduled || (!isEditMode && (isFileGeneration || isCodeGeneration))) taskPayload.status = "waiting";
+    // A waiting job is started only by the scheduler, Start or Run now.
+    else if (!isEditMode) taskPayload.status = "waiting";
 
     try {
       let createdTask;
@@ -798,23 +850,31 @@ const TaskActionModal = ({
             <ChoiceChips
               ariaLabel={t("dialogs.taskAction.taskType")}
               options={taskTypes().map((type) => ({ value: type.value, label: type.label }))}
-              value={formData.type}
-              onChange={(value) => setFormData((prev) => ({ ...prev, type: value }))}
+              value={formType(formData.type)}
+              onChange={(value) => setFormData((prev) => ({
+                ...prev,
+                // Text keeps a saved job's own type: it runs the same way.
+                type: value === TEXT_TYPE && RUNS_AS_TEXT.has(prev.type) ? prev.type : value,
+                output_filename: newOutputFilename(prev, value),
+              }))}
               disabled={anyActionInProgress}
             />
             <Hint>
-              {taskTypes().find((type) => type.value === formData.type)?.description}
+              {taskTypes().find((type) => type.value === formType(formData.type))?.description}
             </Hint>
             <TextField
               fullWidth
               margin="dense"
-              label={["code_generation", "content_generation", "data_analysis"].includes(formData.type) ? t("dialogs.taskAction.prompt") : t("dialogs.taskAction.description")}
+              label={isFileGeneration ? t("dialogs.taskAction.description") : t("dialogs.taskAction.prompt")}
               name="description"
               value={formData.description}
               onChange={handleInputChange}
               disabled={anyActionInProgress}
+              required={!isFileGeneration}
+              placeholder={isFileGeneration ? "" : t(isCodeGeneration ? "dialogs.taskAction.codePromptPlaceholder" : "dialogs.taskAction.textPromptPlaceholder")}
+              helperText={isFileGeneration ? t("dialogs.taskAction.csvDescriptionHelp") : ""}
               multiline
-              rows={["code_generation", "content_generation", "data_analysis"].includes(formData.type) ? 6 : 3}
+              rows={isFileGeneration ? 3 : 6}
             />
           </Cluster>
 
@@ -948,7 +1008,6 @@ const TaskActionModal = ({
                   value={formData.client_name}
                   onChange={handleInputChange}
                   disabled={anyActionInProgress}
-                  required
                   helperText={t("dialogs.taskAction.clientNameHelp")}
                 />
                 <TextField
@@ -971,6 +1030,7 @@ const TaskActionModal = ({
                   value={formData.page_count}
                   onChange={handleInputChange}
                   disabled={anyActionInProgress}
+                  helperText={pageCountHelp(t, formData.page_count, batchItems)}
                   slotProps={{
                     htmlInput: { min: 1, max: 1000 }
                   }}
@@ -989,19 +1049,19 @@ const TaskActionModal = ({
                 />
               </>
             )}
-            {(isFileGeneration || isCodeGeneration) && (
-              <TextField
-                fullWidth
-                margin="dense"
-                label={t("dialogs.taskAction.outputFilename")}
-                name="output_filename"
-                value={formData.output_filename}
-                onChange={handleInputChange}
-                disabled={anyActionInProgress}
-                required
-                helperText={isCodeGeneration ? t("dialogs.taskAction.outputFilenameHelp") : ""}
-              />
-            )}
+            <TextField
+              fullWidth
+              margin="dense"
+              label={t("dialogs.taskAction.outputFilename")}
+              name="output_filename"
+              value={formData.output_filename}
+              onChange={handleInputChange}
+              disabled={anyActionInProgress}
+              required={!isText}
+              helperText={isCodeGeneration
+                ? t("dialogs.taskAction.outputFilenameHelp")
+                : isText ? t("dialogs.taskAction.textOutputHelp") : ""}
+            />
             {modelField}
             {isEditMode && fileInfo?.can_download && (
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -1155,7 +1215,7 @@ const TaskActionModal = ({
             </Box>
           )}
 
-          {!isEditMode && runWhen.when === WHEN.NOW && (isFileGeneration || isCodeGeneration) && (
+          {!isEditMode && runWhen.when === WHEN.NOW && (
             <SettingChip
               label={t("dialogs.taskAction.autoStartChip")}
               on={Boolean(formData.auto_start_job)}
@@ -1182,7 +1242,7 @@ const TaskActionModal = ({
           <ActionButton kind="primary" onClick={handleCreateTask} loading={anyActionInProgress}>
             {isEditMode
               ? t("dialogs.taskAction.saveChanges")
-              : runWhen.when === WHEN.NOW && (isFileGeneration || isCodeGeneration) && formData.auto_start_job
+              : runWhen.when === WHEN.NOW && formData.auto_start_job
                 ? t("dialogs.taskAction.createAndStart")
                 : t("dialogs.taskAction.createTask")}
           </ActionButton>

@@ -12,7 +12,6 @@ import {
   Alert,
   Box,
   Chip,
-  Divider,
   IconButton,
   LinearProgress,
   ListItemIcon,
@@ -40,7 +39,6 @@ import PauseIcon from "@mui/icons-material/Pause";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import CodeIcon from "@mui/icons-material/Code";
 import TableChartIcon from "@mui/icons-material/TableChart";
-import AnalyticsIcon from "@mui/icons-material/Analytics";
 import ClearAllIcon from "@mui/icons-material/ClearAll";
 import AssignmentOutlined from "@mui/icons-material/AssignmentOutlined";
 import DescriptionIcon from "@mui/icons-material/Description";
@@ -421,12 +419,6 @@ const TaskPage = () => {
   };
 
   // Task form handlers
-  const handleOpenTaskForm = () => {
-    setCreateDefaults(null);
-    setEditingTask(null);
-    setShowTaskForm(true);
-  };
-
   const handleCloseTaskForm = () => {
     setShowTaskForm(false);
     setEditingTask(null);
@@ -521,11 +513,12 @@ const TaskPage = () => {
   };
 
   const handleQuickTaskAction = (actionId) => {
+    // The three job types the form offers (Text, Code file, CSV file) and
+    // whether "Start when created" begins on.
     const actionMap = {
-      "csv_generation": { type: "file_generation", name: "CSV Generation" },
-      "code_task": { type: "code_generation", name: "Code Generation" },
-      "content_task": { type: "content_generation", name: "Content Generation" },
-      "analysis_task": { type: "data_analysis", name: "Analysis Task" },
+      "csv_generation": { type: "file_generation", name: "CSV Generation", autoStart: true },
+      "code_task": { type: "code_generation", name: "Code Generation", autoStart: false },
+      "text_task": { type: "content_generation", name: "Text job", autoStart: true },
     };
 
     const action = actionMap[actionId];
@@ -535,9 +528,8 @@ const TaskPage = () => {
       setEditingTask({
         name: action.name,
         type: action.type,
-        description: action.type === "code_generation" ? "Generate code files (.jsx, .py, .js, etc.)" : "",
-        output_filename: action.type === "code_generation" ? "generated_file.jsx" : "",
-        auto_start_job: actionId === "csv_generation",
+        description: "",
+        auto_start_job: action.autoStart,
       });
       setShowTaskForm(true);
     }
@@ -879,6 +871,10 @@ const TaskPage = () => {
             open={Boolean(newTaskMenuAnchor)}
             onClose={() => setNewTaskMenuAnchor(null)}
           >
+            <MuiMenuItem onClick={() => { setNewTaskMenuAnchor(null); handleQuickTaskAction("text_task"); }}>
+              <ListItemIcon><DescriptionIcon fontSize="small" /></ListItemIcon>
+              <ListItemText>{t("tasks.newMenu.text")}</ListItemText>
+            </MuiMenuItem>
             <MuiMenuItem onClick={() => { setNewTaskMenuAnchor(null); handleQuickTaskAction("code_task"); }}>
               <ListItemIcon><CodeIcon fontSize="small" /></ListItemIcon>
               <ListItemText>{t("tasks.newMenu.code")}</ListItemText>
@@ -886,19 +882,6 @@ const TaskPage = () => {
             <MuiMenuItem onClick={() => { setNewTaskMenuAnchor(null); handleQuickTaskAction("csv_generation"); }}>
               <ListItemIcon><TableChartIcon fontSize="small" /></ListItemIcon>
               <ListItemText>{t("tasks.newMenu.csv")}</ListItemText>
-            </MuiMenuItem>
-            <MuiMenuItem onClick={() => { setNewTaskMenuAnchor(null); handleQuickTaskAction("content_task"); }}>
-              <ListItemIcon><DescriptionIcon fontSize="small" /></ListItemIcon>
-              <ListItemText>{t("tasks.newMenu.content")}</ListItemText>
-            </MuiMenuItem>
-            <MuiMenuItem onClick={() => { setNewTaskMenuAnchor(null); handleQuickTaskAction("analysis_task"); }}>
-              <ListItemIcon><AnalyticsIcon fontSize="small" /></ListItemIcon>
-              <ListItemText>{t("tasks.newMenu.analysis")}</ListItemText>
-            </MuiMenuItem>
-            <Divider />
-            <MuiMenuItem onClick={() => { setNewTaskMenuAnchor(null); handleOpenTaskForm(); }}>
-              <ListItemIcon><AddIcon fontSize="small" /></ListItemIcon>
-              <ListItemText>{t("tasks.newMenu.custom")}</ListItemText>
             </MuiMenuItem>
           </Menu>
         </Box>
@@ -1288,11 +1271,9 @@ const TaskPage = () => {
             { label: t("tasks.menu.duplicate"), onClick: () => handleDuplicateTask(contextItem.id) },
             { label: t("common.delete"), onClick: () => handleDeleteTask(contextItem.id, contextItem.name), dividerBefore: true, color: 'error.main' },
           ] : [
+            { label: t("tasks.menu.newText"), icon: <DescriptionIcon fontSize="small" />, onClick: () => handleQuickTaskAction("text_task") },
             { label: t("tasks.menu.newCode"), icon: <CodeIcon fontSize="small" />, onClick: () => handleQuickTaskAction("code_task") },
             { label: t("tasks.menu.newCsv"), icon: <TableChartIcon fontSize="small" />, onClick: () => handleQuickTaskAction("csv_generation") },
-            { label: t("tasks.menu.newContent"), icon: <DescriptionIcon fontSize="small" />, onClick: () => handleQuickTaskAction("content_task") },
-            { label: t("tasks.menu.newAnalysis"), icon: <AnalyticsIcon fontSize="small" />, onClick: () => handleQuickTaskAction("analysis_task") },
-            { label: t("tasks.menu.newCustom"), icon: <AddIcon fontSize="small" />, onClick: () => handleOpenTaskForm(), dividerBefore: true },
           ]}
         />
     </PageLayout>
