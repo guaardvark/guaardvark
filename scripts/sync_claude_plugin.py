@@ -17,11 +17,17 @@ Usage:
 
 Then, in the plugin checkout: review `git diff`, run
 `claude plugin validate .`, commit and push. The directory picks up the push.
+
+Grok Build installs the plugin from the commit .grok-plugin/marketplace.json
+pins. Once the plugin commit is pushed, move that pin here and commit it:
+
+    python3 scripts/sync_claude_plugin.py <plugin-repo-checkout> --pin-grok
 """
 import argparse
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -48,16 +54,55 @@ def git_tar(ref, *paths):
     return tarfile.open(fileobj=io.BytesIO(out))
 
 
+GROK_MARKETPLACE = ".grok-plugin/marketplace.json"
+
+
+def _git(repo, *args):
+    return subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def pin_grok(dest):
+    """Point the Grok marketplace entry at the plugin checkout's HEAD and its version.
+
+    Refuses a HEAD no remote branch contains: Grok would be pinned to a commit
+    nobody can fetch.
+    """
+    sha = _git(dest, "rev-parse", "HEAD")
+    if not _git(dest, "branch", "-r", "--contains", sha):
+        sys.exit(f"{sha[:12]} is not on any remote branch of {dest}; push the plugin repo first")
+    with open(os.path.join(dest, ".claude-plugin", "plugin.json")) as f:
+        version = json.load(f)["version"]
+    path = os.path.join(project_root, GROK_MARKETPLACE)
+    with open(path) as f:
+        text = f.read()
+    (entry,) = [p for p in json.loads(text)["plugins"] if p["name"] == "guaardvark"]
+    before = (entry["version"], entry["source"]["sha"])
+    # Edit the two values in place so the hand-kept layout of the file survives.
+    text = re.sub(r'("version":\s*)"[^"]*"', rf'\g<1>"{version}"', text, count=1)
+    text = re.sub(r'("sha":\s*)"[0-9a-f]*"', rf'\g<1>"{sha}"', text, count=1)
+    (entry,) = [p for p in json.loads(text)["plugins"] if p["name"] == "guaardvark"]
+    if (entry["version"], entry["source"]["sha"]) != (version, sha):
+        sys.exit(f"could not rewrite {GROK_MARKETPLACE}; edit it by hand")
+    with open(path, "w") as f:
+        f.write(text)
+    print(f"{GROK_MARKETPLACE}: {before[0]} @ {before[1][:12]} -> {version} @ {sha[:12]}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("dest", help="checkout of the guaardvark-plugin repository")
     parser.add_argument("--ref", default="origin/main",
                         help="git ref to copy from (default: origin/main, i.e. what is public)")
+    parser.add_argument("--pin-grok", action="store_true",
+                        help=f"only pin {GROK_MARKETPLACE} to the plugin checkout's pushed HEAD and version")
     args = parser.parse_args()
 
     dest = os.path.abspath(args.dest)
     if os.path.abspath(project_root) == dest or not os.path.isdir(dest):
         sys.exit(f"not a separate plugin checkout: {dest}")
+    if args.pin_grok:
+        pin_grok(dest)
+        return
 
     # Skills: replace the folder so a skill removed here disappears there too.
     skills_dest = os.path.join(dest, "skills")
