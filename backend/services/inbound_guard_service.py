@@ -59,15 +59,18 @@ class InboundRefused(Exception):
     """
 
     def __init__(self, message: str, *, held: bool, verdict: Any = None, scan_id: Optional[int] = None,
-                 pending_fix_id: Optional[int] = None):
+                 pending_fix_id: Optional[int] = None, own_decision: bool = False):
         super().__init__(message)
         self.held = held
         self.verdict = verdict
         self.scan_id = scan_id
         self.pending_fix_id = pending_fix_id
+        self.own_decision = own_decision
 
     @property
     def code(self) -> str:
+        if self.own_decision:
+            return "INBOUND_OWN_DECISION"
         return "INBOUND_HELD" if self.held else "INBOUND_BLOCKED"
 
 
@@ -244,15 +247,22 @@ def gate(verdict, *, human_approved: bool = False) -> None:
     """Raise InboundRefused when an enforced verdict says the change may not land.
 
     A hold passes when a person already approved this change elsewhere — a fix
-    approved in the fixes dialog is that approval. A block passes only on an
-    approval recorded for exactly this change.
+    approved in the fixes dialog is that approval — unless it touches a way off
+    the machine (``own_decision_findings``): that, like a block, passes only on
+    an approval recorded for exactly this change, which for such a hold carries
+    the person's own note.
     """
     if verdict is None or verdict.mode != "enforce" or verdict.verdict == "allow":
         return
     if is_approved(verdict.digest):
         return
     if verdict.verdict == "hold" and human_approved:
-        return
+        own = needs_own_words(verdict)
+        if not own:
+            return
+        scan_id = getattr(verdict, "scan_id", None)
+        raise InboundRefused(own_words_refusal(own, scan_id, applies=False), held=True, verdict=verdict,
+                             scan_id=scan_id, own_decision=True)
     worst = verdict.findings[0] if verdict.findings else None
     detail = f"{worst.severity} {worst.rule}: {worst.why}" if worst else verdict.verdict
     held = verdict.verdict == "hold"
@@ -434,6 +444,53 @@ def own_decision_findings(findings: Optional[List[dict]]) -> List[dict]:
     packs = set(review.get("own_decision_packs", []))
     ids = set(review.get("own_decision_rules", []))
     return [f for f in findings or [] if f.get("pack") in packs or f.get("rule") in ids]
+
+
+def needs_own_words(verdict) -> List[dict]:
+    """The findings on a verdict that only an approval with the person's own note answers, until one is recorded."""
+    if verdict is None or verdict.verdict == "allow":
+        return []
+    found = own_decision_findings([f.to_dict() if hasattr(f, "to_dict") else f for f in verdict.findings])
+    if not found or is_approved(verdict.digest):
+        return []
+    return found
+
+
+def own_words_refusal(found: List[dict], scan_id: Optional[int] = None, *, applies: bool = True) -> str:
+    """Why approving a fix did not apply it, and where it is approved instead."""
+    worst = found[0]
+    item = f"item #{scan_id}" if scan_id else "the item"
+    return (f"Not applied: this edit touches a way off the machine ({worst.get('rule')}: {worst.get('why')}). "
+            "Approving the fix does not cover that. Open " + item + " under Settings → Agents → Inbound guard "
+            "and approve it there with a note in your own words"
+            + ("; that applies it." if applies else ", then apply it again."))
+
+
+def own_decision_refusal_for_fix(fix, path: Path, current: str) -> Optional[InboundRefused]:
+    """Refuse applying an approved pending fix whose edit holds on findings only a noted approval answers.
+
+    Judged as the apply would judge it. The refusal names the open review item
+    for the fix, recording one linked to the fix when none is open, so
+    approving it in the review applies the fix.
+    """
+    if get_mode() != "enforce" or fix.original_content is None or fix.proposed_new_content is None:
+        return None
+    change = change_for_replacement(path, current, fix.original_content, fix.proposed_new_content)
+    verdict = engine().scan([change], source="approved_fix", subject=f"approved_fix: {relative(path)}",
+                            mode="enforce", repo=REPO_ROOT, scanners=scanners())
+    if verdict.verdict != "hold":
+        return None
+    found = needs_own_words(verdict)
+    if not found:
+        return None
+    from backend.models import InboundScan, db
+
+    open_rows = (db.session.query(InboundScan).filter_by(pending_fix_id=fix.id, status="open")
+                 .order_by(InboundScan.id.desc()).all())
+    row = next((r for r in open_rows if own_decision_findings(json.loads(r.findings or "[]"))), None)
+    scan_id = row.id if row is not None else record(verdict, pending_fix_id=fix.id)
+    return InboundRefused(own_words_refusal(found, scan_id), held=True, verdict=verdict, scan_id=scan_id,
+                          pending_fix_id=fix.id, own_decision=True)
 
 
 def _own_decision_fields(findings: Optional[List[dict]]) -> dict:
@@ -1160,9 +1217,10 @@ def _land_pending_fix(row, *, by: str, note: str) -> List[str]:
                          "Reject it and propose the edit again.")
 
     pre_approved = []
-    if row.verdict == "block":
-        # The gate lets a block through only on an approval recorded for exactly
-        # this change; the person's override is that approval.
+    if row.verdict == "block" or own_decision_findings(json.loads(row.findings or "[]")):
+        # The gate lets a block, or a hold that reaches off the machine, through
+        # only on an approval recorded for exactly this change; the person's
+        # override, or their noted approval, is that approval.
         for twin in db.session.query(InboundScan).filter_by(digest=again.digest, status="open").all():
             _settle(twin, "approved", by, note or "approved despite the block")
             pre_approved.append(twin)
@@ -1300,6 +1358,8 @@ def resolve_for_fix(pending_fix_id: int, decision: str, *, by: str, note: str = 
 
     The fixes dialog shows the guard's findings beside the diff, so its decision
     is the decision on them too; without this the review list would keep asking.
+    An approval leaves blocks and changes that reach off the machine open: each
+    is approved on its own in the review, the latter with a note.
     """
     from datetime import datetime
 
@@ -1308,8 +1368,8 @@ def resolve_for_fix(pending_fix_id: int, decision: str, *, by: str, note: str = 
     status = "approved" if decision == "approve" else "rejected"
     rows = db.session.query(InboundScan).filter_by(pending_fix_id=pending_fix_id, status="open").all()
     for row in rows:
-        if status == "approved" and row.verdict == "block":
-            continue  # a block needs its own explicit approval
+        if status == "approved" and (row.verdict == "block" or own_decision_findings(json.loads(row.findings or "[]"))):
+            continue
         row.status = status
         row.decided_by = f"{by} (fix #{pending_fix_id})"[:80]
         row.decided_at = datetime.now()

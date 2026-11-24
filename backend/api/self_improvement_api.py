@@ -290,13 +290,21 @@ def apply_fix(fix_id):
             return error_response("Fix is missing original or new content", 400)
         from backend.services import self_edit
         from backend.services.guarded_code_service import (
-            GuardedCodeError, apply_exact_replacement, resolve_repo_path,
+            GuardedCodeError, _read_for_edit, apply_exact_replacement, resolve_repo_path,
         )
 
         # The approval above is a person's answer to an inbound-guard hold on
-        # this edit; a block still needs its own approval. The text that was
-        # approved is applied exactly, or not at all.
+        # this edit; a block, or a hold that reaches off the machine, still
+        # needs its own approval. The text that was approved is applied
+        # exactly, or not at all.
         target, _rel = resolve_repo_path(fix.file_path)
+        from backend.services import inbound_guard_service
+
+        if inbound_guard_service.is_on() and target.is_file():
+            refused = inbound_guard_service.own_decision_refusal_for_fix(fix, target, _read_for_edit(target)[1])
+            if refused is not None:
+                return error_response(str(refused), 409, refused.code,
+                                      data={"scan_id": refused.scan_id, "pending_fix_id": fix.id})
         if self_edit.is_own_code(target):
             # Same path as every other change to the install's own code: a
             # restore point, the import and test checks, and Revert.
