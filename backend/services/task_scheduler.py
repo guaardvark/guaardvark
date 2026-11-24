@@ -2,6 +2,7 @@
 # Version 1.1: Enhanced task scheduler with progress tracking and unified progress integration
 
 import datetime
+import json
 import logging
 import os
 import threading
@@ -117,7 +118,8 @@ def _execute_task(app, task_id: int) -> None:
                         timeout_value = min(LLM_REQUEST_TIMEOUT, 300.0)  # Cap at 5 minutes for tasks
                         task_llm = build_ollama(model_name, base_url=OLLAMA_BASE_URL, request_timeout=timeout_value)
 
-                        output = llm_service.generate_text_basic(prompt=prompt, llm=task_llm)
+                        output = llm_service.generate_text_basic(
+                            prompt=with_rule(prompt, task_rule_text(task, db.session)), llm=task_llm)
                     except Exception as llm_error:
                         logger.error(f"LLM generation failed for task {task_id}: {llm_error}")
                         output = f"Error generating content: {str(llm_error)}"
@@ -219,6 +221,51 @@ def task_prompt(task) -> str:
         if value and str(value).strip():
             return str(value).strip()
     return ""
+
+
+def task_rule_id(task) -> Optional[int]:
+    """The Prompt Rule a job chose on the Jobs page (workflow_config.prompt_rule_id), or None."""
+    config = task.get("workflow_config") if isinstance(task, dict) else getattr(task, "workflow_config", None)
+    if isinstance(config, str):
+        try:
+            config = json.loads(config)
+        except ValueError:
+            return None
+    if not isinstance(config, dict):
+        return None
+    try:
+        return int(config.get("prompt_rule_id")) if config.get("prompt_rule_id") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def task_rule_text(task, session) -> str:
+    """The text of the job's Prompt Rule when that rule exists and is active, else ""."""
+    rule_id = task_rule_id(task)
+    if not rule_id:
+        return ""
+    from sqlalchemy import text as sa_text
+    try:
+        row = session.execute(
+            sa_text("SELECT rule_text FROM rules WHERE id = :id AND is_active"), {"id": rule_id}
+        ).fetchone()
+    except Exception as e:
+        logger.warning("Prompt Rule %s could not be read: %s", rule_id, e)
+        return ""
+    if not row or not (row[0] or "").strip():
+        logger.warning("Prompt Rule %s is missing or inactive; the job runs without it", rule_id)
+        return ""
+    return row[0].strip()
+
+
+def with_rule(prompt: str, rule_text: str) -> str:
+    """A prompt for a plain completion: the rule's instructions, then the job's prompt."""
+    return f"{rule_text}\n\n{prompt}" if rule_text else prompt
+
+
+def system_with_rule(system: str, rule_text: str) -> str:
+    """A chat system message with the job's Prompt Rule added after it."""
+    return f"{system}\n\n{rule_text}" if rule_text else system
 
 
 def _resolve_task_model(task) -> tuple:
@@ -569,8 +616,12 @@ Generate the content now:"""
         # Use enhanced generation instead of basic
         from llama_index.core.llms import ChatMessage, MessageRole
 
+        system = system_with_rule(
+            "You are an expert software developer. Generate complete, working code files exactly as requested. Do not include explanations or markdown formatting.",
+            task_rule_text(task, db.session),
+        )
         messages = [
-            ChatMessage(role=MessageRole.SYSTEM, content="You are an expert software developer. Generate complete, working code files exactly as requested. Do not include explanations or markdown formatting."),
+            ChatMessage(role=MessageRole.SYSTEM, content=system),
             ChatMessage(role=MessageRole.USER, content=enhanced_prompt),
         ]
 
