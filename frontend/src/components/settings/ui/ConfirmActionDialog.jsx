@@ -4,8 +4,8 @@
 // `reversible` is for an action that switches back on its own or can be put
 // back (an update with rollback): neutral styling and no "cannot be undone".
 
-import React from "react";
-import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
+import React, { useEffect, useState } from "react";
+import { Box, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import ActionButton from "./ActionButton";
@@ -22,6 +22,7 @@ import { translate, useUiTranslation } from "../../../i18n";
  * @param {boolean}  [busy]
  * @param {boolean}  [confirmDisabled]  nothing to confirm: only Cancel works
  * @param {boolean}  [reversible]  neutral styling, no "cannot be undone"
+ * @param {{phrase:string,label:string,helper?:string}} [typedConfirm]  confirm stays off until the phrase is typed
  * @param {function} onConfirm
  * @param {function} onClose
  */
@@ -36,10 +37,17 @@ const ConfirmActionDialog = ({
   busy = false,
   confirmDisabled = false,
   reversible = false,
+  typedConfirm = null,
   onConfirm,
   onClose,
 }) => {
   const { t } = useUiTranslation();
+  const [typed, setTyped] = useState("");
+  const phrase = typedConfirm?.phrase || "";
+  useEffect(() => {
+    if (!open) setTyped("");
+  }, [open, phrase]);
+  const phraseMissing = Boolean(phrase) && typed.trim().toLowerCase() !== phrase.trim().toLowerCase();
   return (
   <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
     <DialogTitle
@@ -80,6 +88,17 @@ const ConfirmActionDialog = ({
         </Box>
       )}
       {extra}
+      {phrase && (
+        <TextField
+          size="small"
+          autoComplete="off"
+          label={typedConfirm.label}
+          helperText={typedConfirm.helper}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          slotProps={{ htmlInput: { "aria-label": typedConfirm.label, spellCheck: false } }}
+        />
+      )}
       {keeps && (
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
           {t("settings.ui.confirmDialog.notTouched", { keeps })}
@@ -95,7 +114,7 @@ const ConfirmActionDialog = ({
       <ActionButton onClick={onClose} disabled={busy}>
         {t("settings.ui.confirmDialog.cancel")}
       </ActionButton>
-      <ActionButton kind={reversible ? "neutral" : "destructive"} onClick={onConfirm} loading={busy} disabled={confirmDisabled}>
+      <ActionButton kind={reversible ? "neutral" : "destructive"} onClick={onConfirm} loading={busy} disabled={confirmDisabled || phraseMissing}>
         {confirmLabel}
       </ActionButton>
     </DialogActions>

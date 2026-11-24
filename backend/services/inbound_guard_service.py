@@ -402,8 +402,13 @@ def _ledger_records() -> List[dict]:
     return _ledger_cache["records"]
 
 
-def approve_git(digest: str, by: str, note: str, *, override_block: bool = False) -> dict:
-    """Record an approval for one git verdict, refusing a block without ``override_block`` as the CLI does."""
+def approve_git(digest: str, by: str, note: str, *, override_block: bool = False,
+                bulk: Optional[str] = None) -> dict:
+    """Record an approval for one git verdict, refusing a block without ``override_block`` as the CLI does.
+
+    ``bulk`` is the batch id when a bulk action approves it: the record carries
+    it, and an own-decision change is refused whatever the note says.
+    """
     with _land_lock:
         last = None
         for item in _ledger_records():
@@ -413,10 +418,12 @@ def approve_git(digest: str, by: str, note: str, *, override_block: bool = False
             raise LookupError("No verdict is recorded for that digest")
         if last.get("verdict") == "block" and not override_block:
             raise ValueError("That change was blocked, not held. Read the findings; approving it needs override_block.")
-        if not note.strip() and own_decision_findings(last.get("findings")):
-            raise ValueError(OWN_WORDS_NEEDED)
+        if (bulk or not note.strip()) and own_decision_findings(last.get("findings")):
+            raise OwnDecisionRequired(OWN_WORDS_NEEDED)
         entry = {"kind": "approval", "digest": digest, "by": by, "note": note,
                  "subject": last.get("subject"), "verdict": last.get("verdict")}
+        if bulk:
+            entry["bulk"] = bulk
         _git_ledger_append(entry)
         return entry
 
@@ -426,6 +433,10 @@ def approve_git(digest: str, by: str, note: str, *, override_block: bool = False
 OWN_WORDS_NEEDED = ("This change touches a way off the machine (network, hosted service, key or secret). "
                     "It is approved one at a time, with a note in your own words saying why.")
 LEFT_FOR_YOU = "touches a way off the machine; left for you to open and approve on its own, with a note"
+
+
+class OwnDecisionRequired(ValueError):
+    """An own-decision change reached a bulk approval, or a single one without a note."""
 
 
 def own_decision_findings(findings: Optional[List[dict]]) -> List[dict]:
@@ -769,21 +780,53 @@ def git_items(offset: int = 0, limit: int = 50, *, include_approved: bool = Fals
 
 # -- decisions on several items ---------------------------------------------------------------------
 
+def new_batch_id() -> str:
+    """A short id that ties a bulk action's per-item records to its one summary line in the ledger."""
+    import secrets
+    from datetime import datetime
+
+    return f"bulk-{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(3)}"
+
+
+def bulk_note(action: str, batch: str, count: int, note: str = "") -> str:
+    """The note each item of a bulk action is recorded with: says it was bulk, which batch, and the person's note."""
+    head = f"Bulk {action} {batch} ({count} item{'' if count == 1 else 's'})"
+    return f"{head}: {note.strip()}" if note.strip() else head
+
+
+def _log_bulk(action: str, batch: str, *, by: str, note: str, results: List[dict], **extra) -> None:
+    """One line in the git ledger for the whole bulk action, beside the per-item records."""
+    items: Dict[str, List[Any]] = {}
+    for item in results:
+        items.setdefault(item["outcome"], []).append(item.get("id", item.get("digest")))
+    left = [item.get("id", item.get("digest")) for item in results if item.get("left") == "own_decision"]
+    try:
+        _git_ledger_append({"kind": "bulk-decision", "action": action, "batch": batch, "by": by, "note": note,
+                            "asked": len(results), "items": items, "left_for_you": left, **extra})
+    except Exception as exc:
+        logger.warning("inbound guard: could not log bulk %s %s: %s", action, batch, exc)
+
+
 def approve_batch(ids: List[int], git_digests: List[str], *, by: str, note: str = "",
-                  include_blocks: bool = False) -> List[dict]:
+                  include_blocks: bool = False, batch: Optional[str] = None) -> List[dict]:
     """Approve items one at a time, each under the landing lock; a result per item says what happened.
 
     Each item goes through ``approve_and_land`` or ``approve_git``, as a single
-    approval does, and gets its own record with ``note``. A blocked item is
-    skipped unless ``include_blocks``. An item with an own-decision finding
+    approval does, and gets its own record, with ``bulk_note`` as its note so
+    the record says it came from a bulk action. A blocked item is skipped unless
+    ``include_blocks``. An item with an own-decision finding
     (``own_decision_findings``) is always skipped, with ``left: "own_decision"``
-    in its result; nothing in a batch request can include it. One item failing
-    does not stop the rest; its reason comes back in its result.
+    in its result; the landing functions refuse it again under the lock, so
+    nothing in a batch request can include it. One item failing does not stop
+    the rest. The whole action is logged once in the git ledger under ``batch``.
     """
     from backend.models import InboundScan, db
     from backend.services.guarded_code_service import GuardedCodeError
 
+    batch = batch or new_batch_id()
+    item_note = bulk_note("approve", batch, len(ids) + len(git_digests), note)
     left_out = "blocked; left out unless blocks are included"
+    own = {"outcome": "skipped", "reason": LEFT_FOR_YOU, "left": "own_decision"}
     results: List[dict] = []
     for scan_id in ids:
         entry: Dict[str, Any] = {"kind": "scan", "id": scan_id}
@@ -792,13 +835,17 @@ def approve_batch(ids: List[int], git_digests: List[str], *, by: str, note: str 
             results.append({**entry, "outcome": "failed", "reason": "No such inbound verdict"})
             continue
         if own_decision_findings(json.loads(row.findings or "[]")):
-            results.append({**entry, "outcome": "skipped", "reason": LEFT_FOR_YOU, "left": "own_decision"})
+            results.append({**entry, **own})
             continue
         if row.verdict == "block" and not include_blocks:
             results.append({**entry, "outcome": "skipped", "reason": left_out})
             continue
         try:
-            done = approve_and_land(scan_id, by=by, note=note, override_block=include_blocks)
+            done = approve_and_land(scan_id, by=by, note=item_note, override_block=include_blocks, bulk=batch)
+        except OwnDecisionRequired:
+            db.session.rollback()
+            results.append({**entry, **own})
+            continue
         except (LookupError, ValueError, GuardedCodeError) as exc:
             db.session.rollback()
             results.append({**entry, "outcome": "failed", "reason": str(exc)})
@@ -816,10 +863,13 @@ def approve_batch(ids: List[int], git_digests: List[str], *, by: str, note: str 
     for digest in git_digests:
         entry = {"kind": "git", "digest": digest}
         if own_decision_findings(newest_findings.get(digest)):
-            results.append({**entry, "outcome": "skipped", "reason": LEFT_FOR_YOU, "left": "own_decision"})
+            results.append({**entry, **own})
             continue
         try:
-            approve_git(digest, by, note, override_block=include_blocks)
+            approve_git(digest, by, item_note, override_block=include_blocks, bulk=batch)
+        except OwnDecisionRequired:
+            results.append({**entry, **own})
+            continue
         except LookupError as exc:
             results.append({**entry, "outcome": "failed", "reason": str(exc)})
             continue
@@ -830,18 +880,26 @@ def approve_batch(ids: List[int], git_digests: List[str], *, by: str, note: str 
             results.append({**entry, "outcome": "failed", "reason": str(exc)})
             continue
         results.append({**entry, "outcome": "approved", "effect": git_effect_for(digest), "landed_paths": []})
+    _log_bulk("approve", batch, by=by, note=note, results=results, include_blocks=include_blocks)
     return results
 
 
-def reject_batch(ids: List[int], git_digests: List[str], *, by: str, note: str = "") -> List[dict]:
-    """Reject database items one at a time; git records cannot be rejected and come back skipped."""
+def reject_batch(ids: List[int], git_digests: List[str], *, by: str, note: str = "",
+                 batch: Optional[str] = None) -> List[dict]:
+    """Reject database items one at a time; git records cannot be rejected and come back skipped.
+
+    Each rejection is recorded with ``bulk_note``, and the action is logged once
+    in the git ledger under ``batch``.
+    """
     from backend.models import db
 
+    batch = batch or new_batch_id()
+    item_note = bulk_note("reject", batch, len(ids) + len(git_digests), note)
     results: List[dict] = []
     for scan_id in ids:
         entry: Dict[str, Any] = {"kind": "scan", "id": scan_id}
         try:
-            reject_held(scan_id, by=by, note=note)
+            reject_held(scan_id, by=by, note=item_note)
         except Exception as exc:  # noqa: BLE001 - reported per item
             db.session.rollback()
             results.append({**entry, "outcome": "failed", "reason": str(exc)})
@@ -850,7 +908,56 @@ def reject_batch(ids: List[int], git_digests: List[str], *, by: str, note: str =
     for digest in git_digests:
         results.append({"kind": "git", "digest": digest, "outcome": "skipped",
                         "reason": "a git record cannot be rejected; undo the merge or reset the branch in git"})
+    _log_bulk("reject", batch, by=by, note=note, results=results)
     return results
+
+
+# -- stale holds ------------------------------------------------------------------------------------
+
+STALE_NOTE = "the watch no longer holds this file for it: the file changed again and a newer hold covers it, or it is gone"
+
+
+def _stale_query():
+    """Open source-watch holds the watch no longer tracks.
+
+    The watch keeps one held baseline per file, pointing at the scan that holds
+    it. An open watch scan no held baseline points at was superseded by a newer
+    hold on the same file, or its file was removed; approving it would accept
+    nothing, and the newer hold carries every finding still in the file.
+    """
+    from backend.models import InboundBaseline, InboundScan, db
+
+    held = db.session.query(InboundBaseline.scan_id).filter(
+        InboundBaseline.status == "held", InboundBaseline.scan_id.isnot(None))
+    return (db.session.query(InboundScan)
+            .filter(InboundScan.status == "open", InboundScan.source == "watch")
+            .filter(InboundScan.id.notin_(held)))
+
+
+def stale_summary() -> dict:
+    """How many open items are stale, and their ids, newest first."""
+    from backend.models import InboundScan
+
+    ids = [row_id for (row_id,) in _stale_query().with_entities(InboundScan.id)
+           .order_by(InboundScan.id.desc()).all()]
+    return {"count": len(ids), "ids": ids, "why": STALE_NOTE}
+
+
+def clear_stale(*, by: str, note: str = "", batch: Optional[str] = None) -> dict:
+    """Close every stale hold as cleared, each with a bulk note, and log the action once in the git ledger."""
+    from backend.models import InboundScan, db
+
+    batch = batch or new_batch_id()
+    with _land_lock:
+        rows = _stale_query().order_by(InboundScan.id).all()
+        item_note = bulk_note("clear of stale holds", batch, len(rows), note or STALE_NOTE)
+        for row in rows:
+            _settle(row, "clear", by, item_note)
+        db.session.commit()
+    results = [{"kind": "scan", "id": row.id, "outcome": "cleared"} for row in rows]
+    if results:
+        _log_bulk("clear-stale", batch, by=by, note=note or STALE_NOTE, results=results)
+    return {"batch": batch, "cleared": len(results), "ids": [r["id"] for r in results]}
 
 
 # -- decided records --------------------------------------------------------------------------------
@@ -1083,7 +1190,8 @@ def _settle(row, status: str, by: str, note: str) -> None:
     row.decision_note = note
 
 
-def approve_and_land(scan_id: int, *, by: str, note: str = "", override_block: bool = False) -> dict:
+def approve_and_land(scan_id: int, *, by: str, note: str = "", override_block: bool = False,
+                     bulk: Optional[str] = None) -> dict:
     """Approve an open verdict and do exactly what ``scan_effect`` says for it, or change nothing.
 
     Every kind of item is approved here, so a person's "approve" means the same
@@ -1096,7 +1204,8 @@ def approve_and_land(scan_id: int, *, by: str, note: str = "", override_block: b
       because the change already landed or its text was not kept.
     The change lands first and the approval is recorded after, so a failure
     leaves the item open with the reason. Returns the described row plus
-    ``effect`` (what this approval did) and ``landed_paths``.
+    ``effect`` (what this approval did) and ``landed_paths``. ``bulk`` is set
+    by a bulk action: an own-decision change is then refused whatever the note.
     """
     from backend.models import PendingFix, db
 
@@ -1104,8 +1213,8 @@ def approve_and_land(scan_id: int, *, by: str, note: str = "", override_block: b
         row = _open_scan(scan_id)
         if row.verdict == "block" and not override_block:
             raise ValueError("That change was blocked, not held. Read the findings; approving it needs override_block.")
-        if not note.strip() and own_decision_findings(json.loads(row.findings or "[]")):
-            raise ValueError(OWN_WORDS_NEEDED)
+        if (bulk or not note.strip()) and own_decision_findings(json.loads(row.findings or "[]")):
+            raise OwnDecisionRequired(OWN_WORDS_NEEDED)
         fix = db.session.get(PendingFix, row.pending_fix_id) if row.pending_fix_id else None
         effect = scan_effect(row, fix.status if fix is not None else None)
         landed: List[str] = []

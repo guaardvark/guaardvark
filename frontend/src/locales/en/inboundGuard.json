@@ -187,17 +187,20 @@
     "approvedOne": "Approved 1 item",
     "rejectedOne": "Rejected 1 item",
     "cleared": "Removed {{total}} decided records ({{rejected}} rejected, {{cleared}} closed). {{approved}} approvals and {{open}} open items were not touched.",
-    "reason": "{{item}}: {{reason}}"
+    "reason": "{{item}}: {{reason}}",
+    "batch": "Batch {{batch}}: every record it wrote names it.",
+    "staleCleared_one": "Closed {{count}} stale hold.",
+    "staleCleared_other": "Closed {{count}} stale holds."
   },
   "confirm": {
     "approveTitle_one": "Approve {{count}} item?",
     "approveTitle_other": "Approve {{count}} items?",
     "rejectTitle_one": "Reject {{count}} item?",
     "rejectTitle_other": "Reject {{count}} items?",
-    "approveText": "Each item is approved on its own, in order, and gets its own approval record with your note. One that cannot be approved stays open, and the reason is shown.",
+    "approveText": "Each item is approved on its own, in order, and gets its own approval record. The record's note says it was a bulk approval, with the batch id and your note. One that cannot be approved stays open, and the reason is shown.",
     "approveNothing": "Nothing here can be approved as a batch: every item is blocked or touches a way off the machine. Tick below to include the blocked ones, or cancel.",
     "approveNothingOwn": "Nothing here can be approved as a batch: every item touches a way off the machine. Open each one and approve it on its own, with a note.",
-    "rejectText": "Each item is rejected on its own and gets its own record with your note. Git records are not in this list: they cannot be rejected here.",
+    "rejectText": "Each item is rejected on its own and gets its own record, noted as a bulk rejection with the batch id and your note. Git records are not in this list: they cannot be rejected here.",
     "items": "Items",
     "itemsShown": "{{count}} of {{total}} shown",
     "itemsSelected": "{{count}} of {{total}} selected",
@@ -218,7 +221,10 @@
     "keepsShown": "rows not shown under this tab or filter",
     "keepsSelected": "rows you did not select",
     "approveLabel": "Approve {{count}}",
-    "rejectLabel": "Reject {{count}}"
+    "rejectLabel": "Reject {{count}}",
+    "typeLabel": "Type {{phrase}} to confirm",
+    "typeHelp": "Approving every row shown, or including blocked items, needs the phrase typed out.",
+    "typePhrase": "approve {{count}}"
   },
   "history": {
     "clear": "Clear history…",
@@ -242,5 +248,18 @@
     "quotedPosture": "What changed (quoted)",
     "quoted": "{{label}}:",
     "more": "{{count}} more finding(s) not shown here."
+  },
+  "stale": {
+    "clear": "Clear stale ({{count}})…",
+    "clearTooltip": "Close source-watch holds the watch no longer tracks: the file changed again and a newer hold covers it, or the file is gone. Nothing is approved.",
+    "chip": "Stale",
+    "chipTooltip": "The watch no longer holds this file for this item: a newer hold on the same file covers what it holds now, or the file is gone. Approving it would accept nothing. Clear stale closes it.",
+    "title_one": "Close {{count}} stale hold?",
+    "title_other": "Close {{count}} stale holds?",
+    "text": "Each is closed as cleared, not approved, with a note saying it was a bulk clear of stale holds. The newer hold on the same file stays open for you to decide.",
+    "count": "Stale holds closed",
+    "why": "Why they are stale",
+    "keeps": "every hold the watch still tracks, every other open item, and every decided record",
+    "confirm": "Close {{count}}"
   }
 }
