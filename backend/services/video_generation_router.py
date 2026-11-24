@@ -396,6 +396,10 @@ class VideoGenerationRouter:
             args.extend(preview_cli_args())
             paths_args, paths_env = model_paths_launch(GUAARDVARK_ROOT)
             args.extend(paths_args)
+            # The plugin start links installed RIFE weights through install_deps.sh;
+            # this launch skips that script, and the node cannot fetch through the proxy.
+            from backend.services.video_model_registry import link_rife_weights
+            link_rife_weights()
             proc = subprocess.Popen(
                 args,
                 cwd=str(comfyui_dir),

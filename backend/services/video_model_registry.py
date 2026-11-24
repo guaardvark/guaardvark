@@ -100,12 +100,37 @@ def facexlib_weight_dirs() -> list:
     return unique
 
 
+def link_rife_weights() -> None:
+    """Link models/rife/rife49.pth into the Frame-Interpolation node's ckpts/rife,
+    the only folder the node reads; it downloads the file when it is missing there.
+
+    Mirrors _link_rife_weights in plugins/comfyui/scripts/install_deps.sh, which
+    also moves a real file the node fetched itself across first.
+    """
+    node = comfyui_models_dir().parent / "custom_nodes" / "ComfyUI-Frame-Interpolation"
+    home = comfyui_models_dir() / "rife" / "rife49.pth"
+    ckpt = node / "ckpts" / "rife" / "rife49.pth"
+    if not node.is_dir() or not file_complete(home) or file_complete(ckpt):
+        return
+    try:
+        ckpt.parent.mkdir(parents=True, exist_ok=True)
+        if ckpt.is_symlink() or ckpt.exists():
+            ckpt.unlink()
+        ckpt.symlink_to(home)
+    except OSError as e:
+        logger.warning("Could not link %s into %s: %s", home, ckpt.parent, e)
+
+
 def rife_weight_dir() -> Path:
-    """Where the RIFE weights are: models/rife, which ComfyUI's start links into the
-    Frame-Interpolation node, or the node's own folder on an install that has not
-    started ComfyUI since the node fetched them itself."""
-    node_dir = comfyui_models_dir().parent / "custom_nodes" / "ComfyUI-Frame-Interpolation" / "ckpts" / "rife"
-    return node_dir if (node_dir / "rife49.pth").exists() else comfyui_models_dir() / "rife"
+    """Where the RIFE weights are read from: the Frame-Interpolation node's
+    ckpts/rife once the node is on disk, else models/rife, which ComfyUI's start
+    links into the node. A copy waiting in models/rife is linked in here, so a
+    render on a ComfyUI that is already running finds it."""
+    node = comfyui_models_dir().parent / "custom_nodes" / "ComfyUI-Frame-Interpolation"
+    if not node.is_dir():
+        return comfyui_models_dir() / "rife"
+    link_rife_weights()
+    return node / "ckpts" / "rife"
 
 
 def resolve_entry_dir(entry: dict) -> Path:
@@ -382,7 +407,7 @@ def _require_sha256(path: Path, expected: str) -> None:
         except OSError:
             pass
         raise RuntimeError(
-            f"{path.name} does not match its published checksum "
+            f"{path.name.removesuffix('.part')} does not match its published checksum "
             f"(sha256 {got[:12]}..., expected {expected[:12]}...); the copy was removed. "
             "Try the Install again."
         )
@@ -440,6 +465,8 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
                     # final name: these formats carry no length to check it against.
                     part = dst.with_name(dst.name + ".part")
                     urllib.request.urlretrieve(spec["url"], str(part))
+                    if spec.get("sha256"):
+                        _require_sha256(part, spec["sha256"])
                     os.replace(str(part), str(dst))
             # One download serves every facexlib on the machine.
             for other in _entry_check_dirs(entry):
@@ -1359,6 +1386,8 @@ VIDEO_MODEL_REGISTRY = {
     # The Frame-Interpolation node fetches this from GitHub the first time a render
     # interpolates when it is missing, so every video model's Install brings it.
     "rife49": {
+        # Practical-RIFE weights (hzwer, MIT); the node that loads them is MIT too.
+        "license": _MIT,
         "name": "RIFE 4.9 frame interpolation",
         "description": "Doubles a clip's frame rate after generation. Comes with every video model.",
         "dest": "rife",
@@ -1367,6 +1396,8 @@ VIDEO_MODEL_REGISTRY = {
             {
                 "url": "https://github.com/Fannovel16/ComfyUI-Frame-Interpolation/releases/download/models/rife49.pth",
                 "dst": "rife49.pth",
+                # Same bytes as the copy the node itself fetches.
+                "sha256": "e55fd00f3cc184e3c65961f4bb827a9da022e78eed36b055242c0ac30000d533",
             }
         ],
         "check_files": ["rife49.pth"],
