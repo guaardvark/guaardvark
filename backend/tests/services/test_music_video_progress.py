@@ -198,3 +198,21 @@ def test_estimate_prefers_enough_history():
 
 def test_estimate_falls_back_without_a_figure():
     assert estimate_seconds_per_clip(history=[], measured=None) == (FALLBACK_SECONDS_PER_CLIP, "fallback")
+
+
+def test_storyboards_waiting_for_the_gpu_read_as_queued_until_they_start():
+    waiting = {"storyboard_generating": True,
+               "storyboard_progress": {"done": 0, "total": 6, "waiting": "held by video_render:batch_1"}}
+    p = compute_progress(current_stage="awaiting_approval", status="awaiting_approval",
+                         clips=_clips(6), settings=waiting, now=NOW)
+    row = _stage(p, "storyboards")
+    assert row["state"] == "queued"
+    assert row["message"] == "Waiting for the GPU (another job holds it)"
+    assert row["detail"] == {"done": 0, "total": 6, "waiting": "held by video_render:batch_1"}
+
+    started = {"storyboard_generating": True, "storyboard_progress": {"done": 2, "total": 6}}
+    p = compute_progress(current_stage="awaiting_approval", status="awaiting_approval",
+                         clips=_clips(6), settings=started, now=NOW)
+    row = _stage(p, "storyboards")
+    assert row["state"] == "active" and "message" not in row
+    assert row["detail"] == {"done": 2, "total": 6}
