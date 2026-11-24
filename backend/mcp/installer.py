@@ -138,7 +138,7 @@ def _merge_json_config(
         except ValueError as exc:
             raise ValueError(
                 f"{path} has comments or is not plain JSON ({exc}); left untouched. "
-                "Print the entry to paste with: python -m backend.mcp config --client <client>"
+                "Print the entry to paste with: guaardvark mcp config --client <client>"
             ) from None
         if not isinstance(data, dict):
             raise ValueError(f"{path} is not a JSON object")
@@ -580,7 +580,7 @@ def run_install(clients: list[str] | None, dry_run: bool = False, skills: bool =
 
     if not dry_run and any(r.status == "installed" for r in results):
         print("\nRestart the client (or reload its MCP servers) to pick up the change.")
-        print("Verify with: python -m backend.mcp doctor")
+        print("Verify with: guaardvark mcp doctor")
     return 1 if failed else 0
 
 

@@ -20,5 +20,5 @@ def test_config_with_comments_is_named_and_left_untouched(tmp_path):
     with pytest.raises(ValueError) as exc:
         installer._merge_json_config(path, lambda data: None, dry_run=False)
     assert str(path) in str(exc.value)
-    assert "python -m backend.mcp config --client" in str(exc.value)
+    assert "guaardvark mcp config --client" in str(exc.value)
     assert path.read_text() == original

@@ -29,13 +29,13 @@ If the backend is not reachable, tell the user to start it from the Guaardvark c
    generation, songs and speech (`generate_music`, `generate_speech`),
    `get_generation_status` for any queued batch or song, outreach drafting and GPU/log
    inspection. Generation tools queue by default over MCP and return a batch id. In Claude Code they appear as
-   `mcp__guaardvark__<tool>` after `python -m backend.mcp install`, or as
+   `mcp__guaardvark__<tool>` after `guaardvark mcp install`, or as
    `mcp__plugin_guaardvark_guaardvark__<tool>` when the plugin was installed from the marketplace. Install once from the checkout:
    ```bash
-   python -m backend.mcp install      # writes the server entry into every detected client: Claude Code, Codex,
-                                      # Cursor, Grok, Antigravity, opencode, Claude Desktop, Zed, Gemini
-   python -m backend.mcp doctor       # self-test + stale-config scan
-   python -m backend.mcp list-tools   # what is exposed right now
+   guaardvark mcp install      # writes the server entry into every detected client: Claude Code, Codex,
+                               # Cursor, Grok, Antigravity, opencode, Claude Desktop, Zed, Gemini
+   guaardvark mcp doctor       # self-test + stale-config scan
+   guaardvark mcp list-tools   # what is exposed right now
    ```
    Restart the client after installing so it re-reads its MCP config.
 2. **REST** for everything the MCP policy does not expose (voice cloning, sound effects, upscaling, batches,
