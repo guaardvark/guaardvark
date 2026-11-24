@@ -917,39 +917,42 @@ def reject_batch(ids: List[int], git_digests: List[str], *, by: str, note: str =
 STALE_NOTE = "the watch no longer holds this file for it: the file changed again and a newer hold covers it, or it is gone"
 
 
-def _stale_query():
-    """Open source-watch holds the watch no longer tracks.
+def _stale_rows() -> List[Any]:
+    """Open source-watch holds the watch no longer tracks, oldest first.
 
     The watch keeps one held baseline per file, pointing at the scan that holds
     it. An open watch scan no held baseline points at was superseded by a newer
     hold on the same file, or its file was removed; approving it would accept
-    nothing, and the newer hold carries every finding still in the file.
+    nothing, and the newer hold carries every finding still in the file. A file
+    held with no scan id (``record`` could not store the newer verdict) has no
+    newer item, so its open holds are not stale.
     """
     from backend.models import InboundBaseline, InboundScan, db
 
     held = db.session.query(InboundBaseline.scan_id).filter(
         InboundBaseline.status == "held", InboundBaseline.scan_id.isnot(None))
-    return (db.session.query(InboundScan)
+    unlinked = {path for (path,) in db.session.query(InboundBaseline.path).filter(
+        InboundBaseline.status == "held", InboundBaseline.scan_id.is_(None))}
+    rows = (db.session.query(InboundScan)
             .filter(InboundScan.status == "open", InboundScan.source == "watch")
-            .filter(InboundScan.id.notin_(held)))
+            .filter(InboundScan.id.notin_(held))
+            .order_by(InboundScan.id).all())
+    return [row for row in rows if row.subject.partition(" change: ")[2] not in unlinked]
 
 
 def stale_summary() -> dict:
     """How many open items are stale, and their ids, newest first."""
-    from backend.models import InboundScan
-
-    ids = [row_id for (row_id,) in _stale_query().with_entities(InboundScan.id)
-           .order_by(InboundScan.id.desc()).all()]
+    ids = [row.id for row in reversed(_stale_rows())]
     return {"count": len(ids), "ids": ids, "why": STALE_NOTE}
 
 
 def clear_stale(*, by: str, note: str = "", batch: Optional[str] = None) -> dict:
     """Close every stale hold as cleared, each with a bulk note, and log the action once in the git ledger."""
-    from backend.models import InboundScan, db
+    from backend.models import db
 
     batch = batch or new_batch_id()
     with _land_lock:
-        rows = _stale_query().order_by(InboundScan.id).all()
+        rows = _stale_rows()
         item_note = bulk_note("clear of stale holds", batch, len(rows), note or STALE_NOTE)
         for row in rows:
             _settle(row, "clear", by, item_note)

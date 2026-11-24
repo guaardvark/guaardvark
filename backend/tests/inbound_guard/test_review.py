@@ -505,6 +505,18 @@ def test_stale_holds_are_the_open_watch_scans_no_held_baseline_points_at(app, le
     assert client.get("/api/settings/inbound_guard/stale").get_json()["data"]["count"] == 0
 
 
+def test_a_file_held_without_a_scan_id_keeps_its_open_holds(app, ledger_file):
+    """When record() could not store the newer verdict, the old hold is the only item for that file."""
+    older = _watch_row("lost.py")
+    other = _watch_row("gone.py")
+    db.session.add(InboundBaseline(path="lost.py", sha256="0" * 64, status="held", accepted="[]", scan_id=None))
+    db.session.commit()
+    assert guard.stale_summary()["ids"] == [other.id]
+    done = guard.clear_stale(by="t")
+    assert done["ids"] == [other.id]
+    assert db.session.get(InboundScan, older.id).status == "open"
+
+
 def test_a_watch_hold_replaced_by_a_newer_one_is_closed(app, ledger_file, tmp_path, monkeypatch):
     from backend.services import inbound_guard_watch as watch
 
