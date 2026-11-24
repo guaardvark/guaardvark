@@ -257,6 +257,7 @@ def create_task():
 
         # Create task
         task = Task(
+            name=data.get("name") or f"{handler.display_name} task",
             description=data.get("description", f"{handler.display_name} task"),
             status="pending",
             task_handler=handler_name,
