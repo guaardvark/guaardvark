@@ -131,16 +131,21 @@ def _cancel_training(native_id: str) -> bool:
 
 
 def _cancel_unified_progress(native_id: str) -> bool:
-    """Cancel an in-memory UnifiedProgress process via the existing transport."""
+    """Cancel an in-memory UnifiedProgress process via the existing transport.
+
+    False for a process nothing knows or one that already ended, so an ended
+    job is not rewritten as cancelled and the caller is not told it was.
+    """
     try:
         from backend.utils.unified_progress_system import get_unified_progress
     except ImportError:
         return False
     try:
         ups = get_unified_progress()
-        if hasattr(ups, "cancel_process"):
-            ups.cancel_process(native_id, "CANCELLED")
-            return True
+        state = ups.get_job_status(native_id)
+        if state is None or state.get("is_complete"):
+            return False
+        return bool(ups.cancel_process(native_id, "CANCELLED"))
     except Exception as e:
         logger.warning("cancel_unified_progress: %s failed (%s)", native_id, e)
     return False

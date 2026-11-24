@@ -1631,7 +1631,8 @@ class CancelGenerationTool(BaseTool):
             status, body = self._post(f"/api/jobs/unified:{ref}/cancel")
             if status == 200 and body.get("cancelled"):
                 return True, f"Cancelled bulk CSV job {batch_id}. It stops before its next round of rows."
-            return False, f"No running bulk CSV job {batch_id}; it may have finished (get_generation_status shows it)."
+            return False, (f"No running bulk CSV job {batch_id}: it has ended or the id is wrong "
+                           "(get_generation_status shows which).")
         if GenerationStatusTool._AUDIO_JOB_ID.match(batch_id):
             status, body = self._post(f"/api/audio-foundry/jobs/{ref}/cancel")
             if status == 200:
@@ -1645,12 +1646,23 @@ class CancelGenerationTool(BaseTool):
             if status == 200:
                 return True, f"Cancelled style analysis {batch_id}; it stops before its next stage."
             return False, f"No running style analysis {batch_id}; it may have finished."
-        status, body = self._post(f"/api/batch-image/cancel/{ref}")
-        if status == 200:
-            return True, f"Cancelled image batch {batch_id}. An image already rendering finishes first."
-        status, body = self._post(f"/api/batch-video/batch/{ref}/cancel")
-        if status == 200:
-            return True, f"Cancelled video batch {batch_id}."
+        image_down = None
+        if not batch_id.startswith("VideoBatch_"):
+            try:
+                status, body = self._post(f"/api/batch-image/cancel/{ref}")
+            except BackendError as e:
+                # A stopped image service must not keep a video batch from being cancelled.
+                if e.status != 503:
+                    raise
+                status, image_down = 503, e
+            if status == 200:
+                return True, f"Cancelled image batch {batch_id}. An image already rendering finishes first."
+        if not batch_id.startswith(("ImageBatch_", "InfographicBatch_")):
+            status, body = self._post(f"/api/batch-video/batch/{ref}/cancel")
+            if status == 200:
+                return True, f"Cancelled video batch {batch_id}."
+        if image_down is not None:
+            raise image_down
         return False, (f"No queued or running image or video batch named {batch_id}: it has ended "
                        "(get_generation_status shows how), or the id is wrong.")
 

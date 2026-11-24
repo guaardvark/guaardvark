@@ -56,24 +56,36 @@ def test_each_id_reaches_its_own_cancel_route(backend, batch_id, path, word):
     assert result.output.startswith(f"Cancelled {word} {batch_id}")
 
 
-def test_a_video_batch_is_tried_after_the_image_route_does_not_know_it(backend):
-    fake = backend({("POST", "/api/batch-video/batch/VideoBatch_001/cancel"): (200, {"success": True})})
-    result = _cancel("VideoBatch_001")
+def test_an_unprefixed_batch_is_tried_as_video_after_the_image_route_does_not_know_it(backend):
+    fake = backend({("POST", "/api/batch-video/batch/upload_1/cancel"): (200, {"success": True})})
+    result = _cancel("upload_1")
     assert result.success and "video batch" in result.output
-    assert [p for _m, p in fake.calls] == ["/api/batch-image/cancel/VideoBatch_001",
-                                           "/api/batch-video/batch/VideoBatch_001/cancel"]
+    assert [p for _m, p in fake.calls] == ["/api/batch-image/cancel/upload_1",
+                                           "/api/batch-video/batch/upload_1/cancel"]
+
+
+def test_a_video_batch_goes_straight_to_the_video_route(backend):
+    fake = backend({("POST", "/api/batch-video/batch/VideoBatch_001/cancel"): (200, {"success": True})})
+    assert _cancel("VideoBatch_001").success
+    assert [p for _m, p in fake.calls] == ["/api/batch-video/batch/VideoBatch_001/cancel"]
+
+
+def test_a_stopped_image_service_does_not_block_a_video_cancel(backend):
+    backend({("POST", "/api/batch-image/cancel/upload_2"): (503, {"error": "not available"}),
+             ("POST", "/api/batch-video/batch/upload_2/cancel"): (200, {"success": True})})
+    assert _cancel("upload_2").success
+
+
+def test_a_stopped_image_service_is_reported_when_no_route_knows_the_batch(backend):
+    backend({("POST", "/api/batch-image/cancel/upload_3"): (503, {"error": "not available"})})
+    result = _cancel("upload_3")
+    assert not result.success and result.error.startswith("Could not cancel upload_3")
 
 
 def test_a_finished_or_unknown_batch_is_an_error_that_says_so(backend):
     backend({})
     result = _cancel("ImageBatch_done")
     assert not result.success and "has ended" in result.error
-
-
-def test_a_bulk_job_the_progress_system_does_not_hold_is_not_cancelled(backend):
-    backend({("POST", "/api/jobs/unified:bulk_gen_1/cancel"): (200, {"cancelled": False})})
-    result = _cancel("bulk_gen_1")
-    assert not result.success and "may have finished" in result.error
 
 
 def test_a_music_video_past_its_last_stage_reports_the_route_reason(backend):
@@ -120,12 +132,13 @@ def test_it_is_registered_only_in_the_mcp_process(monkeypatch):
 @pytest.fixture
 def live_backend(monkeypatch, tmp_path):
     """The real cancel blueprints served on a free loopback port."""
-    from backend.api import batch_video_generation_api, video_style_api
+    from backend.api import batch_video_generation_api, unified_jobs_resource_api, video_style_api
 
     monkeypatch.setattr("backend.config.OUTPUT_DIR", str(tmp_path))
     app = Flask(__name__)
     app.register_blueprint(video_style_api.bp)
     app.register_blueprint(batch_video_generation_api.batch_video_bp)
+    app.register_blueprint(unified_jobs_resource_api.unified_jobs_resource_bp)
     server = make_server("127.0.0.1", 0, app)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -169,3 +182,28 @@ def test_a_video_batch_is_cancelled_through_its_route(live_backend, monkeypatch)
 
     unknown = _cancel("VideoBatch_none")
     assert not unknown.success and "has ended" in unknown.error
+
+
+class _QuietSocket:
+    def emit(self, *_args, **_kwargs):
+        pass
+
+
+def test_a_bulk_job_is_cancelled_once_and_an_ended_or_unknown_one_is_not(live_backend, monkeypatch):
+    from backend.utils import unified_progress_system as progress
+
+    ups = progress.UnifiedProgressSystem()
+    ups._socketio = _QuietSocket()
+    monkeypatch.setattr(progress, "get_unified_progress", lambda: ups)
+    ups.create_process(progress.ProcessType.CSV_PROCESSING, "bulk", process_id="bulk_gen_1_run")
+    ups.create_process(progress.ProcessType.CSV_PROCESSING, "bulk", process_id="bulk_gen_2_done")
+    ups.complete_process("bulk_gen_2_done", "done")
+
+    result = _cancel("bulk_gen_1_run")
+    assert result.success, result.error
+    assert ups.get_process("bulk_gen_1_run").status is progress.ProcessStatus.CANCELLED
+
+    for ended in ("bulk_gen_1_run", "bulk_gen_2_done", "bulk_gen_nope"):
+        refused = _cancel(ended)
+        assert not refused.success and "has ended or the id is wrong" in refused.error, ended
+    assert ups.get_process("bulk_gen_2_done").status is progress.ProcessStatus.COMPLETE
