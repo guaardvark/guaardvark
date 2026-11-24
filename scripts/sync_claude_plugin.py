@@ -61,17 +61,36 @@ def _git(repo, *args):
     return subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
-def pin_grok(dest):
-    """Point the Grok marketplace entry at the plugin checkout's HEAD and its version.
+def _repo_slug(url):
+    """owner/name of a git URL or path, for comparing remotes: .../guaardvark/guaardvark-plugin(.git)."""
+    parts = re.split(r"[/:]", url.strip().rstrip("/"))
+    return "/".join(parts[-2:]).removesuffix(".git").lower()
 
-    Refuses a HEAD no remote branch contains: Grok would be pinned to a commit
-    nobody can fetch.
+
+def pin_grok(dest):
+    """Point the Grok marketplace entry at the plugin checkout's HEAD and the version that commit carries.
+
+    Refuses uncommitted changes, a checkout whose origin is not the repository
+    the marketplace names, and a HEAD that is not on origin's default branch
+    after a fetch: Grok would be pinned to a commit nobody can fetch, or to an
+    old commit under a new number.
     """
+    if _git(dest, "status", "--porcelain"):
+        sys.exit(f"{dest} has uncommitted changes; commit and push them first")
+    with open(os.path.join(project_root, GROK_MARKETPLACE)) as f:
+        (entry,) = [p for p in json.load(f)["plugins"] if p["name"] == "guaardvark"]
+    origin = _git(dest, "remote", "get-url", "origin")
+    if _repo_slug(origin) != _repo_slug(entry["source"]["url"]):
+        sys.exit(f"{dest}'s origin is {origin}, not {entry['source']['url']}")
+    _git(dest, "fetch", "--quiet", "origin")
+    try:
+        default = _git(dest, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    except subprocess.CalledProcessError:
+        default = "origin/main"
     sha = _git(dest, "rev-parse", "HEAD")
-    if not _git(dest, "branch", "-r", "--contains", sha):
-        sys.exit(f"{sha[:12]} is not on any remote branch of {dest}; push the plugin repo first")
-    with open(os.path.join(dest, ".claude-plugin", "plugin.json")) as f:
-        version = json.load(f)["version"]
+    if subprocess.run(["git", "-C", dest, "merge-base", "--is-ancestor", sha, default]).returncode != 0:
+        sys.exit(f"{sha[:12]} is not on {default}; push the plugin repo first")
+    version = json.loads(_git(dest, "show", f"{sha}:.claude-plugin/plugin.json"))["version"]
     path = os.path.join(project_root, GROK_MARKETPLACE)
     with open(path) as f:
         text = f.read()
