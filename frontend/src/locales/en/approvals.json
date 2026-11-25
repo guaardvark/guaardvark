@@ -69,7 +69,11 @@
     "updateFailed": "Could not update the list",
     "empty": "Chat asks before every tool that needs approval. Choosing \"Always approve\" on a tool card, or \"Always create\" on a file card, lists the tool here.",
     "intro": "Chat runs these without asking.",
-    "askAgain": "Ask again"
+    "askAgain": "Ask again",
+    "taintLabel": "Ask before every change once a chat has read outside content",
+    "taintHelp": "Off: tools ask only when they always do. On: after a chat turn has read a web page, a file, an indexed document, the clipboard, the screen, command output or another MCP server's reply, every later step in that turn that changes something (writes, moves, deletes, sends, clicks, types, runs code) shows an approval card first, even for tools set to always run. Steps that only read keep running.",
+    "taintOn": "Chat now asks before every change once a turn has read outside content",
+    "taintOff": "Chat asks only for tools that always ask"
   },
   "held": {
     "kindEdit": "edit",

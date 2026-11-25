@@ -15,6 +15,7 @@ class ExecutePythonTool(BaseTool):
     """Execute Python code (python3 subprocess with a timeout; no network unless allowed)"""
     
     name = "execute_python"
+    reads_outside = "command output"
     # What the program printed is the answer. The 500-character default leaves
     # about 200 once the paging footer is taken out; 4000 is search_code's budget.
     observation_chars = 4000
@@ -130,6 +131,7 @@ class ExecuteJavaScriptTool(BaseTool):
     """Execute JavaScript code safely (wraps existing code_execution_api)"""
     
     name = "execute_javascript"
+    reads_outside = "command output"
     observation_chars = 4000
     read_only = False
     description = ("Execute JavaScript/Node.js code and return the output. It has no internet or network "

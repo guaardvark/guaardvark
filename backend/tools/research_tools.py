@@ -22,6 +22,8 @@ def _session_of(context: Optional[Dict[str, Any]]) -> Optional[str]:
 
 class ReadResultTool(BaseTool):
     name = "read_result"
+    # A kept result can be a page or file an earlier turn read.
+    reads_outside = "an earlier tool result"
     description = (
         "Read more of an earlier tool result that was cut short. When a result says 'The whole result "
         "is kept as R3', pass id='R3' with start_line to read the next lines, or pattern to list only "
@@ -143,6 +145,7 @@ class NoteTool(BaseTool):
 
 class ScanTool(BaseTool):
     name = "scan"
+    reads_outside = "a file"
     description = (
         "Read a whole long source part by part for one question and return what it found, with line "
         "numbers or pages: a file of Guaardvark's own code (path), an indexed document (its filename "

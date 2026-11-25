@@ -70,6 +70,31 @@ export const updateAlwaysApprovedTools = async (change) => {
 };
 
 /**
+ * Whether a chat run that has read outside content (a web page, a file, the
+ * clipboard, the screen, command output) asks before every later change.
+ * @returns {Promise<boolean>}
+ */
+export const getAgentTaintApproval = async () => {
+  const response = await fetch(`${BASE_URL}/settings/agent_taint_approval`);
+  const data = await handleResponse(response, { quiet: true });
+  return Boolean(data?.data?.agent_taint_approval);
+};
+
+/**
+ * @param {boolean} enabled
+ * @returns {Promise<boolean>} the stored value
+ */
+export const setAgentTaintApproval = async (enabled) => {
+  const response = await fetch(`${BASE_URL}/settings/agent_taint_approval`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ agent_taint_approval: Boolean(enabled) }),
+  });
+  const data = await handleResponse(response);
+  return Boolean(data?.data?.agent_taint_approval);
+};
+
+/**
  * How the start/stop scripts treat Ollama, as recorded in .env.
  * @returns {Promise<{keep_running: boolean, external: boolean, env_writable: boolean}>}
  */

@@ -311,6 +311,7 @@ class DocumentOutlineTool(BaseTool):
     """Show the section structure of one indexed document."""
 
     name = "get_document_outline"
+    reads_outside = "an indexed document"
     read_only = True
     observation_chars = 3000  # a heading per line
     description = (
@@ -380,6 +381,7 @@ class ReadDocumentSectionTool(BaseTool):
     """Read the indexed passages of a specific section or page."""
 
     name = "read_document_section"
+    reads_outside = "an indexed document"
     read_only = True
     # A page of passages plus the header; SECTION_PAGE_CHARS keeps the page
     # inside it, so the offset the reply gives starts at the first passage
@@ -518,6 +520,7 @@ class CorpusSummaryTool(BaseTool):
     """Retrieve corpus-level summaries produced by the RAPTOR pass."""
 
     name = "summarize_corpus"
+    reads_outside = "an indexed document"
     read_only = True
     observation_chars = 3000  # the summaries are the answer
     description = (

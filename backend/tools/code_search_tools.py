@@ -256,6 +256,7 @@ def _regex_search(query: str, limit: int = DEFAULT_LIMIT, root: Optional[str] = 
 
 class SearchCodebaseTool(BaseTool):
     name = "search_codebase"
+    reads_outside = "a file"
     chat_summary = (
         "Search Guaardvark's own code by question or name; returns matching files with line numbers "
         "and the code. Start here, then read_code the files it names."

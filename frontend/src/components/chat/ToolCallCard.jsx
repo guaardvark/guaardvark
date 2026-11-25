@@ -50,6 +50,8 @@ const ToolCallCard = ({
   consent,
   consentImage,
   consentPrompt,
+  approvalReason,
+  approvalOnceOnly,
   messageId,
   requestId,
   cardKey,
@@ -253,6 +255,15 @@ const ToolCallCard = ({
                 data-testid="tool-approval-card"
                 sx={{ mb: 1, p: 1.25, bgcolor: "background.paper", borderRadius: 1, border: "1px solid", borderColor: "divider" }}
               >
+                {approvalReason && (
+                  <Typography
+                    variant="body2"
+                    data-testid="tool-approval-reason"
+                    sx={{ display: "block", mb: 0.75, whiteSpace: "pre-wrap" }}
+                  >
+                    {approvalReason}
+                  </Typography>
+                )}
                 <Typography variant="body2" sx={{ display: "block", mb: 1 }}>
                   {t("chat.toolCall.approvalPrompt")}
                 </Typography>
@@ -260,13 +271,15 @@ const ToolCallCard = ({
                   <ActionButton kind="primary" onClick={() => handleApproval(true)}>
                     {t("chat.toolCall.approve")}
                   </ActionButton>
-                  <ActionButton
-                    kind="neutral"
-                    tooltip={t("chat.toolCall.alwaysApproveTooltip", { tool: toolName })}
-                    onClick={() => handleApproval(true, "always")}
-                  >
-                    {t("chat.toolCall.alwaysApprove")}
-                  </ActionButton>
+                  {!approvalOnceOnly && (
+                    <ActionButton
+                      kind="neutral"
+                      tooltip={t("chat.toolCall.alwaysApproveTooltip", { tool: toolName })}
+                      onClick={() => handleApproval(true, "always")}
+                    >
+                      {t("chat.toolCall.alwaysApprove")}
+                    </ActionButton>
+                  )}
                   <ActionButton kind="link" onClick={() => handleApproval(false)}>
                     {t("chat.toolCall.reject")}
                   </ActionButton>
@@ -425,6 +438,8 @@ ToolCallCard.propTypes = {
   consent: PropTypes.bool,
   consentImage: PropTypes.string,
   consentPrompt: PropTypes.string,
+  approvalReason: PropTypes.string,
+  approvalOnceOnly: PropTypes.bool,
 };
 
 export default ToolCallCard;

@@ -123,6 +123,7 @@ class KnowledgeSearchTool(BaseTool):
     """
 
     name = "search_knowledge_base"
+    reads_outside = "an indexed document"
     read_only = True
     # The passages are the answer: at the 500 default the model read the
     # header and the start of one passage.

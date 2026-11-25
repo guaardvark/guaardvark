@@ -674,6 +674,7 @@ class InspectGpuTool(BaseTool):
 
 class ReadLogsTool(BaseTool):
     name = "read_logs"
+    reads_outside = "a log file"
     read_only = True
     description = (
         "Tail one of Guaardvark's log files under logs/: the backend, Celery workers and "

@@ -853,6 +853,28 @@ def set_chat_tools_always_approved():
     return success_response({"tools": stored})
 
 
+@settings_bp.route("/agent_taint_approval", methods=["GET"])
+def get_agent_taint_approval():
+    """Whether a run that read outside content asks before each change (run_taint)."""
+    from backend.services import run_taint
+    return success_response({"agent_taint_approval": run_taint.enabled()})
+
+
+@settings_bp.route("/agent_taint_approval", methods=["POST"])
+def set_agent_taint_approval():
+    """Body: {"agent_taint_approval": bool}."""
+    from backend.services import run_taint
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data.get("agent_taint_approval"), bool):
+        return error_response("agent_taint_approval must be true or false")
+    try:
+        run_taint.set_enabled(data["agent_taint_approval"])
+    except Exception as e:
+        current_app.logger.error(f"Failed to save agent_taint_approval: {e}", exc_info=True)
+        return error_response("Failed to update setting", status_code=500)
+    return success_response({"agent_taint_approval": run_taint.enabled()})
+
+
 @settings_bp.route("/behavior_learning", methods=["GET"])
 def get_behavior_learning():
     enabled = False

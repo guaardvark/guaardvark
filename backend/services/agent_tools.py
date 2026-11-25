@@ -115,6 +115,12 @@ class BaseTool:
     # tool that still must wait for approval (a long generation whose output
     # is the deliverable, a call into a third party's server) says False.
     plan_research: Optional[bool] = None
+    # The outside content a call's result brings into a run, in the words the
+    # approval card uses ("a web page", "the clipboard"). None: the result
+    # holds nothing written by a third party. With run-level taint on
+    # (run_taint), a run that has read any of it asks before every later call
+    # whose tool is not read_only.
+    reads_outside: Optional[str] = None
     # How much of this tool's result the chat model gets to read before the
     # next turn. 500 keeps a chatty tool from crowding the context; a search
     # tool whose whole point is the text it returns declares more.

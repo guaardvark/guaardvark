@@ -640,6 +640,8 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
             consent={tc.consent}
             consentImage={tc.consentImage}
             consentPrompt={tc.consentPrompt}
+            approvalReason={tc.approvalReason}
+            approvalOnceOnly={tc.approvalOnceOnly}
             onApproval={(approved, scope) =>
               chatService.sendToolApproval(sessionId, approved, {
                 ...(scope ? { scope, tools: [tc.tool] } : {}),

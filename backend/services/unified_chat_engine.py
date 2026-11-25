@@ -20,7 +20,7 @@ from typing import Dict, List, Any, Optional, Callable
 logger = logging.getLogger(__name__)
 
 from backend.utils.display_paths import display_params
-from backend.services import chat_media_followup
+from backend.services import chat_media_followup, run_taint
 # Shared with AgentExecutor, which refuses these calls instead of showing a card.
 from backend.services.agent_tools import (
     call_refusal_reason,
@@ -312,7 +312,11 @@ def end_plan_run(session_id: str) -> None:
 
 
 def _needs_card(session_id: str, tool, tool_name: str, params, preapproved: set) -> bool:
-    """tool_needs_approval_card, with an approved plan's "ask before each action"."""
+    """tool_needs_approval_card, with an approved plan's "ask before each action"
+    and the run's taint: once the turn has read outside content, a call that
+    changes something asks whatever was approved ahead of time (run_taint)."""
+    if tool is not None and run_taint.approval_reason(session_id, tool):
+        return True
     with _approval_lock:
         run = dict(_plan_runs.get(session_id) or {})
     if (run.get("mode") == "ask" and tool is not None and tool_name not in preapproved
@@ -322,9 +326,16 @@ def _needs_card(session_id: str, tool, tool_name: str, params, preapproved: set)
 
 
 def clear_task_scoped_tool_grants(session_id: str) -> None:
-    """Clear per-user-message tool grants (call at start of each new chat turn)."""
+    """Clear per-user-message tool grants (call at start of each new chat turn).
+
+    What the last turn read from outside is forgotten with them, except while
+    a plan runs: its steps are separate turns of one run.
+    """
     with _approval_lock:
         _task_tool_grants.pop(session_id, None)
+        in_plan = session_id in _plan_runs
+    if not in_plan:
+        run_taint.clear(session_id)
 
 
 def _preapproved_tool_names(session_id: str) -> set:
@@ -386,7 +397,7 @@ def set_approval_response(
         if approval_id is None and request_id is not None and request_id != pending.get("request_id"):
             logger.warning("approval answer for %s ignored: it answers another request", session_id)
             return False
-        if approval_id is None and request_id is None:
+        if (approval_id is None and request_id is None) or pending.get("once_only"):
             sc = "once"
         asked = list(pending.get("tools") or [])
         if tools:
@@ -498,16 +509,22 @@ def _served_output_url(path: Optional[str]) -> Optional[str]:
     return f"/api/outputs/{m.group(1)}/{m.group(2)}" if m else None
 
 
-def _approval_detail(tool, tool_name: str, params: Dict[str, Any], reasoning: str = "") -> Dict[str, Any]:
+def _approval_detail(tool, tool_name: str, params: Dict[str, Any], reasoning: str = "",
+                     session_id: Optional[str] = None) -> Dict[str, Any]:
     """One entry of ``tool_details`` in ``chat:tool_approval_request``.
 
     Consent-gated tools add ``consent: True``, ``approval_prompt`` and
     ``reference_image`` so the UI renders the consent wording instead of the
-    generic approve card.
+    generic approve card. A call that asks because of what the run read adds
+    ``taint: True`` and says why in ``warning``.
     """
     detail: Dict[str, Any] = {"tool": tool_name, "params": params, "reasoning": reasoning or ""}
     from backend.services.agent_tools import always_ask_reason
     warning = always_ask_reason(tool, params) if tool is not None else None
+    tainted = run_taint.approval_reason(session_id, tool) if session_id and tool is not None else None
+    if tainted:
+        detail["taint"] = True
+        warning = f"{warning} {tainted}" if warning else tainted
     if warning:
         detail["warning"] = warning
         detail["reasoning"] = f"{warning}\n\n{detail['reasoning']}".strip()
@@ -3325,6 +3342,8 @@ class UnifiedChatEngine:
         has_image = bool(self._image_data)
         rag_context = self._rag_for_turn(message, history, options, conversational, has_image)
         _t = self._stage_done("retrieval", _t)
+        if rag_context:
+            run_taint.note_source(session_id, "your indexed documents")
 
         # 3. Route-aware tool selection (skipped for social / skip_tools path)
         # A "yes" to the assistant's own offer is selected for by what was
@@ -4107,7 +4126,8 @@ class UnifiedChatEngine:
                 tool = self.registry.get_tool(tool_name)
                 if _needs_card(session_id, tool, tool_name, params, _pre):
                     approval_jobs.append(tool_name)
-                    approval_details.append(_approval_detail(tool, tool_name, params, tc.reasoning))
+                    approval_details.append(
+                        _approval_detail(tool, tool_name, params, tc.reasoning, session_id=session_id))
                     approval_pending.append((tool, params))
 
             # Names a person said yes to this iteration, on the card or as a
@@ -4453,6 +4473,7 @@ class UnifiedChatEngine:
 
                 # Record result with guard for circuit breaker tracking
                 guard.record_result(tool_name, params, result.success, result.error, iteration)
+                run_taint.note_tool_result(session_id, self.registry.get_tool(tool_name))
                 log_tool_result("unified_chat", tool_name, result.success,
                                 out if result.success else failure_text(result), iteration=iteration)
 
@@ -4969,6 +4990,8 @@ class UnifiedChatEngine:
         """
         approval_jobs = [d["tool"] for d in approval_details]
         consent = any(d.get("consent") for d in approval_details)
+        # A card shown because of what the run read answers for this call only.
+        once_only = any(d.get("taint") for d in approval_details)
         logger.info(f"Session {session_id} waiting for approval of: {approval_jobs}")
         emit_fn("chat:thinking", {
             "iteration": iteration,
@@ -4988,6 +5011,7 @@ class UnifiedChatEngine:
                 "pending": True,
                 "approved": None,
                 "scope": None,
+                "once_only": once_only,
             }
             _approval_events[session_id] = event
             _approval_responses.pop(session_id, None)
@@ -4995,7 +5019,7 @@ class UnifiedChatEngine:
             "tools": approval_jobs,
             "tool_details": display_params(approval_details),
             "iteration": iteration,
-            "available_scopes": ["once", "session", "task", "always"],
+            "available_scopes": ["once"] if once_only else ["once", "session", "task", "always"],
             "session_id": session_id,
             "request_id": request_id,
             "approval_id": approval_id,
@@ -5118,7 +5142,7 @@ class UnifiedChatEngine:
             _needs_card(session_id, _tool_obj, tool_name, params, _pre)
             and not is_aborted(session_id)
         ):
-            detail = _approval_detail(_tool_obj, tool_name, params)
+            detail = _approval_detail(_tool_obj, tool_name, params, session_id=session_id)
             if self._await_tool_approval(session_id, emit_fn, request_id, 1, [detail]):
                 _record_approved_consent(_tool_obj, params, session_id)
                 human_approved = True

@@ -161,6 +161,7 @@ class OutreachListQueueTool(BaseTool):
     """List drafts waiting for approval (or recently approved/posted)."""
 
     name = "outreach_list_queue"
+    reads_outside = "a social media thread"
     read_only = True
     description = (
         "List social outreach drafts by status. Defaults to status='drafted' (waiting "

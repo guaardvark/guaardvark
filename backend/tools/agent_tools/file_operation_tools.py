@@ -18,6 +18,7 @@ class ReadFileTool(BaseTool):
     """Read file contents with optional line range"""
     
     name = "read_file"
+    reads_outside = "a file"
     read_only = True
     description = "Read the contents of a file, optionally specifying a line range"
     parameters = {
@@ -259,6 +260,7 @@ class ProcessFileTool(BaseTool):
     """Extract the text of a document or image the user points at."""
 
     name = "process_file"
+    reads_outside = "a file"
     # The extracted text is the answer; a longer text is kept whole and read
     # on with read_result.
     observation_chars = 4000

@@ -202,6 +202,7 @@ class FileBulkOperationTool(BaseTool):
 class AppLaunchTool(BaseTool):
     
     name = "app_launch"
+    reads_outside = "command output"
     read_only = False
     description = "Launch an application by name. Only whitelisted apps are allowed for security."
     parameters = {
@@ -561,6 +562,7 @@ class GUIHotkeyTool(BaseTool):
 class GUIScreenshotTool(BaseTool):
     
     name = "gui_screenshot"
+    reads_outside = "the screen"
     read_only = True
     description = "Capture a screenshot of the screen or a specific region. Returns base64-encoded image."
     parameters = {
@@ -675,6 +677,7 @@ class GUILocateImageTool(BaseTool):
 class ClipboardGetTool(BaseTool):
     
     name = "clipboard_get"
+    reads_outside = "the clipboard"
     read_only = True
     description = "Get the current text contents of the system clipboard."
     parameters = {}

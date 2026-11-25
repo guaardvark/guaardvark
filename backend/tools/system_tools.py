@@ -27,6 +27,7 @@ class SystemCommandTool(BaseTool):
     """
     
     name = "system_command"
+    reads_outside = "command output"
     read_only = True
     plan_research = False
     description = (

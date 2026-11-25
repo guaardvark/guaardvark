@@ -349,6 +349,7 @@ class CodeGeneratorTool(BaseTool):
     """
 
     name = "codegen"
+    reads_outside = "a file"
     read_only = False
     # Writes OUTPUT_DIR/code/<output_filename>, replacing a file of that name.
     destructive = True
@@ -721,6 +722,7 @@ class CodeAnalysisTool(BaseTool):
     """
 
     name = "analyze_code"
+    reads_outside = "a file"
     # The review is the answer, and it cost a model call: the chat model reads
     # it, not its first two lines. 6000 is read_ast_node's budget.
     observation_chars = 6000
