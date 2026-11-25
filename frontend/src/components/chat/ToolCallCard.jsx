@@ -27,6 +27,7 @@ import { ActionButton } from "../settings/ui";
 import { guardedMediaSrc } from "../../utils/assetGuard";
 import ArtifactCard, { CSVTable, artifactShape } from "./ArtifactCard";
 import SelfEditNotice from "./SelfEditNotice";
+import AgentUndoNotice from "./AgentUndoNotice";
 import { consentImageSrc } from "./consentApproval";
 import { translate, useUiTranslation } from "../../i18n";
 import { STEP_COLORS, stepHeaderSx, stepTitleSx, stepBodySx } from "./stepText";
@@ -338,6 +339,23 @@ const ToolCallCard = ({
 
           {result?.self_edit && <SelfEditNotice edit={result.self_edit} />}
 
+          {/* What was checked after the call, and the files it changed */}
+          {result?.verification?.summary && (
+            <Typography
+              variant="caption"
+              data-testid="tool-outcome-check"
+              sx={{
+                display: "block",
+                mt: 0.5,
+                wordBreak: "break-word",
+                color: result.verification.ok === false ? "error.main" : "text.secondary",
+              }}
+            >
+              {result.verification.summary}
+            </Typography>
+          )}
+          {result?.undo && <AgentUndoNotice undo={result.undo} />}
+
           {/* Thumbs up/down feedback for agent tasks */}
           {showFeedback && (
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5, justifyContent: "flex-end" }}>
@@ -391,6 +409,8 @@ ToolCallCard.propTypes = {
     output: PropTypes.string,
     error: PropTypes.string,
     artifact: artifactShape,
+    verification: PropTypes.shape({ ok: PropTypes.bool, summary: PropTypes.string }),
+    undo: PropTypes.object,
   }),
   durationMs: PropTypes.number,
   isPending: PropTypes.bool,

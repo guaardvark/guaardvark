@@ -175,6 +175,10 @@ class SystemCommandTool(BaseTool):
             paths.append(arg)
         return paths, options_end
 
+    def outcome_checks(self, params, result) -> list:
+        meta = result.metadata if isinstance(result.metadata, dict) else {}
+        return [{"kind": "exit_code", "code": meta["returncode"]}] if "returncode" in meta else []
+
     def execute(self, **kwargs) -> ToolResult:
         """Execute the system command"""
         from backend.utils.path_safety import is_sensitive

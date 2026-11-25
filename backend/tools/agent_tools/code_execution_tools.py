@@ -47,6 +47,10 @@ class ExecutePythonTool(BaseTool):
         )
     }
     
+    def outcome_checks(self, params, result) -> list:
+        meta = result.metadata if isinstance(result.metadata, dict) else {}
+        return [{"kind": "exit_code", "code": meta["exit_code"]}] if "exit_code" in meta else []
+
     def execute(self, code: str, timeout: int = 30, input_data: str = "") -> ToolResult:
         """
         Execute Python code using existing code_execution_api infrastructure
@@ -148,6 +152,10 @@ class ExecuteJavaScriptTool(BaseTool):
         )
     }
     
+    def outcome_checks(self, params, result) -> list:
+        meta = result.metadata if isinstance(result.metadata, dict) else {}
+        return [{"kind": "exit_code", "code": meta["exit_code"]}] if "exit_code" in meta else []
+
     def execute(self, code: str, timeout: int = 30) -> ToolResult:
         """Execute JavaScript code"""
         try:

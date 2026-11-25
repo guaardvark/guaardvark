@@ -477,6 +477,18 @@ def failure_text(result) -> str:
     return output or "the tool failed and gave no reason"
 
 
+def _outcome_check_line(result) -> str:
+    """What outcome_verifier found after the call, for the model to read. Empty
+    when nothing was checked or the error already says it."""
+    verification = (getattr(result, "metadata", None) or {}).get("verification")
+    if not isinstance(verification, dict):
+        return ""
+    summary = str(verification.get("summary") or "")
+    if not summary or summary in str(getattr(result, "error", None) or ""):
+        return ""
+    return summary
+
+
 def format_tool_result_for_llm(tool_name: str, result, format: str = 'json') -> str:
     """
     Format tool result for LLM observation.
@@ -511,6 +523,8 @@ def format_tool_result_for_llm(tool_name: str, result, format: str = 'json') -> 
             # screen agent puts its stop reason and last steps there).
             if result.output and result.error:
                 obs["output"] = _cap(relativize_local_paths(str(result.output)))
+        if _outcome_check_line(result):
+            obs["check"] = _outcome_check_line(result)
         return json.dumps(obs, default=str)
 
     # Legacy XML format (kept for unified_chat_engine). Metadata comes before
@@ -526,8 +540,11 @@ def observation_parts(tool_name: str, result) -> tuple:
     """The XML observation split in two: everything before the output, and
     the output itself, uncapped. The chat keeps the output in full when it is
     longer than the model's window and shows its head (research_workspace)."""
+    check = _outcome_check_line(result)
     if result.success:
         prefix = f"<observation tool='{tool_name}'>\nStatus: Success\n"
+        if check:
+            prefix += f"{check}\n"
         if result.metadata and tool_name not in ("generate_image", "generate_animation"):
             prefix += f"Metadata: {_compact_metadata(result.metadata)}\n"
         out_text = str(result.output) if result.output else ""
@@ -538,6 +555,8 @@ def observation_parts(tool_name: str, result) -> tuple:
             out_text = re.sub(r'gen_\w+\.png', '', out_text)
         return prefix + "Output:\n", out_text
     prefix = f"<observation tool='{tool_name}'>\nStatus: Failed\n"
+    if check:
+        prefix += f"{check}\n"
     if result.output and result.error:
         prefix += f"Error: {_cap(failure_text(result))}\nOutput:\n"
         return prefix, relativize_local_paths(str(result.output))

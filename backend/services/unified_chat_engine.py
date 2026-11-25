@@ -2901,6 +2901,27 @@ def _self_edit_summary(res) -> Optional[Dict[str, Any]]:
     }
 
 
+def _safety_summary(res) -> Dict[str, Any]:
+    """What the chat shows of a call's outcome check and its undo copy:
+    ``verification`` (ok, summary) and ``undo`` (id, files, undoable, reason),
+    each present only when the registry attached one."""
+    from backend.utils.display_paths import display_path
+    meta = getattr(res, "metadata", None) or {}
+    shown: Dict[str, Any] = {}
+    verification = meta.get("verification")
+    if isinstance(verification, dict) and verification.get("summary"):
+        shown["verification"] = {"ok": verification.get("ok"), "summary": verification["summary"]}
+    undo = meta.get("undo")
+    if isinstance(undo, dict) and undo.get("id"):
+        shown["undo"] = {
+            "id": undo["id"],
+            "files": [display_path(f) for f in undo.get("files") or []][:20],
+            "undoable": bool(undo.get("undoable")),
+            "reason": undo.get("reason"),
+        }
+    return shown
+
+
 def _artifact_for_result(res) -> Optional[Dict[str, Any]]:
     """Describe the file a tool wrote, or None when it wrote nothing.
 
@@ -4199,6 +4220,7 @@ class UnifiedChatEngine:
                 refused_by = (res.metadata or {}).get("network_access") if not res.success else None
                 if refused_by:
                     result_payload["network_access"] = refused_by
+                result_payload.update(_safety_summary(res))
                 with _emit_lock:
                     if artifact:
                         artifacts_by_index[job_i] = artifact
@@ -4455,6 +4477,7 @@ class UnifiedChatEngine:
                     step_call["artifact"] = artifacts_by_index[job_i]
                 if _self_edit_summary(result):
                     step_call["self_edit"] = _self_edit_summary(result)
+                step_call.update(_safety_summary(result))
                 step_info["tool_calls"].append(step_call)
 
                 formatted = format_tool_result_for_llm(tool_name, result, format='xml')
@@ -5115,7 +5138,8 @@ class UnifiedChatEngine:
             with approval_mark:
                 result = self.registry.execute_tool(
                     tool_name,
-                    agent_context={"transport": "chat", "project_id": getattr(self, "_project_id", None)},
+                    agent_context={"transport": "chat", "project_id": getattr(self, "_project_id", None),
+                                   "request_id": request_id, "chat_session_id": session_id},
                     **params,
                 )
         except Exception as exc:
@@ -5167,6 +5191,7 @@ class UnifiedChatEngine:
         _direct_artifact = _artifact_for_result(result) if result.success else None
         if _direct_artifact:
             _direct_result["artifact"] = _direct_artifact
+        _direct_result.update(_safety_summary(result))
         emit_fn("chat:tool_result", {"tool": tool_name, "result": _direct_result})
 
         generated_images = []
@@ -5308,6 +5333,7 @@ class UnifiedChatEngine:
         }
         if _direct_artifact:
             _direct_call["artifact"] = _direct_artifact
+        _direct_call.update(_safety_summary(result))
         _direct_step = {"iteration": 1, "thoughts": "", "tool_calls": [_direct_call]}
         if extra_data is None:
             extra_data = {}

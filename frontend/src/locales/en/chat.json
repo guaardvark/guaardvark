@@ -399,5 +399,15 @@
       "label": "Plan",
       "hint": "Look into it first, and change nothing until you approve a plan"
     }
+  },
+  "agentUndo": {
+    "kept": "This step changed {{files}}. A copy of what was there is kept.",
+    "undone": "The change to {{files}} was undone.",
+    "expired": "This step changed {{files}}. The copy for undoing it is no longer kept (only the last 50 changes are).",
+    "notKept": "This step changed {{files}}. It cannot be undone: {{reason}}.",
+    "conflicts": "Changed since: {{files}}. Undoing now also loses those later changes.",
+    "undo": "Undo",
+    "undoAnyway": "Undo anyway",
+    "keep": "Leave it"
   }
 }

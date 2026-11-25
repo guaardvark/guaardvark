@@ -77,6 +77,15 @@ class BrowserNavigateTool(BaseTool):
         )
     }
     
+    def outcome_checks(self, params, result) -> list:
+        """The headless browser reports the page's HTTP status; on the agent
+        display the address is typed and nothing reads the page back."""
+        if not result.success:
+            return []
+        meta = result.metadata if isinstance(result.metadata, dict) else {}
+        return [{"kind": "page_loaded", "url": meta.get("url") or params.get("url"),
+                 "status": meta.get("status")}]
+
     def execute(self, **kwargs) -> ToolResult:
         url = kwargs.get("url")
         wait_for = kwargs.get("wait_for", "load")
