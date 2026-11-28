@@ -34,8 +34,8 @@
     "reserve_mb": 9200,
     "measured": "2026-11",
     "card": "16 GB card",
-    "method": "peak about 8.6 GiB (8806 MiB) for a 180 s take with the DiT, autoencoder and T5Gemma encoder on the GPU; the reserve adds about 400 MB",
-    "pending": "Re-measure with nvidia-smi over a 330 s continuation (the longest piece offered) and replace reserve_mb, measured and method, then delete this field"
+    "method": "torch.cuda.max_memory_allocated after reset_peak_memory_stats: 8.59 GiB on all 24 recorded 180 s takes (render 2.0-2.3 s each) with the DiT, autoencoder and T5Gemma encoder on the GPU. It excludes the CUDA context and the allocator's reserved slack, so nvidia-smi reads higher; the reserve adds about 400 MB for that.",
+    "pending": "Not measured at 240 s or 330 s. Re-measure with nvidia-smi over a 330 s continuation (the longest piece offered) and replace reserve_mb, measured and method, then delete this field"
   },
   "files": [
     "model_config.json",
