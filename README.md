@@ -68,7 +68,7 @@ Other ways in: [Windows 11 through WSL2](INSTALL.md#install-windows-11-through-w
 - **Agents on a real desktop.** Screen agents get an Ubuntu desktop of their own, see it with a vision model, click with closed-loop targeting, and work in a real browser while you watch from any page. [▶ Ep 4](https://www.youtube.com/watch?v=oMFCPXrxd_M)
 - **Parallel coding agents.** A swarm of coding agents, each in its own git worktree, merged back in dependency order. Runs on Claude Code or fully locally through Ollama.
 - **MCP, both ways.** An MCP server that plugs into Claude Code, Cursor, Codex, Gemini CLI, Zed and more with one command, and an MCP client so chat can use tools from other servers. [▶ Ep 21](https://www.youtube.com/watch?v=VScsEFn6ZoY) · [▶ Ep 16](https://www.youtube.com/watch?v=1qc6GZBLy5k)
-- **Video generation.** 13 local video models across five families (Wan 2.2, LTX, HunyuanVideo, CogVideoX, and MiniMax H3 with its own soundtrack), video LoRAs, a batch queue, frame interpolation, and one click into ComfyUI. [▶ Ep 6](https://www.youtube.com/watch?v=9rae9IJhXow)
+- **Video generation.** 15 local video models across six families (Wan 2.2, LTX, HunyuanVideo, CogVideoX, PAN 2, and MiniMax H3 with its own soundtrack), video LoRAs, a batch queue, frame interpolation, and one click into ComfyUI. [▶ Ep 6](https://www.youtube.com/watch?v=9rae9IJhXow)
 - **LoRA training and consistent characters.** Train character, environment and prop LoRAs from a few reference photos on your own GPU, import LoRAs trained elsewhere, and keep the same character across images, video, music videos and Film Crew productions. [Details](#lora-training-and-consistent-characters)
 - **Images.** Z-Image, FLUX.1, FLUX 3 Klein, Krea 2, MOSS-Image, Qwen-Image 2.1, SDXL and Sana Sprint generation (Sana Sprint runs even on 8 GB cards), an Image Edit page that keeps a face across new scenes and scores the likeness, photo edits by instruction, inpainting and outpainting, and 4K/8K upscaling. [▶ Ep 5](https://www.youtube.com/watch?v=s9I_0gD9Iko)
 - **Music and voice.** Full songs with vocals, sound effects, three neural text-to-speech engines, consent-gated voice cloning, and hands-free voice chat. [▶ Ep 7](https://www.youtube.com/watch?v=BXlm7p-SxtU)
@@ -185,10 +185,11 @@ All generation runs on your GPU. No cloud APIs, no per-minute billing.
 | **LTX-2.5 Distilled Int8** | Text + image to video | ~10 s (161 frames @ 16 fps) | 768x512 | 16 GB |
 | **HunyuanVideo 13B** (GGUF Q5) | Text to video | ~3 s (73 frames @ 24 fps, up to 129) | 848x480 | 16 GB |
 | **HunyuanVideo 13B I2V** (GGUF Q5) | Image to video | ~3 s (73 frames @ 24 fps, up to 129) | 848x480 | 16 GB |
+| **PAN 2** (Int8; NVFP4 for RTX 50 cards) | Text + image to video | ~5 s (121 frames @ 24 fps) | 1248x704 | 16 GB |
 | **MiniMax H3** (pruned Int8) | Text, first frame, last frame, first + last frame to video **with its own stereo soundtrack** (dialogue, ambience, score) | ~7 s offered (175 frames @ 24 fps; the model trains to 15 s) | 864x480 default, 1344x768 max | 16 GB |
 | **MiniMax H3 Reference** (pruned Int8) | Up to 9 images, 3 clips and 3 audio files to video with soundtrack (identity, motion, voice, editing) | same | same | same |
 
-MiniMax H3 also comes as unpruned Int8 and BF16 builds for 24 GB and 48 GB cards, which makes 13 video models in all.
+MiniMax H3 also comes as unpruned Int8 and BF16 builds for 24 GB and 48 GB cards, which makes 15 video models in all.
 
 - **Resolutions** of 512, 576, 720, 1280 and 1920 px (1080p), aligned per model.
 - **Quality tiers:** Fast (10 steps), Standard (30), High (40), Maximum (50). Each model declares the fewest steps it renders well at, and a preset below that floor is raised to it (Wan and MiniMax H3: 20). MiniMax H3 also offers 8- and 4-step turbo profiles through its distilled LoRAs.
@@ -577,7 +578,7 @@ No, not unless you turn something on. Models run locally, and every outbound pat
 Yes, once the models you use are downloaded. Only features that reach other services by design, such as web search, posting and the Discord bot, need a connection.
 
 **What hardware do I need?**
-Linux with one NVIDIA GPU, or an AMD Radeon card through the ROCm image (`latest-rocm`). Chat, RAG, voice and the coding swarm run CPU-only; 8–12 GB adds vector RAG, screen agents, images, upscaling and music; video generation needs a 16 GB-class card. Details in [docs/HARDWARE.md](docs/HARDWARE.md).
+Linux with one NVIDIA GPU, or an AMD Radeon card through the ROCm image (`latest-rocm`). Chat, RAG, voice and the coding swarm run CPU-only; 8–12 GB adds vector RAG, screen agents, images, upscaling, music and Wan 2.2 video (the 5B from 6 GB, the 14B image-to-video from 8 GB); a 16 GB card runs every video model except the two larger MiniMax H3 builds. Details in [docs/HARDWARE.md](docs/HARDWARE.md).
 
 **Does it run on macOS or Windows?**
 Apple Silicon is supported, with GPU features arriving through Metal; see [INSTALL.md](INSTALL.md#install-macos-apple-silicon). Windows 11 runs it on an NVIDIA card two ways, both on WSL2, the Linux system Windows 11 includes: the one-line installer in Ubuntu ([INSTALL.md](INSTALL.md#install-windows-11-through-wsl2)), or Docker Desktop with the images from Docker Hub ([INSTALL.md](INSTALL.md#alternative-docker-linux)). On Windows 11 Home with an RTX 5060 Ti 16 GB, both ran chat on Gemma 4, Z-Image Turbo pictures and Wan 2.2 5B video on the card.
