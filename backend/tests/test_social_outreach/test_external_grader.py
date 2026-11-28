@@ -263,9 +263,10 @@ def test_the_reply_prompt_asks_only_for_the_two_answers():
         assert f"{question}:" in prompt
     assert "engages" not in prompt
     assert "concise" not in prompt
-    assert "grade" not in prompt.replace("grader", "")
-    example = json.loads(prompt[prompt.index("{"):prompt.rindex("}") + 1])
-    assert set(example) == {*external_grader.REPLY_RUBRIC_QUESTIONS, "reason"}
+    assert '"grade"' not in prompt
+    # The example shows the shape with placeholders, not answers to copy.
+    example = prompt[prompt.index("{"):prompt.rindex("}") + 1]
+    assert set(re.findall(r'"(\w+)":', example)) == {*external_grader.REPLY_RUBRIC_QUESTIONS, "reason"}
 
 
 def test_a_comment_still_reports_its_three_questions():

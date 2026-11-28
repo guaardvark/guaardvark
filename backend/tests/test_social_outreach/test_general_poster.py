@@ -56,6 +56,10 @@ class _FakeSocket:
         self.replies = [json.dumps(r) for r in replies]
         self.sent = []
         self.closed = False
+        self.timeout = None
+
+    def settimeout(self, timeout):
+        self.timeout = timeout
 
     def send(self, message):
         self.sent.append(json.loads(message))
@@ -165,8 +169,12 @@ class TestPostViaAgentLoop:
                 p.stop()
 
         assert ok is True and reason == "ok"
-        # The user text is typed directly, never interpolated into an LLM task.
-        screen.type_text.assert_called_once_with("Check out our new video!")
+        # The user text is typed directly, never interpolated into an LLM task,
+        # with one delay per key from the typing rhythm.
+        screen.type_text.assert_called_once()
+        args, kwargs = screen.type_text.call_args
+        assert args == ("Check out our new video!",)
+        assert len(kwargs["key_delays"]) == len("Check out our new video!")
         # navigate + focus composer + submit = at least 3 loop calls
         assert service.execute_task.call_count >= 3
 

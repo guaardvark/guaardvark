@@ -9,6 +9,7 @@ def test_post_youtube_comment_auth_required(app):
 
     with app.app_context(), \
          patch("backend.services.agent_control_service.get_agent_control_service") as mock_service, \
+         patch("backend.utils.agent_display_utils.start_agent_display_if_needed", return_value=True), \
          patch("backend.services.local_screen_backend.LocalScreenBackend"), \
          patch("backend.services.social_outreach.youtube_outreach._bidi_navigate", return_value=True), \
          patch(
@@ -36,6 +37,7 @@ def test_post_youtube_comment_servo_failure_returns_not_raises(app):
 
     with app.app_context(), \
          patch("backend.services.agent_control_service.get_agent_control_service") as mock_service, \
+         patch("backend.utils.agent_display_utils.start_agent_display_if_needed", return_value=True), \
          patch("backend.services.local_screen_backend.LocalScreenBackend"), \
          patch("backend.services.social_outreach.youtube_outreach._bidi_navigate", return_value=True), \
          patch(
