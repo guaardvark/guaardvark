@@ -8,7 +8,7 @@ from celery import Celery
 from flask import current_app
 
 from backend.models import db, Production, Subject, ProductionShot, ProductionShotSubject, ProductionSubject, SwarmMessage, Document
-from backend.services.production_service import ProductionService
+from backend.services.production_service import ProductionService, record_gpu_wait
 from backend.services.swarm.agents.screenwriter import Screenwriter
 from backend.services.swarm.agents.cinematographer import Cinematographer, ShotPlan, ShotPlanList
 from backend.services.swarm.agents.casting_director import CastingDirector
@@ -180,6 +180,8 @@ def create_production_swarm_tasks(celery_app: Celery):
         """
         reason = _gpu_turn_wait_reason(needs_chat_model)
         if reason is None:
+            if stage:
+                record_gpu_wait(db.session, args[0], stage, None)
             return False
         import logging
         log = logging.getLogger(__name__)
@@ -188,8 +190,11 @@ def create_production_swarm_tasks(celery_app: Celery):
                        "Start this stage again when it is free.")
             log.warning("%s%s gave up waiting for the GPU: %s", task_name, tuple(args), reason)
             if stage:
+                record_gpu_wait(db.session, args[0], stage, None)
                 ProductionService(db.session).fail_stage(args[0], stage=stage, error=message)
             return True
+        if stage:
+            record_gpu_wait(db.session, args[0], stage, reason)
         log.info("%s%s waits for the GPU (%s); asking again in %ss",
                  task_name, tuple(args), reason, _GPU_TURN_RETRY_S)
         celery_app.send_task(task_name, args=args, kwargs={"waited": waited + _GPU_TURN_RETRY_S},

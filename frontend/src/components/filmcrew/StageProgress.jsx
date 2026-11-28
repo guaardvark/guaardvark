@@ -14,7 +14,7 @@ const stages = () => [
 
 const GATED_STAGES = ['casting', 'awaiting_approval'];
 
-const StageProgress = ({ currentStage, status, errorBlob }) => {
+const StageProgress = ({ currentStage, status, errorBlob, waitingForGpu = false }) => {
   const { t } = useUiTranslation();
   const STAGES = stages();
   // Decision: Map draft to Screenwriting (step 0) as it advances immediately anyway.
@@ -45,6 +45,12 @@ const StageProgress = ({ currentStage, status, errorBlob }) => {
             labelProps.optional = (
               <Typography variant="caption" sx={{ color: "warning.main", fontWeight: 'bold' }}>
                 {t('filmCrew.stages.actionNeeded')}
+              </Typography>
+            );
+          } else if (waitingForGpu && currentStage === stage.key) {
+            labelProps.optional = (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {t('filmCrew.stages.waitingForGpu')}
               </Typography>
             );
           }

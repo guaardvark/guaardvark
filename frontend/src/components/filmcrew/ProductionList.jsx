@@ -26,6 +26,7 @@ const chipLabel = (p) => {
   if (p.status?.startsWith('failed')) {
     return sentenceCase(translate('filmCrew.list.failedAt', { stage: (p.current_stage || '').replace(/_/g, ' ') }));
   }
+  if (p.gpu_wait) return translate('filmCrew.list.waitingForGpu');
   return sentenceCase((p.current_stage || p.status || '').replace(/_/g, ' '));
 };
 

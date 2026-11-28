@@ -110,7 +110,13 @@ const ProductionDetail = ({
         </Alert>
       )}
 
-      {!isFailed && production.current_stage === 'screenwriting' && production.status === 'screenwriting' && (
+      {!isFailed && production.gpu_wait && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          {t('filmCrew.detail.waitingForGpu', { reason: production.gpu_wait.reason })}
+        </Alert>
+      )}
+
+      {!isFailed && !production.gpu_wait && production.current_stage === 'screenwriting' && production.status === 'screenwriting' && (
         <Alert
           severity="info"
           sx={{ mb: 2 }}
@@ -157,6 +163,7 @@ const ProductionDetail = ({
           currentStage={production.current_stage}
           status={production.status}
           errorBlob={production.error_blob}
+          waitingForGpu={Boolean(production.gpu_wait)}
         />
       </Paper>
 

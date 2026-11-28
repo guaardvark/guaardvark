@@ -143,6 +143,7 @@ def list_productions():
                 "id": p.id, "name": p.name, "status": p.status,
                 "current_stage": p.current_stage, "project_id": p.project_id,
                 "created_at": p.created_at.isoformat() if p.created_at else None,
+                "gpu_wait": _gpu_wait(p),
             }
             for p in productions
         ]
@@ -193,9 +194,16 @@ def get_production(prod_id):
         "script_text": p.script_text,
         "settings_json": p.settings_json,
         "error_blob": p.error_blob,
+        "gpu_wait": _gpu_wait(p),
         "final_video": _final_video(p),
         "shots": shots,
     })
+
+
+def _gpu_wait(p):
+    """{"stage", "reason", "since"} while the production's stage waits for the GPU, else None."""
+    from backend.services.production_service import gpu_wait_of
+    return gpu_wait_of(p)
 
 
 @bp.get("/<int:prod_id>/render-plan")

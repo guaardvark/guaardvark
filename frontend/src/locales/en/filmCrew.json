@@ -17,7 +17,8 @@
   "list": {
     "failedAt": "failed: {{stage}}",
     "title": "Productions",
-    "empty": "No productions yet. Create one to get started!"
+    "empty": "No productions yet. Create one to get started!",
+    "waitingForGpu": "Waiting for the GPU"
   },
   "detail": {
     "selectProduction": "Select a production to view details.",
@@ -35,7 +36,8 @@
     "download": "Download",
     "filmAria": "{{name}}, finished film",
     "pipeline": "Pipeline Progress",
-    "script": "Script"
+    "script": "Script",
+    "waitingForGpu": "Waiting for the GPU: {{reason}}. This stage starts by itself when the GPU is free."
   },
   "create": {
     "required": "Name and Script Text are required.",
@@ -69,7 +71,8 @@
     "complete": "Complete",
     "unknownError": "Unknown error",
     "failed": "Failed",
-    "actionNeeded": "Action needed"
+    "actionNeeded": "Action needed",
+    "waitingForGpu": "Waiting for the GPU"
   },
   "voiceFallback": {
     "title_one": "{{count}} line was not spoken in the voice asked for",
