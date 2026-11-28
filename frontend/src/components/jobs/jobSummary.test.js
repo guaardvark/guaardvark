@@ -34,6 +34,13 @@ describe("jobSummary", () => {
     expect(jobSummary(ran, t).thumb).toMatch(/batch-video\/preview\/VideoBatch_1$/);
   });
 
+  it("does not request a first frame the listing says is gone", () => {
+    const ran = { ...clip, handler_config: { handoff: { kind: "video_batch", batch_id: "VideoBatch_1" } }, has_output_preview: false };
+    expect(jobSummary(ran, t).thumb).toBe("/api/x.png");
+    expect(jobSummary({ ...ran, has_first_frame: false }, t).thumb).toBeNull();
+    expect(jobSummary({ ...clip, has_first_frame: true }, t).thumb).toBe("/api/x.png");
+  });
+
   it("files jobs under the kind their filter chip names", () => {
     expect(jobKind({ type: "social_outreach_reddit" })).toBe("outreach");
     expect(jobKind({ type: "image_batch" })).toBe("images");

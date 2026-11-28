@@ -19,6 +19,7 @@ import datetime
 import json
 import logging
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
@@ -376,6 +377,58 @@ def has_preview(handler_config: Any) -> Optional[bool]:
         logger.debug("Preview check failed for %s: %s", ref.get("batch_id"), e)
     return None
 
+
+
+# How a video job names a first frame the page can show: an image of an image
+# batch, served by its batch-image route. Anything else is a path on this
+# machine, which the Jobs page does not request.
+_BATCH_IMAGE_URL = re.compile(r"^/api/batch-image/image/([^/?#]+)/([^/?#]+)")
+
+
+def _first_frame(workflow_config: Any) -> Optional[str]:
+    """The first frame a video job starts from: a Video page batch's first
+    image path, or a generate_video tool call's first_image."""
+    if isinstance(workflow_config, str):
+        try:
+            workflow_config = json.loads(workflow_config)
+        except ValueError:
+            return None
+    request = workflow_config.get("request") if isinstance(workflow_config, dict) else None
+    if not isinstance(request, dict):
+        return None
+    paths = request.get("image_paths")
+    first = paths[0] if isinstance(paths, list) and paths else paths
+    if not first and isinstance(request.get("parameters"), dict):
+        first = request["parameters"].get("first_image")
+    if isinstance(first, list):
+        first = first[0] if first else None
+    return first if isinstance(first, str) and first else None
+
+
+def has_first_frame(workflow_config: Any) -> Optional[bool]:
+    """Whether the batch image a video job names as its first frame is still
+    on disk, so the Jobs page does not ask for one that was deleted. None when
+    the job names no batch image or the folder could not be read."""
+    from urllib.parse import unquote
+
+    match = _BATCH_IMAGE_URL.match(_first_frame(workflow_config) or "")
+    if not match:
+        return None
+    batch_id, name = unquote(match.group(1)), unquote(match.group(2))
+    try:
+        from werkzeug.utils import secure_filename
+
+        from backend.services.batch_image_generator import get_batch_image_generator
+        from backend.services.output_registration import find_batch_dir
+        folder = find_batch_dir(get_batch_image_generator().base_output_dir, secure_filename(batch_id))
+        if not folder:
+            return False
+        images = (folder / "images").resolve()
+        path = (images / name).resolve()
+        return path.parent == images and path.is_file()
+    except Exception as e:  # noqa: BLE001 - a listing never fails on one job's frame
+        logger.debug("First-frame check failed for %s/%s: %s", batch_id, name, e)
+    return None
 
 def cancel(task_type: Optional[str], handler_config: Any) -> bool:
     """Cancel the job a handed-off row is following. False when the row has
