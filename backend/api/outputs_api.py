@@ -17,6 +17,7 @@ from pathlib import Path
 
 from flask import Blueprint, request
 
+from backend.services.audio_key_estimate import with_key_fields
 from backend.services.output_registration import (
     output_location_problem, register_file, registrable_path,
 )
@@ -82,6 +83,10 @@ def register_output():
             error_code="NOT_AN_OUTPUT",
         )
 
+    file_metadata = payload.get("file_metadata")
+    if folder_name == "Audio":
+        file_metadata = with_key_fields(file_metadata, physical)
+
     try:
         doc = register_file(
             physical_path=physical_path,
@@ -89,7 +94,7 @@ def register_output():
             filename=payload.get("filename"),
             subfolder_name=payload.get("subfolder_name"),
             file_type=payload.get("file_type"),
-            file_metadata=payload.get("file_metadata"),
+            file_metadata=file_metadata,
         )
     except Exception as e:
         logger.exception("register_file failed for %s", physical_path)
