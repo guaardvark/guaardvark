@@ -10,6 +10,7 @@ from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.utils import secure_filename
 from backend.utils.response_utils import success_response, error_response
+from backend.utils import file_kinds
 from backend.utils.gitignore_filter import GitignoreFilter
 
 # Use absolute imports
@@ -28,6 +29,14 @@ except ImportError:
 
 # --- Blueprint Definition ---
 upload_bp = Blueprint("upload", __name__, url_prefix="/api/upload")
+
+
+def _text_on_disk(path: str) -> bool:
+    """Whether the file's bytes are its text. PDF and Office files are read by
+    the document parser at indexing; decoded as UTF-8 they are noise that must
+    not be stored as the document's content."""
+    ext = os.path.splitext(path)[1].lower()
+    return ext not in file_kinds.PARSED_DOCUMENT_EXTENSIONS and not file_kinds.never_read_as_text(path)
 
 # Allowed file extensions - expanded to support development files
 ALLOWED_EXTENSIONS = {
@@ -515,7 +524,9 @@ def upload_file_endpoint():
                 
                 # RAG FIX: Update content for existing document too
                 try:
-                    if os.path.exists(save_path_abs) and os.path.getsize(save_path_abs) < 50 * 1024 * 1024:  # 50MB limit
+                    if not _text_on_disk(save_path_abs):
+                        existing_doc.content = None
+                    elif os.path.exists(save_path_abs) and os.path.getsize(save_path_abs) < 50 * 1024 * 1024:  # 50MB limit
                         with open(save_path_abs, 'r', encoding='utf-8', errors='ignore') as f:
                             file_content = f.read()
                         existing_doc.content = file_content
@@ -543,7 +554,8 @@ def upload_file_endpoint():
             
             # RAG FIX: Store file content for immediate LLM access
             try:
-                if os.path.exists(save_path_abs) and os.path.getsize(save_path_abs) < 50 * 1024 * 1024:  # 50MB limit
+                if (_text_on_disk(save_path_abs) and os.path.exists(save_path_abs)
+                        and os.path.getsize(save_path_abs) < 50 * 1024 * 1024):  # 50MB limit
                     with open(save_path_abs, 'r', encoding='utf-8', errors='ignore') as f:
                         file_content = f.read()
                     new_doc.content = file_content
