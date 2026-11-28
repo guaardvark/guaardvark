@@ -95,7 +95,10 @@ def test_a_lower_cased_copy_of_a_video_id_is_caught(monkeypatch):
     assert len(problems) == 1 and "wrong case" in problems[0] and "blhToeR6mgo" in problems[0]
 
 
-def test_an_install_with_no_links_of_its_own_is_not_held_to_a_list(empty_outreach_profile):
+def test_an_install_with_no_links_of_its_own_is_not_held_to_a_list(tmp_path, monkeypatch):
+    # Its own path: the module's filled profile sits at tmp_path/profile.json.
+    monkeypatch.setenv(profile.PROFILE_PATH_ENV, str(tmp_path / "fresh" / "profile.json"))
+    assert profile.load().site_url == ""
     assert post_guard.link_problems("See ollama.com and https://anything.dev/x") == []
 
 
