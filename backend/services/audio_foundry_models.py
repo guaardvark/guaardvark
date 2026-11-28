@@ -155,6 +155,30 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "optional": True,
     },
     {
+        "id": "ace-step-1.5-xl",
+        "name": "ACE-Step 1.5 XL",
+        "description": (
+            "ACE-Step 1.5's 4B turbo DiT, beside the 2B one; uses ACE-Step 1.5's planner, "
+            "text encoder, VAE and environment. 18.6 GB of weights."
+        ),
+        "group": "music",
+        "license": "MIT",
+        "hf_repo": "ACE-Step/acestep-v15-xl-turbo",
+        "probe_file": "acestep-v15-xl-turbo/config.json",
+        # Its DiT goes into ACE-Step 1.5's checkpoints folder, under the catalog's hf_subdir.
+        "required_files_catalog": "backends/acestep15_xl_files.json",
+        "local_weights": True,
+        "environment_script": "scripts/setup_music15.sh",
+        "requires": "ace-step-1.5",
+        # Sum of the repo's files at the pinned revision (read 2026-11-28).
+        "size_gb": 18.6,
+        "gated": False,
+        "optional": True,
+        # Under evaluation: not in Audio Studio's list or MUSIC_DEFAULT_ORDER, and no
+        # generate route names it yet. Install by id only.
+        "listed": False,
+    },
+    {
         "id": "stable-audio-open",
         "name": "Stable Audio Open 1.0",
         "description": "Sound effects, ambience and music beds up to 47 s. 5.3 GB. Gated on Hugging Face.",
@@ -521,8 +545,15 @@ def missing_parts(model_id: str) -> List[str]:
     entry = next((e for e in AUDIO_FOUNDRY_MODELS if e["id"] == model_id), None)
     if entry is None:
         return []
-    return (missing_environment(entry) + missing_hub_files(entry)
-            + [p["package"] for p in missing_venv_packages(entry)])
+    return _missing_parts_of(entry)
+
+
+def _missing_parts_of(entry: Dict[str, Any]) -> List[str]:
+    """missing_parts for an entry, with those of the model it ``requires`` first."""
+    required = missing_parts(entry["requires"]) if entry.get("requires") else []
+    own = (missing_environment(entry) + missing_hub_files(entry)
+           + [p["package"] for p in missing_venv_packages(entry)])
+    return list(dict.fromkeys(required + own))
 
 
 # The text ACE-Step 1.5's DiT encodes (acestep/constants.py SFT_GEN_PROMPT, _format_lyrics).
@@ -709,13 +740,15 @@ def vram_note(entry: Dict[str, Any]) -> Optional[str]:
         vram = load_voice_catalog(entry["required_files_catalog"]).get("vram")
     if not vram:
         return entry.get("vram_note")
+    if not vram.get("measured"):
+        return (f"Takes the whole GPU while it runs: about {vram['reserve_mb'] / 1000:.1f} GB "
+                f"on a {vram['card']}, an estimate not yet measured.")
     return (f"Takes the whole GPU while it runs: {vram['reserve_mb'] / 1000:.1f} GB at peak, "
             f"measured on a {vram['card']}.")
 
 
 def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
-    missing = (missing_environment(entry) + missing_hub_files(entry)
-               + [p["package"] for p in missing_venv_packages(entry)])
+    missing = _missing_parts_of(entry)
     installed = not missing
     licence = license_info(entry)
     return {
@@ -744,7 +777,7 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def list_models() -> Dict[str, Any]:
-    models = [_hub_row(e) for e in AUDIO_FOUNDRY_MODELS]
+    models = [_hub_row(e) for e in AUDIO_FOUNDRY_MODELS if e.get("listed", True)]
     try:
         models.append(_minimax_row())
     except Exception as e:
@@ -857,6 +890,14 @@ def start_download(model_id: str) -> tuple:
             "already_installed": True,
             "id": model_id,
         }, 200
+
+    required = hub_entry.get("requires")
+    if required and missing_parts(required):
+        return {
+            "success": False,
+            "needs_install": required,
+            "error": f"Install {get_entry(required)['name']} first; {hub_entry['name']} runs on its parts.",
+        }, 400
 
     unsupported = environment_supported(hub_entry)
     if unsupported:
@@ -1158,7 +1199,8 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
             pinned: Dict[str, Any] = {}
             if local is not None:
                 cat = load_voice_catalog(entry["required_files_catalog"])
-                pinned = {"revision": cat.get("hf_revision"), "local_dir": str(local)}
+                pinned = {"revision": cat.get("hf_revision"),
+                          "local_dir": str(local / cat.get("hf_subdir", ""))}
             snapshot_download(
                 repo_id=repo_id,
                 allow_patterns=entry.get("allow_patterns"),

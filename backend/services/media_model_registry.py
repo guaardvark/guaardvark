@@ -418,7 +418,7 @@ IMAGE_MODEL_LIMITS: dict[str, dict[str, Any]] = {
                     "min_dimensions": (512, 512), "hard_clamp": False, "distilled": True},
     # The 0.6B's own price (vram_mb/ram_gb override the family's 1.6B figures):
     # peak allocated 5096 MB, the Gemma encoder's stage; peak RSS 15.3 GB. That
-    # plus the 1 GB admission margin fits an idle 8 GB card; the 1.6B does not.
+    # plus the 1 GB admission margin fits an idle 8 GB card with room to spare.
     "sana-sprint-0.6b": {"family": "sana", "steps_range": (1, 4), "cfg_range": (2.5, 8.0),
                          "min_dimensions": (512, 512), "hard_clamp": False, "distilled": True,
                          "vram_mb": 5100, "ram_gb": 15.5},

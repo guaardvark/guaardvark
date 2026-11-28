@@ -336,6 +336,7 @@ Full video generation pipeline running locally via ComfyUI with multiple model b
 - **HunyuanVideo 13B T2V / I2V** (GGUF Q5) — Tencent HunyuanVideo, 24fps, ~3s clips, LLaVA encoder on CPU on 16GB cards
 - **MiniMax H3** (pruned Int8, 16GB; unpruned Int8 and BF16 rungs for 24GB and 48GB cards) — omni-modal: picture and native 32 kHz stereo audio in one pass (dialogue in 11 languages with lip sync, ambience, score), 24fps, 3–15s. Modes: text, first frame, last frame, first+last frame, and image or audio anchors at any frame. Speed profiles through the vendor's distilled LoRAs (8-step, 4-step at 768p). Ten style embeddings. Prompts are compiled into the model's structured format by `backend/services/h3_prompt_compiler.py`. Community license with territory terms shown in the Video Models modal.
 - **MiniMax H3 Reference** — the same model's reference build: up to 9 images, 3 clips and 3 audio files lock identity, motion, camera and voice, or edit and continue a clip; shares the encoder, VAEs and embeddings.
+- **PAN 2** (Int8 for RTX 30/40, NVFP4 for RTX 50; 16GB) — IFM's 29B world model for text-to-video and image-to-video, 1248×704 @ 24fps, ~5s clips, motion that follows the prompt beat by beat. Prompts are compiled into its structured JSON caption by `backend/services/pan2_prompt_compiler.py`. Apache 2.0.
 
 #### Generation Modes
 - **Text-to-Video** — describe a scene in natural language and generate video from scratch

@@ -2,12 +2,13 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from backend.services.social_outreach import api_post
+from backend.services.social_outreach import api_post, post_guard
 
 
 def row(**fields):
     base = dict(id=7, status="approved", platform="youtube", action="comment",
-                target_url="https://www.youtube.com/watch?v=abc123", draft_text="hello", posted_text=None)
+                target_url="https://www.youtube.com/watch?v=abc123", target_thread_id=None,
+                draft_text="hello", posted_text=None)
     return SimpleNamespace(**{**base, **fields})
 
 
@@ -36,6 +37,8 @@ def test_other_platforms_never_use_the_api():
 
 
 def test_a_refused_draft_is_not_claimed():
-    with patch.object(api_post, "_refusal", return_value="stopped"), patch.object(api_post.transitions, "claim") as claim:
+    with patch.object(post_guard, "turn_away", return_value=None), \
+         patch.object(api_post, "_refusal", return_value="stopped"), \
+         patch.object(api_post.transitions, "claim") as claim:
         assert api_post.post(row()) == (False, "stopped")
         claim.assert_not_called()

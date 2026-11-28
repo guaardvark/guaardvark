@@ -94,7 +94,8 @@ export const jobSummary = (task, t) => {
         length != null ? t("jobs.summary.seconds", { seconds: length }) : null,
         job.prompts.length > 1 ? t("jobs.summary.clips", { count: job.prompts.length }) : null,
       ].filter(Boolean),
-      thumb: outputThumb(task) || frameUrl(job.firstImages[0]),
+      // The listing says when the first frame's file is gone; it is not requested then.
+      thumb: outputThumb(task) || (task?.has_first_frame === false ? null : frameUrl(job.firstImages[0])),
     };
   }
   if (kind === "images") {
