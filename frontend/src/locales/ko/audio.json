@@ -181,7 +181,7 @@
   "fx": {
     "title": "FX & Foley 생성기",
     "placeholder": "소리: '진공 상태에서 점화되는 라이트세이버'...",
-    "duration": "길이: {{seconds}}초 (최대 47초)",
+    "duration": "길이: {{seconds}}초 (최대 {{max}}초)",
     "generating": "생성 중...",
     "generate": "사운드 FX 생성"
   },

@@ -183,9 +183,13 @@
   "fx": {
     "title": "FX & Foley Generator",
     "placeholder": "Sound: 'A lightsaber igniting in a vacuum'...",
-    "duration": "Duration: {{seconds}}s (Max 47s)",
+    "duration": "Duration: {{seconds}}s (Max {{max}}s)",
     "generating": "Generating...",
-    "generate": "Generate Sound FX"
+    "generate": "Generate Sound FX",
+    "model": "Model",
+    "sa3Option": "Stable Audio 3 Medium (instrumentals, stems and sounds up to 5.5 min)",
+    "saoOption": "Stable Audio Open 1.0 (sounds up to 47 s)",
+    "sa3Hint": "Write \"TrackType: Instrument\" in the prompt for a single stem."
   },
   "monitor": {
     "title": "Studio Monitor",

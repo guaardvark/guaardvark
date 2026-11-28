@@ -181,7 +181,7 @@
   "fx": {
     "title": "Generador de FX y Foley",
     "placeholder": "Sonido: 'Un sable de luz encendiéndose en el vacío'...",
-    "duration": "Duración: {{seconds}}s (Máx. 47s)",
+    "duration": "Duración: {{seconds}}s (Máx. {{max}}s)",
     "generating": "Generando...",
     "generate": "Generar FX de Sonido"
   },

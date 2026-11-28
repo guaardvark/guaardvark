@@ -801,7 +801,7 @@ def test_loop_does_not_send_its_keyword_label_as_a_feature_request(monkeypatch):
         def json(self):
             return {"audit_id": 1, "would_post": False, "draft": "d"}
 
-    def post(url, json=None, timeout=None):
+    def post(url, json=None, headers=None, timeout=None):
         sent.append((url, json))
         return _Response()
 

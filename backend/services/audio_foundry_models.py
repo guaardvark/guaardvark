@@ -17,10 +17,12 @@ install does not carry. Each is its own optional row (a language pack from the
 plugin's voice list): Install pip-installs its hash-pinned requirements file
 into the plugin venv, and until then those voices are listed as needing it.
 
-ACE-Step 1.5 is the one model outside that pattern: its loader reads a plain
-checkpoints folder and rewrites code files inside it, so Install puts its weights
-in data/models/ace-step-1.5/ rather than the shared cache, and first builds the
-Python environment it runs in (plugins/audio_foundry/scripts/setup_music15.sh).
+ACE-Step 1.5 and Stable Audio 3 Medium are outside that pattern: each runs in
+its own Python environment, which Install builds first
+(plugins/audio_foundry/scripts/setup_music15.sh, setup_sa3.sh), and each reads
+its weights from a plain folder under data/models/ downloaded at a pinned
+revision, rather than from the shared cache. ACE-Step 1.5's loader rewrites code
+files inside its folder; stable-audio-3's loader would fetch by repo id.
 """
 
 from __future__ import annotations
@@ -51,6 +53,15 @@ _ENV_BUILD_TIMEOUT_SECONDS = 3600
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PLUGIN_SOURCE_DIR = REPO_ROOT / "plugins" / "audio_foundry"
 PLUGIN_DIR = PLUGIN_SOURCE_DIR
+
+# Stable Audio 3 Medium's file list, limits and licence (shared with the sidecar).
+SA3_CATALOG = "backends/stable_audio3_files.json"
+
+
+def _plugin_catalog(relpath: str) -> Dict[str, Any]:
+    with (PLUGIN_SOURCE_DIR / relpath).open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
 
 # MiniMax Music 3 lives in the video registry (ComfyUI/models). One Install
 # click here forwards to that downloader so Audio Studio is self-contained.
@@ -144,6 +155,30 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "optional": True,
     },
     {
+        "id": "ace-step-1.5-xl",
+        "name": "ACE-Step 1.5 XL",
+        "description": (
+            "ACE-Step 1.5's 4B turbo DiT, beside the 2B one; uses ACE-Step 1.5's planner, "
+            "text encoder, VAE and environment. 18.6 GB of weights."
+        ),
+        "group": "music",
+        "license": "MIT",
+        "hf_repo": "ACE-Step/acestep-v15-xl-turbo",
+        "probe_file": "acestep-v15-xl-turbo/config.json",
+        # Its DiT goes into ACE-Step 1.5's checkpoints folder, under the catalog's hf_subdir.
+        "required_files_catalog": "backends/acestep15_xl_files.json",
+        "local_weights": True,
+        "environment_script": "scripts/setup_music15.sh",
+        "requires": "ace-step-1.5",
+        # Sum of the repo's files at the pinned revision (read 2026-11-28).
+        "size_gb": 18.6,
+        "gated": False,
+        "optional": True,
+        # Under evaluation: not in Audio Studio's list or MUSIC_DEFAULT_ORDER, and no
+        # generate route names it yet. Install by id only.
+        "listed": False,
+    },
+    {
         "id": "stable-audio-open",
         "name": "Stable Audio Open 1.0",
         "description": "Sound effects, ambience and music beds up to 47 s. 5.3 GB. Gated on Hugging Face.",
@@ -154,6 +189,33 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "size_gb": 5.3,
         "gated": True,
         "terms_url": "https://huggingface.co/stabilityai/stable-audio-open-1.0",
+        # The training-time ceiling; the sidecar's config.yaml audio_fx block sets the same.
+        "max_duration_s": 47,
+    },
+    {
+        "id": "stable-audio-3-medium",
+        "name": "Stable Audio 3 Medium",
+        "description": (
+            "Instrumentals, stems, ambience and sound effects up to 5.5 minutes. "
+            "Optional, and the sound and instrumental default once installed. Install downloads "
+            "10.4 GB of weights and builds its own Python environment (about 6 GB more, Linux "
+            "x86_64 with an RTX 30- or 40-series class NVIDIA GPU). Gated on Hugging Face."
+        ),
+        "group": "fx",
+        "hf_repo": "stabilityai/stable-audio-3-medium",
+        "probe_file": "model_config.json",
+        # The catalog names the files, the pinned revision, the folder under the repo
+        # root the weights go to, the environment Install builds, the licence and the limits.
+        "required_files_catalog": SA3_CATALOG,
+        "allow_patterns": _plugin_catalog(SA3_CATALOG)["files"],
+        "local_weights": True,
+        "environment_script": "scripts/setup_sa3.sh",
+        # Sum of the catalog's files at the pinned revision (10,443,825,655 bytes, read 2026-11-28).
+        "size_gb": 10.4,
+        "gated": True,
+        "terms_url": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+        # Installed only by its own Install button, never by "Install all missing".
+        "optional": True,
     },
 ]
 
@@ -168,6 +230,19 @@ def default_music_model(installed_ids) -> str:
     """The default music model given the ids of the installed ones."""
     installed = set(installed_ids)
     return next((m for m in MUSIC_DEFAULT_ORDER if m in installed), MUSIC_CATALOG_DEFAULT)
+
+
+# The same for sounds and instrumentals (/generate/fx). The sidecar runs
+# FX_CATALOG_DEFAULT when a request names no model, so a new machine keeps
+# Stable Audio Open until Stable Audio 3 Medium is installed.
+FX_DEFAULT_ORDER = ("stable-audio-3-medium", "stable-audio-open")
+FX_CATALOG_DEFAULT = "stable-audio-open"
+
+
+def default_fx_model(installed_ids) -> str:
+    """The default FX model given the ids of the installed ones."""
+    installed = set(installed_ids)
+    return next((m for m in FX_DEFAULT_ORDER if m in installed), FX_CATALOG_DEFAULT)
 
 
 
@@ -440,8 +515,13 @@ def _discard_incomplete_hub_files(entry: Dict[str, Any]) -> None:
                 logger.warning("Could not remove %s: %s", target, e)
 
 
-# setup_music15.sh writes the source commit it built from here as its last step.
+# The environment script writes the source commit it built from to this file in
+# the venv as its last step; a catalog may name its own.
 _ENV_MARKER = ".acestep15-source"
+
+
+def environment_marker(cat: Dict[str, Any]) -> str:
+    return cat.get("environment_marker") or _ENV_MARKER
 
 
 def missing_environment(entry: Dict[str, Any]) -> List[str]:
@@ -452,7 +532,7 @@ def missing_environment(entry: Dict[str, Any]) -> List[str]:
     cat = load_voice_catalog(entry["required_files_catalog"])
     venv = PLUGIN_DIR / cat["environment"]
     try:
-        built_from = (venv / _ENV_MARKER).read_text(encoding="utf-8").strip()
+        built_from = (venv / environment_marker(cat)).read_text(encoding="utf-8").strip()
     except OSError:
         built_from = None
     if (venv / "bin" / "python").exists() and built_from == cat["source"]["commit"]:
@@ -465,8 +545,15 @@ def missing_parts(model_id: str) -> List[str]:
     entry = next((e for e in AUDIO_FOUNDRY_MODELS if e["id"] == model_id), None)
     if entry is None:
         return []
-    return (missing_environment(entry) + missing_hub_files(entry)
-            + [p["package"] for p in missing_venv_packages(entry)])
+    return _missing_parts_of(entry)
+
+
+def _missing_parts_of(entry: Dict[str, Any]) -> List[str]:
+    """missing_parts for an entry, with those of the model it ``requires`` first."""
+    required = missing_parts(entry["requires"]) if entry.get("requires") else []
+    own = (missing_environment(entry) + missing_hub_files(entry)
+           + [p["package"] for p in missing_venv_packages(entry)])
+    return list(dict.fromkeys(required + own))
 
 
 # The text ACE-Step 1.5's DiT encodes (acestep/constants.py SFT_GEN_PROMPT, _format_lyrics).
@@ -621,6 +708,31 @@ def _minimax_row() -> Dict[str, Any]:
     }
 
 
+def max_duration_s(entry: Dict[str, Any]) -> Optional[float]:
+    """Longest piece the model makes, declared next to it (entry or catalog)."""
+    if entry.get("max_duration_s"):
+        return float(entry["max_duration_s"])
+    if entry.get("required_files_catalog"):
+        limits = load_voice_catalog(entry["required_files_catalog"]).get("limits") or {}
+        if limits.get("max_duration_s"):
+            return float(limits["max_duration_s"])
+    return None
+
+
+def license_info(entry: Dict[str, Any]) -> Dict[str, Optional[str]]:
+    """{name, url, note} of the model's licence: the entry's name, or its catalog's block."""
+    block = {}
+    if entry.get("required_files_catalog"):
+        block = load_voice_catalog(entry["required_files_catalog"]).get("license") or {}
+    if not isinstance(block, dict):
+        block = {}
+    return {
+        "name": entry.get("license") or block.get("name"),
+        "url": block.get("url"),
+        "note": block.get("note"),
+    }
+
+
 def vram_note(entry: Dict[str, Any]) -> Optional[str]:
     """What the model holds on the GPU, from the measurement its catalog records."""
     vram = None
@@ -628,14 +740,17 @@ def vram_note(entry: Dict[str, Any]) -> Optional[str]:
         vram = load_voice_catalog(entry["required_files_catalog"]).get("vram")
     if not vram:
         return entry.get("vram_note")
+    if not vram.get("measured"):
+        return (f"Takes the whole GPU while it runs: about {vram['reserve_mb'] / 1000:.1f} GB "
+                f"on a {vram['card']}, an estimate not yet measured.")
     return (f"Takes the whole GPU while it runs: {vram['reserve_mb'] / 1000:.1f} GB at peak, "
             f"measured on a {vram['card']}.")
 
 
 def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
-    missing = (missing_environment(entry) + missing_hub_files(entry)
-               + [p["package"] for p in missing_venv_packages(entry)])
+    missing = _missing_parts_of(entry)
     installed = not missing
+    licence = license_info(entry)
     return {
         "id": entry["id"],
         "name": entry["name"],
@@ -646,7 +761,10 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
         "size_gb": entry["size_gb"],
         "gated": bool(entry.get("gated")),
         "terms_url": entry.get("terms_url"),
-        "license": entry.get("license"),
+        "license": licence["name"],
+        "license_url": licence["url"],
+        "license_note": licence["note"],
+        "max_duration_s": max_duration_s(entry),
         "vram_note": vram_note(entry),
         "optional": bool(entry.get("optional")),
         # A Kokoro language add-on rather than a model of its own.
@@ -659,12 +777,13 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def list_models() -> Dict[str, Any]:
-    models = [_hub_row(e) for e in AUDIO_FOUNDRY_MODELS]
+    models = [_hub_row(e) for e in AUDIO_FOUNDRY_MODELS if e.get("listed", True)]
     try:
         models.append(_minimax_row())
     except Exception as e:
         logger.warning("MiniMax Music 3 row failed: %s", e)
-    defaults = {"music": default_music_model(m["id"] for m in models if m["installed"])}
+    installed = [m["id"] for m in models if m["installed"]]
+    defaults = {"music": default_music_model(installed), "fx": default_fx_model(installed)}
     return {"plugin": plugin_snapshot(), "models": models, "defaults": defaults}
 
 
@@ -680,6 +799,11 @@ def installed_default_music_model() -> str:
             return False
 
     return next((m for m in MUSIC_DEFAULT_ORDER if _installed(m)), MUSIC_CATALOG_DEFAULT)
+
+
+def installed_default_fx_model() -> str:
+    """default_fx_model() for this machine, checking no further than it has to."""
+    return next((m for m in FX_DEFAULT_ORDER if not missing_parts(m)), FX_CATALOG_DEFAULT)
 
 
 def download_status() -> Dict[str, Any]:
@@ -766,6 +890,14 @@ def start_download(model_id: str) -> tuple:
             "already_installed": True,
             "id": model_id,
         }, 200
+
+    required = hub_entry.get("requires")
+    if required and missing_parts(required):
+        return {
+            "success": False,
+            "needs_install": required,
+            "error": f"Install {get_entry(required)['name']} first; {hub_entry['name']} runs on its parts.",
+        }, 400
 
     unsupported = environment_supported(hub_entry)
     if unsupported:
@@ -1067,7 +1199,8 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
             pinned: Dict[str, Any] = {}
             if local is not None:
                 cat = load_voice_catalog(entry["required_files_catalog"])
-                pinned = {"revision": cat.get("hf_revision"), "local_dir": str(local)}
+                pinned = {"revision": cat.get("hf_revision"),
+                          "local_dir": str(local / cat.get("hf_subdir", ""))}
             snapshot_download(
                 repo_id=repo_id,
                 allow_patterns=entry.get("allow_patterns"),

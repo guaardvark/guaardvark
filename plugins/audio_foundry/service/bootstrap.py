@@ -50,15 +50,22 @@ def _try_register_fx(
     cfg: dict[str, Any],
     output_dir: Path,
 ) -> None:
+    """Register the audio_fx facade: Stable Audio Open 1.0 (default) and Stable Audio 3 Medium.
+
+    The settings in config.yaml's audio_fx block are SAO's. Stable Audio 3's steps,
+    guidance and length limits live in backends/stable_audio3_files.json.
+    """
     try:
+        from backends.audio_fx import FxBackend
+        from backends.audio_fx_sa3 import StableAudio3Backend
         from backends.audio_fx_sao import StableAudioOpenBackend
-        backend = StableAudioOpenBackend(
+        sao = StableAudioOpenBackend(
             output_root=output_dir,
             steps=int(cfg.get("steps", 100)),
             sample_rate=int(cfg.get("sample_rate", 44100)),
             max_duration_s=float(cfg.get("max_duration_s", 47.0)),
         )
-        dispatcher.register(Intent.FX, backend)
+        dispatcher.register(Intent.FX, FxBackend(sao, StableAudio3Backend(output_root=output_dir)))
     except Exception as e:
         # Registration failure shouldn't kill the service — log and leave fx unwired.
         # /generate/fx will return 501 via NotWired, which is honest.

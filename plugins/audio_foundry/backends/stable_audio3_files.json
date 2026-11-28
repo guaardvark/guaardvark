@@ -1,0 +1,54 @@
+{
+  "hf_repo": "stabilityai/stable-audio-3-medium",
+  "hf_revision": "d4d3579395a8ac0df4ab13b5b1d7138ce7290f81",
+  "local_dir": "data/models/stable-audio-3-medium",
+  "source": {
+    "repo": "https://github.com/Stability-AI/stable-audio-3.git",
+    "commit": "3a82c807b69cf4b7c5c05270011a5d5e47abac18",
+    "python": "3.12",
+    "uv": "0.12.23"
+  },
+  "flash_attn": {
+    "url": "https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp312-cp312-linux_x86_64.whl",
+    "sha256": "cafd4f708725e1be95495a86cbf418cfada08e707c8a797def61488a2a3c4f72",
+    "min_compute_capability": "8.0"
+  },
+  "environment": "venv-sa3",
+  "environment_marker": ".sa3-source",
+  "license": {
+    "name": "Stability AI Community License",
+    "url": "https://stability.ai/license",
+    "note": "Free for research, personal use and organisations under US $1M annual revenue; commercial use asks you to register with Stability AI. The text encoder is under Google's Gemma Terms of Use."
+  },
+  "generation": {
+    "steps": 8,
+    "cfg_scale": 1.0,
+    "measured": "2026-10-04, 18 prompts x 3 seeds at 30 s plus a 240 s take and its 330 s continuation (docs: steps 8 and cfg 1.0 are the post-trained defaults; cfg and negative prompts do nothing on this checkpoint)"
+  },
+  "limits": {
+    "single_take_max_s": 240,
+    "max_duration_s": 330,
+    "measured": "2026-10-04: one 240 s take, then a continuation to 330 s by inpainting past its end, both clean. The checkpoint's own ceiling is 380 s (sample_size 16777216 at 44.1 kHz); takes past 240 s and pieces past 330 s are not measured, so neither is offered."
+  },
+  "vram": {
+    "reserve_mb": 9200,
+    "measured": "2026-11",
+    "card": "16 GB card",
+    "method": "torch.cuda.max_memory_allocated after reset_peak_memory_stats: 8.59 GiB on all 24 recorded 180 s takes (render 2.0-2.3 s each) with the DiT, autoencoder and T5Gemma encoder on the GPU. It excludes the CUDA context and the allocator's reserved slack, so nvidia-smi reads higher; the reserve adds about 400 MB for that.",
+    "pending": "Not measured at 240 s or 330 s. Re-measure with nvidia-smi over a 330 s continuation (the longest piece offered) and replace reserve_mb, measured and method, then delete this field"
+  },
+  "files": [
+    "model_config.json",
+    "model.safetensors",
+    "t5gemma-b-b-ul2/config.json",
+    "t5gemma-b-b-ul2/generation_config.json",
+    "t5gemma-b-b-ul2/model.safetensors",
+    "t5gemma-b-b-ul2/special_tokens_map.json",
+    "t5gemma-b-b-ul2/tokenizer.json",
+    "t5gemma-b-b-ul2/tokenizer.model",
+    "t5gemma-b-b-ul2/tokenizer_config.json",
+    "LICENSE.md",
+    "LICENSE_GEMMA.md",
+    "NOTICE"
+  ]
+}

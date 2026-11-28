@@ -181,7 +181,7 @@
   "fx": {
     "title": "FX & フォリー生成",
     "placeholder": "効果音: 「真空中で点火するライトセーバー」...",
-    "duration": "長さ: {{seconds}}秒 (最大47秒)",
+    "duration": "長さ: {{seconds}}秒 (最大{{max}}秒)",
     "generating": "生成中...",
     "generate": "効果音を生成"
   },

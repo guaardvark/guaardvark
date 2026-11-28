@@ -25,8 +25,8 @@ answer: yes for chat, RAG, screen agents, SD/SDXL images, upscaling, music, and
 voice; for video, the Wan 2.2 TI2V-5B (held whole on a 12 GB card) and the
 Wan 2.2 14B image-to-video. The video preflight checks total VRAM against each
 model's floor, with ~0.5 GB of grace; the Wan 14B text-to-video, LTX, Hunyuan,
-CogVideoX and MiniMax models need 16 GB (so "16 GB" cards that report 15.9 GB
-pass).
+CogVideoX, MiniMax and PAN 2 models need 16 GB (so "16 GB" cards that report
+15.9 GB pass).
 
 On first run, `./start.sh` detects your hardware (written to
 `~/.guaardvark/hardware.json`) and derives the PyTorch build, Ollama server
@@ -83,7 +83,7 @@ What works, and how the system adapts:
   gets depends on the WSL memory cap (`memory=` in `.wslconfig`).
 - **The Wan 2.2 14B text-to-video needs 16 GB**; whether it can page the way
   the image-to-video model does has not been measured. LTX-2.3/2.5, Hunyuan,
-  CogVideoX-5B and MiniMax also require a 16 GB-class card. The Low
+  CogVideoX-5B, MiniMax and PAN 2 also require a 16 GB-class card. The Low
   VRAM preset reduces frames/resolution/steps but does not bypass this gate —
   it exists to keep 16 GB cards inside budget.
 
@@ -97,9 +97,9 @@ One 16 GB card runs the whole studio ("the 16 GB ceiling is the design target" �
   editors. Each needs 8–14 GB (`video_model_registry.py`, `media_model_registry.py`).
 - Every video model except the two larger MiniMax H3 builds (Int8 unpruned for
   24 GB, BF16 for 48 GB): Wan 2.2 14B and 5B, LTX-2.3 FP8, LTX-2.5 Int8,
-  HunyuanVideo 13B, CogVideoX-5B, and MiniMax H3 Int8 and H3 Reference Int8 with
-  their own soundtrack. LTX-2.3 FP8 and LTX-2.5 Int8 were made for 16 GB
-  Ada-generation cards.
+  HunyuanVideo 13B, CogVideoX-5B, PAN 2 (Int8, and NVFP4 for RTX 50 cards), and
+  MiniMax H3 Int8 and H3 Reference Int8 with their own soundtrack. LTX-2.3 FP8 and
+  LTX-2.5 Int8 were made for 16 GB Ada-generation cards.
 - Image pipelines switch on sequential CPU offload by themselves on cards
   ≤ 18 GB, and Wan's text encoders sit on the CPU on cards ≤ 20 GB. No settings
   to find.

@@ -222,6 +222,10 @@ class Dispatcher:
         """
         # 1. Get the intent lock to serialize requests for this specific model
         with self._intent_locks[intent]:
+            # Route first, so the wait below asks for the engine this request
+            # names: Stable Audio 3 needs the whole card where Stable Audio Open
+            # shares it.
+            self._select(intent, params)
             # Outside the state lock: an eviction from the backend calls unload(),
             # which takes it, and the wait can be long.
             self.wait_for_gpu(intent, progress_cb=progress_cb, cancel_event=cancel_event)
@@ -236,13 +240,6 @@ class Dispatcher:
                     raise BackendUnavailable(
                         reason or f"Backend {backend.name} is unavailable on this machine"
                     )
-
-                # A backend holding several engines (music: ACE-Step v1 and 1.5)
-                # picks the one this request names; if it unloaded another for it,
-                # the slot no longer holds what the orchestrator recorded.
-                select = getattr(backend, "select_for_request", None)
-                if select is not None and select(params):
-                    self._orch.evict(f"{_SLOT_PREFIX}:{intent.value}")
 
                 if not backend.is_loaded:
                     self._load_with_orchestrator(intent, backend)
@@ -400,6 +397,16 @@ class Dispatcher:
             self._intent_locks[intent].release()
 
     # ------------------------------------------------------------------
+
+    def _select(self, intent: Intent, params: dict[str, Any]) -> None:
+        """Let a backend holding several engines pick the one ``params`` names; if
+        it unloaded another for it, the slot no longer holds what the orchestrator
+        recorded."""
+        with self._state_lock:
+            backend = self._backends.get(intent)
+            select = getattr(backend, "select_for_request", None) if backend is not None else None
+            if select is not None and select(params):
+                self._orch.evict(f"{_SLOT_PREFIX}:{intent.value}")
 
     def _release(self, intent: Intent) -> None:
         """Tell the orchestrator a generation finished, for a slot it holds."""

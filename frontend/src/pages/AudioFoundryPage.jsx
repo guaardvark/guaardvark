@@ -233,7 +233,7 @@ const voiceEngine = (voiceBackend, voiceId, referenceClip) => {
 // we just join with commas and let it sort the vocabulary out.
 // `languageRow`: the Manage-models row a picked voice's language still needs
 // (Japanese and Mandarin are their own Install), or null.
-const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, languageRow) => {
+const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, languageRow, fxModel) => {
   if (tab === 0) {
     const engine = voiceEngine(voiceBackend, voiceId, referenceClip);
     if (engine === "kokoro") return { ids: languageRow ? ["kokoro", languageRow] : ["kokoro"], any: false };
@@ -242,8 +242,13 @@ const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, langua
   }
   // Music model values are the catalog ids.
   if (tab === 1) return { ids: [musicModel], any: false };
-  return { ids: ["stable-audio-open"], any: false };
+  return { ids: [fxModel], any: false };
 };
+
+// FX Lab models, catalog ids. A model's longest piece comes from its catalog row.
+const FX_SAO = "stable-audio-open";
+const FX_SA3 = "stable-audio-3-medium";
+const SAO_MAX_SECONDS = 47;
 
 const missingCatalogRows = (catalog, ids, any) => {
   const rows = ids.map((id) => catalog.find((m) => m.id === id)).filter(Boolean);
@@ -330,6 +335,7 @@ const SETTING_DEFAULTS = {
   activeTab: 0,
   duration: DEFAULT_SONG_SECONDS,
   fxDuration: 10,
+  fxModel: FX_SAO,
   musicModel: "ace-step",
   musicInstrumental: false,
   musicArrange: false,
@@ -353,8 +359,14 @@ const AudioFoundryPage = () => {
   const [voiceText, setVoiceText] = useState("");
   const [fxPrompt, setFxPrompt] = useState("");
   const [duration, setDuration] = useState(opening.duration);
-  // FX Lab has its own length: Music runs 10-240 s, Stable Audio Open stops at 47 s.
+  // FX Lab has its own length, set by its model: Stable Audio Open stops at 47 s,
+  // Stable Audio 3 Medium at its catalog's max_duration_s.
   const [fxDuration, setFxDuration] = useState(opening.fxDuration);
+  // Stable Audio 3 Medium once installed (the catalog's defaults.fx), else Stable
+  // Audio Open, until a model is picked here or a retry fills one in.
+  const [fxModel, setFxModel] = useState([FX_SAO, FX_SA3].includes(opening.fxModel) ? opening.fxModel : FX_SAO);
+  const fxModelPicked = useRef(opening.restored);
+  const defaultFxModel = useRef(SETTING_DEFAULTS.fxModel);
 
   // Music tab — Suno-style chip composition + LLM polish.
   // `musicGenres/Moods/Instruments` are arrays of selected chip labels.
@@ -400,6 +412,12 @@ const AudioFoundryPage = () => {
           return !musicModelPicked.current && data.defaults?.music ? data.defaults.music : current;
         });
         defaultMusicModel.current = data.defaults?.music || SETTING_DEFAULTS.musicModel;
+        setFxModel((current) => {
+          const row = (data.models || []).find((m) => m.id === current);
+          if (row && !row.installed) fxModelPicked.current = false;
+          return !fxModelPicked.current && data.defaults?.fx ? data.defaults.fx : current;
+        });
+        defaultFxModel.current = data.defaults?.fx || SETTING_DEFAULTS.fxModel;
         setPluginInfo(data.plugin || { running: false, enabled: false, status: "unknown" });
       })
       .catch(() => {})
@@ -452,6 +470,13 @@ const AudioFoundryPage = () => {
   const music3Ready = catalog.find((m) => m.id === "minimax-music3-int8")?.installed ?? null;
   const ace15Ready = catalog.find((m) => m.id === "ace-step-1.5")?.installed ?? null;
   const aceV1Ready = catalog.find((m) => m.id === "ace-step")?.installed ?? null;
+  const saoReady = catalog.find((m) => m.id === FX_SAO)?.installed ?? null;
+  const sa3Ready = catalog.find((m) => m.id === FX_SA3)?.installed ?? null;
+  const fxMaxSeconds = catalog.find((m) => m.id === fxModel)?.max_duration_s || SAO_MAX_SECONDS;
+  // A shorter model's limit pulls a longer length back within it.
+  useEffect(() => {
+    setFxDuration((current) => Math.min(current, fxMaxSeconds));
+  }, [fxMaxSeconds]);
   const [musicPolish, setMusicPolish] = useState(true);
   const [musicPreview, setMusicPreview] = useState(null);
   const [musicPolishing, setMusicPolishing] = useState(false);
@@ -475,15 +500,17 @@ const AudioFoundryPage = () => {
   // Saved once the catalog has had its say on a restored music model.
   useSaveSettings(
     SAVED_SETTINGS_PAGE,
-    { activeTab, duration, fxDuration, musicModel, musicInstrumental, musicArrange, voiceBackend, voiceId },
+    { activeTab, duration, fxDuration, fxModel, musicModel, musicInstrumental, musicArrange, voiceBackend, voiceId },
     catalogChecked,
   );
   // Reset settings: back to a first visit's values; text, lyrics and tags stay.
   const resetSettings = () => {
     clearSavedSettings(SAVED_SETTINGS_PAGE);
     musicModelPicked.current = false;
+    fxModelPicked.current = false;
     setDuration(SETTING_DEFAULTS.duration);
     setFxDuration(SETTING_DEFAULTS.fxDuration);
+    setFxModel(defaultFxModel.current);
     setMusicModel(defaultMusicModel.current);
     setMusicInstrumental(SETTING_DEFAULTS.musicInstrumental);
     setMusicArrange(SETTING_DEFAULTS.musicArrange);
@@ -533,6 +560,7 @@ const AudioFoundryPage = () => {
     const docId = searchParams.get("retry_doc");
     if (!docId) return;
     musicModelPicked.current = true;
+    fxModelPicked.current = true;
     const next = new URLSearchParams(searchParams);
     next.delete("retry_doc");
     setSearchParams(next, { replace: true });
@@ -543,6 +571,7 @@ const AudioFoundryPage = () => {
         const seconds = Math.round(meta.requested_duration_s || meta.duration_s || 0);
         if (String(meta.backend || "").startsWith("stable_audio")) {
           setActiveTab(2);
+          setFxModel(meta.backend === "stable_audio_3_medium" ? FX_SA3 : FX_SAO);
           setFxPrompt(meta.prompt || "");
           if (seconds) setFxDuration(seconds);
         } else {
@@ -799,7 +828,7 @@ const AudioFoundryPage = () => {
   const voiceLanguageRow = voiceGroups.find(
     (group) => group.language_installed === false && group.voices.some((v) => v.id === voiceId),
   )?.install?.id || null;
-  const tabNeed = idsForTab(activeTab, voiceBackend, musicModel, voiceId, referenceClip, voiceLanguageRow);
+  const tabNeed = idsForTab(activeTab, voiceBackend, musicModel, voiceId, referenceClip, voiceLanguageRow, fxModel);
   const missingRows = missingCatalogRows(catalog, tabNeed.ids, tabNeed.any);
   const openModels = (modelId) => {
     setHighlightModelId(modelId || missingRows[0]?.id || null);
@@ -837,7 +866,7 @@ const AudioFoundryPage = () => {
         }
       } else if (type === "fx") {
         endpoint = "/generate/fx";
-        payload = { prompt: fxPrompt, duration_s: fxDuration };
+        payload = { prompt: fxPrompt, duration_s: fxDuration, model: fxModel };
       }
 
       const res = await axios.post(
@@ -2035,6 +2064,28 @@ const AudioFoundryPage = () => {
                 {activeTab === 2 && (
                   <Stack spacing={3}>
                     <Typography variant="h6" sx={{ fontWeight: "bold" }}>{t("audio.fx.title")}</Typography>
+                    <TextField
+                      select
+                      size="small"
+                      label={t("audio.fx.model")}
+                      value={fxModel}
+                      onChange={(e) => {
+                        fxModelPicked.current = true;
+                        setFxModel(e.target.value);
+                      }}
+                      helperText={fxModel === FX_SA3 ? t("audio.fx.sa3Hint") : undefined}
+                      fullWidth
+                      slotProps={{
+                        select: { native: true }
+                      }}
+                    >
+                      <option value={FX_SA3} disabled={sa3Ready === false}>
+                        {sa3Ready === false ? t("audio.music.installInModels", { model: "Stable Audio 3 Medium" }) : t("audio.fx.sa3Option")}
+                      </option>
+                      <option value={FX_SAO} disabled={saoReady === false}>
+                        {saoReady === false ? t("audio.music.installInModels", { model: "Stable Audio Open 1.0" }) : t("audio.fx.saoOption")}
+                      </option>
+                    </TextField>
                     {fxUnavailableReason && (
                       <Alert severity="info" sx={{ borderRadius: 2 }}>
                         {fxUnavailableReason}
@@ -2049,11 +2100,11 @@ const AudioFoundryPage = () => {
                       sx={{ "& .MuiFilledInput-root": { borderRadius: 2 } }}
                     />
                     <Box>
-                      <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("audio.fx.duration", { seconds: fxDuration })}</Typography>
+                      <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("audio.fx.duration", { seconds: fxDuration, max: fxMaxSeconds })}</Typography>
                       <Slider
                         value={fxDuration}
                         min={1}
-                        max={47}
+                        max={fxMaxSeconds}
                         onChange={(e, v) => setFxDuration(v)}
                         sx={{ color: "#ff9800" }}
                       />

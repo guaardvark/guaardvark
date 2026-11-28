@@ -181,7 +181,7 @@
   "fx": {
     "title": "Generatore FX & Foley",
     "placeholder": "Suono: \"Una spada laser che si accende nel vuoto\"...",
-    "duration": "Durata: {{seconds}}s (Max 47s)",
+    "duration": "Durata: {{seconds}}s (Max {{max}}s)",
     "generating": "Generazione in corso...",
     "generate": "Genera Effetti Sonori"
   },

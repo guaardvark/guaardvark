@@ -266,6 +266,15 @@ const AudioFoundryModelsModal = ({
                   {m.vram_note}
                 </Typography>
               )}
+              {m.license_note && !m.installed && (
+                <Typography variant="caption" sx={{ display: "block", mt: 0.25 }}>
+                  <Trans
+                    i18nKey="models.audioFoundryModels.licenseNote"
+                    values={{ name: m.license, note: m.license_note }}
+                    components={{ anchor: m.license_url ? <a href={m.license_url} target="_blank" rel="noreferrer" /> : <span /> }}
+                  />
+                </Typography>
+              )}
               {m.gated && m.terms_url && !m.installed && (
                 <Typography variant="caption" sx={{ display: "block", mt: 0.25 }}>
                   <Trans

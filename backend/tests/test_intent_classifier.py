@@ -158,3 +158,40 @@ class TestEnhancedChatSimpleMessage:
         message = "thanks " * 15
         assert len(message.strip()) >= manager._SIMPLE_MESSAGE_MAX_CHARS
         assert manager._is_simple_message(message) is False
+
+
+# McBeak, the voice front end, posts its whole prompt as the message: a
+# spoken-reply brief naming the other assistants (one is "Claude Code"), any
+# recent turns of the others, then the person's words on the last line.
+MCBEAK_TEAM = (
+    "You are Guaardvark, one voice in a spoken group conversation with the user and "
+    "Claude Code, Grok, Antigravity, Cursor Agent, Codex. Answer as yourself in at most "
+    "3 short spoken sentences; you may agree or disagree with the others by name. "
+    "Do not narrate tools, subagents, or your process.\n\nUser: "
+)
+MCBEAK_SOLO_AFTER_OTHERS = (
+    "You are speaking out loud in a voice conversation. Answer in at most three short "
+    "spoken sentences. Do not narrate tools, subagents, or your process.\n\n\n"
+    "Recent conversation (other participants; your own turns are in your session):\n"
+    "Grok: I can list your files and count the tasks.\n\n"
+    "User, to you (Guaardvark): "
+)
+
+
+class TestVoiceTeamPrompts:
+    @pytest.mark.parametrize("shape", [MCBEAK_TEAM, MCBEAK_SOLO_AFTER_OTHERS, ""])
+    @pytest.mark.parametrize("words", [
+        "how many of you are ready?",
+        "list what you can do",
+        "show me what you can do",
+        "count off, everyone",
+    ])
+    def test_questions_to_the_team_are_not_record_queries(self, classifier, shape, words):
+        intent, _confidence, _meta = classifier.classify_intent(shape + words)
+        assert intent != IntentType.DATABASE_QUERY, shape + words
+
+    @pytest.mark.parametrize("shape", [MCBEAK_TEAM, MCBEAK_SOLO_AFTER_OTHERS])
+    def test_the_module_entry_point_agrees(self, classifier, monkeypatch, shape):
+        monkeypatch.setattr(ic, "intent_classifier", classifier)
+        intent, _confidence, _meta = ic.classify_user_intent(shape + "how many of you are ready?")
+        assert intent != IntentType.DATABASE_QUERY

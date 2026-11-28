@@ -181,7 +181,7 @@
   "fx": {
     "title": "FX- & Foley-Generator",
     "placeholder": "Sound: 'Ein Lichtschwert, das im Vakuum anspringt'...",
-    "duration": "Dauer: {{seconds}}s (Max. 47s)",
+    "duration": "Dauer: {{seconds}}s (Max. {{max}}s)",
     "generating": "Generieren...",
     "generate": "Sound-FX generieren"
   },
