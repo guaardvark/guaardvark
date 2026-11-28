@@ -1,0 +1,72 @@
+{
+  "hf_repo": "ACE-Step/acestep-v15-xl-turbo",
+  "hf_revision": "d4a0b288b83ebb7e25a8c0b32c573c22e134e8ee",
+  "local_dir": "data/models/ace-step-1.5",
+  "hf_subdir": "acestep-v15-xl-turbo",
+  "dit": "acestep-v15-xl-turbo",
+  "planner": "acestep-5Hz-lm-1.7B",
+  "source": {
+    "repo": "https://github.com/ace-step/ACE-Step-1.5.git",
+    "tag": "v0.1.8",
+    "commit": "dce621408bee8c31b4fcf4811682eb9359e1bc94",
+    "python": "3.12",
+    "uv": "0.12.23"
+  },
+  "environment": "venv-music15",
+  "text_encoder": {
+    "tokenizer": "Qwen3-Embedding-0.6B/tokenizer.json",
+    "caption_tokens": 256,
+    "lyrics_tokens": 2048
+  },
+  "load": {
+    "offload_to_cpu": true,
+    "offload_dit_to_cpu": true,
+    "basis": "Not measured here yet. The 4B DiT is 4987310726 parameters, about 10.0 GB in bf16 on the GPU. Upstream's own budget (acestep/gpu_config.py at v0.1.8: DiT XL 9.0, VAE 0.33, text encoder 1.2, context 0.5, margin 0.5 GB) leaves 4.4 GB of a 16 GB card, short of the 4.9 GB it gives the 1.7B planner, and its model card lists 16 GB as 'with CPU offload', 20 GB as 'without offload'. So the DiT waits on the CPU while the planner runs. The A/B also renders with the DiT resident (offload_dit_to_cpu false) and keeps that mode if it fits."
+  },
+  "vram": {
+    "reserve_mb": 15500,
+    "measured": null,
+    "card": "16 GB card",
+    "method": "Estimate, not a measurement: the card's usable memory, since upstream rates XL at 16 GB with CPU offload. Exclusive use of the GPU either way.",
+    "pending": "TO BE FILLED FROM the acestep15-xl A/B: replace reserve_mb, measured and method with the nvidia-smi peak of the runner process over 30 s and 120 s renders in the load mode above, then delete this field"
+  },
+  "files": [
+    "acestep-v15-xl-turbo/config.json",
+    "acestep-v15-xl-turbo/model-00001-of-00004.safetensors",
+    "acestep-v15-xl-turbo/model-00002-of-00004.safetensors",
+    "acestep-v15-xl-turbo/model-00003-of-00004.safetensors",
+    "acestep-v15-xl-turbo/model-00004-of-00004.safetensors",
+    "acestep-v15-xl-turbo/model.safetensors.index.json",
+    "acestep-v15-xl-turbo/silence_latent.pt"
+  ],
+  "file_details": {
+    "acestep-v15-xl-turbo/config.json": {
+      "bytes": 2407,
+      "sha256": "e3665376d46477cbd3e76203cd4e241f11a6a6bb5f88464c49f3c6aae51a918b"
+    },
+    "acestep-v15-xl-turbo/model-00001-of-00004.safetensors": {
+      "bytes": 4986971456,
+      "sha256": "e54a8413c981797312f53d512dec9944023d03f42f0740cbe86f62582cc27bdc"
+    },
+    "acestep-v15-xl-turbo/model-00002-of-00004.safetensors": {
+      "bytes": 4986942776,
+      "sha256": "b45f788b6dc9f15957cfa3d9b403f25f3f64c5211ecaf18dda45b67ea6470664"
+    },
+    "acestep-v15-xl-turbo/model-00003-of-00004.safetensors": {
+      "bytes": 4986942808,
+      "sha256": "a4f6bd572eab79cf5f3e4678796f904c6d6c33680a3e6ed09034d6de7cabea4d"
+    },
+    "acestep-v15-xl-turbo/model-00004-of-00004.safetensors": {
+      "bytes": 4988483464,
+      "sha256": "a868b05493c73808408f58b33a903371bb2846b53c8b19bd7476991bc8837259"
+    },
+    "acestep-v15-xl-turbo/model.safetensors.index.json": {
+      "bytes": 71471,
+      "sha256": "0a0c7e153a7bb6f6061b155739e9502cf83977bb959186d4df688595302a9474"
+    },
+    "acestep-v15-xl-turbo/silence_latent.pt": {
+      "bytes": 3841215,
+      "sha256": "a778e9dd942f5e8b2c09c55370782d318834432b03dabbcdf70e6ed49ad6358b"
+    }
+  }
+}

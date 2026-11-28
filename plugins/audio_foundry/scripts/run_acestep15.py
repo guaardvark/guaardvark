@@ -197,12 +197,16 @@ def _do_load() -> dict[str, Any]:
             return None, None, f"ACE-Step 1.5 could not load its planner {cat['planner']}: {msg}"
         return dit, lm, None
 
-    # Everything on the GPU first. When that does not fit (a 16 GB card peaks at
-    # about 15.6 GB loading both models, so an idle ComfyUI or a desktop is
-    # enough to tip it over), load again the way ACE-Step's own GPU table sets
-    # up this card: VAE, text encoder and planner wait on the CPU between uses.
-    dit, lm, err = load(False, False)
-    if err and "out of memory" in err.lower():
+    # A catalog whose model cannot share the GPU with its planner declares its
+    # offload in "load". Otherwise everything on the GPU first. When that does not
+    # fit (a 16 GB card peaks at about 15.6 GB loading both models, so an idle
+    # ComfyUI or a desktop is enough to tip it over), load again the way
+    # ACE-Step's own GPU table sets up this card: VAE, text encoder and planner
+    # wait on the CPU between uses.
+    declared = cat.get("load") or {}
+    offload = bool(declared.get("offload_to_cpu"))
+    dit, lm, err = load(offload, bool(declared.get("offload_dit_to_cpu")))
+    if err and not offload and "out of memory" in err.lower():
         from acestep.gpu_config import get_gpu_config
         tier = get_gpu_config()
         _eprint(f"[run_acestep15] full load did not fit the GPU; loading again with offload ({tier.tier})")
