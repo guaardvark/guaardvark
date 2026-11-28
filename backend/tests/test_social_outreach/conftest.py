@@ -19,6 +19,42 @@ def _agent_browser_left_alone(monkeypatch):
     monkeypatch.setattr("backend.utils.agent_browser_control.agent_browser_control", untouched)
 
 
+@pytest.fixture(autouse=True)
+def page_read(monkeypatch):
+    """What the agent browser's page says at the submit step
+    (post_guard.read_page). Here it is a stranger's post with no comment of
+    ours on it; a test changes ``page_read["page"]`` (None for a page that
+    cannot be read) to show the guard something else."""
+    state = {
+        "page": {
+            "me": "example", "post_author": "someone_else",
+            "box": {"focused": True, "in_comment": False, "parent_author": ""},
+            "authors": ["a_stranger"],
+            "thread": {"authors": ["a_viewer"], "hidden": False},
+        },
+        "why": "connect failed",
+        "reads": 0,
+    }
+
+    def read(platform):
+        state["reads"] += 1
+        page = state["page"]
+        if page is not None and platform == "youtube":
+            page = {**page, "box": {**page["box"], "in_comment": True, "parent_author": "a_viewer"}}
+        return (page, "") if page is not None else (None, state["why"])
+
+    monkeypatch.setattr("backend.services.social_outreach.post_guard.read_page", read)
+    return state
+
+
+@pytest.fixture(autouse=True)
+def _own_links_from_the_profile_only(monkeypatch):
+    """post_guard also reads the machine's pitch sheet and targets file for
+    links the install calls its own; tests see the profile's alone."""
+    monkeypatch.setattr("backend.services.social_outreach.post_guard._pitch_links", lambda: [])
+    monkeypatch.setattr("backend.services.social_outreach.post_guard._targets_links", lambda: [])
+
+
 class FakeRedis:
     """The few Redis calls outreach makes, kept in a dict."""
 

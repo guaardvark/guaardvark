@@ -383,6 +383,7 @@ class RecondAgent:
             # old one isn't). created_utc is unix seconds; Content
             # converts to a human-readable "age" string.
             "subreddit": subreddit,
+            "author": thread.author,
             "created_utc": thread.created_utc,
             # Preserve the LLM's relevance verdict so Content has the
             # original "why we picked this thread" rationale available

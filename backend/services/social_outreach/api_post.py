@@ -107,6 +107,11 @@ def post(row) -> tuple[bool, str]:
     from backend.services.connections.providers import youtube
     from backend.services.connections.service import build_ctx
 
+    from backend.services.social_outreach import post_guard
+
+    turned_away = post_guard.turn_away(row)
+    if turned_away:
+        return False, turned_away
     refusal = _refusal(row)
     if refusal:
         return False, refusal

@@ -22,7 +22,7 @@ import json
 import logging
 from typing import Optional
 
-from backend.services.social_outreach import audit, external_grader, gates, persona, profile
+from backend.services.social_outreach import audit, external_grader, gates, persona, post_guard, profile
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +150,13 @@ class ContentAgent:
 
         feature_hint = payload.get("feature_hint")
 
+        # Nothing is written for a post or comment of the account's own, or
+        # for a thread it already commented in.
+        guarded = post_guard.candidate_refusal(row, payload)
+        if guarded:
+            audit.mark_rejected(audit_id, guarded.reason)
+            return {"status": "rejected", "grade": None, "reason": guarded.code}
+
         try:
             if row.action == "reply":
                 # Reply path — different persona, no thread-context format,
@@ -228,10 +235,18 @@ class ContentAgent:
         # it answers them and whether the tone fits (the "reply" rubric), not
         # whether it engages a thread.
         if row.action in ("share", "post"):
+            # No rubric is asked, but its links are held to the same check.
+            link_problems = post_guard.link_problems(
+                post_guard.draft_strings(draft_text), thread_url=row.target_url,
+            )
+            if link_problems:
+                reason = f"{post_guard.LINK_CHECK_FAILED}: {'; '.join(link_problems)}"
+                audit.mark_rejected(audit_id, reason, draft=draft_text)
+                return {"status": "rejected", "grade": grade, "reason": post_guard.LINK_CHECK_FAILED}
             ext = {"checked": False, "skipped": True, "reason": "share_not_graded"}
         elif row.action == "reply":
             ext = external_grader.grade_draft_externally(
-                draft_text, _build_reply_context(payload), kind="reply",
+                draft_text, _build_reply_context(payload), kind="reply", target_url=row.target_url,
             )
         else:
             # Second-opinion grade — different model family, rubric-based,
@@ -239,7 +254,7 @@ class ContentAgent:
             # output; this catches generic, off-tone, or oversold comments
             # that the writer rated highly. If the grader is unavailable the
             # draft is not rejected; the person reviewing it sees that.
-            ext = external_grader.grade_draft_externally(draft_text, thread_context)
+            ext = external_grader.grade_draft_externally(draft_text, thread_context, target_url=row.target_url)
         if gates.independent_check_label(ext) == "failed":
             asked = ext.get("questions") or external_grader.RUBRIC_QUESTIONS
             missed = ",".join(q for q in asked if not ext.get(q))

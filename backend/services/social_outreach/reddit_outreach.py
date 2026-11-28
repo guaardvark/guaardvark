@@ -438,6 +438,8 @@ class RedditThread:
     score: int
     num_comments: int
     created_utc: float
+    # The post's author, so a scout can leave the account's own posts alone.
+    author: str = ""
 
 
 def _agent_firefox_cookies_db() -> Optional[str]:
@@ -786,6 +788,7 @@ def fetch_hot_threads(subreddit: str, limit: int = SUBREDDIT_HOT_LIMIT) -> list[
             score=int(d.get("score") or 0),
             num_comments=int(d.get("num_comments") or 0),
             created_utc=float(d.get("created_utc") or 0),
+            author=str(d.get("author") or ""),
         ))
     return out
 
@@ -843,6 +846,7 @@ def fetch_thread(permalink: str) -> Optional[RedditThread]:
         score=int(d.get("score") or 0),
         num_comments=int(d.get("num_comments") or 0),
         created_utc=float(d.get("created_utc") or 0),
+        author=str(d.get("author") or ""),
     )
 
 
@@ -919,6 +923,7 @@ def draft_via_backend(
                 "thread_context": thread_context,
                 "target_url": thread.permalink,
                 "target_thread_id": thread.id,
+                "author": thread.author,
                 "task_id": task_id,
                 "mode": "comment",
                 "relevance_unchecked": relevance_unchecked,
