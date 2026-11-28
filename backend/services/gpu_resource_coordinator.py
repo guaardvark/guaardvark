@@ -855,12 +855,14 @@ class GPUResourceCoordinator:
                 "available_mb": 0
             }
 
-    def unload_ollama_models(self, ollama_url: Optional[str] = None) -> Dict[str, Any]:
+    def unload_ollama_models(self, ollama_url: Optional[str] = None,
+                             keep: Optional[List[str]] = None) -> Dict[str, Any]:
         """
         Unload all models from Ollama to free GPU memory.
 
         Uses Ollama API to set keep_alive=0 for each loaded model,
         which causes Ollama to immediately unload them from GPU.
+        Models named in ``keep`` stay loaded.
 
         Returns dict with:
             - success: Whether unload succeeded
@@ -895,9 +897,18 @@ class GPUResourceCoordinator:
                     "message": "No models were loaded"
                 }
 
+            def _full(name: str) -> str:
+                name = (name or "").strip().lower()
+                return name if not name or ":" in name else f"{name}:latest"
+
+            kept = {_full(k) for k in (keep or [])}
+
             # Unload each model by sending a minimal request with keep_alive=0
             for model_info in models:
                 model_name = model_info.get("name", model_info.get("model", "unknown"))
+                if kept & {_full(model_info.get("name", "")), _full(model_info.get("model", ""))}:
+                    logger.info(f"Keeping Ollama model loaded: {model_name}")
+                    continue
 
                 try:
                     # Send a generate request with keep_alive=0 to unload.
@@ -1016,6 +1027,7 @@ def has_gpu() -> bool:
         return False
 
 
-def unload_ollama_models(ollama_url: Optional[str] = None) -> Dict[str, Any]:
+def unload_ollama_models(ollama_url: Optional[str] = None,
+                         keep: Optional[List[str]] = None) -> Dict[str, Any]:
     """Unload Ollama models. Convenience wrapper for get_gpu_coordinator().unload_ollama_models()"""
-    return get_gpu_coordinator().unload_ollama_models(ollama_url)
+    return get_gpu_coordinator().unload_ollama_models(ollama_url, keep=keep)

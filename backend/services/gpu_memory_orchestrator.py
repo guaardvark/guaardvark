@@ -200,6 +200,29 @@ def ollama_vram_mb(entry: dict) -> int:
     return size // (1024 * 1024) if size > 0 else OLLAMA_UNKNOWN_VRAM_MB
 
 
+def ollama_on_gpu(entry: dict) -> bool:
+    """True when an /api/ps entry has all of the model on the GPU.
+
+    A ratio, not a size: some Ollama builds report ``size`` and ``size_vram``
+    far below what the model holds (gemma4:12b on the llamacpp runner listed
+    1.3 GB while the card's use rose by ~9.5 GB), but both fields agree on how
+    much of it is on the card. Anything less than all of it is left to
+    ``ollama_resource_manager.reload_onto_gpu_if_room``.
+    """
+    try:
+        size = int(entry.get("size") or 0)
+        on_gpu = int(entry.get("size_vram") or 0)
+    except (TypeError, ValueError):
+        return False
+    return size > 0 and on_gpu >= size
+
+
+def _ollama_full_name(model_name: str) -> str:
+    """``name`` -> ``name:latest``, lower-cased, as Ollama lists it."""
+    name = (model_name or "").strip().lower()
+    return name if not name or ":" in name else f"{name}:latest"
+
+
 # ---------------------------------------------------------------------------
 # The Orchestrator
 # ---------------------------------------------------------------------------
@@ -323,6 +346,21 @@ class GPUMemoryOrchestrator:
                 logger.debug(f"Model {slot_id} already loaded, use_count={existing.use_count}")
                 return existing
 
+            # An Ollama model's own weights count as used in the free-memory
+            # measure below, so booking a model that is already on the card
+            # reads as a shortfall, and the reclaim then unloads that same model.
+            # A slot registered by an earlier booking stays LOADING until the
+            # background sync sees it, so Ollama is asked directly.
+            ollama_name = None
+            if slot_id.startswith("ollama:") and model_type in (
+                ModelType.OLLAMA_LLM, ModelType.OLLAMA_EMBEDDING,
+            ):
+                ollama_name = slot_id.split(":", 1)[1]
+            if ollama_name and not exclusive:
+                entry = self._ollama_ps_entry(ollama_name)
+                if entry is not None and ollama_on_gpu(entry):
+                    return self._adopt_resident_ollama(slot_id, model_type, entry, priority)
+
             # Exclusive mode: evict everything
             if exclusive:
                 self._evict_all(exclude=[slot_id])
@@ -353,7 +391,9 @@ class GPUMemoryOrchestrator:
                         if after.get("success"):
                             still = vram_estimate_mb - (after["available_mb"] - reserve_mb - safety_margin_mb)
                         if still > 0:
-                            self._physical_reclaim_untracked(still)
+                            # Never unload the Ollama model this booking is for.
+                            keep = {"keep": [ollama_name]} if ollama_name else {}
+                            self._physical_reclaim_untracked(still, **keep)
                             reclaimed = True
 
                     # Post-evict re-probe: require safety margin before registering.
@@ -413,6 +453,41 @@ class GPUMemoryOrchestrator:
             logger.info(f"Model {slot_id} registered (type={model_type.value}, ~{vram_estimate_mb}MB, priority={priority})")
 
             return slot
+
+    def _ollama_ps_entry(self, model_name: str) -> Optional[dict]:
+        """Ollama's /api/ps entry for ``model_name`` now, or None (not loaded,
+        or Ollama unreachable)."""
+        wanted = _ollama_full_name(model_name)
+        try:
+            from backend.utils.ollama_resource_manager import get_ollama_base_url
+            resp = requests.get(f"{get_ollama_base_url()}/api/ps", timeout=3)
+            if resp.status_code != 200:
+                return None
+            for entry in resp.json().get("models") or []:
+                names = {_ollama_full_name(str(entry.get(k) or "")) for k in ("name", "model")}
+                if wanted in names:
+                    return entry
+        except Exception as e:  # noqa: BLE001 - unknown residency books as before
+            logger.debug("Ollama residency probe for %s failed: %s", model_name, e)
+        return None
+
+    def _adopt_resident_ollama(self, slot_id: str, model_type: ModelType,
+                               entry: dict, priority: int) -> ModelSlot:
+        """Track an Ollama model found wholly on the GPU as LOADED, without
+        evicting anything. Caller holds ``self._lock``."""
+        now = time.time()
+        slot = self._registry.get(slot_id)
+        if slot is None:
+            slot = ModelSlot(slot_id=slot_id, model_type=model_type, vram_mb=0,
+                             loaded_at=now, priority=priority)
+            self._registry[slot_id] = slot
+        slot.state = SlotState.LOADED
+        slot.vram_mb = ollama_vram_mb(entry)
+        slot.last_used = now
+        slot.use_count += 1
+        slot.priority = max(slot.priority, priority)
+        logger.debug(f"Model {slot_id} already on the GPU in Ollama; nothing evicted")
+        return slot
 
     def exclusive_holder(self) -> Optional[str]:
         """The slot that asked for the whole card and is loading or loaded, if any.
@@ -888,21 +963,25 @@ class GPUMemoryOrchestrator:
         freed += self._reclaim_auxiliary_locked()
         return freed
 
-    def _physical_reclaim_untracked(self, needed_mb: int) -> int:
+    def _physical_reclaim_untracked(self, needed_mb: int, keep: Optional[List[str]] = None) -> int:
         """When registry eviction frees nothing, unload in-process image weights + Ollama.
 
+        ``keep``: Ollama models left loaded (the one being booked for).
         Must be called while holding ``self._lock`` (request_model path).
         """
         logger.warning(
             "Physical reclaim: registry free insufficient (need %sMB); "
-            "forcing in-process SD unload + Ollama eviction",
-            needed_mb,
+            "forcing in-process SD unload + Ollama eviction%s",
+            needed_mb, f" (keeping {', '.join(keep)})" if keep else "",
         )
         freed = self._reclaim_in_process_locked(needed_mb)
         try:
             from backend.services.gpu_resource_policy import evict_ollama_models
             # Unlock briefly? Ollama is HTTP — ok under lock for short timeout
-            evict_ollama_models()
+            if keep:
+                evict_ollama_models(keep=keep)
+            else:
+                evict_ollama_models()
         except Exception as e:
             logger.warning("physical reclaim ollama: %s", e)
         return freed

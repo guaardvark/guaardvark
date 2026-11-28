@@ -77,17 +77,20 @@ def free_comfyui_vram(*, timeout: float = 15.0) -> bool:
         return False
 
 
-def evict_ollama_models() -> bool:
+def evict_ollama_models(keep=None) -> bool:
     """Evict Ollama's resident models so a render gets the card. Best-effort.
 
     Delegates to the proven ``GPUResourceCoordinator.unload_ollama_models`` (keep_alive=0
     with num_ctx=1 to avoid a large KV-cache alloc during unload) — one canonical call
     meant to converge the 4 ad-hoc copies (bark / unified_chat_engine / coordinator /
-    orchestrator). Never raises.
+    orchestrator). ``keep``: model names left loaded. Never raises.
     """
     try:
         from backend.services.gpu_resource_coordinator import unload_ollama_models as _unload
-        _unload()
+        if keep:
+            _unload(keep=keep)
+        else:
+            _unload()
         return True
     except Exception as e:  # noqa: BLE001
         log.warning("ollama eviction failed (non-fatal): %s", e)
