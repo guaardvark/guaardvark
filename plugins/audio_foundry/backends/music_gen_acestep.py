@@ -56,6 +56,8 @@ class ACEStepBackend(AudioBackend):
     requires_exclusive_vram = True
 
     MODEL_ID = "ACE-Step/ACE-Step-v1-3.5B"
+    # Names the daemon in log lines and errors; subclasses driving another runner set their own.
+    daemon_label = "ACE-Step"
 
     def __init__(
         self,
@@ -122,7 +124,7 @@ class ACEStepBackend(AudioBackend):
             # release VRAM cleanly before we pull the rug.
             self._send({"op": "shutdown"}, timeout_s=15)
         except Exception as e:
-            logger.warning("ACE-Step graceful shutdown failed (%s); killing", e)
+            logger.warning("%s graceful shutdown failed (%s); killing", self.daemon_label, e)
 
         try:
             self._proc.wait(timeout=10)  # type: ignore[union-attr]
@@ -130,7 +132,7 @@ class ACEStepBackend(AudioBackend):
             self._kill_proc()
 
         self._proc = None
-        logger.info("ACE-Step daemon stopped")
+        logger.info("%s daemon stopped", self.daemon_label)
 
     def generate(self, **params: Any) -> GenerationResult:
         if not self.is_loaded:
@@ -221,7 +223,7 @@ class ACEStepBackend(AudioBackend):
 
         ``env`` replaces the inherited environment when given.
         """
-        logger.info("Spawning ACE-Step daemon: %s %s", python, script)
+        logger.info("Spawning %s daemon: %s %s", self.daemon_label, python, script)
         # encoding pinned: the service often runs without a locale (LANG
         # unset), where text-mode pipes default to ascii — ACE-Step's tqdm
         # progress bars emit UTF-8 box characters, which killed the stderr
@@ -251,19 +253,19 @@ class ACEStepBackend(AudioBackend):
         pong = self._send({"op": "ping"})
         if not pong.get("ok"):
             self._kill_proc()
-            raise RuntimeError(f"ACE-Step daemon ping failed: {pong}")
+            raise RuntimeError(f"{self.daemon_label} daemon ping failed: {pong}")
 
     def _send(self, command: dict[str, Any], timeout_s: float = 30) -> dict[str, Any]:
         """Send one JSON command, read one JSON response. Synchronous."""
         if self._proc is None or self._proc.stdin is None or self._proc.stdout is None:
-            raise RuntimeError("ACE-Step daemon not running")
+            raise RuntimeError(f"{self.daemon_label} daemon not running")
 
         line = json.dumps(command) + "\n"
         try:
             self._proc.stdin.write(line)
             self._proc.stdin.flush()
         except (BrokenPipeError, OSError) as e:
-            raise RuntimeError(f"ACE-Step daemon stdin closed: {e}") from e
+            raise RuntimeError(f"{self.daemon_label} daemon stdin closed: {e}") from e
 
         # Read one line back, with a timeout to avoid hangs if the daemon
         # silently dies. readline() doesn't accept a timeout on its own, so
@@ -274,7 +276,7 @@ class ACEStepBackend(AudioBackend):
         def _watchdog() -> None:
             time.sleep(timeout_s)
             if not result_holder:
-                logger.error("ACE-Step daemon timed out after %ss; killing", timeout_s)
+                logger.error("%s daemon timed out after %ss; killing", self.daemon_label, timeout_s)
                 self._kill_proc()
 
         wd = threading.Thread(target=_watchdog, daemon=True)
@@ -284,12 +286,12 @@ class ACEStepBackend(AudioBackend):
         result_holder["done"] = True
 
         if not response_line:
-            raise RuntimeError("ACE-Step daemon closed stdout (likely crashed or timed out)")
+            raise RuntimeError(f"{self.daemon_label} daemon closed stdout (likely crashed or timed out)")
 
         try:
             return json.loads(response_line)
         except json.JSONDecodeError as e:
-            raise RuntimeError(f"ACE-Step daemon returned non-JSON: {response_line!r} ({e})") from e
+            raise RuntimeError(f"{self.daemon_label} daemon returned non-JSON: {response_line!r} ({e})") from e
 
     def _pump_stderr(self) -> None:
         """Drain the daemon's stderr to our logger on a background thread."""
@@ -298,7 +300,7 @@ class ACEStepBackend(AudioBackend):
         for line in self._proc.stderr:
             line = line.rstrip()
             if line:
-                logger.info("acestep: %s", line)
+                logger.info("%s: %s", self.daemon_label, line)
 
     def _kill_proc(self) -> None:
         if self._proc is None:

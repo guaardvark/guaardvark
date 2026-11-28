@@ -39,8 +39,13 @@ _EMOTION_PATTERN = "^(" + "|".join(sorted(EMOTION_PRESETS)) + ")$"
 
 class FxRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
+    # Omitted or "stable-audio-open": Stable Audio Open 1.0. "stable-audio-3-medium":
+    # the optional Stable Audio 3 Medium (backends/audio_fx.py), refused until installed.
+    model: Optional[str] = Field(None, pattern=r"^(stable-audio-open|stable-audio-3-medium)$")
     prompt: str = Field(..., min_length=1)
-    duration_s: float = Field(10.0, gt=0, le=47.0)
+    # The ceiling here is the longest any FX model makes; each model's own limit
+    # is checked in generate_fx (backends/audio_fx.max_duration_s).
+    duration_s: float = Field(10.0, gt=0, le=330.0)
     output_format: str = Field("wav", pattern="^(wav|mp3)$")
     seed: Optional[int] = None
     async_mode: bool = Field(False, alias="async")
@@ -343,6 +348,16 @@ def list_voices() -> dict[str, Any]:
 
 @app.post("/generate/fx")
 def generate_fx(req: FxRequest) -> Any:
+    from backends.audio_fx import max_duration_s, model_of
+
+    model = model_of({"model": req.model})
+    sao_max = _config.get("runtime", {}).get("backends", {}).get("audio_fx", {}).get("max_duration_s", 47.0)
+    limit = max_duration_s(model, sao_max)
+    if req.duration_s > limit:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{model} makes up to {limit:g} s; {req.duration_s:g} s was asked for.",
+        )
     return _dispatch(Intent.FX, req)
 
 
