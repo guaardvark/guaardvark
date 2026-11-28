@@ -12,7 +12,10 @@ and nothing posts these drafts on a schedule or in a batch.
 running-post slot in Redis and queues ``run`` on the worker. ``run`` checks the
 gates again, claims the row and drives the browser. The person must still be
 watching at the submit step; if the viewer has gone away the claim is handed
-back and nothing is published. A post that does not start within
+back and nothing is published. At the click, on the worker and again at the
+submit step the draft is put to post_guard: outreach does not answer its own
+content, comment twice in a thread, or post a link that is not its own. A post
+that does not start within
 ``START_WINDOW_S`` of the click is not started at all.
 
 The outcome of the last post is kept in Redis for the Approvals page
@@ -27,7 +30,7 @@ import re
 import time
 from typing import Any, Callable, NamedTuple, Optional
 
-from backend.services.social_outreach import kill_switch, platforms, transitions
+from backend.services.social_outreach import kill_switch, platforms, post_guard, transitions
 from backend.utils import agent_screen_presence
 
 logger = logging.getLogger(__name__)
@@ -71,6 +74,11 @@ def _refusal(row, approved_only: bool = True, viewer_required: bool = True) -> O
         return f"{policy.label} drafts are sent by the {policy.label} bot, not from here."
     if not platforms.posts(row.platform, row.action):
         return f"Nothing here can post a {row.action or 'post'} on {policy.label}."
+    # Asked before the switches, so a draft that can never post as written
+    # says so even while posting is off.
+    guarded = post_guard.queue_refusal(row)
+    if guarded:
+        return guarded.message
     stopped = kill_switch.posting_stop_reason()
     if stopped:
         return stopped
@@ -179,6 +187,9 @@ def start(event_id: int, dispatch: Optional[Callable[[int, float], Any]] = None)
         posted, message = api_post.post(row)
         _remember(event_id, posted, message)
         return StartOutcome(posted, message, transitions.current_status(event_id))
+    turned_away = post_guard.turn_away(row)
+    if turned_away:
+        return StartOutcome(False, turned_away, transitions.current_status(event_id))
     refusal = _refusal(row)
     if refusal:
         return StartOutcome(False, refusal, row.status)
@@ -255,6 +266,9 @@ def _run(event_id: int, clicked_at: float) -> tuple[bool, str]:
     row = _row(event_id)
     if row is None:
         return False, "The draft no longer exists."
+    turned_away = post_guard.turn_away(row)
+    if turned_away:
+        return False, turned_away
     refusal = _refusal(row)
     if refusal:
         return False, refusal
@@ -270,6 +284,7 @@ def _run(event_id: int, clicked_at: float) -> tuple[bool, str]:
             return False, f"The draft changed before the post started (now '{transitions.current_status(event_id)}')."
 
         left: list[str] = []
+        stopped: list[post_guard.Refusal] = []
         gate = transitions.submit_gate(event_id)
 
         def before_submit() -> bool:
@@ -277,6 +292,13 @@ def _run(event_id: int, clicked_at: float) -> tuple[bool, str]:
             if not still:
                 left.append(why or agent_screen_presence.NOT_WATCHING)
                 transitions.release_claim(event_id)
+                return False
+            # The page is read with the text typed and the box focused: who
+            # wrote the post, the comment this box answers, and the comments
+            # already there. Ours, or unreadable, and nothing is submitted.
+            ours = post_guard.page_refusal(row)
+            if ours is not None:
+                stopped.append(ours)
                 return False
             return gate()
 
@@ -288,6 +310,9 @@ def _run(event_id: int, clicked_at: float) -> tuple[bool, str]:
 
     if success:
         return True, f"Posted draft #{event_id}."
+    if stopped:
+        transitions.abort_in_flight(event_id, stopped[0].reason)
+        return False, stopped[0].message
     if left:
         return False, f"Nothing was posted: the Agent Screen was closed before the submit step. {left[0]}"
     if reason == transitions.WITHDRAWN_BEFORE_SUBMIT:

@@ -507,7 +507,8 @@ def test_a_reply_is_graded_on_the_reply_rubric_and_waits_for_a_person(app):
         grader.assert_called_once()
         (draft, context), kwargs = grader.call_args
         assert draft == "Yes, 12GB is enough."
-        assert kwargs == {"kind": "reply"}
+        # The thread's own address goes along so a link back to it passes the link check.
+        assert kwargs == {"kind": "reply", "target_url": row.target_url}
         assert "VIDEO TITLE: My local AI setup" in context
         assert "OUR EARLIER COMMENT:\nHere is how I run it." in context
         assert "THEIR REPLY (someone):\nDoes this work on a 12GB card?" in context

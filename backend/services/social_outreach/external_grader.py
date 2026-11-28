@@ -224,7 +224,14 @@ def _chat_model() -> Optional[str]:
         return None
 
 
-def grade_draft_externally(draft_text: str, thread_context: str, *, kind: str = "comment") -> dict:
+# The one question this module answers without a model: are the draft's links
+# the profile's own, and is the product's name spelled right.
+LINKS_QUESTION = "links_ok"
+
+
+def grade_draft_externally(
+    draft_text: str, thread_context: str, *, kind: str = "comment", target_url: Optional[str] = None,
+) -> dict:
     """Score a draft against the rubric for ``kind`` using a second LLM.
 
     ``kind`` is "comment" (a reply to someone else's thread) or "reply" (a
@@ -256,9 +263,31 @@ def grade_draft_externally(draft_text: str, thread_context: str, *, kind: str = 
 
     An unchecked result is not a rejection, but it is no independent signal
     either; the person reviewing the draft is told it went unchecked.
+
+    Before any model is asked, the draft's links and its spelling of the
+    product's name are checked (post_guard.link_problems; ``target_url`` is
+    the thread, which a draft may link back to). A draft that fails there
+    comes back checked and not passed with ``links_ok`` 0 and the problems as
+    its reason; the rubric is not asked.
     """
     if kind not in RUBRICS:
         raise ValueError(f"unknown rubric kind: {kind!r}")
+    from backend.services.social_outreach import post_guard
+
+    link_problems = post_guard.link_problems(post_guard.draft_strings(draft_text), thread_url=target_url)
+    if link_problems:
+        return {
+            "grade": 0.0,
+            "passed": False,
+            LINKS_QUESTION: 0,
+            "questions": [LINKS_QUESTION],
+            "reason": ("; ".join(link_problems))[:300],
+            "checked": True,
+            "skipped": False,
+            "model": None,
+            # Counted here, not judged by a model, so no drafter can lean on it.
+            "independent": True,
+        }
     system, questions = RUBRICS[kind]
     model = _resolve_grader_model()
     if model is None:

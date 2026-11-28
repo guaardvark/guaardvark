@@ -41,7 +41,7 @@ def route(app, client, monkeypatch, tmp_path):
 
     monkeypatch.setattr(persona, "draft_outreach_text", draft)
 
-    def grade(draft_text, thread_context):
+    def grade(draft_text, thread_context, target_url=None):
         state["graded"].append((draft_text, thread_context))
         return state["ext"]
 

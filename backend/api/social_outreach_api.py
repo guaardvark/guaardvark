@@ -49,6 +49,7 @@ from backend.services.social_outreach import (
     kill_switch,
     persona,
     platforms,
+    post_guard,
     profile,
 )
 from backend.utils.hosts import host_matches
@@ -148,8 +149,13 @@ def create_draft():
     """Create a new draft from manual UI input. Lands in the queue as status='drafted'.
 
     Body: {platform, action?, target_url?, target_thread_id?, draft_text?, grade_score?,
-           source?, reason?}
+           source?, reason?, follow_up?}
     Returns the new SocialOutreachLog row.
+
+    409 with the reason when the draft would answer the account's own post or
+    comment, when the account already commented in that thread (send
+    ``follow_up: true`` to ask for another comment there), or when its links
+    fail post_guard.link_problems.
     """
     body = request.get_json(silent=True) or {}
     platform = (body.get("platform") or "").strip()
@@ -162,6 +168,17 @@ def create_draft():
     draft_text = body.get("draft_text") or ""
     target_url = body.get("target_url") or None
     target_thread_id = body.get("target_thread_id") or None
+    follow_up = body.get("follow_up") is True
+
+    guarded = post_guard.record_refusal(
+        platform, action, target_url, target_thread_id, follow_up=follow_up,
+    )
+    if guarded:
+        return jsonify({"error": guarded.message, "abort_reason": guarded.reason}), 409
+    link_problems = post_guard.link_problems(post_guard.draft_strings(draft_text), thread_url=target_url)
+    if link_problems:
+        refused = post_guard.Refusal(post_guard.LINK_CHECK_FAILED, "; ".join(link_problems))
+        return jsonify({"error": refused.message, "abort_reason": refused.reason}), 409
 
     grade_score = body.get("grade_score")
     if grade_score is not None:
@@ -189,6 +206,8 @@ def create_draft():
     )
     if audit_id is None:
         return jsonify({"error": "failed to persist draft"}), 500
+    if follow_up:
+        post_guard.allow_follow_up(audit_id)
 
     from backend.models import SocialOutreachLog
     row = SocialOutreachLog.query.get(audit_id)
@@ -201,8 +220,11 @@ def create_draft():
 def update_draft(event_id: int):
     """Save edits to a draft without approving it. Only valid while status='drafted'.
 
-    Body: {draft_text?, target_url?, target_thread_id?, platform?, action?}
+    Body: {draft_text?, target_url?, target_thread_id?, platform?, action?, follow_up?}
     Approved/posted/rejected rows are immutable — edit before you ship.
+    An edit whose links fail post_guard.link_problems is refused (409) and
+    nothing is saved. ``follow_up: true`` marks the draft as a second comment
+    a person asked for in a thread the account already commented in.
     """
     from backend.models import SocialOutreachLog, db
     row = SocialOutreachLog.query.get(event_id)
@@ -218,6 +240,13 @@ def update_draft(event_id: int):
     if "draft_text" in body:
         from backend.services.social_outreach import transitions
 
+        link_problems = post_guard.link_problems(
+            post_guard.draft_strings(body["draft_text"] or ""),
+            thread_url=body.get("target_url") or row.target_url,
+        )
+        if link_problems:
+            refused = post_guard.Refusal(post_guard.LINK_CHECK_FAILED, "; ".join(link_problems))
+            return jsonify({"error": refused.message, "abort_reason": refused.reason}), 409
         edited = transitions.edited_fields(event_id, body["draft_text"] or "")
         for field, value in edited.items():
             setattr(row, field, value)
@@ -230,6 +259,8 @@ def update_draft(event_id: int):
     if body.get("action"):
         row.action = body["action"]
     db.session.commit()
+    if body.get("follow_up") is True:
+        post_guard.allow_follow_up(event_id)
     return jsonify(row.to_dict())
 
 
@@ -493,7 +524,16 @@ def watched_post_status():
     )
     from backend.services.social_outreach import run_result
 
-    waiting = [run_result.presentable(r) for r in rows if platforms.posts(r.platform, r.action)]
+    waiting = []
+    for r in rows:
+        if not platforms.posts(r.platform, r.action):
+            continue
+        shown = run_result.presentable(r)
+        # Why pressing Post now would be refused whatever the switches say:
+        # it answers the account's own content, or its links fail.
+        guarded = post_guard.queue_refusal(r)
+        shown["post_refusal"] = guarded.message if guarded else None
+        waiting.append(shown)
     return jsonify({**watched_post.status(), "waiting": waiting, "api_platforms": api_post.ready_platforms()})
 
 
@@ -505,10 +545,14 @@ def post_now(event_id: int):
     Screen. A YouTube account connected for comments has already posted by
     then, through the official API. 409 with the reason when it may not start
     (the Agent Screen is not open, another post is running, a limit or switch
-    says no).
+    says no, or post_guard refuses the draft: it answers the account's own
+    content, its links fail, or the account already commented in the thread).
+    Body ``{"follow_up": true}`` is a person asking for that second comment.
     """
     from backend.services.social_outreach import watched_post
 
+    if (request.get_json(silent=True) or {}).get("follow_up") is True:
+        post_guard.allow_follow_up(event_id)
     outcome = watched_post.start(event_id)
     if outcome.status is None:
         return jsonify({"error": "not found"}), 404
@@ -554,6 +598,12 @@ def _poster_step(event_id: int, step, verb: str, needs: str):
     refusal = _bot_only_refusal(event_id)
     if refusal:
         return jsonify({"error": refusal, "status": transitions.current_status(event_id)}), 409
+    if step is transitions.claim:
+        # The bot's claim is the moment its draft would post.
+        row = SocialOutreachLog.query.get(event_id)
+        turned_away = post_guard.turn_away(row) if row is not None else None
+        if turned_away:
+            return jsonify({"error": turned_away, "status": transitions.current_status(event_id)}), 409
     if not step(event_id):
         status = transitions.current_status(event_id)
         if status is None:
@@ -650,8 +700,15 @@ def draft_comment():
         "share_target": "r/SideProject",  # required for share mode
         "share_link": "https://example.com",  # share mode; defaults to the profile's site
         "relevance_unchecked": true,   # optional: the thread-fit judge could not run
+        "author": "someone",           # optional: who wrote the post or message
+        "follow_up": true,             # optional: a person asks for a second comment in the thread
     }
-    Returns: {draft, grade, reason, audit_id, would_post, gates}
+    Returns: {draft, grade, reason, audit_id, would_post, rejected_reason, gates}
+
+    409 with ``error`` and ``abort_reason`` when nothing was drafted because
+    the target is the account's own post or comment, or the account already
+    commented in that thread (post_guard.record_refusal). A draft whose links
+    fail post_guard.link_problems is recorded as rejected, not queued.
 
     Every draft is queued as drafted for a person's approval; ``would_post``
     is always false and stays in the answer for the callers that read it.
@@ -673,6 +730,17 @@ def draft_comment():
     target_url = body.get("target_url")
     target_thread_id = body.get("target_thread_id")
     relevance_unchecked = bool(body.get("relevance_unchecked"))
+
+    guarded = post_guard.record_refusal(
+        platform, action, target_url, target_thread_id,
+        author=str(body.get("author") or ""), follow_up=body.get("follow_up") is True,
+    )
+    if guarded:
+        audit_id = audit.log_outreach_event(
+            platform=platform, action=action, target_url=target_url, target_thread_id=target_thread_id,
+            status="rejected", abort_reason=guarded.reason, task_id=task_id,
+        )
+        return jsonify({"error": guarded.message, "abort_reason": guarded.reason, "audit_id": audit_id}), 409
 
     if mode == "share":
         context = {
@@ -708,10 +776,14 @@ def draft_comment():
     # Second opinion from a different model, blind to the self-grade. An empty
     # draft cannot post, so it is not sent to the grader. The rubric judges a
     # reply to a thread; a share has none, so it is not graded and gates holds it.
+    link_problems: list[str] = []
     if action == "share":
+        link_problems = post_guard.link_problems(post_guard.draft_strings(draft_text), thread_url=target_url)
         ext = {"grade": 0.0, "checked": False, "skipped": True, "model": None, "reason": "share_not_graded"}
     elif has_draft:
-        ext = external_grader.grade_draft_externally(draft_text, context["thread_context"])
+        ext = external_grader.grade_draft_externally(draft_text, context["thread_context"], target_url=target_url)
+        if ext.get(external_grader.LINKS_QUESTION) == 0:
+            link_problems = [ext.get("reason") or "links"]
     else:
         ext = {"grade": 0.0, "checked": False, "skipped": True, "model": None, "reason": "empty_draft"}
     independent_pass, independent_reason = gates.independent_ok(
@@ -720,8 +792,11 @@ def draft_comment():
     independent_check = gates.independent_check_label(ext)
     hold_reason = None if independent_pass else independent_reason
 
-    # Every draft waits for a person; nothing here approves one.
+    # Every draft waits for a person; nothing here approves one. A draft with
+    # a link that is not ours, or the product's name misspelled, is kept as
+    # rejected so it never reaches the queue.
     would_post = False
+    link_refusal = f"{post_guard.LINK_CHECK_FAILED}: {'; '.join(link_problems)}"[:512] if link_problems else None
 
     audit_id = audit.log_outreach_event(
         platform=platform,
@@ -730,9 +805,9 @@ def draft_comment():
         target_thread_id=target_thread_id,
         draft_text=draft_text,
         posted_text=None,
-        status="drafted",
+        status="rejected" if link_refusal else "drafted",
         grade_score=grade,
-        abort_reason=None,
+        abort_reason=link_refusal,
         task_id=task_id,
         extra={
             "reason": reason,
@@ -756,6 +831,8 @@ def draft_comment():
         "grade": grade,
         "reason": reason,
         "would_post": would_post,
+        # Set when the draft was kept as rejected instead of queued.
+        "rejected_reason": link_refusal,
         "gates": {
             "enabled": enabled,
             "supervised": True,
@@ -765,6 +842,8 @@ def draft_comment():
             "has_draft": has_draft,
             "independent_check": independent_check,
             "independent_reason": independent_reason,
+            "links_ok": not link_problems,
+            "link_problems": link_problems,
         },
     })
 
