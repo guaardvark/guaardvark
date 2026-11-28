@@ -97,6 +97,7 @@ from llama_index.core.memory import ChatMemoryBuffer
 from llama_index.core.llms import ChatMessage, MessageRole
 from llama_index.core import Settings
 from llama_index.core.schema import QueryBundle
+from backend.services.intent_service import whole_word_pattern
 from backend.utils import chat_file_context
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
 
@@ -517,45 +518,67 @@ class EnhancedChatManager:
             logger.warning(f"Intent detection: Rule lookup failed: {e}, using fallback")
             return self._fallback_intent_detection(message)
 
-    def _fallback_intent_detection(self, message: str) -> str:
-        """Simple fallback when LLM is unavailable"""
-        msg_lower = message.lower()
+    # Keyword routing used when no "Intent Detection" rule is active. Every
+    # word matches whole: "check" is not in "checklist", "file" not in
+    # "profile", "make" not in "makeup".
+    _ANALYZE_WORDS = whole_word_pattern([
+        'analyze', 'analyse', 'review', 'examine', 'inspect', 'check',
+        'analyzing', 'analysing', 'reviewing', 'examining', 'inspecting', 'checking',
+    ])
+    _EXPLAIN_WORDS = whole_word_pattern(['what is', 'what does', 'explain', 'describe', 'tell me about'])
+    _FILE_WORDS = whole_word_pattern(['file', 'document', 'code', 'upload'])
+    _FILE_LISTING_WORDS = whole_word_pattern(['what files', 'what documents'])
+    _BULK_WORDS = whole_word_pattern(['bulk', 'batch', 'many'])
+    _BULK_OBJECT_WORDS = whole_word_pattern(['csv', 'generate'])
+    _GENERATE_WORDS = whole_word_pattern(['generate', 'create', 'make'])
+    _GENERATE_OBJECT_WORDS = whole_word_pattern(['file', 'csv'])
+    _IMPROVE_WORDS = whole_word_pattern(['improve', 'fix', 'optimize'])
+    _EXPORT_WORDS = whole_word_pattern(['save as', 'download as', 'export as'])
+    # Analysis and improvement act on files the person has, so a file word
+    # alone is not enough: "Claude Code" is a name and "I'm writing code later"
+    # is about nothing in the library. These need a file name with an
+    # extension, a file word the person points at ("my code", "this file",
+    # "the repository"), or their uploads.
+    _LIBRARY_FILE_RE = re.compile(
+        r"\.(?:jsx|js|py|html|css|json|csv|txt|md)(?!\w)"
+        r"|\b(?:my|this|that|these|those|the|our|your|attached|uploaded)\s+"
+        r"(?:files?|documents?|code|codebase|scripts?|repos?|repository|repositories|uploads)\b"
+        r"|\b(?:uploaded|uploads)\b",
+        re.IGNORECASE,
+    )
 
-        # ENHANCED: More specific file analysis detection to prevent auto-output
-        # Only trigger file_analysis if user explicitly asks for analysis
-        if any(w in msg_lower for w in ['analyze', 'review', 'examine', 'inspect', 'check']):
-            # A file named outside any typed link: "data.json" or "code" in
-            # https://example.com/code/data.json is part of the address.
-            outside_links = self._URL_RE.sub(" ", msg_lower)
-            has_file_reference = any(w in outside_links for w in ['file', 'document', 'code', 'upload']) or \
-                                any(ext in outside_links for ext in ['.jsx', '.js', '.py', '.html', '.css', '.json', '.csv', '.txt', '.md'])
-            if has_file_reference:
+    def _fallback_intent_detection(self, message: str) -> str:
+        """Route by keywords when no intent rule is active in the database."""
+        msg_lower = message.lower()
+        # A file named inside a typed link ("data.json" or "code" in
+        # https://example.com/code/data.json) is part of the address.
+        outside_links = self._URL_RE.sub(" ", msg_lower)
+        names_library_file = bool(self._LIBRARY_FILE_RE.search(outside_links))
+
+        if self._ANALYZE_WORDS.search(msg_lower):
+            if names_library_file:
                 return "file_analysis"
             # "analyze https://example.com" reads the page it names.
             if self._URL_RE.search(message):
                 return "website_analysis"
             return "general_chat"
-        elif any(w in msg_lower for w in ['what is', 'what does', 'explain', 'describe', 'tell me about']) and \
-             any(w in msg_lower for w in ['file', 'document', 'code', 'upload']):
-            # For general questions about files, use general_chat instead of auto-analysis
+        elif self._EXPLAIN_WORDS.search(msg_lower) and self._FILE_WORDS.search(msg_lower):
+            # Questions about files are answered by chat with retrieval, not a listing.
             return "general_chat"
-        elif 'what files' in msg_lower or 'what documents' in msg_lower:
-            # Force general chat for file listing questions to enable RAG
+        elif self._FILE_LISTING_WORDS.search(msg_lower):
             return "general_chat"
-        elif any(w in msg_lower for w in ['bulk', 'batch', 'many']) and \
-             any(w in msg_lower for w in ['csv', 'generate']):
+        elif self._BULK_WORDS.search(msg_lower) and self._BULK_OBJECT_WORDS.search(msg_lower):
             return "bulk_csv_generation"
         elif self._URL_RE.search(message):
             # Only a link the person typed. The words "website" or "url" are not
             # a link, and a bare name like settings.py reads as a domain.
             return "website_analysis"
-        elif any(w in msg_lower for w in ['generate', 'create', 'make']) and \
-             any(w in msg_lower for w in ['file', 'csv']):
+        elif self._GENERATE_WORDS.search(msg_lower) and self._GENERATE_OBJECT_WORDS.search(msg_lower):
             return "file_generation"
-        elif any(w in msg_lower for w in ['improve', 'fix', 'optimize']) and \
-             any(w in msg_lower for w in ['file', 'document', 'code']):
+        elif (self._IMPROVE_WORDS.search(msg_lower) and self._FILE_WORDS.search(outside_links)
+              and names_library_file):
             return "file_improvement"
-        elif any(w in msg_lower for w in ['save as', 'download as', 'export as']):
+        elif self._EXPORT_WORDS.search(msg_lower):
             return "explicit_file_generation"
         else:
             return "general_chat"
@@ -1976,10 +1999,14 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                     return self._handle_file_generation_request(session_id, enhanced_message, project_id=project_id)
                 elif detected_intent == "file_analysis":
                     logger.debug("Routing to file analysis handler")
-                    return self._handle_file_analysis_request(session_id, enhanced_message, project_id=project_id)
+                    analysis_result = self._handle_file_analysis_request(session_id, enhanced_message, project_id=project_id)
+                    if analysis_result is not None:
+                        return analysis_result
                 elif detected_intent == "file_improvement":
                     logger.debug("Routing to file improvement handler")
-                    return self._handle_file_improvement_request(session_id, enhanced_message, project_id=project_id)
+                    improvement_result = self._handle_file_improvement_request(session_id, enhanced_message, project_id=project_id)
+                    if improvement_result is not None:
+                        return improvement_result
                 elif detected_intent == "bulk_csv_generation":
                     logger.debug("Routing to bulk CSV generation handler")
                     return self._handle_file_generation_request(session_id, enhanced_message, project_id=project_id)
@@ -2161,22 +2188,26 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
 
         return (has_website and has_analysis) or has_url
 
-    def _handle_file_analysis_request(self, session_id: str, message: str, project_id: int = None) -> Dict[str, Any]:
-        """Handle file analysis requests"""
+    def _handle_file_analysis_request(self, session_id: str, message: str, project_id: int = None) -> Optional[Dict[str, Any]]:
+        """Offer what can be done with the files a request is about.
+
+        Those are the files attached to this chat, or else the stored files the
+        message names. Files matched only by recency or a shared word are not
+        listed: with none named, this returns None and the message is answered
+        as ordinary chat, which reads the same files as context.
+        """
         start_time = datetime.now()
         try:
-            # First try session-specific documents
             documents = self._get_session_documents(session_id)
 
-            # If no session documents found, try enhanced file retrieval for any uploaded code files
             if not documents:
                 logger.debug(
                     f"No session documents found, trying enhanced file retrieval "
                     f"(query_len={len(message)})"
                 )
                 file_contexts = self._retrieve_uploaded_files_context(message, session_id, project_id=project_id)
+                file_contexts = [ctx for ctx in file_contexts if ctx['metadata'].get('named')]
 
-                # Convert file contexts to document format
                 documents = []
                 for ctx in file_contexts:
                     documents.append({
@@ -2191,17 +2222,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                 logger.info(f"Enhanced file retrieval found {len(documents)} documents")
 
             if not documents:
-                return {
-                    "success": True,
-                    "response": "I don't see any uploaded files to analyze. Please upload some files first and then ask me to analyze them.",
-                    "model_used": self._get_active_model(),
-                    "response_time": (datetime.now() - start_time).total_seconds(),
-                    "session_id": session_id,
-                    "file_analysis": {
-                        "documents_found": 0,
-                        "analysis_type": "none"
-                    }
-                }
+                return None
 
             # ENHANCED: More conversational response that asks user intent
             analysis_parts = []
@@ -2530,25 +2551,15 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
 
         return result
 
-    def _handle_file_improvement_request(self, session_id: str, message: str, project_id: int = None) -> Dict[str, Any]:
-        """Handle file improvement requests"""
+    def _handle_file_improvement_request(self, session_id: str, message: str, project_id: int = None) -> Optional[Dict[str, Any]]:
+        """Improve the files attached to this chat. With none attached this
+        returns None and the message is answered as ordinary chat."""
         start_time = datetime.now()
         try:
-            # Get uploaded documents for this session
             documents = self._get_session_documents(session_id)
 
             if not documents:
-                return {
-                    "success": True,
-                    "response": "I don't see any uploaded files to improve. Please upload some files first and then ask me to improve them.",
-                    "model_used": self._get_active_model(),
-                    "response_time": (datetime.now() - start_time).total_seconds(),
-                    "session_id": session_id,
-                    "file_improvement": {
-                        "documents_found": 0,
-                        "improvement_type": "none"
-                    }
-                }
+                return None
 
             # Generate improvements for each document
             improvement_results = []
