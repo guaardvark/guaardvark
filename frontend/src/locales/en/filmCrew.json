@@ -17,7 +17,8 @@
   "list": {
     "failedAt": "failed: {{stage}}",
     "title": "Productions",
-    "empty": "No productions yet. Create one to get started!"
+    "empty": "No productions yet. Create one to get started!",
+    "waitingForGpu": "Waiting for the GPU"
   },
   "detail": {
     "selectProduction": "Select a production to view details.",
@@ -35,7 +36,8 @@
     "download": "Download",
     "filmAria": "{{name}}, finished film",
     "pipeline": "Pipeline Progress",
-    "script": "Script"
+    "script": "Script",
+    "waitingForGpu": "Waiting for the GPU: {{reason}}. This stage starts by itself when the GPU is free."
   },
   "create": {
     "required": "Name and Script Text are required.",
@@ -69,7 +71,8 @@
     "complete": "Complete",
     "unknownError": "Unknown error",
     "failed": "Failed",
-    "actionNeeded": "Action needed"
+    "actionNeeded": "Action needed",
+    "waitingForGpu": "Waiting for the GPU"
   },
   "voiceFallback": {
     "title_one": "{{count}} line was not spoken in the voice asked for",
@@ -211,5 +214,34 @@
     "storyboardsHelp": "Confirms this casting later. The crew plans the shots and draws the storyboards, then waits for your approval.",
     "renderName": "Film Crew render: production {{id}}",
     "renderHelp": "Approves these storyboards later and renders the film, flagged shots included."
+  },
+  "renderConfirm": {
+    "title": "Render this production?",
+    "descriptionShot_one": "This renders {{count}} video clip. The GPU is busy until it finishes.",
+    "descriptionShot_other": "This renders {{count}} video clips, one after another. The GPU is busy until they finish.",
+    "descriptionScene_one": "This renders {{count}} scene clip with its own sound. The GPU is busy until it finishes.",
+    "descriptionScene_other": "This renders {{count}} scene clips with their own sound, one after another. The GPU is busy until they finish.",
+    "clips": "Clips",
+    "clipsShot": "{{clips}}, one per shot",
+    "clipsScene": "{{clips}}, covering {{shots}} shots",
+    "model": "Video model",
+    "profile": "Speed profile",
+    "profileStandard": "Standard, no speed LoRA",
+    "steps": "Steps per clip",
+    "size": "Clip size",
+    "sizeValue": "{{width}} × {{height}}, up to {{frames}} frames at {{fps}} fps",
+    "time": "Estimated time",
+    "timeAbout": "About {{duration}} for the clips",
+    "timeUpTo": "Up to about {{duration}} for the clips",
+    "timeNone": "No measured time for this model",
+    "durationMinutes": "{{minutes}} min",
+    "durationHours": "{{hours}} h {{minutes}} min",
+    "durationMinutesSeconds": "{{minutes}} min {{seconds}} s",
+    "durationSeconds": "{{seconds}} s",
+    "basis": "From {{perClip}} per clip, measured for this model at {{width}} × {{height}}, {{frames}} frames and {{steps}} steps on a {{vram}} GB card. Voice lines, the score and the final cut come after the clips.",
+    "basisNoCard": "From {{perClip}} per clip, measured for this model at {{width}} × {{height}}, {{frames}} frames and {{steps}} steps. Voice lines, the score and the final cut come after the clips.",
+    "loading": "Working out what will render…",
+    "problem": "No video model could be chosen for the render: {{reason}}",
+    "loadFailed": "The render settings could not be loaded. The render uses the production's own settings."
   }
 }

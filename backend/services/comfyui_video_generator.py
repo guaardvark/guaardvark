@@ -2915,6 +2915,8 @@ class SvdI2VGenerator:
     satisfy the protocol but intentionally ignored: the frame carries identity.
     """
 
+    MODEL = "cogvideox-5b-i2v"
+
     def __init__(self, fps: int = 7):
         self.fps = fps
 
@@ -2929,7 +2931,7 @@ class SvdI2VGenerator:
         out_dir.mkdir(parents=True, exist_ok=True)
         gen = get_video_generator()
         req = VideoGenerationRequest(
-            model="cogvideox-5b-i2v",
+            model=self.MODEL,
             duration_frames=frames,
             fps=self.fps,
             enhance_prompt=False,
@@ -3068,10 +3070,8 @@ class Wan22I2VGenerator:
         # (width, height) for every clip; None keeps the request's default.
         self.canvas = canvas
 
-    def i2v_from_image(
-        self, *, image_path: str, prompt: str, loras: list[str],
-        duration_seconds: float, output_path: str,
-    ) -> str:
+    def clip_frames(self, duration_seconds: float) -> int:
+        """Frames asked of the model for a shot of this length."""
         # Clamp to a short clip — long I2V drifts the face and blows 16 GB.
         # Snap to the model's declared frame rule (Wan/Hunyuan 4n+1, LTX 8n+1).
         from backend.services.video_model_registry import snap_frames
@@ -3080,6 +3080,13 @@ class Wan22I2VGenerator:
         if frames < 17:
             # Snapping down left too short a clip; take the next grid point up.
             frames = snap_frames(self.model, 17, up=True)
+        return frames
+
+    def i2v_from_image(
+        self, *, image_path: str, prompt: str, loras: list[str],
+        duration_seconds: float, output_path: str,
+    ) -> str:
+        frames = self.clip_frames(duration_seconds)
         out_dir = Path(output_path).parent
         out_dir.mkdir(parents=True, exist_ok=True)
         gen = get_video_generator()

@@ -8,7 +8,7 @@ from celery import Celery
 from flask import current_app
 
 from backend.models import db, Production, Subject, ProductionShot, ProductionShotSubject, ProductionSubject, SwarmMessage, Document
-from backend.services.production_service import ProductionService
+from backend.services.production_service import ProductionService, record_gpu_wait
 from backend.services.swarm.agents.screenwriter import Screenwriter
 from backend.services.swarm.agents.cinematographer import Cinematographer, ShotPlan, ShotPlanList
 from backend.services.swarm.agents.casting_director import CastingDirector
@@ -180,6 +180,8 @@ def create_production_swarm_tasks(celery_app: Celery):
         """
         reason = _gpu_turn_wait_reason(needs_chat_model)
         if reason is None:
+            if stage:
+                record_gpu_wait(db.session, args[0], stage, None)
             return False
         import logging
         log = logging.getLogger(__name__)
@@ -188,8 +190,11 @@ def create_production_swarm_tasks(celery_app: Celery):
                        "Start this stage again when it is free.")
             log.warning("%s%s gave up waiting for the GPU: %s", task_name, tuple(args), reason)
             if stage:
+                record_gpu_wait(db.session, args[0], stage, None)
                 ProductionService(db.session).fail_stage(args[0], stage=stage, error=message)
             return True
+        if stage:
+            record_gpu_wait(db.session, args[0], stage, reason)
         log.info("%s%s waits for the GPU (%s); asking again in %ss",
                  task_name, tuple(args), reason, _GPU_TURN_RETRY_S)
         celery_app.send_task(task_name, args=args, kwargs={"waited": waited + _GPU_TURN_RETRY_S},
@@ -833,7 +838,8 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
             return
         caps = model_capabilities(resolved)
         vram_estimate_mb = admission_vram_mb(resolved, default=14000)
-        if caps.get("audio_out") and (caps.get("supports_i2v") or "ref2v" in caps.get("modes", [])):
+        from backend.services.film_render_plan import film_clip_generator, renders_scene_windows
+        if renders_scene_windows(caps):
             from backend.services.comfyui_video_generator import MiniMaxH3SceneGenerator
             scene_renderer = MiniMaxH3SceneGenerator(model=resolved)
 
@@ -841,19 +847,8 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
             # Animate each LoRA-consistent storyboard frame into a clip. Identity
             # rides in the frame either way. GUAARDVARK_FILM_I2V=cogvideox reverts
             # to the CogVideoX-backed adapter. Otherwise the resolved registry id.
-            engine = os.environ.get("GUAARDVARK_FILM_I2V", "").strip().lower()
-            if engine in ("cogvideox", "cog", "svd"):
-                from backend.services.comfyui_video_generator import SvdI2VGenerator
-                i2v = SvdI2VGenerator()
-            else:
-                from backend.services.comfyui_video_generator import Wan22I2VGenerator
-                from backend.services.production_service import film_frame_shape
-                shape = film_frame_shape(settings)
-                i2v = Wan22I2VGenerator(
-                    model=resolved,
-                    fps=int(caps.get("native_fps") or 24),
-                    canvas=shape["clip"] if shape else None,
-                )
+            # Built by the function the storyboard gate's render plan uses.
+            i2v = film_clip_generator(resolved, settings)
 
         # Real service clients with graceful degradation: ffmpeg always present
         # (system binary), audio only when the plugin is up, timeline compose

@@ -143,6 +143,7 @@ def list_productions():
                 "id": p.id, "name": p.name, "status": p.status,
                 "current_stage": p.current_stage, "project_id": p.project_id,
                 "created_at": p.created_at.isoformat() if p.created_at else None,
+                "gpu_wait": _gpu_wait(p),
             }
             for p in productions
         ]
@@ -193,9 +194,30 @@ def get_production(prod_id):
         "script_text": p.script_text,
         "settings_json": p.settings_json,
         "error_blob": p.error_blob,
+        "gpu_wait": _gpu_wait(p),
         "final_video": _final_video(p),
         "shots": shots,
     })
+
+
+def _gpu_wait(p):
+    """{"stage", "reason", "since"} while the production's stage waits for the GPU, else None."""
+    from backend.services.production_service import gpu_wait_of
+    return gpu_wait_of(p)
+
+
+@bp.get("/<int:prod_id>/render-plan")
+def render_plan(prod_id):
+    """What approving the storyboard will render: clips, video model, steps,
+    size and a time estimate when the model records a measured one."""
+    from backend.models import ProductionShot
+    from backend.services.film_render_plan import film_render_plan
+    p = db.session.get(Production, prod_id)
+    if p is None:
+        return jsonify({"error": "not_found"}), 404
+    shots = (ProductionShot.query.filter_by(production_id=prod_id)
+             .order_by(ProductionShot.scene_number, ProductionShot.shot_number).all())
+    return jsonify(film_render_plan(p.settings_json, shots))
 
 
 def _final_video(p):

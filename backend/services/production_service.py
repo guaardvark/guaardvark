@@ -61,6 +61,50 @@ STAGE_TO_AGENT: dict[str, str | None] = {
 }
 
 
+# settings_json key a stage waiting for the GPU is recorded under, so the
+# production list and detail can say so: {"stage", "reason", "since"}.
+GPU_WAIT_KEY = "gpu_wait"
+
+
+def record_gpu_wait(session, prod_id: int, stage: str, reason: str | None) -> None:
+    """Note that ``stage`` is waiting for the GPU (``reason``), or clear the
+    note when it is None. Written only when it changes: a waiting stage asks
+    again every few seconds."""
+    prod = session.get(Production, prod_id)
+    if prod is None:
+        return
+    # Re-read, so a settings write made since the row was loaded is kept.
+    session.refresh(prod, ["settings_json"])
+    settings = dict(prod.settings_json or {})
+    current = settings.get(GPU_WAIT_KEY)
+    if reason is None:
+        if current is None:
+            return
+        settings.pop(GPU_WAIT_KEY)
+    else:
+        if isinstance(current, dict) and current.get("stage") == stage and current.get("reason") == reason:
+            return
+        from datetime import datetime
+        since = current.get("since") if isinstance(current, dict) and current.get("stage") == stage else None
+        settings[GPU_WAIT_KEY] = {
+            "stage": stage, "reason": reason,
+            "since": since or datetime.now().isoformat(timespec="seconds"),
+        }
+    prod.settings_json = settings
+    session.commit()
+
+
+def gpu_wait_of(prod) -> dict | None:
+    """The GPU wait recorded for the stage the production is at, or None. A
+    note left by an earlier stage, or on a failed one, is not a wait."""
+    note = (prod.settings_json or {}).get(GPU_WAIT_KEY)
+    if not isinstance(note, dict) or note.get("stage") != prod.current_stage:
+        return None
+    if (prod.status or "").startswith("failed"):
+        return None
+    return note
+
+
 class ProductionService(PipelineService):
     """Coordinates state transitions on Production rows.
 

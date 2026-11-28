@@ -57,6 +57,13 @@ export const approveStoryboard = async (productionId, { confirmFlagged = false }
   return response.data;
 };
 
+// What approving the storyboard will render: clips, video model, steps, size
+// and a time estimate when the model records a measured one.
+export const getRenderPlan = async (productionId) => {
+  const response = await axios.get(`${API_BASE}/production/${productionId}/render-plan`);
+  return response.data;
+};
+
 export const regenerateShot = async (productionId, shotId, data) => {
   const response = await axios.post(`${API_BASE}/production/${productionId}/storyboard/shot/${shotId}/regenerate`, data);
   return response.data;
