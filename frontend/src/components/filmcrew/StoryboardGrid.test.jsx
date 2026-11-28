@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import StoryboardGrid from './StoryboardGrid';
 
@@ -37,12 +37,27 @@ describe('StoryboardGrid', () => {
     expect(screen.getByText('Approved')).toBeDefined();
   });
 
-  it('renders in one click when the curator flagged nothing', () => {
+  it('asks before rendering and says how many clips it queues', () => {
     const onApproveAll = vi.fn();
     render(<StoryboardGrid currentStage="awaiting_approval" shots={mockShots} onApproveAll={onApproveAll} />);
     fireEvent.click(screen.getByText(/Approve & Render/i));
+    expect(onApproveAll).not.toHaveBeenCalled();
+
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Render this production?')).toBeDefined();
+    expect(dialog.getByText('1, one per shot')).toBeDefined();
+
+    fireEvent.click(dialog.getByRole('button', { name: /Approve & Render/i }));
     expect(onApproveAll).toHaveBeenCalledTimes(1);
     expect(onApproveAll).toHaveBeenCalledWith();
+  });
+
+  it('changes nothing when the confirmation is cancelled', () => {
+    const onApproveAll = vi.fn();
+    render(<StoryboardGrid currentStage="awaiting_approval" shots={mockShots} onApproveAll={onApproveAll} />);
+    fireEvent.click(screen.getByText(/Approve & Render/i));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(onApproveAll).not.toHaveBeenCalled();
   });
 
   it('asks before rendering shots the curator flagged', () => {

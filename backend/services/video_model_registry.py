@@ -730,7 +730,8 @@ VIDEO_MODEL_REGISTRY = {
         # 27-cut video (2026-10-14, 16 GB RTX 40-series card, 832x480, 81 frames,
         # 25 standard steps, RIFE 2x, storyboards rendered beforehand, the 12 s
         # GPU cooldown included). One cut on 2026-11-09 took 763 s.
-        "music_video_cut_s": {"seconds": 844, "steps": 25, "width": 832, "height": 480, "frames": 81},
+        "music_video_cut_s": {"seconds": 844, "steps": 25, "width": 832, "height": 480, "frames": 81,
+                              "card_vram_gb": 16},
         # flf2v: the same experts conditioned on a start and an end frame through
         # ComfyUI's WanFirstLastFrameToVideo, so a clip can be made to arrive at a
         # given picture.
@@ -790,7 +791,8 @@ VIDEO_MODEL_REGISTRY = {
         # 832x480, 25 steps, RIFE 2x, storyboards rendered beforehand); cuts ran
         # 34-121 frames, 73 s at 36 frames and 181 s at 121, so a plan of long
         # cuts takes longer than this.
-        "music_video_cut_s": {"seconds": 86, "steps": 25, "width": 832, "height": 480, "frames": 47},
+        "music_video_cut_s": {"seconds": 86, "steps": 25, "width": 832, "height": 480, "frames": 47,
+                              "card_vram_gb": 16},
         # Holds whole on a 12 GB card. Below that ComfyUI's dynamic loader keeps
         # part of the 9.5 GB of weights in system memory. Measured 2026-11-23 on
         # ComfyUI 0.46.0 with a second process holding the rest of a 16 GB RTX
@@ -2367,8 +2369,8 @@ def admission_vram_mb(model_id: str, *, default: int = 11000, total_vram_mb=None
 
 def music_video_cut_seconds(model_id: str) -> Optional[dict]:
     """The measured wall-clock of one music-video cut on ``model_id`` with the
-    settings it was measured at ({seconds, steps, width, height, frames}), or
-    None when the entry records no measurement."""
+    settings and card it was measured at ({seconds, steps, width, height,
+    frames, card_vram_gb}), or None when the entry records no measurement."""
     entry = VIDEO_MODEL_REGISTRY.get(model_id or "") or {}
     figure = entry.get("music_video_cut_s")
     return dict(figure) if isinstance(figure, dict) and figure.get("seconds") else None

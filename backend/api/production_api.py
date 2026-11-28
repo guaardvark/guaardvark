@@ -198,6 +198,20 @@ def get_production(prod_id):
     })
 
 
+@bp.get("/<int:prod_id>/render-plan")
+def render_plan(prod_id):
+    """What approving the storyboard will render: clips, video model, steps,
+    size and a time estimate when the model records a measured one."""
+    from backend.models import ProductionShot
+    from backend.services.film_render_plan import film_render_plan
+    p = db.session.get(Production, prod_id)
+    if p is None:
+        return jsonify({"error": "not_found"}), 404
+    shots = (ProductionShot.query.filter_by(production_id=prod_id)
+             .order_by(ProductionShot.scene_number, ProductionShot.shot_number).all())
+    return jsonify(film_render_plan(p.settings_json, shots))
+
+
 def _final_video(p):
     """The newest finished film of a production, or None before the first one."""
     from backend.services.production_documents import production_outputs

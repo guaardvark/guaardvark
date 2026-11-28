@@ -22,6 +22,7 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useUiTranslation, translate } from '../../i18n';
 import ScheduleRequestButton from '../jobs/ScheduleRequestButton';
+import RenderConfirmDialog from './RenderConfirmDialog';
 
 const escapeXml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -59,21 +60,19 @@ const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApp
   const [promptOverride, setPromptOverride] = useState('');
   const [loading, setLoading] = useState(false);
   const [regenError, setRegenError] = useState(null);
-  const [confirmingFlagged, setConfirmingFlagged] = useState(false);
+  const [confirmingRender, setConfirmingRender] = useState(false);
 
   const flaggedShots = shots.filter(isCuratorFlagged);
 
-  const handleApproveClick = () => {
+  // One confirmation covers both questions: what the render will take, and
+  // whether shots the curator flagged are rendered as they are.
+  const handleConfirmRender = () => {
+    setConfirmingRender(false);
     if (flaggedShots.length > 0) {
-      setConfirmingFlagged(true);
-      return;
+      onApproveAll({ confirmFlagged: true });
+    } else {
+      onApproveAll();
     }
-    onApproveAll();
-  };
-
-  const handleRenderAnyway = () => {
-    setConfirmingFlagged(false);
-    onApproveAll({ confirmFlagged: true });
   };
 
   const handleRegenClick = (shot) => {
@@ -129,7 +128,7 @@ const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApp
               variant="contained"
               color="success"
               startIcon={<CheckCircleIcon />}
-              onClick={handleApproveClick}
+              onClick={() => setConfirmingRender(true)}
               disabled={isApproving}
             >
               {isApproving ? t('filmCrew.storyboard.approving') : t('filmCrew.storyboard.approveAll')}
@@ -238,29 +237,14 @@ const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApp
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmingFlagged} onClose={() => setConfirmingFlagged(false)}>
-        <DialogTitle>{t('filmCrew.storyboard.renderAnywayTitle')}</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" sx={{ mb: 1 }}>
-            {t('filmCrew.storyboard.flaggedCount', { count: flaggedShots.length })}
-          </Typography>
-          {flaggedShots.map((shot) => (
-            <Typography key={shot.id} variant="body2" sx={{ ml: 2 }}>
-              {t('filmCrew.storyboard.sceneShot', { scene: shot.scene_number, shot: shot.shot_number })}
-              {shot.curator_advice?.reason ? `: ${shot.curator_advice.reason}` : ''}
-            </Typography>
-          ))}
-          <Typography variant="body2" sx={{ mt: 2 }}>
-            {t('filmCrew.storyboard.renderAnywayHint')}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmingFlagged(false)}>{t('filmCrew.storyboard.cancel')}</Button>
-          <Button onClick={handleRenderAnyway} variant="contained" color="warning">
-            {t('filmCrew.storyboard.renderAnyway')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <RenderConfirmDialog
+        open={confirmingRender}
+        productionId={productionId}
+        shotCount={shots.length}
+        flaggedShots={flaggedShots}
+        onConfirm={handleConfirmRender}
+        onClose={() => setConfirmingRender(false)}
+      />
     </Box>
   );
 };
