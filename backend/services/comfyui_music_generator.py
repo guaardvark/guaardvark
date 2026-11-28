@@ -226,17 +226,18 @@ def _register(app, result: Dict[str, Any], params: Dict[str, Any]) -> Optional[i
     shape ACE-Step writes, so the music video director reads one format."""
     try:
         with app.app_context():
+            from backend.services.audio_key_estimate import with_key_fields
             from backend.services.output_registration import register_file
             doc = register_file(
                 physical_path=result["path"],
                 folder_name="Audio",
-                file_metadata={
+                file_metadata=with_key_fields({
                     "source": "music_generation", "model": result.get("model"),
                     "attribution": result.get("attribution"), "caption": params.get("caption"),
                     "style_prompt": params.get("caption"), "lyrics": params.get("lyrics") or "",
                     "instrumental_only": not bool((params.get("lyrics") or "").strip()),
                     "duration_s": result.get("seconds"), "seed": result.get("seed"), "steps": result.get("steps"),
-                },
+                }, result["path"]),
             )
             return getattr(doc, "id", None)
     except Exception as e:  # noqa: BLE001 — the file exists even if the row does not
