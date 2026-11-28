@@ -2437,7 +2437,10 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
 
             # Enhanced file type detection - support many more formats
             file_type = "txt"
-            if any(ext in message_lower for ext in ['.js', 'javascript']):
+            # Checked first: CSV and spreadsheet requests rarely spell the extension.
+            if re.search(r"\b(?:csv|spreadsheets?)\b", message_lower):
+                file_type = "csv"
+            elif any(ext in message_lower for ext in ['.js', 'javascript']):
                 file_type = "js"
             elif any(ext in message_lower for ext in ['.jsx', 'react']):
                 file_type = "jsx"
