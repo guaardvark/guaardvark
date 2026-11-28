@@ -17,7 +17,9 @@ from backend.services.music_video_service import (
     MusicVideoService,
     clean_settings,
     clip_needs_render,
+    default_keyframe_model,
     held_cuts,
+    keyframe_model_rows,
     restored_clips,
     snapshot_of,
 )
@@ -285,6 +287,14 @@ def _mv_dict(mv: MusicVideo) -> dict:
         out["storyboard_error"] = s.get("storyboard_error")
     return out
 
+
+
+@bp.get("/keyframe-models")
+def keyframe_models():
+    """The keyframe models, whether each is installed here, and the one a new
+    project opens on: the first installed one, in the order they are listed."""
+    rows = keyframe_model_rows()
+    return jsonify({"success": True, "models": rows, "default": default_keyframe_model(rows)})
 
 @bp.post("")
 def create():

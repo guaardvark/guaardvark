@@ -350,17 +350,49 @@ def compute_bar_cut_plan(
     return cuts
 
 
-def default_keyframe_model() -> str:
-    """Storyboard and keyframe stills default to Z-Image Turbo when its weights are
-    on disk (offline, as on the Images page), else FLUX-schnell through ComfyUI."""
-    try:
-        from backend.services.offline_image_generator import get_image_generator
-        info = (get_image_generator().get_available_models() or {}).get("zimage-turbo") or {}
-        if info.get("availability") == "ready":
-            return "zimage-turbo"
-    except Exception:  # noqa: BLE001 — a probe failure keeps the ComfyUI default
-        pass
-    return "flux-schnell"
+# Keyframe and storyboard models in the order a new project prefers them, and
+# where each one's install state is read: the Images page's catalog for an
+# offline pipeline, the video registry's install plan (unet, encoders, VAE) for
+# a ComfyUI one. SDXL is in neither, so its state is unknown here: it is never
+# picked for anyone, and can still be picked by hand.
+KEYFRAME_MODELS = (
+    {"id": "zimage-turbo", "image_model": "zimage-turbo"},
+    {"id": "flux-schnell", "video_model": "flux-schnell"},
+    {"id": "flux-dev-lora", "video_model": "flux-dev"},
+    {"id": "sdxl"},
+    {"id": "sdxl-lora"},
+)
+# What a machine with none of them installed opens on.
+KEYFRAME_CATALOG_DEFAULT = "flux-schnell"
+
+
+def keyframe_model_rows() -> list[dict]:
+    """``{"id", "installed"}`` for each of KEYFRAME_MODELS, in order.
+    ``installed`` is None where this machine's state cannot be read."""
+    image_models = None
+    rows = []
+    for entry in KEYFRAME_MODELS:
+        installed = None
+        try:
+            if "image_model" in entry:
+                if image_models is None:
+                    from backend.services.offline_image_generator import get_image_generator
+                    image_models = get_image_generator().get_available_models() or {}
+                info = image_models.get(entry["image_model"]) or {}
+                installed = info.get("availability") == "ready"
+            elif "video_model" in entry:
+                from backend.services.video_model_registry import is_plan_installed
+                installed = is_plan_installed(entry["video_model"])
+        except Exception:  # noqa: BLE001 — an unreadable state is reported as unknown
+            installed = None
+        rows.append({"id": entry["id"], "installed": installed})
+    return rows
+
+
+def default_keyframe_model(rows: list[dict] | None = None) -> str:
+    """The first installed model in KEYFRAME_MODELS, else KEYFRAME_CATALOG_DEFAULT."""
+    rows = keyframe_model_rows() if rows is None else rows
+    return next((r["id"] for r in rows if r["installed"]), KEYFRAME_CATALOG_DEFAULT)
 
 
 def probe_duration(path: str) -> float:

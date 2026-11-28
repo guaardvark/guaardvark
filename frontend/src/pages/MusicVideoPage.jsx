@@ -1201,10 +1201,11 @@ const MusicVideoPage = () => {
   const [i2vChecked, setI2vChecked] = useState(false);
   // The keyframe model picked without a cast; a cast pick replaces it for one video.
   const plainKeyframe = useRef(opening.keyframeModel);
-  // Z-Image Turbo stills render offline (as on the Images page); offered when it is installed.
-  const [zimageInstalled, setZimageInstalled] = useState(false);
+  // Keyframe models with whether each is installed here, and the one a new
+  // project opens on (GET /api/music-video/keyframe-models); null until it answers.
+  const [keyframeRows, setKeyframeRows] = useState(null);
+  const [defaultKeyframe, setDefaultKeyframe] = useState(DEFAULT_KEYFRAME_MODEL);
   const keyframeTouched = useRef(Boolean(opening.keyframeModel));
-  const defaultKeyframe = zimageInstalled ? "zimage-turbo" : DEFAULT_KEYFRAME_MODEL;
 
   const keyframeModelOptions = useMemo(
     () =>
@@ -1216,13 +1217,15 @@ const MusicVideoPage = () => {
             },
           ]
         : [
-            ...(zimageInstalled ? [{ value: "zimage-turbo", label: t("musicVideo.create.keyframeZimageDefault") }] : []),
-            { value: "flux-schnell", label: zimageInstalled ? t("musicVideo.create.keyframeFluxFast") : t("musicVideo.create.keyframeFluxDefault") },
+            { value: "zimage-turbo", label: defaultKeyframe === "zimage-turbo" ? t("musicVideo.create.keyframeZimageDefault") : "Z-Image Turbo" },
+            { value: "flux-schnell", label: defaultKeyframe === "flux-schnell" ? t("musicVideo.create.keyframeFluxDefault") : t("musicVideo.create.keyframeFluxFast") },
             { value: "flux-dev-lora", label: "FLUX-dev + LoRA" },
             { value: "sdxl", label: t("musicVideo.create.keyframeSdxlNoLora") },
             { value: "sdxl-lora", label: "SDXL + LoRAs" },
-          ],
-    [useLoraConsistency, zimageInstalled, t, language],
+          ].map((opt) => (keyframeRows?.find((row) => row.id === opt.value)?.installed === false
+            ? { ...opt, label: t("musicVideo.create.notInstalledName", { name: opt.label }) }
+            : opt)),
+    [useLoraConsistency, keyframeRows, defaultKeyframe, t, language],
   );
 
   if (!useLoraConsistency && keyframeTouched.current) plainKeyframe.current = keyframeModel;
@@ -1253,9 +1256,12 @@ const MusicVideoPage = () => {
 
   useEffect(() => {
     if (!keyframeModelOptions.some((opt) => opt.value === keyframeModel)) {
-      setKeyframeModel(keyframeModelOptions[0]?.value || DEFAULT_KEYFRAME_MODEL);
+      const fallback = keyframeModelOptions.some((opt) => opt.value === defaultKeyframe)
+        ? defaultKeyframe
+        : keyframeModelOptions[0]?.value;
+      setKeyframeModel(fallback || DEFAULT_KEYFRAME_MODEL);
     }
-  }, [keyframeModelOptions, keyframeModel]);
+  }, [keyframeModelOptions, keyframeModel, defaultKeyframe]);
 
   // Cast picker: trained character Subjects whose LoRA + bible lock identity per cut.
   const [castSubjects, setCastSubjects] = useState([]);
@@ -1317,15 +1323,21 @@ const MusicVideoPage = () => {
     : FALLBACK_I2V_MODEL_OPTIONS;
   useEffect(() => {
     let alive = true;
-    fetch("/api/batch-image/models")
+    fetch("/api/music-video/keyframe-models")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!alive) return;
-        const models = (data?.data || data || {}).models || [];
-        // "models" also lists downloadable ones; only weights on disk count.
-        const ready = models.some((m) => m && m.id === "zimage-turbo" && (m.availability === "ready" || m.is_downloaded));
-        setZimageInstalled(ready);
-        if (ready && (!keyframeTouched.current || opening.keyframeModel === "zimage-turbo")) setKeyframeModel("zimage-turbo");
+        if (!alive || !Array.isArray(data?.models)) return;
+        const fallback = data.default || DEFAULT_KEYFRAME_MODEL;
+        setKeyframeRows(data.models);
+        setDefaultKeyframe(fallback);
+        // A restored pick stands while its model is installed (or its state is
+        // unknown); one that is no longer installed gives way to the default.
+        const restored = opening.keyframeModel && plainKeyframe.current === opening.keyframeModel;
+        if (restored && data.models.find((m) => m.id === opening.keyframeModel)?.installed === false) {
+          keyframeTouched.current = false;
+          plainKeyframe.current = "";
+        }
+        if (!keyframeTouched.current) setKeyframeModel(fallback);
       })
       .catch(() => {})
       .finally(() => { if (alive) setStillsChecked(true); });

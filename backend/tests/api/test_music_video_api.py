@@ -442,3 +442,12 @@ def test_clip_digest_is_unchanged_for_a_cut_without_its_own_cast():
     plain = {"index": 0, "start": 0.0, "end": 2.0, "prompt": "a street"}
     assert clip_input_hash(plain, {}) == clip_input_hash(dict(plain), {})
     assert clip_input_hash({**plain, "subject_ids": [3]}, {}) != clip_input_hash(plain, {})
+
+
+def test_keyframe_models_name_the_first_installed_as_default(client, monkeypatch):
+    rows = [{"id": "zimage-turbo", "installed": False}, {"id": "flux-schnell", "installed": False},
+            {"id": "flux-dev-lora", "installed": True}, {"id": "sdxl", "installed": None}]
+    monkeypatch.setattr("backend.api.music_video_api.keyframe_model_rows", lambda: rows)
+    data = client.get("/api/music-video/keyframe-models").get_json()
+    assert data["models"] == rows
+    assert data["default"] == "flux-dev-lora"
