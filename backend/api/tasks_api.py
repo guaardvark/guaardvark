@@ -134,6 +134,13 @@ def serialize_task(task):
         known = has_preview(row["handler_config"])
         if known is not None:
             row["has_output_preview"] = known
+    # Likewise for the batch image a video job starts from, which can be
+    # deleted after the job was saved.
+    if isinstance(row, dict) and row.get("workflow_config_parsed"):
+        from backend.services.job_handoff import has_first_frame
+        frame = has_first_frame(row["workflow_config_parsed"])
+        if frame is not None:
+            row["has_first_frame"] = frame
     return row
 
 
