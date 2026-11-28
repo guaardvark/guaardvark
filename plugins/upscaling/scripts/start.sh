@@ -78,9 +78,13 @@ echo "Log: $LOG_FILE"
 # the backend on this host, so the bind stays on loopback unless
 # GUAARDVARK_UPSCALING_HOST says otherwise.
 cd "$PLUGIN_ROOT"
+# expandable_segments only off ROCm: see alloc_conf.sh for what it breaks there.
+source "$SCRIPT_DIR/alloc_conf.sh"
+ALLOC_CONF="$(upscaling_alloc_conf "$(upscaling_torch_is_rocm)")"
+echo "PyTorch allocator: $ALLOC_CONF"
 PYTHONPATH="$PLUGIN_ROOT:$PYTHONPATH" \
 CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-0} \
-PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True" \
+PYTORCH_CUDA_ALLOC_CONF="$ALLOC_CONF" \
 python -m uvicorn service.app:app --host "${GUAARDVARK_UPSCALING_HOST:-127.0.0.1}" --port $SERVICE_PORT --workers 1 \
     >> "$LOG_FILE" 2>&1 &
 
