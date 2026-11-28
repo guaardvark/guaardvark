@@ -181,7 +181,7 @@
   "fx": {
     "title": "FX 与拟音生成器",
     "placeholder": "音效：‘在真空中点燃的激光剑’...",
-    "duration": "时长：{{seconds}}秒（最大 47 秒）",
+    "duration": "时长：{{seconds}}秒（最大 {{max}} 秒）",
     "generating": "正在生成...",
     "generate": "生成音效"
   },

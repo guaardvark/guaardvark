@@ -99,6 +99,7 @@
     "pluginStartFailed": "Could not start Audio Foundry. Check Plugins and audio_foundry.log.",
     "gated": "Gated",
     "acceptTerms": "Accept terms at <anchor>{{repo}}</anchor>, then set HF_TOKEN in .env.",
+    "licenseNote": "Licence: <anchor>{{name}}</anchor>. {{note}}",
     "buildingEnvironment": "Building its environment…",
     "title": "Audio Studio models",
     "intro": "Voice, music and FX weights install into the shared Hugging Face cache (ACE-Step 1.5 into data/models, with its own Python environment). Generation will not download them on its own.",

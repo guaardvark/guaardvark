@@ -181,7 +181,7 @@
   "fx": {
     "title": "Generator FX i Foley",
     "placeholder": "Dźwięk: „Świecący miecz świetlny zapalający się w próżni”...",
-    "duration": "Czas trwania: {{seconds}}s (Max 47s)",
+    "duration": "Czas trwania: {{seconds}}s (Max {{max}}s)",
     "generating": "Generowanie...",
     "generate": "Generuj efekty dźwiękowe"
   },

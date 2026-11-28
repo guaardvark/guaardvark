@@ -63,8 +63,11 @@ def test_list_models_shape(client):
         "ace-step",
         "ace-step-1.5",
         "stable-audio-open",
+        "stable-audio-3-medium",
         "minimax-music3-int8",
     ]
+    # A fresh machine keeps Stable Audio Open for sounds until Stable Audio 3 is installed.
+    assert payload["defaults"]["fx"] == "stable-audio-open"
     sao = next(m for m in payload["models"] if m["id"] == "stable-audio-open")
     assert sao["gated"] is True and sao["installed"] is False
     assert "huggingface.co" in (sao["terms_url"] or "")

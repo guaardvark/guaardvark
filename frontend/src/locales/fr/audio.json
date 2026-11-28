@@ -181,7 +181,7 @@
   "fx": {
     "title": "Générateur FX & Foley",
     "placeholder": "Son : « Un sabre laser qui s'allume dans le vide »...",
-    "duration": "Durée : {{seconds}}s (Max 47s)",
+    "duration": "Durée : {{seconds}}s (Max {{max}}s)",
     "generating": "Génération...",
     "generate": "Générer des effets sonores"
   },
