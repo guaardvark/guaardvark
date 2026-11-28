@@ -155,6 +155,8 @@ class ModelManager:
     def __init__(self, models_dir: str, precision: str = "bf16", compile_enabled: bool = True):
         self.models_dir = models_dir
         self.precision = precision
+        # What the loaded model actually runs in (see _precision_for).
+        self.model_precision = precision
         self.compile_enabled = compile_enabled
         self._model = None
         self._model_descriptor = None
@@ -303,9 +305,10 @@ class ModelManager:
 
         # Precision
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        if self.precision == "bf16" and torch.cuda.is_available() and torch.cuda.is_bf16_supported():
+        self.model_precision = self._precision_for(name, model_descriptor)
+        if self.model_precision == "bf16" and torch.cuda.is_available() and torch.cuda.is_bf16_supported():
             model = model.bfloat16()
-        elif self.precision == "fp16":
+        elif self.model_precision == "fp16":
             model = model.half()
 
         model = model.to(device).eval()
@@ -318,7 +321,26 @@ class ModelManager:
         self._model = model
         self.current_model_name = name
         self.current_scale = getattr(model_descriptor, "scale", None)
-        logger.info(f"Model {name} loaded (scale={self.current_scale}, precision={self.precision})")
+        logger.info(f"Model {name} loaded (scale={self.current_scale}, precision={self.model_precision})")
+
+    def _precision_for(self, name: str, descriptor) -> str:
+        """The configured precision, unless spandrel says the architecture can't run in it.
+
+        spandrel marks HAT supports_half=False: its last residual group
+        produces values past fp16's 65504, and the whole output turns NaN.
+        """
+        wanted = self.precision
+        if wanted == "fp16" and not getattr(descriptor, "supports_half", True):
+            import torch
+            bf16_ok = (getattr(descriptor, "supports_bfloat16", True)
+                       and torch.cuda.is_available() and torch.cuda.is_bf16_supported())
+            used = "bf16" if bf16_ok else "fp32"
+            logger.warning(f"{name} does not support fp16; running it in {used}")
+            return used
+        if wanted == "bf16" and not getattr(descriptor, "supports_bfloat16", True):
+            logger.warning(f"{name} does not support bf16; running it in fp32")
+            return "fp32"
+        return wanted
 
     def get_model(self):
         """Return the currently loaded model. Raises if none loaded."""

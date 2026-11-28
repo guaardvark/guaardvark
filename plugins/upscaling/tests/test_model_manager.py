@@ -232,3 +232,80 @@ def test_safetensors_check_matches_the_header(tmp_path):
     path.write_bytes(whole + b"\x00")
     assert file_problem(path).startswith("corrupt")
     assert file_problem(tmp_path / "absent.safetensors") == "missing"
+
+
+class _Descriptor:
+    """What spandrel's ModelLoader returns, with the precision flags it sets per architecture."""
+
+    def __init__(self, supports_half=True, supports_bfloat16=True):
+        import torch
+
+        self.model = torch.nn.Conv2d(3, 3, 1)
+        self.scale = 4
+        self.supports_half = supports_half
+        self.supports_bfloat16 = supports_bfloat16
+
+
+def _load_with(tmp_path, monkeypatch, precision, descriptor, bf16_device=False):
+    import torch
+    import spandrel
+
+    monkeypatch.setattr(spandrel.ModelLoader, "load_from_file", lambda self, path: descriptor)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda *a, **k: bf16_device)
+    mm = ModelManager(models_dir=str(tmp_path), precision=precision, compile_enabled=False)
+    (tmp_path / "my-own-model.pth").write_bytes(b"\x80\x02stand-in")
+    mm.load_model("my-own-model")
+    return mm
+
+
+def test_fp16_is_not_used_for_an_architecture_spandrel_marks_as_not_supporting_it(tmp_path, monkeypatch):
+    """HAT is supports_half=False in spandrel: in fp16 its output is all NaN."""
+    import torch
+
+    mm = _load_with(tmp_path, monkeypatch, "fp16", _Descriptor(supports_half=False))
+
+    assert mm.model_precision == "fp32"
+    assert mm.get_model().weight.dtype == torch.float32
+
+
+def test_fp16_falls_back_to_bf16_where_the_device_has_it(tmp_path, monkeypatch):
+    import torch
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda *a, **k: True)
+    mm = ModelManager(models_dir=str(tmp_path), precision="fp16", compile_enabled=False)
+
+    assert mm._precision_for("HAT-L_SRx4", _Descriptor(supports_half=False)) == "bf16"
+
+
+def test_fp16_stays_for_an_architecture_that_supports_it(tmp_path, monkeypatch):
+    import torch
+
+    mm = _load_with(tmp_path, monkeypatch, "fp16", _Descriptor())
+
+    assert mm.model_precision == "fp16"
+    assert mm.get_model().weight.dtype == torch.float16
+
+
+def test_bf16_is_not_used_for_an_architecture_without_it(tmp_path, monkeypatch):
+    mm = _load_with(tmp_path, monkeypatch, "bf16", _Descriptor(supports_bfloat16=False), bf16_device=True)
+    assert mm.model_precision == "fp32"
+
+
+def test_spandrel_still_marks_hat_as_not_supporting_fp16():
+    """The fallback above relies on this flag; HAT-L_SRx4 is the plugin's default model."""
+    import inspect
+
+    from spandrel.architectures import HAT
+
+    assert "supports_half=False" in inspect.getsource(HAT)
+
+
+def test_the_service_upscales_in_the_loaded_model_s_precision():
+    """app.py hands upscale_image the precision the model was loaded in, not the configured one."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "service" / "app.py").read_text()
+    assert "precision=_model_manager.model_precision" in source
+    assert "device=device, precision=_config.precision" not in source
