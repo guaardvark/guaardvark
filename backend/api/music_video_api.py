@@ -22,6 +22,7 @@ from backend.services.music_video_service import (
     keyframe_model_rows,
     restored_clips,
     snapshot_of,
+    stills_keyframe_model,
 )
 from backend.services.pipeline_service import dispatch_report
 from backend.services.gpu_resource_policy import gpu_session, free_comfyui_vram
@@ -921,7 +922,7 @@ def regen_mv_storyboard(mv_id, idx):
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     from backend.tasks.music_video_tasks import (
         _clip_dir, _keyframe_cast_context, _keyframe_lora_strength, _keyframe_vram_mb,
-        _zimage_keyframes,
+        _render_stills_keyframe, _zimage_keyframes,
     )
     import copy
 
@@ -977,6 +978,10 @@ def regen_mv_storyboard(mv_id, idx):
                 )
                 if not still.success:
                     raise RuntimeError(still.error or "storyboard regen failed")
+            elif stills_keyframe_model(s.get("keyframe_model")):
+                _render_stills_keyframe(
+                    mv, s, kf_prompt, output_path=still_path, seed=3000 + int(idx) + variation,
+                )
             else:
                 ComfyUIImageGenerator(
                     lora_strength=kf_lora_strength,

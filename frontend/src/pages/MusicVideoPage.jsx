@@ -1217,6 +1217,7 @@ const MusicVideoPage = () => {
             },
           ]
         : [
+            { value: "moss-image", label: defaultKeyframe === "moss-image" ? t("musicVideo.create.keyframeMossDefault") : "MOSS-Image" },
             { value: "zimage-turbo", label: defaultKeyframe === "zimage-turbo" ? t("musicVideo.create.keyframeZimageDefault") : "Z-Image Turbo" },
             { value: "flux-schnell", label: defaultKeyframe === "flux-schnell" ? t("musicVideo.create.keyframeFluxDefault") : t("musicVideo.create.keyframeFluxFast") },
             { value: "flux-dev-lora", label: "FLUX-dev + LoRA" },

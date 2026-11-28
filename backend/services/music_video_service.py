@@ -355,7 +355,14 @@ def compute_bar_cut_plan(
 # offline pipeline, the video registry's install plan (unet, encoders, VAE) for
 # a ComfyUI one. SDXL is in neither, so its state is unknown here: it is never
 # picked for anyone, and can still be picked by hand.
+#
+# "renders": "stills" means a keyframe without a cast renders as the Images
+# page renders that catalog model through ComfyUI
+# (music_video_tasks._render_stills_keyframe): steps, guidance, negative and
+# canvas limits come from the model's registry rows, not from Music Video's own
+# keyframe defaults.
 KEYFRAME_MODELS = (
+    {"id": "moss-image", "image_model": "moss-image", "renders": "stills"},
     {"id": "zimage-turbo", "image_model": "zimage-turbo"},
     {"id": "flux-schnell", "video_model": "flux-schnell"},
     {"id": "flux-dev-lora", "video_model": "flux-dev"},
@@ -387,6 +394,16 @@ def keyframe_model_rows() -> list[dict]:
             installed = None
         rows.append({"id": entry["id"], "installed": installed})
     return rows
+
+
+def stills_keyframe_model(keyframe_model: str | None) -> str | None:
+    """The Images page catalog model a keyframe renders as, for an entry of
+    KEYFRAME_MODELS declared ``"renders": "stills"``; None for the others."""
+    key = (keyframe_model or "").strip().lower()
+    for entry in KEYFRAME_MODELS:
+        if entry["id"] == key and entry.get("renders") == "stills":
+            return entry["image_model"]
+    return None
 
 
 def default_keyframe_model(rows: list[dict] | None = None) -> str:
