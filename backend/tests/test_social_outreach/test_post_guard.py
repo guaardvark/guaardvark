@@ -66,7 +66,10 @@ def test_own_links_and_the_thread_pass(text):
     ("Try exmple.com/gallery", "misspelling of example.com"),
     ("Repo: github.com/exampel/app", "not the repository link"),
     ("See ollama.com for the model.", "not one of this install's own links"),
-    ("Demo: youtu.be/ABCDEFGHIJK", "not one of this install's own links"),
+    ("Demo: youtu.be/zyxwvutsrqp", "not one of this install's own links"),
+    # The profile's video is abcdefghijk; the same letters in another case
+    # name a different video, and the reason says which id is ours.
+    ("Demo: youtu.be/ABCDEFGHIJK", "ours is abcdefghijk"),
 ])
 def test_a_link_that_is_not_ours_is_named(text, needle):
     problems = post_guard.link_problems(text, thread_url=THREAD)
