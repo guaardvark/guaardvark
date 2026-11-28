@@ -498,7 +498,29 @@ def generate_fx():
 
 
 def start_fx(payload: dict):
-    """(response, status) for a sound effect request (see start_music)."""
+    """(response, status) for a sound effect or instrumental request (see start_music).
+
+    ``model`` picks Stable Audio Open ("stable-audio-open") or the optional
+    Stable Audio 3 Medium ("stable-audio-3-medium"). Without one it is the first
+    installed model in FX_DEFAULT_ORDER. A named model that is not installed is
+    refused rather than answered by the other one."""
+    from backend.services import audio_foundry_models as afm
+
+    model = str(payload.get("model") or "").strip()
+    if not model:
+        default = afm.installed_default_fx_model()
+        # The catalog default is what the sidecar runs when no model is named.
+        if default != afm.FX_CATALOG_DEFAULT:
+            payload = {**payload, "model": default}
+    elif model not in afm.FX_DEFAULT_ORDER:
+        return jsonify({"success": False, "error": (
+            f"Unknown sound model {model!r}: use 'stable-audio-open' or 'stable-audio-3-medium'")}), 400
+    elif model != afm.FX_CATALOG_DEFAULT:
+        missing = afm.missing_parts(model)
+        if missing:
+            return jsonify({"success": False, "needs_install": model, "error": (
+                f"Stable Audio 3 Medium is not installed (missing {missing[0]}). Open Audio Studio → "
+                "Manage models and Install it; generation never downloads on its own.")}), 400
     body, status_code = _proxy_generate("/generate/fx", payload)
     return body, status_code
 

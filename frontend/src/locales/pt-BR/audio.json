@@ -181,7 +181,7 @@
   "fx": {
     "title": "Gerador de FX e Foley",
     "placeholder": "Som: 'Um sabre de luz ligando no vácuo'...",
-    "duration": "Duração: {{seconds}}s (Máx. 47s)",
+    "duration": "Duração: {{seconds}}s (Máx. {{max}}s)",
     "generating": "Gerando...",
     "generate": "Gerar Efeitos Sonoros"
   },

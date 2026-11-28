@@ -1,7 +1,7 @@
 # backend/services/song_recipe.py
 # The recipe of a song or sound effect (see media_recipe.py for the shape),
 # read from the metadata each audio path files with its Document:
-#   ACE-Step v1 / 1.5 and Stable Audio Open (the Audio Foundry plugin) carry
+#   ACE-Step v1 / 1.5 and Stable Audio Open / 3 Medium (the Audio Foundry plugin) carry
 #   `backend` and `model`; MiniMax Music 3 carries source "music_generation".
 # Voice clips share the Audio folder and are recognised but not remade here.
 
@@ -9,12 +9,13 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Tuple
 
-# Audio Foundry backend name -> (kind, the `model` value /generate/music takes).
-# Sound effects go to /generate/fx, which takes no model.
+# Audio Foundry backend name -> (kind, the `model` value /generate/music or
+# /generate/fx takes).
 AUDIO_BACKENDS = {
     "ace_step_v1_3.5b": ("song", "ace-step"),
     "ace_step_1.5_turbo": ("song", "ace-step-1.5"),
-    "stable_audio_open_1.0": ("sound", None),
+    "stable_audio_open_1.0": ("sound", "stable-audio-open"),
+    "stable_audio_3_medium": ("sound", "stable-audio-3-medium"),
 }
 VOICE_BACKENDS = ("chatterbox", "kokoro", "piper")
 
@@ -89,7 +90,9 @@ def audio_regenerate_request(meta: Dict[str, Any], same_seed: bool) -> Tuple[str
     kind = audio_kind(meta)
 
     if kind == "sound":
-        payload: Dict[str, Any] = {"prompt": meta.get("prompt") or "", "async": True}
+        # Made again by the model that made it, not whichever is the default now.
+        payload: Dict[str, Any] = {"prompt": meta.get("prompt") or "", "async": True,
+                                   "model": AUDIO_BACKENDS[backend][1]}
         if duration:
             payload["duration_s"] = duration
         if seed is not None:

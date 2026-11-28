@@ -181,7 +181,7 @@
   "fx": {
     "title": "FX & Foley Generator",
     "placeholder": "Geluid: 'Een lichtzwaard dat ontsteekt in een vacuüm'...",
-    "duration": "Duur: {{seconds}}s (Max 47s)",
+    "duration": "Duur: {{seconds}}s (Max {{max}}s)",
     "generating": "Genereren...",
     "generate": "Genereer Geluidseffecten"
   },
