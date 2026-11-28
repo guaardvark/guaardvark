@@ -97,6 +97,7 @@ from llama_index.core.memory import ChatMemoryBuffer
 from llama_index.core.llms import ChatMessage, MessageRole
 from llama_index.core import Settings
 from llama_index.core.schema import QueryBundle
+from backend.utils import chat_file_context
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
 
 enhanced_chat_bp = Blueprint("enhanced_chat", __name__, url_prefix="/api/enhanced-chat")
@@ -948,22 +949,6 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                 "Retrieving uploaded file context "
                 f"(query_len={len(original_query)}, session_id={session_id})"
             )
-            # When user explicitly asks for a project file (e.g. "read backend/config.py"), inject actual file content
-            project_file_chunk = self._detect_and_read_project_file(original_query)
-            if project_file_chunk:
-                logger.debug("Injected project file context for query")
-            uploaded_file_context = self._retrieve_uploaded_files_context(original_query, session_id, project_id=project_id)
-            if project_file_chunk:
-                uploaded_file_context = [project_file_chunk] + uploaded_file_context
-            logger.debug(f"Retrieved {len(uploaded_file_context)} uploaded file contexts")
-            if uploaded_file_context:
-                logger.debug(
-                    "Uploaded file context sources: "
-                    f"{[f.get('source') for f in uploaded_file_context]}"
-                )
-            else:
-                logger.debug("No uploaded file contexts returned")
-
             # Try to get retriever from index manager for traditional RAG
             rag_context = []
             try:
@@ -1025,11 +1010,31 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
             except Exception as index_error:
                 logger.info(f"Index not available or empty - checking uploaded files only: {index_error}")
 
+            # Whole-file context comes after the search so files can be ranked by it.
+            # When user explicitly asks for a project file (e.g. "read backend/config.py"), inject actual file content
+            project_file_chunk = self._detect_and_read_project_file(original_query)
+            if project_file_chunk:
+                logger.debug("Injected project file context for query")
+            uploaded_file_context = self._retrieve_uploaded_files_context(
+                original_query, session_id, project_id=project_id,
+                retrieved_ranks=chat_file_context.retrieval_ranks(
+                    [c for c in rag_context if c.get('content_type') != 'entity_summary']))
+            if project_file_chunk:
+                project_file_chunk.setdefault('metadata', {})['named'] = True
+                uploaded_file_context = [project_file_chunk] + uploaded_file_context
+            logger.debug(f"Retrieved {len(uploaded_file_context)} uploaded file contexts")
+            if uploaded_file_context:
+                logger.debug(
+                    "Uploaded file context sources: "
+                    f"{[f.get('source') for f in uploaded_file_context]}"
+                )
+            else:
+                logger.debug("No uploaded file contexts returned")
+
             # UNIVERSAL RAG: Combine all context types with entity context always included
-            # Priority: uploaded files > universal entity context > search entity context > documents
             additional_entity_chunks = []
             document_chunks = []
-            uploaded_file_chunks = uploaded_file_context  # These get highest priority
+            uploaded_file_chunks = uploaded_file_context
 
             for chunk in rag_context:
                 content_type = chunk.get('content_type', 'document')
@@ -1038,8 +1043,8 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                 else:
                     document_chunks.append(chunk)
 
-            # Combine contexts: uploaded files > universal entities > search entities > documents
-            all_contexts = uploaded_file_chunks + entity_context + additional_entity_chunks + document_chunks
+            all_contexts = chat_file_context.order_context(
+                uploaded_file_chunks, entity_context + additional_entity_chunks, document_chunks)
             context_chunks = all_contexts[:max_chunks]
             
             # Ensure uploaded file context is always included
@@ -4086,12 +4091,50 @@ You are analyzing code files. When responding to questions about code:
             logger.debug(f"Could not read project file {path}: {e}")
             return None
 
-    def _retrieve_uploaded_files_context(self, query: str, session_id: str, project_id: int = None) -> List[Dict[str, Any]]:
-        """ENHANCED: Retrieve complete file content from uploaded files with RulesPage integration for analysis."""
+    # Named or to-be-analysed PDF/Office files whose passages are looked up per
+    # turn; each lookup is one more retriever call, and the prompt uses 3 chunks.
+    MAX_FILE_PASSAGE_LOOKUPS = 3
+
+    def _indexed_file_passages(self, query: str, filename: str, project_id: Optional[int], max_chars: int) -> Optional[str]:
+        """The passages of one indexed file most relevant to the query, as extracted text.
+
+        This is the only readable text of a PDF or Office file: the parser's
+        output lives in the vector index, not in documents.content.
+        """
+        try:
+            from backend.services.indexing_service import search_with_llamaindex
+            results = search_with_llamaindex(
+                query, max_chunks=8, project_id=project_id, filters={"source_filename": filename})
+        except Exception as e:
+            logger.warning(f"[ENHANCED_FILE_ANALYSIS] Passage lookup failed for {filename}: {e}")
+            return None
+        passages, used = [], 0
+        for result in results or []:
+            text = (result.get('text') or '').strip()
+            if not text:
+                continue
+            if used + len(text) > max_chars:
+                break
+            passages.append(text)
+            used += len(text) + 2
+        return "\n\n".join(passages) or None
+
+    def _retrieve_uploaded_files_context(self, query: str, session_id: str, project_id: int = None,
+                                         retrieved_ranks: Optional[Dict[str, int]] = None) -> List[Dict[str, Any]]:
+        """Whole-file context for stored files the question refers to.
+
+        Files are ranked by relevance (chat_file_context.rank_candidates);
+        ``retrieved_ranks`` is each file's best position in the vector search for
+        the same question. Text files contribute their stored content. PDF and
+        Office files contribute their indexed passages, and only when the
+        question names the file or asks for an analysis.
+        """
         try:
             import os
             import re
             from datetime import datetime, timedelta
+            from sqlalchemy.orm import defer
+            from backend.utils import file_kinds
             from backend.models import Document as DBDocument, db
 
             # Prevent document upload notifications from being processed as queries
@@ -4145,8 +4188,15 @@ You are analyzing code files. When responding to questions about code:
 
             # Get all uploaded files with content (recent first), scoped to project if available
             try:
-                file_query = db.session.query(DBDocument).filter(
-                    DBDocument.content.isnot(None),
+                # Content is loaded per file once it is chosen, not for the whole library.
+                # An indexed PDF or Office file has no stored content and still counts:
+                # its text is read from the index.
+                parsed_and_indexed = db.and_(
+                    DBDocument.index_status == "INDEXED",
+                    db.func.lower(DBDocument.type).in_(sorted(file_kinds.PARSED_DOCUMENT_EXTENSIONS)),
+                )
+                file_query = db.session.query(DBDocument).options(defer(DBDocument.content)).filter(
+                    db.or_(DBDocument.content.isnot(None), parsed_and_indexed),
                     DBDocument.index_status.in_(["STORED", "INDEXED"])
                 )
                 # Scope to project if project_id provided (include unscoped docs as fallback)
@@ -4168,6 +4218,7 @@ You are analyzing code files. When responding to questions about code:
                 return []
 
             file_contexts = []
+            candidates = []
 
             # ENHANCED ANALYSIS KEYWORDS - comprehensive file analysis detection
             # NOTE: Removed overly generic words like 'check', 'what is', 'explain' to prevent false positives
@@ -4252,211 +4303,249 @@ You are analyzing code files. When responding to questions about code:
                 has_medium_match = match_score >= 6.0
                 logger.info(f"[ENHANCED_FILE_ANALYSIS] {file_doc.filename} - score: {match_score:.1f}, analysis_request: {is_analysis_request}, strong_match: {has_strong_match}, medium_match: {has_medium_match}")
 
-                # Add context length limits to prevent massive context injection
-                # Adaptive context limits based on query complexity (REDUCED 10x for better performance)
-                query_words = len(query.lower().split())
-                if query_words <= 5 and any(word in query.lower() for word in ['read', 'show', 'what']):
-                    # Simple queries - smaller context
-                    max_context_length = 5000   # 5KB per file for simple queries
-                    max_total_context = 15000   # 15KB total for simple queries
-                elif query_words <= 10:
-                    # Medium complexity queries
-                    max_context_length = 10000  # 10KB per file
-                    max_total_context = 30000   # 30KB total
-                else:
-                    # Complex analysis queries
-                    max_context_length = 20000  # 20KB per file for complex analysis
-                    max_total_context = 50000   # 50KB total for complex analysis
-
-                logger.info(f"[ENHANCED_FILE_ANALYSIS] Using adaptive context limits - per file: {max_context_length}, total: {max_total_context} (query words: {query_words})")
-
                 # FIXED: Stricter matching to prevent irrelevant files from being included
                 # Require either strong match (>=10), medium match (>=6), OR explicit filename match
                 # Removed generic "is_analysis_request" and low threshold (>= 1.0) to prevent false positives
                 if has_strong_match or has_medium_match or match_score >= 8.0:
-                    # ENHANCED: Get complete file content for analysis
-                    raw_file_content = file_doc.content
-                    if raw_file_content:
-                        # ENHANCED RAG CHUNKER INTEGRATION: Use intelligent chunking for code files
-                        file_content = raw_file_content
-                        if self.rag_chunker and has_strong_match:
-                            try:
-                                # Determine file type for chunking strategy
-                                if '.' in file_doc.filename:
-                                    file_extension = file_doc.filename.split('.')[-1].lower()
-                                else:
-                                    # Try to determine type from filename patterns
-                                    filename_lower = file_doc.filename.lower()
-                                    if any(pattern in filename_lower for pattern in ['readme', 'makefile', 'dockerfile', 'jenkinsfile']):
-                                        file_extension = 'text'
-                                    else:
-                                        file_extension = 'txt'
-                                
-                                # Use enhanced chunking for code and structured files
-                                # Normalize file extension to handle both .jsx and jsx formats
-                                normalized_ext = file_extension.lstrip('.')
-                                if normalized_ext in ['jsx', 'js', 'ts', 'tsx', 'py', 'php', 'java', 'cpp', 'c', 'go', 'rs', 'rb', 'swift', 'css', 'html', 'json', 'xml', 'yaml', 'sql']:
-                                    logger.info(f"[ENHANCED_RAG] Applying intelligent chunking to {file_doc.filename} ({file_extension})")
-                                    
-                                    # Create chunking strategy optimized for code analysis
-                                    from backend.utils.enhanced_rag_chunking import ChunkingStrategy
-                                    code_strategy = ChunkingStrategy(
-                                        name=f"code_analysis_{file_extension}",
-                                        max_chunk_size=2000,  # Larger chunks for code context
-                                        overlap_size=300,     # More overlap for code continuity
-                                        use_semantic_splitting=True,
-                                        preserve_structure=True,
-                                        chunk_by_content_type=True
-                                    )
-                                    
-                                    # Apply query-aware chunking to get most relevant sections
-                                    from llama_index.core import Document as LlamaDocument
-                                    temp_document = LlamaDocument(
-                                        text=raw_file_content,
-                                        metadata={
-                                            'filename': file_doc.filename,
-                                            'file_type': file_extension,
-                                            'query': query
-                                        }
-                                    )
-                                    
-                                    chunked_nodes = self.rag_chunker.chunk_documents(
-                                        documents=[temp_document],
-                                        strategy_name='adaptive'  # Use the correct parameter name and a valid strategy
-                                    )
-                                    
-                                    if chunked_nodes and len(chunked_nodes) > 0:
-                                        # Extract text from top relevant chunks (limit to 8 chunks)
-                                        relevant_chunks = []
-                                        query_words = set(query.lower().split())
-                                        
-                                        # Score chunks by query relevance
-                                        scored_chunks = []
-                                        for node in chunked_nodes[:16]:  # Consider up to 16 chunks
-                                            chunk_text = node.text.lower()
-                                            relevance_score = sum(1 for word in query_words if word in chunk_text)
-                                            scored_chunks.append((relevance_score, node.text))
-                                        
-                                        # Sort by relevance and take top chunks
-                                        scored_chunks.sort(key=lambda x: x[0], reverse=True)
-                                        relevant_chunks = [chunk[1] for chunk in scored_chunks[:8]]
-                                        
-                                        if relevant_chunks:
-                                            file_content = "\n\n".join(relevant_chunks)
-                                            logger.info(f"[ENHANCED_RAG] Chunked {file_doc.filename}: {len(raw_file_content)} chars -> {len(file_content)} chars ({len(relevant_chunks)} relevant chunks)")
-                                        else:
-                                            logger.warning(f"[ENHANCED_RAG] No relevant chunks found for {file_doc.filename}, using original content")
-                                    else:
-                                        logger.warning(f"[ENHANCED_RAG] Chunking failed for {file_doc.filename}, using original content")
-                                        
-                            except Exception as e:
-                                logger.warning(f"RAG chunking error for {file_doc.filename}: {e}")
-
-                                # Use fallback chunking strategies when adaptive chunking fails.
-                                logger.debug("Using chunking fallback strategies")
-
-                                # Strategy 1: Simple text splitting by paragraphs
-                                try:
-                                    paragraphs = file_content.split('\n\n')
-                                    if len(paragraphs) > 1:
-                                        # Take first few paragraphs that fit in length limit
-                                        fallback_content = ""
-                                        for para in paragraphs[:5]:  # Limit to first 5 paragraphs
-                                            if len(fallback_content + para) < max_context_length:
-                                                fallback_content += para + "\n\n"
-                                            else:
-                                                break
-
-                                        if fallback_content.strip():
-                                            file_content = fallback_content.strip()
-                                            logger.debug(
-                                                f"Used paragraph-based fallback for {file_doc.filename}"
-                                            )
-                                        else:
-                                            raise Exception("Paragraph fallback failed")
-                                    else:
-                                        raise Exception("No paragraphs found")
-
-                                except Exception as para_error:
-                                    # Strategy 2: Simple character truncation with word boundary
-                                    try:
-                                        logger.warning(f"Paragraph fallback failed: {para_error}")
-                                        if len(file_content) > max_context_length:
-                                            # Find last word boundary before the limit
-                                            truncate_point = max_context_length - 100  # Leave some buffer
-                                            last_space = file_content.rfind(' ', 0, truncate_point)
-                                            if last_space > max_context_length // 2:  # Make sure we don't truncate too much
-                                                file_content = file_content[:last_space] + "\n\n[Content truncated due to length limits]"
-                                            else:
-                                                file_content = file_content[:truncate_point] + "\n\n[Content truncated due to length limits]"
-
-                                        logger.debug(f"Used truncation fallback for {file_doc.filename}")
-
-                                    except Exception as truncate_error:
-                                        # Strategy 3: Emergency minimal content
-                                        logger.error(f"All chunking strategies failed: {truncate_error}")
-                                        file_content = f"File: {file_doc.filename}\nSize: {len(file_content)} characters\nContent type: {getattr(file_doc, 'content_type', 'unknown')}\n\n[Content could not be processed due to technical difficulties. File is available but chunking failed.]"
-                                        logger.debug(f"Used emergency minimal content for {file_doc.filename}")
-
-                                # Log the final fallback strategy used
-                                logger.debug(
-                                    f"Recovered from chunking error for {file_doc.filename}, "
-                                    f"final content length={len(file_content)}"
-                                )
-                        
-                        # Enforce context length limits with user notification
-                        if len(file_content) > max_context_length:
-                            truncation_warning = f"\n\n[WARNING: File {file_doc.filename} was truncated from {len(file_content)} to {max_context_length} characters due to length limits. Consider splitting large files for better analysis.]"
-                            logger.warning(f"[ENHANCED_FILE_ANALYSIS] File {file_doc.filename} exceeds length limit ({len(file_content)} > {max_context_length}), truncating")
-                            # Account for warning message length in truncation
-                            adjusted_limit = max_context_length - len(truncation_warning)
-                            file_content = file_content[:adjusted_limit] + truncation_warning
-
-                        # Check total context length
-                        current_total_length = sum(len(ctx.get('content', '')) for ctx in file_contexts)
-                        if current_total_length + len(file_content) > max_total_context:
-                            logger.warning(f"[ENHANCED_FILE_ANALYSIS] Total context length limit reached ({current_total_length + len(file_content)} > {max_total_context}), skipping additional files")
-                            continue
-
-                        # ENHANCED: Preprocess content for better LLM understanding
-                        processed_content = self._preprocess_file_content(file_content, file_doc.filename, file_extension)
-
-                        file_contexts.append({
-                            'content': processed_content,  # Use processed content
-                            'metadata': {
-                                'source_document': file_doc.filename,
-                                'file_type': 'uploaded_file',
-                                'file_id': file_doc.id,
-                                'uploaded_at': file_doc.uploaded_at.isoformat() if file_doc.uploaded_at else None,
-                                'size': len(file_content),
-                                'original_size': len(file_content),
-                                'match_score': match_score,
-                                'match_reasons': match_reasons,
-                                'is_code_file': file_doc.is_code_file,
-                                'file_extension': file_extension
-                            },
-                            'score': min(match_score / 15.0, 1.0),  # Normalize to 0-1 range
-                            'source': f"Complete File: {file_doc.filename}",
-                            'content_type': 'uploaded_file',
-                            'entity_type': 'file'
-                        })
-
-                        logger.info(f"[ENHANCED_FILE_ANALYSIS] Matched file {file_doc.filename} (score: {match_score:.1f}, size: {len(file_content)} chars)")
-                    else:
-                        logger.warning(f"[ENHANCED_FILE_ANALYSIS] File {file_doc.filename} has no content")
+                    candidates.append({
+                        'file_doc': file_doc,
+                        'filename': file_doc.filename,
+                        'match_score': match_score,
+                        'match_reasons': match_reasons,
+                        'file_extension': file_extension,
+                    })
                 else:
                     logger.debug(f"[ENHANCED_FILE_ANALYSIS] Skipped file {file_doc.filename} (score: {match_score:.1f})")
 
-            # Sort by match score (highest first)
-            file_contexts.sort(key=lambda x: x['metadata']['match_score'], reverse=True)
+            # Add context length limits to prevent massive context injection
+            # Adaptive context limits based on query complexity (REDUCED 10x for better performance)
+            query_words = len(query.lower().split())
+            if query_words <= 5 and any(word in query.lower() for word in ['read', 'show', 'what']):
+                # Simple queries - smaller context
+                max_context_length = 5000   # 5KB per file for simple queries
+                max_total_context = 15000   # 15KB total for simple queries
+            elif query_words <= 10:
+                # Medium complexity queries
+                max_context_length = 10000  # 10KB per file
+                max_total_context = 30000   # 30KB total
+            else:
+                # Complex analysis queries
+                max_context_length = 20000  # 20KB per file for complex analysis
+                max_total_context = 50000   # 50KB total for complex analysis
+
+            logger.info(f"[ENHANCED_FILE_ANALYSIS] Using adaptive context limits - per file: {max_context_length}, total: {max_total_context} (query words: {query_words})")
+
+            retrieved_ranks = retrieved_ranks or {}
+            any_named = any(chat_file_context.is_named(c['match_reasons']) for c in candidates)
+            passage_lookups = 0
+            for candidate in chat_file_context.rank_candidates(candidates, retrieved_ranks):
+                file_doc = candidate['file_doc']
+                match_score = candidate['match_score']
+                match_reasons = candidate['match_reasons']
+                file_extension = candidate['file_extension']
+                has_strong_match = match_score >= 10.0
+                named = chat_file_context.is_named(match_reasons)
+
+                is_excerpt = False
+                raw_file_content = None
+                if chat_file_context.has_stored_text(file_doc.filename):
+                    raw_file_content = chat_file_context.stored_text(file_doc.filename, file_doc.content)
+                elif (chat_file_context.is_parsed_format(file_doc.filename)
+                      and (named or (is_analysis_request and not any_named))
+                      and passage_lookups < self.MAX_FILE_PASSAGE_LOOKUPS):
+                    # A word shared with the filename is not enough to spend a lookup
+                    # on: the main search already covers the file's passages. Nor is
+                    # an analysis request once it names the files it is about.
+                    passage_lookups += 1
+                    raw_file_content = self._indexed_file_passages(
+                        query, file_doc.filename, project_id, max_context_length - 200)
+                    is_excerpt = True
+                if raw_file_content:
+                    # ENHANCED RAG CHUNKER INTEGRATION: Use intelligent chunking for code files
+                    file_content = raw_file_content
+                    if self.rag_chunker and has_strong_match:
+                        try:
+                            # Determine file type for chunking strategy
+                            if '.' in file_doc.filename:
+                                file_extension = file_doc.filename.split('.')[-1].lower()
+                            else:
+                                # Try to determine type from filename patterns
+                                filename_lower = file_doc.filename.lower()
+                                if any(pattern in filename_lower for pattern in ['readme', 'makefile', 'dockerfile', 'jenkinsfile']):
+                                    file_extension = 'text'
+                                else:
+                                    file_extension = 'txt'
+                                
+                            # Use enhanced chunking for code and structured files
+                            # Normalize file extension to handle both .jsx and jsx formats
+                            normalized_ext = file_extension.lstrip('.')
+                            if normalized_ext in ['jsx', 'js', 'ts', 'tsx', 'py', 'php', 'java', 'cpp', 'c', 'go', 'rs', 'rb', 'swift', 'css', 'html', 'json', 'xml', 'yaml', 'sql']:
+                                logger.info(f"[ENHANCED_RAG] Applying intelligent chunking to {file_doc.filename} ({file_extension})")
+                                    
+                                # Create chunking strategy optimized for code analysis
+                                from backend.utils.enhanced_rag_chunking import ChunkingStrategy
+                                code_strategy = ChunkingStrategy(
+                                    name=f"code_analysis_{file_extension}",
+                                    max_chunk_size=2000,  # Larger chunks for code context
+                                    overlap_size=300,     # More overlap for code continuity
+                                    use_semantic_splitting=True,
+                                    preserve_structure=True,
+                                    chunk_by_content_type=True
+                                )
+                                    
+                                # Apply query-aware chunking to get most relevant sections
+                                from llama_index.core import Document as LlamaDocument
+                                temp_document = LlamaDocument(
+                                    text=raw_file_content,
+                                    metadata={
+                                        'filename': file_doc.filename,
+                                        'file_type': file_extension,
+                                        'query': query
+                                    }
+                                )
+                                    
+                                chunked_nodes = self.rag_chunker.chunk_documents(
+                                    documents=[temp_document],
+                                    strategy_name='adaptive'  # Use the correct parameter name and a valid strategy
+                                )
+                                    
+                                if chunked_nodes and len(chunked_nodes) > 0:
+                                    # Extract text from top relevant chunks (limit to 8 chunks)
+                                    relevant_chunks = []
+                                    query_words = set(query.lower().split())
+                                        
+                                    # Score chunks by query relevance
+                                    scored_chunks = []
+                                    for node in chunked_nodes[:16]:  # Consider up to 16 chunks
+                                        chunk_text = node.text.lower()
+                                        relevance_score = sum(1 for word in query_words if word in chunk_text)
+                                        scored_chunks.append((relevance_score, node.text))
+                                        
+                                    # Sort by relevance and take top chunks
+                                    scored_chunks.sort(key=lambda x: x[0], reverse=True)
+                                    relevant_chunks = [chunk[1] for chunk in scored_chunks[:8]]
+                                        
+                                    if relevant_chunks:
+                                        file_content = "\n\n".join(relevant_chunks)
+                                        logger.info(f"[ENHANCED_RAG] Chunked {file_doc.filename}: {len(raw_file_content)} chars -> {len(file_content)} chars ({len(relevant_chunks)} relevant chunks)")
+                                    else:
+                                        logger.warning(f"[ENHANCED_RAG] No relevant chunks found for {file_doc.filename}, using original content")
+                                else:
+                                    logger.warning(f"[ENHANCED_RAG] Chunking failed for {file_doc.filename}, using original content")
+                                        
+                        except Exception as e:
+                            logger.warning(f"RAG chunking error for {file_doc.filename}: {e}")
+
+                            # Use fallback chunking strategies when adaptive chunking fails.
+                            logger.debug("Using chunking fallback strategies")
+
+                            # Strategy 1: Simple text splitting by paragraphs
+                            try:
+                                paragraphs = file_content.split('\n\n')
+                                if len(paragraphs) > 1:
+                                    # Take first few paragraphs that fit in length limit
+                                    fallback_content = ""
+                                    for para in paragraphs[:5]:  # Limit to first 5 paragraphs
+                                        if len(fallback_content + para) < max_context_length:
+                                            fallback_content += para + "\n\n"
+                                        else:
+                                            break
+
+                                    if fallback_content.strip():
+                                        file_content = fallback_content.strip()
+                                        logger.debug(
+                                            f"Used paragraph-based fallback for {file_doc.filename}"
+                                        )
+                                    else:
+                                        raise Exception("Paragraph fallback failed")
+                                else:
+                                    raise Exception("No paragraphs found")
+
+                            except Exception as para_error:
+                                # Strategy 2: Simple character truncation with word boundary
+                                try:
+                                    logger.warning(f"Paragraph fallback failed: {para_error}")
+                                    if len(file_content) > max_context_length:
+                                        # Find last word boundary before the limit
+                                        truncate_point = max_context_length - 100  # Leave some buffer
+                                        last_space = file_content.rfind(' ', 0, truncate_point)
+                                        if last_space > max_context_length // 2:  # Make sure we don't truncate too much
+                                            file_content = file_content[:last_space] + "\n\n[Content truncated due to length limits]"
+                                        else:
+                                            file_content = file_content[:truncate_point] + "\n\n[Content truncated due to length limits]"
+
+                                    logger.debug(f"Used truncation fallback for {file_doc.filename}")
+
+                                except Exception as truncate_error:
+                                    # Strategy 3: Emergency minimal content
+                                    logger.error(f"All chunking strategies failed: {truncate_error}")
+                                    file_content = f"File: {file_doc.filename}\nSize: {len(file_content)} characters\nContent type: {getattr(file_doc, 'content_type', 'unknown')}\n\n[Content could not be processed due to technical difficulties. File is available but chunking failed.]"
+                                    logger.debug(f"Used emergency minimal content for {file_doc.filename}")
+
+                            # Log the final fallback strategy used
+                            logger.debug(
+                                f"Recovered from chunking error for {file_doc.filename}, "
+                                f"final content length={len(file_content)}"
+                            )
+                        
+                    # Enforce context length limits with user notification
+                    if len(file_content) > max_context_length:
+                        truncation_warning = f"\n\n[WARNING: File {file_doc.filename} was truncated from {len(file_content)} to {max_context_length} characters due to length limits. Consider splitting large files for better analysis.]"
+                        logger.warning(f"[ENHANCED_FILE_ANALYSIS] File {file_doc.filename} exceeds length limit ({len(file_content)} > {max_context_length}), truncating")
+                        # Account for warning message length in truncation
+                        adjusted_limit = max_context_length - len(truncation_warning)
+                        file_content = file_content[:adjusted_limit] + truncation_warning
+
+                    # Check total context length
+                    current_total_length = sum(len(ctx.get('content', '')) for ctx in file_contexts)
+                    if current_total_length + len(file_content) > max_total_context:
+                        logger.warning(f"[ENHANCED_FILE_ANALYSIS] Total context length limit reached ({current_total_length + len(file_content)} > {max_total_context}), skipping additional files")
+                        continue
+
+                    # ENHANCED: Preprocess content for better LLM understanding
+                    processed_content = self._preprocess_file_content(
+                        file_content, file_doc.filename, file_extension, is_excerpt=is_excerpt)
+
+                    file_contexts.append({
+                        'content': processed_content,  # Use processed content
+                        'metadata': {
+                            'source_document': file_doc.filename,
+                            'file_type': 'uploaded_file',
+                            'file_id': file_doc.id,
+                            'uploaded_at': file_doc.uploaded_at.isoformat() if file_doc.uploaded_at else None,
+                            'size': len(file_content),
+                            'original_size': len(file_content),
+                            'match_score': match_score,
+                            'match_reasons': match_reasons,
+                            'is_code_file': file_doc.is_code_file,
+                            'file_extension': file_extension,
+                            'named': named,
+                            'retrieved': file_doc.filename in retrieved_ranks,
+                            'is_excerpt': is_excerpt
+                        },
+                        'score': min(match_score / 15.0, 1.0),  # Normalize to 0-1 range
+                        'source': f"{'File passages' if is_excerpt else 'Complete File'}: {file_doc.filename}",
+                        'content_type': 'uploaded_file',
+                        'entity_type': 'file'
+                    })
+
+                    logger.info(f"[ENHANCED_FILE_ANALYSIS] Matched file {file_doc.filename} (score: {match_score:.1f}, size: {len(file_content)} chars)")
+                else:
+                    logger.debug(f"[ENHANCED_FILE_ANALYSIS] No readable text for {file_doc.filename}")
 
             # ENHANCED: Include fallback files for explicit analysis requests
             explicit_file_analysis = is_analysis_request and has_file_reference
             if not file_contexts and explicit_file_analysis and uploaded_files:
                 logger.info("[ENHANCED_FILE_ANALYSIS] Explicit file analysis request - including recent files as fallback")
-                for file_doc in uploaded_files[:3]:  # Include up to 3 most recent files
-                    if file_doc.content:
-                        processed_content = self._preprocess_file_content(file_doc.content, file_doc.filename, os.path.splitext(file_doc.filename.lower())[1])
+                for file_doc in uploaded_files:
+                    if len(file_contexts) >= 3:  # Include up to 3 most recent files
+                        break
+                    if not chat_file_context.has_stored_text(file_doc.filename):
+                        continue
+                    fallback_text = chat_file_context.stored_text(file_doc.filename, file_doc.content)
+                    if fallback_text:
+                        fallback_text = fallback_text[:max_context_length]
+                        processed_content = self._preprocess_file_content(fallback_text, file_doc.filename, os.path.splitext(file_doc.filename.lower())[1])
                         file_contexts.append({
                             'content': processed_content,
                             'metadata': {
@@ -4464,8 +4553,8 @@ You are analyzing code files. When responding to questions about code:
                                 'file_type': 'uploaded_file',
                                 'file_id': file_doc.id,
                                 'uploaded_at': file_doc.uploaded_at.isoformat() if file_doc.uploaded_at else None,
-                                'size': len(file_doc.content),
-                                'original_size': len(file_doc.content),
+                                'size': len(fallback_text),
+                                'original_size': len(fallback_text),
                                 'match_score': 1.0,
                                 'match_reasons': ['fallback_recent'],
                                 'is_code_file': file_doc.is_code_file,
@@ -4490,8 +4579,9 @@ You are analyzing code files. When responding to questions about code:
             logger.error(f"Full traceback: {traceback.format_exc()}")
             return []
 
-    def _preprocess_file_content(self, content: str, filename: str, file_extension: str) -> str:
-        """ENHANCED: Preprocess file content for better LLM understanding and analysis."""
+    def _preprocess_file_content(self, content: str, filename: str, file_extension: str, is_excerpt: bool = False) -> str:
+        """Frame file text for the model. ``is_excerpt`` marks indexed passages of
+        a file rather than the whole of it, so the model is not told it has it all."""
         try:
             if not content:
                 return ""
@@ -4500,7 +4590,10 @@ You are analyzing code files. When responding to questions about code:
             header = f"=== FILE: {filename} ===\n"
             header += f"=== TYPE: {file_extension.upper()} ===\n"
             header += f"=== SIZE: {len(content)} characters ===\n"
-            header += "=== COMPLETE FILE CONTENT ===\n\n"
+            if is_excerpt:
+                header += "=== MOST RELEVANT PASSAGES (extracted text, not the whole file) ===\n\n"
+            else:
+                header += "=== COMPLETE FILE CONTENT ===\n\n"
 
             # For code files, add syntax highlighting context
             if file_extension in ['.py', '.js', '.jsx', '.ts', '.tsx', '.html', '.css', '.sh', '.dockerfile', '.java', '.c', '.cpp', '.h', '.go', '.rs', '.rb', '.swift', '.kt', '.sql']:
@@ -4527,8 +4620,11 @@ You are analyzing code files. When responding to questions about code:
 
             # Add footer with analysis instructions
             footer = "\n\n=== ANALYSIS INSTRUCTIONS ===\n"
-            footer += "Please analyze this complete file content thoroughly.\n"
-            footer += "Consider every line, function, and character.\n"
+            if is_excerpt:
+                footer += "These are passages from the file, not the complete file.\n"
+            else:
+                footer += "Please analyze this complete file content thoroughly.\n"
+                footer += "Consider every line, function, and character.\n"
             footer += "Provide detailed insights about structure, functionality, and potential improvements.\n"
             footer += "=== END FILE ===\n"
 
