@@ -28,12 +28,12 @@ any other program and needs no account or internet connection. Browsers offer th
 There are two ways to list the pages. Switch between them in **Settings → General →
 Navigation**; the choice is saved in this browser.
 
-- **Sidebar** (the default) lists every page down the left, grouped under Main, Code,
+- **Sidebar** lists every page down the left, grouped under Main, Code,
   Studio, Management and Configuration. The button at the bottom expands it to show names or
   collapses it to icons; hover an icon to see its name. On a narrow window it collapses
   by itself. The bottom of the sidebar also holds System Metrics, Agent Screen and the
   microphone.
-- **Workspaces** puts a bar across the top with eight workspaces: Home, Chat, Studio,
+- **Workspaces** (the default) puts a bar across the top with eight workspaces: Home, Chat, Studio,
   Library, Code, Work, Agents and System. Click one to open its first page; when it has
   more than one page, a second row lists them. A few pages are listed only here: Voice,
   Training, Upload, Bulk Import, WordPress Sites, WordPress Pages and System Dashboard.
@@ -128,8 +128,11 @@ Files and Media pages open folders as windows that behave the same way.
 - **Resize** it from any edge or corner.
 - **Double-click the title bar** to fold the card down to its title bar, and again to
   open it. (On Notes this works in the Normal layout.)
-- **Click** a card to bring it to the front. Cards may overlap; nothing snaps into
-  place.
+- **Click** anywhere in a card to bring it to the front.
+- On the Dashboard and the other pages made of cards (Video Gen, Image Edit, Music
+  Video, Film Crew, Plugins and the rest), cards never cover each other: drop or resize
+  a card onto others and they move clear of it. On Notes, the Code Editor and
+  the Video Editor, cards may overlap and the one you touched last stays on top.
 
 Layouts are saved by Guaardvark itself, not by the browser, so the same arrangement
 comes back after a reload or from another browser.
