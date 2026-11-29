@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from service.auth import TOKEN_NAME, auth_token, guard, verify_token
 from service.config import UpscalingConfig, load_config, resolve_default_model
+from service.downloads import DownloadBusy, ModelDownloads
 from service.health import get_health_status
 from service.jobs import JobManager
 from service.model_manager import FACE_ENHANCE_MODEL, ModelManager, face_enhance_status
@@ -46,6 +47,7 @@ logger = logging.getLogger("upscaling.app")
 # --- Globals (initialized on startup) ---
 _config: Optional[UpscalingConfig] = None
 _model_manager: Optional[ModelManager] = None
+_downloads: Optional[ModelDownloads] = None
 _job_manager: Optional[JobManager] = None
 _watcher: Optional[FolderWatcher] = None
 _cancel_flags: dict = {}  # job_id -> threading.Event
@@ -122,7 +124,7 @@ class ModelDownloadRequest(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app):
-    global _config, _model_manager, _job_manager, _watcher, _job_queue, _worker_thread
+    global _config, _model_manager, _downloads, _job_manager, _watcher, _job_queue, _worker_thread
 
     plugin_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     _config = load_config(plugin_root)
@@ -138,6 +140,7 @@ async def lifespan(app):
         precision=_config.precision,
         compile_enabled=_config.compile_model,
     )
+    _downloads = ModelDownloads(_model_manager)
     _job_manager = JobManager(max_history=50)
     # The token file exists before the first request, so the backend has a
     # token to send.
@@ -162,6 +165,9 @@ async def lifespan(app):
 
     if _watcher:
         _watcher.stop()
+    # An install cut off by the shutdown leaves no partial file behind.
+    if _downloads is not None and _downloads.cancel():
+        _downloads.wait(timeout=5)
     # Tell the worker to wrap up — sentinel poison pill, then a short join.
     if _job_queue is not None:
         _job_queue.put(None)
@@ -801,19 +807,42 @@ def list_models():
     }
 
 
+# Starts the Install in the background and answers at once: 202 with
+# {"status": "started"}, or 200 with {"already_installed": true}. 409 while
+# another install runs. Progress is at GET /models/download/status.
 @app.post("/models/download")
 def download_model(req: ModelDownloadRequest, request: Request):
     verify_token(request)
-    if not _model_manager:
+    if not _model_manager or not _downloads:
         raise HTTPException(503, "Service not initialized")
     if req.model == FACE_ENHANCE_MODEL and not face_enhance_supported():
         # Its weights would sit unused.
         raise HTTPException(409, face_enhance_unavailable_message())
     try:
-        path = _model_manager.download_model(req.model)
-        return {"status": "downloaded", "model": req.model, "path": path}
+        started = _downloads.start(req.model)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    except DownloadBusy as e:
+        raise HTTPException(409, str(e))
+    if started.get("already_installed"):
+        return started
+    return JSONResponse(status_code=202, content=started)
+
+
+@app.get("/models/download/status")
+def download_status(request: Request):
+    verify_token(request)
+    if not _downloads:
+        raise HTTPException(503, "Service not initialized")
+    return _downloads.status()
+
+
+@app.post("/models/download/cancel")
+def cancel_download(request: Request):
+    verify_token(request)
+    if not _downloads:
+        raise HTTPException(503, "Service not initialized")
+    return {"cancelled": _downloads.cancel()}
 
 
 @app.post("/upscale/image")

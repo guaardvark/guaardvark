@@ -3,15 +3,17 @@
 Handles model registry, download, loading into VRAM, torch.compile,
 and precision control. One model in VRAM at a time (LRU-1).
 
-Weights arrive only through ``download_model`` (the Install button, POST
-/models/download). Loading a model that is not on disk is refused.
+Weights arrive only through ``download_model`` / ``install_file`` (the
+Install button, POST /models/download, which runs them in service/downloads.py).
+Loading a model that is not on disk is refused.
 """
 import importlib.util
 import logging
 import os
+import threading
+import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
-from urllib.request import urlretrieve
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import torch
 
@@ -286,6 +288,95 @@ def missing_face_enhance_message() -> Optional[str]:
     )
 
 
+MIB = 1024 * 1024
+# Bytes read per step; a cancel is seen between steps.
+FETCH_CHUNK = MIB
+# Seconds a connect or a single read may stall before the download fails.
+FETCH_TIMEOUT_S = 60
+
+
+class DownloadCancelled(Exception):
+    """The download was cancelled; nothing it fetched was kept."""
+
+
+class DownloadIntegrityError(Exception):
+    """What arrived is not the whole file; nothing was kept."""
+
+
+def fetch(
+    url: str,
+    dest: str,
+    on_progress: Optional[Callable[[int, Optional[int]], None]] = None,
+    cancelled: Optional[threading.Event] = None,
+) -> int:
+    """Stream ``url`` into ``dest``; returns the bytes written.
+
+    ``on_progress(done, total)``: total is the server's Content-Length, None
+    when it sent none. A body shorter than its Content-Length raises
+    DownloadIntegrityError; a set ``cancelled`` raises DownloadCancelled.
+    """
+    with urllib.request.urlopen(url, timeout=FETCH_TIMEOUT_S) as resp, open(dest, "wb") as out:
+        length = (resp.headers.get("Content-Length") or "").strip()
+        total = int(length) if length.isdigit() else None
+        done = 0
+        if on_progress:
+            on_progress(done, total)
+        while True:
+            if cancelled is not None and cancelled.is_set():
+                raise DownloadCancelled("cancelled")
+            chunk = resp.read(FETCH_CHUNK)
+            if not chunk:
+                break
+            out.write(chunk)
+            done += len(chunk)
+            if on_progress:
+                on_progress(done, total)
+    if total is not None and done != total:
+        raise DownloadIntegrityError(f"truncated: {done} of {total} bytes arrived")
+    return done
+
+
+def _remove(path: str) -> None:
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+
+
+def install_file(
+    item: Dict[str, Any],
+    on_progress: Optional[Callable[[int, Optional[int]], None]] = None,
+    cancelled: Optional[threading.Event] = None,
+) -> str:
+    """Fetch one ``download_plan`` item to ``<dest>.part``, rename it into
+    place, then run the shared model-file check on it. Returns ``dest``.
+
+    A body shorter than its Content-Length, or a file that fails the check
+    (which compares a format with no length of its own against the registry's
+    published size), is deleted and raises DownloadIntegrityError. Any failure
+    or cancel leaves nothing under either name, so a partial file never reads
+    as an installed model.
+    """
+    dest = item["dest"]
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    part = dest + ".part"
+    logger.info(f"Downloading {item['file']} from {item['url']}...")
+    try:
+        fetch(item["url"], part, on_progress, cancelled)
+        os.replace(part, dest)
+    except BaseException:
+        _remove(part)
+        raise
+    if item.get("size_bytes"):
+        expect_size(dest, item["size_bytes"])
+    problem = file_problem(dest)
+    if problem:
+        _remove(dest)
+        raise DownloadIntegrityError(f"{item['file']} is not a whole model file ({problem})")
+    logger.info(f"Downloaded {item['file']} to {dest}")
+    return dest
+
+
 class ModelNotInstalledError(FileNotFoundError):
     """The requested model's weights are not on disk. The message names the
     model and what to do about it."""
@@ -401,39 +492,47 @@ class ModelManager:
                     })
         return {"downloaded": downloaded, "available": available}
 
-    def download_model(self, name: str) -> str:
-        """Download a model from the registry (the Install route only). Returns local path."""
+    def download_plan(self, name: str) -> List[Dict[str, Any]]:
+        """The files the Install of ``name`` still has to fetch, each as
+        {file, url, dest, size_bytes, expected_bytes}; empty when it is
+        installed. Every url comes from the registry. Raises ValueError for a
+        name the registry does not hold."""
         if name == FACE_ENHANCE_MODEL:
-            return self.download_face_enhance()
+            return [
+                {
+                    "file": spec["file"],
+                    "url": spec["url"],
+                    "dest": str(FACE_ENHANCE_DIR / spec["file"]),
+                    "size_bytes": spec.get("size_bytes"),
+                    "expected_bytes": spec.get("size_bytes") or spec["size_mb"] * MIB,
+                }
+                for spec in face_enhance_missing()
+            ]
         entry = _registry_entry(name)
         if not entry:
             raise ValueError(f"Unknown model: {name}. Drop custom .pth files into {self.models_dir}")
-        dest = self._model_path(name)
         if self.is_downloaded(name):
-            logger.info(f"Model {name} already downloaded at {dest}")
-            return dest
-        logger.info(f"Downloading {name} from {entry['url']}...")
-        # An interrupted fetch must not leave its front part under the final
-        # name, where it would read as an installed model.
-        part = dest + ".part"
-        urlretrieve(entry["url"], part)
-        os.replace(part, dest)
-        logger.info(f"Downloaded {name} to {dest}")
-        return dest
+            return []
+        return [{
+            "file": f"{name}.pth",
+            "url": entry["url"],
+            "dest": self._model_path(name),
+            "size_bytes": entry.get("size_bytes"),
+            "expected_bytes": entry.get("size_bytes") or entry["size_mb"] * MIB,
+        }]
+
+    def download_model(self, name: str) -> str:
+        """Fetch every file the Install of ``name`` is missing, in this thread.
+        Returns the model's path (Face Enhancement: its folder)."""
+        for item in self.download_plan(name):
+            install_file(item)
+        if name == FACE_ENHANCE_MODEL:
+            return str(FACE_ENHANCE_DIR)
+        return self._model_path(name)
 
     def download_face_enhance(self) -> str:
-        """Fetch the Face Enhancement files that are missing (the Install route
-        only). Returns their folder."""
-        for spec in face_enhance_missing():
-            dest = FACE_ENHANCE_DIR / spec["file"]
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            logger.info(f"Downloading {spec['file']} from {spec['url']}...")
-            # A partial file must never read as an installed one.
-            part = str(dest) + ".part"
-            urlretrieve(spec["url"], part)
-            os.replace(part, dest)
-            logger.info(f"Downloaded {spec['file']} to {dest}")
-        return str(FACE_ENHANCE_DIR)
+        """Fetch the Face Enhancement files that are missing. Returns their folder."""
+        return self.download_model(FACE_ENHANCE_MODEL)
 
     def load_model(self, name: str) -> None:
         """Load a model into VRAM via spandrel. Evicts previous model.

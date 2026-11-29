@@ -9,7 +9,7 @@ def _forbid_downloads(monkeypatch):
     def _no_download(*_args, **_kwargs):
         raise AssertionError("using a model must not download it")
 
-    monkeypatch.setattr(model_manager_module, "urlretrieve", _no_download)
+    monkeypatch.setattr(model_manager_module, "fetch", _no_download)
 
 
 def _registry_size(name):
@@ -103,11 +103,12 @@ def test_download_model_is_the_install_path(tmp_path, monkeypatch):
     """The explicit install still fetches the registry file."""
     fetched = []
 
-    def _fake_retrieve(url, dest):
+    def _fake_fetch(url, dest, on_progress=None, cancelled=None):
         fetched.append(url)
         _write_whole(dest, "RealESRGAN_x2plus")
+        return os.path.getsize(dest)
 
-    monkeypatch.setattr(model_manager_module, "urlretrieve", _fake_retrieve)
+    monkeypatch.setattr(model_manager_module, "fetch", _fake_fetch)
     mm = ModelManager(models_dir=str(tmp_path), precision="fp32", compile_enabled=False)
 
     path = mm.download_model("RealESRGAN_x2plus")
@@ -119,12 +120,12 @@ def test_download_model_is_the_install_path(tmp_path, monkeypatch):
 
 def test_interrupted_download_leaves_no_model_file(tmp_path, monkeypatch):
     """A fetch that dies part-way must not read as an installed model."""
-    def _dies_part_way(url, dest):
+    def _dies_part_way(url, dest, on_progress=None, cancelled=None):
         with open(dest, "wb") as f:
             f.write(b"front part")
         raise OSError("connection reset")
 
-    monkeypatch.setattr(model_manager_module, "urlretrieve", _dies_part_way)
+    monkeypatch.setattr(model_manager_module, "fetch", _dies_part_way)
     mm = ModelManager(models_dir=str(tmp_path), precision="fp32", compile_enabled=False)
 
     with pytest.raises(OSError):
@@ -132,6 +133,7 @@ def test_interrupted_download_leaves_no_model_file(tmp_path, monkeypatch):
 
     assert not mm.is_downloaded("RealESRGAN_x2plus")
     assert mm.missing_model_message("RealESRGAN_x2plus")
+    assert os.listdir(tmp_path) == []
 
 
 def _zip_checkpoint(path):
@@ -186,7 +188,11 @@ def test_install_replaces_a_truncated_file(tmp_path, monkeypatch):
     path = tmp_path / "RealESRGAN_x2plus.pth"
     _zip_checkpoint(path)
     _cut_in_half(path)
-    monkeypatch.setattr(model_manager_module, "urlretrieve", lambda url, dest: _zip_checkpoint(dest))
+    def _fetch_zip(url, dest, on_progress=None, cancelled=None):
+        _zip_checkpoint(dest)
+        return os.path.getsize(dest)
+
+    monkeypatch.setattr(model_manager_module, "fetch", _fetch_zip)
 
     mm.download_model("RealESRGAN_x2plus")
 

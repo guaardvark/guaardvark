@@ -30,8 +30,9 @@ upscaling_bp = Blueprint("upscaling", __name__, url_prefix="/api/upscaling")
 
 UPSCALING_URL = "http://localhost:8202"
 UPSCALING_TIMEOUT = 10  # seconds for quick endpoints
-# Model weights can be large; urlretrieve in the plugin holds the HTTP request open until done.
-UPSCALING_DOWNLOAD_READ_TIMEOUT = 1800  # seconds
+# The plugin answers a model download once it has started it in the background
+# (progress at /models/download-status), so this is only a slow-start margin.
+UPSCALING_DOWNLOAD_READ_TIMEOUT = 30  # seconds
 
 def _auth_headers() -> dict:
     """Authorization header for the upscaling service. Read on every call,
@@ -104,7 +105,8 @@ def _proxy_post(path: str, json_data: dict, timeout: int = UPSCALING_TIMEOUT):
 
 
 def _proxy_post_download(path: str, json_data: dict):
-    """POST to upscaling plugin with auth; long read timeout for model downloads."""
+    """POST to upscaling plugin with auth for a model download; a reply that
+    is not JSON is passed on as its text."""
     try:
         resp = requests.post(
             f"{UPSCALING_URL}{path}",
@@ -168,30 +170,57 @@ def list_models():
     return error_response(data.get("error", "Failed to list models"), status)
 
 
+# Reported to the app's shared download tracker when the service is down:
+# nothing can be downloading then, and the tracker reads this on every page load,
+# so a stopped plugin is not an error here (and is never started by it).
+_IDLE_DOWNLOAD = {
+    "is_downloading": False,
+    "status": "idle",
+    "current_model": None,
+    "progress": 0,
+    "downloaded_mb": 0,
+    "total_mb": 0,
+    "error": None,
+}
+
+
 @upscaling_bp.route("/models/download", methods=["POST"])
 def download_model():
-    """Download a registered upscaling model weight file into the plugin models dir."""
+    """Start installing a registered upscaling model (or the Face Enhancement
+    files) in the plugin. Answers once it has started; follow it at
+    GET /models/download-status. 409 while another install runs."""
     body = flask_request.get_json() or {}
     model = body.get("model")
     if not model or not isinstance(model, str):
         return error_response("model is required", 400)
 
     data, status = _proxy_post_download("/models/download", {"model": model})
-    if status == 200:
-        return success_response(data=data, message="Model downloaded")
-    err = None
-    if isinstance(data, dict):
-        err = data.get("error") or data.get("detail")
-        if isinstance(err, list):
-            err = "; ".join(
-                str(item.get("msg", item)) if isinstance(item, dict) else str(item)
-                for item in err
-            )
-    if err is None:
-        err = str(data) if data else "Download failed"
-    elif isinstance(err, dict):
-        err = err.get("message") or str(err)
-    return error_response(str(err), status if status != 200 else 500)
+    if status in (200, 202) and isinstance(data, dict):
+        if data.get("already_installed"):
+            return success_response(data=data, message="Model already installed")
+        return success_response(data=data, message="Model download started", status_code=202)
+    return error_response(_proxy_error(data, "Download failed"), status if status not in (200, 202) else 500)
+
+
+@upscaling_bp.route("/models/download-status", methods=["GET"])
+def download_status():
+    """Progress of the plugin's model install (the idle status when the
+    service is not running)."""
+    data, status = _proxy_get("/models/download/status")
+    if status == 200 and isinstance(data, dict):
+        return success_response(data=data, message="Download status")
+    if status == 503:
+        return success_response(data={**_IDLE_DOWNLOAD, "service_running": False}, message="Download status")
+    return error_response(_proxy_error(data, "Failed to read download status"), status)
+
+
+@upscaling_bp.route("/models/download/cancel", methods=["POST"])
+def cancel_download():
+    """Stop the plugin's running model install; nothing it fetched is kept."""
+    data, status = _proxy_post("/models/download/cancel", {})
+    if status == 200 and isinstance(data, dict):
+        return success_response(data=data, message="Download cancel requested")
+    return error_response(_proxy_error(data, "Failed to cancel download"), status)
 
 
 @upscaling_bp.route("/upscale/video", methods=["POST"])
