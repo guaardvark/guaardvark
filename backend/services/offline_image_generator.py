@@ -216,7 +216,7 @@ class ImageGenerationRequest:
     # Batch runs set this so we don't reload/unload a 6B pipeline every image —
     # that peak (especially Z-Image CPU offload) was OOM-killing the Flask process.
     keep_pipeline_loaded: bool = False
-    # Character LoRAs (Z-Image / future). Paths to .safetensors + optional strength.
+    # LoRAs for the offline engine (Z-Image, Krea 2). Paths to .safetensors + strength.
     loras: Optional[List[str]] = None
     lora_scale: float = 1.0
     # Lets generation download a model that is not installed. No caller in the
@@ -3200,7 +3200,7 @@ Negative Prompt: {negative_prompt}""",
                 )
                 logger.info(f"Generating image: {enhanced_prompt[:100]}...")
 
-                # Character LoRAs (Z-Image): load before forward, unload after so the
+                # LoRAs (Z-Image, Krea 2): load before forward, unload after so the
                 # next request cannot leak identity adapters across subjects.
                 lora_paths = list(getattr(request, "loras", None) or [])
                 lora_scale = float(getattr(request, "lora_scale", 1.0) or 1.0)
@@ -3455,6 +3455,10 @@ Negative Prompt: {negative_prompt}""",
                                 self._ensure_vram_for_pipeline(model_id, request.width, request.height)
                                 if self._load_pipeline(model_id, force_sequential=(prior_offload == "sequential"),
                                                        allow_download=request.allow_model_download):
+                                    if lora_paths:
+                                        # The reload dropped them; without this the
+                                        # retry renders the bare model as a success.
+                                        self._apply_loras(family, lora_paths, lora_scale)
                                     if request.seed is not None:
                                         generator = self._seed_generator(request.seed)
                                     else:
@@ -3514,6 +3518,8 @@ Negative Prompt: {negative_prompt}""",
                             if self._load_pipeline(model_id, force_sequential=True,
                                                    allow_download=request.allow_model_download):
                                 try:
+                                    if lora_paths:
+                                        self._apply_loras(family, lora_paths, lora_scale)
                                     # Rebuild generator after OOM (device state may be dirty)
                                     if request.seed is not None:
                                         generator = self._seed_generator(
@@ -3545,11 +3551,20 @@ Negative Prompt: {negative_prompt}""",
                                     else:
                                         raise
 
-                        # Attempt 2: lighter model fallback
+                        # Attempt 2: lighter model fallback. A LoRA fits one family,
+                        # so a LoRA render fails here rather than return an image
+                        # from another model without it.
                         if output is None:
                             fb_key = self._oom_fallback_catalog_key(failed_label)
                             if not fb_key:
                                 raise infer_err
+                            if lora_paths:
+                                raise RuntimeError(
+                                    f"CUDA out of memory with {failed_label} and its LoRA "
+                                    f"({oom_summary}). Not falling back to '{fb_key}', which "
+                                    "cannot use the LoRA. Free GPU memory or render smaller, "
+                                    "then retry."
+                                ) from infer_err
                             logger.warning(
                                 f"{failed_label} OOM → falling back to '{fb_key}'"
                             )
@@ -3750,22 +3765,24 @@ Negative Prompt: {negative_prompt}""",
         return result
 
     def _apply_loras(self, family: str, lora_paths: List[str], scale: float = 1.0) -> None:
-        """Load character LoRA weights onto the resident pipeline (Z-Image first).
+        """Load LoRA weights onto the resident Z-Image or Krea 2 pipeline.
 
         Anticipated fails:
-          - SDXL LoRA on Z-Image pipeline → raise (caller must route by sidecar)
+          - LoRA for another family → raise (caller must route by sidecar)
           - missing file → skip with warning
           - pipeline without load_lora_weights → raise
+          - a Krea 2 file the loader accepts but places nowhere → raise
         """
         self._unload_loras()
         if not lora_paths or self._pipeline is None:
             return
-        if family not in ("zimage",):
-            # SDXL/Flux character LoRAs stay on the Comfy path today.
+        if family not in ("zimage", "krea2"):
+            # SDXL/Flux LoRAs stay on the Comfy path.
             raise RuntimeError(
-                f"Offline LoRA apply is only implemented for Z-Image (got family={family}). "
-                "SDXL/FLUX cast LoRAs must use ComfyUI."
+                f"Offline LoRA apply is only implemented for Z-Image and Krea 2 "
+                f"(got family={family}). SDXL/FLUX LoRAs must use ComfyUI."
             )
+        label = "Krea 2" if family == "krea2" else "Z-Image"
         if not hasattr(self._pipeline, "load_lora_weights"):
             raise RuntimeError("Loaded pipeline cannot load_lora_weights (upgrade diffusers)")
 
@@ -3784,9 +3801,9 @@ Negative Prompt: {negative_prompt}""",
             try:
                 from backend.services.media_model_registry import read_lora_sidecar
                 meta = read_lora_sidecar(str(p))
-                if meta and meta.get("family") and meta.get("family") != "zimage":
+                if meta and meta.get("family") and meta.get("family") != family:
                     raise RuntimeError(
-                        f"LoRA {p.name} is family={meta.get('family')} but pipeline is Z-Image"
+                        f"LoRA {p.name} is family={meta.get('family')} but pipeline is {label}"
                     )
             except RuntimeError:
                 raise
@@ -3795,7 +3812,7 @@ Negative Prompt: {negative_prompt}""",
             name = f"cast_{i}"
             from backend.services.zimage_lora_check import lora_file_problem, plain_load_error
 
-            problem = lora_file_problem(p)
+            problem = lora_file_problem(p, family)
             if problem:
                 raise RuntimeError(f"Can't use LoRA {p.name}. {problem}")
             try:
@@ -3806,11 +3823,17 @@ Negative Prompt: {negative_prompt}""",
                 from safetensors.torch import load_file as _load_st
 
                 raw = _load_st(str(p), device="cpu")
-                remapped = normalize_zimage_lora_state_dict(raw)
+                if family == "krea2":
+                    from backend.services.krea2_lora import normalize_krea2_lora_state_dict
+
+                    remapped = normalize_krea2_lora_state_dict(raw)
+                else:
+                    remapped = normalize_zimage_lora_state_dict(raw)
                 n_rewritten = sum(1 for k in remapped if k not in raw)
                 if n_rewritten:
                     logger.info(
-                        "Z-Image LoRA %s: rewrote %d of %d keys to Diffusers names",
+                        "%s LoRA %s: rewrote %d of %d keys to Diffusers names",
+                        label,
                         p.name,
                         n_rewritten,
                         len(remapped),
@@ -3818,8 +3841,17 @@ Negative Prompt: {negative_prompt}""",
                 self._pipeline.load_lora_weights(remapped, adapter_name=name)
             except Exception as e:
                 raise RuntimeError(
-                    f"Failed to load Z-Image LoRA {p.name}: {plain_load_error(e)}"
+                    f"Failed to load {label} LoRA {p.name}: {plain_load_error(e, family)}"
                 ) from e
+            if family == "krea2" and name not in (
+                getattr(getattr(self._pipeline, "transformer", None), "peft_config", None) or {}
+            ):
+                # Diffusers drops keys outside the transformer with only a log line,
+                # which would render the base model as if the LoRA were applied.
+                raise RuntimeError(
+                    f"Failed to load Krea 2 LoRA {p.name}: none of its weights landed "
+                    "on the model."
+                )
             adapters.append(name)
             weights.append(float(scale))
 
@@ -3831,7 +3863,7 @@ Negative Prompt: {negative_prompt}""",
         except Exception as e:
             logger.warning("set_adapters failed (%s); adapters loaded with default scale", e)
         self._loaded_lora_adapters = adapters
-        logger.info("Applied %d Z-Image LoRA(s) scale=%.2f", len(adapters), scale)
+        logger.info("Applied %d %s LoRA(s) scale=%.2f", len(adapters), label, scale)
 
     def _unload_loras(self) -> None:
         """Remove character LoRA adapters from the resident pipeline."""

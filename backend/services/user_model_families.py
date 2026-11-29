@@ -96,10 +96,10 @@ IMAGE_FAMILIES = (
         "label": "Krea 2",
         "engine": "offline",
         "like": "krea2-turbo",
-        "roles": ("generation",),
+        "roles": ("generation", "lora"),
         "layout": "snapshot",
         "single_file": False,
-        "lora_engine": None,
+        "lora_engine": "offline",
         "tokens": ("krea",),
         "pipeline_tags": (),
         "index_classes": ("Krea2Pipeline",),
@@ -1051,6 +1051,15 @@ def match_families(
                 # Fallback for a diffusers repo with no family tokens.
                 score += 1
                 reasons.append("diffusers")
+            if row["id"] == "krea2":
+                # FLUX.1 Krea [dev] LoRAs carry "krea" in their names but are FLUX.1's.
+                if "flux" in blob:
+                    score, reasons = 0, []
+                # Krea 2 LoRAs are often named for their style alone; the card says.
+                base_text = _base_models_text(base_model)
+                if "krea-2" in base_text and "flux" not in base_text:
+                    score += 5
+                    reasons.append("base_model")
             if row["id"] == "zimage" and role == "lora" and score == 0:
                 score += 1
                 reasons.append("lora-default")

@@ -450,3 +450,26 @@ def test_wan_5b_lora_is_filed_under_the_5b():
     m = _video(["HSToric_Color_Wan2.2_5B_LoRA.safetensors"],
                repo="AlekseyCalvin/HSToric_Color_Wan2.2_5B_LoRA_BySilverAgePoets")
     assert (m[0]["role"], m[0]["like"]) == ("lora", "wan22-5b")
+
+
+def test_krea2_takes_loras_offline():
+    row = next(r for r in umf.IMAGE_FAMILIES if r["id"] == "krea2")
+    assert "lora" in row["roles"] and row["lora_engine"] == "offline"
+    assert "krea2" in umf.image_lora_families()
+
+
+def test_krea2_lora_named_only_by_its_card():
+    matches = umf.match_families(
+        domain="image", files=[{"src": "m87_lora_v1.safetensors"}], src=None,
+        hf_repo="someone/M87", has_model_index=False, base_model=["krea/Krea-2-Turbo"],
+    )
+    assert matches[0]["family"] == "krea2" and matches[0]["role"] == "lora"
+
+
+def test_flux_krea_lora_is_flux_not_krea2():
+    matches = umf.match_families(
+        domain="image", files=[{"src": "flux-krea-style-lora.safetensors"}], src=None,
+        hf_repo="someone/flux-krea-style", has_model_index=False,
+        base_model=["black-forest-labs/FLUX.1-Krea-dev"],
+    )
+    assert matches[0]["family"] == "flux"
