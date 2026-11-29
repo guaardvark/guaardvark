@@ -1,0 +1,557 @@
+{
+  "about": "Curated Ollama models offered in Manage Chat Models. Curated fields: name, group, good_at, license_override. Everything else is written by scripts/refresh_ollama_catalog.py from registry.ollama.ai manifests and ollama.com tag pages; never fetched at runtime.",
+  "refreshed_at": "2026-11-29",
+  "models": [
+    {
+      "name": "qwen3.5:2b",
+      "group": "chat",
+      "good_at": "Everyday chat, tools and image questions on 4-8 GB machines; the default on the smallest boxes.",
+      "digest": "sha256:0689d44085e06d165161a8a9a1731344278cfb5aade63a3c3dbdb48ab54b130a",
+      "size_bytes": 2683396812,
+      "family": "qwen35",
+      "parameter_size": "1.9B",
+      "params_b": 1.9,
+      "quantization": "Q8_0",
+      "requires_ollama": "0.30.0",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 262144,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "lfm3:1.7b",
+      "group": "chat",
+      "good_at": "Very small hybrid model for local agents and tool calls; quick on a CPU.",
+      "digest": "sha256:b36a103fe2f8fbe9df2ceec88b9cfdf842dc04aaabe2b4677d1acf8e16570b5d",
+      "size_bytes": 1099638680,
+      "family": "lfm3",
+      "parameter_size": "1.7B",
+      "params_b": 1.7,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.40.13",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": false,
+      "context_length": 262144,
+      "inputs": [
+        "text"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools"
+      ],
+      "license": "LFM Open License"
+    },
+    {
+      "name": "granite4.2:3b",
+      "group": "chat",
+      "good_at": "IBM's small Apache-2.0 model for RAG, tool use and structured JSON output.",
+      "digest": "sha256:40577dc168a3a9ad34e9a1234e0c2570be86097fa75a236d4574ae985705d3c4",
+      "size_bytes": 2244023965,
+      "family": "granite",
+      "parameter_size": "3.7B",
+      "params_b": 3.7,
+      "quantization": "Q4_K_M",
+      "requires_ollama": null,
+      "runner": null,
+      "format": "gguf",
+      "has_projector": false,
+      "context_length": 131072,
+      "inputs": [
+        "text"
+      ],
+      "capabilities": [],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "qwen3.5:4b",
+      "group": "chat",
+      "good_at": "Chat, tools, thinking and image input in a 3 GB download; the default on 8 GB machines.",
+      "digest": "sha256:d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+      "size_bytes": 3324173934,
+      "family": "qwen35",
+      "parameter_size": "4.2B",
+      "params_b": 4.2,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.30.0",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 262144,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "gemma4:e4b",
+      "group": "chat",
+      "good_at": "Google's efficient Gemma 4 with image and audio input; light enough for laptops.",
+      "digest": "sha256:dc35e8d9c6061baa6f0fa870975ab6932e2542b579b13ea0f199fa4bb7300c9c",
+      "size_bytes": 6583656505,
+      "family": "gemma4",
+      "parameter_size": "7.5B",
+      "params_b": 7.5,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.30.9",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 131072,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "audio",
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "lfm2.5:8b",
+      "group": "chat",
+      "good_at": "Mixture-of-experts with about 1B active parameters, built for fast tool calling on consumer hardware.",
+      "digest": "sha256:9cf756159fc2f3b9128c6a3f544ec90c5e9b8afdbb4179a57b8aea9de589cfb2",
+      "size_bytes": 5156075525,
+      "family": "lfm2moe",
+      "parameter_size": "8.5B",
+      "params_b": 8.5,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.30.0",
+      "runner": null,
+      "format": "gguf",
+      "has_projector": false,
+      "context_length": 128000,
+      "inputs": [
+        "text"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools"
+      ],
+      "license": "LFM Open License"
+    },
+    {
+      "name": "granite4.2:8b",
+      "group": "chat",
+      "good_at": "IBM's mid-size model for multilingual chat, RAG, tool use and JSON output.",
+      "digest": "sha256:f586c02fdecdf151b656207c339aa003997345774a41768bac1fd6d2fb85913b",
+      "size_bytes": 5347929757,
+      "family": "granite",
+      "parameter_size": "8.8B",
+      "params_b": 8.8,
+      "quantization": "Q4_K_M",
+      "requires_ollama": null,
+      "runner": null,
+      "format": "gguf",
+      "has_projector": false,
+      "context_length": 131072,
+      "inputs": [
+        "text"
+      ],
+      "capabilities": [],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "qwen3.5:9b",
+      "group": "chat",
+      "good_at": "A stronger Qwen 3.5 for 8-12 GB cards: chat, tools, thinking and images.",
+      "digest": "sha256:56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "size_bytes": 6550825550,
+      "family": "qwen35",
+      "parameter_size": "9.0B",
+      "params_b": 9.0,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.30.0",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 262144,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "gemma4:12b",
+      "group": "chat",
+      "good_at": "Gemma 4 for 12 GB cards; the default chat model where it fits, and the screen agent is tuned to it.",
+      "digest": "sha256:6114515d63c17436a7c0417d82820ac65ad643e2806c5a3c89cb62846436ed0b",
+      "size_bytes": 8021618941,
+      "family": "gemma4",
+      "parameter_size": "11.9B",
+      "params_b": 11.9,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.30.9",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 262144,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "audio",
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "gpt-oss:20b",
+      "group": "chat",
+      "good_at": "OpenAI's open-weight reasoning model for agentic tasks and developer use.",
+      "digest": "sha256:f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe",
+      "size_bytes": 13793441566,
+      "family": "gpt-oss",
+      "parameter_size": "20.9B",
+      "params_b": 20.9,
+      "quantization": "MXFP4",
+      "requires_ollama": "0.30.0",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": false,
+      "context_length": 131072,
+      "inputs": [
+        "text"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "gemma4:26b",
+      "group": "chat",
+      "good_at": "The larger Gemma 4 for 24 GB cards: reasoning, agentic work and image input.",
+      "digest": "sha256:001e5dafc3c77684c2307ebc6ab8e336e10c9b18eca52acf547d72fc83c3ca8c",
+      "size_bytes": 18731025629,
+      "family": "gemma4",
+      "parameter_size": "25.2B",
+      "params_b": 25.2,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.30.9",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 262144,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "audio",
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "qwen3.8:27b",
+      "group": "chat",
+      "good_at": "The newest Qwen for 24 GB cards: coding, research and long agentic tasks, with image input.",
+      "digest": "sha256:aaee06c39dcf2437cde036998d960e1fc1494b8191be7cc9657d01e509097813",
+      "size_bytes": 17741872154,
+      "family": "qwen35",
+      "parameter_size": "27.3B",
+      "params_b": 27.3,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.32.12",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 262144,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "muse-glimmer:30b",
+      "group": "chat",
+      "good_at": "Meta's Apache-2.0 model for always-on local agents: tool use, long tasks and recovering from failures.",
+      "license_override": "Apache-2.0",
+      "digest": "sha256:de878ce33ad81d060001db1469a02eebe4d86f0ad58cfe52dc062fdcbe4464c1",
+      "size_bytes": 18157010252,
+      "family": "muse-glimmer",
+      "parameter_size": "27.9B",
+      "params_b": 27.9,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.32.8",
+      "runner": null,
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 131072,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "lfm3-vl:2b",
+      "group": "vision",
+      "good_at": "Small vision-language model for describing and reading images on modest hardware.",
+      "digest": "sha256:00ca45bf65a5c626104a906ec9b5f4cd2f576387dbcdefdb150e88d0b3bd7b2e",
+      "size_bytes": 1478634721,
+      "family": "lfm3",
+      "parameter_size": "1.7B",
+      "params_b": 1.7,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.40.13",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 128000,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "LFM Open License"
+    },
+    {
+      "name": "glm-ocr:latest",
+      "group": "vision",
+      "good_at": "Reads scanned pages, tables and complex documents (OCR).",
+      "digest": "sha256:89d735dd9c07791953756edd275e5501464df61288b1cd5486c5c50c8c058b32",
+      "size_bytes": 2655025740,
+      "family": "glm4",
+      "parameter_size": "891.14M",
+      "params_b": 0.8911,
+      "quantization": "F16",
+      "requires_ollama": "0.30.0",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 131072,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "tools",
+        "vision"
+      ],
+      "license": null
+    },
+    {
+      "name": "mimo-v2.6:9b",
+      "group": "coding",
+      "good_at": "Xiaomi's 9B model for code and agent workflows, with image input.",
+      "digest": "sha256:cc58eacf0e3e4a96556657fe6f29c80ca38401bf242eec83f4eee074dd02bc86",
+      "size_bytes": 6550811033,
+      "family": "qwen35",
+      "parameter_size": "9.0B",
+      "params_b": 9.0,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.40.15",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 262144,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "MIT"
+    },
+    {
+      "name": "devstral-small-2:24b",
+      "group": "coding",
+      "good_at": "Mistral's coding agent model: explores codebases and edits many files with tools.",
+      "license_override": "Apache-2.0",
+      "digest": "sha256:24277f07f62db8f9cb68e9dfc679ea1818a7fbac47a50eff0a701d3f645b63c8",
+      "size_bytes": 15177374099,
+      "family": "mistral3",
+      "parameter_size": "24.0B",
+      "params_b": 24.0,
+      "quantization": "Q4_K_M",
+      "requires_ollama": null,
+      "runner": null,
+      "format": "gguf",
+      "has_projector": false,
+      "context_length": 393216,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "tools",
+        "vision"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "qwen3.6:27b",
+      "group": "coding",
+      "good_at": "Qwen tuned for agentic coding, keeping its reasoning across turns.",
+      "digest": "sha256:bcbdbd4bcf86f2c4a56cd1698fb31f9434f7dd99752f71b636c750aaa67a49a5",
+      "size_bytes": 17769076933,
+      "family": "qwen35",
+      "parameter_size": "27.3B",
+      "params_b": 27.3,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.30.0",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 262144,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools",
+        "vision"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "laguna-xs-2.1:latest",
+      "group": "coding",
+      "good_at": "33B mixture-of-experts with 3B active parameters for agentic coding on one machine.",
+      "digest": "sha256:0175be1e57f44bb4a96779d1840dbadd84399ab87bf70688c321ecadeadd757f",
+      "size_bytes": 20274303147,
+      "family": "laguna",
+      "parameter_size": "33.4B",
+      "params_b": 33.4,
+      "quantization": "Q4_K_M",
+      "requires_ollama": "0.32.3",
+      "runner": null,
+      "format": "gguf",
+      "has_projector": false,
+      "context_length": 262144,
+      "inputs": [
+        "text"
+      ],
+      "capabilities": [
+        "thinking",
+        "tools"
+      ],
+      "license": "OpenMDW-1.1"
+    },
+    {
+      "name": "nomic-embed-text:latest",
+      "group": "embedding",
+      "good_at": "The default document-search model: small, fast text embeddings.",
+      "digest": "sha256:0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "size_bytes": 274302450,
+      "family": "nomic-bert",
+      "parameter_size": "137M",
+      "params_b": 0.137,
+      "quantization": "F16",
+      "requires_ollama": null,
+      "runner": null,
+      "format": "gguf",
+      "has_projector": false,
+      "context_length": 2048,
+      "inputs": [
+        "text"
+      ],
+      "capabilities": [
+        "embedding"
+      ],
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "embeddinggemma-2:latest",
+      "group": "embedding",
+      "good_at": "Google's newer multimodal embedding model on the Gemma 4 architecture.",
+      "digest": "sha256:f4981a15b99858ad1f2e0729416e526be7b4f428291b40082b9e4f7b27b5f62f",
+      "size_bytes": 1284852670,
+      "family": "gemma-embedding2",
+      "parameter_size": "271.00M",
+      "params_b": 0.271,
+      "quantization": "Q8_0",
+      "requires_ollama": "0.40.4",
+      "runner": "llamacpp",
+      "format": "gguf",
+      "has_projector": true,
+      "context_length": 262144,
+      "inputs": [
+        "text",
+        "image"
+      ],
+      "capabilities": [
+        "audio",
+        "embedding",
+        "vision"
+      ],
+      "license": null
+    },
+    {
+      "name": "qwen3-embedding:0.6b",
+      "group": "embedding",
+      "good_at": "Small multilingual text embeddings from the Qwen3 family.",
+      "digest": "sha256:ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+      "size_bytes": 639150858,
+      "family": "qwen3",
+      "parameter_size": "595.78M",
+      "params_b": 0.5958,
+      "quantization": "Q8_0",
+      "requires_ollama": null,
+      "runner": null,
+      "format": "gguf",
+      "has_projector": false,
+      "context_length": 32768,
+      "inputs": [
+        "text"
+      ],
+      "capabilities": [
+        "embedding"
+      ],
+      "license": null
+    }
+  ]
+}
