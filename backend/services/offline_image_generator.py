@@ -3771,7 +3771,7 @@ Negative Prompt: {negative_prompt}""",
           - LoRA for another family → raise (caller must route by sidecar)
           - missing file → skip with warning
           - pipeline without load_lora_weights → raise
-          - a Krea 2 file the loader accepts but places nowhere → raise
+          - a file the loader accepts but places nowhere → raise
         """
         self._unload_loras()
         if not lora_paths or self._pipeline is None:
@@ -3843,13 +3843,14 @@ Negative Prompt: {negative_prompt}""",
                 raise RuntimeError(
                     f"Failed to load {label} LoRA {p.name}: {plain_load_error(e, family)}"
                 ) from e
-            if family == "krea2" and name not in (
+            if name not in (
                 getattr(getattr(self._pipeline, "transformer", None), "peft_config", None) or {}
             ):
-                # Diffusers drops keys outside the transformer with only a log line,
-                # which would render the base model as if the LoRA were applied.
+                # Diffusers keeps only keys prefixed "transformer." and, when none are
+                # left, logs a warning and returns without registering the adapter;
+                # the render would be the base model presented as the LoRA's.
                 raise RuntimeError(
-                    f"Failed to load Krea 2 LoRA {p.name}: none of its weights landed "
+                    f"Failed to load {label} LoRA {p.name}: none of its weights landed "
                     "on the model."
                 )
             adapters.append(name)
