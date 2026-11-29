@@ -31,6 +31,13 @@ def _write(path, keys, meta=None):
     return str(path)
 
 
+@pytest.fixture(autouse=True)
+def library(tmp_path, monkeypatch):
+    """tmp_path stands in for Guaardvark's model and Cast Library folders."""
+    monkeypatch.setattr(z, "_library_roots", lambda loras_dir: [str(tmp_path)])
+    return tmp_path
+
+
 @pytest.fixture
 def loras(tmp_path):
     d = tmp_path / "loras"
@@ -221,3 +228,27 @@ def test_intake_uses_comfyuis_rules_under_the_flag(tmp_path, loras, monkeypatch)
     monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI")
     # The offline engine's own rules again: it does not load LoKr.
     assert uim.resolve_user_loras(gen, "zimage-turbo", [{"id": lokr}])[2] is not None
+
+
+# ── files outside the library ───────────────────────────────────────────────
+
+def test_a_lora_outside_the_library_is_neither_read_nor_linked(tmp_path, loras, monkeypatch):
+    from backend.services.job_types import RenderErrorKind, failure_kind
+
+    inside = tmp_path / "inside"
+    monkeypatch.setattr(z, "_library_roots", lambda loras_dir: [str(inside), str(loras)])
+    outside = _write(tmp_path / "elsewhere" / "Sage_v1.safetensors", _pair("transformer.layers.0.attention.to_q"))
+    sneaky = str(inside / ".." / "elsewhere" / "Sage_v1.safetensors")
+    for path in (outside, sneaky):
+        with pytest.raises(RuntimeError) as err:
+            z.comfy_lora_name(path, loras)
+        assert failure_kind(err.value.args[0]) == RenderErrorKind.INVALID_REQUEST
+        assert "outside Guaardvark's model and Cast Library folders" in str(err.value)
+        assert z.intake_problem(path, loras).startswith("The file is outside")
+        assert z.remove_comfy_entries(path, loras) == []
+    assert list(loras.iterdir()) == []
+
+
+def test_a_bare_name_passes_through_for_comfyui_to_find(loras):
+    assert z.comfy_lora_name("in_comfy_already.safetensors", loras) == "in_comfy_already.safetensors"
+    assert z.intake_problem("in_comfy_already.safetensors", loras) is None
