@@ -439,7 +439,7 @@ def test_negative_pearls_become_avoid_steps_and_retracted_ones_are_ignored(app):
         return r
     with patch("requests.post", side_effect=fake_post):
         out = _distill_lesson_pearls(app, "les-n", "sess-n")
-    assert "Things that went wrong" in captured["prompt"] and "that was an advert" in captured["prompt"]
+    assert "[REJECTED WITH A THUMBS-DOWN]" in captured["prompt"] and "that was an advert" in captured["prompt"]
     assert "retracted thing" not in captured["prompt"]
     texts = [s["text"] for s in out["steps"]]
     assert texts == ["click Subscribe", "Avoid: that was an advert, not the video"]

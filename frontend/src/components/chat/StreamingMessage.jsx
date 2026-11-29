@@ -25,7 +25,7 @@ import ToolCallCard from "./ToolCallCard";
 import { applyApprovalRequest, applyToolCall } from "./approvalCards";
 import SynthesizedAnswerChip from "./SynthesizedAnswerChip";
 import ThinkingCard from "./ThinkingCard";
-import AgentThinkingTrail, { withStepOutcome } from "./AgentThinkingTrail";
+import AgentThinkingTrail, { withStepFollowup, withStepOutcome } from "./AgentThinkingTrail";
 import ImageLightbox from "../images/ImageLightbox";
 import { debugLog } from "../../utils/debugLog";
 import { useUiTranslation, uiLocale } from "../../i18n";
@@ -244,15 +244,22 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
       // failed... step 10: try Backspace") instead of just the latest line.
       if (data.source === "agent_loop" && data.reasoning) {
         debugLog('[StreamingMessage] APPENDING agent_loop step: iteration=', data.iteration, 'label=', data.status || '', 'reasoningLen=', (data.reasoning||'').length, 'currentStepsBefore=', agentStepsRef.current.length);
-        setAgentThinkingSteps((prev) => [
-          ...prev,
-          {
-            iteration: data.iteration,
-            label: data.status || "",
-            reasoning: data.reasoning,
-            ...(data.kind ? { kind: data.kind } : {}),
-          },
-        ]);
+        setAgentThinkingSteps((prev) => {
+          const isFollowup = data.kind === "followup";
+          const merged = isFollowup
+            ? withStepFollowup(prev, data.iteration, data.status || "", data.reasoning)
+            : null;
+          if (merged) return merged;
+          return [
+            ...prev,
+            {
+              iteration: data.iteration,
+              label: data.status || "",
+              reasoning: data.reasoning,
+              ...(data.kind && !isFollowup ? { kind: data.kind } : {}),
+            },
+          ];
+        });
       }
     });
 

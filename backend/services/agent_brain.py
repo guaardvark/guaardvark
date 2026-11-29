@@ -801,6 +801,9 @@ class AgentBrain:
                 f"[EMIT-HANDOFF][BRAIN_GEMMA] calling acs.execute_task DIRECT (bypasses agent_task_execute tool) "
                 f"with explicit emit_fn_id={id(emit_fn)} session={session_id}"
             )
+            # A picture sent with the task ("it looks like this") is read
+            # once and described to the loop, which otherwise never sees it.
+            attachment_note = acs.describe_attachment(image_data)
             agent_result = acs.execute_task(
                 task=message, 
                 screen=screen, 
@@ -808,6 +811,7 @@ class AgentBrain:
                 chat_context=screen_context,
                 budget=budget,
                 session_id=session_id,
+                attachment_note=attachment_note,
             )
 
             # Narrate the outcome in Guaardvark's voice
