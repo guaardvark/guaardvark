@@ -49,7 +49,16 @@
     "hi": "Hindi",
     "bn": "Bengali",
     "ar": "Arabic",
-    "ru": "Russian"
+    "ru": "Russian",
+    "da": "Danish",
+    "el": "Greek",
+    "fi": "Finnish",
+    "he": "Hebrew",
+    "ms": "Malay",
+    "no": "Norwegian",
+    "sv": "Swedish",
+    "sw": "Swahili",
+    "tr": "Turkish"
   },
   "page": {
     "consentNotSaved": "The clip was imported but consent could not be saved, so it cannot be cloned.",
@@ -109,7 +118,11 @@
     "needsConsent": "needs consent",
     "synthesizing": "Synthesizing...",
     "generate": "Generate Voiceover",
-    "installLanguageFirst": "Install {{language}} first"
+    "installLanguageFirst": "Install {{language}} first",
+    "chatterboxLanguage": "Language (Chatterbox)",
+    "installMultilingualFirst": "Install Chatterbox Multilingual first",
+    "moreLanguages": "Add 22 more languages...",
+    "withoutPreprocessor": "without {{what}}"
   },
   "music": {
     "title": "Music Composer",
