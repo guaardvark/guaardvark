@@ -118,7 +118,8 @@
     "deleteBatch": "Batch verwijderen",
     "empty": "Nog geen video's gegenereerd",
     "cancelNamed": "Annuleren {{name}}",
-    "retryNamed": "Opnieuw proberen {{name}}"
+    "retryNamed": "Opnieuw proberen {{name}}",
+    "refresh": "Vernieuwen"
   },
   "menu": {
     "play": "Afspelen",
@@ -304,5 +305,8 @@
     "label": "Bestandsnaam",
     "submit": "Hernoem"
   },
-  "scheduledName": "Video: {{prompt}}"
+  "scheduledName": "Video: {{prompt}}",
+  "more": {
+    "title": "Meer opties"
+  }
 }

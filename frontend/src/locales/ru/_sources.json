@@ -41958,6 +41958,10 @@
       "en": "df617e0d3b98",
       "out": "3a7313091fd0"
     },
+    "library.refresh": {
+      "en": "56e3badc4e6c",
+      "out": "c2f668e54fb6"
+    },
     "menu.play": {
       "en": "5d12bd53552c",
       "out": "edf6515d2ea9"
@@ -42601,6 +42605,10 @@
     "scheduledName": {
       "en": "5dd5bf710dfc",
       "out": "5d8c6ea63e3c"
+    },
+    "more.title": {
+      "en": "86c0a35ec883",
+      "out": "d7907f4d435d"
     }
   },
   "videoTextOverlay": {

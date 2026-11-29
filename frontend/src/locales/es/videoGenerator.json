@@ -118,7 +118,8 @@
     "deleteBatch": "Eliminar lote",
     "empty": "Aún no hay videos generados",
     "cancelNamed": "Cancelar {{name}}",
-    "retryNamed": "Reintentar {{name}}"
+    "retryNamed": "Reintentar {{name}}",
+    "refresh": "Actualizar"
   },
   "menu": {
     "play": "Reproducir",
@@ -304,5 +305,8 @@
     "label": "Nombre del archivo",
     "submit": "Renombrar"
   },
-  "scheduledName": "Video: {{prompt}}"
+  "scheduledName": "Video: {{prompt}}",
+  "more": {
+    "title": "Más opciones"
+  }
 }

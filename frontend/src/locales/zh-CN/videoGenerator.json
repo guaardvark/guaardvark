@@ -117,7 +117,8 @@
     "deleteBatch": "删除批次",
     "empty": "尚未生成视频",
     "cancelNamed": "取消 {{name}}",
-    "retryNamed": "重试 {{name}}"
+    "retryNamed": "重试 {{name}}",
+    "refresh": "刷新"
   },
   "menu": {
     "play": "播放",
@@ -301,5 +302,8 @@
     "label": "文件名",
     "submit": "重命名"
   },
-  "scheduledName": "视频：{{prompt}}"
+  "scheduledName": "视频：{{prompt}}",
+  "more": {
+    "title": "更多选项"
+  }
 }

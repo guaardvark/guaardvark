@@ -118,7 +118,8 @@
     "deleteBatch": "Supprimer le lot",
     "empty": "Aucune vidéo générée pour le moment",
     "cancelNamed": "Annuler {{name}}",
-    "retryNamed": "Réessayer {{name}}"
+    "retryNamed": "Réessayer {{name}}",
+    "refresh": "Actualiser"
   },
   "menu": {
     "play": "Lire",
@@ -304,5 +305,8 @@
     "label": "Nom du fichier",
     "submit": "Renommer"
   },
-  "scheduledName": "Vidéo : {{prompt}}"
+  "scheduledName": "Vidéo : {{prompt}}",
+  "more": {
+    "title": "Plus d'options"
+  }
 }

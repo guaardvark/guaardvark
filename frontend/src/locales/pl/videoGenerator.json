@@ -119,7 +119,8 @@
     "deleteBatch": "Usuń partię",
     "empty": "Nie wygenerowano jeszcze żadnych filmów",
     "cancelNamed": "Anuluj {{name}}",
-    "retryNamed": "Powtórz {{name}}"
+    "retryNamed": "Powtórz {{name}}",
+    "refresh": "Odśwież"
   },
   "menu": {
     "play": "Odtwórz",
@@ -307,5 +308,8 @@
     "label": "Nazwa pliku",
     "submit": "Zmień nazwę"
   },
-  "scheduledName": "Wideo: {{prompt}}"
+  "scheduledName": "Wideo: {{prompt}}",
+  "more": {
+    "title": "Więcej opcji"
+  }
 }

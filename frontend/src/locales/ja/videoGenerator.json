@@ -117,7 +117,8 @@
     "deleteBatch": "バッチを削除",
     "empty": "まだ生成された動画はありません",
     "cancelNamed": "{{name}}をキャンセル",
-    "retryNamed": "{{name}}を再試行"
+    "retryNamed": "{{name}}を再試行",
+    "refresh": "更新"
   },
   "menu": {
     "play": "再生",
@@ -301,5 +302,8 @@
     "label": "ファイル名",
     "submit": "名前を変更"
   },
-  "scheduledName": "ビデオ：{{prompt}}"
+  "scheduledName": "ビデオ：{{prompt}}",
+  "more": {
+    "title": "その他のオプション"
+  }
 }
