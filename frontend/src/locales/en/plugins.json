@@ -101,7 +101,8 @@
       "settings": "Settings…",
       "fewerDetails": "Fewer details",
       "moreDetails": "More details"
-    }
+    },
+    "manageChatModels": "Manage chat models"
   },
   "config": {
     "tokenConfigured": "Configured ({{hint}}). Leave blank to keep, or enter a new token.",

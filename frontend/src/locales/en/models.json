@@ -208,5 +208,65 @@
     "whisperSection": "Speech-to-Text (Whisper)",
     "piperSection": "Text-to-Speech (Piper)",
     "noModels": "No voice models configured."
+  },
+  "ollamaModels": {
+    "title": "Chat Models",
+    "intro": "Models for chat, images, code and document search, run by Ollama on this machine. Our picks are below; you can also install any other Ollama model.",
+    "failedToLoad": "Could not load the chat model list.",
+    "offline": "Ollama is not running, so nothing can be installed or deleted. Start it on the Plugins page.",
+    "alreadyInstalled": "{{name}} is already installed.",
+    "deleted": "{{name}} deleted.",
+    "needs": "Needs {{size}}",
+    "context": "{{size}} context",
+    "fit": {
+      "gpu": "Fits on this machine's {{card}} GB card at the smallest context chat uses.",
+      "split": "More than this machine's {{card}} GB card holds: part of it runs from system RAM, which is slower.",
+      "cpu": "Runs from system RAM ({{ram}} here); no graphics card was found.",
+      "tooBig": "More than this machine's card and {{ram}} of RAM can hold together."
+    },
+    "needsNewerOllama": "Needs Ollama {{need}} or newer; this machine has {{have}}.",
+    "inUseChatChip": "Chat model",
+    "inUseEmbeddingChip": "Embedding model",
+    "inUseChat": "This is the active chat model. Pick another one in Settings > Models before deleting it.",
+    "inUseEmbedding": "This is the active embedding model for document search. Pick another one before deleting it.",
+    "delete": "Delete",
+    "update": "Update",
+    "updateTooltip": "Ollama has a newer build of this model. Update downloads only the parts that changed.",
+    "refresh": "Refresh",
+    "refreshTooltip": "Read the installed models from Ollama again",
+    "catalogDate": "Picks list checked against the Ollama library on {{date}}.",
+    "groups": {
+      "chat": "Chat",
+      "vision": "Images and documents",
+      "coding": "Coding",
+      "embedding": "Document search (embeddings)",
+      "installedOther": "Also installed"
+    },
+    "custom": {
+      "title": "Add your own",
+      "label": "Ollama model name or link",
+      "help": "A name like qwen3.5:9b or hf.co/user/repo:Q4_K_M, or a link to an ollama.com or huggingface.co model page. Press Enter to check it.",
+      "check": "Check",
+      "invalid": "That is not a model name or link Ollama can install.",
+      "willInstall": "Install will download {{name}} through Ollama.",
+      "downloading": "Downloading {{name}}:"
+    },
+    "fitWarn": {
+      "splitTitle": "{{name}} is bigger than this graphics card",
+      "split": "Ollama will keep part of the model in system RAM, so replies come more slowly than from a model that fits on the card. It still works.",
+      "tooBigTitle": "{{name}} needs more memory than this machine has",
+      "tooBig": "The card and system RAM together cannot hold this model with the safety floor kept free, so Ollama will likely fail to load it here. You can still download it.",
+      "tooBigWsl": "Under WSL the RAM that counts is what Ubuntu sees, half of the PC's RAM unless memory= is set. To give it more, add memory=<size>GB under [wsl2] in %UserProfile%\\.wslconfig, run wsl --shutdown in PowerShell, then start Guaardvark again. You can still download the model now.",
+      "needs": "Needs",
+      "card": "Graphics card",
+      "ram": "System RAM",
+      "ramWsl": "Ubuntu sees",
+      "download": "Download",
+      "installAnyway": "Install anyway"
+    },
+    "deleteTitle": "Delete {{name}}?",
+    "deleteDescription": "Removes the model from Ollama on this machine. Installing it again downloads it again.",
+    "deleteFrees": "Frees up to",
+    "deleteKeeps": "your chats, documents and other models"
   }
 }
