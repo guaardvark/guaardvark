@@ -4,13 +4,13 @@ ComfyUI applies a LoRA weight only under the module names its Z-Image key map
 knows and skips the rest with a log line, so these pin which files load as they
 are, which are renamed into a copy, and which are refused with the reason.
 
-Nothing here reaches ComfyUI or a GPU; files are small CPU tensors in tmp_path.
+These read headers only; the files written to disk are in
+test_comfyui_zimage_lora_files.py, which needs torch. Nothing here reaches
+ComfyUI or a GPU.
 """
 from __future__ import annotations
 
 import json
-
-import pytest
 
 from backend.services import comfyui_zimage_lora as z
 
@@ -77,15 +77,17 @@ def test_a_block_written_both_fused_and_split_keeps_only_the_split_copy():
 
 def test_a_lora_for_another_model_is_refused_saying_which():
     plan = z.plan_lora(_header(*_pair("transformer.single_transformer_blocks.0.attn.to_q")))
-    assert plan.problem.startswith("None of its weights land on Z-Image in ComfyUI")
+    assert plan.problem.startswith("None of its weights have anywhere to go")
     assert "FLUX" in plan.problem
 
 
 def test_a_lora_comfyui_would_apply_in_part_is_refused():
     plan = z.plan_lora(_header(*_pair("diffusion_model.layers.0.attention.to_q"),
                                *_pair("diffusion_model.layers.0.mystery_proj")))
-    assert plan.problem.startswith("2 of its 4 weights would not land")
-    assert "mystery_proj" in plan.problem
+    assert plan.problem.startswith("2 of its 4 weights have nowhere to go")
+    # The key names go to the log, not into the message the person reads.
+    assert "mystery_proj" not in plan.problem
+    assert plan.unplaced == list(_pair("diffusion_model.layers.0.mystery_proj"))
 
 
 def test_the_context_refiner_has_no_adaln_to_land_on():
@@ -114,78 +116,46 @@ def test_a_declared_lora_alpha_becomes_an_alpha_weight():
     assert not z.plan_lora(_header(*_pair("transformer.layers.0.attention.to_q"), meta=same)).needs_copy
 
 
-# ── files on disk ────────────────────────────────────────────────────────────
-
-torch = pytest.importorskip("torch")
-safetensors_torch = pytest.importorskip("safetensors.torch")
-
-
-def _write(path, keys, meta=None):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tensors = {k: torch.tensor(4.0) if k.endswith(".alpha") else torch.ones(4, 8) for k in keys}
-    safetensors_torch.save_file(tensors, str(path), metadata=meta or {"format": "pt"})
-    return str(path)
+def test_the_same_weight_twice_is_refused_without_quoting_keys():
+    plan = z.plan_lora(_header(*_pair("transformer.layers.0.feed_forward.w1"),
+                               *_pair("diffusion_model.layers.0.feed_forward.w1")))
+    assert plan.problem.startswith("It holds the same weight twice")
+    assert "feed_forward" not in plan.problem and plan.duplicate is not None
 
 
-def test_a_file_comfyui_reads_is_linked_by_its_own_name(tmp_path):
-    loras = tmp_path / "loras"
-    loras.mkdir()
-    src = _write(tmp_path / "cast" / "Sage_v1.safetensors", _pair("transformer.layers.0.attention.to_q"))
-    assert z.comfy_lora_name(src, loras) == "Sage_v1.safetensors"
-    assert (loras / "Sage_v1.safetensors").resolve() == (tmp_path / "cast" / "Sage_v1.safetensors").resolve()
+# ── which LoRAs go to the Z-Image graph ──────────────────────────────────────
+
+def _sidecar(tmp_path, name, base_model_id):
+    lora = tmp_path / name
+    lora.write_bytes(b"")
+    lora.with_suffix(".json").write_text(json.dumps({"base_model_id": base_model_id}))
+    return str(lora)
 
 
-def test_two_loras_sharing_a_filename_never_load_as_each_other(tmp_path):
-    loras = tmp_path / "loras"
-    loras.mkdir()
-    a = _write(tmp_path / "a" / "pytorch_lora_weights.safetensors", _pair("transformer.layers.0.attention.to_q"))
-    b = _write(tmp_path / "b" / "pytorch_lora_weights.safetensors", _pair("transformer.layers.1.attention.to_q"))
-    name_a, name_b = z.comfy_lora_name(a, loras), z.comfy_lora_name(b, loras)
-    assert name_a == "pytorch_lora_weights.safetensors" and name_b != name_a
-    assert (loras / name_b).resolve() == (tmp_path / "b" / "pytorch_lora_weights.safetensors").resolve()
-    assert z.comfy_lora_name(b, loras) == name_b
-
-
-def test_a_kohya_file_gets_a_renamed_copy_that_is_reused(tmp_path):
-    loras = tmp_path / "loras"
-    loras.mkdir()
-    keys = list(_pair("lora_unet_layers_0_attention_to_q", "lora_down", "lora_up")) + \
-        ["lora_unet_layers_0_attention_to_q.alpha"]
-    src = _write(tmp_path / "hub" / "style.safetensors", keys)
-    name = z.comfy_lora_name(src, loras)
-    copy = loras / name
-    assert name.startswith("style.comfyui-") and not copy.is_symlink()
-    written = safetensors_torch.load_file(str(copy))
-    assert set(written) == {"diffusion_model.layers.0.attention.to_q.lora_down.weight",
-                            "diffusion_model.layers.0.attention.to_q.lora_up.weight",
-                            "diffusion_model.layers.0.attention.to_q.alpha"}
-    assert not z.plan_lora(z.read_header(copy)).needs_copy
-    stamp = copy.stat().st_mtime_ns
-    assert z.comfy_lora_name(src, loras) == name
-    assert copy.stat().st_mtime_ns == stamp
-
-
-def test_an_unplaceable_file_is_refused_as_an_invalid_request(tmp_path):
-    from backend.services.job_types import RenderErrorKind, failure_kind
-
-    src = _write(tmp_path / "flux.safetensors", _pair("transformer.single_transformer_blocks.0.attn.to_q"))
-    with pytest.raises(RuntimeError) as err:
-        z.comfy_lora_name(src, tmp_path)
-    assert failure_kind(err.value.args[0]) == RenderErrorKind.INVALID_REQUEST
-    assert "Can't use LoRA flux.safetensors on Z-Image in ComfyUI" in str(err.value)
-
-
-def test_a_copy_with_nowhere_to_go_is_refused_saying_how_to_fix_it(tmp_path):
-    src = _write(tmp_path / "style.safetensors", _pair("lora_unet_layers_0_attention_to_q", "lora_down", "lora_up"))
-    with pytest.raises(RuntimeError, match="GUAARDVARK_COMFYUI_LORAS_DIR"):
-        z.comfy_lora_name(src, None)
-
-
-def test_the_generator_names_zimage_loras_only_under_the_flag(monkeypatch):
+def test_the_generator_names_zimage_loras_only_under_the_flag(monkeypatch, tmp_path):
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
 
+    zimage = _sidecar(tmp_path, "z.safetensors", "zimage-turbo")
     monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", raising=False)
-    assert ComfyUIImageGenerator._loras_on_zimage_graph("zimage", ["/x/a.safetensors"]) is False
+    assert ComfyUIImageGenerator._loras_on_zimage_graph("zimage", [zimage]) is False
     monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
-    assert ComfyUIImageGenerator._loras_on_zimage_graph("zimage", ["/x/a.safetensors"]) is True
+    assert ComfyUIImageGenerator._loras_on_zimage_graph("zimage", [zimage]) is True
     assert ComfyUIImageGenerator._loras_on_zimage_graph("zimage", []) is False
+
+
+def test_the_loras_family_decides_before_the_model_name(monkeypatch, tmp_path):
+    """_build_workflow moves SDXL and FLUX LoRAs off a Z-Image model and Z-Image
+    LoRAs onto it, so the Z-Image file check follows the LoRAs, not the model."""
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+
+    monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
+    on_graph = ComfyUIImageGenerator._loras_on_zimage_graph
+    sdxl = _sidecar(tmp_path, "xl.safetensors", "sdxl-legacy")
+    flux = _sidecar(tmp_path, "fx.safetensors", "flux-dev")
+    zimage = _sidecar(tmp_path, "z.safetensors", "zimage-turbo")
+    assert on_graph("zimage", [sdxl]) is False
+    assert on_graph("zimage", [flux]) is False
+    assert on_graph("flux-dev", [zimage]) is True
+    # Mixed bases cannot be read as one family; the model name decides.
+    assert on_graph("zimage", [zimage, sdxl]) is True
+    assert on_graph("sdxl", [zimage, sdxl]) is False

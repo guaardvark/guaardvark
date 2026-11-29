@@ -30,6 +30,7 @@ import logging
 import os
 import re
 import struct
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
@@ -173,10 +174,8 @@ def split_key(key: str) -> tuple[Optional[str], str]:
     return None, ""
 
 
-def _canonical(module: str) -> Optional[str]:
-    """The name ComfyUI places this module under, or None when no spelling fits."""
-    if module in _ACCEPTED:
-        return module
+def _loose(module: str) -> Optional[str]:
+    """The one spelling every way of writing this module reduces to, or None."""
     loose = module
     stripped = True
     while stripped:
@@ -190,6 +189,11 @@ def _canonical(module: str) -> Optional[str]:
     return _LOOSE.get(_squash(loose))
 
 
+def _canonical(module: str) -> Optional[str]:
+    """The name ComfyUI places this module under, or None when no spelling fits."""
+    return module if module in _ACCEPTED else _loose(module)
+
+
 @dataclass
 class LoraPlan:
     """What it takes for ComfyUI's Z-Image graph to place every weight of one file."""
@@ -200,6 +204,7 @@ class LoraPlan:
     # Left out of a copy too, but no reason on their own to write one: ComfyUI
     # only logs them as not loaded.
     text_encoder: list = field(default_factory=list)
+    duplicate: Optional[tuple] = None             # the two keys behind a "same weight twice" refusal
     problem: Optional[str] = None
 
     @property
@@ -268,20 +273,21 @@ def plan_lora(header: dict) -> LoraPlan:
     split_out = {m.group("block") for m in map(_SPLIT_OUT.match, canon_modules) if m}
     seen: dict[str, str] = {}
     for key, new in list(target.items()):
-        module = split_key(new)[0]
+        module, suffix = split_key(new)
         fused = _FUSED_ATTN.match(module)
         out = _FUSED_OUT.match(module)
         if (fused and fused.group("block") in split_blocks) or (out and out.group("block") in split_out):
             plan.drops.append(key)
             del target[key]
             continue
-        if new in seen:
-            plan.problem = (
-                f"It holds the same weight twice ({seen[new]} and {key}), so it is not "
-                "clear which one the LoRA means."
-            )
+        # Two accepted spellings of one module (transformer. and diffusion_model.)
+        # land on the same weight too, so compare what they reduce to.
+        same = (_loose(module) or module) + suffix
+        if same in seen:
+            plan.duplicate = (seen[same], key)
+            plan.problem = "It holds the same weight twice, so it is not clear which one the LoRA means."
             return plan
-        seen[new] = key
+        seen[same] = key
     plan.renames = {k: v for k, v in target.items() if k != v}
 
     adapter_meta = _adapter_metadata(header.get("__metadata__"))
@@ -303,19 +309,27 @@ def _unplaced_problem(keys: list, unplaced: list) -> str:
     if len(unplaced) == len(keys):
         from backend.services.zimage_lora_check import zimage_lora_problem
         why = zimage_lora_problem(keys)
-        lead = "None of its weights land on Z-Image in ComfyUI, so it would change nothing."
+        lead = "None of its weights have anywhere to go in this model, so it would change nothing."
         # zimage_lora_problem speaks for the offline engine; its other-model and
         # not-a-LoRA verdicts hold here too, its LoKr/LoHa verdicts do not.
         if why and "LoKr" not in why and "LoHa" not in why:
             return f"{lead} {why}"
         return lead
-    examples = ", ".join(unplaced[:3])
     return (
-        f"{len(unplaced)} of its {len(keys)} weights would not land on Z-Image in "
-        f"ComfyUI (for example {examples}), so the picture would not be what the "
-        "LoRA makes. It may be saved in a layout ComfyUI cannot read; look for "
-        "another copy of it made for Z-Image."
+        f"{len(unplaced)} of its {len(keys)} weights have nowhere to go in this model, "
+        "so the picture would not be what the LoRA makes. It may be saved in a layout "
+        "ComfyUI cannot read; look for another copy of it made for Z-Image."
     )
+
+
+def _log_plan(name: str, plan: LoraPlan) -> None:
+    """The key names behind a refusal, for whoever reads the log; the message
+    the person sees leaves them out."""
+    if plan.unplaced:
+        logger.warning("LoRA %s: %d weights ComfyUI's Z-Image key map does not place, e.g. %s",
+                       name, len(plan.unplaced), ", ".join(plan.unplaced[:5]))
+    if plan.duplicate:
+        logger.warning("LoRA %s: %s and %s are the same weight", name, *plan.duplicate)
 
 
 def read_header(path) -> dict:
@@ -357,9 +371,14 @@ def _write_copy(src: Path, dest: Path, plan: LoraPlan) -> None:
         tensors[key] = torch.tensor(value, dtype=torch.float32)
     meta["guaardvark_source"] = src.name
     meta["guaardvark_stamp"] = _stamp(src)
-    tmp = dest.with_name(dest.name + ".part")
-    save_file(tensors, str(tmp), metadata=meta)
-    os.replace(tmp, dest)
+    # A temp name per writer: another process writing the same copy never moves
+    # this file away mid-write, and os.replace swaps a whole file in either way.
+    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.{threading.get_ident()}.part")
+    try:
+        save_file(tensors, str(tmp), metadata=meta)
+        os.replace(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _copy_is_current(dest: Path, src: Path) -> bool:
@@ -370,6 +389,51 @@ def _copy_is_current(dest: Path, src: Path) -> bool:
     return meta.get("guaardvark_stamp") == _stamp(src)
 
 
+# Batch rows render on worker threads, so two can ask for the same LoRA at once.
+# Linking is quick and shares one lock; a copy is written under a lock of its own
+# so one slow write does not hold up other LoRAs. Other processes are covered by
+# _claim treating a name someone else just made as made.
+_LINK_LOCK = threading.Lock()
+_COPY_LOCKS: dict[str, threading.Lock] = {}
+_COPY_LOCKS_GUARD = threading.Lock()
+
+
+def _copy_lock(dest: Path) -> threading.Lock:
+    with _COPY_LOCKS_GUARD:
+        return _COPY_LOCKS.setdefault(str(dest), threading.Lock())
+
+
+def _points_at(target: Path, src: Path) -> bool:
+    try:
+        return target.exists() and target.resolve() == src.resolve()
+    except OSError:
+        return False
+
+
+def _claim(target: Path, src: Path) -> bool:
+    """Make ``target`` load ``src``. True when it does: linked here, already, or
+    by a render that got there first; False when the name holds another file."""
+    if target.is_symlink() and not target.exists():
+        # Dangling: the file it named moved or was removed.
+        target.unlink(missing_ok=True)
+    if target.exists():
+        return _points_at(target, src)
+    try:
+        target.symlink_to(src.resolve())
+    except FileExistsError:
+        return _points_at(target, src)
+    logger.info("Linked LoRA %s into ComfyUI as %s", src, target.name)
+    return True
+
+
+def _hashed_link_name(src: Path) -> str:
+    return f"{src.stem}.{_source_id(src)}{src.suffix}"
+
+
+def _copy_name(src: Path) -> str:
+    return f"{src.stem}.{_COPY_TAG}-{_source_id(src)}.safetensors"
+
+
 def _link(src: Path, loras_dir: Path) -> str:
     """Make ``src`` loadable from ``loras_dir``; returns the name ComfyUI loads it by.
 
@@ -377,27 +441,99 @@ def _link(src: Path, loras_dir: Path) -> str:
     hash of the source path, so two LoRAs that share a filename (Hub repos often
     ship ``pytorch_lora_weights.safetensors``) never load as each other.
     """
-    name = src.name
-    target = loras_dir / name
-    if target.is_symlink() and not target.exists():
-        target.unlink()
-    if target.exists():
-        if target.resolve() == src.resolve():
-            return name
-        name = f"{src.stem}.{_source_id(src)}{src.suffix}"
-        target = loras_dir / name
-        if target.is_symlink() and not target.exists():
-            target.unlink()
-        if target.exists():
-            return name
-    target.symlink_to(src.resolve())
-    logger.info("Linked LoRA %s into ComfyUI as %s", src, name)
-    return name
+    with _LINK_LOCK:
+        for name in (src.name, _hashed_link_name(src)):
+            if _claim(loras_dir / name, src):
+                return name
+    raise _failure(
+        f"Can't use LoRA {src.name} on Z-Image in ComfyUI. ComfyUI's LoRA folder already "
+        f"has other files under both names it could load it by ({src.name} and "
+        f"{_hashed_link_name(src)})."
+    )
+
+
+def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
+    """Remove the links and renamed copy ``comfy_lora_name`` made in ``loras_dir``
+    for the LoRA at ``path``; returns the paths removed.
+
+    Call it before deleting the LoRA file itself. Only entries that are this
+    file's are touched: a link that points at it, and a copy whose metadata
+    names it. Anything else under those names is left alone.
+    """
+    if loras_dir is None:
+        return []
+    src = Path(path)
+    wanted = src.resolve()
+    removed: list[str] = []
+    with _LINK_LOCK:
+        for name in (src.name, _hashed_link_name(src)):
+            target = loras_dir / name
+            if not target.is_symlink():
+                continue
+            try:
+                if Path(os.readlink(target)) != wanted:
+                    continue
+                target.unlink()
+            except OSError as e:
+                logger.warning("Could not remove LoRA link %s: %s", target, e)
+                continue
+            removed.append(str(target))
+    copy = loras_dir / _copy_name(src)
+    with _copy_lock(copy):
+        if copy.is_file() and not copy.is_symlink():
+            try:
+                meta = read_header(copy).get("__metadata__") or {}
+            except (OSError, ValueError):
+                meta = {}
+            if meta.get("guaardvark_source") == src.name:
+                try:
+                    copy.unlink()
+                    removed.append(str(copy))
+                except OSError as e:
+                    logger.warning("Could not remove LoRA copy %s: %s", copy, e)
+    return removed
 
 
 def _failure(message: str) -> RuntimeError:
     from backend.services.job_types import RenderErrorKind, RenderFailure
     return RuntimeError(RenderFailure(RenderErrorKind.INVALID_REQUEST, message))
+
+
+_NO_FOLDER = (
+    "Its weights need renaming into a copy ComfyUI can read, and ComfyUI's LoRA "
+    "folder could not be found. Check that ComfyUI is installed through Guaardvark."
+)
+
+
+def _checked_plan(src: Path, loras_dir: Optional[Path]) -> tuple[Optional[LoraPlan], Optional[str]]:
+    """(plan, None) when ComfyUI's Z-Image graph can load ``src`` (a local file),
+    else (plan or None, the reason in plain sentences)."""
+    if src.suffix.lower() != ".safetensors":
+        return None, "It is not a .safetensors file."
+    try:
+        header = read_header(src)
+    except (OSError, ValueError) as e:
+        logger.warning("LoRA %s: header unreadable: %s", src, e)
+        return None, "It could not be read as a .safetensors file."
+    plan = plan_lora(header)
+    if plan.problem:
+        _log_plan(src.name, plan)
+        return plan, plan.problem
+    if loras_dir is None and plan.needs_copy:
+        logger.warning("LoRA %s needs a renamed copy and no ComfyUI models/loras folder was "
+                       "found; GUAARDVARK_COMFYUI_LORAS_DIR names it explicitly", src.name)
+        return plan, _NO_FOLDER
+    return plan, None
+
+
+def intake_problem(path, loras_dir: Optional[Path]) -> Optional[str]:
+    """Why ComfyUI's Z-Image graph cannot load the LoRA at ``path``, in plain
+    sentences for the person, or None. The same check ``comfy_lora_name`` makes
+    at render time, so a batch is refused once instead of failing every row."""
+    src = Path(path)
+    if not src.is_file():
+        return None
+    return _checked_plan(src, loras_dir)[1]
 
 
 def comfy_lora_name(path: str, loras_dir: Optional[Path]) -> str:
@@ -411,33 +547,21 @@ def comfy_lora_name(path: str, loras_dir: Optional[Path]) -> str:
     src = Path(path)
     if not src.is_file():
         return src.name
-    if src.suffix.lower() != ".safetensors":
-        raise _failure(
-            f"Can't use LoRA {src.name} on Z-Image in ComfyUI: it is not a .safetensors file."
-        )
-    try:
-        header = read_header(src)
-    except (OSError, ValueError) as e:
-        raise _failure(f"Can't use LoRA {src.name}: its header could not be read ({e}).") from e
-    plan = plan_lora(header)
-    if plan.problem:
-        raise _failure(f"Can't use LoRA {src.name} on Z-Image in ComfyUI. {plan.problem}")
+    plan, why = _checked_plan(src, loras_dir)
+    if why is not None:
+        raise _failure(f"Can't use LoRA {src.name} on Z-Image in ComfyUI. {why}")
     if plan.text_encoder:
         logger.info("LoRA %s: %d text-encoder weights are not used on the Z-Image graph",
                     src.name, len(plan.text_encoder))
     if loras_dir is None:
-        if plan.needs_copy:
-            raise _failure(
-                f"Can't use LoRA {src.name} on Z-Image in ComfyUI: its weights need "
-                "renaming into a copy ComfyUI can read, and ComfyUI's models/loras "
-                "folder was not found. Set GUAARDVARK_COMFYUI_LORAS_DIR to it."
-            )
         return src.name
     if not plan.needs_copy:
         return _link(src, loras_dir)
-    name = f"{src.stem}.{_COPY_TAG}-{_source_id(src)}.safetensors"
+    name = _copy_name(src)
     dest = loras_dir / name
-    if not _copy_is_current(dest, src):
+    with _copy_lock(dest):
+        if _copy_is_current(dest, src):
+            return name
         logger.info(
             "LoRA %s: writing %s for ComfyUI (%d renamed, %d left out, %d alpha added)",
             src.name, name, len(plan.renames), len(plan.drops), len(plan.alphas),
@@ -446,7 +570,7 @@ def comfy_lora_name(path: str, loras_dir: Optional[Path]) -> str:
             _write_copy(src, dest, plan)
         except Exception as e:  # noqa: BLE001 — the message is the diagnosis
             raise _failure(
-                f"Can't use LoRA {src.name} on Z-Image in ComfyUI: writing the copy "
+                f"Can't use LoRA {src.name} on Z-Image in ComfyUI. Writing the copy "
                 f"ComfyUI can read failed ({e})."
             ) from e
     return name
