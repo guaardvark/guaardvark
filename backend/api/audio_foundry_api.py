@@ -320,10 +320,12 @@ def plan_music():
     text = (payload.get("style_prompt") or payload.get("text") or "").strip()
     if not text:
         return jsonify({"error": "style_prompt is required"}), 400
-    from backend.services.audio_foundry_models import missing_parts
-    missing = missing_parts("ace-step-1.5")
+    from backend.services import audio_foundry_models as afm
+    missing = afm.missing_parts("ace-step-1.5")
     if missing:
-        return jsonify({"success": False, "needs_install": "ace-step-1.5", "error": (
+        entry = afm.get_entry("ace-step-1.5")
+        note = afm.environment_card_note(entry) or afm.card_refusal(entry)
+        return jsonify({"success": False, "needs_install": "ace-step-1.5", "error": note or (
             f"ACE-Step 1.5 is not installed (missing {missing[0]}). Open Audio Studio → "
             "Manage models and Install it; arranging never downloads on its own.")}), 400
     body, status_code = _proxy_post(
@@ -391,14 +393,17 @@ def start_music(payload: dict):
         if verbatim_prompts_enabled():
             payload = {**payload, "direct": True}
     if model and model != "ace-step" and not model.startswith("minimax-music3"):
-        from backend.services.audio_foundry_models import missing_parts
+        from backend.services import audio_foundry_models as afm
         if model != "ace-step-1.5":
             return jsonify({"success": False, "error": (
                 f"Unknown music model {model!r}: use 'ace-step' (default), 'ace-step-1.5' "
                 "or a MiniMax Music 3 id")}), 400
-        missing = missing_parts(model)
+        missing = afm.missing_parts(model)
         if missing:
-            return jsonify({"success": False, "needs_install": model, "error": (
+            # On a card its torch has no kernels for, the reason is the card, not a missing file.
+            entry = afm.get_entry(model)
+            note = afm.environment_card_note(entry) or afm.card_refusal(entry)
+            return jsonify({"success": False, "needs_install": model, "error": note or (
                 f"ACE-Step 1.5 is not installed (missing {missing[0]}). Open Audio Studio → "
                 "Manage models and Install it; generation never downloads on its own.")}), 400
     if model.startswith("minimax-music3"):

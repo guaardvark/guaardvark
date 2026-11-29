@@ -157,16 +157,17 @@ def test_install_rebuilds_the_environment_and_keeps_the_weights(machine, monkeyp
     afm.reset_download_state()
 
 
-def test_ace_step_15_is_not_checked_against_the_card(machine):
+def test_ace_step_15_on_a_card_its_lock_serves_needs_no_reinstall(machine):
+    # Its marker holds the commit alone, which counts as its lock's build (sm_70 to sm_120).
     cat = afm.load_voice_catalog(_entry(ACE15)["required_files_catalog"])
-    assert "torch" not in cat
     venv = machine.root / "plugin" / cat["environment"]
     (venv / "bin").mkdir(parents=True)
     (venv / "bin" / "python").write_text("")
     (venv / ".acestep15-source").write_text(cat["source"]["commit"] + "\n")
-    machine.cards(RTX_50)
-    assert afm.missing_environment(_entry(ACE15)) == []
-    assert afm.environment_card_note(_entry(ACE15)) is None
+    for card in (RTX_40, RTX_50):
+        machine.cards(card)
+        assert afm.missing_environment(_entry(ACE15)) == []
+        assert afm.environment_card_note(_entry(ACE15)) is None
 
 
 # ---- the generate route ------------------------------------------------------------

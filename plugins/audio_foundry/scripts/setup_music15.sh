@@ -6,7 +6,9 @@
 # never at plugin start. It fetches the ACE-Step 1.5 source at the commit pinned in
 # backends/acestep15_files.json and installs the exact package versions that release's
 # uv.lock records (from PyPI and download.pytorch.org) with uv, itself pinned. The weights
-# are a separate step of the same Install. Linux x86_64 with an NVIDIA GPU only.
+# are a separate step of the same Install. Linux x86_64 with an NVIDIA GPU only, of a
+# compute capability the lock's torch has kernels for: the catalog's "torch" block lists
+# them, and a card below them is refused before anything is fetched (sa3_torch_build.py).
 #
 # Usage: setup_music15.sh
 # Env:   PYTHON_CMD       interpreter to build with (default python3.12, the lock's Python)
@@ -35,13 +37,13 @@ PY="${PYTHON_CMD:-python3.12}"
 command -v "$PY" >/dev/null 2>&1 || die "$PY not found (install python3.12 and python3.12-venv, or set PYTHON_CMD)"
 PY="$(command -v "$PY")"
 
-# pin <dotted.key>: one value from the catalog.
+# pin <dotted.key>: one value from the catalog (a number indexes a list).
 pin() {
     "$PY" - "$CATALOG" "$1" <<'PYEOF'
 import json, sys
 value = json.load(open(sys.argv[1], encoding="utf-8"))
 for key in sys.argv[2].split("."):
-    value = value[key]
+    value = value[int(key)] if isinstance(value, list) else value[key]
 print(value)
 PYEOF
 }
@@ -57,6 +59,16 @@ UV_VERSION="$(pin source.uv)"
 VENV="$PLUGIN_DIR/$(pin environment)"
 MARKER="$VENV/.acestep15-source"
 BUILD="$REPO_ROOT/data/cache/acestep15-build"
+TORCH_BUILD="$PLUGIN_DIR/scripts/sa3_torch_build.py"
+TORCH_VERSION="$(pin torch.version)"
+TORCH_CHANNEL="$(pin torch.builds.0.channel)"
+
+# Before the multi-GB fetch: the lock's torch has no kernels for some cards, and on those
+# every render would fail. No capability reported: the check at the end decides.
+CAPS="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | tr -d ' ' || true)"
+# shellcheck disable=SC2086
+REFUSAL="$("$PY" "$TORCH_BUILD" refusal "$CATALOG" "ACE-Step 1.5" $CAPS)" \
+    || die "${REFUSAL:-could not check this GPU against the torch build in the catalog}"
 
 cleanup() { rm -rf "$BUILD"; }
 trap cleanup EXIT
@@ -92,14 +104,27 @@ UV_CACHE_DIR="${UV_CACHE_DIR:-$BUILD/uv-cache}" \
 
 log "Checking the environment"
 (cd "$BUILD" && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 GRADIO_ANALYTICS_ENABLED=False \
-    "$VENV/bin/python" - <<'PYEOF') || die "the built environment cannot import ACE-Step 1.5 or see the GPU"
+    TORCH_WANT="$TORCH_VERSION+$TORCH_CHANNEL" TORCH_BUILD_DIR="$(dirname "$TORCH_BUILD")" \
+    "$VENV/bin/python" - <<'PYEOF') || die "the built environment cannot run ACE-Step 1.5 on this GPU"
+import os
+import sys
 import torch
 import acestep.handler, acestep.inference, acestep.llm_inference  # noqa: F401
+if torch.__version__ != os.environ["TORCH_WANT"]:
+    raise SystemExit("torch %s is installed, not the %s whose architectures the catalog lists"
+                     % (torch.__version__, os.environ["TORCH_WANT"]))
 if not torch.cuda.is_available():
     raise SystemExit("torch %s reports no usable CUDA device" % torch.__version__)
-major, minor = torch.cuda.get_device_capability(0)
-print("torch", torch.__version__, "on", torch.cuda.get_device_name(0),
-      "sm_%d%d" % (major, minor), "built for", " ".join(torch.cuda.get_arch_list()))
+sys.path.insert(0, os.environ["TORCH_BUILD_DIR"])
+from sa3_torch_build import serves
+arch_list = torch.cuda.get_arch_list()
+for i in range(torch.cuda.device_count()):
+    major, minor = torch.cuda.get_device_capability(i)
+    if not serves(arch_list, (major, minor)):
+        raise SystemExit("torch %s has no kernels for sm_%d%d (%s); it is built for %s"
+                         % (torch.__version__, major, minor, torch.cuda.get_device_name(i), ", ".join(arch_list)))
+    print("torch", torch.__version__, "on", torch.cuda.get_device_name(i),
+          "sm_%d%d" % (major, minor), "built for", " ".join(arch_list))
 PYEOF
 
 echo "$COMMIT" > "$MARKER"

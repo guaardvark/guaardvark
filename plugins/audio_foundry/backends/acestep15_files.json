@@ -12,6 +12,25 @@
     "uv": "0.12.23"
   },
   "environment": "venv-music15",
+  "torch": {
+    "version": "2.10.0",
+    "note": "The one build the release's uv.lock installs. arch_list is the sm_ entries of torch._C._cuda_getArchFlags() for it; a kernel built for sm_XY runs on sm_XZ with Z >= Y, never across a major version (scripts/sa3_torch_build.py), so cards below compute capability 7.0 get no kernels. setup_music15.sh refuses such a card before fetching anything, and its environment check reads torch's own arch list again after the build.",
+    "builds": [
+      {
+        "channel": "cu128",
+        "source": "uv.lock",
+        "arch_list": ["sm_70", "sm_75", "sm_80", "sm_86", "sm_90", "sm_100", "sm_120"],
+        "measured": "2026-11-29, torch 2.10.0+cu128 in venv-music15 built by setup_music15.sh from the lock at the pinned commit, read with CUDA hidden: sm_70 sm_75 sm_80 sm_86 sm_90 sm_100 sm_120, no PTX"
+      }
+    ],
+    "cards": "an NVIDIA graphics card of compute capability 7.0 or newer (GeForce GTX 16 or RTX 20 series and later, or a Volta card such as the Titan V)",
+    "instead": {
+      "model": "ace-step",
+      "min_compute_capability": "6.0",
+      "text": "ACE-Step v1, also in this list, installs a torch build chosen for this card; use it for music here.",
+      "basis": "backend/services/hardware_policy.py torch_channel gives Pascal and Volta cards (6.0 to 7.0) the cu126 channel for venv-music, which ACE-Step v1 runs in, and below 6.0 CPU torch, on which ACE-Step v1 refuses to load. ACE-Step v1 has not been rendered on a Pascal card here."
+    }
+  },
   "text_encoder": {
     "tokenizer": "Qwen3-Embedding-0.6B/tokenizer.json",
     "caption_tokens": 256,
