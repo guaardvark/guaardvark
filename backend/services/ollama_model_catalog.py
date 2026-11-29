@@ -1,0 +1,569 @@
+"""Chat models for the local Ollama: the curated catalog, install fit, pull and delete.
+
+The catalog is tracked data (``ollama_catalog.json``) written by
+``scripts/refresh_ollama_catalog.py``; nothing here fetches a model list from
+the internet. The only network peer is the local Ollama (``OLLAMA_BASE_URL``):
+``/api/tags`` and ``/api/version`` to list, ``/api/pull`` behind an explicit
+Install, ``/api/delete`` behind a confirmed Delete. A pull is disk and network
+work for Ollama, not GPU work, so it books nothing with the GPU orchestrator.
+
+Names typed or pasted by a person are normalised by :func:`normalize_model_ref`
+into an Ollama model name rebuilt from validated parts; no text of the input is
+passed through to Ollama unchecked.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import threading
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import unquote, urlsplit
+
+import requests
+
+logger = logging.getLogger(__name__)
+
+CATALOG_PATH = Path(__file__).with_name("ollama_catalog.json")
+GROUPS = ("chat", "vision", "coding", "embedding")
+
+MIB = 1024 * 1024
+GIB = 1024 ** 3
+
+# Ollama's name alphabet. Namespace and model are matched case-insensitively
+# and stored lower case; a tag keeps its case (Hugging Face quant tags such as
+# Q4_K_M are upper case).
+_PART = r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}"
+# No dots in a namespace, so it can never read as a registry host.
+_NS = r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}"
+_TAG = r"[A-Za-z0-9_][A-Za-z0-9._-]{0,127}"
+_HF_PART = r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}"
+OLLAMA_NAME = re.compile(rf"^(?:(?P<ns>{_NS})/)?(?P<model>{_PART})(?::(?P<tag>{_TAG}))?$")
+HF_NAME = re.compile(rf"^(?:hf\.co|huggingface\.co)/(?P<user>{_HF_PART})/(?P<repo>{_HF_PART})(?::(?P<tag>{_TAG}))?$", re.I)
+# Quant in a GGUF file name: "Qwen3-8B-Q4_K_M.gguf" -> Q4_K_M.
+_GGUF_QUANT = re.compile(r"[-._]((?:I?Q\d[A-Za-z0-9_]*)|BF16|F16|F32)\.gguf$", re.I)
+
+ALLOWED_HOSTS = {
+    "ollama.com": "ollama",
+    "www.ollama.com": "ollama",
+    "huggingface.co": "hf",
+    "www.huggingface.co": "hf",
+    "hf.co": "hf",
+}
+
+MAX_INPUT_LEN = 300
+
+
+class ModelRefError(ValueError):
+    """The text is not an Ollama model name or a link this dialog accepts."""
+
+
+def _ollama_name(ns: Optional[str], model: str, tag: Optional[str]) -> str:
+    if ".." in model or (ns and ".." in ns) or (tag and ".." in tag):
+        raise ModelRefError("A model name cannot contain '..'.")
+    base = f"{ns.lower()}/{model.lower()}" if ns and ns.lower() != "library" else model.lower()
+    return f"{base}:{tag or 'latest'}"
+
+
+def _hf_name(user: str, repo: str, tag: Optional[str]) -> str:
+    if ".." in user or ".." in repo or (tag and ".." in tag):
+        raise ModelRefError("A model name cannot contain '..'.")
+    return f"hf.co/{user}/{repo}" + (f":{tag}" if tag else "")
+
+
+def normalize_model_ref(text: str) -> str:
+    """The Ollama model name for a typed name or a pasted link.
+
+    Accepts ``qwen3:8b``, ``user/model:tag``, ``hf.co/user/repo[:quant]``,
+    ``ollama run <name>`` / ``ollama pull <name>``, an ollama.com model page
+    (``/library/<model>[:tag]``, ``/<user>/<model>[:tag]``, optionally ``/tags``)
+    and a huggingface.co repository or GGUF file link. A name with no tag gets
+    ``:latest`` (Hugging Face names keep no tag, so Ollama picks its default
+    quant). Raises :class:`ModelRefError` for anything else.
+    """
+    raw = (text or "").strip()
+    if not raw:
+        raise ModelRefError("Enter a model name or link.")
+    if len(raw) > MAX_INPUT_LEN or any(ch.isspace() and ch != " " for ch in raw) or "\x00" in raw:
+        raise ModelRefError("That is not a model name or link.")
+    command = re.match(r"^ollama\s+(?:run|pull)\s+(\S+)$", raw, re.I)
+    if command:
+        raw = command.group(1)
+    if " " in raw:
+        raise ModelRefError("A model name has no spaces.")
+
+    if "://" in raw:
+        return _from_url(raw)
+
+    hf = HF_NAME.match(raw)
+    if hf:
+        return _hf_name(hf.group("user"), hf.group("repo"), hf.group("tag"))
+    if raw.lower().startswith(("hf.co/", "huggingface.co/")):
+        raise ModelRefError("A Hugging Face name is hf.co/<user>/<repo>, with an optional :<quant>.")
+    # A bare host name ("ollama.com/library/x") is a link without its scheme.
+    host = raw.split("/", 1)[0].lower()
+    if host in ALLOWED_HOSTS and "/" in raw:
+        return _from_url("https://" + raw)
+    named = OLLAMA_NAME.match(raw)
+    if named:
+        return _ollama_name(named.group("ns"), named.group("model"), named.group("tag"))
+    raise ModelRefError("That is not a model name Ollama accepts.")
+
+
+def _from_url(url: str) -> str:
+    try:
+        parts = urlsplit(url)
+    except ValueError as exc:
+        raise ModelRefError("That link cannot be read.") from exc
+    if parts.scheme.lower() not in ("http", "https"):
+        raise ModelRefError("Only https links to ollama.com or huggingface.co are accepted.")
+    if parts.username or parts.password or parts.port:
+        raise ModelRefError("Only https links to ollama.com or huggingface.co are accepted.")
+    kind = ALLOWED_HOSTS.get((parts.hostname or "").lower())
+    if not kind:
+        raise ModelRefError("Only links to ollama.com or huggingface.co are accepted.")
+    segments = [unquote(s) for s in parts.path.split("/") if s]
+
+    if kind == "ollama":
+        if segments and segments[-1] == "tags":
+            segments = segments[:-1]
+        if len(segments) != 2:
+            raise ModelRefError("An ollama.com link names one model: ollama.com/library/<model> or ollama.com/<user>/<model>.")
+        ns, model_tag = segments
+        named = OLLAMA_NAME.match(model_tag)
+        if not named or named.group("ns") or not re.fullmatch(_NS, ns):
+            raise ModelRefError("That ollama.com link does not name a model.")
+        return _ollama_name(ns, named.group("model"), named.group("tag"))
+
+    # huggingface.co/<user>/<repo>[/tree|blob|resolve/<rev>/<file>]
+    if len(segments) < 2:
+        raise ModelRefError("A Hugging Face link names a repository: huggingface.co/<user>/<repo>.")
+    user, repo = segments[0], segments[1]
+    if user in ("datasets", "spaces", "models", "docs", "api"):
+        raise ModelRefError("That Hugging Face link is not a model repository.")
+    if not re.fullmatch(_HF_PART, user) or not re.fullmatch(_HF_PART, repo):
+        raise ModelRefError("That Hugging Face link does not name a repository.")
+    tag = None
+    if len(segments) > 2:
+        if segments[2] not in ("tree", "blob", "resolve"):
+            raise ModelRefError("That Hugging Face link does not name a repository.")
+        quant = _GGUF_QUANT.search(segments[-1]) if segments[-1].lower().endswith(".gguf") else None
+        if segments[-1].lower().endswith(".gguf") and not quant:
+            raise ModelRefError("That GGUF file name does not say its quant; use hf.co/<user>/<repo>:<quant>.")
+        tag = quant.group(1) if quant else None
+    return _hf_name(user, repo, tag)
+
+
+# --- catalog ---------------------------------------------------------------
+
+_catalog_cache: Dict[str, Any] = {"mtime": None, "data": None}
+
+
+def load_catalog() -> Dict[str, Any]:
+    """The tracked catalog, reread when the file changes."""
+    try:
+        mtime = CATALOG_PATH.stat().st_mtime
+    except OSError:
+        return {"refreshed_at": None, "models": []}
+    if _catalog_cache["mtime"] != mtime:
+        data = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        models = [m for m in data.get("models") or [] if m.get("group") in GROUPS and m.get("name")]
+        _catalog_cache.update(mtime=mtime, data={"refreshed_at": data.get("refreshed_at"), "models": models})
+    return _catalog_cache["data"]
+
+
+# --- local Ollama ----------------------------------------------------------
+
+def ollama_base_url() -> str:
+    from backend.utils.ollama_resource_manager import get_ollama_base_url
+    return get_ollama_base_url().rstrip("/")
+
+
+def read_ollama() -> Dict[str, Any]:
+    """{online, version, tags} from the local Ollama; tags is [] when offline."""
+    base = ollama_base_url()
+    try:
+        resp = requests.get(f"{base}/api/tags", timeout=5)
+        resp.raise_for_status()
+        tags = list(resp.json().get("models") or [])
+    except Exception as exc:  # noqa: BLE001 - offline is a state, not an error
+        logger.info("Ollama not reachable for the model list: %s", exc)
+        return {"online": False, "version": None, "tags": []}
+    version = None
+    try:
+        vresp = requests.get(f"{base}/api/version", timeout=3)
+        if vresp.ok:
+            version = vresp.json().get("version")
+    except Exception:  # noqa: BLE001
+        pass
+    return {"online": True, "version": version, "tags": tags}
+
+
+def version_tuple(value: Optional[str]) -> Optional[Tuple[int, ...]]:
+    m = re.match(r"^\s*v?(\d+)\.(\d+)(?:\.(\d+))?", value or "")
+    if not m:
+        return None
+    return tuple(int(x or 0) for x in m.groups())
+
+
+def needs_newer_ollama(requires: Optional[str], have: Optional[str]) -> bool:
+    need, got = version_tuple(requires), version_tuple(have)
+    return bool(need and got and got < need)
+
+
+# --- fit -------------------------------------------------------------------
+
+def machine_info() -> Dict[str, Any]:
+    """RAM and VRAM this machine has, for the fit chips."""
+    from backend.services.system_load_gate import (
+        effective_ram_hard_min_gb, running_under_wsl, total_ram_gb,
+    )
+    from backend.utils.ollama_resource_manager import GPU_RESERVE_MB
+    total_ram = total_ram_gb()
+    try:
+        from backend.services.gpu_resource_coordinator import get_available_vram
+        total_vram_mb = int((get_available_vram() or {}).get("total_mb") or 0)
+    except Exception:  # noqa: BLE001
+        total_vram_mb = 0
+    return {
+        "total_ram_gb": round(total_ram, 1) if total_ram is not None else None,
+        "ram_floor_gb": round(effective_ram_hard_min_gb(total_ram), 1),
+        "total_vram_mb": total_vram_mb,
+        "gpu_reserve_mb": GPU_RESERVE_MB if total_vram_mb else 0,
+        "wsl": running_under_wsl(),
+    }
+
+
+def memory_need_mb(size_bytes: int, params_b: Optional[float], family: str) -> int:
+    """Memory a model takes loaded at the smallest window chat runs it at.
+
+    The weights are the whole download (vision and audio towers included);
+    the rest is ollama_resource_manager's per-family overhead at MIN_NUM_CTX,
+    the same sizing the chat engine fits its context window with. Families it
+    has not measured take its deliberately high fallback, so the figure errs
+    towards a warning, never towards an out-of-memory load.
+    """
+    from backend.utils.ollama_resource_manager import (
+        MIN_NUM_CTX, _estimate_total_overhead_mb, overhead_profile,
+    )
+    profile = overhead_profile(family or "", {"architecture": family or ""})
+    params = int((params_b or 0) * 1e9)
+    overhead = _estimate_total_overhead_mb(params, MIN_NUM_CTX, profile)
+    return int(round(size_bytes / MIB + overhead))
+
+
+def fit_for(need_mb: int, machine: Dict[str, Any]) -> Dict[str, Any]:
+    """Where a model needing ``need_mb`` runs here.
+
+    ``gpu``: wholly on the card. ``split``: part on the card, the rest in RAM
+    (slower). ``cpu``: no card, in RAM. ``too_big``: card and RAM together
+    cannot hold it with the RAM floor kept free.
+    """
+    from backend.services.system_load_gate import ram_fits_machine
+    total_vram = int(machine.get("total_vram_mb") or 0)
+    usable_vram = max(total_vram - int(machine.get("gpu_reserve_mb") or 0), 0)
+    if total_vram and need_mb <= usable_vram:
+        return {"fit": "gpu", "fits_vram": True, "fits_ram": True, "ram_need_gb": 0.0}
+    ram_need_gb = round(max(need_mb - usable_vram, 0) / 1024, 1)
+    fits_ram = ram_fits_machine(ram_need_gb, machine.get("total_ram_gb")) is not False
+    if not fits_ram:
+        fit = "too_big"
+    else:
+        fit = "split" if total_vram else "cpu"
+    return {
+        "fit": fit,
+        "fits_vram": False if total_vram else None,
+        "fits_ram": fits_ram,
+        "ram_need_gb": ram_need_gb,
+    }
+
+
+# --- rows ------------------------------------------------------------------
+
+def _models_in_use() -> Dict[str, str]:
+    """{installed name: 'chat' | 'embedding'} for the models Guaardvark runs now."""
+    used: Dict[str, str] = {}
+    try:
+        from backend import config
+        chat = config._read_saved_model_name() or config.get_default_llm()
+        if chat:
+            used[str(chat)] = "chat"
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from backend.config import get_active_embedding_model
+        embed = get_active_embedding_model()
+        if embed:
+            used[str(embed)] = "embedding"
+    except Exception:  # noqa: BLE001
+        pass
+    return used
+
+
+def _in_use_role(name: str, used: Dict[str, str], tags: list) -> Optional[str]:
+    from backend.utils.ollama_resource_manager import installed_name_for
+    for model, role in used.items():
+        if installed_name_for(model, tags) == name:
+            return role
+    return None
+
+
+def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Catalog rows with install state and fit, the installed models outside
+    the catalog, this machine's memory and the local Ollama's state."""
+    from backend.utils.ollama_resource_manager import (
+        installed_name_for, is_llamacpp_alias, model_digests,
+    )
+    catalog = load_catalog()
+    ollama = read_ollama()
+    tags = ollama["tags"]
+    machine = machine_info()
+    used = _models_in_use() if in_use is None else in_use
+
+    rows: List[Dict[str, Any]] = []
+    catalog_installed = set()
+    for entry in catalog["models"]:
+        name = entry["name"]
+        installed = installed_name_for(name, tags) if ollama["online"] else None
+        if installed:
+            catalog_installed.add(installed)
+        need = memory_need_mb(int(entry.get("size_bytes") or 0), entry.get("params_b"), entry.get("family") or "")
+        digest = str(entry.get("digest") or "").replace("sha256:", "")[:12]
+        rows.append({
+            **{k: entry.get(k) for k in (
+                "name", "group", "good_at", "parameter_size", "quantization", "context_length",
+                "capabilities", "inputs", "license", "requires_ollama", "family",
+            )},
+            "size_gb": round(int(entry.get("size_bytes") or 0) / 1e9, 1),
+            # Decimal GB like size_gb, so the two figures compare directly.
+            "need_gb": round(need * MIB / 1e9, 1),
+            **fit_for(need, machine),
+            "installed": bool(installed),
+            "installed_name": installed,
+            "update_available": bool(installed and digest and digest not in model_digests(installed, tags)),
+            "needs_newer_ollama": needs_newer_ollama(entry.get("requires_ollama"), ollama["version"]),
+            "in_use": _in_use_role(installed, used, tags) if installed else None,
+            "catalog": True,
+        })
+
+    others: List[Dict[str, Any]] = []
+    for tag in tags:
+        name = str(tag.get("name") or "")
+        if not name or name in catalog_installed or is_llamacpp_alias(name):
+            continue
+        details = tag.get("details") or {}
+        others.append({
+            "name": name,
+            "group": "embedding" if "embed" in name.lower() or "bert" in str(details.get("family", "")) else "chat",
+            "parameter_size": details.get("parameter_size") or "",
+            "quantization": details.get("quantization_level") or "",
+            "family": details.get("family") or "",
+            "size_gb": round(int(tag.get("size") or 0) / 1e9, 1),
+            "installed": True,
+            "installed_name": name,
+            "in_use": _in_use_role(name, used, tags),
+            "catalog": False,
+        })
+    others.sort(key=lambda r: r["name"])
+
+    return {
+        "models": rows,
+        "installed_other": others,
+        "machine": machine,
+        "ollama": {"online": ollama["online"], "version": ollama["version"]},
+        "catalog_refreshed_at": catalog["refreshed_at"],
+    }
+
+
+# --- pull ------------------------------------------------------------------
+
+_IDLE = {
+    "is_downloading": False,
+    "current_model": None,
+    "progress": 0,
+    "status": "idle",
+    "speed_mbps": 0,
+    "downloaded_gb": 0.0,
+    "total_gb": 0.0,
+    "error": None,
+    "updated_at": 0,
+}
+
+_state_lock = threading.Lock()
+_state: Dict[str, Any] = dict(_IDLE)
+_worker: Optional[threading.Thread] = None
+
+# Ollama sends a progress line every few hundred ms while a layer downloads; a
+# read that waits longer than this means the pull is stuck.
+PULL_READ_TIMEOUT_S = 600
+PULL_CONNECT_TIMEOUT_S = 10
+
+
+class PullBusyError(RuntimeError):
+    """A pull is already running."""
+
+
+def pull_status() -> Dict[str, Any]:
+    with _state_lock:
+        return dict(_state)
+
+
+def reset_pull_state() -> None:
+    """For tests: forget the last pull."""
+    global _worker
+    with _state_lock:
+        _state.clear()
+        _state.update(_IDLE)
+    _worker = None
+
+
+def _set(**fields: Any) -> None:
+    with _state_lock:
+        _state.update(fields, updated_at=time.time())
+
+
+def start_pull(name: str, size_hint_gb: float = 0.0) -> Dict[str, Any]:
+    """Start pulling an already-normalised name in the background."""
+    global _worker
+    with _state_lock:
+        if _state.get("is_downloading"):
+            raise PullBusyError(_state.get("current_model") or "")
+        _state.clear()
+        _state.update(_IDLE, is_downloading=True, current_model=name, status="starting",
+                      total_gb=size_hint_gb, updated_at=time.time())
+    _worker = threading.Thread(target=_run_pull, args=(name,), name="ollama-pull", daemon=True)
+    _worker.start()
+    return pull_status()
+
+
+def _run_pull(name: str) -> None:
+    layers: Dict[str, Tuple[int, int]] = {}
+    window: List[Tuple[float, int]] = []
+    last_status = ""
+    try:
+        with requests.post(
+            f"{ollama_base_url()}/api/pull",
+            json={"model": name, "stream": True},
+            stream=True,
+            timeout=(PULL_CONNECT_TIMEOUT_S, PULL_READ_TIMEOUT_S),
+        ) as resp:
+            if resp.status_code >= 400:
+                raise RuntimeError(_ollama_error(resp) or f"Ollama answered {resp.status_code}")
+            for line in resp.iter_lines():
+                if not line:
+                    continue
+                try:
+                    msg = json.loads(line)
+                except ValueError:
+                    continue
+                if msg.get("error"):
+                    raise RuntimeError(str(msg["error"]))
+                last_status = str(msg.get("status") or last_status)
+                digest = msg.get("digest")
+                if digest and msg.get("total"):
+                    layers[digest] = (int(msg.get("completed") or 0), int(msg["total"]))
+                done = sum(c for c, _ in layers.values())
+                total = sum(t for _, t in layers.values())
+                now = time.time()
+                window.append((now, done))
+                window[:] = [(t, d) for t, d in window if now - t <= 5.0]
+                span = window[-1][0] - window[0][0]
+                speed = (window[-1][1] - window[0][1]) / span / MIB if span > 0.5 else 0.0
+                if digest:
+                    phase = "downloading"
+                elif not layers:
+                    phase = "starting"
+                else:
+                    phase = "verifying" if "verif" in last_status else "installing"
+                _set(
+                    status=phase,
+                    progress=int(done * 100 / total) if total else 0,
+                    downloaded_gb=round(done / GIB, 2),
+                    total_gb=round(total / GIB, 2) if total else pull_status()["total_gb"],
+                    speed_mbps=round(speed, 1),
+                )
+        if last_status != "success":
+            raise RuntimeError("Ollama ended the pull without finishing it.")
+        _forget_cached(name)
+        _set(is_downloading=False, status="completed", progress=100, speed_mbps=0)
+        logger.info("Pulled Ollama model %s", name)
+    except Exception as exc:  # noqa: BLE001 - every failure ends the run with its reason
+        logger.warning("Ollama pull of %s failed: %s", name, exc)
+        _set(is_downloading=False, status="failed", error=_friendly_error(exc), speed_mbps=0)
+
+
+def _ollama_error(resp: requests.Response) -> Optional[str]:
+    try:
+        return str(resp.json().get("error") or "") or None
+    except Exception:  # noqa: BLE001
+        return (resp.text or "").strip()[:300] or None
+
+
+def _friendly_error(exc: Exception) -> str:
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return "Ollama is not running. Start it on the Plugins page, then try again."
+    if isinstance(exc, requests.exceptions.Timeout):
+        return "The download stalled; Install again resumes it."
+    text = str(exc) or exc.__class__.__name__
+    if "file does not exist" in text or "manifest unknown" in text or "pull model manifest" in text:
+        return f"No model by that name was found: {text}"
+    return text[:300]
+
+
+def _forget_cached(name: str) -> None:
+    """Drop cached model lists and descriptions so pickers see the change now."""
+    try:
+        from backend.api import model_api
+        model_api._model_list_cache["timestamp"] = 0
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from backend.utils import ollama_resource_manager as orm
+        for key in {name, name.lower(), orm._full_model_name(name)}:
+            orm._model_info_cache.pop(key, None)
+            orm._unreachable_at.pop(key, None)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+# --- delete ----------------------------------------------------------------
+
+class ModelInUseError(RuntimeError):
+    """The model is the active chat or embedding model."""
+
+    def __init__(self, role: str):
+        super().__init__(role)
+        self.role = role
+
+
+class ModelNotInstalledError(LookupError):
+    pass
+
+
+def delete_model(name: str, in_use: Optional[Dict[str, str]] = None) -> str:
+    """Delete an installed model by its listed name; returns that name."""
+    from backend.utils.ollama_resource_manager import installed_name_for
+    ollama = read_ollama()
+    if not ollama["online"]:
+        raise ConnectionError("Ollama is not running.")
+    tags = ollama["tags"]
+    listed = installed_name_for(name, tags)
+    if not listed:
+        raise ModelNotInstalledError(name)
+    role = _in_use_role(listed, _models_in_use() if in_use is None else in_use, tags)
+    if role:
+        raise ModelInUseError(role)
+    with _state_lock:
+        if _state.get("is_downloading") and _state.get("current_model") == listed:
+            raise PullBusyError(listed)
+    resp = requests.delete(f"{ollama_base_url()}/api/delete", json={"model": listed}, timeout=30)
+    if resp.status_code == 404:
+        raise ModelNotInstalledError(listed)
+    if resp.status_code >= 400:
+        raise RuntimeError(_ollama_error(resp) or f"Ollama answered {resp.status_code}")
+    _forget_cached(listed)
+    logger.info("Deleted Ollama model %s", listed)
+    return listed
