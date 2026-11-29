@@ -245,3 +245,61 @@ class TestReconnect:
         status = cc.status()
         assert status["active"] is False  # thread should have exited
         cc.stop()  # cleanup
+
+
+def _wait_for_loop_exit(cc, limit_s=2.0):
+    deadline = time.monotonic() + limit_s
+    while cc.status()["active"] and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert cc.status()["active"] is False
+
+
+def _camera_lost_after_probe():
+    """A capture whose first read (start()'s probe) works and every later one fails."""
+    reads = iter([(True, _make_fake_frame())])
+    cap_instance = MagicMock()
+    cap_instance.isOpened.return_value = True
+    cap_instance.read.side_effect = lambda: next(reads, (False, None))
+    return cap_instance
+
+
+class TestLoopEndedOnItsOwn:
+    @patch("service.camera_capture.cv2")
+    def test_stop_releases_the_camera_and_stream_of_an_ended_loop(
+        self, mock_cv2, mock_stream_manager, mock_config
+    ):
+        cap_instance = _camera_lost_after_probe()
+        mock_cv2.VideoCapture.return_value = cap_instance
+
+        cc = CameraCapture(mock_stream_manager, mock_config)
+        cc.start()
+        _wait_for_loop_exit(cc)
+        result = cc.stop()
+
+        assert result["active"] is False
+        cap_instance.release.assert_called_once()
+        mock_stream_manager.stop_stream.assert_called_once_with("test-stream-001")
+        assert cc.stop()["message"] == "Camera not running"
+
+    @patch("service.camera_capture.cv2")
+    def test_start_after_an_ended_loop_releases_the_old_camera_first(
+        self, mock_cv2, mock_stream_manager, mock_config
+    ):
+        lost = _camera_lost_after_probe()
+        fresh = MagicMock()
+        fresh.isOpened.return_value = True
+        fresh.read.return_value = (True, _make_fake_frame())
+        mock_cv2.VideoCapture.side_effect = [lost, fresh]
+        mock_cv2.imencode.return_value = (True, np.array([0xFF], dtype=np.uint8))
+        mock_cv2.IMWRITE_JPEG_QUALITY = 1
+
+        cc = CameraCapture(mock_stream_manager, mock_config)
+        cc.start()
+        _wait_for_loop_exit(cc)
+        result = cc.start()
+
+        assert result["active"] is True and "message" not in result
+        lost.release.assert_called_once()
+        mock_stream_manager.stop_stream.assert_called_once_with("test-stream-001")
+        cc.stop()
+        fresh.release.assert_called_once()

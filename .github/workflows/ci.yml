@@ -468,4 +468,12 @@ jobs:
             backend/tests/test_outputs_download_protection.py \
             backend/tests/test_api_outputs_record_refusal.py \
             backend/tests/unit/test_decision_sets.py \
-            backend/tests/unit/test_decision_data.py
+            backend/tests/unit/test_decision_data.py \
+            plugins/discord/tests/test_api_client.py \
+            plugins/discord/tests/test_chat_streamer.py \
+            plugins/discord/tests/test_public_mode.py \
+            plugins/discord/tests/test_rate_limiter.py \
+            plugins/discord/tests/test_security.py \
+            plugins/gpu_embedding/tests/test_client.py \
+            plugins/gpu_embedding/tests/test_service.py \
+            plugins/lora_trainer/tests/test_real_trainer_protocol.py
