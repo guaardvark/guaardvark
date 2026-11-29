@@ -161,8 +161,12 @@ def image_regenerate_body(meta: Dict[str, Any], rd: Dict[str, Any], same_seed: b
         body["director_mode"] = bool(cfg.get("directorEnabled"))
         if cfg.get("directorGuidance"):
             body["director_guidance"] = cfg["directorGuidance"]
-        if cfg.get("selectedAdapters"):
-            body["adapters"] = [{"id": a} for a in cfg["selectedAdapters"]]
+        # "adapters" holds the LoRAs the request sent; "selectedAdapters" also
+        # keeps picks for other model families, so it stands in only for
+        # snapshots from before "adapters" was recorded.
+        sent = cfg.get("adapters") if isinstance(cfg.get("adapters"), list) else cfg.get("selectedAdapters")
+        if sent:
+            body["adapters"] = [{"id": a} for a in sent if a]
         if isinstance(cfg.get("textEncoders"), list) and cfg["textEncoders"]:
             body["text_encoders"] = [str(e) for e in cfg["textEncoders"] if e]
     else:

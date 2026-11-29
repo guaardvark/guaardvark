@@ -1202,6 +1202,11 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
 
         debugLog('Batch image prompts prepared', { promptCount: promptsToGenerate.length, quantity });
 
+        // User LoRAs switched on below the model select that reach this render:
+        // the current model's family only, none under a cast character.
+        const sentAdapterIds = castLocked
+          ? []
+          : selectedAdapters.filter((id) => applicableAdapters.some((a) => a.id === id));
         const uiConfig = {
           inputMode,
           batchItems: typed,
@@ -1218,7 +1223,10 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           directorEnabled,
           directorGuidance,
           seedText,
+          // Every pick, kept so a reload restores picks for other families too.
           selectedAdapters,
+          // The LoRAs this request sends, which a Media-page Regenerate asks for.
+          adapters: sentAdapterIds,
           selectedEncoders,
           // The encoders this request sends (picks for another family are not),
           // so a Regenerate from the Media page asks for the same ones.
@@ -1232,10 +1240,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           ...(typedSeed != null ? { seed: typedSeed } : {}),
           // Cast characters: backend resolves these to LoRA paths + trigger.
           subject_ids: castSubjectIds,
-          // User LoRAs switched on below the model select, for this model only.
-          adapters: castLocked ? [] : selectedAdapters
-            .filter((id) => applicableAdapters.some((a) => a.id === id))
-            .map((id) => ({ id })),
+          adapters: sentAdapterIds.map((id) => ({ id })),
           // Text encoders picked under the model select; none = shipped.
           ...(pickedEncoderIds.length ? { text_encoders: pickedEncoderIds } : {}),
           // Quality enhancement parameters
