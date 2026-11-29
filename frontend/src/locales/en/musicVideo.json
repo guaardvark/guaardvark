@@ -137,6 +137,7 @@
   },
   "create": {
     "keyframeFromLora": "Auto (character LoRA base — Z-Image / SDXL / FLUX)",
+    "keyframeMossDefault": "MOSS-Image — default",
     "keyframeZimageDefault": "Z-Image Turbo — default",
     "keyframeFluxFast": "FLUX.1-schnell (fast stills)",
     "keyframeFluxDefault": "FLUX.1-schnell (fast, beautiful stills) — default",
@@ -193,7 +194,7 @@
     "i2vModelHelp": "Default follows the active video model. Pick any installed I2V family your card can hold.",
     "keyframeAuto": "Keyframe still model is automatic from the cast character's training base (Z-Image / SDXL / FLUX). Storyboard frames are generated on demand from each cut prompt + LoRA.",
     "keyframeModel": "Keyframe / Storyboard Image Model",
-    "keyframeModelHelp": "Z-Image Turbo renders the stills offline with the Images page's model; FLUX-schnell and SDXL render through ComfyUI.",
+    "keyframeModelHelp": "MOSS-Image renders the stills through ComfyUI at its Images page settings, Z-Image Turbo offline with the Images page's model; FLUX-schnell and SDXL render through ComfyUI.",
     "addToQueue": "Add another to queue",
     "submit": "Create & Analyze",
     "queueHint": "A generation is in progress — additional creations will queue (GPU work serializes automatically)."

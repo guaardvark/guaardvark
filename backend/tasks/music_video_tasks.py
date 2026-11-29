@@ -34,6 +34,7 @@ from backend.services.music_video_service import (
     fill_clip_to_duration,
     held_cuts,
     probe_duration,
+    stills_keyframe_model,
 )
 from backend.services.plugin_bridge import ensure_plugin_running, PluginUnavailable
 
@@ -66,6 +67,8 @@ GPU_COOLDOWN_RETRY_S = 12
 CLIP_DEFER_MAX_S = int(os.environ.get("GUAARDVARK_MV_CLIP_DEFER_MAX_S", str(3 * 3600)))
 # i2v render size when a video's settings name none (see _settings).
 DEFAULT_I2V_WIDTH, DEFAULT_I2V_HEIGHT = 832, 480
+# Keyframe still size when a video's settings name none (see _settings).
+DEFAULT_STILL_WIDTH, DEFAULT_STILL_HEIGHT = 1344, 768
 
 
 def _settings(mv: MusicVideo) -> dict:
@@ -81,8 +84,8 @@ def _settings(mv: MusicVideo) -> dict:
     # ~1.05MP training res). The old 1024x576 (0.59MP) was well under native and made
     # SDXL render soft/blurry — a sharp, high-res identity anchor also gives the i2v a
     # far better frame to animate (it cover-scales down to i2v_width/height anyway).
-    s.setdefault("still_width", 1344)
-    s.setdefault("still_height", 768)
+    s.setdefault("still_width", DEFAULT_STILL_WIDTH)
+    s.setdefault("still_height", DEFAULT_STILL_HEIGHT)
     # i2v RENDER dims — 16:9 landscape (832x480 = WAN's standard 480p, low OOM risk,
     # divisible-by-16). WITHOUT this the request defaults to 512x512 and every clip
     # renders SQUARE, then the fill cover-crops it (the "square video" bug). The
@@ -413,6 +416,45 @@ def _zimage_keyframes(s: dict) -> bool:
     pipeline the Images page uses (render_character_still with no cast), with its
     own step defaults, LoRA or not."""
     return (s.get("keyframe_model") or "").strip().lower() in ("zimage-turbo", "zimage", "z-image-turbo")
+
+
+def _render_stills_keyframe(mv: MusicVideo, s: dict, prompt: str, *, output_path: str, seed: int) -> str:
+    """Render one keyframe without a cast on a keyframe model declared
+    ``"renders": "stills"`` (music_video_service.KEYFRAME_MODELS), the way the
+    Images page renders that model through ComfyUI: steps and guidance from its
+    registry row, the video's still size held to the model's canvas limits, and
+    the model's own negative. A keyframe_steps set on the video wins. Size and
+    steps are read from the video's own settings so the storyboard batch, the
+    single-cut redo and the clip render agree. Runs inside the caller's
+    gpu_session; returns the image path."""
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+    from backend.services.image_render_limits import resolve_canvas
+    from backend.services.stills_defaults import resolve_stills_defaults
+
+    model = stills_keyframe_model(s.get("keyframe_model"))
+    if not model:
+        raise ValueError(f"keyframe model {s.get('keyframe_model')!r} does not render as an Images page still")
+    raw = mv.settings_json or {}
+    typed_steps = raw.get("keyframe_steps") or None
+    width, height, _ = resolve_canvas(
+        int(raw.get("still_width") or DEFAULT_STILL_WIDTH),
+        int(raw.get("still_height") or DEFAULT_STILL_HEIGHT),
+        model,
+    )
+    sampling = resolve_stills_defaults(
+        model, width=width, height=height, steps=typed_steps, steps_explicit=typed_steps is not None,
+    )
+    return ComfyUIImageGenerator().generate_image(
+        prompt=prompt,
+        output_path=output_path,
+        width=width,
+        height=height,
+        seed=seed,
+        steps=sampling["steps"],
+        steps_explicit=typed_steps is not None,
+        cfg=sampling["guidance"],
+        model=model,
+    )
 
 
 def _keyframe_vram_mb(s: dict, ceiling_mb: int) -> int:
@@ -1105,18 +1147,23 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                             vg.service_available = False
                     if not getattr(vg, "service_available", True):
                         raise RuntimeError(_comfyui_unavailable("music-video keyframe/i2v"))
-                    img = ComfyUIImageGenerator(
-                        lora_strength=kf_lora_strength,
-                        flux_unet=s.get("flux_unet"),
-                        flux_t5=s.get("flux_t5"),
-                        flux_clip=s.get("flux_clip"),
-                        flux_vae=s.get("flux_vae"),
-                    ).generate_image(
-                        prompt=kf_prompt, loras=kf_loras, output_path=still_path,
-                        width=s["still_width"], height=s["still_height"], seed=still_seed,
-                        steps=kf_steps,
-                        model=s.get("keyframe_model"),
-                    )
+                    if stills_keyframe_model(s.get("keyframe_model")):
+                        img = _render_stills_keyframe(
+                            mv, s, kf_prompt, output_path=still_path, seed=still_seed,
+                        )
+                    else:
+                        img = ComfyUIImageGenerator(
+                            lora_strength=kf_lora_strength,
+                            flux_unet=s.get("flux_unet"),
+                            flux_t5=s.get("flux_t5"),
+                            flux_clip=s.get("flux_clip"),
+                            flux_vae=s.get("flux_vae"),
+                        ).generate_image(
+                            prompt=kf_prompt, loras=kf_loras, output_path=still_path,
+                            width=s["still_width"], height=s["still_height"], seed=still_seed,
+                            steps=kf_steps,
+                            model=s.get("keyframe_model"),
+                        )
                 _comfyui_free_vram()
             else:
                 _comfyui_free_vram()
@@ -1493,6 +1540,8 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
                         )
                         if not still.success:
                             raise RuntimeError(still.error or "storyboard still failed")
+                    elif stills_keyframe_model(s.get("keyframe_model")):
+                        _render_stills_keyframe(mv, s, kf_prompt, output_path=still_path, seed=2000 + idx)
                     else:
                         gen = ComfyUIImageGenerator(
                             lora_strength=kf_lora_strength,

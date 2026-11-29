@@ -442,3 +442,58 @@ def test_clip_digest_is_unchanged_for_a_cut_without_its_own_cast():
     plain = {"index": 0, "start": 0.0, "end": 2.0, "prompt": "a street"}
     assert clip_input_hash(plain, {}) == clip_input_hash(dict(plain), {})
     assert clip_input_hash({**plain, "subject_ids": [3]}, {}) != clip_input_hash(plain, {})
+
+
+def test_keyframe_models_name_the_first_installed_as_default(client, monkeypatch):
+    rows = [{"id": "zimage-turbo", "installed": False}, {"id": "flux-schnell", "installed": False},
+            {"id": "flux-dev-lora", "installed": True}, {"id": "sdxl", "installed": None}]
+    monkeypatch.setattr("backend.api.music_video_api.keyframe_model_rows", lambda: rows)
+    data = client.get("/api/music-video/keyframe-models").get_json()
+    assert data["models"] == rows
+    assert data["default"] == "flux-dev-lora"
+
+
+def test_redoing_one_storyboard_on_moss_renders_an_images_page_still(client, app, tmp_path, monkeypatch):
+    import contextlib
+    import backend.services.comfyui_image_generator as cig
+
+    renders, booked = [], []
+
+    class _Still:
+        def __init__(self, **kw):
+            pass
+
+        def generate_image(self, **kw):
+            renders.append(kw)
+            open(kw["output_path"], "wb").write(b"x")
+            return kw["output_path"]
+
+    monkeypatch.setattr(cig, "ComfyUIImageGenerator", _Still)
+    monkeypatch.setattr("backend.services.plugin_bridge.ensure_plugins_for_stage", lambda *a, **k: None)
+    monkeypatch.setattr("backend.services.plugin_bridge.prepare_plugins_for_route", lambda *a, **k: None)
+    monkeypatch.setattr("backend.api.music_video_api.gpu_session",
+                        lambda *a, **k: booked.append(k) or contextlib.nullcontext())
+    monkeypatch.setattr("backend.api.music_video_api.free_comfyui_vram", lambda: None)
+    monkeypatch.setattr("backend.tasks.music_video_tasks._clip_dir", lambda mv_id: tmp_path)
+    monkeypatch.setattr("backend.tasks.music_video_tasks._keyframe_vram_mb",
+                        lambda s, ceiling: 8200 if s.get("keyframe_model") == "moss-image" else ceiling)
+
+    doc = _song_doc(tmp_path)
+    mv = MusicVideoService(db.session).create(
+        name="M", song_document_id=doc.id, song_path=doc.path, style_prompt="neon rain",
+        project_id=None, settings={"keyframe_model": "moss-image"})
+    mv.current_stage = "awaiting_approval"
+    mv.clips = [{"index": 0, "start": 0.0, "end": 2.0, "prompt": "a rooftop at dusk, rain on the lens"}]
+    db.session.commit()
+
+    r = client.post(f"/api/music-video/{mv.id}/regen-storyboard/0", json={"variation": 2})
+    assert r.status_code == 200, r.get_json()
+    (call,) = renders
+    assert call["model"] == "moss-image"
+    assert (call["steps"], call["cfg"]) == (25, 2.5)
+    # The video's still size, as the storyboard batch and clip render use, not
+    # this route's older 1024x576 fallback.
+    assert (call["width"], call["height"]) == (1344, 768)
+    assert call["seed"] == 3002
+    assert booked[0]["vram_estimate_mb"] == 8200
+    assert r.get_json()["clips"][0]["storyboard_path"] == str(tmp_path / "storyboard_0.png")
