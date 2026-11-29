@@ -3800,8 +3800,29 @@ Negative Prompt: {negative_prompt}""",
         if not hasattr(self._pipeline, "load_lora_weights"):
             raise RuntimeError("Loaded pipeline cannot load_lora_weights (upgrade diffusers)")
 
-        adapters = []
+        adapters: List[str] = []
         weights = []
+        try:
+            self._load_lora_stack(family, label, lora_paths, scale, adapters, weights)
+        except BaseException:
+            # A later file failing must not leave the earlier ones (or part of
+            # the failing one) on the resident pipeline, untracked.
+            self._discard_failed_loras(adapters)
+            raise
+
+        if not adapters:
+            raise RuntimeError("No valid LoRA files to load")
+        try:
+            if hasattr(self._pipeline, "set_adapters"):
+                self._pipeline.set_adapters(adapters, adapter_weights=weights)
+        except Exception as e:
+            logger.warning("set_adapters failed (%s); adapters loaded with default scale", e)
+        self._loaded_lora_adapters = adapters
+        logger.info("Applied %d %s LoRA(s) scale=%.2f", len(adapters), label, scale)
+
+    def _load_lora_stack(self, family, label, lora_paths, scale, adapters, weights) -> None:
+        """Load each file as adapter ``cast_<i>``, appending its name to ``adapters``
+        as soon as the pipeline may hold any of it (the caller deletes those on failure)."""
         for i, path in enumerate(lora_paths):
             p = Path(path)
             if not p.is_file():
@@ -3852,6 +3873,7 @@ Negative Prompt: {negative_prompt}""",
                         n_rewritten,
                         len(remapped),
                     )
+                adapters.append(name)
                 self._pipeline.load_lora_weights(remapped, adapter_name=name)
             except Exception as e:
                 raise RuntimeError(
@@ -3869,18 +3891,52 @@ Negative Prompt: {negative_prompt}""",
                     "different model, or saved in a layout this engine can't read; "
                     f"look for another copy of it made for {label}."
                 )
-            adapters.append(name)
             weights.append(float(scale))
 
-        if not adapters:
-            raise RuntimeError("No valid LoRA files to load")
+    def _discard_failed_loras(self, names: List[str]) -> None:
+        """Undo a partly loaded LoRA stack: delete exactly ``names`` and put back the
+        CPU-offload hooks a failed diffusers load can leave removed.
+
+        ``names`` includes the adapter that failed: diffusers removes it itself when
+        injection or the state-dict copy fails, but deleting a name that is not
+        there is a no-op, and it covers whatever a failure elsewhere leaves.
+
+        ``load_lora_adapter`` strips the pipeline's accelerate offload hooks before
+        injecting and re-adds them only on success, so an injection or
+        state-dict failure (a shape mismatch, say) returns with the components
+        left without them, and the next render would run on the CPU.
+        """
+        if self._pipeline is None:
+            self._loaded_lora_adapters = []
+            return
+        if names:
+            self._loaded_lora_adapters = list(names)
+            self._unload_loras()
+        mode = getattr(self, "_pipeline_offload_mode", None)
+        if mode not in ("model", "sequential"):
+            return
         try:
-            if hasattr(self._pipeline, "set_adapters"):
-                self._pipeline.set_adapters(adapters, adapter_weights=weights)
-        except Exception as e:
-            logger.warning("set_adapters failed (%s); adapters loaded with default scale", e)
-        self._loaded_lora_adapters = adapters
-        logger.info("Applied %d %s LoRA(s) scale=%.2f", len(adapters), label, scale)
+            import torch.nn as nn
+
+            modules = [c for c in (getattr(self._pipeline, "components", None) or {}).values()
+                       if isinstance(c, nn.Module)]
+            if not modules or any(hasattr(c, "_hf_hook") for c in modules):
+                return
+            # The same calls diffusers makes to put the hooks back after a load.
+            if mode == "sequential":
+                self._pipeline.enable_sequential_cpu_offload()
+            else:
+                self._pipeline.enable_model_cpu_offload()
+            logger.info("Restored %s CPU offload after a failed LoRA load", mode)
+        except Exception as e:  # noqa: BLE001
+            # Without the hooks the resident pipeline would render on the CPU;
+            # drop it so the next request loads it again.
+            logger.warning("Could not restore %s CPU offload after a failed LoRA load (%s); "
+                           "unloading the pipeline", mode, e)
+            try:
+                self._unload_pipeline_unlocked()
+            except Exception as unload_err:  # noqa: BLE001
+                logger.warning("Pipeline unload after failed LoRA load failed: %s", unload_err)
 
     def _unload_loras(self) -> None:
         """Remove character LoRA adapters from the resident pipeline."""
