@@ -12,8 +12,8 @@ person can add three kinds of thing from a pasted Hugging Face URL:
                             and tokenizer files beside it (base_config/), so
                             loading never asks the hub for them
   lora                      an adapter file the offline pipeline stacks on a model
-                            of its family (Z-Image today; SDXL and FLUX LoRAs run
-                            on the ComfyUI path, which this catalog does not drive)
+                            of its family (Z-Image and Krea 2; SDXL and FLUX LoRAs
+                            land in ComfyUI/models/loras)
   encoder                   a text encoder that stands in for one a ComfyUI family
                             ships with, in one of the slots its family row declares
                             (FLUX: T5-XXL or CLIP-L). It installs into its own
@@ -69,7 +69,7 @@ WEIGHT_SUFFIXES = (".safetensors", ".ckpt", ".pt", ".bin", ".gguf")
 
 # Families a user model can join. Source of truth is user_model_families.
 GENERATION_FAMILIES = image_generation_families()
-# Z-Image stacks offline; SDXL and FLUX LoRAs land in ComfyUI/models/loras.
+# Z-Image and Krea 2 stack offline; SDXL and FLUX LoRAs land in ComfyUI/models/loras.
 LORA_FAMILIES = image_lora_families()
 # Markers each family's id detection keys on; scrubbed from a slug that belongs
 # to a different family.
@@ -1085,12 +1085,13 @@ def resolve_user_loras(generator, model: str, adapters: list) -> tuple[list, flo
             return [], None, f"{label} is not installed. Open Manage Image Models to download it."
         uf = generator.user_files[sentinel]
         path = _user_dest_dir(generator, uf) / uf["files"][0]["dst"]
-        if entry.get("family") == "zimage":
+        if entry.get("family") in ("zimage", "krea2"):
             from backend.services.zimage_lora_check import lora_file_problem
-            problem = lora_file_problem(path)
+            problem = lora_file_problem(path, entry["family"])
             if problem:
+                fam_label = GENERATION_FAMILIES.get(entry["family"], {}).get("label", entry["family"])
                 return [], None, (
-                    f"{label} can't be used on Z-Image. {problem} "
+                    f"{label} can't be used on {fam_label}. {problem} "
                     "Remove it in Settings > Image (Manage Image Generation Models)."
                 )
         paths.append(str(path))

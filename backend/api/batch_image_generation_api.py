@@ -1355,17 +1355,19 @@ def add_user_image_model():
         has_model_index = bool(inspected.get("has_model_index"))
     else:
         return error_response("Paste a Hugging Face URL or org/repo.", 400)
-    # Z-Image LoRAs load through Diffusers, which takes plain LoRA files only. Read
-    # the file's header now so a LoKr file or a full checkpoint is turned away with a
-    # reason before its download starts.
-    if (data.get("role") or "").strip() == "lora" and (data.get("family") or "").strip() == "zimage":
+    # Z-Image and Krea 2 LoRAs load through Diffusers, which takes plain LoRA files
+    # only. Read the file's header now so a LoKr file or a full checkpoint is turned
+    # away with a reason before its download starts.
+    _lora_family = (data.get("family") or "").strip()
+    if (data.get("role") or "").strip() == "lora" and _lora_family in ("zimage", "krea2"):
         from backend.services.zimage_lora_check import hf_lora_problem
         srcs = [f.get("src") if isinstance(f, dict) else f for f in files]
         if len(srcs) == 1 and srcs[0]:
-            problem = hf_lora_problem(hf_repo, srcs[0], revision)
+            problem = hf_lora_problem(hf_repo, srcs[0], revision, _lora_family)
             if problem:
+                _fam_label = "Krea 2" if _lora_family == "krea2" else "Z-Image"
                 return error_response(
-                    f"{Path(srcs[0]).name} can't be added as a Z-Image LoRA. {problem}", 400
+                    f"{Path(srcs[0]).name} can't be added as a {_fam_label} LoRA. {problem}", 400
                 )
     # A text encoder added as a model (or a model added as a text encoder) is
     # turned away here, from the file's header, before its download starts.

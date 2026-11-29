@@ -7,6 +7,9 @@ checkpoints, and adapters for other models. Diffusers fails on those deep inside
 converter with a list of every key it could not place. These checks say what the file
 is in plain words, from the safetensors header (a few KB), so they can run before a
 download and before a batch starts.
+
+The file-level helpers take a ``family`` so Krea 2, the other offline LoRA family,
+shares them; its key rules live in ``krea2_lora``.
 """
 
 from __future__ import annotations
@@ -37,7 +40,10 @@ _OTHER_MODELS = (
     (re.compile(r"img_mlp|txt_mlp|img_mod|txt_mod"), "Qwen-Image", ""),
     (re.compile(r"down_blocks|up_blocks|input_blocks|output_blocks|mid_block"),
      "Stable Diffusion or SDXL", " If it is an SDXL LoRA, add it again with SDXL as the family."),
-    (re.compile(r"(?:^|[._])blocks[._]\d+[._]attn[._](?:wq|wk|wv|wo|gate)\b"), "Krea 2", ""),
+    (re.compile(
+        r"(?:^|[._])blocks[._]\d+[._]attn[._](?:wq|wk|wv|wo|gate|to[._]gate)\b"
+        r"|txtfusion|text_fusion|time_mod_proj"
+    ), "Krea 2", " Add it again with Krea 2 as the family."),
     (re.compile(r"(?:^|[._])blocks[._]\d+[._](?:self_attn|cross_attn|ffn)"), "Wan", ""),
 )
 NOT_SAFETENSORS = (
@@ -87,27 +93,48 @@ def safetensors_keys(path) -> list:
     return [k for k in header if k != "__metadata__"]
 
 
-def lora_file_problem(path) -> Optional[str]:
-    """``zimage_lora_problem`` for a file on disk. Unreadable files are left to the loader."""
+def _problem_for(family: str):
+    if family == "krea2":
+        from backend.services.krea2_lora import krea2_lora_problem
+
+        return krea2_lora_problem
+    return zimage_lora_problem
+
+
+def _engine_label(family: str) -> str:
+    return "Krea 2" if family == "krea2" else "Z-Image"
+
+
+def _not_safetensors(family: str) -> str:
+    return NOT_SAFETENSORS.replace("Z-Image", _engine_label(family))
+
+
+def lora_file_problem(path, family: str = "zimage") -> Optional[str]:
+    """Why a LoRA file on disk cannot load on ``family``'s offline engine, or None.
+
+    Unreadable files are left to the loader.
+    """
     p = Path(path)
     if p.suffix.lower() != ".safetensors":
-        return NOT_SAFETENSORS
+        return _not_safetensors(family)
     try:
-        return zimage_lora_problem(safetensors_keys(p))
+        return _problem_for(family)(safetensors_keys(p))
     except (OSError, ValueError) as e:
         logger.info("Could not read the LoRA header of %s: %s", p.name, e)
         return None
 
 
-def hf_lora_problem(hf_repo: str, filename: str, revision: str = "main") -> Optional[str]:
-    """``zimage_lora_problem`` for a file on the Hub, reading only its header.
+def hf_lora_problem(
+    hf_repo: str, filename: str, revision: str = "main", family: str = "zimage"
+) -> Optional[str]:
+    """``lora_file_problem`` for a file on the Hub, reading only its header.
 
     None when the file looks loadable and also when the header could not be fetched
     (gated repo, network): the batch-start and render checks still run on the
     downloaded file.
     """
     if not filename.lower().endswith(".safetensors"):
-        return NOT_SAFETENSORS
+        return _not_safetensors(family)
     try:
         from huggingface_hub import HfApi
 
@@ -115,17 +142,17 @@ def hf_lora_problem(hf_repo: str, filename: str, revision: str = "main") -> Opti
     except Exception as e:  # noqa: BLE001 — an unread header is not a verdict
         logger.info("Could not read the LoRA header of %s/%s: %s", hf_repo, filename, e)
         return None
-    return zimage_lora_problem(meta.tensors)
+    return _problem_for(family)(meta.tensors)
 
 
-def plain_load_error(error: Exception) -> str:
+def plain_load_error(error: Exception, family: str = "zimage") -> str:
     """A loader error without the full key list Diffusers puts in its message."""
     msg = str(error)
     listed = re.search(r"dict_keys\(\[(.*?)\]\)", msg, re.S)
     if listed:
         names = re.findall(r"'([^']+)'", listed.group(1))
         return (
-            f"its layout is not one the Z-Image engine can read ({len(names)} weights "
+            f"its layout is not one the {_engine_label(family)} engine can read ({len(names)} weights "
             f"left unplaced, for example {', '.join(names[:3])})"
         )
     return msg if len(msg) <= 400 else msg[:400] + "..."
