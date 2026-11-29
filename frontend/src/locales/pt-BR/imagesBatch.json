@@ -275,6 +275,7 @@
     "scale": "Escala de Guidance: {{guidance}}",
     "zimageHelp": "Z-Image roda sem CFG — o guidance é fixo em 0. Use Steps para a qualidade.",
     "qwenHelp": "Qwen-Image 2.1 roda com guidance 1 no caminho oficial. Aumente apenas junto com um prompt negativo.",
+    "h3StillHelp": "As imagens estáticas do MiniMax H3 são amostradas sem guidance (template oficial); os passos definem o detalhe.",
     "flux3KleinHelp": "O FLUX 3 Klein é destilado: o guidance permanece em 1 no caminho oficial, e seu upsampler de prompt escreve a legenda completa.",
     "mossHelp": "O MOSS-Image roda com guidance 2.5 no modelo oficial. Até 6 também renderiza limpo, com um pouco mais de contraste.",
     "autoHelp": "Rotas automáticas por prompt. A escolha usual (Z-Image) é sem CFG — mantenha em 0, a menos que você espere uma rota SDXL."
@@ -330,5 +331,6 @@
   },
   "cards": {
     "noSettings": "Este modo de entrada não possui Configurações aqui."
-  }
+  },
+  "scheduledName": "Imagens: {{prompt}}"
 }
