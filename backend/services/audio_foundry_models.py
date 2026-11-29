@@ -161,7 +161,8 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "description": (
             "Songs and instrumentals at 48 kHz from a 2B turbo model with a 1.7B planner. "
             "Optional, and the default once installed. Install downloads 9.4 GB of weights "
-            "and builds its own Python environment (about 8 GB more, Linux x86_64 only)."
+            "and builds its own Python environment (about 8 GB more, Linux x86_64 with an NVIDIA "
+            "GTX 16 or RTX 20 series card or newer)."
         ),
         "group": "music",
         "license": "MIT",
@@ -614,17 +615,39 @@ def _gpu_caps() -> List[tuple]:
     return caps
 
 
+def _torch_catalog(entry: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The entry's catalog when it lists torch builds per GPU architecture (Stable Audio 3
+    Medium, ACE-Step 1.5), else None."""
+    if not entry.get("environment_script"):
+        return None
+    cat = load_voice_catalog(entry["required_files_catalog"])
+    return cat if cat.get("torch", {}).get("builds") else None
+
+
+def card_refusal(entry: Dict[str, Any]) -> Optional[str]:
+    """Why no torch build the entry's catalog lists can run on the cards in this machine,
+    or None (also when nvidia-smi reports no card). Install is refused with this reason
+    before anything is fetched, and the model's row shows it."""
+    cat = _torch_catalog(entry)
+    if cat is None:
+        return None
+    caps = _gpu_caps()
+    tb = _torch_build_module()
+    if not caps or tb.choose(cat, caps) is not None:
+        return None
+    return tb.refusal(cat, entry["name"], caps)
+
+
 def environment_card_note(entry: Dict[str, Any]) -> Optional[str]:
     """Why a built environment cannot run on the cards in this machine, or None.
 
     Only for an environment whose catalog lists torch builds per GPU architecture
-    (Stable Audio 3 Medium); the marker records the build Install chose. Nothing is
-    rebuilt or downloaded here: the model shows as not installed with this note, and
-    its Install builds the environment again."""
-    if not entry.get("environment_script"):
-        return None
-    cat = load_voice_catalog(entry["required_files_catalog"])
-    if not cat.get("torch", {}).get("builds"):
+    (Stable Audio 3 Medium, ACE-Step 1.5); the marker records the build Install chose,
+    and a marker that records none means the lock's. Nothing is rebuilt or downloaded
+    here: the model shows as not installed with this note, and its Install builds the
+    environment again."""
+    cat = _torch_catalog(entry)
+    if cat is None:
         return None
     text = _read_environment_marker(cat)
     if text is None:
@@ -639,9 +662,7 @@ def environment_card_note(entry: Dict[str, Any]) -> Optional[str]:
         return (f"{entry['name']} was installed for a different graphics card; "
                 "reinstall it from Manage models.")
     if fit == "unsupported":
-        shown = ", ".join(f"{a}.{b}" for a, b in caps)
-        return (f"{entry['name']} has no build for the graphics card in this machine "
-                f"(compute capability {shown}).")
+        return tb.refusal(cat, entry["name"], caps)
     return None
 
 
@@ -725,7 +746,7 @@ def environment_supported(entry: Dict[str, Any]) -> Optional[str]:
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         return (f"{entry['name']} runs on Linux x86_64 with an NVIDIA GPU; "
                 f"this machine is {platform.system()} {platform.machine()}.")
-    return None
+    return card_refusal(entry)
 
 
 def plugin_venv_python() -> Optional[Path]:
@@ -896,8 +917,9 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
         "delegate": None,
         "missing_files": missing,
         "incomplete_files": {} if installed else incomplete_hub_files(entry),
-        # Set when the environment was built for graphics cards this machine no longer has.
-        "environment_note": None if installed else environment_card_note(entry),
+        # Set when the environment was built for graphics cards this machine no longer has,
+        # or when no torch build the model can use serves the card here.
+        "environment_note": None if installed else (environment_card_note(entry) or card_refusal(entry)),
     }
 
 

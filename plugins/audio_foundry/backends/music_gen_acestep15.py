@@ -33,6 +33,8 @@ logger = logging.getLogger(__name__)
 _PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 _REPO_ROOT = _PLUGIN_ROOT.parent.parent
 _RUNNER_SCRIPT = _PLUGIN_ROOT / "scripts" / "run_acestep15.py"
+# Which cards the environment's torch has kernels for; setup_music15.sh checks with the same file.
+_TORCH_BUILD_SCRIPT = _PLUGIN_ROOT / "scripts" / "sa3_torch_build.py"
 # Weights location, pinned revisions and the environment name; the Install flow
 # (backend/services/audio_foundry_models.py) reads the same file.
 CATALOG = _PLUGIN_ROOT / "backends" / "acestep15_files.json"
@@ -61,6 +63,26 @@ def environment_ready(cat: dict[str, Any]) -> bool:
     except OSError:
         return False
     return environment_python(cat).exists() and built_from == cat["source"]["commit"]
+
+
+def _torch_build() -> Any:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("sa3_torch_build", _TORCH_BUILD_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def environment_card_note(cat: dict[str, Any]) -> str | None:
+    """Why the environment's torch cannot run on the cards here, or None. The backend's
+    model list says the same (backend/services/audio_foundry_models.py)."""
+    tb = _torch_build()
+    caps = tb.gpu_caps()
+    # The marker holds the commit alone: the environment has the lock's build.
+    if tb.card_fit(cat, {"commit": cat["source"]["commit"], "torch": None, "arch_list": None}, caps) is None:
+        return None
+    return tb.refusal(cat, "ACE-Step 1.5", caps)
 
 
 def _constraints_of(arrangement: dict[str, Any]) -> dict[str, Any]:
@@ -150,6 +172,9 @@ class ACEStep15Backend(ACEStepBackend):
             raise WeightsNotInstalled(
                 f"ACE-Step 1.5's Python environment ({cat['environment']}) is not built. {INSTALL_HINT}"
             )
+        card_note = environment_card_note(cat)
+        if card_note:
+            raise WeightsNotInstalled(card_note)
         missing = missing_weights(cat)
         if missing:
             raise WeightsNotInstalled(

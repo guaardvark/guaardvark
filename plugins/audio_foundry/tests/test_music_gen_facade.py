@@ -149,6 +149,31 @@ def test_the_15_backend_refuses_before_spawning_when_not_installed(tmp_path, mon
     assert spawned == []
 
 
+@pytest.mark.parametrize("cap,refused", [("6.1", True), ("7.5", False), ("8.9", False), ("12.0", False)])
+def test_the_15_backend_refuses_a_card_its_torch_has_no_kernels_for(tmp_path, monkeypatch, cap, refused):
+    from backends import music_gen_acestep15 as m
+    from backends.hub_weights import WeightsNotInstalled
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    smi = bin_dir / "nvidia-smi"
+    smi.write_text(f"#!/bin/sh\necho {cap}\n")
+    smi.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
+    monkeypatch.setattr(m, "_PLUGIN_ROOT", tmp_path)
+    monkeypatch.setattr(m, "_REPO_ROOT", tmp_path)
+    cat = json.loads(m.CATALOG.read_text(encoding="utf-8"))
+    venv = tmp_path / cat["environment"]
+    (venv / "bin").mkdir(parents=True)
+    (venv / "bin" / "python").write_text("")
+    (venv / m.ENV_MARKER).write_text(cat["source"]["commit"] + "\n")
+    backend = m.ACEStep15Backend(output_root=tmp_path / "out")
+    monkeypatch.setattr(backend, "_start_daemon", lambda *a, **k: pytest.fail("no daemon before the checks pass"))
+    expected = "compute capability 7.0 or newer" if refused else "weights are not on this machine"
+    with pytest.raises(WeightsNotInstalled, match=expected):
+        backend.load()
+
+
 def test_the_15_backend_reserves_the_catalogs_measured_vram():
     from backends import music_gen_acestep15 as m
 

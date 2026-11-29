@@ -1,14 +1,22 @@
-"""Pick the torch build Stable Audio 3 Medium's environment gets, per GPU.
+"""Which torch build a model's own environment gets, per GPU, and which cards it serves.
+
+Used for every Audio Foundry model with its own environment whose catalog has a "torch"
+block: Stable Audio 3 Medium (backends/stable_audio3_files.json) and ACE-Step 1.5
+(backends/acestep15_files.json). The block lists the builds in order of preference, each
+with the GPU architectures its kernels were compiled for; the first build that serves
+every card wins, and a card no build serves is refused before anything is fetched.
 
 stable-audio-3 pins torch 2.7.1 and its uv.lock records the CUDA 12.6 build, which has
-no kernels for Blackwell cards (sm_100, sm_120). backends/stable_audio3_files.json lists
-the builds under "torch" in order of preference, each with the GPU architectures its
-kernels were compiled for; the first build that serves every card wins. A build that
-names "packages" replaces the lock's torch, torchaudio and CUDA libraries with those
-exact wheels; one without keeps the lock's.
+no kernels for Blackwell cards (sm_100, sm_120), so its catalog adds a second build: one
+that names "packages" replaces the lock's torch, torchaudio and CUDA libraries with
+those exact wheels; one without keeps the lock's. ACE-Step 1.5 lists only its lock's
+build, which has no kernels below Volta (sm_70).
 
-Stdlib only: setup_sa3.sh runs it with the interpreter it builds with, before torch
-exists, and the environment check runs it again inside the built venv.
+A catalog may say in plain words which cards that leaves ("cards") and which model to
+use on the others ("instead"); refusal() puts both in the reason a person reads.
+
+Stdlib only: the setup scripts run it with the interpreter they build with, before torch
+exists, and the environment checks run it again inside the built venv.
 
   sa3_torch_build.py choose <catalog> [<compute capability> ...]
       Print the chosen build's channel. With no capability known, the first build.
@@ -21,6 +29,9 @@ exists, and the environment check runs it again inside the built venv.
   sa3_torch_build.py marker <catalog> <channel>
       Print the environment marker for a venv built with that build: the source commit,
       then the torch build and the architectures it has kernels for.
+  sa3_torch_build.py refusal <catalog> <model name> [<compute capability> ...]
+      Print nothing and exit 0 when a listed build serves every card (or none is known);
+      otherwise print the reason the model cannot run here and exit 2.
 
 The backend and the sidecar read the marker back (read_marker, card_fit) to tell an
 environment built for the cards in this machine from one built for cards since replaced.
@@ -151,6 +162,23 @@ def card_fit(catalog: dict[str, Any], record: dict[str, Any],
     return "other_card" if choose(catalog, caps) is not None else "unsupported"
 
 
+def refusal(catalog: dict[str, Any], name: str, caps: Iterable[tuple[int, int]]) -> str:
+    """Why ``name`` cannot run on these cards, for a person to read. Plain about which cards
+    it needs when the catalog says ("cards"), and names the model to use instead when the
+    catalog gives one that these cards can run ("instead")."""
+    caps = list(caps)
+    shown = ", ".join(f"{a}.{b}" for a, b in caps)
+    torch = catalog["torch"]
+    cards = torch.get("cards")
+    if not cards:
+        return f"{name} has no build for the graphics card in this machine (compute capability {shown})."
+    text = f"{name} needs {cards}; the graphics card in this machine is compute capability {shown}."
+    instead = torch.get("instead")
+    if instead and caps and all(cap >= parse_cap(instead["min_compute_capability"]) for cap in caps):
+        text += " " + instead["text"]
+    return text
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
@@ -179,6 +207,15 @@ def main(argv: list[str]) -> int:
     if command == "marker":
         sys.stdout.write(marker(catalog, rest[0]))
         return 0
+    if command == "refusal":
+        if not rest:
+            print("refusal needs the model's name", file=sys.stderr)
+            return 64
+        caps = [parse_cap(c) for c in rest[1:] if _CAP.match(c.strip())]
+        if choose(catalog, caps) is not None:
+            return 0
+        print(refusal(catalog, rest[0], caps))
+        return 2
     print(f"unknown command {command!r}", file=sys.stderr)
     return 64
 
