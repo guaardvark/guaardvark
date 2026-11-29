@@ -251,7 +251,13 @@ def voices():
     except Exception as e:  # noqa: BLE001 - the catalog ships in the checkout
         logger.warning("Kokoro voice catalog unreadable: %s", e)
         return _not_running("voice catalog unreadable")
-    return jsonify({"kokoro": kokoro, "plugin_running": False}), 200
+    body = {"kokoro": kokoro, "plugin_running": False}
+    try:
+        from backend.services.audio_foundry_models import chatterbox_multilingual_voices
+        body["chatterbox"] = {"type": "reference_clip", "multilingual": chatterbox_multilingual_voices()}
+    except Exception as e:  # noqa: BLE001 - the Kokoro list stands on its own
+        logger.warning("Chatterbox language list unreadable: %s", e)
+    return jsonify(body), 200
 
 
 # ---------- Model catalog / install (plugin-offline safe) -------------------

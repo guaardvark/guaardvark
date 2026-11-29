@@ -219,6 +219,11 @@ const musicTagLabel = (tag) => ({
 // (Chatterbox's stock voice in auto, Kokoro's default voice in kokoro).
 const DEFAULT_VOICE = "default";
 
+// Chatterbox speaks English with its own model; every other language needs
+// the optional Chatterbox Multilingual install (this Manage-models id).
+const CHATTERBOX_ENGLISH = "en";
+const CHATTERBOX_MTL = "chatterbox-multilingual";
+
 // The engine a voice request will use (plugins/audio_foundry/backends/voice_gen.py):
 // in auto a reference clip means Chatterbox, a picked built-in voice means Kokoro.
 const voiceEngine = (voiceBackend, voiceId, referenceClip) => {
@@ -233,10 +238,13 @@ const voiceEngine = (voiceBackend, voiceId, referenceClip) => {
 // we just join with commas and let it sort the vocabulary out.
 // `languageRow`: the Manage-models row a picked voice's language still needs
 // (Japanese and Mandarin are their own Install), or null.
-const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, languageRow, fxModel) => {
+// `chatterboxLanguage`: the language Chatterbox speaks; any but English is
+// Chatterbox Multilingual's (plugins/audio_foundry/backends/chatterbox_mtl_files.json).
+const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, languageRow, fxModel, chatterboxLanguage) => {
   if (tab === 0) {
     const engine = voiceEngine(voiceBackend, voiceId, referenceClip);
     if (engine === "kokoro") return { ids: languageRow ? ["kokoro", languageRow] : ["kokoro"], any: false };
+    if (chatterboxLanguage && chatterboxLanguage !== CHATTERBOX_ENGLISH) return { ids: [CHATTERBOX_MTL], any: false };
     if (engine === "chatterbox") return { ids: ["chatterbox"], any: false };
     return { ids: ["chatterbox", "kokoro"], any: true };
   }
@@ -518,6 +526,10 @@ const AudioFoundryPage = () => {
     setVoiceId(SETTING_DEFAULTS.voiceId);
   };
   const [voiceGroups, setVoiceGroups] = useState(FALLBACK_VOICES);
+  // Chatterbox's languages from /voices ({code, label, preprocessor,
+  // preprocessor_installed}); empty until it answers, which hides the picker.
+  const [chatterboxLanguages, setChatterboxLanguages] = useState([]);
+  const [chatterboxLanguage, setChatterboxLanguage] = useState(CHATTERBOX_ENGLISH);
 
   // Chatterbox reference clips for zero-shot voice cloning. `referenceClip`
   // holds the currently-selected clip object {id, filename, path, consented};
@@ -700,6 +712,8 @@ const AudioFoundryPage = () => {
     axios.get(`${API_BASE}/audio-foundry/voices`)
       .then((res) => {
         if (cancelled) return;
+        const languages = res.data?.chatterbox?.multilingual?.languages;
+        if (Array.isArray(languages)) setChatterboxLanguages(languages);
         const groups = res.data?.kokoro?.groups;
         if (Array.isArray(groups) && groups.length > 0) {
           setVoiceGroups(groups);
@@ -828,7 +842,10 @@ const AudioFoundryPage = () => {
   const voiceLanguageRow = voiceGroups.find(
     (group) => group.language_installed === false && group.voices.some((v) => v.id === voiceId),
   )?.install?.id || null;
-  const tabNeed = idsForTab(activeTab, voiceBackend, musicModel, voiceId, referenceClip, voiceLanguageRow, fxModel);
+  const speaksWithChatterbox = voiceEngine(voiceBackend, voiceId, referenceClip) !== "kokoro";
+  const multilingualInstalled = !!catalog.find((m) => m.id === CHATTERBOX_MTL)?.installed;
+  const spokenLanguage = speaksWithChatterbox ? chatterboxLanguage : CHATTERBOX_ENGLISH;
+  const tabNeed = idsForTab(activeTab, voiceBackend, musicModel, voiceId, referenceClip, voiceLanguageRow, fxModel, spokenLanguage);
   const missingRows = missingCatalogRows(catalog, tabNeed.ids, tabNeed.any);
   const openModels = (modelId) => {
     setHighlightModelId(modelId || missingRows[0]?.id || null);
@@ -864,6 +881,8 @@ const AudioFoundryPage = () => {
         } else if (voiceBackend !== "chatterbox" && voiceId !== DEFAULT_VOICE) {
           payload.voice_id = voiceId;
         }
+        // English is left unsaid, so it speaks with the English model as before.
+        if (spokenLanguage !== CHATTERBOX_ENGLISH) payload.language = spokenLanguage;
       } else if (type === "fx") {
         endpoint = "/generate/fx";
         payload = { prompt: fxPrompt, duration_s: fxDuration, model: fxModel };
@@ -1488,6 +1507,41 @@ const AudioFoundryPage = () => {
                             )),
                           ])}
                         </Select>
+                      </FormControl>
+                    )}
+                    {speaksWithChatterbox && chatterboxLanguages.length > 0 && (
+                      <FormControl variant="filled" fullWidth size="small">
+                        <InputLabel>{t("audio.voice.chatterboxLanguage")}</InputLabel>
+                        <Select
+                          value={chatterboxLanguage}
+                          onChange={(e) => setChatterboxLanguage(e.target.value)}
+                          MenuProps={{ slotProps: { paper: { sx: { maxHeight: 360 } } } }}
+                          sx={{ borderRadius: 2 }}
+                        >
+                          {chatterboxLanguages.map((lang) => {
+                            const needsInstall = lang.code !== CHATTERBOX_ENGLISH && !multilingualInstalled;
+                            return (
+                              <MenuItem key={lang.code} value={lang.code} disabled={needsInstall}>
+                                {t(`audio.languages.${lang.code}`, { defaultValue: lang.label })}
+                                {needsInstall && (
+                                  <Typography component="span" variant="caption" sx={{ color: "warning.main", ml: "auto", pl: 2 }}>
+                                    {t("audio.voice.installMultilingualFirst")}
+                                  </Typography>
+                                )}
+                                {!needsInstall && lang.preprocessor_installed === false && (
+                                  <Typography component="span" variant="caption" sx={{ opacity: 0.6, ml: "auto", pl: 2 }}>
+                                    {t("audio.voice.withoutPreprocessor", { what: lang.preprocessor })}
+                                  </Typography>
+                                )}
+                              </MenuItem>
+                            );
+                          })}
+                        </Select>
+                        {!multilingualInstalled && (
+                          <Button size="small" onClick={() => openModels(CHATTERBOX_MTL)} sx={{ alignSelf: "flex-start", mt: 0.5 }}>
+                            {t("audio.voice.moreLanguages")}
+                          </Button>
+                        )}
                       </FormControl>
                     )}
                     {voiceBackend !== "kokoro" && (

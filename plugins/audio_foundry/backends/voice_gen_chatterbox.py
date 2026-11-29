@@ -47,6 +47,11 @@ class ChatterboxBackend(AudioBackend):
 
     name = "chatterbox"
     vram_mb_estimate = 2000  # ~1.7-2 GB observed in fp16 on consumer cards
+    # Recorded in each result's meta, beside the backend name.
+    model_label = "english"
+    # Where _split_for_synthesis may end a chunk. Each is cut after its first
+    # character, so "。" works like ". ".
+    sentence_ends: tuple[str, ...] = (". ", "! ", "? ")
 
     def __init__(
         self,
@@ -133,6 +138,10 @@ class ChatterboxBackend(AudioBackend):
                 "Chatterbox build does not accept %s — ignoring", ", ".join(dropped))
         return {k: v for k, v in kwargs.items() if k in accepted}
 
+    def _engine_kwargs(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Keywords this model's ``generate`` needs beyond the sampling controls."""
+        return {}
+
     def generate(self, **params: Any) -> GenerationResult:
         if self._model is None:
             raise RuntimeError("Chatterbox not loaded; call load() first")
@@ -192,6 +201,9 @@ class ChatterboxBackend(AudioBackend):
         # an unknown keyword is a TypeError mid-generation rather than a
         # warning. Drop anything this build does not declare.
         gen_kwargs = self._supported_kwargs(gen_kwargs)
+        # Not filtered: a model that needs one of these and lacks it should fail loudly.
+        engine_kwargs = self._engine_kwargs(params)
+        gen_kwargs.update(engine_kwargs)
 
         logger.info(
             "Chatterbox generate: chars=%d chunks=%d ref=%s emotion=%s "
@@ -265,6 +277,8 @@ class ChatterboxBackend(AudioBackend):
             sample_rate=self._sample_rate,
             meta={
                 "backend": self.name,
+                "model": self.model_label,
+                "language": engine_kwargs.get("language_id") or "en",
                 "text": text,
                 "chunks": total,
                 "reference_clip_path": str(reference_clip) if reference_clip else None,
@@ -291,11 +305,7 @@ class ChatterboxBackend(AudioBackend):
         while len(remaining) > self._chunk_chars:
             window = remaining[: self._chunk_chars]
             # Prefer the last sentence end inside the window
-            split_at = max(
-                window.rfind(". "),
-                window.rfind("! "),
-                window.rfind("? "),
-            )
+            split_at = max(window.rfind(end) for end in self.sentence_ends)
             if split_at == -1:
                 # No sentence end — fall back to the last space
                 split_at = window.rfind(" ")

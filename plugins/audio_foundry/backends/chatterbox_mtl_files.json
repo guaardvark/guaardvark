@@ -1,0 +1,86 @@
+{
+  "hf_repo": "ResembleAI/chatterbox",
+  "hf_revision": "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
+  "local_dir": "data/models/chatterbox-multilingual",
+  "loader": "chatterbox-tts 0.1.7, chatterbox/mtl_tts.py ChatterboxMultilingualTTS.from_local: ve.pt, t3_mtl23ls_v2.safetensors, s3gen.pt, grapheme_mtl_merged_expanded_v1.json, conds.pt (stock voice); its tokenizer reads Cangjie5_TC.json for Chinese. The repo's t3_mtl23ls_v3.safetensors and mtl_tokenizer.json are not read by this release.",
+  "license": {
+    "name": "MIT",
+    "url": "https://huggingface.co/ResembleAI/chatterbox",
+    "note": "Every output carries Resemble AI's Perth watermark, applied by the package."
+  },
+  "sample_rate": 24000,
+  "vram": {
+    "reserve_mb": 3600,
+    "exclusive": false,
+    "measured": null,
+    "card": "16 GB card",
+    "method": "Estimate, not a measurement: from_local loads every weight in float32 with no cast, so the weights alone are the file sizes, 3,207 MB (t3 2,144 MB, s3gen 1,057 MB, ve 6 MB), plus about 400 MB for activations and the CUDA context over a 220-character chunk.",
+    "pending": "Measure with nvidia-smi over a cold load and a 220-character chunk on a CUDA card, then replace reserve_mb, measured and method and delete this field"
+  },
+  "ram": {
+    "cpu_peak_mb": 7033,
+    "measured": "2026-11-29",
+    "method": "Peak RSS (getrusage ru_maxrss) of a CPU-only process (CUDA hidden, chatterbox-tts 0.1.7, torch 2.6.0) that loaded the model in 8.3 s and spoke one 74-character German sentence (3.64 s of audio) in 8.7 s. Covers running without a GPU; host RAM beside a CUDA load is not measured."
+  },
+  "languages": {
+    "ar": {"label": "Arabic"},
+    "da": {"label": "Danish"},
+    "de": {"label": "German"},
+    "el": {"label": "Greek"},
+    "en": {"label": "English"},
+    "es": {"label": "Spanish"},
+    "fi": {"label": "Finnish"},
+    "fr": {"label": "French"},
+    "he": {"label": "Hebrew", "preprocessor": {"module": "dicta_onnx", "what": "Hebrew vowel marks (dicta-onnx)"}},
+    "hi": {"label": "Hindi"},
+    "it": {"label": "Italian"},
+    "ja": {"label": "Japanese", "preprocessor": {"module": "pykakasi", "what": "kanji to kana (pykakasi)"}},
+    "ko": {"label": "Korean"},
+    "ms": {"label": "Malay"},
+    "nl": {"label": "Dutch"},
+    "no": {"label": "Norwegian"},
+    "pl": {"label": "Polish"},
+    "pt": {"label": "Portuguese"},
+    "ru": {"label": "Russian", "preprocessor": {"module": "russian_text_stresser", "what": "Russian stress marks (russian-text-stresser)"}},
+    "sv": {"label": "Swedish"},
+    "sw": {"label": "Swahili"},
+    "tr": {"label": "Turkish"},
+    "zh": {"label": "Chinese", "preprocessor": {"module": "spacy_pkuseg", "pkuseg_model": "spacy_ontonotes.zip", "what": "Chinese word segmentation (spacy-pkuseg and its model)"}}
+  },
+  "files": [
+    "ve.pt",
+    "t3_mtl23ls_v2.safetensors",
+    "s3gen.pt",
+    "grapheme_mtl_merged_expanded_v1.json",
+    "conds.pt",
+    "Cangjie5_TC.json"
+  ],
+  "verify_published_files": true,
+  "file_details_source": "Hugging Face API /api/models/ResembleAI/chatterbox?blobs=true at the pinned revision, read 2026-11-29: bytes for every file and the LFS sha256 for the four weight files. The two JSON files are plain git blobs with no published sha256; theirs were computed from a download at this revision whose git blob ids matched the API's (d27fb3f2 grapheme, d77891f8 Cangjie).",
+  "file_details": {
+    "ve.pt": {
+      "bytes": 5698626,
+      "sha256": "4b16d836bc598509860f6fa068165a8bb5e9ac84f05582dfcf278a5a372879f1"
+    },
+    "t3_mtl23ls_v2.safetensors": {
+      "bytes": 2143989752,
+      "sha256": "b1237586127ce98e7800a68e49938eb5092846862aabcb6e17b2fda7889a6c75"
+    },
+    "s3gen.pt": {
+      "bytes": 1057165844,
+      "sha256": "9b9ff07e60b20c136e2b1b3d7563a24604e8d2c4c267888d1ee929dd0151d2a3"
+    },
+    "grapheme_mtl_merged_expanded_v1.json": {
+      "bytes": 69989,
+      "sha256": "69632f47220a788a52ce2661d096453c5655e9bf25289d89a8d832c46ee07dbf"
+    },
+    "conds.pt": {
+      "bytes": 107374,
+      "sha256": "6552d70568833628ba019c6b03459e77fe71ca197d5c560cef9411bee9d87f4e"
+    },
+    "Cangjie5_TC.json": {
+      "bytes": 1920163,
+      "sha256": "7073fd9de919443ae88e0bd2449917a65fe54898a4413ed1edcc4b67f28bce8c"
+    }
+  }
+}
