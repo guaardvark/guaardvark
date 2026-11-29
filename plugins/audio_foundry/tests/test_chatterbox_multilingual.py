@@ -24,14 +24,15 @@ from backends.hub_weights import WeightsNotInstalled  # noqa: E402
 from backends.voice_gen import AUTO, MULTILINGUAL, VoiceGenBackend, route  # noqa: E402
 
 CATALOG = json.loads((PLUGIN_ROOT / "backends" / "chatterbox_mtl_files.json").read_text())
-# chatterbox-tts 0.1.7, chatterbox/mtl_tts.py SUPPORTED_LANGUAGES.
+# chatterbox-tts at the pinned commit, chatterbox/mtl_tts.py SUPPORTED_LANGUAGES.
 UPSTREAM_LANGUAGES = {
     "ar", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "it", "ja",
     "ko", "ms", "nl", "no", "pl", "pt", "ru", "sv", "sw", "tr", "zh",
 }
-# What ChatterboxMultilingualTTS.from_local opens, and the Cangjie table its tokenizer reads.
+# What ChatterboxMultilingualTTS.from_local opens with t3_model="v3", and the Cangjie
+# table its tokenizer reads.
 LOADER_FILES = {
-    "ve.pt", "t3_mtl23ls_v2.safetensors", "s3gen.pt",
+    "ve.pt", "t3_mtl23ls_v3.safetensors", "s3gen.pt",
     "grapheme_mtl_merged_expanded_v1.json", "conds.pt", "Cangjie5_TC.json",
 }
 
@@ -52,7 +53,24 @@ def test_every_file_has_its_published_size_and_hash():
     for name, d in details.items():
         assert isinstance(d["bytes"], int) and d["bytes"] > 0, name
         assert re.fullmatch(r"[0-9a-f]{64}", d["sha256"]), name
-    assert sum(d["bytes"] for d in details.values()) == 3_208_951_748
+    assert sum(d["bytes"] for d in details.values()) == 3_208_951_924
+    # The v3 weights, as the Hugging Face API lists them at the pinned revision.
+    assert details["t3_mtl23ls_v3.safetensors"] == {
+        "bytes": 2_143_989_928,
+        "sha256": "5abca8321ede76f8e61f1cc0d19aea6c946b28871017ce8726f8a69203f05953",
+    }
+
+
+def test_the_loader_is_told_to_read_v3_and_v2_is_only_a_leftover():
+    assert CATALOG["t3_model"] == "v3"
+    assert CATALOG["t3_model_measured"].startswith("2026-")
+    assert "t3_mtl23ls_v2.safetensors" not in CATALOG["files"]
+    assert set(CATALOG["superseded_files"]) == {"t3_mtl23ls_v2.safetensors"}
+    try:
+        from chatterbox.mtl_tts import MULTILINGUAL_T3_MODELS
+    except Exception:  # noqa: BLE001 - the package is in the plugin venv only
+        return
+    assert MULTILINGUAL_T3_MODELS[CATALOG["t3_model"]] in CATALOG["files"]
 
 
 def test_languages_are_upstreams_23():
@@ -67,7 +85,8 @@ def test_languages_are_upstreams_23():
 def test_memory_need_is_declared_with_its_basis():
     vram = CATALOG["vram"]
     assert isinstance(vram["reserve_mb"], int) and vram["reserve_mb"] > 0
-    assert vram["measured"] is None and vram["method"].startswith("Estimate") and vram["pending"]
+    assert vram["reserve_mb"] == 4132 and vram["measured"] == "2026-11-29"
+    assert "nvidia-smi" in vram["method"] and "pending" not in vram
     assert mtl.ChatterboxMultilingualBackend.vram_mb_estimate == vram["reserve_mb"]
     ram = CATALOG["ram"]
     assert ram["cpu_peak_mb"] > 0 and ram["measured"] and ram["method"]
@@ -194,6 +213,53 @@ def test_load_refuses_with_the_install_hint_and_fetches_nothing(empty_install):
     assert "Chatterbox Multilingual is not installed" in str(e.value)
     assert "Manage models" in str(e.value)
     assert not backend.is_loaded
+
+
+def test_an_install_with_the_old_weights_is_told_to_reinstall(empty_install):
+    (empty_install / "t3_mtl23ls_v2.safetensors").write_bytes(b"old")
+    assert mtl.superseded_weights() == ["t3_mtl23ls_v2.safetensors"]
+    backend = mtl.ChatterboxMultilingualBackend(empty_install.parent / "out")
+    with pytest.raises(WeightsNotInstalled) as e:
+        backend.load()
+    assert "run its Install again" in str(e.value) and "Manage models" in str(e.value)
+
+
+def _fake_package(monkeypatch, from_local):
+    """chatterbox.mtl_tts and the tokenizer module, as far as load() reaches."""
+    mtl_tts = types.ModuleType("chatterbox.mtl_tts")
+    mtl_tts.ChatterboxMultilingualTTS = type("TTS", (), {"from_local": staticmethod(from_local)})
+    tok = types.ModuleType("chatterbox.models.tokenizers.tokenizer")
+    tok.ChineseCangjieConverter = type("Converter", (), {
+        "_load_cangjie_mapping": lambda self, model_dir=None: None,
+        "_init_segmenter": lambda self: None})
+    for name in ("chatterbox", "chatterbox.models", "chatterbox.models.tokenizers"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, "chatterbox.mtl_tts", mtl_tts)
+    monkeypatch.setitem(sys.modules, "chatterbox.models.tokenizers.tokenizer", tok)
+    monkeypatch.setattr(mtl, "require_installed", lambda: Path("/weights"))
+
+
+def test_load_asks_the_package_for_the_v3_weights(tmp_path, monkeypatch):
+    pytest.importorskip("torch")
+    seen = []
+
+    def from_local(ckpt_dir, device, t3_model=None):
+        seen.append((ckpt_dir, t3_model))
+        return types.SimpleNamespace(conds="stock")
+
+    _fake_package(monkeypatch, from_local)
+    backend = mtl.ChatterboxMultilingualBackend(tmp_path)
+    backend.load()
+    assert seen == [(Path("/weights"), "v3")] and backend._stock_conds == "stock"
+
+
+def test_load_refuses_a_package_that_reads_only_v2(tmp_path, monkeypatch):
+    """chatterbox-tts 0.1.7 from PyPI: from_local(ckpt_dir, device) and the v2 file."""
+    pytest.importorskip("torch")
+    _fake_package(monkeypatch, lambda ckpt_dir, device: pytest.fail("loaded on the old package"))
+    with pytest.raises(RuntimeError) as e:
+        mtl.ChatterboxMultilingualBackend(tmp_path).load()
+    assert "too old" in str(e.value) and "Restart Audio Foundry" in str(e.value)
 
 
 def test_a_short_file_counts_as_missing(empty_install):

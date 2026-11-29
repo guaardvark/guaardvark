@@ -135,13 +135,16 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "group": "voice",
         "license": "MIT",
         "hf_repo": "ResembleAI/chatterbox",
-        "probe_file": "t3_mtl23ls_v2.safetensors",
+        "probe_file": "t3_mtl23ls_v3.safetensors",
         # The catalog names the files, their published sizes and sha256, the pinned
         # revision and the folder under the repo root they go to.
         "required_files_catalog": CHATTERBOX_MTL_CATALOG,
+        # Its loader needs the chatterbox-tts build requirements-nodeps.txt pins, which
+        # the plugin installs into its venv when it starts.
+        "venv_url_requirement": "chatterbox-tts",
         "allow_patterns": _plugin_catalog(CHATTERBOX_MTL_CATALOG)["files"],
         "local_weights": True,
-        # Sum of the catalog's files at the pinned revision (3,208,951,748 bytes, read 2026-11-29).
+        # Sum of the catalog's files at the pinned revision (3,208,951,924 bytes, read 2026-11-29).
         "size_gb": 3.0,
         "gated": False,
         # Installed only by its own Install button, never by "Install all missing".
@@ -786,6 +789,84 @@ def missing_environment(entry: Dict[str, Any]) -> List[str]:
     return [f"{cat['environment']} (Python environment)"]
 
 
+def superseded_files_present(entry: Dict[str, Any]) -> List[str]:
+    """Files an earlier version of the entry's Install fetched that are still in its folder."""
+    local = local_weights_dir(entry)
+    if local is None:
+        return []
+    old = load_voice_catalog(entry["required_files_catalog"]).get("superseded_files") or {}
+    return [name for name in old if (local / name).exists()]
+
+
+def _url_requirement(package: str) -> Optional[str]:
+    """The URL requirements-nodeps.txt pins ``package`` to, or None."""
+    from packaging.requirements import Requirement
+
+    path = PLUGIN_SOURCE_DIR / "requirements-nodeps.txt"
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split(" #", 1)[0].split(" --", 1)[0].strip()
+        if not line or line.startswith("#") or line.startswith("-"):
+            continue
+        req = Requirement(line)
+        if req.name.lower() == package.lower():
+            return req.url
+    return None
+
+
+def venv_package_url(package: str) -> Optional[str]:
+    """The URL the plugin venv's ``package`` was installed from (its PEP 610
+    direct_url.json), "" when it came from a package index, None when the venv
+    or the package is not there."""
+    venv = PLUGIN_DIR / "venv"
+    if plugin_venv_python() is None:
+        return None
+    site_dirs = list(venv.glob("lib/python*/site-packages")) + list(venv.glob("Lib/site-packages"))
+    name = package.replace("-", "_")
+    for d in site_dirs:
+        for info in d.glob(f"{name}-*.dist-info"):
+            record = info / "direct_url.json"
+            if not record.is_file():
+                return ""
+            try:
+                return json.loads(record.read_text(encoding="utf-8")).get("url") or ""
+            except (OSError, ValueError):
+                return ""
+    return None
+
+
+def stale_venv_build(entry: Dict[str, Any]) -> Optional[str]:
+    """The package the entry needs at a pinned build when the plugin venv holds another
+    build of it, else None. Before the venv exists nothing is reported, as for packages."""
+    package = entry.get("venv_url_requirement")
+    if not package:
+        return None
+    have = venv_package_url(package)
+    if have is None:
+        return None
+    return package if have != _url_requirement(package) else None
+
+
+def reinstall_note(entry: Dict[str, Any]) -> Optional[str]:
+    """Why an install that used to work needs attention after the model moved on, or None.
+
+    New weights are fetched by the model's Install; the package build is updated by the
+    plugin's own start (start.sh and setup_venv.sh), which is also what a pull triggers."""
+    if not entry.get("required_files_catalog"):
+        return None
+    missing_weights = missing_hub_files(entry) if superseded_files_present(entry) else []
+    stale = stale_venv_build(entry)
+    if missing_weights and stale:
+        return (f"{entry['name']} has been updated: restart Audio Foundry so it updates its "
+                f"{stale} package, then run Install again to fetch {missing_weights[0]}.")
+    if missing_weights:
+        return (f"{entry['name']} has been updated and reads new weights: run Install again "
+                f"to fetch {missing_weights[0]}.")
+    if stale:
+        return (f"{entry['name']} needs a newer {stale} package: restart Audio Foundry and it "
+                "updates itself.")
+    return None
+
+
 def missing_parts(model_id: str) -> List[str]:
     """What generation with ``model_id`` would lack: files, packages, environment."""
     entry = next((e for e in AUDIO_FOUNDRY_MODELS if e["id"] == model_id), None)
@@ -797,8 +878,10 @@ def missing_parts(model_id: str) -> List[str]:
 def _missing_parts_of(entry: Dict[str, Any]) -> List[str]:
     """missing_parts for an entry, with those of the model it ``requires`` first."""
     required = missing_parts(entry["requires"]) if entry.get("requires") else []
+    stale = stale_venv_build(entry)
     own = (missing_environment(entry) + missing_hub_files(entry)
-           + [p["package"] for p in missing_venv_packages(entry)])
+           + [p["package"] for p in missing_venv_packages(entry)]
+           + ([f"{stale} (pinned build)"] if stale else []))
     return list(dict.fromkeys(required + own))
 
 
@@ -1078,8 +1161,10 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
         "missing_files": missing,
         "incomplete_files": {} if installed else incomplete_hub_files(entry),
         # Set when the environment was built for graphics cards this machine no longer has,
-        # or when no torch build the model can use serves the card here.
-        "environment_note": None if installed else (environment_card_note(entry) or card_refusal(entry)),
+        # when no torch build the model can use serves the card here, or when an earlier
+        # install of a model that has since moved on needs a reinstall.
+        "environment_note": None if installed else (
+            environment_card_note(entry) or card_refusal(entry) or reinstall_note(entry)),
     }
 
 

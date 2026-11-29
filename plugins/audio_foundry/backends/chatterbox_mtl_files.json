@@ -2,7 +2,9 @@
   "hf_repo": "ResembleAI/chatterbox",
   "hf_revision": "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
   "local_dir": "data/models/chatterbox-multilingual",
-  "loader": "chatterbox-tts 0.1.7, chatterbox/mtl_tts.py ChatterboxMultilingualTTS.from_local: ve.pt, t3_mtl23ls_v2.safetensors, s3gen.pt, grapheme_mtl_merged_expanded_v1.json, conds.pt (stock voice); its tokenizer reads Cangjie5_TC.json for Chinese. The repo's t3_mtl23ls_v3.safetensors and mtl_tokenizer.json are not read by this release.",
+  "loader": "chatterbox-tts at upstream commit ab55923c (requirements-nodeps.txt), chatterbox/mtl_tts.py ChatterboxMultilingualTTS.from_local(folder, device, t3_model): ve.pt, the t3 file t3_model names, s3gen.pt, grapheme_mtl_merged_expanded_v1.json, conds.pt (stock voice); its tokenizer reads Cangjie5_TC.json for Chinese. The repo's t3_mtl23ls_v2.safetensors (the loader's default when t3_model is not given), s3gen_v3.pt and mtl_tokenizer.json are not read.",
+  "t3_model": "v3",
+  "t3_model_measured": "2026-11-29 on a 16 GB card, the upstream commit, 56 stock-voice sentence takes per variant (2 sentences x 4 seeds in German, Hebrew, Russian with and without stress marks, Chinese, French and Spanish), transcribed with faster-whisper: v3 ran on past the text in 0 takes and never drifted into English sounds in Hebrew (mean transcript match 0.95, v2 0.82); v2 on the same commit also ran on in 1. chatterbox-tts 0.1.7 with v2 (repetition_penalty 2.0 and its alignment analyzer) ran on in 32 of 56 sentence takes.",
   "license": {
     "name": "MIT",
     "url": "https://huggingface.co/ResembleAI/chatterbox",
@@ -11,17 +13,16 @@
   },
   "sample_rate": 24000,
   "vram": {
-    "reserve_mb": 3600,
+    "reserve_mb": 4132,
     "exclusive": false,
-    "measured": null,
+    "measured": "2026-11-29",
     "card": "16 GB card",
-    "method": "Estimate, not a measurement: from_local loads every weight in float32 with no cast, so the weights alone are the file sizes, 3,207 MB (t3 2,144 MB, s3gen 1,057 MB, ve 6 MB), plus about 400 MB for activations and the CUDA context over a 220-character chunk.",
-    "pending": "Measure with nvidia-smi over a cold load and a 220-character chunk on a CUDA card, then replace reserve_mb, measured and method and delete this field"
+    "method": "Peak of the loading process's own memory in nvidia-smi --query-compute-apps, sampled every 0.5 s on a 16 GB card over a cold from_local load (t3_mtl23ls_v3 and s3gen.pt, float32) and 70 stock-voice takes, 8 sentence takes and 2 paragraph takes (split at 220 characters) in each of German, Hebrew, Russian with and without stress marks, Chinese, French and Spanish, on the upstream commit with torch 2.14.1+cu132. torch's own peak: 3,465 MiB allocated, 3,864 MiB reserved; the rest is the CUDA context. chatterbox-tts 0.1.7 with the v2 weights peaked at 5,556 MiB over the same takes."
   },
   "ram": {
-    "cpu_peak_mb": 7033,
+    "cpu_peak_mb": 7215,
     "measured": "2026-11-29",
-    "method": "Peak RSS (getrusage ru_maxrss) of a CPU-only process (CUDA hidden, chatterbox-tts 0.1.7, torch 2.6.0) that loaded the model in 8.3 s and spoke one 74-character German sentence (3.64 s of audio) in 8.7 s. Covers running without a GPU; host RAM beside a CUDA load is not measured."
+    "method": "Peak RSS (getrusage ru_maxrss) of a CPU-only process (CUDA hidden, chatterbox-tts at the pinned upstream commit, t3_mtl23ls_v3, torch 2.14.1) that loaded the model in 3.8 s and spoke a 73-character German sentence (3.92 s of audio, in 13.7 s) and a 74-character French one. Covers running without a GPU; host RAM beside a CUDA load is not measured."
   },
   "languages": {
     "ar": {"label": "Arabic"},
@@ -50,22 +51,25 @@
   },
   "files": [
     "ve.pt",
-    "t3_mtl23ls_v2.safetensors",
+    "t3_mtl23ls_v3.safetensors",
     "s3gen.pt",
     "grapheme_mtl_merged_expanded_v1.json",
     "conds.pt",
     "Cangjie5_TC.json"
   ],
+  "superseded_files": {
+    "t3_mtl23ls_v2.safetensors": "The v2 weights installs before the v3 move fetched. Nothing reads them now; an install that has them and lacks the v3 file needs its Install run again."
+  },
   "verify_published_files": true,
-  "file_details_source": "Hugging Face API /api/models/ResembleAI/chatterbox?blobs=true at the pinned revision, read 2026-11-29: bytes for every file and the LFS sha256 for the four weight files. The two JSON files are plain git blobs with no published sha256; theirs were computed from a download at this revision whose git blob ids matched the API's (d27fb3f2 grapheme, d77891f8 Cangjie).",
+  "file_details_source": "Hugging Face API /api/models/ResembleAI/chatterbox?blobs=true at the pinned revision, read 2026-11-29: bytes for every file and the LFS sha256 for the four weight files (t3_mtl23ls_v3.safetensors also hashed from a local download: it matched). The two JSON files are plain git blobs with no published sha256; theirs were computed from a download at this revision whose git blob ids matched the API's (d27fb3f2 grapheme, d77891f8 Cangjie).",
   "file_details": {
     "ve.pt": {
       "bytes": 5698626,
       "sha256": "4b16d836bc598509860f6fa068165a8bb5e9ac84f05582dfcf278a5a372879f1"
     },
-    "t3_mtl23ls_v2.safetensors": {
-      "bytes": 2143989752,
-      "sha256": "b1237586127ce98e7800a68e49938eb5092846862aabcb6e17b2fda7889a6c75"
+    "t3_mtl23ls_v3.safetensors": {
+      "bytes": 2143989928,
+      "sha256": "5abca8321ede76f8e61f1cc0d19aea6c946b28871017ce8726f8a69203f05953"
     },
     "s3gen.pt": {
       "bytes": 1057165844,

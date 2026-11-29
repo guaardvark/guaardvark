@@ -15,6 +15,7 @@ Heavy imports (torch, chatterbox) stay inside methods, as in the English backend
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import json
 import logging
 import os
@@ -110,9 +111,20 @@ def missing_weights() -> list[str]:
     return missing
 
 
+def superseded_weights() -> list[str]:
+    """Files an earlier version of this install fetched that are still in its folder."""
+    return [name for name in load_catalog().get("superseded_files", {})
+            if (checkpoints_dir() / name).exists()]
+
+
 def require_installed() -> Path:
     """The checkpoints folder, or WeightsNotInstalled naming the Install."""
     missing = missing_weights()
+    if missing and superseded_weights():
+        raise WeightsNotInstalled(
+            f"{INSTALL_NAME} now reads newer weights ({missing[0]}) than this machine has, so "
+            f"Chatterbox can speak English only until it is reinstalled. Open Audio Studio → "
+            f"Manage models and run its Install again. Generation never downloads on its own.")
     if missing:
         raise WeightsNotInstalled(
             f"{INSTALL_NAME} is not installed on this machine (missing {missing[0]}), so "
@@ -219,11 +231,19 @@ class ChatterboxMultilingualBackend(ChatterboxBackend):
                 "Run: plugins/audio_foundry/scripts/setup_venv.sh",
             ) from e
 
+        t3_model = load_catalog()["t3_model"]
+        if "t3_model" not in inspect.signature(ChatterboxMultilingualTTS.from_local).parameters:
+            # chatterbox-tts 0.1.7 from PyPI reads only the v2 weights.
+            raise RuntimeError(
+                f"The chatterbox-tts package in Audio Foundry's environment is too old for "
+                f"{INSTALL_NAME}. Restart Audio Foundry so it updates its packages, or run "
+                "plugins/audio_foundry/scripts/setup_venv.sh")
+
         device = "cuda" if torch.cuda.is_available() else "cpu"
         if device == "cpu":
             logger.warning("CUDA not available — Chatterbox Multilingual on CPU will be slow")
         with _local_text_tools():
-            self._model = ChatterboxMultilingualTTS.from_local(folder, device)
+            self._model = ChatterboxMultilingualTTS.from_local(folder, device, t3_model=t3_model)
         self._stock_conds = getattr(self._model, "conds", None)
         logger.info("Chatterbox Multilingual loaded on %s", device)
 

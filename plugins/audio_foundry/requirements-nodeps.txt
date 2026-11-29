@@ -1,6 +1,15 @@
-# Audio Foundry — packages installed with `pip install --no-deps`.
+# Audio Foundry — packages installed with `pip install --no-deps --require-hashes`.
 #
 # Each of these pins exact versions of torch or transformers that have known
 # vulnerabilities. Their real imports are listed in requirements.txt; see the
 # Chatterbox section there before adding a package here or bumping one.
-chatterbox-tts==0.1.7
+#
+# chatterbox-tts comes from a reviewed upstream commit, not the 0.1.7 release:
+# 0.1.7 cannot read the multilingual v3 weights, and its multilingual sampler
+# (repetition_penalty 2.0 plus an alignment analyzer that forces early stops)
+# ran on past the text in about half of non-English takes. The archive is
+# pinned by commit and sha256, so pip installs exactly this source or stops.
+# The English model reads the same: tts.py is unchanged, the shared sampler
+# differs only in multilingual code and an attention flag sdpa ignores, and a
+# seeded English take on CPU came out sample-identical on both (2026-11-29).
+chatterbox-tts @ https://github.com/resemble-ai/chatterbox/archive/ab55923c27757c90cfcc407baa57dc25a7d25217.tar.gz --hash=sha256:46ee991e5b68f7c8adad6bb68a8f2465b5f8f669e95116e859b34b67ada3a3d6

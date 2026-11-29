@@ -39,8 +39,11 @@ torchaudio
 transformers>=5.10.0
 
 # ── voice_gen: Chatterbox ────────────────────────────────────────────────────
-# chatterbox-tts 0.1.7 (the newest release) pins torch==2.6.0, torchaudio==2.6.0,
-# transformers==5.2.0, diffusers==0.29.0 and safetensors==0.5.3 exactly. Installed
+# chatterbox-tts (0.1.7, the newest release, and the upstream commit
+# requirements-nodeps.txt installs, which declares the same) pins torch==2.6.0,
+# torchaudio==2.6.0, transformers==5.2.0, diffusers==0.29.0 and safetensors==0.5.3
+# exactly; the commit also asks for resemble-perth from its git master, where
+# the release takes resemble-perth>=1.0.0 from PyPI as listed below. Installed
 # with its dependencies it drags the whole venv back to those versions, so the
 # package itself is in requirements-nodeps.txt and what it imports is listed
 # here without the exact pins. `pip check` reports the ignored pins; that is
