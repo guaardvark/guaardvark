@@ -3851,7 +3851,9 @@ Negative Prompt: {negative_prompt}""",
                 # the render would be the base model presented as the LoRA's.
                 raise RuntimeError(
                     f"Failed to load {label} LoRA {p.name}: none of its weights landed "
-                    "on the model."
+                    "on the model, so it would change nothing. It may be made for a "
+                    "different model, or saved in a layout this engine can't read; "
+                    f"look for another copy of it made for {label}."
                 )
             adapters.append(name)
             weights.append(float(scale))
