@@ -9,7 +9,8 @@
   },
   "models": {
     "autoLabel": "Auto — melhor por prompt ⭐",
-    "autoDescription": "Usa o modelo de Imagens selecionado em Configurações > Geração; sem nenhum selecionado, o roteador escolhe o melhor modelo baixado para cada prompt"
+    "autoDescription": "Usa o modelo de Imagens selecionado em Configurações > Geração; sem nenhum selecionado, o roteador escolhe o melhor modelo baixado para cada prompt",
+    "autoLabelModel": "Auto — {{model}} ⭐"
   },
   "errors": {
     "modelsLoadFailed": "Os modelos de imagem não puderam ser carregados: {{error}}. Apenas o Auto está disponível até que carreguem.",
@@ -253,7 +254,12 @@
     "thumbnails": "Gerar Miniaturas",
     "textEncoderSlot": "Codificador de texto ({{slot}})",
     "shippedEncoder": "Codificador padrão",
-    "encodersHint": "Codificadores de texto que você adicionou em Gerenciar Modelos de Imagem. O codificador padrão é usado, a menos que você escolha um aqui."
+    "encodersHint": "Codificadores de texto que você adicionou em Gerenciar Modelos de Imagem. O codificador padrão é usado, a menos que você escolha um aqui.",
+    "autoControls": {
+      "settings": "O Auto gera com {{model}}, o modelo de Imagens selecionado em Configurações > Geração, então estas predefinições, etapas e guidance são as de {{model}}.",
+      "router": "Nesta máquina o Auto gera com {{model}}, então estas predefinições, etapas e guidance são as de {{model}}.",
+      "varies": "Aqui o Auto escolhe um modelo para cada prompt: {{model}} para a maioria, {{others}} para alguns. Estas predefinições, etapas e guidance são as de {{model}}; um prompt que vai para outro modelo pode tê-las alteradas para ele. Escolha um modelo para fixá-las em todos os prompts."
+    }
   },
   "enhance": {
     "label": "Melhorar prompts automaticamente",
@@ -309,7 +315,8 @@
     "batchId": "ID do Lote: {{id}}",
     "count": "Progresso: {{done}}/{{total}}",
     "download": "Baixar Resultados",
-    "adjustRetry": "Ajustar e Tentar novamente"
+    "adjustRetry": "Ajustar e Tentar novamente",
+    "stepsNotices": "Etapas ou guidance alteradas neste lote:"
   },
   "gallery": {
     "title": "Imagens Geradas ({{count}})",
@@ -321,7 +328,8 @@
   },
   "lightbox": {
     "sentToModel": "Enviado para o modelo: {{prompt}}",
-    "seedUsed": "A semente {{seed}} está na caixa de Semente. Limpe-a para obter sementes aleatórias novamente."
+    "seedUsed": "A semente {{seed}} está na caixa de Semente. Limpe-a para obter sementes aleatórias novamente.",
+    "stepsChanged": "Gerada com {{steps}} etapas ({{requested}} pedidas)"
   },
   "preview": {
     "titleQuantity": "Prévia de Prompts Gerados ({{count}} × {{quantity}})",

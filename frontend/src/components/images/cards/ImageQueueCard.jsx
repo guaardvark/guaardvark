@@ -3,6 +3,7 @@
 
 import React, { memo } from "react";
 import {
+  Alert,
   Box,
   Card,
   CardContent,
@@ -18,6 +19,7 @@ import {
 import BatchQueuePanel from '../BatchQueuePanel';
 import { useUiTranslation } from '../../../i18n';
 import { statusSx } from "../imageGenPage";
+import { batchStepsNotices } from "../../../utils/batchImageSettings";
 
 function ImageQueueCard({
   activeBatch,
@@ -30,6 +32,9 @@ function ImageQueueCard({
   setActiveBatch,
 }) {
   const { t } = useUiTranslation();
+  // Steps or guidance the backend changed from what was sent: a model's floor,
+  // or Auto resampling for the model it rendered with.
+  const stepsNotices = batchStepsNotices(activeBatch);
   return (
         <Box sx={statusSx}>
           {queue.length === 0 && !activeBatch && (
@@ -97,6 +102,15 @@ function ImageQueueCard({
                 value={activeBatch.progress_percentage || 0}
               />
             </Box>
+
+            {stepsNotices.length > 0 && (
+              <Alert severity="info" sx={{ mb: 2, borderRadius: 1 }}>
+                {t('imagesBatch.progress.stepsNotices')}
+                {stepsNotices.map((notice) => (
+                  <Typography key={notice} variant="body2" sx={{ mt: 0.5 }}>{notice}</Typography>
+                ))}
+              </Alert>
+            )}
 
             <Box sx={{ display: 'flex', gap: 1.5, mt: 1, flexWrap: 'wrap' }}>
               {activeBatch.status === 'completed' && (

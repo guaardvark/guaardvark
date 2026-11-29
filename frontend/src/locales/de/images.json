@@ -44,7 +44,8 @@
     "selectAll": "Alle auswählen ({{count}})",
     "view": "Anzeigen",
     "newName": "Neuer Name",
-    "extensionKept": "Die Endung bleibt erhalten"
+    "extensionKept": "Die Endung bleibt erhalten",
+    "stepsNotices": "Schritte oder Guidance wurden für diesen Batch geändert:"
   },
   "batchWindow": {
     "downloadStarted": "Download gestartet für {{name}}",

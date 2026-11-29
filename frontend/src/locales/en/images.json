@@ -44,7 +44,8 @@
     "selectAll": "Select all ({{count}})",
     "view": "View",
     "newName": "New Name",
-    "extensionKept": "Extension will be preserved"
+    "extensionKept": "Extension will be preserved",
+    "stepsNotices": "Steps or guidance changed for this batch:"
   },
   "batchWindow": {
     "downloadStarted": "Download started for {{name}}",

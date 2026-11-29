@@ -8,9 +8,9 @@
 import { translate } from "../i18n";
 
 /**
- * Sampling family for a catalog model id. `auto` is its own family: the
- * backend router may pick Z-Image, SDXL (for text-bearing prompts) or another
- * downloaded model, so the UI must not lock the guidance slider for it.
+ * Sampling family for a catalog model id. `auto` is its own family, used only
+ * while the page does not know what Auto renders with (controlsModelFor): it
+ * mirrors Z-Image's presets with guidance left editable.
  */
 export function modelFamily(model) {
   const m = String(model || 'auto').toLowerCase();
@@ -133,8 +133,8 @@ const PRESETS_BY_FAMILY = {
     { value: 'flux-ultra', get label() { return translate('options.imagePresets.labels.fluxUltra'); }, steps: 40, guidance: 4.0, get description() { return translate('options.imagePresets.descriptions.flux.fluxUltra'); } },
   ],
   zimage: ZIMAGE_PRESETS,
-  // `auto` resolves to the product default (Z-Image) when nothing else fits,
-  // so its presets mirror that family; guidance stays editable.
+  // Auto before /batch-image/models has named its model (controlsModelFor):
+  // the product default is Z-Image, so its presets mirror that family.
   auto: ZIMAGE_PRESETS,
   'krea-turbo': [
     { value: 'fast', get label() { return translate('options.imagePresets.labels.fast'); }, steps: 6, guidance: 0.0, get description() { return translate('options.imagePresets.descriptions.kreaTurbo.fast'); } },
@@ -231,6 +231,123 @@ export function resolveQualityPreset(model, current) {
   const presets = qualityPresetsForModel(model);
   if (current && presets.some((p) => p.value === current)) return current;
   return DEFAULT_PRESET_BY_FAMILY[modelFamily(model)] || 'standard';
+}
+
+/** Families whose stills render on a ComfyUI graph, one picture at a time. */
+export const COMFY_STILLS_FAMILIES = new Set(['flux', 'qwen-image-21', 'moss-image', 'flux3-klein', 'minimax-h3-t2i']);
+
+/**
+ * The model whose family sets the page's quality presets, steps, guidance,
+ * sizes and family notes: the picked model, or on Auto the model Auto renders
+ * with (`samplingModel`, the page's copy of /batch-image/models' auto_model).
+ * `auto`, with its own table, only while that is not known.
+ */
+export function controlsModelFor(model, samplingModel) {
+  const m = String(model || 'auto');
+  if (m !== 'auto') return m;
+  const s = String(samplingModel || '');
+  return s && s !== 'auto' ? s : 'auto';
+}
+
+/**
+ * `prev` with `model` selected and the sampling controls set for
+ * `samplingModel`, the model that render uses (the model itself, or what Auto
+ * renders with). The preset is kept where that family offers it, else the
+ * family default, and steps and guidance take the preset's values.
+ *
+ * `followAuto` is for Auto moving to another model with no pick on this page
+ * (a Settings > Generation choice, an install, settings saved on another day).
+ * A typed step count stays, as the backend keeps it, and so does a size
+ * `sizeOffered(width, height, samplingModel)` says the new family offers. A
+ * pick resets both.
+ */
+export function paramsForModel(prev, model, samplingModel, { followAuto = false, sizeOffered = null } = {}) {
+  const auto = String(model || 'auto') === 'auto';
+  const sampling = auto ? controlsModelFor('auto', samplingModel) : model;
+  const fam = modelFamily(sampling);
+  const next = { ...prev, model, sampling_model: auto && sampling !== 'auto' ? sampling : null };
+  const presetValue = resolveQualityPreset(sampling, prev.quality_preset);
+  const preset = qualityPresetsForModel(sampling).find((p) => p.value === presetValue);
+  const keepSteps = followAuto && prev.steps_explicit === true;
+  next.quality_preset = presetValue;
+  if (!keepSteps) {
+    next.steps_explicit = false;
+    if (preset) next.steps = preset.steps;
+  }
+  if (preset) next.guidance = preset.guidance;
+  if (fam === 'zimage') {
+    // Z-Image is CFG-free: guidance MUST be 0, official recipe is 9 steps.
+    if (!keepSteps) next.steps = ZIMAGE_PRESET_STEPS[presetValue] ?? ZIMAGE_STEPS;
+    next.guidance = ZIMAGE_GUIDANCE;
+  }
+  if (fam === 'flux3-klein') next.guidance = FLUX3_KLEIN_GUIDANCE;
+  if (fam === 'minimax-h3-t2i') next.guidance = H3_STILL_GUIDANCE;
+  // VRAM safety: a ComfyUI graph renders one picture at a time.
+  if (COMFY_STILLS_FAMILIES.has(fam)) next.max_workers = 1;
+
+  // SD 1.5-class finetunes are 512-native; every other family starts at 1024.
+  const familySide = fam === 'sd' ? 512 : 1024;
+  const keepSize = followAuto && (!sizeOffered || sizeOffered(prev.width, prev.height, sampling));
+  if (!keepSize) {
+    next.width = familySide;
+    next.height = familySide;
+  }
+  // The explicit High 2K preset is the only thing that puts the canvas at
+  // 2048x2048, and leaving it restores 1K (a 2K draft is the 16 GB OOM the
+  // preset was split out to avoid).
+  if (presetValue === 'high-2k' && !followAuto) {
+    next.width = 2048;
+    next.height = 2048;
+  } else if (presetValue !== 'high-2k' && prev.quality_preset === 'high-2k'
+    && next.width === 2048 && next.height === 2048) {
+    next.width = familySide;
+    next.height = familySide;
+  }
+  return next;
+}
+
+/**
+ * `prev` with its sampling controls set for the model that renders, or `prev`
+ * itself when they already are. On Auto that is `autoModel` (null when the
+ * model list could not name one: `auto`'s own table); before the list has
+ * answered (`listed` false) the Auto model the page last saw stands. A preset
+ * the family does not offer (restored from another family) is replaced too.
+ */
+export function syncSamplingControls(prev, autoModel, { listed = true, sizeOffered = null } = {}) {
+  const auto = String(prev.model || 'auto') === 'auto';
+  const current = controlsModelFor(prev.model, prev.sampling_model);
+  const target = !auto ? prev.model : listed ? controlsModelFor('auto', autoModel) : current;
+  const offered = qualityPresetsForModel(target).some((p) => p.value === prev.quality_preset);
+  if (modelFamily(current) === modelFamily(target) && offered) {
+    const want = auto && target !== 'auto' ? target : null;
+    return (prev.sampling_model ?? null) === want ? prev : { ...prev, sampling_model: want };
+  }
+  return paramsForModel(prev, prev.model, target, { followAuto: true, sizeOffered });
+}
+
+/**
+ * What a batch's sampling notices say, each once: steps raised to a model's
+ * measured floor, or Auto's steps and guidance resampled for the model it
+ * rendered with. From the status route's steps_notices, else each result's.
+ */
+export function batchStepsNotices(batch) {
+  const listed = Array.isArray(batch?.steps_notices)
+    ? batch.steps_notices
+    : (batch?.results || []).map((r) => r?.metadata?.steps_notice);
+  return [...new Set(listed.filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim()))];
+}
+
+/**
+ * The steps one image rendered at and the count that was asked for, when the
+ * two differ (a floor or an Auto resample changed it), else null.
+ */
+export function stepsChangeOf(metadata) {
+  const steps = Number(metadata?.steps);
+  const requested = metadata?.steps_requested;
+  if (requested === null || requested === undefined || requested === '') return null;
+  const asked = Number(requested);
+  if (!Number.isFinite(steps) || !Number.isFinite(asked) || steps === asked) return null;
+  return { steps, requested: asked };
 }
 
 // Legacy batches stored prompts with the old " (i+1)" copy counter baked in.

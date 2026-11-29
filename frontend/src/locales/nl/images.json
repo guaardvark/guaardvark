@@ -44,7 +44,8 @@
     "selectAll": "Selecteer alles ({{count}})",
     "view": "Bekijk",
     "newName": "Nieuwe naam",
-    "extensionKept": "Extensie wordt behouden"
+    "extensionKept": "Extensie wordt behouden",
+    "stepsNotices": "Stappen of guidance gewijzigd voor deze batch:"
   },
   "batchWindow": {
     "downloadStarted": "Download gestart voor {{name}}",

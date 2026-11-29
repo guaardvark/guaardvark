@@ -45,7 +45,8 @@
     "selectAll": "Zaznacz wszystko ({{count}})",
     "view": "Widok",
     "newName": "Nowa nazwa",
-    "extensionKept": "Rozszerzenie zostanie zachowane"
+    "extensionKept": "Rozszerzenie zostanie zachowane",
+    "stepsNotices": "Kroki lub guidance zmieniono dla tej partii:"
   },
   "batchWindow": {
     "downloadStarted": "Rozpoczęto pobieranie dla {{name}}",

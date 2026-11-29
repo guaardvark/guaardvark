@@ -45,7 +45,8 @@
     "selectAll": "Выбрать все ({{count}})",
     "view": "Просмотр",
     "newName": "Новое имя",
-    "extensionKept": "Расширение будет сохранено"
+    "extensionKept": "Расширение будет сохранено",
+    "stepsNotices": "Для этого пакета изменены шаги или guidance:"
   },
   "batchWindow": {
     "downloadStarted": "Загрузка началась для {{name}}",

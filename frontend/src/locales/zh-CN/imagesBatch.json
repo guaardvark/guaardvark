@@ -9,7 +9,8 @@
   },
   "models": {
     "autoLabel": "自动 — 根据提示词选择最佳模型 ⭐",
-    "autoDescription": "使用在 设置 > 生成 中选择的 Stills 模型；若未选择，路由将为每个提示词选择最佳的已下载模型"
+    "autoDescription": "使用在 设置 > 生成 中选择的 Stills 模型；若未选择，路由将为每个提示词选择最佳的已下载模型",
+    "autoLabelModel": "自动 — {{model}} ⭐"
   },
   "errors": {
     "modelsLoadFailed": "无法加载图像模型：{{error}}。在加载完成前仅提供“自动”选项。",
@@ -252,7 +253,12 @@
     "thumbnails": "生成缩略图",
     "textEncoderSlot": "文本编码器 ({{slot}})",
     "shippedEncoder": "内置编码器",
-    "encodersHint": "您在“管理图像模型”中添加的文本编码器。除非在此处选择其中一个，否则将使用内置编码器。"
+    "encodersHint": "您在“管理图像模型”中添加的文本编码器。除非在此处选择其中一个，否则将使用内置编码器。",
+    "autoControls": {
+      "settings": "自动使用在 设置 > 生成 中选择的 Stills 模型 {{model}} 生成，因此这些预设、步数和引导比例都是 {{model}} 的。",
+      "router": "在这台机器上，自动使用 {{model}} 生成，因此这些预设、步数和引导比例都是 {{model}} 的。",
+      "varies": "此处自动会为每条提示词选择模型：大多数用 {{model}}，部分用 {{others}}。这些预设、步数和引导比例是 {{model}} 的；发往其他模型的提示词可能会按该模型调整。选择一个模型即可让每条提示词都使用这些设置。"
+    }
   },
   "enhance": {
     "label": "自动增强提示词",
@@ -308,7 +314,8 @@
     "batchId": "批次 ID：{{id}}",
     "count": "进度：{{done}}/{{total}}",
     "download": "下载结果",
-    "adjustRetry": "调整并重试"
+    "adjustRetry": "调整并重试",
+    "stepsNotices": "此批次的步数或引导比例已更改："
   },
   "gallery": {
     "title": "已生成的图像 ({{count}})",
@@ -320,7 +327,8 @@
   },
   "lightbox": {
     "sentToModel": "已发送至模型：{{prompt}}",
-    "seedUsed": "种子 {{seed}} 已在种子框中。清除它以重新获取随机种子。"
+    "seedUsed": "种子 {{seed}} 已在种子框中。清除它以重新获取随机种子。",
+    "stepsChanged": "以 {{steps}} 步生成（请求 {{requested}} 步）"
   },
   "preview": {
     "titleQuantity": "预览生成的提示词 ({{count}} × {{quantity}})",

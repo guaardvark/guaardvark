@@ -9,7 +9,8 @@
   },
   "models": {
     "autoLabel": "Auto — mejor por prompt ⭐",
-    "autoDescription": "Usa el modelo de imágenes seleccionado en Ajustes > Generación; si no hay ninguno, el enrutador elige el mejor modelo descargado para cada prompt"
+    "autoDescription": "Usa el modelo de imágenes seleccionado en Ajustes > Generación; si no hay ninguno, el enrutador elige el mejor modelo descargado para cada prompt",
+    "autoLabelModel": "Auto — {{model}} ⭐"
   },
   "errors": {
     "modelsLoadFailed": "No se pudieron cargar los modelos de imagen: {{error}}. Solo se ofrece Auto hasta que se carguen.",
@@ -253,7 +254,12 @@
     "thumbnails": "Generar miniaturas",
     "textEncoderSlot": "Codificador de texto ({{slot}})",
     "shippedEncoder": "Codificador de fábrica",
-    "encodersHint": "Codificadores de texto que añadiste en Gestionar Modelos de Imagen. Se usa el de fábrica a menos que elijas uno aquí."
+    "encodersHint": "Codificadores de texto que añadiste en Gestionar Modelos de Imagen. Se usa el de fábrica a menos que elijas uno aquí.",
+    "autoControls": {
+      "settings": "Auto genera con {{model}}, el modelo de imágenes seleccionado en Ajustes > Generación, así que estos preajustes, pasos y guía son los de {{model}}.",
+      "router": "Auto genera con {{model}} en este equipo, así que estos preajustes, pasos y guía son los de {{model}}.",
+      "varies": "Auto elige un modelo para cada prompt aquí: {{model}} para la mayoría, {{others}} para algunos. Estos preajustes, pasos y guía son los de {{model}}; si un prompt va a otro modelo, pueden cambiarse para él. Elige un modelo para fijarlos en todos los prompts."
+    }
   },
   "enhance": {
     "label": "Mejorar prompts automáticamente",
@@ -309,7 +315,8 @@
     "batchId": "ID de lote: {{id}}",
     "count": "Progreso: {{done}}/{{total}}",
     "download": "Descargar resultados",
-    "adjustRetry": "Ajustar y reintentar"
+    "adjustRetry": "Ajustar y reintentar",
+    "stepsNotices": "Los pasos o la guía cambiaron en este lote:"
   },
   "gallery": {
     "title": "Imágenes generadas ({{count}})",
@@ -321,7 +328,8 @@
   },
   "lightbox": {
     "sentToModel": "Enviado al modelo: {{prompt}}",
-    "seedUsed": "La semilla {{seed}} está en el cuadro de Semilla. Bórrala para obtener semillas aleatorias de nuevo."
+    "seedUsed": "La semilla {{seed}} está en el cuadro de Semilla. Bórrala para obtener semillas aleatorias de nuevo.",
+    "stepsChanged": "Generada con {{steps}} pasos (se pidieron {{requested}})"
   },
   "preview": {
     "titleQuantity": "Vista previa de prompts generados ({{count}} × {{quantity}})",

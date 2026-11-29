@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  batchStepsNotices,
   buildFinalPrompts,
   clampQuantity,
+  controlsModelFor,
   ignoresNegativeAndAnatomy,
   IMAGE_MAX_SEED,
   imageModelOption,
@@ -9,10 +11,13 @@ import {
   loraFamilyFor,
   modelFamily,
   modelInstallNeed,
+  paramsForModel,
   QWEN_IMAGE_21_GUIDANCE_MAX,
   parseImageSeed,
   qualityPresetsForModel,
   resolveQualityPreset,
+  stepsChangeOf,
+  syncSamplingControls,
 } from './batchImageSettings';
 
 describe('parseImageSeed', () => {
@@ -220,5 +225,69 @@ describe('Qwen-Image 2.1 guidance slider', () => {
       expect(p.guidance).toBeGreaterThanOrEqual(1);
       expect(p.guidance).toBeLessThanOrEqual(QWEN_IMAGE_21_GUIDANCE_MAX);
     }
+  });
+});
+
+// On Auto the controls are those of the model Auto renders with (auto_model of
+// /batch-image/models), as if it had been picked; the selection stays Auto.
+describe('Auto controls follow the model Auto renders with', () => {
+  const autoParams = {
+    model: 'auto', sampling_model: null, quality_preset: 'standard',
+    width: 1024, height: 1024, steps: 9, steps_explicit: false, guidance: 0, max_workers: 2,
+  };
+
+  it('reads Auto as its model only once that model is known', () => {
+    expect(controlsModelFor('auto', null)).toBe('auto');
+    expect(controlsModelFor('auto', 'moss-image')).toBe('moss-image');
+    expect(controlsModelFor('flux-dev', 'moss-image')).toBe('flux-dev');
+  });
+
+  it('takes the family preset, steps, guidance and workers when Auto renders with another family', () => {
+    const p = syncSamplingControls(autoParams, 'moss-image');
+    expect(p).toMatchObject({ model: 'auto', sampling_model: 'moss-image', quality_preset: 'standard', steps: 25, guidance: 2.5, max_workers: 1 });
+    expect(syncSamplingControls(p, 'moss-image')).toBe(p);
+  });
+
+  it('keeps a typed step count when Auto moves, and resets it when a model is picked', () => {
+    const typed = { ...autoParams, steps: 14, steps_explicit: true };
+    expect(syncSamplingControls(typed, 'moss-image')).toMatchObject({ steps: 14, steps_explicit: true, guidance: 2.5 });
+    expect(paramsForModel(typed, 'auto', 'moss-image')).toMatchObject({ steps: 25, steps_explicit: false });
+  });
+
+  it('waits for the model list, and falls back to Auto\'s own table when it names no model', () => {
+    const saved = { ...autoParams, sampling_model: 'moss-image', quality_preset: 'high', steps: 50, guidance: 3 };
+    expect(syncSamplingControls(saved, null, { listed: false })).toBe(saved);
+    expect(syncSamplingControls(saved, null)).toMatchObject({ sampling_model: null, quality_preset: 'standard', steps: 9, guidance: 0 });
+  });
+
+  it('drops the Z-Image 2K canvas when Auto leaves Z-Image, and keeps a size the new family offers', () => {
+    const twoK = { ...autoParams, sampling_model: 'zimage-turbo', quality_preset: 'high-2k', width: 2048, height: 2048 };
+    expect(syncSamplingControls(twoK, 'flux-dev')).toMatchObject({ quality_preset: 'flux-quality', steps: 28, width: 1024, height: 1024 });
+    const portrait = { ...autoParams, width: 832, height: 1216 };
+    const offered = (w, h, model) => model === 'moss-image' && w === 832 && h === 1216;
+    expect(syncSamplingControls(portrait, 'moss-image', { sizeOffered: offered })).toMatchObject({ width: 832, height: 1216 });
+    expect(syncSamplingControls(autoParams, 'realistic-vision', { sizeOffered: () => false })).toMatchObject({ width: 512, height: 512, steps: 20 });
+  });
+
+  it('replaces a restored preset the picked model\'s family does not offer', () => {
+    const restored = { ...autoParams, model: 'moss-image', quality_preset: 'flux-ultra', steps: 40, steps_explicit: true, guidance: 4 };
+    expect(syncSamplingControls(restored, 'zimage-turbo')).toMatchObject({ model: 'moss-image', quality_preset: 'standard', steps: 40, guidance: 2.5 });
+    const fine = { ...autoParams, model: 'sd-xl', quality_preset: 'high', steps: 35, guidance: 7.5 };
+    expect(syncSamplingControls(fine, 'moss-image')).toBe(fine);
+  });
+});
+
+describe('batch sampling notices', () => {
+  it('lists each notice once, from the status route or the results', () => {
+    expect(batchStepsNotices({ steps_notices: ['a', 'a ', '', null] })).toEqual(['a']);
+    expect(batchStepsNotices({ results: [{ metadata: { steps_notice: 'x' } }, { metadata: {} }, { metadata: { steps_notice: 'x' } }] })).toEqual(['x']);
+    expect(batchStepsNotices(null)).toEqual([]);
+  });
+
+  it('names an image\'s steps only when they differ from what was asked for', () => {
+    expect(stepsChangeOf({ steps: 25, steps_requested: 50 })).toEqual({ steps: 25, requested: 50 });
+    expect(stepsChangeOf({ steps: 9, steps_requested: 9 })).toBeNull();
+    expect(stepsChangeOf({ steps: 9, steps_requested: null })).toBeNull();
+    expect(stepsChangeOf({ steps: 9 })).toBeNull();
   });
 });

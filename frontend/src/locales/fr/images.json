@@ -44,7 +44,8 @@
     "selectAll": "Tout sélectionner ({{count}})",
     "view": "Aperçu",
     "newName": "Nouveau nom",
-    "extensionKept": "L'extension sera conservée"
+    "extensionKept": "L'extension sera conservée",
+    "stepsNotices": "Étapes ou guidance modifiées pour ce lot :"
   },
   "batchWindow": {
     "downloadStarted": "Téléchargement commencé pour {{name}}",

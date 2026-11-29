@@ -17758,6 +17758,9 @@
     "upscale.videoFailed": {
       "en": "37eaecf1d2f6",
       "out": "1fe4a10812d0"
+    },
+    "batchContents.stepsNotices": {
+      "en": "faf53acf106a"
     }
   },
   "imagesBatch": {
@@ -18800,6 +18803,24 @@
     "scheduledName": {
       "en": "d3c68430dc72",
       "out": "2be935489be9"
+    },
+    "models.autoLabelModel": {
+      "en": "580ff9642965"
+    },
+    "advanced.autoControls.settings": {
+      "en": "024734d20d1f"
+    },
+    "advanced.autoControls.router": {
+      "en": "1ba3c3e4930b"
+    },
+    "advanced.autoControls.varies": {
+      "en": "1d2359e4fa5b"
+    },
+    "progress.stepsNotices": {
+      "en": "faf53acf106a"
+    },
+    "lightbox.stepsChanged": {
+      "en": "5bf75e8b74e3"
     }
   },
   "inboundGuard": {

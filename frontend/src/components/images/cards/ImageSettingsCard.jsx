@@ -40,6 +40,7 @@ function ImageSettingsCard({
   addTriggerWords,
   applicableAdapters,
   autoEnhance,
+  autoControlsNote,
   autoModelLabel,
   batchItems,
   castLocked,
@@ -124,6 +125,14 @@ function ImageSettingsCard({
                     ))}
                   </Select>
                 </FormControl>
+                {/* On Auto the presets, steps and guidance are those of the
+                    model Auto renders with; this says which, and when prompts
+                    can land on another one. */}
+                {autoControlsNote && (
+                  <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mt: 0.5 }}>
+                    {autoControlsNote}
+                  </Typography>
+                )}
                 <ActionButton onClick={() => openModels()} sx={{ mt: 1 }}>{t('imagesBatch.current.manageModels')}</ActionButton>
                 {installNeed && (
                   <Alert severity={installNeed.blocks ? 'warning' : 'info'} action={installButton} sx={{ mt: 1, borderRadius: 1 }}>
@@ -451,8 +460,9 @@ function ImageSettingsCard({
                 </Typography>
                 {/* Z-Image is CFG-free: there is NO valid non-zero guidance. Any other value
                     produces washed-out, over-cooked output, so the control is disabled rather
-                    than left free to drift off the only correct setting. `auto` is left
-                    editable: the router may pick SDXL, which does use CFG. */}
+                    than left free to drift off the only correct setting. On Auto `family`
+                    is the model Auto renders with; it is 'auto' only while that is
+                    unknown, and then the slider stays editable. */}
                 <Slider
                   value={isZimage ? ZIMAGE_GUIDANCE : isFlux3Klein ? FLUX3_KLEIN_GUIDANCE : isH3Still ? H3_STILL_GUIDANCE : params.guidance}
                   onChange={(e, value) => setParams({ ...params, guidance: value })}
