@@ -768,6 +768,8 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         """
         from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_model_installed
         from backend.services.user_video_models import DEFAULT_ADAPTER_STRENGTH
+        # Same reading as the image path: ``scale`` is an alias, ``strength`` wins.
+        from backend.services.user_image_models import _adapter_strength
 
         out = []
         raws = list(request.adapters or [])
@@ -785,7 +787,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                 aid, strength = raw, None
             elif isinstance(raw, dict):
                 aid = (raw.get("id") or "").strip()
-                strength = raw.get("strength")
+                strength = _adapter_strength(raw)
             else:
                 continue
             if not aid:
