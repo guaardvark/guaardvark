@@ -108,7 +108,7 @@
   "imageModels": {
     "removed": "{{name}} entfernt.",
     "title": "Bildmodelle verwalten",
-    "triggerWords": "Triggerwörter: {{words}}",
+    "triggerWords": "Trigger-Wörter (in deinen Prompt schreiben, um dieses LoRA zu nutzen): {{words}}",
     "recommended": "Empfohlen",
     "yours": "Dein · {{family}}",
     "modelFallback": "Modell",

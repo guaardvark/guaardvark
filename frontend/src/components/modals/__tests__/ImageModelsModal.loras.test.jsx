@@ -51,7 +51,7 @@ describe("ImageModelsModal LoRA rows", () => {
     renderModal();
     expect(await screen.findByText("LoRA · Krea 2")).toBeInTheDocument();
     expect(screen.getByText("LoRA · Z-Image")).toBeInTheDocument();
-    expect(screen.getByText("Trigger words: retro anime, cel shading")).toBeInTheDocument();
+    expect(screen.getByText("Trigger words (put them in your prompt to use this LoRA): retro anime, cel shading")).toBeInTheDocument();
     expect(screen.getAllByText(/Trigger words/)).toHaveLength(1);
   });
 

@@ -56,7 +56,7 @@ describe("AddImageModelDialog with a Krea 2 LoRA", () => {
   it("shows the card's trigger words and works without them", async () => {
     const view = renderDialog();
     await lookUp(preview({ trigger_words: ["retro anime", "cel shading"] }));
-    expect(screen.getByText("Trigger words: retro anime, cel shading")).toBeInTheDocument();
+    expect(screen.getByText("Trigger words (put them in your prompt to use this LoRA): retro anime, cel shading")).toBeInTheDocument();
 
     view.unmount();
     renderDialog();

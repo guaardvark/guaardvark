@@ -108,7 +108,7 @@
   "imageModels": {
     "removed": "{{name}} verwijderd.",
     "title": "Beheer van beeldgeneratiemodellen",
-    "triggerWords": "Triggerwoorden: {{words}}",
+    "triggerWords": "Triggerwoorden (zet ze in je prompt om deze LoRA te gebruiken): {{words}}",
     "recommended": "Aanbevolen",
     "yours": "Jouw · {{family}}",
     "modelFallback": "model",
