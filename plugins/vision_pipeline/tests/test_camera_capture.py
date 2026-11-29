@@ -53,6 +53,7 @@ class TestLifecycle:
         cap_instance.isOpened.return_value = True
         cap_instance.read.return_value = (True, _make_fake_frame())
         mock_cv2.VideoCapture.return_value = cap_instance
+        mock_cv2.imencode.return_value = (True, np.array([0xFF], dtype=np.uint8))
 
         cc = CameraCapture(mock_stream_manager, mock_config)
         result = cc.start(device_index=0)
@@ -69,6 +70,7 @@ class TestLifecycle:
         cap_instance.isOpened.return_value = True
         cap_instance.read.return_value = (True, _make_fake_frame())
         mock_cv2.VideoCapture.return_value = cap_instance
+        mock_cv2.imencode.return_value = (True, np.array([0xFF], dtype=np.uint8))
 
         cc = CameraCapture(mock_stream_manager, mock_config)
         cc.start()
@@ -84,6 +86,7 @@ class TestLifecycle:
         cap_instance.isOpened.return_value = True
         cap_instance.read.return_value = (True, _make_fake_frame())
         mock_cv2.VideoCapture.return_value = cap_instance
+        mock_cv2.imencode.return_value = (True, np.array([0xFF], dtype=np.uint8))
 
         cc = CameraCapture(mock_stream_manager, mock_config)
         cc.start()
@@ -99,6 +102,7 @@ class TestLifecycle:
         cap_instance.isOpened.return_value = True
         cap_instance.read.return_value = (True, _make_fake_frame())
         mock_cv2.VideoCapture.return_value = cap_instance
+        mock_cv2.imencode.return_value = (True, np.array([0xFF], dtype=np.uint8))
 
         cc = CameraCapture(mock_stream_manager, mock_config)
         cc.start()

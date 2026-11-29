@@ -477,3 +477,98 @@ jobs:
             plugins/gpu_embedding/tests/test_client.py \
             plugins/gpu_embedding/tests/test_service.py \
             plugins/lora_trainer/tests/test_real_trainer_protocol.py
+
+  # Each plugin's tests run in their own pytest process. Most sidecars import
+  # their own top-level `service` package (start scripts run them with
+  # PYTHONPATH=plugins/<id>), so in one process the first plugin's `service`
+  # would shadow the others'. Not a required check.
+  plugin-tests:
+    name: Plugin Tests (${{ matrix.plugin }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # extras: requirement names installed on top of backend/requirements.txt,
+        # each with the version spec its line carries in the plugin's own
+        # requirements.txt. apt: system packages the tests call.
+        include:
+          - plugin: audio_foundry
+            extras: fastapi
+          - plugin: discord
+            extras: discord.py
+          - plugin: gpu_embedding
+          - plugin: lora_trainer
+          - plugin: swarm
+            extras: fastapi
+          - plugin: upscaling
+            extras: fastapi ffmpeg-python python-multipart
+            apt: ffmpeg
+          - plugin: video_editor
+            apt: ffmpeg
+          - plugin: vision_pipeline
+            extras: fastapi
+    env:
+      PLUGIN: ${{ matrix.plugin }}
+      EXTRAS: ${{ matrix.extras }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          # One key for every entry, so the matrix shares a single cache.
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/constraints.txt
+            plugins/*/requirements*.txt
+
+      - name: Install system packages
+        if: matrix.apt
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ${{ matrix.apt }}
+
+      # CPU torch at the pins scripts/install_pytorch.sh gives a CPU host, from
+      # the CPU index (PyPI's Linux torch is the CUDA build), then the backend
+      # stack and the plugin's extras in one resolve under the constraints
+      # start.sh applies to the backend venv.
+      - name: Install dependencies
+        env:
+          VENV: ${{ runner.temp }}/plugin-venv
+          PIP_CONSTRAINT: backend/constraints.txt
+        run: |
+          set -euo pipefail
+          read -ra torch_pins <<< "$(sed -n 's/^ *cu132|cpu|macos-arm64) echo "\(.*\)" ;;$/\1/p' scripts/install_pytorch.sh)"
+          [ "${#torch_pins[@]}" -gt 0 ] || { echo "::error::no CPU torch pins found in scripts/install_pytorch.sh"; exit 1; }
+          python -m venv "$VENV"
+          source "$VENV/bin/activate"
+          pip install --index-url https://download.pytorch.org/whl/cpu "${torch_pins[@]}"
+          extras="$VENV/plugin-extras.txt"
+          : > "$extras"
+          for name in $EXTRAS; do
+            grep -iE "^${name//./\\.}[[:space:]]*([[<>=!~;]|$)" "plugins/$PLUGIN/requirements.txt" >> "$extras" \
+              || { echo "::error::$name is not listed in plugins/$PLUGIN/requirements.txt"; exit 1; }
+          done
+          cat "$extras"
+          pip install -r backend/requirements.txt -r "$extras"
+
+      # Service URLs point at closed ports so no test can reach a live service.
+      - name: Run plugin tests
+        env:
+          VENV: ${{ runner.temp }}/plugin-venv
+          GUAARDVARK_MODE: test
+          DATABASE_URL: postgresql://x@127.0.0.1:1/x
+          CELERY_BROKER_URL: redis://127.0.0.1:1/0
+          REDIS_URL: redis://127.0.0.1:1/0
+          DISABLE_CELERY: "1"
+          GUAARDVARK_COMFYUI_URL: http://127.0.0.1:9
+          OLLAMA_BASE_URL: http://127.0.0.1:1
+          ORT_DISABLE_TELEMETRY: "1"
+          CUDA_VISIBLE_DEVICES: ""
+        run: |
+          source "$VENV/bin/activate"
+          export PYTHONPATH="$PWD/plugins/$PLUGIN"
+          python -m pytest "plugins/$PLUGIN/tests" -q --timeout=300
