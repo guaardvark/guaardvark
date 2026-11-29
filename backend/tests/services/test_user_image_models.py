@@ -324,7 +324,7 @@ def test_lora_entries_keep_trigger_words_and_rows_show_them(catalog_dir, tmp_pat
     gen = _generator(tmp_path)
     mid, entry = uim.add_user_model(
         gen, role="lora", family="zimage", hf_repo="x/y", files=[{"src": "l.safetensors"}],
-        name="Pixel", trigger_words=["Pixel Art, PixArFK", "none"],
+        name="Pixel", trigger_words=["Pixel Art", "PixArFK", "pixel art", "none"],
     )
     assert entry["trigger_words"] == ["Pixel Art", "PixArFK"]
     assert json.loads(catalog_dir.read_text())["models"][mid]["trigger_words"] == ["Pixel Art", "PixArFK"]
@@ -352,11 +352,27 @@ def test_adapter_scale_is_read_as_strength(catalog_dir, tmp_path):
     assert uim.resolve_user_loras(gen, "zimage-turbo", [{"id": mid}])[1] == uim.DEFAULT_LORA_STRENGTH
 
 
-def test_header_problem_names_an_adapter_added_as_an_offline_model(monkeypatch):
+def test_header_problem_does_not_send_an_unloadable_adapter_to_the_lora_role(monkeypatch):
+    # Krea 2 and Z-Image LoRAs load through Diffusers, which cannot read a LoKr:
+    # the advice is the one Add would give for it as a LoRA.
     monkeypatch.setattr("backend.services.text_encoder_check.hf_tensors", lambda *a, **k: _LOKR_HEADER)
     problem = uim.header_problem(
         role="generation", family="krea2", slot=None, hf_repo="o/r", src="Krea2-realism-V2.safetensors",
     )
-    assert problem == (
-        "Krea2-realism-V2.safetensors is a LoKr adapter, not a model. Add it as a LoRA on a model instead."
+    assert problem.startswith("Krea2-realism-V2.safetensors is not a model. It is a LoKr adapter")
+    assert "Look for a LoRA version of it." in problem
+    assert "Add it as a LoRA" not in problem
+
+
+def test_header_problem_points_a_loadable_adapter_at_the_lora_role(monkeypatch):
+    monkeypatch.setattr("backend.services.text_encoder_check.hf_tensors", lambda *a, **k: _KREA2_LORA_HEADER)
+    problem = uim.header_problem(
+        role="generation", family="krea2", slot=None, hf_repo="o/r", src="ink.safetensors",
     )
+    assert problem == "ink.safetensors is a LoRA, not a model. Add it as a LoRA on a model instead."
+    # SDXL LoRAs go to ComfyUI, which loads LoKr too.
+    monkeypatch.setattr("backend.services.text_encoder_check.hf_tensors", lambda *a, **k: _LOKR_HEADER)
+    problem = uim.header_problem(
+        role="generation", family="sdxl", slot=None, hf_repo="o/r", src="style.safetensors",
+    )
+    assert problem == "style.safetensors is a LoKr adapter, not a model. Add it as a LoRA on a model instead."

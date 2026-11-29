@@ -481,7 +481,11 @@ def test_card_trigger_words_keep_declared_words_and_drop_template_placeholders()
     # Cards seen on the Hub: a diffusers trainer card, a comma list, and the
     # placeholders LoRA card templates leave in instance_prompt.
     assert card_trigger_words({"instance_prompt": "isometric skeuomorphic 3D"}) == ["isometric skeuomorphic 3D"]
-    assert card_trigger_words({"instance_prompt": "Pixel Art, PixArFK"}) == ["Pixel Art", "PixArFK"]
+    # One trained phrase stays whole; a trigger_words string is a list.
+    assert card_trigger_words({"instance_prompt": "in the style of TOK, watercolor"}) == [
+        "in the style of TOK, watercolor"
+    ]
+    assert card_trigger_words({"trigger_words": "Pixel Art, PixArFK"}) == ["Pixel Art", "PixArFK"]
     assert card_trigger_words({"instance_prompt": "Pixel art style."}) == ["Pixel art style"]
     assert card_trigger_words({"instance_prompt": "none"}) == []
     assert card_trigger_words({"instance_prompt": "--preview"}) == []

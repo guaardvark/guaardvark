@@ -1390,7 +1390,7 @@ def add_user_image_model():
         if problem:
             return error_response(problem, 400)
     # A LoRA keeps the trigger words its card and its file header declare, for
-    # the page to offer; the header is read here, while Add is already online.
+    # the page to offer. The header is the one the checks above read.
     trigger_words = None
     if role == "lora":
         from backend.services.lora_trigger_words import hf_header_trigger_words

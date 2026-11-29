@@ -13,18 +13,20 @@ Kohya's ``ss_tag_frequency`` and ``ss_dataset_dirs`` are caption statistics, not
 declared trigger, and are not read. Card templates fill ``instance_prompt`` with
 placeholders ("none", "--preview"); those are dropped.
 
-The words are shown to the person, who inserts one into the prompt with a click;
+An ``instance_prompt`` or ``trigger_phrase`` is one trained phrase, commas and
+all ("in the style of TOK, watercolor"), and is kept whole. Only the
+``trigger_word(s)`` fields, which authors pack with a list ("Pixel Art,
+PixArFK"), are split on commas.
+
+The words are shown to the person and never added to a prompt automatically;
 nothing here edits a prompt.
 """
 
 from __future__ import annotations
 
 import json
-import logging
 import re
 from typing import Iterable, Optional
-
-logger = logging.getLogger(__name__)
 
 MAX_TRIGGER_WORDS = 8
 # Longer than this is a sample prompt, not a trigger.
@@ -36,23 +38,27 @@ _HEADER_FIELDS = frozenset({
     "trigger_word", "trigger_words", "trigger_phrase", "trigger_phrases",
     "instance_prompt", "activation_text",
 })
+# Fields whose one string is often a comma-separated list of triggers.
+_LIST_FIELDS = frozenset({"trigger_word", "trigger_words", "trigger_phrases"})
 _PLACEHOLDERS = frozenset({
     "none", "null", "nil", "n/a", "na", "nan", "tbd", "todo", "no", "false", "unknown",
     "no trigger", "no trigger word", "no trigger words", "not needed", "not required",
 })
 
 
-def normalize_trigger_words(*sources) -> list:
+def normalize_trigger_words(*sources, split_commas: bool = False) -> list:
     """A short de-duplicated list of trimmed trigger strings from ``sources``.
 
-    Each source is a string, a list of strings, or a JSON list in a string. A
-    string holding several comma-separated triggers ("Pixel Art, PixArFK") is
-    split. The first spelling of a word wins; at most ``MAX_TRIGGER_WORDS``.
+    Each source is a string, a list of strings, or a JSON list in a string.
+    Lines are separate triggers; with ``split_commas`` so are the parts of a
+    comma-separated string. The first spelling of a word wins; at most
+    ``MAX_TRIGGER_WORDS``.
     """
     out: list = []
     seen: set = set()
+    separators = r"[,\n]" if split_commas else r"\n"
     for value in _flatten(sources):
-        for part in re.split(r"[,\n]", value):
+        for part in re.split(separators, value):
             word = part.strip().strip("\"'`").strip()
             word = word.rstrip(".").strip()
             if not _is_trigger(word):
@@ -104,7 +110,9 @@ def card_trigger_words(card) -> list:
     if not isinstance(card, dict):
         to_dict = getattr(card, "to_dict", None)
         card = to_dict() if callable(to_dict) else {k: getattr(card, k, None) for k in CARD_FIELDS}
-    return normalize_trigger_words(*(card.get(name) for name in CARD_FIELDS))
+    return normalize_trigger_words(*(
+        normalize_trigger_words(card.get(name), split_commas=name in _LIST_FIELDS) for name in CARD_FIELDS
+    ))
 
 
 def header_trigger_words(metadata: Optional[dict]) -> list:
@@ -117,23 +125,19 @@ def header_trigger_words(metadata: Optional[dict]) -> list:
         if name.startswith("ss_"):
             name = name[len("ss_"):]
         if name in _HEADER_FIELDS:
-            values.append(value)
+            values.append(normalize_trigger_words(value, split_commas=name in _LIST_FIELDS))
     return normalize_trigger_words(*values)
 
 
 def hf_header_trigger_words(hf_repo: str, filename: str, revision: str = "main") -> list:
-    """``header_trigger_words`` for a .safetensors file on the Hub, reading only its header.
+    """``header_trigger_words`` for a .safetensors file on the Hub.
 
-    Empty when the header cannot be read (gated repo, network); trigger words
-    are shown when known and never required.
+    Uses ``text_encoder_check.hf_header``, the header read the Look-up and Add
+    checks already make, so it adds no request of its own. Empty when the
+    header cannot be read (gated repo, network); trigger words are shown when
+    known and never required.
     """
-    if not filename or not filename.lower().endswith(".safetensors"):
-        return []
-    try:
-        from huggingface_hub import HfApi
+    from backend.services.text_encoder_check import hf_header
 
-        meta = HfApi().parse_safetensors_file_metadata(hf_repo, filename, revision=revision)
-    except Exception as e:  # noqa: BLE001 — an unread header means no words, not an error
-        logger.info("Could not read the header metadata of %s/%s: %s", hf_repo, filename, e)
-        return []
-    return header_trigger_words(getattr(meta, "metadata", None))
+    header = hf_header(hf_repo, filename or "", revision)
+    return header_trigger_words(header[1]) if header else []

@@ -237,8 +237,8 @@ def _annotate_archs(hf_repo: str, revision: str, files: list, src: str | None) -
     Hub, and an adapter file with the ``trigger_words`` its header declares.
     Returns ``{src: tensors}`` for the headers that were read.
 
-    The trigger words come from a second, metadata read of an adapter's header
-    (a few KB, in the same pool): the tensor read keeps only shapes.
+    Both come from one header request per file: ``te_check.hf_header`` keeps
+    the read briefly, and the trigger-word lookup reuses it.
     """
     if src:
         targets = [f for f in files if f.get("src") == src]
@@ -370,6 +370,11 @@ def header_problem(*, role: str, family: str, slot: str | None, hf_repo: str,
     if role == "lora" and arch == "diffusion":
         return f"{name} is a full diffusion model, not a LoRA. Add it as a new generation model instead."
     if role == "generation" and arch == "lora":
+        # Pointing at the LoRA role is advice only when the family's LoRA
+        # engine can load the file; for a LoKr under Diffusers it is a dead end.
+        lora_problem = _offline_lora_problem(family, list(tensors))
+        if lora_problem:
+            return f"{name} is not a model. {lora_problem}"
         what = _adapter_label(tensors)
         article = "an" if what[:1].upper() in "AEIOU" else "a"
         return f"{name} is {article} {what}, not a model. Add it as a LoRA on a model instead."
@@ -1207,7 +1212,7 @@ def catalog_rows(generator) -> list:
             "hf_repo": entry.get("hf_repo"),
             "size_gb": entry.get("size_gb") or 0.0,
             "strength": entry.get("strength") or DEFAULT_LORA_STRENGTH,
-            # Shown beside the LoRA and inserted into a prompt only on a click.
+            # Shown beside the LoRA; never added to a prompt automatically.
             # Entries added before trigger words were read have none.
             "trigger_words": list(entry.get("trigger_words") or []),
             "engine": entry.get("engine") or "offline",

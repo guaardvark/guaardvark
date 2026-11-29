@@ -59,6 +59,7 @@ def _stub_lora_header(monkeypatch, problem):
 @pytest.fixture(autouse=True)
 def _encoder_headers_offline(monkeypatch):
     """The add route reads a picked file's header from the Hub; keep tests offline."""
+    monkeypatch.setattr("backend.services.text_encoder_check.hf_header", lambda *_a, **_k: None)
     monkeypatch.setattr("backend.services.text_encoder_check.hf_tensors", lambda *_a, **_k: None)
 
 
