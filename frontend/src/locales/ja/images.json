@@ -237,6 +237,7 @@
     "sameSeedTooltip": "同じ設定とシードを使用して、同じ画像やカットを再度生成します。",
     "fullSize": "フルサイズ",
     "open": "開く",
+    "openPage": "{{page}}を開く",
     "close": "閉じる",
     "previous": "前へ",
     "next": "次へ",

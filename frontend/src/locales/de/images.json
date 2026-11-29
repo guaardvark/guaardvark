@@ -243,6 +243,7 @@
     "sameSeedTooltip": "Erstelle es erneut mit den gleichen Einstellungen und dem Seed für das gleiche Bild oder die gleiche Aufnahme.",
     "fullSize": "Volle Größe",
     "open": "Öffnen",
+    "openPage": "{{page}} öffnen",
     "close": "Schließen",
     "previous": "Vorheriges",
     "next": "Nächstes",

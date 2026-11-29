@@ -249,6 +249,7 @@
     "sameSeedTooltip": "Wygeneruj ponownie z tymi samymi ustawieniami i seedem, aby uzyskać ten sam obraz lub ujęcie.",
     "fullSize": "Pełny rozmiar",
     "open": "Otwórz",
+    "openPage": "Otwórz {{page}}",
     "close": "Zamknij",
     "previous": "Poprzedni",
     "next": "Następny",

@@ -243,6 +243,7 @@
     "sameSeedTooltip": "Hazlo de nuevo con los mismos ajustes y semilla, para la misma imagen o toma.",
     "fullSize": "Tamaño completo",
     "open": "Abrir",
+    "openPage": "Abrir {{page}}",
     "close": "Cerrar",
     "previous": "Anterior",
     "next": "Siguiente",

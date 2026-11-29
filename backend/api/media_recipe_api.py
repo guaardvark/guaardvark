@@ -17,6 +17,9 @@
 #             same_seed (default false: a new seed, so a new take)
 #       Queues one more of that item through its own queue, with the
 #       settings it was made with, and returns {queue, batch_id | job_id}.
+#       A refusal carries the failure record (job_types.describe_failure)
+#       when the queue gave one, and {install: {queue, page}} when the fix is
+#       an install on that page.
 
 from __future__ import annotations
 
@@ -31,11 +34,44 @@ media_recipe_bp = Blueprint("media_recipe_api", __name__, url_prefix="/api/media
 
 
 class RegenerateError(ValueError):
-    """Why an item cannot be made again; ``status`` is the HTTP code."""
+    """Why an item cannot be made again; ``status`` is the HTTP code,
+    ``failure`` the queue's failure record and ``queue`` the queue that
+    refused, when known."""
 
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, failure: Optional[dict] = None,
+                 queue: Optional[str] = None):
         super().__init__(message)
         self.status = status
+        self.failure = failure
+        self.queue = queue
+
+
+# The page each queue's models are installed from (Manage models is on it).
+QUEUE_PAGES = {"image": "/batch-images", "infographic": "/infographic", "video": "/video", "song": "/audio"}
+# Failure kinds an install on that page fixes.
+_INSTALL_KINDS = {"model_not_installed", "companion_missing"}
+
+
+def _failure_of(body: Dict[str, Any]) -> Optional[dict]:
+    """The failure record in a refused response, wherever its route put it."""
+    if isinstance(body.get("failure"), dict):
+        return body["failure"]
+    error = body.get("error") if isinstance(body.get("error"), dict) else {}
+    for where in ("details", "context"):
+        found = (error.get(where) or {}).get("failure") if isinstance(error.get(where), dict) else None
+        if isinstance(found, dict):
+            return found
+    return None
+
+
+def refusal_body(e: RegenerateError) -> Dict[str, Any]:
+    """The JSON a refused Regenerate answers with."""
+    body: Dict[str, Any] = {"success": False, "error": str(e)}
+    if e.failure:
+        body["failure"] = e.failure
+        if e.failure.get("kind") in _INSTALL_KINDS and e.queue in QUEUE_PAGES:
+            body["install"] = {"queue": e.queue, "page": QUEUE_PAGES[e.queue]}
+    return body
 
 
 @media_recipe_bp.route("/recipe/<int:document_id>", methods=["GET"])
@@ -81,7 +117,7 @@ def regenerate():
         else:
             raise RegenerateError("Name a document_id, or a batch_id and item_id.")
     except RegenerateError as e:
-        return jsonify({"success": False, "error": str(e)}), e.status
+        return jsonify(refusal_body(e)), e.status
     except (TypeError, ValueError) as e:
         return jsonify({"success": False, "error": str(e)}), 400
     except Exception as e:
@@ -124,7 +160,10 @@ def _regenerate_audio(meta: Dict[str, Any], same_seed: bool) -> Dict[str, Any]:
     body = response.get_json(silent=True) or {}
     if status >= 400 or body.get("success") is False:
         error = body.get("error") or body.get("detail") or body.get("message") or f"HTTP {status}"
-        raise RegenerateError(str(error), status if status >= 400 else 400)
+        if isinstance(error, dict):
+            error = error.get("message") or f"HTTP {status}"
+        raise RegenerateError(str(error), status if status >= 400 else 400,
+                              failure=_failure_of(body), queue="song")
     return {"queue": "song", "job_id": body.get("job_id"), "page": "/audio",
             "document_id": (body.get("result") or {}).get("document_id") or body.get("document_id")}
 
@@ -221,7 +260,7 @@ def _regenerate_image(meta: Dict[str, Any], same_seed: bool) -> Dict[str, Any]:
     try:
         data = queue_prompts_batch(image_regenerate_body(meta, rd, same_seed))
     except BatchRequestError as e:
-        raise RegenerateError(str(e), e.status)
+        raise RegenerateError(str(e), e.status, failure=e.failure, queue="image")
     return {"queue": "image", "batch_id": data["batch_id"], "page": "/batch-images"}
 
 
@@ -273,7 +312,8 @@ def _regenerate_clip(batch_id: str, item_id: str, same_seed: bool) -> Dict[str, 
     if refused:
         response, code = refused if isinstance(refused, tuple) else (refused, 400)
         payload = response.get_json(silent=True) or {}
-        raise RegenerateError(payload.get("message") or "The video model is not ready.", code)
+        raise RegenerateError(payload.get("message") or "The video model is not ready.", code,
+                              failure=_failure_of(payload), queue="video")
     seed = None
     if same_seed:
         seed = next((row["value"] for row in recipe["rows"] if row["key"] == "seed"), None)

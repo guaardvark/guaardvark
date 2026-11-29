@@ -7,7 +7,14 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 const call = async (url, options) => {
   const res = await fetch(url, options);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.success === false) throw new Error(data.error || data.message || `HTTP ${res.status}`);
+  if (!res.ok || data.success === false) {
+    const err = new Error(data.error || data.message || `HTTP ${res.status}`);
+    // A refused Regenerate: the queue's failure record, and where to install
+    // what is missing ({queue, page}) when that is the fix.
+    err.failure = data.failure || null;
+    err.install = data.install || null;
+    throw err;
+  }
   return data;
 };
 
@@ -25,6 +32,7 @@ export async function getClipRecipe(batchId, itemId) {
  * Queue one more of an item with the settings it was made with.
  * @param {{document_id?: number, batch_id?: string, item_id?: string, same_seed?: boolean}} target
  * @returns {Promise<{queue: string, batch_id?: string, job_id?: string, page: string}>}
+ * @throws {Error} with `failure` (the failure record) and `install` ({queue, page}) when the backend gave them
  */
 export async function regenerateMedia(target) {
   return call(`${API_BASE}/media/regenerate`, {

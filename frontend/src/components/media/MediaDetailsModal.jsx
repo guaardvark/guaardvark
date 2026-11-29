@@ -42,6 +42,7 @@ import { getClipRecipe, getDocumentRecipe, regenerateMedia } from '../../api/med
 import { isAudioFile, isVideoFile } from '../documents/fileUtils.jsx';
 import { useUiTranslation } from '../../i18n';
 import copyText from '../../utils/copyText';
+import { failureText } from '../../utils/renderFailure';
 
 const saveFile = (url, name) => {
   const a = document.createElement('a');
@@ -60,6 +61,8 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
   const [recipe, setRecipe] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // A refused Regenerate's install fix: {queue, page}.
+  const [install, setInstall] = useState(null);
   const [busy, setBusy] = useState(null); // 'new' | 'same' while a regenerate is being queued
   const [queued, setQueued] = useState(null);
 
@@ -75,6 +78,7 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
     let alive = true;
     setRecipe(null);
     setError('');
+    setInstall(null);
     setQueued(null);
     setLoading(true);
     const load = isClip
@@ -109,6 +113,7 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
   const handleRegenerate = useCallback(async (sameSeed) => {
     setBusy(sameSeed ? 'same' : 'new');
     setError('');
+    setInstall(null);
     setQueued(null);
     try {
       const body = isClip
@@ -116,7 +121,8 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
         : { document_id: target.documentId, same_seed: sameSeed };
       setQueued(await regenerateMedia(body));
     } catch (e) {
-      setError(e.message);
+      setError(failureText(e.failure) || e.message);
+      setInstall(e.install || null);
     } finally {
       setBusy(null);
     }
@@ -262,7 +268,19 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
                 )}
               </Stack>
             )}
-            {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
+            {error && (
+              <Alert
+                severity="error"
+                sx={{ mt: 1 }}
+                action={install?.page ? (
+                  <Button color="inherit" size="small" onClick={() => { onClose?.(); navigate(install.page); }}>
+                    {t('images.details.openPage', { page: t(`images.details.queues.${install.queue}`) })}
+                  </Button>
+                ) : undefined}
+              >
+                {error}
+              </Alert>
+            )}
             {queued && (
               <Alert
                 severity="success"

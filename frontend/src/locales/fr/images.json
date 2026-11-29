@@ -243,6 +243,7 @@
     "sameSeedTooltip": "Refaire avec les mêmes paramètres et la même graine, pour la même image ou prise.",
     "fullSize": "Taille réelle",
     "open": "Ouvrir",
+    "openPage": "Ouvrir {{page}}",
     "close": "Fermer",
     "previous": "Précédent",
     "next": "Suivant",

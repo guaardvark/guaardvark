@@ -243,6 +243,7 @@
     "sameSeedTooltip": "Rifallo con le stesse impostazioni e seed, per ottenere la stessa immagine o clip.",
     "fullSize": "Dimensione intera",
     "open": "Apri",
+    "openPage": "Apri {{page}}",
     "close": "Chiudi",
     "previous": "Precedente",
     "next": "Successivo",
