@@ -46,8 +46,10 @@ class RegenerateError(ValueError):
         self.queue = queue
 
 
-# The page each queue's models are installed from (Manage models is on it).
-QUEUE_PAGES = {"image": "/batch-images", "infographic": "/infographic", "video": "/video", "song": "/audio"}
+# The page each queue's models are installed from. ``?models=1`` opens the
+# page's Manage models dialog (Image Gen and Video Gen).
+QUEUE_PAGES = {"image": "/batch-images?models=1", "infographic": "/infographic",
+               "video": "/video?models=1", "song": "/audio"}
 # Failure kinds an install on that page fixes.
 _INSTALL_KINDS = {"model_not_installed", "companion_missing"}
 

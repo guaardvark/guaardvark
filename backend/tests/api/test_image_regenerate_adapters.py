@@ -54,7 +54,7 @@ def test_an_install_refusal_carries_the_record_and_the_page():
     failure = describe_failure(RenderErrorKind.MODEL_NOT_INSTALLED, "Krea 2 is not installed.", "image")
     body = refusal_body(RegenerateError("Krea 2 is not installed.", 409, failure=failure, queue="image"))
     assert body["failure"]["kind"] == "model_not_installed"
-    assert body["install"] == {"queue": "image", "page": "/batch-images"}
+    assert body["install"] == {"queue": "image", "page": "/batch-images?models=1"}
 
 
 def test_other_refusals_offer_no_install_page():

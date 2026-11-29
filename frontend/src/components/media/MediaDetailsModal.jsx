@@ -44,6 +44,9 @@ import { useUiTranslation } from '../../i18n';
 import copyText from '../../utils/copyText';
 import { failureText } from '../../utils/renderFailure';
 
+// Queues whose install page opens on its Manage models dialog (media_recipe_api.QUEUE_PAGES).
+const MODELS_DIALOGS = { image: 'models.imageModels.title', video: 'models.videoModels.title' };
+
 const saveFile = (url, name) => {
   const a = document.createElement('a');
   a.href = url;
@@ -274,7 +277,9 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
                 sx={{ mt: 1 }}
                 action={install?.page ? (
                   <Button color="inherit" size="small" onClick={() => { onClose?.(); navigate(install.page); }}>
-                    {t('images.details.openPage', { page: t(`images.details.queues.${install.queue}`) })}
+                    {t('images.details.openPage', {
+                      page: t(MODELS_DIALOGS[install.queue] || `images.details.queues.${install.queue}`),
+                    })}
                   </Button>
                 ) : undefined}
               >

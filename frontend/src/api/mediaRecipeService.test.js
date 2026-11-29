@@ -20,12 +20,12 @@ describe('regenerateMedia', () => {
   it('keeps the failure record and the install page of a refusal', async () => {
     const failure = { kind: 'model_not_installed', label: 'Model not installed', message: 'Krea 2 is not installed.', action: 'Open Manage Image Models and install it.' };
     vi.stubGlobal('fetch', respond(409, {
-      success: false, error: 'Krea 2 is not installed.', failure, install: { queue: 'image', page: '/batch-images' },
+      success: false, error: 'Krea 2 is not installed.', failure, install: { queue: 'image', page: '/batch-images?models=1' },
     }));
     const err = await regenerateMedia({ document_id: 3 }).catch((e) => e);
     expect(err.message).toBe('Krea 2 is not installed.');
     expect(err.failure).toEqual(failure);
-    expect(err.install).toEqual({ queue: 'image', page: '/batch-images' });
+    expect(err.install).toEqual({ queue: 'image', page: '/batch-images?models=1' });
   });
 
   it('a refusal without a record has none', async () => {

@@ -1861,6 +1861,16 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  // ?models=1 (a refused Regenerate's install button) opens Manage Video Models,
+  // then is dropped from the address so a reload does not open it again.
+  useEffect(() => {
+    if (!searchParams.get("models")) return;
+    setVideoModelsModalOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete("models");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   const handleDeleteVideo = async (batchId, videoName) => {
     try {
       const res = await fetch(`${API_BASE}/batch-video/video/${batchId}/${encodePathSegments(videoName)}`, {
