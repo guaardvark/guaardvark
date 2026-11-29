@@ -55,6 +55,8 @@ const mockFetchWithDevice = (device) => {
 };
 
 const renderPage = async () => {
+  // More options remembers being open; each test starts with it closed.
+  localStorage.removeItem("imageGenMoreOptions");
   render(
     <MemoryRouter initialEntries={["/batch-images"]}>
       <BatchImageGeneratorPage embedded />
@@ -70,13 +72,14 @@ describe("Image Gen workers on a CUDA card", () => {
 
   it("shows one-at-a-time instead of a worker count", async () => {
     await renderPage();
+    fireEvent.click(screen.getByText("More options"));
     expect(screen.getByText("One picture at a time on the graphics card.")).toBeInTheDocument();
     expect(screen.queryByText(/^Workers: \d/)).toBeNull();
   });
 
   it("disables Max Workers with a plain reason", async () => {
     await renderPage();
-    fireEvent.click(screen.getByText("Advanced Settings"));
+    fireEvent.click(screen.getByText("More options"));
     expect(screen.getByText("Max Workers: 1")).toBeInTheDocument();
     expect(screen.getByText("One picture at a time on the graphics card.")).toBeInTheDocument();
   });
@@ -86,6 +89,7 @@ describe("Image Gen workers on a CPU box", () => {
   it("keeps the worker count", async () => {
     mockFetchWithDevice("cpu");
     await renderPage();
+    fireEvent.click(screen.getByText("More options"));
     expect(screen.getByText(/Max Workers: 2/)).toBeInTheDocument();
   });
 });

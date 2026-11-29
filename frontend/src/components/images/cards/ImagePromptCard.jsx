@@ -1,5 +1,7 @@
 // The Image Gen Prompt card: what to make. Single, bulk, CSV or blueprint
-// input, the look, the negative prompt, and Start.
+// input, the cast, the prompt itself (which takes whatever height the card
+// has), the look and the negative prompt. Help text sits in tooltips so the
+// prompt box gets the room.
 
 import React, { memo } from "react";
 import {
@@ -9,14 +11,21 @@ import {
   TextField,
   Alert,
   FormControl,
+  InputLabel,
   Select,
   MenuItem,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  IconButton,
 } from '@mui/material';
 import {
   Upload,
   PlayArrow,
   GetApp,
   Cancel,
+  InfoOutlined,
+  ListAlt as PreviewIcon,
 } from '@mui/icons-material';
 import CharacterPicker from '../../filmcrew/CharacterPicker';
 import { POLLABLE_STATUSES } from '../../../hooks/useImageBatchQueue';
@@ -25,6 +34,42 @@ import PromptTokenCounter from '../PromptTokenCounter';
 import GpuGateBanner from '../../common/GpuGateBanner';
 import { Hint, SettingChip } from '../../settings/ui';
 import { useUiTranslation } from '../../../i18n';
+
+const CONTENT_TYPES = [
+  ['auto', 'auto'],
+  ['person_portrait', 'portrait'],
+  ['person_full_body', 'fullBody'],
+  ['person_working', 'working'],
+  ['product_photo', 'product'],
+  ['landscape', 'landscape'],
+  ['infographic_preset', 'infographic'],
+  ['general', 'general'],
+];
+
+const EXAMPLE_PROMPTS =
+  'A majestic mountain landscape at sunset\n' +
+  'A cat sitting on a windowsill\n' +
+  'Abstract geometric patterns in blue\n' +
+  'Portrait of a wise old wizard\n' +
+  'A futuristic city skyline';
+
+// The prompt box fills the card: the field, its outline and the textarea all
+// stretch, and the textarea scrolls inside once the text is longer.
+const fillFieldSx = {
+  flex: 1,
+  minHeight: 96,
+  '& .MuiInputBase-root': {
+    height: '100%',
+    alignItems: 'flex-start',
+    borderRadius: 1,
+    fontFamily: 'monospace',
+    fontSize: '0.88rem',
+  },
+  // The visible textarea, not the hidden one MUI measures rows with.
+  '& textarea:not([aria-hidden])': { height: '100% !important', overflowY: 'auto !important' },
+};
+
+const smallTextButtonSx = { textTransform: 'none', fontSize: '0.75rem', minWidth: 0, px: 1, py: 0.25 };
 
 function ImagePromptCard({
   activeBatch,
@@ -42,6 +87,7 @@ function ImagePromptCard({
   finalPrompts,
   gpuBusy,
   handleBlueprintFileUpload,
+  handleDirectorExpand,
   handleFileUpload,
   handlePresetChange,
   inputMode,
@@ -49,6 +95,7 @@ function ImagePromptCard({
   installButton,
   installName,
   installNeed,
+  isExpanding,
   loading,
   lookAndFeel,
   negativePrompt,
@@ -64,428 +111,244 @@ function ImagePromptCard({
   setLookAndFeel,
   setNegativePrompt,
   setShowPromptPreview,
+  showStart,
   startGeneration,
   uniquePromptCount,
   unusedNegAnat,
 }) {
   const { t } = useUiTranslation();
+  const typed = inputMode === 'single' || inputMode === 'bulk';
+  const modeHelp = {
+    single: `${t('imagesBatch.single.help')} ${t('imagesBatch.single.note')}`,
+    bulk: t('imagesBatch.bulk.tip'),
+    csv: t('imagesBatch.csv.title'),
+    blueprint: t('imagesBatch.blueprint.help'),
+  }[inputMode];
+
   return (
-    <Box sx={{ p: 1.5 }}>
-    {/* Content Preset Selector. Only tag-style models take it, so it
-        appears when one is chosen. */}
-    {prosePrompts ? null : (
-    <Box sx={{ mb: 3, p: 2, bgcolor: 'primary.50', borderRadius: 2, border: '1px solid', borderColor: 'primary.200' }}>
-      <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 600, color: 'primary.main' }}>
-        {t('imagesBatch.contentType.title')}
-      </Typography>
-      <FormControl fullWidth size="small">
-        <Select
-          value={selectedPreset}
-          onChange={(e) => handlePresetChange(e.target.value)}
-          sx={{ bgcolor: 'background.paper' }}
-        >
-          <MenuItem value="auto">
-            <Box>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>{t('imagesBatch.contentType.auto')}</Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t('imagesBatch.contentType.autoHelp')}
-              </Typography>
-            </Box>
-          </MenuItem>
-          <MenuItem value="person_portrait">
-            <Box>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>{t('imagesBatch.contentType.portrait')}</Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t('imagesBatch.contentType.portraitHelp')}
-              </Typography>
-            </Box>
-          </MenuItem>
-          <MenuItem value="person_full_body">
-            <Box>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>{t('imagesBatch.contentType.fullBody')}</Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t('imagesBatch.contentType.fullBodyHelp')}
-              </Typography>
-            </Box>
-          </MenuItem>
-          <MenuItem value="person_working">
-            <Box>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>{t('imagesBatch.contentType.working')}</Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t('imagesBatch.contentType.workingHelp')}
-              </Typography>
-            </Box>
-          </MenuItem>
-          <MenuItem value="product_photo">
-            <Box>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>{t('imagesBatch.contentType.product')}</Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t('imagesBatch.contentType.productHelp')}
-              </Typography>
-            </Box>
-          </MenuItem>
-          <MenuItem value="landscape">
-            <Box>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>{t('imagesBatch.contentType.landscape')}</Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t('imagesBatch.contentType.landscapeHelp')}
-              </Typography>
-            </Box>
-          </MenuItem>
-          <MenuItem value="infographic_preset">
-            <Box>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>{t('imagesBatch.contentType.infographic')}</Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t('imagesBatch.contentType.infographicHelp')}
-              </Typography>
-            </Box>
-          </MenuItem>
-          <MenuItem value="general">
-            <Box>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>{t('imagesBatch.contentType.general')}</Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t('imagesBatch.contentType.generalHelp')}
-              </Typography>
-            </Box>
-          </MenuItem>
-        </Select>
-      </FormControl>
-    </Box>
-    )}
-
-    {/* Input Mode Selection */}
-    <Box sx={{ mb: 3 }}>
-      <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 500 }}>
-        {t('imagesBatch.input.title')}
-      </Typography>
-      <Box sx={{ display: 'flex', gap: 1 }}>
-        <Button
-          variant={inputMode === 'single' ? 'contained' : 'outlined'}
-          onClick={() => setInputMode('single')}
+    <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25, flex: 1, minHeight: 0 }}>
+      {/* Input method: one compact row, its help on the info mark. */}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <ToggleButtonGroup
           size="small"
-          sx={{
-            flex: 1,
-            textTransform: 'none',
-            fontWeight: inputMode === 'single' ? 600 : 400
-          }}
+          exclusive
+          fullWidth
+          value={inputMode}
+          onChange={(e, mode) => mode && setInputMode(mode)}
+          aria-label={t('imagesBatch.input.title')}
+          sx={{ '& .MuiToggleButton-root': { textTransform: 'none', py: 0.4, fontSize: '0.78rem', lineHeight: 1.2 } }}
         >
-          {t('imagesBatch.input.single')}
-        </Button>
-        <Button
-          variant={inputMode === 'bulk' ? 'contained' : 'outlined'}
-          onClick={() => setInputMode('bulk')}
-          size="small"
-          sx={{
-            flex: 1,
-            textTransform: 'none',
-            fontWeight: inputMode === 'bulk' ? 600 : 400
-          }}
-        >
-          {t('imagesBatch.input.bulk')}
-        </Button>
-        <Button
-          variant={inputMode === 'csv' ? 'contained' : 'outlined'}
-          onClick={() => setInputMode('csv')}
-          size="small"
-          sx={{
-            flex: 1,
-            textTransform: 'none',
-            fontWeight: inputMode === 'csv' ? 600 : 400
-          }}
-        >
-          {t('imagesBatch.input.csv')}
-        </Button>
-        <Button
-          variant={inputMode === 'blueprint' ? 'contained' : 'outlined'}
-          onClick={() => setInputMode('blueprint')}
-          size="small"
-          sx={{
-            flex: 1,
-            textTransform: 'none',
-            fontWeight: inputMode === 'blueprint' ? 600 : 400
-          }}
-        >
-          {t('imagesBatch.input.blueprint')}
-        </Button>
+          <ToggleButton value="single">{t('imagesBatch.input.single')}</ToggleButton>
+          <ToggleButton value="bulk">{t('imagesBatch.input.bulk')}</ToggleButton>
+          <ToggleButton value="csv">{t('imagesBatch.input.csv')}</ToggleButton>
+          <ToggleButton value="blueprint">{t('imagesBatch.input.blueprint')}</ToggleButton>
+        </ToggleButtonGroup>
+        <Tooltip title={modeHelp} arrow>
+          <InfoOutlined fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />
+        </Tooltip>
       </Box>
-    </Box>
 
-    {/* Cast (optional) - for single prompt and bulk */}
-    {(inputMode === 'single' || inputMode === 'bulk') && (
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 500 }}>
-          {t('imagesBatch.cast.title')}
-        </Typography>
-        <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 1 }}>
-          {t('imagesBatch.cast.help')}
-        </Typography>
+      {/* Cast: a row of small portraits; nothing when no character is trained. */}
+      {typed && (
         <CharacterPicker
           value={castSubjectIds}
           onChange={setCastSubjectIds}
           onlyTrained
+          compact
+          label={t('imagesBatch.cast.title')}
+          help={t('imagesBatch.cast.help')}
         />
-      </Box>
-    )}
+      )}
 
-    {/* Single Prompt Input (default) */}
-    {inputMode === 'single' && (
-      <Box>
-        <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 500 }}>
-          {t('imagesBatch.input.single')}
-        </Typography>
-        <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 1 }}>
-          {t('imagesBatch.single.help')}
-        </Typography>
-        <DeferredPromptField
-          fullWidth
-          multiline
-          rows={8}
-          placeholder={t('imagesBatch.single.placeholder')}
-          value={batchItems}
-          onCommit={setBatchItems}
-          flushRef={promptFlushRef}
-          variant="outlined"
-          sx={{
-            mb: 2,
-            '& .MuiOutlinedInput-root': {
-              borderRadius: 1,
-              fontFamily: 'monospace',
-              fontSize: '0.9rem'
-            }
-          }}
-        />
-        <PromptTokenCounter prompts={finalPrompts} model={params.model} sx={{ mt: -1.5, mb: 1 }} />
-        <Typography variant="caption" sx={{ color: "text.secondary", display: 'block' }}>
-          {t('imagesBatch.single.note')}
-        </Typography>
-      </Box>
-    )}
-
-    {/* Bulk Input */}
-    {inputMode === 'bulk' && (
-      <Box>
-        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 500 }}>
-          {t('imagesBatch.bulk.title')}
-        </Typography>
-        <DeferredPromptField
-          fullWidth
-          multiline
-          rows={8}
-          placeholder={t('imagesBatch.bulk.placeholder')}
-          value={batchItems}
-          onCommit={setBatchItems}
-          flushRef={promptFlushRef}
-          variant="outlined"
-          sx={{
-            mb: 2,
-            '& .MuiOutlinedInput-root': {
-              borderRadius: 1,
-              fontFamily: 'monospace',
-              fontSize: '0.9rem'
-            }
-          }}
-        />
-        <PromptTokenCounter prompts={finalPrompts} model={params.model} sx={{ mt: -1.5, mb: 1 }} />
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {t('imagesBatch.bulk.ready', { count: uniquePromptCount })}
-          </Typography>
-          <Button
-            variant="text"
-            size="small"
-            onClick={() => {
-              setBatchItems(
-                'A majestic mountain landscape at sunset\n' +
-                'A cat sitting on a windowsill\n' +
-                'Abstract geometric patterns in blue\n' +
-                'Portrait of a wise old wizard\n' +
-                'A futuristic city skyline'
-              );
-              setLookAndFeel('photorealistic, professional photography, sharp focus, natural lighting');
-            }}
-            sx={{
-              textTransform: 'none',
-              fontSize: '0.75rem',
-              minWidth: 'auto',
-              px: 1,
-              py: 0.25
+      {/* Content type: only tag-style models take it. */}
+      {typed && !prosePrompts && (
+        <FormControl fullWidth size="small">
+          <InputLabel>{t('imagesBatch.contentType.title')}</InputLabel>
+          <Select
+            value={selectedPreset}
+            label={t('imagesBatch.contentType.title')}
+            onChange={(e) => handlePresetChange(e.target.value)}
+            renderValue={(v) => {
+              const match = CONTENT_TYPES.find(([value]) => value === v);
+              return match ? t(`imagesBatch.contentType.${match[1]}`) : v;
             }}
           >
-            {t('imagesBatch.bulk.loadExamples')}
-          </Button>
-        </Box>
-        <Typography variant="caption" sx={{ color: "text.secondary", display: 'block' }}>
-          {t('imagesBatch.bulk.tip')}
-        </Typography>
-      </Box>
-    )}
+            {CONTENT_TYPES.map(([value, key]) => (
+              <MenuItem key={value} value={value}>
+                <Box>
+                  <Typography variant="body2" sx={{ fontWeight: 500 }}>{t(`imagesBatch.contentType.${key}`)}</Typography>
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {t(`imagesBatch.contentType.${key}Help`)}
+                  </Typography>
+                </Box>
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      )}
 
-    {/* Look & Feel (shared for single + bulk) */}
-    {(inputMode === 'single' || inputMode === 'bulk') && (
-      <Box sx={{ mt: 3 }}>
-        <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 500 }}>
-          {t('imagesBatch.look.title')}
-        </Typography>
-        <TextField
-          fullWidth
-          multiline
-          rows={3}
-          placeholder={t('imagesBatch.look.placeholder')}
-          value={lookAndFeel}
-          onChange={(e) => setLookAndFeel(e.target.value)}
-          variant="outlined"
-          sx={{
-            mb: 1,
-            '& .MuiOutlinedInput-root': {
-              borderRadius: 1
-            }
-          }}
-        />
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {inputMode === 'single' ? t('imagesBatch.look.single') : t('imagesBatch.look.bulk', { count: uniquePromptCount })}
-          </Typography>
-          <Button
+      {typed && (
+        <>
+          <DeferredPromptField
+            fullWidth
+            multiline
+            minRows={3}
+            label={inputMode === 'single' ? t('imagesBatch.input.single') : t('imagesBatch.bulk.title')}
+            placeholder={inputMode === 'single' ? t('imagesBatch.single.placeholder') : t('imagesBatch.bulk.placeholder')}
+            value={batchItems}
+            onCommit={setBatchItems}
+            flushRef={promptFlushRef}
             variant="outlined"
-            size="small"
-            onClick={() => setShowPromptPreview(true)}
-            sx={{
-              textTransform: 'none',
-              fontSize: '0.75rem',
-              minWidth: 'auto',
-              px: 1.5,
-              py: 0.5
-            }}
-          >
-            {t('imagesBatch.look.preview')}
-          </Button>
-        </Box>
-        {/* Shown only for models that read a negative prompt. */}
-        {!unusedNegAnat && (
+            slotProps={{ inputLabel: { shrink: true } }}
+            sx={fillFieldSx}
+          />
+          {/* One line under the prompt: its length, the count, and the prompt tools. */}
+          <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.25, mt: -0.5 }}>
+            <PromptTokenCounter prompts={finalPrompts} model={params.model} />
+            {inputMode === 'bulk' && (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {t('imagesBatch.bulk.ready', { count: uniquePromptCount })}
+              </Typography>
+            )}
+            <Box sx={{ flex: 1 }} />
+            {inputMode === 'bulk' && (
+              <Button
+                variant="text"
+                size="small"
+                onClick={() => {
+                  setBatchItems(EXAMPLE_PROMPTS);
+                  setLookAndFeel('photorealistic, professional photography, sharp focus, natural lighting');
+                }}
+                sx={smallTextButtonSx}
+              >
+                {t('imagesBatch.bulk.loadExamples')}
+              </Button>
+            )}
+            {/* /batch-image/expand-concept: the chat model turns the idea into
+                one prompt per shot and fills the prompt box with them. */}
+            <Tooltip arrow title={t('imagesBatch.director.expandTooltip')}>
+              <span>
+                <Button
+                  variant="text"
+                  size="small"
+                  onClick={handleDirectorExpand}
+                  disabled={isExpanding || !(batchItems || lookAndFeel).trim()}
+                  sx={smallTextButtonSx}
+                >
+                  {isExpanding ? t('imagesBatch.director.expanding') : t('imagesBatch.director.expand')}
+                </Button>
+              </span>
+            </Tooltip>
+            <Tooltip arrow title={t('imagesBatch.look.preview')}>
+              <IconButton size="small" onClick={() => setShowPromptPreview(true)} aria-label={t('imagesBatch.look.preview')}>
+                <PreviewIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Box>
+
           <TextField
             fullWidth
             multiline
-            minRows={2}
+            minRows={1}
             maxRows={4}
-            label={t('imagesBatch.negative.label')}
-            placeholder="blurry, distorted hands, extra fingers"
-            value={negativePrompt}
-            onChange={(e) => setNegativePrompt(e.target.value)}
-            sx={{ mt: 2 }}
+            size="small"
+            label={t('imagesBatch.look.title')}
+            // The placeholder's first line only: a field sizes itself to its placeholder.
+            placeholder={t('imagesBatch.look.placeholder').split('\n')[0]}
+            value={lookAndFeel}
+            onChange={(e) => setLookAndFeel(e.target.value)}
+            slotProps={{ inputLabel: { shrink: true } }}
           />
-        )}
-        {/* The backend adds the anatomy phrasing only on the tag path
-            (offline_image_generator.enhance_prompt_for_quality), so the
-            switch appears only for tag-style models. */}
-        {!prosePrompts && (
-          <Box sx={{ mt: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <SettingChip
-              label={t('imagesBatch.anatomy.label')}
-              on={enhanceAnatomy}
-              tooltip={t('imagesBatch.anatomy.tooltip')}
-              onToggle={setEnhanceAnatomy}
+          {/* Shown only for models that read a negative prompt. */}
+          {!unusedNegAnat && (
+            <TextField
+              fullWidth
+              multiline
+              minRows={1}
+              maxRows={3}
+              size="small"
+              label={t('imagesBatch.negative.label')}
+              placeholder="blurry, distorted hands, extra fingers"
+              value={negativePrompt}
+              onChange={(e) => setNegativePrompt(e.target.value)}
+              slotProps={{ inputLabel: { shrink: true } }}
             />
-          </Box>
-        )}
-      </Box>
-    )}
+          )}
+          {/* The backend adds the anatomy phrasing only on the tag path
+              (offline_image_generator.enhance_prompt_for_quality), so the
+              switch appears only for tag-style models. */}
+          {!prosePrompts && (
+            <Box>
+              <SettingChip
+                label={t('imagesBatch.anatomy.label')}
+                on={enhanceAnatomy}
+                tooltip={t('imagesBatch.anatomy.tooltip')}
+                onToggle={setEnhanceAnatomy}
+              />
+            </Box>
+          )}
+        </>
+      )}
 
-    {/* CSV Upload */}
-    {inputMode === 'csv' && (
-      <Box>
-        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 500 }}>
-          {t('imagesBatch.csv.title')}
-        </Typography>
-        <input
-          type="file"
-          accept=".csv"
-          onChange={handleFileUpload}
-          ref={fileInputRef}
-          style={{ display: 'none' }}
-        />
+      {inputMode === 'csv' && (
+        <Box>
+          <input
+            type="file"
+            accept=".csv"
+            onChange={handleFileUpload}
+            ref={fileInputRef}
+            style={{ display: 'none' }}
+          />
+          <Button
+            startIcon={<Upload />}
+            onClick={() => fileInputRef.current?.click()}
+            variant="outlined"
+            fullWidth
+            sx={{ mb: 1, textTransform: 'none', borderRadius: 1, py: 1 }}
+          >
+            {t('imagesBatch.csv.upload')}
+          </Button>
+          {csvFile && (
+            <Alert severity="info" sx={{ mb: 1, borderRadius: 1 }}>
+              {t('imagesBatch.csv.selected', { name: csvFile.name })}
+            </Alert>
+          )}
+          <Button startIcon={<GetApp />} onClick={downloadTemplate} variant="text" size="small" sx={{ textTransform: 'none' }}>
+            {t('imagesBatch.csv.template')}
+          </Button>
+        </Box>
+      )}
 
-        <Button
-          startIcon={<Upload />}
-          onClick={() => fileInputRef.current?.click()}
-          variant="outlined"
-          fullWidth
-          sx={{
-            mb: 2,
-            textTransform: 'none',
-            borderRadius: 1,
-            py: 1.5
-          }}
-        >
-          {t('imagesBatch.csv.upload')}
-        </Button>
+      {inputMode === 'blueprint' && (
+        <Box>
+          <input
+            type="file"
+            accept=".csv"
+            onChange={handleBlueprintFileUpload}
+            ref={blueprintFileInputRef}
+            style={{ display: 'none' }}
+          />
+          <Button
+            startIcon={<Upload />}
+            onClick={() => blueprintFileInputRef.current?.click()}
+            variant="outlined"
+            fullWidth
+            sx={{ mb: 1, textTransform: 'none', borderRadius: 1, py: 1 }}
+          >
+            {t('imagesBatch.blueprint.upload')}
+          </Button>
+          {blueprintFile && (
+            <Alert severity="info" sx={{ mb: 1, borderRadius: 1 }}>
+              {t('imagesBatch.csv.selected', { name: blueprintFile.name })}
+            </Alert>
+          )}
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {t('imagesBatch.blueprint.format')}
+          </Typography>
+        </Box>
+      )}
 
-        {csvFile && (
-          <Alert severity="info" sx={{ mb: 2, borderRadius: 1 }}>
-            {t('imagesBatch.csv.selected', { name: csvFile.name })}
-          </Alert>
-        )}
-
-        <Button
-          startIcon={<GetApp />}
-          onClick={downloadTemplate}
-          variant="text"
-          size="small"
-          sx={{
-            textTransform: 'none',
-            borderRadius: 1
-          }}
-        >
-          {t('imagesBatch.csv.template')}
-        </Button>
-      </Box>
-    )}
-
-    {/* Offline Blueprint Upload */}
-    {inputMode === 'blueprint' && (
-      <Box>
-        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 500 }}>
-          {t('imagesBatch.blueprint.title')}
-        </Typography>
-        <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-          {t('imagesBatch.blueprint.help')}
-        </Typography>
-        <input
-          type="file"
-          accept=".csv"
-          onChange={handleBlueprintFileUpload}
-          ref={blueprintFileInputRef}
-          style={{ display: 'none' }}
-        />
-
-        <Button
-          startIcon={<Upload />}
-          onClick={() => blueprintFileInputRef.current?.click()}
-          variant="outlined"
-          fullWidth
-          sx={{
-            mb: 2,
-            textTransform: 'none',
-            borderRadius: 1,
-            py: 1.5
-          }}
-        >
-          {t('imagesBatch.blueprint.upload')}
-        </Button>
-
-        {blueprintFile && (
-          <Alert severity="info" sx={{ mb: 2, borderRadius: 1 }}>
-            {t('imagesBatch.csv.selected', { name: blueprintFile.name })}
-          </Alert>
-        )}
-
-        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          {t('imagesBatch.blueprint.format')}
-        </Typography>
-      </Box>
-    )}
-
-    {/* Action Buttons — queue mode: never blocked by an in-flight batch */}
-    <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 1 }}>
+      {/* What stops a start, said where the prompt is. */}
       <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode />
       {installNeed && (
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
@@ -497,47 +360,37 @@ function ImagePromptCard({
           {installButton}
         </Box>
       )}
-      <Box sx={{ display: 'flex', gap: 2 }}>
-        <Button
-          variant="contained"
-          onClick={startGeneration}
-          disabled={loading || installBlocksStart}
-          startIcon={<PlayArrow />}
-          fullWidth
-          size="large"
-          sx={{
-            textTransform: 'none',
-            borderRadius: 1,
-            py: 1.5,
-            fontWeight: 600
-          }}
-        >
-          {loading
-            ? t('imagesBatch.actions.queuing')
-            : (queue.some((q) => POLLABLE_STATUSES.has(q.status))
-              ? t('imagesBatch.actions.addToQueue')
-              : t('imagesBatch.actions.start'))}
-        </Button>
 
-        {activeBatch && POLLABLE_STATUSES.has(activeBatch.status) && (
+      {/* Start lives in the page header; a page shown without one gets it here. */}
+      {showStart && (
+        <Box sx={{ display: 'flex', gap: 1 }}>
           <Button
-            variant="outlined"
-            onClick={cancelGeneration}
-            startIcon={<Cancel />}
-            color="error"
-            size="large"
-            sx={{
-              textTransform: 'none',
-              borderRadius: 1,
-              py: 1.5,
-              fontWeight: 600
-            }}
+            variant="contained"
+            onClick={startGeneration}
+            disabled={loading || installBlocksStart}
+            startIcon={<PlayArrow />}
+            fullWidth
+            sx={{ textTransform: 'none', borderRadius: 1, fontWeight: 600 }}
           >
-            {t('imagesBatch.actions.cancel')}
+            {loading
+              ? t('imagesBatch.actions.queuing')
+              : (queue.some((q) => POLLABLE_STATUSES.has(q.status))
+                ? t('imagesBatch.actions.addToQueue')
+                : t('imagesBatch.actions.start'))}
           </Button>
-        )}
-      </Box>
-    </Box>
+          {activeBatch && POLLABLE_STATUSES.has(activeBatch.status) && (
+            <Button
+              variant="outlined"
+              onClick={cancelGeneration}
+              startIcon={<Cancel />}
+              color="error"
+              sx={{ textTransform: 'none', borderRadius: 1, fontWeight: 600 }}
+            >
+              {t('imagesBatch.actions.cancel')}
+            </Button>
+          )}
+        </Box>
+      )}
     </Box>
   );
 }

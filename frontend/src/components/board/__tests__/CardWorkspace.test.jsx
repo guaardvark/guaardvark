@@ -18,7 +18,7 @@ vi.mock("../../../contexts/LayoutContext", () => {
   return { useDashboardWidth: () => 1750, useLayout: () => layout };
 });
 
-import CardWorkspace, { standardPresets, workspaceLayout } from "../CardWorkspace";
+import CardWorkspace, { fitPresetToRows, standardPresets, workspaceLayout } from "../CardWorkspace";
 import PageLayout from "../../layout/PageLayout";
 
 const defaults = [
@@ -45,6 +45,21 @@ describe("workspaceLayout", () => {
     expect(workspaceLayout(defaults, { version: 1, layout: [{ i: "prompt", x: 9, y: 9, w: 9, h: 9 }] }, 2)).toBe(defaults);
     expect(workspaceLayout(defaults, { version: 2, layout: [] }, 2)).toBe(defaults);
     expect(workspaceLayout(defaults, null, 2)).toBe(defaults);
+  });
+});
+
+describe("fitPresetToRows", () => {
+  it("stretches a preset to end on the board's last row", () => {
+    const places = { a: { x: 0, y: 0, w: 10, h: 60 }, b: { x: 0, y: 60, w: 10, h: 60 } };
+    expect(fitPresetToRows(places, 100)).toEqual({ a: { x: 0, y: 0, w: 10, h: 50 }, b: { x: 0, y: 50, w: 10, h: 50 } });
+    expect(fitPresetToRows(places, 120)).toBe(places);
+  });
+
+  it("fits the standard presets inside the board's rows", () => {
+    const [tiles, stacked] = standardPresets(defaults, 175, (key) => key, 86);
+    const bottom = (layout) => Math.max(...Object.values(layout).map((at) => at.y + at.h));
+    expect(bottom(stacked.layout)).toBe(86);
+    expect(bottom(tiles.layout)).toBeLessThanOrEqual(86);
   });
 });
 

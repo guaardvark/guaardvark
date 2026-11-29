@@ -206,6 +206,45 @@ export function repackRows(layout, cols, cardsPerRow, fallbackH) {
   return out;
 }
 
+/**
+ * Row height and vertical gap that make `rows` grid rows fill `availPx`, so a
+ * board's whole arrangement is on screen at once. The gap shrinks with the
+ * rows (never over `marginPx`), so a short screen still gets usable rows.
+ * Null when there is no room to measure or the rows would be under `minUnitPx`
+ * (row plus gap), where a scrolling board reads better than a crushed one.
+ * Matches react-grid-layout: rows * rowHeight + (rows - 1) * gap + 2 * padding.
+ */
+export function fitRows(availPx, rows, paddingPx, marginPx, minUnitPx = 5) {
+  if (!(availPx > 0) || !(rows > 0)) return null;
+  const roughUnit = (availPx - 2 * paddingPx + marginPx) / rows;
+  const marginY = Math.min(marginPx, Math.max(2, Math.round(roughUnit * 0.4)));
+  const unit = (availPx - 2 * paddingPx + marginY) / rows;
+  if (unit < minUnitPx || unit - marginY <= 0) return null;
+  return { rowHeight: unit - marginY, marginY };
+}
+
+/** The lowest row any item reaches. */
+export function layoutBottom(items) {
+  return items.reduce((max, item) => Math.max(max, (item.y || 0) + (item.h || 0)), 0);
+}
+
+/**
+ * A layout kept inside `rows` rows: a card taller than the board is cut to it,
+ * and one reaching below the last row moves up until it ends there. Cards may
+ * then cover each other, which beats one sitting off the screen.
+ */
+export function clampToRows(layout, rows) {
+  let changed = false;
+  const out = layout.map((item) => {
+    const h = Math.min(item.h, rows);
+    const y = Math.max(0, Math.min(item.y, rows - h));
+    if (h === item.h && y === item.y) return item;
+    changed = true;
+    return { ...item, h, y };
+  });
+  return changed ? out : layout;
+}
+
 /** The mode after `mode` in `modes`, wrapping round. */
 export function nextMode(modes, mode) {
   return modes[(modes.indexOf(mode) + 1) % modes.length];

@@ -253,7 +253,9 @@
     "thumbnails": "Generate Thumbnails",
     "textEncoderSlot": "Text encoder ({{slot}})",
     "shippedEncoder": "Shipped encoder",
-    "encodersHint": "Text encoders you added in Manage Image Models. The shipped encoder is used unless you pick one here."
+    "encodersHint": "Text encoders you added in Manage Image Models. The shipped encoder is used unless you pick one here.",
+    "unavailableCount_one": "{{count}} model not available on this machine",
+    "unavailableCount_other": "{{count}} models not available on this machine"
   },
   "enhance": {
     "label": "Enhance prompts automatically",
@@ -332,5 +334,8 @@
   "cards": {
     "noSettings": "This input mode has no settings here."
   },
-  "scheduledName": "Images: {{prompt}}"
+  "scheduledName": "Images: {{prompt}}",
+  "more": {
+    "title": "More options"
+  }
 }

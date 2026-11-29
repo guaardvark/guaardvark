@@ -13,9 +13,9 @@ import CardBoard, { TILED } from "./CardBoard";
 // The Dashboard's gaps between cards and around the board; the bar slot stays
 // TILED's, which fits the card frame's title bar.
 const SPACING = { marginScale: 1, paddingScale: 1, barPx: TILED.barPx };
-import { barRows, narrowReflow, repackRows } from "./boardGeometry";
+import { barRows, clampToRows, fitRows, layoutBottom, narrowReflow, repackRows } from "./boardGeometry";
 import { loadBoardState, saveBoardState } from "./boardState";
-import { useBoardGestures, useCardStacking, useMeasuredWidth } from "./useBoard";
+import { useAvailableHeight, useBoardGestures, useCardStacking, useMeasuredWidth } from "./useBoard";
 import DashboardCardWrapper from "../dashboard/DashboardCardWrapper";
 import EntityContextMenu from "../common/EntityContextMenu";
 import useContextMenu from "../../hooks/useContextMenu";
@@ -49,23 +49,45 @@ export function workspaceLayout(defaults, saved, version) {
 }
 
 /**
- * Arrangements any board can offer when the page names none: every card at
- * full width one under another, and equal tiles.
+ * A preset's places stretched or squeezed in height so the arrangement ends on
+ * the board's last row, whatever height it was drawn at.
  */
-export function standardPresets(defaults, columns, t) {
+export function fitPresetToRows(places, rows) {
+  const bottom = layoutBottom(Object.values(places));
+  if (!rows || !bottom || bottom === rows) return places;
+  const k = rows / bottom;
+  return Object.fromEntries(
+    Object.entries(places).map(([id, at]) => {
+      const y = Math.round(at.y * k);
+      return [id, { ...at, y, h: Math.max(1, Math.round((at.y + at.h) * k) - y) }];
+    }),
+  );
+}
+
+/**
+ * Arrangements any board can offer when the page names none: every card at
+ * full width one under another, and equal tiles, both inside `rows` rows (the
+ * board's height) when given.
+ */
+export function standardPresets(defaults, columns, t, rows) {
   if (defaults.length < 2) return [];
   const ordered = [...defaults].sort((a, b) => a.y - b.y || a.x - b.x);
   const stacked = {};
+  const total = ordered.reduce((sum, item) => sum + item.h, 0);
+  const scale = rows && total > rows ? rows / total : 1;
   let y = 0;
-  ordered.forEach((item) => {
-    stacked[item.i] = { x: 0, y, w: columns, h: item.h };
-    y += item.h;
+  ordered.forEach((item, idx) => {
+    const h = idx === ordered.length - 1 && scale < 1 ? rows - y : Math.max(1, Math.floor(item.h * scale));
+    stacked[item.i] = { x: 0, y, w: columns, h };
+    y += h;
   });
   const perRow = ordered.length <= 4 ? 2 : 3;
   const w = Math.floor(columns / perRow);
+  const tileRows = Math.ceil(ordered.length / perRow);
+  const tileH = rows ? Math.min(45, Math.floor(rows / tileRows)) : 45;
   const tiles = {};
   ordered.forEach((item, idx) => {
-    tiles[item.i] = { x: (idx % perRow) * w, y: Math.floor(idx / perRow) * 45, w, h: 45 };
+    tiles[item.i] = { x: (idx % perRow) * w, y: Math.floor(idx / perRow) * tileH, w, h: tileH };
   });
   return [
     { id: "tiles", label: t("layout.board.layouts.tiles"), layout: tiles },
@@ -85,8 +107,17 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
   const { t } = useUiTranslation();
   const { gridSettings } = useLayout();
   const cardInset = useTheme().board?.cardInset ?? 0;
-  const { COLS_COUNT, ROW_HEIGHT_PX, CARD_MARGIN_PX } = gridSettings;
+  const { COLS_COUNT, CARD_MARGIN_PX, CONTAINER_PADDING_PX } = gridSettings;
   const [containerRef, width] = useMeasuredWidth(useDashboardWidth());
+  const [boardNode, setBoardNode] = useState(null);
+  const attachBoard = useCallback(
+    (el) => {
+      containerRef(el);
+      setBoardNode(el);
+    },
+    [containerRef],
+  );
+  const availHeight = useAvailableHeight(boardNode);
   const headerSlot = usePageHeaderSlot();
 
   // Card ids and default places only change when the page changes its cards.
@@ -95,6 +126,9 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
     () => cards.map((card) => ({ minW: 20, minH: 10, ...card.layout, i: card.id })),
     [defaultsKey],
   );
+  // The board is as many rows as the default arrangement, and those rows fill
+  // the screen: every card is on screen, overlapped or minimized if need be.
+  const boardRows = useMemo(() => layoutBottom(defaults), [defaults]);
 
   const [layout, setLayout] = useState(defaults);
   const [minimized, setMinimized] = useState({});
@@ -123,8 +157,9 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
       .then((saved) => {
         if (cancelled) return;
         setLayout(workspaceLayout(defaults, saved, version));
+        // Colours belong to a card, not to an arrangement, so they outlive a new version.
+        if (saved?.cardColors) setColors(saved.cardColors);
         if (saved?.version === version) {
-          if (saved.cardColors) setColors(saved.cardColors);
           if (saved.minimizedCards) setMinimized(saved.minimizedCards);
           if (saved.hiddenCards) setHidden(saved.hiddenCards);
         }
@@ -162,17 +197,31 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
     isNarrow: narrowReflow(gridSettings, width, narrowest, NARROW_CARD_PX).isNarrow,
     cardsPerRow: narrowReflow(gridSettings, width, narrowest, STACKED_CARD_PX).cardsPerRow,
   };
+  const margin = CARD_MARGIN_PX * SPACING.marginScale;
+  const padding = CONTAINER_PADDING_PX * SPACING.paddingScale;
   const shown = useMemo(() => {
     const visible = layout.filter((item) => !hidden[item.i]);
-    if (!reflow.isNarrow) return visible;
-    const rows = barRows(ROW_HEIGHT_PX, CARD_MARGIN_PX * SPACING.marginScale, SPACING.barPx + 2 * cardInset);
+    if (!reflow.isNarrow) return clampToRows(visible, boardRows);
+    // Minimized cards keep a bar's worth of the grid's own rows here; the board
+    // redraws a minimized card at its bar's height whatever rows it is fitted to.
+    const rows = barRows(gridSettings.ROW_HEIGHT_PX, margin, SPACING.barPx + 2 * cardInset);
     return repackRows(
       visible.map((item) => (minimized[item.i] ? { ...item, h: rows } : item)),
       COLS_COUNT,
       reflow.cardsPerRow,
       40,
     );
-  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, minimized, ROW_HEIGHT_PX, CARD_MARGIN_PX, COLS_COUNT, cardInset]);
+  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, COLS_COUNT, cardInset]);
+  // The stacked view fits too, when its rows would still be usable.
+  const boardFit = fitRows(availHeight, reflow.isNarrow ? layoutBottom(shown) : boardRows, padding, margin);
+  const fittedGrid = useMemo(
+    () => (boardFit ? { ...gridSettings, ROW_HEIGHT_PX: boardFit.rowHeight } : gridSettings),
+    [gridSettings, boardFit?.rowHeight],
+  );
+  const spacing = useMemo(
+    () => (boardFit ? { ...SPACING, marginY: boardFit.marginY } : SPACING),
+    [boardFit?.marginY],
+  );
 
   const onUserLayoutChange = (reported, fromDrag) => {
     if (reflow.isNarrow) return;
@@ -210,7 +259,8 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
 
   // A ready-made arrangement: every card shown and open, each in the preset's place.
   const applyPreset = (preset) => {
-    const next = defaults.map((item) => ({ ...item, ...(preset.layout[item.i] || {}) }));
+    const placed = fitPresetToRows(preset.layout, boardRows);
+    const next = defaults.map((item) => ({ ...item, ...(placed[item.i] || {}) }));
     setLayout(next);
     setMinimized({});
     setHidden({});
@@ -235,7 +285,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
   const hiddenIds = cards.map((card) => card.id).filter((id) => hidden[id]);
 
   // The same items on a card's bar and on the empty board: tiled cards can leave no board to right-click.
-  const offered = presets || standardPresets(defaults, COLS_COUNT, t);
+  const offered = presets || standardPresets(defaults, COLS_COUNT, t, boardRows);
   const boardActions = () => [
     ...offered.map((preset) => ({
       label: t("layout.board.useLayout", { name: preset.label }),
@@ -258,10 +308,11 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
       }}
     >
       <CardBoard
-        containerRef={containerRef}
+        containerRef={attachBoard}
         width={width}
-        grid={gridSettings}
-        spacing={SPACING}
+        grid={fittedGrid}
+        spacing={spacing}
+        maxRows={reflow.isNarrow ? undefined : boardRows}
         layout={shown}
         minimized={minimized}
         stacking={stacking}

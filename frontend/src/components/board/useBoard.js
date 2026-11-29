@@ -2,7 +2,7 @@
 // was touched last on top, and turning what the grid reports after a drag or
 // resize into the layout to store.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mergeReported } from "./boardGeometry";
 
 /**
@@ -159,4 +159,49 @@ export function useMeasuredWidth(fallback) {
     return () => observer.disconnect();
   }, [node]);
   return [setNode, width > 0 ? width : fallback];
+}
+
+function scrollParent(el) {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const overflowY = getComputedStyle(p).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") return p;
+  }
+  return null;
+}
+
+/**
+ * The height in px from the top of `node` to the bottom of what can be seen of
+ * the area it scrolls in (the window when nothing scrolls it): the room a board
+ * has to fit on one screen. Measured again on every render of the caller, so a
+ * banner appearing above the board is taken into account, and on resize.
+ */
+export function useAvailableHeight(node) {
+  const [height, setHeight] = useState(0);
+  const measure = useCallback(() => {
+    if (!node) return;
+    const scroller = scrollParent(node);
+    let bottom = window.innerHeight;
+    let scrolled = 0;
+    let padBottom = 0;
+    if (scroller) {
+      bottom = Math.min(bottom, scroller.getBoundingClientRect().top + scroller.clientHeight);
+      scrolled = scroller.scrollTop;
+      padBottom = parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
+    }
+    const next = Math.floor(bottom - padBottom - (node.getBoundingClientRect().top + scrolled));
+    setHeight((prev) => (Math.abs(prev - next) > 1 ? next : prev));
+  }, [node]);
+  useLayoutEffect(measure);
+  useEffect(() => {
+    if (!node) return undefined;
+    const scroller = scrollParent(node);
+    const observer = new ResizeObserver(measure);
+    if (scroller) observer.observe(scroller);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [node, measure]);
+  return height;
 }

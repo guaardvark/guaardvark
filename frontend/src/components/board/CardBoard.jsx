@@ -31,7 +31,8 @@ export const TILED = { marginScale: 1 / 20, paddingScale: 1 / 10, barPx: 48 };
  * @param {React.RefObject} containerRef  from useBoardWidth (not used with fitWidth)
  * @param {number} width  board width in px; with fitWidth, the width until the board has measured itself
  * @param {boolean} fitWidth  measure the board's own container and follow it
- * @param {object} spacing  {marginScale, paddingScale, barPx} over the grid's defaults, e.g. TILED
+ * @param {object} spacing  {marginScale, paddingScale, barPx} over the grid's defaults, e.g. TILED;
+ *   `marginY` (px) sets the gap between rows apart from the one between columns
  * @param {number} maxRows  cards cannot be dragged or resized below this row
  * @param {boolean} overlap  cards may cover each other. When false a stored layout is shown with its
  *   overlaps resolved, and a card dropped or resized onto others stays there while they move clear;
@@ -75,6 +76,7 @@ const CardBoard = ({
   const { COLS_COUNT, ROW_HEIGHT_PX, CARD_MARGIN_PX, CONTAINER_PADDING_PX } = grid;
 
   const margin = CARD_MARGIN_PX * (spacing?.marginScale ?? 1);
+  const marginY = spacing?.marginY ?? margin;
   const padding = CONTAINER_PADDING_PX * (spacing?.paddingScale ?? 1);
 
   // fitWidth: follow the container, whenever it is mounted and however it is resized.
@@ -121,7 +123,7 @@ const CardBoard = ({
   // (the theme's choice); it pads inside the cell, so the grid is unchanged
   // apart from a minimized card's slot, which also holds the strip.
   const cardInset = spacing === TILED ? theme.board?.cardInset ?? 0 : 0;
-  const rows = barRows(ROW_HEIGHT_PX, margin, (spacing?.barPx ?? CARD_BAR_PX) + 2 * cardInset);
+  const rows = barRows(ROW_HEIGHT_PX, marginY, (spacing?.barPx ?? CARD_BAR_PX) + 2 * cardInset);
   const shown = useMemo(() => {
     const drawn = gridLayout(layout, minimized, rows);
     return overlap ? drawn : resolveOverlaps(drawn, COLS_COUNT);
@@ -172,7 +174,7 @@ const CardBoard = ({
         rowHeight={ROW_HEIGHT_PX}
         width={boardWidth}
         containerPadding={[padding, padding]}
-        margin={[margin, margin]}
+        margin={[margin, marginY]}
         maxRows={maxRows || undefined}
         isDraggable={!locked}
         isResizable={!locked}

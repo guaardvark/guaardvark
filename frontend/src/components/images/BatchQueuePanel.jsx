@@ -35,16 +35,26 @@ const statusColor = (status) => {
  * @param {Object[]} props.queue - rows from useImageBatchQueue
  * @param {(batchId: string) => void} props.onCancel
  * @param {() => void} props.onClearCompleted
+ * @param {boolean} [props.dense]  a plain section with a small heading and tight rows, for
+ *   sitting at the top of another card instead of being a card of its own
  */
-const BatchQueuePanel = ({ queue, onCancel, onClearCompleted }) => {
+const BatchQueuePanel = ({ queue, onCancel, onClearCompleted, dense = false }) => {
   const { t } = useUiTranslation();
   if (!queue.length) return null;
 
+  const Frame = dense ? React.Fragment : Card;
+  const Inner = dense ? React.Fragment : CardContent;
+  const frameProps = dense ? {} : { sx: { mb: 3, boxShadow: 2, borderRadius: 2 } };
+  const innerProps = dense ? {} : { sx: { p: { xs: 2, sm: 3 } } };
+
   return (
-    <Card sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
-      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-          <Typography variant="h6" sx={{ fontWeight: 600 }}>
+    <Frame {...frameProps}>
+      <Inner {...innerProps}>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: dense ? 0.75 : 2 }}>
+          <Typography
+            variant={dense ? "overline" : "h6"}
+            sx={dense ? { color: 'text.secondary', lineHeight: 1.6 } : { fontWeight: 600 }}
+          >
             {t('imagesBatch.queue.title')}
           </Typography>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
@@ -67,7 +77,7 @@ const BatchQueuePanel = ({ queue, onCancel, onClearCompleted }) => {
             />
           </Stack>
         </Stack>
-        <Stack spacing={1}>
+        <Stack spacing={dense ? 0.75 : 1}>
           {queue.map((q, idx) => {
             const total = q.total_images || 0;
             const done = (q.completed_images || 0) + (q.failed_images || 0);
@@ -77,7 +87,7 @@ const BatchQueuePanel = ({ queue, onCancel, onClearCompleted }) => {
               <Box
                 key={q.batch_id}
                 sx={{
-                  p: 1.5,
+                  p: dense ? 0.75 : 1.5,
                   border: '1px solid',
                   borderColor: q.is_running ? 'primary.main' : 'divider',
                   borderRadius: 1,
@@ -127,8 +137,8 @@ const BatchQueuePanel = ({ queue, onCancel, onClearCompleted }) => {
             );
           })}
         </Stack>
-      </CardContent>
-    </Card>
+      </Inner>
+    </Frame>
   );
 };
 
