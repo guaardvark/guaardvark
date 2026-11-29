@@ -1,5 +1,6 @@
 {
   "shared": {
+    "filesIncomplete_other": "디스크에 있는 파일 {{count}}개가 불완전합니다. 설치를 누르면 다시 다운로드합니다",
     "installed": "설치됨",
     "modelInstalled": "모델 설치됨",
     "downloadCompleted": "모델 다운로드 완료!",
@@ -97,6 +98,7 @@
     "pluginStartFailed": "Audio Foundry를 시작할 수 없습니다. 플러그인 및 audio_foundry.log를 확인하세요.",
     "gated": "제한됨",
     "acceptTerms": "<anchor>{{repo}}</anchor>에서 약관에 동의한 후, .env에 HF_TOKEN을 설정하세요.",
+    "licenseNote": "라이선스: <anchor>{{name}}</anchor>. {{note}}",
     "buildingEnvironment": "환경 구축 중…",
     "title": "오디오 스튜디오 모델",
     "intro": "음성, 음악 및 FX 가중치가 공유 Hugging Face 캐시에 설치됩니다 (ACE-Step 1.5는 별도의 Python 환경과 함께 data/models에 설치됨). 생성 시 자동으로 다운로드하지 않습니다.",
@@ -127,7 +129,18 @@
     "removeKeeps": "기본 제공 이미지 모델 목록",
     "yourEncoders": "사용자 텍스트 인코더",
     "encoderChip": "텍스트 인코더 · {{slot}} · {{family}}",
-    "sharedFile": "이미 설치된 파일을 사용합니다. 추가로 다운로드할 항목이 없습니다."
+    "sharedFile": "이미 설치된 파일을 사용합니다. 추가로 다운로드할 항목이 없습니다.",
+    "ramChip": "RAM {{size}}",
+    "vramChip": "VRAM {{size}}",
+    "ramChipTooltip": "이 모델로 렌더링할 때 필요한 시스템 RAM입니다. 이 시스템에는 {{total}}가 있습니다.",
+    "ramWarnTitle": "{{name}}에는 이 시스템보다 많은 RAM이 필요합니다",
+    "ramWarnDescription": "이미지 생성은 필요한 RAM과 안전 여유분을 합친 값이 이 시스템의 전체 RAM보다 크면 렌더링을 거부합니다. 따라서 이 컴퓨터의 RAM을 늘리기 전에는 이 모델이 실행되지 않습니다. 다운로드는 가능합니다.",
+    "ramWarnWsl": "WSL에서는 Ubuntu가 보는 RAM이 기준이며, memory=를 설정하지 않으면 WSL은 PC RAM의 절반을 Ubuntu에 할당합니다. 더 할당하려면 %UserProfile%\\.wslconfig의 [wsl2] 아래에 memory=<size>GB를 추가하고, PowerShell에서 wsl --shutdown을 실행한 뒤 Guaardvark를 다시 시작하세요. 모델은 지금 다운로드할 수 있습니다.",
+    "ramWarnNeeds": "필요량",
+    "ramWarnNeedsValue": "RAM {{need}} + 여유분 {{floor}}",
+    "ramWarnHas": "이 시스템의 RAM",
+    "ramWarnHasWsl": "Ubuntu가 보는 RAM",
+    "installAnyway": "그래도 설치"
   },
   "infographicModels": {
     "title": "인포그래픽 모델",
@@ -142,6 +155,9 @@
     "title": "업스케일링 모델 관리",
     "ready": "업스케일러에서 사용 가능",
     "notInstalled": "설치되지 않음 — 설치 시 모델 드롭다운에 추가됩니다",
+    "faceEnhance": "얼굴 개선",
+    "faceEnhanceReady": "얼굴 개선 사용 가능",
+    "faceEnhanceNotInstalled": "설치되지 않음 — GFPGAN v1.4와 이에 필요한 얼굴 검출기 및 파서. 설치하면 얼굴 개선이 켜집니다",
     "noModels": "서비스에서 반환된 업스케일링 모델이 없습니다."
   },
   "videoModels": {
@@ -163,11 +179,18 @@
     "applicationForm": "신청 양식",
     "licenseText": "라이선스 텍스트",
     "installWithSize": "설치 ({{size}} GB)",
+    "vramFloor": "VRAM {{gb}} GB 필요",
+    "vramTypical": "보통 약 {{gb}} GB 사용",
+    "vramTypicalOnly": "VRAM 약 {{gb}} GB 사용",
+    "belowCard": "이 카드의 {{gb}} GB보다 많이 필요",
+    "belowCardTitle": "{{name}}에는 더 큰 그래픽 카드가 필요합니다",
+    "belowCardDescription": "VRAM이 최소 {{need}} GB 필요한데 이 카드에는 {{have}} GB가 있어 이 컴퓨터에서는 실행되지 않을 것으로 보입니다. 더 큰 카드로 바꿀 계획이라면 그래도 설치할 수 있습니다 ({{size}} GB 다운로드).",
+    "installAnyway": "그래도 설치",
     "includesRequired_other": "필수 파일 {{count}}개 포함",
     "missingDependencies": "모델 존재 — 의존성 누락",
     "filesMissing_other": "누락된 파일 {{count}}개",
     "title": "비디오 모델 관리",
-    "noneInstalled": "설치된 비디오 모델이 없습니다. 아래에서 하나를 설치하여 비디오 생성을 활성화하세요. 각 모델의 다운로드 크기와 VRAM 요구 사항이 표시되므로 사양에 맞는 모델을 선택할 수 있습니다.",
+    "noneInstalled": "아직 설치된 비디오 모델이 없습니다. 아래에서 하나를 설치하면 비디오 생성을 사용할 수 있습니다. 각 모델에 다운로드 크기와 실행 가능한 최소 그래픽 카드(VRAM)가 표시되므로 컴퓨터에 맞는 모델을 고를 수 있습니다.",
     "generation": "비디오 생성",
     "postProcessing": "후처리 및 의존성",
     "noModels": "설정된 비디오 모델이 없습니다.",
@@ -183,5 +206,65 @@
     "whisperSection": "음성-텍스트 변환 (Whisper)",
     "piperSection": "텍스트-음성 변환 (Piper)",
     "noModels": "설정된 음성 모델이 없습니다."
+  },
+  "ollamaModels": {
+    "title": "채팅 모델",
+    "intro": "이 컴퓨터에서 Ollama가 실행하는 채팅, 이미지, 코드, 문서 검색용 모델입니다. 추천 모델은 아래에 있으며, 다른 Ollama 모델도 설치할 수 있습니다.",
+    "failedToLoad": "채팅 모델 목록을 불러올 수 없습니다.",
+    "offline": "Ollama가 실행 중이 아니므로 설치하거나 삭제할 수 없습니다. 플러그인 페이지에서 시작하세요.",
+    "alreadyInstalled": "{{name}}은(는) 이미 설치되어 있습니다.",
+    "deleted": "{{name}} 삭제됨.",
+    "needs": "{{size}} 필요",
+    "context": "컨텍스트 {{size}}",
+    "fit": {
+      "gpu": "채팅이 사용하는 최소 컨텍스트 기준으로 이 컴퓨터의 {{card}} GB 카드에 들어갑니다.",
+      "split": "이 컴퓨터의 {{card}} GB 카드 용량을 넘습니다: 일부가 시스템 RAM에서 실행되어 더 느립니다.",
+      "cpu": "시스템 RAM에서 실행됩니다 (이 컴퓨터: {{ram}}). 그래픽 카드를 찾지 못했습니다.",
+      "tooBig": "이 컴퓨터의 카드와 RAM {{ram}}을 합쳐도 담을 수 없습니다."
+    },
+    "needsNewerOllama": "Ollama {{need}} 이상이 필요합니다. 이 컴퓨터에는 {{have}}가 있습니다.",
+    "inUseChatChip": "채팅 모델",
+    "inUseEmbeddingChip": "임베딩 모델",
+    "inUseChat": "현재 활성 채팅 모델입니다. 삭제하려면 먼저 설정 > 모델에서 다른 모델을 선택하세요.",
+    "inUseEmbedding": "문서 검색에 쓰이는 현재 활성 임베딩 모델입니다. 삭제하려면 먼저 다른 모델을 선택하세요.",
+    "delete": "삭제",
+    "update": "업데이트",
+    "updateTooltip": "Ollama에 이 모델의 새 빌드가 있습니다. 업데이트는 바뀐 부분만 다운로드합니다.",
+    "refresh": "새로고침",
+    "refreshTooltip": "Ollama에서 설치된 모델을 다시 읽기",
+    "catalogDate": "추천 목록은 {{date}}에 Ollama 라이브러리와 대조했습니다.",
+    "groups": {
+      "chat": "채팅",
+      "vision": "이미지 및 문서",
+      "coding": "코딩",
+      "embedding": "문서 검색 (임베딩)",
+      "installedOther": "기타 설치됨"
+    },
+    "custom": {
+      "title": "직접 추가",
+      "label": "Ollama 모델 이름 또는 링크",
+      "help": "qwen3.5:9b 또는 hf.co/user/repo:Q4_K_M 같은 이름, 또는 ollama.com이나 huggingface.co 모델 페이지 링크를 입력하세요. Enter를 누르면 확인합니다.",
+      "check": "확인",
+      "invalid": "Ollama가 설치할 수 있는 모델 이름이나 링크가 아닙니다.",
+      "willInstall": "설치하면 Ollama를 통해 {{name}}을(를) 다운로드합니다.",
+      "downloading": "{{name}} 다운로드 중:"
+    },
+    "fitWarn": {
+      "splitTitle": "{{name}}이(가) 이 그래픽 카드보다 큽니다",
+      "split": "Ollama가 모델의 일부를 시스템 RAM에 두므로, 카드에 다 들어가는 모델보다 응답이 느립니다. 그래도 작동합니다.",
+      "tooBigTitle": "{{name}}에는 이 컴퓨터보다 많은 메모리가 필요합니다",
+      "tooBig": "안전 여유분을 남겨 두면 카드와 시스템 RAM을 합쳐도 이 모델을 담을 수 없어, Ollama가 여기서 불러오지 못할 가능성이 큽니다. 다운로드는 가능합니다.",
+      "tooBigWsl": "WSL에서는 Ubuntu가 보는 RAM이 기준이며, memory=를 설정하지 않으면 PC RAM의 절반입니다. 더 할당하려면 %UserProfile%\\.wslconfig의 [wsl2] 아래에 memory=<size>GB를 추가하고, PowerShell에서 wsl --shutdown을 실행한 뒤 Guaardvark를 다시 시작하세요. 모델은 지금 다운로드할 수 있습니다.",
+      "needs": "필요량",
+      "card": "그래픽 카드",
+      "ram": "시스템 RAM",
+      "ramWsl": "Ubuntu가 보는 RAM",
+      "download": "다운로드",
+      "installAnyway": "그래도 설치"
+    },
+    "deleteTitle": "{{name}}을(를) 삭제하시겠습니까?",
+    "deleteDescription": "이 컴퓨터의 Ollama에서 모델을 제거합니다. 다시 설치하면 다시 다운로드합니다.",
+    "deleteFrees": "확보되는 공간 최대",
+    "deleteKeeps": "채팅, 문서 및 다른 모델"
   }
 }

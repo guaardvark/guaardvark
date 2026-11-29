@@ -1,5 +1,6 @@
 {
   "shared": {
+    "filesIncomplete_other": "磁盘上有 {{count}} 个文件不完整；点击“安装”会重新下载",
     "installed": "已安装",
     "modelInstalled": "模型已安装",
     "downloadCompleted": "模型下载完成！",
@@ -97,6 +98,7 @@
     "pluginStartFailed": "无法启动 Audio Foundry。请检查 Plugins 和 audio_foundry.log。",
     "gated": "受限",
     "acceptTerms": "在 <anchor>{{repo}}</anchor> 接受条款，然后在 .env 中设置 HF_TOKEN。",
+    "licenseNote": "许可证：<anchor>{{name}}</anchor>。{{note}}",
     "buildingEnvironment": "正在构建环境……",
     "title": "音频工作室模型",
     "intro": "语音、音乐和特效权重将安装到共享的 Hugging Face 缓存中（ACE-Step 1.5 安装到 data/models，并拥有独立的 Python 环境）。生成时不会自动下载这些权重。",
@@ -127,7 +129,18 @@
     "removeKeeps": "出厂提供的图像模型列表",
     "yourEncoders": "您的文本编码器",
     "encoderChip": "文本编码器 · {{slot}} · {{family}}",
-    "sharedFile": "使用已安装的文件；无需额外下载。"
+    "sharedFile": "使用已安装的文件；无需额外下载。",
+    "ramChip": "{{size}} 内存",
+    "vramChip": "{{size}} 显存",
+    "ramChipTooltip": "使用此模型渲染所需的系统内存。本系统有 {{total}}。",
+    "ramWarnTitle": "{{name}} 所需内存超过本系统的容量",
+    "ramWarnDescription": "如果一次渲染所需的内存加上安全余量超过本系统的全部内存，图像生成会拒绝执行，因此在本机增加内存之前，此模型无法在此运行。您仍可以下载它。",
+    "ramWarnWsl": "在 WSL 下，有效内存是 Ubuntu 能看到的容量；除非设置了 memory=，WSL 只会分配电脑一半的内存给 Ubuntu。如需分配更多，请在 %UserProfile%\\.wslconfig 的 [wsl2] 下添加 memory=<size>GB，在 PowerShell 中运行 wsl --shutdown，然后重新启动 Guaardvark。您现在仍可以下载该模型。",
+    "ramWarnNeeds": "需要",
+    "ramWarnNeedsValue": "{{need}} 内存，另加 {{floor}} 安全余量",
+    "ramWarnHas": "本系统拥有",
+    "ramWarnHasWsl": "Ubuntu 可见",
+    "installAnyway": "仍然安装"
   },
   "infographicModels": {
     "title": "信息图模型",
@@ -142,6 +155,9 @@
     "title": "管理超分辨率模型",
     "ready": "可用于超分辨率器",
     "notInstalled": "未安装 — 安装后将添加到模型下拉菜单中",
+    "faceEnhance": "面部增强",
+    "faceEnhanceReady": "面部增强已就绪",
+    "faceEnhanceNotInstalled": "未安装 — GFPGAN v1.4 及其使用的人脸检测器和解析器；安装后即可开启面部增强",
     "noModels": "从服务中未返回任何超分辨率模型。"
   },
   "videoModels": {
@@ -163,11 +179,18 @@
     "applicationForm": "申请表",
     "licenseText": "许可条款",
     "installWithSize": "安装 ({{size}} GB)",
+    "vramFloor": "需要 {{gb}} GB 显存",
+    "vramTypical": "通常占用约 {{gb}} GB",
+    "vramTypicalOnly": "占用约 {{gb}} GB 显存",
+    "belowCard": "超出此显卡的 {{gb}} GB",
+    "belowCardTitle": "{{name}} 需要更大的显卡",
+    "belowCardDescription": "它至少需要 {{need}} GB 显存，而此显卡只有 {{have}} GB，因此预计无法在本机运行。如果您打算换用更大的显卡，仍可安装它（下载 {{size}} GB）。",
+    "installAnyway": "仍然安装",
     "includesRequired_other": "包含 {{count}} 个必需的文件",
     "missingDependencies": "模型存在 — 缺少依赖项",
     "filesMissing_other": "缺少 {{count}} 个文件",
     "title": "管理视频模型",
-    "noneInstalled": "尚未安装任何视频模型。在下方安装一个以启用视频生成 —— 每个模型的下载大小和 VRAM 要求均有显示，以便您选择适合您机器的型号。",
+    "noneInstalled": "尚未安装任何视频模型。在下方安装一个即可启用视频生成 —— 每个模型都会显示下载大小及其可运行的最小显卡（显存），方便您选择适合本机的模型。",
     "generation": "视频生成",
     "postProcessing": "后处理与依赖项",
     "noModels": "未配置任何视频模型。",
@@ -183,5 +206,65 @@
     "whisperSection": "语音转文字 (Whisper)",
     "piperSection": "文本转语音 (Piper)",
     "noModels": "未配置任何语音模型。"
+  },
+  "ollamaModels": {
+    "title": "对话模型",
+    "intro": "用于对话、图像、代码和文档搜索的模型，由本机的 Ollama 运行。下方是我们的推荐；您也可以安装任何其他 Ollama 模型。",
+    "failedToLoad": "无法加载对话模型列表。",
+    "offline": "Ollama 未运行，因此无法安装或删除任何模型。请在“插件”页面启动它。",
+    "alreadyInstalled": "{{name}} 已安装。",
+    "deleted": "已删除 {{name}}。",
+    "needs": "需要 {{size}}",
+    "context": "{{size}} 上下文",
+    "fit": {
+      "gpu": "以对话使用的最小上下文计算，可完全放入本机 {{card}} GB 的显卡。",
+      "split": "超出本机 {{card}} GB 显卡的容量：部分模型将从系统内存运行，速度较慢。",
+      "cpu": "从系统内存运行（本机 {{ram}}）；未检测到显卡。",
+      "tooBig": "超出本机显卡与 {{ram}} 内存合计的容量。"
+    },
+    "needsNewerOllama": "需要 Ollama {{need}} 或更高版本；本机为 {{have}}。",
+    "inUseChatChip": "对话模型",
+    "inUseEmbeddingChip": "嵌入模型",
+    "inUseChat": "这是当前使用的对话模型。删除前请先在“设置 > 模型”中选择另一个。",
+    "inUseEmbedding": "这是文档搜索当前使用的嵌入模型。删除前请先选择另一个。",
+    "delete": "删除",
+    "update": "更新",
+    "updateTooltip": "Ollama 提供了此模型的新版本。更新只会下载有变化的部分。",
+    "refresh": "刷新",
+    "refreshTooltip": "重新从 Ollama 读取已安装的模型",
+    "catalogDate": "推荐列表已于 {{date}} 与 Ollama 模型库核对。",
+    "groups": {
+      "chat": "对话",
+      "vision": "图像与文档",
+      "coding": "编程",
+      "embedding": "文档搜索（嵌入）",
+      "installedOther": "其他已安装"
+    },
+    "custom": {
+      "title": "添加您自己的模型",
+      "label": "Ollama 模型名称或链接",
+      "help": "名称如 qwen3.5:9b 或 hf.co/user/repo:Q4_K_M，或 ollama.com 或 huggingface.co 模型页面的链接。按 Enter 键进行检查。",
+      "check": "检查",
+      "invalid": "这不是 Ollama 可以安装的模型名称或链接。",
+      "willInstall": "安装将通过 Ollama 下载 {{name}}。",
+      "downloading": "正在下载 {{name}}："
+    },
+    "fitWarn": {
+      "splitTitle": "{{name}} 超出此显卡的容量",
+      "split": "Ollama 会将部分模型保留在系统内存中，因此回复速度会比完全放入显卡的模型慢。但它仍可正常工作。",
+      "tooBigTitle": "{{name}} 所需内存超过本机的容量",
+      "tooBig": "在保留安全余量的前提下，显卡和系统内存合计也无法容纳此模型，因此 Ollama 很可能无法在此加载它。您仍可以下载它。",
+      "tooBigWsl": "在 WSL 下，有效内存是 Ubuntu 能看到的容量；除非设置了 memory=，否则只有电脑内存的一半。如需分配更多，请在 %UserProfile%\\.wslconfig 的 [wsl2] 下添加 memory=<size>GB，在 PowerShell 中运行 wsl --shutdown，然后重新启动 Guaardvark。您现在仍可以下载该模型。",
+      "needs": "需要",
+      "card": "显卡",
+      "ram": "系统内存",
+      "ramWsl": "Ubuntu 可见",
+      "download": "下载",
+      "installAnyway": "仍然安装"
+    },
+    "deleteTitle": "删除 {{name}}？",
+    "deleteDescription": "从本机的 Ollama 中移除该模型。重新安装时需要再次下载。",
+    "deleteFrees": "最多释放",
+    "deleteKeeps": "您的对话、文档和其他模型"
   }
 }

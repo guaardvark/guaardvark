@@ -1,5 +1,7 @@
 {
   "shared": {
+    "filesIncomplete_one": "{{count}} arquivo no disco está incompleto; Instalar o baixa de novo",
+    "filesIncomplete_other": "{{count}} arquivos no disco estão incompletos; Instalar os baixa de novo",
     "installed": "Instalado",
     "modelInstalled": "Modelo instalado",
     "downloadCompleted": "Download do modelo concluído!",
@@ -97,6 +99,7 @@
     "pluginStartFailed": "Não foi possível iniciar o Audio Foundry. Verifique Plugins e audio_foundry.log.",
     "gated": "Restrito",
     "acceptTerms": "Aceite os termos em <anchor>{{repo}}</anchor>, depois defina HF_TOKEN em .env.",
+    "licenseNote": "Licença: <anchor>{{name}}</anchor>. {{note}}",
     "buildingEnvironment": "Construindo o ambiente...",
     "title": "Modelos do Estúdio de Áudio",
     "intro": "Pesos de Voz, música e FX são instalados no cache compartilhado do Hugging Face (ACE-Step 1.5 em data/models, com seu próprio ambiente Python). A geração não irá baixá-los sozinha.",
@@ -127,7 +130,18 @@
     "removeKeeps": "a lista de Modelos de Imagem fornecida",
     "yourEncoders": "Seus codificadores de texto",
     "encoderChip": "Codificador de texto · {{slot}} · {{family}}",
-    "sharedFile": "Usa um arquivo que já está instalado; nada extra para baixar."
+    "sharedFile": "Usa um arquivo que já está instalado; nada extra para baixar.",
+    "ramChip": "{{size}} de RAM",
+    "vramChip": "{{size}} de VRAM",
+    "ramChipTooltip": "RAM do sistema de que um render neste modelo precisa. Este sistema tem {{total}}.",
+    "ramWarnTitle": "{{name}} precisa de mais RAM do que este sistema tem",
+    "ramWarnDescription": "A Geração de Imagem recusa um render cuja necessidade de RAM mais a margem de segurança ultrapasse toda a RAM deste sistema, então este modelo não vai rodar aqui até a máquina ter mais RAM. Você ainda pode baixá-lo.",
+    "ramWarnWsl": "No WSL, a RAM que conta é a que o Ubuntu enxerga, e o WSL dá ao Ubuntu metade da RAM do PC, a menos que memory= esteja definido. Para dar mais, adicione memory=<size>GB em [wsl2] no arquivo %UserProfile%\\.wslconfig, execute wsl --shutdown no PowerShell e inicie o Guaardvark de novo. Você ainda pode baixar o modelo agora.",
+    "ramWarnNeeds": "Precisa de",
+    "ramWarnNeedsValue": "{{need}} de RAM mais uma margem de {{floor}}",
+    "ramWarnHas": "Este sistema tem",
+    "ramWarnHasWsl": "O Ubuntu enxerga",
+    "installAnyway": "Instalar mesmo assim"
   },
   "infographicModels": {
     "title": "Modelos de Infográfico",
@@ -142,6 +156,9 @@
     "title": "Gerenciar Modelos de Upscaling",
     "ready": "Pronto para usar no upscaler",
     "notInstalled": "Não instalado — Instalar adiciona ao menu suspenso de modelos",
+    "faceEnhance": "Melhoria de Rosto",
+    "faceEnhanceReady": "Pronto para Melhoria de Rosto",
+    "faceEnhanceNotInstalled": "Não instalado — GFPGAN v1.4 com o detector e o parser de rostos que ele usa; Instalar ativa a Melhoria de Rosto",
     "noModels": "Nenhum modelo de upscaling retornado pelo serviço."
   },
   "videoModels": {
@@ -163,13 +180,20 @@
     "applicationForm": "Formulário de inscrição",
     "licenseText": "Texto da licença",
     "installWithSize": "Instalar ({{size}} GB)",
+    "vramFloor": "Precisa de {{gb}} GB de VRAM",
+    "vramTypical": "normalmente usa ~{{gb}} GB",
+    "vramTypicalOnly": "Usa ~{{gb}} GB de VRAM",
+    "belowCard": "Precisa de mais que os {{gb}} GB desta placa",
+    "belowCardTitle": "{{name}} precisa de uma placa de vídeo maior",
+    "belowCardDescription": "Ele precisa de pelo menos {{need}} GB de VRAM e esta placa tem {{have}} GB, então não deve rodar nesta máquina. Instale mesmo assim (download de {{size}} GB) se você pretende trocar para uma placa maior.",
+    "installAnyway": "Instalar mesmo assim",
     "includesRequired_one": "inclui {{count}} arquivo obrigatório",
     "includesRequired_other": "inclui {{count}} arquivos obrigatórios",
     "missingDependencies": "modelo presente — dependências ausentes",
     "filesMissing_one": "{{count}} arquivo faltando",
     "filesMissing_other": "{{count}} arquivos ausentes",
     "title": "Gerenciar Modelos de Vídeo",
-    "noneInstalled": "Nenhum modelo de vídeo está instalado ainda. Instale um abaixo para habilitar a geração de vídeo — o tamanho de download e o requisito de VRAM de cada modelo são exibidos para que você possa escolher o que se adapta à sua máquina.",
+    "noneInstalled": "Nenhum modelo de vídeo está instalado ainda. Instale um abaixo para habilitar a geração de vídeo — cada modelo mostra o tamanho do download e a menor placa de vídeo (VRAM) em que roda, para que você escolha o que cabe na sua máquina.",
     "generation": "Geração de vídeo",
     "postProcessing": "Pós-processamento e dependências",
     "noModels": "Nenhum modelo de vídeo configurado.",
@@ -185,5 +209,65 @@
     "whisperSection": "Fala para Texto (Whisper)",
     "piperSection": "Texto para Voz (Piper)",
     "noModels": "Nenhum modelo de Voz configurado."
+  },
+  "ollamaModels": {
+    "title": "Modelos de Chat",
+    "intro": "Modelos para chat, imagens, código e busca em documentos, executados pelo Ollama nesta máquina. Nossas escolhas estão abaixo; você também pode instalar qualquer outro modelo do Ollama.",
+    "failedToLoad": "Não foi possível carregar a lista de modelos de chat.",
+    "offline": "O Ollama não está em execução, então nada pode ser instalado ou excluído. Inicie-o na página Plugins.",
+    "alreadyInstalled": "{{name}} já está instalado.",
+    "deleted": "{{name}} excluído.",
+    "needs": "Precisa de {{size}}",
+    "context": "Contexto de {{size}}",
+    "fit": {
+      "gpu": "Cabe na placa de {{card}} GB desta máquina com o menor contexto que o chat usa.",
+      "split": "Excede o que a placa de {{card}} GB desta máquina comporta: parte dele roda na RAM do sistema, o que é mais lento.",
+      "cpu": "Roda na RAM do sistema ({{ram}} aqui); nenhuma placa de vídeo foi encontrada.",
+      "tooBig": "Excede o que a placa desta máquina e {{ram}} de RAM comportam juntas."
+    },
+    "needsNewerOllama": "Precisa do Ollama {{need}} ou mais recente; esta máquina tem {{have}}.",
+    "inUseChatChip": "Modelo de chat",
+    "inUseEmbeddingChip": "Modelo de embedding",
+    "inUseChat": "Este é o modelo de chat ativo. Escolha outro em Configurações > Modelos antes de excluí-lo.",
+    "inUseEmbedding": "Este é o modelo de embedding ativo para a busca em documentos. Escolha outro antes de excluí-lo.",
+    "delete": "Excluir",
+    "update": "Atualizar",
+    "updateTooltip": "O Ollama tem uma versão mais nova deste modelo. Atualizar baixa apenas as partes que mudaram.",
+    "refresh": "Recarregar",
+    "refreshTooltip": "Ler de novo os modelos instalados no Ollama",
+    "catalogDate": "Lista de escolhas conferida com a biblioteca do Ollama em {{date}}.",
+    "groups": {
+      "chat": "Chat",
+      "vision": "Imagens e documentos",
+      "coding": "Programação",
+      "embedding": "Busca em documentos (embeddings)",
+      "installedOther": "Também instalados"
+    },
+    "custom": {
+      "title": "Adicionar o seu",
+      "label": "Nome ou link do modelo do Ollama",
+      "help": "Um nome como qwen3.5:9b ou hf.co/user/repo:Q4_K_M, ou um link para a página de um modelo em ollama.com ou huggingface.co. Pressione Enter para verificar.",
+      "check": "Verificar",
+      "invalid": "Isso não é um nome ou link de modelo que o Ollama consiga instalar.",
+      "willInstall": "Instalar vai baixar {{name}} pelo Ollama.",
+      "downloading": "Baixando {{name}}:"
+    },
+    "fitWarn": {
+      "splitTitle": "{{name}} é maior que esta placa de vídeo",
+      "split": "O Ollama vai manter parte do modelo na RAM do sistema, então as respostas chegam mais devagar do que com um modelo que cabe na placa. Ainda funciona.",
+      "tooBigTitle": "{{name}} precisa de mais memória do que esta máquina tem",
+      "tooBig": "A placa e a RAM do sistema juntas não comportam este modelo mantendo livre a margem de segurança, então o Ollama provavelmente não conseguirá carregá-lo aqui. Você ainda pode baixá-lo.",
+      "tooBigWsl": "No WSL, a RAM que conta é a que o Ubuntu enxerga: metade da RAM do PC, a menos que memory= esteja definido. Para dar mais, adicione memory=<size>GB em [wsl2] no arquivo %UserProfile%\\.wslconfig, execute wsl --shutdown no PowerShell e inicie o Guaardvark de novo. Você ainda pode baixar o modelo agora.",
+      "needs": "Precisa de",
+      "card": "Placa de vídeo",
+      "ram": "RAM do sistema",
+      "ramWsl": "O Ubuntu enxerga",
+      "download": "Baixar",
+      "installAnyway": "Instalar mesmo assim"
+    },
+    "deleteTitle": "Excluir {{name}}?",
+    "deleteDescription": "Remove o modelo do Ollama nesta máquina. Instalá-lo de novo faz o download outra vez.",
+    "deleteFrees": "Libera até",
+    "deleteKeeps": "seus chats, documentos e outros modelos"
   }
 }

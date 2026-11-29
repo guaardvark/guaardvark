@@ -1,5 +1,6 @@
 {
   "shared": {
+    "filesIncomplete_other": "ディスク上の{{count}}個のファイルが不完全です。インストールすると再ダウンロードされます",
     "installed": "インストール済み",
     "modelInstalled": "モデルをインストールしました",
     "downloadCompleted": "モデルのダウンロードが完了しました！",
@@ -97,6 +98,7 @@
     "pluginStartFailed": "Audio Foundryを起動できませんでした。プラグインとaudio_foundry.logを確認してください。",
     "gated": "制限あり",
     "acceptTerms": "<anchor>{{repo}}</anchor>で規約に同意した後、.envにHF_TOKENを設定してください。",
+    "licenseNote": "ライセンス：<anchor>{{name}}</anchor>。{{note}}",
     "buildingEnvironment": "環境を構築中…",
     "title": "オーディオスタジオのモデル",
     "intro": "音声、音楽、FXのウェイトは共有のHugging Faceキャッシュにインストールされます（ACE-Step 1.5は独自のPython環境を伴い、data/modelsに保存されます）。生成時に自動でダウンロードされることはありません。",
@@ -127,7 +129,18 @@
     "removeKeeps": "同梱の Image Models リスト",
     "yourEncoders": "お使いのテキストエンコーダ",
     "encoderChip": "テキストエンコーダ ・ {{slot}} ・ {{family}}",
-    "sharedFile": "既にインストールされているファイルを使用します。追加のダウンロードは不要です。"
+    "sharedFile": "既にインストールされているファイルを使用します。追加のダウンロードは不要です。",
+    "ramChip": "RAM {{size}}",
+    "vramChip": "VRAM {{size}}",
+    "ramChipTooltip": "このモデルでのレンダリングに必要なシステムRAMです。このシステムには{{total}}あります。",
+    "ramWarnTitle": "{{name}}には、このシステムにある以上のRAMが必要です",
+    "ramWarnDescription": "画像生成は、必要なRAMに安全マージンを加えた量がこのシステムのRAM全体を超えるレンダリングを拒否します。そのため、マシンのRAMを増やすまで、このモデルはここでは動作しません。ダウンロードは可能です。",
+    "ramWarnWsl": "WSLでは、Ubuntuから見えるRAMが基準になります。memory= を設定しない限り、WSLはPCのRAMの半分をUbuntuに割り当てます。増やすには、%UserProfile%\\.wslconfig の [wsl2] の下に memory=<size>GB を追加し、PowerShellで wsl --shutdown を実行してから、Guaardvarkを再起動してください。モデルは今すぐダウンロードできます。",
+    "ramWarnNeeds": "必要量",
+    "ramWarnNeedsValue": "RAM {{need}} + 安全マージン {{floor}}",
+    "ramWarnHas": "このシステムの搭載量",
+    "ramWarnHasWsl": "Ubuntuから見える量",
+    "installAnyway": "それでもインストール"
   },
   "infographicModels": {
     "title": "インフォグラフィックモデル",
@@ -142,6 +155,9 @@
     "title": "アップスケーリング モデルの管理",
     "ready": "アップスケーラーで使用可能",
     "notInstalled": "未インストール — インストールするとモデルのドロップダウンに追加されます",
+    "faceEnhance": "顔の補正",
+    "faceEnhanceReady": "顔の補正に使用可能",
+    "faceEnhanceNotInstalled": "未インストール — GFPGAN v1.4と、それが使う顔検出器およびパーサー。インストールすると顔の補正が有効になります",
     "noModels": "サービスからアップスケーリング モデルが返されませんでした。"
   },
   "videoModels": {
@@ -163,11 +179,18 @@
     "applicationForm": "申請フォーム",
     "licenseText": "ライセンス条項",
     "installWithSize": "インストール ({{size}} GB)",
+    "vramFloor": "VRAM {{gb}} GBが必要",
+    "vramTypical": "通常は約{{gb}} GBを使用",
+    "vramTypicalOnly": "VRAM約{{gb}} GBを使用",
+    "belowCard": "このカードの{{gb}} GBでは不足",
+    "belowCardTitle": "{{name}}には、より大きなグラフィックカードが必要です",
+    "belowCardDescription": "少なくとも{{need}} GBのVRAMが必要ですが、このカードには{{have}} GBしかないため、このマシンでは動作しない見込みです。より大きなカードに移行する予定がある場合は、それでもインストールできます（ダウンロード {{size}} GB）。",
+    "installAnyway": "それでもインストール",
     "includesRequired_other": "必要なファイルが {{count}} 個含まれています",
     "missingDependencies": "モデルあり — 依存関係が不足しています",
     "filesMissing_other": "不足しているファイル: {{count}}",
     "title": "ビデオモデルの管理",
-    "noneInstalled": "まだビデオモデルがインストールされていません。以下からインストールしてビデオ生成を有効にしてください。各モデルのダウンロードサイズとVRAM要件が表示されるため、お使いのマシンに適したものを選択できます。",
+    "noneInstalled": "まだビデオモデルがインストールされていません。下からインストールするとビデオ生成が有効になります。各モデルにはダウンロードサイズと、動作に必要な最小のグラフィックカード（VRAM）が表示されるので、お使いのマシンに合うものを選べます。",
     "generation": "ビデオ生成",
     "postProcessing": "後処理と依存関係",
     "noModels": "ビデオモデルが設定されていません。",
@@ -183,5 +206,65 @@
     "whisperSection": "音声からテキストへ (Whisper)",
     "piperSection": "テキストから音声へ (Piper)",
     "noModels": "音声モデルが設定されていません。"
+  },
+  "ollamaModels": {
+    "title": "チャットモデル",
+    "intro": "チャット、画像、コード、ドキュメント検索用のモデルで、このマシン上のOllamaで動作します。おすすめのモデルを下に示しています。その他のOllamaモデルもインストールできます。",
+    "failedToLoad": "チャットモデルの一覧を読み込めませんでした。",
+    "offline": "Ollamaが起動していないため、インストールも削除もできません。プラグインページで起動してください。",
+    "alreadyInstalled": "{{name}}はすでにインストールされています。",
+    "deleted": "{{name}}を削除しました。",
+    "needs": "{{size}}が必要",
+    "context": "コンテキスト {{size}}",
+    "fit": {
+      "gpu": "チャットが使う最小のコンテキストなら、このマシンの{{card}} GBのカードに収まります。",
+      "split": "このマシンの{{card}} GBのカードには収まりません。一部はシステムRAMで動作するため、速度が落ちます。",
+      "cpu": "システムRAM（このマシンは{{ram}}）で動作します。グラフィックカードが見つかりませんでした。",
+      "tooBig": "このマシンのカードと{{ram}}のRAMを合わせても収まりません。"
+    },
+    "needsNewerOllama": "Ollama {{need}}以降が必要です。このマシンは{{have}}です。",
+    "inUseChatChip": "チャットモデル",
+    "inUseEmbeddingChip": "埋め込みモデル",
+    "inUseChat": "これは使用中のチャットモデルです。削除する前に、設定 > モデル で別のモデルを選んでください。",
+    "inUseEmbedding": "これはドキュメント検索で使用中の埋め込みモデルです。削除する前に別のモデルを選んでください。",
+    "delete": "削除",
+    "update": "更新",
+    "updateTooltip": "Ollamaにこのモデルの新しいビルドがあります。更新では変更された部分だけをダウンロードします。",
+    "refresh": "再読み込み",
+    "refreshTooltip": "インストール済みのモデルをOllamaから読み込み直します",
+    "catalogDate": "おすすめ一覧は{{date}}にOllamaライブラリと照合済みです。",
+    "groups": {
+      "chat": "チャット",
+      "vision": "画像とドキュメント",
+      "coding": "コーディング",
+      "embedding": "ドキュメント検索（埋め込み）",
+      "installedOther": "その他のインストール済み"
+    },
+    "custom": {
+      "title": "独自に追加",
+      "label": "Ollamaのモデル名またはリンク",
+      "help": "qwen3.5:9b や hf.co/user/repo:Q4_K_M のような名前、または ollama.com や huggingface.co のモデルページへのリンクを入力します。Enterキーで確認します。",
+      "check": "確認",
+      "invalid": "Ollamaでインストールできるモデル名またはリンクではありません。",
+      "willInstall": "インストールすると、Ollama経由で{{name}}をダウンロードします。",
+      "downloading": "{{name}}をダウンロード中："
+    },
+    "fitWarn": {
+      "splitTitle": "{{name}}はこのグラフィックカードより大きいです",
+      "split": "Ollamaはモデルの一部をシステムRAMに置くため、カードに収まるモデルより応答が遅くなります。動作はします。",
+      "tooBigTitle": "{{name}}には、このマシンにある以上のメモリが必要です",
+      "tooBig": "安全マージンを空けたままでは、カードとシステムRAMを合わせてもこのモデルを保持できないため、Ollamaはここでの読み込みに失敗する可能性が高いです。ダウンロードは可能です。",
+      "tooBigWsl": "WSLでは、Ubuntuから見えるRAMが基準になります。memory= を設定しない限り、PCのRAMの半分です。増やすには、%UserProfile%\\.wslconfig の [wsl2] の下に memory=<size>GB を追加し、PowerShellで wsl --shutdown を実行してから、Guaardvarkを再起動してください。モデルは今すぐダウンロードできます。",
+      "needs": "必要量",
+      "card": "グラフィックカード",
+      "ram": "システムRAM",
+      "ramWsl": "Ubuntuから見える量",
+      "download": "ダウンロード",
+      "installAnyway": "それでもインストール"
+    },
+    "deleteTitle": "{{name}}を削除しますか？",
+    "deleteDescription": "このマシンのOllamaからモデルを削除します。再度インストールすると、もう一度ダウンロードされます。",
+    "deleteFrees": "解放される容量（最大）",
+    "deleteKeeps": "チャット、ドキュメント、その他のモデル"
   }
 }

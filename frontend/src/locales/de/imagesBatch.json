@@ -275,6 +275,7 @@
     "scale": "Guidance-Skala: {{guidance}}",
     "zimageHelp": "Z-Image läuft ohne CFG – die Guidance ist auf 0 festgesetzt. Nutze Schritte für die Qualität.",
     "qwenHelp": "Qwen-Image 2.1 läuft auf dem offiziellen Pfad bei einer Guidance von 1. Erhöhe sie nur zusammen mit einem negativen Prompt.",
+    "h3StillHelp": "MiniMax-H3-Standbilder werden ohne Guidance gesampelt (offizielle Vorlage); die Schritte bestimmen die Detailtiefe.",
     "flux3KleinHelp": "FLUX 3 Klein ist destilliert: Die Guidance bleibt auf 1 im offiziellen Pfad, und sein Prompt-Upsampler schreibt die vollständige Bildunterschrift.",
     "mossHelp": "MOSS-Image läuft auf der offiziellen Vorlage mit einem Guidance von 2,5. Bis zu 6 wird ebenfalls sauber gerendert, mit etwas mehr Kontrast.",
     "autoHelp": "Automatische Routen pro Prompt. Die übliche Auswahl (Z-Image) ist CFG-frei – belasse es bei 0, sofern du keinen SDXL-Pfad erwartest."
@@ -330,5 +331,6 @@
   },
   "cards": {
     "noSettings": "Dieser Eingabemodus hat hier keine Einstellungen."
-  }
+  },
+  "scheduledName": "Bilder: {{prompt}}"
 }
