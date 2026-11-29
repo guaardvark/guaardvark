@@ -65,9 +65,14 @@ describe('loraFamilyFor', () => {
   it('reads Auto as the model it renders with, Z-Image only while that is unknown', () => {
     expect(loraFamilyFor('auto', 'krea2-turbo')).toBe('krea2');
     expect(loraFamilyFor('auto', 'zimage-turbo')).toBe('zimage');
-    expect(loraFamilyFor('auto', 'flux-dev')).toBe('flux');
     expect(loraFamilyFor('auto', null)).toBe('zimage');
     expect(loraFamilyFor('auto', 'auto')).toBe('zimage');
+  });
+
+  it('offers no LoRAs on Auto when it renders with a model outside Z-Image and Krea 2', () => {
+    expect(loraFamilyFor('auto', 'flux-dev')).toBeNull();
+    expect(loraFamilyFor('auto', 'sd-xl')).toBeNull();
+    expect(loraFamilyFor('auto', 'realistic-vision')).toBeNull();
   });
 
   it('ignores autoModel for an explicit model', () => {

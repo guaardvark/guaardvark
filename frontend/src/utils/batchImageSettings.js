@@ -36,18 +36,26 @@ export function modelFamily(model) {
 
 /**
  * The family a user LoRA must name in `applies_to` (adapter rows of
- * /batch-image/models) to stack on a render with this model. `auto` is read
- * through `autoModel`, the model /batch-image/models says Auto renders with on
- * this machine (the Settings choice, else the per-card router, which leads with
- * Krea 2 Turbo on a 20 GB+ card); Z-Image, the product default, stands in only
- * while that is unknown.
+ * /batch-image/models) to stack on a render with this model, or null when the
+ * page offers no LoRAs for it.
+ *
+ * `auto` is read through `autoModel`, the model /batch-image/models says Auto
+ * renders with on this machine (the Settings choice, else the per-card router,
+ * which leads with Krea 2 Turbo on a 20 GB+ card); Z-Image, the product
+ * default, stands in while that is unknown. Auto offers Z-Image and Krea 2
+ * LoRAs only: the backend checks an Auto request's LoRAs against that model for
+ * those two families alone (batch_image_generation_api._lora_check_model), and
+ * the per-card router renders offline, where SDXL and FLUX LoRAs do not load.
+ * Those are offered once the model is picked by name.
  */
 export function loraFamilyFor(model, autoModel = null) {
-  let fam = modelFamily(model);
-  if (fam === 'auto') fam = autoModel ? modelFamily(autoModel) : 'zimage';
-  if (fam === 'auto') fam = 'zimage';
-  if (fam.startsWith('krea')) return 'krea2';
-  return fam.replace('-turbo', '');
+  const toLora = (fam) => (fam.startsWith('krea') ? 'krea2' : fam.replace('-turbo', ''));
+  const fam = modelFamily(model);
+  if (fam !== 'auto') return toLora(fam);
+  const autoFam = autoModel ? modelFamily(autoModel) : 'auto';
+  if (autoFam === 'auto') return 'zimage';
+  const lora = toLora(autoFam);
+  return lora === 'zimage' || lora === 'krea2' ? lora : null;
 }
 
 /** Z-Image proper (CFG-distilled). `auto` is deliberately NOT included. */
