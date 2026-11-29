@@ -247,6 +247,7 @@
     "sameSeedTooltip": "Make it again with the same settings and seed, for the same picture or take.",
     "fullSize": "Full size",
     "open": "Open",
+    "openPage": "Open {{page}}",
     "close": "Close",
     "previous": "Previous",
     "next": "Next",

@@ -247,6 +247,7 @@
     "sameSeedTooltip": "Maak het opnieuw met dezelfde instellingen en seed, voor dezelfde afbeelding of take.",
     "fullSize": "Volledige grootte",
     "open": "Openen",
+    "openPage": "{{page}} openen",
     "close": "Sluiten",
     "previous": "Vorige",
     "next": "Volgende",

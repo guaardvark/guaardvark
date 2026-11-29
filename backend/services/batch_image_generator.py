@@ -141,6 +141,9 @@ class BatchImageRequest:
     # (batch_image_generation_api.queue_prompts_batch); intake renders every
     # Auto prompt carrying those LoRAs with it.
     lora_auto_model: Optional[str] = None
+    # The user LoRAs as rendered, [{"id", "strength"}] (queue_prompts_batch),
+    # kept in retry_data so a Regenerate renders them at the same strength.
+    adapters: List[Dict[str, Any]] = field(default_factory=list)
 
 
 # Batch-level kwargs the create_batch_from_* factories forward into
@@ -1792,6 +1795,7 @@ class BatchImageGenerator:
                 "remove_background": getattr(request, "remove_background", False),
                 "director_mode": getattr(request, "director_mode", False),
                 "ui_config": getattr(request, "ui_config", None),
+                "adapters": list(getattr(request, "adapters", None) or []),
             }
         }
 

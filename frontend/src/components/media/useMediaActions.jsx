@@ -10,6 +10,7 @@ import ImageLightbox from "../images/ImageLightbox";
 import PublishModal from "../modals/PublishModal";
 import MediaDetailsModal from "./MediaDetailsModal";
 import { getDocumentRecipe, regenerateMedia } from "../../api/mediaRecipeService";
+import { failureText } from "../../utils/renderFailure";
 import { getJob, upscaleDocument } from "../../api/upscalingService";
 import { useSnackbar } from "../common/SnackbarProvider";
 import { useUiTranslation } from "../../i18n";
@@ -120,7 +121,7 @@ const useMediaActions = ({ onEdited } = {}) => {
           try {
             showMessage?.(queuedMessage(await regenerateMedia({ document_id: file.id })), "success");
           } catch (e) {
-            showMessage?.(e.message, "error");
+            showMessage?.(failureText(e.failure) || e.message, "error");
           }
         },
       },

@@ -1180,10 +1180,17 @@ def resolve_user_loras(generator, model: str, adapters: list) -> tuple[list, flo
                     "Remove it in Settings > Image (Manage Image Generation Models)."
                 )
         paths.append(str(path))
-        s = _adapter_strength(raw)
-        s = float(s if s is not None else entry.get("strength") or DEFAULT_LORA_STRENGTH)
+        s = lora_strength(entry, raw)
         strength = s if strength is None else max(strength, s)
     return paths, strength, None
+
+
+def lora_strength(entry: dict, raw) -> float:
+    """The strength one LoRA request asks for: the request's own, else its catalog
+    entry's, else DEFAULT_LORA_STRENGTH. A stack renders at the largest of these
+    (resolve_user_loras), so this is what the LoRA asked for, not what it rendered at."""
+    s = _adapter_strength(raw)
+    return float(s if s is not None else (entry or {}).get("strength") or DEFAULT_LORA_STRENGTH)
 
 
 def _adapter_strength(raw):

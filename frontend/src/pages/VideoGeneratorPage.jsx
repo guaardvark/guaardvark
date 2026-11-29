@@ -184,17 +184,29 @@ const ADVANCED_DEFAULTS = {
   combine_frames: false,
   face_restore: false,
   lora_name: "",
-  lora_strength: 1.0,
+  // null: the LoRA's own strength (its catalog entry's). A number overrides it.
+  lora_strength: null,
   wan_sampler_profile: "official",
   // Capability-contract knobs; only sent when the model declares them.
   speed_profile: "standard",
   style_embedding: "",
   adapters: [],
-  adapter_strength: 0.7,
+  // null: each picked LoRA at its own catalog strength. A number overrides them all.
+  adapter_strength: null,
   // User text encoder id ("" = the one the model ships with).
   text_encoder: "",
   // Typed seed; blank gives every clip a new random seed.
   seed: "",
+};
+
+// No control on the page sets these, so they are not kept between visits: a
+// saved value is a stand-in from before null meant "the LoRA's own strength"
+// (1.0 and 0.7) or a retried batch's, and would override every LoRA after it.
+const UNKEPT_ADVANCED = ["lora_strength", "adapter_strength"];
+const keptAdvanced = (advanced) => {
+  const kept = { ...advanced, seed: "" };
+  UNKEPT_ADVANCED.forEach((key) => { kept[key] = ADVANCED_DEFAULTS[key]; });
+  return kept;
 };
 
 /** The settings to open with: what was saved, each falling back to its default. */
@@ -208,11 +220,10 @@ const openingSettings = () => {
   // "from-lora" belongs to a cast pick, and the cast is not kept.
   if (settings.keyframeModel === "from-lora") settings.keyframeModel = DEFAULT_KEYFRAME_MODEL;
   const advanced = saved?.advancedParams;
-  settings.advancedParams = {
+  settings.advancedParams = keptAdvanced({
     ...ADVANCED_DEFAULTS,
     ...(advanced && typeof advanced === "object" && !Array.isArray(advanced) ? advanced : {}),
-    seed: "",
-  };
+  });
   return settings;
 };
 
@@ -1075,10 +1086,12 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       combine_frames: advancedParams.combine_frames,
       face_restore: advancedParams.face_restore,
       lora_name: advancedParams.lora_name,
-      lora_strength: advancedParams.lora_strength,
+      lora_strength: advancedParams.lora_strength ?? undefined,
       adapters: (advancedParams.adapters || [])
         .filter((id) => applicableAdapters.some((a) => a.id === id))
-        .map((id) => ({ id, strength: advancedParams.adapter_strength ?? 0.7 })),
+        .map((id) => (advancedParams.adapter_strength != null
+          ? { id, strength: advancedParams.adapter_strength }
+          : { id })),
       text_encoder: applicableEncoders.some((e) => e.id === advancedParams.text_encoder)
         ? advancedParams.text_encoder
         : undefined,
@@ -1150,7 +1163,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       directorMode, directorGuidance, storyboardMode, storyboardShots, highConsistencyMode,
       postUpscale, lookAndFeel, negativePrompt, fetaEnabled, fetaWeight,
       ...keptKeyframe.current,
-      advancedParams: { ...advancedParams, seed: "" },
+      advancedParams: keptAdvanced(advancedParams),
     });
   }, [settingsLive, inputMode, model, qualityPreset, durationPreset, motionPreset, aspectRatio,
     pickedVideoSize, qualityTier, promptStyle, enhancePrompt, fidelityMode, directorMode,
@@ -1799,7 +1812,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           wan_sampler_profile: p.wan_sampler_profile ?? prev.wan_sampler_profile,
           face_restore: !!p.face_restore,
           lora_name: p.lora_name || "",
-          lora_strength: p.lora_strength ?? prev.lora_strength,
+          // A batch saved with no strength rendered at the LoRA's own.
+          lora_strength: p.lora_strength ?? null,
           frames_per_batch: p.frames_per_batch ?? prev.frames_per_batch,
           combine_frames: !!p.combine_frames,
           seed: p.seed != null ? String(p.seed) : "",
@@ -1844,6 +1858,16 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     const next = new URLSearchParams(searchParams);
     next.delete("retry");
     next.delete("clip");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  // ?models=1 (a refused Regenerate's install button) opens Manage Video Models,
+  // then is dropped from the address so a reload does not open it again.
+  useEffect(() => {
+    if (!searchParams.get("models")) return;
+    setVideoModelsModalOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete("models");
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 

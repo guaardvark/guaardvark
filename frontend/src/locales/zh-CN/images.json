@@ -240,6 +240,7 @@
     "sameSeedTooltip": "使用相同的设置和种子重新生成相同的图像或片段。",
     "fullSize": "全尺寸",
     "open": "打开",
+    "openPage": "打开{{page}}",
     "close": "关闭",
     "previous": "上一项",
     "next": "下一项",
