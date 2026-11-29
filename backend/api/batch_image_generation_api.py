@@ -615,12 +615,6 @@ def _parse_generation_params(data: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict
     _raw_h = data.get('height', None)
     _raw_steps = data.get('steps', None)
     params['steps_explicit'] = _as_bool(data.get('steps_explicit'), False)
-    if (
-        not params['steps_explicit']
-        and params['model'].lower() == 'auto'
-        and _auto_sampling_stands(data.get('sampling_model'), bool(data.get('adapters')))
-    ):
-        params['steps_explicit'] = True
     _raw_g = data.get('guidance', None)
     _resolved = resolve_stills_defaults(
         params['model'],
@@ -867,39 +861,87 @@ def _auto_routing(gen, auto_model: Optional[str], installed: tuple) -> tuple:
     return "router", list(picks)
 
 
-def _auto_sampling_stands(sampling_model, has_adapters: bool) -> bool:
-    """Whether steps an Auto request carries were set for the model the batch
-    renders every Auto prompt with, and must stand as a picked model's would.
+def _fit_auto_sampling(sampling_model, params: dict, gen) -> None:
+    """Square the steps and guidance of an Auto prompts batch with the model
+    every prompt renders with (``target``), when the page says which model it
+    set them for (``sampling_model``, the auto_model of /batch-image/models).
 
-    The page sets its presets, steps and guidance on Auto for the model Auto
-    renders with (``sampling_model``, the auto_model of /batch-image/models).
     Intake pins Auto to the Settings > Generation choice, or with LoRAs to the
-    model they were checked against, and resamples untyped steps for a pinned
-    model outside the default stills family
-    (BatchImageGenerator._resample_for_stills_default), which would replace
-    the preset the person picked for that very model. Those steps stand when
-    the pinned model is of ``sampling_model``'s family; a page that was set for
-    another model (Settings changed since it loaded) is still resampled.
+    model they were checked against, and for a pinned model outside the default
+    stills family resamples untyped steps to that model's default
+    (BatchImageGenerator._resample_for_stills_default), which would replace a
+    preset the page offered for that very model.
+
+    - Set for ``target`` itself, on a model intake resamples: the steps stand
+      as a picked model's preset would, but only inside the model's working
+      envelope and over its measured floor, where the untyped clamps would keep
+      them anyway, so only the resample is skipped.
+    - Set for another model (Settings changed while the page stayed open, or a
+      scheduled batch runs after it changed) on a model intake does not
+      resample: steps take ``target``'s default and guidance its range, with a
+      steps notice. On a model intake resamples, intake does it.
+
+    Typed steps, picked models, cast renders and requests that name no
+    sampling model (API callers, chat, Regenerate) are left as they are.
     """
     sampling = str(sampling_model or "").strip()
-    if not sampling or sampling.lower() == "auto" or not service_available:
-        return False
-    try:
-        from backend.services.media_model_registry import DEFAULT_STILLS_MODEL
-        from backend.services.stills_defaults import model_family
-        gen = get_batch_image_generator().image_generator
-        if gen is None:
-            return False
-        preferred = getattr(gen, "configured_default_for_auto", None)
-        pinned = preferred() if callable(preferred) else None
-        if not pinned and has_adapters:
-            pinned = _auto_resolves_to(gen)
-        if not pinned or model_family(pinned) == model_family(DEFAULT_STILLS_MODEL):
-            return False
-        return model_family(pinned) == model_family(sampling)
-    except Exception as e:  # noqa: BLE001
-        logger.debug("Auto sampling model not checked: %s", e)
-        return False
+    if (
+        not sampling or sampling.lower() == "auto" or gen is None
+        or params.get("steps_explicit")
+        or str(params.get("model") or "auto").strip().lower() != "auto"
+        or params.get("subject_ids")
+    ):
+        return
+    from backend.services.image_render_limits import envelope_cfg, envelope_steps
+    from backend.services.media_model_registry import DEFAULT_STILLS_MODEL, get_profile
+    from backend.services.stills_defaults import model_family, resolve_stills_defaults
+
+    lora_key = params.get("lora_auto_model") if params.get("adapter_loras") else None
+    target = lora_key or _auto_resolves_to(gen)
+    if not target:
+        return
+    preferred = None
+    resolver = getattr(gen, "configured_default_for_auto", None)
+    if callable(resolver):
+        try:
+            preferred = resolver()
+        except Exception as e:  # noqa: BLE001
+            logger.debug("Stills default not consulted for Auto's sampling: %s", e)
+    pinned = bool(lora_key) or (bool(preferred) and preferred == target)
+    resampled_at_intake = pinned and model_family(target) != model_family(DEFAULT_STILLS_MODEL)
+    steps = int(params.get("steps") or 0)
+
+    if sampling == target:
+        if (
+            resampled_at_intake
+            and envelope_steps(target, steps) == steps
+            and not resolve_stills_defaults(target, steps=steps)["steps_notice"]
+        ):
+            params["steps_explicit"] = True
+        return
+    if resampled_at_intake:
+        return
+
+    own_steps = int(resolve_stills_defaults(target)["steps"])
+    guidance = params.get("guidance")
+    own_guidance = envelope_cfg(target, guidance)
+    changes = []
+    if steps != own_steps:
+        changes.append(f"steps {steps} → {own_steps}")
+        params["steps"] = own_steps
+    if guidance is None or abs(float(guidance) - own_guidance) > 1e-6:
+        changes.append(f"guidance {guidance} → {own_guidance:g}")
+        params["guidance"] = own_guidance
+    if not changes:
+        return
+    if params.get("steps_requested") is None:
+        params["steps_requested"] = steps
+    label = (get_profile(target) or {}).get("name") or target
+    was = (get_profile(sampling) or {}).get("name") or sampling
+    note = f"Auto renders with {label}; the page was set for {was}: " + ", ".join(changes) + "."
+    prior = params.get("steps_notice")
+    params["steps_notice"] = f"{prior} {note}" if prior else note
+    logger.info("Auto prompts batch: %s", note)
 
 
 def _lora_check_model(gen, model: Optional[str]) -> Optional[str]:
@@ -2113,6 +2155,11 @@ def queue_prompts_batch(data: dict) -> dict:
             )
         else:
             params["text_encoders"] = chosen
+
+    try:
+        _fit_auto_sampling(data.get("sampling_model"), params, get_batch_image_generator().image_generator)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Auto sampling not checked against the page's model: %s", e)
 
     _refuse_uninstalled_model(validated_prompts[0], params)
     batch_id = start_batch_from_prompts(validated_prompts, **params)

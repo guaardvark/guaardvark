@@ -1,7 +1,5 @@
-"""What /batch-image/models says about how Auto picks its model, and when an
-Auto request's steps were set for the model the batch pins Auto to."""
-
-from types import SimpleNamespace
+"""What /batch-image/models says about how Auto picks its model, and how intake
+squares an Auto batch's steps with the model it renders with."""
 
 import pytest
 
@@ -65,22 +63,64 @@ def test_auto_with_no_model_says_nothing():
     assert api._auto_routing(None, "zimage-turbo", ()) == (None, [])
 
 
-@pytest.mark.parametrize("gen, sampling, adapters, stands", [
-    # Settings pins Auto to MOSS-Image and the page was set for it: the preset stands.
-    (_Gen(preferred="moss-image"), "moss-image", False, True),
-    # The page was set for Z-Image before Settings changed: intake resamples.
-    (_Gen(preferred="moss-image"), "zimage-turbo", False, False),
+def _fit(gen, sampling, steps, guidance, **extra):
+    params = {"model": "auto", "steps": steps, "guidance": guidance, "steps_explicit": False,
+              "steps_requested": steps, "steps_notice": None, **extra}
+    api._fit_auto_sampling(sampling, params, gen)
+    return params
+
+
+@pytest.mark.parametrize("gen, sampling, steps, extra, stands", [
+    # Settings pins Auto to MOSS-Image and the page was set for it: its High stands.
+    (_Gen(preferred="moss-image"), "moss-image", 50, {}, True),
+    # ... but not under the model's working envelope, where intake's default applies.
+    (_Gen(preferred="moss-image"), "moss-image", 9, {}, False),
+    # Only the exact model counts: an SD XL page under SDXL Turbo is resampled
+    # and then clamped to Turbo's distilled envelope.
+    (_Gen(preferred="sdxl-turbo"), "sd-xl", 25, {}, False),
+    # Under the measured floor the floor applies, as for a pick.
+    (_Gen(preferred="minimax-h3-t2i"), "minimax-h3-t2i", 25, {}, False),
+    # LoRAs pin Auto to an SD 1.5 fine-tune: under its range is resampled, inside stands.
+    (_Gen(routed="realistic-vision"), "realistic-vision", 20,
+     {"adapter_loras": ["a.safetensors"], "lora_auto_model": "realistic-vision"}, False),
+    (_Gen(routed="realistic-vision"), "realistic-vision", 30,
+     {"adapter_loras": ["a.safetensors"], "lora_auto_model": "realistic-vision"}, True),
     # The default stills family is never resampled, so nothing needs to stand.
-    (_Gen(preferred="zimage-turbo"), "zimage-turbo", False, False),
+    (_Gen(preferred="zimage-turbo"), "zimage-turbo", 9, {}, False),
     # No Settings choice and no LoRAs: Auto is not pinned, nothing is resampled.
-    (_Gen(routed="krea2-turbo"), "krea2-turbo", False, False),
-    # LoRAs pin Auto to the router's pick, which the page was set for.
-    (_Gen(routed="krea2-turbo"), "krea2-turbo", True, True),
-    # A request that names no sampling model (API callers, older pages).
-    (_Gen(preferred="moss-image"), None, False, False),
-    (_Gen(preferred="moss-image"), "auto", False, False),
+    (_Gen(routed="krea2-turbo"), "krea2-turbo", 8, {}, False),
 ])
-def test_auto_steps_stand_only_for_the_model_auto_is_pinned_to(monkeypatch, gen, sampling, adapters, stands):
-    monkeypatch.setattr(api, "service_available", True)
-    monkeypatch.setattr(api, "get_batch_image_generator", lambda: SimpleNamespace(image_generator=gen))
-    assert api._auto_sampling_stands(sampling, adapters) is stands
+def test_auto_steps_stand_only_for_the_model_auto_is_pinned_to(gen, sampling, steps, extra, stands):
+    params = _fit(gen, sampling, steps, 2.5, **extra)
+    assert params["steps_explicit"] is stands
+    assert params["steps"] == steps
+    assert params["steps_notice"] is None
+
+
+@pytest.mark.parametrize("gen", [_Gen(routed="zimage-turbo"), _Gen(preferred="zimage-turbo")])
+def test_a_page_set_for_another_model_takes_the_rendering_models_sampling(gen):
+    # Set for MOSS-Image, while Auto now renders with Z-Image (Settings changed
+    # with the page open, or a scheduled batch ran after it did).
+    params = _fit(gen, "moss-image", 25, 2.5)
+    assert params["steps"] == 9
+    assert params["guidance"] == 0.0
+    assert params["steps_requested"] == 25
+    assert params["steps_explicit"] is False
+    assert "25 → 9" in params["steps_notice"]
+
+
+def test_intake_resamples_a_stale_page_for_a_pinned_model_itself():
+    params = _fit(_Gen(preferred="moss-image"), "zimage-turbo", 9, 0.0)
+    assert (params["steps"], params["steps_explicit"], params["steps_notice"]) == (9, False, None)
+
+
+@pytest.mark.parametrize("sampling, extra", [
+    (None, {}),
+    ("auto", {}),
+    ("moss-image", {"steps_explicit": True}),
+    ("moss-image", {"subject_ids": [1]}),
+    ("moss-image", {"model": "moss-image"}),
+])
+def test_requests_that_name_no_page_model_or_typed_steps_are_left_alone(sampling, extra):
+    params = _fit(_Gen(routed="zimage-turbo"), sampling, 25, 2.5, **extra)
+    assert (params["steps"], params["guidance"], params["steps_notice"]) == (25, 2.5, None)
