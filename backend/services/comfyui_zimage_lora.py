@@ -35,6 +35,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
 
+from backend.utils.path_guard import PathEscapesRoot, contained_path
+
 logger = logging.getLogger(__name__)
 
 # Z-Image Turbo's transformer (transformer/config.json): 30 main layers and 2 of
@@ -462,7 +464,10 @@ def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
     """
     if loras_dir is None:
         return []
-    src = Path(path)
+    src = _library_file(path, loras_dir)
+    if src is None:
+        # Links and copies are only ever made for files inside the library.
+        return []
     wanted = src.resolve()
     removed: list[str] = []
     with _LINK_LOCK:
@@ -492,6 +497,47 @@ def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
                 except OSError as e:
                     logger.warning("Could not remove LoRA copy %s: %s", copy, e)
     return removed
+
+
+def _library_roots(loras_dir: Optional[Path]) -> list[str]:
+    """Folders a LoRA may be read from and linked out of: Guaardvark's storage
+    (Cast Library and trained LoRAs), its models folder, ComfyUI's models tree
+    (LoRAs added in Manage Image Models) and ComfyUI's LoRA folder."""
+    # The checkout's own data/ too: the offline engine keeps its models there
+    # whatever GUAARDVARK_ROOT says (OfflineImageGenerator.models_dir).
+    roots: list[str] = [str(Path(__file__).resolve().parents[2] / "data")]
+    try:
+        from backend.config import GUAARDVARK_ROOT, STORAGE_DIR
+        roots += [str(STORAGE_DIR), os.path.join(str(GUAARDVARK_ROOT), "data")]
+    except Exception:  # noqa: BLE001 — config may be unavailable outside the app
+        pass
+    try:
+        from backend.services.video_model_registry import comfyui_models_dir
+        roots.append(str(comfyui_models_dir()))
+    except Exception:  # noqa: BLE001
+        pass
+    if loras_dir is not None:
+        roots.append(str(loras_dir))
+    return roots
+
+
+def _library_file(path, loras_dir: Optional[Path]) -> Optional[Path]:
+    """``path`` as an absolute path when it lies inside one of ``_library_roots``,
+    else None. The check is lexical (``path_guard``), so a library folder the
+    operator symlinked to another disk still counts as inside."""
+    absolute = os.path.abspath(os.fspath(path))
+    for root in _library_roots(loras_dir):
+        try:
+            return Path(contained_path(root, absolute))
+        except PathEscapesRoot:
+            continue
+    return None
+
+
+_OUTSIDE_LIBRARY = (
+    "The file is outside Guaardvark's model and Cast Library folders. Add it in "
+    "Manage Image Models or the Cast Library first."
+)
 
 
 def _failure(message: str) -> RuntimeError:
@@ -530,7 +576,12 @@ def intake_problem(path, loras_dir: Optional[Path]) -> Optional[str]:
     """Why ComfyUI's Z-Image graph cannot load the LoRA at ``path``, in plain
     sentences for the person, or None. The same check ``comfy_lora_name`` makes
     at render time, so a batch is refused once instead of failing every row."""
-    src = Path(path)
+    raw = os.fspath(path)
+    if raw == os.path.basename(raw):
+        return None
+    src = _library_file(raw, loras_dir)
+    if src is None:
+        return _OUTSIDE_LIBRARY
     if not src.is_file():
         return None
     return _checked_plan(src, loras_dir)[1]
@@ -541,10 +592,18 @@ def comfy_lora_name(path: str, loras_dir: Optional[Path]) -> str:
     ComfyUI places every weight in it and writing a renamed copy when needed.
 
     Raises a RenderFailure (INVALID_REQUEST) with the reason when it cannot.
-    A path that is not a local file passes through as its basename (a name
-    already in ComfyUI's own LoRA folders; ComfyUI checks it).
+    A bare file name, or a path that is not a local file, passes through as its
+    basename (a name already in ComfyUI's own LoRA folders; ComfyUI checks it). A
+    path outside ``_library_roots`` is refused: it would be read here and linked
+    into ComfyUI's LoRA folder.
     """
-    src = Path(path)
+    raw = os.fspath(path)
+    name = os.path.basename(raw)
+    if raw == name:
+        return name
+    src = _library_file(raw, loras_dir)
+    if src is None:
+        raise _failure(f"Can't use LoRA {name} on Z-Image in ComfyUI. {_OUTSIDE_LIBRARY}")
     if not src.is_file():
         return src.name
     plan, why = _checked_plan(src, loras_dir)
