@@ -40,6 +40,13 @@ export const DOWNLOAD_KINDS = {
     envelope: false,
     modelKey: "current_id",
   },
+  // The upscaling plugin's installs; idle while the plugin is stopped.
+  upscale: {
+    statusUrl: "/api/upscaling/models/download-status",
+    startUrl: "/api/upscaling/models/download",
+    envelope: true,
+    modelKey: "current_model",
+  },
 };
 
 const KINDS = Object.keys(DOWNLOAD_KINDS);
