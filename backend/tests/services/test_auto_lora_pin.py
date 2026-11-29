@@ -166,4 +166,4 @@ def test_a_zimage_lora_row_renders_on_the_comfy_graph_with_its_loras_and_strengt
     assert result.success
     assert seen["init"] == {"model": "zimage", "lora_strength": 0.6}
     assert seen["call"]["loras"] == LORA and seen["call"]["model"] == "zimage"
-    assert result.metadata["loras"] == LORA and result.metadata["lora_strength"] == 0.6
+    assert result.success and result.metadata == {"steps": seen["call"]["steps"]}

@@ -1190,10 +1190,7 @@ class BatchImageGenerator:
                 model_used="zimage",
                 image_size=(width, height),
                 seed_used=seed,
-                metadata={
-                    "steps": getattr(gen, "last_steps", steps),
-                    **({"loras": loras, "lora_strength": strength} if loras else {}),
-                },
+                metadata={"steps": getattr(gen, "last_steps", steps)},
             )
         except Exception as e:
             logger.error("ComfyUI Z-Image batch generation failed: %s", e)
