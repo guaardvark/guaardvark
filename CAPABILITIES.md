@@ -773,7 +773,7 @@ Each plugin lives in `plugins/<name>/` with a `plugin.json` manifest declaring i
 | Plugin | Port | Purpose |
 |---|---|---|
 | **Ollama** | 11434 | Local LLM and embedding inference (chat, RAG, agents) |
-| **ComfyUI** | 8188 | Image + video generation (Wan2.2, CogVideoX, LTX-2.3, LTX-2.5, RIFE, Real-ESRGAN) |
+| **ComfyUI** | 8188 | Image + video generation (Wan2.2, CogVideoX, LTX-2.3, LTX-2.5, HunyuanVideo, PAN 2, MiniMax H3; Qwen-Image 2.1, MOSS-Image, FLUX 3 Klein, H3 Stills; RIFE, Real-ESRGAN) |
 | **Audio Foundry** | 8206 | Voiceover (Chatterbox / Kokoro / Piper), music (ACE-Step), SFX/ambience (Stable Audio Open). Dual-venv with torch isolation |
 | **Upscaling** | 8202 | GPU image/video upscaling via spandrel + torch.compile |
 | **Vision Pipeline** | 8201 | Real-time scene narration, camera feed, video chat input |
@@ -805,7 +805,7 @@ Each plugin lives in `plugins/<name>/` with a `plugin.json` manifest declaring i
 - **Auto-switching** — the Video Generator page can automatically stop Ollama and start ComfyUI when needed
 
 ### Model Download Management
-- **VideoModelsModal** — download Wan2.2 GGUF checkpoints, CogVideoX weights, RIFE 4.9, Real-ESRGAN, and Wan VAE from HuggingFace
+- **VideoModelsModal** — download any model in the video model registry from Hugging Face: the Wan2.2, CogVideoX, LTX, HunyuanVideo, PAN 2 and MiniMax H3 video models with their text encoders and VAEs, the ComfyUI image models, Real-ESRGAN and face restoration
 - **ImageModelsModal** — download and manage Stable Diffusion model checkpoints
 - **VoiceModelsModal** — download and manage Piper TTS voice models
 - All modals show real-time download progress with speed (MB/s), downloaded/total size, and percentage
@@ -824,7 +824,7 @@ A plugin is a sidecar process: a port, a health check, start and stop, a VRAM bu
 - **Celery + Redis** — async task processing with two worker pools (main + training/GPU), plus a research worker that an autoresearch run starts for itself and stops when it is done
 - **LlamaIndex** — RAG pipeline with vector storage, entity extraction, hybrid retrieval
 - **Ollama** — local LLM and embedding model inference (managed plugin)
-- **ComfyUI** — video/image generation server supporting Wan2.2, CogVideoX, LTX-2.3, LTX-2.5, RIFE, Real-ESRGAN (managed plugin)
+- **ComfyUI** — video/image generation server supporting Wan2.2, CogVideoX, LTX-2.3, LTX-2.5, HunyuanVideo, PAN 2, MiniMax H3, Qwen-Image 2.1, MOSS-Image, FLUX 3 Klein, RIFE, Real-ESRGAN (managed plugin)
 - **Socket.IO** — real-time bidirectional communication for streaming and progress
 
 ### Frontend Stack
