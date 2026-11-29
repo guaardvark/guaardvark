@@ -524,6 +524,12 @@ class AgentControlService:
         # label, reasoning} shape. unified_chat_engine drains this when saving
         # the assistant message so the trail survives a page refresh.
         self._thinking_steps_buffer: List[Dict[str, Any]] = []
+        # Who will save the buffered trail: the chat session, "chat" for a
+        # chat run that gave no session id, None for a run nobody saves.
+        self._thinking_owner: Optional[str] = None
+        # What a picture attached to the task shows, in words (see
+        # describe_attachment). Empty when nothing was attached.
+        self._attachment_note = ""
         # What execute_task ran this turn: recipe hits, fallbacks and plain
         # tasks. Drained into the reply's provenance at save time, the same
         # way the thinking trail is, so feedback can reach the recipe.
@@ -540,6 +546,14 @@ class AgentControlService:
             "label": label or "",
             "reasoning": reasoning or "",
         }
+        if kind == "followup":
+            # A second line about a step already in the trail (a done that
+            # was sent back, a stop rule) joins that step, so one step number
+            # is one entry.
+            if self._merge_followup(entry):
+                self._send_thinking(iteration, label, reasoning, kind)
+                return
+            kind = ""
         if kind:
             # "note": the user's own message, shown as theirs in the trail.
             entry["kind"] = kind
@@ -548,6 +562,23 @@ class AgentControlService:
             f"[THINKING-PERSIST] emit iter={iteration} label={label!r} "
             f"buffer_len={len(self._thinking_steps_buffer)} id(self)={id(self)}"
         )
+        self._send_thinking(iteration, label, reasoning, kind)
+
+    def _merge_followup(self, entry: Dict[str, Any]) -> bool:
+        """Fold a follow-up line into the newest step with its number."""
+        for prior in reversed(self._thinking_steps_buffer):
+            if prior.get("kind") == "note":
+                continue
+            if prior.get("iteration") != entry["iteration"]:
+                return False
+            prior["label"] = entry["label"] or prior.get("label", "")
+            if entry["reasoning"]:
+                prior["reasoning"] = "\n\n".join(
+                    t for t in (prior.get("reasoning", ""), entry["reasoning"]) if t)
+            return True
+        return False
+
+    def _send_thinking(self, iteration: int, label: str, reasoning: str, kind: str = "") -> None:
         emit = self._emit_fn
         logger.debug(
             f"[EMIT-HANDOFF][ACS_EMIT] _emit_thinking iter={iteration} label={label!r} "
@@ -971,9 +1002,12 @@ class AgentControlService:
     def execute_task(self, task: str, screen, mouse_only: bool = False, training_mode: bool = False,
                      emit_fn: Optional[Callable] = None, chat_context: str = "", max_steps: Optional[int] = None,
                      budget: Optional[StepBudget] = None, correction_mode: Optional[str] = None,
-                     session_id: Optional[str] = None) -> AgentResult:
+                     session_id: Optional[str] = None, attachment_note: str = "") -> AgentResult:
         """
         Execute a task using the see-think-act loop.
+
+        attachment_note: what a picture the person attached to the task shows,
+                in words; it rides under the Task line of every decision prompt.
 
         session_id: the chat session that asked, when there is one; stored on the
                 task's episode row (agent_task_runs) so a run can be traced back to
@@ -1058,6 +1092,10 @@ class AgentControlService:
                 else:
                     result.verified = bool(last_step.result.get("verified", False))
                     result.verified_reason = last_step.result.get("verifier", "")
+            if owns_notes and self._thinking_owner is None:
+                # No chat reply will collect this run's trail or recipe record.
+                self._thinking_steps_buffer.clear()
+                self._recipe_usage_buffer.clear()
             return self._store_and_return(result, task_id=task_id, task=task)
 
         with self._lock:
@@ -1096,6 +1134,15 @@ class AgentControlService:
             self._prior_run_note = ""
             self._task_session_id = session_id
             self._task_started_at = time.time()
+            self._attachment_note = (attachment_note or "").strip()
+            # A trail and recipe record left by a run somebody else was to
+            # save are not this run's: without this they were attached to the
+            # next chat reply, and a thumb on it reached the wrong recipe.
+            owner = session_id or ("chat" if emit_fn else None)
+            if owner != self._thinking_owner:
+                self._thinking_steps_buffer.clear()
+                self._recipe_usage_buffer.clear()
+            self._thinking_owner = owner
             self._steer_notes = []
             self._notes_open = True
             # Phase 4: session state is task-scoped. Re-parse the knowledge
@@ -1122,6 +1169,13 @@ class AgentControlService:
         # Attempts per click target this task: the second try at the same
         # target asks the servo for precision (arms its correction loop).
         self._click_attempts: Dict[str, int] = {}
+        if self._attachment_note:
+            # Shown as the person's own contribution, so they can see how
+            # their picture was read before the first step acts on it.
+            self._emit_thinking(
+                iteration=1, label="your picture", kind="note",
+                reasoning=f"Your picture, as I read it: {self._attachment_note}",
+            )
         # The stuck target is per task. Left over, a Google task's "first
         # organic search result" was re-ground into every prompt of the dots
         # task that followed it.
@@ -1503,7 +1557,7 @@ class AgentControlService:
                         # Asked once to look; a second history-only done stands.
                         logger.info(f"[AGENT][DONE] proof recounts steps, asking for a look: {proof_now!r}")
                         self._emit_thinking(
-                            iteration=iteration + 1, label="done — say what you see",
+                            iteration=iteration + 1, kind="followup", label="done — say what you see",
                             reasoning=("The proof described earlier steps, not the screen. "
                                        "Looking again before finishing."),
                         )
@@ -1524,7 +1578,7 @@ class AgentControlService:
                         )
                         if on_note:
                             self._emit_thinking(
-                                iteration=iteration + 1, label="done — on your note",
+                                iteration=iteration + 1, kind="followup", label="done — on your note",
                                 reasoning="You told me the task is finished, so I stopped.",
                             )
                         return finish(AgentResult(
@@ -1676,7 +1730,7 @@ class AgentControlService:
                                 try:
                                     self._emit_thinking(
                                         iteration=iteration + 1,
-                                        label="done (advisory — prior servo verified change)",
+                                        label="done (advisory — prior servo verified change)", kind="followup",
                                         reasoning=(
                                             f"Model claimed complete ('{proof}') but the vision "
                                             f"verifier could not confirm it on screen. However, a "
@@ -1729,7 +1783,7 @@ class AgentControlService:
                                 try:
                                     self._emit_thinking(
                                         iteration=iteration + 1,
-                                        label="done rejected — proof not visible",
+                                        label="done rejected — proof not visible", kind="followup",
                                         reasoning=(
                                             f"Model claimed complete ('{proof}') but the vision "
                                             f"verifier could not confirm it on screen. Continuing "
@@ -1784,7 +1838,7 @@ class AgentControlService:
                         )
                         self._emit_thinking(
                             iteration=iteration + 1,
-                            label=f"click budget spent ({used}/{self._click_budget}) — stopping",
+                            label=f"click budget spent ({used}/{self._click_budget}) — stopping", kind="followup",
                             reasoning=(
                                 f"The task allows {self._click_budget} clicks and all of them "
                                 f"have been used. The next click "
@@ -2417,7 +2471,7 @@ class AgentControlService:
                     logger.warning(f"[AGENT][NOT_FOUND] {name!r} not on screen in {looks} looks; stopping")
                     self._emit_thinking(
                         iteration=iteration + 1,
-                        label=f"stopping — '{name[:40]}' never found",
+                        label=f"stopping — '{name[:40]}' never found", kind="followup",
                         reasoning=(f"The eye looked for '{name}' {looks} times and did not find it "
                                    f"on screen, so the run stops here instead of asking again."),
                     )
@@ -3229,6 +3283,15 @@ class AgentControlService:
         from backend.app import app as _flask_app
         return _flask_app.app_context()
 
+    @staticmethod
+    def _lesson_open(session_id: str) -> bool:
+        """Whether this chat session is inside a Begin/End Lesson bracket."""
+        try:
+            from backend.api.lessons_api import get_active_lesson_id
+            return bool(get_active_lesson_id(session_id))
+        except Exception:
+            return False
+
     def _persist_task_run(self, result: AgentResult, task_id: Optional[str], task: Optional[str]) -> str:
         """Write the run and its steps. Returns the run id, or "" when skipped."""
         try:
@@ -3242,7 +3305,7 @@ class AgentControlService:
             if getattr(self, "_training_mode", False):
                 mode = "training"
             elif self._task_session_id:
-                mode = "chat"
+                mode = "lesson" if self._lesson_open(self._task_session_id) else "chat"
             else:
                 mode = "api"
             run = AgentTaskRun(
@@ -4469,6 +4532,44 @@ class AgentControlService:
             if chat_context else ""
         )
 
+    # What the description of an attached picture is for: finding the same
+    # thing on the screen, so it names shape, colour, text and neighbours.
+    _ATTACHMENT_PROMPT = (
+        "Someone attached this picture to show a screen-control agent what they mean. "
+        "In one or two sentences, describe what it shows so the same thing can be found "
+        "on a screen: the kind of element, its shape and colours, any text on it, and "
+        "what sits next to it. Do not guess what it is for."
+    )
+
+    @classmethod
+    def describe_attachment(cls, image_data: Optional[str]) -> str:
+        """Words for a picture attached to a screen task, or "" when there is none.
+
+        The decision call sees one image, the screen; a second image there
+        would make a pointed coordinate ambiguous. The picture is read once,
+        here, and its description travels with the task.
+        """
+        if not image_data or not isinstance(image_data, str):
+            return ""
+        if image_data.startswith("data:"):
+            image_data = image_data.split(",", 1)[-1]
+        try:
+            from backend.utils.vision_analyzer import VisionAnalyzer
+            result = VisionAnalyzer().analyze_base64(
+                image_data, prompt=cls._ATTACHMENT_PROMPT, num_predict=160, temperature=0.1)
+        except Exception as e:
+            logger.warning(f"[AGENT] attached picture not described: {e}")
+            return ""
+        if not result.success or not (result.description or "").strip():
+            logger.warning(f"[AGENT] attached picture not described: {result.error or 'empty reply'}")
+            return ""
+        return " ".join(result.description.split())[:600]
+
+    def _attachment_block(self) -> str:
+        note = getattr(self, "_attachment_note", "")
+        return (f"\nThe person attached a picture to this task. It shows: {note}\n"
+                if note else "")
+
     def _build_unified_prompt(
         self,
         task: str,
@@ -4505,7 +4606,7 @@ class AgentControlService:
         chat_context_block = self._chat_context_block(chat_context)
 
         return f"""{pivot_block}{chat_context_block}Task: {task}
-
+{self._attachment_block()}
 {desktop_state}
 {world_block}
 {dom_grounding_block}{world_observed_block}{failure_block}{prior_block}{done_lines}{repeat_block}{training_override}Step {len(history) + 1}. ONE next action. After Act the system ALWAYS re-captures the screen (re-See) before your next Think. {confidence}
@@ -6953,7 +7054,7 @@ Reply ONLY with JSON:
         return f"""{pivot_block}{chat_context_block}{failures_block}---
 
 Task: {task}
-
+{self._attachment_block()}
 {desktop_state}
 {world_block}
 

@@ -1,7 +1,7 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
-import AgentThinkingTrail from "../AgentThinkingTrail";
+import AgentThinkingTrail, { withStepFollowup } from "../AgentThinkingTrail";
 
 const makeSteps = (n) =>
   Array.from({ length: n }, (_, i) => ({
@@ -84,5 +84,28 @@ describe("AgentThinkingTrail", () => {
     setGeometry(body, { scrollHeight: 900, clientHeight: 300 });
     rerender(<AgentThinkingTrail steps={makeSteps(4)} />);
     expect(body.scrollTop).toBe(0);
+  });
+});
+
+describe("withStepFollowup", () => {
+  const steps = [
+    { iteration: 1, label: "hotkey — down", reasoning: "press it" },
+    { iteration: 2, label: "done", reasoning: "the page moved" },
+    { iteration: 2, label: "your note", reasoning: "n", kind: "note" },
+  ];
+
+  it("joins the newest step with the same number, past a note", () => {
+    const next = withStepFollowup(steps, 2, "done — say what you see", "Looking again.");
+    expect(next).toHaveLength(3);
+    expect(next[1]).toEqual({
+      iteration: 2,
+      label: "done — say what you see",
+      reasoning: "the page moved\n\nLooking again.",
+    });
+  });
+
+  it("returns null when the newest step has another number", () => {
+    expect(withStepFollowup(steps, 3, "stopping", "r")).toBeNull();
+    expect(withStepFollowup([], 1, "x", "r")).toBeNull();
   });
 });

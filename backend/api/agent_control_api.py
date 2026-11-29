@@ -616,7 +616,9 @@ def learn_input():
     the action on display :99 via LocalScreenBackend. A bare "move" is
     dropped while an agent task is running. While a demonstration
     is being recorded, click, type, hotkey and scroll are also fed to the
-    DemoRecorder as steps; move, down and up are not recorded.
+    DemoRecorder as steps; move, down and up are not recorded. While a chat
+    lesson is open (and no demonstration is recording), what the person does
+    here is kept as a pearl of that lesson (lesson_hand_actions).
     """
     try:
         data = request.get_json() or {}
@@ -661,6 +663,20 @@ def learn_input():
         from backend.services.local_screen_backend import LocalScreenBackend
         screen = LocalScreenBackend()
 
+        lesson = None
+        lesson_frame = None
+        if recorder is None and action != "move":
+            try:
+                from backend.api.lessons_api import current_lesson
+                from backend.services import lesson_hand_actions
+                lesson = current_lesson()
+                if lesson and lesson_hand_actions.wants_frame(action):
+                    # The target is described as it looked before the action.
+                    lesson_frame, _ = screen.capture()
+            except Exception as e:
+                logger.warning(f"Lesson hand-action setup failed (non-fatal): {e}")
+                lesson = None
+
         # This request records the action itself below, so the recorder's
         # display listener must not record the injected copy as well.
         with (recorder.injected_input() if recorder else contextlib.nullcontext()):
@@ -695,6 +711,16 @@ def learn_input():
                 )
             except Exception as e:
                 logger.warning(f"DemoRecorder event capture failed (non-fatal): {e}")
+
+        if lesson and result.get("success"):
+            from flask import current_app
+            lesson_hand_actions.observe(
+                current_app._get_current_object(), lesson, action,
+                x=x, y=y, button=button, text=data.get("text", ""),
+                keys=data.get("keys", ""),
+                amount=amount if action == "scroll" else None,
+                frame=lesson_frame,
+            )
 
         return jsonify({"success": result.get("success", False), "result": result})
     except Exception as e:
@@ -1216,7 +1242,8 @@ def submit_feedback():
             ft.stamp_message(row, verdict, fb.id)
             from flask import current_app
             _app = current_app._get_current_object()
-            taught.extend(ft.apply(fb, row, ft.preceding_user_message(row), app=_app))
+            user_row = ft.preceding_user_message(row)
+            taught.extend(ft.apply(fb, row, user_row, app=_app))
             event = "set"
             logger.info(f"[FEEDBACK] {verdict} kind={fb.kind} message={fb.message_id} "
                         f"resolved_by={resolved_by} task=\"{(fb.task or '')[:60]}\"")
@@ -1230,7 +1257,10 @@ def submit_feedback():
                             "lesson_id": lesson_id,
                             "session_id": session_id,
                             "pearl_id": fb.id,
-                            "task": fb.task or "",
+                            # The pearl is what was asked for; the reply's
+                            # own account of it stays on the row.
+                            "task": ((getattr(user_row, "content", "") or "").strip()[:200]
+                                     or fb.task or ""),
                             "created_at": fb.created_at.isoformat() if fb.created_at else None,
                         })
                         taught.append({"kind": "pearl", "ref": lesson_id, "label": "pearl added to the open lesson"})

@@ -25,6 +25,24 @@ export const withStepOutcome = (steps, iteration, outcome) => {
   return steps;
 };
 
+// A second line about a step already shown (a done that was sent back, a stop
+// rule) joins that step, so one step number is one entry. Returns null when
+// the newest step has a different number and the line stands on its own.
+export const withStepFollowup = (steps, iteration, label, reasoning) => {
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    if (steps[i].kind === "note") continue;
+    if (steps[i].iteration !== iteration) return null;
+    const next = steps.slice();
+    next[i] = {
+      ...steps[i],
+      label: label || steps[i].label,
+      reasoning: [steps[i].reasoning, reasoning].filter(Boolean).join("\n\n"),
+    };
+    return next;
+  }
+  return null;
+};
+
 const AgentThinkingTrail = ({ steps, streaming = false }) => {
   const { t } = useUiTranslation();
   const [expanded, setExpanded] = useState(false);

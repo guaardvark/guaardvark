@@ -3020,7 +3020,7 @@ class AgentTaskRun(db.Model):
     brain = db.Column(db.String(128), nullable=True)
     eye = db.Column(db.String(128), nullable=True)
     unified = db.Column(db.Boolean, default=True)
-    mode = db.Column(db.String(16), default="api", index=True)  # chat | api | training
+    mode = db.Column(db.String(16), default="api", index=True)  # chat | lesson | api | training
     started_at = db.Column(db.DateTime, nullable=False)
     ended_at = db.Column(db.DateTime, nullable=False)
     total_seconds = db.Column(db.Float, default=0.0)

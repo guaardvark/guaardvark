@@ -196,6 +196,8 @@ A user-curated memory system that captures successful agent runs and makes them 
 ### Begin / End Lesson
 - **Bracket a successful run** — slash commands or buttons mark the start and end of a teachable sequence
 - **Distiller** — at End Lesson, an LLM summarizes what happened into a single durable lesson
+- **Learns from what you asked** — each step is written from your request on a thumbs-up turn; a thumbs-down becomes an "Avoid" step, advice you type ("next time, press End") becomes a "Remember" step, and clicks, keys and scrolls you make on the Agent Screen during the lesson are recorded as steps
+- **Pictures in screen tasks** — attach a picture to a screen request ("click the icon that looks like this") and the agent reads it before the first step; the step trail shows how it was read
 - **Saved as AgentMemory** — lessons of type `lesson_summary` get loaded into the system prompt next session
 - **Editable rows** — fix or remove a misperceived lesson without re-recording
 

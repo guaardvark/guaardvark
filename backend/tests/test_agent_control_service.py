@@ -492,6 +492,43 @@ class TestClickEffectIsRecorded(unittest.TestCase):
         self.assertIn("nothing on screen changed", self.svc._thinking_steps_buffer[0]["outcome"])
 
 
+class TestThinkingTrail(unittest.TestCase):
+    """One step number is one entry, and a trail reaches only the reply it
+    belongs to (2026-11-28: "Step 2 — done" twice in one run; steps from API
+    runs attached to the next chat reply)."""
+
+    def setUp(self):
+        from backend.services.agent_control_service import AgentControlService
+        self.svc = AgentControlService()
+
+    def test_a_followup_joins_the_step_with_its_number(self):
+        self.svc._emit_thinking(1, "hotkey — down", "press it")
+        self.svc._emit_thinking(2, "done", "the page moved")
+        self.svc._emit_thinking(2, "done — say what you see", "Looking again.", kind="followup")
+        steps = self.svc.drain_thinking_steps()
+        self.assertEqual([s["iteration"] for s in steps], [1, 2])
+        self.assertEqual(steps[1]["label"], "done — say what you see")
+        self.assertEqual(steps[1]["reasoning"], "the page moved\n\nLooking again.")
+        self.assertNotIn("kind", steps[1])
+
+    def test_a_followup_with_no_step_to_join_stands_alone(self):
+        self.svc._emit_thinking(1, "click — icon", "r")
+        self.svc._emit_thinking(2, "stopping — 'icon' never found", "r2", kind="followup")
+        self.assertEqual([s["iteration"] for s in self.svc.drain_thinking_steps()], [1, 2])
+
+    def test_a_followup_reaches_the_chat_marked_as_one(self):
+        sent = []
+        self.svc._emit_fn = lambda name, payload: sent.append(payload)
+        self.svc._emit_thinking(2, "done", "r")
+        self.svc._emit_thinking(2, "done — on your note", "r2", kind="followup")
+        self.assertEqual([p.get("kind") for p in sent], [None, "followup"])
+
+    def test_the_attachment_block_is_empty_without_a_picture(self):
+        self.assertEqual(self.svc._attachment_block(), "")
+        self.svc._attachment_note = "three stacked horizontal grey lines"
+        self.assertIn("It shows: three stacked horizontal grey lines", self.svc._attachment_block())
+
+
 class TestHonestActions(unittest.TestCase):
     """What the loop sends and what it tells the model, from the 2026-10-02
     YouTube comment run (episode 5e877afc): scrolls with no amount sent no
