@@ -3,7 +3,7 @@ import time
 import json
 from unittest.mock import patch
 
-from conftest import fake_ollama_get, fake_ollama_post
+from .conftest import fake_ollama_get, fake_ollama_post
 from fastapi.testclient import TestClient
 from PIL import Image
 import io

@@ -56,8 +56,19 @@ class _StubBackend(AudioBackend):
         )
 
 
+@pytest.fixture(autouse=True)
+def _card_memory_unread(monkeypatch):
+    """The host's real card never decides a test: its free memory reads as unknown."""
+    import service.dispatcher as dispatcher
+
+    monkeypatch.setattr(dispatcher, "_free_vram_mb", lambda: None)
+
+
 def _make_orch_mock():
     orch = MagicMock()
+    orch.enabled = True
+    # No other job holds the GPU unless a test says so.
+    orch.gpu_holder.return_value = None
     orch.request_vram.return_value = True
     orch.mark_loaded.return_value = True
     orch.evict.return_value = True
@@ -72,7 +83,8 @@ def test_unwired_intent_raises_NotWired():
 
 
 def test_cold_load_calls_orchestrator_in_request_then_load_then_mark_order():
-    """Cold path: request_vram BEFORE load, mark_loaded AFTER, release on success. evict NOT called."""
+    """Cold path: ask who holds the GPU, request_vram BEFORE load, mark_loaded AFTER,
+    release on success. evict NOT called."""
     orch = _make_orch_mock()
     backend = _StubBackend()
     d = Dispatcher(orchestrator=orch)
@@ -81,9 +93,9 @@ def test_cold_load_calls_orchestrator_in_request_then_load_then_mark_order():
     result = d.generate(Intent.FX, prompt="rain")
 
     assert result.meta["stub"] is True
-    # Order: request_vram, mark_loaded, release (release resets the idle-evict timer)
+    # Order: gpu_holder, request_vram, mark_loaded, release (release resets the idle-evict timer)
     method_order = [c[0] for c in orch.method_calls]
-    assert method_order == ["request_vram", "mark_loaded", "release"]
+    assert method_order == ["gpu_holder", "request_vram", "mark_loaded", "release"]
     orch.evict.assert_not_called()
     # Backend was actually loaded once
     assert backend.load_calls == 1
@@ -201,3 +213,57 @@ def test_request_names_the_engine_before_a_cold_load():
     d.register(Intent.VOICE, _Selecting())
     d.generate(Intent.VOICE, text="hi", voice_id="af_heart")
     assert seen == [("select", "af_heart"), ("load", None)]
+
+
+class _ExclusiveStub(_StubBackend):
+    """Needs the whole card, as ACE-Step does."""
+
+    requires_exclusive_vram = True
+
+
+def test_music_waits_while_another_job_holds_the_gpu(monkeypatch):
+    import service.dispatcher as dispatcher
+
+    monkeypatch.setattr(dispatcher, "_GPU_WAIT_POLL_S", 0)
+    orch = _make_orch_mock()
+    orch.gpu_holder.side_effect = ["video_render:batch_1", "video_render:batch_1", None]
+    backend = _ExclusiveStub()
+    d = Dispatcher(orchestrator=orch)
+    d.register(Intent.MUSIC, backend)
+    stages = []
+
+    d.generate(Intent.MUSIC, style_prompt="lofi", progress_cb=lambda *a: stages.append(a[2]))
+
+    assert orch.gpu_holder.call_count == 3
+    assert stages[0] == "waiting_for_gpu"
+    assert backend.load_calls == 1
+
+
+def test_a_gpu_held_past_the_limit_raises_gpubusy_naming_the_holder():
+    from service.dispatcher import GpuBusy
+
+    orch = _make_orch_mock()
+    orch.gpu_holder.return_value = "lora_train:7"
+    backend = _ExclusiveStub()
+    d = Dispatcher(orchestrator=orch)
+    d.gpu_wait_s = 0
+    d.register(Intent.MUSIC, backend)
+
+    with pytest.raises(GpuBusy, match="lora_train:7"):
+        d.generate(Intent.MUSIC, style_prompt="lofi")
+    assert backend.load_calls == 0
+    orch.request_vram.assert_not_called()
+
+
+def test_a_loaded_voice_keeps_answering_while_the_gpu_is_held():
+    orch = _make_orch_mock()
+    orch.gpu_holder.return_value = "video_render:batch_1"
+    backend = _StubBackend()
+    backend.load()
+    d = Dispatcher(orchestrator=orch)
+    d.register(Intent.VOICE, backend)
+
+    d.generate(Intent.VOICE, text="hi")
+
+    orch.gpu_holder.assert_not_called()
+    assert backend.generate_calls == 1

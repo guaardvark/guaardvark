@@ -2,14 +2,29 @@
 Tests for GPU Embedding Service
 """
 
+import os
 import unittest
 from unittest.mock import Mock, patch, MagicMock
 
 
 class TestModelLoader(unittest.TestCase):
     """Tests for model loader"""
-    
-    @patch('plugins.gpu_embedding.service.model_loader.OllamaEmbedding')
+
+    def setUp(self):
+        # initialize_model keeps the loaded model in module state; start each test cold.
+        from plugins.gpu_embedding.service import model_loader
+
+        for name, value in (("_embedding_model", None), ("_model_name", None), ("_model_loaded", False)):
+            patcher = patch.object(model_loader, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        # It also sets CUDA_VISIBLE_DEVICES; keep that out of the rest of the run.
+        env = patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+
+    # initialize_model imports OllamaEmbedding when it runs, so it is patched at its source.
+    @patch('llama_index.embeddings.ollama.OllamaEmbedding')
     def test_initialize_model_success(self, mock_ollama):
         """Test successful model initialization"""
         from plugins.gpu_embedding.service.model_loader import initialize_model
@@ -22,7 +37,7 @@ class TestModelLoader(unittest.TestCase):
         self.assertTrue(result)
         mock_ollama.assert_called_once()
     
-    @patch('plugins.gpu_embedding.service.model_loader.OllamaEmbedding')
+    @patch('llama_index.embeddings.ollama.OllamaEmbedding')
     def test_initialize_model_failure(self, mock_ollama):
         """Test model initialization failure"""
         from plugins.gpu_embedding.service.model_loader import initialize_model

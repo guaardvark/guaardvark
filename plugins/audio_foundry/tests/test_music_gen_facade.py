@@ -50,10 +50,17 @@ class _Engine(AudioBackend):
 
 
 @pytest.fixture
-def rig():
+def rig(monkeypatch):
+    import service.dispatcher as dispatcher
+
+    # A free card whose memory cannot be read: no other job holds the GPU, so
+    # the exclusive music load neither waits for it nor polls the host's card.
+    monkeypatch.setattr(dispatcher, "_free_vram_mb", lambda: None)
     v1 = _Engine("ace_step_v1_3.5b", 10000)
     v15 = _Engine("ace_step_1.5_turbo", 14400)
     orch = MagicMock()
+    orch.enabled = True
+    orch.gpu_holder.return_value = None
     d = Dispatcher(orchestrator=orch)
     d.register(Intent.MUSIC, MusicGenBackend(v1, v15))
     return d, v1, v15, orch
@@ -90,10 +97,15 @@ def test_switching_unloads_the_other_engine_and_releases_its_slot(rig):
     assert orch.request_vram.call_args.args[1] == 14400
     assert d.status()["music"]["backend"] == "ace_step_1.5_turbo"
 
+    # A second song on the loaded engine claims the whole card again (a chat
+    # model may have loaded in between) but neither switches nor reloads.
     orch.reset_mock()
     d.generate(Intent.MUSIC, style_prompt="lofi", model="ace-step-1.5")
     orch.evict.assert_not_called()
-    orch.request_vram.assert_not_called()
+    orch.request_vram.assert_called_once()
+    assert orch.request_vram.call_args.args[:2] == ("audio_foundry:music", 14400)
+    assert orch.request_vram.call_args.kwargs["exclusive"] is True
+    assert v15.calls.count("load") == 1 and "unload" not in v15.calls
 
 
 def test_an_unknown_model_is_refused_not_answered_by_v1(rig):
