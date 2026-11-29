@@ -120,26 +120,50 @@ def test_a_lora_row_still_on_auto_is_not_routed_by_the_stills_setting(monkeypatc
     assert _batch(None)._should_use_comfy_stills(_row()) is False
 
 
-def test_lora_rows_stay_off_the_comfy_zimage_graph_which_stacks_none(monkeypatch):
+def test_lora_rows_take_the_comfy_zimage_graph_under_the_flag(monkeypatch):
     monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
     bg = _batch(None)
     assert bg._comfy_zimage_route(_row(model="zimage-turbo", loras=None)) is True
-    assert bg._comfy_zimage_route(_row(model="zimage-turbo")) is False
+    assert bg._comfy_zimage_route(_row(model="zimage-turbo")) is True
     monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI")
     assert bg._comfy_zimage_route(_row(model="zimage-turbo", loras=None)) is False
+    assert bg._comfy_zimage_route(_row(model="zimage-turbo")) is False
 
 
-def test_a_zimage_lora_row_under_the_comfy_flag_says_why_it_needs_offline_weights(monkeypatch):
-    from backend.services.job_types import RenderErrorKind, RenderFailure, failure_kind
+def test_a_zimage_lora_row_under_the_comfy_flag_needs_no_offline_weights(monkeypatch):
+    from backend.services.job_types import RenderErrorKind, RenderFailure
 
-    monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
     bg = _batch(None)
     bg.image_generator = SimpleNamespace(
         missing_model_message=lambda key: RenderFailure(
             RenderErrorKind.MODEL_NOT_INSTALLED, f"{key} is not downloaded."),
     )
-    hint = bg._missing_offline_model(_row(model="zimage-turbo"))
-    assert "cannot apply LoRAs" in hint and hint.endswith("zimage-turbo is not downloaded.")
-    assert failure_kind(hint) == RenderErrorKind.MODEL_NOT_INSTALLED
-    # Without LoRAs the row renders on the ComfyUI graph and needs no offline weights.
+    monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
+    assert bg._missing_offline_model(_row(model="zimage-turbo")) is None
     assert bg._missing_offline_model(_row(model="zimage-turbo", loras=None)) is None
+    # Flag off: the row renders offline and is refused with the plain install hint.
+    monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI")
+    assert str(bg._missing_offline_model(_row(model="zimage-turbo"))) == "zimage-turbo is not downloaded."
+
+
+def test_a_zimage_lora_row_renders_on_the_comfy_graph_with_its_loras_and_strength(monkeypatch):
+    from backend.services import comfyui_image_generator as cig
+
+    seen = {}
+
+    class FakeComfy:
+        def __init__(self, **kw):
+            seen["init"] = kw
+
+        def generate_image(self, **kw):
+            seen["call"] = kw
+            return kw["output_path"]
+
+    monkeypatch.setattr(cig, "ComfyUIImageGenerator", FakeComfy)
+    row = _row(model="zimage-turbo")
+    row.adapter_scale = 0.6
+    result = _batch(None)._generate_with_comfyui_zimage(row)
+    assert result.success
+    assert seen["init"] == {"model": "zimage", "lora_strength": 0.6}
+    assert seen["call"]["loras"] == LORA and seen["call"]["model"] == "zimage"
+    assert result.metadata["loras"] == LORA and result.metadata["lora_strength"] == 0.6

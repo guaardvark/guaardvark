@@ -951,16 +951,7 @@ class BatchImageGenerator:
         # An Auto infographic picks its own model (InfographicGenerator.render_still).
         if model == "auto" and (prompt.metadata or {}).get("render") == "infographic":
             return None
-        hint = gen.missing_model_message(prompt.model or "auto")
-        if hint and self._zimage_via_comfyui_enabled() and self._is_zimage_model(prompt.model):
-            # Only reached by a row carrying user LoRAs (_comfy_zimage_route): say
-            # why ComfyUI's Z-Image weights do not cover it before the install hint.
-            from backend.services.job_types import RenderFailure, failure_kind
-            why = ("Your LoRAs need Guaardvark's own Z-Image pipeline: the ComfyUI "
-                   "Z-Image workflow this machine uses cannot apply LoRAs. ")
-            kind = failure_kind(hint)
-            hint = RenderFailure(kind, why + str(hint)) if kind else why + str(hint)
-        return hint
+        return gen.missing_model_message(prompt.model or "auto")
 
     @staticmethod
     def _comfy_t2i_family(model_key: str | None) -> str | None:
@@ -1118,7 +1109,7 @@ class BatchImageGenerator:
             )
 
     # ── Z-Image via ComfyUI (optional; GUAARDVARK_ZIMAGE_USE_COMFYUI=1) ────────
-    # When enabled, plain Z-Image generation routes to the reachable ComfyUI
+    # When enabled, Z-Image generation (user LoRAs included) routes to the reachable ComfyUI
     # (reusing its installed z_image_turbo_bf16.safetensors) instead of Guaardvark's
     # offline diffusers pipeline, so no separate model download is needed.
     @staticmethod
@@ -1128,14 +1119,10 @@ class BatchImageGenerator:
         return zimage_via_comfyui_enabled()
 
     def _comfy_zimage_route(self, prompt: BatchPrompt) -> bool:
-        """Whether a plain Z-Image prompt renders on the ComfyUI Z-Image graph.
-        That graph stacks no LoRAs, so a prompt carrying user LoRAs stays on the
-        offline pipeline, which applies them or fails saying why."""
-        return (
-            self._zimage_via_comfyui_enabled()
-            and self._is_zimage_model(prompt.model)
-            and not getattr(prompt, "adapter_loras", None)
-        )
+        """Whether a Z-Image prompt renders on the ComfyUI Z-Image graph. Its user
+        LoRAs go with it: the graph stacks them model-only at the row's strength,
+        and refuses a file ComfyUI would apply only in part (comfyui_zimage_lora)."""
+        return self._zimage_via_comfyui_enabled() and self._is_zimage_model(prompt.model)
 
     @staticmethod
     def _is_zimage_model(model_key: str | None) -> bool:
@@ -1144,8 +1131,9 @@ class BatchImageGenerator:
             or "zimage" in _k or "z-image" in _k
 
     def _generate_with_comfyui_zimage(self, prompt: BatchPrompt) -> Optional[ImageGenerationResult]:
-        """Generate a plain Z-Image via the reachable ComfyUI instead of the offline
-        diffusers pipeline. Reuses the Z-Image model already installed in ComfyUI."""
+        """Generate a Z-Image via the reachable ComfyUI instead of the offline
+        diffusers pipeline, with the row's user LoRAs at its strength. Reuses the
+        Z-Image model already installed in ComfyUI."""
         try:
             from backend.services.comfyui_image_generator import ComfyUIImageGenerator
         except Exception as e:
@@ -1177,11 +1165,15 @@ class BatchImageGenerator:
         out_path = os.path.join(
             tempfile.gettempdir(), f"zimage_{prompt.id}_{int(time.time() * 1000)}.png"
         )
+        loras = list(getattr(prompt, "adapter_loras", None) or [])
+        strength = float(getattr(prompt, "adapter_scale", 0.8) or 0.8)
         try:
-            gen = ComfyUIImageGenerator(model="zimage")
+            # The same strength the offline engine gives every LoRA in the stack
+            # (ImageGenerationRequest.lora_scale), so the route does not change the look.
+            gen = ComfyUIImageGenerator(model="zimage", lora_strength=strength)
             path = gen.generate_image(
                 prompt=prompt.prompt,
-                loras=[],
+                loras=loras,
                 output_path=out_path,
                 width=width,
                 height=height,
@@ -1198,6 +1190,10 @@ class BatchImageGenerator:
                 model_used="zimage",
                 image_size=(width, height),
                 seed_used=seed,
+                metadata={
+                    "steps": getattr(gen, "last_steps", steps),
+                    **({"loras": loras, "lora_strength": strength} if loras else {}),
+                },
             )
         except Exception as e:
             logger.error("ComfyUI Z-Image batch generation failed: %s", e)
