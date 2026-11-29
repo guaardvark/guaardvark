@@ -1188,7 +1188,8 @@ def resolve_user_loras(generator, model: str, adapters: list) -> tuple[list, flo
             return [], None, f"'{aid}' is not a LoRA you added."
         applies = entry.get("applies_to") or []
         if fam and applies and fam not in applies:
-            return [], None, f"{label} is a {GENERATION_FAMILIES.get(applies[0], {}).get('label', applies[0])} LoRA and does not apply to this model."
+            kind = GENERATION_FAMILIES.get(applies[0], {}).get("label", applies[0])
+            return [], None, f"{label} is a {kind} LoRA and does not apply to {model_label(generator, model, 'this model')}."
         sentinel = user_sentinel(aid)
         if not user_files_present(generator, sentinel):
             return [], None, f"{label} is not installed. Open Manage Image Models to download it."
@@ -1210,12 +1211,27 @@ def resolve_user_loras(generator, model: str, adapters: list) -> tuple[list, flo
                 fam_label = GENERATION_FAMILIES.get(entry["family"], {}).get("label", entry["family"])
                 return [], None, (
                     f"{label} can't be used on {fam_label}. {problem} "
-                    "Remove it in Settings > Image (Manage Image Generation Models)."
+                    "Remove it in Settings > Generation > Image (Manage Image Generation Models)."
                 )
         paths.append(str(path))
         s = lora_strength(entry, raw)
         strength = s if strength is None else max(strength, s)
     return paths, strength, None
+
+
+def model_label(generator, model: str, fallback: str | None = None) -> str:
+    """A model's display name: the person's own entry, the name the models list
+    shows (the generator's model_meta), then the registry profile; else
+    ``fallback``, or the key itself."""
+    entry = (getattr(generator, "user_entries", {}) or {}).get(model) or {}
+    name = entry.get("name") or ((getattr(generator, "model_meta", {}) or {}).get(model) or {}).get("label")
+    if not name:
+        try:
+            from backend.services.media_model_registry import get_profile
+            name = (get_profile(model) or {}).get("name")
+        except Exception:  # noqa: BLE001
+            name = None
+    return name or fallback or model
 
 
 def lora_strength(entry: dict, raw) -> float:

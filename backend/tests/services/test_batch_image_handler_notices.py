@@ -31,7 +31,7 @@ def _image(notice=None, success=True):
 
 
 def test_each_notice_reaches_the_result_once(monkeypatch):
-    note = "Auto renders with MOSS-Image (Settings > Stills): steps 9 → 25, guidance 0.0 → 2.5."
+    note = "Auto renders with MOSS-Image (Settings > Generation > Stills model): steps 9 → 25, guidance 0.0 → 2.5."
     result = _run(monkeypatch, [_image(note), _image(note), _image()])
     assert result.status == TaskResultStatus.SUCCESS
     assert result.output_data["steps_notices"] == [note]

@@ -64,8 +64,8 @@ def test_plain_load_error_drops_the_key_list():
         + str([f"layers.{i}.attention.to_out.0.alpha" for i in range(30)]) + ")"
     )
     msg = plain_load_error(err)
-    assert "30 weights left unplaced" in msg
-    assert "layers.3." not in msg
+    assert msg.startswith("30 of its weights have nowhere to go in Z-Image")
+    assert "layers." not in msg
 
 
 _MISMATCH = (

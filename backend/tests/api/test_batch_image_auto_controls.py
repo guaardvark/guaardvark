@@ -124,3 +124,15 @@ def test_intake_resamples_a_stale_page_for_a_pinned_model_itself():
 def test_requests_that_name_no_page_model_or_typed_steps_are_left_alone(sampling, extra):
     params = _fit(_Gen(routed="zimage-turbo"), sampling, 25, 2.5, **extra)
     assert (params["steps"], params["guidance"], params["steps_notice"]) == (25, 2.5, None)
+
+
+def test_the_notice_names_models_as_the_models_list_does():
+    gen = _Gen(routed="zimage-turbo")
+    gen.model_meta = {
+        "zimage-turbo": {"label": "Z-Image Turbo (Best daily)"},
+        "moss-image": {"label": "MOSS-Image (ComfyUI)"},
+    }
+    params = _fit(gen, "moss-image", 25, 2.5)
+    assert params["steps_notice"].startswith(
+        "Auto renders with Z-Image Turbo (Best daily); the page was set for MOSS-Image (ComfyUI):"
+    )

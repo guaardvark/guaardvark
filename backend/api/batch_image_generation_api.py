@@ -882,7 +882,10 @@ def _fit_auto_sampling(sampling_model, params: dict, gen) -> None:
       steps notice. On a model intake resamples, intake does it.
 
     Typed steps, picked models, cast renders and requests that name no
-    sampling model (API callers, chat, Regenerate) are left as they are.
+    sampling model (API callers, chat) are left as they are. A Media-page
+    Regenerate sends the page's snapshot, sampling_model included, so it gets
+    the same treatment as the batch it repeats; batches saved before the page
+    sent one name none.
     """
     sampling = str(sampling_model or "").strip()
     if (
@@ -893,7 +896,7 @@ def _fit_auto_sampling(sampling_model, params: dict, gen) -> None:
     ):
         return
     from backend.services.image_render_limits import envelope_cfg, envelope_steps
-    from backend.services.media_model_registry import DEFAULT_STILLS_MODEL, get_profile
+    from backend.services.media_model_registry import DEFAULT_STILLS_MODEL
     from backend.services.stills_defaults import model_family, resolve_stills_defaults
 
     lora_key = params.get("lora_auto_model") if params.get("adapter_loras") else None
@@ -936,8 +939,9 @@ def _fit_auto_sampling(sampling_model, params: dict, gen) -> None:
         return
     if params.get("steps_requested") is None:
         params["steps_requested"] = steps
-    label = (get_profile(target) or {}).get("name") or target
-    was = (get_profile(sampling) or {}).get("name") or sampling
+    from backend.services.user_image_models import model_label
+    label = model_label(gen, target)
+    was = model_label(gen, sampling)
     note = f"Auto renders with {label}; the page was set for {was}: " + ", ".join(changes) + "."
     prior = params.get("steps_notice")
     params["steps_notice"] = f"{prior} {note}" if prior else note

@@ -165,9 +165,13 @@ def plain_load_error(error: Exception, family: str = "zimage") -> str:
     listed = re.search(r"dict_keys\(\[(.*?)\]\)", msg, re.S)
     if listed:
         names = re.findall(r"'([^']+)'", listed.group(1))
+        # Key names help whoever reads the log, not the person reading the refusal;
+        # the wording matches the ComfyUI route's (comfyui_zimage_lora._unplaced_problem).
+        logger.warning("%s LoRA weights with nowhere to go, e.g. %s", engine, ", ".join(names[:5]))
         return (
-            f"its layout is not one the {engine} engine can read ({len(names)} weights "
-            f"left unplaced, for example {', '.join(names[:3])})"
+            f"{len(names)} of its weights have nowhere to go in {engine}, so the picture "
+            f"would not be what the LoRA makes. It may be saved in a layout the {engine} "
+            f"engine cannot read; look for another copy of it made for {engine}."
         )
     mismatches = _SIZE_MISMATCH.findall(msg)
     if mismatches:

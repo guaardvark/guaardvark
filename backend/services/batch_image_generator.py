@@ -634,7 +634,7 @@ class BatchImageGenerator:
         if not changes:
             return None
         label = (get_profile(key) or {}).get("name") or key
-        why = "(Settings > Stills)" if origin == "settings" else "(the model your LoRAs are for)"
+        why = "(Settings > Generation > Stills model)" if origin == "settings" else "(the model your LoRAs are for)"
         note = f"Auto renders with {label} {why}: " + ", ".join(changes) + "."
         prior = p.metadata.get("steps_notice")
         p.metadata["steps_notice"] = f"{prior} {note}" if prior else note

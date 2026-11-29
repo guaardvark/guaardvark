@@ -60,7 +60,7 @@ def test_a_flux_settings_choice_routes_lora_rows_to_comfy_one_at_a_time():
     bg = _batch("flux-dev")
     bg._apply_stills_default_to_auto(req)
     assert (row.model, row.steps, row.guidance) == ("flux-dev", 28, 3.5)
-    assert "(Settings > Stills)" in row.metadata["steps_notice"]
+    assert "(Settings > Generation > Stills model)" in row.metadata["steps_notice"]
     assert req.max_workers == 1
     assert bg._should_use_comfy_stills(row) is True
 
