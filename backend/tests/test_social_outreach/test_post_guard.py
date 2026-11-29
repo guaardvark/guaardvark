@@ -296,3 +296,11 @@ def test_a_clean_draft_on_a_strangers_thread_posts(posting, page_read):
     posted, _message = watched_post._run(row.id, time.time())
     assert posted and posting == [THREAD] and page_read["reads"] == 1
     assert fresh(row.id).status == "posted"
+
+
+def test_a_lookalike_host_is_not_read_as_youtube():
+    from backend.services.social_outreach.post_guard import _video_id
+
+    assert _video_id("https://www.youtube.com/watch?v=abcdefghijk") == "abcdefghijk"
+    assert _video_id("https://music.youtube.com/watch?v=abcdefghijk") == "abcdefghijk"
+    assert _video_id("https://notyoutube.com/watch?v=abcdefghijk") == ""

@@ -401,7 +401,7 @@ def _video_id(link: str) -> str:
     raw_path = urlparse(link if "://" in link else f"https://{link}").path.rstrip("/")
     if host == "youtu.be":
         return raw_path.lstrip("/")
-    if host.endswith("youtube.com"):
+    if host == "youtube.com" or host.endswith(".youtube.com"):
         if query.get("v"):
             return query["v"][0]
         m = re.match(r"/(?:shorts|live|embed)/([^/]+)", raw_path)
