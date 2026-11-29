@@ -518,7 +518,8 @@ def start_fx(payload: dict):
     elif model != afm.FX_CATALOG_DEFAULT:
         missing = afm.missing_parts(model)
         if missing:
-            return jsonify({"success": False, "needs_install": model, "error": (
+            note = afm.environment_card_note(afm.get_entry(model))
+            return jsonify({"success": False, "needs_install": model, "error": note or (
                 f"Stable Audio 3 Medium is not installed (missing {missing[0]}). Open Audio Studio → "
                 "Manage models and Install it; generation never downloads on its own.")}), 400
     body, status_code = _proxy_generate("/generate/fx", payload)

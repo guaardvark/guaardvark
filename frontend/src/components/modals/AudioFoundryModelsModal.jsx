@@ -266,6 +266,11 @@ const AudioFoundryModelsModal = ({
                   {m.vram_note}
                 </Typography>
               )}
+              {m.environment_note && (
+                <Typography variant="caption" sx={{ display: "block", mt: 0.25, color: "warning.main" }}>
+                  {m.environment_note}
+                </Typography>
+              )}
               {m.license_note && !m.installed && (
                 <Typography variant="caption" sx={{ display: "block", mt: 0.25 }}>
                   <Trans

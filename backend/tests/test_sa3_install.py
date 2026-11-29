@@ -42,6 +42,8 @@ def _clean_state():
 def install_root(tmp_path, monkeypatch):
     monkeypatch.setattr(afm, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(afm, "PLUGIN_DIR", tmp_path / "plugin")
+    # No card known, so this machine's GPU cannot decide a result (test_sa3_card_swap.py covers that).
+    monkeypatch.setattr(afm, "_gpu_caps", lambda: [])
     return tmp_path
 
 

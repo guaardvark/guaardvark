@@ -33,6 +33,8 @@ logger = logging.getLogger(__name__)
 _PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 _REPO_ROOT = _PLUGIN_ROOT.parent.parent
 _RUNNER_SCRIPT = _PLUGIN_ROOT / "scripts" / "run_sa3.py"
+# Which torch build serves which card; setup_sa3.sh chose with the same file.
+_TORCH_BUILD_SCRIPT = _PLUGIN_ROOT / "scripts" / "sa3_torch_build.py"
 # Weights location, pinned revisions, limits and the environment name; the Install
 # flow (backend/services/audio_foundry_models.py) reads the same file.
 CATALOG = _PLUGIN_ROOT / "backends" / "stable_audio3_files.json"
@@ -49,14 +51,47 @@ def environment_python(cat: dict[str, Any]) -> Path:
     return _PLUGIN_ROOT / cat["environment"] / "bin" / "python"
 
 
+def _read_marker(cat: dict[str, Any]) -> str | None:
+    try:
+        return (_PLUGIN_ROOT / cat["environment"] / cat["environment_marker"]).read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
 def environment_ready(cat: dict[str, Any]) -> bool:
     """The venv exists and was built from the pinned source commit."""
-    marker = _PLUGIN_ROOT / cat["environment"] / cat["environment_marker"]
-    try:
-        built_from = marker.read_text(encoding="utf-8").strip()
-    except OSError:
+    text = _read_marker(cat)
+    if not text or not text.strip():
         return False
+    # The first line is the commit; the torch build it chose follows.
+    built_from = text.strip().splitlines()[0].strip()
     return environment_python(cat).exists() and built_from == cat["source"]["commit"]
+
+
+def _torch_build() -> Any:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("sa3_torch_build", _TORCH_BUILD_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def environment_card_note(cat: dict[str, Any]) -> str | None:
+    """Why the built environment's torch cannot run on the cards here, or None. The
+    backend's model list says the same (backend/services/audio_foundry_models.py)."""
+    text = _read_marker(cat)
+    if text is None:
+        return None
+    tb = _torch_build()
+    caps = tb.gpu_caps()
+    fit = tb.card_fit(cat, tb.read_marker(text), caps)
+    if fit == "other_card":
+        return "Stable Audio 3 Medium was installed for a different graphics card; reinstall it from Manage models."
+    if fit == "unsupported":
+        shown = ", ".join(f"{a}.{b}" for a, b in caps)
+        return f"Stable Audio 3 Medium has no build for the graphics card in this machine (compute capability {shown})."
+    return None
 
 
 def missing_weights(cat: dict[str, Any]) -> list[str]:
@@ -113,6 +148,9 @@ class StableAudio3Backend(ACEStepBackend):
             raise WeightsNotInstalled(
                 f"Stable Audio 3 Medium's Python environment ({cat['environment']}) is not built. {INSTALL_HINT}"
             )
+        card_note = environment_card_note(cat)
+        if card_note:
+            raise WeightsNotInstalled(card_note)
         missing = missing_weights(cat)
         if missing:
             raise WeightsNotInstalled(

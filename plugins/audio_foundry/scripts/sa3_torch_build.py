@@ -18,12 +18,19 @@ exists, and the environment check runs it again inside the built venv.
       Print the package names `uv sync` must leave out for that build, one per line.
   sa3_torch_build.py requirements <catalog> <channel>
       Print a --require-hashes requirements file for that build's own wheels.
+  sa3_torch_build.py marker <catalog> <channel>
+      Print the environment marker for a venv built with that build: the source commit,
+      then the torch build and the architectures it has kernels for.
+
+The backend and the sidecar read the marker back (read_marker, card_fit) to tell an
+environment built for the cards in this machine from one built for cards since replaced.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from typing import Any, Iterable
 
@@ -90,6 +97,60 @@ def requirements(b: dict[str, Any]) -> str:
     return "".join(f"{p['name']} @ {p['url']} --hash=sha256:{p['sha256']}\n" for p in b.get("packages", []))
 
 
+def lock_build(catalog: dict[str, Any]) -> dict[str, Any]:
+    """The build the lock installs: the first that brings no wheels of its own."""
+    return next((b for b in builds(catalog) if not b.get("packages")), builds(catalog)[0])
+
+
+def marker(catalog: dict[str, Any], channel: str) -> str:
+    b = build(catalog, channel)
+    return (f"{catalog['source']['commit']}\n"
+            f"torch {catalog['torch']['version']}+{channel}\n"
+            f"arch {' '.join(b['arch_list'])}\n")
+
+
+def read_marker(text: str) -> dict[str, Any]:
+    """``{commit, torch, arch_list}`` from a marker. A marker written before the torch build
+    was recorded holds the commit alone; torch and arch_list are then None."""
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    fields = dict(ln.split(" ", 1) for ln in lines[1:] if " " in ln)
+    arch = fields.get("arch")
+    return {"commit": lines[0] if lines else "", "torch": fields.get("torch"),
+            "arch_list": arch.split() if arch else None}
+
+
+def installed_arch(catalog: dict[str, Any], record: dict[str, Any]) -> list[str]:
+    """What the environment's torch has kernels for. A marker without the field predates the
+    per-card choice, when every install got the lock's build."""
+    return record.get("arch_list") or list(lock_build(catalog)["arch_list"])
+
+
+def gpu_caps(nvidia_smi: str = "nvidia-smi", timeout: float = 5.0) -> list[tuple[int, int]]:
+    """Compute capability of every card nvidia-smi lists; [] when it cannot say."""
+    try:
+        out = subprocess.run([nvidia_smi, "--query-gpu=compute_cap", "--format=csv,noheader"],
+                             capture_output=True, text=True, timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if out.returncode != 0:
+        return []
+    return [parse_cap(c) for c in out.stdout.split() if _CAP.match(c.strip())]
+
+
+def card_fit(catalog: dict[str, Any], record: dict[str, Any],
+             caps: Iterable[tuple[int, int]]) -> str | None:
+    """None when the environment's torch serves every card (or no card is known);
+    "other_card" when another listed build would and a reinstall picks it; "unsupported"
+    when no listed build does."""
+    caps = list(caps)
+    if not caps:
+        return None
+    arch = installed_arch(catalog, record)
+    if all(serves(arch, cap) for cap in caps):
+        return None
+    return "other_card" if choose(catalog, caps) is not None else "unsupported"
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
@@ -114,6 +175,9 @@ def main(argv: list[str]) -> int:
         return 0
     if command == "requirements":
         sys.stdout.write(requirements(build(catalog, rest[0])))
+        return 0
+    if command == "marker":
+        sys.stdout.write(marker(catalog, rest[0]))
         return 0
     print(f"unknown command {command!r}", file=sys.stderr)
     return 64
