@@ -1988,6 +1988,13 @@ def queue_prompts_batch(data: dict) -> dict:
         else:
             params["adapter_loras"] = paths
             params["adapter_scale"] = scale
+            # Every LoRA of the stack renders at ``scale``; recorded per LoRA so a
+            # retry or the Media page's Regenerate renders at the same strength.
+            params["adapters"] = [
+                {"id": aid, "strength": scale}
+                for aid in ((a.get("id") if isinstance(a, dict) else a) for a in adapters)
+                if (aid or "").strip()
+            ]
             # Auto is resolved once, here: batch intake renders every Auto prompt
             # of this batch with the model the LoRAs were checked against, instead
             # of routing each prompt on its own (BatchImageGenerator._apply_stills_default_to_auto).

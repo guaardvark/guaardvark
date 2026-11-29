@@ -165,8 +165,9 @@ def image_regenerate_body(meta: Dict[str, Any], rd: Dict[str, Any], same_seed: b
         # keeps picks for other model families, so it stands in only for
         # snapshots from before "adapters" was recorded.
         sent = cfg.get("adapters") if isinstance(cfg.get("adapters"), list) else cfg.get("selectedAdapters")
-        if sent:
-            body["adapters"] = [{"id": a} for a in sent if a]
+        adapters = _adapter_requests(sent)
+        if adapters:
+            body["adapters"] = adapters
         if isinstance(cfg.get("textEncoders"), list) and cfg["textEncoders"]:
             body["text_encoders"] = [str(e) for e in cfg["textEncoders"] if e]
     else:
@@ -174,6 +175,12 @@ def image_regenerate_body(meta: Dict[str, Any], rd: Dict[str, Any], same_seed: b
                     "auto_enhance", "restore_faces", "remove_background"):
             if params.get(key) is not None:
                 body[key] = params[key]
+    # The LoRAs as the batch rendered them, with the strength each was applied
+    # at. Without them a LoRA would render at its catalog strength of today,
+    # and a batch sent without a form snapshot would lose its LoRAs.
+    rendered = _adapter_requests(params.get("adapters"))
+    if rendered:
+        body["adapters"] = rendered
     if rewritten:
         # The text the model drew from; a second rewrite would ask for another picture.
         body["director_mode"] = False
@@ -190,6 +197,21 @@ def image_regenerate_body(meta: Dict[str, Any], rd: Dict[str, Any], same_seed: b
         body["ui_config"] = {**cfg, "inputMode": "single", "batchItems": form_prompt or rewritten or "",
                              "quantity": 1, "seedText": str(seed) if seed is not None else ""}
     return body
+
+
+def _adapter_requests(entries) -> list:
+    """Adapter requests from ids or {id, strength|scale} entries; a strength
+    is kept when the entry has one."""
+    from backend.services.user_image_models import _adapter_strength
+
+    out = []
+    for entry in entries if isinstance(entries, list) else []:
+        aid = entry.get("id") if isinstance(entry, dict) else entry
+        if not aid:
+            continue
+        strength = _adapter_strength(entry)
+        out.append({"id": aid, "strength": strength} if strength is not None else {"id": aid})
+    return out
 
 
 def _regenerate_image(meta: Dict[str, Any], same_seed: bool) -> Dict[str, Any]:
