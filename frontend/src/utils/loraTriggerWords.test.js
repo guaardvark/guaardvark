@@ -21,6 +21,16 @@ describe('promptHasWord', () => {
     expect(promptHasWord('a <s0> token', '<s0>')).toBe(true);
     expect(promptHasWord('a (style) cat', '(style)')).toBe(true);
   });
+
+  it('finds a word that starts or ends with punctuation right after a letter', () => {
+    expect(promptHasWord('a<s0>', '<s0>')).toBe(true);
+    expect(promptHasWord('xohwx man', 'ohwx man')).toBe(false);
+  });
+
+  it('ignores spacing differences', () => {
+    expect(promptHasWord('ohwx  man', 'ohwx man')).toBe(true);
+    expect(promptHasWord('ohwx\nman', 'ohwx  man')).toBe(true);
+  });
 });
 
 describe('withTriggerWords', () => {
@@ -36,6 +46,15 @@ describe('withTriggerWords', () => {
     expect(withTriggerWords('\n', ['gouache'], 'bulk')).toBe('gouache');
   });
 
+  it('leaves out words the Look & Feel field already adds to every prompt', () => {
+    expect(withTriggerWords('a cat', ['gouache', 'thick paint'], 'single', 'Gouache style')).toBe('thick paint, a cat');
+    expect(withTriggerWords('a cat', ['gouache'], 'bulk', 'gouache')).toBe('a cat');
+  });
+
+  it('does not add a word already there', () => {
+    expect(withTriggerWords('a<s0>', ['<s0>'], 'single')).toBe('a<s0>');
+  });
+
   it('changes nothing without words', () => {
     expect(withTriggerWords('a cat', [], 'single')).toBe('a cat');
     expect(withTriggerWords('a cat', ['  '], 'bulk')).toBe('a cat');
@@ -47,5 +66,6 @@ describe('triggerWordsNeeded', () => {
     expect(triggerWordsNeeded('gouache, a cat', ['gouache'], 'single')).toBe(false);
     expect(triggerWordsNeeded('gouache cat\na dog', ['gouache'], 'bulk')).toBe(true);
     expect(triggerWordsNeeded('', ['gouache'], 'single')).toBe(true);
+    expect(triggerWordsNeeded('a cat', ['gouache'], 'single', 'gouache')).toBe(false);
   });
 });

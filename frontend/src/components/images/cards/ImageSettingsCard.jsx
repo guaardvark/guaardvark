@@ -147,33 +147,40 @@ function ImageSettingsCard({
                           : t('imagesBatch.advanced.lorasNotWithCast')}
                       </Typography>
                     )}
-                    <Stack spacing={0.5}>
+                    {/* Chips wrap in a row; a LoRA with trigger words takes a
+                        line of its own for them and their insert control. */}
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                       {applicableAdapters.map((a) => {
                         // A pick that does not reach this render is not shown as on.
                         const on = !adaptersUnused && selectedAdapters.includes(a.id);
                         const words = triggerWordsOf(a);
-                        const canInsert = words.length > 0 && !adaptersUnused && !!triggerTarget;
-                        const needed = canInsert && triggerWordsNeeded(batchItems, words, triggerTarget);
+                        // Inserting is offered for a LoRA that is on, so the words
+                        // never reach a render without the LoRA they belong to.
+                        const canInsert = words.length > 0 && on && !!triggerTarget;
+                        const needed = canInsert && triggerWordsNeeded(batchItems, words, triggerTarget, lookAndFeel);
                         const each = triggerTarget === 'bulk';
+                        const chip = (
+                          <Chip
+                            key={a.id}
+                            label={a.name}
+                            size="small"
+                            color={on ? 'primary' : 'default'}
+                            variant={on ? 'filled' : 'outlined'}
+                            disabled={!!adaptersUnused}
+                            onClick={() =>
+                              setSelectedAdapters((prev) =>
+                                prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id],
+                              )
+                            }
+                          />
+                        );
+                        if (words.length === 0) return chip;
                         return (
-                          <Box key={a.id} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.25 }}>
-                            <Chip
-                              label={a.name}
-                              size="small"
-                              color={on ? 'primary' : 'default'}
-                              variant={on ? 'filled' : 'outlined'}
-                              disabled={!!adaptersUnused}
-                              onClick={() =>
-                                setSelectedAdapters((prev) =>
-                                  prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id],
-                                )
-                              }
-                            />
-                            {words.length > 0 && (
-                              <Typography variant="caption" sx={{ color: "text.secondary", overflowWrap: 'anywhere' }}>
-                                {t('imagesBatch.advanced.triggerWords', { words: words.join(', ') })}
-                              </Typography>
-                            )}
+                          <Box key={a.id} sx={{ flexBasis: '100%', display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.25 }}>
+                            {chip}
+                            <Typography variant="caption" sx={{ color: "text.secondary", overflowWrap: 'anywhere' }}>
+                              {t('imagesBatch.advanced.triggerWords', { words: words.join(', ') })}
+                            </Typography>
                             {canInsert && (
                               <Button
                                 size="small"
@@ -190,7 +197,7 @@ function ImageSettingsCard({
                           </Box>
                         );
                       })}
-                    </Stack>
+                    </Box>
                   </Box>
                 )}
                 {encoderSlots.length > 0 && (

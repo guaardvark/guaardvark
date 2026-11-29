@@ -975,11 +975,12 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   };
 
   // A LoRA's "Add to prompt": its trigger words go in front of the prompt (each
-  // line in bulk mode) where missing. Only this click changes the prompt.
+  // line in bulk mode) where missing from it and from Look & Feel. Only this
+  // click changes the prompt.
   const addTriggerWords = (words) => {
     if (!triggerTarget) return;
     const current = promptFlushRef.current ? promptFlushRef.current() : batchItems;
-    const next = withTriggerWords(current, words, triggerTarget);
+    const next = withTriggerWords(current, words, triggerTarget, lookAndFeel);
     if (next !== current) setBatchItems(next);
   };
 

@@ -19,12 +19,21 @@ export function triggerWordsOf(row) {
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Whether the prompt already has the word, any case, not as part of a longer word. */
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+const collapse = (s) => String(s || '').replace(/\s+/g, ' ');
+
+/**
+ * Whether the prompt already has the word, any case and any spacing, not as
+ * part of a longer word. The word-boundary test applies at an edge of the word
+ * only where that edge is a letter or digit, so "<s0>" is found in "a<s0>".
+ */
 export function promptHasWord(prompt, word) {
-  const w = String(word || '').trim();
+  const w = collapse(word).trim();
   if (!w) return true;
-  const re = new RegExp(`(^|[^\\p{L}\\p{N}_])${escapeRegExp(w)}(?=$|[^\\p{L}\\p{N}_])`, 'iu');
-  return re.test(String(prompt || ''));
+  const chars = Array.from(w);
+  const before = WORD_CHAR.test(chars[0]) ? '(?<![\\p{L}\\p{N}_])' : '';
+  const after = WORD_CHAR.test(chars[chars.length - 1]) ? '(?![\\p{L}\\p{N}_])' : '';
+  return new RegExp(`${before}${escapeRegExp(w)}${after}`, 'iu').test(collapse(prompt));
 }
 
 /** One prompt with the words it lacks put in front, comma-separated. */
@@ -38,11 +47,12 @@ function prependMissing(prompt, words) {
 /**
  * The prompt text with the trigger words added where they are missing: the
  * whole text in single mode, every non-blank line in bulk mode (one prompt per
- * line). An empty prompt becomes the words themselves.
+ * line). An empty prompt becomes the words themselves. A word already in
+ * `lookAndFeel`, which goes on the end of every prompt, is not added.
  */
-export function withTriggerWords(batchItems, words, inputMode) {
+export function withTriggerWords(batchItems, words, inputMode, lookAndFeel = '') {
   const text = String(batchItems || '');
-  const list = (words || []).filter((w) => String(w || '').trim());
+  const list = (words || []).filter((w) => String(w || '').trim() && !promptHasWord(lookAndFeel, w));
   if (list.length === 0) return text;
   if (inputMode === 'bulk') {
     const lines = text.split('\n');
@@ -53,6 +63,6 @@ export function withTriggerWords(batchItems, words, inputMode) {
 }
 
 /** Whether adding the words would change the prompt (some prompt lacks one). */
-export function triggerWordsNeeded(batchItems, words, inputMode) {
-  return withTriggerWords(batchItems, words, inputMode) !== String(batchItems || '');
+export function triggerWordsNeeded(batchItems, words, inputMode, lookAndFeel = '') {
+  return withTriggerWords(batchItems, words, inputMode, lookAndFeel) !== String(batchItems || '');
 }

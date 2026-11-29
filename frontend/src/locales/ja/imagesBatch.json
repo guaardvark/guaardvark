@@ -243,7 +243,7 @@
     "triggerWordsIn": "プロンプトに含まれています",
     "triggerWordsInEach": "すべてのプロンプトに含まれています",
     "lorasNotForCsv": "CSVファイルではLoRAは使用されません。使用するには「{{single}}」または「{{bulk}}」に切り替えてください。",
-    "lorasNotWithCast": "キャストのキャラクターが選択されているため、このレンダリングではこれらのLoRAは適用されません。",
+    "lorasNotWithCast": "キャストのキャラクターが選択されているため、このレンダリングではあなたのLoRAは使われません。",
     "unavailable": "このマシンでは利用不可:",
     "qualityPreset": "品質プリセット",
     "style": "スタイル",

@@ -243,7 +243,7 @@
     "triggerWordsIn": "已在提示词中",
     "triggerWordsInEach": "已在每条提示词中",
     "lorasNotForCsv": "CSV 文件不使用 LoRA。切换到“{{single}}”或“{{bulk}}”即可使用。",
-    "lorasNotWithCast": "已选择演员角色，因此本次渲染不会叠加这些 LoRA。",
+    "lorasNotWithCast": "已选择演员角色，因此本次渲染不会使用你的 LoRA。",
     "unavailable": "此机器上不可用的：",
     "qualityPreset": "质量预设",
     "style": "风格",
