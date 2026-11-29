@@ -405,7 +405,8 @@ def list_voices() -> dict[str, Any]:
                 "Zero-shot voice cloning from a 5-10s reference clip imported in Audio Studio "
                 "with consent recorded. Pass its path as `reference_clip_path` in the "
                 "/generate/voice request; a clip without a consent record is refused (403). "
-                "`language` picks the language; any but 'en' needs Chatterbox Multilingual."
+                "`language` picks the language; any but 'en' needs Chatterbox Multilingual, "
+                "and a language whose row has `available` false needs its `pack` installed too."
             ),
             "multilingual": {
                 "installed": not missing,
@@ -444,7 +445,8 @@ def _checked_voice_request(req: VoiceRequest) -> VoiceRequest:
     * a voice_id with backend 'chatterbox', which has no built-in voices, or
       one that is not a catalog Kokoro voice (400);
     * a language Chatterbox does not speak, or one sent with a Kokoro voice
-      (400), and one that needs Chatterbox Multilingual before it is installed (409).
+      (400), and one that needs Chatterbox Multilingual, or its language pack,
+      before it is installed (409).
     """
     if not req.reference_clip_path and saved_voices.is_saved_voice_id(req.voice_id):
         req = _with_saved_voice(req)
@@ -503,6 +505,7 @@ def _check_chatterbox_language(req: VoiceRequest) -> None:
         from backends.hub_weights import WeightsNotInstalled
         try:
             chatterbox_mtl.require_installed()
+            chatterbox_mtl.require_language(chatterbox_mtl.normalize_language(req.language))
         except WeightsNotInstalled as e:
             raise HTTPException(status_code=409, detail=str(e))
 

@@ -120,7 +120,9 @@
     "installMultilingualFirst": "Install Chatterbox Multilingual first",
     "moreLanguages": "Add 22 more languages...",
     "withoutPreprocessor": "without {{what}}",
-    "pickUnconsented": "Imported clips without consent: pick one to confirm it"
+    "pickUnconsented": "Imported clips without consent: pick one to confirm it",
+    "installPackFirst": "Install {{name}}: it adds {{adds}}",
+    "languagePacks": "Add language packs..."
   },
   "music": {
     "title": "Music Composer",

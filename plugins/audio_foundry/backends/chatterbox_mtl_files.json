@@ -22,7 +22,7 @@
   "ram": {
     "cpu_peak_mb": 7215,
     "measured": "2026-11-29",
-    "method": "Peak RSS (getrusage ru_maxrss) of a CPU-only process (CUDA hidden, chatterbox-tts at the pinned upstream commit, t3_mtl23ls_v3, torch 2.14.1) that loaded the model in 3.8 s and spoke a 73-character German sentence (3.92 s of audio, in 13.7 s) and a 74-character French one. Covers running without a GPU; host RAM beside a CUDA load is not measured."
+    "method": "Peak RSS (getrusage ru_maxrss) of a CPU-only process (CUDA hidden, chatterbox-tts at the pinned upstream commit, t3_mtl23ls_v3, torch 2.14.1) that loaded the model in 3.8 s and spoke a 73-character German sentence (3.92 s of audio, in 13.7 s) and a 74-character French one. With a language pack in use as well the peak was 7,009 to 7,058 MB (measured on chatterbox-tts 0.1.7, Hebrew, Russian and Chinese). Covers running without a GPU; host RAM beside a CUDA load is not measured."
   },
   "languages": {
     "ar": {"label": "Arabic"},
@@ -33,7 +33,7 @@
     "es": {"label": "Spanish"},
     "fi": {"label": "Finnish"},
     "fr": {"label": "French"},
-    "he": {"label": "Hebrew", "preprocessor": {"module": "dicta_onnx", "what": "Hebrew vowel marks (dicta-onnx)"}},
+    "he": {"label": "Hebrew", "pack": "chatterbox-hebrew"},
     "hi": {"label": "Hindi"},
     "it": {"label": "Italian"},
     "ja": {"label": "Japanese", "preprocessor": {"module": "pykakasi", "what": "kanji to kana (pykakasi)"}},
@@ -43,11 +43,85 @@
     "no": {"label": "Norwegian"},
     "pl": {"label": "Polish"},
     "pt": {"label": "Portuguese"},
-    "ru": {"label": "Russian", "preprocessor": {"module": "russian_text_stresser", "what": "Russian stress marks (russian-text-stresser)"}},
+    "ru": {"label": "Russian", "pack": "chatterbox-russian"},
     "sv": {"label": "Swedish"},
     "sw": {"label": "Swahili"},
     "tr": {"label": "Turkish"},
-    "zh": {"label": "Chinese", "preprocessor": {"module": "spacy_pkuseg", "pkuseg_model": "spacy_ontonotes.zip", "what": "Chinese word segmentation (spacy-pkuseg and its model)"}}
+    "zh": {"label": "Chinese", "pack": "chatterbox-chinese", "pack_required": false}
+  },
+  "language_packs": {
+    "chatterbox-hebrew": {
+      "name": "Chatterbox Hebrew",
+      "language": "Hebrew",
+      "adds": "Hebrew vowel marks (niqqud), written in by Dicta's diacritizer before the model reads the text",
+      "requirements": "language_packs/chatterbox-hebrew.txt",
+      "packages": ["dicta-onnx", "flatbuffers", "onnxruntime"],
+      "modules": ["dicta_onnx", "onnxruntime"],
+      "local_dir": "data/models/chatterbox-multilingual/language_packs/hebrew",
+      "files": {
+        "dicta-1.0.int8.onnx": {
+          "url": "https://github.com/thewh1teagle/dicta-onnx/releases/download/model-files-v1.0/dicta-1.0.int8.onnx",
+          "bytes": 307492637,
+          "sha256": "7cce394d6fce84d41fa37cc791e734aff3cb79ee44f2dec616d6cb1c6aa8a74d"
+        },
+        "tokenizer.json": {
+          "url": "https://huggingface.co/dicta-il/dictabert-large-char-menaked/resolve/4dfc20b94565d7868e1c8c00bf039d38c071a062/tokenizer.json",
+          "bytes": 18016,
+          "sha256": "8e62e3b46c924e14fc32c749ef8944c311411ce9c4dc01c5b606953a169140ba"
+        }
+      },
+      "file_details_source": "dicta-1.0.int8.onnx: dicta-onnx's model-files-v1.0 release, which publishes the size (GitHub API) but no digest; the sha256 was computed from a download on 2026-11-29. tokenizer.json: dicta-il/dictabert-large-char-menaked at the pinned revision, a plain git blob whose id (34c051b1) matched the Hugging Face API. dicta-onnx would fetch it at load (Tokenizer.from_pretrained), so Install puts it here instead.",
+      "license": {
+        "name": "CC BY 4.0 (model)",
+        "url": "https://huggingface.co/dicta-il/dictabert-large-char-menaked",
+        "note": "Dicta's dictabert-large-char-menaked, CC BY 4.0, as dicta-onnx's int8 ONNX export. The dicta-onnx package publishes no licence of its own."
+      },
+      "download_mb": 336,
+      "measured": "2026-11-29, CPU, chatterbox-tts 0.1.7, stock voice, two sentences x four seeds, transcribed by faster-whisper large-v3-turbo and scored as the share of characters matched (vowel marks and punctuation ignored). Without the pack: 0 of 8 takes at 0.95 or better, mean 0.70, one heard as English words. With it: 11 of 16 takes at 0.95 or better over two runs, mean 0.84; one take spoken correctly but transcribed in Latin letters, two with a babbled tail. chatterbox-tts 0.1.7 itself never adds the marks: it calls Dicta() without the model path dicta-onnx 1.0.9 requires, and drops the error."
+    },
+    "chatterbox-russian": {
+      "name": "Chatterbox Russian",
+      "language": "Russian",
+      "adds": "Russian stress marks, placed by Silero Stress before the model reads the text",
+      "requirements": "language_packs/chatterbox-russian.txt",
+      "packages": ["silero-stress"],
+      "modules": ["silero_stress"],
+      "local_dir": "data/models/chatterbox-multilingual/language_packs/russian",
+      "files": {},
+      "license": {
+        "name": "MIT",
+        "url": "https://github.com/snakers4/silero-stress",
+        "note": "The stress model ships inside the silero-stress wheel."
+      },
+      "upstream": "chatterbox-tts calls russian_text_stresser (github.com/Vuizur/add-stress-to-epub): AGPL-3.0, not on PyPI, declared for Python below 3.12 with spaCy 3.6, and it downloads a 356 MB dictionary (1.5 GB unpacked) and loads a 159 MB pickle at first use. Silero Stress writes the same marks (an acute accent after the stressed vowel) and is MIT, on PyPI, offline and 39 MB.",
+      "download_mb": 39,
+      "measured": "2026-11-29, same setup as Hebrew. Whisper scores match with and without stress marks: without, 6 of 8 takes at 0.95 or better, one heard as Turkish-sounding nonsense; with the stresser chatterbox-tts names, 7 of 8, one heard as Dutch-sounding nonsense; with Silero Stress, 7 of 8, the eighth 0.86 and still Russian. Whisper does not judge where the stress falls, so it is checked in the text instead: Silero marked all 12 multi-syllable words of the two sentences correctly, including the замо́к / за́мка homograph pair, which the chatterbox-tts stresser left unmarked. Russian stays behind the pack because stress is what a Russian listener hears and the measurement above cannot rule a bare reading in."
+    },
+    "chatterbox-chinese": {
+      "name": "Chatterbox Chinese",
+      "language": "Chinese",
+      "adds": "Chinese word boundaries, found by pkuseg before the model reads the text",
+      "requirements": "language_packs/chatterbox-chinese.txt",
+      "packages": ["spacy-pkuseg"],
+      "modules": ["spacy_pkuseg"],
+      "local_dir": "data/models/chatterbox-multilingual/language_packs/chinese",
+      "files": {
+        "spacy_ontonotes.zip": {
+          "url": "https://github.com/explosion/spacy-pkuseg/releases/download/v0.0.26/spacy_ontonotes.zip",
+          "bytes": 34567143,
+          "sha256": "b216e7f92de7ae285aeab8feba2faa8ea8216e5995ff6fb3d391cc8356db1bfe",
+          "unpack_to": "spacy_ontonotes",
+          "unpacked": {"features.msgpack": 22685181, "weights.npz": 37508754}
+        }
+      },
+      "file_details_source": "spacy_ontonotes.zip is the model pkuseg() loads by default; the sha256 is the one spacy-pkuseg 1.0.2 itself checks (config.py model_hash) and the size is the v0.0.26 release's (GitHub API).",
+      "license": {
+        "name": "MIT",
+        "url": "https://github.com/explosion/spacy-pkuseg"
+      },
+      "download_mb": 35,
+      "measured": "2026-11-29, same setup as Hebrew. No measurable difference: without the pack 7 of 8 takes at 0.95 or better (mean 0.97), with it 6 of 8 (mean 0.87). Both ran past the sentence in 3 of 8 takes (10 to 24 s for about 3 s of speech, quiet then babble), so that comes from the model, not from word boundaries. Chinese is therefore offered without the pack (pack_required false); with the pack installed the tokenizer gets word boundaries as chatterbox-tts gives them by default."
+    }
   },
   "files": [
     "ve.pt",

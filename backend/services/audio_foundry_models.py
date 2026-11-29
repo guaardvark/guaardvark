@@ -16,6 +16,9 @@ Kokoro's Japanese and Mandarin voices need phonemizer packages the base
 install does not carry. Each is its own optional row (a language pack from the
 plugin's voice list): Install pip-installs its hash-pinned requirements file
 into the plugin venv, and until then those voices are listed as needing it.
+Chatterbox Multilingual's Hebrew, Russian and Chinese work the same way (its
+catalog's ``language_packs``), and a pack there may also name model files,
+which Install downloads by URL and checks against their size and sha256.
 
 ACE-Step 1.5 and Stable Audio 3 Medium are outside that pattern: each runs in
 its own Python environment, which Install builds first
@@ -321,7 +324,36 @@ def _language_pack_rows() -> List[Dict[str, Any]]:
     return rows
 
 
+def _chatterbox_pack_rows() -> List[Dict[str, Any]]:
+    """One optional row per Chatterbox Multilingual language pack, after that model's row."""
+    cat = _plugin_catalog(CHATTERBOX_MTL_CATALOG)
+    return [{
+        "id": pack_id,
+        "name": pack["name"],
+        "description": (
+            f"{pack['language']} for Chatterbox Multilingual: {pack['adds']}. "
+            + (f"{pack['language']} is offered once this is installed. "
+               if any(lang.get("pack") == pack_id and lang.get("pack_required", True)
+                      for lang in cat["languages"].values())
+               else f"Optional: {pack['language']} is offered without it. ")
+            + f"{pack['download_mb']} MB download."
+        ),
+        "group": "voice",
+        "license": pack["license"]["name"],
+        "hf_repo": None,
+        "probe_file": None,
+        "language_pack": pack_id,
+        "pack_catalog": CHATTERBOX_MTL_CATALOG,
+        "requires": "chatterbox-multilingual",
+        "size_gb": round(pack["download_mb"] / 1000, 2),
+        "gated": False,
+        "optional": True,
+    } for pack_id, pack in cat["language_packs"].items()]
+
+
 AUDIO_FOUNDRY_MODELS[2:2] = _language_pack_rows()
+_MTL_ROW = next(i for i, e in enumerate(AUDIO_FOUNDRY_MODELS) if e["id"] == "chatterbox-multilingual")
+AUDIO_FOUNDRY_MODELS[_MTL_ROW + 1:_MTL_ROW + 1] = _chatterbox_pack_rows()
 
 _download_lock = threading.Lock()
 _download_epoch = 0
@@ -501,23 +533,34 @@ def voice_label(voice_id: str) -> str:
 def chatterbox_multilingual_voices() -> Dict[str, Any]:
     """The ``chatterbox.multilingual`` part of the plugin's GET /voices, for when
     the plugin is not running. Whether a language's optional text package is in
-    the plugin's environment is known only there, so it is reported as None."""
+    the plugin's environment is known only there, so it is reported as None; a
+    language pack is judged by its Manage-models row."""
     entry = get_entry("chatterbox-multilingual")
     cat = load_voice_catalog(entry["required_files_catalog"])
     missing = missing_hub_files(entry)
+    languages = []
+    for code, lang in cat["languages"].items():
+        pack_id = lang.get("pack")
+        pack = cat["language_packs"][pack_id] if pack_id else None
+        pack_installed = None
+        required = bool(pack) and lang.get("pack_required", True)
+        if pack:
+            row = get_entry(pack_id)
+            pack_installed = not (missing_venv_packages(row) or missing_pack_files(row))
+        languages.append({
+            "code": code,
+            "label": lang["label"],
+            "preprocessor": (lang.get("preprocessor") or {}).get("what"),
+            "preprocessor_installed": None,
+            "pack": {"id": pack_id, "name": pack["name"], "adds": pack["adds"],
+                     "installed": pack_installed, "required": required} if pack else None,
+            "available": pack_installed or not required,
+        })
     return {
         "installed": not missing,
         "missing": missing,
         "install": {"id": entry["id"], "name": entry["name"]},
-        "languages": [
-            {
-                "code": code,
-                "label": lang["label"],
-                "preprocessor": (lang.get("preprocessor") or {}).get("what"),
-                "preprocessor_installed": None,
-            }
-            for code, lang in cat["languages"].items()
-        ],
+        "languages": languages,
     }
 
 
@@ -550,6 +593,40 @@ def kokoro_voices():
         spec.loader.exec_module(module)
         _kokoro_voices_module = module
     return _kokoro_voices_module
+
+
+_chatterbox_packs_module = None
+
+
+def chatterbox_language_packs():
+    """The plugin's Chatterbox language-pack module
+    (plugins/audio_foundry/backends/chatterbox_language_packs.py), loaded from the
+    checkout by path like the voice list. Standard library only."""
+    global _chatterbox_packs_module
+    if _chatterbox_packs_module is None:
+        import importlib.util
+        import sys
+
+        name = "guaardvark_audio_foundry_chatterbox_language_packs"
+        spec = importlib.util.spec_from_file_location(
+            name, PLUGIN_SOURCE_DIR / "backends" / "chatterbox_language_packs.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        _chatterbox_packs_module = module
+    return _chatterbox_packs_module
+
+
+def _pack_of(entry: Dict[str, Any]) -> Dict[str, Any]:
+    return load_voice_catalog(entry["pack_catalog"])["language_packs"][entry["language_pack"]]
+
+
+def missing_pack_files(entry: Dict[str, Any]) -> List[str]:
+    """Model files a language pack names that are not on this machine whole
+    (absent or not their published size); [] for any other entry."""
+    if not entry.get("language_pack"):
+        return []
+    return chatterbox_language_packs().missing_files(_pack_of(entry), REPO_ROOT)
 
 
 def missing_language_packages(lang_code: str) -> List[str]:
@@ -880,7 +957,7 @@ def _missing_parts_of(entry: Dict[str, Any]) -> List[str]:
     required = missing_parts(entry["requires"]) if entry.get("requires") else []
     stale = stale_venv_build(entry)
     own = (missing_environment(entry) + missing_hub_files(entry)
-           + [p["package"] for p in missing_venv_packages(entry)]
+           + [p["package"] for p in missing_venv_packages(entry)] + missing_pack_files(entry)
            + ([f"{stale} (pinned build)"] if stale else []))
     return list(dict.fromkeys(required + own))
 
@@ -1053,6 +1130,8 @@ def _catalog_license(entry: Dict[str, Any]) -> Dict[str, Any]:
     block = {}
     if entry.get("required_files_catalog"):
         block = load_voice_catalog(entry["required_files_catalog"]).get("license") or {}
+    elif entry.get("language_pack"):
+        block = _pack_of(entry).get("license") or {}
     return block if isinstance(block, dict) else {}
 
 
@@ -1361,8 +1440,9 @@ def start_download(model_id: str) -> tuple:
 def install_network_refusal(entry: Dict[str, Any]) -> Optional[na.NetworkAccessBlocked]:
     """Why Network Access stops ``entry``'s Install, or None. Weights come
     from the Hub; a missing environment or package comes from PyPI and the
-    environment script's sources, which need the internet."""
-    if missing_environment(entry) or missing_venv_packages(entry):
+    environment script's sources, which need the internet, as do a language
+    pack's files (GitHub releases and the Hub)."""
+    if missing_environment(entry) or missing_venv_packages(entry) or missing_pack_files(entry):
         try:
             na.require_mode(na.INTERNET, "model-install")
         except na.NetworkAccessBlocked as exc:
@@ -1535,8 +1615,66 @@ def checksum_mismatches(entry: Dict[str, Any]) -> List[str]:
     return wrong
 
 
+_PACK_READ_TIMEOUT_SECONDS = 60
+
+
+def download_pack_file(url: str, dest: Path, size: int, sha256: str, on_bytes=None) -> None:
+    """Fetch one language-pack file to ``dest``, checked against its published size and sha256.
+
+    It is written under a .part name and renamed only once both match, so an
+    interrupted or altered download never sits under the name generation reads.
+    """
+    import hashlib
+    import urllib.request
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + ".part")
+    digest = hashlib.sha256()
+    got = 0
+    try:
+        with urllib.request.urlopen(url, timeout=_PACK_READ_TIMEOUT_SECONDS) as resp, part.open("wb") as out:
+            for block in iter(lambda: resp.read(1024 * 1024), b""):
+                out.write(block)
+                digest.update(block)
+                got += len(block)
+                if on_bytes is not None:
+                    on_bytes(len(block))
+        if got != size:
+            raise RuntimeError(f"{dest.name} arrived as {got} bytes; its release says {size}. Click Install to retry.")
+        if digest.hexdigest() != sha256:
+            raise RuntimeError(f"{dest.name} does not match its published checksum. Click Install to retry.")
+        os.replace(part, dest)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def _install_pack_files(entry: Dict[str, Any], on_bytes=None) -> None:
+    """Download the pack files missing here; an archive is unpacked into its folder."""
+    import shutil
+    import zipfile
+
+    pack = _pack_of(entry)
+    folder = REPO_ROOT / pack["local_dir"]
+    missing = set(missing_pack_files(entry))
+    for name, spec in (pack.get("files") or {}).items():
+        target = spec.get("unpack_to")
+        wanted = [f"{target}/{inner}" for inner in spec["unpacked"]] if target else [name]
+        if not missing.intersection(wanted):
+            continue
+        dest = folder / name
+        download_pack_file(spec["url"], dest, int(spec["bytes"]), spec["sha256"], on_bytes)
+        if target:
+            staging = folder / f".{target}.unpacking"
+            shutil.rmtree(staging, ignore_errors=True)
+            with zipfile.ZipFile(dest) as archive:
+                archive.extractall(staging)
+            shutil.rmtree(folder / target, ignore_errors=True)
+            os.replace(staging, folder / target)
+            dest.unlink()
+
+
 def _run_pack_install(entry: Dict[str, Any], epoch: int) -> None:
-    """Install thread for a language pack: one pip run, no model download."""
+    """Install thread for a language pack: one pip run, then any model files it names."""
     def _update(**kw) -> None:
         with _download_lock:
             if _download_state.get("epoch") == epoch:
@@ -1552,6 +1690,22 @@ def _run_pack_install(entry: Dict[str, Any], epoch: int) -> None:
             raise VenvInstallFailed(
                 f"pip finished but {leftover[0]['package']} is still not in the Audio Foundry venv"
             )
+        if missing_pack_files(entry):
+            total = sum(int(f["bytes"]) for f in (_pack_of(entry).get("files") or {}).values()) or 1
+            done = {"bytes": 0, "started": time.time()}
+
+            def _progress(n: int) -> None:
+                done["bytes"] += n
+                elapsed = max(time.time() - done["started"], 0.1)
+                _update(status="downloading", progress=min(int(done["bytes"] * 100 / total), 99),
+                        downloaded_gb=round(done["bytes"] / 1024**3, 2),
+                        speed_mbps=round(done["bytes"] / 1024**2 / elapsed, 1))
+
+            _update(status="downloading")
+            _install_pack_files(entry, _progress)
+            still = missing_pack_files(entry)
+            if still:
+                raise RuntimeError(f"Install of {entry['name']} finished but {still[0]} is still missing")
         _update(progress=100, downloaded_gb=float(entry["size_gb"]), status="completed",
                 is_downloading=False)
         logger.info("Audio Foundry language pack installed: %s", entry["id"])

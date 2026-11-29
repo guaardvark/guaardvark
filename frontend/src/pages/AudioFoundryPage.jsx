@@ -245,11 +245,15 @@ const voiceEngine = (voiceBackend, voiceId, referenceClip) => {
 // (Japanese and Mandarin are their own Install), or null.
 // `chatterboxLanguage`: the language Chatterbox speaks; any but English is
 // Chatterbox Multilingual's (plugins/audio_foundry/backends/chatterbox_mtl_files.json).
-const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, languageRow, fxModel, chatterboxLanguage) => {
+// `chatterboxPack`: the language pack that language also needs (Hebrew, Russian),
+// or null.
+const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, languageRow, fxModel, chatterboxLanguage, chatterboxPack) => {
   if (tab === 0) {
     const engine = voiceEngine(voiceBackend, voiceId, referenceClip);
     if (engine === "kokoro") return { ids: languageRow ? ["kokoro", languageRow] : ["kokoro"], any: false };
-    if (chatterboxLanguage && chatterboxLanguage !== CHATTERBOX_ENGLISH) return { ids: [CHATTERBOX_MTL], any: false };
+    if (chatterboxLanguage && chatterboxLanguage !== CHATTERBOX_ENGLISH) {
+      return { ids: chatterboxPack ? [CHATTERBOX_MTL, chatterboxPack] : [CHATTERBOX_MTL], any: false };
+    }
     if (engine === "chatterbox") return { ids: ["chatterbox"], any: false };
     return { ids: ["chatterbox", "kokoro"], any: true };
   }
@@ -606,7 +610,9 @@ const AudioFoundryPage = () => {
   };
   const [voiceGroups, setVoiceGroups] = useState(FALLBACK_VOICES);
   // Chatterbox's languages from /voices ({code, label, preprocessor,
-  // preprocessor_installed}); empty until it answers, which hides the picker.
+  // preprocessor_installed, pack, available}); empty until it answers, which
+  // hides the picker. `pack` is {id, name, adds, installed, required} for a
+  // language with a language pack; a required one must be installed first.
   const [chatterboxLanguages, setChatterboxLanguages] = useState([]);
   const [chatterboxLanguage, setChatterboxLanguage] = useState(CHATTERBOX_ENGLISH);
 
@@ -940,7 +946,14 @@ const AudioFoundryPage = () => {
   const speaksWithChatterbox = voiceEngine(voiceBackend, voiceId, referenceClip) !== "kokoro";
   const multilingualInstalled = !!catalog.find((m) => m.id === CHATTERBOX_MTL)?.installed;
   const spokenLanguage = speaksWithChatterbox ? chatterboxLanguage : CHATTERBOX_ENGLISH;
-  const tabNeed = idsForTab(activeTab, voiceBackend, musicModel, voiceId, referenceClip, voiceLanguageRow, fxModel, spokenLanguage);
+  // A pack's Manage-models row is refreshed after an Install; /voices is read once.
+  const packInstalled = (pack) => catalog.find((m) => m.id === pack.id)?.installed ?? pack.installed !== false;
+  const requiredPack = (lang) => (lang?.pack && lang.pack.required !== false ? lang.pack : null);
+  const chatterboxPack = requiredPack(chatterboxLanguages.find((lang) => lang.code === spokenLanguage))?.id || null;
+  const missingPack = multilingualInstalled
+    ? chatterboxLanguages.map(requiredPack).find((pack) => pack && !packInstalled(pack)) || null
+    : null;
+  const tabNeed = idsForTab(activeTab, voiceBackend, musicModel, voiceId, referenceClip, voiceLanguageRow, fxModel, spokenLanguage, chatterboxPack);
   const missingRows = missingCatalogRows(catalog, tabNeed.ids, tabNeed.any);
   const openModels = (modelId) => {
     setHighlightModelId(modelId || missingRows[0]?.id || null);
@@ -1778,12 +1791,18 @@ const AudioFoundryPage = () => {
                         >
                           {chatterboxLanguages.map((lang) => {
                             const needsInstall = lang.code !== CHATTERBOX_ENGLISH && !multilingualInstalled;
+                            const needsPack = !needsInstall && !!requiredPack(lang) && !packInstalled(lang.pack);
                             return (
-                              <MenuItem key={lang.code} value={lang.code} disabled={needsInstall}>
+                              <MenuItem key={lang.code} value={lang.code} disabled={needsInstall || needsPack}>
                                 {t(`audio.languages.${lang.code}`, { defaultValue: lang.label })}
                                 {needsInstall && (
                                   <Typography component="span" variant="caption" sx={{ color: "warning.main", ml: "auto", pl: 2 }}>
                                     {t("audio.voice.installMultilingualFirst")}
+                                  </Typography>
+                                )}
+                                {needsPack && (
+                                  <Typography component="span" variant="caption" sx={{ color: "warning.main", ml: "auto", pl: 2, whiteSpace: "normal", textAlign: "right", maxWidth: "65%" }}>
+                                    {t("audio.voice.installPackFirst", { name: lang.pack.name, adds: lang.pack.adds })}
                                   </Typography>
                                 )}
                                 {!needsInstall && lang.preprocessor_installed === false && (
@@ -1798,6 +1817,11 @@ const AudioFoundryPage = () => {
                         {!multilingualInstalled && (
                           <Button size="small" onClick={() => openModels(CHATTERBOX_MTL)} sx={{ alignSelf: "flex-start", mt: 0.5 }}>
                             {t("audio.voice.moreLanguages")}
+                          </Button>
+                        )}
+                        {missingPack && (
+                          <Button size="small" onClick={() => openModels(missingPack.id)} sx={{ alignSelf: "flex-start", mt: 0.5 }}>
+                            {t("audio.voice.languagePacks")}
                           </Button>
                         )}
                       </FormControl>

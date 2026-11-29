@@ -1,0 +1,8 @@
+# Chatterbox Russian: the stress marker the multilingual tokenizer's Russian step uses
+# (chatterbox_mtl_files.json). Installed by Audio Studio -> Manage models, with
+# --no-deps --require-hashes. Its one dependency, torch, is already in the venv;
+# the model is inside the wheel.
+# Hashes cover every file of the release on PyPI (read 2026-11-29).
+silero-stress==1.5 \
+    --hash=sha256:408e333e67ebb407be656f32e8d5c46ad811c2598ebdbaed0e627ee980579e4a \
+    --hash=sha256:c65082b57dde8e0597892dea0a8722f78cac60eac56dce967de0e418aa2a987f

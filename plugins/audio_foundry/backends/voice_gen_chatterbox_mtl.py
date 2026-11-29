@@ -10,6 +10,12 @@ It speaks through ChatterboxBackend's generate, so reference-clip cloning goes
 through the same consent check, chunking, stock-voice restore and output
 handling as the English model. The language travels as ``language_id``.
 
+Hebrew and Russian need a language pack as well (vowel marks, stress marks;
+chatterbox_language_packs.py). Until it is installed the language is refused
+like the model itself, rather than read without the marks the model was
+trained on. Chinese has an optional pack (word boundaries) that measured no
+different; it is used once installed.
+
 Heavy imports (torch, chatterbox) stay inside methods, as in the English backend.
 """
 from __future__ import annotations
@@ -18,12 +24,14 @@ import importlib.util
 import inspect
 import json
 import logging
-import os
+import re
+import unicodedata
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
+from backends import chatterbox_language_packs as packs
 from backends.hub_weights import INSTALL_HINT, WeightsNotInstalled
 from backends.import_failure import import_failure
 from backends.voice_gen_chatterbox import ChatterboxBackend
@@ -134,34 +142,140 @@ def require_installed() -> Path:
 
 def preprocessor_installed(code: str) -> Optional[bool]:
     """Whether the optional text package a language uses is importable here;
-    None for a language that uses none."""
+    None for a language that uses none. A language with a pack reports the pack."""
+    if packs.pack_id_for(code):
+        return not pack_missing(code)
     pre = load_catalog()["languages"][code].get("preprocessor")
     if not pre:
         return None
-    if importlib.util.find_spec(pre["module"]) is None:
-        return False
-    if pre.get("pkuseg_model"):
-        return (pkuseg_home() / pre["pkuseg_model"]).exists()
-    return True
+    return importlib.util.find_spec(pre["module"]) is not None
 
 
-def pkuseg_home() -> Path:
-    """Where spacy-pkuseg keeps its models (its config.py reads the same variable)."""
-    return Path(os.path.expanduser(os.getenv("PKUSEG_HOME", "~/.pkuseg")))
+def pack_missing(code: str) -> list[str]:
+    """What the language's pack still lacks here (modules, then files); [] when it
+    needs no pack or the pack is installed."""
+    pack_id = packs.pack_id_for(code)
+    if not pack_id:
+        return []
+    pack = packs.packs()[pack_id]
+    return packs.missing_modules(pack) + packs.missing_files(pack, _REPO_ROOT)
+
+
+class LanguagePackMissing(WeightsNotInstalled):
+    """The language needs its pack, which is not installed on this machine."""
+
+
+def require_language(code: Optional[str]) -> None:
+    """Raise LanguagePackMissing, naming the Install, for a language whose required pack is absent."""
+    if not code or not packs.pack_required(code) or not pack_missing(code):
+        return
+    pack = packs.packs()[packs.pack_id_for(code)]
+    raise LanguagePackMissing(
+        f"{pack['language']} needs the {pack['name']} language pack, which adds "
+        f"{pack['adds']}. Open Audio Studio → Manage models and Install {pack['name']}. "
+        "Generation never downloads on its own.")
+
+
+def pack_folder(code: str) -> Path:
+    return packs.pack_dir(packs.pack_id_for(code), _REPO_ROOT)
 
 
 def language_rows() -> list[dict[str, Any]]:
-    """The languages as the voice pickers list them."""
+    """The languages as the voice pickers list them. ``available`` is False while a
+    language's required pack is missing; ``pack`` names the Install and what it adds."""
     rows = []
     for code, entry in load_catalog()["languages"].items():
         pre = entry.get("preprocessor")
+        pack_id = entry.get("pack")
+        pack = packs.packs()[pack_id] if pack_id else None
+        installed = preprocessor_installed(code)
         rows.append({
             "code": code,
             "label": entry["label"],
             "preprocessor": pre["what"] if pre else None,
-            "preprocessor_installed": preprocessor_installed(code),
+            "preprocessor_installed": None if pack else installed,
+            "pack": {"id": pack_id, "name": pack["name"], "adds": pack["adds"],
+                     "installed": installed, "required": packs.pack_required(code)} if pack else None,
+            "available": installed is not False or not packs.pack_required(code),
         })
     return rows
+
+
+# Stress as silero-stress writes it ("+" before the vowel) and as the tokenizer's
+# Russian step writes it (an acute accent after the vowel).
+_SILERO_STRESS = re.compile(r"\+([аеёиоуыэюяАЕЁИОУЫЭЮЯ])")
+
+
+class _RussianStress:
+    """Silero Stress in the place chatterbox-tts gives its Russian stresser.
+
+    The tokenizer hands it lowercased NFKD text and reads back what it returns.
+    Silero reads composed letters, so the text is recomposed first and
+    decomposed again after, as the tokenizer leaves every other language.
+    One-vowel words carry no mark, as in the stresser chatterbox-tts names.
+    """
+
+    def __init__(self) -> None:
+        from silero_stress import load_accentor
+
+        self._accentor = load_accentor()
+
+    def stress_text(self, text: str) -> str:
+        composed = unicodedata.normalize("NFC", text)
+        marked = self._accentor(composed, stress_single_vowel=False)
+        return unicodedata.normalize("NFKD", _SILERO_STRESS.sub("\\1\u0301", marked))
+
+
+def _hebrew_diacritizer(folder: Path) -> Any:
+    """dicta-onnx's Dicta over the pack's files. Its own constructor would fetch
+    the tokenizer from Hugging Face; chatterbox-tts calls it without the model path."""
+    import onnxruntime as ort
+    from dicta_onnx import Dicta
+    from dicta_onnx.model import OnnxDiacritizationModel
+    from tokenizers import Tokenizer
+
+    model = OnnxDiacritizationModel.__new__(OnnxDiacritizationModel)
+    model.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
+    model.session = ort.InferenceSession(
+        str(folder / "dicta-1.0.int8.onnx"), providers=["CPUExecutionProvider"])
+    model.input_names = [i.name for i in model.session.get_inputs()]
+    model.output_names = [o.name for o in model.session.get_outputs()]
+    dicta = Dicta.__new__(Dicta)
+    dicta.model = model
+    return dicta
+
+
+def _chinese_segmenter() -> Any:
+    """pkuseg over the Chinese pack's model. Given by folder path, not by name:
+    by name pkuseg downloads its model into ~/.pkuseg."""
+    import spacy_pkuseg
+
+    return spacy_pkuseg.pkuseg(model_name=str(pack_folder("zh") / "spacy_ontonotes"))
+
+
+def prepare_language(code: Optional[str], tokenizer: Any = None) -> None:
+    """Put the installed text helper in the tokenizer's place for ``code``.
+
+    chatterbox-tts keeps Hebrew's and Russian's as module globals it builds on
+    first use: Dicta() without its model, and a stresser that is not on PyPI.
+    Here they are built once from the pack, before the first request in that
+    language. Chinese's segmenter belongs to the loaded ``tokenizer``; it is
+    built at load, or here when the pack was installed after the load.
+    """
+    require_language(code)
+    if code == "zh":
+        converter = getattr(tokenizer, "cangjie_converter", None)
+        if converter is not None and converter.segmenter is None and not pack_missing("zh"):
+            converter.segmenter = _chinese_segmenter()
+        return
+    if code not in ("he", "ru"):
+        return
+    from chatterbox.models.tokenizers import tokenizer as tok
+
+    if code == "he" and tok._dicta is None:
+        tok._dicta = _hebrew_diacritizer(pack_folder("he"))
+    elif code == "ru" and tok._russian_stresser is None:
+        tok._russian_stresser = _RussianStress()
 
 
 @contextmanager
@@ -172,9 +286,9 @@ def _local_text_tools() -> Iterator[None]:
     the language. That fetches Cangjie5_TC.json with hf_hub_download and builds
     a pkuseg segmenter, which downloads its model from GitHub on first use.
     Here the mapping is read from the installed folder (it is a catalog file),
-    and the segmenter is used only when its model is already on this machine;
-    without it Chinese is encoded character by character, the path the package
-    itself takes when spacy-pkuseg is missing.
+    and the segmenter is built from the Chinese pack's folder when that pack
+    is installed. Without it there is no segmenter and Chinese is encoded
+    character by character, the path the package itself takes without pkuseg.
     """
     from chatterbox.models.tokenizers import tokenizer as tok
 
@@ -192,12 +306,10 @@ def _local_text_tools() -> Iterator[None]:
 
     def _init_segmenter(self):
         self.segmenter = None
-        if not preprocessor_installed("zh"):
-            logger.info("pkuseg or its model is not on this machine; Chinese is encoded per character")
+        if pack_missing("zh"):
+            logger.info("The Chinese language pack is not installed; Chinese is encoded per character")
             return
-        import spacy_pkuseg
-
-        self.segmenter = spacy_pkuseg.pkuseg()
+        self.segmenter = _chinese_segmenter()
 
     converter._load_cangjie_mapping = _load_cangjie_mapping
     converter._init_segmenter = _init_segmenter
@@ -248,4 +360,6 @@ class ChatterboxMultilingualBackend(ChatterboxBackend):
         logger.info("Chatterbox Multilingual loaded on %s", device)
 
     def _engine_kwargs(self, params: dict[str, Any]) -> dict[str, Any]:
-        return {"language_id": normalize_language(params.get("language")) or ENGLISH}
+        language = normalize_language(params.get("language")) or ENGLISH
+        prepare_language(language, getattr(self._model, "tokenizer", None))
+        return {"language_id": language}

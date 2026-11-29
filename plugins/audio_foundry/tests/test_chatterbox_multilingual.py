@@ -322,7 +322,7 @@ def test_chinese_and_japanese_split_on_their_own_sentence_ends(tmp_path):
 
 def test_chinese_helpers_read_the_install_and_never_download(tmp_path, monkeypatch):
     """The tokenizer's Cangjie table comes from the installed folder, and pkuseg
-    is not started (it would download its model) when its model is absent."""
+    is not started (it would download its model) when the Chinese pack is absent."""
     calls = []
 
     class Converter:
@@ -343,7 +343,7 @@ def test_chinese_helpers_read_the_install_and_never_download(tmp_path, monkeypat
         monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
     monkeypatch.setitem(sys.modules, "chatterbox.models.tokenizers.tokenizer", tok)
     sys.modules["chatterbox.models.tokenizers"].tokenizer = tok
-    monkeypatch.setenv("PKUSEG_HOME", str(tmp_path / "no-pkuseg"))
+    monkeypatch.setattr(mtl, "_REPO_ROOT", tmp_path / "no-packs")
     (tmp_path / "Cangjie5_TC.json").write_text(json.dumps(["日\ta", "月\tb", "明\tab"]), encoding="utf-8")
 
     with mtl._local_text_tools():
@@ -387,3 +387,250 @@ def test_service_lists_the_languages_and_the_install(client):
     assert [row["code"] for row in body["languages"]] == list(CATALOG["languages"])
     german = next(row for row in body["languages"] if row["code"] == "de")
     assert german["label"] == "German" and german["preprocessor_installed"] is None
+
+
+# ---- language packs ------------------------------------------------------------------
+from backends import chatterbox_language_packs as packs  # noqa: E402
+
+PACK_LANGUAGES = {"he": "chatterbox-hebrew", "ru": "chatterbox-russian", "zh": "chatterbox-chinese"}
+
+
+def _place_pack(root: Path, pack_id: str) -> None:
+    """The pack's files at their published sizes (sparse), under ``root``."""
+    for _, (path, size) in packs.pack_files(packs.packs()[pack_id], root).items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("wb") as fh:
+            fh.truncate(size)
+
+
+@pytest.fixture
+def modules(monkeypatch):
+    """Which pack modules count as importable; none until a test adds them."""
+    present: set[str] = set()
+    real = packs.importlib.util.find_spec
+    monkeypatch.setattr(packs.importlib.util, "find_spec",
+                        lambda name, *a: object() if name in present else (
+                            None if any(name in p["modules"] for p in packs.packs().values()) else real(name, *a)))
+    return present
+
+
+def test_hebrew_russian_and_chinese_each_name_their_pack():
+    assert {code: e.get("pack") for code, e in CATALOG["languages"].items() if e.get("pack")} == PACK_LANGUAGES
+    assert set(CATALOG["language_packs"]) == set(PACK_LANGUAGES.values())
+
+
+@pytest.mark.parametrize("pack_id", sorted(PACK_LANGUAGES.values()))
+def test_each_pack_is_a_hash_pinned_requirements_file_and_checked_files(pack_id):
+    pack = CATALOG["language_packs"][pack_id]
+    assert pack["name"] and pack["language"] and pack["adds"] and pack["download_mb"] > 0
+    assert pack["local_dir"].startswith("data/models/chatterbox-multilingual/")
+    text = (PLUGIN_ROOT / pack["requirements"]).read_text()
+    pinned = re.findall(r"^([A-Za-z0-9_.-]+)==[^\s]+ \\$", text, re.M)
+    assert sorted(pinned) == sorted(pack["packages"])
+    for block in re.split(r"\n(?=[A-Za-z])", text.split("\n", 1)[1]):
+        if block.strip() and not block.startswith("#"):
+            assert "--hash=sha256:" in block, block.splitlines()[0]
+    for name, spec in pack["files"].items():
+        assert spec["url"].startswith("https://"), name
+        assert isinstance(spec["bytes"], int) and spec["bytes"] > 0
+        assert re.fullmatch(r"[0-9a-f]{64}", spec["sha256"]), name
+    if pack["files"]:
+        assert pack["file_details_source"]
+    assert pack["license"]["name"]
+    assert pack["measured"], "a pack is offered on the strength of a measurement"
+
+
+def test_only_a_language_whose_pack_measured_better_waits_for_it():
+    required = {code for code, e in CATALOG["languages"].items() if e.get("pack") and e.get("pack_required", True)}
+    assert required == {"he", "ru"}
+    for code, e in CATALOG["languages"].items():
+        if e.get("pack_required") is False:
+            assert "No measurable difference" in CATALOG["language_packs"][e["pack"]]["measured"]
+    mtl.require_language("zh")
+
+
+def test_a_pack_language_is_refused_until_its_pack_is_installed(tmp_path, monkeypatch, modules):
+    monkeypatch.setattr(mtl, "_REPO_ROOT", tmp_path)
+    with pytest.raises(mtl.LanguagePackMissing) as e:
+        mtl.require_language("he")
+    msg = str(e.value)
+    assert "Chatterbox Hebrew" in msg and "vowel marks" in msg and "Manage models" in msg
+    assert isinstance(e.value, WeightsNotInstalled)
+    mtl.require_language("de")
+    mtl.require_language(None)
+
+    modules.update({"dicta_onnx", "onnxruntime"})
+    assert mtl.pack_missing("he") == ["dicta-1.0.int8.onnx", "tokenizer.json"]
+    _place_pack(tmp_path, "chatterbox-hebrew")
+    assert mtl.pack_missing("he") == []
+    mtl.require_language("he")
+
+
+def test_a_pack_file_of_the_wrong_size_is_missing(tmp_path, monkeypatch, modules):
+    monkeypatch.setattr(mtl, "_REPO_ROOT", tmp_path)
+    modules.add("spacy_pkuseg")
+    _place_pack(tmp_path, "chatterbox-chinese")
+    assert mtl.pack_missing("zh") == []
+    weights = mtl.pack_folder("zh") / "spacy_ontonotes" / "weights.npz"
+    weights.write_bytes(b"short")
+    assert mtl.pack_missing("zh") == ["spacy_ontonotes/weights.npz"]
+
+
+def test_language_rows_say_what_each_install_adds(tmp_path, monkeypatch, modules):
+    monkeypatch.setattr(mtl, "_REPO_ROOT", tmp_path)
+    rows = {row["code"]: row for row in mtl.language_rows()}
+    for code, pack_id in PACK_LANGUAGES.items():
+        assert rows[code]["pack"]["id"] == pack_id and rows[code]["pack"]["installed"] is False
+        assert rows[code]["pack"]["adds"] == CATALOG["language_packs"][pack_id]["adds"]
+    assert rows["he"]["available"] is False and rows["ru"]["available"] is False
+    assert rows["he"]["pack"]["required"] is True
+    # Chinese measured no different without its pack, so it is offered without it.
+    assert rows["zh"]["available"] is True and rows["zh"]["pack"]["required"] is False
+    assert rows["de"]["available"] is True and rows["de"]["pack"] is None
+    modules.add("silero_stress")
+    assert {row["code"]: row for row in mtl.language_rows()}["ru"]["available"] is True
+
+
+def test_russian_stress_is_written_as_the_tokenizer_expects(monkeypatch):
+    """Silero writes '+' before the stressed vowel; chatterbox-tts's Russian step writes an
+    acute accent after it, on decomposed text, and leaves one-vowel words bare."""
+    seen = {}
+
+    def accentor(text, stress_single_vowel=True):
+        seen["text"], seen["single"] = text, stress_single_vowel
+        return "зам+ок на двер+и ст+арого з+амка был сл+оман. прекр+асный"
+
+    fake = types.ModuleType("silero_stress")
+    fake.load_accentor = lambda: accentor
+    monkeypatch.setitem(sys.modules, "silero_stress", fake)
+    import unicodedata
+
+    nfkd = unicodedata.normalize("NFKD", "замок на двери старого замка был сломан. прекрасный")
+    out = mtl._RussianStress().stress_text(nfkd)
+    assert seen["text"] == unicodedata.normalize("NFC", nfkd), "Silero reads composed letters"
+    assert seen["single"] is False
+    assert out == unicodedata.normalize(
+        "NFKD", "замо́к на двери́ ста́рого за́мка был сло́ман. прекра́сный")
+    assert "̆" in out, "й stays й (decomposed), not и"
+
+
+def test_hebrew_diacritizer_reads_the_pack_and_never_fetches(tmp_path, monkeypatch):
+    calls = []
+    onnx = types.ModuleType("onnxruntime")
+
+    class Session:
+        def __init__(self, path, providers=None):
+            calls.append(("onnx", Path(path).name, providers))
+
+        def get_inputs(self):
+            return [types.SimpleNamespace(name="input_ids")]
+
+        def get_outputs(self):
+            return [types.SimpleNamespace(name="nikud_logits"), types.SimpleNamespace(name="shin_logits")]
+
+    onnx.InferenceSession = Session
+    tokenizers = types.ModuleType("tokenizers")
+
+    class Tokenizer:
+        @staticmethod
+        def from_file(path):
+            calls.append(("tokenizer", Path(path).name))
+            return "tok"
+
+        @staticmethod
+        def from_pretrained(name):
+            raise AssertionError("fetched from Hugging Face")
+
+    tokenizers.Tokenizer = Tokenizer
+    dicta = types.ModuleType("dicta_onnx")
+
+    class Dicta:
+        def __init__(self, model_path):
+            raise AssertionError("Dicta's own constructor fetches its tokenizer")
+
+    dicta.Dicta = Dicta
+    model_mod = types.ModuleType("dicta_onnx.model")
+
+    class OnnxDiacritizationModel:
+        def __init__(self, *a, **k):
+            raise AssertionError("its constructor calls Tokenizer.from_pretrained")
+
+    model_mod.OnnxDiacritizationModel = OnnxDiacritizationModel
+    for name, mod in (("onnxruntime", onnx), ("tokenizers", tokenizers), ("dicta_onnx", dicta),
+                      ("dicta_onnx.model", model_mod)):
+        monkeypatch.setitem(sys.modules, name, mod)
+
+    d = mtl._hebrew_diacritizer(tmp_path)
+    assert isinstance(d, Dicta) and d.model.tokenizer == "tok"
+    assert d.model.output_names == ["nikud_logits", "shin_logits"]
+    assert calls == [("tokenizer", "tokenizer.json"), ("onnx", "dicta-1.0.int8.onnx", ["CPUExecutionProvider"])]
+
+
+def test_chinese_segmenter_is_built_from_the_pack_folder(tmp_path, monkeypatch, modules):
+    monkeypatch.setattr(mtl, "_REPO_ROOT", tmp_path)
+    modules.add("spacy_pkuseg")
+    _place_pack(tmp_path, "chatterbox-chinese")
+    built = []
+    seg = types.ModuleType("spacy_pkuseg")
+    seg.pkuseg = lambda model_name="spacy_ontonotes", **kw: built.append(model_name) or "segmenter"
+    monkeypatch.setitem(sys.modules, "spacy_pkuseg", seg)
+
+    class Converter:
+        def __init__(self, model_dir=None):
+            self.word2cj, self.cj2word = {}, {}
+            self._init_segmenter()
+
+        def _load_cangjie_mapping(self, model_dir=None):
+            pass
+
+        def _init_segmenter(self):
+            raise AssertionError("the package's own segmenter downloads")
+
+    tok = types.ModuleType("chatterbox.models.tokenizers.tokenizer")
+    tok.ChineseCangjieConverter = Converter
+    for name in ("chatterbox", "chatterbox.models", "chatterbox.models.tokenizers"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, "chatterbox.models.tokenizers.tokenizer", tok)
+    sys.modules["chatterbox.models.tokenizers"].tokenizer = tok
+
+    with mtl._local_text_tools():
+        converter = Converter(tmp_path)
+    assert converter.segmenter == "segmenter"
+    assert built == [str(tmp_path / CATALOG["language_packs"]["chatterbox-chinese"]["local_dir"] / "spacy_ontonotes")]
+
+
+def test_generate_refuses_a_language_whose_pack_is_missing(tmp_path, monkeypatch, modules):
+    monkeypatch.setattr(mtl, "_REPO_ROOT", tmp_path)
+    backend = mtl.ChatterboxMultilingualBackend(tmp_path / "out")
+    backend._model = _Model()
+    with pytest.raises(mtl.LanguagePackMissing):
+        backend.generate(text="שלום.", language="he")
+    assert backend._model.calls == []
+
+
+def test_service_refuses_a_pack_language_with_409_naming_the_pack(client, tmp_path, monkeypatch, modules):
+    monkeypatch.setattr(mtl, "require_installed", lambda: tmp_path)
+    monkeypatch.setattr(mtl, "_REPO_ROOT", tmp_path)
+    r = client.post("/generate/voice", json={"text": "привет", "language": "ru"})
+    assert r.status_code == 409
+    assert "Chatterbox Russian" in r.json()["detail"] and "stress marks" in r.json()["detail"]
+    body = client.get("/voices").json()["chatterbox"]["multilingual"]
+    russian = next(row for row in body["languages"] if row["code"] == "ru")
+    assert russian["available"] is False and russian["pack"]["name"] == "Chatterbox Russian"
+
+
+def test_a_chinese_pack_installed_after_the_load_is_used(tmp_path, monkeypatch, modules):
+    """The segmenter is built at load; a pack installed while the model sits
+    loaded is picked up at the next Chinese request, not left unused."""
+    monkeypatch.setattr(mtl, "_REPO_ROOT", tmp_path)
+    tokenizer = types.SimpleNamespace(cangjie_converter=types.SimpleNamespace(segmenter=None))
+    mtl.prepare_language("zh", tokenizer)
+    assert tokenizer.cangjie_converter.segmenter is None, "no pack: per character, nothing fetched"
+    modules.add("spacy_pkuseg")
+    _place_pack(tmp_path, "chatterbox-chinese")
+    seg = types.ModuleType("spacy_pkuseg")
+    seg.pkuseg = lambda model_name="spacy_ontonotes", **kw: ("segmenter", model_name)
+    monkeypatch.setitem(sys.modules, "spacy_pkuseg", seg)
+    mtl.prepare_language("zh", tokenizer)
+    assert tokenizer.cangjie_converter.segmenter == (
+        "segmenter", str(tmp_path / CATALOG["language_packs"]["chatterbox-chinese"]["local_dir"] / "spacy_ontonotes"))
