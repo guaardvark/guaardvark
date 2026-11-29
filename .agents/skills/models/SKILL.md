@@ -45,7 +45,7 @@ the product never phones home on its own. Always confirm the size and the licenc
   (`scale` is read as the same thing; `strength` wins if both are sent). Leave the strength out
   to use the LoRA's default, 0.8.
 - Batch video: `lora_name` + `lora_strength`, or `adapters: [{"id": "<user model id>", "strength": 0.7}]`
-  on `/generate/text` (video reads `strength` only).
+  on `/generate/text` (`scale` is read the same way as for images).
 - Trigger words: each LoRA row in `GET $B/api/batch-image/models` (`adapters`) and the image
   Look-up response carry `trigger_words`, the ones its card (`instance_prompt`) or file header
   declares; often empty. Nothing adds them to a prompt: tell the user what they are, and put one
