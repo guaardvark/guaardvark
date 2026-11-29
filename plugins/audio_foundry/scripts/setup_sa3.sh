@@ -8,6 +8,9 @@
 # 2.7.1+cu126 from download.pytorch.org, the rest from PyPI) with uv, itself pinned, then the
 # flash-attention wheel for that torch, checked against its published sha256. Medium renders a
 # static glitch without flash-attention. The weights are a separate step of the same Install.
+# Cards the lock's CUDA 12.6 build has no kernels for (Blackwell, sm_100 and sm_120) get the
+# CUDA 12.8 build of the same torch instead: the catalog's "torch" builds, chosen by
+# sa3_torch_build.py from each card's compute capability, every wheel hash-pinned.
 # Linux x86_64 with an NVIDIA GPU of compute capability 8.0 or newer only.
 #
 # Usage: setup_sa3.sh
@@ -60,6 +63,18 @@ MIN_CC="$(pin flash_attn.min_compute_capability)"
 VENV="$PLUGIN_DIR/$(pin environment)"
 MARKER="$VENV/$(pin environment_marker)"
 BUILD="$REPO_ROOT/data/cache/sa3-build"
+TORCH_BUILD="$PLUGIN_DIR/scripts/sa3_torch_build.py"
+
+# The torch build every card here can run. No capability reported: the lock's build, and the
+# check at the end says whether it fits.
+CAPS="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | tr -d ' ' || true)"
+# shellcheck disable=SC2086
+CHANNEL="$("$PY" "$TORCH_BUILD" choose "$CATALOG" $CAPS)" \
+    || die "no torch build Stable Audio 3 Medium can use serves this GPU (compute capability $(echo $CAPS))"
+SYNC_SKIP=()
+while IFS= read -r name; do
+    [ -n "$name" ] && SYNC_SKIP+=(--no-install-package "$name")
+done < <("$PY" "$TORCH_BUILD" skip "$CATALOG" "$CHANNEL")
 
 cleanup() { rm -rf "$BUILD"; }
 trap cleanup EXIT
@@ -86,12 +101,22 @@ fi
 UV_HAVE="$("$UV" --version 2>/dev/null | awk '{print $2}' || true)"
 [ "$UV_HAVE" = "$UV_VERSION" ] || die "uv is $UV_HAVE, not the pinned $UV_VERSION"
 
-log "Building $VENV from stable-audio-3's uv.lock (torch and CUDA libraries: several GB)"
+log "Building $VENV from stable-audio-3's uv.lock with torch $CHANNEL (torch and CUDA libraries: several GB)"
 rm -rf "$VENV"
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$BUILD/uv-cache}"
 UV_PROJECT_ENVIRONMENT="$VENV" UV_PYTHON_DOWNLOADS=never \
     "$UV" sync --project "$BUILD/src" --frozen --no-dev --no-editable --python "$PY" \
+    ${SYNC_SKIP[@]+"${SYNC_SKIP[@]}"} \
     || die "uv sync of the stable-audio-3 lock failed"
+
+if [ ${#SYNC_SKIP[@]} -gt 0 ]; then
+    log "Installing torch $CHANNEL in place of the lock's (pinned wheels, sha256 checked)"
+    "$PY" "$TORCH_BUILD" requirements "$CATALOG" "$CHANNEL" > "$BUILD/torch-$CHANNEL.txt"
+    "$UV" pip install --python "$VENV/bin/python" --no-deps --require-hashes -r "$BUILD/torch-$CHANNEL.txt" \
+        || die "the torch $CHANNEL wheels could not be installed (or a sha256 did not match)"
+    "$UV" pip check --python "$VENV/bin/python" \
+        || die "the environment's dependencies do not agree after installing torch $CHANNEL"
+fi
 
 log "Installing flash-attention for torch 2.7 (pinned wheel, sha256 checked)"
 echo "flash-attn @ $FA_URL --hash=sha256:$FA_SHA" > "$BUILD/flash-attn.txt"
@@ -99,9 +124,11 @@ echo "flash-attn @ $FA_URL --hash=sha256:$FA_SHA" > "$BUILD/flash-attn.txt"
     || die "the flash-attention wheel could not be installed (or its sha256 did not match)"
 
 log "Checking the environment"
-(cd "$BUILD" && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 MIN_CC="$MIN_CC" \
+(cd "$BUILD" && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 MIN_CC="$MIN_CC" CHANNEL="$CHANNEL" \
+    TORCH_BUILD_DIR="$(dirname "$TORCH_BUILD")" \
     "$VENV/bin/python" - <<'PYEOF') || die "the built environment cannot run Stable Audio 3 Medium on this GPU"
 import os
+import sys
 import torch
 import stable_audio_3.model  # noqa: F401
 from flash_attn import flash_attn_func
@@ -113,9 +140,12 @@ if (major, minor) < want:
     raise SystemExit("flash-attention needs compute capability %s or newer; %s is sm_%d%d"
                      % (os.environ["MIN_CC"], torch.cuda.get_device_name(0), major, minor))
 arch = "sm_%d%d" % (major, minor)
-# A kernel built for sm_XY runs on sm_XZ with Z >= Y (sm_86 code serves sm_89).
-built = [a.split("_")[1] for a in torch.cuda.get_arch_list() if a.startswith("sm_")]
-if not any(int(b[:-1]) == major and int(b[-1]) <= minor for b in built):
+if not torch.__version__.endswith("+" + os.environ["CHANNEL"]):
+    raise SystemExit("torch %s is installed, not the %s build chosen for %s"
+                     % (torch.__version__, os.environ["CHANNEL"], torch.cuda.get_device_name(0)))
+sys.path.insert(0, os.environ["TORCH_BUILD_DIR"])
+from sa3_torch_build import serves
+if not serves(torch.cuda.get_arch_list(), (major, minor)):
     raise SystemExit("torch %s has no kernels for %s (%s); it is built for %s"
                      % (torch.__version__, arch, torch.cuda.get_device_name(0), ", ".join(torch.cuda.get_arch_list())))
 q = torch.randn(1, 16, 2, 64, device="cuda", dtype=torch.float16)
