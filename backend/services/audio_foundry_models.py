@@ -578,18 +578,85 @@ def environment_marker(cat: Dict[str, Any]) -> str:
     return cat.get("environment_marker") or _ENV_MARKER
 
 
+def _read_environment_marker(cat: Dict[str, Any]) -> Optional[str]:
+    try:
+        return (PLUGIN_DIR / cat["environment"] / environment_marker(cat)).read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+@lru_cache(maxsize=1)
+def _torch_build_module() -> Any:
+    """plugins/audio_foundry/scripts/sa3_torch_build.py (stdlib only), which the
+    environment script and the sidecar use for the same choice."""
+    import importlib.util
+
+    path = PLUGIN_SOURCE_DIR / "scripts" / "sa3_torch_build.py"
+    spec = importlib.util.spec_from_file_location("audio_foundry_torch_build", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# A card swap means a reboot and so a fresh backend; the cache only spares the model
+# list, which the Audio page polls, an nvidia-smi run per poll.
+_GPU_CAPS_TTL_S = 300.0
+_gpu_caps_cache: Dict[str, Any] = {}
+
+
+def _gpu_caps() -> List[tuple]:
+    """Compute capability of every NVIDIA card here, from nvidia-smi; [] when unknown."""
+    now = time.monotonic()
+    if _gpu_caps_cache and now - _gpu_caps_cache["at"] < _GPU_CAPS_TTL_S:
+        return _gpu_caps_cache["caps"]
+    caps = _torch_build_module().gpu_caps()
+    _gpu_caps_cache.update(at=now, caps=caps)
+    return caps
+
+
+def environment_card_note(entry: Dict[str, Any]) -> Optional[str]:
+    """Why a built environment cannot run on the cards in this machine, or None.
+
+    Only for an environment whose catalog lists torch builds per GPU architecture
+    (Stable Audio 3 Medium); the marker records the build Install chose. Nothing is
+    rebuilt or downloaded here: the model shows as not installed with this note, and
+    its Install builds the environment again."""
+    if not entry.get("environment_script"):
+        return None
+    cat = load_voice_catalog(entry["required_files_catalog"])
+    if not cat.get("torch", {}).get("builds"):
+        return None
+    text = _read_environment_marker(cat)
+    if text is None:
+        return None
+    tb = _torch_build_module()
+    record = tb.read_marker(text)
+    if record["commit"] != cat["source"]["commit"]:
+        return None
+    caps = _gpu_caps()
+    fit = tb.card_fit(cat, record, caps)
+    if fit == "other_card":
+        return (f"{entry['name']} was installed for a different graphics card; "
+                "reinstall it from Manage models.")
+    if fit == "unsupported":
+        shown = ", ".join(f"{a}.{b}" for a, b in caps)
+        return (f"{entry['name']} has no build for the graphics card in this machine "
+                f"(compute capability {shown}).")
+    return None
+
+
 def missing_environment(entry: Dict[str, Any]) -> List[str]:
     """The model's own Python environment, when it has one and it is not built
-    from the pinned source commit."""
+    from the pinned source commit, or was built for cards this machine no longer has."""
     if not entry.get("environment_script"):
         return []
     cat = load_voice_catalog(entry["required_files_catalog"])
     venv = PLUGIN_DIR / cat["environment"]
-    try:
-        built_from = (venv / environment_marker(cat)).read_text(encoding="utf-8").strip()
-    except OSError:
-        built_from = None
-    if (venv / "bin" / "python").exists() and built_from == cat["source"]["commit"]:
+    text = _read_environment_marker(cat)
+    # The first line is the commit; Stable Audio 3's marker adds its torch build below.
+    built_from = text.strip().splitlines()[0].strip() if text and text.strip() else None
+    if ((venv / "bin" / "python").exists() and built_from == cat["source"]["commit"]
+            and environment_card_note(entry) is None):
         return []
     return [f"{cat['environment']} (Python environment)"]
 
@@ -829,6 +896,8 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
         "delegate": None,
         "missing_files": missing,
         "incomplete_files": {} if installed else incomplete_hub_files(entry),
+        # Set when the environment was built for graphics cards this machine no longer has.
+        "environment_note": None if installed else environment_card_note(entry),
     }
 
 

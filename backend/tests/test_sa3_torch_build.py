@@ -82,6 +82,57 @@ def test_the_cli_ignores_what_nvidia_smi_prints_for_an_unknown_capability():
     assert refused.returncode == 2 and "13.0" in refused.stderr and refused.stdout == ""
 
 
+# ---- the marker: which build an environment holds ------------------------------------
+
+def test_the_marker_records_the_commit_the_build_and_its_architectures():
+    text = _cli("marker", str(CATALOG_PATH), "cu128").stdout
+    lines = text.splitlines()
+    assert lines[0] == CATALOG["source"]["commit"]
+    assert lines[1] == f"torch {CATALOG['torch']['version']}+cu128"
+    assert lines[2] == "arch " + " ".join(tb.build(CATALOG, "cu128")["arch_list"])
+    record = tb.read_marker(text)
+    assert record["commit"] == CATALOG["source"]["commit"]
+    assert record["arch_list"] == tb.build(CATALOG, "cu128")["arch_list"]
+
+
+def test_a_marker_from_before_the_choice_counts_as_the_lock_build():
+    record = tb.read_marker(CATALOG["source"]["commit"] + "\n")
+    assert record == {"commit": CATALOG["source"]["commit"], "torch": None, "arch_list": None}
+    assert tb.installed_arch(CATALOG, record) == tb.build(CATALOG, "cu126")["arch_list"]
+    assert tb.read_marker("")["commit"] == ""
+
+
+def _record(channel: str | None) -> dict:
+    return tb.read_marker(tb.marker(CATALOG, channel) if channel else CATALOG["source"]["commit"])
+
+
+@pytest.mark.parametrize("channel", [None, "cu126", "cu128"])
+def test_a_build_that_serves_the_cards_fits(channel):
+    assert tb.card_fit(CATALOG, _record(channel), [(8, 9)]) is None
+    assert tb.card_fit(CATALOG, _record(channel), []) is None, "no card known: nothing to say"
+
+
+@pytest.mark.parametrize("channel", [None, "cu126"])
+def test_a_lock_build_on_a_card_swapped_for_an_rtx_50_needs_a_reinstall(channel):
+    assert tb.card_fit(CATALOG, _record(channel), [(12, 0)]) == "other_card"
+    assert tb.card_fit(CATALOG, _record(channel), [(8, 9), (12, 0)]) == "other_card"
+    assert tb.card_fit(CATALOG, _record("cu128"), [(12, 0)]) is None
+
+
+def test_a_card_no_build_serves_is_unsupported_not_a_reinstall():
+    assert tb.card_fit(CATALOG, _record("cu128"), [(13, 0)]) == "unsupported"
+    assert tb.card_fit(CATALOG, _record(None), [(13, 0)]) == "unsupported"
+
+
+def test_gpu_caps_reads_every_card_and_nothing_it_cannot_parse(tmp_path):
+    smi = tmp_path / "nvidia-smi"
+    _fake(smi, 'printf "8.9\\n[N/A]\\n12.0\\n"\n')
+    assert tb.gpu_caps(str(smi)) == [(8, 9), (12, 0)]
+    _fake(smi, "exit 9\n")
+    assert tb.gpu_caps(str(smi)) == []
+    assert tb.gpu_caps(str(tmp_path / "absent")) == []
+
+
 # ---- the data -----------------------------------------------------------------------
 
 def test_the_lock_build_comes_first_and_installs_nothing_of_its_own():
@@ -188,6 +239,7 @@ exit 0
         calls = [c.replace(str(root), "<repo>").replace(sys.executable, "<py>") for c in calls]
         return result, calls
 
+    run.marker = lambda: (root / MARKER).read_text()
     return run
 
 
@@ -196,11 +248,15 @@ VENV_PY = "<repo>/plugins/audio_foundry/venv-sa3/bin/python"
 FLASH = f"pip install --python {VENV_PY} --no-deps --require-hashes -r <repo>/data/cache/sa3-build/flash-attn.txt"
 
 
+MARKER = Path("plugins/audio_foundry") / CATALOG["environment"] / CATALOG["environment_marker"]
+
+
 def test_a_card_the_lock_serves_is_built_exactly_as_before(setup_run):
     result, calls = setup_run("8.9")
     assert result.returncode == 0, result.stdout + result.stderr
     assert [c for c in calls if not c.startswith("  req:")] == [SYNC, FLASH]
     assert "with torch cu126" in result.stdout
+    assert setup_run.marker() == tb.marker(CATALOG, "cu126")
 
 
 def test_an_rtx_50_card_gets_the_pinned_cuda_12_8_wheels(setup_run):
@@ -216,6 +272,7 @@ def test_an_rtx_50_card_gets_the_pinned_cuda_12_8_wheels(setup_run):
     reqs = [c[len("  req: "):] for c in calls if c.startswith("  req:")]
     assert reqs[:len(names)] == tb.requirements(tb.build(CATALOG, "cu128")).splitlines()
     assert "with torch cu128" in result.stdout
+    assert setup_run.marker() == tb.marker(CATALOG, "cu128")
 
 
 def test_a_card_no_build_serves_is_refused_before_anything_is_fetched(setup_run):

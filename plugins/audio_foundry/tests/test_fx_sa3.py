@@ -118,7 +118,26 @@ def test_each_model_declares_its_own_limit():
 def sa3_root(tmp_path, monkeypatch):
     monkeypatch.setattr(audio_fx_sa3, "_PLUGIN_ROOT", tmp_path / "plugin")
     monkeypatch.setattr(audio_fx_sa3, "_REPO_ROOT", tmp_path)
+    # A fake nvidia-smi that reports no card, unless a test writes one in.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    _cards(tmp_path)
+    monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
     return tmp_path
+
+
+def _cards(root, *caps: str) -> None:
+    smi = root / "bin" / "nvidia-smi"
+    smi.write_text("#!/bin/sh\n" + "".join(f"echo {c}\n" for c in caps))
+    smi.chmod(0o755)
+
+
+def _build_env(root, marker: str) -> None:
+    cat = audio_fx_sa3.load_catalog()
+    venv = root / "plugin" / cat["environment"]
+    (venv / "bin").mkdir(parents=True, exist_ok=True)
+    (venv / "bin" / "python").write_text("")
+    (venv / cat["environment_marker"]).write_text(marker)
 
 
 def _backend(tmp_path) -> audio_fx_sa3.StableAudio3Backend:
@@ -140,6 +159,29 @@ def test_sa3_refuses_missing_weights_once_the_environment_is_built(sa3_root, mon
     (venv / "bin").mkdir(parents=True)
     (venv / "bin" / "python").write_text("")
     (venv / cat["environment_marker"]).write_text(cat["source"]["commit"])
+    b = _backend(sa3_root)
+    monkeypatch.setattr(b, "_start_daemon", lambda *a, **k: pytest.fail("no daemon without weights"))
+    with pytest.raises(WeightsNotInstalled, match="missing model_config.json"):
+        b.load()
+
+
+def test_sa3_built_for_an_rtx_40_refuses_an_rtx_50_card_before_loading(sa3_root, monkeypatch):
+    cat = audio_fx_sa3.load_catalog()
+    # A marker from before the torch build was recorded: the lock's CUDA 12.6 build.
+    _build_env(sa3_root, cat["source"]["commit"] + "\n")
+    _cards(sa3_root, "12.0")
+    b = _backend(sa3_root)
+    monkeypatch.setattr(b, "_start_daemon", lambda *a, **k: pytest.fail("no daemon on a card the build cannot run on"))
+    with pytest.raises(WeightsNotInstalled, match="installed for a different graphics card"):
+        b.load()
+
+
+def test_sa3_built_for_the_card_here_goes_on_to_the_weights(sa3_root, monkeypatch):
+    cat = audio_fx_sa3.load_catalog()
+    tb = audio_fx_sa3._torch_build()
+    _build_env(sa3_root, tb.marker(cat, "cu128"))
+    _cards(sa3_root, "12.0")
+    assert audio_fx_sa3.environment_ready(cat) and audio_fx_sa3.environment_card_note(cat) is None
     b = _backend(sa3_root)
     monkeypatch.setattr(b, "_start_daemon", lambda *a, **k: pytest.fail("no daemon without weights"))
     with pytest.raises(WeightsNotInstalled, match="missing model_config.json"):

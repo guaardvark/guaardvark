@@ -387,6 +387,7 @@ jobs:
             backend/tests/services/test_media_player_service.py \
             backend/tests/test_upscaling_alloc_conf.py \
             backend/tests/test_sa3_torch_build.py \
+            backend/tests/test_sa3_card_swap.py \
             backend/tests/test_social_outreach/test_reject_stops_post.py \
             backend/tests/test_social_outreach/test_posters_ask_before_submit.py \
             backend/tests/test_social_outreach/test_share_draft_posts.py \

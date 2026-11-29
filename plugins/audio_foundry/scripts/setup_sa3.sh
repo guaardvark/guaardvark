@@ -153,5 +153,8 @@ flash_attn_func(q, q, q)
 print("torch", torch.__version__, "on", torch.cuda.get_device_name(0), arch, "flash-attention ok")
 PYEOF
 
-echo "$COMMIT" > "$MARKER"
+# Last, and whole: the source commit, then the torch build and the architectures it serves,
+# so a card swapped in later that this build has no kernels for shows as needing a reinstall.
+"$PY" "$TORCH_BUILD" marker "$CATALOG" "$CHANNEL" > "$BUILD/marker" || die "could not write the environment marker"
+mv "$BUILD/marker" "$MARKER"
 log "Done: $VENV ($(du -sh "$VENV" | cut -f1))"
