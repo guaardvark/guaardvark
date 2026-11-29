@@ -68,11 +68,12 @@ def test_adapter_that_lands_is_applied(tmp_path, family, block):
 
 
 def test_zimage_load_that_places_nothing_fails(tmp_path):
-    # Bare Diffusers names pass the header check but are dropped by the loader.
-    lora = _write_lora(tmp_path / "bare.safetensors", "", ZIMAGE_BLOCK)
+    # Text-encoder keys pass the header check and the key normalizer unchanged,
+    # but the loader keeps only "transformer." keys, so nothing is placed.
+    lora = _write_lora(tmp_path / "te.safetensors", "text_encoder.", ZIMAGE_BLOCK)
     gen = _generator(_FakePipeline())
 
-    with pytest.raises(RuntimeError, match="Z-Image LoRA bare.safetensors: none of its weights"):
+    with pytest.raises(RuntimeError, match="Z-Image LoRA te.safetensors: none of its weights"):
         gen._apply_loras("zimage", [str(lora)], 1.0)
     assert gen._loaded_lora_adapters == []
 
@@ -113,12 +114,12 @@ def test_stack_that_fails_midway_deletes_the_adapters_it_loaded(tmp_path):
 
 def test_stack_whose_later_file_places_nothing_deletes_the_earlier_one(tmp_path):
     good = _write_lora(tmp_path / "a.safetensors", "transformer.", ZIMAGE_BLOCK)
-    bare = _write_lora(tmp_path / "bare.safetensors", "", ZIMAGE_BLOCK)
+    te_only = _write_lora(tmp_path / "te.safetensors", "text_encoder.", ZIMAGE_BLOCK)
     pipe = _RecordingPipeline()
     gen = _generator(pipe)
 
-    with pytest.raises(RuntimeError, match="none of its weights"):
-        gen._apply_loras("zimage", [str(good), str(bare)], 0.8)
+    with pytest.raises(RuntimeError, match="te.safetensors: none of its weights"):
+        gen._apply_loras("zimage", [str(good), str(te_only)], 0.8)
 
     assert pipe.deleted == ["cast_0", "cast_1"]
     assert pipe.transformer.peft_config == {}
