@@ -28,10 +28,36 @@ export function modelFamily(model) {
   if (m.includes('flux3')) return 'flux3-klein';
   if (m.includes('flux')) return 'flux';
   if (m.includes('zimage') || m.includes('z-image')) return 'zimage';
-  if (m.includes('krea')) return m.includes('raw') ? 'krea-raw' : 'krea-turbo';
+  // Raw only when "raw" is a whole id segment (krea2-raw), not part of a word
+  // in a user model's name ("drawing"); stills_defaults.is_krea2_raw matches.
+  if (m.includes('krea')) return /(^|[^a-z0-9])raw($|[^a-z0-9])/.test(m) ? 'krea-raw' : 'krea-turbo';
   if (m.includes('sana')) return 'sana';
   if (m.includes('xl')) return m.includes('turbo') ? 'sdxl-turbo' : 'sdxl';
   return 'sd';
+}
+
+/**
+ * The family a user LoRA must name in `applies_to` (adapter rows of
+ * /batch-image/models) to stack on a render with this model, or null when the
+ * page offers no LoRAs for it.
+ *
+ * `auto` is read through `autoModel`, the model /batch-image/models says Auto
+ * renders with on this machine (the Settings choice, else the per-card router,
+ * which leads with Krea 2 Turbo on a 20 GB+ card); Z-Image, the product
+ * default, stands in while that is unknown. Auto offers Z-Image and Krea 2
+ * LoRAs only: the backend checks an Auto request's LoRAs against that model for
+ * those two families alone (batch_image_generation_api._lora_check_model), and
+ * the per-card router renders offline, where SDXL and FLUX LoRAs do not load.
+ * Those are offered once the model is picked by name.
+ */
+export function loraFamilyFor(model, autoModel = null) {
+  const toLora = (fam) => (fam.startsWith('krea') ? 'krea2' : fam.replace('-turbo', ''));
+  const fam = modelFamily(model);
+  if (fam !== 'auto') return toLora(fam);
+  const autoFam = autoModel ? modelFamily(autoModel) : 'auto';
+  if (autoFam === 'auto') return 'zimage';
+  const lora = toLora(autoFam);
+  return lora === 'zimage' || lora === 'krea2' ? lora : null;
 }
 
 /** Z-Image proper (CFG-distilled). `auto` is deliberately NOT included. */

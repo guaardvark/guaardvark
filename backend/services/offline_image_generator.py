@@ -1036,7 +1036,8 @@ class OfflineImageGenerator:
         """turbo = CFG-distilled 8-step; raw = base checkpoint ~52 steps / CFG 3.5."""
         key = (model_ref or "").lower()
         mid = self._resolve_model_ref(model_ref).lower()
-        if "raw" in key or "krea-2-raw" in mid.replace("_", "-"):
+        from backend.services.stills_defaults import is_krea2_raw
+        if is_krea2_raw(key) or "krea-2-raw" in mid.replace("_", "-"):
             return "raw"
         return "turbo"
 

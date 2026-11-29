@@ -811,6 +811,25 @@ def _auto_resolves_to(gen) -> Optional[str]:
     return None
 
 
+def _lora_check_model(gen, model: Optional[str]) -> str:
+    """The model user LoRAs are checked against for a request naming ``model``.
+
+    For Auto that is what it renders with here (_auto_resolves_to, reported as
+    auto_model and used by the page to list LoRAs) when that is a Z-Image or
+    Krea 2 model, the families whose LoRAs an Auto render stacks. Otherwise Auto
+    stays 'auto', read as the Stills family, as before.
+    """
+    key = (model or "").strip() or "auto"
+    if key.lower() != "auto":
+        return key
+    resolved = _auto_resolves_to(gen)
+    if resolved:
+        from backend.services.stills_defaults import model_family
+        if model_family(resolved) in ("zimage", "krea2-turbo", "krea2-raw"):
+            return resolved
+    return "auto"
+
+
 _VRAM_GB: list = []
 
 
@@ -1927,8 +1946,9 @@ def queue_prompts_batch(data: dict) -> dict:
     adapters = data.get("adapters") if isinstance(data.get("adapters"), list) else []
     if adapters:
         from backend.services.user_image_models import resolve_user_loras
+        gen = get_batch_image_generator().image_generator
         paths, scale, lora_err = resolve_user_loras(
-            get_batch_image_generator().image_generator, params.get("model") or "auto", adapters
+            gen, _lora_check_model(gen, params.get("model")), adapters
         )
         if lora_err:
             raise BatchRequestError(lora_err)
