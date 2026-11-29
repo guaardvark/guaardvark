@@ -238,6 +238,7 @@
     "title": "Erweiterte Einstellungen",
     "model": "Modell",
     "yourLoras": "Deine LoRAs (ausgeschaltet, bis du eine einschaltest):",
+    "lorasOnAuto": "Bei Auto sind das LoRAs für {{model}}, das Modell, das Auto hier nutzt. Ist eine eingeschaltet, wird jeder Prompt mit {{model}} gerendert.",
     "triggerWords": "Triggerwörter: {{words}}",
     "addTriggerWords": "Zum Prompt hinzufügen",
     "addTriggerWordsEach": "Zu jedem Prompt hinzufügen",

@@ -237,6 +237,7 @@
     "title": "高级设置",
     "model": "模型",
     "yourLoras": "您的 LoRA（在开启前处于关闭状态）：",
+    "lorasOnAuto": "在 Auto 模式下，这些是 {{model}} 的 LoRA，即 Auto 在此使用的模型。开启任意一个后，每条提示词都会用 {{model}} 生成。",
     "triggerWords": "触发词：{{words}}",
     "addTriggerWords": "添加到提示词",
     "addTriggerWordsEach": "添加到每条提示词",

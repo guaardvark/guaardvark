@@ -40,6 +40,7 @@ function ImageSettingsCard({
   addTriggerWords,
   applicableAdapters,
   autoEnhance,
+  autoModelLabel,
   batchItems,
   castLocked,
   castLockedNote,
@@ -140,6 +141,13 @@ function ImageSettingsCard({
                     <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
                       {t('imagesBatch.advanced.yourLoras')}
                     </Typography>
+                    {/* On Auto the list is for the model Auto renders with, and a
+                        LoRA batch renders every prompt with that model. */}
+                    {params.model === 'auto' && autoModelLabel && (
+                      <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
+                        {t('imagesBatch.advanced.lorasOnAuto', { model: autoModelLabel })}
+                      </Typography>
+                    )}
                     {adaptersUnused && (
                       <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
                         {adaptersUnused === 'csv'

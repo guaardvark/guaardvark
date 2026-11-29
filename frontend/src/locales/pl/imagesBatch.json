@@ -239,6 +239,7 @@
     "title": "Zaawansowane Ustawienia",
     "model": "Model",
     "yourLoras": "Twoje LoRA (wyłączone, dopóki nie włączysz jednego):",
+    "lorasOnAuto": "W trybie Auto są to LoRA dla {{model}}, modelu, którego Auto używa tutaj. Gdy jedna jest włączona, każdy prompt jest renderowany przez {{model}}.",
     "triggerWords": "Słowa wyzwalające: {{words}}",
     "addTriggerWords": "Dodaj do promptu",
     "addTriggerWordsEach": "Dodaj do każdego promptu",
