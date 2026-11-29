@@ -9,7 +9,8 @@
   },
   "models": {
     "autoLabel": "Auto — il migliore per prompt ⭐",
-    "autoDescription": "Usa il modello Stills selezionato in Impostazioni > Generazione; se non ne viene scelto nessuno, il router sceglie il miglior modello scaricato per ogni prompt"
+    "autoDescription": "Usa il modello Stills selezionato in Impostazioni > Generazione; se non ne viene scelto nessuno, il router sceglie il miglior modello scaricato per ogni prompt",
+    "autoLabelModel": "Auto — {{model}} ⭐"
   },
   "errors": {
     "modelsLoadFailed": "I modelli immagine non sono stati caricati: {{error}}. Solo Auto è disponibile finché non vengono caricati.",
@@ -253,7 +254,14 @@
     "thumbnails": "Genera Miniature",
     "textEncoderSlot": "Encoder di testo ({{slot}})",
     "shippedEncoder": "Encoder predefinito",
-    "encodersHint": "Encoder di testo aggiunti in Gestisci Modelli Immagine. Viene usato quello predefinito a meno che non ne selezioni uno qui."
+    "encodersHint": "Encoder di testo aggiunti in Gestisci Modelli Immagine. Viene usato quello predefinito a meno che non ne selezioni uno qui.",
+    "unavailableCount_one": "{{count}} modello non disponibile su questo computer",
+    "unavailableCount_other": "{{count}} modelli non disponibili su questo computer",
+    "autoControls": {
+      "settings": "Auto genera con {{model}}, il modello Stills selezionato in Impostazioni > Generazione. Preset, passaggi e guidance qui sotto sono impostati per questo modello.",
+      "router": "Auto genera con {{model}} su questa macchina. Preset, passaggi e guidance qui sotto sono impostati per questo modello.",
+      "varies": "Qui Auto sceglie un modello per ogni prompt: {{model}} per la maggior parte, {{others}} per alcuni. Preset, passaggi e guidance qui sotto sono impostati per {{model}}; un prompt che va a un altro modello può vederli cambiati per quel modello. Scegli un modello per fissarli per ogni prompt."
+    }
   },
   "enhance": {
     "label": "Migliora i prompt automaticamente",
@@ -309,7 +317,11 @@
     "batchId": "ID Batch: {{id}}",
     "count": "Progresso: {{done}}/{{total}}",
     "download": "Scarica risultati",
-    "adjustRetry": "Modifica e Riprova"
+    "adjustRetry": "Modifica e Riprova",
+    "stepsNotices": "Passaggi o guidance cambiati per questo batch:",
+    "changedSteps_one": "{{count}} passaggio invece dei {{requested}} richiesti",
+    "changedSteps_other": "{{count}} passaggi invece dei {{requested}} richiesti",
+    "changedGuidance": "Guidance {{guidance}} invece di {{requested}} richiesta"
   },
   "gallery": {
     "title": "Immagini generate ({{count}})",
@@ -321,7 +333,9 @@
   },
   "lightbox": {
     "sentToModel": "Inviato al modello: {{prompt}}",
-    "seedUsed": "Il seed {{seed}} è nella casella Seed. Cancellalo per ottenere di nuovo seed casuali."
+    "seedUsed": "Il seed {{seed}} è nella casella Seed. Cancellalo per ottenere di nuovo seed casuali.",
+    "stepsChanged_one": "Generata con {{count}} passaggio (richiesti {{requested}})",
+    "stepsChanged_other": "Generata con {{count}} passaggi (richiesti {{requested}})"
   },
   "preview": {
     "titleQuantity": "Anteprima prompt generati ({{count}} × {{quantity}})",
@@ -332,5 +346,8 @@
   "cards": {
     "noSettings": "Questa modalità di input non ha impostazioni qui."
   },
-  "scheduledName": "Immagini: {{prompt}}"
+  "scheduledName": "Immagini: {{prompt}}",
+  "more": {
+    "title": "Altre opzioni"
+  }
 }

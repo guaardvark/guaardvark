@@ -18,6 +18,7 @@ import {
 import BatchQueuePanel from '../BatchQueuePanel';
 import { useUiTranslation } from '../../../i18n';
 import { statusSx } from "../imageGenPage";
+import BatchSamplingNotice from "../BatchSamplingNotice";
 
 function ImageQueueCard({
   activeBatch,
@@ -25,6 +26,7 @@ function ImageQueueCard({
   fetchQueue,
   handleAdjustRetry,
   handleClearCompletedQueue,
+  modelName,
   queue,
   requestCancel,
   setActiveBatch,
@@ -97,6 +99,15 @@ function ImageQueueCard({
                 value={activeBatch.progress_percentage || 0}
               />
             </Box>
+
+            {/* Steps or guidance the backend changed from what was sent: a
+                model's floor, or Auto's sampling for the model it rendered with. */}
+            <BatchSamplingNotice
+              batch={activeBatch}
+              keyBase="imagesBatch.progress"
+              modelName={modelName}
+              sx={{ mb: 2, borderRadius: 1 }}
+            />
 
             <Box sx={{ display: 'flex', gap: 1.5, mt: 1, flexWrap: 'wrap' }}>
               {activeBatch.status === 'completed' && (

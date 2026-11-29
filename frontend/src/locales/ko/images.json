@@ -43,7 +43,10 @@
     "selectAll": "모두 선택 ({{count}})",
     "view": "보기",
     "newName": "새 이름",
-    "extensionKept": "확장자 유지"
+    "extensionKept": "확장자 유지",
+    "stepsNotices": "이 배치에서 단계 또는 가이던스가 변경되었습니다:",
+    "changedSteps_other": "요청한 {{requested}}단계 대신 {{count}}단계",
+    "changedGuidance": "요청한 {{requested}} 대신 가이던스 {{guidance}}"
   },
   "batchWindow": {
     "downloadStarted": "{{name}} 다운로드 시작",
@@ -237,6 +240,7 @@
     "sameSeedTooltip": "동일한 설정과 시드를 사용하여 같은 이미지나 컷을 다시 생성합니다.",
     "fullSize": "전체 크기",
     "open": "열기",
+    "openPage": "{{page}} 열기",
     "close": "닫기",
     "previous": "이전",
     "next": "다음",

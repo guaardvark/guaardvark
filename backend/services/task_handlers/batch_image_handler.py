@@ -386,6 +386,14 @@ class BatchImageHandler(BaseTaskHandler):
                 for result in final_status.results:
                     if result.success and result.image_path:
                         output_files.append(result.image_path)
+            # Steps or guidance the batch changed from what was asked for (a
+            # model's floor, or Auto's sampling for the model it rendered with),
+            # each once, so the task's result says what actually ran.
+            steps_notices = list(dict.fromkeys(
+                (r.metadata or {}).get("steps_notice") for r in (final_status.results or [])
+                if (r.metadata or {}).get("steps_notice")
+            ))
+            notice_suffix = (". " + " ".join(steps_notices)) if steps_notices else ""
 
             # Determine final status
             if final_status.status == "error" or final_status.completed_images == 0:
@@ -403,13 +411,14 @@ class BatchImageHandler(BaseTaskHandler):
             if final_status.failed_images > 0:
                 return TaskResult(
                     status=TaskResultStatus.PARTIAL,
-                    message=f"Generated {final_status.completed_images}/{total_images} images ({final_status.failed_images} failed)",
+                    message=f"Generated {final_status.completed_images}/{total_images} images ({final_status.failed_images} failed){notice_suffix}",
                     output_files=output_files,
                     output_data={
                         "batch_id": batch_id,
                         "output_dir": str(output_dir),
                         "completed_images": final_status.completed_images,
-                        "failed_images": final_status.failed_images
+                        "failed_images": final_status.failed_images,
+                        "steps_notices": steps_notices,
                     },
                     items_processed=final_status.completed_images,
                     items_total=total_images,
@@ -420,12 +429,13 @@ class BatchImageHandler(BaseTaskHandler):
 
             return TaskResult(
                 status=TaskResultStatus.SUCCESS,
-                message=f"Successfully generated {final_status.completed_images} images",
+                message=f"Successfully generated {final_status.completed_images} images{notice_suffix}",
                 output_files=output_files,
                 output_data={
                     "batch_id": batch_id,
                     "output_dir": str(output_dir),
-                    "completed_images": final_status.completed_images
+                    "completed_images": final_status.completed_images,
+                    "steps_notices": steps_notices,
                 },
                 items_processed=final_status.completed_images,
                 items_total=total_images,

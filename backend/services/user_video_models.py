@@ -27,6 +27,8 @@ from backend.services.user_model_families import (
 logger = logging.getLogger(__name__)
 
 USER_MODEL_PREFIX = "user-"
+# The strength an added video LoRA renders at when a request names none. Not yet
+# measured against 1.0 on a Wan 2.2 LoRA; record that comparison here when it is run.
 DEFAULT_ADAPTER_STRENGTH = 0.7
 WEIGHT_SUFFIXES = (".safetensors", ".gguf", ".ckpt", ".pt", ".pth", ".bin")
 _CATALOG_LOCK = threading.Lock()

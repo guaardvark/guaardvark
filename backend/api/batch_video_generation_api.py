@@ -294,7 +294,8 @@ def _render_params(data, model_id: str) -> dict:
         # and every routed video model is a transformer, so it never applied.
         "face_restore": str(data.get("face_restore", "false")).lower() == "true",
         "lora_name": data.get("lora_name"),
-        "lora_strength": _float_field(data, "lora_strength", 1.0),
+        # None when not sent: a catalog LoRA then renders at its own strength.
+        "lora_strength": _parse_float(data.get("lora_strength"), "lora_strength"),
         "adapters": data.get("adapters") if isinstance(data.get("adapters"), list) else [],
         "text_encoder": (data.get("text_encoder") or "").strip() or None,
         # Capability-contract knobs; the generator validates them against

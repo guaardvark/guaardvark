@@ -16591,6 +16591,15 @@
       "en": "2898e9f87701",
       "out": "3d6147ca0c59"
     },
+    "batchContents.stepsNotices": {
+      "en": "faf53acf106a"
+    },
+    "batchContents.changedSteps_other": {
+      "en": "9ef4c496cba3"
+    },
+    "batchContents.changedGuidance": {
+      "en": "0d9633858b9b"
+    },
     "batchWindow.downloadStarted": {
       "en": "88829619a7ab",
       "out": "fb5352edf5b8"
@@ -17275,6 +17284,9 @@
       "en": "cf9b77061f7b",
       "out": "65fc81e16119"
     },
+    "details.openPage": {
+      "en": "6eb6f5a61802"
+    },
     "details.close": {
       "en": "bbfa773e5a63",
       "out": "6c14bd7f6f9e"
@@ -17528,6 +17540,9 @@
     "models.autoDescription": {
       "en": "97ed925487b5",
       "out": "2d4efb7bcda8"
+    },
+    "models.autoLabelModel": {
+      "en": "580ff9642965"
     },
     "errors.modelsLoadFailed": {
       "en": "db3fa767f5d2",
@@ -18309,6 +18324,15 @@
       "en": "969d757f72d6",
       "out": "ab0f2114541a"
     },
+    "advanced.autoControls.settings": {
+      "en": "6e25f75d4005"
+    },
+    "advanced.autoControls.router": {
+      "en": "f58fb40f44e2"
+    },
+    "advanced.autoControls.varies": {
+      "en": "66f704fc794c"
+    },
     "enhance.label": {
       "en": "ba721bd47c49",
       "out": "dca051a6c39a"
@@ -18477,6 +18501,15 @@
       "en": "f067d32c17a0",
       "out": "fc5013b84a91"
     },
+    "progress.stepsNotices": {
+      "en": "faf53acf106a"
+    },
+    "progress.changedSteps_other": {
+      "en": "9ef4c496cba3"
+    },
+    "progress.changedGuidance": {
+      "en": "0d9633858b9b"
+    },
     "gallery.title": {
       "en": "f6b4d129cc49",
       "out": "b30896830206"
@@ -18509,6 +18542,9 @@
       "en": "8f6a0ecc1b3d",
       "out": "3e2a41659e36"
     },
+    "lightbox.stepsChanged_other": {
+      "en": "ba498c12668f"
+    },
     "preview.titleQuantity": {
       "en": "a0283b057b7c",
       "out": "121e2d0d89a5"
@@ -18532,6 +18568,12 @@
     "scheduledName": {
       "en": "d3c68430dc72",
       "out": "7979019bae19"
+    },
+    "advanced.unavailableCount_other": {
+      "en": "148095153815"
+    },
+    "more.title": {
+      "en": "86c0a35ec883"
     }
   },
   "inboundGuard": {

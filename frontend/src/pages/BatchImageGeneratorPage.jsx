@@ -37,23 +37,26 @@ import useJobsGate from '../hooks/useJobsGate';
 import { formatUiError } from '../utils/uiError';
 import { handleResponse } from '../api/apiClient';
 import {
-  FLUX3_KLEIN_GUIDANCE,
-  H3_STILL_GUIDANCE,
+  COMFY_STILLS_FAMILIES,
+  DEFAULT_MAX_WORKERS,
   ZIMAGE_GUIDANCE,
   ZIMAGE_PRESET_STEPS,
   ZIMAGE_STEPS,
   parseImageSeed,
   buildFinalPrompts,
+  controlsModelFor,
   ignoresNegativeAndAnatomy,
   imageModelOption,
   isZimageModel,
   loraFamilyFor,
   modelFamily,
   modelInstallNeed,
+  paramsForModel,
   promptStyleFor,
   qualityPresetsForModel,
-  resolveQualityPreset,
+  stepsChangeOf,
   stripCopyCounter,
+  syncSamplingControls,
 } from '../utils/batchImageSettings';
 import lazyWithReload from '../utils/lazyWithReload';
 import { withTriggerWords } from '../utils/loraTriggerWords';
@@ -166,6 +169,10 @@ const SETTING_DEFAULTS = {
 };
 const PARAM_DEFAULTS = {
   model: 'auto',
+  // On Auto, the model the sampling controls below are set for: what Auto
+  // renders with here (auto_model of /batch-image/models). Sent with the
+  // batch so intake knows the steps were picked for that model.
+  sampling_model: null,
   style: 'realistic',
   quality_preset: 'standard',
   // Modern family defaults (zimage / auto) — HF Turbo recipe 9/0, not SD-era 512/20/7.5
@@ -174,7 +181,7 @@ const PARAM_DEFAULTS = {
   steps: 9,
   steps_explicit: false,
   guidance: 0.0,
-  max_workers: 2,
+  max_workers: DEFAULT_MAX_WORKERS,
   preserve_order: true,
   generate_thumbnails: true,
   save_metadata: true,
@@ -303,25 +310,38 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     { value: 'technical', label: t('imagesBatch.styles.technical') }
   ], [language]);
 
-  // Model options — fetched from the backend (/batch-image/models) so the list
-  // never drifts from the canonical catalog. "Auto" renders with the Stills model
-  // chosen in Settings > Generation; with none chosen it routes per prompt.
-  const AUTO_MODEL_OPTION = {
-    value: 'auto',
-    label: t('imagesBatch.models.autoLabel'),
-    description: t('imagesBatch.models.autoDescription'),
-  };
-  // Only the API's rows are state; the options, Auto included, are built at
-  // render so their labels and notes follow the interface language.
-  const [fetchedModelRows, setFetchedModelRows] = useState([]);
-  const modelOptions = useMemo(
-    () => [AUTO_MODEL_OPTION, ...fetchedModelRows.map(imageModelOption)],
-    [fetchedModelRows, language],
-  );
   // What Auto renders with today and how that model reads a prompt ('natural'
   // or 'tags'), from /batch-image/models: the same selection the batch uses.
   const [autoPromptStyle, setAutoPromptStyle] = useState(null);
   const [autoModel, setAutoModel] = useState(null);
+  // How Auto picks: 'settings' (every prompt renders with autoModel) or
+  // 'router' (per prompt; autoRouterModels has more than one entry when prompts
+  // can land on different models here).
+  const [autoSource, setAutoSource] = useState(null);
+  const [autoRouterModels, setAutoRouterModels] = useState([]);
+  // Only the API's rows are state; the options, Auto included, are built at
+  // render so their labels and notes follow the interface language.
+  const [fetchedModelRows, setFetchedModelRows] = useState([]);
+  const nameOfModel = (id) => {
+    const row = fetchedModelRows.find((m) => m.id === id);
+    return row ? (row.name || row.label || id) : id;
+  };
+  // Model options — fetched from the backend (/batch-image/models) so the list
+  // never drifts from the canonical catalog. "Auto" renders with the Stills model
+  // chosen in Settings > Generation; with none chosen it routes per prompt. Its
+  // label names the model once the list says which.
+  const autoVaries = autoSource === 'router' && autoRouterModels.length > 1;
+  const AUTO_MODEL_OPTION = {
+    value: 'auto',
+    label: autoModel && !autoVaries
+      ? t('imagesBatch.models.autoLabelModel', { model: nameOfModel(autoModel) })
+      : t('imagesBatch.models.autoLabel'),
+    description: t('imagesBatch.models.autoDescription'),
+  };
+  const modelOptions = useMemo(
+    () => [AUTO_MODEL_OPTION, ...fetchedModelRows.map(imageModelOption)],
+    [fetchedModelRows, language, autoModel, autoVaries],
+  );
   // User LoRAs from Manage Image Models: rows from the same models call, and the
   // ids switched on for this run. Sent as adapters; the backend resolves files.
   const [userAdapters, setUserAdapters] = useState([]);
@@ -337,6 +357,11 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // saved only after that, so a restored model is checked against it first.
   const [modelsChecked, setModelsChecked] = useState(false);
 
+  // The model the sampling controls are for: the picked one, or on Auto the
+  // model Auto renders with here, so presets, steps, guidance, sizes and the
+  // family notes are that model's, as if it had been picked.
+  const controlsModel = controlsModelFor(params.model, params.sampling_model);
+
   // Z-Image guard: guidance MUST be 0 (the model is CFG-free) and steps must follow
   // its own recipe. Without this, switching in from another family left that family's
   // settings applied - e.g. Realistic Vision "High" (30 steps / guidance 8.0), which
@@ -344,18 +369,19 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // qualityPresets.find() returns undefined and re-applying silently no-ops.
   // Keyed on model + preset only, so the steps slider stays usable afterwards.
   useEffect(() => {
-    if (!isZimageModel(params.model)) return;
+    if (!isZimageModel(controlsModel)) return;
     setParams(prev => {
-      if (!isZimageModel(prev.model)) return prev;
+      if (!isZimageModel(controlsModelFor(prev.model, prev.sampling_model))) return prev;
       const wantedSteps = ZIMAGE_PRESET_STEPS[prev.quality_preset] ?? ZIMAGE_STEPS;
       // A typed step count is the person's choice, restored ones included.
       if (prev.steps_explicit && prev.guidance === ZIMAGE_GUIDANCE) return prev;
       if (prev.guidance === ZIMAGE_GUIDANCE && prev.steps === wantedSteps) return prev;
       return { ...prev, guidance: ZIMAGE_GUIDANCE, steps: wantedSteps, steps_explicit: false };
     });
-  }, [params.model, params.quality_preset]);
+  }, [controlsModel, params.quality_preset]);
 
-  const loadImageModels = useCallback(async () => {
+  // `quiet`: a re-read in the background keeps the list it has when it fails.
+  const loadImageModels = useCallback(async ({ quiet = false } = {}) => {
     try {
       const response = await fetch(`${API_BASE}/batch-image/models`);
       const data = await handleResponse(response, { quiet: true });
@@ -363,12 +389,15 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         setFetchedModelRows(data.data.models);
         if (data.data.auto_prompt_style) setAutoPromptStyle(data.data.auto_prompt_style);
         setAutoModel(data.data.auto_model || null);
+        setAutoSource(data.data.auto_source || null);
+        setAutoRouterModels(Array.isArray(data.data.auto_models) ? data.data.auto_models : []);
         setUnavailableModels(data.data.unavailable_models || []);
         setUserAdapters((data.data.adapters || []).filter((a) => a.is_downloaded));
         setUserEncoders((data.data.encoders || []).filter((e) => e.is_downloaded));
       }
     } catch (e) {
       debugLog('Failed to load image models', e);
+      if (quiet) return;
       // Only "Auto" is left to pick from; say why instead of a near-empty list.
       setError(t('imagesBatch.errors.modelsLoadFailed', { error: formatUiError(e) || t('imagesBatch.errors.requestFailed') }));
     } finally {
@@ -382,17 +411,39 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     loadImageModels();
   }, [loadImageModels]);
 
+  // Settings > Generation can move Auto to another model while this page stays
+  // open (another tab or window). Reading the list again when the page is shown
+  // lets the sync effect set Auto's controls for that model before a batch is
+  // sent; intake still corrects a batch sent from a page that missed it.
+  useEffect(() => {
+    let last = Date.now();
+    const onShown = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 5000) return;
+      last = Date.now();
+      loadImageModels({ quiet: true });
+    };
+    document.addEventListener('visibilitychange', onShown);
+    window.addEventListener('focus', onShown);
+    return () => {
+      document.removeEventListener('visibilitychange', onShown);
+      window.removeEventListener('focus', onShown);
+    };
+  }, [loadImageModels]);
+
   // Up to this size the selected model is measured to fit this machine's card (backend registry "high_res").
-  const highResOkPixels = useMemo(() => {
-    const id = params.model === 'auto' ? autoModel : params.model;
-    return (fetchedModelRows.find((m) => m.id === id) || {}).high_res_ok_pixels || null;
-  }, [fetchedModelRows, params.model, autoModel]);
+  const highResOkPixels = useMemo(
+    () => (fetchedModelRows.find((m) => m.id === controlsModel) || {}).high_res_ok_pixels || null,
+    [fetchedModelRows, controlsModel],
+  );
 
   // LoRAs that stack on the model this render uses; Auto is read as the model
   // it renders with here (autoModel), of any LoRA family.
   // Picks for another family stay in selectedAdapters, so switching back
   // restores them, but they are neither shown as on nor sent.
+  // `family` is the picked model's ('auto' on Auto), which text encoders need;
+  // the sampling controls follow `controlsFamily`.
   const family = modelFamily(params.model);
+  const controlsFamily = modelFamily(controlsModel);
   const loraFamily = loraFamilyFor(params.model, autoModel);
   const applicableAdapters = useMemo(
     () => userAdapters.filter((a) => (a.applies_to || []).includes(loraFamily)),
@@ -415,26 +466,24 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     .filter((id) => id && encoderSlots.some((group) => group.encoders.some((e) => e.id === id)));
 
   // Quality presets — family-aware (see utils/batchImageSettings for the tables).
-  const isFlux = family === 'flux';
-  const isQwenImage21 = family === 'qwen-image-21';
-  const isMossImage = family === 'moss-image';
-  const isFlux3Klein = family === 'flux3-klein';
-  const isH3Still = family === 'minimax-h3-t2i';
+  const isFlux = controlsFamily === 'flux';
+  const isQwenImage21 = controlsFamily === 'qwen-image-21';
+  const isMossImage = controlsFamily === 'moss-image';
+  const isFlux3Klein = controlsFamily === 'flux3-klein';
+  const isH3Still = controlsFamily === 'minimax-h3-t2i';
   // Stills rendered by a ComfyUI graph: one picture at a time, 1K native, and a
   // guidance scale that is not SD-era CFG.
-  const comfyStills = isFlux || isQwenImage21 || isMossImage || isFlux3Klein || isH3Still;
-  const isZimage = isZimageModel(params.model);
-  const unusedNegAnat = ignoresNegativeAndAnatomy(params.model);
+  const comfyStills = COMFY_STILLS_FAMILIES.has(controlsFamily);
+  const isZimage = isZimageModel(controlsModel);
+  const unusedNegAnat = ignoresNegativeAndAnatomy(controlsModel);
   // A prose model (Z-Image, and Auto while it resolves to one) reads tag
   // suffixes as scene content, so the backend never applies the content type
   // to it (offline_image_generator.enhance_prompt_for_quality, natural branch).
   const prosePrompts = promptStyleFor(params.model, modelOptions, autoPromptStyle) === 'natural';
   const modelLabel = modelOptions.find(m => m.value === params.model)?.label || params.model;
-  const autoModelLabel = autoModel
-    ? (modelOptions.find(m => m.value === autoModel)?.name || autoModel)
-    : null;
-  const isModernDit = family === 'auto' || family === 'zimage' || family.startsWith('krea');
-  const qualityPresets = qualityPresetsForModel(params.model);
+  const autoModelLabel = autoModel ? nameOfModel(autoModel) : null;
+  const isModernDit = controlsFamily === 'auto' || controlsFamily === 'zimage' || controlsFamily.startsWith('krea');
+  const qualityPresets = qualityPresetsForModel(controlsModel);
   // A selected character renders with its base model's steps and guidance (the
   // backend ignores the page's values), so those controls are locked while one is
   // picked. Every mode but CSV sends the cast.
@@ -444,6 +493,25 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // generation params, and a cast character renders with its own LoRA (the
   // backend does not stack user LoRAs on it).
   const adaptersUnused = inputMode === 'csv' ? 'csv' : castLocked ? 'cast' : null;
+  // What the sampling controls on Auto are for, in words: the model Auto
+  // renders with and why, or that prompts can land on different models (then
+  // the controls are the usual pick's, and say so). LoRAs that reach the render
+  // pin every prompt to autoModel; a cast character sets its own sampling.
+  const lorasPinAuto = !adaptersUnused && selectedAdapters.some((id) => applicableAdapters.some((a) => a.id === id));
+  let autoControlsNote = null;
+  if (params.model === 'auto' && autoModelLabel && !castLocked && inputMode !== 'blueprint') {
+    if (autoVaries && !lorasPinAuto) {
+      autoControlsNote = t('imagesBatch.advanced.autoControls.varies', {
+        model: autoModelLabel,
+        others: autoRouterModels.slice(1).map(nameOfModel).join(', '),
+      });
+    } else {
+      autoControlsNote = t(
+        autoSource === 'settings' ? 'imagesBatch.advanced.autoControls.settings' : 'imagesBatch.advanced.autoControls.router',
+        { model: autoModelLabel },
+      );
+    }
+  }
   // The prompt field trigger words go into: the single prompt, or every line in bulk.
   const triggerTarget = inputMode === 'single' || inputMode === 'bulk' ? inputMode : null;
   // The worker renders one picture at a time on a CUDA card (one pipeline, one
@@ -545,9 +613,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   };
 
   const dimensionPresets = useMemo(
-    () => dimensionPresetsForModel(params.model),
-    // params.model only — forModel is pure over modelValue (language: the labels)
-    [params.model, language],
+    () => dimensionPresetsForModel(controlsModel),
+    // controlsModel only — forModel is pure over modelValue (language: the labels)
+    [controlsModel, language],
   );
 
   // Content detection runs server-side at render time (auto_enhance /
@@ -961,7 +1029,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         // Turbo). Only the EXPLICIT 'high-2k' preset touches the canvas, and
         // leaving it restores 1K — otherwise a "Fast" draft kept running at 2048²,
         // which is the 16GB OOM the preset was split out to avoid.
-        const zimageFamily = isZimageModel(prev.model) || modelFamily(prev.model) === 'auto';
+        const prevControls = controlsModelFor(prev.model, prev.sampling_model);
+        const zimageFamily = isZimageModel(prevControls) || modelFamily(prevControls) === 'auto';
         if (zimageFamily && presetValue === 'high-2k') {
           next.width = 2048;
           next.height = 2048;
@@ -984,58 +1053,23 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     if (next !== current) setBatchItems(next);
   };
 
-  // Handle model changes
+  // Handle model changes. Auto's controls are set for the model Auto renders
+  // with here, as if that model had been picked.
   const handleModelChange = (modelValue) => {
-    setParams(prev => {
-      const fam = modelFamily(modelValue);
-      let newParams = { ...prev, model: modelValue };
-
-      // Adjust dimensions based on model capabilities.
-      // Modern high-res models (SDXL, Z-Image, FLUX, Krea) and 'auto' → 1024.
-      // SD1.5-class photoreal finetunes (realistic-vision, epic-realism) are 512-native.
-      if (fam === 'sd') {
-        newParams.width = 512;
-        newParams.height = 512;
-      } else {
-        newParams.width = 1024;
-        newParams.height = 1024;
-      }
-
-      // Every family has its own preset list; a value carried over from another
-      // family (e.g. 'flux-quality' after leaving FLUX, or 'fast' arriving at
-      // Krea Raw) is not in the new list, so the Select showed nothing and the
-      // "Quality" chip described settings not in use. Apply the family default.
-      const presetValue = resolveQualityPreset(modelValue, prev.quality_preset);
-      const preset = qualityPresetsForModel(modelValue).find((p) => p.value === presetValue);
-      newParams.quality_preset = presetValue;
-      newParams.steps_explicit = false;
-      if (preset) {
-        newParams.steps = preset.steps;
-        newParams.guidance = preset.guidance;
-      }
-      if (fam === 'zimage') {
-        // Z-Image is CFG-free: guidance MUST be 0, official recipe is 9 steps.
-        newParams.steps = ZIMAGE_PRESET_STEPS[presetValue] ?? ZIMAGE_STEPS;
-        newParams.guidance = ZIMAGE_GUIDANCE;
-      }
-      if (fam === 'flux3-klein') {
-        newParams.guidance = FLUX3_KLEIN_GUIDANCE;
-      }
-      if (fam === 'minimax-h3-t2i') {
-        newParams.guidance = H3_STILL_GUIDANCE;
-      }
-      if (fam === 'flux' || fam === 'qwen-image-21' || fam === 'moss-image' || fam === 'flux3-klein' || fam === 'minimax-h3-t2i') {
-        newParams.max_workers = 1; // VRAM safety — heavy Comfy graph
-      }
-      // The explicit High 2K preset is the only thing that puts the canvas at 2048².
-      if (presetValue === 'high-2k') {
-        newParams.width = 2048;
-        newParams.height = 2048;
-      }
-
-      return newParams;
-    });
+    setParams((prev) => paramsForModel(prev, modelValue, modelValue === 'auto' ? autoModel : modelValue));
   };
+
+  // Keep the controls set for the model that renders: on Auto, when the model
+  // list names (or changes) what Auto renders with, and after saved settings or
+  // a Regenerate bring values set for another model or a preset its family
+  // does not offer. Typed steps and a size the family offers stay.
+  useEffect(() => {
+    setParams((prev) => syncSamplingControls(prev, autoModel, {
+      listed: modelsChecked,
+      sizeOffered: (width, height, model) => dimensionPresetsForModel(model)
+        .some((p) => p.width === width && p.height === height),
+    }));
+  }, [params.model, params.sampling_model, params.quality_preset, autoModel, modelsChecked]);
 
   // A restored model the registry no longer lists goes back to Auto, with
   // Auto's size, steps and guidance.
@@ -1175,7 +1209,10 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         formData.append('file', csvFile);
 
         // Add parameters
+        // sampling_model is left out: rows bring their own steps and models,
+        // which intake must not read as set for Auto's model.
         Object.entries(params).forEach(([key, value]) => {
+          if (value === null || value === undefined || key === 'sampling_model') return;
           formData.append(key, value.toString());
         });
 
@@ -1399,7 +1436,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         if (typeof cfg.negativePrompt === 'string') setNegativePrompt(cfg.negativePrompt);
         if (typeof cfg.quantity === 'number') setQuantity(cfg.quantity);
         if (cfg.params && typeof cfg.params === 'object') {
-          setParams((prev) => ({ ...prev, ...cfg.params }));
+          // A batch saved before the page kept sampling_model reads as set for
+          // Auto's own table, so its values re-sync to what Auto renders with now.
+          setParams((prev) => ({ ...prev, sampling_model: null, ...cfg.params }));
         }
         if (Array.isArray(cfg.castSubjectIds)) setCastSubjectIds(cfg.castSubjectIds);
         if (cfg.selectedPreset) setSelectedPreset(cfg.selectedPreset);
@@ -1454,6 +1493,10 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
             steps: p.steps || prev.steps,
             steps_explicit: false,
             guidance: p.guidance !== undefined ? p.guidance : prev.guidance,
+            // Batches do not record the model the page set its controls for.
+            // On Auto the sync effect sets them for what Auto renders with now:
+            // the old steps were sent for whatever Auto rendered with then.
+            sampling_model: null,
           }));
         }
         setSuccess(
@@ -1498,6 +1541,17 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     next.delete('doc');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, handleAdjustRetry]);
+
+  // ?models=1 (a refused Regenerate's install button) opens Manage models,
+  // then is dropped from the address so a reload does not open it again.
+  useEffect(() => {
+    if (!searchParams.get('models')) return;
+    setInstallModelId(null);
+    setImageModelsModalOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('models');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   // Queuing empties the form, so a job cancelled before it made any image
   // hands its prompt and settings back the way Adjust & Retry does. A prompt
@@ -1567,6 +1621,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       name: img.prompt || img.imageFilename || '',
       rewrittenPrompt: img.rewrittenPrompt || '',
       seed: img.metadata?.seed_used ?? null,
+      // Steps a floor or Auto's model changed from what was asked for.
+      stepsChange: stepsChangeOf(img.metadata),
       fileIndex: index,
     });
   }, [activeBatch?.batch_id, buildBatchImageUrl]);
@@ -1799,6 +1855,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 addTriggerWords={actions.addTriggerWords}
                 applicableAdapters={applicableAdapters}
                 autoEnhance={autoEnhance}
+                autoControlsNote={autoControlsNote}
                 autoModelLabel={autoModelLabel}
                 batchItems={batchItems}
                 castLocked={castLocked}
@@ -1808,7 +1865,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 directorEnabled={directorEnabled}
                 effectiveWorkers={effectiveWorkers}
                 encoderSlots={encoderSlots}
-                family={family}
+                family={controlsFamily}
                 handleModelChange={actions.handleModelChange}
                 handleQualityPresetChange={actions.handleQualityPresetChange}
                 highResOkPixels={highResOkPixels}
@@ -1874,6 +1931,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 liveBatchHistory={liveBatchHistory}
                 loadBatchById={actions.loadBatchById}
                 loadBatchHistory={actions.loadBatchHistory}
+                modelName={nameOfModel}
                 openHistoryBatchGallery={actions.openHistoryBatchGallery}
                 openImageViewer={actions.openImageViewer}
                 queue={queue}
@@ -1889,7 +1947,13 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         <ImageLightbox
           imageUrl={lightboxImage.url}
           imageName={lightboxImage.name}
-          caption={lightboxImage.rewrittenPrompt ? t('imagesBatch.lightbox.sentToModel', { prompt: lightboxImage.rewrittenPrompt }) : ''}
+          caption={[
+            lightboxImage.stepsChange && t('imagesBatch.lightbox.stepsChanged', {
+              count: lightboxImage.stepsChange.steps,
+              requested: lightboxImage.stepsChange.requested,
+            }),
+            lightboxImage.rewrittenPrompt && t('imagesBatch.lightbox.sentToModel', { prompt: lightboxImage.rewrittenPrompt }),
+          ].filter(Boolean).join(' · ')}
           seed={lightboxImage.seed}
           onUseSeed={(s) => {
             setSeedText(String(s));

@@ -9,7 +9,8 @@
   },
   "models": {
     "autoLabel": "Auto — best per prompt ⭐",
-    "autoDescription": "Uses the Stills model chosen in Settings > Generation; with none chosen, the router picks the best downloaded model for each prompt"
+    "autoDescription": "Uses the Stills model chosen in Settings > Generation; with none chosen, the router picks the best downloaded model for each prompt",
+    "autoLabelModel": "Auto — {{model}} ⭐"
   },
   "errors": {
     "modelsLoadFailed": "Image models could not be loaded: {{error}}. Only Auto is offered until they load.",
@@ -255,7 +256,12 @@
     "shippedEncoder": "Shipped encoder",
     "encodersHint": "Text encoders you added in Manage Image Models. The shipped encoder is used unless you pick one here.",
     "unavailableCount_one": "{{count}} model not available on this machine",
-    "unavailableCount_other": "{{count}} models not available on this machine"
+    "unavailableCount_other": "{{count}} models not available on this machine",
+    "autoControls": {
+      "settings": "Auto renders with {{model}}, the Stills model chosen in Settings > Generation. Presets, steps and guidance below are set for it.",
+      "router": "Auto renders with {{model}} on this machine. Presets, steps and guidance below are set for it.",
+      "varies": "Auto picks a model for each prompt here: {{model}} for most, {{others}} for some. Presets, steps and guidance below are set for {{model}}; a prompt that goes to another model may have them changed for it. Pick a model to set them for every prompt."
+    }
   },
   "enhance": {
     "label": "Enhance prompts automatically",
@@ -311,7 +317,11 @@
     "batchId": "Batch ID: {{id}}",
     "count": "Progress: {{done}}/{{total}}",
     "download": "Download Results",
-    "adjustRetry": "Adjust & Retry"
+    "adjustRetry": "Adjust & Retry",
+    "stepsNotices": "Steps or guidance changed for this batch:",
+    "changedSteps_one": "{{count}} step instead of the {{requested}} asked for",
+    "changedSteps_other": "{{count}} steps instead of the {{requested}} asked for",
+    "changedGuidance": "Guidance {{guidance}} instead of the {{requested}} asked for"
   },
   "gallery": {
     "title": "Generated Images ({{count}})",
@@ -323,7 +333,9 @@
   },
   "lightbox": {
     "sentToModel": "Sent to the model: {{prompt}}",
-    "seedUsed": "Seed {{seed}} is in the Seed box. Clear it to get random seeds again."
+    "seedUsed": "Seed {{seed}} is in the Seed box. Clear it to get random seeds again.",
+    "stepsChanged_one": "Rendered at {{count}} step ({{requested}} asked for)",
+    "stepsChanged_other": "Rendered at {{count}} steps ({{requested}} asked for)"
   },
   "preview": {
     "titleQuantity": "Preview Generated Prompts ({{count}} × {{quantity}})",

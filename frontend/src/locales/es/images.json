@@ -44,7 +44,11 @@
     "selectAll": "Seleccionar todo ({{count}})",
     "view": "Ver",
     "newName": "Nuevo nombre",
-    "extensionKept": "Se conservará la extensión"
+    "extensionKept": "Se conservará la extensión",
+    "stepsNotices": "Los pasos o la guía cambiaron en este lote:",
+    "changedSteps_one": "{{count}} paso en lugar de los {{requested}} pedidos",
+    "changedSteps_other": "{{count}} pasos en lugar de los {{requested}} pedidos",
+    "changedGuidance": "Guía {{guidance}} en lugar de la {{requested}} pedida"
   },
   "batchWindow": {
     "downloadStarted": "Descarga iniciada para {{name}}",
@@ -243,6 +247,7 @@
     "sameSeedTooltip": "Hazlo de nuevo con los mismos ajustes y semilla, para la misma imagen o toma.",
     "fullSize": "Tamaño completo",
     "open": "Abrir",
+    "openPage": "Abrir {{page}}",
     "close": "Cerrar",
     "previous": "Anterior",
     "next": "Siguiente",

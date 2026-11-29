@@ -9,7 +9,8 @@
   },
   "models": {
     "autoLabel": "自動 — プロンプトに最適なものを選択 ⭐",
-    "autoDescription": "設定 > 生成 で選択されたStillsモデルを使用します。選択されていない場合は、ルーターが各プロンプトに最適なダウンロード済みモデルを選択します。"
+    "autoDescription": "設定 > 生成 で選択されたStillsモデルを使用します。選択されていない場合は、ルーターが各プロンプトに最適なダウンロード済みモデルを選択します。",
+    "autoLabelModel": "自動 — {{model}} ⭐"
   },
   "errors": {
     "modelsLoadFailed": "画像モデルを読み込めませんでした: {{error}}。読み込みが完了するまで「自動」のみが提供されます。",
@@ -252,7 +253,13 @@
     "thumbnails": "サムネイルを生成",
     "textEncoderSlot": "テキストエンコーダー（{{slot}}）",
     "shippedEncoder": "同梱エンコーダー",
-    "encodersHint": "「画像モデルの管理」で追加したテキストエンコーダーです。ここで選択しない限り、同梱エンコーダーが使用されます。"
+    "encodersHint": "「画像モデルの管理」で追加したテキストエンコーダーです。ここで選択しない限り、同梱エンコーダーが使用されます。",
+    "unavailableCount_other": "このマシンで使えないモデル: {{count}} 件",
+    "autoControls": {
+      "settings": "自動は 設定 > 生成 で選択されたStillsモデル {{model}} で生成します。下のプリセット、ステップ、ガイダンスはこのモデル用に設定されています。",
+      "router": "このマシンでは自動は {{model}} で生成します。下のプリセット、ステップ、ガイダンスはこのモデル用に設定されています。",
+      "varies": "ここでは自動がプロンプトごとにモデルを選びます。多くは {{model}}、一部は {{others}} です。下のプリセット、ステップ、ガイダンスは {{model}} 用に設定されており、別のモデルに送られたプロンプトではそのモデルに合わせて変更されることがあります。すべてのプロンプトで固定するにはモデルを選択してください。"
+    }
   },
   "enhance": {
     "label": "プロンプトを自動的に強化",
@@ -308,7 +315,10 @@
     "batchId": "バッチID: {{id}}",
     "count": "進捗: {{done}}/{{total}}",
     "download": "結果をダウンロード",
-    "adjustRetry": "調整して再試行"
+    "adjustRetry": "調整して再試行",
+    "stepsNotices": "このバッチではステップまたはガイダンスが変更されました：",
+    "changedSteps_other": "指定の {{requested}} ではなく {{count}} ステップ",
+    "changedGuidance": "指定の {{requested}} ではなくガイダンス {{guidance}}"
   },
   "gallery": {
     "title": "生成された画像 ({{count}})",
@@ -320,7 +330,8 @@
   },
   "lightbox": {
     "sentToModel": "モデルに送信された内容: {{prompt}}",
-    "seedUsed": "シード {{seed}} がシードボックスに入っています。ランダムなシードを再度使用するには、ここをクリアしてください。"
+    "seedUsed": "シード {{seed}} がシードボックスに入っています。ランダムなシードを再度使用するには、ここをクリアしてください。",
+    "stepsChanged_other": "{{count}} ステップで生成（指定は {{requested}}）"
   },
   "preview": {
     "titleQuantity": "生成されたプロンプトのプレビュー ({{count}} × {{quantity}})",
@@ -331,5 +342,8 @@
   "cards": {
     "noSettings": "この入力モードには設定がありません。"
   },
-  "scheduledName": "画像：{{prompt}}"
+  "scheduledName": "画像：{{prompt}}",
+  "more": {
+    "title": "その他のオプション"
+  }
 }

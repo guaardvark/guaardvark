@@ -45,7 +45,12 @@
     "selectAll": "Выбрать все ({{count}})",
     "view": "Просмотр",
     "newName": "Новое имя",
-    "extensionKept": "Расширение будет сохранено"
+    "extensionKept": "Расширение будет сохранено",
+    "stepsNotices": "Для этого пакета изменены шаги или guidance:",
+    "changedSteps_few": "{{count}} шага вместо запрошенных {{requested}}",
+    "changedSteps_many": "{{count}} шагов вместо запрошенных {{requested}}",
+    "changedSteps_one": "{{count}} шаг вместо запрошенных {{requested}}",
+    "changedGuidance": "Guidance {{guidance}} вместо запрошенного {{requested}}"
   },
   "batchWindow": {
     "downloadStarted": "Загрузка началась для {{name}}",
@@ -249,6 +254,7 @@
     "sameSeedTooltip": "Создать повторно с теми же настройками и сидом для получения того же изображения или дубля.",
     "fullSize": "Полный размер",
     "open": "Открыть",
+    "openPage": "Открыть {{page}}",
     "close": "Закрыть",
     "previous": "Предыдущий",
     "next": "Следующий",

@@ -172,6 +172,43 @@ def _reused_item_ids(ids, count: int) -> List[str]:
     return [str(uuid.uuid4()) for _ in range(count)]
 
 
+def _optional_strength(raw) -> Optional[float]:
+    """A LoRA strength from request or saved params; None when none was named,
+    so the LoRA's own default applies instead of a stand-in 1.0."""
+    if raw in (None, ""):
+        return None
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _recorded_adapters(adapters) -> List[Dict]:
+    """The user-catalog LoRAs as they render, for retry data: each with the strength
+    it is applied at (the request's, else its catalog entry's, else
+    DEFAULT_ADAPTER_STRENGTH, as ComfyUIVideoGenerator._resolve_adapters reads them),
+    so a retry or a Media-page Regenerate keeps that strength if the catalog changes.
+    An id the catalog does not have is kept as sent; the render refuses it."""
+    from backend.services.user_image_models import _adapter_strength
+    from backend.services.user_video_models import DEFAULT_ADAPTER_STRENGTH
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+
+    out: List[Dict] = []
+    for raw in adapters or []:
+        aid = ((raw.get("id") if isinstance(raw, dict) else raw) or "").strip()
+        if not aid:
+            continue
+        entry = VIDEO_MODEL_REGISTRY.get(aid)
+        strength = _adapter_strength(raw)
+        if strength is None and entry is not None:
+            strength = entry.get("strength") or DEFAULT_ADAPTER_STRENGTH
+        try:
+            out.append({"id": aid, "strength": float(strength)} if strength is not None else {"id": aid})
+        except (TypeError, ValueError):
+            out.append(dict(raw) if isinstance(raw, dict) else {"id": aid})
+    return out
+
+
 @dataclass
 class BatchVideoItem:
     id: str
@@ -211,7 +248,8 @@ class BatchVideoRequest:
     negative_prompt: str = ""
     face_restore: bool = False
     lora_name: Optional[str] = None
-    lora_strength: float = 1.0
+    # None when the request named no strength (see VideoGenerationRequest).
+    lora_strength: Optional[float] = None
     adapters: List[Dict] = field(default_factory=list)
     text_encoder: Optional[str] = None
     # Capability-contract knobs (video_model_registry): a declared speed profile
@@ -1343,7 +1381,7 @@ class BatchVideoGenerator:
             # Reuses cast_lock (the single source of truth, same as music-video).
             cast_lora_paths: list[str] = []
             cast_lock_prefix = ""
-            cast_lora_strength = batch_request.lora_strength
+            cast_lora_strength = 1.0 if batch_request.lora_strength is None else batch_request.lora_strength
             cast_training_res: int = 768  # representative from subjects; used for keyframe sizing
             # Q1: an explicitly-picked approved reference still (metadata.keyframe_sample_id)
             # is animated directly as the I2V start frame — that exact 1024-class character
@@ -1379,7 +1417,11 @@ class BatchVideoGenerator:
                             default=768
                         )
                         # Family-aware strength from first LoRA sidecar (Z-Image ~0.9, SDXL ~0.25).
-                        _override = None if batch_request.lora_strength == 1.0 else batch_request.lora_strength
+                        # Batches saved or scheduled before an unnamed strength was
+                        # recorded as None carry 1.0 for it, so 1.0 still reads as
+                        # "use the family default" here.
+                        _override = (None if batch_request.lora_strength in (None, 1.0)
+                                     else batch_request.lora_strength)
                         _strength_model = "zimage-turbo"
                         if cast_lora_paths:
                             try:
@@ -1896,7 +1938,7 @@ class BatchVideoGenerator:
             negative_prompt=params.get("negative_prompt", "") or "",
             face_restore=bool(params.get("face_restore", False)),
             lora_name=params.get("lora_name"),
-            lora_strength=float(params.get("lora_strength", 1.0)),
+            lora_strength=_optional_strength(params.get("lora_strength")),
             adapters=list(params.get("adapters") or []) if isinstance(params.get("adapters"), list) else [],
             text_encoder=params.get("text_encoder") or None,
             speed_profile=params.get("speed_profile") or None,
@@ -1954,7 +1996,7 @@ class BatchVideoGenerator:
                 "face_restore": batch_request.face_restore,
                 "lora_name": batch_request.lora_name,
                 "lora_strength": batch_request.lora_strength,
-                "adapters": list(batch_request.adapters or []),
+                "adapters": _recorded_adapters(batch_request.adapters),
                 "text_encoder": batch_request.text_encoder,
                 "subject_ids": list(batch_request.subject_ids or []),
                 "cinematic_keyframe": bool(batch_request.cinematic_keyframe),

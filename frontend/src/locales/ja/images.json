@@ -43,7 +43,10 @@
     "selectAll": "すべて選択 ({{count}})",
     "view": "表示",
     "newName": "新しい名前",
-    "extensionKept": "拡張子は保持されます"
+    "extensionKept": "拡張子は保持されます",
+    "stepsNotices": "このバッチではステップまたはガイダンスが変更されました：",
+    "changedSteps_other": "指定の {{requested}} ではなく {{count}} ステップ",
+    "changedGuidance": "指定の {{requested}} ではなくガイダンス {{guidance}}"
   },
   "batchWindow": {
     "downloadStarted": "{{name}} のダウンロードを開始しました",
@@ -237,6 +240,7 @@
     "sameSeedTooltip": "同じ設定とシードを使用して、同じ画像やカットを再度生成します。",
     "fullSize": "フルサイズ",
     "open": "開く",
+    "openPage": "{{page}}を開く",
     "close": "閉じる",
     "previous": "前へ",
     "next": "次へ",

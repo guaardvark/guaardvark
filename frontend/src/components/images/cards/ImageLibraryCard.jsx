@@ -31,6 +31,7 @@ import {
 import BatchHistoryCard from '../BatchHistoryCard';
 import BatchHistoryRow from '../BatchHistoryRow';
 import BatchQueuePanel from '../BatchQueuePanel';
+import BatchSamplingNotice from '../BatchSamplingNotice';
 import { useUiTranslation } from '../../../i18n';
 import { API_BASE, HISTORY_PAGE, encodeFilename } from "../imageGenPage";
 
@@ -64,6 +65,7 @@ function ImageLibraryCard({
   liveBatchHistory,
   loadBatchById,
   loadBatchHistory,
+  modelName,
   openHistoryBatchGallery,
   openImageViewer,
   queue,
@@ -97,6 +99,16 @@ function ImageLibraryCard({
       <Box>
         <BatchQueuePanel dense queue={queue} onClearCompleted={handleClearCompletedQueue} onCancel={cancelQueued} />
       </Box>
+    )}
+    {/* Steps or guidance the backend changed for the open batch: a model's
+        floor, or Auto's sampling for the model it rendered with. */}
+    {activeBatch && (
+      <BatchSamplingNotice
+        batch={activeBatch}
+        keyBase="imagesBatch.progress"
+        modelName={modelName}
+        sx={{ borderRadius: 1 }}
+      />
     )}
     {/* The open batch's images, with its download and retry on the heading. */}
     {

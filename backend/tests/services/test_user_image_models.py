@@ -376,3 +376,16 @@ def test_header_problem_points_a_loadable_adapter_at_the_lora_role(monkeypatch):
         role="generation", family="sdxl", slot=None, hf_repo="o/r", src="style.safetensors",
     )
     assert problem == "style.safetensors is a LoKr adapter, not a model. Add it as a LoRA on a model instead."
+
+
+def test_a_lora_for_another_family_names_the_model_it_was_refused_for():
+    # On Auto the model is the one Auto resolved to; the refusal names it as the
+    # models list does, so "Auto" in the picker is not left unexplained.
+    gen = SimpleNamespace(
+        user_entries={"user-lora-ink": {"role": "lora", "name": "Ink", "applies_to": ["zimage"]}},
+        user_files={},
+        model_meta={"moss-image": {"label": "MOSS-Image (ComfyUI)"}},
+    )
+    _, _, err = uim.resolve_user_loras(gen, "moss-image", [{"id": "user-lora-ink"}])
+    assert err == "Ink is a Z-Image LoRA and does not apply to MOSS-Image (ComfyUI)."
+    assert uim.model_label(gen, "no-such-model", "this model") == "this model"

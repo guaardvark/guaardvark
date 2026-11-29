@@ -35,6 +35,7 @@ import {
 } from '@mui/icons-material';
 import { useTheme } from '@mui/material/styles';
 import ImageLightbox from './ImageLightbox';
+import BatchSamplingNotice from './BatchSamplingNotice';
 import { useUiTranslation } from '../../i18n';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -58,6 +59,9 @@ const ImageBatchContents = ({ batch, onFeedback }) => {
   const [renameOpen, setRenameOpen] = useState(false);
   const [newImageName, setNewImageName] = useState('');
   const [renameTarget, setRenameTarget] = useState(null);
+  // The batch's status with its results, for the steps or guidance the backend
+  // changed from what was sent.
+  const [batchStatus, setBatchStatus] = useState(null);
 
   // Fetch batch images
   const fetchImages = useCallback(async () => {
@@ -68,6 +72,7 @@ const ImageBatchContents = ({ batch, onFeedback }) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
 
+      if (data.success) setBatchStatus(data.data);
       if (data.success && data.data.results) {
         const imgs = data.data.results
           .filter(r => r.success && r.image_path)
@@ -297,6 +302,13 @@ const ImageBatchContents = ({ batch, onFeedback }) => {
           </IconButton>
         </Tooltip>
       </Box>
+
+      <BatchSamplingNotice
+        batch={batchStatus}
+        keyBase="images.batchContents"
+        lineVariant="caption"
+        sx={{ m: 1, mb: 0, py: 0, flexShrink: 0 }}
+      />
 
       {/* Select all bar */}
       {imageSelectMode && (

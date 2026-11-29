@@ -44,7 +44,11 @@
     "selectAll": "Seleziona tutto ({{count}})",
     "view": "Visualizza",
     "newName": "Nuovo nome",
-    "extensionKept": "L'estensione verrà preservata"
+    "extensionKept": "L'estensione verrà preservata",
+    "stepsNotices": "Passaggi o guidance cambiati per questo batch:",
+    "changedSteps_one": "{{count}} passaggio invece dei {{requested}} richiesti",
+    "changedSteps_other": "{{count}} passaggi invece dei {{requested}} richiesti",
+    "changedGuidance": "Guidance {{guidance}} invece di {{requested}} richiesta"
   },
   "batchWindow": {
     "downloadStarted": "Download avviato per {{name}}",
@@ -243,6 +247,7 @@
     "sameSeedTooltip": "Rifallo con le stesse impostazioni e seed, per ottenere la stessa immagine o clip.",
     "fullSize": "Dimensione intera",
     "open": "Apri",
+    "openPage": "Apri {{page}}",
     "close": "Chiudi",
     "previous": "Precedente",
     "next": "Successivo",

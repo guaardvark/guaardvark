@@ -64,5 +64,57 @@ def test_plain_load_error_drops_the_key_list():
         + str([f"layers.{i}.attention.to_out.0.alpha" for i in range(30)]) + ")"
     )
     msg = plain_load_error(err)
-    assert "30 weights left unplaced" in msg
-    assert "layers.3." not in msg
+    assert msg.startswith("30 of its weights have nowhere to go in Z-Image")
+    assert "layers." not in msg
+
+
+_MISMATCH = (
+    "Error(s) in loading state_dict for ZImageTransformer2DModel:\n"
+    "\tsize mismatch for context_refiner.0.attention.to_k.lora_A.cast_1.weight: copying a param "
+    "with shape torch.Size([16, 3833]) from checkpoint, the shape in current model is "
+    "torch.Size([16, 3840]).\n"
+    "\tsize mismatch for context_refiner.0.attention.to_k.lora_B.cast_1.weight: copying a param "
+    "with shape torch.Size([3833, 16]) from checkpoint, the shape in current model is "
+    "torch.Size([3840, 16]).\n"
+    "\tsize mismatch for layers.4.feed_forward.w1.lora_A.cast_1.weight: copying a param "
+    "with shape torch.Size([16, 3833]) from checkpoint, the shape in current model is "
+    "torch.Size([16, 3840])."
+)
+
+
+def test_a_size_mismatch_names_the_cause_and_one_layer():
+    msg = plain_load_error(RuntimeError(_MISMATCH))
+    assert "wrong size for Z-Image" in msg
+    assert "2 layers" in msg
+    assert ("the LoRA weights for context_refiner.0.attention.to_k are 16x3833 in the file "
+            "where Z-Image needs 16x3840") in msg
+    assert "different model" in msg
+    assert "torch.Size" not in msg and "lora_A" not in msg and "layers.4" not in msg
+
+
+def test_a_size_mismatch_names_krea2_on_krea2():
+    msg = plain_load_error(RuntimeError(_MISMATCH.replace("ZImage", "Krea2")), "krea2")
+    assert "wrong size for Krea 2" in msg and "made for Krea 2" in msg
+    assert "Z-Image" not in msg
+
+
+def test_other_loader_errors_in_plain_words():
+    peft = ValueError(
+        "Target modules {'double_blocks.0.img_attn.qkv'} not found in the base model. "
+        "Please check the target modules and try again."
+    )
+    assert "none of its layers exist in Krea 2" in plain_load_error(peft, "krea2")
+    # Krea 2's and Z-Image's wordings of the same check in Diffusers 0.43.
+    invalid = ValueError("Invalid LoRA checkpoint. Make sure all LoRA param names contain `'lora'` substring.")
+    assert "other weights the Krea 2 engine cannot load" in plain_load_error(invalid, "krea2")
+    invalid = ValueError("Invalid adapter checkpoint. We currently support LoRA and LoKr.")
+    msg = plain_load_error(invalid)
+    assert "other weights the Z-Image engine cannot load" in msg
+    assert "plain LoRA version" in msg
+    damaged = Exception("Error while deserializing header: invalid header length")
+    assert "damaged or incomplete" in plain_load_error(damaged)
+
+
+def test_an_unrecognised_error_is_kept_and_cut_short():
+    assert plain_load_error(ValueError("CUDA out of memory.")) == "CUDA out of memory."
+    assert plain_load_error(ValueError("x" * 500)).endswith("...")

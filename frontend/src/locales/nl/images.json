@@ -44,7 +44,11 @@
     "selectAll": "Selecteer alles ({{count}})",
     "view": "Bekijk",
     "newName": "Nieuwe naam",
-    "extensionKept": "Extensie wordt behouden"
+    "extensionKept": "Extensie wordt behouden",
+    "stepsNotices": "Stappen of guidance gewijzigd voor deze batch:",
+    "changedSteps_one": "{{count}} stap in plaats van de gevraagde {{requested}}",
+    "changedSteps_other": "{{count}} stappen in plaats van de gevraagde {{requested}}",
+    "changedGuidance": "Guidance {{guidance}} in plaats van de gevraagde {{requested}}"
   },
   "batchWindow": {
     "downloadStarted": "Download gestart voor {{name}}",
@@ -243,6 +247,7 @@
     "sameSeedTooltip": "Maak het opnieuw met dezelfde instellingen en seed, voor dezelfde afbeelding of take.",
     "fullSize": "Volledige grootte",
     "open": "Openen",
+    "openPage": "{{page}} openen",
     "close": "Sluiten",
     "previous": "Vorige",
     "next": "Volgende",

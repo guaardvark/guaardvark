@@ -9,7 +9,8 @@
   },
   "models": {
     "autoLabel": "자동 — 프롬프트별 최적 모델 ⭐",
-    "autoDescription": "설정 > 생성에서 선택한 Stills 모델을 사용합니다. 선택된 모델이 없으면 라우터가 각 프롬프트에 가장 적합한 다운로드된 모델을 선택합니다."
+    "autoDescription": "설정 > 생성에서 선택한 Stills 모델을 사용합니다. 선택된 모델이 없으면 라우터가 각 프롬프트에 가장 적합한 다운로드된 모델을 선택합니다.",
+    "autoLabelModel": "자동 — {{model}} ⭐"
   },
   "errors": {
     "modelsLoadFailed": "이미지 모델을 불러올 수 없습니다: {{error}}. 로드가 완료될 때까지 '자동'만 제공됩니다.",
@@ -252,7 +253,13 @@
     "thumbnails": "썸네일 생성",
     "textEncoderSlot": "텍스트 인코더 ({{slot}})",
     "shippedEncoder": "기본 제공 인코더",
-    "encodersHint": "‘이미지 모델 관리’에서 추가한 텍스트 인코더입니다. 여기서 선택하지 않으면 기본 제공 인코더가 사용됩니다."
+    "encodersHint": "‘이미지 모델 관리’에서 추가한 텍스트 인코더입니다. 여기서 선택하지 않으면 기본 제공 인코더가 사용됩니다.",
+    "unavailableCount_other": "이 컴퓨터에서 사용할 수 없는 모델 {{count}}개",
+    "autoControls": {
+      "settings": "자동은 설정 > 생성에서 선택한 Stills 모델인 {{model}}(으)로 렌더링합니다. 아래 프리셋, 단계, 가이던스는 이 모델에 맞춰져 있습니다.",
+      "router": "이 컴퓨터에서 자동은 {{model}}(으)로 렌더링합니다. 아래 프리셋, 단계, 가이던스는 이 모델에 맞춰져 있습니다.",
+      "varies": "여기서는 자동이 프롬프트마다 모델을 고릅니다. 대부분은 {{model}}, 일부는 {{others}}입니다. 아래 프리셋, 단계, 가이던스는 {{model}}에 맞춰져 있으며, 다른 모델로 가는 프롬프트에서는 그 모델에 맞게 바뀔 수 있습니다. 모든 프롬프트에 고정하려면 모델을 선택하세요."
+    }
   },
   "enhance": {
     "label": "프롬프트 자동 강화",
@@ -308,7 +315,10 @@
     "batchId": "일괄 ID: {{id}}",
     "count": "진행 상황: {{done}}/{{total}}",
     "download": "결과 다운로드",
-    "adjustRetry": "수정 및 재시도"
+    "adjustRetry": "수정 및 재시도",
+    "stepsNotices": "이 배치에서 단계 또는 가이던스가 변경되었습니다:",
+    "changedSteps_other": "요청한 {{requested}}단계 대신 {{count}}단계",
+    "changedGuidance": "요청한 {{requested}} 대신 가이던스 {{guidance}}"
   },
   "gallery": {
     "title": "생성된 이미지 ({{count}})",
@@ -320,7 +330,8 @@
   },
   "lightbox": {
     "sentToModel": "모델에 전송된 내용: {{prompt}}",
-    "seedUsed": "시드 {{seed}}가 시드 칸에 입력되어 있습니다. 임의의 시드를 다시 사용하려면 해당 칸을 비우세요."
+    "seedUsed": "시드 {{seed}}가 시드 칸에 입력되어 있습니다. 임의의 시드를 다시 사용하려면 해당 칸을 비우세요.",
+    "stepsChanged_other": "{{count}}단계로 렌더링됨 (요청: {{requested}})"
   },
   "preview": {
     "titleQuantity": "생성된 프롬프트 미리보기 ({{count}} × {{quantity}})",
@@ -331,5 +342,8 @@
   "cards": {
     "noSettings": "이 입력 모드에는 설정이 없습니다."
   },
-  "scheduledName": "이미지: {{prompt}}"
+  "scheduledName": "이미지: {{prompt}}",
+  "more": {
+    "title": "추가 옵션"
+  }
 }

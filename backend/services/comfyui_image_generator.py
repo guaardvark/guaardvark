@@ -2053,7 +2053,25 @@ class ComfyUIImageGenerator:
         return result
 
     # ── public API (ImageGenerator protocol) ──────────────────────────
-    def _preflight_loras(self, lora_paths: list[str]) -> None:
+    @staticmethod
+    def _loras_on_zimage_graph(model: str | None, lora_paths: list[str]) -> bool:
+        """Whether these LoRAs will render on the ComfyUI Z-Image graph under the
+        opt-in. The LoRAs' family decides, as it does in _build_workflow, which
+        moves Z-Image LoRAs onto this graph and SDXL or FLUX ones off it whatever
+        the model says; the model name decides only when the family cannot be
+        read (mixed or unknown bases)."""
+        from backend.services.stills_pipeline import zimage_via_comfyui_enabled
+        if not lora_paths or not zimage_via_comfyui_enabled():
+            return False
+        try:
+            from backend.services.media_model_registry import resolve_inference_for_loras
+            return resolve_inference_for_loras(lora_paths).get("family") == "zimage"
+        except Exception:  # noqa: BLE001 — fall back to the model name below
+            pass
+        ml = (model or "").lower()
+        return "zimage" in ml or "z-image" in ml
+
+    def _preflight_loras(self, lora_paths: list[str], link: bool = True) -> None:
         """Best-effort preflight for LoRA paths (media team audit P1-5 / P3-12).
         Checks common locations (data/training/loras + Comfy loras search).
         Logs warning + skips missing ones instead of hard-failing the batch
@@ -2082,10 +2100,11 @@ class ComfyUIImageGenerator:
                 continue
             # When Z-Image is routed through ComfyUI, make sure the trained LoRA is
             # linked into ComfyUI's models/loras so LoraLoaderModelOnly can find it.
-            try:
-                ensure_lora_in_comfyui(p)
-            except Exception:
-                pass
+            if link:
+                try:
+                    ensure_lora_in_comfyui(p)
+                except Exception:
+                    pass
             pth = Path(p)
             found = pth.exists()
             if not found:
@@ -2133,8 +2152,15 @@ class ComfyUIImageGenerator:
         # Full paths for media_model_registry sidecar lookup in _build_workflow.
         self._last_lora_paths = lora_paths
 
-        # Run preflight (logs warnings for missing; does not raise).
-        self._preflight_loras(lora_paths)
+        zimage_loras = self._loras_on_zimage_graph(effective_model, lora_paths)
+        # Run preflight (logs warnings for missing; does not raise). The Z-Image
+        # graph links its own files below, under names that cannot collide.
+        self._preflight_loras(lora_paths, link=not zimage_loras)
+        if zimage_loras:
+            # Refuses a file ComfyUI would apply only in part, and renames a
+            # layout it cannot read into a copy it can (comfyui_zimage_lora).
+            from backend.services.comfyui_zimage_lora import comfy_lora_names
+            lora_names = comfy_lora_names(lora_paths, _comfyui_loras_dir())
 
         # Align model tag with LoRA base when possible (SDXL vs FLUX).
         if lora_paths:

@@ -720,6 +720,10 @@ def remove_user_model(generator, model_id: str, *, delete_files: bool = False) -
         unregister_entry(generator, model_id)
         _write_catalog(catalog)
     removed = []
+    if delete_files and entry.get("role") == "lora" and not entry.get("shared_with"):
+        # Links and renamed copies the ComfyUI Z-Image graph made for this LoRA
+        # (comfyui_zimage_lora), removed while the file they name is still there.
+        removed += _remove_comfy_lora_entries(generator, model_id, entry)
     if delete_files and entry.get("shared_with"):
         # A shipped companion's file; the shipped models still load it.
         pass
@@ -749,6 +753,26 @@ def remove_user_model(generator, model_id: str, *, delete_files: bool = False) -
                 shutil.rmtree(target, ignore_errors=True)
                 removed.append(str(target))
     return {"id": model_id, "name": entry.get("name"), "deleted_paths": removed}
+
+
+def _remove_comfy_lora_entries(generator, model_id: str, entry: dict) -> list:
+    try:
+        from backend.services.comfyui_image_generator import _comfyui_loras_dir
+        from backend.services.comfyui_zimage_lora import remove_comfy_entries
+        loras_dir = _comfyui_loras_dir()
+        if loras_dir is None:
+            return []
+        uf = {"engine": entry.get("engine"), "local_subdir": entry.get("local_subdir"),
+              "kind": "lora", "dir": model_id}
+        base = _user_dest_dir(generator, uf)
+        removed = []
+        for spec in entry.get("files") or []:
+            if spec.get("dst"):
+                removed += remove_comfy_entries(base / spec["dst"], loras_dir)
+        return removed
+    except Exception as e:  # noqa: BLE001 — the LoRA itself is still removed
+        logger.warning("Could not remove ComfyUI copies of LoRA %s: %s", model_id, e)
+        return []
 
 
 # ── generation-time helpers ─────────────────────────────────────────────────
@@ -1164,26 +1188,67 @@ def resolve_user_loras(generator, model: str, adapters: list) -> tuple[list, flo
             return [], None, f"'{aid}' is not a LoRA you added."
         applies = entry.get("applies_to") or []
         if fam and applies and fam not in applies:
-            return [], None, f"{label} is a {GENERATION_FAMILIES.get(applies[0], {}).get('label', applies[0])} LoRA and does not apply to this model."
+            kind = GENERATION_FAMILIES.get(applies[0], {}).get("label", applies[0])
+            return [], None, f"{label} is a {kind} LoRA and does not apply to {model_label(generator, model, 'this model')}."
         sentinel = user_sentinel(aid)
         if not user_files_present(generator, sentinel):
             return [], None, f"{label} is not installed. Open Manage Image Models to download it."
         uf = generator.user_files[sentinel]
         path = _user_dest_dir(generator, uf) / uf["files"][0]["dst"]
-        if entry.get("family") in ("zimage", "krea2"):
+        if entry.get("family") == "zimage" and _zimage_loras_via_comfyui(model):
+            # The ComfyUI Z-Image graph reads a different set of layouts than the
+            # offline engine (LoKr and LoHa load there; split layouts are renamed),
+            # so check with its rules, once, before any row is queued.
+            from backend.services.comfyui_image_generator import _comfyui_loras_dir
+            from backend.services.comfyui_zimage_lora import intake_problem
+            problem = intake_problem(path, _comfyui_loras_dir())
+            if problem:
+                return [], None, f"Can't use LoRA {label} on Z-Image in ComfyUI. {problem}"
+        elif entry.get("family") in ("zimage", "krea2"):
             from backend.services.zimage_lora_check import lora_file_problem
             problem = lora_file_problem(path, entry["family"])
             if problem:
                 fam_label = GENERATION_FAMILIES.get(entry["family"], {}).get("label", entry["family"])
                 return [], None, (
                     f"{label} can't be used on {fam_label}. {problem} "
-                    "Remove it in Settings > Image (Manage Image Generation Models)."
+                    "Remove it in Settings > Generation > Image (Manage Image Generation Models)."
                 )
         paths.append(str(path))
-        s = _adapter_strength(raw)
-        s = float(s if s is not None else entry.get("strength") or DEFAULT_LORA_STRENGTH)
+        s = lora_strength(entry, raw)
         strength = s if strength is None else max(strength, s)
     return paths, strength, None
+
+
+def model_label(generator, model: str, fallback: str | None = None) -> str:
+    """A model's display name: the person's own entry, the name the models list
+    shows (the generator's model_meta), then the registry profile; else
+    ``fallback``, or the key itself."""
+    entry = (getattr(generator, "user_entries", {}) or {}).get(model) or {}
+    name = entry.get("name") or ((getattr(generator, "model_meta", {}) or {}).get(model) or {}).get("label")
+    if not name:
+        try:
+            from backend.services.media_model_registry import get_profile
+            name = (get_profile(model) or {}).get("name")
+        except Exception:  # noqa: BLE001
+            name = None
+    return name or fallback or model
+
+
+def lora_strength(entry: dict, raw) -> float:
+    """The strength one LoRA request asks for: the request's own, else its catalog
+    entry's, else DEFAULT_LORA_STRENGTH. A stack renders at the largest of these
+    (resolve_user_loras), so this is what the LoRA asked for, not what it rendered at."""
+    s = _adapter_strength(raw)
+    return float(s if s is not None else (entry or {}).get("strength") or DEFAULT_LORA_STRENGTH)
+
+
+def _zimage_loras_via_comfyui(model: str) -> bool:
+    """Whether Z-Image LoRAs for ``model`` render on the ComfyUI Z-Image graph:
+    the opt-in is on and the model is Z-Image by name, the test the batch uses
+    to route a row there (BatchImageGenerator._comfy_zimage_route)."""
+    from backend.services.stills_pipeline import zimage_via_comfyui_enabled
+    ml = (model or "").strip().lower()
+    return zimage_via_comfyui_enabled() and ("zimage" in ml or "z-image" in ml)
 
 
 def _adapter_strength(raw):

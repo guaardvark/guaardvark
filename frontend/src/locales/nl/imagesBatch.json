@@ -9,7 +9,8 @@
   },
   "models": {
     "autoLabel": "Auto — beste per prompt ⭐",
-    "autoDescription": "Gebruikt het Stills-model geselecteerd in Instellingen > Generatie; als er geen is gekozen, kiest de router het beste gedownload model voor elke prompt"
+    "autoDescription": "Gebruikt het Stills-model geselecteerd in Instellingen > Generatie; als er geen is gekozen, kiest de router het beste gedownload model voor elke prompt",
+    "autoLabelModel": "Auto — {{model}} ⭐"
   },
   "errors": {
     "modelsLoadFailed": "Beeldenmodellen konden niet worden geladen: {{error}}. Alleen Auto wordt aangeboden totdat ze geladen zijn.",
@@ -253,7 +254,14 @@
     "thumbnails": "Thumbnails genereren",
     "textEncoderSlot": "Tekstencoder ({{slot}})",
     "shippedEncoder": "Meegestuurde encoder",
-    "encodersHint": "Tekstencoders die je hebt toegevoegd in Beheer afbeeldingmodellen. De meegestuurde encoder wordt gebruikt, tenzij je hier een andere selecteert."
+    "encodersHint": "Tekstencoders die je hebt toegevoegd in Beheer afbeeldingmodellen. De meegestuurde encoder wordt gebruikt, tenzij je hier een andere selecteert.",
+    "unavailableCount_one": "{{count}} model niet beschikbaar op deze computer",
+    "unavailableCount_other": "{{count}} modellen niet beschikbaar op deze computer",
+    "autoControls": {
+      "settings": "Auto rendert met {{model}}, het Stills-model geselecteerd in Instellingen > Generatie. De presets, stappen en guidance hieronder zijn daarvoor ingesteld.",
+      "router": "Auto rendert op deze machine met {{model}}. De presets, stappen en guidance hieronder zijn daarvoor ingesteld.",
+      "varies": "Auto kiest hier per prompt een model: meestal {{model}}, voor sommige {{others}}. De presets, stappen en guidance hieronder zijn ingesteld voor {{model}}; gaat een prompt naar een ander model, dan kunnen ze daarvoor worden aangepast. Kies een model om ze voor elke prompt vast te zetten."
+    }
   },
   "enhance": {
     "label": "Prompts automatisch verbeteren",
@@ -309,7 +317,11 @@
     "batchId": "Batch-ID: {{id}}",
     "count": "Voortgang: {{done}}/{{total}}",
     "download": "Resultaten downloaden",
-    "adjustRetry": "Aanpassen & Opnieuw proberen"
+    "adjustRetry": "Aanpassen & Opnieuw proberen",
+    "stepsNotices": "Stappen of guidance gewijzigd voor deze batch:",
+    "changedSteps_one": "{{count}} stap in plaats van de gevraagde {{requested}}",
+    "changedSteps_other": "{{count}} stappen in plaats van de gevraagde {{requested}}",
+    "changedGuidance": "Guidance {{guidance}} in plaats van de gevraagde {{requested}}"
   },
   "gallery": {
     "title": "Gegenereerde afbeeldingen ({{count}})",
@@ -321,7 +333,9 @@
   },
   "lightbox": {
     "sentToModel": "Verzonden naar het model: {{prompt}}",
-    "seedUsed": "Seed {{seed}} staat in het Seed-vak. Wis het om weer willekeurige seeds te krijgen."
+    "seedUsed": "Seed {{seed}} staat in het Seed-vak. Wis het om weer willekeurige seeds te krijgen.",
+    "stepsChanged_one": "Gerenderd met {{count}} stap ({{requested}} gevraagd)",
+    "stepsChanged_other": "Gerenderd met {{count}} stappen ({{requested}} gevraagd)"
   },
   "preview": {
     "titleQuantity": "Voorbeeld van gegenereerde prompts ({{count}} × {{quantity}})",
@@ -332,5 +346,8 @@
   "cards": {
     "noSettings": "Deze invoermodus heeft hier geen Instellingen."
   },
-  "scheduledName": "Afbeeldingen: {{prompt}}"
+  "scheduledName": "Afbeeldingen: {{prompt}}",
+  "more": {
+    "title": "Meer opties"
+  }
 }
