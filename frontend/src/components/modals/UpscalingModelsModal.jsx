@@ -1,6 +1,8 @@
 // frontend/src/components/modals/UpscalingModelsModal.jsx
 // Install registered upscaling weights (plugin model registry), and the Face
-// Enhancement weights where the service can run them.
+// Enhancement weights where the service can run them. The plugin downloads in
+// the background and the shared download store follows it, so this dialog
+// closes at any time and shows the progress again when reopened.
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -24,6 +26,17 @@ import CloudDownloadIcon from "@mui/icons-material/CloudDownload";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import * as upscalingService from "../../api/upscalingService";
 import { translate, useUiTranslation } from "../../i18n";
+import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
+
+const IDLE_DOWNLOAD = {
+  is_downloading: false,
+  current_model: null,
+  status: "idle",
+  progress: 0,
+  speed_mbps: 0,
+  downloaded_mb: 0,
+  total_mb: 0,
+};
 
 function normalizeModelsPayload(res) {
   const raw = res?.data ?? res;
@@ -63,15 +76,19 @@ function buildRows(payload) {
 
 // installModelName: opened from a page's Install button. That row's install
 // starts once the list has loaded, as if the person had clicked Install on it.
-const UpscalingModelsModal = ({ open, onClose, showMessage, onInstalled, installModelName }) => {
+// What a finished install changes on the page is the page's to follow
+// (useModelsChanged("upscale")), since the dialog may be closed by then.
+const UpscalingModelsModal = ({ open, onClose, showMessage, installModelName }) => {
   const { t } = useUiTranslation();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [downloadingName, setDownloadingName] = useState(null);
+  const downloadStatus = useDownloadStatus("upscale", IDLE_DOWNLOAD);
+  const refreshDownload = useModelDownloadsStore((s) => s.refresh);
+  const markStarted = useModelDownloadsStore((s) => s.markStarted);
   const installStartedRef = useRef(false);
 
-  const isDownloading = downloadingName != null;
+  const isDownloading = Boolean(downloadStatus.is_downloading);
 
   const fetchModels = useCallback(async () => {
     try {
@@ -90,30 +107,47 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, onInstalled, install
   useEffect(() => {
     if (open) {
       fetchModels();
+      refreshDownload("upscale");
     } else {
       setRows([]);
       setError(null);
-      setDownloadingName(null);
       installStartedRef.current = false;
     }
-  }, [open, fetchModels]);
+  }, [open, fetchModels, refreshDownload]);
 
-  const handleDownload = async (name) => {
+  // A download ended (the store toasts how): show the new install state.
+  useModelsChanged("upscale", () => {
+    if (open) fetchModels();
+  });
+
+  const handleDownload = async (row) => {
     try {
-      setDownloadingName(name);
-      await upscalingService.downloadModel(name);
-      showMessage?.(t("models.upscalingModels.installedName", { name }), "success");
-      await fetchModels();
-      onInstalled?.(name);
+      const res = await upscalingService.downloadModel(row.name);
+      if (res?.data?.already_installed) {
+        await fetchModels();
+        return;
+      }
+      showMessage?.(t("models.shared.startedDownloadingDots", { name: row.name }), "info");
+      markStarted(
+        "upscale",
+        {
+          ...IDLE_DOWNLOAD,
+          is_downloading: true,
+          current_model: row.name,
+          status: "starting",
+          total_mb: row.size_mb || 0,
+        },
+        row.name,
+      );
     } catch (err) {
       const msg =
         err?.data?.error?.message ||
         err?.data?.message ||
         err?.message ||
         t("models.upscalingModels.downloadFailed");
-      showMessage?.(msg, "error");
-    } finally {
-      setDownloadingName(null);
+      // 409: another install is running (or Face Enhancement cannot run here).
+      showMessage?.(msg, err?.status === 409 ? "warning" : "error");
+      if (err?.status === 409) refreshDownload("upscale");
     }
   };
 
@@ -122,13 +156,18 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, onInstalled, install
     const row = rows.find((r) => r.name === installModelName);
     if (!row) return;
     installStartedRef.current = true;
-    if (!row.is_downloaded) handleDownload(row.name);
-  }, [open, installModelName, loading, rows]);
+    if (!row.is_downloaded && !isDownloading) handleDownload(row);
+  }, [open, installModelName, loading, rows, isDownloading]);
 
   return (
-    <Dialog open={open} onClose={() => !isDownloading && onClose()} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>{t("models.upscalingModels.title")}</DialogTitle>
       <DialogContent dividers>
+        {isDownloading && (
+          <Typography variant="caption" component="p" sx={{ color: "text.secondary", mb: 1 }}>
+            {t("models.shared.continuesInBackground")}
+          </Typography>
+        )}
         {error && (
           <Box sx={{ mb: 2 }}>
             <Typography color="error">{error}</Typography>
@@ -142,7 +181,7 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, onInstalled, install
         ) : (
           <List disablePadding>
             {rows.map((model) => {
-              const isThis = downloadingName === model.name;
+              const isThis = isDownloading && downloadStatus.current_model === model.name;
               return (
                 <ListItem key={model.name} divider sx={{ py: 1.5 }}>
                   <ListItemIcon>
@@ -191,9 +230,22 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, onInstalled, install
                     {isThis ? (
                       <Box sx={{ width: 130 }}>
                         <Typography variant="caption" noWrap>
-                          {t("models.shared.downloading")}
+                          {downloadStatus.status === "starting"
+                            ? t("models.shared.startingDots")
+                            : t("models.shared.progressSpeed", {
+                                progress: downloadStatus.progress || 0,
+                                speed: downloadStatus.speed_mbps || 0,
+                              })}
                         </Typography>
-                        <LinearProgress sx={{ mt: 0.5 }} />
+                        <LinearProgress
+                          variant={downloadStatus.progress > 0 ? "determinate" : "indeterminate"}
+                          value={downloadStatus.progress || 0}
+                          sx={{ mt: 0.5 }}
+                        />
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                          {(Number(downloadStatus.downloaded_mb) || 0).toFixed(0)} /{" "}
+                          {(Number(downloadStatus.total_mb) || 0).toFixed(0)} MB
+                        </Typography>
                       </Box>
                     ) : model.is_downloaded ? (
                       <Chip
@@ -208,7 +260,7 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, onInstalled, install
                         variant="outlined"
                         size="small"
                         startIcon={<CloudDownloadIcon />}
-                        onClick={() => handleDownload(model.name)}
+                        onClick={() => handleDownload(model)}
                         disabled={isDownloading}
                       >
                         {t("dialogs.shared.install")}
@@ -227,9 +279,7 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, onInstalled, install
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} disabled={isDownloading}>
-          {isDownloading ? t("models.shared.downloading") : t("dialogs.shared.close")}
-        </Button>
+        <Button onClick={onClose}>{t("dialogs.shared.close")}</Button>
       </DialogActions>
     </Dialog>
   );

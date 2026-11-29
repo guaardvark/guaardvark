@@ -206,7 +206,7 @@ export function downloadEntries(statuses, names, videoMirrored, modelOf) {
     if (!st?.is_downloading) continue;
     if (kind === "video" && videoMirrored) continue;
     const name = names?.[kind] || modelOf?.(kind, st) || "";
-    // Voice reports megabytes, the others gigabytes.
+    // Voice and upscaling report megabytes, the others gigabytes.
     const mb = st.total_mb != null || st.downloaded_mb != null;
     const done = mb ? sizeText(st.downloaded_mb, "MB") : sizeText(st.downloaded_gb, "GB");
     const total = mb ? sizeText(st.total_mb, "MB") : sizeText(st.total_gb, "GB");

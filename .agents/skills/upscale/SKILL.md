@@ -11,6 +11,8 @@ description: >-
 Read `setup` first; needs the `upscaling` plugin (`POST /api/plugins/upscaling/start`).
 `B=${GUAARDVARK_URL:-http://localhost:5000}`. Models: `GET $B/api/upscaling/models` (default `4x_foolhardy_Remacri`);
 install one with `POST $B/api/upscaling/models/download {"model": "<id>"}` only after the user says so.
+That starts the download and answers at once; poll `GET $B/api/upscaling/models/download-status`
+until `is_downloading` is false (`status` is `completed`, `failed` with `error`, or `cancelled`).
 
 ## One image (synchronous, seconds)
 

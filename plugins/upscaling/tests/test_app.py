@@ -72,7 +72,8 @@ def test_jobs_endpoint_empty(client):
 
 @pytest.mark.parametrize("method, path", [
     ("GET", "/models"), ("GET", "/config"), ("GET", "/jobs"), ("GET", "/jobs/x"),
-    ("POST", "/models/download"), ("PUT", "/config"), ("DELETE", "/jobs"),
+    ("POST", "/models/download"), ("GET", "/models/download/status"),
+    ("POST", "/models/download/cancel"), ("PUT", "/config"), ("DELETE", "/jobs"),
 ])
 def test_every_route_but_health_needs_the_token(client, method, path):
     resp = client.request(method, path)
@@ -147,7 +148,7 @@ def _empty_models_dir(monkeypatch, tmp_path):
     def _no_download(*_args, **_kwargs):
         raise AssertionError("an upscale request must not download a model")
 
-    monkeypatch.setattr(model_manager_module, "urlretrieve", _no_download)
+    monkeypatch.setattr(model_manager_module, "fetch", _no_download)
     monkeypatch.setattr(
         app_module,
         "_model_manager",

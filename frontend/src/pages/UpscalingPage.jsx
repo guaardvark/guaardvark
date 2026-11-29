@@ -57,6 +57,7 @@ import { translate, uiLocale, useUiTranslation } from "../i18n";
 import { CardWorkspace } from "../components/board";
 import ScheduleButton from "../components/jobs/ScheduleButton";
 import { createScheduledBatch, WHEN } from "../api/nightShiftService";
+import { useModelDownloadsStore, useModelsChanged } from "../stores/useModelDownloadsStore";
 
 const UpscalingModelsModal = lazyWithReload(() =>
   import("../components/modals/UpscalingModelsModal")
@@ -339,6 +340,16 @@ const UpscalingPage = ({ embedded = false }) => {
     },
     [refreshModels, faceEnhanceInfo],
   );
+
+  // An install ended, the Manage Upscaling Models dialog open or not.
+  useModelsChanged("upscale", () => {
+    const ended = useModelDownloadsStore.getState().statuses.upscale;
+    if (ended?.status === "completed" && ended.current_model) {
+      handleUpscalingModelInstalled(ended.current_model);
+    } else {
+      refreshModels();
+    }
+  });
 
   // The service refuses a Face Enhancement request it cannot run, so the
   // switch is off until it can: where gfpgan does not load it says so, and
@@ -1570,7 +1581,6 @@ const UpscalingPage = ({ embedded = false }) => {
             setInstallModelName(null);
           }}
           showMessage={upscalingModelsShowMessage}
-          onInstalled={handleUpscalingModelInstalled}
         />
       </Suspense>
     </Wrapper>
