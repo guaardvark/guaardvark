@@ -135,3 +135,26 @@ def test_auto_with_loras_on_a_machine_with_no_model_gets_the_install_failure(que
     assert err.value.failure["kind"] == RenderErrorKind.MODEL_NOT_INSTALLED.value
     assert str(err.value) == "No image model is downloaded yet."
     assert "params" not in seen
+
+
+def test_each_lora_is_recorded_at_the_strength_it_asked_for(queued):
+    """Retry data keeps each LoRA's own strength, not the stack's: resolving them
+    again gives the same render today and stays right once strengths are per LoRA."""
+    from backend.services.user_image_models import DEFAULT_LORA_STRENGTH
+
+    gen = _Gen(routed="zimage-turbo")
+    gen.user_entries = {"user-lora-ink": {"strength": 0.55}, "user-lora-plain": {}}
+    call, seen = queued
+    call(gen, model="zimage-turbo", adapters=[
+        {"id": "user-lora-style", "strength": 0.9},
+        {"id": "user-lora-ink"},
+        "user-lora-plain",
+        {"id": "user-lora-alias", "scale": 0.4},
+        {"id": " "},
+    ])
+    assert seen["params"]["adapters"] == [
+        {"id": "user-lora-style", "strength": 0.9},
+        {"id": "user-lora-ink", "strength": 0.55},
+        {"id": "user-lora-plain", "strength": DEFAULT_LORA_STRENGTH},
+        {"id": "user-lora-alias", "strength": 0.4},
+    ]
