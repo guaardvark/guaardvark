@@ -381,18 +381,32 @@ def ensure_lora_in_comfyui(lora_path: str) -> bool:
     Only acts when Z-Image is routed through ComfyUI
     (``GUAARDVARK_ZIMAGE_USE_COMFYUI=1``). Returns True if the LoRA is present in
     ComfyUI's loras dir (linked now, or already there). Best-effort: never raises.
+    Only files inside Guaardvark's model and Cast Library folders are linked
+    (``lora_library_paths``); a bare name is looked up in the loras dir as is.
     """
     # Parse the flag in exactly one place (stills_pipeline owns the env var), so
     # renaming it cannot leave this gate reading a dead name.
     from backend.services.stills_pipeline import zimage_via_comfyui_enabled
     if not zimage_via_comfyui_enabled():
         return False
-    p = Path(lora_path)
-    if not p.exists():
-        return False
+    from backend.services.lora_library_paths import is_bare_name, library_lora_file
     loras_dir = _comfyui_loras_dir()
     if loras_dir is None:
-        logger.warning("ensure_lora_in_comfyui: could not locate ComfyUI loras dir for %s", p.name)
+        logger.warning(
+            "ensure_lora_in_comfyui: could not locate ComfyUI loras dir for %s",
+            os.path.basename(os.fspath(lora_path)),
+        )
+        return False
+    if is_bare_name(lora_path):
+        return (loras_dir / lora_path).exists()
+    p = library_lora_file(lora_path, loras_dir)
+    if p is None:
+        logger.warning(
+            "Not linking LoRA %s into ComfyUI: it is outside Guaardvark's model and "
+            "Cast Library folders", os.path.basename(os.fspath(lora_path)),
+        )
+        return False
+    if not p.exists():
         return False
     target = loras_dir / p.name
     if target.is_symlink() and not target.exists():
@@ -2148,6 +2162,13 @@ class ComfyUIImageGenerator:
         # ComfyUI resolves LoRAs by basename within its loras search paths;
         # STORAGE_DIR/training/loras is added by plugins/comfyui/guaardvark_model_paths.yaml.
         lora_paths = [p for p in (loras or []) if p]
+        # Nothing below may read, inspect or link a file from outside the LoRA
+        # library; bare names pass for ComfyUI to look up.
+        from backend.services.lora_library_paths import LoraOutsideLibrary, require_library_loras
+        try:
+            require_library_loras(lora_paths, _comfyui_loras_dir())
+        except LoraOutsideLibrary as e:
+            raise RuntimeError(_failure(K.INVALID_REQUEST, str(e))) from None
         lora_names = [os.path.basename(p) for p in lora_paths]
         # Full paths for media_model_registry sidecar lookup in _build_workflow.
         self._last_lora_paths = lora_paths

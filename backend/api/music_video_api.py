@@ -17,6 +17,7 @@ from backend.services.music_video_service import (
     MusicVideoService,
     clean_settings,
     clip_needs_render,
+    explicit_lora_problem,
     held_cuts,
     restored_clips,
     snapshot_of,
@@ -301,6 +302,11 @@ def create():
 
     if not name or not style_prompt or not song_document_id:
         return jsonify({"error": "name, song_document_id and style_prompt are required"}), 400
+    if not isinstance(settings, dict):
+        return jsonify({"error": "settings must be an object"}), 400
+    lora_problem = explicit_lora_problem(settings)
+    if lora_problem:
+        return jsonify({"error": lora_problem}), 400
 
     from backend.services.video_model_registry import resolve_active_video_model
     explicit_i2v = (settings.get("i2v_model") or "").strip() or None
@@ -943,7 +949,10 @@ def regen_mv_storyboard(mv_id, idx):
 
     # Cast: raw scene prompt + subject_ids; identity core applied in render_character_still.
     kf_lora_strength = _keyframe_lora_strength(s)
-    kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=target)
+    try:
+        kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=target)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
 
     still_path = str(out_dir / f"storyboard_{idx}.png")
     try:
@@ -1283,6 +1292,10 @@ def duplicate_music_video(mv_id):
     if keep_clips:
         clips = restored_clips(clips)
 
+    lora_problem = explicit_lora_problem(settings)
+    if lora_problem:
+        return jsonify({"error": lora_problem}), 400
+
     name = (body.get("name") or "").strip() or f"{src.name} (copy)"
     svc = MusicVideoService(db.session)
     new = svc.create(
@@ -1473,6 +1486,9 @@ def restore_revision(mv_id, rev_id):
     snap = rev.snapshot or {}
     if not snap.get("cut_plan"):
         return jsonify({"error": "this version has no cut plan to restore"}), 409
+    lora_problem = explicit_lora_problem(snap.get("settings"))
+    if lora_problem:
+        return jsonify({"error": lora_problem}), 400
 
     _save_revision(mv, reason="restore", label=f"Before restoring version #{rev.id}")
     import copy

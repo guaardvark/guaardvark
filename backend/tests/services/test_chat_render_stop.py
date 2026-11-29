@@ -238,7 +238,7 @@ def test_a_wait_nobody_stops_is_unchanged(comfy, monkeypatch):
 
 def test_a_comfy_still_stopped_before_queueing_is_never_queued(comfy, monkeypatch, tmp_path):
     monkeypatch.setattr(comfy, "_require_up", lambda message: None)
-    monkeypatch.setattr(comfy, "_preflight_loras", lambda paths: None)
+    monkeypatch.setattr(comfy, "_preflight_loras", lambda paths, link=True: None)
     monkeypatch.setattr(comfy, "_queue", lambda wf: pytest.fail("queued after Stop"))
     with pytest.raises(RenderStopped):
         comfy.generate_image(prompt="a key", output_path=str(tmp_path / "k.png"), model="sdxl",

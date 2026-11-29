@@ -3823,7 +3823,12 @@ Negative Prompt: {negative_prompt}""",
     def _load_lora_stack(self, family, label, lora_paths, scale, adapters, weights) -> None:
         """Load each file as adapter ``cast_<i>``, appending its name to ``adapters``
         as soon as the pipeline may hold any of it (the caller deletes those on failure)."""
+        from backend.services.lora_library_paths import lora_path_problem
+
         for i, path in enumerate(lora_paths):
+            outside = lora_path_problem(path)
+            if outside:
+                raise RuntimeError(outside)
             p = Path(path)
             if not p.is_file():
                 logger.warning("LoRA path missing, skipping: %s", path)

@@ -15,6 +15,14 @@ except Exception:  # pragma: no cover - import guard mirrors sibling tests
     pytest.skip("Backend modules not available", allow_module_level=True)
 
 
+@pytest.fixture(autouse=True)
+def library(tmp_path, monkeypatch):
+    """tmp_path stands in for Guaardvark's model and Cast Library folders."""
+    from backend.services import comfyui_zimage_lora as z
+    monkeypatch.setattr(z, "_library_roots", lambda loras_dir: [str(tmp_path)])
+    return tmp_path
+
+
 def test_loras_dir_prefers_env_override(monkeypatch, tmp_path):
     loras = tmp_path / "loras"
     loras.mkdir()
