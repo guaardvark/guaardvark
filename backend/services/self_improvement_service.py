@@ -1365,6 +1365,24 @@ class SelfImprovementService:
 
     _DISTILL_MAX_ENTRIES = 20
 
+    @staticmethod
+    def _distill_llm():
+        """The active chat model, bound for this one call.
+
+        The distiller runs in the Celery worker, whose app carries no shared
+        model handle; without its own the call always came back unavailable.
+        None falls back to that shared handle.
+        """
+        try:
+            from flask import current_app
+            from backend.services.ollama_chat_model import active_chat_model
+            from backend.utils.llm_service import get_llm_instance
+            model = active_chat_model(current_app._get_current_object())
+            return get_llm_instance(model=model, num_predict=200) if model else None
+        except Exception as e:
+            logger.debug(f"Distillation falls back to the shared model handle: {e}")
+            return None
+
     def distill_task_learning(self, task: str, steps: list, model_name: str = ""):
         """
         Extract the winning strategy from a multi-step task and keep it with
@@ -1395,7 +1413,7 @@ class SelfImprovementService:
         try:
             from backend.utils.llm_service import is_llm_failure_reply, run_llm_chat_prompt
             prompt = self._DISTILL_PROMPT.format(task=task, steps=formatted_steps)
-            insight = run_llm_chat_prompt(prompt)
+            insight = run_llm_chat_prompt(prompt, llm_instance=self._distill_llm())
             if is_llm_failure_reply(insight):
                 logger.warning(f"Distillation skipped: the model call failed ({insight.strip()})")
                 return
