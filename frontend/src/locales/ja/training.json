@@ -19,7 +19,11 @@
     "attempts": "試行",
     "created": "作成済み",
     "empty": "デモンストレーションはまだありません。Interactive Trainerで記録してください。エージェントの画面上でタスクを実行すると、ステップがここに保存されます。",
-    "openTrainer": "Interactive Trainerを開く"
+    "openTrainer": "Interactive Trainerを開く",
+    "lesson": "レッスン",
+    "lessonSaved": "ステップごとに確認し、レッスン「{{title}}」として保存しました",
+    "scheduledName": "レッスンの再生：{{name}}",
+    "scheduleReplay": "時刻を指定して再生します。レッスンが単独で（自律的に）実行できるようになると使えます。"
   },
   "common": {
     "saveFailed": "保存に失敗しました: {{error}}",
@@ -90,7 +94,8 @@
     "parsedPairs_other": "{{count}} 組を解析",
     "error": "エラー: {{error}}",
     "exportOverride": "エクスポート制限が {{at}} に {{by}} ({{via}}) によって上書きされました。 {{note}}",
-    "empty": "トレーニングのジョブは見つかりません"
+    "empty": "トレーニングのジョブは見つかりません",
+    "scheduledName": "トレーニング：{{name}}"
   },
   "devices": {
     "hardwareFailed": "このマシンのハードウェアを読み取れませんでした: {{error}}",

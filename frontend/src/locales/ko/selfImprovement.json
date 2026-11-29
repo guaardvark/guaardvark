@@ -56,6 +56,7 @@
     "success": "성공",
     "failed": "실패",
     "cancelled": "취소됨",
+    "no_change": "변경 없음",
     "blocked_by_guardian": "가디언에 의해 차단됨"
   },
   "trigger": {

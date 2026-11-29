@@ -6,7 +6,7 @@
     "background": "移除背景"
   },
   "modeHelp": {
-    "identity": "保留您照片中的面孔，并将人物置于您描述的场景中。",
+    "identity": "保留您照片中的面孔，并将此人置于您描述的场景中。",
     "edit": "修改照片中的某些内容并保留其余部分：相同的图片，相同的姿势。",
     "expand": "延伸图片边界并填充新区域以保持一致。",
     "background": "抠出主体并留下透明背景。"
@@ -17,7 +17,7 @@
   "capabilitiesFailed": "无法读取本机器可编辑的内容：{{message}}",
   "photos": {
     "faces": "面孔照片",
-    "facesHelp": "同一人最多三张照片。PuLID 会把这些脸平均成一个相貌。",
+    "facesHelp": "最多三张同一人的照片。PuLID 会将这些面孔平均为一个相貌。",
     "source": "照片",
     "editSource": "待编辑照片",
     "references": "参考照片（可选）",
@@ -64,7 +64,7 @@
   "consent": {
     "question": "您有权使用此人的肖像吗？这是您自己的照片，或者该人已同意此项用途。",
     "confirm": "是的，我可以使用",
-    "confirmed": "已获使用许可",
+    "confirmed": "已获得许可",
     "failed": "确认信息无法保存：{{message}}"
   },
   "prompt": {

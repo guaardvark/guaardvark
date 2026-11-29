@@ -1,5 +1,6 @@
 {
   "filter": {
+    "status": "状态",
     "all": "全部",
     "active": "进行中",
     "completed": "已完成",
@@ -19,14 +20,28 @@
     "cancelRefused": "无法取消 VideoGen 任务",
     "cancelFailed": "取消失败",
     "title": "视频批处理任务",
-    "intro": "来自统一 VIDEO_GEN 流水线（批处理视频 / 视频生成器）的排队和运行中的批次。此页面（任务调度器）还通过“新任务”菜单处理代码、内容、CSV、分析和自定义任务的旧版计划任务。",
+    "intro": "来自“视频”和“批量视频”的排队中、运行中和已暂停的批次。",
+    "cancelTitle": "取消 {{label}}",
+    "cancelDescription": "此批次将停止。正在渲染的片段会被中断。",
+    "cancelKeeps": "已写入的片段",
     "refresh": "刷新视频批处理任务",
     "empty": "暂无待处理的视频批处理任务。",
     "label": "标签",
     "status": "状态",
     "progress": "进度",
     "actions": "操作",
-    "cancel": "取消"
+    "cancel": "取消",
+    "pause": "暂停",
+    "resume": "继续",
+    "keepGoing": "继续进行",
+    "paused": "视频批次已暂停",
+    "pausing": "批次将在当前片段完成后暂停",
+    "resumed": "视频批次已继续，现排在队列末尾。",
+    "pauseRefused": "无法暂停或继续此批次",
+    "pauseHelp": "让出其在队列中的位置，直到您继续它。不会丢失任何内容。",
+    "pauseRunningHelp": "在当前片段完成后停止并释放显卡。已完成的片段会保留。",
+    "resumeHelp": "排到队列末尾，并渲染尚未完成的片段。",
+    "keepGoingHelp": "取消暂停；批次继续进行。"
   },
   "notFound": "未找到任务 {{id}}",
   "queue": {
@@ -44,7 +59,8 @@
     "title": "删除此任务",
     "description": "“{{name}}”已删除。",
     "thisTask": "此任务",
-    "confirm": "删除任务"
+    "confirm": "删除任务",
+    "keeps": "已写入的输出文件"
   },
   "deleteFailed": "删除任务失败：{{error}}",
   "start": {
@@ -57,14 +73,16 @@
   "clear": {
     "none": "无可清除的任务",
     "title": "删除所有任务",
-    "description": "将删除此列表中的所有任务。",
+    "description": "所有任务都将被删除，包括被筛选条件隐藏的任务。",
+    "keeps": "已写入的输出文件",
     "tasksFact": "任务",
+    "onScreen": "屏幕上",
     "confirm": "全部删除",
     "clearing": "正在清除所有任务...",
     "done": "成功删除 {{count}} 个任务",
     "failed": "清除任务失败：{{error}}"
   },
-  "title": "任务调度器",
+  "title": "任务",
   "counts": {
     "pending": "待处理：{{count}}",
     "queued": "排队中：{{count}}",
@@ -75,7 +93,7 @@
   "newJob": "新任务",
   "newMenu": {
     "code": "代码生成",
-    "csv": "CSV / 批量内容",
+    "csv": "CSV 文件",
     "content": "内容生成",
     "analysis": "数据分析",
     "custom": "自定义任务"
@@ -84,20 +102,40 @@
     "label": "类型",
     "all": "所有类型",
     "code": "代码生成",
-    "csv": "CSV / 批量",
+    "csv": "CSV 文件",
     "content": "内容",
-    "analysis": "分析"
+    "analysis": "分析",
+    "bulk": "批量内容",
+    "website": "网站",
+    "custom": "自定义"
+  },
+  "types": {
+    "file_generation": "CSV 文件",
+    "code_generation": "代码",
+    "content_generation": "内容",
+    "bulk_content_generation": "批量内容",
+    "data_analysis": "分析",
+    "website_analysis": "网站",
+    "custom": "自定义"
   },
   "loading": "正在加载任务...",
-  "emptyTitle": "未找到任务",
-  "emptyDescription": "使用上方的快速操作来创建您的第一个任务",
+  "emptyTitle": "暂无任务",
+  "emptyDescription": "使用“新任务”添加一个。",
+  "emptyFilteredTitle": "没有匹配的任务",
+  "emptyFilteredDescription": "它们被状态或类型筛选条件隐藏了。",
+  "clearFilters": "显示全部",
+  "stop": {
+    "noJob": "此任务尚未开始，因此没有可取消的内容。",
+    "stopped": "已停止“{{name}}”。",
+    "failed": "无法停止该任务：{{error}}"
+  },
   "menu": {
     "start": "开始",
     "cancel": "取消",
     "edit": "编辑",
     "duplicate": "复制",
     "newCode": "新建代码生成",
-    "newCsv": "新建 CSV / 批量内容",
+    "newCsv": "新建 CSV 文件",
     "newContent": "新建内容生成",
     "newAnalysis": "新建数据分析",
     "newCustom": "新建自定义任务"

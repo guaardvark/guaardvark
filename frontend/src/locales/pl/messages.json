@@ -295,7 +295,10 @@
     "approveFailed": "Zatwierdzenie nieudane: {{reason}}",
     "rerenderFailedStatus": "Ponowne renderowanie nieudane: HTTP {{status}}",
     "rerendering": "Ponowne renderowanie jako {{newBatchId}}. Zatrzymany klip pozostaje w {{batchId}}.",
-    "rerenderFailed": "Ponowne renderowanie nieudane: {{reason}}"
+    "rerenderFailed": "Ponowne renderowanie nieudane: {{reason}}",
+    "pausing": "Seria zostanie wstrzymana po bieżącym klipie.",
+    "pauseFailed": "Wstrzymanie nie powiodło się: {{reason}}.",
+    "resumeFailed": "Wznowienie nie powiodło się: {{reason}}."
   },
   "unsavedChanges": {
     "leaveConfirm": "Masz niezapisane zmiany na tej stronie. Czy chcesz opuścić stronę i je odrzucić?"

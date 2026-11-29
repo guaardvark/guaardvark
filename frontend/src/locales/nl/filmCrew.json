@@ -17,7 +17,8 @@
   "list": {
     "failedAt": "mislukt: {{stage}}",
     "title": "Producties",
-    "empty": "Nog geen producties. Maak er een aan om te beginnen!"
+    "empty": "Nog geen producties. Maak er een aan om te beginnen!",
+    "waitingForGpu": "Wachten op de GPU"
   },
   "detail": {
     "selectProduction": "Selecteer een productie om details te bekijken.",
@@ -35,7 +36,8 @@
     "download": "Download",
     "filmAria": "{{name}}, afgeronde film",
     "pipeline": "Pipeline Voortgang",
-    "script": "Script"
+    "script": "Script",
+    "waitingForGpu": "Wachten op de GPU: {{reason}}. Deze fase start vanzelf zodra de GPU vrij is."
   },
   "create": {
     "required": "Naam en Scripttekst zijn verplicht.",
@@ -69,7 +71,8 @@
     "complete": "Voltooid",
     "unknownError": "Onbekende fout",
     "failed": "Mislukt",
-    "actionNeeded": "Actie vereist"
+    "actionNeeded": "Actie vereist",
+    "waitingForGpu": "Wachten op de GPU"
   },
   "voiceFallback": {
     "title_one": "1 regel werd niet gesproken in de gevraagde Stem",
@@ -154,7 +157,9 @@
     "invalidAlert": "De bewaarde Stem \"{{id}}\" is geen Audio Foundry Stem, dus renders laten deze weg en spreekt dit personage met de standaard stem. Kies een Stem uit de lijst en sla deze op.",
     "manageModels": "Modellen beheren",
     "notInstalledAlert": "{{voice}} is niet geïnstalleerd op deze machine. Zolang dat niet zo is, weigert Audio Foundry het en worden de regels van dit personage zonder stemoverdracht weergegeven. Installeer Kokoro in Audio Studio → Manage models.",
-    "loadFailed": "De stemlijst kon niet worden geladen, dus wordt alleen de standaard stem aangeboden en wordt de opgeslagen stem niet gecontroleerd. Deze blijft zoals hij is."
+    "loadFailed": "De stemlijst kon niet worden geladen, dus wordt alleen de standaard stem aangeboden en wordt de opgeslagen stem niet gecontroleerd. Deze blijft zoals hij is.",
+    "installLanguageFirst": "Installeer eerst {{language}}",
+    "languageNotInstalledAlert": "{{voice}} spreekt {{language}}, en die taal is niet geïnstalleerd op deze machine. Zolang dat niet zo is, weigert Audio Foundry deze stem en worden de regels van dit personage zonder voice-over gerenderd. Installeer {{name}} in Audio Studio → Beheer modellen."
   },
   "storyboard": {
     "noStoryboard": "Geen storyboard",
@@ -201,5 +206,42 @@
     "cancel": "Annuleren",
     "deleting": "Verwijderen…",
     "delete": "Verwijderen"
+  },
+  "schedule": {
+    "startName": "Film Crew: {{name}}",
+    "startHelp": "Start de productie later. De crew schrijft het scenario en wacht daarna op je bij de casting.",
+    "storyboardsName": "Film Crew-storyboards: productie {{id}}",
+    "storyboardsHelp": "Bevestigt deze casting later. De crew plant de shots en tekent de storyboards, en wacht daarna op je goedkeuring.",
+    "renderName": "Film Crew-render: productie {{id}}",
+    "renderHelp": "Keurt deze storyboards later goed en rendert de film, gemarkeerde shots inbegrepen."
+  },
+  "renderConfirm": {
+    "title": "Deze productie renderen?",
+    "descriptionShot_one": "Dit rendert {{count}} videoclip. De GPU is bezet totdat die klaar is.",
+    "descriptionShot_other": "Dit rendert {{count}} videoclips, de een na de ander. De GPU is bezet totdat ze klaar zijn.",
+    "descriptionScene_one": "Dit rendert {{count}} scèneclip met eigen geluid. De GPU is bezet totdat die klaar is.",
+    "descriptionScene_other": "Dit rendert {{count}} scèneclips met eigen geluid, de een na de ander. De GPU is bezet totdat ze klaar zijn.",
+    "clips": "Clips",
+    "clipsShot": "{{clips}}, één per shot",
+    "clipsScene": "{{clips}}, samen {{shots}} shots",
+    "model": "Videomodel",
+    "profile": "Snelheidsprofiel",
+    "profileStandard": "Standaard, zonder snelheids-LoRA",
+    "steps": "Stappen per clip",
+    "size": "Clipformaat",
+    "sizeValue": "{{width}} × {{height}}, tot {{frames}} frames bij {{fps}} fps",
+    "time": "Geschatte tijd",
+    "timeAbout": "Ongeveer {{duration}} voor de clips",
+    "timeUpTo": "Tot ongeveer {{duration}} voor de clips",
+    "timeNone": "Geen gemeten tijd voor dit model",
+    "durationMinutes": "{{minutes}} min",
+    "durationHours": "{{hours}} u {{minutes}} min",
+    "durationMinutesSeconds": "{{minutes}} min {{seconds}} s",
+    "durationSeconds": "{{seconds}} s",
+    "basis": "Op basis van {{perClip}} per clip, gemeten voor dit model bij {{width}} × {{height}}, {{frames}} frames en {{steps}} stappen op een kaart met {{vram}} GB. Stemregels, de muziek en de eindmontage komen na de clips.",
+    "basisNoCard": "Op basis van {{perClip}} per clip, gemeten voor dit model bij {{width}} × {{height}}, {{frames}} frames en {{steps}} stappen. Stemregels, de muziek en de eindmontage komen na de clips.",
+    "loading": "Bepalen wat er gerenderd wordt…",
+    "problem": "Er kon geen videomodel voor de render worden gekozen: {{reason}}",
+    "loadFailed": "De renderinstellingen konden niet worden geladen. De render gebruikt de eigen instellingen van de productie."
   }
 }

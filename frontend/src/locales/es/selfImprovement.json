@@ -57,6 +57,7 @@
     "success": "éxito",
     "failed": "fallido",
     "cancelled": "cancelado",
+    "no_change": "sin cambios",
     "blocked_by_guardian": "bloqueado_por_guardian"
   },
   "trigger": {

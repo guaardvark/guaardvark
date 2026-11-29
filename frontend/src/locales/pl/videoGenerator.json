@@ -6,7 +6,8 @@
     "processing": "przetwarzanie",
     "completed": "zakończone",
     "error": "Błąd",
-    "cancelled": "anulowane"
+    "cancelled": "anulowane",
+    "paused": "wstrzymane"
   },
   "errors": {
     "requestFailed": "zapytanie nie powiodło się",
@@ -154,7 +155,14 @@
     "failed": "(({{count}} nieudanych))",
     "cancelRunning": "Anuluj — przerywa działanie ComfyUI w trakcie klatki",
     "remove": "Usuń z kolejki",
-    "cancelAria": "anuluj partię"
+    "cancelAria": "anuluj partię",
+    "pause": "Wstrzymaj: oddaje swoje miejsce w kolejce, dopóki jej nie wznowisz",
+    "pauseRunning": "Wstrzymaj po bieżącym klipie. Ukończone klipy zostają, a GPU zostaje zwolnione.",
+    "pauseAria": "wstrzymaj serię",
+    "pausing": "wstrzymywanie",
+    "resume": "Wznów: trafia na koniec kolejki i renderuje klipy, których jeszcze nie ukończyła",
+    "keepGoing": "Kontynuuj: odwołaj wstrzymanie",
+    "resumeAria": "wznów serię"
   },
   "mode": {
     "title": "Tryb",
@@ -279,7 +287,8 @@
   "results": {
     "thumbAlt": "miniatura",
     "ready": "Gotowe",
-    "error": "Błąd"
+    "error": "Błąd",
+    "batchContinues": "Nie powiódł się tylko ten klip. Reszta serii nadal się renderuje."
   },
   "gallery": {
     "title": "Wybierz obrazy z galerii",
@@ -297,5 +306,6 @@
     "description": "Rozszerzenie pozostanie takie samo.",
     "label": "Nazwa pliku",
     "submit": "Zmień nazwę"
-  }
+  },
+  "scheduledName": "Wideo: {{prompt}}"
 }

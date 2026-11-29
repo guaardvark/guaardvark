@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "Nenhuma descrição disponível.",
     "noDescription": "Sem descrição",
     "deleteTask": "Excluir Tarefa",
+    "edit": "Editar",
+    "noJobToStop": "Nada para cancelar até este trabalho começar",
     "runTask": "Executar Tarefa",
     "startJob": "Iniciar Trabalho",
     "cancelQueuedTask": "Cancelar Tarefa na Fila",

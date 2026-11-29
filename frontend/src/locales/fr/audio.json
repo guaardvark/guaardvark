@@ -49,7 +49,16 @@
     "hi": "Hindi",
     "bn": "Bengali",
     "ar": "Arabe",
-    "ru": "Russe"
+    "ru": "Russe",
+    "da": "Danois",
+    "el": "Grec",
+    "fi": "Finnois",
+    "he": "Hébreu",
+    "ms": "Malais",
+    "no": "Norvégien",
+    "sv": "Suédois",
+    "sw": "Swahili",
+    "tr": "Turc"
   },
   "page": {
     "consentNotSaved": "Le clip a été importé mais le consentement n'a pas pu être enregistré, il ne peut donc pas être cloné.",
@@ -108,7 +117,12 @@
     "pickPrevious": "...ou choisir un clip importé précédemment",
     "needsConsent": "nécessite un consentement",
     "synthesizing": "Synthèse...",
-    "generate": "Générer la voix off"
+    "generate": "Générer la voix off",
+    "installLanguageFirst": "Installez d'abord {{language}}",
+    "chatterboxLanguage": "Langue (Chatterbox)",
+    "installMultilingualFirst": "Installez d'abord Chatterbox Multilingual",
+    "moreLanguages": "Ajouter 22 langues de plus...",
+    "withoutPreprocessor": "sans {{what}}"
   },
   "music": {
     "title": "Compositeur de musique",
@@ -176,14 +190,19 @@
     "polishing": "Polissage...",
     "polishPreview": "Polir & Aperçu",
     "composing": "Composition...",
-    "compose": "Composer la musique"
+    "compose": "Composer la musique",
+    "scheduledName": "Chanson : {{style}}"
   },
   "fx": {
     "title": "Générateur FX & Foley",
     "placeholder": "Son : « Un sabre laser qui s'allume dans le vide »...",
     "duration": "Durée : {{seconds}}s (Max {{max}}s)",
     "generating": "Génération...",
-    "generate": "Générer des effets sonores"
+    "generate": "Générer des effets sonores",
+    "model": "Modèle",
+    "sa3Option": "Stable Audio 3 Medium (instrumentaux, stems et sons jusqu'à 5,5 min)",
+    "saoOption": "Stable Audio Open 1.0 (sons jusqu'à 47 s)",
+    "sa3Hint": "Écrivez « TrackType: Instrument » dans le prompt pour obtenir un seul stem."
   },
   "monitor": {
     "title": "Moniteur Studio",

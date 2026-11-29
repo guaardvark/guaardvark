@@ -6,7 +6,8 @@
     "processing": "処理中",
     "completed": "完了",
     "error": "エラー",
-    "cancelled": "キャンセル済み"
+    "cancelled": "キャンセル済み",
+    "paused": "一時停止中"
   },
   "errors": {
     "requestFailed": "リクエストに失敗しました",
@@ -150,7 +151,14 @@
     "failed": "({{count}} 失敗)",
     "cancelRunning": "キャンセル — ComfyUIの処理をフレームの途中で中断します",
     "remove": "キューから削除",
-    "cancelAria": "バッチをキャンセル"
+    "cancelAria": "バッチをキャンセル",
+    "pause": "一時停止：再開するまでキューの順番を譲ります",
+    "pauseRunning": "処理中のクリップの後で一時停止します。完成したクリップは保持され、GPUは解放されます。",
+    "pauseAria": "バッチを一時停止",
+    "pausing": "一時停止待ち",
+    "resume": "再開：キューの最後尾に入り、まだ完成していないクリップをレンダリングします",
+    "keepGoing": "続行：一時停止を取り消します",
+    "resumeAria": "バッチを再開"
   },
   "mode": {
     "title": "モード",
@@ -275,7 +283,8 @@
   "results": {
     "thumbAlt": "サムネイル",
     "ready": "完了",
-    "error": "エラー"
+    "error": "エラー",
+    "batchContinues": "失敗したのはこのクリップだけです。バッチの残りはレンダリングを続けています。"
   },
   "gallery": {
     "title": "ギャラリーから画像を選択",
@@ -291,5 +300,6 @@
     "description": "拡張子はそのまま維持されます。",
     "label": "ファイル名",
     "submit": "名前を変更"
-  }
+  },
+  "scheduledName": "ビデオ：{{prompt}}"
 }

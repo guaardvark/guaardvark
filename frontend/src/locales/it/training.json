@@ -19,7 +19,11 @@
     "attempts": "Tentativi",
     "created": "Creato",
     "empty": "Nessuna dimostrazione ancora. Registrane una con l'Interactive Trainer: mostra all'agente un compito sullo schermo e i passaggi verranno salvati qui.",
-    "openTrainer": "Apri Interactive Trainer"
+    "openTrainer": "Apri Interactive Trainer",
+    "lesson": "Lezione",
+    "lessonSaved": "Approvata passaggio per passaggio e salvata come Lezione «{{title}}»",
+    "scheduledName": "Riproduci lezione: {{name}}",
+    "scheduleReplay": "Riproduci a un orario. Disponibile quando una Lezione funziona da sola (autonoma)."
   },
   "common": {
     "saveFailed": "Salvataggio fallito: {{error}}",
@@ -94,7 +98,8 @@
     "parsedPairs_other": "Analizzate {{count}} coppie",
     "error": "Errore: {{error}}",
     "exportOverride": "Porta di esportazione sovrascritta da {{by}} ({{via}}) a {{at}}. {{note}}",
-    "empty": "Nessun lavoro di addestramento trovato"
+    "empty": "Nessun lavoro di addestramento trovato",
+    "scheduledName": "Addestra: {{name}}"
   },
   "devices": {
     "hardwareFailed": "Impossibile leggere l'hardware di questa macchina: {{error}}",

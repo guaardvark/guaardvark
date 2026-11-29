@@ -86,6 +86,21 @@
     "install": "Installeren",
     "installFailed": "Installatie mislukt: {{error}}"
   },
+  "doclingModels": {
+    "installStartFailed": "De installatie kon niet worden gestart: {{error}}",
+    "size": "{{size}} GB",
+    "off": "Uit",
+    "offTooltip": "GUAARDVARK_DOCLING_ENABLED staat op false in .env",
+    "installed": "Geïnstalleerd",
+    "installingPercent": "Installeren {{percent}}%",
+    "installingGb": "Installeren {{size}} GB",
+    "notInstalled": "Niet geïnstalleerd",
+    "downloadTooltipWithSize": "Downloadt {{model}} ({{size}}) van Hugging Face. Zonder deze modellen worden PDF's als platte tekst geïndexeerd, zonder secties of paginanummers.",
+    "downloadTooltip": "Downloadt {{model}} van Hugging Face. Zonder deze modellen worden PDF's als platte tekst geïndexeerd, zonder secties of paginanummers.",
+    "installWithSize": "Installeren ({{size}})",
+    "install": "Installeren",
+    "installFailed": "Installatie mislukt: {{error}}"
+  },
   "units": {
     "b": "{{size}} B",
     "kb": "{{size}} KB",

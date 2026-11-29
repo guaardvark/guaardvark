@@ -203,9 +203,9 @@
       "off": "Wyłączone",
       "offTooltip": "Nic nie jest czytane. Kod trafia dokładnie tak, jak wcześniej.",
       "observe": "Obserwuj",
-      "observeTooltip": "Każda zmiana, którą produkt wprowadza do własnego kodu, jest czytana i rejestrowana; nic nie jest zatrzymywane.",
+      "observeTooltip": "Zmiany są odczytywane i rejestrowane: własne edycje Guaardvark, scalenia git, pobrania (fetch) i przesunięcia gałęzi oraz pliki, które przegląd uzna za zmienione. Nic nie jest zatrzymywane ani odrzucane.",
       "enforce": "Wymuszaj",
-      "enforceTooltip": "Ryzykowne zmiany czekają tutaj na Twoją akceptację; wyraźnie złośliwe są odrzucane."
+      "enforceTooltip": "Ryzykowne własne edycje Guaardvark czekają na Twoje zatwierdzenie, a wyraźnie złośliwe są odrzucane; commit scalenia git zatrzymany przez strażnika jest odrzucany do czasu zatwierdzenia. Pulle fast-forward, rebase, reset, cherry-pick, am, --no-verify i dostawy przez Interconnector nigdy nie są odrzucane: są rejestrowane po wprowadzeniu."
     },
     "scanSizeWhole": "Czytano cały plik(i) {{files}}",
     "scanSizeWholeLines": "Czytano cały plik(i) {{files}}, {{lines}} linii",
@@ -237,7 +237,7 @@
       "changedHeld": "Ostatni przegląd {{time}}: {{files}} plików, {{changed}} zmienionych, {{held}} zatrzymanych."
     },
     "label": "Strażnik przychodzących",
-    "help": "Odczytuje zmiany w kodzie przed ich wprowadzeniem do tej instalacji. W trybie Enforce, ryzykowne zmiany czekają tutaj na Twoje zatwierdzenie.",
+    "help": "Odczytuje zmiany w kodzie trafiające do tej instalacji: własne edycje Guaardvark, zanim zostaną wprowadzone, commity scalenia git, zanim powstaną, pobrania (fetch) i przesunięcia gałęzi po fakcie oraz zmienione pliki przy każdym przeglądzie. W trybie Wymuszaj ryzykowne własne edycje i zatrzymane commity scalenia czekają na zatwierdzenie; wszystko inne jest rejestrowane po wprowadzeniu.",
     "modeAria": "Tryb strażnika przychodzących",
     "waiting": "{{count}} oczekujących",
     "nothingWaiting": "nic nie oczekuje",
@@ -246,7 +246,11 @@
     "sweepNow": "Przeglądaj teraz",
     "gitHooksInstalled": "Hooki Git zainstalowane ({{mode}})",
     "gitHooksMissing": "Hooki Git nie są zainstalowane — uruchom scripts/install_hooks.sh",
-    "extraChecks": "dodatkowe sprawdzenia z {{scanners}}"
+    "extraChecks": "dodatkowe sprawdzenia z {{scanners}}",
+    "recordedToRead": "Zarejestrowane do przeczytania: {{count}}",
+    "nothingOpen": "nic otwartego",
+    "openTooltip": "Oczekujące, nic jeszcze nie zastosowano: {{waiting}}. Wprowadzone, tylko zarejestrowane: {{landed}}. Na dysku, wykryte przez przegląd: {{onDisk}}. Zablokowane (spośród powyższych): {{blocked}}. Rekordy git są wymienione w przeglądzie.",
+    "reviewFindings": "Przejrzyj znaleziska"
   },
   "mcp": {
     "policy": {

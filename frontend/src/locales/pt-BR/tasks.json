@@ -1,5 +1,6 @@
 {
   "filter": {
+    "status": "Status",
     "all": "Todos",
     "active": "Ativos",
     "completed": "Concluídos",
@@ -19,14 +20,28 @@
     "cancelRefused": "Não foi possível cancelar o trabalho VideoGen",
     "cancelFailed": "Falha ao cancelar",
     "title": "Trabalhos de Lote de Vídeo",
-    "intro": "Lotes na fila e em execução do pipeline unificado VIDEO_GEN (Batch Video / Video Generator). Esta página (Agendador de Trabalhos) também gerencia trabalhos agendados legados para código, conteúdo, CSV, análise e tarefas personalizadas através do menu Novo Trabalho.",
+    "intro": "Lotes na fila, em execução e pausados de Vídeo e Vídeo em Lote.",
+    "cancelTitle": "Cancelar {{label}}",
+    "cancelDescription": "Este lote para. Um clipe que estiver sendo renderizado agora é interrompido.",
+    "cancelKeeps": "clipes já gravados",
     "refresh": "Atualizar trabalhos de lote de vídeo",
     "empty": "Nenhum trabalho de lote de vídeo pendente.",
     "label": "Rótulo",
     "status": "Status",
     "progress": "Progresso",
     "actions": "Ações",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "pause": "Pausar",
+    "resume": "Retomar",
+    "keepGoing": "Continuar",
+    "paused": "Lote de vídeo pausado",
+    "pausing": "O lote pausa depois do clipe em andamento",
+    "resumed": "Lote de vídeo retomado. Ele está no fim da fila.",
+    "pauseRefused": "Não foi possível pausar ou retomar este lote",
+    "pauseHelp": "Cede seu lugar na fila até você retomá-lo. Nada é perdido.",
+    "pauseRunningHelp": "Para depois do clipe em andamento e libera a GPU. Os clipes concluídos são mantidos.",
+    "resumeHelp": "Vai para o fim da fila e renderiza os clipes que ainda não terminou.",
+    "keepGoingHelp": "Cancela a pausa; o lote continua."
   },
   "notFound": "A tarefa {{id}} não foi encontrada",
   "queue": {
@@ -44,7 +59,8 @@
     "title": "Excluir esta tarefa",
     "description": "\"{{name}}\" foi excluída.",
     "thisTask": "esta tarefa",
-    "confirm": "Excluir tarefa"
+    "confirm": "Excluir tarefa",
+    "keeps": "o arquivo de saída já gravado"
   },
   "deleteFailed": "Falha ao excluir tarefa: {{error}}",
   "start": {
@@ -56,15 +72,17 @@
   },
   "clear": {
     "none": "Nenhuma tarefa para limpar",
-    "title": "Excluir todas as tarefas",
-    "description": "Cada tarefa nesta lista será excluída.",
+    "title": "Excluir todos os trabalhos",
+    "description": "Todos os trabalhos são excluídos, inclusive os que um filtro está ocultando.",
+    "keeps": "arquivos de saída já gravados",
     "tasksFact": "Tarefas",
+    "onScreen": "Na tela",
     "confirm": "Excluir tudo",
     "clearing": "Limpando todas as tarefas...",
     "done": "Sucesso ao excluir {{count}} tarefas",
     "failed": "Falha ao limpar tarefas: {{error}}"
   },
-  "title": "Agendador de Tarefas",
+  "title": "Trabalhos",
   "counts": {
     "pending": "{{count}} Pendentes",
     "queued": "{{count}} Na fila",
@@ -76,7 +94,7 @@
   "newJob": "Nova Tarefa",
   "newMenu": {
     "code": "Geração de Código",
-    "csv": "CSV / Conteúdo em Massa",
+    "csv": "Arquivo CSV",
     "content": "Geração de Conteúdo",
     "analysis": "Análise de Dados",
     "custom": "Tarefa Personalizada"
@@ -85,20 +103,40 @@
     "label": "Tipo",
     "all": "Todos os Tipos",
     "code": "Gen. de Código",
-    "csv": "CSV / Massa",
+    "csv": "Arquivo CSV",
     "content": "Conteúdo",
-    "analysis": "Análise"
+    "analysis": "Análise",
+    "bulk": "Conteúdo em massa",
+    "website": "Site",
+    "custom": "Personalizado"
+  },
+  "types": {
+    "file_generation": "Arquivo CSV",
+    "code_generation": "Código",
+    "content_generation": "Conteúdo",
+    "bulk_content_generation": "Conteúdo em massa",
+    "data_analysis": "Análise",
+    "website_analysis": "Site",
+    "custom": "Personalizado"
   },
   "loading": "Carregando tarefas...",
-  "emptyTitle": "Nenhuma tarefa encontrada",
-  "emptyDescription": "Use as ações rápidas acima para criar sua primeira tarefa",
+  "emptyTitle": "Nenhum trabalho ainda",
+  "emptyDescription": "Use Nova Tarefa para adicionar um.",
+  "emptyFilteredTitle": "Nenhum trabalho corresponde",
+  "emptyFilteredDescription": "O filtro de status ou de tipo os está ocultando.",
+  "clearFilters": "Mostrar todos",
+  "stop": {
+    "noJob": "Este trabalho não começou, então não há nada para cancelar.",
+    "stopped": "“{{name}}” interrompido.",
+    "failed": "Não foi possível parar o trabalho: {{error}}"
+  },
   "menu": {
     "start": "Iniciar",
     "cancel": "Cancelar",
     "edit": "Editar",
     "duplicate": "Duplicar",
     "newCode": "Nova Geração de Código",
-    "newCsv": "Novo CSV / Conteúdo em Lote",
+    "newCsv": "Novo arquivo CSV",
     "newContent": "Nova Geração de Conteúdo",
     "newAnalysis": "Nova Análise de Dados",
     "newCustom": "Novo Trabalho Personalizado"

@@ -203,9 +203,9 @@
       "off": "关闭",
       "offTooltip": "不读取任何内容。代码将按原样进入。",
       "observe": "观察",
-      "observeTooltip": "产品写入其自身代码的每一次更改都会被读取并记录；不会被拦截。",
+      "observeTooltip": "读取并记录变更：Guaardvark 自身的编辑、git 合并、fetch 和分支移动，以及扫描发现有变化的文件。不会保留或拒绝任何内容。",
       "enforce": "强制执行",
-      "enforceTooltip": "高风险更改将在此等待您的批准；明显的恶意更改将被拒绝。"
+      "enforceTooltip": "Guaardvark 自身的高风险编辑会等待您的批准，明显恶意的编辑会被拒绝；被守卫保留的 git 合并提交在获批之前会被拒绝。快进拉取、rebase、reset、cherry-pick、am、--no-verify 以及 Interconnector 传送永远不会被拒绝：它们会在进入后被记录。"
     },
     "scanSizeWhole": "已完整读取 {{files}} 个文件",
     "scanSizeWholeLines": "已完整读取 {{files}} 个文件，共 {{lines}} 行",
@@ -237,7 +237,7 @@
       "changedHeld": "上次扫描 {{time}}: {{files}} 个文件，{{changed}} 个已更改，{{held}} 个被保留。"
     },
     "label": "入站守卫",
-    "help": "在代码进入此安装前读取更改。在“强制执行”模式下，高风险更改将在此等待您的批准。",
+    "help": "在代码变更进入此安装时读取它们：Guaardvark 自身的编辑在落地前读取，git 合并提交在生成前读取，fetch 和分支移动在发生后读取，变化的文件在每次扫描时读取。在“强制执行”模式下，高风险的自身编辑和被保留的合并提交会等待批准；其他一切都会在进入后被记录。",
     "modeAria": "入站守卫模式",
     "waiting": "有 {{count}} 个正在等待",
     "nothingWaiting": "无等待项",
@@ -246,7 +246,11 @@
     "sweepNow": "立即扫描",
     "gitHooksInstalled": "Git 钩子已安装 ({{mode}})",
     "gitHooksMissing": "Git 钩子未安装 — 请运行 scripts/install_hooks.sh",
-    "extraChecks": "来自 {{scanners}} 的额外检查"
+    "extraChecks": "来自 {{scanners}} 的额外检查",
+    "recordedToRead": "{{count}} 项已记录待阅读",
+    "nothingOpen": "无待处理项",
+    "openTooltip": "等待中，尚未应用：{{waiting}}。已进入，仅记录：{{landed}}。磁盘上，由扫描发现：{{onDisk}}。已拦截（以上任一类）：{{blocked}}。git 记录列在审查中。",
+    "reviewFindings": "查看发现项"
   },
   "mcp": {
     "policy": {

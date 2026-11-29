@@ -57,6 +57,7 @@
     "success": "erfolgreich",
     "failed": "fehlgeschlagen",
     "cancelled": "abgebrochen",
+    "no_change": "keine Änderung",
     "blocked_by_guardian": "durch Guardian blockiert"
   },
   "trigger": {

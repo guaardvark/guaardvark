@@ -19,7 +19,11 @@
     "attempts": "Tentatives",
     "created": "Créé",
     "empty": "Aucune démonstration pour le moment. Enregistrez-en une avec l'Entraîneur Interactif : montrez une tâche à l'agent sur son écran et les étapes seront enregistrées ici.",
-    "openTrainer": "Ouvrir l'Entraîneur Interactif"
+    "openTrainer": "Ouvrir l'Entraîneur Interactif",
+    "lesson": "Leçon",
+    "lessonSaved": "Validée étape par étape et enregistrée comme Leçon « {{title}} »",
+    "scheduledName": "Rejouer la leçon : {{name}}",
+    "scheduleReplay": "Rejouer à une heure donnée. Proposé dès qu'une Leçon s'exécute seule (autonome)."
   },
   "common": {
     "saveFailed": "Échec de l'enregistrement : {{error}}",
@@ -94,7 +98,8 @@
     "parsedPairs_other": "Analysé {{count}} paires",
     "error": "Erreur : {{error}}",
     "exportOverride": "Passage de la barrière d'export par {{by}} (via {{via}}) à {{at}}. {{note}}",
-    "empty": "Aucun emploi d'entraînement trouvé"
+    "empty": "Aucun emploi d'entraînement trouvé",
+    "scheduledName": "Entraîner : {{name}}"
   },
   "devices": {
     "hardwareFailed": "Impossible de lire le matériel de cette machine : {{error}}",

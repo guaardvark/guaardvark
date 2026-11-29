@@ -19,7 +19,11 @@
     "attempts": "尝试次数",
     "created": "创建时间",
     "empty": "暂无演示。使用交互式训练器记录一个：在智能体的屏幕上展示一个任务，步骤将保存到此处。",
-    "openTrainer": "打开交互式训练器"
+    "openTrainer": "打开交互式训练器",
+    "lesson": "课程",
+    "lessonSaved": "已逐步确认并保存为课程“{{title}}”",
+    "scheduledName": "重放课程：{{name}}",
+    "scheduleReplay": "在指定时间重放。课程能够独立运行（自主）后提供此选项。"
   },
   "common": {
     "saveFailed": "保存失败：{{error}}",
@@ -90,7 +94,8 @@
     "parsedPairs_other": "解析了 {{count}} 对",
     "error": "错误：{{error}}",
     "exportOverride": "导出限制被 {{by}} (通过 {{via}}) 在 {{at}} 覆盖。{{note}}",
-    "empty": "未找到训练任务"
+    "empty": "未找到训练任务",
+    "scheduledName": "训练：{{name}}"
   },
   "devices": {
     "hardwareFailed": "无法读取此机器的硬件：{{error}}",

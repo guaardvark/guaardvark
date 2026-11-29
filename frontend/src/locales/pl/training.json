@@ -19,7 +19,11 @@
     "attempts": "Próby",
     "created": "Utworzono",
     "empty": "Brak demonstracji. Nagraj jedną za pomocą Interaktywnego Trenera: pokaż agentowi zadanie na ekranie, a kroki zostaną zapisane tutaj.",
-    "openTrainer": "Otwórz Interaktywny Trener"
+    "openTrainer": "Otwórz Interaktywny Trener",
+    "lesson": "Lekcja",
+    "lessonSaved": "Zatwierdzona krok po kroku i zapisana jako lekcja „{{title}}”",
+    "scheduledName": "Odtwórz lekcję: {{name}}",
+    "scheduleReplay": "Odtwórz o określonej godzinie. Dostępne, gdy lekcja działa samodzielnie (autonomicznie)."
   },
   "common": {
     "saveFailed": "Błąd zapisu: {{error}}",
@@ -98,7 +102,8 @@
     "parsedPairs_one": "Parsowano {{count}} parę",
     "error": "Błąd: {{error}}",
     "exportOverride": "Brama eksportu nadpisana przez {{by}} ({{via}}) o {{at}}. {{note}}",
-    "empty": "Nie znaleziono zleceń treningowych"
+    "empty": "Nie znaleziono zleceń treningowych",
+    "scheduledName": "Trening: {{name}}"
   },
   "devices": {
     "hardwareFailed": "Nie można odczytać sprzętu tej maszyny: {{error}}",

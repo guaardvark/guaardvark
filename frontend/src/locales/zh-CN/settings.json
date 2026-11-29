@@ -65,6 +65,7 @@
     "ollamaRunning": "Ollama 正在运行",
     "ollamaStartFailed": "无法启动 Ollama：{{error}}",
     "keepReadyFailed": "无法更改“保持就绪”：{{error}}",
+    "renderTimeFailed": "无法更改渲染期间的对话模型：{{error}}",
     "selectFirst": "请先选择一个模型。",
     "switching": "正在切换到 {{model}}..."
   },
@@ -101,7 +102,7 @@
     "failed": "删除生成记录失败：{{error}}"
   },
   "pycache": {
-    "confirm": "清除缓存？这会删除 Python 字节码（__pycache__）、资料库预览和残留的临时文件。它们都会在需要时重新生成；数据和记忆不受影响。",
+    "confirm": "清除缓存？这会删除 Python 字节码（__pycache__）、库预览和残留的临时文件。它们都会在需要时重新生成；数据和记忆不受影响。",
     "clearing": "正在清理 Python 缓存文件夹...",
     "cleared": "Python 缓存文件夹清理成功。",
     "directories": "已清理 {{count}} 个目录",
@@ -305,6 +306,11 @@
     "keepReadyLoading": "加载中",
     "keepReadySteppedAside": "已进入后台",
     "keepReadyWaiting": "等待中",
+    "renderTimeModel": "渲染期间的对话模型",
+    "renderTimeAuto": "自动（{{model}}）",
+    "renderTimeAutoNone": "自动（未安装小模型，使用对话模型）",
+    "renderTimeSame": "与我的对话模型相同",
+    "renderTimeHelp": "当渲染或训练任务占用显卡时，对话会在 CPU 上使用此模型作答，并关闭思考，以便任务保留其显存。任务结束后，对话会切换回您的对话模型。如果您有富余的显存或第二块 GPU，请选择“与我的对话模型相同”。",
     "embedding": "向量嵌入",
     "embeddingHelp": "将您的文档转换为搜索索引的模型。对话功能利用它来查找匹配您问题的段落。",
     "dimFilterAria": "嵌入维度筛选",
@@ -314,7 +320,9 @@
     "embeddingRefreshAria": "刷新嵌入模型",
     "reindexHint": "此索引在构建时未使用 {{model}} 的文档提示词。使用它重新索引后，搜索更常找到正确的段落。",
     "reindex": "重新索引以改进搜索",
-    "reindexTooltip": "使用模型的文档提示词重新嵌入每份已索引的文档。运行期间搜索照常可用；进度显示在页脚。"
+    "reindexTooltip": "使用模型的文档提示词重新嵌入每份已索引的文档。运行期间搜索照常可用；进度显示在页脚。",
+    "manage": "管理对话模型",
+    "manageTooltip": "安装、更新或删除 Ollama 模型：我们的推荐，或任意 Ollama 名称或链接"
   },
   "chatPanel": {
     "title": "对话",
@@ -421,6 +429,8 @@
     "pending": "索引待处理",
     "reranker": "搜索重排序",
     "rerankerHelp": "第二个模型，用于重新读取搜索到的段落并将最相关的排在前面。没有它，搜索仍可正常工作。",
+    "doclingModels": "PDF 版面模型",
+    "doclingModelsHelp": "读取 PDF 的标题、阅读顺序和表格，使段落可以引用其所在章节和页码。没有这些模型时，PDF 将作为纯文本编入索引。",
     "autoresearch": "自动研究",
     "autoresearchHelp": "旨在优化对话检索文档方式的过夜测试。相关设置和历史记录可在自动研究页面查看。",
     "nightly": "夜间自动启动",
@@ -508,7 +518,7 @@
     "verboseTooltip": "实时添加调试日志输出；无需重启。",
     "llmDebug": "LLM 调试",
     "llmDebugTooltip": "记录每一个提示词和生成结果。",
-    "clearCacheTooltip": "删除项目的 Python 字节码缓存、资料库预览和残留的临时文件。不会触碰任何数据。",
+    "clearCacheTooltip": "删除项目的 Python 字节码缓存、库预览和残留的临时文件。不会触碰任何数据。",
     "clearCache": "清除缓存",
     "diagnostics": "诊断与测试"
   },
@@ -548,7 +558,7 @@
     "optionalValue": "{{items}} 项 · {{files}} 个文件 · {{size}}",
     "optionalRunning": "{{count}} 项正在进行，保持不动",
     "countsUnavailable": "无法读取当前计数；删除功能仍可正常工作。",
-    "keeps": "视频编辑器项目、角色及其参考图和训练图、已训练的 LoRA 以及聊天记录。Film Crew 制作项目、音乐视频和角色样本除非在上方勾选，否则会保留。",
+    "keeps": "视频编辑器项目、演员角色及其参考图和训练图、已训练的 LoRA 以及对话记录。Film Crew 作品、音乐视频和演员样本除非在上方勾选，否则都会保留。",
     "confirm": "删除历史记录"
   },
   "pageTitle": "设置",

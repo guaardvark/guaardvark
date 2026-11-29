@@ -203,9 +203,9 @@
       "off": "Desligado",
       "offTooltip": "Nada é lido. O Código chega exatamente como antes.",
       "observe": "Observar",
-      "observeTooltip": "Cada alteração que o produto escreve em seu próprio Código é lida e registrada; nada é retido.",
+      "observeTooltip": "As alterações são lidas e registradas: as edições do próprio Guaardvark, merges, fetches e movimentações de branch do git, e os arquivos que a varredura encontra alterados. Nada é retido ou recusado.",
       "enforce": "Impor",
-      "enforceTooltip": "Alterações de risco aguardam aqui pela sua aprovação; as claramente maliciosas são recusadas."
+      "enforceTooltip": "As edições de risco do próprio Guaardvark aguardam sua aprovação e as claramente maliciosas são recusadas; um commit de merge do git retido pela guarda é recusado até ser aprovado. Pulls fast-forward, rebase, reset, cherry-pick, am, --no-verify e entregas do Interconnector nunca são recusados: são registrados depois de incorporados."
     },
     "scanSizeWhole": "{{files}} arquivo(s) lido(s) integralmente",
     "scanSizeWholeLines": "{{files}} arquivo(s) lido(s) integralmente, {{lines}} linha(s)",
@@ -237,7 +237,7 @@
       "changedHeld": "Última varredura {{time}}: {{files}} arquivos, {{changed}} alterados, {{held}} retidos."
     },
     "label": "Guarda de entrada",
-    "help": "Lê as alterações de código antes de chegarem nesta instalação. No Enforce, alterações de risco aguardam aqui pela sua aprovação.",
+    "help": "Lê as alterações de código à medida que chegam a esta instalação: as edições do próprio Guaardvark antes de serem incorporadas, os commits de merge do git antes de serem feitos, fetches e movimentações de branch depois, e os arquivos alterados a cada varredura. No modo Impor, as edições próprias de risco e os commits de merge retidos aguardam aprovação; todo o resto é registrado depois de incorporado.",
     "modeAria": "Modo da guarda de entrada",
     "waiting": "{{count}} aguardando",
     "nothingWaiting": "nada aguardando",
@@ -246,7 +246,11 @@
     "sweepNow": "Varrer agora",
     "gitHooksInstalled": "Hooks do Git instalados ({{mode}})",
     "gitHooksMissing": "Hooks do Git não instalados — execute scripts/install_hooks.sh",
-    "extraChecks": "verificações extras de {{scanners}}"
+    "extraChecks": "verificações extras de {{scanners}}",
+    "recordedToRead": "{{count}} registrado(s) para ler",
+    "nothingOpen": "nada em aberto",
+    "openTooltip": "Aguardando, nada aplicado ainda: {{waiting}}. Incorporados, apenas registrados: {{landed}}. No disco, encontrados pela varredura: {{onDisk}}. Bloqueados (entre estes): {{blocked}}. Os registros do git estão listados na revisão.",
+    "reviewFindings": "Revisar achados"
   },
   "mcp": {
     "policy": {

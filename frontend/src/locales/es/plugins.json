@@ -71,6 +71,7 @@
     "cameraStarted": "Cámara iniciada",
     "cameraFailed": "Error en la acción de la cámara",
     "noDescription": "Sin descripción disponible.",
+    "firstStartNote": "El primer inicio prepara sus entornos y puede tardar varios minutos. El panel Registros muestra su progreso.",
     "port": "Puerto {{port}}",
     "vramEstimate": "~{{size}} GB VRAM",
     "category": "Categoría: {{category}}",
@@ -100,7 +101,8 @@
       "settings": "Ajustes…",
       "fewerDetails": "Menos detalles",
       "moreDetails": "Más detalles"
-    }
+    },
+    "manageChatModels": "Gestionar modelos de chat"
   },
   "config": {
     "tokenConfigured": "Configurado ({{hint}}). Déjalo en blanco para mantenerlo o introduce un nuevo token.",

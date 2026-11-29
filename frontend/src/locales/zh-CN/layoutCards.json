@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "暂无描述。",
     "noDescription": "无描述",
     "deleteTask": "删除任务",
+    "edit": "编辑",
+    "noJobToStop": "此任务开始后才能取消",
     "runTask": "运行任务",
     "startJob": "开始任务",
     "cancelQueuedTask": "取消已入队的任务",

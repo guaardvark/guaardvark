@@ -268,5 +268,46 @@
     "save": "Aprender meu ritmo",
     "clear": "Esquecer",
     "progress": "{{count}} de {{needed}} teclas"
+  },
+  "infographics": {
+    "title": "Infográficos para o alcance",
+    "explain": "Marque os infográficos que o alcance pode anexar a uma postagem. Um infográfico mantido só é usado depois que seu texto for lido de volta da imagem final e cada linha pedida for encontrada. Essa verificação lê apenas o texto; ela não avalia a aparência da imagem.",
+    "filterLabel": "Quais infográficos mostrar",
+    "filterKeepers": "Mantidos",
+    "filterAll": "Todos",
+    "emptyKeepers": "Nenhum mantido ainda. Mude para Todos e ative os que o alcance pode usar.",
+    "emptyAll": "Nenhum infográfico ainda. Crie alguns na página Infográfico.",
+    "summaryKeepers": "{{total}} mantidos; o alcance pode anexar {{usable}} deles.",
+    "summaryAll": "{{total}} infográficos; o alcance pode anexar {{usable}} deles.",
+    "untitled": "Infográfico {{id}}",
+    "enlarge": "Abrir maior: {{name}}",
+    "keeper": "Usar no alcance",
+    "usable": "O alcance pode anexar este.",
+    "notUsable": "Mantido, mas o alcance não vai anexá-lo até que seu texto seja lido de volta e corresponda.",
+    "notUsableOther": "Mantido, mas o alcance não está usando este.",
+    "readNow": "Ler o texto",
+    "readAgain": "Ler de novo",
+    "showMore": "Mostrar mais",
+    "showing": "Mostrando {{shown}} de {{total}}",
+    "readback": {
+      "passed": "Texto lido de volta da imagem: correspondeu ao que foi pedido.",
+      "passedCount": "Texto lido de volta da imagem: todas as {{total}} linhas pedidas foram encontradas.",
+      "failed": "Texto lido de volta da imagem: não correspondeu ao que foi pedido.",
+      "reading": "Lendo o texto da imagem agora…",
+      "unread": "O texto desta imagem ainda não foi lido de volta.",
+      "missing": "Pedido, mas não encontrado na imagem:",
+      "extra": "Na imagem, mas não pedido:",
+      "transcript": "O que foi lido: {{text}}",
+      "checkedBy": "Lido por {{model}}, {{date}}",
+      "checkedAt": "Lido em {{date}}"
+    }
+  },
+  "draftImage": {
+    "willAttach": "Este infográfico será anexado à postagem.",
+    "chosen": "O infográfico escolhido para este rascunho.",
+    "altLine": "Texto alternativo: {{alt}}",
+    "altFallback": "Infográfico para esta postagem",
+    "enlarge": "Abrir o infográfico maior",
+    "chip": "infográfico"
   }
 }

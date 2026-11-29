@@ -19,7 +19,11 @@
     "attempts": "Tentativas",
     "created": "Criado",
     "empty": "Nenhuma demonstração ainda. Grave uma com o Treinador Interativo: mostre uma tarefa na tela do agente e os passos serão salvos aqui.",
-    "openTrainer": "Abrir Treinador Interativo"
+    "openTrainer": "Abrir Treinador Interativo",
+    "lesson": "Lição",
+    "lessonSaved": "Aprovada passo a passo e salva como a Lição “{{title}}”",
+    "scheduledName": "Repetir lição: {{name}}",
+    "scheduleReplay": "Repetir em um horário. Disponível quando uma Lição já roda sozinha (autônoma)."
   },
   "common": {
     "saveFailed": "Falha ao salvar: {{error}}",
@@ -94,7 +98,8 @@
     "parsedPairs_other": "Parseados {{count}} pares",
     "error": "Erro: {{error}}",
     "exportOverride": "Portão de exportação substituído por {{by}} ({{via}}) em {{at}}. {{note}}",
-    "empty": "Nenhum trabalho de treinamento encontrado"
+    "empty": "Nenhum trabalho de treinamento encontrado",
+    "scheduledName": "Treinar: {{name}}"
   },
   "devices": {
     "hardwareFailed": "Não foi possível ler o hardware desta máquina: {{error}}",

@@ -16,7 +16,8 @@
   "list": {
     "failedAt": "失敗: {{stage}}",
     "title": "制作物",
-    "empty": "まだ制作物がありません。作成して開始しましょう！"
+    "empty": "まだ制作物がありません。作成して開始しましょう！",
+    "waitingForGpu": "GPUの空きを待機中"
   },
   "detail": {
     "selectProduction": "詳細を表示する制作物を選択してください。",
@@ -34,7 +35,8 @@
     "download": "ダウンロード",
     "filmAria": "「{{name}}」、完成した映像",
     "pipeline": "パイプラインの進捗",
-    "script": "脚本"
+    "script": "脚本",
+    "waitingForGpu": "GPUの空きを待機中：{{reason}}。GPUが空くと、このステージは自動的に開始されます。"
   },
   "create": {
     "required": "名前とスクリプトテキストを入力してください。",
@@ -68,7 +70,8 @@
     "complete": "完了",
     "unknownError": "不明なエラー",
     "failed": "失敗",
-    "actionNeeded": "操作が必要"
+    "actionNeeded": "操作が必要",
+    "waitingForGpu": "GPUの空きを待機中"
   },
   "voiceFallback": {
     "title_other": "要求された音声で{{count}}行が読み上げられませんでした",
@@ -152,7 +155,9 @@
     "invalidAlert": "保存された音声「{{id}}」はAudio Foundryの音声ではないため、レンダリング時に除外され、このキャラクターはデフォルトの音声で話されます。リストから音声を選択して保存してください。",
     "manageModels": "モデルを管理",
     "notInstalledAlert": "{{voice}} がこのマシンにインストールされていません。インストールされるまで、Audio Foundryはこれを拒否し、このキャラクターのセリフは音声なしでレンダリングされます。オーディオスタジオの「モデルを管理」からKokoroをインストールしてください。",
-    "loadFailed": "音声リストを読み込めなかったため、デフォルトの音声のみが提供され、保存された音声はチェックされません。現在のまま保持されます。"
+    "loadFailed": "音声リストを読み込めなかったため、デフォルトの音声のみが提供され、保存された音声はチェックされません。現在のまま保持されます。",
+    "installLanguageFirst": "先に{{language}}をインストールしてください",
+    "languageNotInstalledAlert": "{{voice}}は{{language}}を話しますが、この言語はこのマシンにインストールされていません。インストールされるまで、Audio Foundryはこの音声を受け付けず、このキャラクターのセリフはナレーションなしでレンダリングされます。オーディオスタジオ → モデルの管理 で{{name}}をインストールしてください。"
   },
   "storyboard": {
     "noStoryboard": "ストーリーボードなし",
@@ -197,5 +202,40 @@
     "cancel": "キャンセル",
     "deleting": "削除中…",
     "delete": "削除"
+  },
+  "schedule": {
+    "startName": "Film Crew：{{name}}",
+    "startHelp": "制作を後で開始します。クルーが脚本を書き、キャスティングの段階であなたを待ちます。",
+    "storyboardsName": "Film Crewの絵コンテ：制作 {{id}}",
+    "storyboardsHelp": "このキャスティングを後で確定します。クルーがショットを計画して絵コンテを描き、あなたの承認を待ちます。",
+    "renderName": "Film Crewのレンダリング：制作 {{id}}",
+    "renderHelp": "これらの絵コンテを後で承認し、フラグ付きのショットも含めて映像をレンダリングします。"
+  },
+  "renderConfirm": {
+    "title": "この制作をレンダリングしますか？",
+    "descriptionShot_other": "{{count}}本のビデオクリップを順番にレンダリングします。完了するまでGPUは使用中になります。",
+    "descriptionScene_other": "音声付きのシーンクリップ{{count}}本を順番にレンダリングします。完了するまでGPUは使用中になります。",
+    "clips": "クリップ",
+    "clipsShot": "{{clips}}（ショットごとに1本）",
+    "clipsScene": "{{clips}}（{{shots}}ショット分）",
+    "model": "ビデオモデル",
+    "profile": "速度プロファイル",
+    "profileStandard": "標準（速度LoRAなし）",
+    "steps": "クリップあたりのステップ数",
+    "size": "クリップのサイズ",
+    "sizeValue": "{{width}} × {{height}}、最大{{frames}}フレーム、{{fps}} fps",
+    "time": "推定時間",
+    "timeAbout": "クリップに約{{duration}}",
+    "timeUpTo": "クリップに最大約{{duration}}",
+    "timeNone": "このモデルの計測時間はありません",
+    "durationMinutes": "{{minutes}}分",
+    "durationHours": "{{hours}}時間{{minutes}}分",
+    "durationMinutesSeconds": "{{minutes}}分{{seconds}}秒",
+    "durationSeconds": "{{seconds}}秒",
+    "basis": "クリップあたり{{perClip}}から算出。このモデルを{{width}} × {{height}}、{{frames}}フレーム、{{steps}}ステップ、{{vram}} GBのカードで計測した値です。セリフの音声、BGM、最終編集はクリップの後に行われます。",
+    "basisNoCard": "クリップあたり{{perClip}}から算出。このモデルを{{width}} × {{height}}、{{frames}}フレーム、{{steps}}ステップで計測した値です。セリフの音声、BGM、最終編集はクリップの後に行われます。",
+    "loading": "レンダリング内容を確認中…",
+    "problem": "レンダリングに使うビデオモデルを選択できませんでした：{{reason}}",
+    "loadFailed": "レンダリング設定を読み込めませんでした。レンダリングには制作自体の設定が使われます。"
   }
 }

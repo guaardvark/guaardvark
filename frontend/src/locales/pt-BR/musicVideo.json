@@ -93,8 +93,8 @@
     "close": "Fechar"
   },
   "stage": {
-    "needsAnalysis": "Precisa de análise",
-    "analysisFailed": "Análise falhou",
+    "needsAnalysis": "Requer análise",
+    "analysisFailed": "Falha na análise",
     "cancelledNoPlan": "Cancelado (sem plano)",
     "unknown": "Desconhecido",
     "draft": "Rascunho",
@@ -254,7 +254,8 @@
     "notInLibrary": "Os clipes foram renderizados, mas o vídeo final não foi adicionado à Biblioteca, então não pode ser reproduzido aqui. Montar novamente o constrói a partir dos mesmos clipes; nada é renderizado novamente.",
     "failedAtStage": "Falha no estágio <bold>{{stage}}</bold>: {{error}}",
     "unknownError": "erro desconhecido",
-    "footer": "{{cuts}} cortes · {{done}}/{{total}} clipes renderizados"
+    "footer": "{{cuts}} cortes · {{done}}/{{total}} clipes renderizados",
+    "scheduledName": "Renderizar vídeo musical: {{name}}"
   },
   "duplicate": {
     "title": "Duplicar “{{name}}”",

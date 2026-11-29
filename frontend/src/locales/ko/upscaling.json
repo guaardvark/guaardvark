@@ -13,6 +13,8 @@
     "twoPassHelp": "더 높은 품질을 위해 모델을 두 번 실행합니다 (속도 저하)",
     "faceEnhance": "얼굴 개선",
     "faceEnhanceHelp": "GFPGAN을 사용하여 얼굴을 복원합니다",
+    "faceEnhanceUnsupported": "이 설치에서는 사용할 수 없습니다: 업스케일링 서비스에서 gfpgan 패키지가 로드되지 않습니다.",
+    "faceEnhanceNotInstalled": "GFPGAN으로 얼굴을 복원합니다. 설치되지 않음: 설치하면 약 {{size}} MB를 받습니다. 업스케일링이 자동으로 다운로드하는 일은 없습니다.",
     "doubleFps": "프레임레이트 두 배",
     "doubleFpsHelp": "더 부드러운 움직임을 위해 프레임을 보간합니다 (속도 저하)",
     "sharpening": "선명도",
@@ -105,5 +107,11 @@
     "frameProgress": "프레임 {{done}} / {{total}}",
     "play": "재생",
     "cancel": "취소"
+  },
+  "schedule": {
+    "jobName": "업스케일: {{name}}",
+    "help": "비디오를 지금 업로드하고, 컴퓨터가 방치된 밤 시간에 업스케일링합니다.",
+    "added_other": "비디오 {{count}}개를 업로드해 야간 작업에 추가했습니다. 작업 페이지의 예약됨에서 확인할 수 있습니다.",
+    "addedAt_other": "비디오 {{count}}개를 업로드해 {{time}}에 예약했습니다."
   }
 }

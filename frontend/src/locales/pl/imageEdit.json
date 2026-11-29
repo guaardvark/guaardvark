@@ -6,7 +6,7 @@
     "background": "Usuń tło"
   },
   "modeHelp": {
-    "identity": "Zachowuje twarz z Twoich zdjęć i umieszcza osobę w opisywanej przez Ciebie scenie.",
+    "identity": "Zachowuje twarz z Twoich zdjęć i umieszcza tę osobę w opisanej przez Ciebie scenie.",
     "edit": "Zmienia coś na zdjęciu, zachowując resztę: to samo zdjęcie, ta sama poza.",
     "expand": "Rozszerza zdjęcie poza jego krawędzie i wypełnia nowy obszar tak, aby pasował.",
     "background": "Wycina obiekt i pozostawia przezroczyste tło."
@@ -64,7 +64,7 @@
   "consent": {
     "question": "Czy masz prawo do wykorzystania wizerunku tej osoby? Jest to Twoje własne zdjęcie lub osoba wyraziła zgodę na jego wykorzystanie.",
     "confirm": "Tak, mogę go użyć",
-    "confirmed": "Zgoda udzielona",
+    "confirmed": "Udzielono zgody",
     "failed": "Nie udało się zapisać potwierdzenia: {{message}}"
   },
   "prompt": {

@@ -6,7 +6,8 @@
     "processing": "处理中",
     "completed": "已完成",
     "error": "错误",
-    "cancelled": "已取消"
+    "cancelled": "已取消",
+    "paused": "已暂停"
   },
   "errors": {
     "requestFailed": "请求失败",
@@ -138,7 +139,7 @@
     "title": "视频生成"
   },
   "notReady": {
-    "download": "安装 {{name}}...",
+    "download": "安装 {{name}}…",
     "alert": "<bold>{{name}} 未完全安装。</bold>现在生成将静默回退到较低质量的模型 —— 因此已被拦截。请先安装它{{missing}}，然后再重新生成。",
     "missingFiles_other": "({{count}} 个文件缺失)"
   },
@@ -150,7 +151,14 @@
     "failed": "({{count}} 个失败)",
     "cancelRunning": "取消 — 中断 ComfyUI 的当前帧",
     "remove": "从队列中移除",
-    "cancelAria": "取消批处理"
+    "cancelAria": "取消批处理",
+    "pause": "暂停：让出队列中的位置，直到您继续它",
+    "pauseRunning": "在当前片段完成后暂停。已完成的片段会保留，并释放显卡。",
+    "pauseAria": "暂停批次",
+    "pausing": "正在暂停",
+    "resume": "继续：排到队列末尾，并渲染尚未完成的片段",
+    "keepGoing": "继续进行：取消暂停",
+    "resumeAria": "继续批次"
   },
   "mode": {
     "title": "模式",
@@ -275,7 +283,8 @@
   "results": {
     "thumbAlt": "缩略图",
     "ready": "就绪",
-    "error": "错误"
+    "error": "错误",
+    "batchContinues": "只有此片段失败。批次的其余部分仍在渲染。"
   },
   "gallery": {
     "title": "从库中选择图像",
@@ -291,5 +300,6 @@
     "description": "扩展名保持不变。",
     "label": "文件名",
     "submit": "重命名"
-  }
+  },
+  "scheduledName": "视频：{{prompt}}"
 }

@@ -65,6 +65,7 @@
     "ollamaRunning": "Ollamaが実行中です",
     "ollamaStartFailed": "Ollamaを起動できませんでした: {{error}}",
     "keepReadyFailed": "Keep readyの変更に失敗しました: {{error}}",
+    "renderTimeFailed": "レンダリング中のチャットモデルを変更できませんでした：{{error}}",
     "selectFirst": "まずモデルを選択してください。",
     "switching": "{{model}}に切り替えています..."
   },
@@ -305,6 +306,11 @@
     "keepReadyLoading": "読み込み中",
     "keepReadySteppedAside": "退避中",
     "keepReadyWaiting": "待機中",
+    "renderTimeModel": "レンダリング中のチャットモデル",
+    "renderTimeAuto": "自動（{{model}}）",
+    "renderTimeAutoNone": "自動（小型モデルがインストールされていないため、チャットモデルを使用）",
+    "renderTimeSame": "チャットモデルと同じ",
+    "renderTimeHelp": "レンダリングやトレーニングのジョブがGPUを使っている間、チャットはこのモデルでCPU上で応答し、思考はオフになるため、ジョブはメモリを確保したままにできます。ジョブが終わるとチャットは通常のチャットモデルに戻ります。VRAMに余裕がある場合や2台目のGPUがある場合は、「チャットモデルと同じ」を選んでください。",
     "embedding": "Embedding",
     "embeddingHelp": "ドキュメントを検索インデックスに変換するモデルです。チャット機能はこのモデルを使用して、質問に一致する箇所を見つけます。",
     "dimFilterAria": "Embedding次元フィルター",
@@ -314,7 +320,9 @@
     "embeddingRefreshAria": "Embeddingモデルを更新",
     "reindexHint": "このインデックスは {{model}} のドキュメントプロンプトなしで作成されました。プロンプト付きで再インデックスすると、検索で正しい箇所が見つかりやすくなります。",
     "reindex": "検索改善のため再インデックス",
-    "reindexTooltip": "インデックス済みの各ドキュメントを、モデルのドキュメントプロンプトで埋め込み直します。実行中も検索は使えます。進捗はフッターに表示されます。"
+    "reindexTooltip": "インデックス済みの各ドキュメントを、モデルのドキュメントプロンプトで埋め込み直します。実行中も検索は使えます。進捗はフッターに表示されます。",
+    "manage": "チャットモデルの管理",
+    "manageTooltip": "Ollamaモデルのインストール、更新、削除：おすすめのモデル、または任意のOllamaの名前やリンク"
   },
   "chatPanel": {
     "title": "チャット",
@@ -421,6 +429,8 @@
     "pending": "インデックス保留",
     "reranker": "検索リランカー",
     "rerankerHelp": "検索で見つかった一節を再読し、最も関連性の高いものを優先する2つ目のモデルです。これなしでも検索は機能します。",
+    "doclingModels": "PDFレイアウトモデル",
+    "doclingModelsHelp": "PDFの見出し、読む順序、表を読み取り、各箇所が引用元のセクションとページを示せるようにします。これがないと、PDFはプレーンテキストとしてインデックスされます。",
     "autoresearch": "自動リサーチ",
     "autoresearchHelp": "チャットがドキュメントを検索する際の挙動を調整する夜間テストです。設定と履歴は自動リサーチページで確認できます。",
     "nightly": "夜間自動開始",
@@ -548,7 +558,7 @@
     "optionalValue": "{{items}} 件 · {{files}} ファイル · {{size}}",
     "optionalRunning": "{{count}} 件は処理中のため残します",
     "countsUnavailable": "現在の件数を読み取れません。削除は実行可能です。",
-    "keeps": "ビデオエディタのプロジェクト、キャストの被写体とその参照画像・学習画像、学習済みLoRA、およびチャット履歴。Film Crewの制作物、ミュージックビデオ、キャストのサンプルは、上でチェックしない限り残ります。",
+    "keeps": "ビデオエディタのプロジェクト、キャストの被写体とその参照画像・学習画像、学習済みLoRA、およびチャット履歴。Film Crewの制作物、ミュージックビデオ、キャストのサンプルは、上でチェックを入れない限り残ります。",
     "confirm": "履歴を削除"
   },
   "pageTitle": "設定",

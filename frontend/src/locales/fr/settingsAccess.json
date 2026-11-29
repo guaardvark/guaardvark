@@ -203,9 +203,9 @@
       "off": "Désactivé",
       "offTooltip": "Rien n'est lu. Le code est conservé tel quel.",
       "observe": "Observer",
-      "observeTooltip": "Chaque modification que le produit écrit dans son propre code est lue et enregistrée ; rien n'est retenu.",
+      "observeTooltip": "Les modifications sont lues et enregistrées : les propres modifications de Guaardvark, les merges git, les fetches et déplacements de branche, et les fichiers que le balayage trouve modifiés. Rien n'est retenu ni refusé.",
       "enforce": "Appliquer",
-      "enforceTooltip": "Les modifications risquées attendent votre approbation ; les modifications clairement malveillantes sont refusées."
+      "enforceTooltip": "Les modifications risquées de Guaardvark lui-même attendent votre approbation et celles clairement malveillantes sont refusées ; un commit de merge git retenu par la garde est refusé jusqu'à son approbation. Les pulls en fast-forward, rebase, reset, cherry-pick, am, --no-verify et les livraisons de l'Interconnector ne sont jamais refusés : ils sont enregistrés après leur arrivée."
     },
     "scanSizeWhole": "{{files}} fichier(s) lu(s) entièrement",
     "scanSizeWholeLines": "{{files}} fichier(s) lu(s) entièrement, {{lines}} ligne(s)",
@@ -237,7 +237,7 @@
       "changedHeld": "Dernier balayage {{time}}: {{files}} fichiers, {{changed}} modifiés, {{held}} retenus."
     },
     "label": "Garde entrante",
-    "help": "Lit les modifications de code avant qu'elles n'arrivent dans cette installation. En mode Enforce, les changements risqués attendent ici votre approbation.",
+    "help": "Lit les modifications de code à leur arrivée dans cette installation : les propres modifications de Guaardvark avant leur application, les commits de merge git avant leur création, les fetches et déplacements de branche après coup, et les fichiers modifiés à chaque balayage. En mode Appliquer, les modifications propres risquées et les commits de merge retenus attendent une approbation ; tout le reste est enregistré après son arrivée.",
     "modeAria": "Mode de la garde entrante",
     "waiting": "{{count}} en attente",
     "nothingWaiting": "rien en attente",
@@ -246,7 +246,11 @@
     "sweepNow": "Balayer maintenant",
     "gitHooksInstalled": "Hooks Git installés ({{mode}})",
     "gitHooksMissing": "Hooks Git non installés — exécutez scripts/install_hooks.sh",
-    "extraChecks": "contrôles supplémentaires de {{scanners}}"
+    "extraChecks": "contrôles supplémentaires de {{scanners}}",
+    "recordedToRead": "{{count}} enregistrés à lire",
+    "nothingOpen": "rien en cours",
+    "openTooltip": "En attente, rien d'appliqué : {{waiting}}. Arrivés, seulement enregistrés : {{landed}}. Sur disque, trouvés par le balayage : {{onDisk}}. Bloqués (parmi ceux-ci) : {{blocked}}. Les enregistrements git sont listés dans la révision.",
+    "reviewFindings": "Examiner les résultats"
   },
   "mcp": {
     "policy": {

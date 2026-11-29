@@ -16,7 +16,8 @@
   "list": {
     "failedAt": "실패: {{stage}}",
     "title": "프로덕션",
-    "empty": "아직 프로덕션이 없습니다. 시작하려면 하나를 생성하세요!"
+    "empty": "아직 프로덕션이 없습니다. 시작하려면 하나를 생성하세요!",
+    "waitingForGpu": "GPU 대기 중"
   },
   "detail": {
     "selectProduction": "상세 정보를 보려면 프로덕션을 선택하세요.",
@@ -34,7 +35,8 @@
     "download": "다운로드",
     "filmAria": "{{name}}, 완성된 필름",
     "pipeline": "파이프라인 진행 상황",
-    "script": "스크립트"
+    "script": "스크립트",
+    "waitingForGpu": "GPU 대기 중: {{reason}}. GPU가 비면 이 단계가 자동으로 시작됩니다."
   },
   "create": {
     "required": "이름과 스크립트 텍스트가 필요합니다.",
@@ -68,7 +70,8 @@
     "complete": "완료",
     "unknownError": "알 수 없는 오류",
     "failed": "실패",
-    "actionNeeded": "조치 필요"
+    "actionNeeded": "조치 필요",
+    "waitingForGpu": "GPU 대기 중"
   },
   "voiceFallback": {
     "title_other": "{{count}} 줄이 요청하신 음성으로 생성되지 않았습니다.",
@@ -152,7 +155,9 @@
     "invalidAlert": "저장된 음성 “{{id}}”가 Audio Foundry 음성이 아니므로, 렌더링 시 제외되며 이 캐릭터는 기본 음성으로 출력됩니다. 목록에서 음성을 선택한 후 저장하세요.",
     "manageModels": "모델 관리",
     "notInstalledAlert": "{{voice}}이(가) 이 기기에 설치되어 있지 않습니다. 설치될 때까지 Audio Foundry는 이를 거부하며, 이 캐릭터의 대사는 음성 없이 출력됩니다. 오디오 스튜디오 → 모델 관리에서 Kokoro를 설치하세요.",
-    "loadFailed": "음성 목록을 불러올 수 없어 기본 음성만 제공되며 저장된 음성이 확인되지 않습니다. 기존 상태로 유지됩니다."
+    "loadFailed": "음성 목록을 불러올 수 없어 기본 음성만 제공되며 저장된 음성이 확인되지 않습니다. 기존 상태로 유지됩니다.",
+    "installLanguageFirst": "먼저 {{language}}를 설치하세요",
+    "languageNotInstalledAlert": "{{voice}}은(는) {{language}}로 말하는데, 이 언어가 이 컴퓨터에 설치되어 있지 않습니다. 설치하기 전까지 Audio Foundry는 이 음성을 거부하며, 이 캐릭터의 대사는 보이스오버 없이 렌더링됩니다. 오디오 스튜디오 → 모델 관리에서 {{name}}을(를) 설치하세요."
   },
   "storyboard": {
     "noStoryboard": "스토리보드 없음",
@@ -197,5 +202,40 @@
     "cancel": "취소",
     "deleting": "삭제 중…",
     "delete": "삭제"
+  },
+  "schedule": {
+    "startName": "Film Crew: {{name}}",
+    "startHelp": "나중에 프로덕션을 시작합니다. 크루가 시나리오를 쓴 뒤 캐스팅 단계에서 기다립니다.",
+    "storyboardsName": "Film Crew 스토리보드: 프로덕션 {{id}}",
+    "storyboardsHelp": "나중에 이 캐스팅을 확정합니다. 크루가 샷을 계획하고 스토리보드를 그린 뒤 승인을 기다립니다.",
+    "renderName": "Film Crew 렌더링: 프로덕션 {{id}}",
+    "renderHelp": "나중에 이 스토리보드를 승인하고, 표시된 샷을 포함해 영상을 렌더링합니다."
+  },
+  "renderConfirm": {
+    "title": "이 프로덕션을 렌더링하시겠습니까?",
+    "descriptionShot_other": "비디오 클립 {{count}}개를 차례로 렌더링합니다. 끝날 때까지 GPU가 사용 중입니다.",
+    "descriptionScene_other": "자체 사운드가 있는 장면 클립 {{count}}개를 차례로 렌더링합니다. 끝날 때까지 GPU가 사용 중입니다.",
+    "clips": "클립",
+    "clipsShot": "{{clips}}, 샷마다 하나",
+    "clipsScene": "{{clips}}, 샷 {{shots}}개 분량",
+    "model": "비디오 모델",
+    "profile": "속도 프로필",
+    "profileStandard": "표준, 속도 LoRA 없음",
+    "steps": "클립당 단계 수",
+    "size": "클립 크기",
+    "sizeValue": "{{width}} × {{height}}, 최대 {{frames}}프레임, {{fps}} fps",
+    "time": "예상 시간",
+    "timeAbout": "클립에 약 {{duration}}",
+    "timeUpTo": "클립에 최대 약 {{duration}}",
+    "timeNone": "이 모델의 측정된 시간이 없습니다",
+    "durationMinutes": "{{minutes}}분",
+    "durationHours": "{{hours}}시간 {{minutes}}분",
+    "durationMinutesSeconds": "{{minutes}}분 {{seconds}}초",
+    "durationSeconds": "{{seconds}}초",
+    "basis": "클립당 {{perClip}} 기준이며, 이 모델을 {{vram}} GB 카드에서 {{width}} × {{height}}, {{frames}}프레임, {{steps}}단계로 측정한 값입니다. 대사 음성, 배경 음악, 최종 편집은 클립이 끝난 뒤에 진행됩니다.",
+    "basisNoCard": "클립당 {{perClip}} 기준이며, 이 모델을 {{width}} × {{height}}, {{frames}}프레임, {{steps}}단계로 측정한 값입니다. 대사 음성, 배경 음악, 최종 편집은 클립이 끝난 뒤에 진행됩니다.",
+    "loading": "렌더링할 내용을 계산하는 중…",
+    "problem": "렌더링에 사용할 비디오 모델을 선택할 수 없습니다: {{reason}}",
+    "loadFailed": "렌더링 설정을 불러올 수 없습니다. 렌더링에는 프로덕션 자체 설정이 사용됩니다."
   }
 }

@@ -93,7 +93,7 @@
     "close": "Fermer"
   },
   "stage": {
-    "needsAnalysis": "Nécessite une analyse",
+    "needsAnalysis": "Analyse requise",
     "analysisFailed": "Échec de l'analyse",
     "cancelledNoPlan": "Annulé (pas de plan)",
     "unknown": "Inconnu",
@@ -254,7 +254,8 @@
     "notInLibrary": "Les clips sont rendus mais la vidéo finale n'a pas été ajoutée à la bibliothèque, elle ne peut donc pas être lue ici. Assembler à nouveau la construit à partir des mêmes clips ; rien n'est rendu à nouveau.",
     "failedAtStage": "Échec à l'étape <bold>{{stage}}</bold> : {{error}}",
     "unknownError": "erreur inconnue",
-    "footer": "{{cuts}} coupes · {{done}}/{{total}} clips rendus"
+    "footer": "{{cuts}} coupes · {{done}}/{{total}} clips rendus",
+    "scheduledName": "Rendre la vidéo musicale : {{name}}"
   },
   "duplicate": {
     "title": "Dupliquer «{{name}}»",

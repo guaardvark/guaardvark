@@ -268,5 +268,46 @@
     "save": "Apprendre mon rythme",
     "clear": "Oublier",
     "progress": "{{count}} sur {{needed}} touches"
+  },
+  "infographics": {
+    "title": "Infographies pour la prospection",
+    "explain": "Marquez les infographies que la prospection peut joindre à un post. Une infographie retenue n'est utilisée qu'après relecture de son texte sur l'image finale, une fois chaque ligne demandée retrouvée. Cette vérification ne lit que le texte ; elle ne juge pas l'aspect de l'image.",
+    "filterLabel": "Infographies à afficher",
+    "filterKeepers": "Retenues",
+    "filterAll": "Toutes",
+    "emptyKeepers": "Aucune infographie retenue pour l'instant. Passez à Toutes et activez celles que la prospection peut utiliser.",
+    "emptyAll": "Aucune infographie pour l'instant. Créez-en sur la page Infographie.",
+    "summaryKeepers": "{{total}} retenues ; la prospection peut en joindre {{usable}}.",
+    "summaryAll": "{{total}} infographies ; la prospection peut en joindre {{usable}}.",
+    "untitled": "Infographie {{id}}",
+    "enlarge": "Agrandir : {{name}}",
+    "keeper": "Utiliser pour la prospection",
+    "usable": "La prospection peut joindre celle-ci.",
+    "notUsable": "Retenue, mais la prospection ne la joindra pas tant que son texte n'aura pas été relu et jugé conforme.",
+    "notUsableOther": "Retenue, mais la prospection n'utilise pas celle-ci.",
+    "readNow": "Lire le texte",
+    "readAgain": "Relire",
+    "showMore": "Afficher plus",
+    "showing": "{{shown}} sur {{total}} affichées",
+    "readback": {
+      "passed": "Texte relu sur l'image : il correspond à ce qui était demandé.",
+      "passedCount": "Texte relu sur l'image : les {{total}} lignes demandées ont toutes été trouvées.",
+      "failed": "Texte relu sur l'image : il ne correspond pas à ce qui était demandé.",
+      "reading": "Lecture du texte de l'image en cours…",
+      "unread": "Le texte de cette image n'a pas encore été relu.",
+      "missing": "Demandé mais absent de l'image :",
+      "extra": "Présent dans l'image mais non demandé :",
+      "transcript": "Texte lu : {{text}}",
+      "checkedBy": "Lu par {{model}}, {{date}}",
+      "checkedAt": "Lu {{date}}"
+    }
+  },
+  "draftImage": {
+    "willAttach": "Cette infographie sera jointe au post.",
+    "chosen": "L'infographie choisie pour ce brouillon.",
+    "altLine": "Texte alternatif : {{alt}}",
+    "altFallback": "Infographie pour ce post",
+    "enlarge": "Agrandir l'infographie",
+    "chip": "infographie"
   }
 }

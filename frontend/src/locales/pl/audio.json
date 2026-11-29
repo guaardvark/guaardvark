@@ -49,7 +49,16 @@
     "hi": "Hindi",
     "bn": "Bengalski",
     "ar": "Arabski",
-    "ru": "Rosyjski"
+    "ru": "Rosyjski",
+    "da": "Duński",
+    "el": "Grecki",
+    "fi": "Fiński",
+    "he": "Hebrajski",
+    "ms": "Malajski",
+    "no": "Norweski",
+    "sv": "Szwedzki",
+    "sw": "Suahili",
+    "tr": "Turecki"
   },
   "page": {
     "consentNotSaved": "Clip został zaimportowany, ale nie udało się zapisać zgody, więc nie można go sklonować.",
@@ -108,7 +117,12 @@
     "pickPrevious": "...lub wybierz wcześniej zaimportowany klip",
     "needsConsent": "wymaga zgody",
     "synthesizing": "Syntezowanie...",
-    "generate": "Generuj Narrację"
+    "generate": "Generuj Narrację",
+    "installLanguageFirst": "Najpierw zainstaluj: {{language}}",
+    "chatterboxLanguage": "Język (Chatterbox)",
+    "installMultilingualFirst": "Najpierw zainstaluj Chatterbox Multilingual",
+    "moreLanguages": "Dodaj 22 kolejne języki...",
+    "withoutPreprocessor": "bez {{what}}"
   },
   "music": {
     "title": "Kompozytor Muzyki",
@@ -176,14 +190,19 @@
     "polishing": "Szlifowanie...",
     "polishPreview": "Szlifuj i podgląd",
     "composing": "Komponowanie...",
-    "compose": "Składaj muzykę"
+    "compose": "Składaj muzykę",
+    "scheduledName": "Utwór: {{style}}"
   },
   "fx": {
     "title": "Generator FX i Foley",
     "placeholder": "Dźwięk: „Świecący miecz świetlny zapalający się w próżni”...",
     "duration": "Czas trwania: {{seconds}}s (Max {{max}}s)",
     "generating": "Generowanie...",
-    "generate": "Generuj efekty dźwiękowe"
+    "generate": "Generuj efekty dźwiękowe",
+    "model": "Model",
+    "sa3Option": "Stable Audio 3 Medium (instrumentale, stemy i dźwięki do 5.5 min)",
+    "saoOption": "Stable Audio Open 1.0 (dźwięki do 47 s)",
+    "sa3Hint": "Wpisz w prompcie „TrackType: Instrument”, aby uzyskać pojedynczy stem."
   },
   "monitor": {
     "title": "Monitor Studia",

@@ -6,7 +6,8 @@
     "processing": "처리 중",
     "completed": "완료",
     "error": "오류",
-    "cancelled": "취소됨"
+    "cancelled": "취소됨",
+    "paused": "일시 중지됨"
   },
   "errors": {
     "requestFailed": "요청에 실패했습니다.",
@@ -150,7 +151,14 @@
     "failed": "({{count}} 실패)",
     "cancelRunning": "취소 — 프레임 중간에 ComfyUI 중단",
     "remove": "대기열에서 제거",
-    "cancelAria": "배치 취소"
+    "cancelAria": "배치 취소",
+    "pause": "일시 중지: 재개할 때까지 대기열에서 자리를 양보합니다",
+    "pauseRunning": "진행 중인 클립이 끝나면 일시 중지합니다. 완성된 클립은 유지되고 GPU는 비워집니다.",
+    "pauseAria": "배치 일시 중지",
+    "pausing": "일시 중지 중",
+    "resume": "재개: 대기열 맨 뒤로 가서 아직 끝내지 못한 클립을 렌더링합니다",
+    "keepGoing": "계속 진행: 일시 중지를 취소합니다",
+    "resumeAria": "배치 재개"
   },
   "mode": {
     "title": "모드",
@@ -275,7 +283,8 @@
   "results": {
     "thumbAlt": "썸네일",
     "ready": "준비됨",
-    "error": "오류"
+    "error": "오류",
+    "batchContinues": "이 클립만 실패했습니다. 배치의 나머지는 계속 렌더링 중입니다."
   },
   "gallery": {
     "title": "갤러리에서 이미지 선택",
@@ -291,5 +300,6 @@
     "description": "확장자는 그대로 유지됩니다.",
     "label": "파일 이름",
     "submit": "이름 변경"
-  }
+  },
+  "scheduledName": "비디오: {{prompt}}"
 }

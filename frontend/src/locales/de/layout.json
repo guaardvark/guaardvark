@@ -129,5 +129,43 @@
     },
     "fullScreen": "Vollbild",
     "exitFullScreen": "Vollbild beenden"
+  },
+  "power": {
+    "button": "Ein/Aus",
+    "runningNow": "Läuft gerade",
+    "gpuJob": "Ein Auftrag nutzt die GPU",
+    "failed": "Das hat nicht geklappt",
+    "keeps": "Dokumente, Chats, Medien, Regeln und Einstellungen.",
+    "shutdown": {
+      "label": "Herunterfahren",
+      "hint": "Alle Dienste stoppen",
+      "title": "Guaardvark herunterfahren",
+      "description": "Stoppt das Backend, die Worker, ComfyUI und diese Oberfläche. Jede laufende Generierung, jeder Indexierungsauftrag und jede Chat-Antwort geht verloren. Guaardvark bleibt aus, bis es wieder über ein Terminal gestartet wird.",
+      "confirm": "Jetzt herunterfahren"
+    },
+    "restart": {
+      "label": "Neu starten",
+      "hint": "Vollständiger Neustart: prüft Pakete und baut die Oberfläche neu",
+      "title": "Guaardvark neu starten",
+      "description": "Startet das Backend, die Worker und ComfyUI neu, prüft dabei die Pakete und baut die Oberfläche neu. Jede laufende Generierung, jeder Indexierungsauftrag und jede Chat-Antwort geht verloren, und diese Seite ist getrennt, bis die Dienste wieder laufen.",
+      "confirm": "Jetzt neu starten"
+    },
+    "fast": {
+      "label": "Schneller Neustart",
+      "hint": "Überspringt Paketprüfung und Neubau der Oberfläche",
+      "title": "Schneller Neustart",
+      "description": "Startet das Backend, die Worker und ComfyUI mit den installierten Paketen unverändert und ohne Neubau der Oberfläche neu. Jede laufende Generierung, jeder Indexierungsauftrag und jede Chat-Antwort geht verloren, und diese Seite ist getrennt, bis die Dienste wieder laufen.",
+      "confirm": "Jetzt neu starten"
+    },
+    "stopped": {
+      "title": "Guaardvark ist heruntergefahren",
+      "description": "Alle Dienste wurden gestoppt. Um es wieder zu starten, führe dies in einem Terminal auf dem Rechner aus, auf dem es läuft:",
+      "reload": "Lade diese Seite neu, sobald es läuft."
+    }
+  },
+  "savedSettings": {
+    "reset": "Einstellungen zurücksetzen",
+    "resetHint": "Die Einstellungen dieser Seite auf die Standardwerte zurücksetzen. Deine Auswahl hier wird gespeichert, bis du das tust.",
+    "resetDone": "Die Einstellungen sind wieder auf den Standardwerten."
   }
 }

@@ -120,6 +120,7 @@
     "initiating": "Neustart wird eingeleitet...",
     "switchingToPolling": "Wechsel auf Live-Log-Abfrage...",
     "connectionLost": "Serververbindung verloren – Dienste werden gestoppt...",
+    "reconnecting": "Verbindung zum Boot-Log wird wiederhergestellt…",
     "startFailed": "Neustart konnte nicht gestartet werden",
     "waitingForOnline": "Warten, bis das System wieder online ist...",
     "maxPollingReached": "Maximale Abfragezeit erreicht – Status wird geprüft...",

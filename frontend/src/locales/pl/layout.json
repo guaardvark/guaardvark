@@ -129,5 +129,43 @@
     },
     "fullScreen": "Pełny ekran",
     "exitFullScreen": "Wyjdź z pełnego ekranu"
+  },
+  "power": {
+    "button": "Zasilanie",
+    "runningNow": "Trwa teraz",
+    "gpuJob": "Zlecenie korzysta z GPU",
+    "failed": "Nie udało się",
+    "keeps": "dokumenty, czaty, media, reguły i ustawienia.",
+    "shutdown": {
+      "label": "Wyłącz",
+      "hint": "Zatrzymaj wszystkie usługi",
+      "title": "Wyłącz Guaardvark",
+      "description": "Zatrzymuje backend, workery, ComfyUI i ten interfejs. Każde trwające generowanie, indeksowanie i odpowiedź czatu zostaną utracone. Guaardvark pozostaje wyłączony, dopóki nie zostanie ponownie uruchomiony z terminala.",
+      "confirm": "Wyłącz teraz"
+    },
+    "restart": {
+      "label": "Uruchom ponownie",
+      "hint": "Pełny restart: sprawdza pakiety i przebudowuje interfejs",
+      "title": "Uruchom ponownie Guaardvark",
+      "description": "Uruchamia ponownie backend, workery i ComfyUI, po drodze sprawdzając pakiety i przebudowując interfejs. Każde trwające generowanie, indeksowanie i odpowiedź czatu zostaną utracone, a ta strona rozłączy się, dopóki usługi nie wrócą.",
+      "confirm": "Uruchom ponownie teraz"
+    },
+    "fast": {
+      "label": "Szybki restart",
+      "hint": "Pomija sprawdzanie pakietów i budowanie interfejsu",
+      "title": "Szybki restart",
+      "description": "Uruchamia ponownie backend, workery i ComfyUI z pakietami w obecnym stanie, bez budowania interfejsu. Każde trwające generowanie, indeksowanie i odpowiedź czatu zostaną utracone, a ta strona rozłączy się, dopóki usługi nie wrócą.",
+      "confirm": "Uruchom ponownie teraz"
+    },
+    "stopped": {
+      "title": "Guaardvark jest wyłączony",
+      "description": "Wszystkie usługi zostały zatrzymane. Aby uruchomić go ponownie, wykonaj to polecenie w terminalu na komputerze, na którym działa:",
+      "reload": "Gdy już działa, odśwież tę stronę."
+    }
+  },
+  "savedSettings": {
+    "reset": "Resetuj ustawienia",
+    "resetHint": "Przywraca domyślne ustawienia tej strony. Twoje wybory są tu zapamiętywane, dopóki tego nie zrobisz.",
+    "resetDone": "Przywrócono ustawienia domyślne."
   }
 }

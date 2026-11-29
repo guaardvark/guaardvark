@@ -13,6 +13,8 @@
     "twoPassHelp": "运行两次模型以获得更高质量（速度较慢）",
     "faceEnhance": "面部增强",
     "faceEnhanceHelp": "使用 GFPGAN 修复面部",
+    "faceEnhanceUnsupported": "此安装不可用：gfpgan 软件包无法在超分辨率服务中加载。",
+    "faceEnhanceNotInstalled": "使用 GFPGAN 修复面部。未安装：安装需下载约 {{size}} MB；超分辨率永远不会自行下载它。",
     "doubleFps": "双倍帧率",
     "doubleFpsHelp": "插帧以获得更平滑的动作（速度较慢）",
     "sharpening": "锐化",
@@ -105,5 +107,11 @@
     "frameProgress": "帧 {{done}} / {{total}}",
     "play": "播放",
     "cancel": "取消"
+  },
+  "schedule": {
+    "jobName": "超分辨率：{{name}}",
+    "help": "立即上传视频，并在本机无人使用时于夜间进行超分辨率处理。",
+    "added_other": "已上传 {{count}} 个视频并加入夜班。可在“任务”页面的“已排期”下找到。",
+    "addedAt_other": "已上传 {{count}} 个视频并排期至 {{time}}。"
   }
 }

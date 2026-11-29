@@ -6,7 +6,8 @@
     "processing": "traitement",
     "completed": "terminé",
     "error": "erreur",
-    "cancelled": "annulé"
+    "cancelled": "annulé",
+    "paused": "en pause"
   },
   "errors": {
     "requestFailed": "la requête a échoué",
@@ -152,7 +153,14 @@
     "failed": "( {{count}} échoués)",
     "cancelRunning": "Annuler — interrompt ComfyUI en cours de trame",
     "remove": "Retirer de la file d'attente",
-    "cancelAria": "annuler le lot"
+    "cancelAria": "annuler le lot",
+    "pause": "Pause : cède sa place dans la file d'attente jusqu'à ce que vous le repreniez",
+    "pauseRunning": "Pause après le clip en cours. Les clips terminés sont conservés et le GPU est libéré.",
+    "pauseAria": "mettre le lot en pause",
+    "pausing": "mise en pause",
+    "resume": "Reprendre : passe en fin de file d'attente et rend les clips qu'il n'a pas terminés",
+    "keepGoing": "Continuer : annuler la pause",
+    "resumeAria": "reprendre le lot"
   },
   "mode": {
     "title": "Mode",
@@ -277,7 +285,8 @@
   "results": {
     "thumbAlt": "vignette",
     "ready": "Prêt",
-    "error": "Erreur"
+    "error": "Erreur",
+    "batchContinues": "Seul ce clip a échoué. Le reste du lot est toujours en cours de rendu."
   },
   "gallery": {
     "title": "Sélectionner des images de la galerie",
@@ -294,5 +303,6 @@
     "description": "L'extension reste la même.",
     "label": "Nom du fichier",
     "submit": "Renommer"
-  }
+  },
+  "scheduledName": "Vidéo : {{prompt}}"
 }

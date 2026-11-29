@@ -254,7 +254,8 @@
     "notInLibrary": "Le clip sono renderizzate ma il video finito non è stato aggiunto alla Libreria, quindi non può essere riprodotto qui. Assembla di nuovo lo ricostruisce dalle stesse clip; nulla viene renderizzato nuovamente.",
     "failedAtStage": "Fallito alla fase <bold>{{stage}}</bold>: {{error}}",
     "unknownError": "errore sconosciuto",
-    "footer": "{{cuts}} tagli · {{done}}/{{total}} clip renderizzate"
+    "footer": "{{cuts}} tagli · {{done}}/{{total}} clip renderizzate",
+    "scheduledName": "Renderizza video musicale: {{name}}"
   },
   "duplicate": {
     "title": "Duplica «{{name}}»",

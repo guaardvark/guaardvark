@@ -271,5 +271,46 @@
     "save": "Naucz się mojego rytmu",
     "clear": "Zapomnij o tym",
     "progress": "{{count}} z {{needed}} klawiszy"
+  },
+  "infographics": {
+    "title": "Infografiki do outreachu",
+    "explain": "Oznacz infografiki, które outreach może dołączyć do posta. Zachowana infografika jest używana dopiero wtedy, gdy jej tekst zostanie odczytany z gotowego obrazu i znajdzie się w nim każdy zamówiony wiersz. To sprawdzenie czyta tylko tekst; nie ocenia, jak obraz wygląda.",
+    "filterLabel": "Które infografiki pokazać",
+    "filterKeepers": "Zachowane",
+    "filterAll": "Wszystkie",
+    "emptyKeepers": "Brak zachowanych. Przełącz na Wszystkie i włącz te, których outreach może używać.",
+    "emptyAll": "Brak infografik. Utwórz je na stronie Infografika.",
+    "summaryKeepers": "Zachowane: {{total}}; outreach może dołączyć {{usable}} z nich.",
+    "summaryAll": "Infografiki: {{total}}; outreach może dołączyć {{usable}} z nich.",
+    "untitled": "Infografika {{id}}",
+    "enlarge": "Otwórz w powiększeniu: {{name}}",
+    "keeper": "Używaj w outreachu",
+    "usable": "Outreach może dołączyć tę infografikę.",
+    "notUsable": "Zachowana, ale outreach jej nie dołączy, dopóki jej tekst nie zostanie odczytany i nie będzie zgodny.",
+    "notUsableOther": "Zachowana, ale outreach jej nie używa.",
+    "readNow": "Odczytaj tekst",
+    "readAgain": "Odczytaj ponownie",
+    "showMore": "Pokaż więcej",
+    "showing": "Wyświetlono {{shown}} z {{total}}",
+    "readback": {
+      "passed": "Tekst odczytany z obrazu: zgadza się z tym, o co proszono.",
+      "passedCount": "Tekst odczytany z obrazu: znaleziono wszystkie zamówione wiersze ({{total}}).",
+      "failed": "Tekst odczytany z obrazu: nie zgadza się z tym, o co proszono.",
+      "reading": "Trwa odczytywanie tekstu z obrazu…",
+      "unread": "Tekst z tego obrazu nie został jeszcze odczytany.",
+      "missing": "Zamówione, ale nieznalezione na obrazie:",
+      "extra": "Na obrazie, ale niezamówione:",
+      "transcript": "Co odczytano: {{text}}",
+      "checkedBy": "Odczytał {{model}}, {{date}}",
+      "checkedAt": "Odczytano {{date}}"
+    }
+  },
+  "draftImage": {
+    "willAttach": "Ta infografika zostanie dołączona do posta.",
+    "chosen": "Infografika wybrana do tego szkicu.",
+    "altLine": "Tekst alternatywny: {{alt}}",
+    "altFallback": "Infografika do tego posta",
+    "enlarge": "Otwórz infografikę w powiększeniu",
+    "chip": "infografika"
   }
 }

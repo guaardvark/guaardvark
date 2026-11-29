@@ -57,6 +57,7 @@
     "success": "succes",
     "failed": "mislukt",
     "cancelled": "geannuleerd",
+    "no_change": "geen wijziging",
     "blocked_by_guardian": "geblokkeerd door guardian"
   },
   "trigger": {

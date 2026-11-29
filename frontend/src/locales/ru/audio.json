@@ -49,7 +49,16 @@
     "hi": "Хинди",
     "bn": "Бенгальский",
     "ar": "Арабский",
-    "ru": "Русский"
+    "ru": "Русский",
+    "da": "Датский",
+    "el": "Греческий",
+    "fi": "Финский",
+    "he": "Иврит",
+    "ms": "Малайский",
+    "no": "Норвежский",
+    "sv": "Шведский",
+    "sw": "Суахили",
+    "tr": "Турецкий"
   },
   "page": {
     "consentNotSaved": "Клип был импортирован, но согласие не удалось сохранить, поэтому его нельзя клонировать.",
@@ -108,7 +117,12 @@
     "pickPrevious": "...или выбрать ранее импортированный отрывок",
     "needsConsent": "требуется согласие",
     "synthesizing": "Синтез...",
-    "generate": "Создать озвучку"
+    "generate": "Создать озвучку",
+    "installLanguageFirst": "Сначала установите {{language}}",
+    "chatterboxLanguage": "Язык (Chatterbox)",
+    "installMultilingualFirst": "Сначала установите Chatterbox Multilingual",
+    "moreLanguages": "Добавить ещё 22 языка...",
+    "withoutPreprocessor": "без {{what}}"
   },
   "music": {
     "title": "Композитор музыки",
@@ -176,14 +190,19 @@
     "polishing": "Полировка...",
     "polishPreview": "Полировка и предпросмотр",
     "composing": "Композиция...",
-    "compose": "Создать музыку"
+    "compose": "Создать музыку",
+    "scheduledName": "Песня: {{style}}"
   },
   "fx": {
     "title": "Генератор FX и фоли",
     "placeholder": "Звук: «Загорание светового меча в вакууме»...",
     "duration": "Длительность: {{seconds}}с (макс. {{max}}с)",
     "generating": "Генерация...",
-    "generate": "Сгенерировать звук FX"
+    "generate": "Сгенерировать звук FX",
+    "model": "Модель",
+    "sa3Option": "Stable Audio 3 Medium (инструментальные треки, стемы и звуки до 5,5 мин)",
+    "saoOption": "Stable Audio Open 1.0 (звуки до 47 с)",
+    "sa3Hint": "Напишите в промпте «TrackType: Instrument», чтобы получить один стем."
   },
   "monitor": {
     "title": "Монитор Студии",

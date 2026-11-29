@@ -65,6 +65,7 @@
     "ollamaRunning": "Ollama 실행 중",
     "ollamaStartFailed": "Ollama를 시작할 수 없습니다: {{error}}",
     "keepReadyFailed": "Keep ready 설정을 변경할 수 없습니다: {{error}}",
+    "renderTimeFailed": "렌더링 중 채팅 모델을 변경할 수 없습니다: {{error}}",
     "selectFirst": "먼저 모델을 선택해 주세요.",
     "switching": "{{model}}로 전환 중..."
   },
@@ -305,6 +306,11 @@
     "keepReadyLoading": "로딩 중",
     "keepReadySteppedAside": "비켜남",
     "keepReadyWaiting": "대기 중",
+    "renderTimeModel": "렌더링 중 채팅 모델",
+    "renderTimeAuto": "자동 ({{model}})",
+    "renderTimeAutoNone": "자동 (설치된 소형 모델이 없어 채팅 모델 사용)",
+    "renderTimeSame": "내 채팅 모델과 동일",
+    "renderTimeHelp": "렌더링이나 학습 작업이 GPU를 사용하는 동안에는 작업이 메모리를 유지할 수 있도록, 채팅이 이 모델을 CPU에서 생각 기능 없이 사용해 답합니다. 작업이 끝나면 채팅은 원래 채팅 모델로 돌아갑니다. VRAM이 넉넉하거나 GPU가 하나 더 있다면 ‘내 채팅 모델과 동일’을 선택하세요.",
     "embedding": "임베딩",
     "embeddingHelp": "문서를 검색 인덱스로 변환하는 모델입니다. 채팅은 이를 사용하여 질문과 일치하는 구절을 찾습니다.",
     "dimFilterAria": "임베딩 차원 필터",
@@ -314,7 +320,9 @@
     "embeddingRefreshAria": "임베딩 모델 새로고침",
     "reindexHint": "이 인덱스는 {{model}}의 문서 프롬프트 없이 만들어졌습니다. 프롬프트로 재인덱싱하면 검색이 올바른 구절을 더 자주 찾습니다.",
     "reindex": "더 나은 검색을 위해 재인덱싱",
-    "reindexTooltip": "인덱싱된 모든 문서를 모델의 문서 프롬프트로 다시 임베딩합니다. 진행 중에도 검색은 계속 작동하며, 진행 상황은 하단에 표시됩니다."
+    "reindexTooltip": "인덱싱된 모든 문서를 모델의 문서 프롬프트로 다시 임베딩합니다. 진행 중에도 검색은 계속 작동하며, 진행 상황은 하단에 표시됩니다.",
+    "manage": "채팅 모델 관리",
+    "manageTooltip": "Ollama 모델 설치, 업데이트 또는 삭제: 추천 모델이나 원하는 Ollama 이름 또는 링크"
   },
   "chatPanel": {
     "title": "채팅",
@@ -421,6 +429,8 @@
     "pending": "인덱스 대기",
     "reranker": "검색 리랭커",
     "rerankerHelp": "검색 결과로 나온 구절을 다시 읽어 가장 관련성이 높은 것을 우선 배치하는 두 번째 모델입니다. 리랭커 없이도 검색은 작동합니다.",
+    "doclingModels": "PDF 레이아웃 모델",
+    "doclingModelsHelp": "PDF의 제목, 읽기 순서, 표를 읽어 각 구절이 해당 섹션과 페이지를 인용할 수 있게 합니다. 없으면 PDF는 일반 텍스트로 인덱싱됩니다.",
     "autoresearch": "자동 조사",
     "autoresearchHelp": "채팅이 문서를 검색하는 방식을 조정하는 밤샘 테스트입니다. 설정과 기록은 자동 조사 페이지에서 확인할 수 있습니다.",
     "nightly": "야간 자동 시작",
@@ -548,7 +558,7 @@
     "optionalValue": "{{items}}개 항목 · {{files}}개 파일 · {{size}}",
     "optionalRunning": "{{count}}개 진행 중, 그대로 둠",
     "countsUnavailable": "현재 수량을 읽을 수 없으나, 삭제는 정상적으로 작동합니다.",
-    "keeps": "비디오 편집기 프로젝트, 캐스트 대상과 그 참조·학습 이미지, 학습된 LoRA, 채팅 기록. Film Crew 프로덕션, 뮤직비디오, 캐스트 샘플은 위에서 체크하지 않는 한 유지됩니다.",
+    "keeps": "비디오 편집기 프로젝트, 출연진 대상과 그 참조·학습 이미지, 학습된 LoRA, 채팅 기록. Film Crew 프로덕션, 뮤직비디오, 출연진 샘플은 위에서 체크하지 않는 한 유지됩니다.",
     "confirm": "기록 삭제"
   },
   "pageTitle": "설정",

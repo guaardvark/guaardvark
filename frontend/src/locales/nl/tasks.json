@@ -1,5 +1,6 @@
 {
   "filter": {
+    "status": "Status",
     "all": "Alles",
     "active": "Actief",
     "completed": "Voltooid",
@@ -19,14 +20,28 @@
     "cancelRefused": "Kon VideoGen taak niet annuleren",
     "cancelFailed": "Annuleren mislukt",
     "title": "Video Batch Taken",
-    "intro": "Wachtrijen en draaiende batches uit de vereenvoudigde VIDEO_GEN pipeline (Batch Video / Video Generator). Deze pagina (Job Scheduler) beheert ook oudere geplande taken voor code, inhoud, CSV, analyse en aangepaste taken via het New Job menu.",
+    "intro": "Batches in de wachtrij, bezig en gepauzeerd, uit Video en Batch Video.",
+    "cancelTitle": "{{label}} annuleren",
+    "cancelDescription": "Deze batch stopt. Een clip die nu wordt gerenderd, wordt onderbroken.",
+    "cancelKeeps": "clips die al zijn weggeschreven",
     "refresh": "Vernieuw Video Batch taken",
     "empty": "Geen openstaande video batch taken.",
     "label": "Label",
     "status": "Status",
     "progress": "Voortgang",
     "actions": "Acties",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "pause": "Pauzeren",
+    "resume": "Hervatten",
+    "keepGoing": "Doorgaan",
+    "paused": "Videobatch gepauzeerd",
+    "pausing": "De batch pauzeert na de clip die nu bezig is",
+    "resumed": "Videobatch hervat. Hij staat achteraan in de wachtrij.",
+    "pauseRefused": "Deze batch kon niet worden gepauzeerd of hervat",
+    "pauseHelp": "Geeft de plek in de wachtrij op totdat je hervat. Er gaat niets verloren.",
+    "pauseRunningHelp": "Stopt na de clip die nu bezig is en maakt de GPU vrij. De voltooide clips blijven bewaard.",
+    "resumeHelp": "Gaat achteraan in de wachtrij en rendert de clips die nog niet klaar zijn.",
+    "keepGoingHelp": "Blaast de pauze af; de batch gaat gewoon verder."
   },
   "notFound": "Taak {{id}} is niet gevonden",
   "queue": {
@@ -44,7 +59,8 @@
     "title": "Verwijder deze taak",
     "description": "\"{{name}}\" wordt verwijderd.",
     "thisTask": "deze taak",
-    "confirm": "Taak verwijderen"
+    "confirm": "Taak verwijderen",
+    "keeps": "het uitvoerbestand dat al is weggeschreven"
   },
   "deleteFailed": "Fout bij verwijderen van taak: {{error}}",
   "start": {
@@ -57,14 +73,16 @@
   "clear": {
     "none": "Geen taken om te wissen",
     "title": "Alle taken verwijderen",
-    "description": "Elke taak in deze lijst wordt verwijderd.",
+    "description": "Elke taak wordt verwijderd, ook taken die door een filter verborgen zijn.",
+    "keeps": "uitvoerbestanden die al zijn weggeschreven",
     "tasksFact": "Taken",
+    "onScreen": "Op het scherm",
     "confirm": "Alles verwijderen",
     "clearing": "Alle taken wissen...",
     "done": "Succesvol {{count}} taken verwijderd",
     "failed": "Fout bij wissen van taken: {{error}}"
   },
-  "title": "Takenplanner",
+  "title": "Taken",
   "counts": {
     "pending": "{{count}} Wachtend",
     "queued": "{{count}} In wachtrij",
@@ -76,7 +94,7 @@
   "newJob": "Nieuwe Job",
   "newMenu": {
     "code": "Code Generatie",
-    "csv": "CSV / Bulk Content",
+    "csv": "CSV-bestand",
     "content": "Content Generatie",
     "analysis": "Data Analyse",
     "custom": "Aangepaste Job"
@@ -85,20 +103,40 @@
     "label": "Type",
     "all": "Alle Typen",
     "code": "Code Gen",
-    "csv": "CSV / Bulk",
+    "csv": "CSV-bestand",
     "content": "Content",
-    "analysis": "Analyse"
+    "analysis": "Analyse",
+    "bulk": "Bulkcontent",
+    "website": "Website",
+    "custom": "Aangepast"
+  },
+  "types": {
+    "file_generation": "CSV-bestand",
+    "code_generation": "Code",
+    "content_generation": "Content",
+    "bulk_content_generation": "Bulkcontent",
+    "data_analysis": "Analyse",
+    "website_analysis": "Website",
+    "custom": "Aangepast"
   },
   "loading": "Taken worden geladen...",
-  "emptyTitle": "Geen taken gevonden",
-  "emptyDescription": "Gebruik de acties bovenaan om je eerste taak aan te maken",
+  "emptyTitle": "Nog geen taken",
+  "emptyDescription": "Gebruik Nieuwe Job om er een toe te voegen.",
+  "emptyFilteredTitle": "Geen taken gevonden",
+  "emptyFilteredDescription": "Het status- of typefilter verbergt ze.",
+  "clearFilters": "Alles tonen",
+  "stop": {
+    "noJob": "Deze taak is nog niet gestart, dus er valt niets te annuleren.",
+    "stopped": "“{{name}}” gestopt.",
+    "failed": "De taak kon niet worden gestopt: {{error}}"
+  },
   "menu": {
     "start": "Start",
     "cancel": "Annuleren",
     "edit": "Bewerken",
     "duplicate": "Dupliceren",
     "newCode": "Nieuwe Code Generatie",
-    "newCsv": "Nieuwe CSV / Bulk Content",
+    "newCsv": "Nieuw CSV-bestand",
     "newContent": "Nieuwe Content Generatie",
     "newAnalysis": "Nieuwe Data-analyse",
     "newCustom": "Nieuwe Aangepaste Taak"

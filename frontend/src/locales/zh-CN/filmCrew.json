@@ -16,7 +16,8 @@
   "list": {
     "failedAt": "失败：{{stage}}",
     "title": "作品",
-    "empty": "暂无作品。创建一个作品开始吧！"
+    "empty": "暂无作品。创建一个作品开始吧！",
+    "waitingForGpu": "正在等待显卡"
   },
   "detail": {
     "selectProduction": "选择一个作品以查看详情。",
@@ -34,7 +35,8 @@
     "download": "下载",
     "filmAria": "{{name}}，已完成影片",
     "pipeline": "流水线进度",
-    "script": "剧本"
+    "script": "剧本",
+    "waitingForGpu": "正在等待显卡：{{reason}}。显卡空闲后，此阶段会自动开始。"
   },
   "create": {
     "required": "名称和剧本内容必填。",
@@ -68,7 +70,8 @@
     "complete": "已完成",
     "unknownError": "未知错误",
     "failed": "失败",
-    "actionNeeded": "需要操作"
+    "actionNeeded": "需要操作",
+    "waitingForGpu": "正在等待显卡"
   },
   "voiceFallback": {
     "title_other": "有 {{count}} 行未能在请求的语音中生成",
@@ -152,7 +155,9 @@
     "invalidAlert": "已保存的语音 “{{id}}” 不是 Audio Foundry 语音，因此渲染时将跳过该语音，该角色将使用默认语音。请从列表中选择一个语音并保存。",
     "manageModels": "管理模型",
     "notInstalledAlert": "{{voice}} 未安装在此机器上。在安装之前，Audio Foundry 将拒绝该语音，且该角色的台词将无配音渲染。请在 音频工作室 中安装 Kokoro $\rightarrow$ 管理模型。",
-    "loadFailed": "无法加载语音列表，因此仅提供默认语音，且不检查已保存的语音。该语音将保持原样。"
+    "loadFailed": "无法加载语音列表，因此仅提供默认语音，且不检查已保存的语音。该语音将保持原样。",
+    "installLanguageFirst": "请先安装{{language}}",
+    "languageNotInstalledAlert": "{{voice}} 使用{{language}}，但本机尚未安装该语言。在安装之前，Audio Foundry 将拒绝此语音，该角色的台词将在没有配音的情况下渲染。请在“音频工作室 → 管理模型”中安装 {{name}}。"
   },
   "storyboard": {
     "noStoryboard": "无分镜",
@@ -197,5 +202,40 @@
     "cancel": "取消",
     "deleting": "正在删除……",
     "delete": "删除"
+  },
+  "schedule": {
+    "startName": "Film Crew：{{name}}",
+    "startHelp": "稍后开始制作。剧组会先写好剧本，然后在角色分配阶段等待您。",
+    "storyboardsName": "Film Crew 分镜：作品 {{id}}",
+    "storyboardsHelp": "稍后确认此角色分配。剧组会规划镜头并绘制分镜，然后等待您的批准。",
+    "renderName": "Film Crew 渲染：作品 {{id}}",
+    "renderHelp": "稍后批准这些分镜并渲染影片，包括被标记的镜头。"
+  },
+  "renderConfirm": {
+    "title": "渲染此作品？",
+    "descriptionShot_other": "将依次渲染 {{count}} 个视频片段。在全部完成之前，显卡将一直处于占用状态。",
+    "descriptionScene_other": "将依次渲染 {{count}} 个自带声音的场景片段。在全部完成之前，显卡将一直处于占用状态。",
+    "clips": "片段",
+    "clipsShot": "{{clips}}，每个镜头一个",
+    "clipsScene": "{{clips}}，涵盖 {{shots}} 个镜头",
+    "model": "视频模型",
+    "profile": "速度配置",
+    "profileStandard": "标准，不使用加速 LoRA",
+    "steps": "每个片段的步数",
+    "size": "片段尺寸",
+    "sizeValue": "{{width}} × {{height}}，最多 {{frames}} 帧，{{fps}} fps",
+    "time": "预计时间",
+    "timeAbout": "片段约需 {{duration}}",
+    "timeUpTo": "片段最多约需 {{duration}}",
+    "timeNone": "此模型尚无实测时间",
+    "durationMinutes": "{{minutes}} 分钟",
+    "durationHours": "{{hours}} 小时 {{minutes}} 分钟",
+    "durationMinutesSeconds": "{{minutes}} 分 {{seconds}} 秒",
+    "durationSeconds": "{{seconds}} 秒",
+    "basis": "基于每个片段 {{perClip}} 的耗时，该数据是在 {{vram}} GB 显卡上以 {{width}} × {{height}}、{{frames}} 帧、{{steps}} 步对此模型实测得出。配音台词、配乐和最终剪辑会在片段完成后进行。",
+    "basisNoCard": "基于每个片段 {{perClip}} 的耗时，该数据是以 {{width}} × {{height}}、{{frames}} 帧、{{steps}} 步对此模型实测得出。配音台词、配乐和最终剪辑会在片段完成后进行。",
+    "loading": "正在确定渲染内容…",
+    "problem": "无法为渲染选择视频模型：{{reason}}",
+    "loadFailed": "无法加载渲染设置。渲染将使用该作品自身的设置。"
   }
 }

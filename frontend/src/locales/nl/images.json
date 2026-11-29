@@ -169,7 +169,8 @@
     "retryLoadedImage": "Eén infographic uit \"{{name}}\" geladen met de bijbehorende seed. Verander iets en klik op Genereer.",
     "retryNoSettings": "Deze batch heeft geen instellingen opgeslagen.",
     "retryFailed": "Kon de instellingen niet laden: {{error}}",
-    "quantity": "Aantal"
+    "quantity": "Aantal",
+    "scheduledName": "Infographic: {{title}}"
   },
   "tokenCounter": {
     "longest": "Langste prompt: {{tokens}} van {{limit}} tokens",

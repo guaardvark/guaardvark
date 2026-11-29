@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "Aucune description disponible.",
     "noDescription": "Pas de description",
     "deleteTask": "Supprimer la tâche",
+    "edit": "Modifier",
+    "noJobToStop": "Rien à annuler tant que cette tâche n'a pas démarré",
     "runTask": "Exécuter la tâche",
     "startJob": "Démarrer l'emploi",
     "cancelQueuedTask": "Annuler la tâche en file d'attente",

@@ -282,6 +282,12 @@
       },
       "ltx25": {
         "description": "Lightricks LTX-2.5 — 8 步，在 16GB Ada 上可达约 10s。支持 T2V + I2V。需接受 HF 权限并使用 ComfyUI ≥ 0.32。"
+      },
+      "pan2Int8": {
+        "description": "PAN 2 — 一个 29B 世界模型，动作逼真，能逐个节拍地遵循提示词。1248x704，24fps，5 秒。支持 T2V + I2V。需要 ComfyUI ≥ 0.46。"
+      },
+      "pan2Nvfp4": {
+        "description": "PAN 2 的 4 位版本，适用于原生支持 FP4 的 RTX 50 系列显卡。1248x704，24fps，5 秒。支持 T2V + I2V。需要 ComfyUI ≥ 0.46。"
       }
     },
     "unknownModel": "未知模型"
@@ -330,6 +336,9 @@
         "standard": "官方 ComfyUI 模板 (25步, cfg 1)",
         "high": "官方流水线范围 (40-50步)，较慢"
       },
+      "h3Still": {
+        "standard": "官方 ComfyUI 模板（30 步，无引导）"
+      },
       "flux3Klein": {
         "standard": "官方 ComfyUI 模板（15 步，cfg 1，开启提示词上采样）"
       },
@@ -377,6 +386,7 @@
     "vision": "显示 Vision Pipeline 插件状态 (可在插件页面启动/停止)",
     "clear": "开启新对话 (当前对话将保留在“所有对话”中)",
     "help": "显示可用命令",
-    "custom": "自定义命令"
+    "custom": "自定义命令",
+    "schedule": "稍后生成：在夜班期间或指定时间。/schedule list 可显示已排期的内容。"
   }
 }

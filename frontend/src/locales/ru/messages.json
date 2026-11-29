@@ -295,7 +295,10 @@
     "approveFailed": "Одобрение не удалось: {{reason}}",
     "rerenderFailedStatus": "Перерендеринг не удался: HTTP {{status}}",
     "rerendering": "Перерендеринг как {{newBatchId}}. Удержанный клип остается в {{batchId}}.",
-    "rerenderFailed": "Перерендеринг не удался: {{reason}}"
+    "rerenderFailed": "Перерендеринг не удался: {{reason}}",
+    "pausing": "Пакет встанет на паузу после текущего клипа.",
+    "pauseFailed": "Не удалось приостановить: {{reason}}.",
+    "resumeFailed": "Не удалось возобновить: {{reason}}."
   },
   "unsavedChanges": {
     "leaveConfirm": "На этой странице есть несохраненные изменения. Покинуть и удалить их?"

@@ -203,9 +203,9 @@
       "off": "Spento",
       "offTooltip": "Nulla viene letto. Il Codice rimane esattamente come prima.",
       "observe": "Osserva",
-      "observeTooltip": "Ogni modifica che il prodotto scrive nel proprio Codice viene letta e registrata; nulla viene trattenuto.",
+      "observeTooltip": "Le modifiche vengono lette e registrate: le modifiche di Guaardvark stesso, i merge git, i fetch e gli spostamenti di branch, e i file che la scansione trova modificati. Nulla viene trattenuto o rifiutato.",
       "enforce": "Applica",
-      "enforceTooltip": "Le modifiche rischiose attendono qui la tua approvazione; quelle chiaramente malevole vengono rifiutate."
+      "enforceTooltip": "Le modifiche rischiose di Guaardvark stesso attendono la tua approvazione e quelle chiaramente malevole vengono rifiutate; un merge commit git trattenuto dalla guardia viene rifiutato finché non è approvato. Pull fast-forward, rebase, reset, cherry-pick, am, --no-verify e le consegne dell'Interconnector non vengono mai rifiutati: vengono registrati dopo essere arrivati."
     },
     "scanSizeWhole": "{{files}} file(i) letti interamente",
     "scanSizeWholeLines": "{{files}} file(i) letti interamente, {{lines}} riga(e)",
@@ -237,7 +237,7 @@
       "changedHeld": "Ultimo sweep {{time}}: {{files}} file, {{changed}} modificati, {{held}} trattenuti."
     },
     "label": "Guardia in ingresso",
-    "help": "Legge le modifiche al Codice prima che arrivino in questa installazione. In Enforce, le modifiche rischiose attendono qui la tua approvazione.",
+    "help": "Legge le modifiche al codice mentre arrivano in questa installazione: le modifiche di Guaardvark stesso prima che arrivino, i merge commit git prima che vengano creati, i fetch e gli spostamenti di branch dopo, e i file modificati a ogni scansione. In Enforce, le proprie modifiche rischiose e i merge commit trattenuti attendono l'approvazione; tutto il resto viene registrato dopo essere arrivato.",
     "modeAria": "Modalità guardia in ingresso",
     "waiting": "{{count}} in attesa",
     "nothingWaiting": "niente in attesa",
@@ -246,7 +246,11 @@
     "sweepNow": "Sweep ora",
     "gitHooksInstalled": "Hook di Git installati ({{mode}})",
     "gitHooksMissing": "Hook di Git non installati — esegui scripts/install_hooks.sh",
-    "extraChecks": "controlli extra da {{scanners}}"
+    "extraChecks": "controlli extra da {{scanners}}",
+    "recordedToRead": "{{count}} registrate da leggere",
+    "nothingOpen": "nulla di aperto",
+    "openTooltip": "In attesa, nulla ancora applicato: {{waiting}}. Arrivate, solo registrate: {{landed}}. Su disco, trovate dalla scansione: {{onDisk}}. Bloccate (una qualsiasi di queste): {{blocked}}. I record git sono elencati nella revisione.",
+    "reviewFindings": "Rivedi i rilevamenti"
   },
   "mcp": {
     "policy": {

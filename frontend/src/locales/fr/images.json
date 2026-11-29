@@ -169,7 +169,8 @@
     "retryLoadedImage": "Une infographie de «{{name}}» chargée avec sa graine. Modifiez quoi que ce soit, puis Générer.",
     "retryNoSettings": "Ce lot n'a pas enregistré ses paramètres.",
     "retryFailed": "Impossible de charger les paramètres : {{error}}",
-    "quantity": "Quantité"
+    "quantity": "Quantité",
+    "scheduledName": "Infographie : {{title}}"
   },
   "tokenCounter": {
     "longest": "Prompt le plus long : {{tokens}} sur {{limit}} jetons",

@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "Brak dostępnego opisu.",
     "noDescription": "Brak opisu",
     "deleteTask": "Usuń zadanie",
+    "edit": "Edytuj",
+    "noJobToStop": "Nie ma czego anulować, dopóki to zlecenie się nie rozpocznie",
     "runTask": "Uruchom zadanie",
     "startJob": "Rozpocznij zadanie",
     "cancelQueuedTask": "Anuluj zadanie w kolejce",

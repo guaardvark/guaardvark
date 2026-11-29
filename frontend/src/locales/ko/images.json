@@ -166,7 +166,8 @@
     "retryLoadedImage": "\"{{name}}\"에서 시드와 함께 인포그래픽 하나를 불러왔습니다. 내용을 변경한 후 생성하세요.",
     "retryNoSettings": "이 배치의 설정이 저장되지 않았습니다.",
     "retryFailed": "설정을 불러올 수 없습니다: {{error}}",
-    "quantity": "수량"
+    "quantity": "수량",
+    "scheduledName": "인포그래픽: {{title}}"
   },
   "tokenCounter": {
     "longest": "가장 긴 프롬프트: {{limit}} 토큰 중 {{tokens}} 토큰",

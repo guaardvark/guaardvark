@@ -49,7 +49,16 @@
     "hi": "Hindi",
     "bn": "Bengali",
     "ar": "Árabe",
-    "ru": "Russo"
+    "ru": "Russo",
+    "da": "Dinamarquês",
+    "el": "Grego",
+    "fi": "Finlandês",
+    "he": "Hebraico",
+    "ms": "Malaio",
+    "no": "Norueguês",
+    "sv": "Sueco",
+    "sw": "Suaíli",
+    "tr": "Turco"
   },
   "page": {
     "consentNotSaved": "O clipe foi importado, mas o consentimento não pôde ser salvo, portanto ele não pode ser clonado.",
@@ -108,7 +117,12 @@
     "pickPrevious": "...ou escolha um clipe importado anteriormente",
     "needsConsent": "precisa de consentimento",
     "synthesizing": "Sintetizando...",
-    "generate": "Gerar Narração"
+    "generate": "Gerar Narração",
+    "installLanguageFirst": "Instale {{language}} primeiro",
+    "chatterboxLanguage": "Idioma (Chatterbox)",
+    "installMultilingualFirst": "Instale o Chatterbox Multilingual primeiro",
+    "moreLanguages": "Adicionar mais 22 idiomas...",
+    "withoutPreprocessor": "sem {{what}}"
   },
   "music": {
     "title": "Compositor de Música",
@@ -176,14 +190,19 @@
     "polishing": "Polindo...",
     "polishPreview": "Polir e Pré-visualizar",
     "composing": "Compondo...",
-    "compose": "Compor Música"
+    "compose": "Compor Música",
+    "scheduledName": "Música: {{style}}"
   },
   "fx": {
     "title": "Gerador de FX e Foley",
     "placeholder": "Som: 'Um sabre de luz ligando no vácuo'...",
     "duration": "Duração: {{seconds}}s (Máx. {{max}}s)",
     "generating": "Gerando...",
-    "generate": "Gerar Efeitos Sonoros"
+    "generate": "Gerar Efeitos Sonoros",
+    "model": "Modelo",
+    "sa3Option": "Stable Audio 3 Medium (instrumentais, stems e sons de até 5,5 min)",
+    "saoOption": "Stable Audio Open 1.0 (sons de até 47 s)",
+    "sa3Hint": "Escreva “TrackType: Instrument” no prompt para obter um único stem."
   },
   "monitor": {
     "title": "Monitor do Estúdio",

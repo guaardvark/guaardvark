@@ -13,6 +13,8 @@
     "twoPassHelp": "Läuft das Modell zweimal für eine höhere Qualität (langsamer)",
     "faceEnhance": "Gesichtsoptimierung",
     "faceEnhanceHelp": "Wiederherstellt Gesichter mit GFPGAN",
+    "faceEnhanceUnsupported": "In dieser Installation nicht verfügbar: Das Paket gfpgan lädt im Hochskalierungsdienst nicht.",
+    "faceEnhanceNotInstalled": "Stellt Gesichter mit GFPGAN wieder her. Nicht installiert: Installieren lädt etwa {{size}} MB herunter; die Hochskalierung lädt es nie von selbst herunter.",
     "doubleFps": "Doppelte Bildrate",
     "doubleFpsHelp": "Interpoliert Frames für flüssigere Bewegungen (langsamer)",
     "sharpening": "Schärfung",
@@ -106,5 +108,13 @@
     "frameProgress": "Frame {{done}} / {{total}}",
     "play": "Abspielen",
     "cancel": "Abbrechen"
+  },
+  "schedule": {
+    "jobName": "Hochskalieren: {{name}}",
+    "help": "Lädt das Video jetzt hoch und skaliert es über Nacht hoch, wenn der Rechner unbenutzt ist.",
+    "added_one": "Ein Video hochgeladen und zur Nachtschicht hinzugefügt. Du findest es auf der Seite „Aufträge“ unter „Geplant“.",
+    "added_other": "{{count}} Videos hochgeladen und zur Nachtschicht hinzugefügt. Du findest sie auf der Seite „Aufträge“ unter „Geplant“.",
+    "addedAt_one": "Ein Video hochgeladen und für {{time}} geplant.",
+    "addedAt_other": "{{count}} Videos hochgeladen und für {{time}} geplant."
   }
 }

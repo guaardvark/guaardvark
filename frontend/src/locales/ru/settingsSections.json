@@ -87,6 +87,21 @@
     "install": "Установить",
     "installFailed": "Ошибка установки: {{error}}"
   },
+  "doclingModels": {
+    "installStartFailed": "Не удалось начать установку: {{error}}",
+    "size": "{{size}} ГБ",
+    "off": "Выкл.",
+    "offTooltip": "В .env задано GUAARDVARK_DOCLING_ENABLED=false",
+    "installed": "Установлено",
+    "installingPercent": "Установка {{percent}}%",
+    "installingGb": "Установка {{size}} ГБ",
+    "notInstalled": "Не установлено",
+    "downloadTooltipWithSize": "Скачивает {{model}} ({{size}}) с Hugging Face. Без них PDF индексируются как простой текст, без разделов и номеров страниц.",
+    "downloadTooltip": "Скачивает {{model}} с Hugging Face. Без них PDF индексируются как простой текст, без разделов и номеров страниц.",
+    "installWithSize": "Установить ({{size}})",
+    "install": "Установить",
+    "installFailed": "Ошибка установки: {{error}}"
+  },
   "units": {
     "b": "{{size}} B",
     "kb": "{{size}} KB",

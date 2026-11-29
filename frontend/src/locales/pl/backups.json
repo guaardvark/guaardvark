@@ -120,6 +120,7 @@
     "initiating": "Inicjowanie restartu...",
     "switchingToPolling": "Przełączanie na monitorowanie logów na żywo...",
     "connectionLost": "Utracono połączenie z serwerem — zatrzymywanie usług...",
+    "reconnecting": "Ponowne łączenie z logiem uruchamiania…",
     "startFailed": "Błąd rozpoczęcia restartu",
     "waitingForOnline": "Oczekiwanie na ponowne uruchomienie systemu...",
     "maxPollingReached": "Osiągnięto maksymalny czas monitorowania — sprawdzanie stanu...",

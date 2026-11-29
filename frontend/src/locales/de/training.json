@@ -19,7 +19,11 @@
     "attempts": "Versuche",
     "created": "Erstellt",
     "empty": "Noch keine Demonstrationen. Nimm eine mit dem interaktiven Trainer auf: Zeige dem Agenten eine Aufgabe auf seinem Bildschirm und die Schritte werden hier gespeichert.",
-    "openTrainer": "Interaktiven Trainer öffnen"
+    "openTrainer": "Interaktiven Trainer öffnen",
+    "lesson": "Lektion",
+    "lessonSaved": "Schritt für Schritt bestätigt und als Lektion „{{title}}“ gespeichert",
+    "scheduledName": "Lektion wiederholen: {{name}}",
+    "scheduleReplay": "Zu einer Uhrzeit wiederholen. Verfügbar, sobald eine Lektion selbstständig (autonom) läuft."
   },
   "common": {
     "saveFailed": "Speichern fehlgeschlagen: {{error}}",
@@ -94,7 +98,8 @@
     "parsedPairs_other": "{{count}} Paare analysiert",
     "error": "Fehler: {{error}}",
     "exportOverride": "Export-Gate überschrieben von {{by}} ({{via}}) am {{at}}. {{note}}",
-    "empty": "Keine Trainings-Aufträge gefunden"
+    "empty": "Keine Trainings-Aufträge gefunden",
+    "scheduledName": "Trainieren: {{name}}"
   },
   "devices": {
     "hardwareFailed": "Hardware dieser Maschine konnte nicht gelesen werden: {{error}}",

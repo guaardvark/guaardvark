@@ -169,7 +169,8 @@
     "retryLoadedImage": "Caricata un'Infografica da \"{{name}}\" con il suo seed. Cambia qualcosa, poi Genera.",
     "retryNoSettings": "Questo lotto non ha salvato le sue impostazioni.",
     "retryFailed": "Impossibile caricare le impostazioni: {{error}}",
-    "quantity": "Quantità"
+    "quantity": "Quantità",
+    "scheduledName": "Infografica: {{title}}"
   },
   "tokenCounter": {
     "longest": "Prompt più lungo: {{tokens}} di {{limit}} token",

@@ -65,6 +65,7 @@
     "ollamaRunning": "Ollama è in esecuzione",
     "ollamaStartFailed": "Impossibile avviare Ollama: {{error}}",
     "keepReadyFailed": "Impossibile modificare Keep ready: {{error}}",
+    "renderTimeFailed": "Impossibile cambiare il modello di chat durante il render: {{error}}",
     "selectFirst": "Seleziona prima un modello.",
     "switching": "Passaggio a {{model}}..."
   },
@@ -101,7 +102,7 @@
     "failed": "Impossibile eliminare la cronologia di generazione: {{error}}"
   },
   "pycache": {
-    "confirm": "Svuotare le cache? Vengono rimossi il bytecode Python (__pycache__), le anteprime della libreria e i file temporanei rimasti. Tutto viene ricreato quando serve; dati e memoria non vengono toccati.",
+    "confirm": "Svuotare le cache? Vengono rimossi il bytecode Python (__pycache__), le anteprime della Libreria e i file temporanei rimasti. Tutto viene ricreato quando serve; dati e memoria non vengono toccati.",
     "clearing": "Svuotamento delle cartelle della cache Python...",
     "cleared": "Cartelle della cache Python svuotate con successo.",
     "directories": "Pulite {{count}} cartella(e)",
@@ -306,6 +307,11 @@
     "keepReadyLoading": "caricamento",
     "keepReadySteppedAside": "messo da parte",
     "keepReadyWaiting": "in attesa",
+    "renderTimeModel": "Modello di chat durante il render",
+    "renderTimeAuto": "Automatico ({{model}})",
+    "renderTimeAutoNone": "Automatico (nessun modello piccolo installato, usa il modello di chat)",
+    "renderTimeSame": "Uguale al mio modello di chat",
+    "renderTimeHelp": "Mentre un render o un addestramento usa la GPU, la chat risponde con questo modello sulla CPU, senza ragionamento, così il lavoro mantiene la sua memoria. La chat torna al tuo modello di chat quando il lavoro termina. Scegli «Uguale al mio modello di chat» se hai VRAM in abbondanza o una seconda GPU.",
     "embedding": "Embedding",
     "embeddingHelp": "Il modello che trasforma i tuoi documenti in un indice di ricerca. La chat lo usa per trovare i passaggi che corrispondono alla tua domanda.",
     "dimFilterAria": "Filtro dimensione embedding",
@@ -315,7 +321,9 @@
     "embeddingRefreshAria": "Aggiorna i modelli embedding",
     "reindexHint": "Questo indice è stato creato senza il prompt documento di {{model}}. Re-indicizzato con esso, la ricerca trova il passaggio giusto più spesso.",
     "reindex": "Re-indicizza per una ricerca migliore",
-    "reindexTooltip": "Ricalcola l'embedding di ogni documento indicizzato con il prompt documento del modello. La ricerca continua a funzionare nel frattempo; il progresso è nel piè di pagina."
+    "reindexTooltip": "Ricalcola l'embedding di ogni documento indicizzato con il prompt documento del modello. La ricerca continua a funzionare nel frattempo; il progresso è nel piè di pagina.",
+    "manage": "Gestisci modelli di chat",
+    "manageTooltip": "Installa, aggiorna o elimina modelli Ollama: i nostri consigliati, o qualsiasi nome o link Ollama"
   },
   "chatPanel": {
     "title": "Chat",
@@ -422,6 +430,8 @@
     "pending": "Indice in sospeso",
     "reranker": "Reranker di ricerca",
     "rerankerHelp": "Un secondo modello che rilegge i passaggi trovati da una ricerca e mette per primi quelli più rilevanti. Le ricerche funzionano anche senza di esso.",
+    "doclingModels": "Modelli di layout PDF",
+    "doclingModelsHelp": "Leggono titoli, ordine di lettura e tabelle di un PDF, così un passaggio può citare la sua sezione e pagina. Senza di essi i PDF vengono indicizzati come testo semplice.",
     "autoresearch": "Ricerca Automatica",
     "autoresearchHelp": "Test notturni che ottimizzano il modo in cui la chat cerca nei tuoi documenti. Le sue Impostazioni e la cronologia sono nella pagina Ricerca Automatica.",
     "nightly": "Avvio automatico notturno",
@@ -509,7 +519,7 @@
     "verboseTooltip": "Aggiunge un output di log di debug in tempo reale; senza riavvio.",
     "llmDebug": "Debug LLM",
     "llmDebugTooltip": "Registra ogni prompt e completamento.",
-    "clearCacheTooltip": "Elimina le cache del bytecode Python del progetto, le anteprime della libreria e i file temporanei rimasti. Nessun dato viene toccato.",
+    "clearCacheTooltip": "Elimina le cache del bytecode Python del progetto, le anteprime della Libreria e i file temporanei rimasti. Nessun dato viene toccato.",
     "clearCache": "Svuota cache",
     "diagnostics": "Diagnostica e test"
   },

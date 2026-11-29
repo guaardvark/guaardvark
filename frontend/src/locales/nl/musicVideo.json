@@ -254,7 +254,8 @@
     "notInLibrary": "De clips zijn gerenderd, maar de voltooide video is niet aan de Bibliotheek toegevoegd, dus kan deze hier niet worden afgespeeld. Opnieuw assembleren bouwt de video opnieuw op uit dezelfde clips; er wordt niets opnieuw gerenderd.",
     "failedAtStage": "Mislukt bij stadium <bold>{{stage}}</bold>: {{error}}",
     "unknownError": "onbekende fout",
-    "footer": "{{cuts}} cuts · {{done}}/{{total}} clips gerenderd"
+    "footer": "{{cuts}} cuts · {{done}}/{{total}} clips gerenderd",
+    "scheduledName": "Muziekvideo renderen: {{name}}"
   },
   "duplicate": {
     "title": "Dupliceer \"{{name}}\"",

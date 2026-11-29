@@ -1,5 +1,6 @@
 {
   "filter": {
+    "status": "ステータス",
     "all": "すべて",
     "active": "アクティブ",
     "completed": "完了",
@@ -19,14 +20,28 @@
     "cancelRefused": "VideoGenジョブをキャンセルできませんでした",
     "cancelFailed": "キャンセルに失敗しました",
     "title": "ビデオバッチジョブ",
-    "intro": "統合されたVIDEO_GENパイプライン（Batch Video / Video Generator）からのキューおよび実行中のバッチを表示します。このページ（ジョブスケジューラー）は、New Jobメニューを介したコード、コンテンツ、CSV、分析、およびカスタムタスクのレガシーなスケジュール済みジョブも処理します。",
+    "intro": "ビデオとバッチビデオからの、待機中・実行中・一時停止中のバッチです。",
+    "cancelTitle": "{{label}}をキャンセル",
+    "cancelDescription": "このバッチを停止します。現在レンダリング中のクリップは中断されます。",
+    "cancelKeeps": "すでに書き出されたクリップ",
     "refresh": "ビデオバッチジョブを更新",
     "empty": "保留中のビデオバッチジョブはありません。",
     "label": "ラベル",
     "status": "ステータス",
     "progress": "進捗",
     "actions": "アクション",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "pause": "一時停止",
+    "resume": "再開",
+    "keepGoing": "続行",
+    "paused": "ビデオバッチを一時停止しました",
+    "pausing": "処理中のクリップが終わると、バッチは一時停止します",
+    "resumed": "ビデオバッチを再開しました。キューの最後尾に入ります。",
+    "pauseRefused": "このバッチを一時停止または再開できませんでした",
+    "pauseHelp": "再開するまでキューの順番を譲ります。何も失われません。",
+    "pauseRunningHelp": "処理中のクリップの後で停止し、GPUを解放します。完成したクリップは保持されます。",
+    "resumeHelp": "キューの最後尾に入り、まだ完成していないクリップをレンダリングします。",
+    "keepGoingHelp": "一時停止を取り消し、バッチをそのまま続行します。"
   },
   "notFound": "タスク {{id}} が見つかりませんでした",
   "queue": {
@@ -44,7 +59,8 @@
     "title": "このタスクを削除",
     "description": "「{{name}}」を削除します。",
     "thisTask": "このタスク",
-    "confirm": "タスクを削除"
+    "confirm": "タスクを削除",
+    "keeps": "すでに書き出された出力ファイル"
   },
   "deleteFailed": "タスクの削除に失敗しました: {{error}}",
   "start": {
@@ -56,15 +72,17 @@
   },
   "clear": {
     "none": "削除するタスクはありません",
-    "title": "すべてのタスクを削除",
-    "description": "このリスト内のすべてのタスクを削除します。",
+    "title": "すべてのジョブを削除",
+    "description": "フィルターで非表示になっているものも含め、すべてのジョブを削除します。",
+    "keeps": "すでに書き出された出力ファイル",
     "tasksFact": "タスク",
+    "onScreen": "画面上",
     "confirm": "すべて削除",
     "clearing": "すべてのタスクを削除中...",
     "done": "タスクを{{count}}件削除しました",
     "failed": "タスクの削除に失敗しました: {{error}}"
   },
-  "title": "ジョブスケジューラ",
+  "title": "ジョブ",
   "counts": {
     "pending": "保留: {{count}}",
     "queued": "待機中: {{count}}",
@@ -75,7 +93,7 @@
   "newJob": "新規ジョブ",
   "newMenu": {
     "code": "コード生成",
-    "csv": "CSV / 一括コンテンツ",
+    "csv": "CSVファイル",
     "content": "コンテンツ生成",
     "analysis": "データ分析",
     "custom": "カスタムジョブ"
@@ -84,20 +102,40 @@
     "label": "タイプ",
     "all": "すべてのタイプ",
     "code": "コード生成",
-    "csv": "CSV / 一括",
+    "csv": "CSVファイル",
     "content": "コンテンツ",
-    "analysis": "分析"
+    "analysis": "分析",
+    "bulk": "一括コンテンツ",
+    "website": "ウェブサイト",
+    "custom": "カスタム"
+  },
+  "types": {
+    "file_generation": "CSVファイル",
+    "code_generation": "コード",
+    "content_generation": "コンテンツ",
+    "bulk_content_generation": "一括コンテンツ",
+    "data_analysis": "分析",
+    "website_analysis": "ウェブサイト",
+    "custom": "カスタム"
   },
   "loading": "タスクを読み込み中...",
-  "emptyTitle": "タスクが見つかりません",
-  "emptyDescription": "上のクイックアクションを使用して、最初のタスクを作成してください",
+  "emptyTitle": "ジョブはまだありません",
+  "emptyDescription": "「新規ジョブ」から追加してください。",
+  "emptyFilteredTitle": "一致するジョブはありません",
+  "emptyFilteredDescription": "ステータスまたはタイプのフィルターで非表示になっています。",
+  "clearFilters": "すべて表示",
+  "stop": {
+    "noJob": "このジョブはまだ開始されていないため、キャンセルするものはありません。",
+    "stopped": "「{{name}}」を停止しました。",
+    "failed": "ジョブを停止できませんでした：{{error}}"
+  },
   "menu": {
     "start": "開始",
     "cancel": "キャンセル",
     "edit": "編集",
     "duplicate": "複製",
     "newCode": "新規コード生成",
-    "newCsv": "新規CSV / 一括コンテンツ",
+    "newCsv": "新規CSVファイル",
     "newContent": "新規コンテンツ生成",
     "newAnalysis": "新規データ分析",
     "newCustom": "新規カスタムジョブ"

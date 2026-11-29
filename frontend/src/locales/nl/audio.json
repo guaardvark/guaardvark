@@ -49,7 +49,16 @@
     "hi": "Hindi",
     "bn": "Bengali",
     "ar": "Arabisch",
-    "ru": "Russisch"
+    "ru": "Russisch",
+    "da": "Deens",
+    "el": "Grieks",
+    "fi": "Fins",
+    "he": "Hebreeuws",
+    "ms": "Maleis",
+    "no": "Noors",
+    "sv": "Zweeds",
+    "sw": "Swahili",
+    "tr": "Turks"
   },
   "page": {
     "consentNotSaved": "Het fragment is geïmporteerd, maar de toestemming kon niet worden opgeslagen, dus kan het niet worden gekloond.",
@@ -108,7 +117,12 @@
     "pickPrevious": "...of kies een eerder geïmporteerde clip",
     "needsConsent": "vereist toestemming",
     "synthesizing": "Synthetiseren...",
-    "generate": "Genereer Stemoverdracht"
+    "generate": "Genereer Stemoverdracht",
+    "installLanguageFirst": "Installeer eerst {{language}}",
+    "chatterboxLanguage": "Taal (Chatterbox)",
+    "installMultilingualFirst": "Installeer eerst Chatterbox Multilingual",
+    "moreLanguages": "Nog 22 talen toevoegen...",
+    "withoutPreprocessor": "zonder {{what}}"
   },
   "music": {
     "title": "Muziekcomponist",
@@ -176,14 +190,19 @@
     "polishing": "Polijsten...",
     "polishPreview": "Polijsten & Preview",
     "composing": "Componeren...",
-    "compose": "Muziek Componeren"
+    "compose": "Muziek Componeren",
+    "scheduledName": "Nummer: {{style}}"
   },
   "fx": {
     "title": "FX & Foley Generator",
     "placeholder": "Geluid: 'Een lichtzwaard dat ontsteekt in een vacuüm'...",
     "duration": "Duur: {{seconds}}s (Max {{max}}s)",
     "generating": "Genereren...",
-    "generate": "Genereer Geluidseffecten"
+    "generate": "Genereer Geluidseffecten",
+    "model": "Model",
+    "sa3Option": "Stable Audio 3 Medium (instrumentals, stems en geluiden tot 5,5 min)",
+    "saoOption": "Stable Audio Open 1.0 (geluiden tot 47 s)",
+    "sa3Hint": "Schrijf “TrackType: Instrument” in de prompt voor één enkele stem."
   },
   "monitor": {
     "title": "Studio Monitor",

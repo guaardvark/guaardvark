@@ -129,5 +129,43 @@
     },
     "fullScreen": "Plein écran",
     "exitFullScreen": "Quitter le plein écran"
+  },
+  "power": {
+    "button": "Alimentation",
+    "runningNow": "En cours",
+    "gpuJob": "Une tâche utilise le GPU",
+    "failed": "Impossible de le faire",
+    "keeps": "documents, chats, médias, règles et paramètres.",
+    "shutdown": {
+      "label": "Éteindre",
+      "hint": "Arrêter tous les services",
+      "title": "Éteindre Guaardvark",
+      "description": "Arrête le backend, les workers, ComfyUI et cette interface. Toute génération, tâche d'indexation et réponse de chat en cours est perdue. Guaardvark reste éteint jusqu'à ce qu'il soit relancé depuis un terminal.",
+      "confirm": "Éteindre maintenant"
+    },
+    "restart": {
+      "label": "Redémarrer",
+      "hint": "Redémarrage complet : vérifie les paquets et reconstruit l'interface",
+      "title": "Redémarrer Guaardvark",
+      "description": "Redémarre le backend, les workers et ComfyUI, en vérifiant les paquets et en reconstruisant l'interface au passage. Toute génération, tâche d'indexation et réponse de chat en cours est perdue, et cette page est déconnectée jusqu'au retour des services.",
+      "confirm": "Redémarrer maintenant"
+    },
+    "fast": {
+      "label": "Redémarrage rapide",
+      "hint": "Ignore la vérification des paquets et la reconstruction de l'interface",
+      "title": "Redémarrage rapide",
+      "description": "Redémarre le backend, les workers et ComfyUI avec les paquets installés tels quels et sans reconstruire l'interface. Toute génération, tâche d'indexation et réponse de chat en cours est perdue, et cette page est déconnectée jusqu'au retour des services.",
+      "confirm": "Redémarrer maintenant"
+    },
+    "stopped": {
+      "title": "Guaardvark est éteint",
+      "description": "Tous les services ont été arrêtés. Pour le relancer, exécutez ceci dans un terminal sur la machine qui l'héberge :",
+      "reload": "Rechargez cette page une fois qu'il tourne."
+    }
+  },
+  "savedSettings": {
+    "reset": "Réinitialiser les paramètres",
+    "resetHint": "Remet les paramètres de cette page aux valeurs par défaut. Vos choix ici sont mémorisés jusqu'à ce que vous le fassiez.",
+    "resetDone": "Les paramètres sont revenus aux valeurs par défaut."
   }
 }

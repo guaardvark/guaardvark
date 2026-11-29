@@ -19,7 +19,11 @@
     "attempts": "시도",
     "created": "생성됨",
     "empty": "아직 데모가 없습니다. Interactive Trainer로 하나를 기록하세요: 에이전트의 화면에 작업을 보여주면 단계가 여기에 저장됩니다.",
-    "openTrainer": "Interactive Trainer 열기"
+    "openTrainer": "Interactive Trainer 열기",
+    "lesson": "레슨",
+    "lessonSaved": "단계별로 확인하고 레슨 ‘{{title}}’(으)로 저장함",
+    "scheduledName": "레슨 재실행: {{name}}",
+    "scheduleReplay": "지정 시각에 재실행. 레슨이 혼자 실행(자율)될 수 있게 되면 제공됩니다."
   },
   "common": {
     "saveFailed": "저장 실패: {{error}}",
@@ -90,7 +94,8 @@
     "parsedPairs_other": "{{count}}쌍 파싱됨",
     "error": "오류: {{error}}",
     "exportOverride": "{{at}}에 {{via}}를 통해 {{by}}에 의해 내보내기 제한이 무시되었습니다. {{note}}",
-    "empty": "학습 작업이 없습니다"
+    "empty": "학습 작업이 없습니다",
+    "scheduledName": "학습: {{name}}"
   },
   "devices": {
     "hardwareFailed": "이 장치의 하드웨어를 읽을 수 없습니다: {{error}}",

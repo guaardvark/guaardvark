@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "Описание отсутствует.",
     "noDescription": "Нет описания",
     "deleteTask": "Удалить задачу",
+    "edit": "Изменить",
+    "noJobToStop": "Отменять нечего, пока задача не запущена",
     "runTask": "Запустить задачу",
     "startJob": "Начать задание",
     "cancelQueuedTask": "Отмена задачи в очереди",

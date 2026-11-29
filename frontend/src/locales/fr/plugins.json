@@ -71,6 +71,7 @@
     "cameraStarted": "Caméra démarrée",
     "cameraFailed": "Échec de l'action de la caméra",
     "noDescription": "Aucune description disponible.",
+    "firstStartNote": "Le premier démarrage installe ses environnements et peut prendre plusieurs minutes. Le panneau Journaux affiche sa progression.",
     "port": "Port {{port}}",
     "vramEstimate": "~{{size}} Go VRAM",
     "category": "Catégorie : {{category}}",
@@ -100,7 +101,8 @@
       "settings": "Paramètres…",
       "fewerDetails": "Moins de détails",
       "moreDetails": "Plus de détails"
-    }
+    },
+    "manageChatModels": "Gérer les modèles de chat"
   },
   "config": {
     "tokenConfigured": "Configuré ({{hint}}). Laissez vide pour conserver, ou entrez un nouveau token.",

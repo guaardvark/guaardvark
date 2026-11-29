@@ -268,5 +268,46 @@
     "save": "Meinen Rhythmus lernen",
     "clear": "Vergessen",
     "progress": "{{count}} von {{needed}} Tasten"
+  },
+  "infographics": {
+    "title": "Infografiken für die Kontaktaufnahme",
+    "explain": "Markiere die Infografiken, die die Kontaktaufnahme an einen Beitrag anhängen darf. Eine behaltene wird erst verwendet, nachdem ihr Text aus dem fertigen Bild zurückgelesen und jede angeforderte Zeile gefunden wurde. Diese Prüfung liest nur den Text; wie das Bild aussieht, beurteilt sie nicht.",
+    "filterLabel": "Welche Infografiken angezeigt werden",
+    "filterKeepers": "Behaltene",
+    "filterAll": "Alle",
+    "emptyKeepers": "Noch keine behaltenen. Wechsle zu „Alle“ und schalte die ein, die die Kontaktaufnahme verwenden darf.",
+    "emptyAll": "Noch keine Infografiken. Erstelle welche auf der Seite „Infografik“.",
+    "summaryKeepers": "{{total}} behalten; die Kontaktaufnahme kann {{usable}} davon anhängen.",
+    "summaryAll": "{{total}} Infografiken; die Kontaktaufnahme kann {{usable}} davon anhängen.",
+    "untitled": "Infografik {{id}}",
+    "enlarge": "Größer öffnen: {{name}}",
+    "keeper": "Für Kontaktaufnahme verwenden",
+    "usable": "Die Kontaktaufnahme kann diese anhängen.",
+    "notUsable": "Behalten, aber die Kontaktaufnahme hängt sie erst an, wenn ihr Text zurückgelesen wurde und übereinstimmt.",
+    "notUsableOther": "Behalten, aber die Kontaktaufnahme verwendet diese nicht.",
+    "readNow": "Text lesen",
+    "readAgain": "Erneut lesen",
+    "showMore": "Mehr anzeigen",
+    "showing": "{{shown}} von {{total}} angezeigt",
+    "readback": {
+      "passed": "Text aus dem Bild zurückgelesen: Er stimmt mit der Anforderung überein.",
+      "passedCount": "Text aus dem Bild zurückgelesen: Alle {{total}} angeforderten Zeilen wurden gefunden.",
+      "failed": "Text aus dem Bild zurückgelesen: Er stimmt nicht mit der Anforderung überein.",
+      "reading": "Der Text im Bild wird gerade gelesen…",
+      "unread": "Der Text in diesem Bild wurde noch nicht zurückgelesen.",
+      "missing": "Angefordert, aber nicht im Bild gefunden:",
+      "extra": "Im Bild, aber nicht angefordert:",
+      "transcript": "Gelesen wurde: {{text}}",
+      "checkedBy": "Gelesen von {{model}}, {{date}}",
+      "checkedAt": "Gelesen {{date}}"
+    }
+  },
+  "draftImage": {
+    "willAttach": "Diese Infografik wird an den Beitrag angehängt.",
+    "chosen": "Die für diesen Entwurf gewählte Infografik.",
+    "altLine": "Alternativtext: {{alt}}",
+    "altFallback": "Infografik zu diesem Beitrag",
+    "enlarge": "Infografik größer öffnen",
+    "chip": "Infografik"
   }
 }

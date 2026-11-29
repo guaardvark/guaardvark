@@ -254,7 +254,8 @@
     "notInLibrary": "Klipy zostały wyrenderowane, ale gotowy film nie został dodany do Biblioteki, więc nie można go tutaj odtworzyć. Ponowny montaż zbuduje go z tych samych klipów; nic nie zostanie wyrenderowane ponownie.",
     "failedAtStage": "Błąd na etapie <bold>{{stage}}</bold>: {{error}}",
     "unknownError": "nieznany błąd",
-    "footer": "{{cuts}} cięcia · {{done}}/{{total}} wyrenderowanych klipów"
+    "footer": "{{cuts}} cięcia · {{done}}/{{total}} wyrenderowanych klipów",
+    "scheduledName": "Render teledysku: {{name}}"
   },
   "duplicate": {
     "title": "Duplikuj „{{name}}”",

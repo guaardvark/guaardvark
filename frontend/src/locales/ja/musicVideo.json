@@ -254,7 +254,8 @@
     "notInLibrary": "クリップはレンダリング済みですが、完成した動画がライブラリに追加されていないため、ここで再生できません。再アセンブルを選択すると、同じクリップから再構築されます（再レンダリングは行われません）。",
     "failedAtStage": "ステージ <bold>{{stage}}</bold> で失敗しました: {{error}}",
     "unknownError": "不明なエラー",
-    "footer": "{{cuts}} カット · {{done}}/{{total}} のクリップをレンダリング済み"
+    "footer": "{{cuts}} カット · {{done}}/{{total}} のクリップをレンダリング済み",
+    "scheduledName": "ミュージックビデオのレンダリング：{{name}}"
   },
   "duplicate": {
     "title": "「{{name}}」を複製",

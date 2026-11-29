@@ -6,7 +6,8 @@
     "processing": "aan het verwerken",
     "completed": "voltooid",
     "error": "Fout",
-    "cancelled": "geannuleerd"
+    "cancelled": "geannuleerd",
+    "paused": "gepauzeerd"
   },
   "errors": {
     "requestFailed": "de aanvraag is mislukt",
@@ -152,7 +153,14 @@
     "failed": "(({{count}} mislukt))",
     "cancelRunning": "Annuleren — onderbreekt ComfyUI halverwege een frame",
     "remove": "Verwijderen uit wachtrij",
-    "cancelAria": "batch annuleren"
+    "cancelAria": "batch annuleren",
+    "pause": "Pauzeren: geeft de plek in de wachtrij op totdat je hervat",
+    "pauseRunning": "Pauzeren na de clip die nu bezig is. De voltooide clips blijven bewaard en de GPU komt vrij.",
+    "pauseAria": "batch pauzeren",
+    "pausing": "pauzeren",
+    "resume": "Hervatten: gaat achteraan in de wachtrij en rendert de clips die nog niet klaar zijn",
+    "keepGoing": "Doorgaan: de pauze afblazen",
+    "resumeAria": "batch hervatten"
   },
   "mode": {
     "title": "Modus",
@@ -277,7 +285,8 @@
   "results": {
     "thumbAlt": "thumbnail",
     "ready": "Klaar",
-    "error": "Fout"
+    "error": "Fout",
+    "batchContinues": "Alleen deze clip is mislukt. De rest van de batch wordt nog gerenderd."
   },
   "gallery": {
     "title": "Selecteer afbeeldingen uit galerij",
@@ -294,5 +303,6 @@
     "description": "De extensie blijft hetzelfde.",
     "label": "Bestandsnaam",
     "submit": "Hernoem"
-  }
+  },
+  "scheduledName": "Video: {{prompt}}"
 }

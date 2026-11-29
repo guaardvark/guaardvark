@@ -295,7 +295,10 @@
     "approveFailed": "承認失敗: {{reason}}",
     "rerenderFailedStatus": "再レンダリング失敗: HTTP {{status}}",
     "rerendering": "{{newBatchId}}として再レンダリング中。保留中のクリップは{{batchId}}に残ります。",
-    "rerenderFailed": "再レンダリング失敗: {{reason}}"
+    "rerenderFailed": "再レンダリング失敗: {{reason}}",
+    "pausing": "処理中のクリップが終わると、バッチは一時停止します。",
+    "pauseFailed": "一時停止に失敗しました：{{reason}}。",
+    "resumeFailed": "再開に失敗しました：{{reason}}。"
   },
   "unsavedChanges": {
     "leaveConfirm": "このページには保存されていない変更があります。このまま離脱して破棄しますか？"

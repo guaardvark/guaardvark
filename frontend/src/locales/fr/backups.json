@@ -120,6 +120,7 @@
     "initiating": "Initialisation du redémarrage...",
     "switchingToPolling": "Passage au suivi des logs en direct...",
     "connectionLost": "Connexion au serveur perdue — arrêt des services...",
+    "reconnecting": "Reconnexion au journal de démarrage…",
     "startFailed": "Échec du démarrage du redémarrage",
     "waitingForOnline": "Attente du retour en ligne du système...",
     "maxPollingReached": "Temps de suivi maximum atteint — vérification de l'état...",

@@ -203,9 +203,9 @@
       "off": "Uit",
       "offTooltip": "Er wordt niets gelezen. Code wordt precies zoals voorheen verwerkt.",
       "observe": "Observeren",
-      "observeTooltip": "Elke wijziging die het product in zijn eigen code schrijft, wordt gelezen en geregistreerd; niets wordt vastgehouden.",
+      "observeTooltip": "Wijzigingen worden gelezen en vastgelegd: de eigen bewerkingen van Guaardvark, git-merges, fetches en branchverplaatsingen, en bestanden die de scan gewijzigd aantreft. Niets wordt vastgehouden of geweigerd.",
       "enforce": "Handhaven",
-      "enforceTooltip": "Risicovolle wijzigingen wachten hier op jouw goedkeuring; duidelijk kwaadaardige wijzigingen worden geweigerd."
+      "enforceTooltip": "Risicovolle eigen bewerkingen van Guaardvark wachten op jouw goedkeuring en duidelijk kwaadaardige worden geweigerd; een git-mergecommit die de guard vasthoudt, wordt geweigerd tot hij is goedgekeurd. Fast-forward-pulls, rebase, reset, cherry-pick, am, --no-verify en Interconnector-leveringen worden nooit geweigerd: ze worden vastgelegd nadat ze zijn binnengekomen."
     },
     "scanSizeWhole": "{{files}} bestand(en) volledig gelezen",
     "scanSizeWholeLines": "{{files}} bestand(en) volledig gelezen, {{lines}} regel(s)",
@@ -237,7 +237,7 @@
       "changedHeld": "Laatste sweep {{time}}: {{files}} bestanden, {{changed}} gewijzigd, {{held}} vastgehouden."
     },
     "label": "Inbound guard",
-    "help": "Leest codewijzigingen voordat ze in deze installatie terechtkomen. In Enforce wachten risicovolle wijzigingen hier op jouw goedkeuring.",
+    "help": "Leest codewijzigingen terwijl ze in deze installatie binnenkomen: de eigen bewerkingen van Guaardvark voordat ze worden toegepast, git-mergecommits voordat ze worden gemaakt, fetches en branchverplaatsingen erna, en gewijzigde bestanden bij elke scan. In Enforce wachten risicovolle eigen bewerkingen en vastgehouden mergecommits op goedkeuring; al het andere wordt vastgelegd nadat het is binnengekomen.",
     "modeAria": "Inbound guard modus",
     "waiting": "{{count}} wachtend",
     "nothingWaiting": "niets wachtend",
@@ -246,7 +246,11 @@
     "sweepNow": "Nu scannen",
     "gitHooksInstalled": "Git hooks geïnstalleerd ({{mode}})",
     "gitHooksMissing": "Git hooks niet geïnstalleerd — voer scripts/install_hooks.sh uit",
-    "extraChecks": "extra controles van {{scanners}}"
+    "extraChecks": "extra controles van {{scanners}}",
+    "recordedToRead": "{{count}} vastgelegd om te lezen",
+    "nothingOpen": "niets open",
+    "openTooltip": "Wachtend, nog niets toegepast: {{waiting}}. Binnengekomen, alleen vastgelegd: {{landed}}. Op schijf, gevonden door de scan: {{onDisk}}. Geblokkeerd (een van deze): {{blocked}}. Git-records staan in de beoordeling.",
+    "reviewFindings": "Bevindingen beoordelen"
   },
   "mcp": {
     "policy": {

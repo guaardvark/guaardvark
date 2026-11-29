@@ -1,5 +1,6 @@
 {
   "filter": {
+    "status": "상태",
     "all": "전체",
     "active": "활성",
     "completed": "완료",
@@ -19,14 +20,28 @@
     "cancelRefused": "VideoGen 작업을 취소할 수 없습니다",
     "cancelFailed": "취소 실패",
     "title": "비디오 배치 작업",
-    "intro": "통합 VIDEO_GEN 파이프라인(Batch Video / Video Generator)에서 대기 및 실행 중인 배치 작업입니다. 이 페이지(작업 스케줄러)는 New Job 메뉴를 통해 코드, 콘텐츠, CSV, 분석 및 사용자 정의 작업에 대한 기존 예약 작업도 처리합니다.",
+    "intro": "비디오와 일괄 비디오에서 대기 중, 실행 중, 일시 중지된 배치입니다.",
+    "cancelTitle": "{{label}} 취소",
+    "cancelDescription": "이 배치가 중지됩니다. 지금 렌더링 중인 클립은 중단됩니다.",
+    "cancelKeeps": "이미 저장된 클립",
     "refresh": "비디오 배치 작업 새로고침",
     "empty": "대기 중인 비디오 배치 작업이 없습니다.",
     "label": "라벨",
     "status": "상태",
     "progress": "진행률",
     "actions": "작업",
-    "cancel": "취소"
+    "cancel": "취소",
+    "pause": "일시 중지",
+    "resume": "재개",
+    "keepGoing": "계속 진행",
+    "paused": "비디오 배치 일시 중지됨",
+    "pausing": "진행 중인 클립이 끝나면 배치가 일시 중지됩니다",
+    "resumed": "비디오 배치가 재개되었습니다. 대기열 맨 뒤로 이동했습니다.",
+    "pauseRefused": "이 배치를 일시 중지하거나 재개할 수 없습니다",
+    "pauseHelp": "재개할 때까지 대기열에서 자리를 양보합니다. 잃는 것은 없습니다.",
+    "pauseRunningHelp": "진행 중인 클립이 끝나면 멈추고 GPU를 비웁니다. 완성된 클립은 유지됩니다.",
+    "resumeHelp": "대기열 맨 뒤로 가서 아직 끝내지 못한 클립을 렌더링합니다.",
+    "keepGoingHelp": "일시 중지를 취소하고 배치를 계속 진행합니다."
   },
   "notFound": "작업 {{id}}를 찾을 수 없습니다",
   "queue": {
@@ -44,7 +59,8 @@
     "title": "이 작업 삭제",
     "description": "\"{{name}}\"이(가) 삭제됩니다.",
     "thisTask": "이 작업",
-    "confirm": "작업 삭제"
+    "confirm": "작업 삭제",
+    "keeps": "이미 저장된 출력 파일"
   },
   "deleteFailed": "작업 삭제 실패: {{error}}",
   "start": {
@@ -57,14 +73,16 @@
   "clear": {
     "none": "삭제할 작업이 없습니다",
     "title": "모든 작업 삭제",
-    "description": "이 목록의 모든 작업이 삭제됩니다.",
+    "description": "필터로 숨겨진 작업을 포함해 모든 작업이 삭제됩니다.",
+    "keeps": "이미 저장된 출력 파일",
     "tasksFact": "작업",
+    "onScreen": "화면에 표시됨",
     "confirm": "모두 삭제",
     "clearing": "모든 작업 삭제 중...",
     "done": "작업 {{count}}개가 성공적으로 삭제되었습니다",
     "failed": "작업 삭제 실패: {{error}}"
   },
-  "title": "작업 스케줄러",
+  "title": "작업",
   "counts": {
     "pending": "{{count}} 대기 중",
     "queued": "{{count}} 대기열",
@@ -75,7 +93,7 @@
   "newJob": "새 작업",
   "newMenu": {
     "code": "코드 생성",
-    "csv": "CSV / 대량 콘텐츠",
+    "csv": "CSV 파일",
     "content": "콘텐츠 생성",
     "analysis": "데이터 분석",
     "custom": "사용자 정의 작업"
@@ -84,20 +102,40 @@
     "label": "유형",
     "all": "모든 유형",
     "code": "코드 생성",
-    "csv": "CSV / 대량",
+    "csv": "CSV 파일",
     "content": "콘텐츠",
-    "analysis": "분석"
+    "analysis": "분석",
+    "bulk": "대량 콘텐츠",
+    "website": "웹사이트",
+    "custom": "사용자 정의"
+  },
+  "types": {
+    "file_generation": "CSV 파일",
+    "code_generation": "코드",
+    "content_generation": "콘텐츠",
+    "bulk_content_generation": "대량 콘텐츠",
+    "data_analysis": "분석",
+    "website_analysis": "웹사이트",
+    "custom": "사용자 정의"
   },
   "loading": "작업 로딩 중...",
-  "emptyTitle": "검색 결과 없음",
-  "emptyDescription": "위의 빠른 동작을 사용하여 첫 번째 작업을 생성하세요",
+  "emptyTitle": "아직 작업이 없습니다",
+  "emptyDescription": "새 작업을 눌러 추가하세요.",
+  "emptyFilteredTitle": "일치하는 작업이 없습니다",
+  "emptyFilteredDescription": "상태 또는 유형 필터 때문에 숨겨져 있습니다.",
+  "clearFilters": "모두 표시",
+  "stop": {
+    "noJob": "이 작업은 시작되지 않아 취소할 것이 없습니다.",
+    "stopped": "‘{{name}}’을(를) 중지했습니다.",
+    "failed": "작업을 중지할 수 없습니다: {{error}}"
+  },
   "menu": {
     "start": "시작",
     "cancel": "취소",
     "edit": "편집",
     "duplicate": "복제",
     "newCode": "새 코드 생성",
-    "newCsv": "새 CSV / 일괄 콘텐츠",
+    "newCsv": "새 CSV 파일",
     "newContent": "새 콘텐츠 생성",
     "newAnalysis": "새 데이터 분석",
     "newCustom": "새 맞춤 작업"

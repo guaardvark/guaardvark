@@ -1,5 +1,6 @@
 {
   "filter": {
+    "status": "Stato",
     "all": "Tutti",
     "active": "Attivi",
     "completed": "Completati",
@@ -19,14 +20,28 @@
     "cancelRefused": "Impossibile annullare il lavoro VideoGen",
     "cancelFailed": "Annullamento fallito",
     "title": "Lavori Batch Video",
-    "intro": "Batch in coda ed in esecuzione dalla pipeline unificata VIDEO_GEN (Batch Video / Video Generator). Questa pagina (Job Scheduler) gestisce anche i vecchi lavori pianificati per codice, contenuti, CSV, analisi e attività personalizzate tramite il menu New Job.",
+    "intro": "Batch in coda, in esecuzione e in pausa da Video e Batch Video.",
+    "cancelTitle": "Annulla {{label}}",
+    "cancelDescription": "Questo batch si ferma. Una clip in fase di render viene interrotta.",
+    "cancelKeeps": "clip già scritte",
     "refresh": "Aggiorna i Lavori batch video",
     "empty": "Nessun lavoro batch video in sospeso.",
     "label": "Etichetta",
     "status": "Stato",
     "progress": "Progresso",
     "actions": "Azioni",
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "pause": "Pausa",
+    "resume": "Riprendi",
+    "keepGoing": "Continua",
+    "paused": "Batch video in pausa",
+    "pausing": "Il batch va in pausa dopo la clip in corso",
+    "resumed": "Batch video ripreso. È in fondo alla coda.",
+    "pauseRefused": "Impossibile mettere in pausa o riprendere questo batch",
+    "pauseHelp": "Cede il suo posto in coda finché non lo riprendi. Non si perde nulla.",
+    "pauseRunningHelp": "Si ferma dopo la clip in corso e libera la GPU. Le clip finite vengono conservate.",
+    "resumeHelp": "Va in fondo alla coda e renderizza le clip che non ha finito.",
+    "keepGoingHelp": "Annulla la pausa; il batch prosegue."
   },
   "notFound": "Il compito {{id}} non è stato trovato",
   "queue": {
@@ -44,7 +59,8 @@
     "title": "Elimina questa attività",
     "description": "\"{{name}}\" è stato eliminato.",
     "thisTask": "questa attività",
-    "confirm": "Elimina attività"
+    "confirm": "Elimina attività",
+    "keeps": "il file di output già scritto"
   },
   "deleteFailed": "Impossibile eliminare l'attività: {{error}}",
   "start": {
@@ -56,15 +72,17 @@
   },
   "clear": {
     "none": "Nessuna attività da eliminare",
-    "title": "Elimina tutte le attività",
-    "description": "Ogni attività in questa lista viene eliminata.",
+    "title": "Elimina tutti i lavori",
+    "description": "Ogni lavoro viene eliminato, compresi quelli nascosti da un filtro.",
+    "keeps": "file di output già scritti",
     "tasksFact": "Attività",
+    "onScreen": "Sullo schermo",
     "confirm": "Elimina tutto",
     "clearing": "Eliminazione di tutte le attività...",
     "done": "Eliminate con successo {{count}} attività",
     "failed": "Impossibile eliminare le attività: {{error}}"
   },
-  "title": "Pianificatore di Lavoro",
+  "title": "Lavori",
   "counts": {
     "pending": "{{count}} In attesa",
     "queued": "{{count}} In coda",
@@ -76,7 +94,7 @@
   "newJob": "Nuovo Lavoro",
   "newMenu": {
     "code": "Generazione Codice",
-    "csv": "CSV / Contenuto in blocco",
+    "csv": "File CSV",
     "content": "Generazione Contenuti",
     "analysis": "Analisi Dati",
     "custom": "Lavoro Personalizzato"
@@ -85,20 +103,40 @@
     "label": "Tipo",
     "all": "Tutti i tipi",
     "code": "Gen. Codice",
-    "csv": "CSV / Blocco",
+    "csv": "File CSV",
     "content": "Contenuto",
-    "analysis": "Analisi"
+    "analysis": "Analisi",
+    "bulk": "Contenuti in massa",
+    "website": "Sito web",
+    "custom": "Personalizzato"
+  },
+  "types": {
+    "file_generation": "File CSV",
+    "code_generation": "Codice",
+    "content_generation": "Contenuti",
+    "bulk_content_generation": "Contenuti in massa",
+    "data_analysis": "Analisi",
+    "website_analysis": "Sito web",
+    "custom": "Personalizzato"
   },
   "loading": "Caricamento attività...",
-  "emptyTitle": "Nessuna attività trovata",
-  "emptyDescription": "Usa le azioni rapide sopra per creare la tua prima attività",
+  "emptyTitle": "Nessun lavoro ancora",
+  "emptyDescription": "Usa Nuovo lavoro per aggiungerne uno.",
+  "emptyFilteredTitle": "Nessun lavoro corrispondente",
+  "emptyFilteredDescription": "Il filtro di stato o di tipo li sta nascondendo.",
+  "clearFilters": "Mostra tutti",
+  "stop": {
+    "noJob": "Questo lavoro non è partito, quindi non c'è nulla da annullare.",
+    "stopped": "«{{name}}» fermato.",
+    "failed": "Impossibile fermare il lavoro: {{error}}"
+  },
   "menu": {
     "start": "Avvia",
     "cancel": "Annulla",
     "edit": "Modifica",
     "duplicate": "Duplica",
     "newCode": "Nuova Generazione Codice",
-    "newCsv": "Nuovo CSV / Contenuto in serie",
+    "newCsv": "Nuovo file CSV",
     "newContent": "Nuova Generazione Contenuti",
     "newAnalysis": "Nuova Analisi Dati",
     "newCustom": "Nuovo Lavoro Personalizzato"

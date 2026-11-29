@@ -169,7 +169,8 @@
     "retryLoadedImage": "Eine Infografik aus \"{{name}}\" mit ihrem Seed wurde geladen. Ändere etwas und klicke dann auf Generieren.",
     "retryNoSettings": "Diese Charge hat keine Einstellungen gespeichert.",
     "retryFailed": "Einstellungen konnten nicht geladen werden: {{error}}",
-    "quantity": "Anzahl"
+    "quantity": "Anzahl",
+    "scheduledName": "Infografik: {{title}}"
   },
   "tokenCounter": {
     "longest": "Längster Prompt: {{tokens}} von {{limit}} Token",

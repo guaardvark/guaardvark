@@ -6,7 +6,8 @@
     "processing": "wird verarbeitet",
     "completed": "abgeschlossen",
     "error": "Fehler",
-    "cancelled": "abgebrochen"
+    "cancelled": "abgebrochen",
+    "paused": "pausiert"
   },
   "errors": {
     "requestFailed": "die Anfrage ist fehlgeschlagen",
@@ -152,7 +153,14 @@
     "failed": "(({{count}} fehlgeschlagen))",
     "cancelRunning": "Abbrechen — unterbricht ComfyUI mitten im Frame",
     "remove": "Aus der Warteschlange entfernen",
-    "cancelAria": "Batch abbrechen"
+    "cancelAria": "Batch abbrechen",
+    "pause": "Pausieren: gibt den Platz in der Warteschlange auf, bis du fortsetzt",
+    "pauseRunning": "Nach dem laufenden Clip pausieren. Die fertigen Clips bleiben erhalten und die GPU wird frei.",
+    "pauseAria": "Stapel pausieren",
+    "pausing": "pausiert gleich",
+    "resume": "Fortsetzen: stellt sich ans Ende der Warteschlange und rendert die Clips, die noch nicht fertig sind",
+    "keepGoing": "Weitermachen: Pause aufheben",
+    "resumeAria": "Stapel fortsetzen"
   },
   "mode": {
     "title": "Modus",
@@ -277,7 +285,8 @@
   "results": {
     "thumbAlt": "Vorschaubild",
     "ready": "Bereit",
-    "error": "Fehler"
+    "error": "Fehler",
+    "batchContinues": "Nur dieser Clip ist fehlgeschlagen. Der Rest des Stapels wird weiter gerendert."
   },
   "gallery": {
     "title": "Bilder aus der Galerie auswählen",
@@ -294,5 +303,6 @@
     "description": "Die Dateiendung bleibt gleich.",
     "label": "Dateiname",
     "submit": "Umbenennen"
-  }
+  },
+  "scheduledName": "Video: {{prompt}}"
 }

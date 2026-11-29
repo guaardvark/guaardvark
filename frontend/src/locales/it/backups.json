@@ -120,6 +120,7 @@
     "initiating": "Inizio riavvio...",
     "switchingToPolling": "Passaggio al monitoraggio log in tempo reale...",
     "connectionLost": "Connessione al server persa — arresto servizi...",
+    "reconnecting": "Riconnessione al log di avvio…",
     "startFailed": "Impossibile avviare il riavvio",
     "waitingForOnline": "In attesa che il Sistema torni online...",
     "maxPollingReached": "Tempo massimo di monitoraggio raggiunto — controllo stato...",

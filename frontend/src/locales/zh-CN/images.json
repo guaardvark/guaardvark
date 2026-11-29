@@ -166,7 +166,8 @@
     "retryLoadedImage": "已从 \"{{name}}\" 中加载一个带有种子的信息图。修改任何内容后点击“生成”。",
     "retryNoSettings": "此批次未保存设置。",
     "retryFailed": "无法加载设置：{{error}}",
-    "quantity": "数量"
+    "quantity": "数量",
+    "scheduledName": "信息图：{{title}}"
   },
   "tokenCounter": {
     "longest": "最长提示词：{{tokens}} / {{limit}} token",

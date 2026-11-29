@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "Keine Beschreibung verfügbar.",
     "noDescription": "Keine Beschreibung",
     "deleteTask": "Aufgabe löschen",
+    "edit": "Bearbeiten",
+    "noJobToStop": "Nichts abzubrechen, bis dieser Auftrag gestartet ist",
     "runTask": "Aufgabe ausführen",
     "startJob": "Auftrag starten",
     "cancelQueuedTask": "Wartende Aufgabe abbrechen",

@@ -6,7 +6,7 @@
     "background": "Quitar fondo"
   },
   "modeHelp": {
-    "identity": "Mantiene el rostro de tus fotos y coloca a la persona en una escena que describas.",
+    "identity": "Conserva el rostro de tus fotos y sitúa a la persona en la escena que describas.",
     "edit": "Cambia algo en la foto y mantiene el resto: misma imagen, misma pose.",
     "expand": "Extiende la imagen más allá de sus bordes y rellena el área nueva para que coincida.",
     "background": "Recorta al sujeto y deja un fondo transparente."
@@ -17,7 +17,7 @@
   "capabilitiesFailed": "No se pudo leer qué puede editar esta máquina: {{message}}",
   "photos": {
     "faces": "Fotos de rostros",
-    "facesHelp": "Hasta tres fotos de la misma persona. PuLID promedia sus caras en un solo parecido.",
+    "facesHelp": "Hasta tres fotos de la misma persona. PuLID promedia sus rostros en un único parecido.",
     "source": "Foto",
     "editSource": "Foto a editar",
     "references": "Fotos de referencia (opcional)",
@@ -64,7 +64,7 @@
   "consent": {
     "question": "¿Tienes derecho a usar la imagen de esta persona? Es tu propia foto o la persona aceptó este uso.",
     "confirm": "Sí, puedo usarla",
-    "confirmed": "Permiso dado",
+    "confirmed": "Permiso concedido",
     "failed": "No se pudo guardar la confirmación: {{message}}"
   },
   "prompt": {
