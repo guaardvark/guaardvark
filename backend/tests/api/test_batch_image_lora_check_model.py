@@ -1,7 +1,12 @@
-"""User LoRAs on an Auto request are checked against the model Auto renders with."""
+"""User LoRAs on an Auto request are checked against, and render with, the model
+Auto resolves to: the auto_model /batch-image/models reports and the page lists
+LoRAs for, whatever its family."""
+
+from types import SimpleNamespace
 
 import pytest
 
+from backend.api import batch_image_generation_api as api
 from backend.api.batch_image_generation_api import _lora_check_model
 
 
@@ -22,18 +27,92 @@ class _Gen:
     (_Gen(routed="krea2-turbo"), "krea2-turbo"),
     (_Gen(routed="zimage-turbo"), "zimage-turbo"),
     (_Gen(preferred="krea2-raw", routed="zimage-turbo"), "krea2-raw"),
-    # Outside Z-Image and Krea 2, Auto keeps its Stills-family reading.
-    (_Gen(routed="sd-xl"), "auto"),
-    (_Gen(preferred="flux-dev"), "auto"),
-    (_Gen(), "auto"),
-    (None, "auto"),
+    # Every family, ComfyUI ones included: the Settings choice or the router's pick.
+    (_Gen(routed="sd-xl"), "sd-xl"),
+    (_Gen(preferred="flux-dev"), "flux-dev"),
+    (_Gen(preferred="sd-xl", routed="zimage-turbo"), "sd-xl"),
+    # Auto cannot name a model: nothing to check against.
+    (_Gen(), None),
+    (None, None),
 ])
 def test_auto_is_checked_as_the_model_it_renders_with(gen, expected):
     assert _lora_check_model(gen, "auto") == expected
     assert _lora_check_model(gen, "") == expected
     assert _lora_check_model(gen, None) == expected
+    assert _lora_check_model(gen, "auto") == api._auto_resolves_to(gen)
 
 
 def test_a_named_model_is_checked_as_itself():
     assert _lora_check_model(_Gen(routed="krea2-turbo"), "zimage-turbo") == "zimage-turbo"
     assert _lora_check_model(_Gen(routed="zimage-turbo"), "sd-xl") == "sd-xl"
+
+
+# --- queue_prompts_batch: one model for the check and the render -------------
+
+@pytest.fixture
+def queued(monkeypatch):
+    """Run queue_prompts_batch with the generator, the LoRA resolver and the
+    queue stubbed; returns (call, seen) where seen records what was checked
+    and what reached start_batch_from_prompts."""
+    from backend.services import user_image_models
+
+    seen = {}
+    state = {"gen": _Gen(routed="zimage-turbo")}
+
+    def fake_resolve(gen, model, adapters):
+        seen["checked"] = model
+        return ["/loras/style.safetensors"], 0.8, None
+
+    def fake_start(prompts, **params):
+        seen["params"] = params
+        return "batch_1"
+
+    monkeypatch.setattr(user_image_models, "resolve_user_loras", fake_resolve)
+    monkeypatch.setattr(api, "start_batch_from_prompts", fake_start)
+    monkeypatch.setattr(api, "_refuse_uninstalled_model", lambda prompt, params: None)
+    monkeypatch.setattr(
+        api, "get_batch_image_generator",
+        lambda: SimpleNamespace(image_generator=state["gen"]),
+    )
+
+    def call(gen, **data):
+        state["gen"] = gen
+        body = {"prompts": ["a lighthouse at dusk"], "auto_cast": False, **data}
+        return api.queue_prompts_batch(body)
+
+    return call, seen
+
+
+@pytest.mark.parametrize("gen, key", [
+    (_Gen(routed="zimage-turbo"), "zimage-turbo"),
+    (_Gen(routed="krea2-turbo"), "krea2-turbo"),
+    (_Gen(preferred="flux-dev"), "flux-dev"),
+    (_Gen(preferred="sd-xl"), "sd-xl"),
+])
+def test_auto_with_loras_pins_the_batch_to_the_checked_model(queued, gen, key):
+    call, seen = queued
+    call(gen, model="auto", adapters=[{"id": "user-lora-style"}])
+    assert seen["checked"] == key
+    assert seen["params"]["lora_auto_model"] == key
+    assert seen["params"]["adapter_loras"] == ["/loras/style.safetensors"]
+
+
+def test_auto_without_loras_is_not_pinned(queued):
+    call, seen = queued
+    call(_Gen(routed="krea2-turbo"), model="auto")
+    assert "lora_auto_model" not in seen["params"]
+    assert "checked" not in seen
+
+
+def test_a_named_model_with_loras_is_not_pinned(queued):
+    call, seen = queued
+    call(_Gen(routed="krea2-turbo"), model="zimage-turbo", adapters=[{"id": "user-lora-style"}])
+    assert seen["checked"] == "zimage-turbo"
+    assert "lora_auto_model" not in seen["params"]
+
+
+def test_auto_with_loras_and_no_model_to_name_is_refused(queued):
+    call, seen = queued
+    with pytest.raises(api.BatchRequestError, match="Auto has no installed model"):
+        call(_Gen(), model="auto", adapters=[{"id": "user-lora-style"}])
+    assert "params" not in seen

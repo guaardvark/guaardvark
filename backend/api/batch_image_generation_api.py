@@ -811,23 +811,16 @@ def _auto_resolves_to(gen) -> Optional[str]:
     return None
 
 
-def _lora_check_model(gen, model: Optional[str]) -> str:
-    """The model user LoRAs are checked against for a request naming ``model``.
-
-    For Auto that is what it renders with here (_auto_resolves_to, reported as
-    auto_model and used by the page to list LoRAs) when that is a Z-Image or
-    Krea 2 model, the families whose LoRAs an Auto render stacks. Otherwise Auto
-    stays 'auto', read as the Stills family, as before.
+def _lora_check_model(gen, model: Optional[str]) -> Optional[str]:
+    """The model user LoRAs are checked against, and render with, for a request
+    naming ``model``: the model itself, or for Auto the model Auto resolves to
+    here (_auto_resolves_to, the auto_model the page lists LoRAs for), whatever
+    its family. None when Auto cannot name one.
     """
     key = (model or "").strip() or "auto"
     if key.lower() != "auto":
         return key
-    resolved = _auto_resolves_to(gen)
-    if resolved:
-        from backend.services.stills_defaults import model_family
-        if model_family(resolved) in ("zimage", "krea2-turbo", "krea2-raw"):
-            return resolved
-    return "auto"
+    return _auto_resolves_to(gen)
 
 
 _VRAM_GB: list = []
@@ -1901,7 +1894,8 @@ def _refuse_uninstalled_model(prompt: str, params: dict) -> None:
     try:
         from backend.services.batch_image_generator import BatchPrompt
         probe = BatchPrompt(
-            id="preflight", prompt=prompt, model=params.get("model") or "auto",
+            id="preflight", prompt=prompt,
+            model=params.get("lora_auto_model") or params.get("model") or "auto",
             loras=list(params.get("loras") or []),
             subject_ids=list(params.get("subject_ids") or []),
             adapter_loras=list(params.get("adapter_loras") or []),
@@ -1964,18 +1958,28 @@ def queue_prompts_batch(data: dict) -> dict:
     if adapters:
         from backend.services.user_image_models import resolve_user_loras
         gen = get_batch_image_generator().image_generator
-        paths, scale, lora_err = resolve_user_loras(
-            gen, _lora_check_model(gen, params.get("model")), adapters
-        )
+        cast = bool(params.get("subject_ids"))
+        check_model = _lora_check_model(gen, params.get("model"))
+        if check_model is None and not cast:
+            raise BatchRequestError(
+                "Auto has no installed model to stack your LoRAs on. Pick a model, "
+                "or install one in Manage Image Models."
+            )
+        paths, scale, lora_err = resolve_user_loras(gen, check_model or "auto", adapters)
         if lora_err:
             raise BatchRequestError(lora_err)
-        if params.get("subject_ids"):
+        if cast:
             validation_info.setdefault("warnings", []).append(
                 "A cast character is selected, so your LoRAs were not stacked on this render."
             )
         else:
             params["adapter_loras"] = paths
             params["adapter_scale"] = scale
+            # Auto is resolved once, here: batch intake renders every Auto prompt
+            # of this batch with the model the LoRAs were checked against, instead
+            # of routing each prompt on its own (BatchImageGenerator._apply_stills_default_to_auto).
+            if (params.get("model") or "auto").strip().lower() == "auto":
+                params["lora_auto_model"] = check_model
             validation_info.setdefault("warnings", []).append(
                 "Your LoRAs are on, so your prompt goes to the model as you wrote it: the prompt "
                 "rewrite would drop a LoRA's trigger word."

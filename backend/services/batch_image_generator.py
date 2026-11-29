@@ -137,6 +137,10 @@ class BatchImageRequest:
     kind: str = "image"
     # Queue and history label; the first prompt when unset.
     display_name: Optional[str] = None
+    # The model Auto resolved to when the request's user LoRAs were checked
+    # (batch_image_generation_api.queue_prompts_batch); intake renders every
+    # Auto prompt carrying those LoRAs with it.
+    lora_auto_model: Optional[str] = None
 
 
 # Batch-level kwargs the create_batch_from_* factories forward into
@@ -528,20 +532,19 @@ class BatchImageGenerator:
             logger.debug("drop_booking(image_batch:%s) failed: %s", batch_id, e)
 
     def _apply_stills_default_to_auto(self, request: BatchImageRequest) -> Optional[str]:
-        """Give every Auto prompt in a batch the Stills model chosen in Settings >
-        Generation, when it can run here; returns that key, or None when nothing
-        changed (no choice made, or the choice is not installed, logged by
-        configured_default_for_auto).
+        """Give every Auto prompt in a batch the model it renders with: the Stills
+        model chosen in Settings > Generation when it can run here, and for
+        prompts carrying user LoRAs the model those LoRAs were checked against
+        (request.lora_auto_model, the auto_model the page listed them for).
+        Returns the key given, or None when nothing changed (no choice made, or
+        the choice is not installed, logged by configured_default_for_auto).
 
         Resolved once at intake so routing (a FLUX default goes to ComfyUI like
-        an explicit flux-dev pick), the resource estimate, and the job record's
-        model_used all name the same model. Cast prompts keep their own routing
-        by LoRA family.
+        an explicit flux-dev pick), LoRA validation, the resource estimate, and
+        the job record's model_used all name the same model; a LoRA batch is
+        never split across families by the per-prompt router. Cast prompts keep
+        their own routing by LoRA family.
         """
-        gen = self.image_generator
-        resolver = getattr(gen, "configured_default_for_auto", None)
-        if not callable(resolver):
-            return None
         auto_prompts = [
             p for p in (request.prompts or [])
             if (p.model or "").strip().lower() in ("", "auto")
@@ -550,35 +553,56 @@ class BatchImageGenerator:
         ]
         if not auto_prompts:
             return None
-        try:
-            preferred = resolver()
-        except Exception as e:  # noqa: BLE001
-            logger.debug("Stills default not consulted for batch Auto: %s", e)
-            return None
-        if not preferred:
-            return None
-        for p in auto_prompts:
-            p.model = preferred
-            note = self._resample_for_stills_default(p, preferred)
+        lora_key = (getattr(request, "lora_auto_model", None) or "").strip()
+        lora_rows = [p for p in auto_prompts if getattr(p, "adapter_loras", None)] if lora_key else []
+        plain_rows = [p for p in auto_prompts if not any(p is r for r in lora_rows)]
+
+        preferred = None
+        resolver = getattr(self.image_generator, "configured_default_for_auto", None)
+        if callable(resolver):
+            try:
+                preferred = resolver()
+            except Exception as e:  # noqa: BLE001
+                logger.debug("Stills default not consulted for batch Auto: %s", e)
+
+        if lora_rows:
+            origin = "settings" if lora_key == preferred else "loras"
+            self._pin_auto_rows(request, lora_rows, lora_key, origin)
+            logger.info(
+                "Batch %s: %d Auto prompt(s) with LoRAs render with %r, the model they were checked against",
+                request.batch_id, len(lora_rows), lora_key,
+            )
+        if plain_rows and preferred:
+            self._pin_auto_rows(request, plain_rows, preferred, "settings")
+            logger.info(
+                "Batch %s: %d Auto prompt(s) render with the Stills default %r from Settings",
+                request.batch_id, len(plain_rows), preferred,
+            )
+            return preferred
+        return lora_key if lora_rows else None
+
+    def _pin_auto_rows(
+        self, request: BatchImageRequest, rows: List[BatchPrompt], key: str, origin: str,
+    ) -> None:
+        """Set ``key`` on these Auto rows, re-resolve the sampling sent for Auto's
+        family, and cap the batch's workers where the model renders one at a time."""
+        for p in rows:
+            p.model = key
+            note = self._resample_for_stills_default(p, key, origin)
             if note:
                 logger.info("Batch %s prompt %s: %s", request.batch_id, p.id, note)
         # The API serialises FLUX (force_max_workers) only for an explicit model
         # name; a substituted one needs the same.
         try:
             from backend.services.image_render_limits import limits_for
-            force_w = limits_for(preferred).get("force_max_workers")
+            force_w = limits_for(key).get("force_max_workers")
         except Exception:  # noqa: BLE001
             force_w = None
         if force_w and int(getattr(request, "max_workers", 0) or 0) > int(force_w):
             request.max_workers = int(force_w)
-        logger.info(
-            "Batch %s: %d Auto prompt(s) render with the Stills default %r from Settings",
-            request.batch_id, len(auto_prompts), preferred,
-        )
-        return preferred
 
     @staticmethod
-    def _resample_for_stills_default(p: BatchPrompt, key: str) -> Optional[str]:
+    def _resample_for_stills_default(p: BatchPrompt, key: str, origin: str = "settings") -> Optional[str]:
         """Sampling sent for an Auto row is the product default family's recipe
         (the page mirrors Z-Image's presets for Auto: 9 steps, guidance 0). Under
         a chosen model of another family that recipe is a bad knob (FLUX.1 Dev at
@@ -586,7 +610,8 @@ class BatchImageGenerator:
         takes the chosen family's default and a guidance outside the model's
         range takes its default. A typed step count and an in-range guidance
         stand. Returns the note recorded on the prompt, or None when nothing
-        changed (same family, or values the model can use).
+        changed (same family, or values the model can use). ``origin`` says why
+        Auto renders with ``key`` ("settings" or "loras"), for that note.
         """
         from backend.services.image_render_limits import envelope_cfg
         from backend.services.media_model_registry import DEFAULT_STILLS_MODEL, get_profile
@@ -606,7 +631,8 @@ class BatchImageGenerator:
         if not changes:
             return None
         label = (get_profile(key) or {}).get("name") or key
-        note = f"Auto renders with {label} (Settings > Stills): " + ", ".join(changes) + "."
+        why = "(Settings > Stills)" if origin == "settings" else "(the model your LoRAs are for)"
+        note = f"Auto renders with {label} {why}: " + ", ".join(changes) + "."
         prior = p.metadata.get("steps_notice")
         p.metadata["steps_notice"] = f"{prior} {note}" if prior else note
         return note
@@ -657,7 +683,7 @@ class BatchImageGenerator:
                 return None
         elif self._should_use_comfy_stills(prompt):
             return None
-        elif self._zimage_via_comfyui_enabled() and self._is_zimage_model(prompt.model):
+        elif self._comfy_zimage_route(prompt):
             return None
         else:
             model_key = self._resolve_batch_model_key(prompt.model, prompt.prompt)
@@ -916,7 +942,7 @@ class BatchImageGenerator:
             return None
         if self._should_use_comfy_stills(prompt):
             return None
-        if self._zimage_via_comfyui_enabled() and self._is_zimage_model(prompt.model):
+        if self._comfy_zimage_route(prompt):
             return None
         gen = self.image_generator
         if gen is None or not hasattr(gen, "missing_model_message"):
@@ -948,6 +974,11 @@ class BatchImageGenerator:
             return True
         adapters = getattr(prompt, "adapter_loras", None) or []
         if not adapters:
+            return False
+        # A prompt still on Auto has no family to route by: the offline router
+        # picks its model, and the Stills setting's family may not be the one it
+        # picks. Intake pins Auto LoRA rows to a named model (lora_auto_model).
+        if (prompt.model or "").strip().lower() in ("", "auto"):
             return False
         try:
             from backend.services.stills_defaults import model_family
@@ -1086,6 +1117,16 @@ class BatchImageGenerator:
         from backend.services.stills_pipeline import zimage_via_comfyui_enabled
 
         return zimage_via_comfyui_enabled()
+
+    def _comfy_zimage_route(self, prompt: BatchPrompt) -> bool:
+        """Whether a plain Z-Image prompt renders on the ComfyUI Z-Image graph.
+        That graph stacks no LoRAs, so a prompt carrying user LoRAs stays on the
+        offline pipeline, which applies them or fails saying why."""
+        return (
+            self._zimage_via_comfyui_enabled()
+            and self._is_zimage_model(prompt.model)
+            and not getattr(prompt, "adapter_loras", None)
+        )
 
     @staticmethod
     def _is_zimage_model(model_key: str | None) -> bool:
@@ -1274,7 +1315,7 @@ class BatchImageGenerator:
                 result = self._generate_with_character_lora(prompt)
             elif self._should_use_comfy_stills(prompt):
                 result = self._generate_with_comfy_flux(prompt, batch_id)
-            elif self._zimage_via_comfyui_enabled() and self._is_zimage_model(prompt.model):
+            elif self._comfy_zimage_route(prompt):
                 result = self._generate_with_comfyui_zimage(prompt)
             else:
                 result = None
