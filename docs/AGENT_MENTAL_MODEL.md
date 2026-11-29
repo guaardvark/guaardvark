@@ -43,6 +43,8 @@ More deliberation is not automatically better. It is slower because it does more
 
 Guaardvark keeps deterministic UI recipes in `data/agent/recipes.json`. A recipe is a known sequence with optional preconditions. It is a good fit when the interface state and desired action are stable: for example, common browser navigation or a repeatable application workflow.
 
+Recipes and notes your install learns from your own runs are kept in `data/agent/local/`, a folder git ignores, and are read together with the shipped files. An update replaces the shipped files and leaves that folder alone.
+
 The vision loop is the fallback for work that cannot be reduced to a known sequence. It observes the current screen, chooses the next action, performs it, and checks whether the action changed the state as intended. Use it for unfamiliar interfaces, visually specific targets, or flows where the screen itself contains information needed for the next step.
 
 > Prefer a recipe when the path is known and repeatable. Prefer the vision loop when the interface must be interpreted in context.

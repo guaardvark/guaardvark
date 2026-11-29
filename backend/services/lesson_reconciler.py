@@ -24,6 +24,8 @@ It runs on the Celery beat every six hours (``memory.reconcile_belief_updates``;
 ``GUAARDVARK_RECONCILER_BEAT_DISABLED=1`` turns that off), from the CLI
 (``scripts/run_lesson_reconciler.py``) and on demand. A scan only stages
 proposals; a person applies them, so nothing here edits a knowledge file.
+An applied proposal is kept in the install's local layer (agent_knowledge),
+not written into the shipped file.
 
 A group gets one proposal. A proposal for the same file and element that is
 open, applied or rejected settles it, and a line that already carries a
@@ -72,6 +74,17 @@ def _knowledge_root() -> str:
     """Resolve the data/agent/ root. Lazy so test imports don't need backend.config."""
     from backend.config import GUAARDVARK_ROOT
     return os.path.join(GUAARDVARK_ROOT, "data", "agent")
+
+
+def _read_knowledge(abs_path: str) -> str:
+    """A knowledge file as the agent reads it: a shipped file comes with the
+    notes this install already holds for it (agent_knowledge), so a line that
+    has its hedge is not proposed again."""
+    from backend.services import agent_knowledge
+    if agent_knowledge.is_shipped(abs_path):
+        return agent_knowledge.read_text(os.path.basename(abs_path))
+    with open(abs_path, encoding="utf-8") as f:
+        return f.read()
 
 
 def _parse_tags(raw: Optional[str]) -> List[str]:
@@ -144,8 +157,7 @@ def _build_diff(
     reconciler skips proposing in that case.
     """
     try:
-        with open(abs_path, encoding="utf-8") as f:
-            lines = f.readlines()
+        lines = _read_knowledge(abs_path).splitlines(keepends=True)
     except Exception as e:
         logger.warning(f"[RECONCILER] could not read {abs_path}: {e}")
         return None, None, None
@@ -198,8 +210,7 @@ def _build_recipe_diff(
     """
     nothing = (None, None, None, None)
     try:
-        with open(abs_path, encoding="utf-8") as f:
-            text = f.read()
+        text = _read_knowledge(abs_path)
         data = json.loads(text)
     except Exception as e:
         logger.warning(f"[RECONCILER] could not read {abs_path}: {e}")
