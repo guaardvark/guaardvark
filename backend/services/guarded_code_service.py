@@ -801,6 +801,38 @@ def apply_exact_replacement(
         raise GuardedCodeError(f"Edit would introduce a syntax error ({syntax_error}); it was not applied.",
                                "SYNTAX_CHECK_FAILED", 400)
 
+    from backend.services import agent_knowledge
+
+    if origin != "code_editor" and agent_knowledge.is_shipped(file_path):
+        # The agent's shipped knowledge files stay as shipped: an edit the
+        # system makes to one, approved or its own, is what this install
+        # learned, kept in its local layer and applied when the file is
+        # read. A person saving the file from the Code Editor edits the file.
+        try:
+            kept_in = agent_knowledge.record_edit(file_path.name, old_text, new_text)
+        except Exception as e:
+            raise GuardedCodeError(f"Write failed: {e}", "WRITE_FAILED", 500) from e
+        if verdict is not None:
+            from backend.services import inbound_guard_service
+
+            inbound_guard_service.landed([str(file_path)], source=origin, subject=f"{origin}: {relative_path}",
+                                         verdict=verdict)
+        return GuardedEditResult(
+            file_path=str(file_path),
+            relative_path=relative_path,
+            backup_path="",
+            diff=diff,
+            verification={
+                "command": "exact_text_replacement",
+                "return_code": 0,
+                "match": match,
+                "syntax_checked": checked,
+                "output_summary": (
+                    f"Kept in {_normalized_relative(kept_in, file_path.parents[2])}; "
+                    f"{relative_path} itself is unchanged and reads with this edit applied.{match_note}"),
+            },
+        )
+
     backup_path = file_path.with_suffix(file_path.suffix + ".backup")
     backup_path.write_bytes(original_bytes)
 

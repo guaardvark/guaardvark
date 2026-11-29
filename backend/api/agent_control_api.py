@@ -970,22 +970,17 @@ def _induce_candidate_recipe(app, session_id: str, feedback_task: str, strong_po
                 )
                 return
 
-            # Auto-Promote to recipes.json
-            from pathlib import Path
-            from backend.config import GUAARDVARK_ROOT
-            
+            # Auto-promote into this install's own recipes (data/agent/local/):
+            # a recipe induced from a person's task is theirs, not part of
+            # the shipped library.
+            from backend.services import agent_knowledge
+
             slug = _re.sub(r"[^a-z0-9]+", "_", description.lower()).strip("_")[:40] or "induced"
             recipe_name = f"auto_{slug}"
-            recipes_path = Path(GUAARDVARK_ROOT) / "data" / "agent" / "recipes.json"
-            
+
             try:
-                recipes_path.parent.mkdir(parents=True, exist_ok=True)
-                if recipes_path.exists():
-                    with recipes_path.open("r") as f:
-                        recipes = _json.load(f)
-                else:
-                    recipes = {}
-                    
+                recipes = agent_knowledge.load_recipe_library()
+
                 proposed_recipe = {
                     "description": normalized["description"],
                     "triggers": normalized["triggers"],
@@ -998,11 +993,8 @@ def _induce_candidate_recipe(app, session_id: str, feedback_task: str, strong_po
                 from backend.services.agent_knowledge_validator import validate_recipe_library
                 library_validation = validate_recipe_library(recipes, strict=False)
                 if library_validation.ok:
-                    tmp_path = recipes_path.with_suffix(".json.tmp")
-                    with tmp_path.open("w") as f:
-                        _json.dump(recipes, f, indent=2, ensure_ascii=False)
-                    tmp_path.replace(recipes_path)
-                    logger.info(f"[INDUCE] Auto-promoted recipe '{recipe_name}' to recipes.json (provisional)")
+                    agent_knowledge.save_local_recipe(recipe_name, proposed_recipe)
+                    logger.info(f"[INDUCE] Auto-promoted recipe '{recipe_name}' to this install's recipes (provisional)")
                     try:
                         from backend.services import recipe_stats
                         recipe_stats.set_provisional(recipe_name, True)
@@ -1019,7 +1011,7 @@ def _induce_candidate_recipe(app, session_id: str, feedback_task: str, strong_po
                 else:
                     logger.warning(f"[INDUCE] Auto-promotion failed library validation: {'; '.join(library_validation.error_messages())}")
             except Exception as e:
-                logger.error(f"[INDUCE] Auto-promotion to recipes.json failed: {e}")
+                logger.error(f"[INDUCE] Auto-promotion of the recipe failed: {e}")
 
             # Keep audit log in AgentMemory
             content_json = _json.dumps(normalized, ensure_ascii=False)
@@ -1601,15 +1593,14 @@ def promote_candidate_recipe(memory_id: str):
             slug = _re.sub(r"[^a-z0-9]+", "_", desc.lower()).strip("_")[:40] or "induced"
             name = f"auto_{slug}"
 
-        recipes_path = Path(GUAARDVARK_ROOT) / "data" / "agent" / "recipes.json"
+        from backend.services import agent_knowledge
         try:
-            with recipes_path.open("r") as f:
-                recipes = _json.load(f)
+            recipes = agent_knowledge.load_recipe_library()
         except Exception as e:
             return jsonify({"success": False, "error": f"recipes.json read failed: {e}"}), 500
 
-        # Atomic write: load → modify → write to temp → rename. Avoids a
-        # half-written recipes.json if the process gets killed mid-flight.
+        # The merged library is validated; only the new recipe is written, to
+        # this install's own recipes (data/agent/local/).
         proposed_recipe = {
             "description": candidate.get("description", ""),
             "triggers": candidate.get("triggers", []),
@@ -1626,10 +1617,7 @@ def promote_candidate_recipe(memory_id: str):
                 "error": "merged recipe library failed validation",
                 "issues": library_validation.error_messages(),
             }), 400
-        tmp_path = recipes_path.with_suffix(".json.tmp")
-        with tmp_path.open("w") as f:
-            _json.dump(recipes, f, indent=2, ensure_ascii=False)
-        tmp_path.replace(recipes_path)
+        agent_knowledge.save_local_recipe(name, proposed_recipe)
 
         # Tag the AgentMemory row as promoted (kept for audit trail). Re-tag
         # idempotently — a second promote just bumps updated_at.
@@ -1652,7 +1640,7 @@ def promote_candidate_recipe(memory_id: str):
         except Exception:
             pass
 
-        logger.info(f"[INDUCE] promoted candidate {memory_id[:8]} → recipes.json key '{name}'")
+        logger.info(f"[INDUCE] promoted candidate {memory_id[:8]} → local recipe '{name}'")
         return jsonify({
             "success": True,
             "name": name,

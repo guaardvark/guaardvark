@@ -709,11 +709,8 @@ class AgentBrain:
             # Load self-knowledge — the agent's own manual
             self_knowledge = ""
             try:
-                from pathlib import Path
-                from backend.config import GUAARDVARK_ROOT
-                sk_path = Path(GUAARDVARK_ROOT) / "data" / "agent" / "self_knowledge.md"
-                if sk_path.exists():
-                    self_knowledge = sk_path.read_text(encoding="utf-8").strip()
+                from backend.services import agent_knowledge
+                self_knowledge = agent_knowledge.read_text("self_knowledge.md").strip()
             except Exception:
                 pass
 

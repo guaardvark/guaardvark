@@ -90,6 +90,9 @@ data/training/eye_bench/
 data/training/model_coord_probe.json
 # Per-recipe run/verdict counters written by feedback; machine state.
 data/agent/recipe_stats.json
+# What this install learned on top of the shipped agent knowledge files
+# (backend/services/agent_knowledge.py). It belongs to the install's user.
+data/agent/local/
 # Notes from answers about Guaardvark's own code (backend/services/self_analysis.py).
 data/agent/code_notes.json
 data/training/knowledge/servo_archive*.jsonl

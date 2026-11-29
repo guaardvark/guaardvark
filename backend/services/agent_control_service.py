@@ -4806,19 +4806,14 @@ Reply ONLY with JSON:
 
     @classmethod
     def _load_recipes(cls):
-        """Load recipe library from JSON file, auto-reloading on file change."""
-        import os, json
-        from backend.config import GUAARDVARK_ROOT
-        path = os.path.join(GUAARDVARK_ROOT, "data", "agent", "recipes.json")
-        try:
-            mtime = os.path.getmtime(path)
-        except OSError:
-            mtime = 0.0
+        """Load the recipe library (shipped recipes plus the ones this install
+        learned, see agent_knowledge), reloading when any of its files change."""
+        from backend.services import agent_knowledge
+        mtime = agent_knowledge.recipes_mtime()
         if cls._recipe_cache is not None and mtime <= cls._recipe_mtime:
             return cls._recipe_cache
         try:
-            with open(path, "r") as f:
-                data = json.load(f)
+            data = agent_knowledge.load_recipe_library()
             # A recipe runs before any model reads the request, so one that fails
             # validation (including the safety bounds in agent_knowledge_validator)
             # is never loaded. If the validator cannot run, none are: the agent
@@ -4853,7 +4848,7 @@ Reply ONLY with JSON:
                 k: v for k, v in data.items() if not k.startswith("_") and k not in refused
             }
             cls._recipe_mtime = mtime
-            logger.info(f"Loaded {len(cls._recipe_cache)} recipes from {path}")
+            logger.info(f"Loaded {len(cls._recipe_cache)} recipes")
             return cls._recipe_cache
         except Exception as e:
             logger.warning(f"Failed to load recipes: {e}")
@@ -5689,14 +5684,12 @@ Reply ONLY with JSON:
     @staticmethod
     def _load_self_knowledge() -> str:
         """Load the Guaardvark self-knowledge map for agent context."""
-        import os
-        from backend.config import GUAARDVARK_ROOT
-        path = os.path.join(GUAARDVARK_ROOT, "data", "agent", "self_knowledge.md")
+        from backend.services import agent_knowledge
         try:
-            if os.path.exists(path):
-                with open(path, "r") as f:
-                    text = f.read().strip()
-                return AgentControlService._fill_knowledge_placeholders(text) + "\n\n"
+            text = agent_knowledge.read_text("self_knowledge.md").strip()
+            return AgentControlService._fill_knowledge_placeholders(text) + "\n\n"
+        except FileNotFoundError:
+            pass
         except Exception as e:
             logger.warning(f"Failed to load self-knowledge: {e}")
         return ""
@@ -5708,13 +5701,12 @@ Reply ONLY with JSON:
         flips a vision-LLM into its CSS-selector training prior. Used in
         the system-message slot, paired with the recipe index.
         """
-        import os
-        from backend.config import GUAARDVARK_ROOT
-        path = os.path.join(GUAARDVARK_ROOT, "data", "agent", "self_knowledge_compact.md")
+        from backend.services import agent_knowledge
         try:
-            if os.path.exists(path):
-                with open(path, "r") as f:
-                    return AgentControlService._fill_knowledge_placeholders(f.read().strip())
+            return AgentControlService._fill_knowledge_placeholders(
+                agent_knowledge.read_text("self_knowledge_compact.md").strip())
+        except FileNotFoundError:
+            pass
         except Exception as e:
             logger.warning(f"Failed to load compact self-knowledge: {e}")
         return ""
@@ -6213,10 +6205,8 @@ Reply ONLY with JSON:
         seen: set = set()
 
         try:
-            from backend.config import GUAARDVARK_ROOT
-            path = os.path.join(GUAARDVARK_ROOT, "data", "agent", "self_knowledge_compact.md")
-            with open(path, encoding="utf-8") as f:
-                lines = f.read().splitlines()
+            from backend.services import agent_knowledge
+            lines = agent_knowledge.read_text("self_knowledge_compact.md").splitlines()
         except Exception as e:
             logger.warning(f"[AGENT][BELIEF] could not load self_knowledge_compact.md: {e}")
             self._session_expectations = expectations
@@ -6309,9 +6299,11 @@ Reply ONLY with JSON:
         try:
             recipe_lines: Dict[str, int] = {}
             try:
-                from pathlib import Path as _Path
-                _recipes_path = _Path(__file__).resolve().parents[2] / "data" / "agent" / "recipes.json"
-                for _idx, _raw in enumerate(_recipes_path.read_text().splitlines(), start=1):
+                from backend.services import agent_knowledge
+                # Lines of the shipped file as read here; a recipe learned on
+                # this install has no line there and is skipped below.
+                _recipes_text = agent_knowledge.read_text(agent_knowledge.RECIPES_FILE)
+                for _idx, _raw in enumerate(_recipes_text.splitlines(), start=1):
                     m = re.match(r'\s*"([^"]+)"\s*:\s*\{', _raw)
                     if m and m.group(1) not in recipe_lines:
                         recipe_lines[m.group(1)] = _idx
