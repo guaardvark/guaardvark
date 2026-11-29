@@ -9,7 +9,8 @@
   },
   "models": {
     "autoLabel": "Auto — meilleur par prompt ⭐",
-    "autoDescription": "Utilise le modèle Stills choisi dans Paramètres > Génération ; si aucun n'est choisi, le routeur sélectionne le meilleur modèle téléchargé pour chaque prompt"
+    "autoDescription": "Utilise le modèle Stills choisi dans Paramètres > Génération ; si aucun n'est choisi, le routeur sélectionne le meilleur modèle téléchargé pour chaque prompt",
+    "autoLabelModel": "Auto — {{model}} ⭐"
   },
   "errors": {
     "modelsLoadFailed": "Les modèles d'image n'ont pas pu être chargés : {{error}}. Seul le mode Auto est proposé jusqu'au chargement.",
@@ -253,7 +254,12 @@
     "thumbnails": "Générer des vignettes",
     "textEncoderSlot": "Encodeur de texte ({{slot}})",
     "shippedEncoder": "Encodeur fourni",
-    "encodersHint": "Encodeurs de texte ajoutés dans Gérer les modèles d'image. L'encodeur fourni est utilisé à moins d'en choisir un ici."
+    "encodersHint": "Encodeurs de texte ajoutés dans Gérer les modèles d'image. L'encodeur fourni est utilisé à moins d'en choisir un ici.",
+    "autoControls": {
+      "settings": "Auto rend avec {{model}}, le modèle Stills choisi dans Paramètres > Génération. Les préréglages, étapes et guidance ci-dessous sont réglés pour lui.",
+      "router": "Auto rend avec {{model}} sur cette machine. Les préréglages, étapes et guidance ci-dessous sont réglés pour lui.",
+      "varies": "Auto choisit ici un modèle pour chaque prompt : {{model}} pour la plupart, {{others}} pour certains. Les préréglages, étapes et guidance ci-dessous sont réglés pour {{model}} ; un prompt envoyé à un autre modèle peut les voir modifiés pour celui-ci. Choisissez un modèle pour les fixer pour chaque prompt."
+    }
   },
   "enhance": {
     "label": "Améliorer les prompts automatiquement",
@@ -309,7 +315,11 @@
     "batchId": "ID du lot : {{id}}",
     "count": "Progression : {{done}}/{{total}}",
     "download": "Télécharger les résultats",
-    "adjustRetry": "Ajuster & Réessayer"
+    "adjustRetry": "Ajuster & Réessayer",
+    "stepsNotices": "Étapes ou guidance modifiées pour ce lot :",
+    "changedSteps_one": "{{count}} étape au lieu des {{requested}} demandées",
+    "changedSteps_other": "{{count}} étapes au lieu des {{requested}} demandées",
+    "changedGuidance": "Guidance {{guidance}} au lieu de {{requested}} demandée"
   },
   "gallery": {
     "title": "Images générées ({{count}})",
@@ -321,7 +331,9 @@
   },
   "lightbox": {
     "sentToModel": "Envoyé au modèle : {{prompt}}",
-    "seedUsed": "La graine {{seed}} est dans la case Seed. Effacez-la pour obtenir à nouveau des graines aléatoires."
+    "seedUsed": "La graine {{seed}} est dans la case Seed. Effacez-la pour obtenir à nouveau des graines aléatoires.",
+    "stepsChanged_one": "Rendue en {{count}} étape ({{requested}} demandées)",
+    "stepsChanged_other": "Rendue en {{count}} étapes ({{requested}} demandées)"
   },
   "preview": {
     "titleQuantity": "Aperçu des prompts générés ({{count}} × {{quantity}})",

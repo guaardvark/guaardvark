@@ -16592,6 +16592,15 @@
       "en": "2898e9f87701",
       "out": "0a5e27918f87"
     },
+    "batchContents.stepsNotices": {
+      "en": "faf53acf106a"
+    },
+    "batchContents.changedSteps_other": {
+      "en": "9ef4c496cba3"
+    },
+    "batchContents.changedGuidance": {
+      "en": "0d9633858b9b"
+    },
     "batchWindow.downloadStarted": {
       "en": "88829619a7ab",
       "out": "899ee92f8471"
@@ -17530,6 +17539,9 @@
       "en": "97ed925487b5",
       "out": "110e42871486"
     },
+    "models.autoLabelModel": {
+      "en": "580ff9642965"
+    },
     "errors.modelsLoadFailed": {
       "en": "db3fa767f5d2",
       "out": "232a014cc7bc"
@@ -18310,6 +18322,15 @@
       "en": "969d757f72d6",
       "out": "f50f8c2aa176"
     },
+    "advanced.autoControls.settings": {
+      "en": "6e25f75d4005"
+    },
+    "advanced.autoControls.router": {
+      "en": "f58fb40f44e2"
+    },
+    "advanced.autoControls.varies": {
+      "en": "66f704fc794c"
+    },
     "enhance.label": {
       "en": "ba721bd47c49",
       "out": "210a84983d3d"
@@ -18478,6 +18499,15 @@
       "en": "f067d32c17a0",
       "out": "6f909f99c733"
     },
+    "progress.stepsNotices": {
+      "en": "faf53acf106a"
+    },
+    "progress.changedSteps_other": {
+      "en": "9ef4c496cba3"
+    },
+    "progress.changedGuidance": {
+      "en": "0d9633858b9b"
+    },
     "gallery.title": {
       "en": "f6b4d129cc49",
       "out": "13ac5f0db86e"
@@ -18509,6 +18539,9 @@
     "lightbox.seedUsed": {
       "en": "8f6a0ecc1b3d",
       "out": "e7ff4aff2c05"
+    },
+    "lightbox.stepsChanged_other": {
+      "en": "ba498c12668f"
     },
     "preview.titleQuantity": {
       "en": "a0283b057b7c",

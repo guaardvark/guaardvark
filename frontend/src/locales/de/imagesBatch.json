@@ -9,7 +9,8 @@
   },
   "models": {
     "autoLabel": "Auto — am besten pro Prompt ⭐",
-    "autoDescription": "Verwendet das in Einstellungen > Generierung gewählte Stills-Modell; wenn keines ausgewählt ist, wählt der Router das beste heruntergeladene Modell für jeden Prompt"
+    "autoDescription": "Verwendet das in Einstellungen > Generierung gewählte Stills-Modell; wenn keines ausgewählt ist, wählt der Router das beste heruntergeladene Modell für jeden Prompt",
+    "autoLabelModel": "Auto — {{model}} ⭐"
   },
   "errors": {
     "modelsLoadFailed": "Bildmodelle konnten nicht geladen werden: {{error}}. Nur Auto wird angeboten, bis sie geladen sind.",
@@ -253,7 +254,12 @@
     "thumbnails": "Thumbnails generieren",
     "textEncoderSlot": "Text-Encoder ({{slot}})",
     "shippedEncoder": "Mitgelieferter Encoder",
-    "encodersHint": "Text-Encoder, die du unter „Manage Image Models“ hinzugefügt hast. Der mitgelieferte Encoder wird verwendet, sofern du hier keinen anderen auswählst."
+    "encodersHint": "Text-Encoder, die du unter „Manage Image Models“ hinzugefügt hast. Der mitgelieferte Encoder wird verwendet, sofern du hier keinen anderen auswählst.",
+    "autoControls": {
+      "settings": "Auto rendert mit {{model}}, dem in Einstellungen > Generierung gewählten Stills-Modell. Vorgaben, Schritte und Guidance unten sind dafür eingestellt.",
+      "router": "Auto rendert auf diesem Rechner mit {{model}}. Vorgaben, Schritte und Guidance unten sind dafür eingestellt.",
+      "varies": "Auto wählt hier für jeden Prompt ein Modell: meist {{model}}, für manche {{others}}. Vorgaben, Schritte und Guidance unten sind für {{model}} eingestellt; geht ein Prompt an ein anderes Modell, können sie dafür geändert werden. Wähle ein Modell, um sie für jeden Prompt festzulegen."
+    }
   },
   "enhance": {
     "label": "Prompts automatisch verbessern",
@@ -309,7 +315,11 @@
     "batchId": "Batch-ID: {{id}}",
     "count": "Fortschritt: {{done}}/{{total}}",
     "download": "Ergebnisse herunterladen",
-    "adjustRetry": "Anpassen & wiederholen"
+    "adjustRetry": "Anpassen & wiederholen",
+    "stepsNotices": "Schritte oder Guidance wurden für diesen Batch geändert:",
+    "changedSteps_one": "{{count}} Schritt statt der angeforderten {{requested}}",
+    "changedSteps_other": "{{count}} Schritte statt der angeforderten {{requested}}",
+    "changedGuidance": "Guidance {{guidance}} statt der angeforderten {{requested}}"
   },
   "gallery": {
     "title": "Generierte Bilder ({{count}})",
@@ -321,7 +331,9 @@
   },
   "lightbox": {
     "sentToModel": "An das Modell gesendet: {{prompt}}",
-    "seedUsed": "Seed {{seed}} ist im Seed-Feld. Leere es, um wieder zufällige Seeds zu erhalten."
+    "seedUsed": "Seed {{seed}} ist im Seed-Feld. Leere es, um wieder zufällige Seeds zu erhalten.",
+    "stepsChanged_one": "Mit {{count}} Schritt gerendert ({{requested}} angefordert)",
+    "stepsChanged_other": "Mit {{count}} Schritten gerendert ({{requested}} angefordert)"
   },
   "preview": {
     "titleQuantity": "Vorschau generierter Prompts ({{count}} × {{quantity}})",

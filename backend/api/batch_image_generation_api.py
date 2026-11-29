@@ -811,6 +811,139 @@ def _auto_resolves_to(gen) -> Optional[str]:
     return None
 
 
+# One prompt for each intent branch of OfflineImageGenerator._auto_select_model
+# (plain, face, person, illustration, landscape, product), so the models list
+# can say whether Auto, with no Stills model chosen, sends prompts to more than
+# one model on this machine.
+_AUTO_ROUTER_PROBES = (
+    "",
+    "close-up portrait of a woman's face",
+    "a man walking down a city street",
+    "an anime illustration of a castle",
+    "a mountain landscape at sunrise",
+    "a product photo of a watch on a white table",
+)
+# Router picks per set of installed models; they change only with an install.
+_AUTO_ROUTER_PICKS: dict = {}
+
+
+def _auto_routing(gen, auto_model: Optional[str], installed: tuple) -> tuple:
+    """How Auto picks its model here, as (source, models).
+
+    source "settings": every Auto prompt renders with the Stills model chosen
+    in Settings > Generation, and models is [auto_model]. "router": none is
+    chosen, so the router picks per prompt; models is its picks over one prompt
+    per intent branch, auto_model first, and lists more than one model when
+    prompts can land on different ones. (None, []) when Auto names no model.
+    """
+    if gen is None or not auto_model:
+        return None, []
+    preferred = getattr(gen, "configured_default_for_auto", None)
+    try:
+        if callable(preferred) and preferred() == auto_model:
+            return "settings", [auto_model]
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Stills default not consulted for Auto's routing: %s", e)
+    picks = _AUTO_ROUTER_PICKS.get(installed)
+    if picks is None:
+        picks = [auto_model]
+        select = getattr(gen, "_auto_select_model", None)
+        for probe in _AUTO_ROUTER_PROBES if callable(select) else ():
+            try:
+                key = select(probe, "realistic")
+            except Exception as e:  # noqa: BLE001
+                logger.debug("Auto router probe failed: %s", e)
+                continue
+            if key and key not in picks:
+                picks.append(str(key))
+        _AUTO_ROUTER_PICKS.clear()
+        _AUTO_ROUTER_PICKS[installed] = picks
+    return "router", list(picks)
+
+
+def _fit_auto_sampling(sampling_model, params: dict, gen) -> None:
+    """Square the steps and guidance of an Auto prompts batch with the model
+    every prompt renders with (``target``), when the page says which model it
+    set them for (``sampling_model``, the auto_model of /batch-image/models).
+
+    Intake pins Auto to the Settings > Generation choice, or with LoRAs to the
+    model they were checked against, and for a pinned model outside the default
+    stills family resamples untyped steps to that model's default
+    (BatchImageGenerator._resample_for_stills_default), which would replace a
+    preset the page offered for that very model.
+
+    - Set for ``target`` itself, on a model intake resamples: the steps stand
+      as a picked model's preset would, but only inside the model's working
+      envelope and over its measured floor, where the untyped clamps would keep
+      them anyway, so only the resample is skipped.
+    - Set for another model (Settings changed while the page stayed open, or a
+      scheduled batch runs after it changed) on a model intake does not
+      resample: steps take ``target``'s default and guidance its range, with a
+      steps notice. On a model intake resamples, intake does it.
+
+    Typed steps, picked models, cast renders and requests that name no
+    sampling model (API callers, chat, Regenerate) are left as they are.
+    """
+    sampling = str(sampling_model or "").strip()
+    if (
+        not sampling or sampling.lower() == "auto" or gen is None
+        or params.get("steps_explicit")
+        or str(params.get("model") or "auto").strip().lower() != "auto"
+        or params.get("subject_ids")
+    ):
+        return
+    from backend.services.image_render_limits import envelope_cfg, envelope_steps
+    from backend.services.media_model_registry import DEFAULT_STILLS_MODEL, get_profile
+    from backend.services.stills_defaults import model_family, resolve_stills_defaults
+
+    lora_key = params.get("lora_auto_model") if params.get("adapter_loras") else None
+    target = lora_key or _auto_resolves_to(gen)
+    if not target:
+        return
+    preferred = None
+    resolver = getattr(gen, "configured_default_for_auto", None)
+    if callable(resolver):
+        try:
+            preferred = resolver()
+        except Exception as e:  # noqa: BLE001
+            logger.debug("Stills default not consulted for Auto's sampling: %s", e)
+    pinned = bool(lora_key) or (bool(preferred) and preferred == target)
+    resampled_at_intake = pinned and model_family(target) != model_family(DEFAULT_STILLS_MODEL)
+    steps = int(params.get("steps") or 0)
+
+    if sampling == target:
+        if (
+            resampled_at_intake
+            and envelope_steps(target, steps) == steps
+            and not resolve_stills_defaults(target, steps=steps)["steps_notice"]
+        ):
+            params["steps_explicit"] = True
+        return
+    if resampled_at_intake:
+        return
+
+    own_steps = int(resolve_stills_defaults(target)["steps"])
+    guidance = params.get("guidance")
+    own_guidance = envelope_cfg(target, guidance)
+    changes = []
+    if steps != own_steps:
+        changes.append(f"steps {steps} → {own_steps}")
+        params["steps"] = own_steps
+    if guidance is None or abs(float(guidance) - own_guidance) > 1e-6:
+        changes.append(f"guidance {guidance} → {own_guidance:g}")
+        params["guidance"] = own_guidance
+    if not changes:
+        return
+    if params.get("steps_requested") is None:
+        params["steps_requested"] = steps
+    label = (get_profile(target) or {}).get("name") or target
+    was = (get_profile(sampling) or {}).get("name") or sampling
+    note = f"Auto renders with {label}; the page was set for {was}: " + ", ".join(changes) + "."
+    prior = params.get("steps_notice")
+    params["steps_notice"] = f"{prior} {note}" if prior else note
+    logger.info("Auto prompts batch: %s", note)
+
+
 def _lora_check_model(gen, model: Optional[str]) -> Optional[str]:
     """The model user LoRAs are checked against, and render with, for a request
     naming ``model``: the model itself, or for Auto the model Auto resolves to
@@ -933,6 +1066,10 @@ def list_models():
             logger.warning("image editing pack rows failed: %s", e)
             editing = []
         auto_model = _auto_resolves_to(generator.image_generator)
+        auto_source, auto_models = _auto_routing(
+            generator.image_generator, auto_model,
+            tuple(sorted(mid for mid, info in meta.items() if info.get("downloaded"))),
+        )
         return success_response({
             "models": models,
             "unavailable_models": unavailable,
@@ -941,6 +1078,11 @@ def list_models():
             # apply before a model is picked.
             "auto_model": auto_model,
             "auto_prompt_style": prompt_style(auto_model or "auto"),
+            # "settings" (every Auto prompt renders with auto_model) or "router"
+            # (picked per prompt; auto_models has more than one entry when
+            # prompts can land on different models here).
+            "auto_source": auto_source,
+            "auto_models": auto_models,
             # The RAM this system sees (under WSL, what Ubuntu was given) and the
             # admission floor, for the cards' RAM figures and Install's warning.
             "machine": {
@@ -2013,6 +2155,11 @@ def queue_prompts_batch(data: dict) -> dict:
             )
         else:
             params["text_encoders"] = chosen
+
+    try:
+        _fit_auto_sampling(data.get("sampling_model"), params, get_batch_image_generator().image_generator)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Auto sampling not checked against the page's model: %s", e)
 
     _refuse_uninstalled_model(validated_prompts[0], params)
     batch_id = start_batch_from_prompts(validated_prompts, **params)

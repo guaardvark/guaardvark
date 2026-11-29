@@ -43,7 +43,10 @@
     "selectAll": "全选 ({{count}})",
     "view": "查看",
     "newName": "新名称",
-    "extensionKept": "保留扩展名"
+    "extensionKept": "保留扩展名",
+    "stepsNotices": "此批次的步数或引导比例已更改：",
+    "changedSteps_other": "{{count}} 步，而非请求的 {{requested}} 步",
+    "changedGuidance": "引导比例 {{guidance}}，而非请求的 {{requested}}"
   },
   "batchWindow": {
     "downloadStarted": "正在下载 {{name}}",

@@ -44,7 +44,11 @@
     "selectAll": "Select all ({{count}})",
     "view": "View",
     "newName": "New Name",
-    "extensionKept": "Extension will be preserved"
+    "extensionKept": "Extension will be preserved",
+    "stepsNotices": "Steps or guidance changed for this batch:",
+    "changedSteps_one": "{{count}} step instead of the {{requested}} asked for",
+    "changedSteps_other": "{{count}} steps instead of the {{requested}} asked for",
+    "changedGuidance": "Guidance {{guidance}} instead of the {{requested}} asked for"
   },
   "batchWindow": {
     "downloadStarted": "Download started for {{name}}",

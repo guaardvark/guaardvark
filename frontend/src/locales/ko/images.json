@@ -43,7 +43,10 @@
     "selectAll": "모두 선택 ({{count}})",
     "view": "보기",
     "newName": "새 이름",
-    "extensionKept": "확장자 유지"
+    "extensionKept": "확장자 유지",
+    "stepsNotices": "이 배치에서 단계 또는 가이던스가 변경되었습니다:",
+    "changedSteps_other": "요청한 {{requested}}단계 대신 {{count}}단계",
+    "changedGuidance": "요청한 {{requested}} 대신 가이던스 {{guidance}}"
   },
   "batchWindow": {
     "downloadStarted": "{{name}} 다운로드 시작",
