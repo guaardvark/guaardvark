@@ -71,6 +71,7 @@
     "cameraStarted": "Telecamera avviata",
     "cameraFailed": "Azione telecamera fallita",
     "noDescription": "Nessuna descrizione disponibile.",
+    "firstStartNote": "Il primo avvio prepara i suoi ambienti e può richiedere diversi minuti. Il pannello Log mostra l'avanzamento.",
     "port": "Porta {{port}}",
     "vramEstimate": "~{{size}} GB VRAM",
     "category": "Categoria: {{category}}",
@@ -100,7 +101,8 @@
       "settings": "Impostazioni…",
       "fewerDetails": "Meno dettagli",
       "moreDetails": "Più dettagli"
-    }
+    },
+    "manageChatModels": "Gestisci modelli di chat"
   },
   "config": {
     "tokenConfigured": "Configurato ({{hint}}). Lascia vuoto per mantenere, o inserisci un nuovo token.",

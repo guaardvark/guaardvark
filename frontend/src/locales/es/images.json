@@ -169,7 +169,8 @@
     "retryLoadedImage": "Se ha cargado una infografía de \"{{name}}\" con su semilla. Cambia cualquier cosa y luego pulsa Generar.",
     "retryNoSettings": "Este lote no guardó sus Ajustes.",
     "retryFailed": "No se pudieron cargar los Ajustes: {{error}}",
-    "quantity": "Cantidad"
+    "quantity": "Cantidad",
+    "scheduledName": "Infografía: {{title}}"
   },
   "tokenCounter": {
     "longest": "Prompt más largo: {{tokens}} de {{limit}} tokens",

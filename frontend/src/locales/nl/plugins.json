@@ -71,6 +71,7 @@
     "cameraStarted": "Camera gestart",
     "cameraFailed": "Cameraactie mislukt",
     "noDescription": "Geen beschrijving beschikbaar.",
+    "firstStartNote": "De eerste start richt de omgevingen in en kan enkele minuten duren. Het Logs-paneel toont de voortgang.",
     "port": "Poort {{port}}",
     "vramEstimate": "~{{size}} GB VRAM",
     "category": "Categorie: {{category}}",
@@ -100,7 +101,8 @@
       "settings": "Instellingen…",
       "fewerDetails": "Minder details",
       "moreDetails": "Meer details"
-    }
+    },
+    "manageChatModels": "Chatmodellen beheren"
   },
   "config": {
     "tokenConfigured": "Geconfigureerd ({{hint}}). Laat leeg om te behouden, of voer een nieuw token in.",

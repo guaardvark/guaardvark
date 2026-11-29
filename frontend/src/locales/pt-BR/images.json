@@ -169,7 +169,8 @@
     "retryLoadedImage": "Um Infográfico de \"{{name}}\" foi carregado com sua semente. Altere qualquer coisa e clique em Gerar.",
     "retryNoSettings": "Este lote não salvou suas configurações.",
     "retryFailed": "Não foi possível carregar as configurações: {{error}}",
-    "quantity": "Quantidade"
+    "quantity": "Quantidade",
+    "scheduledName": "Infográfico: {{title}}"
   },
   "tokenCounter": {
     "longest": "Prompt mais longo: {{tokens}} de {{limit}} tokens",

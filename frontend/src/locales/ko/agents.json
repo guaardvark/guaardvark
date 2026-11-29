@@ -177,7 +177,26 @@
     "stepOf": "{{total}}단계 중 {{step}}단계",
     "confirm": "확인",
     "correct": "정답",
-    "title": "트레이너"
+    "title": "트레이너",
+    "goAhead": "진행",
+    "stopAttempt": "중지",
+    "worked": "성공",
+    "retry": "다시 시도",
+    "working": "이 단계를 진행하는 중…",
+    "didItWork": "이 단계가 성공했나요?",
+    "agentSawChange": "에이전트 자체 확인을 통과했습니다.",
+    "agentSawFailure": "에이전트 자체 확인에 실패했습니다: {{error}}",
+    "noReason": "이유가 제공되지 않음",
+    "doItYourself": "에이전트가 실패했다면 에이전트 화면에서 직접 이 단계를 수행한 뒤 성공을 누르세요. 레슨에는 그대로 반영되지만, 이번 실행은 에이전트가 혼자 해낸 것으로 계산되지 않습니다.",
+    "nextStep": "성공을 누르면 다음 단계도 실행됩니다: {{step}}",
+    "screenDiffers": "화면이 이 단계를 기록했을 때와 다르게 보입니다.",
+    "signedCount_other": "{{count}}단계 확인 완료",
+    "lessonChip": "레슨",
+    "hasLesson": "레슨 ‘{{title}}’(으)로 저장됨",
+    "lessonSaving": "모든 단계를 확인했습니다. 레슨을 저장하는 중…",
+    "lessonSaved_other": "레슨 ‘{{title}}’({{count}}단계)(으)로 저장되었습니다. 설정의 에이전트 메모리에서 편집할 수 있습니다.",
+    "lessonKept": "레슨 ‘{{title}}’이(가) 이 시연에 대해 이미 저장되어 있습니다.",
+    "lessonFailed": "모든 단계를 확인했지만 레슨이 저장되지 않았습니다. 이유는 백엔드 로그에 있습니다."
   },
   "plan": {
     "status": {

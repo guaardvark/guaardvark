@@ -71,6 +71,7 @@
     "cameraStarted": "Kamera gestartet",
     "cameraFailed": "Kameraaktion fehlgeschlagen",
     "noDescription": "Keine Beschreibung verfügbar.",
+    "firstStartNote": "Der erste Start richtet die Umgebungen ein und kann einige Minuten dauern. Der Fortschritt steht im Bereich „Logs“.",
     "port": "Port {{port}}",
     "vramEstimate": "~{{size}} GB VRAM",
     "category": "Kategorie: {{category}}",
@@ -100,7 +101,8 @@
       "settings": "Einstellungen…",
       "fewerDetails": "Weniger Details",
       "moreDetails": "Mehr Details"
-    }
+    },
+    "manageChatModels": "Chat-Modelle verwalten"
   },
   "config": {
     "tokenConfigured": "Konfiguriert ({{hint}}). Lass es leer, um es zu behalten, oder gib ein neues Token ein.",

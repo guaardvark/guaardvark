@@ -172,7 +172,8 @@
     "retryLoadedImage": "Załadowano jedną infografikę z \"{{name}}\" wraz z jej ziarnem. Zmień cokolwiek, a następnie kliknij Generuj.",
     "retryNoSettings": "Ta partia nie zapisała swoich ustawień.",
     "retryFailed": "Nie można załadować ustawień: {{error}}",
-    "quantity": "Ilość"
+    "quantity": "Ilość",
+    "scheduledName": "Infografika: {{title}}"
   },
   "tokenCounter": {
     "longest": "Najdłuższy prompt: {{tokens}} z {{limit}} tokenów",

@@ -120,6 +120,7 @@
     "initiating": "再起動を開始しています...",
     "switchingToPolling": "ライブログのポーリングに切り替えています...",
     "connectionLost": "サーバー接続が失われました — サービスを停止中...",
+    "reconnecting": "起動ログに再接続中…",
     "startFailed": "再起動の開始に失敗しました",
     "waitingForOnline": "システムがオンラインになるのを待機中...",
     "maxPollingReached": "最大ポーリング時間に達しました — 状態を確認中...",

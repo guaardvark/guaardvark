@@ -282,6 +282,12 @@
       },
       "ltx25": {
         "description": "Lightricks LTX-2.5 — 8단계, 16GB Ada에서 최대 약 10초. T2V + I2V. Hugging Face 승인 및 ComfyUI ≥ 0.32 필요."
+      },
+      "pan2Int8": {
+        "description": "PAN 2 — 프롬프트를 한 박자씩 따라가는 사실적인 움직임의 29B 월드 모델. 1248x704, 24fps, 5초. T2V + I2V. ComfyUI ≥ 0.46."
+      },
+      "pan2Nvfp4": {
+        "description": "FP4를 기본 지원하는 RTX 50 카드용 4비트 PAN 2. 1248x704, 24fps, 5초. T2V + I2V. ComfyUI ≥ 0.46."
       }
     },
     "unknownModel": "알 수 없는 모델"
@@ -330,6 +336,9 @@
         "standard": "공식 ComfyUI 템플릿 (25단계, cfg 1)",
         "high": "공식 파이프라인 범위 (40-50단계), 더 느림"
       },
+      "h3Still": {
+        "standard": "공식 ComfyUI 템플릿 (30단계, 가이던스 없음)"
+      },
       "flux3Klein": {
         "standard": "공식 ComfyUI 템플릿 (15단계, cfg 1, 프롬프트 업샘플러 활성화)"
       },
@@ -377,6 +386,7 @@
     "vision": "Vision Pipeline 플러그인 상태 표시 (플러그인 페이지에서 시작/중지 가능)",
     "clear": "새 채팅 시작 (현재 채팅은 '모든 채팅'에 유지됨)",
     "help": "사용 가능한 명령어 보기",
-    "custom": "사용자 정의 명령"
+    "custom": "사용자 정의 명령",
+    "schedule": "나중에 만들기: 야간 작업 때 또는 지정 시각에. /schedule list로 예약된 항목을 볼 수 있습니다."
   }
 }

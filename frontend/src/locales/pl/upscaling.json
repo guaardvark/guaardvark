@@ -13,6 +13,8 @@
     "twoPassHelp": "Uruchamia model dwa razy dla wyższej jakości (wolniej)",
     "faceEnhance": "Ulepszanie twarzy",
     "faceEnhanceHelp": "Odtwarza twarze za pomocą GFPGAN",
+    "faceEnhanceUnsupported": "Niedostępne w tej instalacji: pakiet gfpgan nie wczytuje się w usłudze upscalingu.",
+    "faceEnhanceNotInstalled": "Przywraca twarze za pomocą GFPGAN. Nie zainstalowano: Zainstaluj pobiera około {{size}} MB; upscaling nigdy nie pobiera go samodzielnie.",
     "doubleFps": "Podwojenie klatek na sekundę",
     "doubleFpsHelp": "Interpoluje klatki dla płynniejszego ruchu (wolniej)",
     "sharpening": "Ostrzenie",
@@ -107,5 +109,15 @@
     "frameProgress": "Klatka {{done}} / {{total}}",
     "play": "Odtwórz",
     "cancel": "Anuluj"
+  },
+  "schedule": {
+    "jobName": "Upscaling: {{name}}",
+    "help": "Przesyła wideo teraz, a upscaling wykonuje w nocy, gdy komputer jest nieużywany.",
+    "added_few": "Przesłano {{count}} wideo i dodano je do nocnej zmiany. Znajdziesz je na stronie Zlecenia w sekcji Zaplanowane.",
+    "added_many": "Przesłano {{count}} wideo i dodano je do nocnej zmiany. Znajdziesz je na stronie Zlecenia w sekcji Zaplanowane.",
+    "added_one": "Przesłano {{count}} wideo i dodano je do nocnej zmiany. Znajdziesz je na stronie Zlecenia w sekcji Zaplanowane.",
+    "addedAt_few": "Przesłano {{count}} wideo i zaplanowano je na {{time}}.",
+    "addedAt_many": "Przesłano {{count}} wideo i zaplanowano je na {{time}}.",
+    "addedAt_one": "Przesłano {{count}} wideo i zaplanowano je na {{time}}."
   }
 }

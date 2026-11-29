@@ -6,7 +6,7 @@
     "background": "Remover fundo"
   },
   "modeHelp": {
-    "identity": "Mantém o rosto das suas fotos e coloca a pessoa em uma cena que você descreve.",
+    "identity": "Mantém o rosto das suas fotos e coloca a pessoa em uma cena descrita por você.",
     "edit": "Altera algo na foto e mantém o resto: mesma imagem, mesma pose.",
     "expand": "Estende a imagem além de suas bordas e preenche a nova área para combinar.",
     "background": "Recorta o objeto e deixa um fundo transparente."
@@ -17,7 +17,7 @@
   "capabilitiesFailed": "Não foi possível ler o que esta máquina pode editar: {{message}}",
   "photos": {
     "faces": "Fotos de rostos",
-    "facesHelp": "Até três fotos da mesma pessoa. O PuLID faz a média dos rostos em uma só semelhança.",
+    "facesHelp": "Até três fotos da mesma pessoa. O PuLID combina os rostos em uma única semelhança pela média.",
     "source": "Foto",
     "editSource": "Foto para editar",
     "references": "Fotos de referência (opcional)",
@@ -64,7 +64,7 @@
   "consent": {
     "question": "Você tem o direito de usar a semelhança desta pessoa? É uma foto sua ou a pessoa concordou com este uso.",
     "confirm": "Sim, eu posso usar",
-    "confirmed": "Permissão dada",
+    "confirmed": "Permissão concedida",
     "failed": "A confirmação não pôde ser salva: {{message}}"
   },
   "prompt": {

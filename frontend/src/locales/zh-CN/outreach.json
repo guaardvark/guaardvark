@@ -265,5 +265,46 @@
     "save": "学习我的节奏",
     "clear": "重置",
     "progress": "已记录 {{count}} / {{needed}} 个按键"
+  },
+  "infographics": {
+    "title": "用于外联的信息图",
+    "explain": "标记外联可以附加到帖子中的信息图。保留的信息图只有在从成品图像中读回文字、并找到所要求的每一行之后才会被使用。该检查只读取文字，不评判图像的外观。",
+    "filterLabel": "显示哪些信息图",
+    "filterKeepers": "保留的",
+    "filterAll": "全部",
+    "emptyKeepers": "尚无保留的信息图。切换到“全部”，并开启外联可以使用的信息图。",
+    "emptyAll": "尚无信息图。请在“信息图”页面制作。",
+    "summaryKeepers": "已保留 {{total}} 张；外联可以附加其中 {{usable}} 张。",
+    "summaryAll": "共 {{total}} 张信息图；外联可以附加其中 {{usable}} 张。",
+    "untitled": "信息图 {{id}}",
+    "enlarge": "放大查看：{{name}}",
+    "keeper": "用于外联",
+    "usable": "外联可以附加此信息图。",
+    "notUsable": "已保留，但在读回其文字并匹配之前，外联不会附加它。",
+    "notUsableOther": "已保留，但外联未使用此信息图。",
+    "readNow": "读取文字",
+    "readAgain": "重新读取",
+    "showMore": "显示更多",
+    "showing": "显示 {{shown}} / {{total}}",
+    "readback": {
+      "passed": "已从图像中读回文字：与要求的内容一致。",
+      "passedCount": "已从图像中读回文字：所要求的全部 {{total}} 行均已找到。",
+      "failed": "已从图像中读回文字：与要求的内容不一致。",
+      "reading": "正在读取图像中的文字…",
+      "unread": "此图像中的文字尚未读回。",
+      "missing": "要求了但未在图像中找到：",
+      "extra": "图像中有但未要求：",
+      "transcript": "读取到的内容：{{text}}",
+      "checkedBy": "由 {{model}} 读取，{{date}}",
+      "checkedAt": "读取于 {{date}}"
+    }
+  },
+  "draftImage": {
+    "willAttach": "此信息图将附加到帖子中。",
+    "chosen": "为此草稿选定的信息图。",
+    "altLine": "替代文字：{{alt}}",
+    "altFallback": "此帖子的信息图",
+    "enlarge": "放大查看信息图",
+    "chip": "信息图"
   }
 }

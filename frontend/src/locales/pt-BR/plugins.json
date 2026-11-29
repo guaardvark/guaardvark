@@ -71,6 +71,7 @@
     "cameraStarted": "Câmera iniciada",
     "cameraFailed": "Ação da câmera falhou",
     "noDescription": "Nenhuma descrição disponível.",
+    "firstStartNote": "A primeira inicialização configura os ambientes e pode levar vários minutos. O painel Logs mostra o progresso.",
     "port": "Porta {{port}}",
     "vramEstimate": "~{{size}} GB VRAM",
     "category": "Categoria: {{category}}",
@@ -100,7 +101,8 @@
       "settings": "Configurações…",
       "fewerDetails": "Menos detalhes",
       "moreDetails": "Mais detalhes"
-    }
+    },
+    "manageChatModels": "Gerenciar modelos de chat"
   },
   "config": {
     "tokenConfigured": "Configurado ({{hint}}). Deixe em branco para manter ou insira um novo token.",

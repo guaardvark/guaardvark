@@ -49,7 +49,16 @@
     "hi": "Hindi",
     "bn": "Bengali",
     "ar": "Arabisch",
-    "ru": "Russisch"
+    "ru": "Russisch",
+    "da": "Dänisch",
+    "el": "Griechisch",
+    "fi": "Finnisch",
+    "he": "Hebräisch",
+    "ms": "Malaiisch",
+    "no": "Norwegisch",
+    "sv": "Schwedisch",
+    "sw": "Suaheli",
+    "tr": "Türkisch"
   },
   "page": {
     "consentNotSaved": "Der Clip wurde importiert, aber die Zustimmung konnte nicht gespeichert werden, daher kann er nicht geklont werden.",
@@ -108,7 +117,12 @@
     "pickPrevious": "...oder einen zuvor importierten Clip auswählen",
     "needsConsent": "erfordert Zustimmung",
     "synthesizing": "Synthese...",
-    "generate": "Voiceover generieren"
+    "generate": "Voiceover generieren",
+    "installLanguageFirst": "Installiere zuerst {{language}}",
+    "chatterboxLanguage": "Sprache (Chatterbox)",
+    "installMultilingualFirst": "Installiere zuerst Chatterbox Multilingual",
+    "moreLanguages": "22 weitere Sprachen hinzufügen...",
+    "withoutPreprocessor": "ohne {{what}}"
   },
   "music": {
     "title": "Musikkomponist",
@@ -176,14 +190,19 @@
     "polishing": "Polieren...",
     "polishPreview": "Polieren & Vorschau",
     "composing": "Komponieren...",
-    "compose": "Musik komponieren"
+    "compose": "Musik komponieren",
+    "scheduledName": "Song: {{style}}"
   },
   "fx": {
     "title": "FX- & Foley-Generator",
     "placeholder": "Sound: 'Ein Lichtschwert, das im Vakuum anspringt'...",
     "duration": "Dauer: {{seconds}}s (Max. {{max}}s)",
     "generating": "Generieren...",
-    "generate": "Sound-FX generieren"
+    "generate": "Sound-FX generieren",
+    "model": "Modell",
+    "sa3Option": "Stable Audio 3 Medium (Instrumentals, Stems und Sounds bis 5,5 Min.)",
+    "saoOption": "Stable Audio Open 1.0 (Sounds bis 47 s)",
+    "sa3Hint": "Schreibe „TrackType: Instrument“ in den Prompt, um einen einzelnen Stem zu erhalten."
   },
   "monitor": {
     "title": "Studio-Monitor",

@@ -49,7 +49,16 @@
     "hi": "Hindi",
     "bn": "Bengalese",
     "ar": "Arabo",
-    "ru": "Russo"
+    "ru": "Russo",
+    "da": "Danese",
+    "el": "Greco",
+    "fi": "Finlandese",
+    "he": "Ebraico",
+    "ms": "Malese",
+    "no": "Norvegese",
+    "sv": "Svedese",
+    "sw": "Swahili",
+    "tr": "Turco"
   },
   "page": {
     "consentNotSaved": "Il clip è stato importato ma il consenso non è stato salvato, quindi non può essere clonato.",
@@ -108,7 +117,12 @@
     "pickPrevious": "...oppure scegli una clip importata in precedenza",
     "needsConsent": "richiede consenso",
     "synthesizing": "Sintesi in corso...",
-    "generate": "Genera Voce"
+    "generate": "Genera Voce",
+    "installLanguageFirst": "Installa prima {{language}}",
+    "chatterboxLanguage": "Lingua (Chatterbox)",
+    "installMultilingualFirst": "Installa prima Chatterbox Multilingual",
+    "moreLanguages": "Aggiungi altre 22 lingue...",
+    "withoutPreprocessor": "senza {{what}}"
   },
   "music": {
     "title": "Compositore musicale",
@@ -176,14 +190,19 @@
     "polishing": "Rifinitura in corso...",
     "polishPreview": "Rifinisci e Anteprima",
     "composing": "Composizione in corso...",
-    "compose": "Componi Musica"
+    "compose": "Componi Musica",
+    "scheduledName": "Canzone: {{style}}"
   },
   "fx": {
     "title": "Generatore FX & Foley",
     "placeholder": "Suono: \"Una spada laser che si accende nel vuoto\"...",
     "duration": "Durata: {{seconds}}s (Max {{max}}s)",
     "generating": "Generazione in corso...",
-    "generate": "Genera Effetti Sonori"
+    "generate": "Genera Effetti Sonori",
+    "model": "Modello",
+    "sa3Option": "Stable Audio 3 Medium (strumentali, stem e suoni fino a 5.5 min)",
+    "saoOption": "Stable Audio Open 1.0 (suoni fino a 47 s)",
+    "sa3Hint": "Scrivi «TrackType: Instrument» nel prompt per un singolo stem."
   },
   "monitor": {
     "title": "Monitor Studio",

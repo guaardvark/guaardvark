@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "설명이 없습니다.",
     "noDescription": "설명 없음",
     "deleteTask": "작업 삭제",
+    "edit": "편집",
+    "noJobToStop": "이 작업이 시작되기 전에는 취소할 것이 없습니다",
     "runTask": "작업 실행",
     "startJob": "작업 시작",
     "cancelQueuedTask": "대기 중인 작업 취소",

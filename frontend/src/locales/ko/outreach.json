@@ -265,5 +265,46 @@
     "save": "내 리듬 학습",
     "clear": "초기화",
     "progress": "{{count}} / {{needed}} 키 완료"
+  },
+  "infographics": {
+    "title": "아웃리치용 인포그래픽",
+    "explain": "아웃리치가 게시물에 첨부할 수 있는 인포그래픽을 표시하세요. 보관된 인포그래픽은 완성된 이미지에서 텍스트를 다시 읽어 요청한 모든 줄이 확인된 뒤에만 사용됩니다. 이 확인은 텍스트만 읽으며, 이미지의 모양은 판단하지 않습니다.",
+    "filterLabel": "표시할 인포그래픽",
+    "filterKeepers": "보관됨",
+    "filterAll": "전체",
+    "emptyKeepers": "아직 보관된 항목이 없습니다. 전체로 전환해 아웃리치가 사용할 항목을 켜세요.",
+    "emptyAll": "아직 인포그래픽이 없습니다. 인포그래픽 페이지에서 만들어 보세요.",
+    "summaryKeepers": "{{total}}개 보관됨. 아웃리치는 그중 {{usable}}개를 첨부할 수 있습니다.",
+    "summaryAll": "인포그래픽 {{total}}개. 아웃리치는 그중 {{usable}}개를 첨부할 수 있습니다.",
+    "untitled": "인포그래픽 {{id}}",
+    "enlarge": "크게 열기: {{name}}",
+    "keeper": "아웃리치에 사용",
+    "usable": "아웃리치가 이 항목을 첨부할 수 있습니다.",
+    "notUsable": "보관되었지만, 텍스트를 다시 읽어 일치할 때까지 아웃리치가 첨부하지 않습니다.",
+    "notUsableOther": "보관되었지만, 아웃리치가 이 항목을 사용하지 않습니다.",
+    "readNow": "텍스트 읽기",
+    "readAgain": "다시 읽기",
+    "showMore": "더 보기",
+    "showing": "{{total}}개 중 {{shown}}개 표시",
+    "readback": {
+      "passed": "이미지에서 다시 읽은 텍스트: 요청한 내용과 일치했습니다.",
+      "passedCount": "이미지에서 다시 읽은 텍스트: 요청한 {{total}}줄이 모두 확인되었습니다.",
+      "failed": "이미지에서 다시 읽은 텍스트: 요청한 내용과 일치하지 않았습니다.",
+      "reading": "이미지의 텍스트를 읽는 중…",
+      "unread": "이 이미지의 텍스트를 아직 다시 읽지 않았습니다.",
+      "missing": "요청했지만 이미지에서 찾지 못함:",
+      "extra": "이미지에 있지만 요청하지 않음:",
+      "transcript": "읽은 내용: {{text}}",
+      "checkedBy": "{{model}}이(가) 읽음, {{date}}",
+      "checkedAt": "{{date}}에 읽음"
+    }
+  },
+  "draftImage": {
+    "willAttach": "이 인포그래픽이 게시물에 첨부됩니다.",
+    "chosen": "이 초안에 선택된 인포그래픽입니다.",
+    "altLine": "대체 텍스트: {{alt}}",
+    "altFallback": "이 게시물의 인포그래픽",
+    "enlarge": "인포그래픽 크게 열기",
+    "chip": "인포그래픽"
   }
 }

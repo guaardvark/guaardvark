@@ -254,7 +254,8 @@
     "notInLibrary": "片段已渲染，但最终视频未添加到库中，因此无法在此播放。重新组装将使用相同的片段重新构建，无需重新渲染。",
     "failedAtStage": "在阶段 <bold>{{stage}}</bold> 失败：{{error}}",
     "unknownError": "未知错误",
-    "footer": "{{cuts}} 个剪辑 · 已渲染 {{done}}/{{total}} 个片段"
+    "footer": "{{cuts}} 个剪辑 · 已渲染 {{done}}/{{total}} 个片段",
+    "scheduledName": "渲染音乐视频：{{name}}"
   },
   "duplicate": {
     "title": "复制“{{name}}”",

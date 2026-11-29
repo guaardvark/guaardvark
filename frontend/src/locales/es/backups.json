@@ -120,6 +120,7 @@
     "initiating": "Iniciando reinicio...",
     "switchingToPolling": "Cambiando a sondeo de registros en vivo...",
     "connectionLost": "Conexión con el servidor perdida — deteniendo servicios...",
+    "reconnecting": "Reconectando con el registro de arranque…",
     "startFailed": "Error al iniciar el reinicio",
     "waitingForOnline": "Esperando a que el sistema vuelva a estar en línea...",
     "maxPollingReached": "Tiempo máximo de sondeo alcanzado — comprobando estado...",

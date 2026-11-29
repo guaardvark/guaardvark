@@ -295,7 +295,10 @@
     "approveFailed": "Approbation échouée : {{reason}}",
     "rerenderFailedStatus": "Re-rendu échoué : HTTP {{status}}",
     "rerendering": "Re-rendu en cours pour {{newBatchId}}. Le clip conservé reste dans {{batchId}}.",
-    "rerenderFailed": "Re-rendu échoué : {{reason}}"
+    "rerenderFailed": "Re-rendu échoué : {{reason}}",
+    "pausing": "Le lot se met en pause après le clip en cours.",
+    "pauseFailed": "Échec de la mise en pause : {{reason}}.",
+    "resumeFailed": "Échec de la reprise : {{reason}}."
   },
   "unsavedChanges": {
     "leaveConfirm": "Vous avez des modifications non enregistrées sur cette page. Voulez-vous quitter et les abandonner ?"

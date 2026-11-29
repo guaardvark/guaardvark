@@ -86,6 +86,21 @@
     "install": "Instalar",
     "installFailed": "Error de instalación: {{error}}"
   },
+  "doclingModels": {
+    "installStartFailed": "No se pudo iniciar la instalación: {{error}}",
+    "size": "{{size}} GB",
+    "off": "Desactivado",
+    "offTooltip": "GUAARDVARK_DOCLING_ENABLED es false en .env",
+    "installed": "Instalado",
+    "installingPercent": "Instalando {{percent}}%",
+    "installingGb": "Instalando {{size}} GB",
+    "notInstalled": "No instalado",
+    "downloadTooltipWithSize": "Descarga {{model}} ({{size}}) de Hugging Face. Sin ellos, los PDF se indexan como texto plano, sin secciones ni números de página.",
+    "downloadTooltip": "Descarga {{model}} de Hugging Face. Sin ellos, los PDF se indexan como texto plano, sin secciones ni números de página.",
+    "installWithSize": "Instalar ({{size}})",
+    "install": "Instalar",
+    "installFailed": "La instalación falló: {{error}}"
+  },
   "units": {
     "b": "{{size}} B",
     "kb": "{{size}} KB",

@@ -203,9 +203,9 @@
       "off": "Desactivado",
       "offTooltip": "No se lee nada. El código se procesa tal como antes.",
       "observe": "Observar",
-      "observeTooltip": "Cada cambio que el producto escribe en su propio código se lee y registra; no se retiene nada.",
+      "observeTooltip": "Los cambios se leen y se registran: las ediciones propias de Guaardvark, los merges, fetches y movimientos de rama de git, y los archivos que el barrido encuentra cambiados. No se retiene ni se rechaza nada.",
       "enforce": "Forzar",
-      "enforceTooltip": "Los cambios de riesgo esperan aquí tu aprobación; los claramente maliciosos se rechazan."
+      "enforceTooltip": "Las ediciones arriesgadas propias de Guaardvark esperan tu aprobación y las claramente maliciosas se rechazan; un commit de merge de git que la guardia retiene se rechaza hasta que se apruebe. Los pulls fast-forward, rebase, reset, cherry-pick, am, --no-verify y las entregas del Interconnector nunca se rechazan: se registran después de integrarse."
     },
     "scanSizeWhole": "Archivo(s) {{files}} leído(s) completo(s)",
     "scanSizeWholeLines": "Archivo(s) {{files}} leído(s) completo(s), {{lines}} línea(s)",
@@ -237,7 +237,7 @@
       "changedHeld": "Último barrido {{time}}: {{files}} archivos, {{changed}} cambiados, {{held}} retenidos."
     },
     "label": "Guardia de entrada",
-    "help": "Lee los cambios de código antes de que lleguen a esta instalación. En Enforce, los cambios de riesgo esperan aquí para tu aprobación.",
+    "help": "Lee los cambios de código a medida que llegan a esta instalación: las ediciones propias de Guaardvark antes de integrarse, los commits de merge de git antes de crearse, los fetches y movimientos de rama después, y los archivos cambiados en cada barrido. En modo Forzar, las ediciones propias arriesgadas y los commits de merge retenidos esperan aprobación; todo lo demás se registra después de integrarse.",
     "modeAria": "Modo de guardia de entrada",
     "waiting": "{{count}} esperando",
     "nothingWaiting": "nada esperando",
@@ -246,7 +246,11 @@
     "sweepNow": "Barrer ahora",
     "gitHooksInstalled": "Hooks de Git instalados ({{mode}})",
     "gitHooksMissing": "Hooks de Git no instalados — ejecuta scripts/install_hooks.sh",
-    "extraChecks": "verificaciones extra de {{scanners}}"
+    "extraChecks": "verificaciones extra de {{scanners}}",
+    "recordedToRead": "{{count}} registrados para leer",
+    "nothingOpen": "nada abierto",
+    "openTooltip": "En espera, nada aplicado aún: {{waiting}}. Ya integrados, solo registrados: {{landed}}. En disco, hallados por el barrido: {{onDisk}}. Bloqueados (de cualquiera de estos): {{blocked}}. Los registros de git aparecen en la revisión.",
+    "reviewFindings": "Revisar hallazgos"
   },
   "mcp": {
     "policy": {

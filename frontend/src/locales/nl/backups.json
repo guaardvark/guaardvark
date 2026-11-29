@@ -120,6 +120,7 @@
     "initiating": "Opstarten van herstart...",
     "switchingToPolling": "Overschakelen naar live log polling...",
     "connectionLost": "Serververbinding verloren — diensten worden gestopt...",
+    "reconnecting": "Opnieuw verbinden met het opstartlogboek…",
     "startFailed": "Herstart niet gestart",
     "waitingForOnline": "Wachten tot Systeem weer online is...",
     "maxPollingReached": "Maximale pollingtijd bereikt — gezondheid wordt gecontroleerd...",

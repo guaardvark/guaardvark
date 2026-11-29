@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "説明なし",
     "noDescription": "説明なし",
     "deleteTask": "タスクを削除",
+    "edit": "編集",
+    "noJobToStop": "このジョブが開始されるまでキャンセルするものはありません",
     "runTask": "タスクを実行",
     "startJob": "ジョブを開始",
     "cancelQueuedTask": "待機中のタスクをキャンセル",

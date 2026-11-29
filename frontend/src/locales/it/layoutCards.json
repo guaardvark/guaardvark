@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "Nessuna descrizione disponibile.",
     "noDescription": "Nessuna descrizione",
     "deleteTask": "Elimina Attività",
+    "edit": "Modifica",
+    "noJobToStop": "Niente da annullare finché questo lavoro non è partito",
     "runTask": "Esegui Attività",
     "startJob": "Avvia Lavoro",
     "cancelQueuedTask": "Annulla Attività in coda",

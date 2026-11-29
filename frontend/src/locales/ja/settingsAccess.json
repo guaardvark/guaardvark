@@ -203,9 +203,9 @@
       "off": "オフ",
       "offTooltip": "何も読み取りません。コードは以前と同じ状態で反映されます。",
       "observe": "監視",
-      "observeTooltip": "製品が自身のコードに書き込むすべての変更が読み取られ、記録されます。保留されることはありません。",
+      "observeTooltip": "変更を読み取って記録します：Guaardvark自身の編集、git merge、fetch、ブランチの移動、およびスキャンで変更が見つかったファイル。保留や拒否は行いません。",
       "enforce": "強制",
-      "enforceTooltip": "リスクのある変更は承認を待機します。明らかに悪意のあるものは拒否されます。"
+      "enforceTooltip": "Guaardvark自身によるリスクのある編集はあなたの承認を待ち、明らかに悪意のあるものは拒否されます。ガードが保留したgit mergeのコミットは、承認されるまで拒否されます。fast-forwardのpull、rebase、reset、cherry-pick、am、--no-verify、およびInterconnectorによる配信は拒否されず、反映後に記録されます。"
     },
     "scanSizeWhole": "{{files}} ファイルをすべて読み込み",
     "scanSizeWholeLines": "{{files}} ファイルをすべて読み込み、{{lines}} 行",
@@ -237,7 +237,7 @@
       "changedHeld": "前回のスキャン {{time}}: {{files}} ファイル、{{changed}} 変更、{{held}} 件保留。"
     },
     "label": "インバウンドガード",
-    "help": "このインストールに反映される前にコードの変更を読み取ります。Enforceでは、リスクのある変更が承認待ちとしてここに留まります。",
+    "help": "このインストールに入ってくるコードの変更を読み取ります。Guaardvark自身の編集は反映前に、git mergeのコミットは作成前に、fetchとブランチの移動はその後に、変更されたファイルはスキャンのたびに読み取ります。Enforceでは、リスクのある自身の編集と保留されたマージコミットが承認を待ちます。それ以外はすべて反映後に記録されます。",
     "modeAria": "インバウンドガードモード",
     "waiting": "{{count}} 件待機中",
     "nothingWaiting": "待機なし",
@@ -246,7 +246,11 @@
     "sweepNow": "今すぐスキャン",
     "gitHooksInstalled": "Gitフックをインストール済み ({{mode}})",
     "gitHooksMissing": "Gitフックがインストールされていません — scripts/install_hooks.sh を実行してください",
-    "extraChecks": "{{scanners}}による追加チェック"
+    "extraChecks": "{{scanners}}による追加チェック",
+    "recordedToRead": "確認待ちの記録 {{count}}件",
+    "nothingOpen": "未決なし",
+    "openTooltip": "待機中、まだ何も適用されていないもの：{{waiting}}。反映済み、記録のみ：{{landed}}。ディスク上、スキャンで検出：{{onDisk}}。ブロック（上記のいずれか）：{{blocked}}。Gitの記録はレビューに一覧表示されます。",
+    "reviewFindings": "検出結果を確認"
   },
   "mcp": {
     "policy": {

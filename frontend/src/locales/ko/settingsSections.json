@@ -85,6 +85,21 @@
     "install": "설치",
     "installFailed": "설치 실패: {{error}}"
   },
+  "doclingModels": {
+    "installStartFailed": "설치를 시작할 수 없습니다: {{error}}",
+    "size": "{{size}} GB",
+    "off": "꺼짐",
+    "offTooltip": ".env에서 GUAARDVARK_DOCLING_ENABLED가 false입니다",
+    "installed": "설치됨",
+    "installingPercent": "설치 중 {{percent}}%",
+    "installingGb": "설치 중 {{size}} GB",
+    "notInstalled": "설치되지 않음",
+    "downloadTooltipWithSize": "Hugging Face에서 {{model}}({{size}})을(를) 다운로드합니다. 없으면 PDF는 섹션이나 페이지 번호 없이 일반 텍스트로 인덱싱됩니다.",
+    "downloadTooltip": "Hugging Face에서 {{model}}을(를) 다운로드합니다. 없으면 PDF는 섹션이나 페이지 번호 없이 일반 텍스트로 인덱싱됩니다.",
+    "installWithSize": "설치 ({{size}})",
+    "install": "설치",
+    "installFailed": "설치 실패: {{error}}"
+  },
   "units": {
     "b": "{{size}} B",
     "kb": "{{size}} KB",

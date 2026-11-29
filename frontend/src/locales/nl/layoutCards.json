@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "Geen beschrijving beschikbaar.",
     "noDescription": "Geen beschrijving",
     "deleteTask": "Taak verwijderen",
+    "edit": "Bewerken",
+    "noJobToStop": "Er valt niets te annuleren totdat deze taak is gestart",
     "runTask": "Taak uitvoeren",
     "startJob": "Job starten",
     "cancelQueuedTask": "Wachtrijtaak annuleren",

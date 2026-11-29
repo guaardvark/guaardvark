@@ -295,7 +295,10 @@
     "approveFailed": "Approvazione fallita: {{reason}}",
     "rerenderFailedStatus": "Re-render fallito: HTTP {{status}}",
     "rerendering": "Riren-derizzazione come {{newBatchId}}. La clip trattenuta rimane in {{batchId}}.",
-    "rerenderFailed": "Re-render fallito: {{reason}}"
+    "rerenderFailed": "Re-render fallito: {{reason}}",
+    "pausing": "Il batch va in pausa dopo la clip in corso.",
+    "pauseFailed": "Pausa non riuscita: {{reason}}.",
+    "resumeFailed": "Ripresa non riuscita: {{reason}}."
   },
   "unsavedChanges": {
     "leaveConfirm": "Hai modifiche non salvate su questa pagina. Vuoi uscire e scartarle?"

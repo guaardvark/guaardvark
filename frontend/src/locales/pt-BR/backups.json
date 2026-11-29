@@ -120,6 +120,7 @@
     "initiating": "Iniciando reinicialização...",
     "switchingToPolling": "Alternando para monitoramento de log em tempo real...",
     "connectionLost": "Conexão com o servidor perdida — parando serviços...",
+    "reconnecting": "Reconectando ao log de inicialização…",
     "startFailed": "Falha ao iniciar reinicialização",
     "waitingForOnline": "Aguardando o Sistema voltar a ficar online...",
     "maxPollingReached": "Tempo máximo de monitoramento atingido — verificando integridade...",

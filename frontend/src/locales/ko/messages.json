@@ -295,7 +295,10 @@
     "approveFailed": "승인 실패: {{reason}}",
     "rerenderFailedStatus": "재렌더링 실패: HTTP {{status}}",
     "rerendering": "{{newBatchId}}로 재렌더링 중입니다. 보류된 클립은 {{batchId}}에 유지됩니다.",
-    "rerenderFailed": "재렌더링 실패: {{reason}}"
+    "rerenderFailed": "재렌더링 실패: {{reason}}",
+    "pausing": "진행 중인 클립이 끝나면 배치가 일시 중지됩니다.",
+    "pauseFailed": "일시 중지 실패: {{reason}}.",
+    "resumeFailed": "재개 실패: {{reason}}."
   },
   "unsavedChanges": {
     "leaveConfirm": "이 페이지에 저장되지 않은 변경 사항이 있습니다. 페이지를 나가고 변경 사항을 버리시겠습니까?"

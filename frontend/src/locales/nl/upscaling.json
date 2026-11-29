@@ -13,6 +13,8 @@
     "twoPassHelp": "Draait het model twee keer voor hogere kwaliteit (trager)",
     "faceEnhance": "Gezichtsverbetering",
     "faceEnhanceHelp": "Herstelt gezichten met GFPGAN",
+    "faceEnhanceUnsupported": "Niet beschikbaar op deze installatie: het pakket gfpgan laadt niet in de upscalingservice.",
+    "faceEnhanceNotInstalled": "Herstelt gezichten met GFPGAN. Niet geïnstalleerd: Installeren haalt ongeveer {{size}} MB op; upscaling downloadt het nooit uit zichzelf.",
     "doubleFps": "Dubbele Framerate",
     "doubleFpsHelp": "Interpoleert frames voor vloeiendere beweging (trager)",
     "sharpening": "Scherpstellen",
@@ -106,5 +108,13 @@
     "frameProgress": "Frame {{done}} / {{total}}",
     "play": "Afspelen",
     "cancel": "Annuleren"
+  },
+  "schedule": {
+    "jobName": "Upscalen: {{name}}",
+    "help": "Uploadt de video nu en upscalet hem 's nachts, wanneer de machine met rust is gelaten.",
+    "added_one": "{{count}} video geüpload en toegevoegd aan de nachtdienst. Je vindt hem op de pagina Taken onder Gepland.",
+    "added_other": "{{count}} video's geüpload en toegevoegd aan de nachtdienst. Je vindt ze op de pagina Taken onder Gepland.",
+    "addedAt_one": "{{count}} video geüpload en gepland voor {{time}}.",
+    "addedAt_other": "{{count}} video's geüpload en gepland voor {{time}}."
   }
 }

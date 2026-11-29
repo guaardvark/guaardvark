@@ -6,7 +6,8 @@
     "processing": "in elaborazione",
     "completed": "completato",
     "error": "errore",
-    "cancelled": "annullato"
+    "cancelled": "annullato",
+    "paused": "in pausa"
   },
   "errors": {
     "requestFailed": "la richiesta è fallita",
@@ -152,7 +153,14 @@
     "failed": "( {{count}} falliti)",
     "cancelRunning": "Annulla — interrompe ComfyUI a metà frame",
     "remove": "Rimuovi dalla coda",
-    "cancelAria": "annulla batch"
+    "cancelAria": "annulla batch",
+    "pause": "Pausa: cede il suo posto in coda finché non lo riprendi",
+    "pauseRunning": "Pausa dopo la clip in corso. Le clip finite vengono conservate e la GPU viene liberata.",
+    "pauseAria": "metti in pausa il batch",
+    "pausing": "in pausa a breve",
+    "resume": "Riprendi: va in fondo alla coda e renderizza le clip che non ha finito",
+    "keepGoing": "Continua: annulla la pausa",
+    "resumeAria": "riprendi il batch"
   },
   "mode": {
     "title": "Modalità",
@@ -277,7 +285,8 @@
   "results": {
     "thumbAlt": "miniatura",
     "ready": "Pronto",
-    "error": "Errore"
+    "error": "Errore",
+    "batchContinues": "Solo questa clip non è riuscita. Il resto del batch è ancora in render."
   },
   "gallery": {
     "title": "Seleziona immagini dalla galleria",
@@ -294,5 +303,6 @@
     "description": "L'estensione rimane la stessa.",
     "label": "Nome file",
     "submit": "Rinomina"
-  }
+  },
+  "scheduledName": "Video: {{prompt}}"
 }

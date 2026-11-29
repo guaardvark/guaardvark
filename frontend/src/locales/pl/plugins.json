@@ -71,6 +71,7 @@
     "cameraStarted": "Kamera uruchomiona",
     "cameraFailed": "Błąd działania kamery",
     "noDescription": "Brak dostępnego opisu.",
+    "firstStartNote": "Pierwsze uruchomienie konfiguruje środowiska i może potrwać kilka minut. Postęp widać w panelu Logi.",
     "port": "Port {{port}}",
     "vramEstimate": "~{{size}} GB VRAM",
     "category": "Kategoria: {{category}}",
@@ -100,7 +101,8 @@
       "settings": "Ustawienia…",
       "fewerDetails": "Mniej szczegółów",
       "moreDetails": "Więcej szczegółów"
-    }
+    },
+    "manageChatModels": "Zarządzaj modelami czatu"
   },
   "config": {
     "tokenConfigured": "Skonfigurowano ({{hint}}). Zostaw puste, aby zachować, lub wprowadź nowy token.",

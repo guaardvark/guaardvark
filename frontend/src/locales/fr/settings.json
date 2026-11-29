@@ -65,6 +65,7 @@
     "ollamaRunning": "Ollama est en cours d'exécution",
     "ollamaStartFailed": "Impossible de démarrer Ollama : {{error}}",
     "keepReadyFailed": "Impossible de modifier Keep ready : {{error}}",
+    "renderTimeFailed": "Impossible de changer le modèle de chat pendant le rendu : {{error}}",
     "selectFirst": "Veuillez d'abord sélectionner un modèle.",
     "switching": "Basculement vers {{model}}..."
   },
@@ -306,6 +307,11 @@
     "keepReadyLoading": "chargement",
     "keepReadySteppedAside": "mis de côté",
     "keepReadyWaiting": "en attente",
+    "renderTimeModel": "Modèle de chat pendant un rendu",
+    "renderTimeAuto": "Automatique ({{model}})",
+    "renderTimeAutoNone": "Automatique (aucun petit modèle installé, utilise le modèle de chat)",
+    "renderTimeSame": "Identique à mon modèle de chat",
+    "renderTimeHelp": "Pendant qu'une tâche de rendu ou d'entraînement utilise le GPU, le chat répond avec ce modèle sur le CPU, sans réflexion, pour que la tâche garde sa mémoire. Le chat revient à votre modèle de chat à la fin de la tâche. Choisissez « Identique à mon modèle de chat » si vous avez de la VRAM en réserve ou un second GPU.",
     "embedding": "Embedding",
     "embeddingHelp": "Le modèle qui transforme vos documents en un index de recherche. Le chat l'utilise pour trouver les passages correspondant à votre question.",
     "dimFilterAria": "Filtre de dimension d'embedding",
@@ -315,7 +321,9 @@
     "embeddingRefreshAria": "Actualiser les modèles d'embedding",
     "reindexHint": "Cet index a été construit sans le prompt de document de {{model}}. Une fois réindexé avec celui-ci, la recherche trouve plus souvent le bon passage.",
     "reindex": "Réindexer pour une meilleure recherche",
-    "reindexTooltip": "Recalcule l'embedding de chaque document indexé avec le prompt de document du modèle. La recherche continue de fonctionner pendant ce temps ; la progression est dans le pied de page."
+    "reindexTooltip": "Recalcule l'embedding de chaque document indexé avec le prompt de document du modèle. La recherche continue de fonctionner pendant ce temps ; la progression est dans le pied de page.",
+    "manage": "Gérer les modèles de chat",
+    "manageTooltip": "Installer, mettre à jour ou supprimer des modèles Ollama : notre sélection, ou n'importe quel nom ou lien Ollama"
   },
   "chatPanel": {
     "title": "Chat",
@@ -422,6 +430,8 @@
     "pending": "Index en attente",
     "reranker": "Relanceur de recherche",
     "rerankerHelp": "Un second modèle qui relit les passages trouvés par une recherche et place les plus pertinents en premier. Les recherches fonctionnent sans lui.",
+    "doclingModels": "Modèles de mise en page PDF",
+    "doclingModelsHelp": "Lisent les titres, l'ordre de lecture et les tableaux d'un PDF pour qu'un passage puisse citer sa section et sa page. Sans eux, les PDF sont indexés en texte brut.",
     "autoresearch": "Auto-recherche",
     "autoresearchHelp": "Tests nocturnes qui ajustent la manière dont le chat recherche vos documents. Ses paramètres et son historique se trouvent sur la page Auto-recherche.",
     "nightly": "Démarrage auto nocturne",
@@ -549,7 +559,7 @@
     "optionalValue": "{{items}} éléments · {{files}} fichiers · {{size}}",
     "optionalRunning": "{{count}} en cours, laissé(s) en place",
     "countsUnavailable": "Impossible de lire les compteurs actuels ; la suppression fonctionne toujours.",
-    "keeps": "Les projets de l'éditeur vidéo, les sujets du casting avec leurs images de référence et d'entraînement, les LoRA entraînés et l'historique des discussions. Les productions Film Crew, les clips musicaux et les échantillons de casting sont conservés sauf s'ils sont cochés ci-dessus.",
+    "keeps": "Les projets de l'éditeur vidéo, les sujets du casting avec leurs images de référence et d'entraînement, les LoRA entraînés et l'historique des discussions. Les productions Film Crew, les vidéos musicales et les échantillons de casting sont conservés sauf s'ils sont cochés ci-dessus.",
     "confirm": "Supprimer l'historique"
   },
   "pageTitle": "Paramètres",

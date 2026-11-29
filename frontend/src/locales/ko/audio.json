@@ -49,7 +49,16 @@
     "hi": "힌디어",
     "bn": "뱅골어",
     "ar": "아랍어",
-    "ru": "러시아어"
+    "ru": "러시아어",
+    "da": "덴마크어",
+    "el": "그리스어",
+    "fi": "핀란드어",
+    "he": "히브리어",
+    "ms": "말레이어",
+    "no": "노르웨이어",
+    "sv": "스웨덴어",
+    "sw": "스와힐리어",
+    "tr": "튀르키예어"
   },
   "page": {
     "consentNotSaved": "클립이 가져오기 되었으나 동의 정보가 저장되지 않아 복제할 수 없습니다.",
@@ -108,7 +117,12 @@
     "pickPrevious": "...또는 이전에 가져온 클립 선택",
     "needsConsent": "동의 필요",
     "synthesizing": "합성 중...",
-    "generate": "음성 생성"
+    "generate": "음성 생성",
+    "installLanguageFirst": "먼저 {{language}}를 설치하세요",
+    "chatterboxLanguage": "언어 (Chatterbox)",
+    "installMultilingualFirst": "먼저 Chatterbox Multilingual을 설치하세요",
+    "moreLanguages": "22개 언어 더 추가...",
+    "withoutPreprocessor": "{{what}} 없이"
   },
   "music": {
     "title": "Music Composer",
@@ -176,14 +190,19 @@
     "polishing": "다듬는 중...",
     "polishPreview": "다듬기 및 미리듣기",
     "composing": "작곡 중...",
-    "compose": "음악 작곡"
+    "compose": "음악 작곡",
+    "scheduledName": "노래: {{style}}"
   },
   "fx": {
     "title": "FX & Foley 생성기",
     "placeholder": "소리: '진공 상태에서 점화되는 라이트세이버'...",
     "duration": "길이: {{seconds}}초 (최대 {{max}}초)",
     "generating": "생성 중...",
-    "generate": "사운드 FX 생성"
+    "generate": "사운드 FX 생성",
+    "model": "모델",
+    "sa3Option": "Stable Audio 3 Medium (연주곡, 스템, 최대 5.5분 길이의 사운드)",
+    "saoOption": "Stable Audio Open 1.0 (최대 47초 길이의 사운드)",
+    "sa3Hint": "단일 스템을 만들려면 프롬프트에 ‘TrackType: Instrument’라고 쓰세요."
   },
   "monitor": {
     "title": "스튜디오 모니터",

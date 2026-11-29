@@ -1,5 +1,6 @@
 {
   "filter": {
+    "status": "Status",
     "all": "Alle",
     "active": "Aktiv",
     "completed": "Abgeschlossen",
@@ -19,14 +20,28 @@
     "cancelRefused": "Videogenerierung-Auftrag konnte nicht abgebrochen werden",
     "cancelFailed": "Abbruch fehlgeschlagen",
     "title": "Video-Batch-Aufträge",
-    "intro": "In der Warteschlange befindliche und laufende Batches aus der einheitlichen VIDEO_GEN-Pipeline (Batch Video / Video Generator). Diese Seite (Job-Planer) verwaltet auch ältere geplante Aufgaben für Code, Inhalte, CSV, Analysen und benutzerdefinierte Aufgaben über das New Job-Menü.",
+    "intro": "Wartende, laufende und pausierte Stapel aus Video und Batch Video.",
+    "cancelTitle": "{{label}} abbrechen",
+    "cancelDescription": "Dieser Stapel wird gestoppt. Ein Clip, der gerade gerendert wird, wird unterbrochen.",
+    "cancelKeeps": "bereits geschriebene Clips",
     "refresh": "Video-Batch-Aufträge aktualisieren",
     "empty": "Keine ausstehenden Video-Batch-Aufträge.",
     "label": "Label",
     "status": "Status",
     "progress": "Fortschritt",
     "actions": "Aktionen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen",
+    "keepGoing": "Weitermachen",
+    "paused": "Videostapel pausiert",
+    "pausing": "Der Stapel pausiert nach dem laufenden Clip",
+    "resumed": "Videostapel fortgesetzt. Er steht am Ende der Warteschlange.",
+    "pauseRefused": "Dieser Stapel konnte nicht pausiert oder fortgesetzt werden",
+    "pauseHelp": "Gibt seinen Platz in der Warteschlange auf, bis du ihn fortsetzt. Nichts geht verloren.",
+    "pauseRunningHelp": "Stoppt nach dem laufenden Clip und gibt die GPU frei. Die fertigen Clips bleiben erhalten.",
+    "resumeHelp": "Stellt sich ans Ende der Warteschlange und rendert die Clips, die noch nicht fertig sind.",
+    "keepGoingHelp": "Hebt die Pause auf; der Stapel läuft weiter."
   },
   "notFound": "Aufgabe {{id}} wurde nicht gefunden",
   "queue": {
@@ -44,7 +59,8 @@
     "title": "Diese Aufgabe löschen",
     "description": "\"{{name}}\" wurde gelöscht.",
     "thisTask": "diese Aufgabe",
-    "confirm": "Aufgabe löschen"
+    "confirm": "Aufgabe löschen",
+    "keeps": "die bereits geschriebene Ausgabedatei"
   },
   "deleteFailed": "Fehler beim Löschen der Aufgabe: {{error}}",
   "start": {
@@ -56,15 +72,17 @@
   },
   "clear": {
     "none": "Keine Aufgaben zum Löschen",
-    "title": "Alle Aufgaben löschen",
-    "description": "Jede Aufgabe in dieser Liste wird gelöscht.",
+    "title": "Alle Aufträge löschen",
+    "description": "Jeder Auftrag wird gelöscht, auch die, die ein Filter ausblendet.",
+    "keeps": "bereits geschriebene Ausgabedateien",
     "tasksFact": "Aufgaben",
+    "onScreen": "Auf dem Bildschirm",
     "confirm": "Alle löschen",
     "clearing": "Alle Aufgaben werden gelöscht...",
     "done": "Erfolgreich {{count}} Aufgaben gelöscht",
     "failed": "Fehler beim Löschen der Aufgaben: {{error}}"
   },
-  "title": "Auftragsplaner",
+  "title": "Aufträge",
   "counts": {
     "pending": "{{count}} Ausstehend",
     "queued": "{{count}} In Warteschlange",
@@ -76,7 +94,7 @@
   "newJob": "Neuer Auftrag",
   "newMenu": {
     "code": "Code-Generierung",
-    "csv": "CSV / Mehrfachinhalte",
+    "csv": "CSV-Datei",
     "content": "Content-Generierung",
     "analysis": "Datenanalyse",
     "custom": "Benutzerdefinierter Auftrag"
@@ -85,20 +103,40 @@
     "label": "Typ",
     "all": "Alle Typen",
     "code": "Code-Gen",
-    "csv": "CSV / Mehrfach",
+    "csv": "CSV-Datei",
     "content": "Inhalt",
-    "analysis": "Analyse"
+    "analysis": "Analyse",
+    "bulk": "Masseninhalt",
+    "website": "Website",
+    "custom": "Eigener"
+  },
+  "types": {
+    "file_generation": "CSV-Datei",
+    "code_generation": "Code",
+    "content_generation": "Inhalt",
+    "bulk_content_generation": "Masseninhalt",
+    "data_analysis": "Analyse",
+    "website_analysis": "Website",
+    "custom": "Eigener"
   },
   "loading": "Aufgaben werden geladen...",
-  "emptyTitle": "Keine Aufgaben gefunden",
-  "emptyDescription": "Nutze die Schnellaktionen oben, um deine erste Aufgabe zu erstellen",
+  "emptyTitle": "Noch keine Aufträge",
+  "emptyDescription": "Nutze „Neuer Auftrag“, um einen hinzuzufügen.",
+  "emptyFilteredTitle": "Keine passenden Aufträge",
+  "emptyFilteredDescription": "Der Status- oder Typfilter blendet sie aus.",
+  "clearFilters": "Alle anzeigen",
+  "stop": {
+    "noJob": "Dieser Auftrag hat noch nicht begonnen, es gibt also nichts abzubrechen.",
+    "stopped": "„{{name}}“ gestoppt.",
+    "failed": "Der Auftrag konnte nicht gestoppt werden: {{error}}"
+  },
   "menu": {
     "start": "Start",
     "cancel": "Abbrechen",
     "edit": "Bearbeiten",
     "duplicate": "Duplizieren",
     "newCode": "Neue Code-Generierung",
-    "newCsv": "Neue CSV / Mehrfachinhalte",
+    "newCsv": "Neue CSV-Datei",
     "newContent": "Neue Content-Generierung",
     "newAnalysis": "Neue Datenanalyse",
     "newCustom": "Neuer benutzerdefinierter Auftrag"

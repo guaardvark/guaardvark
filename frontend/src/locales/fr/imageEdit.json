@@ -17,7 +17,7 @@
   "capabilitiesFailed": "Impossible de lire ce que cette machine peut modifier : {{message}}",
   "photos": {
     "faces": "Photos de visages",
-    "facesHelp": "Jusqu'à trois photos de la même personne. PuLID fait la moyenne de leurs visages en une seule ressemblance.",
+    "facesHelp": "Jusqu'à trois photos de la même personne. PuLID fait la moyenne de leurs visages pour obtenir une seule ressemblance.",
     "source": "Photo",
     "editSource": "Photo à modifier",
     "references": "Photos de référence (facultatif)",
@@ -64,7 +64,7 @@
   "consent": {
     "question": "Avez-vous le droit d'utiliser l'image de cette personne ? Il s'agit de votre propre photo, ou la personne a accepté cette utilisation.",
     "confirm": "Oui, je peux l'utiliser",
-    "confirmed": "Autorisation donnée",
+    "confirmed": "Autorisation accordée",
     "failed": "La confirmation n'a pas pu être enregistrée : {{message}}"
   },
   "prompt": {

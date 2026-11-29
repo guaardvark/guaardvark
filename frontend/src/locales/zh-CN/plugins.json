@@ -71,6 +71,7 @@
     "cameraStarted": "摄像头已启动",
     "cameraFailed": "摄像头操作失败",
     "noDescription": "暂无描述。",
+    "firstStartNote": "首次启动需要搭建运行环境，可能需要几分钟。“日志”面板会显示其进度。",
     "port": "端口 {{port}}",
     "vramEstimate": "约 {{size}} GB VRAM",
     "category": "类别：{{category}}",
@@ -100,7 +101,8 @@
       "settings": "设置…",
       "fewerDetails": "精简详情",
       "moreDetails": "详细信息"
-    }
+    },
+    "manageChatModels": "管理对话模型"
   },
   "config": {
     "tokenConfigured": "已配置 ({{hint}})。留空以保留当前设置，或输入新 Token。",

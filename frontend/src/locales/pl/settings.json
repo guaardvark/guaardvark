@@ -65,6 +65,7 @@
     "ollamaRunning": "Ollama jest uruchomione",
     "ollamaStartFailed": "Nie udało się uruchomić Ollamy: {{error}}",
     "keepReadyFailed": "Nie udało się zmienić Keep ready: {{error}}",
+    "renderTimeFailed": "Nie udało się zmienić modelu czatu na czas renderowania: {{error}}",
     "selectFirst": "Proszę najpierw wybrać model.",
     "switching": "Zmiana na {{model}}..."
   },
@@ -101,7 +102,7 @@
     "failed": "Nie udało się usunąć historii generowania: {{error}}"
   },
   "pycache": {
-    "confirm": "Wyczyścić pamięć podręczną? Usuwa kod bajtowy Pythona (__pycache__), podglądy biblioteki i pozostałe pliki robocze. Wszystko jest odtwarzane w razie potrzeby; dane i pamięć pozostają nietknięte.",
+    "confirm": "Wyczyścić pamięć podręczną? Usuwa kod bajtowy Pythona (__pycache__), podglądy Biblioteki i pozostałe pliki robocze. Wszystko jest odtwarzane w razie potrzeby; dane i pamięć pozostają nietknięte.",
     "clearing": "Czyszczenie folderów pamięci podręcznej Pythona...",
     "cleared": "Foldery pamięci podręcznej Pythona zostały pomyślnie wyczyszczone.",
     "directories": "Wyczyszczono {{count}} katalogu(ów)",
@@ -307,6 +308,11 @@
     "keepReadyLoading": "ładowanie",
     "keepReadySteppedAside": "odsunięte",
     "keepReadyWaiting": "oczekiwanie",
+    "renderTimeModel": "Model czatu podczas renderowania",
+    "renderTimeAuto": "Automatycznie ({{model}})",
+    "renderTimeAutoNone": "Automatycznie (brak małego modelu, używany jest model czatu)",
+    "renderTimeSame": "Taki sam jak mój model czatu",
+    "renderTimeHelp": "Gdy render lub trening używa GPU, czat odpowiada tym modelem na CPU, z wyłączonym myśleniem, aby zlecenie zachowało swoją pamięć. Po zakończeniu zlecenia czat wraca do Twojego modelu czatu. Wybierz „Taki sam jak mój model czatu”, jeśli masz zapas VRAM lub drugie GPU.",
     "embedding": "Embedding",
     "embeddingHelp": "Model, który zamienia Twoje dokumenty na indeks wyszukiwania. Czat używa go do znajdowania fragmentów pasujących do Twojego pytania.",
     "dimFilterAria": "Filtr wymiarów Embedding",
@@ -316,7 +322,9 @@
     "embeddingRefreshAria": "Odśwież modele Embedding",
     "reindexHint": "Ten indeks zbudowano bez promptu dokumentu modelu {{model}}. Po ponownym zindeksowaniu z nim wyszukiwanie częściej znajduje właściwy fragment.",
     "reindex": "Przeindeksuj dla lepszego wyszukiwania",
-    "reindexTooltip": "Ponownie tworzy embedding każdego zindeksowanego dokumentu z promptem dokumentu modelu. Wyszukiwanie działa w tym czasie; postęp jest w stopce."
+    "reindexTooltip": "Ponownie tworzy embedding każdego zindeksowanego dokumentu z promptem dokumentu modelu. Wyszukiwanie działa w tym czasie; postęp jest w stopce.",
+    "manage": "Zarządzaj modelami czatu",
+    "manageTooltip": "Instaluj, aktualizuj lub usuwaj modele Ollama: nasze propozycje albo dowolną nazwę lub link Ollama"
   },
   "chatPanel": {
     "title": "Czat",
@@ -423,6 +431,8 @@
     "pending": "Indeksuj oczekujące",
     "reranker": "Reranker wyszukiwania",
     "rerankerHelp": "Drugi model, który ponownie czyta fragmenty znalezione przez wyszukiwanie i ustawia te najbardziej istotne na początku. Wyszukiwanie działa bez niego.",
+    "doclingModels": "Modele układu PDF",
+    "doclingModelsHelp": "Odczytują nagłówki, kolejność czytania i tabele w pliku PDF, aby fragment mógł wskazać swoją sekcję i stronę. Bez nich pliki PDF są indeksowane jako zwykły tekst.",
     "autoresearch": "Autodobadania",
     "autoresearchHelp": "Nocne testy dostosowujące sposób, w jaki Czat przeszukuje Twoje dokumenty. Ich ustawienia i historia znajdują się na stronie Autodobadania.",
     "nightly": "Automatyczne uruchamianie nocne",
@@ -510,7 +520,7 @@
     "verboseTooltip": "Dodaje strumień logów debugujących na żywo; bez restartu.",
     "llmDebug": "Debugowanie LLM",
     "llmDebugTooltip": "Loguje każdy prompt i uzupełnienie.",
-    "clearCacheTooltip": "Usuwa pamięć podręczną kodu bajtowego Pythona w projekcie, podglądy biblioteki i pozostałe pliki robocze. Żadne dane nie są naruszane.",
+    "clearCacheTooltip": "Usuwa pamięć podręczną kodu bajtowego Pythona w projekcie, podglądy Biblioteki i pozostałe pliki robocze. Żadne dane nie są naruszane.",
     "clearCache": "Wyczyść pamięć podręczną",
     "diagnostics": "Diagnostyka i testy"
   },

@@ -65,6 +65,7 @@
     "ollamaRunning": "Ollama está em execução",
     "ollamaStartFailed": "Não foi possível iniciar o Ollama: {{error}}",
     "keepReadyFailed": "Não foi possível alterar o Manter pronto: {{error}}",
+    "renderTimeFailed": "Não foi possível alterar o modelo de chat durante o render: {{error}}",
     "selectFirst": "Por favor, selecione um modelo primeiro.",
     "switching": "Alternando para {{model}}..."
   },
@@ -101,7 +102,7 @@
     "failed": "Falha ao excluir histórico de geração: {{error}}"
   },
   "pycache": {
-    "confirm": "Limpar os caches? Isso remove o bytecode Python (__pycache__), as prévias da biblioteca e os arquivos temporários que sobraram. Tudo é recriado quando necessário; dados e memória não são afetados.",
+    "confirm": "Limpar os caches? Isso remove o bytecode Python (__pycache__), as prévias da Biblioteca e os arquivos temporários que sobraram. Tudo é recriado quando necessário; dados e memória não são afetados.",
     "clearing": "Limpando pastas de cache do Python...",
     "cleared": "Pastas de cache do Python limpas com sucesso.",
     "directories": "{{count}} diretório(s) limpo(s)",
@@ -306,6 +307,11 @@
     "keepReadyLoading": "carregando",
     "keepReadySteppedAside": "em espera",
     "keepReadyWaiting": "aguardando",
+    "renderTimeModel": "Modelo de chat durante o render",
+    "renderTimeAuto": "Automático ({{model}})",
+    "renderTimeAutoNone": "Automático (nenhum modelo pequeno instalado, usa o modelo de chat)",
+    "renderTimeSame": "Igual ao meu modelo de chat",
+    "renderTimeHelp": "Enquanto um render ou treinamento usa a GPU, o chat responde com este modelo na CPU, sem raciocínio, para que o trabalho mantenha sua memória. O chat volta ao seu modelo de chat quando o trabalho termina. Escolha “Igual ao meu modelo de chat” se você tiver VRAM sobrando ou uma segunda GPU.",
     "embedding": "Embedding",
     "embeddingHelp": "O modelo que transforma seus documentos em um índice de busca. O Chat o utiliza para encontrar passagens que correspondam à sua pergunta.",
     "dimFilterAria": "Filtro de dimensão de Embedding",
@@ -315,7 +321,9 @@
     "embeddingRefreshAria": "Atualizar modelos de Embedding",
     "reindexHint": "Este índice foi criado sem o prompt de documento de {{model}}. Reindexado com ele, a busca encontra o trecho certo com mais frequência.",
     "reindex": "Reindexar para uma busca melhor",
-    "reindexTooltip": "Gera novamente o embedding de cada documento indexado com o prompt de documento do modelo. A busca continua funcionando enquanto isso; o progresso está no rodapé."
+    "reindexTooltip": "Gera novamente o embedding de cada documento indexado com o prompt de documento do modelo. A busca continua funcionando enquanto isso; o progresso está no rodapé.",
+    "manage": "Gerenciar modelos de chat",
+    "manageTooltip": "Instale, atualize ou exclua modelos do Ollama: nossas escolhas, ou qualquer nome ou link do Ollama"
   },
   "chatPanel": {
     "title": "Chat",
@@ -422,6 +430,8 @@
     "pending": "Índice pendente",
     "reranker": "Reranker de busca",
     "rerankerHelp": "Um segundo modelo que relê as passagens que uma busca encontrou e coloca as mais relevantes primeiro. As buscas funcionam sem ele.",
+    "doclingModels": "Modelos de layout de PDF",
+    "doclingModelsHelp": "Leem os títulos, a ordem de leitura e as tabelas de um PDF para que um trecho possa citar sua seção e página. Sem eles, os PDFs são indexados como texto simples.",
     "autoresearch": "Pesquisa Automática",
     "autoresearchHelp": "Testes noturnos que ajustam como o chat pesquisa seus documentos. Suas configurações e histórico estão na página de Pesquisa Automática.",
     "nightly": "Início automático noturno",
@@ -509,7 +519,7 @@
     "verboseTooltip": "Adiciona um destino de log de depuração em tempo real; sem reinicialização.",
     "llmDebug": "Depuração de LLM",
     "llmDebugTooltip": "Registra cada prompt e conclusão.",
-    "clearCacheTooltip": "Exclui os caches de bytecode Python do projeto, as prévias da biblioteca e os arquivos temporários que sobraram. Nenhum dado é tocado.",
+    "clearCacheTooltip": "Exclui os caches de bytecode Python do projeto, as prévias da Biblioteca e os arquivos temporários que sobraram. Nenhum dado é afetado.",
     "clearCache": "Limpar cache",
     "diagnostics": "Diagnósticos e testes"
   },
@@ -549,7 +559,7 @@
     "optionalValue": "{{items}} itens · {{files}} arquivos · {{size}}",
     "optionalRunning": "{{count}} em andamento, deixado(s) como está",
     "countsUnavailable": "Não foi possível ler as contagens atuais; a exclusão ainda funciona.",
-    "keeps": "Projetos do editor de vídeo, personagens do elenco com suas imagens de referência e de treinamento, LoRAs treinados e histórico de chat. Produções do Film Crew, videoclipes e amostras de elenco são mantidos, a menos que sejam marcados acima.",
+    "keeps": "Projetos do editor de vídeo, personagens do elenco com suas imagens de referência e de treinamento, LoRAs treinados e histórico de chat. Produções do Film Crew, vídeos musicais e amostras do elenco são mantidos, a menos que sejam marcados acima.",
     "confirm": "Excluir histórico"
   },
   "pageTitle": "Configurações",

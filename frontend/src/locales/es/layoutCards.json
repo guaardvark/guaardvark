@@ -33,6 +33,8 @@
     "noDescriptionAvailable": "Sin descripción disponible.",
     "noDescription": "Sin descripción",
     "deleteTask": "Eliminar tarea",
+    "edit": "Editar",
+    "noJobToStop": "No hay nada que cancelar hasta que esta tarea empiece",
     "runTask": "Ejecutar tarea",
     "startJob": "Iniciar tarea",
     "cancelQueuedTask": "Cancelar tarea en cola",

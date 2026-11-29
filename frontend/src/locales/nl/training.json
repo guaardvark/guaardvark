@@ -19,7 +19,11 @@
     "attempts": "Pogingen",
     "created": "Aangemaakt",
     "empty": "Nog geen demonstraties. Neem er een op met de Interactive Trainer: laat de agent een taak op zijn scherm zien en de stappen worden hier opgeslagen.",
-    "openTrainer": "Interactieve trainer openen"
+    "openTrainer": "Interactieve trainer openen",
+    "lesson": "Les",
+    "lessonSaved": "Stap voor stap afgetekend en opgeslagen als de Les “{{title}}”",
+    "scheduledName": "Les opnieuw afspelen: {{name}}",
+    "scheduleReplay": "Op een tijdstip opnieuw afspelen. Beschikbaar zodra een Les zelfstandig draait (autonoom)."
   },
   "common": {
     "saveFailed": "Opslaan mislukt: {{error}}",
@@ -94,7 +98,8 @@
     "parsedPairs_other": "Geanalyseerd {{count}} paren",
     "error": "Fout: {{error}}",
     "exportOverride": "Exportgate overschreven door {{by}} (via {{via}}) op {{at}}. {{note}}",
-    "empty": "Geen trainingsopdrachten gevonden"
+    "empty": "Geen trainingsopdrachten gevonden",
+    "scheduledName": "Trainen: {{name}}"
   },
   "devices": {
     "hardwareFailed": "Konst niet de hardware van deze machine lezen: {{error}}",

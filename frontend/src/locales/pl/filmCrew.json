@@ -18,7 +18,8 @@
   "list": {
     "failedAt": "błąd: {{stage}}",
     "title": "Produkcje",
-    "empty": "Brak produkcji. Stwórz nową, aby zacząć!"
+    "empty": "Brak produkcji. Stwórz nową, aby zacząć!",
+    "waitingForGpu": "Oczekiwanie na GPU"
   },
   "detail": {
     "selectProduction": "Wybierz produkcję, aby wyświetlić szczegóły.",
@@ -36,7 +37,8 @@
     "download": "Pobierz",
     "filmAria": "{{name}}, gotowy film",
     "pipeline": "Postęp potoku",
-    "script": "Scenariusz"
+    "script": "Scenariusz",
+    "waitingForGpu": "Oczekiwanie na GPU: {{reason}}. Ten etap rozpocznie się sam, gdy GPU będzie wolne."
   },
   "create": {
     "required": "Nazwa i tekst scenariusza są wymagane.",
@@ -70,7 +72,8 @@
     "complete": "Zakończone",
     "unknownError": "Nieznany błąd",
     "failed": "Nieudane",
-    "actionNeeded": "Wymagane działanie"
+    "actionNeeded": "Wymagane działanie",
+    "waitingForGpu": "Oczekiwanie na GPU"
   },
   "voiceFallback": {
     "title_few": "{{count}} linii nie zostało wypowiedzianych w żądanym Głosie",
@@ -156,7 +159,9 @@
     "invalidAlert": "Zapisany Głos „{{id}}” nie jest Głosem Audio Foundry, więc renderowanie go pomija i postać mówi Głosem domyślnym. Wybierz Głos z listy, a następnie zapisz.",
     "manageModels": "Zarządzaj modelami",
     "notInstalledAlert": "{{voice}} nie jest zainstalowany na tej maszynie. Dopóki nie zostanie zainstalowany, Audio Foundry go odrzuci, a linie tego bohatera zostaną wygenerowane bez ścieżki głosowej. Zainstaluj Kokoro w Studio audio → Zarządzaj modelami.",
-    "loadFailed": "Nie udało się załadować listy głosów, dlatego oferowany jest tylko głos domyślny, a zapisany głos nie zostanie zweryfikowany. Pozostaje bez zmian."
+    "loadFailed": "Nie udało się załadować listy głosów, dlatego oferowany jest tylko głos domyślny, a zapisany głos nie zostanie zweryfikowany. Pozostaje bez zmian.",
+    "installLanguageFirst": "Najpierw zainstaluj: {{language}}",
+    "languageNotInstalledAlert": "{{voice}} mówi w języku: {{language}}, który nie jest zainstalowany na tym komputerze. Dopóki nie zostanie zainstalowany, Audio Foundry odrzuca ten głos, a kwestie tej postaci renderują się bez lektora. Zainstaluj {{name}} w Studio audio → Zarządzaj modelami."
   },
   "storyboard": {
     "noStoryboard": "Brak storyboardu",
@@ -205,5 +210,44 @@
     "cancel": "Anuluj",
     "deleting": "Usuwanie…",
     "delete": "Usuń"
+  },
+  "schedule": {
+    "startName": "Film Crew: {{name}}",
+    "startHelp": "Uruchamia produkcję później. Ekipa pisze scenariusz, a potem czeka na Ciebie przy obsadzie.",
+    "storyboardsName": "Storyboardy Film Crew: produkcja {{id}}",
+    "storyboardsHelp": "Zatwierdza tę obsadę później. Ekipa planuje ujęcia i rysuje storyboardy, a potem czeka na Twoje zatwierdzenie.",
+    "renderName": "Render Film Crew: produkcja {{id}}",
+    "renderHelp": "Zatwierdza te storyboardy później i renderuje film, łącznie z oznaczonymi ujęciami."
+  },
+  "renderConfirm": {
+    "title": "Wyrenderować tę produkcję?",
+    "descriptionShot_few": "Zostaną wyrenderowane {{count}} klipy wideo, jeden po drugim. GPU będzie zajęte, dopóki się nie skończą.",
+    "descriptionShot_many": "Zostanie wyrenderowanych {{count}} klipów wideo, jeden po drugim. GPU będzie zajęte, dopóki się nie skończą.",
+    "descriptionShot_one": "Zostanie wyrenderowany {{count}} klip wideo. GPU będzie zajęte, dopóki się nie skończy.",
+    "descriptionScene_few": "Zostaną wyrenderowane {{count}} klipy scen z własnym dźwiękiem, jeden po drugim. GPU będzie zajęte, dopóki się nie skończą.",
+    "descriptionScene_many": "Zostanie wyrenderowanych {{count}} klipów scen z własnym dźwiękiem, jeden po drugim. GPU będzie zajęte, dopóki się nie skończą.",
+    "descriptionScene_one": "Zostanie wyrenderowany {{count}} klip sceny z własnym dźwiękiem. GPU będzie zajęte, dopóki się nie skończy.",
+    "clips": "Klipy",
+    "clipsShot": "{{clips}}, po jednym na ujęcie",
+    "clipsScene": "{{clips}}, obejmujące ujęcia: {{shots}}",
+    "model": "Model wideo",
+    "profile": "Profil prędkości",
+    "profileStandard": "Standardowy, bez LoRA przyspieszającej",
+    "steps": "Kroki na klip",
+    "size": "Rozmiar klipu",
+    "sizeValue": "{{width}} × {{height}}, do {{frames}} klatek przy {{fps}} fps",
+    "time": "Szacowany czas",
+    "timeAbout": "Około {{duration}} na klipy",
+    "timeUpTo": "Do około {{duration}} na klipy",
+    "timeNone": "Brak zmierzonego czasu dla tego modelu",
+    "durationMinutes": "{{minutes}} min",
+    "durationHours": "{{hours}} godz. {{minutes}} min",
+    "durationMinutesSeconds": "{{minutes}} min {{seconds}} s",
+    "durationSeconds": "{{seconds}} s",
+    "basis": "Na podstawie {{perClip}} na klip, zmierzone dla tego modelu przy {{width}} × {{height}}, {{frames}} klatkach i {{steps}} krokach na karcie {{vram}} GB. Kwestie głosowe, muzyka i ostateczny montaż powstają po klipach.",
+    "basisNoCard": "Na podstawie {{perClip}} na klip, zmierzone dla tego modelu przy {{width}} × {{height}}, {{frames}} klatkach i {{steps}} krokach. Kwestie głosowe, muzyka i ostateczny montaż powstają po klipach.",
+    "loading": "Ustalanie, co zostanie wyrenderowane…",
+    "problem": "Nie udało się wybrać modelu wideo do renderu: {{reason}}",
+    "loadFailed": "Nie udało się wczytać ustawień renderu. Render użyje własnych ustawień produkcji."
   }
 }

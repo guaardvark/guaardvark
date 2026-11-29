@@ -284,6 +284,12 @@
       },
       "ltx25": {
         "description": "Lightricks LTX-2.5 — 8 step, fino a ~10s su 16GB Ada. T2V + I2V. Accettazione HF limitata + ComfyUI ≥ 0.32."
+      },
+      "pan2Int8": {
+        "description": "PAN 2 — un world model da 29B con movimento realistico che segue il prompt battuta per battuta. 1248x704, 24fps, 5s. T2V + I2V. ComfyUI ≥ 0.46."
+      },
+      "pan2Nvfp4": {
+        "description": "PAN 2 a 4 bit per le schede RTX 50, che eseguono FP4 in modo nativo. 1248x704, 24fps, 5s. T2V + I2V. ComfyUI ≥ 0.46."
       }
     },
     "unknownModel": "Modello sconosciuto"
@@ -332,6 +338,9 @@
         "standard": "Template ufficiale ComfyUI (25 passaggi, cfg 1)",
         "high": "Gamma pipeline ufficiale (40-50 passaggi), più lento"
       },
+      "h3Still": {
+        "standard": "Template ufficiale ComfyUI (30 passi, senza guidance)"
+      },
       "flux3Klein": {
         "standard": "Modello ufficiale ComfyUI (15 step, cfg 1, prompt upsampler attivo)"
       },
@@ -379,6 +388,7 @@
     "vision": "Mostra lo stato del Plugin Vision Pipeline (avvia/ferma dalla pagina Plugin)",
     "clear": "Inizia una nuova chat (quella attuale rimane sotto Tutte le chat)",
     "help": "Mostra i comandi disponibili",
-    "custom": "Comando personalizzato"
+    "custom": "Comando personalizzato",
+    "schedule": "Crea qualcosa più tardi: nel turno di notte o a un orario. /schedule list mostra cosa è pianificato."
   }
 }

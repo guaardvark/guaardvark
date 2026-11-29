@@ -129,5 +129,43 @@
     },
     "fullScreen": "Schermo intero",
     "exitFullScreen": "Esci schermo intero"
+  },
+  "power": {
+    "button": "Alimentazione",
+    "runningNow": "In esecuzione ora",
+    "gpuJob": "Un lavoro sta usando la GPU",
+    "failed": "Operazione non riuscita",
+    "keeps": "documenti, chat, media, regole e impostazioni.",
+    "shutdown": {
+      "label": "Spegni",
+      "hint": "Ferma tutti i servizi",
+      "title": "Spegni Guaardvark",
+      "description": "Ferma il backend, i worker, ComfyUI e questa interfaccia. Ogni generazione, lavoro di indicizzazione e risposta in chat in corso va perso. Guaardvark resta spento finché non viene riavviato da un terminale.",
+      "confirm": "Spegni ora"
+    },
+    "restart": {
+      "label": "Riavvia",
+      "hint": "Riavvio completo: controlla i pacchetti e ricompila l'interfaccia",
+      "title": "Riavvia Guaardvark",
+      "description": "Riavvia il backend, i worker e ComfyUI, controllando i pacchetti e ricompilando l'interfaccia durante l'avvio. Ogni generazione, lavoro di indicizzazione e risposta in chat in corso va perso, e questa pagina si disconnette finché i servizi non tornano attivi.",
+      "confirm": "Riavvia ora"
+    },
+    "fast": {
+      "label": "Riavvio rapido",
+      "hint": "Salta i controlli dei pacchetti e la compilazione dell'interfaccia",
+      "title": "Riavvio rapido",
+      "description": "Riavvia il backend, i worker e ComfyUI con i pacchetti installati così come sono e senza ricompilare l'interfaccia. Ogni generazione, lavoro di indicizzazione e risposta in chat in corso va perso, e questa pagina si disconnette finché i servizi non tornano attivi.",
+      "confirm": "Riavvia ora"
+    },
+    "stopped": {
+      "title": "Guaardvark è spento",
+      "description": "Tutti i servizi sono stati fermati. Per riavviarlo, esegui questo comando in un terminale sulla macchina che lo ospita:",
+      "reload": "Ricarica questa pagina quando è di nuovo in esecuzione."
+    }
+  },
+  "savedSettings": {
+    "reset": "Reimposta impostazioni",
+    "resetHint": "Riporta le impostazioni di questa pagina ai valori predefiniti. Le tue scelte qui vengono ricordate finché non lo fai.",
+    "resetDone": "Le impostazioni sono tornate ai valori predefiniti."
   }
 }

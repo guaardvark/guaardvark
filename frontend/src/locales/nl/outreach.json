@@ -268,5 +268,46 @@
     "save": "Leer mijn ritme",
     "clear": "Vergeet het",
     "progress": "{{count}} van {{needed}} toetsen"
+  },
+  "infographics": {
+    "title": "Infographics voor outreach",
+    "explain": "Markeer de infographics die outreach aan een bericht mag toevoegen. Een bewaarde infographic wordt pas gebruikt nadat de tekst uit de voltooide afbeelding is teruggelezen en elke gevraagde regel is gevonden. Die controle leest alleen de tekst; ze beoordeelt niet hoe de afbeelding eruitziet.",
+    "filterLabel": "Welke infographics tonen",
+    "filterKeepers": "Bewaarde",
+    "filterAll": "Alle",
+    "emptyKeepers": "Nog geen bewaarde. Schakel over naar Alle en zet de infographics aan die outreach mag gebruiken.",
+    "emptyAll": "Nog geen infographics. Maak er een paar op de Infographic-pagina.",
+    "summaryKeepers": "{{total}} bewaard; outreach kan er {{usable}} van toevoegen.",
+    "summaryAll": "{{total}} infographics; outreach kan er {{usable}} van toevoegen.",
+    "untitled": "Infographic {{id}}",
+    "enlarge": "Groter openen: {{name}}",
+    "keeper": "Gebruiken voor outreach",
+    "usable": "Outreach kan deze toevoegen.",
+    "notUsable": "Bewaard, maar outreach voegt deze pas toe als de tekst is teruggelezen en overeenkomt.",
+    "notUsableOther": "Bewaard, maar outreach gebruikt deze niet.",
+    "readNow": "Tekst lezen",
+    "readAgain": "Opnieuw lezen",
+    "showMore": "Meer tonen",
+    "showing": "{{shown}} van {{total}} getoond",
+    "readback": {
+      "passed": "Tekst teruggelezen uit de afbeelding: die kwam overeen met wat er gevraagd was.",
+      "passedCount": "Tekst teruggelezen uit de afbeelding: alle {{total}} gevraagde regels zijn gevonden.",
+      "failed": "Tekst teruggelezen uit de afbeelding: die kwam niet overeen met wat er gevraagd was.",
+      "reading": "De tekst in de afbeelding wordt nu gelezen…",
+      "unread": "De tekst in deze afbeelding is nog niet teruggelezen.",
+      "missing": "Gevraagd maar niet gevonden in de afbeelding:",
+      "extra": "In de afbeelding maar niet gevraagd:",
+      "transcript": "Wat er gelezen is: {{text}}",
+      "checkedBy": "Gelezen door {{model}}, {{date}}",
+      "checkedAt": "Gelezen op {{date}}"
+    }
+  },
+  "draftImage": {
+    "willAttach": "Deze infographic wordt aan het bericht toegevoegd.",
+    "chosen": "De infographic die voor dit concept is gekozen.",
+    "altLine": "Alt-tekst: {{alt}}",
+    "altFallback": "Infographic bij dit bericht",
+    "enlarge": "De infographic groter openen",
+    "chip": "infographic"
   }
 }

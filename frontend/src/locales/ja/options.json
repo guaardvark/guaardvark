@@ -282,6 +282,12 @@
       },
       "ltx25": {
         "description": "Lightricks LTX-2.5 — 8ステップ、16GB Adaで最大約10秒。T2V + I2V。Hugging Faceの承認およびComfyUI ≥ 0.32が必要。"
+      },
+      "pan2Int8": {
+        "description": "PAN 2 — プロンプトに一拍ずつ従うリアルな動きを生み出す29Bのワールドモデル。1248x704、24fps、5s。T2V + I2V。ComfyUI ≥ 0.46。"
+      },
+      "pan2Nvfp4": {
+        "description": "RTX 50シリーズ向けの4ビット版PAN 2（FP4をネイティブ実行）。1248x704、24fps、5s。T2V + I2V。ComfyUI ≥ 0.46。"
       }
     },
     "unknownModel": "不明なモデル"
@@ -330,6 +336,9 @@
         "standard": "公式ComfyUIテンプレート (25ステップ、cfg 1)",
         "high": "公式パイプライン範囲 (40-50ステップ)、低速"
       },
+      "h3Still": {
+        "standard": "公式ComfyUIテンプレート（30ステップ、ガイダンスなし）"
+      },
       "flux3Klein": {
         "standard": "公式ComfyUIテンプレート（15ステップ、cfg 1、プロンプトアップサンプラーオン）"
       },
@@ -377,6 +386,7 @@
     "vision": "Vision Pipelineプラグインのステータスを表示（プラグインページから開始/停止）",
     "clear": "新しいチャットを開始（現在のチャットは「すべてのチャット」に保存されます）",
     "help": "利用可能なコマンドを表示",
-    "custom": "カスタムコマンド"
+    "custom": "カスタムコマンド",
+    "schedule": "後で作成します。夜間シフトまたは指定した時刻に実行します。/schedule list で予約済みの内容を表示します。"
   }
 }

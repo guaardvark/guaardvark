@@ -65,6 +65,7 @@
     "ollamaRunning": "Ollama is aan het draaien",
     "ollamaStartFailed": "Konni Ollama niet starten: {{error}}",
     "keepReadyFailed": "Konni 'Keep ready' niet wijzigen: {{error}}",
+    "renderTimeFailed": "Het chatmodel tijdens het renderen kon niet worden gewijzigd: {{error}}",
     "selectFirst": "Selecteer eerst een model.",
     "switching": "Wisselen naar {{model}}..."
   },
@@ -101,7 +102,7 @@
     "failed": "Fout bij het verwijderen van generatiegeschiedenis: {{error}}"
   },
   "pycache": {
-    "confirm": "Caches legen? Dit verwijdert Python-bytecode (__pycache__), bibliotheekvoorbeelden en achtergebleven werkbestanden. Alles wordt opnieuw aangemaakt wanneer het nodig is; gegevens en geheugen blijven ongemoeid.",
+    "confirm": "Caches legen? Dit verwijdert Python-bytecode (__pycache__), voorbeelden in de Bibliotheek en achtergebleven werkbestanden. Alles wordt opnieuw aangemaakt wanneer het nodig is; gegevens en geheugen blijven ongemoeid.",
     "clearing": "Python-cachemappen wissen...",
     "cleared": "Python-cachemappen succesvol gewist.",
     "directories": "{{count}} map(pen) schoongemaakt",
@@ -306,6 +307,11 @@
     "keepReadyLoading": "bezig met laden",
     "keepReadySteppedAside": "opzij gestapt",
     "keepReadyWaiting": "wachtend",
+    "renderTimeModel": "Chatmodel tijdens het renderen",
+    "renderTimeAuto": "Automatisch ({{model}})",
+    "renderTimeAutoNone": "Automatisch (geen klein model geïnstalleerd, gebruikt het chatmodel)",
+    "renderTimeSame": "Hetzelfde als mijn chatmodel",
+    "renderTimeHelp": "Zolang een render- of trainingstaak de GPU gebruikt, antwoordt de chat met dit model op de CPU, zonder denken, zodat de taak zijn geheugen houdt. Na afloop van de taak gaat de chat terug naar je chatmodel. Kies “Hetzelfde als mijn chatmodel” als je VRAM over hebt of een tweede GPU.",
     "embedding": "Embedding",
     "embeddingHelp": "Het model dat je documenten omzet in een zoekindex. Chat gebruikt het om passages te vinden die overeenkomen met je vraag.",
     "dimFilterAria": "Filter voor embedding-dimensie",
@@ -315,7 +321,9 @@
     "embeddingRefreshAria": "Vernieuw embedding-modellen",
     "reindexHint": "Deze index is gebouwd zonder de documentprompt van {{model}}. Opnieuw geïndexeerd daarmee vindt het zoeken vaker de juiste passage.",
     "reindex": "Opnieuw indexeren voor beter zoeken",
-    "reindexTooltip": "Embedt elk geïndexeerd document opnieuw met de documentprompt van het model. Zoeken blijft werken terwijl dit loopt; voortgang staat in de voettekst."
+    "reindexTooltip": "Embedt elk geïndexeerd document opnieuw met de documentprompt van het model. Zoeken blijft werken terwijl dit loopt; voortgang staat in de voettekst.",
+    "manage": "Chatmodellen beheren",
+    "manageTooltip": "Ollama-modellen installeren, bijwerken of verwijderen: onze keuzes, of elke Ollama-naam of -link"
   },
   "chatPanel": {
     "title": "Chat",
@@ -422,6 +430,8 @@
     "pending": "Index openstaand",
     "reranker": "Zoek-reranker",
     "rerankerHelp": "Een tweede model dat de passages die een zoekopdracht heeft gevonden opnieuw leest en de meest relevante als eerste zet. Zoekopdrachten werken ook zonder dit.",
+    "doclingModels": "PDF-lay-outmodellen",
+    "doclingModelsHelp": "Lezen de koppen, leesvolgorde en tabellen van een PDF, zodat een passage zijn sectie en pagina kan vermelden. Zonder deze modellen worden PDF's als platte tekst geïndexeerd.",
     "autoresearch": "Autoresearch",
     "autoresearchHelp": "Nachtelijke tests die bepalen hoe de chat je documenten doorzoekt. De Instellingen en geschiedenis staan op de Autoresearch-pagina.",
     "nightly": "Nachtelijke automatische start",
@@ -509,7 +519,7 @@
     "verboseTooltip": "Voegt een live debug-log toe; geen herstart nodig.",
     "llmDebug": "LLM debug",
     "llmDebugTooltip": "Logt elke prompt en voltooiing.",
-    "clearCacheTooltip": "Verwijdert de Python-bytecodecaches van het project, bibliotheekvoorbeelden en achtergebleven werkbestanden. Er worden geen gegevens aangeraakt.",
+    "clearCacheTooltip": "Verwijdert de Python-bytecodecaches van het project, voorbeelden in de Bibliotheek en achtergebleven werkbestanden. Er worden geen gegevens aangeraakt.",
     "clearCache": "Cache wissen",
     "diagnostics": "Diagnostiek en tests"
   },

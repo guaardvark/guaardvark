@@ -65,6 +65,7 @@
     "ollamaRunning": "Ollama läuft",
     "ollamaStartFailed": "Ollama konnte nicht gestartet werden: {{error}}",
     "keepReadyFailed": "Konnte 'Keep ready' nicht ändern: {{error}}",
+    "renderTimeFailed": "Das Chat-Modell während des Renderns konnte nicht geändert werden: {{error}}",
     "selectFirst": "Bitte zuerst ein Modell auswählen.",
     "switching": "Wechsle zu {{model}}..."
   },
@@ -306,6 +307,11 @@
     "keepReadyLoading": "wird geladen",
     "keepReadySteppedAside": "vorübergehend entladen",
     "keepReadyWaiting": "wartet",
+    "renderTimeModel": "Chat-Modell während des Renderns",
+    "renderTimeAuto": "Automatisch ({{model}})",
+    "renderTimeAutoNone": "Automatisch (kein kleines Modell installiert, nutzt das Chat-Modell)",
+    "renderTimeSame": "Wie mein Chat-Modell",
+    "renderTimeHelp": "Solange ein Render- oder Trainingsauftrag die GPU nutzt, antwortet der Chat mit diesem Modell auf der CPU, ohne Denkmodus, damit der Auftrag seinen Speicher behält. Nach dem Auftrag wechselt der Chat zurück zu deinem Chat-Modell. Wähle „Wie mein Chat-Modell“, wenn du VRAM übrig hast oder eine zweite GPU besitzt.",
     "embedding": "Embedding",
     "embeddingHelp": "Erstellt aus deinen Dokumenten einen Suchindex. Der Chat findet damit passende Textstellen.",
     "dimFilterAria": "Embedding-Dimensionen filtern",
@@ -315,7 +321,9 @@
     "embeddingRefreshAria": "Embedding-Modelle aktualisieren",
     "reindexHint": "Dieser Index wurde ohne den Dokument-Prompt von {{model}} erstellt. Damit neu indexiert, findet die Suche die passende Stelle häufiger.",
     "reindex": "Neu indexieren für bessere Suche",
-    "reindexTooltip": "Bettet jedes indexierte Dokument erneut mit dem Dokument-Prompt des Modells ein. Die Suche funktioniert währenddessen weiter; der Fortschritt wird in der Fußzeile angezeigt."
+    "reindexTooltip": "Bettet jedes indexierte Dokument erneut mit dem Dokument-Prompt des Modells ein. Die Suche funktioniert währenddessen weiter; der Fortschritt wird in der Fußzeile angezeigt.",
+    "manage": "Chat-Modelle verwalten",
+    "manageTooltip": "Ollama-Modelle installieren, aktualisieren oder löschen: unsere Empfehlungen oder jeder Ollama-Name oder Link"
   },
   "chatPanel": {
     "title": "Chat",
@@ -422,6 +430,8 @@
     "pending": "Ausstehende indexieren",
     "reranker": "Such-Reranker",
     "rerankerHelp": "Ein zweites Modell liest gefundene Textstellen und sortiert die relevantesten nach oben. Die Suche funktioniert auch ohne es.",
+    "doclingModels": "PDF-Layoutmodelle",
+    "doclingModelsHelp": "Lesen Überschriften, Lesereihenfolge und Tabellen eines PDFs, damit eine Textstelle ihren Abschnitt und ihre Seite angeben kann. Ohne sie werden PDFs als reiner Text indexiert.",
     "autoresearch": "Autoresearch",
     "autoresearchHelp": "Nächtliche Tests zur Optimierung der Dokumentensuche. Einstellungen und Verlauf befinden sich auf der Autoresearch-Seite.",
     "nightly": "Nächtlicher Autostart",
@@ -509,7 +519,7 @@
     "verboseTooltip": "Aktiviert Debug-Protokolle ohne Neustart.",
     "llmDebug": "LLM-Debugging",
     "llmDebugTooltip": "Protokolliert alle Prompts und Antworten.",
-    "clearCacheTooltip": "Löscht die Python-Bytecode-Caches des Projekts, Bibliotheksvorschauen und übrig gebliebene Arbeitsdateien. Es werden keine Daten angetastet.",
+    "clearCacheTooltip": "Löscht die Python-Bytecode-Caches des Projekts, Bibliotheksvorschauen und übrig gebliebene Arbeitsdateien. Daten werden nicht angetastet.",
     "clearCache": "Cache leeren",
     "diagnostics": "Diagnose und Tests"
   },

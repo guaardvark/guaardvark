@@ -129,5 +129,43 @@
     },
     "fullScreen": "Volledig scherm",
     "exitFullScreen": "Volledig scherm afsluiten"
+  },
+  "power": {
+    "button": "Aan/uit",
+    "runningNow": "Nu bezig",
+    "gpuJob": "Een taak gebruikt de GPU",
+    "failed": "Dat lukte niet",
+    "keeps": "documenten, chats, media, regels en instellingen.",
+    "shutdown": {
+      "label": "Afsluiten",
+      "hint": "Elke service stoppen",
+      "title": "Guaardvark afsluiten",
+      "description": "Stopt de backend, de workers, ComfyUI en deze interface. Elke generatie, indexeertaak en chatreactie die nog bezig is, gaat verloren. Guaardvark blijft uit totdat het opnieuw vanuit een terminal wordt gestart.",
+      "confirm": "Nu afsluiten"
+    },
+    "restart": {
+      "label": "Herstarten",
+      "hint": "Volledige herstart: controleert pakketten en bouwt de interface opnieuw",
+      "title": "Guaardvark herstarten",
+      "description": "Herstart de backend, de workers en ComfyUI, en controleert onderweg de pakketten en bouwt de interface opnieuw. Elke generatie, indexeertaak en chatreactie die nog bezig is, gaat verloren, en deze pagina verliest de verbinding totdat de services weer draaien.",
+      "confirm": "Nu herstarten"
+    },
+    "fast": {
+      "label": "Snelle herstart",
+      "hint": "Slaat de pakketcontrole en het bouwen van de interface over",
+      "title": "Snelle herstart",
+      "description": "Herstart de backend, de workers en ComfyUI met de geïnstalleerde pakketten zoals ze zijn en zonder de interface opnieuw te bouwen. Elke generatie, indexeertaak en chatreactie die nog bezig is, gaat verloren, en deze pagina verliest de verbinding totdat de services weer draaien.",
+      "confirm": "Nu herstarten"
+    },
+    "stopped": {
+      "title": "Guaardvark is afgesloten",
+      "description": "Elke service is gestopt. Voer dit uit in een terminal op de machine waarop het draait om het weer te starten:",
+      "reload": "Laad deze pagina opnieuw zodra het draait."
+    }
+  },
+  "savedSettings": {
+    "reset": "Instellingen resetten",
+    "resetHint": "Zet de instellingen van deze pagina terug naar de standaardwaarden. Je keuzes hier worden onthouden totdat je dat doet.",
+    "resetDone": "De instellingen staan weer op de standaardwaarden."
   }
 }

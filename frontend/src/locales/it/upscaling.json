@@ -13,6 +13,8 @@
     "twoPassHelp": "Esegue il modello due volte per una qualità superiore (più lento)",
     "faceEnhance": "Miglioramento Volto",
     "faceEnhanceHelp": "Ripristina i volti usando GFPGAN",
+    "faceEnhanceUnsupported": "Non disponibile su questa installazione: il pacchetto gfpgan non si carica nel servizio di upscaling.",
+    "faceEnhanceNotInstalled": "Ripristina i volti con GFPGAN. Non installato: Installa scarica circa {{size}} MB; l'upscaling non lo scarica mai da solo.",
     "doubleFps": "Doppio Framerate",
     "doubleFpsHelp": "Interpola i fotogrammi per un movimento più fluido (più lento)",
     "sharpening": "Nitidezza",
@@ -106,5 +108,13 @@
     "frameProgress": "Frame {{done}} / {{total}}",
     "play": "Riproduci",
     "cancel": "Annulla"
+  },
+  "schedule": {
+    "jobName": "Upscale: {{name}}",
+    "help": "Carica il video ora e ne fa l'upscaling durante la notte, quando la macchina è inutilizzata.",
+    "added_one": "Un video caricato e aggiunto al turno di notte. Si trova nella pagina Lavori, sotto Pianificati.",
+    "added_other": "{{count}} video caricati e aggiunti al turno di notte. Si trovano nella pagina Lavori, sotto Pianificati.",
+    "addedAt_one": "Un video caricato e pianificato per il {{time}}.",
+    "addedAt_other": "{{count}} video caricati e pianificati per il {{time}}."
   }
 }

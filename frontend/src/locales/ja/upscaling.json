@@ -13,6 +13,8 @@
     "twoPassHelp": "品質向上のためモデルを2回実行します（処理時間は長くなります）",
     "faceEnhance": "顔の補正",
     "faceEnhanceHelp": "GFPGANを使用して顔を復元します",
+    "faceEnhanceUnsupported": "このインストールでは使用できません：アップスケーリングサービスで gfpgan パッケージを読み込めません。",
+    "faceEnhanceNotInstalled": "GFPGANで顔を補正します。未インストール：インストールすると約{{size}} MBを取得します。アップスケーリングが自動でダウンロードすることはありません。",
     "doubleFps": "フレームレート倍増",
     "doubleFpsHelp": "動きを滑らかにするためにフレームを補間します（低速）",
     "sharpening": "シャープネス",
@@ -105,5 +107,11 @@
     "frameProgress": "フレーム {{done}} / {{total}}",
     "play": "再生",
     "cancel": "キャンセル"
+  },
+  "schedule": {
+    "jobName": "アップスケール：{{name}}",
+    "help": "ビデオを今アップロードし、マシンが放置されている夜間にアップスケールします。",
+    "added_other": "{{count}}本のビデオをアップロードし、夜間シフトに追加しました。ジョブページの「予約済み」に表示されます。",
+    "addedAt_other": "{{count}}本のビデオをアップロードし、{{time}}に予約しました。"
   }
 }

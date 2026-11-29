@@ -177,7 +177,26 @@
     "stepOf": "第 {{step}} / {{total}} 步",
     "confirm": "确认",
     "correct": "正确",
-    "title": "训练器"
+    "title": "训练器",
+    "goAhead": "开始执行",
+    "stopAttempt": "停止",
+    "worked": "成功了",
+    "retry": "重试",
+    "working": "正在执行此步骤…",
+    "didItWork": "这一步成功了吗？",
+    "agentSawChange": "智能体自身的检查已通过。",
+    "agentSawFailure": "智能体自身的检查未通过：{{error}}",
+    "noReason": "未提供原因",
+    "doItYourself": "如果智能体没做到，请在它的屏幕上亲自完成这一步，然后点击“成功了”。课程仍然有效；但这次运行不计入智能体独立完成的次数。",
+    "nextStep": "“成功了”还会运行下一步：{{step}}",
+    "screenDiffers": "屏幕看起来与录制此步骤时不同。",
+    "signedCount_other": "已确认 {{count}} 个步骤",
+    "lessonChip": "课程",
+    "hasLesson": "已保存为课程“{{title}}”",
+    "lessonSaving": "所有步骤均已确认。正在保存课程…",
+    "lessonSaved_other": "已保存为课程“{{title}}”（{{count}} 个步骤）。可在“设置”的“智能体记忆”中编辑。",
+    "lessonKept": "此演示的课程“{{title}}”已保存。",
+    "lessonFailed": "所有步骤均已确认，但课程未能保存。原因请查看后端日志。"
   },
   "plan": {
     "status": {

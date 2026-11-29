@@ -203,9 +203,9 @@
       "off": "Aus",
       "offTooltip": "Nichts wird gelesen. Code landet genau wie vorher.",
       "observe": "Beobachten",
-      "observeTooltip": "Jede Änderung, die das Produkt in seinen eigenen Code schreibt, wird gelesen und aufgezeichnet; nichts wird zurückgehalten.",
+      "observeTooltip": "Änderungen werden gelesen und aufgezeichnet: Guaardvarks eigene Änderungen, Git-Merges, Fetches und Branch-Verschiebungen sowie Dateien, die der Prüflauf als geändert findet. Nichts wird zurückgehalten oder abgelehnt.",
       "enforce": "Durchsetzen",
-      "enforceTooltip": "Riskante Änderungen warten hier auf deine Freigabe; eindeutig bösartige werden abgelehnt."
+      "enforceTooltip": "Guaardvarks eigene riskante Änderungen warten auf deine Freigabe, eindeutig bösartige werden abgelehnt; ein Git-Merge-Commit, den die Prüfung zurückhält, wird bis zur Freigabe abgelehnt. Fast-Forward-Pulls, rebase, reset, cherry-pick, am, --no-verify und Lieferungen über den Interconnector werden nie abgelehnt: Sie werden aufgezeichnet, nachdem sie übernommen wurden."
     },
     "scanSizeWhole": "{{files}} Datei(en) vollständig gelesen",
     "scanSizeWholeLines": "{{files}} Datei(en) vollständig gelesen, {{lines}} Zeile(n)",
@@ -237,7 +237,7 @@
       "changedHeld": "Letztes Sweep {{time}}: {{files}} Dateien, {{changed}} geändert, {{held}} gehalten."
     },
     "label": "Eingangsprüfung",
-    "help": "Prüft Codeänderungen vor der Übernahme. Im Erzwingen-Modus warten riskante Änderungen hier auf Freigabe.",
+    "help": "Liest Codeänderungen, wenn sie in diese Installation gelangen: Guaardvarks eigene Änderungen, bevor sie übernommen werden, Git-Merge-Commits, bevor sie entstehen, Fetches und Branch-Verschiebungen danach sowie geänderte Dateien bei jedem Prüflauf. Im Modus „Durchsetzen“ warten riskante eigene Änderungen und zurückgehaltene Merge-Commits auf Freigabe; alles andere wird nach der Übernahme aufgezeichnet.",
     "modeAria": "Modus der Eingangsprüfung",
     "waiting": "{{count}} warten",
     "nothingWaiting": "nichts ausstehend",
@@ -246,7 +246,11 @@
     "sweepNow": "Jetzt prüfen",
     "gitHooksInstalled": "Git-Hooks installiert ({{mode}})",
     "gitHooksMissing": "Git-Hooks nicht installiert — führe scripts/install_hooks.sh aus",
-    "extraChecks": "zusätzliche Prüfungen von {{scanners}}"
+    "extraChecks": "zusätzliche Prüfungen von {{scanners}}",
+    "recordedToRead": "{{count}} aufgezeichnet, noch zu lesen",
+    "nothingOpen": "nichts offen",
+    "openTooltip": "Wartend, noch nichts angewendet: {{waiting}}. Übernommen, nur aufgezeichnet: {{landed}}. Auf der Festplatte, vom Prüflauf gefunden: {{onDisk}}. Blockiert (in einer dieser Gruppen): {{blocked}}. Git-Einträge stehen in der Prüfansicht.",
+    "reviewFindings": "Befunde prüfen"
   },
   "mcp": {
     "policy": {

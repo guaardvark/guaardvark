@@ -85,6 +85,21 @@
     "install": "安装",
     "installFailed": "安装失败：{{error}}"
   },
+  "doclingModels": {
+    "installStartFailed": "无法开始安装：{{error}}",
+    "size": "{{size}} GB",
+    "off": "关闭",
+    "offTooltip": ".env 中的 GUAARDVARK_DOCLING_ENABLED 为 false",
+    "installed": "已安装",
+    "installingPercent": "正在安装 {{percent}}%",
+    "installingGb": "正在安装 {{size}} GB",
+    "notInstalled": "未安装",
+    "downloadTooltipWithSize": "从 Hugging Face 下载 {{model}}（{{size}}）。没有这些模型时，PDF 将作为纯文本编入索引，不含章节和页码。",
+    "downloadTooltip": "从 Hugging Face 下载 {{model}}。没有这些模型时，PDF 将作为纯文本编入索引，不含章节和页码。",
+    "installWithSize": "安装（{{size}}）",
+    "install": "安装",
+    "installFailed": "安装失败：{{error}}"
+  },
   "units": {
     "b": "{{size}} B",
     "kb": "{{size}} KB",

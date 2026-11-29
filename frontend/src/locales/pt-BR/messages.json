@@ -295,7 +295,10 @@
     "approveFailed": "Aprovar falhou: {{reason}}",
     "rerenderFailedStatus": "Re-render falhou: HTTP {{status}}",
     "rerendering": "Re-renderizando como {{newBatchId}}. O clipe retido permanece em {{batchId}}.",
-    "rerenderFailed": "Re-render falhou: {{reason}}"
+    "rerenderFailed": "Re-render falhou: {{reason}}",
+    "pausing": "O lote pausa depois do clipe em andamento.",
+    "pauseFailed": "Falha ao pausar: {{reason}}.",
+    "resumeFailed": "Falha ao retomar: {{reason}}."
   },
   "unsavedChanges": {
     "leaveConfirm": "Você tem alterações não salvas nesta página. Sair e descartá-las?"

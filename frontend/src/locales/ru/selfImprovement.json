@@ -58,6 +58,7 @@
     "success": "успешно",
     "failed": "ошибка",
     "cancelled": "отменено",
+    "no_change": "без изменений",
     "blocked_by_guardian": "blocked_by_guardian"
   },
   "trigger": {

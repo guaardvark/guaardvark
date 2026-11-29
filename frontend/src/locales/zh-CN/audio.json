@@ -49,7 +49,16 @@
     "hi": "印地语",
     "bn": "孟加拉语",
     "ar": "阿拉伯语",
-    "ru": "俄语"
+    "ru": "俄语",
+    "da": "丹麦语",
+    "el": "希腊语",
+    "fi": "芬兰语",
+    "he": "希伯来语",
+    "ms": "马来语",
+    "no": "挪威语",
+    "sv": "瑞典语",
+    "sw": "斯瓦希里语",
+    "tr": "土耳其语"
   },
   "page": {
     "consentNotSaved": "片段已导入但无法保存授权，因此无法克隆。",
@@ -85,7 +94,7 @@
     "notRunningAlert": "Audio Foundry 未运行。请启动插件，然后安装任何缺失的权重。",
     "start": "启动",
     "startingAlert": "Audio Foundry 正在启动。首次启动需要搭建运行环境，可能需要几分钟。",
-    "downloadModel": "安装 {{name}}...",
+    "downloadModel": "安装 {{name}}…",
     "notInstalledAlert": "<bold>{{name}} 未安装。</bold> 生成过程中不会在后台下载它 —— 请先安装。",
     "voiceTab": "语音",
     "musicTab": "音乐",
@@ -108,7 +117,12 @@
     "pickPrevious": "...或选择之前导入的片段",
     "needsConsent": "需要授权",
     "synthesizing": "正在合成...",
-    "generate": "生成语音"
+    "generate": "生成语音",
+    "installLanguageFirst": "请先安装{{language}}",
+    "chatterboxLanguage": "语言（Chatterbox）",
+    "installMultilingualFirst": "请先安装 Chatterbox Multilingual",
+    "moreLanguages": "再添加 22 种语言...",
+    "withoutPreprocessor": "不使用{{what}}"
   },
   "music": {
     "title": "音乐作曲",
@@ -176,14 +190,19 @@
     "polishing": "正在润色...",
     "polishPreview": "润色并预览",
     "composing": "正在作曲...",
-    "compose": "创作音乐"
+    "compose": "创作音乐",
+    "scheduledName": "歌曲：{{style}}"
   },
   "fx": {
     "title": "FX 与拟音生成器",
     "placeholder": "音效：‘在真空中点燃的激光剑’...",
     "duration": "时长：{{seconds}}秒（最大 {{max}} 秒）",
     "generating": "正在生成...",
-    "generate": "生成音效"
+    "generate": "生成音效",
+    "model": "模型",
+    "sa3Option": "Stable Audio 3 Medium（器乐、分轨和音效，最长 5.5 分钟）",
+    "saoOption": "Stable Audio Open 1.0（音效，最长 47 秒）",
+    "sa3Hint": "如需单个分轨，请在提示词中写入“TrackType: Instrument”。"
   },
   "monitor": {
     "title": "工作室监视器",

@@ -268,5 +268,46 @@
     "save": "Aprender mi ritmo",
     "clear": "Olvidar",
     "progress": "{{count}} de {{needed}} teclas"
+  },
+  "infographics": {
+    "title": "Infografías para Alcance",
+    "explain": "Marca las infografías que Alcance puede adjuntar a una publicación. Una conservada solo se usa después de que su texto se haya vuelto a leer en la imagen terminada y se haya encontrado cada línea pedida. Esa comprobación solo lee el texto; no juzga el aspecto de la imagen.",
+    "filterLabel": "Qué infografías mostrar",
+    "filterKeepers": "Conservadas",
+    "filterAll": "Todas",
+    "emptyKeepers": "Aún no hay conservadas. Cambia a Todas y activa las que Alcance puede usar.",
+    "emptyAll": "Aún no hay infografías. Crea algunas en la página Infografía.",
+    "summaryKeepers": "{{total}} conservadas; Alcance puede adjuntar {{usable}} de ellas.",
+    "summaryAll": "{{total}} infografías; Alcance puede adjuntar {{usable}} de ellas.",
+    "untitled": "Infografía {{id}}",
+    "enlarge": "Abrir en grande: {{name}}",
+    "keeper": "Usar para Alcance",
+    "usable": "Alcance puede adjuntar esta.",
+    "notUsable": "Conservada, pero Alcance no la adjuntará hasta que su texto se vuelva a leer y coincida.",
+    "notUsableOther": "Conservada, pero Alcance no está usando esta.",
+    "readNow": "Leer el texto",
+    "readAgain": "Leer de nuevo",
+    "showMore": "Mostrar más",
+    "showing": "Mostrando {{shown}} de {{total}}",
+    "readback": {
+      "passed": "Texto leído de la imagen: coincidía con lo pedido.",
+      "passedCount": "Texto leído de la imagen: se encontraron las {{total}} líneas pedidas.",
+      "failed": "Texto leído de la imagen: no coincidía con lo pedido.",
+      "reading": "Leyendo ahora el texto de la imagen…",
+      "unread": "El texto de esta imagen aún no se ha leído.",
+      "missing": "Pedido pero no encontrado en la imagen:",
+      "extra": "En la imagen pero no pedido:",
+      "transcript": "Lo que se leyó: {{text}}",
+      "checkedBy": "Leído por {{model}}, {{date}}",
+      "checkedAt": "Leído {{date}}"
+    }
+  },
+  "draftImage": {
+    "willAttach": "Esta infografía se adjuntará a la publicación.",
+    "chosen": "La infografía elegida para este borrador.",
+    "altLine": "Texto alternativo: {{alt}}",
+    "altFallback": "Infografía para esta publicación",
+    "enlarge": "Abrir la infografía en grande",
+    "chip": "infografía"
   }
 }

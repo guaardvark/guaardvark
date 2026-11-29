@@ -284,6 +284,12 @@
       },
       "ltx25": {
         "description": "Lightricks LTX-2.5 — 8 stappen, tot ~10s op 16GB Ada. T2V + I2V. Gated HF accept + ComfyUI ≥ 0.32."
+      },
+      "pan2Int8": {
+        "description": "PAN 2 — een wereldmodel van 29B met realistische beweging dat de prompt tel voor tel volgt. 1248x704, 24fps, 5s. T2V + I2V. ComfyUI ≥ 0.46."
+      },
+      "pan2Nvfp4": {
+        "description": "PAN 2 in 4-bit voor RTX 50-kaarten, die FP4 native draaien. 1248x704, 24fps, 5s. T2V + I2V. ComfyUI ≥ 0.46."
       }
     },
     "unknownModel": "Onbekend model"
@@ -332,6 +338,9 @@
         "standard": "Officieel ComfyUI sjabloon (25 stappen, cfg 1)",
         "high": "Officiële pipeline reeks (40-50 stappen), trager"
       },
+      "h3Still": {
+        "standard": "Officiële ComfyUI-template (30 stappen, geen guidance)"
+      },
       "flux3Klein": {
         "standard": "Officieel ComfyUI-sjabloon (15 stappen, cfg 1, prompt upsampler aan)"
       },
@@ -379,6 +388,7 @@
     "vision": "Toon status van Vision Pipeline plugin (start/stop via de Plugins-pagina)",
     "clear": "Start een nieuwe chat (de huidige blijft staan onder Alle chats)",
     "help": "Toon beschikbare commando's",
-    "custom": "Aangepast commando"
+    "custom": "Aangepast commando",
+    "schedule": "Iets later maken: in de nachtdienst of op een tijdstip. /schedule list toont wat er gepland staat."
   }
 }

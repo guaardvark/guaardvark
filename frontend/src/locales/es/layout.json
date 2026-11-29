@@ -129,5 +129,43 @@
     },
     "fullScreen": "Pantalla completa",
     "exitFullScreen": "Salir de pantalla completa"
+  },
+  "power": {
+    "button": "Energía",
+    "runningNow": "En ejecución ahora",
+    "gpuJob": "Una tarea está usando la GPU",
+    "failed": "No se pudo hacer",
+    "keeps": "documentos, chats, multimedia, reglas y ajustes.",
+    "shutdown": {
+      "label": "Apagar",
+      "hint": "Detener todos los servicios",
+      "title": "Apagar Guaardvark",
+      "description": "Detiene el backend, los workers, ComfyUI y esta interfaz. Se pierde toda generación, tarea de indexación y respuesta de chat en curso. Guaardvark sigue apagado hasta que se vuelva a iniciar desde una terminal.",
+      "confirm": "Apagar ahora"
+    },
+    "restart": {
+      "label": "Reiniciar",
+      "hint": "Reinicio completo: revisa los paquetes y reconstruye la interfaz",
+      "title": "Reiniciar Guaardvark",
+      "description": "Reinicia el backend, los workers y ComfyUI, revisando los paquetes y reconstruyendo la interfaz al arrancar. Se pierde toda generación, tarea de indexación y respuesta de chat en curso, y esta página se desconecta hasta que los servicios vuelvan.",
+      "confirm": "Reiniciar ahora"
+    },
+    "fast": {
+      "label": "Reinicio rápido",
+      "hint": "Omite la revisión de paquetes y la compilación de la interfaz",
+      "title": "Reinicio rápido",
+      "description": "Reinicia el backend, los workers y ComfyUI con los paquetes instalados tal como están y sin compilar la interfaz. Se pierde toda generación, tarea de indexación y respuesta de chat en curso, y esta página se desconecta hasta que los servicios vuelvan.",
+      "confirm": "Reiniciar ahora"
+    },
+    "stopped": {
+      "title": "Guaardvark está apagado",
+      "description": "Todos los servicios se han detenido. Para volver a iniciarlo, ejecuta esto en una terminal de la máquina que lo aloja:",
+      "reload": "Recarga esta página cuando vuelva a estar en ejecución."
+    }
+  },
+  "savedSettings": {
+    "reset": "Restablecer ajustes",
+    "resetHint": "Restablece los ajustes de esta página a los valores predeterminados. Lo que elijas aquí se recuerda hasta que lo hagas.",
+    "resetDone": "Los ajustes han vuelto a los valores predeterminados."
   }
 }

@@ -295,7 +295,10 @@
     "approveFailed": "Goedkeuren mislukt: {{reason}}",
     "rerenderFailedStatus": "Herrenderen mislukt: HTTP {{status}}",
     "rerendering": "Herrenderen als {{newBatchId}}. Het vastgehouden fragment blijft in {{batchId}}.",
-    "rerenderFailed": "Herrenderen mislukt: {{reason}}"
+    "rerenderFailed": "Herrenderen mislukt: {{reason}}",
+    "pausing": "De batch pauzeert na de clip die nu bezig is.",
+    "pauseFailed": "Pauzeren mislukt: {{reason}}.",
+    "resumeFailed": "Hervatten mislukt: {{reason}}."
   },
   "unsavedChanges": {
     "leaveConfirm": "Je hebt niet opgeslagen wijzigingen op deze pagina. Weggaan en deze weggooien?"

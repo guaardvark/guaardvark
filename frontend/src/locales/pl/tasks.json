@@ -1,5 +1,6 @@
 {
   "filter": {
+    "status": "Status",
     "all": "Wszystkie",
     "active": "Aktywne",
     "completed": "Zakończone",
@@ -19,14 +20,28 @@
     "cancelRefused": "Nie można anulować zadania VideoGen",
     "cancelFailed": "Anulowanie nieudane",
     "title": "Zlecenia wsadowe wideo",
-    "intro": "Kolejkowane i uruchamiane serie z ujednoliczonego potoku VIDEO_GEN (Batch Video / Video Generator). Ta strona (Planer zadań) obsługuje również starsze zaplanowane zadania dla kodu, treści, CSV, analizy i zadań niestandardowych za pomocą menu Nowe zlecenie.",
+    "intro": "Serie w kolejce, w trakcie i wstrzymane z Wideo i Wideo wsadowego.",
+    "cancelTitle": "Anuluj {{label}}",
+    "cancelDescription": "Ta seria zostanie zatrzymana. Klip, który właśnie się renderuje, zostanie przerwany.",
+    "cancelKeeps": "klipy już zapisane",
     "refresh": "Odśwież zadania wsadowe wideo",
     "empty": "Brak oczekujących zadań wsadowych wideo.",
     "label": "Etykieta",
     "status": "Status",
     "progress": "Postęp",
     "actions": "Akcje",
-    "cancel": "Anuluj"
+    "cancel": "Anuluj",
+    "pause": "Wstrzymaj",
+    "resume": "Wznów",
+    "keepGoing": "Kontynuuj",
+    "paused": "Seria wideo wstrzymana",
+    "pausing": "Seria zostanie wstrzymana po bieżącym klipie",
+    "resumed": "Seria wideo wznowiona. Trafiła na koniec kolejki.",
+    "pauseRefused": "Nie udało się wstrzymać ani wznowić tej serii",
+    "pauseHelp": "Oddaje swoje miejsce w kolejce, dopóki jej nie wznowisz. Nic nie zostanie utracone.",
+    "pauseRunningHelp": "Zatrzymuje się po bieżącym klipie i zwalnia GPU. Ukończone klipy zostają.",
+    "resumeHelp": "Trafia na koniec kolejki i renderuje klipy, których jeszcze nie ukończyła.",
+    "keepGoingHelp": "Odwołuje wstrzymanie; seria działa dalej."
   },
   "notFound": "Zadanie {{id}} nie zostało znalezione",
   "queue": {
@@ -44,7 +59,8 @@
     "title": "Usuń to zadanie",
     "description": "\"{{name}}\" zostało usunięte.",
     "thisTask": "to zadanie",
-    "confirm": "Usuń zadanie"
+    "confirm": "Usuń zadanie",
+    "keeps": "już zapisany plik wynikowy"
   },
   "deleteFailed": "Nie udało się usunąć zadania: {{error}}",
   "start": {
@@ -56,15 +72,17 @@
   },
   "clear": {
     "none": "Brak zadań do usunięcia",
-    "title": "Usuń wszystkie zadania",
-    "description": "Każde zadanie na tej liście zostanie usunięte.",
+    "title": "Usuń wszystkie zlecenia",
+    "description": "Każde zlecenie zostanie usunięte, także te ukryte przez filtr.",
+    "keeps": "już zapisane pliki wynikowe",
     "tasksFact": "Zadania",
+    "onScreen": "Na ekranie",
     "confirm": "Usuń wszystko",
     "clearing": "Usuwanie wszystkich zadań...",
     "done": "Pomyślnie usunięto {{count}} zadań",
     "failed": "Nie udało się usunąć zadań: {{error}}"
   },
-  "title": "Planer zadań",
+  "title": "Zlecenia",
   "counts": {
     "pending": "{{count}} Oczekujące",
     "queued": "{{count}} W kolejce",
@@ -77,7 +95,7 @@
   "newJob": "Nowe zadanie",
   "newMenu": {
     "code": "Generowanie Kodu",
-    "csv": "CSV / Treść masowa",
+    "csv": "Plik CSV",
     "content": "Generowanie treści",
     "analysis": "Analiza danych",
     "custom": "Zadanie niestandardowe"
@@ -86,20 +104,40 @@
     "label": "Typ",
     "all": "Wszystkie typy",
     "code": "Gen. Kodu",
-    "csv": "CSV / Masowe",
+    "csv": "Plik CSV",
     "content": "Treść",
-    "analysis": "Analiza"
+    "analysis": "Analiza",
+    "bulk": "Treść masowa",
+    "website": "Witryna",
+    "custom": "Własne"
+  },
+  "types": {
+    "file_generation": "Plik CSV",
+    "code_generation": "Kod",
+    "content_generation": "Treść",
+    "bulk_content_generation": "Treść masowa",
+    "data_analysis": "Analiza",
+    "website_analysis": "Witryna",
+    "custom": "Własne"
   },
   "loading": "Ładowanie zadań...",
-  "emptyTitle": "Nie znaleziono zadań",
-  "emptyDescription": "Użyj szybkich akcji powyżej, aby utworzyć swoje pierwsze zadanie",
+  "emptyTitle": "Brak zleceń",
+  "emptyDescription": "Użyj przycisku Nowe zadanie, aby dodać zlecenie.",
+  "emptyFilteredTitle": "Żadne zlecenie nie pasuje",
+  "emptyFilteredDescription": "Ukrywa je filtr statusu lub typu.",
+  "clearFilters": "Pokaż wszystkie",
+  "stop": {
+    "noJob": "To zlecenie się nie rozpoczęło, więc nie ma czego anulować.",
+    "stopped": "Zatrzymano „{{name}}”.",
+    "failed": "Nie udało się zatrzymać zlecenia: {{error}}"
+  },
   "menu": {
     "start": "Start",
     "cancel": "Anuluj",
     "edit": "Edytuj",
     "duplicate": "Duplikuj",
     "newCode": "Nowa Generacja Kodu",
-    "newCsv": "Nowy CSV / Treść zbiorcza",
+    "newCsv": "Nowy plik CSV",
     "newContent": "Nowa Generacja Treści",
     "newAnalysis": "Nowa Analiza Danych",
     "newCustom": "Nowe Zadanie Własne"

@@ -120,6 +120,7 @@
     "initiating": "재부팅 시작 중...",
     "switchingToPolling": "실시간 로그 폴링으로 전환 중...",
     "connectionLost": "서버 연결 끊김 — 서비스 중지 중...",
+    "reconnecting": "부팅 로그에 다시 연결하는 중…",
     "startFailed": "재부팅 시작 실패",
     "waitingForOnline": "시스템이 온라인으로 복구될 때까지 대기 중...",
     "maxPollingReached": "최대 폴링 시간 도달 — 상태 확인 중...",

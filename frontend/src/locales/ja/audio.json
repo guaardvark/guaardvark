@@ -49,7 +49,16 @@
     "hi": "ヒンディー語",
     "bn": "ベンガル語",
     "ar": "アラビア語",
-    "ru": "ロシア語"
+    "ru": "ロシア語",
+    "da": "デンマーク語",
+    "el": "ギリシャ語",
+    "fi": "フィンランド語",
+    "he": "ヘブライ語",
+    "ms": "マレー語",
+    "no": "ノルウェー語",
+    "sv": "スウェーデン語",
+    "sw": "スワヒリ語",
+    "tr": "トルコ語"
   },
   "page": {
     "consentNotSaved": "クリップはインポートされましたが、同意を保存できなかったため、複製できません。",
@@ -108,7 +117,12 @@
     "pickPrevious": "…または以前インポートしたクリップを選択",
     "needsConsent": "同意が必要です",
     "synthesizing": "合成中...",
-    "generate": "ナレーションを生成"
+    "generate": "ナレーションを生成",
+    "installLanguageFirst": "先に{{language}}をインストールしてください",
+    "chatterboxLanguage": "言語（Chatterbox）",
+    "installMultilingualFirst": "先にChatterbox Multilingualをインストールしてください",
+    "moreLanguages": "さらに22言語を追加...",
+    "withoutPreprocessor": "{{what}}なし"
   },
   "music": {
     "title": "Music Composer",
@@ -176,14 +190,19 @@
     "polishing": "仕上げ中...",
     "polishPreview": "仕上げ & プレビュー",
     "composing": "作曲中...",
-    "compose": "楽曲を制作"
+    "compose": "楽曲を制作",
+    "scheduledName": "楽曲：{{style}}"
   },
   "fx": {
     "title": "FX & フォリー生成",
     "placeholder": "効果音: 「真空中で点火するライトセーバー」...",
     "duration": "長さ: {{seconds}}秒 (最大{{max}}秒)",
     "generating": "生成中...",
-    "generate": "効果音を生成"
+    "generate": "効果音を生成",
+    "model": "モデル",
+    "sa3Option": "Stable Audio 3 Medium（インストゥルメンタル、ステム、サウンド、最長5.5分）",
+    "saoOption": "Stable Audio Open 1.0（サウンド、最長47秒）",
+    "sa3Hint": "単一のステムを作るには、プロンプトに「TrackType: Instrument」と書いてください。"
   },
   "monitor": {
     "title": "スタジオモニター",

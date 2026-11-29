@@ -49,7 +49,16 @@
     "hi": "Hindi",
     "bn": "Bengalí",
     "ar": "Árabe",
-    "ru": "Ruso"
+    "ru": "Ruso",
+    "da": "Danés",
+    "el": "Griego",
+    "fi": "Finés",
+    "he": "Hebreo",
+    "ms": "Malayo",
+    "no": "Noruego",
+    "sv": "Sueco",
+    "sw": "Suajili",
+    "tr": "Turco"
   },
   "page": {
     "consentNotSaved": "El clip se importó pero no se pudo guardar el consentimiento, por lo que no se puede clonar.",
@@ -108,7 +117,12 @@
     "pickPrevious": "...o elige un clip importado anteriormente",
     "needsConsent": "requiere consentimiento",
     "synthesizing": "Sintetizando...",
-    "generate": "Generar Locución"
+    "generate": "Generar Locución",
+    "installLanguageFirst": "Instala primero {{language}}",
+    "chatterboxLanguage": "Idioma (Chatterbox)",
+    "installMultilingualFirst": "Instala primero Chatterbox Multilingual",
+    "moreLanguages": "Añadir 22 idiomas más...",
+    "withoutPreprocessor": "sin {{what}}"
   },
   "music": {
     "title": "Compositor de Música",
@@ -176,14 +190,19 @@
     "polishing": "Puliendo...",
     "polishPreview": "Pulir y Previsualizar",
     "composing": "Componiendo...",
-    "compose": "Componer Música"
+    "compose": "Componer Música",
+    "scheduledName": "Canción: {{style}}"
   },
   "fx": {
     "title": "Generador de FX y Foley",
     "placeholder": "Sonido: 'Un sable de luz encendiéndose en el vacío'...",
     "duration": "Duración: {{seconds}}s (Máx. {{max}}s)",
     "generating": "Generando...",
-    "generate": "Generar FX de Sonido"
+    "generate": "Generar FX de Sonido",
+    "model": "Modelo",
+    "sa3Option": "Stable Audio 3 Medium (instrumentales, stems y sonidos de hasta 5.5 min)",
+    "saoOption": "Stable Audio Open 1.0 (sonidos de hasta 47 s)",
+    "sa3Hint": "Escribe «TrackType: Instrument» en el prompt para obtener un solo stem."
   },
   "monitor": {
     "title": "Monitor de Estudio",

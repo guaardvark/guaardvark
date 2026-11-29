@@ -268,5 +268,46 @@
     "save": "Impara il mio ritmo",
     "clear": "Dimentica",
     "progress": "{{count}} di {{needed}} tasti"
+  },
+  "infographics": {
+    "title": "Infografiche per l'outreach",
+    "explain": "Contrassegna le infografiche che l'outreach può allegare a un post. Una infografica tenuta viene usata solo dopo che il suo testo è stato riletto dall'immagine finita e ogni riga richiesta è stata trovata. Il controllo legge solo il testo; non giudica l'aspetto dell'immagine.",
+    "filterLabel": "Quali infografiche mostrare",
+    "filterKeepers": "Tenute",
+    "filterAll": "Tutte",
+    "emptyKeepers": "Nessuna infografica tenuta ancora. Passa a Tutte e attiva quelle che l'outreach può usare.",
+    "emptyAll": "Nessuna infografica ancora. Creane qualcuna nella pagina Infografica.",
+    "summaryKeepers": "{{total}} tenute; l'outreach può allegarne {{usable}}.",
+    "summaryAll": "{{total}} infografiche; l'outreach può allegarne {{usable}}.",
+    "untitled": "Infografica {{id}}",
+    "enlarge": "Apri più grande: {{name}}",
+    "keeper": "Usa per l'outreach",
+    "usable": "L'outreach può allegare questa.",
+    "notUsable": "Tenuta, ma l'outreach non la allegherà finché il suo testo non sarà riletto e corrisponderà.",
+    "notUsableOther": "Tenuta, ma l'outreach non la sta usando.",
+    "readNow": "Leggi il testo",
+    "readAgain": "Rileggi",
+    "showMore": "Mostra altro",
+    "showing": "{{shown}} di {{total}} mostrate",
+    "readback": {
+      "passed": "Testo riletto dall'immagine: corrisponde a quanto richiesto.",
+      "passedCount": "Testo riletto dall'immagine: tutte le {{total}} righe richieste sono state trovate.",
+      "failed": "Testo riletto dall'immagine: non corrisponde a quanto richiesto.",
+      "reading": "Lettura del testo nell'immagine in corso…",
+      "unread": "Il testo di questa immagine non è ancora stato riletto.",
+      "missing": "Richiesto ma non trovato nell'immagine:",
+      "extra": "Nell'immagine ma non richiesto:",
+      "transcript": "Testo letto: {{text}}",
+      "checkedBy": "Letto da {{model}}, {{date}}",
+      "checkedAt": "Letto il {{date}}"
+    }
+  },
+  "draftImage": {
+    "willAttach": "Questa infografica verrà allegata al post.",
+    "chosen": "L'infografica scelta per questa bozza.",
+    "altLine": "Testo alternativo: {{alt}}",
+    "altFallback": "Infografica per questo post",
+    "enlarge": "Apri l'infografica più grande",
+    "chip": "infografica"
   }
 }

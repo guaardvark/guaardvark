@@ -17,7 +17,8 @@
   "list": {
     "failedAt": "falhou: {{stage}}",
     "title": "Produções",
-    "empty": "Nenhuma produção ainda. Crie uma para começar!"
+    "empty": "Nenhuma produção ainda. Crie uma para começar!",
+    "waitingForGpu": "Aguardando a GPU"
   },
   "detail": {
     "selectProduction": "Selecione uma produção para ver detalhes.",
@@ -35,7 +36,8 @@
     "download": "Download",
     "filmAria": "{{name}}, filme finalizado",
     "pipeline": "Progresso do Pipeline",
-    "script": "Roteiro"
+    "script": "Roteiro",
+    "waitingForGpu": "Aguardando a GPU: {{reason}}. Esta etapa começa sozinha quando a GPU estiver livre."
   },
   "create": {
     "required": "Nome e Texto do Roteiro são obrigatórios.",
@@ -69,7 +71,8 @@
     "complete": "Concluído",
     "unknownError": "Erro desconhecido",
     "failed": "Falhou",
-    "actionNeeded": "Ação necessária"
+    "actionNeeded": "Ação necessária",
+    "waitingForGpu": "Aguardando a GPU"
   },
   "voiceFallback": {
     "title_one": "A linha {{count}} não foi falada na Voz solicitada",
@@ -154,7 +157,9 @@
     "invalidAlert": "A voz salva “{{id}}” não é uma voz do Audio Foundry, então os renders a ignoram e este personagem fala com a voz padrão. Escolha uma voz da lista e salve.",
     "manageModels": "Gerenciar modelos",
     "notInstalledAlert": "{{voice}} não está instalado nesta máquina. Até que seja, o Audio Foundry o recusa e as falas deste personagem serão renderizadas sem locução. Instale Kokoro no Estúdio de Áudio → Gerenciar modelos.",
-    "loadFailed": "A lista de vozes não pôde ser carregada, portanto apenas a voz padrão é oferecida e a voz salva não é verificada. Ela é mantida como está."
+    "loadFailed": "A lista de vozes não pôde ser carregada, portanto apenas a voz padrão é oferecida e a voz salva não é verificada. Ela é mantida como está.",
+    "installLanguageFirst": "Instale {{language}} primeiro",
+    "languageNotInstalledAlert": "{{voice}} fala {{language}}, que não está instalado nesta máquina. Até que seja, o Audio Foundry recusa esta voz e as falas deste personagem são renderizadas sem narração. Instale {{name}} em Estúdio de Áudio → Gerenciar modelos."
   },
   "storyboard": {
     "noStoryboard": "Sem storyboard",
@@ -201,5 +206,42 @@
     "cancel": "Cancelar",
     "deleting": "Excluindo…",
     "delete": "Excluir"
+  },
+  "schedule": {
+    "startName": "Film Crew: {{name}}",
+    "startHelp": "Inicia a produção mais tarde. A equipe escreve o roteiro e depois aguarda você no casting.",
+    "storyboardsName": "Storyboards do Film Crew: produção {{id}}",
+    "storyboardsHelp": "Confirma este casting mais tarde. A equipe planeja as tomadas e desenha os storyboards, depois aguarda sua aprovação.",
+    "renderName": "Render do Film Crew: produção {{id}}",
+    "renderHelp": "Aprova estes storyboards mais tarde e renderiza o filme, incluindo as tomadas sinalizadas."
+  },
+  "renderConfirm": {
+    "title": "Renderizar esta produção?",
+    "descriptionShot_one": "Isto renderiza {{count}} clipe de vídeo. A GPU fica ocupada até ele terminar.",
+    "descriptionShot_other": "Isto renderiza {{count}} clipes de vídeo, um após o outro. A GPU fica ocupada até eles terminarem.",
+    "descriptionScene_one": "Isto renderiza {{count}} clipe de cena com som próprio. A GPU fica ocupada até ele terminar.",
+    "descriptionScene_other": "Isto renderiza {{count}} clipes de cena com som próprio, um após o outro. A GPU fica ocupada até eles terminarem.",
+    "clips": "Clipes",
+    "clipsShot": "{{clips}}, um por tomada",
+    "clipsScene": "{{clips}}, cobrindo {{shots}} tomadas",
+    "model": "Modelo de vídeo",
+    "profile": "Perfil de velocidade",
+    "profileStandard": "Padrão, sem LoRA de velocidade",
+    "steps": "Passos por clipe",
+    "size": "Tamanho do clipe",
+    "sizeValue": "{{width}} × {{height}}, até {{frames}} quadros a {{fps}} fps",
+    "time": "Tempo estimado",
+    "timeAbout": "Cerca de {{duration}} para os clipes",
+    "timeUpTo": "Até cerca de {{duration}} para os clipes",
+    "timeNone": "Sem tempo medido para este modelo",
+    "durationMinutes": "{{minutes}} min",
+    "durationHours": "{{hours}} h {{minutes}} min",
+    "durationMinutesSeconds": "{{minutes}} min {{seconds}} s",
+    "durationSeconds": "{{seconds}} s",
+    "basis": "Com base em {{perClip}} por clipe, medido para este modelo em {{width}} × {{height}}, {{frames}} quadros e {{steps}} passos em uma placa de {{vram}} GB. As falas, a trilha sonora e a montagem final vêm depois dos clipes.",
+    "basisNoCard": "Com base em {{perClip}} por clipe, medido para este modelo em {{width}} × {{height}}, {{frames}} quadros e {{steps}} passos. As falas, a trilha sonora e a montagem final vêm depois dos clipes.",
+    "loading": "Calculando o que será renderizado…",
+    "problem": "Nenhum modelo de vídeo pôde ser escolhido para o render: {{reason}}",
+    "loadFailed": "Não foi possível carregar as configurações do render. O render usa as configurações da própria produção."
   }
 }

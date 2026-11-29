@@ -129,5 +129,43 @@
     },
     "fullScreen": "Tela cheia",
     "exitFullScreen": "Sair da tela cheia"
+  },
+  "power": {
+    "button": "Energia",
+    "runningNow": "Em execução agora",
+    "gpuJob": "Um trabalho está usando a GPU",
+    "failed": "Não foi possível fazer isso",
+    "keeps": "documentos, chats, mídia, regras e configurações.",
+    "shutdown": {
+      "label": "Desligar",
+      "hint": "Parar todos os serviços",
+      "title": "Desligar o Guaardvark",
+      "description": "Para o backend, os workers, o ComfyUI e esta interface. Toda geração, trabalho de indexação e resposta de chat em andamento é perdida. O Guaardvark fica desligado até ser iniciado de novo por um terminal.",
+      "confirm": "Desligar agora"
+    },
+    "restart": {
+      "label": "Reiniciar",
+      "hint": "Reinício completo: verifica os pacotes e recompila a interface",
+      "title": "Reiniciar o Guaardvark",
+      "description": "Reinicia o backend, os workers e o ComfyUI, verificando os pacotes e recompilando a interface na subida. Toda geração, trabalho de indexação e resposta de chat em andamento é perdida, e esta página fica desconectada até os serviços voltarem.",
+      "confirm": "Reiniciar agora"
+    },
+    "fast": {
+      "label": "Reinício rápido",
+      "hint": "Pula a verificação de pacotes e a compilação da interface",
+      "title": "Reinício rápido",
+      "description": "Reinicia o backend, os workers e o ComfyUI com os pacotes instalados como estão e sem compilar a interface. Toda geração, trabalho de indexação e resposta de chat em andamento é perdida, e esta página fica desconectada até os serviços voltarem.",
+      "confirm": "Reiniciar agora"
+    },
+    "stopped": {
+      "title": "O Guaardvark está desligado",
+      "description": "Todos os serviços foram parados. Para iniciá-lo de novo, execute isto em um terminal na máquina que o hospeda:",
+      "reload": "Recarregue esta página quando ele estiver em execução."
+    }
+  },
+  "savedSettings": {
+    "reset": "Redefinir configurações",
+    "resetHint": "Redefine as configurações desta página para os padrões. Suas escolhas aqui ficam guardadas até você fazer isso.",
+    "resetDone": "As configurações voltaram aos padrões."
   }
 }

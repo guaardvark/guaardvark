@@ -56,6 +56,7 @@
     "success": "成功",
     "failed": "失敗",
     "cancelled": "キャンセル",
+    "no_change": "変更なし",
     "blocked_by_guardian": "guardianによりブロック"
   },
   "trigger": {

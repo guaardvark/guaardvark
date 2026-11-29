@@ -6,7 +6,8 @@
     "processing": "procesando",
     "completed": "completado",
     "error": "error",
-    "cancelled": "cancelado"
+    "cancelled": "cancelado",
+    "paused": "en pausa"
   },
   "errors": {
     "requestFailed": "la solicitud falló",
@@ -152,7 +153,14 @@
     "failed": "(({{count}} fallidos))",
     "cancelRunning": "Cancelar — interrumpe ComfyUI a mitad de fotograma",
     "remove": "Eliminar de la cola",
-    "cancelAria": "cancelar lote"
+    "cancelAria": "cancelar lote",
+    "pause": "Pausar: cede su lugar en la cola hasta que lo reanudes",
+    "pauseRunning": "Pausar después del clip en curso. Los clips terminados se conservan y se libera la GPU.",
+    "pauseAria": "pausar lote",
+    "pausing": "pausando",
+    "resume": "Reanudar: pasa al final de la cola y renderiza los clips que no ha terminado",
+    "keepGoing": "Continuar: cancelar la pausa",
+    "resumeAria": "reanudar lote"
   },
   "mode": {
     "title": "Modo",
@@ -277,7 +285,8 @@
   "results": {
     "thumbAlt": "miniatura",
     "ready": "Listo",
-    "error": "Error"
+    "error": "Error",
+    "batchContinues": "Solo falló este clip. El resto del lote se sigue renderizando."
   },
   "gallery": {
     "title": "Seleccionar imágenes de la galería",
@@ -294,5 +303,6 @@
     "description": "La extensión se mantiene igual.",
     "label": "Nombre del archivo",
     "submit": "Renombrar"
-  }
+  },
+  "scheduledName": "Video: {{prompt}}"
 }

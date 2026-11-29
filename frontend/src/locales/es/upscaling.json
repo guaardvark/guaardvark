@@ -13,6 +13,8 @@
     "twoPassHelp": "Ejecuta el modelo dos veces para mayor calidad (más lento)",
     "faceEnhance": "Mejora de rostro",
     "faceEnhanceHelp": "Restaura rostros usando GFPGAN",
+    "faceEnhanceUnsupported": "No disponible en esta instalación: el paquete gfpgan no carga en el servicio de escalado.",
+    "faceEnhanceNotInstalled": "Restaura rostros con GFPGAN. No instalado: Instalar descarga unos {{size}} MB; el escalado nunca lo descarga por su cuenta.",
     "doubleFps": "Doble tasa de fotogramas",
     "doubleFpsHelp": "Interpola fotogramas para un movimiento más fluido (más lento)",
     "sharpening": "Enfoque",
@@ -106,5 +108,13 @@
     "frameProgress": "Cuadro {{done}} / {{total}}",
     "play": "Reproducir",
     "cancel": "Cancelar"
+  },
+  "schedule": {
+    "jobName": "Escalar: {{name}}",
+    "help": "Sube el video ahora y lo escala por la noche, cuando la máquina se ha quedado sin uso.",
+    "added_one": "{{count}} video subido y añadido al turno de noche. Está en la página Tareas, en Programadas.",
+    "added_other": "{{count}} videos subidos y añadidos al turno de noche. Están en la página Tareas, en Programadas.",
+    "addedAt_one": "{{count}} video subido y programado para {{time}}.",
+    "addedAt_other": "{{count}} videos subidos y programados para {{time}}."
   }
 }

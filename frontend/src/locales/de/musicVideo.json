@@ -254,7 +254,8 @@
     "notInLibrary": "Die Clips sind gerendert, aber das fertige Video wurde nicht zur Bibliothek hinzugefügt und kann hier nicht abgespielt werden. Durch erneutes Zusammensetzen wird es aus denselben Clips erstellt; nichts wird neu gerendert.",
     "failedAtStage": "Fehlgeschlagen in Stufe <bold>{{stage}}</bold>: {{error}}",
     "unknownError": "unbekannter Fehler",
-    "footer": "{{cuts}} Schnitte · {{done}}/{{total}} Clips gerendert"
+    "footer": "{{cuts}} Schnitte · {{done}}/{{total}} Clips gerendert",
+    "scheduledName": "Musikvideo rendern: {{name}}"
   },
   "duplicate": {
     "title": "„{{name}}“ duplizieren",

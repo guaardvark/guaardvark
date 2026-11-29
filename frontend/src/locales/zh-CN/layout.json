@@ -129,5 +129,43 @@
     },
     "fullScreen": "全屏",
     "exitFullScreen": "退出全屏"
+  },
+  "power": {
+    "button": "电源",
+    "runningNow": "正在运行",
+    "gpuJob": "有任务正在使用显卡",
+    "failed": "无法执行",
+    "keeps": "文档、对话、媒体、规则和设置。",
+    "shutdown": {
+      "label": "关闭",
+      "hint": "停止所有服务",
+      "title": "关闭 Guaardvark",
+      "description": "停止后端、工作进程、ComfyUI 以及此界面。所有进行中的生成、索引任务和对话回复都将丢失。在从终端重新启动之前，Guaardvark 将保持关闭状态。",
+      "confirm": "立即关闭"
+    },
+    "restart": {
+      "label": "重启",
+      "hint": "完全重启：检查软件包并重新构建界面",
+      "title": "重启 Guaardvark",
+      "description": "重启后端、工作进程和 ComfyUI，并在启动过程中检查软件包、重新构建界面。所有进行中的生成、索引任务和对话回复都将丢失，在服务恢复之前此页面会断开连接。",
+      "confirm": "立即重启"
+    },
+    "fast": {
+      "label": "快速重启",
+      "hint": "跳过软件包检查和界面构建",
+      "title": "快速重启",
+      "description": "使用已安装的软件包原样重启后端、工作进程和 ComfyUI，不重新构建界面。所有进行中的生成、索引任务和对话回复都将丢失，在服务恢复之前此页面会断开连接。",
+      "confirm": "立即重启"
+    },
+    "stopped": {
+      "title": "Guaardvark 已关闭",
+      "description": "所有服务均已停止。如需重新启动，请在托管它的机器上的终端中运行：",
+      "reload": "运行后请重新加载此页面。"
+    }
+  },
+  "savedSettings": {
+    "reset": "重置设置",
+    "resetHint": "将此页面的设置恢复为默认值。在此之前，您在这里的选择会被记住。",
+    "resetDone": "设置已恢复为默认值。"
   }
 }

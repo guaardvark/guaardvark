@@ -13,6 +13,8 @@
     "twoPassHelp": "Executa o modelo duas vezes para maior qualidade (mais lento)",
     "faceEnhance": "Melhoria de Rosto",
     "faceEnhanceHelp": "Restaura rostos usando GFPGAN",
+    "faceEnhanceUnsupported": "Indisponível nesta instalação: o pacote gfpgan não carrega no serviço de upscaling.",
+    "faceEnhanceNotInstalled": "Restaura rostos usando GFPGAN. Não instalado: Instalar baixa cerca de {{size}} MB; o upscaling nunca o baixa por conta própria.",
     "doubleFps": "Dobrar Taxa de Quadros",
     "doubleFpsHelp": "Interpola quadros para movimento mais suave (mais lento)",
     "sharpening": "Nitidez",
@@ -106,5 +108,13 @@
     "frameProgress": "Quadro {{done}} / {{total}}",
     "play": "Reproduzir",
     "cancel": "Cancelar"
+  },
+  "schedule": {
+    "jobName": "Upscale: {{name}}",
+    "help": "Envia o vídeo agora e faz o upscale durante a noite, quando a máquina ficar sem uso.",
+    "added_one": "{{count}} vídeo enviado e adicionado ao turno da noite. Ele está na página Trabalhos, em Agendados.",
+    "added_other": "{{count}} vídeos enviados e adicionados ao turno da noite. Eles estão na página Trabalhos, em Agendados.",
+    "addedAt_one": "{{count}} vídeo enviado e agendado para {{time}}.",
+    "addedAt_other": "{{count}} vídeos enviados e agendados para {{time}}."
   }
 }

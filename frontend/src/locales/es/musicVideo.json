@@ -254,7 +254,8 @@
     "notInLibrary": "Los clips están renderizados pero el video final no se añadió a la biblioteca, por lo que no se puede reproducir aquí. Ensamblar de nuevo lo construye con los mismos clips; no se vuelve a renderizar nada.",
     "failedAtStage": "Error en la etapa <bold>{{stage}}</bold>: {{error}}",
     "unknownError": "error desconocido",
-    "footer": "{{cuts}} cortes · {{done}}/{{total}} clips renderizados"
+    "footer": "{{cuts}} cortes · {{done}}/{{total}} clips renderizados",
+    "scheduledName": "Renderizar video musical: {{name}}"
   },
   "duplicate": {
     "title": "Duplicar “{{name}}”",

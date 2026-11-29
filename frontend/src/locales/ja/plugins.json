@@ -71,6 +71,7 @@
     "cameraStarted": "カメラ開始",
     "cameraFailed": "カメラ操作に失敗しました",
     "noDescription": "説明なし。",
+    "firstStartNote": "初回の起動では環境をセットアップするため、数分かかることがあります。進行状況はログパネルに表示されます。",
     "port": "ポート {{port}}",
     "vramEstimate": "約{{size}} GB VRAM",
     "category": "カテゴリ: {{category}}",
@@ -100,7 +101,8 @@
       "settings": "設定…",
       "fewerDetails": "詳細を少なく",
       "moreDetails": "詳細を多く"
-    }
+    },
+    "manageChatModels": "チャットモデルの管理"
   },
   "config": {
     "tokenConfigured": "設定済み（{{hint}}）。そのままにする場合は空欄のまま、新しく設定する場合は新しいトークンを入力してください。",
