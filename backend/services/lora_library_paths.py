@@ -38,14 +38,14 @@ def _default_loras_dir() -> Optional[Path]:
         return None
 
 
-def _inside_any(roots: Iterable[str], absolute: str) -> bool:
+def _contained_in_any(roots: Iterable[str], absolute: str) -> Optional[str]:
+    """``absolute`` as returned by ``contained_path`` for the first root holding it."""
     for root in roots:
         try:
-            contained_path(root, absolute)
-            return True
+            return contained_path(root, absolute)
         except PathEscapesRoot:
             continue
-    return False
+    return None
 
 
 def is_bare_name(path) -> bool:
@@ -64,11 +64,13 @@ def library_lora_file(path, loras_dir=_FIND_LORAS_DIR) -> Optional[Path]:
     roots = _zlib._library_roots(loras_dir)
     absolute = os.path.abspath(os.fspath(path))
     resolved_roots = [os.path.realpath(r) for r in roots]
-    if not _inside_any(roots + resolved_roots, absolute):
+    all_roots = roots + resolved_roots
+    inside = _contained_in_any(all_roots, absolute)
+    if inside is None:
         return None
-    if os.path.islink(absolute) and not _inside_any(roots + resolved_roots, os.path.realpath(absolute)):
+    if os.path.islink(inside) and _contained_in_any(all_roots, os.path.realpath(inside)) is None:
         return None
-    return Path(absolute)
+    return Path(inside)
 
 
 def lora_path_problem(path, loras_dir=_FIND_LORAS_DIR) -> Optional[str]:
