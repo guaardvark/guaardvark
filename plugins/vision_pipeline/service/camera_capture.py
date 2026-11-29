@@ -66,6 +66,9 @@ class CameraCapture:
                     "message": "Camera already running",
                 }
 
+            # A capture loop that ended on its own still holds the device.
+            self._release_locked()
+
             if device_index is None:
                 device_index = getattr(self._config, "camera_device_index", 0)
             self._device_index = device_index
@@ -124,24 +127,20 @@ class CameraCapture:
     def stop(self) -> dict:
         """Stop the capture thread and release the camera."""
         with self._lock:
-            if not self._thread or not self._thread.is_alive():
+            thread = self._thread
+            # The loop may have ended on its own (camera lost): the device and
+            # the stream are still held until released here.
+            if not (thread and thread.is_alive()) and self._cap is None and not self._stream_id:
                 return {"active": False, "message": "Camera not running"}
 
             self._shutdown_event.set()
 
         # Join outside the lock so the thread can finish
-        self._thread.join(timeout=5)
+        if thread is not None:
+            thread.join(timeout=5)
 
         with self._lock:
-            if self._cap:
-                self._cap.release()
-                self._cap = None
-
-            # Stop the stream in the manager
-            stats = {}
-            if self._stream_id:
-                stats = self._stream_manager.stop_stream(self._stream_id)
-                self._stream_id = None
+            stats = self._release_locked()
 
             duration = round(time.time() - self._started_at, 1) if self._started_at else 0
             result = {
@@ -153,6 +152,18 @@ class CameraCapture:
             self._thread = None
             logger.info(f"Camera stopped: {self._frames_captured} frames in {duration}s")
             return result
+
+    def _release_locked(self) -> dict:
+        """Release the device and stop the manager's stream; caller holds the lock.
+        Returns the stream's final stats, or {} when there was no stream."""
+        if self._cap:
+            self._cap.release()
+            self._cap = None
+        stats = {}
+        if self._stream_id:
+            stats = self._stream_manager.stop_stream(self._stream_id)
+            self._stream_id = None
+        return stats
 
     def status(self) -> dict:
         """Return current capture state."""
