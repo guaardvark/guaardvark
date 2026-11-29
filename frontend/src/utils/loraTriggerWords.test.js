@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { promptHasWord, triggerWordsNeeded, triggerWordsOf, withTriggerWords } from './loraTriggerWords';
+import { lookupTriggerWords, promptHasWord, triggerWordsNeeded, triggerWordsOf, withTriggerWords } from './loraTriggerWords';
 
 describe('triggerWordsOf', () => {
   it('reads trigger_words, trimmed, without blanks or repeats', () => {
@@ -67,5 +67,31 @@ describe('triggerWordsNeeded', () => {
     expect(triggerWordsNeeded('gouache cat\na dog', ['gouache'], 'bulk')).toBe(true);
     expect(triggerWordsNeeded('', ['gouache'], 'single')).toBe(true);
     expect(triggerWordsNeeded('a cat', ['gouache'], 'single', 'gouache')).toBe(false);
+  });
+});
+
+describe('lookupTriggerWords', () => {
+  const files = [
+    { src: 'a.safetensors', trigger_words: ['alpha'] },
+    { src: 'b.safetensors', trigger_words: ['beta', 'Card'] },
+    { src: 'c.safetensors' },
+  ];
+
+  it('adds the picked file header words to the card words', () => {
+    const preview = { src: null, files, trigger_words: ['card'] };
+    expect(lookupTriggerWords(preview, 'b.safetensors')).toEqual(['card', 'beta']);
+    expect(lookupTriggerWords(preview, null)).toEqual(['card']);
+    expect(lookupTriggerWords(preview, 'c.safetensors')).toEqual(['card']);
+  });
+
+  it('drops the linked file words when another file is picked', () => {
+    const preview = { src: 'a.safetensors', files, trigger_words: ['card', 'alpha'] };
+    expect(lookupTriggerWords(preview, 'a.safetensors')).toEqual(['card', 'alpha']);
+    expect(lookupTriggerWords(preview, 'c.safetensors')).toEqual(['card']);
+  });
+
+  it('works on a preview without the field', () => {
+    expect(lookupTriggerWords({ files: [{ src: 'x' }] }, 'x')).toEqual([]);
+    expect(lookupTriggerWords(null, 'x')).toEqual([]);
   });
 });

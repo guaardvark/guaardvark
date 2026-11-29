@@ -17,6 +17,25 @@ export function triggerWordsOf(row) {
   return words;
 }
 
+/**
+ * The trigger words Add will keep for a LoRA from a Look-up `preview`: the
+ * card's, plus the header words of the file picked (`files[i].trigger_words`).
+ * The Look-up's own `trigger_words` also hold the words of the file in a pasted
+ * file link, so those come off when a different file is picked. Words the Look-up
+ * did not read (files it skipped) are not guessed.
+ */
+export function lookupTriggerWords(preview, pickedSrc) {
+  if (!preview) return [];
+  const files = Array.isArray(preview.files) ? preview.files : [];
+  const fileWords = (src) => (src ? triggerWordsOf(files.find((f) => f?.src === src)) : []);
+  const linked =
+    preview.src && pickedSrc !== preview.src
+      ? new Set(fileWords(preview.src).map((w) => w.toLowerCase()))
+      : new Set();
+  const card = triggerWordsOf(preview).filter((w) => !linked.has(w.toLowerCase()));
+  return triggerWordsOf({ trigger_words: [...card, ...fileWords(pickedSrc)] });
+}
+
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const WORD_CHAR = /[\p{L}\p{N}_]/u;

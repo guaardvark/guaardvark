@@ -28,6 +28,7 @@ import axios from "axios";
 import { ActionButton, ChoiceChips, Hint } from "../settings/ui";
 import useHfModelLookup from "../../hooks/useHfModelLookup";
 import { formatWeightSize, selectedBytes } from "../../utils/hfUrl";
+import { lookupTriggerWords } from "../../utils/loraTriggerWords";
 import { translate, useUiTranslation } from "../../i18n";
 
 const roleOptions = () => [
@@ -177,7 +178,7 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
   const bytes = snapshot ? 0 : selectedBytes(files, selected);
   const repoUrl = preview?.hf_repo ? `https://huggingface.co/${preview.hf_repo}` : "";
   const roleLabel = roleOptions().find((o) => o.value === role)?.label || role;
-  const triggerWords = role === "lora" ? preview?.trigger_words || [] : [];
+  const triggerWords = role === "lora" ? lookupTriggerWords(preview, selected.length === 1 ? selected[0] : null) : [];
   const familyLabel =
     role === "lora"
       ? t("models.addModel.appliesTo")

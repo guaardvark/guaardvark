@@ -64,6 +64,22 @@ describe("AddImageModelDialog with a Krea 2 LoRA", () => {
     expect(screen.queryByText(/Trigger words/)).not.toBeInTheDocument();
   });
 
+  it("adds the picked file's header words, the ones Add will keep", async () => {
+    renderDialog();
+    await lookUp(
+      preview({
+        trigger_words: ["retro anime"],
+        files: [
+          { src: "one.safetensors", size: 1, arch: "lora", arch_label: "LoRA", trigger_words: ["r3tro"] },
+          { src: "two.safetensors", size: 1, arch: "lora", arch_label: "LoRA", trigger_words: [] },
+        ],
+      }),
+    );
+    expect(screen.getByText("Trigger words (put them in your prompt to use this LoRA): retro anime")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /one\.safetensors/ }));
+    expect(screen.getByText("Trigger words (put them in your prompt to use this LoRA): retro anime, r3tro")).toBeInTheDocument();
+  });
+
   it("drops the last repo's family when a new lookup suggests none", async () => {
     renderDialog();
     await lookUp(preview());
