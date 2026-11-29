@@ -1,0 +1,106 @@
+{
+ "_doc": "Research yardstick (scripts/eval_research.py): open questions about Guaardvark's own code whose answers sit past one screen of one file. Facts are lists of regex alternatives (case-insensitive), checked against the code on 2026-11-05. 'false' patterns are claims the code contradicts.",
+ "items": [
+  {
+   "id": "plan-code",
+   "gold_files": ["backend/services/plan_mode.py", "backend/services/plan_executor.py", "backend/services/plan_mode_data.py"],
+   "turns": [
+    {
+     "message": "Look into your code: tell me about your planning code",
+     "facts": [
+      ["plan_mode\\.py"],
+      ["plan_executor"],
+      ["approv"],
+      ["paus", "retry", "skip"],
+      ["risks", "done_when", "checks"],
+      ["8 steps", "eight steps", "PLAN_MAX_STEPS"],
+      ["PLAN_RESEARCH_MAX_ITERATIONS", "6 (research )?(turns|iterations|rounds)", "six (research )?(turns|iterations|rounds)"]
+     ],
+     "false": []
+    },
+    {
+     "message": "Suggest improvements to your planning code.",
+     "facts": [
+      ["done_when", "research_digest", "newest 6,?000", "oldest (research|tool|calls?)", "only (a )?paused", "per[- ]step"],
+      ["plan_executor", "plan_mode\\.py"]
+     ],
+     "false": [
+      "(restart|re-?run|re-?execute)s?(ing)? (the )?(entire|whole) (sequence|plan)",
+      "no (way|mechanism|ability) to resume",
+      "research iterations are sequential"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tool-choice",
+   "gold_files": ["backend/services/unified_chat_engine.py"],
+   "turns": [
+    {
+     "message": "How does your chat decide which tools to offer the model on a turn? Look in your code.",
+     "facts": [
+      ["SemanticToolSelector", "semantic(ally)? (tool )?(select|rank)", "cosine", "embedding"],
+      ["CORE(_TOOLS)?", "core tools"],
+      ["\\b25\\b", "\\b15\\b"],
+      ["pin", "keyword"],
+      ["unified_chat_engine\\.py"]
+     ],
+     "false": []
+    }
+   ]
+  },
+  {
+   "id": "prune",
+   "gold_files": ["backend/services/unified_chat_engine.py"],
+   "turns": [
+    {
+     "message": "In your code, what does _prune_messages_to_fit do, and what calls it?",
+     "facts": [
+      ["_call_llm_streaming"],
+      ["85 ?%", "0\\.85"],
+      ["tool[- ]result", "tool output"],
+      ["oldest"],
+      ["system prompt"]
+     ],
+     "false": []
+    }
+   ]
+  },
+  {
+   "id": "failed-step",
+   "gold_files": ["backend/services/plan_executor.py", "backend/api/chat_plans_api.py"],
+   "turns": [
+    {
+     "message": "Explain how your plan executor handles a step that fails. Check the code.",
+     "facts": [
+      ["paus"],
+      ["retry"],
+      ["skip"],
+      ["replan", "new plan for the rest", "plan (again|the rest)"],
+      ["sweep_interrupted", "interrupted", "restart"]
+     ],
+     "false": [
+      "(restart|re-?run|re-?execute)s?(ing)? (the )?(entire|whole) (sequence|plan)"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-limits",
+   "gold_files": ["backend/services/plan_mode_data.py"],
+   "turns": [
+    {
+     "message": "What limits does your plan mode have, and why were they chosen? Look at the code.",
+     "facts": [
+      ["\\b6\\b", "six"],
+      ["\\b8\\b", "eight"],
+      ["2,?048"],
+      ["\\b300\\b"],
+      ["eval_plan_mode", "measur", "yardstick"]
+     ],
+     "false": []
+    }
+   ]
+  }
+ ]
+}
