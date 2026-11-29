@@ -127,3 +127,19 @@ def test_lora_rows_stay_off_the_comfy_zimage_graph_which_stacks_none(monkeypatch
     assert bg._comfy_zimage_route(_row(model="zimage-turbo")) is False
     monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI")
     assert bg._comfy_zimage_route(_row(model="zimage-turbo", loras=None)) is False
+
+
+def test_a_zimage_lora_row_under_the_comfy_flag_says_why_it_needs_offline_weights(monkeypatch):
+    from backend.services.job_types import RenderErrorKind, RenderFailure, failure_kind
+
+    monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
+    bg = _batch(None)
+    bg.image_generator = SimpleNamespace(
+        missing_model_message=lambda key: RenderFailure(
+            RenderErrorKind.MODEL_NOT_INSTALLED, f"{key} is not downloaded."),
+    )
+    hint = bg._missing_offline_model(_row(model="zimage-turbo"))
+    assert "cannot apply LoRAs" in hint and hint.endswith("zimage-turbo is not downloaded.")
+    assert failure_kind(hint) == RenderErrorKind.MODEL_NOT_INSTALLED
+    # Without LoRAs the row renders on the ComfyUI graph and needs no offline weights.
+    assert bg._missing_offline_model(_row(model="zimage-turbo", loras=None)) is None

@@ -951,7 +951,16 @@ class BatchImageGenerator:
         # An Auto infographic picks its own model (InfographicGenerator.render_still).
         if model == "auto" and (prompt.metadata or {}).get("render") == "infographic":
             return None
-        return gen.missing_model_message(prompt.model or "auto")
+        hint = gen.missing_model_message(prompt.model or "auto")
+        if hint and self._zimage_via_comfyui_enabled() and self._is_zimage_model(prompt.model):
+            # Only reached by a row carrying user LoRAs (_comfy_zimage_route): say
+            # why ComfyUI's Z-Image weights do not cover it before the install hint.
+            from backend.services.job_types import RenderFailure, failure_kind
+            why = ("Your LoRAs need Guaardvark's own Z-Image pipeline: the ComfyUI "
+                   "Z-Image workflow this machine uses cannot apply LoRAs. ")
+            kind = failure_kind(hint)
+            hint = RenderFailure(kind, why + str(hint)) if kind else why + str(hint)
+        return hint
 
     @staticmethod
     def _comfy_t2i_family(model_key: str | None) -> str | None:
