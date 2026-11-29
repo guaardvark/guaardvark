@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import {
   barRows,
   barsPreset,
+  clampToRows,
   compactPreset,
+  fitRows,
   gridLayout,
   mergeReported,
   narrowReflow,
@@ -152,5 +154,31 @@ describe("board geometry", () => {
   it("cycles modes", () => {
     expect(nextMode(["normal", "compact", "bars"], "compact")).toBe("bars");
     expect(nextMode(["normal", "compact", "bars"], "bars")).toBe("normal");
+  });
+});
+
+describe("fitting a board to the screen", () => {
+  it("makes the rows, gaps and padding add up to the room there is", () => {
+    const fit = fitRows(905, 100, 4, 8);
+    expect(fit.marginY).toBeLessThanOrEqual(8);
+    expect(100 * fit.rowHeight + 99 * fit.marginY + 2 * 4).toBeCloseTo(905, 5);
+  });
+
+  it("gives up when the rows would be too thin to use", () => {
+    expect(fitRows(300, 100, 4, 8)).toBeNull();
+    expect(fitRows(0, 100, 4, 8)).toBeNull();
+  });
+
+  it("keeps every card inside the board's rows", () => {
+    const layout = [
+      { i: "a", x: 0, y: 4, w: 60, h: 86 },
+      { i: "b", x: 60, y: 0, w: 60, h: 120 },
+      { i: "c", x: 120, y: 0, w: 55, h: 40 },
+    ];
+    const kept = clampToRows(layout, 86);
+    expect(kept[0]).toMatchObject({ y: 0, h: 86 });
+    expect(kept[1]).toMatchObject({ y: 0, h: 86 });
+    expect(kept[2]).toBe(layout[2]);
+    expect(clampToRows([layout[2]], 86)).toEqual([layout[2]]);
   });
 });
