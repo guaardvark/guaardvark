@@ -904,6 +904,7 @@ def _induce_candidate_recipe(app, session_id: str, feedback_task: str, strong_po
                 + "\n\nJSON:"
             )
 
+            from backend.utils.ollama_resource_manager import think_payload
             try:
                 resp = requests.post(
                     f"{OLLAMA_BASE_URL}/api/generate",
@@ -913,6 +914,9 @@ def _induce_candidate_recipe(app, session_id: str, feedback_task: str, strong_po
                         "format": "json",
                         "stream": False,
                         "options": {"num_predict": 800, "temperature": 0.3},
+                        # A thinking model otherwise spends the reply on
+                        # hidden reasoning and returns no JSON at all.
+                        **think_payload(active_model),
                     },
                     timeout=90,
                 )
