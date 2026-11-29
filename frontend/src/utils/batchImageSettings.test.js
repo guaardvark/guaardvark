@@ -6,6 +6,7 @@ import {
   IMAGE_MAX_SEED,
   imageModelOption,
   isZimageModel,
+  loraFamilyFor,
   modelFamily,
   modelInstallNeed,
   QWEN_IMAGE_21_GUIDANCE_MAX,
@@ -32,6 +33,11 @@ describe('modelFamily', () => {
     expect(modelFamily('krea2-turbo')).toBe('krea-turbo');
     expect(modelFamily('krea2-raw')).toBe('krea-raw');
     expect(modelFamily('sd-xl')).toBe('sdxl');
+    expect(modelFamily('krea/Krea-2-Raw')).toBe('krea-raw');
+    expect(modelFamily('user-krea2-raw')).toBe('krea-raw');
+    // "raw" inside a word of a user model's name is not the Raw checkpoint.
+    expect(modelFamily('user-krea2-drawing-style')).toBe('krea-turbo');
+    expect(modelFamily('user-krea2-strawberry')).toBe('krea-turbo');
     expect(modelFamily('sdxl-turbo')).toBe('sdxl-turbo');
     expect(modelFamily('realistic-vision')).toBe('sd');
     expect(modelFamily('sana-sprint')).toBe('sana');
@@ -48,6 +54,34 @@ describe('modelFamily', () => {
   it('does not treat auto as Z-Image (the router may pick SDXL)', () => {
     expect(isZimageModel('auto')).toBe(false);
     expect(isZimageModel('zimage-turbo')).toBe(true);
+  });
+});
+
+describe('loraFamilyFor', () => {
+  it('maps an explicit model to the family its LoRAs name in applies_to', () => {
+    expect(loraFamilyFor('zimage-turbo')).toBe('zimage');
+    expect(loraFamilyFor('krea2-turbo')).toBe('krea2');
+    expect(loraFamilyFor('krea2-raw')).toBe('krea2');
+    expect(loraFamilyFor('sdxl-turbo')).toBe('sdxl');
+    expect(loraFamilyFor('flux-dev')).toBe('flux');
+    expect(loraFamilyFor('moss-image')).toBe('moss-image');
+  });
+
+  it('reads Auto as the model it renders with, Z-Image only while that is unknown', () => {
+    expect(loraFamilyFor('auto', 'krea2-turbo')).toBe('krea2');
+    expect(loraFamilyFor('auto', 'zimage-turbo')).toBe('zimage');
+    expect(loraFamilyFor('auto', null)).toBe('zimage');
+    expect(loraFamilyFor('auto', 'auto')).toBe('zimage');
+  });
+
+  it('offers no LoRAs on Auto when it renders with a model outside Z-Image and Krea 2', () => {
+    expect(loraFamilyFor('auto', 'flux-dev')).toBeNull();
+    expect(loraFamilyFor('auto', 'sd-xl')).toBeNull();
+    expect(loraFamilyFor('auto', 'realistic-vision')).toBeNull();
+  });
+
+  it('ignores autoModel for an explicit model', () => {
+    expect(loraFamilyFor('zimage-turbo', 'krea2-turbo')).toBe('zimage');
   });
 });
 

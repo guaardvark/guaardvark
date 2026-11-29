@@ -108,6 +108,7 @@
   "imageModels": {
     "removed": "Eliminado {{name}}.",
     "title": "Gestionar modelos de Gen. de imagen",
+    "triggerWords": "Palabras de activación (inclúyelas en tu prompt para usar este LoRA): {{words}}",
     "recommended": "Recomendado",
     "yours": "Tus modelos · {{family}}",
     "modelFallback": "modelo",

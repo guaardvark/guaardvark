@@ -75,7 +75,8 @@ def model_key(model: Optional[str]) -> Optional[str]:
     if key in IMAGE_MODEL_LIMITS:
         return key
     if "krea" in key:
-        return "krea2-raw" if "raw" in key else "krea2-turbo"
+        from backend.services.stills_defaults import is_krea2_raw
+        return "krea2-raw" if is_krea2_raw(key) else "krea2-turbo"
     if family_of(key) == "zimage":
         # Every Z-Image build (HF id, user entry) samples like the Turbo catalog row.
         return "zimage-turbo"

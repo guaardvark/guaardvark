@@ -76,3 +76,19 @@ def test_fused_qkv_left_alone_next_to_split_keys():
         "diffusion_model.layers.2.attention.to_q.lora_A.weight": 2,
     }
     assert normalize_zimage_lora_state_dict(raw) == raw
+
+
+def test_bare_diffusers_zimage_keys_get_the_transformer_prefix():
+    import torch
+    from backend.services.offline_image_generator import normalize_zimage_lora_state_dict
+
+    out = normalize_zimage_lora_state_dict({
+        "layers.0.attention.to_q.lora_A.weight": torch.ones(2, 4),
+        "noise_refiner.1.feed_forward.w1.lora_B.weight": torch.ones(4, 2),
+        "t_embedder.mlp.0.lora_A.weight": torch.ones(2, 4),
+    })
+    assert set(out) == {
+        "transformer.layers.0.attention.to_q.lora_A.weight",
+        "transformer.noise_refiner.1.feed_forward.w1.lora_B.weight",
+        "transformer.t_embedder.mlp.0.lora_A.weight",
+    }

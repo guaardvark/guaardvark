@@ -103,3 +103,30 @@ def test_hf_tensors_returns_none_when_the_header_cannot_be_fetched(monkeypatch):
 
     monkeypatch.setattr("huggingface_hub.HfApi", _Api)
     assert te.hf_tensors("org/repo", "t5.safetensors") is None
+
+
+def test_hf_header_reads_a_file_once_for_its_tensors_and_metadata(monkeypatch):
+    from collections import OrderedDict
+    from types import SimpleNamespace
+
+    calls = []
+
+    class _Api:
+        def parse_safetensors_file_metadata(self, *a, **k):
+            calls.append(a)
+            return SimpleNamespace(
+                tensors={"blocks.0.attn.wq.lora_A.weight": SimpleNamespace(shape=[16, 3072])},
+                metadata={"modelspec.trigger_phrase": "ink sketch"},
+            )
+
+    monkeypatch.setattr("huggingface_hub.HfApi", _Api)
+    monkeypatch.setattr(te, "_hf_headers", OrderedDict())
+    tensors, metadata = te.hf_header("org/lora", "ink.safetensors")
+    assert tensors == {"blocks.0.attn.wq.lora_A.weight": [16, 3072]}
+    assert metadata == {"modelspec.trigger_phrase": "ink sketch"}
+    # The checks that follow on the same file (its arch, its trigger words)
+    # reuse that read.
+    assert te.hf_tensors("org/lora", "ink.safetensors") == tensors
+    assert len(calls) == 1
+    te.hf_tensors("org/lora", "ink.safetensors", revision="v2")
+    assert len(calls) == 2

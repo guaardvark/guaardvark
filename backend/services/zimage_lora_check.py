@@ -135,14 +135,12 @@ def hf_lora_problem(
     """
     if not filename.lower().endswith(".safetensors"):
         return _not_safetensors(family)
-    try:
-        from huggingface_hub import HfApi
+    from backend.services.text_encoder_check import hf_header
 
-        meta = HfApi().parse_safetensors_file_metadata(hf_repo, filename, revision=revision)
-    except Exception as e:  # noqa: BLE001 — an unread header is not a verdict
-        logger.info("Could not read the LoRA header of %s/%s: %s", hf_repo, filename, e)
+    header = hf_header(hf_repo, filename, revision)
+    if header is None:
         return None
-    return _problem_for(family)(meta.tensors)
+    return _problem_for(family)(header[0])
 
 
 def plain_load_error(error: Exception, family: str = "zimage") -> str:

@@ -108,6 +108,7 @@
   "imageModels": {
     "removed": "{{name}}を削除しました。",
     "title": "画像生成モデルの管理",
+    "triggerWords": "トリガーワード（このLoRAを使うにはプロンプトに含めてください）: {{words}}",
     "recommended": "推奨",
     "yours": "お持ちのモデル ・ {{family}}",
     "modelFallback": "モデル",

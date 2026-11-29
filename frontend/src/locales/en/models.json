@@ -111,6 +111,7 @@
   "imageModels": {
     "removed": "Removed {{name}}.",
     "title": "Manage Image Generation Models",
+    "triggerWords": "Trigger words (put them in your prompt to use this LoRA): {{words}}",
     "recommended": "Recommended",
     "yours": "Yours · {{family}}",
     "modelFallback": "model",

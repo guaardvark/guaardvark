@@ -253,6 +253,8 @@ def normalize_zimage_lora_state_dict(state_dict: Dict[str, Any]) -> Dict[str, An
       ZImagePipeline expects ``transformer.layers.*.attention.to_q.lora_A.weight``
       (no PEFT ``base_model.model`` wrapper). Without this remap, PEFT raises
       "Target modules {...} not found in the base model".
+    - Bare Diffusers names (``layers.0.attention.to_q.lora_A.weight``) get the
+      ``transformer.`` prefix the loader filters on.
     - LoRAs trained against ComfyUI's Z-Image module tree name the attention
       projections ``attention.qkv`` (fused) and ``attention.out``. See
       ``_split_fused_zimage_attention``.
@@ -266,8 +268,19 @@ def normalize_zimage_lora_state_dict(state_dict: Dict[str, Any]) -> Dict[str, An
             nk = "transformer." + nk[len("base_model.model.") :]
         elif ".base_model.model." in nk:
             nk = nk.replace(".base_model.model.", ".", 1)
+        elif nk.split(".", 1)[0] in _ZIMAGE_TRANSFORMER_ROOTS:
+            # Bare Diffusers names (some PEFT and ai-toolkit saves): Diffusers keeps
+            # only "transformer."-prefixed keys and would place none of these.
+            nk = "transformer." + nk
         out[nk] = value
     return _split_fused_zimage_attention(out)
+
+
+# Top-level modules of ZImageTransformer2DModel.
+_ZIMAGE_TRANSFORMER_ROOTS = frozenset({
+    "layers", "context_refiner", "noise_refiner", "t_embedder", "cap_embedder",
+    "all_x_embedder", "all_final_layer",
+})
 
 
 # ComfyUI's Z-Image attention block ("<block>.attention.qkv" / ".out", or the kohya
@@ -1036,7 +1049,8 @@ class OfflineImageGenerator:
         """turbo = CFG-distilled 8-step; raw = base checkpoint ~52 steps / CFG 3.5."""
         key = (model_ref or "").lower()
         mid = self._resolve_model_ref(model_ref).lower()
-        if "raw" in key or "krea-2-raw" in mid.replace("_", "-"):
+        from backend.services.stills_defaults import is_krea2_raw
+        if is_krea2_raw(key) or "krea-2-raw" in mid.replace("_", "-"):
             return "raw"
         return "turbo"
 
@@ -3771,7 +3785,7 @@ Negative Prompt: {negative_prompt}""",
           - LoRA for another family → raise (caller must route by sidecar)
           - missing file → skip with warning
           - pipeline without load_lora_weights → raise
-          - a Krea 2 file the loader accepts but places nowhere → raise
+          - a file the loader accepts but places nowhere → raise
         """
         self._unload_loras()
         if not lora_paths or self._pipeline is None:
@@ -3843,14 +3857,17 @@ Negative Prompt: {negative_prompt}""",
                 raise RuntimeError(
                     f"Failed to load {label} LoRA {p.name}: {plain_load_error(e, family)}"
                 ) from e
-            if family == "krea2" and name not in (
+            if name not in (
                 getattr(getattr(self._pipeline, "transformer", None), "peft_config", None) or {}
             ):
-                # Diffusers drops keys outside the transformer with only a log line,
-                # which would render the base model as if the LoRA were applied.
+                # Diffusers keeps only keys prefixed "transformer." and, when none are
+                # left, logs a warning and returns without registering the adapter;
+                # the render would be the base model presented as the LoRA's.
                 raise RuntimeError(
-                    f"Failed to load Krea 2 LoRA {p.name}: none of its weights landed "
-                    "on the model."
+                    f"Failed to load {label} LoRA {p.name}: none of its weights landed "
+                    "on the model, so it would change nothing. It may be made for a "
+                    "different model, or saved in a layout this engine can't read; "
+                    f"look for another copy of it made for {label}."
                 )
             adapters.append(name)
             weights.append(float(scale))
