@@ -15,6 +15,10 @@ files are read:
     local/recipes.json   {"<name>": {...}} recipes learned here. A name that
                          also ships is merged over the shipped recipe field
                          by field.
+    local/learned_strategies.md
+                         one "- ..." line per strategy distilled from this
+                         install's own runs, newest first. Read into
+                         self_knowledge.md right under its strategies marker.
 
 Readers go through ``read_text`` and ``load_recipe_library``; nothing writes
 learned content into the shipped files.
@@ -31,7 +35,11 @@ from typing import Any, Dict, List
 logger = logging.getLogger(__name__)
 
 RECIPES_FILE = "recipes.json"
-SHIPPED_FILES = (RECIPES_FILE, "self_knowledge.md", "self_knowledge_compact.md")
+SELF_KNOWLEDGE_FILE = "self_knowledge.md"
+SHIPPED_FILES = (RECIPES_FILE, SELF_KNOWLEDGE_FILE, "self_knowledge_compact.md")
+# The line the shipped strategies follow. Learned ones go straight after it,
+# so every hand-written line above keeps its number.
+STRATEGIES_MARKER = "<!-- AUTO-DISTILLED STRATEGIES -->"
 
 _LOCK = threading.Lock()
 
@@ -101,7 +109,73 @@ def apply_edits(text: str, edits: List[Dict[str, str]]) -> str:
 def read_text(name: str) -> str:
     """The shipped file as this install reads it. Raises OSError when it is missing."""
     text = shipped_path(name).read_text(encoding="utf-8")
-    return apply_edits(text, local_edits(name))
+    text = apply_edits(text, local_edits(name))
+    if name == SELF_KNOWLEDGE_FILE:
+        text = with_learned_strategies(text, learned_strategies())
+    return text
+
+
+def learned_strategies_path() -> Path:
+    return local_dir() / "learned_strategies.md"
+
+
+def strategy_lines(text: str) -> List[str]:
+    return [line.strip() for line in text.splitlines() if line.strip().startswith("- ")]
+
+
+def learned_strategies() -> List[str]:
+    """Strategies distilled on this install, newest first."""
+    try:
+        return strategy_lines(learned_strategies_path().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[KNOWLEDGE] learned strategies are unreadable, ignoring them: {e}")
+        return []
+
+
+def shipped_strategies(name: str = SELF_KNOWLEDGE_FILE) -> List[str]:
+    """The strategy lines that ship under the marker of ``name``."""
+    try:
+        text = shipped_path(name).read_text(encoding="utf-8")
+    except OSError:
+        return []
+    _, marker, after = text.partition(STRATEGIES_MARKER)
+    if not marker:
+        return []
+    lines = []
+    for line in after.splitlines()[1:]:
+        if not line.strip().startswith("- "):
+            break
+        lines.append(line.strip())
+    return lines
+
+
+def with_learned_strategies(text: str, entries: List[str]) -> str:
+    """``text`` with the learned strategies placed after the marker line, or
+    in a section of their own at the end when the marker is gone."""
+    if not entries:
+        return text
+    block = "\n".join(entries)
+    before, marker, after = text.partition(STRATEGIES_MARKER)
+    if not marker:
+        return f"{text.rstrip()}\n\n{STRATEGIES_MARKER}\n{block}\n"
+    if not after.startswith("\n"):
+        after = "\n" + after
+    return f"{before}{marker}\n{block}{after}"
+
+
+def learned_strategies_text(entries: List[str]) -> str:
+    return "\n".join(entries) + "\n" if entries else ""
+
+
+def save_learned_strategies(entries: List[str]) -> Path:
+    path = learned_strategies_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(learned_strategies_text(entries), encoding="utf-8")
+    os.replace(tmp, path)
+    return path
 
 
 def record_edit(name: str, old: str, new: str) -> Path:

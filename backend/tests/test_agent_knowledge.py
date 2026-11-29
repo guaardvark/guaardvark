@@ -142,3 +142,24 @@ def test_only_this_installs_knowledge_files_count_as_shipped(root, tmp_path):
     elsewhere = tmp_path / "worktree" / "data" / "agent"
     elsewhere.mkdir(parents=True)
     assert not agent_knowledge.is_shipped(elsewhere / "recipes.json")
+
+
+def test_learned_strategies_ride_only_in_the_long_self_knowledge(root):
+    (root / "data" / "agent" / "self_knowledge.md").write_text(
+        "# Manual\n<!-- AUTO-DISTILLED STRATEGIES -->\n- shipped strategy\n")
+    (root / "data" / "agent" / "self_knowledge_compact.md").write_text(
+        "# Compact\n<!-- AUTO-DISTILLED STRATEGIES -->\n- compact strategy\n")
+    agent_knowledge.save_learned_strategies(["- learned here"])
+
+    assert agent_knowledge.read_text("self_knowledge.md") == (
+        "# Manual\n<!-- AUTO-DISTILLED STRATEGIES -->\n- learned here\n- shipped strategy\n")
+    assert "learned here" not in agent_knowledge.read_text("self_knowledge_compact.md")
+    assert agent_knowledge.shipped_strategies() == ["- shipped strategy"]
+
+
+def test_learned_strategies_get_their_own_section_when_the_marker_is_gone(root):
+    (root / "data" / "agent" / "self_knowledge.md").write_text("# Manual\n")
+    agent_knowledge.save_learned_strategies(["- learned here"])
+
+    assert agent_knowledge.read_text("self_knowledge.md") == (
+        "# Manual\n\n<!-- AUTO-DISTILLED STRATEGIES -->\n- learned here\n")

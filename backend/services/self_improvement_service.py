@@ -1363,23 +1363,16 @@ class SelfImprovementService:
         "Steps taken:\n{steps}\n"
     )
 
-    _DISTILL_MARKERS = ("<!-- AUTO-DISTILLED START -->", "<!-- AUTO-DISTILLED END -->")
     _DISTILL_MAX_ENTRIES = 20
 
     def distill_task_learning(self, task: str, steps: list, model_name: str = ""):
         """
-        Extract the winning strategy from a multi-step task and append to
-        self_knowledge.md under the auto-managed section.
+        Extract the winning strategy from a multi-step task and keep it with
+        this install's learned strategies (data/agent/local/), which
+        self_knowledge.md is read with.
 
         Called async via Celery after tasks that succeeded with retries.
         """
-        from backend.config import GUAARDVARK_ROOT
-
-        sk_path = os.path.join(GUAARDVARK_ROOT, "data", "agent", "self_knowledge.md")
-        if not os.path.isfile(sk_path):
-            logger.warning("self_knowledge.md not found, skipping distillation")
-            return
-
         # Format steps into a readable trace
         step_lines = []
         for i, s in enumerate(steps, 1):
@@ -1417,33 +1410,17 @@ class SelfImprovementService:
             logger.error(f"Distillation LLM call failed: {e}")
             return
 
-        # Read existing file and find markers
-        try:
-            with open(sk_path, "r", encoding="utf-8") as f:
-                content = f.read()
-        except Exception as e:
-            logger.error(f"Failed to read self_knowledge.md: {e}")
-            return
+        # What this install learned is its own: the strategy goes to the
+        # local layer (agent_knowledge), never into the shipped file, and is
+        # read into self_knowledge.md under its strategies marker.
+        from backend.services import agent_knowledge
 
-        start_marker, end_marker = self._DISTILL_MARKERS
-        start_idx = content.find(start_marker)
-        end_idx = content.find(end_marker)
+        learned = agent_knowledge.learned_strategies()
 
-        if start_idx == -1 or end_idx == -1:
-            logger.warning("Auto-distilled markers not found in self_knowledge.md, skipping")
-            return
-
-        # Parse existing entries
-        section_start = start_idx + len(start_marker)
-        existing_section = content[section_start:end_idx]
-        existing_entries = [
-            line.strip() for line in existing_section.strip().split("\n")
-            if line.strip().startswith("- ")
-        ]
-
-        # Deduplicate: skip if >60% word overlap with any existing entry
+        # Deduplicate: skip if >60% word overlap with any strategy the agent
+        # already reads, shipped or learned.
         insight_words = set(insight.lower().split())
-        for entry in existing_entries:
+        for entry in learned + agent_knowledge.shipped_strategies():
             entry_text = re.sub(r'^\- \*\*\[.*?\]\*\*\s*', '', entry)
             entry_words = set(entry_text.lower().split())
             if insight_words and entry_words:
@@ -1452,53 +1429,38 @@ class SelfImprovementService:
                     logger.info(f"Distillation skipped — similar entry exists: {entry[:60]}...")
                     return
 
-        # Build new entry with metadata
         today = datetime.now().strftime("%Y-%m-%d")
         model_tag = model_name or "unknown"
         new_entry = f"- **[{today}, {model_tag}]** {insight}"
+        # Newest first; the oldest fall off the end.
+        entries = [new_entry] + learned[:self._DISTILL_MAX_ENTRIES - 1]
 
-        # Prune if over max entries (remove oldest, which are at the bottom)
-        if len(existing_entries) >= self._DISTILL_MAX_ENTRIES:
-            existing_entries = existing_entries[:self._DISTILL_MAX_ENTRIES - 1]
-
-        # Rebuild the section: heading + new entry at top + existing entries
-        heading = "### Learned Strategies (auto-distilled from successful sessions)\n"
-        all_entries = [new_entry] + existing_entries
-        new_section = f"\n{heading}\n" + "\n".join(all_entries) + "\n\n"
-
-        # Write atomically
-        new_content = content[:start_idx + len(start_marker)] + new_section + content[end_idx:]
-
-        # This file is part of every agent prompt, so the inbound guard reads the
+        # The strategies ride in agent prompts, so the inbound guard reads the
         # lesson first. While enforcing, a held lesson waits in the review list.
+        target = agent_knowledge.learned_strategies_path()
+        old_content = agent_knowledge.learned_strategies_text(learned) if target.exists() else None
+        new_content = agent_knowledge.learned_strategies_text(entries)
         from backend.services import inbound_guard_service as guard
         verdict = None
         if guard.is_on():
             try:
                 verdict = guard.check_and_gate(
-                    [guard.change_for_file(sk_path, content, new_content)],
+                    [guard.change_for_file(target, old_content, new_content)],
                     source="self_knowledge",
-                    subject="distilled lesson for self_knowledge.md",
-                    payload={"kind": "write_file", "path": guard.relative(sk_path), "content": new_content},
+                    subject="distilled lesson for the agent's learned strategies",
+                    payload={"kind": "write_file", "path": guard.relative(target), "content": new_content},
                 )
             except guard.InboundRefused as refused:
                 logger.warning(f"Distilled learning not written: {refused}")
                 return
 
-        tmp_path = sk_path + ".tmp"
         try:
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                f.write(new_content)
-            os.replace(tmp_path, sk_path)
-            logger.info(f"Distilled learning appended to self_knowledge.md: {insight[:80]}...")
+            agent_knowledge.save_learned_strategies(entries)
+            logger.info(f"Distilled learning saved to the local layer: {insight[:80]}...")
             if verdict is not None:
-                guard.landed([sk_path], source="self_knowledge", subject="distilled lesson", verdict=verdict)
+                guard.landed([str(target)], source="self_knowledge", subject="distilled lesson", verdict=verdict)
         except Exception as e:
-            logger.error(f"Failed to write self_knowledge.md: {e}")
-            try:
-                os.remove(tmp_path)
-            except OSError:
-                pass
+            logger.error(f"Failed to save the distilled learning: {e}")
 
 
 def get_self_improvement_service() -> SelfImprovementService:
