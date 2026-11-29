@@ -176,20 +176,23 @@ def plain_load_error(error: Exception, family: str = "zimage") -> str:
         count = len({_ADAPTER_SUFFIX.sub("", k) for k, _, _ in mismatches})
         layers = "1 layer" if count == 1 else f"{count} layers"
         return (
-            f"its weights are the wrong size for {engine} ({layers}; for example {layer} "
-            f"is {_shape(theirs)} in the file and {_shape(ours)} in {engine}). It was most "
-            f"likely made for a different model, or a different size of model, that names "
-            f"its layers the way {engine} does. Look for a version made for {engine}."
+            f"its weights are the wrong size for {engine} ({layers}; for example the LoRA "
+            f"weights for {layer} are {_shape(theirs)} in the file where {engine} needs "
+            f"{_shape(ours)}). It was most likely made for a different model, or a "
+            f"different size of model. Look for a version made for {engine}."
         )
     if "Target modules" in msg and "not found in the base model" in msg:
         return (
             f"none of its layers exist in {engine}, so it was made for a different model. "
             f"Look for a version made for {engine}."
         )
-    if "Invalid LoRA checkpoint" in msg:
+    # Diffusers' check that every weight is a LoRA weight: "Invalid LoRA checkpoint"
+    # (Krea 2) or "Invalid adapter checkpoint" (Z-Image). lora_file_problem has already
+    # refused files with no LoRA weights, so this file has LoRA weights and more.
+    if "Invalid LoRA checkpoint" in msg or "Invalid adapter checkpoint" in msg:
         return (
-            "it holds weights that are not LoRA weights, so it is not a LoRA. It is most "
-            "likely a full model checkpoint or another kind of file."
+            f"besides its LoRA weights it carries other weights the {engine} engine "
+            f"cannot load. Look for a plain LoRA version of it on its download page."
         )
     if re.search(r"Error while deserializing header|HeaderTooLarge|HeaderTooSmall|"
                  r"MetadataIncompleteBuffer|InvalidHeader|incomplete metadata", msg):

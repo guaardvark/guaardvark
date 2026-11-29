@@ -86,7 +86,8 @@ def test_a_size_mismatch_names_the_cause_and_one_layer():
     msg = plain_load_error(RuntimeError(_MISMATCH))
     assert "wrong size for Z-Image" in msg
     assert "2 layers" in msg
-    assert "context_refiner.0.attention.to_k is 16x3833 in the file and 16x3840 in Z-Image" in msg
+    assert ("the LoRA weights for context_refiner.0.attention.to_k are 16x3833 in the file "
+            "where Z-Image needs 16x3840") in msg
     assert "different model" in msg
     assert "torch.Size" not in msg and "lora_A" not in msg and "layers.4" not in msg
 
@@ -103,8 +104,13 @@ def test_other_loader_errors_in_plain_words():
         "Please check the target modules and try again."
     )
     assert "none of its layers exist in Krea 2" in plain_load_error(peft, "krea2")
+    # Krea 2's and Z-Image's wordings of the same check in Diffusers 0.43.
     invalid = ValueError("Invalid LoRA checkpoint. Make sure all LoRA param names contain `'lora'` substring.")
-    assert "not a LoRA" in plain_load_error(invalid)
+    assert "other weights the Krea 2 engine cannot load" in plain_load_error(invalid, "krea2")
+    invalid = ValueError("Invalid adapter checkpoint. We currently support LoRA and LoKr.")
+    msg = plain_load_error(invalid)
+    assert "other weights the Z-Image engine cannot load" in msg
+    assert "plain LoRA version" in msg
     damaged = Exception("Error while deserializing header: invalid header length")
     assert "damaged or incomplete" in plain_load_error(damaged)
 
