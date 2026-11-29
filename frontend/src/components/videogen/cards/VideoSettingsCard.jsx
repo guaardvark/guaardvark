@@ -1,26 +1,30 @@
-// The Video Gen Settings card: how to make it. Pipeline, model, duration, size,
-// quality and the advanced controls, with the Add to queue button.
+// The Video Gen Settings card: how to make it. GPU mode and pipeline, the
+// model and the clip's shape, the finish, and under More options what is set
+// once and left alone. Sections are plain headings, not panels in the card.
 
-import React, { memo } from "react";
+import React, { memo, useState } from "react";
 import {
   Box,
-  TextField,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
+  Button,
   Collapse,
+  FormControl,
+  IconButton,
+  InputLabel,
+  MenuItem,
+  Select,
+  TextField,
+  Tooltip,
+  Typography,
 } from "@mui/material";
-import GpuGateBanner from "../../common/GpuGateBanner";
 import {
-  SettingChip,
-  ChoiceChips,
-  ActionButton,
-  SettingsPanel,
-  Cluster,
-  Line,
-  Hint,
-} from "../../settings/ui";
+  ExpandLess,
+  ExpandMore,
+  InfoOutlined,
+  OpenInNew as OpenInNewIcon,
+  Tune as ManageModelsIcon,
+} from "@mui/icons-material";
+import GpuGateBanner from "../../common/GpuGateBanner";
+import { SettingChip, ChoiceChips, ActionButton, Line, Sep, Hint } from "../../settings/ui";
 import {
   WAN5B_SAMPLER_PROFILES,
   MOTION_PRESETS,
@@ -39,6 +43,65 @@ import VideoGenEffectiveSettings from "../VideoGenEffectiveSettings";
 import { Trans } from "../../../i18n";
 import { stripGlyph, composeCardSx } from "../videoGenPage";
 import { useUiTranslation } from "../../../i18n";
+
+// More options open or closed, kept per browser.
+const MORE_KEY = "videoGenMoreOptions";
+const readMoreOpen = () => {
+  try {
+    return localStorage.getItem(MORE_KEY) === "open";
+  } catch {
+    return false;
+  }
+};
+
+const infoSx = { fontSize: 15, color: "text.secondary", verticalAlign: "middle", ml: 0.5 };
+
+/** A section heading inside the card; `help` goes on an info mark. */
+const Section = ({ title, help, children }) => (
+  <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+    <Typography variant="overline" sx={{ color: "text.secondary", lineHeight: 1.6, mb: -0.5 }}>
+      {title}
+      {help && (
+        <Tooltip title={help} arrow>
+          <InfoOutlined sx={infoSx} />
+        </Tooltip>
+      )}
+    </Typography>
+    {children}
+  </Box>
+);
+
+/**
+ * One choice on one line: its label, then its chips. A note that explains why
+ * the chips are off (`noteInline`) stays in view after them; any other note is
+ * on hover over the label, so a narrow card keeps one line per choice.
+ */
+const ChipRow = ({ label, note, noteInline = false, children }) => (
+  <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.5, minWidth: 0 }}>
+    <Tooltip title={note && !noteInline ? note : ""} arrow placement="top-start">
+      <Typography
+        component="span"
+        sx={{
+          width: 64,
+          flexShrink: 0,
+          fontSize: "0.66rem",
+          letterSpacing: 1,
+          textTransform: "uppercase",
+          color: "text.secondary",
+          ...(note && !noteInline && { textDecoration: "underline dotted", textUnderlineOffset: 3, cursor: "help" }),
+        }}
+      >
+        {label}
+      </Typography>
+    </Tooltip>
+    {children}
+    {note && noteInline && (
+      <Typography component="span" variant="caption" sx={{ color: "text.secondary", opacity: 0.75 }}>
+        {note}
+      </Typography>
+    )}
+  </Box>
+);
 
 function VideoSettingsCard({
   activeSpeedProfile,
@@ -78,6 +141,8 @@ function VideoSettingsCard({
   isUploadingAudioGuide,
   keyframeModel,
   keyframeModelOptions,
+  lowVramClampApplies,
+  lowVramMode,
   model,
   modelCaps,
   modelMeta,
@@ -101,8 +166,10 @@ function VideoSettingsCard({
   setDurationPreset,
   setFetaEnabled,
   setFetaWeight,
+  setHighConsistencyMode,
   setHighlightModelId,
   setKeyframeModel,
+  setLowVramMode,
   setModel,
   setMotionPreset,
   setPostUpscale,
@@ -114,138 +181,194 @@ function VideoSettingsCard({
   setStoryboardShots,
   setVideoModelsModalOpen,
   setVideoSize,
+  showStart,
   storyboardMode,
   storyboardShots,
   videoSize,
   voiceClips,
 }) {
   const { t } = useUiTranslation();
-  const composeSx = composeCardSx(controlsDisabled);
-  return (
-        <Box sx={composeSx}>
-    {inputMode !== "references" && (
-    <SettingsPanel
-      id="videogen-pipeline"
-      title={t("videoGenerator.pipeline.title")}
-      description={t("videoGenerator.pipeline.description")}
-    >
-      <Line>
-        <SettingChip
-          label={t("videoGenerator.pipeline.director")}
-          on={directorMode}
-          tooltip={t("videoGenerator.pipeline.directorTooltip")}
-          onToggle={setDirectorMode}
-        />
-        <SettingChip
-          label={t("videoGenerator.pipeline.keyframe")}
-          on={cinematicKeyframe || selectedSubjectIds.length > 0}
-          disabled={selectedSubjectIds.length > 0}
-          tooltip={
-            selectedSubjectIds.length > 0
-              ? t("videoGenerator.pipeline.keyframeCast")
-              : t("videoGenerator.pipeline.keyframeTooltip")
-          }
-          onToggle={setCinematicKeyframe}
-        />
-        <SettingChip
-          label={t("videoGenerator.pipeline.storyboard")}
-          on={storyboardMode}
-          tooltip={t("videoGenerator.pipeline.storyboardTooltip")}
-          onToggle={setStoryboardMode}
-        />
-        {storyboardMode && (
-          <TextField
-            type="number"
-            label={t("videoGenerator.pipeline.shots")}
-            value={storyboardShots}
-            onChange={(e) => setStoryboardShots(Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)))}
-            size="small"
-            sx={{ width: 96 }}
-            slotProps={{ htmlInput: { min: 1, max: 50 } }}
-          />
-        )}
-      </Line>
-      {(directorMode || storyboardMode) && (
-        <TextField
-          value={directorGuidance}
-          onChange={(e) => setDirectorGuidance(e.target.value)}
-          placeholder={t("videoGenerator.pipeline.guidancePlaceholder")}
-          size="small"
-          fullWidth
-        />
-      )}
-      <Collapse in={cinematicKeyframe || selectedSubjectIds.length > 0}>
-        {castIdentityLocked ? (
-          <Hint>{t("videoGenerator.pipeline.keyframeFromCast")}</Hint>
-        ) : (
-          <FormControl size="small" fullWidth sx={{ mt: 0.5 }}>
-            <InputLabel>{t("videoGenerator.pipeline.keyframeModel")}</InputLabel>
-            <Select
-              value={keyframeModel === "from-lora" ? DEFAULT_KEYFRAME_MODEL : keyframeModel}
-              onChange={(e) => setKeyframeModel(e.target.value)}
-              label={t("videoGenerator.pipeline.keyframeModel")}
-            >
-              {keyframeModelOptions.map(([key, cfg]) => (
-                <MenuItem key={key} value={key}>
-                  {cfg.label}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        )}
-      </Collapse>
-      <FormControl size="small" fullWidth>
-        <InputLabel>{t("videoGenerator.pipeline.cast")}</InputLabel>
-        <Select
-          multiple
-          value={selectedSubjectIds}
-          onChange={(e) => {
-            const v = e.target.value;
-            setSelectedSubjectIds(typeof v === "string" ? v.split(",").map(Number) : v);
-          }}
-          label={t("videoGenerator.pipeline.cast")}
-          renderValue={(sel) =>
-            castSubjects.filter((s) => sel.includes(s.id)).map((s) => s.name).join(", ") || t("videoGenerator.common.none")
-          }
-        >
-          {castSubjects.map((s) => (
-            <MenuItem key={s.id} value={s.id}>
-              {s.name}{s.trigger_word ? ` (${s.trigger_word})` : ""}
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
-      <Hint>
-        {castError ? (
-          <Box component="span" sx={{ color: "error.main" }}>
-            <Trans
-              i18nKey="videoGenerator.pipeline.castLoadFailed"
-              values={{ reason: castError }}
-              components={{
-                retry: (
-                  <Box
-                    component="button"
-                    type="button"
-                    onClick={() => setCastReload((n) => n + 1)}
-                    sx={{ background: "none", border: 0, p: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}
-                  />
-                ),
-              }}
-            />
-          </Box>
-        ) : castSubjects.length === 0
-          ? t("videoGenerator.pipeline.noCast")
-          : t("videoGenerator.pipeline.castHelp")}
-      </Hint>
-    </SettingsPanel>
-    )}
+  const [moreOpen, setMoreOpen] = useState(readMoreOpen);
+  const toggleMore = () => {
+    const next = !moreOpen;
+    setMoreOpen(next);
+    try {
+      localStorage.setItem(MORE_KEY, next ? "open" : "closed");
+    } catch {
+      // Still opens for this visit.
+    }
+  };
 
-    <SettingsPanel id="videogen-clip" title={t("videoGenerator.clip.title")}>
-      <Cluster label={t("videoGenerator.clip.model")}>
-        {/* The buttons keep their full labels: when the card is too narrow for
-            one row they move under the model field as a pair. */}
+  const meta = modelMeta[model];
+  const isCog = isCogVideoXModel(model, meta);
+  const noCfg = modelCaps?.cfg === false || isMinimaxModel(model, meta);
+  const fetaOn = fetaEnabled || qualityTier === "cinema" || highConsistencyMode;
+  const comfyUrl = comfyUiLink(window.location.hostname, comfyUiUrl);
+  const license = meta?.license?.name
+    ? `${meta.license.attribution} · ${meta.license.name}. ${meta.license.note}`
+    : "";
+  const chipOptions = (entries, glyph = true) =>
+    entries.map(([key, preset]) => ({
+      value: key,
+      label: glyph ? stripGlyph(preset.label) : preset.label,
+      tooltip: preset.description,
+    }));
+
+  return (
+    <Box sx={{ ...composeCardSx(controlsDisabled), gap: 2, p: 1.5 }}>
+      {/* GPU mode, and the pipeline that writes shots and keeps identity. */}
+      <Section title={t("videoGenerator.pipeline.title")} help={inputMode !== "references" ? t("videoGenerator.pipeline.description") : undefined}>
         <Line>
-          <FormControl size="small" className="grow">
+          <SettingChip
+            label={t("videoGenerator.mode.lowVram")}
+            on={lowVramMode}
+            note={lowVramMode ? (lowVramClampApplies ? t("videoGenerator.mode.nextJob") : t("videoGenerator.mode.notForModel")) : undefined}
+            tooltip={lowVramClampApplies || !lowVramMode
+              ? t("videoGenerator.mode.lowVramTooltip")
+              : t("videoGenerator.mode.lowVramOtherModel")}
+            onToggle={(next) => {
+              setLowVramMode(next);
+              localStorage.setItem("lowVramMode", next.toString());
+              if (next && highConsistencyMode) setHighConsistencyMode(false);
+            }}
+          />
+          <SettingChip
+            label={t("videoGenerator.mode.highConsistency")}
+            on={highConsistencyMode}
+            tooltip={t("videoGenerator.mode.highConsistencyTooltip")}
+            onToggle={(next) => {
+              setHighConsistencyMode(next);
+              if (next && lowVramMode) {
+                setLowVramMode(false);
+                localStorage.setItem("lowVramMode", "false");
+              }
+            }}
+          />
+          {inputMode !== "references" && (
+            <>
+              <Sep />
+              <SettingChip
+                label={t("videoGenerator.pipeline.director")}
+                on={directorMode}
+                tooltip={t("videoGenerator.pipeline.directorTooltip")}
+                onToggle={setDirectorMode}
+              />
+              <SettingChip
+                label={t("videoGenerator.pipeline.keyframe")}
+                on={cinematicKeyframe || selectedSubjectIds.length > 0}
+                disabled={selectedSubjectIds.length > 0}
+                tooltip={
+                  selectedSubjectIds.length > 0
+                    ? t("videoGenerator.pipeline.keyframeCast")
+                    : t("videoGenerator.pipeline.keyframeTooltip")
+                }
+                onToggle={setCinematicKeyframe}
+              />
+              <SettingChip
+                label={t("videoGenerator.pipeline.storyboard")}
+                on={storyboardMode}
+                tooltip={t("videoGenerator.pipeline.storyboardTooltip")}
+                onToggle={setStoryboardMode}
+              />
+              {storyboardMode && (
+                <TextField
+                  type="number"
+                  label={t("videoGenerator.pipeline.shots")}
+                  value={storyboardShots}
+                  onChange={(e) => setStoryboardShots(Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)))}
+                  size="small"
+                  sx={{ width: 80 }}
+                  slotProps={{ htmlInput: { min: 1, max: 50 } }}
+                />
+              )}
+            </>
+          )}
+        </Line>
+        {inputMode !== "references" && (
+          <>
+            {(directorMode || storyboardMode) && (
+              <TextField
+                value={directorGuidance}
+                onChange={(e) => setDirectorGuidance(e.target.value)}
+                placeholder={t("videoGenerator.pipeline.guidancePlaceholder")}
+                size="small"
+                fullWidth
+              />
+            )}
+            <Collapse in={cinematicKeyframe || selectedSubjectIds.length > 0} unmountOnExit>
+              {castIdentityLocked ? (
+                <Hint>{t("videoGenerator.pipeline.keyframeFromCast")}</Hint>
+              ) : (
+                <FormControl size="small" fullWidth>
+                  <InputLabel>{t("videoGenerator.pipeline.keyframeModel")}</InputLabel>
+                  <Select
+                    value={keyframeModel === "from-lora" ? DEFAULT_KEYFRAME_MODEL : keyframeModel}
+                    onChange={(e) => setKeyframeModel(e.target.value)}
+                    label={t("videoGenerator.pipeline.keyframeModel")}
+                  >
+                    {keyframeModelOptions.map(([key, cfg]) => (
+                      <MenuItem key={key} value={key}>
+                        {cfg.label}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              )}
+            </Collapse>
+            {/* Cast: only when a character is trained; its help on the label. */}
+            {castSubjects.length > 0 && (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                <FormControl size="small" fullWidth>
+                  <InputLabel>{t("videoGenerator.pipeline.cast")}</InputLabel>
+                  <Select
+                    multiple
+                    value={selectedSubjectIds}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setSelectedSubjectIds(typeof v === "string" ? v.split(",").map(Number) : v);
+                    }}
+                    label={t("videoGenerator.pipeline.cast")}
+                    renderValue={(sel) =>
+                      castSubjects.filter((s) => sel.includes(s.id)).map((s) => s.name).join(", ") || t("videoGenerator.common.none")
+                    }
+                  >
+                    {castSubjects.map((s) => (
+                      <MenuItem key={s.id} value={s.id}>
+                        {s.name}{s.trigger_word ? ` (${s.trigger_word})` : ""}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                <Tooltip title={t("videoGenerator.pipeline.castHelp")} arrow>
+                  <InfoOutlined fontSize="small" sx={{ color: "text.secondary", flexShrink: 0 }} />
+                </Tooltip>
+              </Box>
+            )}
+            {castError && (
+              <Hint sx={{ color: "error.main" }}>
+                <Trans
+                  i18nKey="videoGenerator.pipeline.castLoadFailed"
+                  values={{ reason: castError }}
+                  components={{
+                    retry: (
+                      <Box
+                        component="button"
+                        type="button"
+                        onClick={() => setCastReload((n) => n + 1)}
+                        sx={{ background: "none", border: 0, p: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}
+                      />
+                    ),
+                  }}
+                />
+              </Hint>
+            )}
+          </>
+        )}
+      </Section>
+
+      <Section title={t("videoGenerator.clip.title")}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <FormControl size="small" fullWidth>
             <InputLabel>{t("videoGenerator.clip.model")}</InputLabel>
             <Select value={model} onChange={(e) => setModel(e.target.value)} label={t("videoGenerator.clip.model")}>
               {availableModels.map(([key, opt]) => (
@@ -255,268 +378,173 @@ function VideoSettingsCard({
               ))}
             </Select>
           </FormControl>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, minWidth: 0, "& .MuiButton-root": { flexShrink: 0 } }}>
-            <ActionButton onClick={() => setVideoModelsModalOpen(true)}>{t("videoGenerator.clip.manageModels")}</ActionButton>
-            <ActionButton
-              kind="link"
-              tooltip={t("videoGenerator.clip.comfyTooltip", { url: comfyUiLink(window.location.hostname, comfyUiUrl) })}
-              onClick={() => window.open(comfyUiLink(window.location.hostname, comfyUiUrl), "_blank", "noopener")}
-            >
-              ComfyUI
-            </ActionButton>
-          </Box>
-        </Line>
+          <Tooltip title={t("videoGenerator.clip.manageModels")} arrow>
+            <IconButton size="small" onClick={() => setVideoModelsModalOpen(true)} aria-label={t("videoGenerator.clip.manageModels")}>
+              <ManageModelsIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={`ComfyUI: ${t("videoGenerator.clip.comfyTooltip", { url: comfyUrl })}`} arrow>
+            <IconButton size="small" onClick={() => window.open(comfyUrl, "_blank", "noopener")} aria-label="ComfyUI">
+              <OpenInNewIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Box>
+        {license && (
+          <Typography variant="caption" noWrap title={license} sx={{ color: "text.secondary", mt: -0.5 }}>
+            {license}
+          </Typography>
+        )}
+        {anyModelReady === false && <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.clip.noModel")}</Hint>}
         {applicableAdapters.length > 0 && (
-          <>
-            <Line wrap>
-              {applicableAdapters.map((a) => {
-                const on = (advancedParams.adapters || []).includes(a.id);
-                return (
-                  <SettingChip
-                    key={a.id}
-                    label={a.name}
-                    on={on}
-                    onToggle={() => {
-                      setAdvancedParams((prev) => {
-                        const cur = prev.adapters || [];
-                        return {
-                          ...prev,
-                          adapters: on ? cur.filter((id) => id !== a.id) : [...cur, a.id],
-                        };
-                      });
-                    }}
-                  />
-                );
-              })}
-            </Line>
-            <Hint>{t("videoGenerator.clip.adaptersHint")}</Hint>
-          </>
+          <Line>
+            {applicableAdapters.map((a) => {
+              const on = (advancedParams.adapters || []).includes(a.id);
+              return (
+                <SettingChip
+                  key={a.id}
+                  label={a.name}
+                  on={on}
+                  onToggle={() => {
+                    setAdvancedParams((prev) => {
+                      const cur = prev.adapters || [];
+                      return { ...prev, adapters: on ? cur.filter((id) => id !== a.id) : [...cur, a.id] };
+                    });
+                  }}
+                />
+              );
+            })}
+            <Tooltip title={t("videoGenerator.clip.adaptersHint")} arrow>
+              <InfoOutlined sx={{ ...infoSx, ml: 0 }} />
+            </Tooltip>
+          </Line>
         )}
-        {applicableEncoders.length > 0 && (
-          <>
-            <Line>
-              <FormControl size="small" sx={{ minWidth: 260 }}>
-                <InputLabel>{t("videoGenerator.clip.textEncoder")}</InputLabel>
-                <Select
-                  value={applicableEncoders.some((e) => e.id === advancedParams.text_encoder) ? advancedParams.text_encoder : ""}
-                  label={t("videoGenerator.clip.textEncoder")}
-                  onChange={(e) => setAdvancedParams((prev) => ({ ...prev, text_encoder: e.target.value }))}
-                >
-                  <MenuItem value="">{t("videoGenerator.clip.shippedEncoder")}</MenuItem>
-                  {applicableEncoders.map((e) => (
-                    <MenuItem key={e.id} value={e.id}>
-                      {e.name}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Line>
-            <Hint>{t("videoGenerator.clip.encodersHint")}</Hint>
-          </>
+        {qualityChipOptions.length > 0 && (
+          <ChipRow
+            label={t("videoGenerator.clip.steps")}
+            note={profileSteps.fixed
+              ? t("videoGenerator.clip.stepsFixed", { profile: profileSteps.label })
+              : t("videoGenerator.clip.stepsFloor")}
+            noteInline={profileSteps.fixed}
+          >
+            <ChoiceChips
+              ariaLabel={t("videoGenerator.clip.qualitySteps")}
+              value={qualityPreset}
+              onChange={setQualityPreset}
+              disabled={profileSteps.fixed}
+              options={qualityChipOptions}
+            />
+          </ChipRow>
         )}
-        {modelMeta[model]?.license?.name && (
-          <Hint>
-            {modelMeta[model].license.attribution} · {modelMeta[model].license.name}. {modelMeta[model].license.note}
-          </Hint>
-        )}
-        {anyModelReady === false && (
-          <Hint>{t("videoGenerator.clip.noModel")}</Hint>
-        )}
-      </Cluster>
-      {qualityChipOptions.length > 0 && (
-        <Cluster
-          label={t("videoGenerator.clip.steps")}
-          note={profileSteps.fixed
-            ? t("videoGenerator.clip.stepsFixed", { profile: profileSteps.label })
-            : t("videoGenerator.clip.stepsFloor")}
-        >
+        <ChipRow label={t("videoGenerator.clip.duration")}>
           <ChoiceChips
-            ariaLabel={t("videoGenerator.clip.qualitySteps")}
-            value={qualityPreset}
-            onChange={setQualityPreset}
-            disabled={profileSteps.fixed}
-            options={qualityChipOptions}
+            ariaLabel={t("videoGenerator.clip.duration")}
+            value={durationPreset}
+            onChange={setDurationPreset}
+            options={chipOptions(Object.entries(durationPresets))}
           />
-        </Cluster>
-      )}
-      <Cluster label={t("videoGenerator.clip.duration")}>
-        <ChoiceChips
-          ariaLabel={t("videoGenerator.clip.duration")}
-          value={durationPreset}
-          onChange={setDurationPreset}
-          options={Object.entries(durationPresets).map(([key, preset]) => ({
-            value: key,
-            label: stripGlyph(preset.label),
-            tooltip: preset.description,
-          }))}
-        />
-      </Cluster>
-      <Cluster label={t("videoGenerator.clip.motion")} note={promptControls.motion.note}>
-        <ChoiceChips
-          ariaLabel={t("videoGenerator.clip.motion")}
-          value={motionPreset}
-          onChange={setMotionPreset}
-          disabled={!promptControls.motion.active}
-          options={Object.entries(MOTION_PRESETS).map(([key, preset]) => ({
-            value: key,
-            label: stripGlyph(preset.label),
-            tooltip: preset.description,
-          }))}
-        />
-      </Cluster>
-      {isCogVideoXModel(model, modelMeta[model]) && !MODEL_OPTIONS[model]?.canvas ? (
-        <Hint>{t("videoGenerator.clip.cogFixed", { width: computedParams.width, height: computedParams.height })}</Hint>
-      ) : (
-        <>
-          <Cluster label={t("videoGenerator.clip.aspect")}>
-            <ChoiceChips
-              ariaLabel={t("videoGenerator.clip.aspectRatio")}
-              value={aspectRatio}
-              onChange={setAspectRatio}
-              options={Object.entries(allowedAspectRatios).map(([key, preset]) => ({
-                value: key,
-                label: preset.label,
-                tooltip: preset.description,
-              }))}
-            />
-          </Cluster>
-          <Cluster label={t("videoGenerator.clip.size")} note={t("videoGenerator.clip.renders", { width: computedParams.width, height: computedParams.height })}>
-            <ChoiceChips
-              ariaLabel={t("videoGenerator.clip.videoSize")}
-              value={videoSize}
-              onChange={setVideoSize}
-              disabled={isLtxModel(model, modelMeta[model]) || isMinimaxModel(model, modelMeta[model]) || !!MODEL_OPTIONS[model]?.canvas}
-              options={Object.entries(VIDEO_SIZE_PRESETS).map(([key, preset]) => ({
-                value: key,
-                label: stripGlyph(preset.label),
-                tooltip: preset.description,
-              }))}
-            />
-          </Cluster>
-        </>
-      )}
-      <Cluster label={t("videoGenerator.clip.output")}>
-        <ChoiceChips
-          ariaLabel={t("videoGenerator.clip.outputQuality")}
-          value={qualityTier}
-          onChange={setQualityTier}
-          options={Object.entries(OUTPUT_QUALITY_TIERS).map(([key, tier]) => ({
-            value: key,
-            label: tier.label,
-            tooltip: tier.description,
-          }))}
-        />
-      </Cluster>
-    </SettingsPanel>
-
-    <SettingsPanel id="videogen-finish" title={t("videoGenerator.finish.title")}>
-      <Line>
-        <SettingChip
-          label={t("videoGenerator.finish.fixAnatomy")}
-          on={advancedParams.face_restore}
-          disabled={!faceRestoreAvailable}
-          tooltip={
-            faceRestoreAvailable
-              ? t("videoGenerator.finish.faceRestore")
-              : !faceRestoreNodeAvailable
-                ? t("videoGenerator.finish.nodeMissing")
-                : t("videoGenerator.finish.weightsMissing")
-          }
-          onToggle={(next) => setAdvancedParams({ ...advancedParams, face_restore: next })}
-          onSettings={
-            faceRestoreNodeAvailable && faceRestoreModelReady === false
-              ? () => {
-                  setHighlightModelId("codeformer");
-                  setVideoModelsModalOpen(true);
-                }
-              : undefined
-          }
-        />
-        <SettingChip
-          label={t("videoGenerator.finish.upscale")}
-          on={postUpscale || qualityTier === "cinema"}
-          disabled={qualityTier === "cinema"}
-          tooltip={qualityTier === "cinema" ? t("videoGenerator.finish.upscaleCinema") : t("videoGenerator.finish.upscaleTooltip")}
-          onToggle={setPostUpscale}
-        />
-        <SettingChip
-          label={t("videoGenerator.finish.pngFrames")}
-          on={advancedParams.generate_frames_only}
-          tooltip={t("videoGenerator.finish.pngFramesTooltip")}
-          onToggle={(next) => setAdvancedParams({ ...advancedParams, generate_frames_only: next })}
-        />
-        {isCogVideoXModel(model, modelMeta[model]) && (
-          <SettingChip
-            label="FETA"
-            on={fetaEnabled || qualityTier === "cinema" || highConsistencyMode}
-            disabled={qualityTier === "cinema" || highConsistencyMode}
-            tooltip={t("videoGenerator.finish.fetaTooltip")}
-            onToggle={setFetaEnabled}
+        </ChipRow>
+        <ChipRow label={t("videoGenerator.clip.motion")} note={promptControls.motion.note} noteInline={!promptControls.motion.active}>
+          <ChoiceChips
+            ariaLabel={t("videoGenerator.clip.motion")}
+            value={motionPreset}
+            onChange={setMotionPreset}
+            disabled={!promptControls.motion.active}
+            options={chipOptions(Object.entries(MOTION_PRESETS))}
           />
+        </ChipRow>
+        {isCog && !MODEL_OPTIONS[model]?.canvas ? (
+          <Hint>{t("videoGenerator.clip.cogFixed", { width: computedParams.width, height: computedParams.height })}</Hint>
+        ) : (
+          <>
+            <ChipRow label={t("videoGenerator.clip.aspect")}>
+              <ChoiceChips
+                ariaLabel={t("videoGenerator.clip.aspectRatio")}
+                value={aspectRatio}
+                onChange={setAspectRatio}
+                options={chipOptions(Object.entries(allowedAspectRatios), false)}
+              />
+            </ChipRow>
+            <ChipRow label={t("videoGenerator.clip.size")} note={t("videoGenerator.clip.renders", { width: computedParams.width, height: computedParams.height })}>
+              <ChoiceChips
+                ariaLabel={t("videoGenerator.clip.videoSize")}
+                value={videoSize}
+                onChange={setVideoSize}
+                disabled={isLtxModel(model, meta) || isMinimaxModel(model, meta) || !!MODEL_OPTIONS[model]?.canvas}
+                options={chipOptions(Object.entries(VIDEO_SIZE_PRESETS))}
+              />
+            </ChipRow>
+          </>
         )}
-      </Line>
-      {isCogVideoXModel(model, modelMeta[model]) && (fetaEnabled || qualityTier === "cinema" || highConsistencyMode) && (
-        <TextField
-          size="small"
-          label={t("videoGenerator.finish.fetaWeight")}
-          type="number"
-          slotProps={{ htmlInput: { step: 0.1, min: 0.1, max: 3.0 } }}
-          value={fetaWeight}
-          onChange={(e) => setFetaWeight(Number(e.target.value))}
-          sx={{ width: 140 }}
-        />
-      )}
-      {MODEL_OPTIONS[model]?.samplerProfiles && (
-        <FormControl size="small" fullWidth>
-          <InputLabel>{t("videoGenerator.finish.samplerProfile")}</InputLabel>
-          <Select
-            value={advancedParams.wan_sampler_profile}
-            onChange={(e) => setAdvancedParams({ ...advancedParams, wan_sampler_profile: e.target.value })}
-            label={t("videoGenerator.finish.samplerProfile")}
-          >
-            {MODEL_OPTIONS[model].samplerProfiles.map((key) => (
-              <MenuItem key={key} value={key}>
-                {WAN5B_SAMPLER_PROFILES[key]?.label || key}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-      )}
-      {activeSpeedProfile && (
-        <FormControl size="small" fullWidth>
-          <InputLabel>{t("videoGenerator.finish.speedProfile")}</InputLabel>
-          <Select
-            value={activeSpeedProfile}
-            onChange={(e) => setAdvancedParams({ ...advancedParams, speed_profile: e.target.value })}
-            label={t("videoGenerator.finish.speedProfile")}
-          >
-            {Object.entries(modelCaps.speed_profiles).map(([key, spec]) => (
-              <MenuItem key={key} value={key}>
-                {spec.label || key}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-      )}
-      {modelCaps?.style_embeddings?.length > 0 && (
-        <FormControl size="small" fullWidth>
-          <InputLabel>{t("videoGenerator.finish.styleEmbedding")}</InputLabel>
-          <Select
-            value={advancedParams.style_embedding || ""}
-            onChange={(e) => setAdvancedParams({ ...advancedParams, style_embedding: e.target.value })}
-            label={t("videoGenerator.finish.styleEmbedding")}
-          >
-            <MenuItem value="">{t("videoGenerator.common.none")}</MenuItem>
-            {modelCaps.style_embeddings.map((emb) => (
-              <MenuItem key={emb.id} value={emb.id}>{emb.label}</MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-      )}
-      {modelCaps?.audio_in && inputMode !== "references" && (
-        <Cluster label={t("videoGenerator.finish.audioGuide")}>
-          <Line nowrap>
-            <FormControl size="small" className="grow">
+        <ChipRow label={t("videoGenerator.clip.output")}>
+          <ChoiceChips
+            ariaLabel={t("videoGenerator.clip.outputQuality")}
+            value={qualityTier}
+            onChange={setQualityTier}
+            options={chipOptions(Object.entries(OUTPUT_QUALITY_TIERS), false)}
+          />
+        </ChipRow>
+      </Section>
+
+      <Section title={t("videoGenerator.finish.title")}>
+        <Line>
+          <SettingChip
+            label={t("videoGenerator.finish.fixAnatomy")}
+            on={advancedParams.face_restore}
+            disabled={!faceRestoreAvailable}
+            tooltip={
+              faceRestoreAvailable
+                ? t("videoGenerator.finish.faceRestore")
+                : !faceRestoreNodeAvailable
+                  ? t("videoGenerator.finish.nodeMissing")
+                  : t("videoGenerator.finish.weightsMissing")
+            }
+            onToggle={(next) => setAdvancedParams({ ...advancedParams, face_restore: next })}
+            onSettings={
+              faceRestoreNodeAvailable && faceRestoreModelReady === false
+                ? () => {
+                    setHighlightModelId("codeformer");
+                    setVideoModelsModalOpen(true);
+                  }
+                : undefined
+            }
+          />
+          <SettingChip
+            label={t("videoGenerator.finish.upscale")}
+            on={postUpscale || qualityTier === "cinema"}
+            disabled={qualityTier === "cinema"}
+            tooltip={qualityTier === "cinema" ? t("videoGenerator.finish.upscaleCinema") : t("videoGenerator.finish.upscaleTooltip")}
+            onToggle={setPostUpscale}
+          />
+          <SettingChip
+            label={t("videoGenerator.finish.pngFrames")}
+            on={advancedParams.generate_frames_only}
+            tooltip={t("videoGenerator.finish.pngFramesTooltip")}
+            onToggle={(next) => setAdvancedParams({ ...advancedParams, generate_frames_only: next })}
+          />
+          {isCog && (
+            <SettingChip
+              label="FETA"
+              on={fetaOn}
+              disabled={qualityTier === "cinema" || highConsistencyMode}
+              tooltip={t("videoGenerator.finish.fetaTooltip")}
+              onToggle={setFetaEnabled}
+            />
+          )}
+          {isCog && fetaOn && (
+            <TextField
+              size="small"
+              label={t("videoGenerator.finish.fetaWeight")}
+              type="number"
+              slotProps={{ htmlInput: { step: 0.1, min: 0.1, max: 3.0 } }}
+              value={fetaWeight}
+              onChange={(e) => setFetaWeight(Number(e.target.value))}
+              sx={{ width: 110 }}
+            />
+          )}
+        </Line>
+        {modelCaps?.audio_in && inputMode !== "references" && (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+            <FormControl size="small" fullWidth>
               <InputLabel>{t("videoGenerator.finish.audioToPerform")}</InputLabel>
               <Select
                 value={audioGuide?.path || ""}
@@ -544,64 +572,153 @@ function VideoSettingsCard({
                 }}
               />
             </ActionButton>
-          </Line>
-        </Cluster>
-      )}
-      <Cluster label={t("videoGenerator.finish.promptTuning")}>
+          </Box>
+        )}
         <Line>
-          <TextField
-            size="small"
-            label={t("videoGenerator.finish.guidance")}
-            type="number"
-            slotProps={{ htmlInput: { step: 0.5, min: 1, max: 20 } }}
-            value={advancedParams.guidance_scale}
-            disabled={modelCaps?.cfg === false || isMinimaxModel(model, modelMeta[model])}
-            onChange={(e) => setAdvancedParams({ ...advancedParams, guidance_scale: Number(e.target.value) })}
-            sx={{ width: 120 }}
-          />
-          <FormControl size="small" sx={{ minWidth: 180 }} disabled={!promptControls.style.active}>
-            <InputLabel>{t("videoGenerator.finish.promptStyle")}</InputLabel>
-            <Select value={promptStyle} onChange={(e) => setPromptStyle(e.target.value)} label={t("videoGenerator.finish.promptStyle")}>
-              {Object.entries(PROMPT_STYLES)
-                .filter(([key]) => !offeredStyles || offeredStyles.includes(key))
-                .map(([key, preset]) => (
-                  <MenuItem key={key} value={key}>{preset.label}</MenuItem>
+          <Tooltip
+            arrow
+            title={computedParams.seed != null ? t("videoGenerator.finish.seedFixed", { seed: computedParams.seed }) : ""}
+          >
+            <TextField
+              size="small"
+              label={t("videoGenerator.finish.seed")}
+              placeholder={t("videoGenerator.finish.seedRandom")}
+              value={advancedParams.seed ?? ""}
+              slotProps={{ htmlInput: { inputMode: "numeric" }, inputLabel: { shrink: true } }}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, String(MAX_SEED).length);
+                setAdvancedParams((prev) => ({ ...prev, seed: digits }));
+              }}
+              sx={{ width: 140 }}
+            />
+          </Tooltip>
+          {activeSpeedProfile && (
+            <FormControl size="small" className="grow">
+              <InputLabel>{t("videoGenerator.finish.speedProfile")}</InputLabel>
+              <Select
+                value={activeSpeedProfile}
+                onChange={(e) => setAdvancedParams({ ...advancedParams, speed_profile: e.target.value })}
+                label={t("videoGenerator.finish.speedProfile")}
+              >
+                {Object.entries(modelCaps.speed_profiles).map(([key, spec]) => (
+                  <MenuItem key={key} value={key}>
+                    {spec.label || key}
+                  </MenuItem>
                 ))}
-            </Select>
-          </FormControl>
-          <TextField
-            size="small"
-            label={t("videoGenerator.finish.seed")}
-            placeholder={t("videoGenerator.finish.seedRandom")}
-            value={advancedParams.seed ?? ""}
-            slotProps={{ htmlInput: { inputMode: "numeric" } }}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "").slice(0, String(MAX_SEED).length);
-              setAdvancedParams((prev) => ({ ...prev, seed: digits }));
-            }}
-            sx={{ width: 150 }}
-          />
-          <TextField
-            label={t("videoGenerator.finish.framesPerBatch")}
-            type="number"
-            size="small"
-            slotProps={{ htmlInput: { min: 1, max: 8 } }}
-            value={advancedParams.frames_per_batch}
-            onChange={(e) => {
-              const v = Math.max(1, parseInt(e.target.value || "1", 10));
-              setAdvancedParams((prev) => ({ ...prev, frames_per_batch: v }));
-            }}
-            sx={{ width: 140 }}
-          />
+              </Select>
+            </FormControl>
+          )}
         </Line>
-        {!promptControls.style.active && <Hint>{promptControls.style.note}.</Hint>}
-        {computedParams.seed != null && (
-          <Hint>{t("videoGenerator.finish.seedFixed", { seed: computedParams.seed })}</Hint>
-        )}
         {computedParams.seed == null && String(advancedParams.seed ?? "").trim() !== "" && (
-          <Hint>{t("videoGenerator.finish.seedTooBig", { max: MAX_SEED })}</Hint>
+          <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.finish.seedTooBig", { max: MAX_SEED })}</Hint>
         )}
-      </Cluster>
+
+        {/* Set once and left alone: one level down, closed by default. */}
+        <Box>
+          <Button
+            size="small"
+            onClick={toggleMore}
+            endIcon={moreOpen ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
+            aria-expanded={moreOpen}
+            sx={{ textTransform: "none", color: "text.secondary", px: 0.5, minWidth: 0 }}
+          >
+            {t("videoGenerator.more.title")}
+          </Button>
+          <Collapse in={moreOpen} unmountOnExit>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25, pt: 1 }}>
+              <Line>
+                <TextField
+                  size="small"
+                  label={t("videoGenerator.finish.guidance")}
+                  type="number"
+                  slotProps={{ htmlInput: { step: 0.5, min: 1, max: 20 } }}
+                  value={advancedParams.guidance_scale}
+                  disabled={noCfg}
+                  onChange={(e) => setAdvancedParams({ ...advancedParams, guidance_scale: Number(e.target.value) })}
+                  sx={{ width: 110 }}
+                />
+                <TextField
+                  label={t("videoGenerator.finish.framesPerBatch")}
+                  type="number"
+                  size="small"
+                  slotProps={{ htmlInput: { min: 1, max: 8 } }}
+                  value={advancedParams.frames_per_batch}
+                  onChange={(e) => {
+                    const v = Math.max(1, parseInt(e.target.value || "1", 10));
+                    setAdvancedParams((prev) => ({ ...prev, frames_per_batch: v }));
+                  }}
+                  sx={{ width: 130 }}
+                />
+                <FormControl size="small" className="grow" disabled={!promptControls.style.active}>
+                  <InputLabel>{t("videoGenerator.finish.promptStyle")}</InputLabel>
+                  <Select value={promptStyle} onChange={(e) => setPromptStyle(e.target.value)} label={t("videoGenerator.finish.promptStyle")}>
+                    {Object.entries(PROMPT_STYLES)
+                      .filter(([key]) => !offeredStyles || offeredStyles.includes(key))
+                      .map(([key, preset]) => (
+                        <MenuItem key={key} value={key}>{preset.label}</MenuItem>
+                      ))}
+                  </Select>
+                </FormControl>
+              </Line>
+              {!promptControls.style.active && <Hint>{promptControls.style.note}.</Hint>}
+              {MODEL_OPTIONS[model]?.samplerProfiles && (
+                <FormControl size="small" fullWidth>
+                  <InputLabel>{t("videoGenerator.finish.samplerProfile")}</InputLabel>
+                  <Select
+                    value={advancedParams.wan_sampler_profile}
+                    onChange={(e) => setAdvancedParams({ ...advancedParams, wan_sampler_profile: e.target.value })}
+                    label={t("videoGenerator.finish.samplerProfile")}
+                  >
+                    {MODEL_OPTIONS[model].samplerProfiles.map((key) => (
+                      <MenuItem key={key} value={key}>
+                        {WAN5B_SAMPLER_PROFILES[key]?.label || key}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              )}
+              {modelCaps?.style_embeddings?.length > 0 && (
+                <FormControl size="small" fullWidth>
+                  <InputLabel>{t("videoGenerator.finish.styleEmbedding")}</InputLabel>
+                  <Select
+                    value={advancedParams.style_embedding || ""}
+                    onChange={(e) => setAdvancedParams({ ...advancedParams, style_embedding: e.target.value })}
+                    label={t("videoGenerator.finish.styleEmbedding")}
+                  >
+                    <MenuItem value="">{t("videoGenerator.common.none")}</MenuItem>
+                    {modelCaps.style_embeddings.map((emb) => (
+                      <MenuItem key={emb.id} value={emb.id}>{emb.label}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              )}
+              {applicableEncoders.length > 0 && (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                  <FormControl size="small" fullWidth>
+                    <InputLabel>{t("videoGenerator.clip.textEncoder")}</InputLabel>
+                    <Select
+                      value={applicableEncoders.some((e) => e.id === advancedParams.text_encoder) ? advancedParams.text_encoder : ""}
+                      label={t("videoGenerator.clip.textEncoder")}
+                      onChange={(e) => setAdvancedParams((prev) => ({ ...prev, text_encoder: e.target.value }))}
+                    >
+                      <MenuItem value="">{t("videoGenerator.clip.shippedEncoder")}</MenuItem>
+                      {applicableEncoders.map((e) => (
+                        <MenuItem key={e.id} value={e.id}>
+                          {e.name}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <Tooltip title={t("videoGenerator.clip.encodersHint")} arrow>
+                    <InfoOutlined fontSize="small" sx={{ color: "text.secondary", flexShrink: 0 }} />
+                  </Tooltip>
+                </Box>
+              )}
+            </Box>
+          </Collapse>
+        </Box>
+      </Section>
+
       <VideoGenEffectiveSettings
         model={model}
         computedParams={computedParams}
@@ -613,17 +730,18 @@ function VideoSettingsCard({
         faceRestore={advancedParams.face_restore}
       />
       <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode />
-      <ActionButton
-        kind={canQueue ? "primary" : "neutral"}
-        onClick={handleGenerate}
-        loading={isGenerating}
-        disabled={!canQueue || controlsDisabled}
-        sx={{ height: 36, alignSelf: "flex-start" }}
-      >
-        {t("videoGenerator.mode.addToQueue")}
-      </ActionButton>
-    </SettingsPanel>
-        </Box>
+      {showStart && (
+        <ActionButton
+          kind={canQueue ? "primary" : "neutral"}
+          onClick={handleGenerate}
+          loading={isGenerating}
+          disabled={!canQueue || controlsDisabled}
+          sx={{ height: 36, alignSelf: "flex-start" }}
+        >
+          {t("videoGenerator.mode.addToQueue")}
+        </ActionButton>
+      )}
+    </Box>
   );
 }
 

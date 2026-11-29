@@ -118,7 +118,8 @@
     "deleteBatch": "Delete batch",
     "empty": "No videos generated yet",
     "cancelNamed": "Cancel {{name}}",
-    "retryNamed": "Retry {{name}}"
+    "retryNamed": "Retry {{name}}",
+    "refresh": "Refresh"
   },
   "menu": {
     "play": "Play",
@@ -304,5 +305,8 @@
     "label": "File name",
     "submit": "Rename"
   },
-  "scheduledName": "Video: {{prompt}}"
+  "scheduledName": "Video: {{prompt}}",
+  "more": {
+    "title": "More options"
+  }
 }

@@ -29,7 +29,6 @@ import useBatchVideo from "../hooks/useBatchVideo";
 import useStableCallbacks from "../hooks/useStableCallbacks";
 import VideoPromptCard from "../components/videogen/cards/VideoPromptCard";
 import VideoSettingsCard from "../components/videogen/cards/VideoSettingsCard";
-import VideoQueueCard from "../components/videogen/cards/VideoQueueCard";
 import ScheduleButton from "../components/jobs/ScheduleButton";
 import { createScheduledBatch, WHEN } from "../api/nightShiftService";
 import VideoLibraryCard from "../components/videogen/cards/VideoLibraryCard";
@@ -96,6 +95,7 @@ import TextInputDialog from "../components/common/TextInputDialog";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import lazyWithReload from "../utils/lazyWithReload";
 import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
+import { usePageHeaderSlot } from "../components/layout/pageHeaderSlot";
 import { useSnackbar } from "../components/common/SnackbarProvider";
 import { useModelsChanged } from "../stores/useModelDownloadsStore";
 import { useUiTranslation, uiLocale, Trans } from "../i18n";
@@ -112,16 +112,16 @@ const FRAME_CAPS_WHEN_UNDECLARED = [
   { min_pixel_area: 2_000_000, max_frames: 33 },
 ];
 
-// Ready-made arrangements of the page's cards (175 columns). The first is the default.
+// Ready-made arrangements of the page's cards (175 columns). The first is the
+// default; each ends on row 100, which the board stretches to the bottom of the screen.
 const VIDEO_GEN_LAYOUTS = [
   {
     id: "columns",
     labelKey: "layout.board.layouts.columns",
     layout: {
-      prompt: { x: 0, y: 0, w: 60, h: 86 },
-      settings: { x: 60, y: 0, w: 55, h: 86 },
-      queue: { x: 115, y: 0, w: 60, h: 46 },
-      results: { x: 115, y: 46, w: 60, h: 40 },
+      prompt: { x: 0, y: 0, w: 54, h: 100 },
+      settings: { x: 54, y: 0, w: 62, h: 100 },
+      results: { x: 116, y: 0, w: 59, h: 100 },
     },
   },
   {
@@ -129,24 +129,14 @@ const VIDEO_GEN_LAYOUTS = [
     id: "library",
     labelKey: "layout.board.layouts.library",
     layout: {
-      prompt: { x: 0, y: 0, w: 60, h: 50 },
-      settings: { x: 60, y: 0, w: 60, h: 50 },
-      queue: { x: 120, y: 0, w: 55, h: 50 },
-      results: { x: 0, y: 50, w: 175, h: 60 },
-    },
-  },
-  {
-    // Prompt and settings side by side at full height; queue and results in a side column.
-    id: "compose",
-    labelKey: "layout.board.layouts.compose",
-    layout: {
-      prompt: { x: 0, y: 0, w: 65, h: 99 },
-      settings: { x: 65, y: 0, w: 60, h: 99 },
-      queue: { x: 125, y: 0, w: 50, h: 45 },
-      results: { x: 125, y: 45, w: 50, h: 54 },
+      prompt: { x: 0, y: 0, w: 80, h: 50 },
+      settings: { x: 80, y: 0, w: 95, h: 50 },
+      results: { x: 0, y: 50, w: 175, h: 50 },
     },
   },
 ];
+// Arrangement shape; 3 dropped the Queue card (now part of Results) and fills the screen.
+const VIDEO_GEN_BOARD_VERSION = 3;
 
 // The settings the page remembers between visits (utils/savedSettings), with
 // the value each has on a first visit and after Reset settings.
@@ -2061,6 +2051,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
   // The cards are memoized, so they are handed functions that keep their
   // identity; each call still runs this render's version.
+  // The header carries Add to queue when this page renders inside the app
+  // frame; the Settings card keeps its own button only when it does not.
+  const headerHasStart = Boolean(usePageHeaderSlot("primary"));
   const actions = useStableCallbacks({
     applyPromptPreset,
     batchMenuActions,
@@ -2194,7 +2187,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         </PagePrimaryAction>
         <CardWorkspace
           boardKey="video-gen"
-          version={2}
+          version={VIDEO_GEN_BOARD_VERSION}
           presets={VIDEO_GEN_LAYOUTS.map((preset) => ({ ...preset, label: t(preset.labelKey) }))}
           cards={[
             {
@@ -2204,7 +2197,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
               body: (
                 <VideoPromptCard
                   applyPromptPreset={actions.applyPromptPreset}
-                  canQueue={canQueue}
                   controlsDisabled={controlsDisabled}
                   dragActive={dragActive}
                   endFrame={endFrame}
@@ -2218,16 +2210,11 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   handleDrop={actions.handleDrop}
                   handleEndFrameUpload={actions.handleEndFrameUpload}
                   handleFileUpload={actions.handleFileUpload}
-                  handleGenerate={actions.handleGenerate}
-                  highConsistencyMode={highConsistencyMode}
                   inputMode={inputMode}
                   insertPromptTag={actions.insertPromptTag}
-                  isGenerating={isGenerating}
                   isUploading={isUploading}
                   isUploadingEndFrame={isUploadingEndFrame}
                   lookAndFeel={lookAndFeel}
-                  lowVramClampApplies={lowVramClampApplies}
-                  lowVramMode={lowVramMode}
                   model={model}
                   modelCaps={modelCaps}
                   modelMeta={modelMeta}
@@ -2255,10 +2242,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   setEnhancePrompt={setEnhancePrompt}
                   setError={setError}
                   setFidelityMode={setFidelityMode}
-                  setHighConsistencyMode={setHighConsistencyMode}
                   setInputMode={setInputMode}
                   setLookAndFeel={setLookAndFeel}
-                  setLowVramMode={setLowVramMode}
                   setNegativePrompt={setNegativePrompt}
                   setPreviewEnhanced={setPreviewEnhanced}
                   setPromptsText={setPromptsText}
@@ -2314,6 +2299,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   isUploadingAudioGuide={isUploadingAudioGuide}
                   keyframeModel={keyframeModel}
                   keyframeModelOptions={keyframeModelOptions}
+                  lowVramClampApplies={lowVramClampApplies}
+                  lowVramMode={lowVramMode}
                   model={model}
                   modelCaps={modelCaps}
                   modelMeta={modelMeta}
@@ -2337,8 +2324,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   setDurationPreset={setDurationPreset}
                   setFetaEnabled={setFetaEnabled}
                   setFetaWeight={setFetaWeight}
+                  setHighConsistencyMode={setHighConsistencyMode}
                   setHighlightModelId={setHighlightModelId}
                   setKeyframeModel={setKeyframeModel}
+                  setLowVramMode={setLowVramMode}
                   setModel={setModel}
                   setMotionPreset={setMotionPreset}
                   setPostUpscale={setPostUpscale}
@@ -2350,39 +2339,11 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   setStoryboardShots={setStoryboardShots}
                   setVideoModelsModalOpen={setVideoModelsModalOpen}
                   setVideoSize={setVideoSize}
+                  showStart={!headerHasStart}
                   storyboardMode={storyboardMode}
                   storyboardShots={storyboardShots}
                   videoSize={videoSize}
                   voiceClips={voiceClips}
-                />
-              ),
-            },
-            {
-              id: "queue",
-              title: t("layout.board.cards.queue"),
-              layout: VIDEO_GEN_LAYOUTS[0].layout.queue,
-              body: (
-                <VideoQueueCard
-                  batchStatus={batchStatus}
-                  confirmCancelBatch={actions.confirmCancelBatch}
-                  confirmDeleteVideo={actions.confirmDeleteVideo}
-                  currentResults={currentResults}
-                  handleAdjustRetry={actions.handleAdjustRetry}
-                  handleApproveClip={actions.handleApproveClip}
-                  handleCancelBatch={actions.handleCancelBatch}
-                  handlePauseBatch={actions.handlePauseBatch}
-                  handleResumeBatch={actions.handleResumeBatch}
-                  handleClearCompletedQueue={actions.handleClearCompletedQueue}
-                  handleCombineFrames={actions.handleCombineFrames}
-                  handleDeleteBatch={actions.handleDeleteBatch}
-                  handleDownloadBatch={actions.handleDownloadBatch}
-                  handleRenameVideo={actions.handleRenameVideo}
-                  handleRerenderClip={actions.handleRerenderClip}
-                  handleRetryBatch={actions.handleRetryBatch}
-                  openResultPlayer={actions.openResultPlayer}
-                  queue={queue}
-                  resultMenuActions={actions.resultMenuActions}
-                  setConfirmAction={setConfirmAction}
                 />
               ),
             },
@@ -2394,11 +2355,29 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                 <VideoLibraryCard
                   batchMenuActions={actions.batchMenuActions}
                   batches={batches}
+                  batchStatus={batchStatus}
                   confirmCancelBatch={actions.confirmCancelBatch}
+                  confirmDeleteVideo={actions.confirmDeleteVideo}
+                  currentResults={currentResults}
                   fetchBatches={actions.fetchBatches}
+                  handleAdjustRetry={actions.handleAdjustRetry}
+                  handleApproveClip={actions.handleApproveClip}
+                  handleCancelBatch={actions.handleCancelBatch}
+                  handleClearCompletedQueue={actions.handleClearCompletedQueue}
+                  handleCombineFrames={actions.handleCombineFrames}
+                  handleDeleteBatch={actions.handleDeleteBatch}
+                  handleDownloadBatch={actions.handleDownloadBatch}
+                  handlePauseBatch={actions.handlePauseBatch}
+                  handleRenameVideo={actions.handleRenameVideo}
+                  handleRerenderClip={actions.handleRerenderClip}
+                  handleResumeBatch={actions.handleResumeBatch}
                   handleRetryBatch={actions.handleRetryBatch}
                   openBatch={actions.openBatch}
+                  openResultPlayer={actions.openResultPlayer}
+                  queue={queue}
                   requestDeleteBatch={actions.requestDeleteBatch}
+                  resultMenuActions={actions.resultMenuActions}
+                  setConfirmAction={setConfirmAction}
                 />
               ),
             },

@@ -119,7 +119,8 @@
     "deleteBatch": "Удалить партию",
     "empty": "Видео еще не создано",
     "cancelNamed": "Отмена {{name}}",
-    "retryNamed": "Повторить {{name}}"
+    "retryNamed": "Повторить {{name}}",
+    "refresh": "Обновить"
   },
   "menu": {
     "play": "Воспроизвести",
@@ -307,5 +308,8 @@
     "label": "Имя файла",
     "submit": "Переименовать"
   },
-  "scheduledName": "Видео: {{prompt}}"
+  "scheduledName": "Видео: {{prompt}}",
+  "more": {
+    "title": "Дополнительно"
+  }
 }

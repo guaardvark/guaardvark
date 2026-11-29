@@ -1,5 +1,6 @@
 // The Video Gen Prompt card: what to make. Text prompts, start and end frames
-// or a reference board, the look, and the preview of what will be sent.
+// or a reference board, the look, and the preview of what will be sent. The
+// prompt box takes the card's free height.
 
 import React, { memo } from "react";
 import {
@@ -12,32 +13,38 @@ import {
   Select,
   MenuItem,
   CircularProgress,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
 } from "@mui/material";
-import {
-  SettingChip,
-  ChoiceChips,
-  ActionButton,
-  SettingsPanel,
-  Cluster,
-  Line,
-  Hint,
-} from "../../settings/ui";
-import {
-  isMinimaxModel,
-} from "../../../constants/videoGeneratorPresets";
+import { SettingChip, Hint } from "../../settings/ui";
+import { isMinimaxModel } from "../../../constants/videoGeneratorPresets";
 import { previewLabel } from "../../../utils/videoPreviewPrompts";
 import ReferenceBoard from "../ReferenceBoard";
 import FrameSlot from "../FrameSlot";
 import {
   Close as CloseIcon,
+  InfoOutlined,
+  ListAlt as PreviewIcon,
+  PhotoLibraryOutlined as GalleryIcon,
 } from "@mui/icons-material";
 import { Trans } from "../../../i18n";
 import { composeCardSx } from "../videoGenPage";
 import { useUiTranslation } from "../../../i18n";
 
+// The prompt box grows into the card's free height; the visible textarea (not
+// the hidden one MUI measures rows with) fills the box and scrolls inside it.
+const fillFieldSx = {
+  flex: 1,
+  minHeight: 96,
+  "& .MuiInputBase-root": { height: "100%", alignItems: "flex-start" },
+  "& textarea:not([aria-hidden])": { height: "100% !important", overflowY: "auto !important" },
+};
+
+const shrinkLabel = { inputLabel: { shrink: true } };
+
 function VideoPromptCard({
   applyPromptPreset,
-  canQueue,
   controlsDisabled,
   dragActive,
   endFrame,
@@ -51,16 +58,11 @@ function VideoPromptCard({
   handleDrop,
   handleEndFrameUpload,
   handleFileUpload,
-  handleGenerate,
-  highConsistencyMode,
   inputMode,
   insertPromptTag,
-  isGenerating,
   isUploading,
   isUploadingEndFrame,
   lookAndFeel,
-  lowVramClampApplies,
-  lowVramMode,
   model,
   modelCaps,
   modelMeta,
@@ -88,10 +90,8 @@ function VideoPromptCard({
   setEnhancePrompt,
   setError,
   setFidelityMode,
-  setHighConsistencyMode,
   setInputMode,
   setLookAndFeel,
-  setLowVramMode,
   setNegativePrompt,
   setPreviewEnhanced,
   setPromptsText,
@@ -103,99 +103,125 @@ function VideoPromptCard({
   verbatimPrompts,
 }) {
   const { t } = useUiTranslation();
-  const composeSx = composeCardSx(controlsDisabled);
-  return (
-        <Box sx={composeSx}>
-    <SettingsPanel
-      id="videogen-mode"
-      title={t("videoGenerator.mode.title")}
-      description={t("videoGenerator.mode.description")}
-      actions={
-        <ActionButton
-          kind={canQueue ? "primary" : "neutral"}
-          onClick={handleGenerate}
-          loading={isGenerating}
-          disabled={!canQueue || controlsDisabled}
-        >
-          {t("videoGenerator.mode.addToQueue")}
-        </ActionButton>
-      }
-    >
-      <Line>
-        <SettingChip
-          label={t("videoGenerator.mode.lowVram")}
-          on={lowVramMode}
-          note={lowVramMode ? (lowVramClampApplies ? t("videoGenerator.mode.nextJob") : t("videoGenerator.mode.notForModel")) : undefined}
-          tooltip={lowVramClampApplies || !lowVramMode
-            ? t("videoGenerator.mode.lowVramTooltip")
-            : t("videoGenerator.mode.lowVramOtherModel")}
-          onToggle={(next) => {
-            setLowVramMode(next);
-            localStorage.setItem("lowVramMode", next.toString());
-            if (next && highConsistencyMode) setHighConsistencyMode(false);
-          }}
-        />
-        <SettingChip
-          label={t("videoGenerator.mode.highConsistency")}
-          on={highConsistencyMode}
-          tooltip={t("videoGenerator.mode.highConsistencyTooltip")}
-          onToggle={(next) => {
-            setHighConsistencyMode(next);
-            if (next && lowVramMode) {
-              setLowVramMode(false);
-              localStorage.setItem("lowVramMode", "false");
-            }
-          }}
-        />
-      </Line>
-    </SettingsPanel>
+  // A model that samples without CFG never reads a negative prompt.
+  const negativeUnused = modelCaps?.cfg === false || isMinimaxModel(model, modelMeta[model]);
+  const promptCount = inputMode === "text" ? parsedPrompts.length : promptsText.trim().length;
 
-    <SettingsPanel id="videogen-prompt" title={t("videoGenerator.prompt.title")}>
-      <Cluster label={t("videoGenerator.prompt.input")}>
-        <ChoiceChips
-          ariaLabel={t("videoGenerator.prompt.inputMode")}
-          value={inputMode}
-          onChange={setInputMode}
-          options={[
-            { value: "text", label: t("videoGenerator.prompt.modeText") },
-            { value: "image", label: t("videoGenerator.prompt.modeImage") },
-            ...(refModelIds.length > 0
-              ? [{ value: "references", label: t("videoGenerator.prompt.modeReferences"), tooltip: t("videoGenerator.prompt.modeReferencesTooltip") }]
-              : []),
-          ]}
-        />
-      </Cluster>
+  // The count or the rule for what was typed, on the line under the prompt.
+  const promptNote =
+    inputMode === "references"
+      ? enhancePrompt
+        ? t("videoGenerator.prompt.referencesHelp")
+        : t("videoGenerator.prompt.referencesHelpVerbatim")
+      : inputMode === "text"
+        ? storyboardMode
+          ? t("videoGenerator.prompt.storyboardHelp", { count: storyboardShots })
+          : parsedPrompts.length > 1
+            ? t("videoGenerator.prompt.clipsHelp", { count: parsedPrompts.length })
+            : ""
+        : "";
+
+  const promptField =
+    inputMode === "references" ? (
+      <TextField
+        label={t("videoGenerator.prompt.describeVideo")}
+        multiline
+        minRows={3}
+        value={promptsText}
+        onChange={(e) => setPromptsText(e.target.value)}
+        inputRef={promptInputRef}
+        placeholder={t("videoGenerator.prompt.referencesPlaceholder")}
+        fullWidth
+        size="small"
+        slotProps={shrinkLabel}
+        sx={fillFieldSx}
+      />
+    ) : inputMode === "text" ? (
+      <TextField
+        label={storyboardMode ? t("videoGenerator.prompt.storyboardConcept") : t("videoGenerator.prompt.whatToSee")}
+        multiline
+        minRows={3}
+        value={promptsText}
+        onChange={(e) => setPromptsText(e.target.value)}
+        placeholder={storyboardMode ? t("videoGenerator.prompt.storyboardPlaceholder") : t("videoGenerator.prompt.textPlaceholder")}
+        fullWidth
+        size="small"
+        slotProps={shrinkLabel}
+        sx={fillFieldSx}
+      />
+    ) : (
+      <TextField
+        label={selectedImages.length === 0 && endFrame && endFrameModes.includes("l2v")
+          ? t("videoGenerator.prompt.describeEndFrame")
+          : t("videoGenerator.prompt.describeMotion")}
+        multiline
+        minRows={2}
+        value={promptsText}
+        onChange={(e) => setPromptsText(e.target.value)}
+        placeholder={t("videoGenerator.prompt.motionPlaceholder")}
+        fullWidth
+        size="small"
+        slotProps={shrinkLabel}
+        sx={{ ...fillFieldSx, minHeight: 72 }}
+      />
+    );
+
+  return (
+    <Box sx={{ ...composeCardSx(controlsDisabled), gap: 1.25, p: 1.5, flex: 1, minHeight: 0 }}>
+      {/* Input: one compact row. */}
+      <ToggleButtonGroup
+        size="small"
+        exclusive
+        fullWidth
+        value={inputMode}
+        onChange={(e, mode) => mode && setInputMode(mode)}
+        aria-label={t("videoGenerator.prompt.inputMode")}
+        sx={{ flexShrink: 0, "& .MuiToggleButton-root": { textTransform: "none", py: 0.4, fontSize: "0.78rem", lineHeight: 1.2 } }}
+      >
+        <ToggleButton value="text">{t("videoGenerator.prompt.modeText")}</ToggleButton>
+        <ToggleButton value="image">{t("videoGenerator.prompt.modeImage")}</ToggleButton>
+        {refModelIds.length > 0 && (
+          <ToggleButton value="references" title={t("videoGenerator.prompt.modeReferencesTooltip")}>
+            {t("videoGenerator.prompt.modeReferences")}
+          </ToggleButton>
+        )}
+      </ToggleButtonGroup>
+
       {inputMode === "text" && promptPresets.length > 0 && (
-        <Cluster label={t("videoGenerator.prompt.preset")}>
-          <Line nowrap>
-            <FormControl size="small" className="grow">
-              <InputLabel>{t("videoGenerator.prompt.promptPreset")}</InputLabel>
-              <Select
-                value={selectedPromptPreset}
-                onChange={(e) => applyPromptPreset(e.target.value)}
-                label={t("videoGenerator.prompt.promptPreset")}
-              >
-                <MenuItem value="">{t("videoGenerator.common.none")}</MenuItem>
-                {promptPresets.map((p) => (
-                  <MenuItem key={p.slug} value={p.slug}>
-                    {p.title}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Line>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
+          <FormControl size="small" fullWidth>
+            <InputLabel>{t("videoGenerator.prompt.promptPreset")}</InputLabel>
+            <Select
+              value={selectedPromptPreset}
+              onChange={(e) => applyPromptPreset(e.target.value)}
+              label={t("videoGenerator.prompt.promptPreset")}
+            >
+              <MenuItem value="">{t("videoGenerator.common.none")}</MenuItem>
+              {promptPresets.map((p) => (
+                <MenuItem key={p.slug} value={p.slug}>
+                  {p.title}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
           {promptGallery?.source?.url && (
-            <Hint>
-              <Trans
-                i18nKey="videoGenerator.prompt.galleryHint"
-                components={{ galleryLink: <a href={promptGallery.source.url} target="_blank" rel="noreferrer noopener" /> }}
-              />
-            </Hint>
+            <Tooltip
+              arrow
+              title={
+                <Trans
+                  i18nKey="videoGenerator.prompt.galleryHint"
+                  components={{ galleryLink: <a href={promptGallery.source.url} target="_blank" rel="noreferrer noopener" style={{ color: "inherit" }} /> }}
+                />
+              }
+            >
+              <InfoOutlined fontSize="small" sx={{ color: "text.secondary", flexShrink: 0 }} />
+            </Tooltip>
           )}
-        </Cluster>
+        </Box>
       )}
-      {inputMode === "references" ? (
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+
+      {inputMode === "references" && (
+        <Box sx={{ flexShrink: 0 }}>
           <ReferenceBoard
             value={refBoard}
             onChange={setRefBoard}
@@ -204,86 +230,43 @@ function VideoPromptCard({
             onInsertTag={insertPromptTag}
             onError={setError}
           />
-          <TextField
-            label={t("videoGenerator.prompt.describeVideo")}
-            multiline
-            minRows={3}
-            maxRows={8}
-            value={promptsText}
-            onChange={(e) => setPromptsText(e.target.value)}
-            inputRef={promptInputRef}
-            placeholder={t("videoGenerator.prompt.referencesPlaceholder")}
-            helperText={enhancePrompt
-              ? t("videoGenerator.prompt.referencesHelp")
-              : t("videoGenerator.prompt.referencesHelpVerbatim")}
-            fullWidth
-            size="small"
-          />
-          {refProblems.length > 0 && (refBoard.images.length + refBoard.videos.length + refBoard.audios.length) > 0 && (
-            <Hint sx={{ color: "warning.main" }}>{refProblems.join(" ")}</Hint>
-          )}
         </Box>
-      ) : inputMode === "text" ? (
-        <TextField
-          label={storyboardMode ? t("videoGenerator.prompt.storyboardConcept") : t("videoGenerator.prompt.whatToSee")}
-          multiline
-          minRows={storyboardMode ? 2 : 3}
-          maxRows={storyboardMode ? 4 : 6}
-          value={promptsText}
-          onChange={(e) => setPromptsText(e.target.value)}
-          placeholder={
-            storyboardMode
-              ? t("videoGenerator.prompt.storyboardPlaceholder")
-              : t("videoGenerator.prompt.textPlaceholder")
-          }
-          helperText={
-            storyboardMode
-              ? t("videoGenerator.prompt.storyboardHelp", { count: storyboardShots })
-              : parsedPrompts.length > 1
-                ? t("videoGenerator.prompt.clipsHelp", { count: parsedPrompts.length })
-                : undefined
-          }
-          fullWidth
-          size="small"
-        />
-      ) : (
-        <Box>
-          <TextField
-            label={selectedImages.length === 0 && endFrame && endFrameModes.includes("l2v")
-              ? t("videoGenerator.prompt.describeEndFrame")
-              : t("videoGenerator.prompt.describeMotion")}
-            multiline
-            minRows={2}
-            maxRows={4}
-            value={promptsText}
-            onChange={(e) => setPromptsText(e.target.value)}
-            placeholder={t("videoGenerator.prompt.motionPlaceholder")}
-            fullWidth
-            size="small"
-            sx={{ mb: 1.5 }}
-          />
-          <Box
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            sx={{
-              border: "2px dashed",
-              borderColor: dragActive ? "primary.main" : "divider",
-              borderRadius: "8px",
-              p: 2,
-              textAlign: "center",
-              bgcolor: dragActive ? "action.hover" : "transparent",
-              cursor: "pointer",
-            }}
-          >
-            {isUploading ? (
-              <CircularProgress size={28} />
-            ) : (
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {t("videoGenerator.prompt.dropImages")}
-              </Typography>
-            )}
+      )}
+
+      {/* Start and end frames. */}
+      {inputMode === "image" && (
+        <Box sx={{ flexShrink: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+          <Box sx={{ display: "flex", gap: 0.75, alignItems: "stretch" }}>
+            <Box
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              sx={{
+                flex: 1,
+                border: "2px dashed",
+                borderColor: dragActive ? "primary.main" : "divider",
+                borderRadius: "8px",
+                px: 1.5,
+                py: 1,
+                textAlign: "center",
+                bgcolor: dragActive ? "action.hover" : "transparent",
+                cursor: "pointer",
+              }}
+            >
+              {isUploading ? (
+                <CircularProgress size={22} />
+              ) : (
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  {t("videoGenerator.prompt.dropImages")}
+                </Typography>
+              )}
+            </Box>
+            <Tooltip arrow title={t("videoGenerator.prompt.selectFromGallery")}>
+              <IconButton onClick={openGallery} aria-label={t("videoGenerator.prompt.selectFromGallery")} sx={{ borderRadius: "8px", border: "1px solid", borderColor: "divider" }}>
+                <GalleryIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
           </Box>
           <input
             ref={fileInputRef}
@@ -298,28 +281,10 @@ function VideoPromptCard({
               }
             }}
           />
-          <Line sx={{ mt: 1 }}>
-            <ActionButton onClick={openGallery}>{t("videoGenerator.prompt.selectFromGallery")}</ActionButton>
-          </Line>
-          {endFrameModes.length > 0 && (
-            <Box sx={{ mt: 1.5 }}>
-              <FrameSlot
-                label={t("videoGenerator.prompt.endFrame")}
-                frameName={t("videoGenerator.prompt.endFrameName")}
-                value={endFrame}
-                onChange={setEndFrame}
-                onUploadFile={handleEndFrameUpload}
-                uploading={isUploadingEndFrame}
-                hint={endFrameModes.includes("l2v")
-                  ? t("videoGenerator.prompt.endFrameHintL2v")
-                  : t("videoGenerator.prompt.endFrameHint")}
-              />
-            </Box>
-          )}
           {selectedImages.length > 0 && (
-            <Box sx={{ mt: 1, display: "flex", gap: 1, flexWrap: "wrap" }}>
+            <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
               {selectedImages.map((img) => (
-                <Box key={img.id} sx={{ position: "relative", width: 72, height: 72, borderRadius: "6px", overflow: "hidden" }}>
+                <Box key={img.id} sx={{ position: "relative", width: 64, height: 64, borderRadius: "6px", overflow: "hidden" }}>
                   <Box component="img" src={img.thumbnailUrl} alt={img.name} sx={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   <IconButton
                     size="small"
@@ -332,38 +297,27 @@ function VideoPromptCard({
               ))}
             </Box>
           )}
+          {endFrameModes.length > 0 && (
+            <FrameSlot
+              label={t("videoGenerator.prompt.endFrame")}
+              frameName={t("videoGenerator.prompt.endFrameName")}
+              value={endFrame}
+              onChange={setEndFrame}
+              onUploadFile={handleEndFrameUpload}
+              uploading={isUploadingEndFrame}
+              hint={endFrameModes.includes("l2v")
+                ? t("videoGenerator.prompt.endFrameHintL2v")
+                : t("videoGenerator.prompt.endFrameHint")}
+            />
+          )}
         </Box>
       )}
-      <TextField
-        label={t("videoGenerator.prompt.lookAndFeel")}
-        multiline
-        minRows={2}
-        maxRows={4}
-        value={lookAndFeel}
-        onChange={(e) => setLookAndFeel(e.target.value)}
-        placeholder={t("videoGenerator.prompt.lookAndFeelPlaceholder")}
-        helperText={lookAndFeel.trim() ? t("videoGenerator.prompt.appendedTo", { count: parsedPrompts.length || 0 }) : t("videoGenerator.prompt.lookAndFeelHelp")}
-        fullWidth
-        size="small"
-      />
-      <TextField
-        label={t("videoGenerator.prompt.negative")}
-        multiline
-        minRows={2}
-        maxRows={4}
-        value={negativePrompt}
-        disabled={modelCaps?.cfg === false || isMinimaxModel(model, modelMeta[model])}
-        onChange={(e) => setNegativePrompt(e.target.value)}
-        placeholder={t("videoGenerator.prompt.negativePlaceholder")}
-        helperText={
-          modelCaps?.cfg === false || isMinimaxModel(model, modelMeta[model])
-            ? t("videoGenerator.prompt.negativeUnused")
-            : undefined
-        }
-        fullWidth
-        size="small"
-      />
-      <Line>
+
+      {promptField}
+
+      {/* One line under the prompt: what was typed, and the prompt tools. */}
+      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 0.75, rowGap: 0.5, mt: -0.25, flexShrink: 0 }}>
+        {promptNote && <Hint sx={{ flex: "1 1 100%" }}>{promptNote}</Hint>}
         <SettingChip
           label={t("videoGenerator.prompt.exactText")}
           on={fidelityMode}
@@ -383,14 +337,55 @@ function VideoPromptCard({
             : t("videoGenerator.prompt.enhanceTooltip")}
           onToggle={setEnhancePrompt}
         />
-        <ActionButton
-          onClick={fetchPromptPreview}
-          loading={previewLoading}
-          disabled={!((inputMode === "text" ? parsedPrompts.length : promptsText.trim().length) > 0)}
-        >
-          {t("videoGenerator.prompt.previewEnhanced")}
-        </ActionButton>
-      </Line>
+        <Box sx={{ flex: 1 }} />
+        <Tooltip arrow title={t("videoGenerator.prompt.previewEnhanced")}>
+          <span>
+            <IconButton
+              size="small"
+              onClick={fetchPromptPreview}
+              disabled={previewLoading || !(promptCount > 0)}
+              aria-label={t("videoGenerator.prompt.previewEnhanced")}
+            >
+              {previewLoading ? <CircularProgress size={16} /> : <PreviewIcon fontSize="small" />}
+            </IconButton>
+          </span>
+        </Tooltip>
+      </Box>
+
+      {inputMode === "references" && refProblems.length > 0 && (refBoard.images.length + refBoard.videos.length + refBoard.audios.length) > 0 && (
+        <Hint sx={{ color: "warning.main" }}>{refProblems.join(" ")}</Hint>
+      )}
+
+      <TextField
+        label={t("videoGenerator.prompt.lookAndFeel")}
+        multiline
+        minRows={1}
+        maxRows={4}
+        value={lookAndFeel}
+        onChange={(e) => setLookAndFeel(e.target.value)}
+        placeholder={t("videoGenerator.prompt.lookAndFeelPlaceholder")}
+        title={lookAndFeel.trim() ? t("videoGenerator.prompt.appendedTo", { count: parsedPrompts.length || 0 }) : t("videoGenerator.prompt.lookAndFeelHelp")}
+        fullWidth
+        size="small"
+        slotProps={shrinkLabel}
+        sx={{ flexShrink: 0 }}
+      />
+      {/* Shown only for models that read a negative prompt. */}
+      {!negativeUnused && (
+        <TextField
+          label={t("videoGenerator.prompt.negative")}
+          multiline
+          minRows={1}
+          maxRows={3}
+          value={negativePrompt}
+          onChange={(e) => setNegativePrompt(e.target.value)}
+          placeholder={t("videoGenerator.prompt.negativePlaceholder")}
+          fullWidth
+          size="small"
+          slotProps={shrinkLabel}
+          sx={{ flexShrink: 0 }}
+        />
+      )}
       {showPreview && previewEnhanced && (
         <TextField
           label={previewLabel({
@@ -403,15 +398,14 @@ function VideoPromptCard({
           value={previewEnhanced}
           multiline
           minRows={2}
-          maxRows={previewCounts.total > 1 ? 16 : undefined}
+          maxRows={8}
           fullWidth
           size="small"
           slotProps={{ input: { readOnly: true } }}
+          sx={{ flexShrink: 0 }}
         />
       )}
-    </SettingsPanel>
-
-        </Box>
+    </Box>
   );
 }
 

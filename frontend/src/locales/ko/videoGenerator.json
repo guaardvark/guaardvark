@@ -117,7 +117,8 @@
     "deleteBatch": "배치 삭제",
     "empty": "생성된 비디오가 없습니다",
     "cancelNamed": "{{name}} 취소",
-    "retryNamed": "{{name}} 재시도"
+    "retryNamed": "{{name}} 재시도",
+    "refresh": "새로고침"
   },
   "menu": {
     "play": "재생",
@@ -301,5 +302,8 @@
     "label": "파일 이름",
     "submit": "이름 변경"
   },
-  "scheduledName": "비디오: {{prompt}}"
+  "scheduledName": "비디오: {{prompt}}",
+  "more": {
+    "title": "추가 옵션"
+  }
 }

@@ -118,7 +118,8 @@
     "deleteBatch": "Elimina batch",
     "empty": "Nessun video generato ancora",
     "cancelNamed": "Annulla {{name}}",
-    "retryNamed": "Riprova {{name}}"
+    "retryNamed": "Riprova {{name}}",
+    "refresh": "Aggiorna"
   },
   "menu": {
     "play": "Riproduci",
@@ -304,5 +305,8 @@
     "label": "Nome file",
     "submit": "Rinomina"
   },
-  "scheduledName": "Video: {{prompt}}"
+  "scheduledName": "Video: {{prompt}}",
+  "more": {
+    "title": "Altre opzioni"
+  }
 }

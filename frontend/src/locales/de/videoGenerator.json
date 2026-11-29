@@ -118,7 +118,8 @@
     "deleteBatch": "Batch löschen",
     "empty": "Noch keine Videos generiert",
     "cancelNamed": "{{name}} abbrechen",
-    "retryNamed": "{{name}} erneut versuchen"
+    "retryNamed": "{{name}} erneut versuchen",
+    "refresh": "Aktualisieren"
   },
   "menu": {
     "play": "Abspielen",
@@ -304,5 +305,8 @@
     "label": "Dateiname",
     "submit": "Umbenennen"
   },
-  "scheduledName": "Video: {{prompt}}"
+  "scheduledName": "Video: {{prompt}}",
+  "more": {
+    "title": "Mehr Optionen"
+  }
 }
