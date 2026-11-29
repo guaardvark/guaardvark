@@ -473,3 +473,52 @@ def test_flux_krea_lora_is_flux_not_krea2():
         base_model=["black-forest-labs/FLUX.1-Krea-dev"],
     )
     assert matches[0]["family"] == "flux"
+
+
+def test_card_trigger_words_keep_declared_words_and_drop_template_placeholders():
+    from backend.services.lora_trigger_words import card_trigger_words
+
+    # Cards seen on the Hub: a diffusers trainer card, a comma list, and the
+    # placeholders LoRA card templates leave in instance_prompt.
+    assert card_trigger_words({"instance_prompt": "isometric skeuomorphic 3D"}) == ["isometric skeuomorphic 3D"]
+    assert card_trigger_words({"instance_prompt": "Pixel Art, PixArFK"}) == ["Pixel Art", "PixArFK"]
+    assert card_trigger_words({"instance_prompt": "Pixel art style."}) == ["Pixel art style"]
+    assert card_trigger_words({"instance_prompt": "none"}) == []
+    assert card_trigger_words({"instance_prompt": "--preview"}) == []
+    assert card_trigger_words({"trigger_words": ["tok", "TOK", " tok2 "]}) == ["tok", "tok2"]
+    assert card_trigger_words(None) == []
+    assert card_trigger_words({"widget": [{"text": "a sample prompt"}]}) == []
+
+
+def test_trigger_words_are_capped_in_count_and_length():
+    from backend.services.lora_trigger_words import MAX_TRIGGER_WORDS, normalize_trigger_words
+
+    assert len(normalize_trigger_words([f"w{i}" for i in range(20)])) == MAX_TRIGGER_WORDS
+    assert normalize_trigger_words("x" * 200) == []
+    assert normalize_trigger_words('["a", "b"]', None, "") == ["a", "b"]
+
+
+def test_inspect_reads_trigger_words_from_the_card(monkeypatch):
+    from types import SimpleNamespace
+
+    import huggingface_hub
+
+    class _Api:
+        def repo_info(self, **_k):
+            return SimpleNamespace(gated=False, siblings=[
+                SimpleNamespace(rfilename="pytorch_lora_weights.safetensors", size=1),
+            ])
+
+        def model_info(self, *_a, **_k):
+            return SimpleNamespace(
+                pipeline_tag="text-to-image", gated=False, license=None,
+                card_data={"base_model": "krea/Krea-2-Raw", "instance_prompt": "isometric skeuomorphic 3D"},
+            )
+
+        def list_repo_files(self, *_a, **_k):
+            return ["pytorch_lora_weights.safetensors", "README.md"]
+
+    monkeypatch.setattr(huggingface_hub, "HfApi", _Api)
+    inspected = umf.inspect_hf_repo("https://huggingface.co/linoyts/krea2-isometric-3d-lora")
+    assert inspected["trigger_words"] == ["isometric skeuomorphic 3D"]
+    assert inspected["base_model"] == ["krea/Krea-2-Raw"]

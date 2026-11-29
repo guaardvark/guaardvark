@@ -39,6 +39,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from backend.services import text_encoder_check as te_check
+from backend.services.lora_trigger_words import hf_header_trigger_words, normalize_trigger_words
 from backend.utils.model_file_integrity import file_complete, file_incomplete
 from backend.services.user_model_families import (
     DuplicateUserModel,
@@ -144,7 +145,12 @@ def preview_hf_url(url: str, *, read_headers: bool = True) -> dict:
     With ``read_headers``, each .safetensors file listed (the pasted one alone
     when a file was pasted) is tagged with the architecture its header shows,
     and the suggested role follows the file the person is most likely adding:
-    a header beats a file name.
+    a header beats a file name. A repo whose every file is an adapter is a LoRA
+    repo even when no file is picked yet.
+
+    ``trigger_words`` are the ones the card declares plus, with headers read,
+    the ones the picked LoRA file's header declares; each LoRA file row also
+    carries its own.
     """
     inspected = inspect_hf_repo(url)
     matches = match_families(
@@ -167,10 +173,15 @@ def preview_hf_url(url: str, *, read_headers: bool = True) -> dict:
     suggested_role = (top or {}).get("role") if top and top.get("wired") else None
     suggested_family = (top or {}).get("family") if top and top.get("wired") else None
     suggested_slot = None
+    trigger_words = normalize_trigger_words(inspected.get("trigger_words"))
     if read_headers and not unwired and not inspected.get("has_model_index"):
-        _annotate_archs(inspected["hf_repo"], inspected.get("revision") or "main", files, inspected.get("src"))
+        tensors_by_src = _annotate_archs(
+            inspected["hf_repo"], inspected.get("revision") or "main", files, inspected.get("src"),
+        )
         picked = _likely_file(files, inspected.get("src"))
         arch = (picked or {}).get("arch")
+        if picked is None and files and all(f.get("arch") == "lora" for f in files):
+            arch = "lora"
         if te_check.is_text_encoder(arch):
             families = encoder_families_for_arch(arch)
             if families:
@@ -182,11 +193,21 @@ def preview_hf_url(url: str, *, read_headers: bool = True) -> dict:
         elif arch == "diffusion" and suggested_role == "encoder":
             suggested_role = "generation"
         elif arch == "lora" and suggested_role != "lora":
+            # A file name without "lora" in it (a LoKr named for its style) reads
+            # as a model; its header says adapter.
             suggested_role = "lora"
             if suggested_family and suggested_family not in LORA_FAMILIES:
                 suggested_family = None
+            matches = [
+                {**m, "role": "lora"} if m.get("wired") and m.get("family") in LORA_FAMILIES else m
+                for m in matches
+            ]
         elif suggested_role == "encoder":
             suggested_slot = _slot_by_name(suggested_family, (picked or {}).get("src"))
+        if suggested_role == "lora" and suggested_family:
+            warnings.extend(_annotate_lora_problems(files, suggested_family, tensors_by_src))
+        if picked:
+            trigger_words = normalize_trigger_words(trigger_words, picked.get("trigger_words"))
     return {
         "hf_repo": inspected["hf_repo"],
         "revision": inspected.get("revision") or "main",
@@ -201,6 +222,7 @@ def preview_hf_url(url: str, *, read_headers: bool = True) -> dict:
         "pipeline_tag": inspected.get("pipeline_tag"),
         "index_class": inspected.get("index_class"),
         "warnings": warnings,
+        "trigger_words": trigger_words,
         "matches": matches,
         "suggested_role": suggested_role,
         "suggested_family": suggested_family,
@@ -210,28 +232,82 @@ def preview_hf_url(url: str, *, read_headers: bool = True) -> dict:
     }
 
 
-def _annotate_archs(hf_repo: str, revision: str, files: list, src: str | None) -> None:
-    """Tag files with ``arch`` and ``arch_label`` read from their headers on the Hub."""
+def _annotate_archs(hf_repo: str, revision: str, files: list, src: str | None) -> dict:
+    """Tag files with ``arch`` and ``arch_label`` read from their headers on the
+    Hub, and an adapter file with the ``trigger_words`` its header declares.
+    Returns ``{src: tensors}`` for the headers that were read.
+
+    The trigger words come from a second, metadata read of an adapter's header
+    (a few KB, in the same pool): the tensor read keeps only shapes.
+    """
     if src:
         targets = [f for f in files if f.get("src") == src]
     else:
         targets = [f for f in files if (f.get("src") or "").lower().endswith(".safetensors")]
         if len(targets) > HEADER_PREVIEW_MAX_FILES:
-            return
+            return {}
     targets = [f for f in targets if (f.get("src") or "").lower().endswith(".safetensors")]
     if not targets:
-        return
+        return {}
     from concurrent.futures import ThreadPoolExecutor
 
     def _read(f):
         tensors = te_check.hf_tensors(hf_repo, f["src"], revision)
-        return f, (te_check.classify(tensors) if tensors else None)
+        arch = te_check.classify(tensors) if tensors else None
+        words = hf_header_trigger_words(hf_repo, f["src"], revision) if arch == "lora" else None
+        return f, tensors, arch, words
 
+    read = {}
     with ThreadPoolExecutor(max_workers=min(HEADER_PREVIEW_MAX_FILES, len(targets))) as pool:
-        for f, arch in pool.map(_read, targets):
+        for f, tensors, arch, words in pool.map(_read, targets):
+            if tensors:
+                read[f["src"]] = tensors
             if arch:
                 f["arch"] = arch
-                f["arch_label"] = te_check.label(arch)
+                f["arch_label"] = _adapter_label(tensors) if arch == "lora" else te_check.label(arch)
+            if words is not None:
+                f["trigger_words"] = words
+    return read
+
+
+def _adapter_label(tensors: dict) -> str:
+    """What kind of adapter a header holds. LoKr and LoHa are LyCORIS formats,
+    not LoRAs: ComfyUI loads them, the offline (Diffusers) engine does not."""
+    names = [n.lower() for n in tensors or {}]
+    if any("lokr_w" in n for n in names):
+        return "LoKr adapter"
+    if any("hada_w" in n for n in names):
+        return "LoHa adapter"
+    return te_check.label("lora")
+
+
+def _offline_lora_problem(family: str, keys) -> str | None:
+    """Why the offline engine of ``family`` cannot stack a LoRA with these
+    weight names, or None (also for families whose LoRAs go to ComfyUI)."""
+    if (GENERATION_FAMILIES.get(family) or {}).get("lora_engine") != "offline":
+        return None
+    if family == "krea2":
+        from backend.services.krea2_lora import krea2_lora_problem
+        return krea2_lora_problem(keys)
+    from backend.services.zimage_lora_check import zimage_lora_problem
+    return zimage_lora_problem(keys)
+
+
+def _annotate_lora_problems(files: list, family: str, tensors_by_src: dict) -> list:
+    """Mark each read LoRA file ``family``'s offline engine cannot stack
+    (``problem``) and return one warning per such file, worded as Add refuses it.
+    Uses the headers already read; reads nothing."""
+    label = (GENERATION_FAMILIES.get(family) or {}).get("label", family)
+    warnings = []
+    for f in files:
+        tensors = tensors_by_src.get(f.get("src") or "")
+        if not tensors or f.get("arch") != "lora":
+            continue
+        problem = _offline_lora_problem(family, list(tensors))
+        if problem:
+            f["problem"] = f"{Path(f['src']).name} can't be added as a {label} LoRA. {problem}"
+            warnings.append(f["problem"])
+    return warnings
 
 
 def _likely_file(files: list, src: str | None) -> dict | None:
@@ -273,8 +349,6 @@ def header_problem(*, role: str, family: str, slot: str | None, hf_repo: str,
     if not src or not src.lower().endswith(".safetensors"):
         return None
     spec = GENERATION_FAMILIES.get(family) or {}
-    if role == "generation" and spec.get("engine") != "comfy":
-        return None
     tensors = te_check.hf_tensors(hf_repo, src, revision)
     if not tensors:
         return None
@@ -296,7 +370,9 @@ def header_problem(*, role: str, family: str, slot: str | None, hf_repo: str,
     if role == "lora" and arch == "diffusion":
         return f"{name} is a full diffusion model, not a LoRA. Add it as a new generation model instead."
     if role == "generation" and arch == "lora":
-        return f"{name} is a LoRA, not a model. Add it as a LoRA on a model instead."
+        what = _adapter_label(tensors)
+        article = "an" if what[:1].upper() in "AEIOU" else "a"
+        return f"{name} is {article} {what}, not a model. Add it as a LoRA on a model instead."
     return None
 
 
@@ -353,11 +429,13 @@ def build_user_entry(
     taken=None,
     known_files: list | None = None,
     slot: str | None = None,
+    trigger_words: list | None = None,
 ) -> tuple[str, dict]:
     """Validate the pieces and shape a catalog entry. Does not persist or register.
 
     ``slot`` is the shipped text encoder an ``encoder`` entry stands in for
-    (a key of the family row's ``encoder_slots``).
+    (a key of the family row's ``encoder_slots``). ``trigger_words`` are kept on
+    a LoRA entry, normalised; other roles ignore them.
     """
     if role not in ROLES:
         raise ValueError(
@@ -489,6 +567,8 @@ def build_user_entry(
         "engine": engine,
         "local_subdir": local_subdir,
     }
+    if role == "lora":
+        entry["trigger_words"] = normalize_trigger_words(trigger_words)
     if role == "encoder":
         slot_spec = encoder_slots(family)[slot]
         entry.update({
@@ -1095,10 +1175,20 @@ def resolve_user_loras(generator, model: str, adapters: list) -> tuple[list, flo
                     "Remove it in Settings > Image (Manage Image Generation Models)."
                 )
         paths.append(str(path))
-        s = raw.get("strength") if isinstance(raw, dict) else None
+        s = _adapter_strength(raw)
         s = float(s if s is not None else entry.get("strength") or DEFAULT_LORA_STRENGTH)
         strength = s if strength is None else max(strength, s)
     return paths, strength, None
+
+
+def _adapter_strength(raw):
+    """The strength an adapter request asks for: ``strength``, or ``scale`` (the
+    Diffusers word, accepted as an alias); ``strength`` wins when both are sent."""
+    if not isinstance(raw, dict):
+        return None
+    if raw.get("strength") is not None:
+        return raw["strength"]
+    return raw.get("scale")
 
 
 def catalog_rows(generator) -> list:
@@ -1117,6 +1207,9 @@ def catalog_rows(generator) -> list:
             "hf_repo": entry.get("hf_repo"),
             "size_gb": entry.get("size_gb") or 0.0,
             "strength": entry.get("strength") or DEFAULT_LORA_STRENGTH,
+            # Shown beside the LoRA and inserted into a prompt only on a click.
+            # Entries added before trigger words were read have none.
+            "trigger_words": list(entry.get("trigger_words") or []),
             "engine": entry.get("engine") or "offline",
             "is_downloaded": user_files_present(generator, user_sentinel(mid)),
             "user": True,

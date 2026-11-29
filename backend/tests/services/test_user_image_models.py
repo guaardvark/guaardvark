@@ -238,3 +238,125 @@ def test_download_user_files_stops_before_hf(catalog_dir, tmp_path, monkeypatch)
     ok, err = uim.download_user_files(gen, sentinel, stop=stop)
     assert ok is False and "stalled" in (err or "").lower()
     assert called == []
+
+
+_LOKR_HEADER = {
+    "diffusion_model.blocks.0.attn.gate.alpha": [],
+    "diffusion_model.blocks.0.attn.gate.lokr_w1": [4, 4],
+    "diffusion_model.blocks.0.attn.gate.lokr_w2": [64, 64],
+}
+_KREA2_LORA_HEADER = {
+    "diffusion_model.blocks.0.attn.wq.lora_A.weight": [16, 3072],
+    "diffusion_model.blocks.0.attn.wq.lora_B.weight": [3072, 16],
+}
+
+
+def _inspected(hf_repo, files, *, src=None, base_model=(), trigger_words=()):
+    return lambda url: {
+        "hf_repo": hf_repo, "revision": "main", "src": src, "files": [dict(f) for f in files],
+        "gated": False, "truncated": False, "has_model_index": False, "pipeline_tag": None,
+        "index_class": None, "license": None, "base_model": list(base_model),
+        "trigger_words": list(trigger_words), "token_present": False, "warnings": [],
+    }
+
+
+def test_preview_files_a_lokr_without_lora_in_its_name_as_an_adapter_and_says_why(monkeypatch):
+    # RudySen/Krea2-realism-V2: one LoKr file named for its style alone.
+    monkeypatch.setattr(uim, "inspect_hf_repo", _inspected(
+        "RudySen/Krea2-realism-V2", [{"src": "Krea2-realism-V2.safetensors", "size": 1}],
+        base_model=["krea/Krea-2-Turbo"],
+    ))
+    monkeypatch.setattr("backend.services.text_encoder_check.hf_tensors", lambda *a, **k: _LOKR_HEADER)
+    monkeypatch.setattr(uim, "hf_header_trigger_words", lambda *a, **k: [])
+    preview = uim.preview_hf_url("https://huggingface.co/RudySen/Krea2-realism-V2")
+    assert (preview["suggested_role"], preview["suggested_family"]) == ("lora", "krea2")
+    assert preview["matches"][0]["role"] == "lora"
+    row = preview["files"][0]
+    assert row["arch"] == "lora" and row["arch_label"] == "LoKr adapter"
+    assert row["problem"].startswith("Krea2-realism-V2.safetensors can't be added as a Krea 2 LoRA.")
+    assert any("LoKr adapter" in w for w in preview["warnings"])
+
+
+def test_preview_suggests_lora_for_a_repo_of_adapters_with_none_picked(monkeypatch):
+    files = [{"src": "ink_style.safetensors", "size": 1}, {"src": "film_style.safetensors", "size": 1}]
+    monkeypatch.setattr(uim, "inspect_hf_repo", _inspected(
+        "someone/krea2-styles", files, base_model=["krea/Krea-2-Turbo"],
+    ))
+    monkeypatch.setattr("backend.services.text_encoder_check.hf_tensors", lambda *a, **k: _KREA2_LORA_HEADER)
+    monkeypatch.setattr(uim, "hf_header_trigger_words", lambda repo, src, revision="main": [src.split("_")[0]])
+    preview = uim.preview_hf_url("https://huggingface.co/someone/krea2-styles")
+    assert (preview["suggested_role"], preview["suggested_family"]) == ("lora", "krea2")
+    assert [f["trigger_words"] for f in preview["files"]] == [["ink"], ["film"]]
+    # No file picked yet: only the card's words are the repo's.
+    assert preview["trigger_words"] == []
+    assert not preview["warnings"]
+
+
+def test_preview_trigger_words_join_the_card_and_the_picked_files_header(monkeypatch):
+    monkeypatch.setattr(uim, "inspect_hf_repo", _inspected(
+        "someone/zimage-pixel", [{"src": "pixel.safetensors", "size": 1}],
+        base_model=["Tongyi-MAI/Z-Image-Turbo"], trigger_words=["Pixel Art"],
+    ))
+    monkeypatch.setattr(
+        "backend.services.text_encoder_check.hf_tensors",
+        lambda *a, **k: {"layers.0.attention.to_q.lora_A.weight": [16, 3840]},
+    )
+    monkeypatch.setattr(uim, "hf_header_trigger_words", lambda *a, **k: ["pixel art", "PixArFK"])
+    preview = uim.preview_hf_url("https://huggingface.co/someone/zimage-pixel")
+    assert preview["trigger_words"] == ["Pixel Art", "PixArFK"]
+
+
+def test_preview_without_headers_has_the_cards_trigger_words(monkeypatch):
+    monkeypatch.setattr(uim, "inspect_hf_repo", _inspected(
+        "someone/zimage-pixel", [{"src": "pixel_lora.safetensors", "size": 1}], trigger_words=["Pixel Art"],
+    ))
+
+    def _no_read(*_a, **_k):
+        raise AssertionError("read_headers=False must not read a header")
+
+    monkeypatch.setattr("backend.services.text_encoder_check.hf_tensors", _no_read)
+    monkeypatch.setattr(uim, "hf_header_trigger_words", _no_read)
+    preview = uim.preview_hf_url("https://huggingface.co/someone/zimage-pixel", read_headers=False)
+    assert preview["trigger_words"] == ["Pixel Art"]
+
+
+def test_lora_entries_keep_trigger_words_and_rows_show_them(catalog_dir, tmp_path):
+    gen = _generator(tmp_path)
+    mid, entry = uim.add_user_model(
+        gen, role="lora", family="zimage", hf_repo="x/y", files=[{"src": "l.safetensors"}],
+        name="Pixel", trigger_words=["Pixel Art, PixArFK", "none"],
+    )
+    assert entry["trigger_words"] == ["Pixel Art", "PixArFK"]
+    assert json.loads(catalog_dir.read_text())["models"][mid]["trigger_words"] == ["Pixel Art", "PixArFK"]
+    # An entry saved before trigger words were read still lists.
+    older = {k: v for k, v in entry.items() if k != "trigger_words"}
+    uim.register_entry(gen, "user-zimage-older", older)
+    rows = {r["id"]: r for r in uim.catalog_rows(gen)}
+    assert rows[mid]["trigger_words"] == ["Pixel Art", "PixArFK"]
+    assert rows["user-zimage-older"]["trigger_words"] == []
+    _, model_entry = uim.add_user_model(
+        gen, role="generation", family="sdxl", hf_repo="a/b", files=[], has_model_index=True,
+        trigger_words=["tok"],
+    )
+    assert "trigger_words" not in model_entry
+
+
+def test_adapter_scale_is_read_as_strength(catalog_dir, tmp_path):
+    gen = _generator(tmp_path)
+    mid, _ = uim.add_user_model(gen, role="lora", family="zimage", hf_repo="x/y", files=[{"src": "l.safetensors"}])
+    target = gen.models_dir / mid / "l.safetensors"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(safetensors_bytes(2, name="layers.0.attention.to_q.lora_A.weight"))
+    assert uim.resolve_user_loras(gen, "zimage-turbo", [{"id": mid, "scale": 0.5}])[1] == 0.5
+    assert uim.resolve_user_loras(gen, "zimage-turbo", [{"id": mid, "scale": 0.5, "strength": 0.6}])[1] == 0.6
+    assert uim.resolve_user_loras(gen, "zimage-turbo", [{"id": mid}])[1] == uim.DEFAULT_LORA_STRENGTH
+
+
+def test_header_problem_names_an_adapter_added_as_an_offline_model(monkeypatch):
+    monkeypatch.setattr("backend.services.text_encoder_check.hf_tensors", lambda *a, **k: _LOKR_HEADER)
+    problem = uim.header_problem(
+        role="generation", family="krea2", slot=None, hf_repo="o/r", src="Krea2-realism-V2.safetensors",
+    )
+    assert problem == (
+        "Krea2-realism-V2.safetensors is a LoKr adapter, not a model. Add it as a LoRA on a model instead."
+    )

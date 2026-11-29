@@ -756,6 +756,13 @@ def _base_model_from_info(info) -> list:
     return [str(value)]
 
 
+def _card_trigger_words_from_info(info) -> list:
+    """Trigger words the card declares (lora_trigger_words.CARD_FIELDS)."""
+    from backend.services.lora_trigger_words import card_trigger_words
+
+    return card_trigger_words(getattr(info, "card_data", None) or getattr(info, "cardData", None))
+
+
 def inspect_hf_repo(url: str) -> dict:
     """Parse a paste and read the repo. Does not download weights."""
     from huggingface_hub import HfApi
@@ -770,12 +777,14 @@ def inspect_hf_repo(url: str) -> dict:
     pipeline_tag = None
     license_id = None
     base_model: list = []
+    trigger_words: list = []
     try:
         api = HfApi()
         info = api.model_info(repo, revision=revision)
         pipeline_tag = getattr(info, "pipeline_tag", None) or None
         license_id = _license_from_info(info)
         base_model = _base_model_from_info(info)
+        trigger_words = _card_trigger_words_from_info(info)
         gated = gated or bool(getattr(info, "gated", False))
     except Exception:  # noqa: BLE001 — listing already succeeded
         info = None
@@ -797,6 +806,8 @@ def inspect_hf_repo(url: str) -> dict:
         "index_class": index_class,
         "license": license_id,
         "base_model": base_model,
+        # Declared on the card; a LoRA's file header can add more (preview_hf_url).
+        "trigger_words": trigger_words,
         "token_present": hf_token_present(),
         "warnings": _inspect_warnings(files, has_model_index),
     }
