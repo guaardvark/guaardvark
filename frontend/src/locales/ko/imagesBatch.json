@@ -237,6 +237,7 @@
     "title": "고급 설정",
     "model": "모델",
     "yourLoras": "사용자 LoRA (하나를 켤 때까지 꺼짐):",
+    "lorasOnAuto": "Auto에서는 여기서 Auto가 사용하는 모델인 {{model}}용 LoRA를 표시합니다. LoRA를 켜면 모든 프롬프트가 {{model}}(으)로 렌더링됩니다.",
     "triggerWords": "트리거 단어: {{words}}",
     "addTriggerWords": "프롬프트에 추가",
     "addTriggerWordsEach": "각 프롬프트에 추가",

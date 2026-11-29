@@ -237,6 +237,7 @@
     "title": "詳細設定",
     "model": "モデル",
     "yourLoras": "お使いのLoRA（いずれかを選択するまでオフ）:",
+    "lorasOnAuto": "Autoでは、ここでAutoが使うモデル {{model}} 用のLoRAを表示しています。LoRAをオンにすると、すべてのプロンプトが {{model}} で生成されます。",
     "triggerWords": "トリガーワード: {{words}}",
     "addTriggerWords": "プロンプトに追加",
     "addTriggerWordsEach": "各プロンプトに追加",

@@ -42,22 +42,19 @@ export function modelFamily(model) {
  * page offers no LoRAs for it.
  *
  * `auto` is read through `autoModel`, the model /batch-image/models says Auto
- * renders with on this machine (the Settings choice, else the per-card router,
- * which leads with Krea 2 Turbo on a 20 GB+ card); Z-Image, the product
- * default, stands in while that is unknown. Auto offers Z-Image and Krea 2
- * LoRAs only: the backend checks an Auto request's LoRAs against that model for
- * those two families alone (batch_image_generation_api._lora_check_model), and
- * the per-card router renders offline, where SDXL and FLUX LoRAs do not load.
- * Those are offered once the model is picked by name.
+ * renders with on this machine (the Settings choice, else the per-card router),
+ * whatever its family. A request on Auto with LoRAs is checked against that
+ * model and every prompt in it renders with it, on ComfyUI for SDXL, FLUX and
+ * MOSS-Image, offline for Z-Image and Krea 2
+ * (batch_image_generation_api._lora_check_model). With no autoModel the backend
+ * refuses LoRAs on Auto, so none are offered.
  */
 export function loraFamilyFor(model, autoModel = null) {
   const toLora = (fam) => (fam.startsWith('krea') ? 'krea2' : fam.replace('-turbo', ''));
   const fam = modelFamily(model);
   if (fam !== 'auto') return toLora(fam);
   const autoFam = autoModel ? modelFamily(autoModel) : 'auto';
-  if (autoFam === 'auto') return 'zimage';
-  const lora = toLora(autoFam);
-  return lora === 'zimage' || lora === 'krea2' ? lora : null;
+  return autoFam === 'auto' ? null : toLora(autoFam);
 }
 
 /** Z-Image proper (CFG-distilled). `auto` is deliberately NOT included. */

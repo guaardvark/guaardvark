@@ -67,17 +67,23 @@ describe('loraFamilyFor', () => {
     expect(loraFamilyFor('moss-image')).toBe('moss-image');
   });
 
-  it('reads Auto as the model it renders with, Z-Image only while that is unknown', () => {
+  it('reads Auto as the model it renders with', () => {
     expect(loraFamilyFor('auto', 'krea2-turbo')).toBe('krea2');
     expect(loraFamilyFor('auto', 'zimage-turbo')).toBe('zimage');
-    expect(loraFamilyFor('auto', null)).toBe('zimage');
-    expect(loraFamilyFor('auto', 'auto')).toBe('zimage');
   });
 
-  it('offers no LoRAs on Auto when it renders with a model outside Z-Image and Krea 2', () => {
-    expect(loraFamilyFor('auto', 'flux-dev')).toBeNull();
-    expect(loraFamilyFor('auto', 'sd-xl')).toBeNull();
-    expect(loraFamilyFor('auto', 'realistic-vision')).toBeNull();
+  it('reads Auto through the model it renders with in every LoRA family', () => {
+    // The Settings choice can be a ComfyUI family; its LoRAs render there.
+    expect(loraFamilyFor('auto', 'flux-dev')).toBe('flux');
+    expect(loraFamilyFor('auto', 'sd-xl')).toBe('sdxl');
+    expect(loraFamilyFor('auto', 'moss-image')).toBe('moss-image');
+    // A model no LoRA names: the family matches no adapter row.
+    expect(loraFamilyFor('auto', 'realistic-vision')).toBe('sd');
+  });
+
+  it('offers no LoRAs on Auto while the model it renders with is unknown', () => {
+    expect(loraFamilyFor('auto', null)).toBeNull();
+    expect(loraFamilyFor('auto', 'auto')).toBeNull();
   });
 
   it('ignores autoModel for an explicit model', () => {

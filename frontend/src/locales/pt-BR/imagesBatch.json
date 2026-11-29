@@ -238,6 +238,7 @@
     "title": "Configurações Avançadas",
     "model": "Modelo",
     "yourLoras": "Seus LoRAs (desligados até você ativar um):",
+    "lorasOnAuto": "No Auto, estes LoRAs são para {{model}}, o modelo que o Auto usa aqui. Com um ativado, todo prompt é gerado com {{model}}.",
     "triggerWords": "Palavras-gatilho: {{words}}",
     "addTriggerWords": "Adicionar ao prompt",
     "addTriggerWordsEach": "Adicionar a cada prompt",

@@ -238,6 +238,7 @@
     "title": "Geavanceerde Instellingen",
     "model": "Model",
     "yourLoras": "Jouw LoRA's (uit tot je er een inschakelt):",
+    "lorasOnAuto": "Op Auto zijn dit LoRA's voor {{model}}, het model dat Auto hier gebruikt. Staat er een aan, dan wordt elke prompt met {{model}} gerenderd.",
     "triggerWords": "Triggerwoorden: {{words}}",
     "addTriggerWords": "Aan prompt toevoegen",
     "addTriggerWordsEach": "Aan elke prompt toevoegen",
