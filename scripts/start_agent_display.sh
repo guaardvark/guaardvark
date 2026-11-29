@@ -255,6 +255,24 @@ XFWM4XML
     fi
 }
 
+ensure_xfwm4_no_wheel_shortcuts() {
+    # xfwm4 gives the wheel three jobs of its own: over a title bar it rolls
+    # the window up to its title, over the desktop it switches workspace, and
+    # with Alt held it zooms the whole desktop. A scroll that lands a few
+    # pixels off the page then changes the desktop instead of the page, and
+    # the screen looks broken. The agent has no use for any of them.
+    local channel_file="$1/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+    [ -f "$channel_file" ] || return 0
+    local name
+    for name in mousewheel_rollup scroll_workspaces zoom_desktop; do
+        if grep -q "name=\"$name\"" "$channel_file"; then
+            sed -i "s|<property name=\"$name\" type=\"bool\" value=\"true\"/>|<property name=\"$name\" type=\"bool\" value=\"false\"/>|" "$channel_file"
+        else
+            sed -i "0,/<property name=\"general\" type=\"empty\">/s||<property name=\"general\" type=\"empty\">\n    <property name=\"$name\" type=\"bool\" value=\"false\"/>|" "$channel_file"
+        fi
+    done
+}
+
 seed_agent_autostart_overrides() {
     # /etc/xdg/autostart/*.desktop entries fire when xfce4-session starts.
     # Drop Hidden=true overrides into the agent's XDG_CONFIG_HOME/autostart/
@@ -443,6 +461,7 @@ start_xfce_session() {
     seed_xfconf_from_template "$agent_config_home"
     ensure_xfdesktop_single_click "$agent_config_home"
     ensure_xfwm4_no_compositing "$agent_config_home"
+    ensure_xfwm4_no_wheel_shortcuts "$agent_config_home"
 
     # env -i wipes the inherited environment; we re-inject only what XFCE
     # legitimately needs. Notably absent: DBUS_SESSION_BUS_ADDRESS,
