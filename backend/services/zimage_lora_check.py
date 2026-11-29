@@ -143,14 +143,58 @@ def hf_lora_problem(
     return _problem_for(family)(header[0])
 
 
+# torch's load_state_dict line for one weight whose shape differs from the model's.
+_SIZE_MISMATCH = re.compile(
+    r"size mismatch for (\S+?): copying a param with shape torch\.Size\(\[([^\]]*)\]\) "
+    r"from checkpoint, the shape in current model is torch\.Size\(\[([^\]]*)\]\)"
+)
+# The LoRA half and adapter name PEFT appends to a module path (".lora_A.cast_1.weight").
+_ADAPTER_SUFFIX = re.compile(r"\.(?:lora_[AB]|lora_(?:down|up)|lora_magnitude_vector)\b.*$")
+
+
+def _shape(dims: str) -> str:
+    return "x".join(d.strip() for d in dims.split(",") if d.strip()) or "a scalar"
+
+
 def plain_load_error(error: Exception, family: str = "zimage") -> str:
-    """A loader error without the full key list Diffusers puts in its message."""
+    """A loader error in plain words: what is wrong with the file, the likely cause
+    and one example layer, instead of the full key or shape list Diffusers and
+    torch put in their messages. Read as "Failed to load <engine> LoRA <file>: ..."."""
+    engine = _engine_label(family)
     msg = str(error)
     listed = re.search(r"dict_keys\(\[(.*?)\]\)", msg, re.S)
     if listed:
         names = re.findall(r"'([^']+)'", listed.group(1))
         return (
-            f"its layout is not one the {_engine_label(family)} engine can read ({len(names)} weights "
+            f"its layout is not one the {engine} engine can read ({len(names)} weights "
             f"left unplaced, for example {', '.join(names[:3])})"
+        )
+    mismatches = _SIZE_MISMATCH.findall(msg)
+    if mismatches:
+        key, theirs, ours = mismatches[0]
+        layer = _ADAPTER_SUFFIX.sub("", key)
+        count = len({_ADAPTER_SUFFIX.sub("", k) for k, _, _ in mismatches})
+        layers = "1 layer" if count == 1 else f"{count} layers"
+        return (
+            f"its weights are the wrong size for {engine} ({layers}; for example {layer} "
+            f"is {_shape(theirs)} in the file and {_shape(ours)} in {engine}). It was most "
+            f"likely made for a different model, or a different size of model, that names "
+            f"its layers the way {engine} does. Look for a version made for {engine}."
+        )
+    if "Target modules" in msg and "not found in the base model" in msg:
+        return (
+            f"none of its layers exist in {engine}, so it was made for a different model. "
+            f"Look for a version made for {engine}."
+        )
+    if "Invalid LoRA checkpoint" in msg:
+        return (
+            "it holds weights that are not LoRA weights, so it is not a LoRA. It is most "
+            "likely a full model checkpoint or another kind of file."
+        )
+    if re.search(r"Error while deserializing header|HeaderTooLarge|HeaderTooSmall|"
+                 r"MetadataIncompleteBuffer|InvalidHeader|incomplete metadata", msg):
+        return (
+            "the file is damaged or incomplete, often a download that did not finish. "
+            "Get a fresh copy of it."
         )
     return msg if len(msg) <= 400 else msg[:400] + "..."
