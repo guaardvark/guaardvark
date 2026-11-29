@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { promptHasWord, triggerWordsNeeded, triggerWordsOf, withTriggerWords } from './loraTriggerWords';
+
+describe('triggerWordsOf', () => {
+  it('reads trigger_words, trimmed, without blanks or repeats', () => {
+    expect(triggerWordsOf({ trigger_words: [' gouache ', '', 'Gouache', 'ohwx man', null] })).toEqual(['gouache', 'ohwx man']);
+  });
+
+  it('is empty when a row has none (older entries)', () => {
+    expect(triggerWordsOf({})).toEqual([]);
+    expect(triggerWordsOf({ trigger_words: 'gouache' })).toEqual([]);
+    expect(triggerWordsOf(null)).toEqual([]);
+  });
+});
+
+describe('promptHasWord', () => {
+  it('matches whole words in any case', () => {
+    expect(promptHasWord('A Gouache painting', 'gouache')).toBe(true);
+    expect(promptHasWord('gouachelike paint', 'gouache')).toBe(false);
+    expect(promptHasWord('photo of ohwx man, smiling', 'ohwx man')).toBe(true);
+    expect(promptHasWord('a <s0> token', '<s0>')).toBe(true);
+    expect(promptHasWord('a (style) cat', '(style)')).toBe(true);
+  });
+});
+
+describe('withTriggerWords', () => {
+  it('puts missing words in front of a single prompt, once', () => {
+    expect(withTriggerWords('a cat', ['gouache'], 'single')).toBe('gouache, a cat');
+    expect(withTriggerWords('gouache, a cat', ['gouache'], 'single')).toBe('gouache, a cat');
+    expect(withTriggerWords('a Gouache cat', ['gouache', 'thick paint'], 'single')).toBe('thick paint, a Gouache cat');
+    expect(withTriggerWords('', ['gouache', 'thick paint'], 'single')).toBe('gouache, thick paint');
+  });
+
+  it('adds to every non-blank line in bulk mode and leaves blank lines alone', () => {
+    expect(withTriggerWords('a cat\n\ngouache dog', ['gouache'], 'bulk')).toBe('gouache, a cat\n\ngouache dog');
+    expect(withTriggerWords('\n', ['gouache'], 'bulk')).toBe('gouache');
+  });
+
+  it('changes nothing without words', () => {
+    expect(withTriggerWords('a cat', [], 'single')).toBe('a cat');
+    expect(withTriggerWords('a cat', ['  '], 'bulk')).toBe('a cat');
+  });
+});
+
+describe('triggerWordsNeeded', () => {
+  it('is false once every prompt has the words', () => {
+    expect(triggerWordsNeeded('gouache, a cat', ['gouache'], 'single')).toBe(false);
+    expect(triggerWordsNeeded('gouache cat\na dog', ['gouache'], 'bulk')).toBe(true);
+    expect(triggerWordsNeeded('', ['gouache'], 'single')).toBe(true);
+  });
+});

@@ -46,6 +46,7 @@ import {
   ignoresNegativeAndAnatomy,
   imageModelOption,
   isZimageModel,
+  loraFamilyFor,
   modelFamily,
   modelInstallNeed,
   promptStyleFor,
@@ -54,6 +55,7 @@ import {
   stripCopyCounter,
 } from '../utils/batchImageSettings';
 import lazyWithReload from '../utils/lazyWithReload';
+import { withTriggerWords } from '../utils/loraTriggerWords';
 import {
   batchToResume,
   createGalleryRefresher,
@@ -386,14 +388,19 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     return (fetchedModelRows.find((m) => m.id === id) || {}).high_res_ok_pixels || null;
   }, [fetchedModelRows, params.model, autoModel]);
 
-  // LoRAs that stack on the selected model's family. "auto" resolves to the
-  // stills default on the backend, which is the Z-Image family.
+  // LoRAs that stack on the model this render uses; Auto is read as the model
+  // it renders with here (autoModel), which can be Krea 2 as well as Z-Image.
+  // Picks for another family stay in selectedAdapters, so switching back
+  // restores them, but they are neither shown as on nor sent.
   const family = modelFamily(params.model);
-  const applicableAdapters = useMemo(() => {
-    const fam = family === 'auto' ? 'zimage' : family.startsWith('krea') ? 'krea2' : family.replace('-turbo', '');
-    return userAdapters.filter((a) => (a.applies_to || []).includes(fam));
-  }, [userAdapters, family]);
+  const loraFamily = loraFamilyFor(params.model, autoModel);
+  const applicableAdapters = useMemo(
+    () => userAdapters.filter((a) => (a.applies_to || []).includes(loraFamily)),
+    [userAdapters, loraFamily],
+  );
   // Installed text encoders for the selected model's family, grouped by slot.
+  // Auto offers none: the backend matches encoders to an explicit model only
+  // (user_image_models.resolve_user_encoders refuses them on 'auto').
   const encoderSlots = useMemo(() => {
     const bySlot = {};
     for (const e of userEncoders) {
@@ -433,6 +440,12 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // picked. Every mode but CSV sends the cast.
   const castLocked = castSubjectIds.length > 0 && inputMode !== 'csv';
   const castLockedNote = t('imagesBatch.cast.lockedNote');
+  // Why the LoRA picks do not reach this render: a CSV upload sends only the
+  // generation params, and a cast character renders with its own LoRA (the
+  // backend does not stack user LoRAs on it).
+  const adaptersUnused = inputMode === 'csv' ? 'csv' : castLocked ? 'cast' : null;
+  // The prompt field trigger words go into: the single prompt, or every line in bulk.
+  const triggerTarget = inputMode === 'single' || inputMode === 'bulk' ? inputMode : null;
   // The worker renders one picture at a time on a CUDA card (one pipeline, one
   // card), so Max Workers only applies elsewhere; the chip shows the real count.
   const oneAtATime = generatorDevice === 'cuda' || comfyStills;
@@ -961,6 +974,15 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     }
   };
 
+  // A LoRA's "Add to prompt": its trigger words go in front of the prompt (each
+  // line in bulk mode) where missing. Only this click changes the prompt.
+  const addTriggerWords = (words) => {
+    if (!triggerTarget) return;
+    const current = promptFlushRef.current ? promptFlushRef.current() : batchItems;
+    const next = withTriggerWords(current, words, triggerTarget);
+    if (next !== current) setBatchItems(next);
+  };
+
   // Handle model changes
   const handleModelChange = (modelValue) => {
     setParams(prev => {
@@ -1210,8 +1232,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           ...(typedSeed != null ? { seed: typedSeed } : {}),
           // Cast characters: backend resolves these to LoRA paths + trigger.
           subject_ids: castSubjectIds,
-          // User LoRAs switched on below the model select.
-          adapters: selectedAdapters
+          // User LoRAs switched on below the model select, for this model only.
+          adapters: castLocked ? [] : selectedAdapters
             .filter((id) => applicableAdapters.some((a) => a.id === id))
             .map((id) => ({ id })),
           // Text encoders picked under the model select; none = shipped.
@@ -1601,6 +1623,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // The cards are memoized, so they are handed functions that keep their
   // identity; each call still runs this render's version.
   const actions = useStableCallbacks({
+    addTriggerWords,
     cancelGeneration,
     downloadResults,
     downloadTemplate,
@@ -1753,6 +1776,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
             layout: { x: 60, y: 0, w: 55, h: 86 },
             body: (
               <ImageSettingsCard
+                adaptersUnused={adaptersUnused}
+                addTriggerWords={actions.addTriggerWords}
                 applicableAdapters={applicableAdapters}
                 autoEnhance={autoEnhance}
                 batchItems={batchItems}
@@ -1803,6 +1828,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 setSelectedAdapters={setSelectedAdapters}
                 setSelectedEncoders={setSelectedEncoders}
                 styleOptions={styleOptions}
+                triggerTarget={triggerTarget}
                 unavailableModels={unavailableModels}
                 unusedNegAnat={unusedNegAnat}
               />

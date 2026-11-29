@@ -34,6 +34,22 @@ export function modelFamily(model) {
   return 'sd';
 }
 
+/**
+ * The family a user LoRA must name in `applies_to` (adapter rows of
+ * /batch-image/models) to stack on a render with this model. `auto` is read
+ * through `autoModel`, the model /batch-image/models says Auto renders with on
+ * this machine (the Settings choice, else the per-card router, which leads with
+ * Krea 2 Turbo on a 20 GB+ card); Z-Image, the product default, stands in only
+ * while that is unknown.
+ */
+export function loraFamilyFor(model, autoModel = null) {
+  let fam = modelFamily(model);
+  if (fam === 'auto') fam = autoModel ? modelFamily(autoModel) : 'zimage';
+  if (fam === 'auto') fam = 'zimage';
+  if (fam.startsWith('krea')) return 'krea2';
+  return fam.replace('-turbo', '');
+}
+
 /** Z-Image proper (CFG-distilled). `auto` is deliberately NOT included. */
 export const isZimageModel = (model) => modelFamily(model) === 'zimage';
 

@@ -32,9 +32,12 @@ import {
   parseImageSeed,
   clampQuantity,
 } from '../../../utils/batchImageSettings';
+import { triggerWordsNeeded, triggerWordsOf } from '../../../utils/loraTriggerWords';
 import { useUiTranslation } from '../../../i18n';
 
 function ImageSettingsCard({
+  adaptersUnused,
+  addTriggerWords,
   applicableAdapters,
   autoEnhance,
   batchItems,
@@ -83,6 +86,7 @@ function ImageSettingsCard({
   setSelectedAdapters,
   setSelectedEncoders,
   styleOptions,
+  triggerTarget,
   unavailableModels,
   unusedNegAnat,
 }) {
@@ -136,22 +140,54 @@ function ImageSettingsCard({
                     <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
                       {t('imagesBatch.advanced.yourLoras')}
                     </Typography>
-                    <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap" }}>
+                    {adaptersUnused && (
+                      <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
+                        {adaptersUnused === 'csv'
+                          ? t('imagesBatch.advanced.lorasNotForCsv', { single: t('imagesBatch.input.single'), bulk: t('imagesBatch.input.bulk') })
+                          : t('imagesBatch.advanced.lorasNotWithCast')}
+                      </Typography>
+                    )}
+                    <Stack spacing={0.5}>
                       {applicableAdapters.map((a) => {
-                        const on = selectedAdapters.includes(a.id);
+                        // A pick that does not reach this render is not shown as on.
+                        const on = !adaptersUnused && selectedAdapters.includes(a.id);
+                        const words = triggerWordsOf(a);
+                        const canInsert = words.length > 0 && !adaptersUnused && !!triggerTarget;
+                        const needed = canInsert && triggerWordsNeeded(batchItems, words, triggerTarget);
+                        const each = triggerTarget === 'bulk';
                         return (
-                          <Chip
-                            key={a.id}
-                            label={a.name}
-                            size="small"
-                            color={on ? 'primary' : 'default'}
-                            variant={on ? 'filled' : 'outlined'}
-                            onClick={() =>
-                              setSelectedAdapters((prev) =>
-                                on ? prev.filter((id) => id !== a.id) : [...prev, a.id],
-                              )
-                            }
-                          />
+                          <Box key={a.id} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.25 }}>
+                            <Chip
+                              label={a.name}
+                              size="small"
+                              color={on ? 'primary' : 'default'}
+                              variant={on ? 'filled' : 'outlined'}
+                              disabled={!!adaptersUnused}
+                              onClick={() =>
+                                setSelectedAdapters((prev) =>
+                                  prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id],
+                                )
+                              }
+                            />
+                            {words.length > 0 && (
+                              <Typography variant="caption" sx={{ color: "text.secondary", overflowWrap: 'anywhere' }}>
+                                {t('imagesBatch.advanced.triggerWords', { words: words.join(', ') })}
+                              </Typography>
+                            )}
+                            {canInsert && (
+                              <Button
+                                size="small"
+                                variant="text"
+                                disabled={!needed}
+                                onClick={() => addTriggerWords(words)}
+                                sx={{ textTransform: 'none', minWidth: 0, py: 0 }}
+                              >
+                                {needed
+                                  ? t(each ? 'imagesBatch.advanced.addTriggerWordsEach' : 'imagesBatch.advanced.addTriggerWords')
+                                  : t(each ? 'imagesBatch.advanced.triggerWordsInEach' : 'imagesBatch.advanced.triggerWordsIn')}
+                              </Button>
+                            )}
+                          </Box>
                         );
                       })}
                     </Stack>

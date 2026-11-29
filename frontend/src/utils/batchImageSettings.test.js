@@ -6,6 +6,7 @@ import {
   IMAGE_MAX_SEED,
   imageModelOption,
   isZimageModel,
+  loraFamilyFor,
   modelFamily,
   modelInstallNeed,
   QWEN_IMAGE_21_GUIDANCE_MAX,
@@ -48,6 +49,29 @@ describe('modelFamily', () => {
   it('does not treat auto as Z-Image (the router may pick SDXL)', () => {
     expect(isZimageModel('auto')).toBe(false);
     expect(isZimageModel('zimage-turbo')).toBe(true);
+  });
+});
+
+describe('loraFamilyFor', () => {
+  it('maps an explicit model to the family its LoRAs name in applies_to', () => {
+    expect(loraFamilyFor('zimage-turbo')).toBe('zimage');
+    expect(loraFamilyFor('krea2-turbo')).toBe('krea2');
+    expect(loraFamilyFor('krea2-raw')).toBe('krea2');
+    expect(loraFamilyFor('sdxl-turbo')).toBe('sdxl');
+    expect(loraFamilyFor('flux-dev')).toBe('flux');
+    expect(loraFamilyFor('moss-image')).toBe('moss-image');
+  });
+
+  it('reads Auto as the model it renders with, Z-Image only while that is unknown', () => {
+    expect(loraFamilyFor('auto', 'krea2-turbo')).toBe('krea2');
+    expect(loraFamilyFor('auto', 'zimage-turbo')).toBe('zimage');
+    expect(loraFamilyFor('auto', 'flux-dev')).toBe('flux');
+    expect(loraFamilyFor('auto', null)).toBe('zimage');
+    expect(loraFamilyFor('auto', 'auto')).toBe('zimage');
+  });
+
+  it('ignores autoModel for an explicit model', () => {
+    expect(loraFamilyFor('zimage-turbo', 'krea2-turbo')).toBe('zimage');
   });
 });
 
