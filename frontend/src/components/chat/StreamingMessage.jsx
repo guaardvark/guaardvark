@@ -211,6 +211,9 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
         synthesized: isSynthesized,
         verified: typeof data.verified === "boolean" ? data.verified : null,
         webSearchOffer: data.web_search_offer || null,
+        // Agent mode only: {remaining, total} steps for the banner above
+        // the input. Absent on plain chat, which keeps the banner hidden.
+        budget: data.budget && typeof data.budget === "object" ? data.budget : null,
         // Plan mode: the plan this reply proposes or reports on, and which
         // step of a running plan it is.
         plan: data.plan || null,
