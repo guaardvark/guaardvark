@@ -1,0 +1,323 @@
+"""Chatterbox Multilingual: routing by language, refusal before it is installed,
+the same consent gate as the English model, and its pinned manifest.
+
+No torch, chatterbox package, network or GPU: the models are stand-ins and the
+weights folder is a temporary directory.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+if str(PLUGIN_ROOT) not in sys.path:
+    sys.path.insert(0, str(PLUGIN_ROOT))
+
+from backends import voice_gen_chatterbox_mtl as mtl  # noqa: E402
+from backends.base import AudioBackend, GenerationResult  # noqa: E402
+from backends.hub_weights import WeightsNotInstalled  # noqa: E402
+from backends.voice_gen import AUTO, MULTILINGUAL, VoiceGenBackend, route  # noqa: E402
+
+CATALOG = json.loads((PLUGIN_ROOT / "backends" / "chatterbox_mtl_files.json").read_text())
+# chatterbox-tts 0.1.7, chatterbox/mtl_tts.py SUPPORTED_LANGUAGES.
+UPSTREAM_LANGUAGES = {
+    "ar", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "it", "ja",
+    "ko", "ms", "nl", "no", "pl", "pt", "ru", "sv", "sw", "tr", "zh",
+}
+# What ChatterboxMultilingualTTS.from_local opens, and the Cangjie table its tokenizer reads.
+LOADER_FILES = {
+    "ve.pt", "t3_mtl23ls_v2.safetensors", "s3gen.pt",
+    "grapheme_mtl_merged_expanded_v1.json", "conds.pt", "Cangjie5_TC.json",
+}
+
+
+# ---- manifest ------------------------------------------------------------------------
+def test_manifest_pins_a_revision_and_the_files_the_loader_reads():
+    assert CATALOG["hf_repo"] == "ResembleAI/chatterbox"
+    assert re.fullmatch(r"[0-9a-f]{40}", CATALOG["hf_revision"])
+    assert set(CATALOG["files"]) == LOADER_FILES
+    assert CATALOG["local_dir"].startswith("data/models/")
+
+
+def test_every_file_has_its_published_size_and_hash():
+    details = CATALOG["file_details"]
+    assert list(details) == CATALOG["files"]
+    # Install checks every file against these (backend/services/audio_foundry_models.py).
+    assert CATALOG["verify_published_files"] is True
+    for name, d in details.items():
+        assert isinstance(d["bytes"], int) and d["bytes"] > 0, name
+        assert re.fullmatch(r"[0-9a-f]{64}", d["sha256"]), name
+    assert sum(d["bytes"] for d in details.values()) == 3_208_951_748
+
+
+def test_languages_are_upstreams_23():
+    assert set(CATALOG["languages"]) == UPSTREAM_LANGUAGES
+    try:
+        from chatterbox.mtl_tts import SUPPORTED_LANGUAGES
+    except Exception:  # noqa: BLE001 - the package is in the plugin venv only
+        return
+    assert set(SUPPORTED_LANGUAGES) == UPSTREAM_LANGUAGES
+
+
+def test_memory_need_is_declared_with_its_basis():
+    vram = CATALOG["vram"]
+    assert isinstance(vram["reserve_mb"], int) and vram["reserve_mb"] > 0
+    assert vram["measured"] is None and vram["method"].startswith("Estimate") and vram["pending"]
+    assert mtl.ChatterboxMultilingualBackend.vram_mb_estimate == vram["reserve_mb"]
+    ram = CATALOG["ram"]
+    assert ram["cpu_peak_mb"] > 0 and ram["measured"] and ram["method"]
+
+
+# ---- routing -------------------------------------------------------------------------
+@pytest.mark.parametrize("params,engine", [
+    ({}, AUTO),
+    ({"language": "en"}, AUTO),
+    ({"language": "de"}, MULTILINGUAL),
+    ({"language": "DE"}, MULTILINGUAL),
+    ({"chatterbox_model": "multilingual"}, MULTILINGUAL),
+    ({"backend": "chatterbox"}, "chatterbox"),
+    ({"backend": "chatterbox", "language": "en"}, "chatterbox"),
+    ({"backend": "chatterbox", "language": "fr"}, MULTILINGUAL),
+    ({"reference_clip_path": "/r/me.wav", "language": "ja"}, MULTILINGUAL),
+    ({"reference_clip_path": "/r/me.wav"}, "chatterbox"),
+    ({"voice_id": "af_heart"}, "kokoro"),
+    ({"backend": "kokoro", "language": "de"}, "kokoro"),
+])
+def test_route_by_language(params, engine):
+    assert route(params) == engine
+
+
+@pytest.mark.parametrize("params", [
+    {"language": "xx"},
+    {"language": "de", "chatterbox_model": "english"},
+])
+def test_route_refuses_what_chatterbox_cannot_speak(params):
+    with pytest.raises(mtl.UnsupportedLanguage):
+        route(params)
+
+
+class _Inner(AudioBackend):
+    def __init__(self, name, vram=1000, error=None):
+        self.name, self.vram_mb_estimate, self.error = name, vram, error
+        self.loaded, self.seen, self.unloads = False, [], 0
+
+    @property
+    def is_loaded(self):
+        return self.loaded
+
+    def load(self):
+        if self.error:
+            raise self.error
+        self.loaded = True
+
+    def unload(self):
+        self.loaded = False
+        self.unloads += 1
+
+    def generate(self, **params):
+        self.seen.append(params)
+        return GenerationResult(path=Path("/tmp/x.wav"), duration_s=1.0, sample_rate=24000,
+                                meta={"backend": self.name})
+
+
+@pytest.fixture
+def facade(tmp_path):
+    vg = VoiceGenBackend(output_root=tmp_path)
+    vg._chatterbox, vg._kokoro = _Inner("chatterbox", 2000), _Inner("kokoro", 600)
+    vg._chatterbox_mtl = _Inner("chatterbox_mtl", 3600)
+    return vg
+
+
+def test_a_language_is_spoken_by_the_multilingual_model(facade):
+    facade.generate(text="Hallo", language="de")
+    assert facade._chatterbox_mtl.seen and not facade._chatterbox.seen and not facade._kokoro.seen
+
+
+def test_english_requests_never_touch_the_multilingual_model(facade):
+    facade.generate(text="hi", backend="auto")
+    facade.generate(text="hi", backend="chatterbox", language="en")
+    assert len(facade._chatterbox.seen) == 2 and not facade._chatterbox_mtl.seen
+
+
+def test_no_kokoro_fallback_for_another_language(facade):
+    facade._chatterbox_mtl.error = WeightsNotInstalled("Chatterbox Multilingual is not installed")
+    with pytest.raises(WeightsNotInstalled):
+        facade.generate(text="Hallo", language="de")
+    assert not facade._kokoro.seen
+
+
+def test_vram_request_is_unchanged_until_the_multilingual_model_is_wanted(facade):
+    assert facade.vram_mb_estimate == 2000
+    facade.select_for_request({"text": "Hallo", "language": "de"})
+    assert facade.vram_mb_estimate == 3600
+    facade.select_for_request({"text": "hi"})
+    assert facade.vram_mb_estimate == 2000
+
+
+def test_switching_models_unloads_the_other_and_tells_the_dispatcher(facade):
+    facade._chatterbox.loaded = True
+    assert facade.select_for_request({"text": "Hallo", "language": "de"}) is True
+    assert facade._chatterbox.unloads == 1 and facade.is_loaded is False
+    facade.load()
+    assert facade._chatterbox_mtl.loaded and not facade._chatterbox.loaded
+    # Back to English: the multilingual model makes room.
+    assert facade.select_for_request({"text": "hi"}) is True
+    assert facade._chatterbox_mtl.loaded is False
+    # Nothing to unload: the stock path reports no change, as before.
+    assert facade.select_for_request({"text": "hi"}) is False
+
+
+def test_cold_load_for_a_language_loads_only_the_multilingual_model(facade):
+    facade.select_for_request({"text": "Hallo", "language": "de"})
+    facade.load()
+    assert facade._chatterbox_mtl.loaded and not facade._chatterbox.loaded and not facade._kokoro.loaded
+
+
+# ---- the model itself ----------------------------------------------------------------
+@pytest.fixture
+def empty_install(tmp_path, monkeypatch):
+    folder = tmp_path / "checkpoints"
+    folder.mkdir()
+    monkeypatch.setattr(mtl, "checkpoints_dir", lambda: folder)
+    return folder
+
+
+def test_load_refuses_with_the_install_hint_and_fetches_nothing(empty_install):
+    backend = mtl.ChatterboxMultilingualBackend(empty_install.parent / "out")
+    with pytest.raises(WeightsNotInstalled) as e:
+        backend.load()
+    assert "Chatterbox Multilingual is not installed" in str(e.value)
+    assert "Manage models" in str(e.value)
+    assert not backend.is_loaded
+
+
+def test_a_short_file_counts_as_missing(empty_install):
+    for name in CATALOG["files"]:
+        (empty_install / name).write_bytes(b"x")
+    assert set(mtl.missing_weights()) >= {"grapheme_mtl_merged_expanded_v1.json", "Cangjie5_TC.json"}
+
+
+class _Model:
+    """ChatterboxMultilingualTTS as far as generate() goes."""
+
+    def __init__(self):
+        self.calls = []
+        self.conds = object()
+
+    def prepare_conditionals(self, wav_fpath, exaggeration=0.5):
+        self.conds = ("clone", wav_fpath)
+
+    def generate(self, text, language_id, audio_prompt_path=None, exaggeration=0.5,
+                 cfg_weight=0.5, temperature=0.8, repetition_penalty=2.0, min_p=0.05, top_p=1.0):
+        import numpy as np
+
+        self.calls.append({"text": text, "language_id": language_id})
+        return np.zeros(2400, dtype="float32")
+
+
+def test_language_reaches_the_model_and_the_result(tmp_path, monkeypatch):
+    backend = mtl.ChatterboxMultilingualBackend(tmp_path / "out")
+    backend._model = _Model()
+    monkeypatch.setattr(backend, "post_process", lambda path, output_format="wav": path)
+    result = backend.generate(text="Guten Morgen.", language="de")
+    assert backend._model.calls == [{"text": "Guten Morgen.", "language_id": "de"}]
+    assert result.meta["model"] == "multilingual" and result.meta["language"] == "de"
+    assert result.meta["backend"] == "chatterbox"
+
+
+def test_a_clip_without_consent_is_refused_before_generating(tmp_path, monkeypatch):
+    """The English model's consent gate, unchanged: ChatterboxBackend._generate."""
+    from backends import voice_consent
+
+    monkeypatch.setenv("GUAARDVARK_ROOT", str(tmp_path))
+    monkeypatch.delenv("GUAARDVARK_UPLOAD_DIR", raising=False)
+    refs = tmp_path / "data" / "uploads" / "voice_references"
+    refs.mkdir(parents=True)
+    clip = refs / "me.wav"
+    clip.write_bytes(b"RIFF0000WAVE")
+    backend = mtl.ChatterboxMultilingualBackend(tmp_path / "out")
+    backend._model = _Model()
+    with pytest.raises(voice_consent.ConsentRequired):
+        backend.generate(text="Hallo", language="de", reference_clip_path=str(clip))
+    assert backend._model.calls == []
+
+
+def test_chinese_and_japanese_split_on_their_own_sentence_ends(tmp_path):
+    backend = mtl.ChatterboxMultilingualBackend(tmp_path, chunk_chars=12)
+    chunks = backend._split_for_synthesis("今天天气很好。我们出去散步吧。好的。")
+    assert chunks[0] == "今天天气很好。"
+    assert "".join(chunks) == "今天天气很好。我们出去散步吧。好的。"
+
+
+def test_chinese_helpers_read_the_install_and_never_download(tmp_path, monkeypatch):
+    """The tokenizer's Cangjie table comes from the installed folder, and pkuseg
+    is not started (it would download its model) when its model is absent."""
+    calls = []
+
+    class Converter:
+        def __init__(self, model_dir=None):
+            self.word2cj, self.cj2word, self.segmenter = {}, {}, "unset"
+            self._load_cangjie_mapping(model_dir)
+            self._init_segmenter()
+
+        def _load_cangjie_mapping(self, model_dir=None):
+            calls.append("hub download")
+
+        def _init_segmenter(self):
+            calls.append("pkuseg download")
+
+    tok = types.ModuleType("chatterbox.models.tokenizers.tokenizer")
+    tok.ChineseCangjieConverter = Converter
+    for name in ("chatterbox", "chatterbox.models", "chatterbox.models.tokenizers"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, "chatterbox.models.tokenizers.tokenizer", tok)
+    sys.modules["chatterbox.models.tokenizers"].tokenizer = tok
+    monkeypatch.setenv("PKUSEG_HOME", str(tmp_path / "no-pkuseg"))
+    (tmp_path / "Cangjie5_TC.json").write_text(json.dumps(["日\ta", "月\tb", "明\tab"]), encoding="utf-8")
+
+    with mtl._local_text_tools():
+        converter = Converter(tmp_path)
+    assert calls == []
+    assert converter.word2cj == {"日": "a", "月": "b", "明": "ab"}
+    assert converter.segmenter is None
+    Converter(tmp_path)
+    assert calls == ["hub download", "pkuseg download"], "the package's own methods are put back"
+
+
+# ---- the service ---------------------------------------------------------------------
+@pytest.fixture
+def client(empty_install):
+    from fastapi.testclient import TestClient
+
+    from service.app import app
+
+    return TestClient(app, base_url="http://127.0.0.1:8206")
+
+
+def test_service_refuses_a_language_before_the_install_with_409(client):
+    r = client.post("/generate/voice", json={"text": "Hallo", "language": "de"})
+    assert r.status_code == 409
+    assert "Chatterbox Multilingual" in r.json()["detail"] and "Manage models" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("payload", [
+    {"text": "hi", "language": "xx"},
+    {"text": "hi", "language": "de", "chatterbox_model": "english"},
+    {"text": "hi", "language": "de", "backend": "kokoro"},
+    {"text": "hi", "language": "de", "voice_id": "af_heart"},
+])
+def test_service_refuses_a_language_it_cannot_honour_with_400(client, payload):
+    assert client.post("/generate/voice", json=payload).status_code == 400
+
+
+def test_service_lists_the_languages_and_the_install(client):
+    body = client.get("/voices").json()["chatterbox"]["multilingual"]
+    assert body["installed"] is False and body["install"]["id"] == "chatterbox-multilingual"
+    assert [row["code"] for row in body["languages"]] == list(CATALOG["languages"])
+    german = next(row for row in body["languages"] if row["code"] == "de")
+    assert german["label"] == "German" and german["preprocessor_installed"] is None

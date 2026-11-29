@@ -60,6 +60,7 @@ def test_list_models_shape(client):
         "kokoro",
         "kokoro-japanese",
         "kokoro-mandarin",
+        "chatterbox-multilingual",
         "ace-step",
         "ace-step-1.5",
         "stable-audio-open",

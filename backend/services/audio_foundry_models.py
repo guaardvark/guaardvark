@@ -56,6 +56,8 @@ PLUGIN_DIR = PLUGIN_SOURCE_DIR
 
 # Stable Audio 3 Medium's file list, limits and licence (shared with the sidecar).
 SA3_CATALOG = "backends/stable_audio3_files.json"
+# Chatterbox Multilingual's pinned files, languages and memory estimate (shared with the sidecar).
+CHATTERBOX_MTL_CATALOG = "backends/chatterbox_mtl_files.json"
 
 
 def _plugin_catalog(relpath: str) -> Dict[str, Any]:
@@ -111,6 +113,29 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         # (15 MB installed) goes into the plugin venv afterwards.
         "size_gb": 0.36,
         "gated": False,
+    },
+    {
+        "id": "chatterbox-multilingual",
+        "name": "Chatterbox Multilingual",
+        "description": (
+            "Chatterbox in 23 languages, German, French, Spanish, Japanese and Chinese among "
+            "them, with the same reference-clip cloning. Optional: the English Chatterbox "
+            "keeps speaking English. 3.2 GB download."
+        ),
+        "group": "voice",
+        "license": "MIT",
+        "hf_repo": "ResembleAI/chatterbox",
+        "probe_file": "t3_mtl23ls_v2.safetensors",
+        # The catalog names the files, their published sizes and sha256, the pinned
+        # revision and the folder under the repo root they go to.
+        "required_files_catalog": CHATTERBOX_MTL_CATALOG,
+        "allow_patterns": _plugin_catalog(CHATTERBOX_MTL_CATALOG)["files"],
+        "local_weights": True,
+        # Sum of the catalog's files at the pinned revision (3,208,951,748 bytes, read 2026-11-29).
+        "size_gb": 3.0,
+        "gated": False,
+        # Installed only by its own Install button, never by "Install all missing".
+        "optional": True,
     },
     {
         "id": "ace-step",
@@ -366,6 +391,29 @@ def voice_consent():
     return _voice_consent_module
 
 
+def chatterbox_multilingual_voices() -> Dict[str, Any]:
+    """The ``chatterbox.multilingual`` part of the plugin's GET /voices, for when
+    the plugin is not running. Whether a language's optional text package is in
+    the plugin's environment is known only there, so it is reported as None."""
+    entry = get_entry("chatterbox-multilingual")
+    cat = load_voice_catalog(entry["required_files_catalog"])
+    missing = missing_hub_files(entry)
+    return {
+        "installed": not missing,
+        "missing": missing,
+        "install": {"id": entry["id"], "name": entry["name"]},
+        "languages": [
+            {
+                "code": code,
+                "label": lang["label"],
+                "preprocessor": (lang.get("preprocessor") or {}).get("what"),
+                "preprocessor_installed": None,
+            }
+            for code, lang in cat["languages"].items()
+        ],
+    }
+
+
 def kokoro_catalog() -> Dict[str, Any]:
     entry = next(e for e in AUDIO_FOUNDRY_MODELS if e["id"] == "kokoro")
     return load_voice_catalog(entry["voice_catalog"])
@@ -480,7 +528,13 @@ def missing_hub_files(entry: Dict[str, Any]) -> List[str]:
     """Required files Install still has to fetch: absent, or there but not whole."""
     local = local_weights_dir(entry)
     if local is not None:
-        from backend.utils.model_file_integrity import file_complete
+        from backend.utils.model_file_integrity import expect_size, file_complete
+        # A catalog that asks for it has its published sizes checked, which catches
+        # a cut-short file in a format with no length of its own (a .json, a pickle).
+        cat = load_voice_catalog(entry["required_files_catalog"])
+        if cat.get("verify_published_files"):
+            for name, d in (cat.get("file_details") or {}).items():
+                expect_size(local / name, d.get("bytes"))
         return [f for f in required_hub_files(entry) if not file_complete(local / f)]
     return [f for f in required_hub_files(entry) if not is_hub_cached(entry["hf_repo"], f)]
 
@@ -740,10 +794,12 @@ def vram_note(entry: Dict[str, Any]) -> Optional[str]:
         vram = load_voice_catalog(entry["required_files_catalog"]).get("vram")
     if not vram:
         return entry.get("vram_note")
+    # A model that shares the card (a voice) says what it holds rather than that it takes it all.
+    lead = "Takes the whole GPU while it runs" if vram.get("exclusive", True) else "Holds on the GPU while loaded"
     if not vram.get("measured"):
-        return (f"Takes the whole GPU while it runs: about {vram['reserve_mb'] / 1000:.1f} GB "
+        return (f"{lead}: about {vram['reserve_mb'] / 1000:.1f} GB "
                 f"on a {vram['card']}, an estimate not yet measured.")
-    return (f"Takes the whole GPU while it runs: {vram['reserve_mb'] / 1000:.1f} GB at peak, "
+    return (f"{lead}: {vram['reserve_mb'] / 1000:.1f} GB at peak, "
             f"measured on a {vram['card']}.")
 
 
@@ -1052,23 +1108,34 @@ def pip_install_requirements_into_plugin_venv(requirements: Path) -> None:
         raise VenvInstallFailed(f"pip could not install {requirements.name}: {tail}")
 
 
+def _expected_sha256(entry: Dict[str, Any]) -> Dict[str, Optional[str]]:
+    """``{file: sha256}`` the entry's catalog records, or {} when it records none."""
+    if entry.get("voice_catalog"):
+        cat = load_voice_catalog(entry["voice_catalog"])
+        expected = {cat["weights_file"]: cat.get("weights_sha256")}
+        for group in cat["groups"]:
+            for voice in group["voices"]:
+                expected[cat["voice_file"].format(voice=voice["id"])] = voice.get("sha256")
+        return expected
+    if entry.get("required_files_catalog"):
+        cat = load_voice_catalog(entry["required_files_catalog"])
+        if not cat.get("verify_published_files"):
+            return {}
+        return {name: d.get("sha256") for name, d in (cat.get("file_details") or {}).items()}
+    return {}
+
+
 def checksum_mismatches(entry: Dict[str, Any]) -> List[str]:
-    """Files of a voice-list model whose sha256 differs from the one its list records."""
-    if not entry.get("voice_catalog"):
+    """Files whose sha256 differs from the one the entry's catalog records."""
+    expected = _expected_sha256(entry)
+    if not expected:
         return []
     import hashlib
 
-    from backend.services.local_weights import cached_path
-
-    cat = load_voice_catalog(entry["voice_catalog"])
-    expected = {cat["weights_file"]: cat.get("weights_sha256")}
-    for group in cat["groups"]:
-        for voice in group["voices"]:
-            expected[cat["voice_file"].format(voice=voice["id"])] = voice.get("sha256")
     wrong = []
     for name, digest in expected.items():
-        path = cached_path(entry["hf_repo"], name)
-        if not digest or path is None:
+        path = _hub_file_path(entry, name)
+        if not digest or path is None or not path.is_file():
             continue
         sha = hashlib.sha256()
         with open(path, "rb") as fh:
