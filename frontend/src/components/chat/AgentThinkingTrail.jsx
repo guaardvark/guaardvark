@@ -12,12 +12,26 @@ import { useUiTranslation } from "../../i18n";
 import useFollowTail from "../../hooks/useFollowTail";
 import { STEP_COLORS, stepHeaderSx, stepTitleSx, stepBodySx, stepScrollSx } from "./stepText";
 
+// Attach an outcome to the newest step with this iteration (not a user note).
+export const withStepOutcome = (steps, iteration, outcome) => {
+  if (!outcome) return steps;
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    if (steps[i].iteration === iteration && steps[i].kind !== "note") {
+      const next = steps.slice();
+      next[i] = { ...steps[i], outcome };
+      return next;
+    }
+  }
+  return steps;
+};
+
 const AgentThinkingTrail = ({ steps, streaming = false }) => {
   const { t } = useUiTranslation();
   const [expanded, setExpanded] = useState(false);
   const count = steps ? steps.length : 0;
   const lastReasoning = count > 0 ? steps[count - 1].reasoning || "" : "";
-  const follow = useFollowTail(streaming && expanded, `${count}:${lastReasoning.length}`);
+  const lastOutcome = count > 0 ? steps[count - 1].outcome || "" : "";
+  const follow = useFollowTail(streaming && expanded, `${count}:${lastReasoning.length}:${lastOutcome.length}`);
   if (import.meta.env.DEV) {
     console.debug('[AgentThinkingTrail] RENDER steps.length=', count, ' (live from Streaming or persisted from MessageItem)');
   }
@@ -80,6 +94,14 @@ const AgentThinkingTrail = ({ steps, streaming = false }) => {
                 <Box component="pre" sx={stepBodySx}>
                   {reasoning || t("chat.thinkingTrail.noReasoning")}
                 </Box>
+                {step.outcome ? (
+                  <Box
+                    data-testid="agent-step-outcome"
+                    sx={{ ...stepBodySx, color: "text.secondary" }}
+                  >
+                    {`→ ${step.outcome}`}
+                  </Box>
+                ) : null}
               </Box>
             );
           })}
@@ -95,6 +117,8 @@ AgentThinkingTrail.propTypes = {
       iteration: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
       label: PropTypes.string,
       reasoning: PropTypes.string,
+      // What the step did, once known: where it landed and whether the screen moved.
+      outcome: PropTypes.string,
       kind: PropTypes.string,
     })
   ),

@@ -613,7 +613,8 @@ def learn_input():
 
     Accepts: {action, x, y, text, keys, button, amount} where action is
     "click", "type", "hotkey", "scroll", "move", "down" or "up". Executes
-    the action on display :99 via LocalScreenBackend. While a demonstration
+    the action on display :99 via LocalScreenBackend. A bare "move" is
+    dropped while an agent task is running. While a demonstration
     is being recorded, click, type, hotkey and scroll are also fed to the
     DemoRecorder as steps; move, down and up are not recorded.
     """
@@ -634,13 +635,20 @@ def learn_input():
             return jsonify({"success": False, "error": f"Unknown button: {button}"}), 400
 
         recorder = None
+        service_busy = False
         try:
             from backend.services.agent_control_service import get_agent_control_service
             service = get_agent_control_service()
+            service_busy = bool(service.is_active)
             if service.is_learning and service._demo_recorder:
                 recorder = service._demo_recorder
         except Exception as e:
             logger.warning(f"DemoRecorder lookup failed (non-fatal): {e}")
+
+        if action == "move" and service_busy:
+            # The pointer belongs to the running task between its own move and
+            # press. Clicks, keys and the wheel are deliberate and still go.
+            return jsonify({"success": False, "ignored": "agent_task_running"})
 
         if action == "scroll":
             x, y = int(data.get("x", 640)), int(data.get("y", 360))

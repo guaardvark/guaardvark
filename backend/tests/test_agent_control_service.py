@@ -6,6 +6,8 @@ import unittest
 from unittest.mock import patch, MagicMock
 from dataclasses import dataclass
 
+from PIL import Image
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 os.environ["GUAARDVARK_MODE"] = "test"
 
@@ -381,6 +383,113 @@ class TestRepetitionVerdict(unittest.TestCase):
         steps = [_stepped("Like", verified=True, effect="verified"), _stepped("Like", ok=False),
                  _stepped("Like", verified=True, effect="verified")]
         self.assertEqual(self._verdict(steps), (False, "loop_detected_no_progress"))
+
+
+class TestScrollLandsOnThePage(unittest.TestCase):
+    """A scroll goes to a point over the content, and a key that moves the
+    view is the same attempt as the wheel. From a 2026-11-28 run where the
+    wheel fell on the tab strip and Page_Down on a focused toolbar button."""
+
+    def setUp(self):
+        from backend.services.agent_control_service import AgentControlService
+        self.A = AgentControlService
+        self.svc = AgentControlService()
+
+    def _action(self, kind, target="", keys=None, amount=0):
+        from backend.services.agent_control_service import AgentAction
+        return AgentAction(action_type=kind, target_description=target,
+                           keys=keys or [], scroll_amount=amount)
+
+    def _screen(self, rect=(0, 0, 1000, 1000)):
+        screen = MagicMock()
+        screen.screen_size.return_value = (1000, 1000)
+        screen.active_window_rect.return_value = rect
+        return screen
+
+    def test_a_page_scroll_goes_to_the_middle_of_the_focused_window(self):
+        servo = MagicMock()
+        for target in ("", "page content", "the page body", "main content area"):
+            point = self.svc._scroll_point(self._action("scroll", target), self._screen(), servo)
+            self.assertEqual(point, (500, 600))
+        servo.locate_target.assert_not_called()
+
+    def test_a_small_window_gets_its_own_middle(self):
+        point = self.svc._scroll_point(self._action("scroll", "page"),
+                                       self._screen((200, 100, 400, 500)), MagicMock())
+        self.assertEqual(point, (400, 400))
+
+    def test_a_named_pane_is_found_by_the_eye(self):
+        servo = MagicMock()
+        servo.locate_target.return_value = {"found": True, "x": 110, "y": 420}
+        point = self.svc._scroll_point(self._action("scroll", "left sidebar list"), self._screen(), servo)
+        self.assertEqual(point, (110, 420))
+
+    def test_a_pane_the_eye_cannot_find_falls_back_to_the_window(self):
+        servo = MagicMock()
+        servo.locate_target.return_value = {"found": False}
+        point = self.svc._scroll_point(self._action("scroll", "comments list"), self._screen(), servo)
+        self.assertEqual(point, (500, 600))
+
+    def test_only_a_lone_view_key_counts_as_a_scroll(self):
+        notches = self.A._scroll_key_notches
+        self.assertLess(notches(self._action("hotkey", keys=["Page_Down"])), 0)
+        self.assertLess(notches(self._action("hotkey", keys=["down"])), 0)
+        self.assertGreater(notches(self._action("hotkey", keys=["Home"])), 0)
+        self.assertEqual(notches(self._action("hotkey", keys=["ctrl", "End"])), 0)
+        self.assertEqual(notches(self._action("hotkey", keys=["Return"])), 0)
+        self.assertEqual(notches(self._action("hotkey", keys=["space"])), 0)
+
+    def test_page_down_after_a_dead_scroll_is_the_same_attempt(self):
+        key = self.svc._action_recovery_key
+        self.assertEqual(key(self._action("scroll", amount=-5)), "scroll:down")
+        self.assertEqual(key(self._action("hotkey", keys=["page_down"])), "scroll:down")
+        self.assertEqual(key(self._action("hotkey", keys=["Page_Up"])), "scroll:up")
+        self.assertEqual(key(self._action("hotkey", keys=["ctrl", "l"])), "hotkey:ctrl+l")
+
+
+class TestClickEffectIsRecorded(unittest.TestCase):
+    """A click's result stays pending until the next frame; that frame is
+    compared and the record says whether the screen changed."""
+
+    def setUp(self):
+        from backend.services.agent_control_service import AgentControlService
+        self.svc = AgentControlService()
+        self.blank = Image.new("RGB", (64, 64), "white")
+
+    def _pending(self):
+        step = _stepped("menu icon", effect="pending_observation")
+        step.action.coordinates = (10, 10)
+        self.svc._pending_click = (step, self.blank, self.blank)
+        return step
+
+    def test_an_unchanged_screen_is_no_visible_change(self):
+        step = self._pending()
+        self.svc._resolve_click_effect(self.blank.copy())
+        self.assertEqual(step.result["observed_effect"], "no_visible_change")
+        self.assertEqual(self.svc._step_status(step), "NO CHANGE")
+        self.assertIsNone(self.svc._pending_click)
+
+    def test_any_change_counts(self):
+        step = self._pending()
+        after = self.blank.copy()
+        after.paste("black", (20, 20, 24, 24))
+        self.svc._resolve_click_effect(after)
+        self.assertEqual(step.result["observed_effect"], "changed")
+        self.assertEqual(self.svc._step_status(step), "OK")
+
+    def test_three_clicks_that_changed_nothing_are_not_a_success(self):
+        steps = []
+        for _ in range(3):
+            step = self._pending()
+            self.svc._resolve_click_effect(self.blank.copy())
+            steps.append(step)
+        self.assertEqual(self.svc._repetition_verdict(steps), (False, "loop_detected_no_progress"))
+
+    def test_the_outcome_joins_the_step_in_the_trail(self):
+        self.svc._thinking_steps_buffer = [{"iteration": 1, "label": "click — menu icon", "reasoning": "r"}]
+        self._pending()
+        self.svc._resolve_click_effect(self.blank.copy())
+        self.assertIn("nothing on screen changed", self.svc._thinking_steps_buffer[0]["outcome"])
 
 
 class TestHonestActions(unittest.TestCase):

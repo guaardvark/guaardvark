@@ -922,7 +922,16 @@ class AgentBrain:
                 if res.get("refused"):
                     tail = f" (not sent: {res.get('refusal')})"
                 elif getattr(step, "failed", False):
-                    tail = f" (failed: {res.get('reason') or res.get('error') or 'no reason given'})"
+                    why = res.get("reason") or res.get("error")
+                    if not why and kind == "scroll":
+                        why = "the page did not move"
+                    elif why == "scroll_key_no_effect":
+                        why = "the key moved nothing"
+                    tail = f" (failed: {why or 'no reason given'})"
+                elif res.get("observed_effect") == "no_visible_change":
+                    tail = " (sent; nothing on screen changed)"
+                elif res.get("wheel_fallback"):
+                    tail = " (the key moved nothing; the mouse wheel moved the page instead)"
                 else:
                     tail = ""
                 trail.append(f"{kind} {what}{tail}".strip())
@@ -941,14 +950,27 @@ class AgentBrain:
               "Direct, no corporate filler, no exclamation marks unless something "
               "genuinely went wrong. Don't restate the user's request verbatim, "
               "don't quote internal status codes — just say what you did, in your voice. "
-              "Say only what the steps below show."
+              "Say only what the steps below show. A step marked failed, not sent or "
+              "\"nothing on screen changed\" did not work: never report it as done."
         )
         if reason.startswith("completed (on your note"):
             ended = "finished: you stopped because of my note"
+        elif reason.startswith("completed_with_repetition"):
+            # The loop stopped because one step kept being repeated. Stored as
+            # a success either way; only a checked screen change makes it one.
+            if getattr(agent_result, "verified", False):
+                ended = ("finished: the step worked and the screen changed, and you stopped "
+                         "after repeating it. Say how many times you did it.")
+            else:
+                ended = ("stopped, NOT confirmed: you repeated the same step and nothing "
+                         "checked that it did what I asked. Say what you tried and that you "
+                         "can't confirm it worked; do not call it complete.")
         elif success:
             ended = "finished"
         else:
-            ended = f"stopped before finishing (internal reason, do not quote it: {reason or 'unknown'})"
+            ended = ("stopped WITHOUT finishing what I asked (internal reason, do not quote "
+                     f"it: {reason or 'unknown'}). Say plainly that it did not work and what "
+                     "you tried; do not say it was done.")
         user_prompt = f'I just asked: "{user_message}"\n'
         if trail:
             user_prompt += "What you did, in order:\n" + "\n".join(f"- {t}" for t in trail[-12:]) + "\n"
@@ -1039,6 +1061,8 @@ class AgentBrain:
             "max_iterations": "I tried a few times and couldn't get there. Tell me more about what you wanted?",
             "max_failures": "I tried a few times and couldn't get there. Tell me more about what you wanted?",
             "stalled_no_progress": "I kept acting but the screen stopped changing and I had no new target, so I stopped rather than loop. Tell me what to try next?",
+            "completed_with_repetition": "I repeated the same step and stopped; I can't confirm it did what you asked.",
+            "loop_detected_no_progress": "I tried the same thing several times and the screen didn't respond, so I stopped. Tell me what to try next?",
             "killed": "Stopped that one.",
         }
         if r in mapping:

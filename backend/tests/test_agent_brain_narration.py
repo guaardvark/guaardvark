@@ -53,6 +53,24 @@ def test_a_stalled_run_has_its_own_words():
     assert "stopped" in text and "loop" in text
 
 
+def test_a_repeated_step_is_not_reported_as_done():
+    """completed_with_repetition is stored as a success with nothing verified;
+    the narrator is told so, and the template says so when the model is silent."""
+    _FakeClient.calls = []
+    with patch("ollama.Client", _FakeClient), \
+            patch("backend.services.agent_brain.is_aborted", return_value=False), \
+            patch("backend.utils.ollama_resource_manager.get_model_info", return_value=None):
+        _brain("gemma4:12b")._narrate_agent_outcome(
+            "open the menu",
+            SimpleNamespace(reason="completed_with_repetition", success=True, verified=False, steps=[]),
+            "", lambda name, payload: None, "sess-narrate",
+        )
+    asked = _FakeClient.calls[0]["messages"][1]["content"]
+    assert "NOT confirmed" in asked and "How it ended: finished" not in asked
+    text = _brain("m")._fallback_outcome_text("completed_with_repetition", True)
+    assert "can't confirm" in text
+
+
 def test_screen_direct_hands_the_loop_the_budget_without_a_step_cap():
     """The chat path used to cap the screen loop at min(budget, 12) steps and
     put "[BUDGET: n/20]" in its context; the loop now stops on its own rule."""

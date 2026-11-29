@@ -145,6 +145,10 @@ class AgentControlConfig:
     # done guard's rejections, so the episode record ships and the prompt
     # line waits for evidence. The record itself is always written.
     prior_run_note_enabled: bool = False
+    # Runs whose per-step screenshots are kept under the cache directory
+    # (agent_runs/<task id>/), newest first; 0 keeps none. They are what a
+    # step row cannot say: what the screen looked like when a run went wrong.
+    step_shots_keep_runs: int = 40
 
 
 @dataclass
@@ -457,6 +461,9 @@ class AgentControlService:
         # Where the field being typed into was clicked; the typed text has to
         # show up near it.
         self._field_point: Optional[Tuple[int, int]] = None
+        # (step, frame the model saw, frame before the click) for a click whose
+        # effect the next screenshot will show.
+        self._pending_click: Optional[tuple] = None
         self._pending_failure_label: str = ""
         self._recovery_memory: Dict[str, Dict[str, int]] = {}
         # Rolling window of structured failure reports for prompt context.
@@ -564,6 +571,32 @@ class AgentControlService:
             logger.debug(f"[EMIT-HANDOFF][ACS_EMIT] chat:thinking(source=agent_loop) emitted for iter={iteration}")
         except Exception as e:
             logger.debug(f"_emit_thinking failed (non-fatal): {e}")
+
+    def _emit_outcome(self, iteration: int, outcome: str) -> None:
+        """Attach what a step did to its entry in the thinking trail.
+
+        The step's own line goes out before the action runs, so where it
+        landed and whether the screen moved arrive as a second event that the
+        chat merges into the same step.
+        """
+        if not outcome:
+            return
+        for entry in reversed(self._thinking_steps_buffer):
+            if entry.get("iteration") == int(iteration) and entry.get("kind") != "note":
+                entry["outcome"] = outcome
+                break
+        emit = self._emit_fn
+        if not emit:
+            return
+        try:
+            emit("chat:thinking", {
+                "iteration": int(iteration),
+                "outcome": outcome,
+                "kind": "outcome",
+                "source": "agent_loop",
+            })
+        except Exception as e:
+            logger.debug(f"_emit_outcome failed (non-fatal): {e}")
 
     def note_recipe_usage(self, task: str, name: Optional[str] = None, fallback: bool = False) -> None:
         try:
@@ -992,6 +1025,19 @@ class AgentControlService:
                 if owns_notes:
                     self._notes_open = False
             result.late_notes = self._late_notes() if owns_notes else []
+            if owns_notes:
+                # One look after the last step: it settles a click still waiting
+                # on its effect, and is the run's closing frame.
+                if result.steps and screen is not None:
+                    try:
+                        if self._pending_click:
+                            time.sleep(0.6)
+                        last_frame, _ = self._capture_with_retry(screen)
+                        self._resolve_click_effect(last_frame)
+                        self._save_step_shot(task_id, "end", last_frame, training_mode)
+                    except Exception as e:
+                        logger.debug(f"[AGENT][VERIFY] closing look skipped: {e}")
+                self._pending_click = None
             # Derive `verified` from the last step's per-action verifier result.
             # The induction gate in agent_control_api uses this to filter
             # "clicked but nothing happened" runs out of candidate-recipe
@@ -1066,6 +1112,7 @@ class AgentControlService:
             self._banned_targets = {}
             self._obstacle_counts = {}
             self._field_point = None
+            self._pending_click = None
             # What recovered from which failure is evidence about this task's
             # screen. Carried over, an Escape that "worked" twice in one task
             # was recommended to every task after it.
@@ -1283,6 +1330,9 @@ class AgentControlService:
                 # 1. SEE — Capture screenshot
                 screenshot, cursor_pos = self._capture_with_retry(screen)
                 logger.debug(f"[AGENT][STEP {iteration+1}][SEE] Capturing screen, cursor at {cursor_pos}")
+                self._resolve_click_effect(screenshot)
+                step_shot = self._save_step_shot(
+                    task_id, f"step_{iteration + 1:02d}", screenshot, training_mode)
 
                 scene_desc = ""  # Will be populated by either unified or split path
 
@@ -1748,6 +1798,13 @@ class AgentControlService:
                             total_time_seconds=time.time() - start_time
                         ))
 
+                click_frames = None
+                if not refusal and decision.action.action_type in self._POINTER_ACTIONS:
+                    try:
+                        click_frames = (screenshot, self._capture_with_retry(screen)[0])
+                    except Exception as e:
+                        logger.debug(f"[AGENT][STEP {iteration+1}][VERIFY] pre-click capture failed: {e}")
+
                 if refusal:
                     # Not sent. The model reads why on its next step, as a
                     # [NOT SENT] line and in the failure evidence.
@@ -2143,9 +2200,13 @@ class AgentControlService:
                             pre_shot, _ = self._capture_with_retry(screen)
                         except Exception as e:
                             logger.debug(f"[AGENT][STEP {iteration+1}][VERIFY] pre-action capture failed: {e}")
+                    if kind == "scroll" and not decision.action.coordinates:
+                        decision.action.coordinates = self._scroll_point(
+                            decision.action, screen, servo)
                     result = self._execute_action(decision.action, screen)
                     failed = not result.get("success", False)
                     pixel_diff_value: Optional[float] = None
+                    outcome = ""
 
                     # Post-action observation: wait for the UI to update, then
                     # take a verification screenshot so the NEXT iteration's
@@ -2172,14 +2233,53 @@ class AgentControlService:
                                 moved = change.get("near_blocks", change["changed_blocks"]) >= need
                             else:
                                 moved = change["changed_blocks"] >= self._CHANGE_MIN_BLOCKS
+                            # A key that moves the view goes to whatever has the
+                            # keyboard focus. On a button, the address bar or a
+                            # fixed header it moves nothing, where the wheel over
+                            # the content does. Not when a text field has the
+                            # focus: there the key belongs to the caret.
+                            notches = self._scroll_key_notches(decision.action) if kind == "hotkey" else 0
+                            view_key = bool(notches) and not self._dom_has_focused_field()
+                            if view_key and not moved:
+                                wx, wy = self._content_point(screen)
+                                wheel = screen.scroll(wx, wy, amount=notches)
+                                time.sleep(0.5)
+                                wheel_shot, _ = self._capture_with_retry(screen)
+                                wheel_change = self._screen_change(pre_shot, post_shot, wheel_shot)
+                                moved = bool(
+                                    wheel.get("success") and wheel_change
+                                    and wheel_change["share"] >= self._SCROLL_MIN_SHARE
+                                    and wheel_change["width_share"] >= self._SCROLL_MIN_WIDTH)
+                                result["wheel_fallback"] = {"x": wx, "y": wy, "amount": notches, "moved": moved}
+                                if moved:
+                                    decision.action.coordinates = (wx, wy)
+                                    change = wheel_change
+                                    result["screen_change"] = change
+                                    pixel_diff_value = round(change["share"] * 100, 3)
                             # A scroll that moved nothing: at the end of the page,
-                            # or the cursor is over a pane that doesn't scroll.
+                            # or the point is over a pane that doesn't scroll.
                             # Text that changed nothing near the field it was
                             # meant for went somewhere else; on a page with
                             # single-key shortcuts that is the page acting on it.
                             # Both are failed steps so the next THINK knows.
-                            ineffective = kind in ("type", "scroll") and not moved
+                            ineffective = (kind in ("type", "scroll") or view_key) and not moved
+                            where = decision.action.coordinates
+                            if kind == "scroll" and where:
+                                outcome = (f"scrolled at ({where[0]}, {where[1]}): "
+                                           + ("the page moved" if moved else "nothing moved"))
+                            elif view_key:
+                                if not moved:
+                                    outcome = "nothing moved, by the key or by the wheel"
+                                elif result.get("wheel_fallback"):
+                                    outcome = (f"the key moved nothing; the wheel at ({where[0]}, {where[1]}) "
+                                               f"moved the page")
+                                else:
+                                    outcome = "the page moved"
+                            elif kind == "hotkey":
+                                outcome = "the screen changed" if moved else "no visible change"
                             if ineffective:
+                                if view_key:
+                                    result["reason"] = "scroll_key_no_effect"
                                 if kind == "type":
                                     result["reason"] = (
                                         "typed_text_not_in_field"
@@ -2206,14 +2306,17 @@ class AgentControlService:
                                 # nudge, not a hard reroute. A fuller fix resolves the scroll
                                 # target from the DOM (or focuses the scrollable pane first)
                                 # rather than relying on the model to heed the hint.
-                                if kind == "scroll":
+                                if kind == "scroll" or view_key:
+                                    sent_at = (f"({where[0]}, {where[1]})" if where
+                                               else "the middle of the window")
                                     self._pending_world_observed = (
-                                        "OBSERVED: your last scroll moved NOTHING — the page did "
-                                        "not scroll. Do NOT scroll again. Instead, either click a "
-                                        "specific element you can see (e.g. the comment/composer "
-                                        "box), or press Page_Down / End to jump. If that does "
-                                        "nothing, click the page body once to give it keyboard "
-                                        "focus, then retry."
+                                        f"OBSERVED: your last scroll moved NOTHING. It was sent at {sent_at}, "
+                                        "so either this view is already at its "
+                                        "end in that direction, or the part you want is its own pane. "
+                                        "Do NOT repeat it, with the wheel or with Page_Down / arrow "
+                                        "keys. If a pane should move, scroll again with that pane as "
+                                        "target_description (e.g. 'the left sidebar list'); otherwise "
+                                        "act on what is visible."
                                     )
                             else:
                                 # type and scroll reach here only past their change
@@ -2225,6 +2328,7 @@ class AgentControlService:
                                 logger.debug(f"[AGENT][STEP {iteration+1}][VERIFY] "
                                              f"{kind} change={change} verified={moved}")
 
+                    self._emit_outcome(iteration + 1, outcome)
                     status_icon = "OK" if not failed else "FAIL"
                     detail_len = len(decision.action.text or "")
                     keys = decision.action.keys or []
@@ -2299,6 +2403,10 @@ class AgentControlService:
                 if notes_for_step:
                     result["user_notes"] = list(notes_for_step)
                     notes_for_step.clear()
+                if step_shot:
+                    result["shot"] = step_shot
+                if click_frames and result.get("post_action_effect") == "pending_observation":
+                    self._pending_click = (step, click_frames[0], click_frames[1])
                 self._action_history.append(step)
 
                 # A target the eye has looked for this many times without
@@ -2363,6 +2471,12 @@ class AgentControlService:
                         if len(set(last3_clicks)) == 1 and last3_clicks[0] != (0, 0):
                             spatial_loop = True
 
+                    if (semantic_loop or spatial_loop) and self._pending_click:
+                        try:
+                            time.sleep(0.6)
+                            self._resolve_click_effect(self._capture_with_retry(screen)[0])
+                        except Exception as e:
+                            logger.debug(f"[AGENT][VERIFY] look after repeated click skipped: {e}")
                     if semantic_loop or spatial_loop:
                         loop_type = "Spatial" if spatial_loop else "Semantic"
                         repeat_ok, repeat_reason = self._repetition_verdict(self._action_history[-3:])
@@ -3167,7 +3281,9 @@ class AgentControlService:
                         coordinates=list(a.coordinates) if a.coordinates else None,
                         failed=bool(st.failed),
                         verified=bool(r.get("verified", False)),
-                        post_action_effect=(str(r.get("post_action_effect") or "")[:64] or None),
+                        post_action_effect=(str(
+                            (r.get("observed_effect") if r.get("post_action_effect") == "pending_observation" else "")
+                            or r.get("post_action_effect") or "")[:64] or None),
                         reason=(str(r.get("reason") or "")[:128] or None),
                         reasoning=a.reasoning or None,
                         expected_effect=a.expected_effect or None,
@@ -3405,6 +3521,126 @@ class AgentControlService:
             y0, y1 = max(0, (near[1] - by) // s), max(0, (near[1] + by) // s + 1)
             out["near_blocks"] = int(moved[y0:y1, x0:x1].sum())
         return out
+
+    # Pointer actions whose effect is read off the next screenshot.
+    _POINTER_ACTIONS = ("click", "right_click", "double_click", "triple_click", "click_at", "draw", "drag")
+
+    # Keys that move the view, as the wheel notches that move it about as far
+    # (negative is down). Measured in Firefox on the 1000 px
+    # agent display: a notch moves the page 138 px, so six (828 px) stay just
+    # inside one 910 px page and the last lines of the old view remain visible.
+    _SCROLL_KEYS = {
+        "down": -1, "up": 1,
+        "page_down": -6, "pagedown": -6, "next": -6,
+        "page_up": 6, "pageup": 6, "prior": 6,
+        "end": -60, "home": 60,
+    }
+
+    # Scroll targets that name the page as a whole rather than a pane in it.
+    _PAGE_WORDS = frozenset(
+        "the this a of page webpage web site document main content contents body area "
+        "view viewport window screen browser current whole entire down up further more "
+        "none section".split()
+    )
+
+    @classmethod
+    def _scroll_key_notches(cls, action) -> int:
+        """Wheel notches equal to a lone view-moving key, or 0 for anything else."""
+        keys = [str(k).strip().lower() for k in (action.keys or []) if str(k).strip()]
+        if len(keys) != 1:
+            return 0
+        return cls._SCROLL_KEYS.get(keys[0].replace(" ", "_"), 0)
+
+    @staticmethod
+    def _content_point(screen) -> Tuple[int, int]:
+        """A point inside what the focused window shows: its middle, a little
+        below centre so toolbars and fixed headers at the top are cleared."""
+        sw, sh = screen.screen_size()
+        rect = None
+        probe = getattr(screen, "active_window_rect", None)
+        if callable(probe):
+            rect = probe()
+        x, y, w, h = rect or (0, 0, sw, sh)
+        px = max(0, min(sw - 1, x + w // 2))
+        py = max(0, min(sh - 1, y + int(h * 0.6)))
+        return px, py
+
+    def _scroll_point(self, action, screen, servo) -> Tuple[int, int]:
+        """Where a scroll with no coordinates goes.
+
+        The wheel acts on what is under the pointer, and the pointer is
+        wherever the last click or the person's mouse left it: over a tab
+        strip or a fixed header the page does not move. A named pane is found
+        by the eye; "the page" and the like, or a pane the eye cannot find,
+        get the middle of the focused window.
+        """
+        target = (action.target_description or "").strip()
+        words = set(re.findall(r"[a-z]+", target.lower()))
+        if words and not words <= self._PAGE_WORDS and servo is not None:
+            try:
+                loc = servo.locate_target(target)
+                if loc.get("found"):
+                    return int(loc["x"]), int(loc["y"])
+            except Exception as e:
+                logger.debug(f"[AGENT][SCROLL] could not locate {target!r}: {e}")
+        return self._content_point(screen)
+
+    def _resolve_click_effect(self, frame) -> None:
+        """Record what the last click changed, from the first frame taken after it.
+
+        The click's own result stays "pending_observation" because nothing is
+        allowed to judge it before the model looks. This is the record of that
+        look in pixels: what moved by itself between the model's frame and the
+        click is left out, as for typing and scrolling. Any change at all
+        counts, so a small mark is a change; only a screen that stayed exactly
+        as it was is "no_visible_change".
+        """
+        pending, self._pending_click = self._pending_click, None
+        if not pending or frame is None:
+            return
+        step, seen, before = pending
+        result = step.result if isinstance(step.result, dict) else None
+        if result is None or result.get("post_action_effect") != "pending_observation":
+            return
+        change = self._screen_change(seen, before, frame)
+        if change is None:
+            return
+        effect = "changed" if change["changed_blocks"] > 0 else "no_visible_change"
+        result["observed_effect"] = effect
+        result["observed_change"] = change
+        where = step.action.coordinates
+        at = f" at ({where[0]}, {where[1]})" if where else ""
+        if effect == "changed":
+            said = f"the screen changed ({max(0.1, round(change['share'] * 100, 1))}% of it)"
+        else:
+            said = "nothing on screen changed"
+        self._emit_outcome(step.iteration + 1, f"sent{at}: {said}")
+
+    def _save_step_shot(self, task_id: str, name: str, image, training_mode: bool = False) -> str:
+        """Keep one frame of a run; returns its path under the cache directory, or ""."""
+        keep = int(self.config.step_shots_keep_runs or 0)
+        if keep <= 0 or training_mode or image is None or not task_id:
+            return ""
+        try:
+            from backend.config import CACHE_DIR
+            root = os.path.join(str(CACHE_DIR), "agent_runs")
+            run_dir = os.path.join(root, task_id)
+            if not os.path.isdir(run_dir):
+                os.makedirs(run_dir, exist_ok=True)
+                runs = sorted(
+                    (d for d in os.scandir(root) if d.is_dir()),
+                    key=lambda d: d.stat().st_mtime, reverse=True)
+                for old in runs[keep:]:
+                    for f in os.scandir(old.path):
+                        if f.is_file():
+                            os.remove(f.path)
+                    os.rmdir(old.path)
+            path = os.path.join(run_dir, f"{name}.jpg")
+            image.convert("RGB").save(path, "JPEG", quality=70)
+            return os.path.relpath(path, str(CACHE_DIR))
+        except Exception as e:
+            logger.debug(f"[AGENT][EPISODE] step frame not kept: {e}")
+            return ""
 
     def _capture_with_retry(self, screen, max_retries: int = 3) -> Tuple[Image.Image, Tuple[int, int]]:
         """Capture a healthy frame or fail before poisoning the vision loop."""
@@ -3874,9 +4110,13 @@ class AgentControlService:
                 return "NOT ON SCREEN"
             return "FAIL"
         effect = str((step.result or {}).get("post_action_effect") or "")
+        if effect == "pending_observation":
+            # The frame after the click has been compared by now, unless this
+            # is the click just sent.
+            effect = str((step.result or {}).get("observed_effect") or effect)
         if step.action.action_type in cls._CLICK_FAMILY and effect in cls._NO_CHANGE_EFFECTS:
             return "NO CHANGE"
-        if getattr(step.action, "native_point", None) and effect == "pending_observation":
+        if getattr(step.action, "native_point", None) and effect in ("pending_observation", "changed"):
             # Sent where the model aimed. Whether it hit is for its own eyes:
             # tagged [OK], it read a click beside the circle as a hit
             # (2026-11-09 pencil-dots trial).
@@ -3897,7 +4137,8 @@ class AgentControlService:
             return False, "loop_detected_no_progress"
         for st in repeated:
             r = st.result or {}
-            if bool(r.get("verified")) or str(r.get("post_action_effect") or "") not in cls._NO_CHANGE_EFFECTS:
+            effect = str(r.get("observed_effect") or r.get("post_action_effect") or "")
+            if bool(r.get("verified")) or effect not in cls._NO_CHANGE_EFFECTS:
                 return True, "completed_with_repetition"
         return False, "loop_detected_no_progress"
 
@@ -5581,6 +5822,11 @@ Reply ONLY with JSON:
     def _action_recovery_key(self, action: AgentAction) -> str:
         action_type = (action.action_type or "").strip().lower()
         if action_type == "hotkey" and action.keys:
+            notches = self._scroll_key_notches(action)
+            if notches:
+                # One intent with the wheel: Page_Down after a dead scroll down
+                # is the same attempt again, not a different action.
+                return "scroll:up" if notches > 0 else "scroll:down"
             return f"hotkey:{'+'.join(action.keys[:2])}"
         if action_type in ("click", "right_click"):
             target = (action.target_description or "").strip().lower()

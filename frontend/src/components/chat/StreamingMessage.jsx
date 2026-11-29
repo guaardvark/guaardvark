@@ -25,7 +25,7 @@ import ToolCallCard from "./ToolCallCard";
 import { applyApprovalRequest, applyToolCall } from "./approvalCards";
 import SynthesizedAnswerChip from "./SynthesizedAnswerChip";
 import ThinkingCard from "./ThinkingCard";
-import AgentThinkingTrail from "./AgentThinkingTrail";
+import AgentThinkingTrail, { withStepOutcome } from "./AgentThinkingTrail";
 import ImageLightbox from "../images/ImageLightbox";
 import { debugLog } from "../../utils/debugLog";
 import { useUiTranslation, uiLocale } from "../../i18n";
@@ -228,6 +228,12 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
         return;
       }
       debugLog('[StreamingMessage] RECEIVED chat:thinking event: source=', data.source, 'iteration=', data.iteration, 'status=', data.status, 'has_reasoning=', !!data.reasoning, 'session=', data.session_id);
+      // What a step did arrives after the step's own line; it joins that
+      // step rather than becoming a new one or replacing the status text.
+      if (data.source === "agent_loop" && data.kind === "outcome") {
+        setAgentThinkingSteps((prev) => withStepOutcome(prev, data.iteration, data.outcome));
+        return;
+      }
       setStatus("thinking");
       const text = data.status || `Iteration ${data.iteration}...`;
       setThinkingText(data.status || "");
