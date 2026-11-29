@@ -353,14 +353,14 @@ class TestScheduledAndReactiveRunHonesty:
 
 
 class TestDistillationSkipsFailedModelCalls:
-    """A failed model call's placeholder reply is never written as a learned strategy."""
+    """A failed model call's placeholder reply is never written as a learned
+    strategy, and a real one is kept beside the shipped file, not in it."""
 
     SECTION = (
         "# Self knowledge\n\n"
-        "<!-- AUTO-DISTILLED START -->\n"
-        "### Learned Strategies (auto-distilled from successful sessions)\n\n"
-        "- **[2026-01-01, m]** Wait for the dialog before typing.\n\n"
-        "<!-- AUTO-DISTILLED END -->\n"
+        "<!-- AUTO-DISTILLED STRATEGIES -->\n"
+        "- **[2026-01-01]** Wait for the dialog before typing.\n\n"
+        "## Next section\n"
     )
     STEPS = [{"action_type": "click", "target": "Save", "failed": True},
              {"action_type": "click", "target": "Save button"}]
@@ -379,6 +379,11 @@ class TestDistillationSkipsFailedModelCalls:
         from backend.services.self_improvement_service import SelfImprovementService
         return object.__new__(SelfImprovementService)
 
+    @staticmethod
+    def _learned(knowledge):
+        path = knowledge.parent / "local" / "learned_strategies.md"
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
     @pytest.mark.parametrize("reply_name", [
         "LLM_UNAVAILABLE_REPLY", "LLM_ERROR_REPLY", "LLM_NO_RESPONSE_REPLY"])
     def test_failure_reply_leaves_self_knowledge_unchanged(self, knowledge, reply_name):
@@ -387,17 +392,43 @@ class TestDistillationSkipsFailedModelCalls:
         with patch("backend.utils.llm_service.run_llm_chat_prompt", return_value=reply):
             self._service().distill_task_learning("save the file", self.STEPS, "m")
         assert knowledge.read_text(encoding="utf-8") == self.SECTION
+        assert self._learned(knowledge) == ""
 
     def test_unavailable_sentinel_text_is_the_one_the_service_returns(self, knowledge):
         with patch("backend.utils.llm_service.run_llm_chat_prompt", return_value="[LLM unavailable]"):
             self._service().distill_task_learning("save the file", self.STEPS, "m")
-        assert "[LLM" not in knowledge.read_text(encoding="utf-8")
+        assert "[LLM" not in knowledge.read_text(encoding="utf-8") + self._learned(knowledge)
 
-    def test_a_real_insight_is_still_written(self, knowledge):
+    def test_a_real_insight_is_kept_beside_the_shipped_file_and_read_with_it(self, knowledge):
+        from backend.services import agent_knowledge
         insight = "Click the labelled Save button rather than the toolbar icon."
         with patch("backend.utils.llm_service.run_llm_chat_prompt", return_value=insight):
             self._service().distill_task_learning("save the file", self.STEPS, "m")
-        assert insight in knowledge.read_text(encoding="utf-8")
+        assert knowledge.read_text(encoding="utf-8") == self.SECTION, "the shipped file is not written"
+        assert insight in self._learned(knowledge)
+        lines = agent_knowledge.read_text("self_knowledge.md").splitlines()
+        marker = lines.index(agent_knowledge.STRATEGIES_MARKER)
+        assert insight in lines[marker + 1], "learned strategies sit right under the marker"
+        assert lines[marker + 2] == "- **[2026-01-01]** Wait for the dialog before typing."
+        assert lines[:marker] == self.SECTION.splitlines()[:marker]
+
+    def test_a_strategy_the_agent_already_reads_is_not_saved_again(self, knowledge):
+        with patch("backend.utils.llm_service.run_llm_chat_prompt",
+                   return_value="Wait for the dialog before typing."):
+            self._service().distill_task_learning("save the file", self.STEPS, "m")
+        assert self._learned(knowledge) == ""
+
+    def test_the_newest_strategies_are_kept(self, knowledge):
+        from backend.services import agent_knowledge
+        from backend.services.self_improvement_service import SelfImprovementService
+        old = [f"- **[2026-02-01, m]** older strategy number {n} zz{n}" for n in range(SelfImprovementService._DISTILL_MAX_ENTRIES)]
+        agent_knowledge.save_learned_strategies(old)
+        insight = "Click the labelled Save button rather than the toolbar icon."
+        with patch("backend.utils.llm_service.run_llm_chat_prompt", return_value=insight):
+            self._service().distill_task_learning("save the file", self.STEPS, "m")
+        kept = agent_knowledge.learned_strategies()
+        assert len(kept) == SelfImprovementService._DISTILL_MAX_ENTRIES
+        assert insight in kept[0] and old[-1] not in kept
 
 
 class TestPendingFixDisplayPath:
