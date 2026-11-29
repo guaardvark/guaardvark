@@ -256,9 +256,9 @@
     "shippedEncoder": "Encodeur fourni",
     "encodersHint": "Encodeurs de texte ajoutés dans Gérer les modèles d'image. L'encodeur fourni est utilisé à moins d'en choisir un ici.",
     "autoControls": {
-      "settings": "Auto rend avec {{model}}, le modèle Stills choisi dans Paramètres > Génération : ces préréglages, étapes et guidance sont donc ceux de {{model}}.",
-      "router": "Auto rend avec {{model}} sur cette machine : ces préréglages, étapes et guidance sont donc ceux de {{model}}.",
-      "varies": "Auto choisit ici un modèle pour chaque prompt : {{model}} pour la plupart, {{others}} pour certains. Ces préréglages, étapes et guidance sont ceux de {{model}} ; un prompt envoyé à un autre modèle peut les voir modifiés pour celui-ci. Choisissez un modèle pour les fixer pour chaque prompt."
+      "settings": "Auto rend avec {{model}}, le modèle Stills choisi dans Paramètres > Génération. Les préréglages, étapes et guidance ci-dessous sont réglés pour lui.",
+      "router": "Auto rend avec {{model}} sur cette machine. Les préréglages, étapes et guidance ci-dessous sont réglés pour lui.",
+      "varies": "Auto choisit ici un modèle pour chaque prompt : {{model}} pour la plupart, {{others}} pour certains. Les préréglages, étapes et guidance ci-dessous sont réglés pour {{model}} ; un prompt envoyé à un autre modèle peut les voir modifiés pour celui-ci. Choisissez un modèle pour les fixer pour chaque prompt."
     }
   },
   "enhance": {
@@ -316,7 +316,10 @@
     "count": "Progression : {{done}}/{{total}}",
     "download": "Télécharger les résultats",
     "adjustRetry": "Ajuster & Réessayer",
-    "stepsNotices": "Étapes ou guidance modifiées pour ce lot :"
+    "stepsNotices": "Étapes ou guidance modifiées pour ce lot :",
+    "changedSteps_one": "{{count}} étape au lieu des {{requested}} demandées",
+    "changedSteps_other": "{{count}} étapes au lieu des {{requested}} demandées",
+    "changedGuidance": "Guidance {{guidance}} au lieu de {{requested}} demandée"
   },
   "gallery": {
     "title": "Images générées ({{count}})",
@@ -329,7 +332,8 @@
   "lightbox": {
     "sentToModel": "Envoyé au modèle : {{prompt}}",
     "seedUsed": "La graine {{seed}} est dans la case Seed. Effacez-la pour obtenir à nouveau des graines aléatoires.",
-    "stepsChanged": "Rendue en {{steps}} étapes ({{requested}} demandées)"
+    "stepsChanged_one": "Rendue en {{count}} étape ({{requested}} demandées)",
+    "stepsChanged_other": "Rendue en {{count}} étapes ({{requested}} demandées)"
   },
   "preview": {
     "titleQuantity": "Aperçu des prompts générés ({{count}} × {{quantity}})",

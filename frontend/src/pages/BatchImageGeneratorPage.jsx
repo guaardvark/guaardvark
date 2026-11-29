@@ -37,6 +37,7 @@ import { formatUiError } from '../utils/uiError';
 import { handleResponse } from '../api/apiClient';
 import {
   COMFY_STILLS_FAMILIES,
+  DEFAULT_MAX_WORKERS,
   ZIMAGE_GUIDANCE,
   ZIMAGE_PRESET_STEPS,
   ZIMAGE_STEPS,
@@ -180,7 +181,7 @@ const PARAM_DEFAULTS = {
   steps: 9,
   steps_explicit: false,
   guidance: 0.0,
-  max_workers: 2,
+  max_workers: DEFAULT_MAX_WORKERS,
   preserve_order: true,
   generate_thumbnails: true,
   save_metadata: true,
@@ -379,7 +380,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     });
   }, [controlsModel, params.quality_preset]);
 
-  const loadImageModels = useCallback(async () => {
+  // `quiet`: a re-read in the background keeps the list it has when it fails.
+  const loadImageModels = useCallback(async ({ quiet = false } = {}) => {
     try {
       const response = await fetch(`${API_BASE}/batch-image/models`);
       const data = await handleResponse(response, { quiet: true });
@@ -395,6 +397,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       }
     } catch (e) {
       debugLog('Failed to load image models', e);
+      if (quiet) return;
       // Only "Auto" is left to pick from; say why instead of a near-empty list.
       setError(t('imagesBatch.errors.modelsLoadFailed', { error: formatUiError(e) || t('imagesBatch.errors.requestFailed') }));
     } finally {
@@ -406,6 +409,25 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
 
   useEffect(() => {
     loadImageModels();
+  }, [loadImageModels]);
+
+  // Settings > Generation can move Auto to another model while this page stays
+  // open (another tab or window). Reading the list again when the page is shown
+  // lets the sync effect set Auto's controls for that model before a batch is
+  // sent; intake still corrects a batch sent from a page that missed it.
+  useEffect(() => {
+    let last = Date.now();
+    const onShown = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 5000) return;
+      last = Date.now();
+      loadImageModels({ quiet: true });
+    };
+    document.addEventListener('visibilitychange', onShown);
+    window.addEventListener('focus', onShown);
+    return () => {
+      document.removeEventListener('visibilitychange', onShown);
+      window.removeEventListener('focus', onShown);
+    };
   }, [loadImageModels]);
 
   // Up to this size the selected model is measured to fit this machine's card (backend registry "high_res").
@@ -1187,8 +1209,10 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         formData.append('file', csvFile);
 
         // Add parameters
+        // sampling_model is left out: rows bring their own steps and models,
+        // which intake must not read as set for Auto's model.
         Object.entries(params).forEach(([key, value]) => {
-          if (value === null || value === undefined) return;
+          if (value === null || value === undefined || key === 'sampling_model') return;
           formData.append(key, value.toString());
         });
 
@@ -1469,7 +1493,10 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
             steps: p.steps || prev.steps,
             steps_explicit: false,
             guidance: p.guidance !== undefined ? p.guidance : prev.guidance,
-            sampling_model: p.sampling_model || null,
+            // Batches do not record the model the page set its controls for.
+            // On Auto the sync effect sets them for what Auto renders with now:
+            // the old steps were sent for whatever Auto rendered with then.
+            sampling_model: null,
           }));
         }
         setSuccess(
@@ -1871,6 +1898,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 fetchQueue={actions.fetchQueue}
                 handleAdjustRetry={actions.handleAdjustRetry}
                 handleClearCompletedQueue={actions.handleClearCompletedQueue}
+                modelName={nameOfModel}
                 queue={queue}
                 requestCancel={actions.requestCancel}
                 setActiveBatch={setActiveBatch}
@@ -1912,7 +1940,10 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           imageUrl={lightboxImage.url}
           imageName={lightboxImage.name}
           caption={[
-            lightboxImage.stepsChange && t('imagesBatch.lightbox.stepsChanged', lightboxImage.stepsChange),
+            lightboxImage.stepsChange && t('imagesBatch.lightbox.stepsChanged', {
+              count: lightboxImage.stepsChange.steps,
+              requested: lightboxImage.stepsChange.requested,
+            }),
             lightboxImage.rewrittenPrompt && t('imagesBatch.lightbox.sentToModel', { prompt: lightboxImage.rewrittenPrompt }),
           ].filter(Boolean).join(' · ')}
           seed={lightboxImage.seed}

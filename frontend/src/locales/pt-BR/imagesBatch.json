@@ -256,9 +256,9 @@
     "shippedEncoder": "Codificador padrão",
     "encodersHint": "Codificadores de texto que você adicionou em Gerenciar Modelos de Imagem. O codificador padrão é usado, a menos que você escolha um aqui.",
     "autoControls": {
-      "settings": "O Auto gera com {{model}}, o modelo de Imagens selecionado em Configurações > Geração, então estas predefinições, etapas e guidance são as de {{model}}.",
-      "router": "Nesta máquina o Auto gera com {{model}}, então estas predefinições, etapas e guidance são as de {{model}}.",
-      "varies": "Aqui o Auto escolhe um modelo para cada prompt: {{model}} para a maioria, {{others}} para alguns. Estas predefinições, etapas e guidance são as de {{model}}; um prompt que vai para outro modelo pode tê-las alteradas para ele. Escolha um modelo para fixá-las em todos os prompts."
+      "settings": "O Auto gera com {{model}}, o modelo de Imagens selecionado em Configurações > Geração. As predefinições, etapas e guidance abaixo estão ajustadas para ele.",
+      "router": "Nesta máquina o Auto gera com {{model}}. As predefinições, etapas e guidance abaixo estão ajustadas para ele.",
+      "varies": "Aqui o Auto escolhe um modelo para cada prompt: {{model}} para a maioria, {{others}} para alguns. As predefinições, etapas e guidance abaixo estão ajustadas para {{model}}; um prompt que vai para outro modelo pode tê-las alteradas para ele. Escolha um modelo para fixá-las em todos os prompts."
     }
   },
   "enhance": {
@@ -316,7 +316,10 @@
     "count": "Progresso: {{done}}/{{total}}",
     "download": "Baixar Resultados",
     "adjustRetry": "Ajustar e Tentar novamente",
-    "stepsNotices": "Etapas ou guidance alteradas neste lote:"
+    "stepsNotices": "Etapas ou guidance alteradas neste lote:",
+    "changedSteps_one": "{{count}} etapa em vez das {{requested}} pedidas",
+    "changedSteps_other": "{{count}} etapas em vez das {{requested}} pedidas",
+    "changedGuidance": "Guidance {{guidance}} em vez de {{requested}} pedido"
   },
   "gallery": {
     "title": "Imagens Geradas ({{count}})",
@@ -329,7 +332,8 @@
   "lightbox": {
     "sentToModel": "Enviado para o modelo: {{prompt}}",
     "seedUsed": "A semente {{seed}} está na caixa de Semente. Limpe-a para obter sementes aleatórias novamente.",
-    "stepsChanged": "Gerada com {{steps}} etapas ({{requested}} pedidas)"
+    "stepsChanged_one": "Gerada com {{count}} etapa ({{requested}} pedidas)",
+    "stepsChanged_other": "Gerada com {{count}} etapas ({{requested}} pedidas)"
   },
   "preview": {
     "titleQuantity": "Prévia de Prompts Gerados ({{count}} × {{quantity}})",

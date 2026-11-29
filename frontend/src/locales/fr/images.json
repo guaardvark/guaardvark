@@ -45,7 +45,10 @@
     "view": "Aperçu",
     "newName": "Nouveau nom",
     "extensionKept": "L'extension sera conservée",
-    "stepsNotices": "Étapes ou guidance modifiées pour ce lot :"
+    "stepsNotices": "Étapes ou guidance modifiées pour ce lot :",
+    "changedSteps_one": "{{count}} étape au lieu des {{requested}} demandées",
+    "changedSteps_other": "{{count}} étapes au lieu des {{requested}} demandées",
+    "changedGuidance": "Guidance {{guidance}} au lieu de {{requested}} demandée"
   },
   "batchWindow": {
     "downloadStarted": "Téléchargement commencé pour {{name}}",

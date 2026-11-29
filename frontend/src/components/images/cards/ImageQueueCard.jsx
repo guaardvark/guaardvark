@@ -3,7 +3,6 @@
 
 import React, { memo } from "react";
 import {
-  Alert,
   Box,
   Card,
   CardContent,
@@ -19,7 +18,7 @@ import {
 import BatchQueuePanel from '../BatchQueuePanel';
 import { useUiTranslation } from '../../../i18n';
 import { statusSx } from "../imageGenPage";
-import { batchStepsNotices } from "../../../utils/batchImageSettings";
+import BatchSamplingNotice from "../BatchSamplingNotice";
 
 function ImageQueueCard({
   activeBatch,
@@ -27,14 +26,12 @@ function ImageQueueCard({
   fetchQueue,
   handleAdjustRetry,
   handleClearCompletedQueue,
+  modelName,
   queue,
   requestCancel,
   setActiveBatch,
 }) {
   const { t } = useUiTranslation();
-  // Steps or guidance the backend changed from what was sent: a model's floor,
-  // or Auto resampling for the model it rendered with.
-  const stepsNotices = batchStepsNotices(activeBatch);
   return (
         <Box sx={statusSx}>
           {queue.length === 0 && !activeBatch && (
@@ -103,14 +100,14 @@ function ImageQueueCard({
               />
             </Box>
 
-            {stepsNotices.length > 0 && (
-              <Alert severity="info" sx={{ mb: 2, borderRadius: 1 }}>
-                {t('imagesBatch.progress.stepsNotices')}
-                {stepsNotices.map((notice) => (
-                  <Typography key={notice} variant="body2" sx={{ mt: 0.5 }}>{notice}</Typography>
-                ))}
-              </Alert>
-            )}
+            {/* Steps or guidance the backend changed from what was sent: a
+                model's floor, or Auto's sampling for the model it rendered with. */}
+            <BatchSamplingNotice
+              batch={activeBatch}
+              keyBase="imagesBatch.progress"
+              modelName={modelName}
+              sx={{ mb: 2, borderRadius: 1 }}
+            />
 
             <Box sx={{ display: 'flex', gap: 1.5, mt: 1, flexWrap: 'wrap' }}>
               {activeBatch.status === 'completed' && (

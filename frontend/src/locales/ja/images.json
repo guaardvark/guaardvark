@@ -44,7 +44,9 @@
     "view": "表示",
     "newName": "新しい名前",
     "extensionKept": "拡張子は保持されます",
-    "stepsNotices": "このバッチではステップまたはガイダンスが変更されました："
+    "stepsNotices": "このバッチではステップまたはガイダンスが変更されました：",
+    "changedSteps_other": "指定の {{requested}} ではなく {{count}} ステップ",
+    "changedGuidance": "指定の {{requested}} ではなくガイダンス {{guidance}}"
   },
   "batchWindow": {
     "downloadStarted": "{{name}} のダウンロードを開始しました",

@@ -46,7 +46,11 @@
     "view": "Просмотр",
     "newName": "Новое имя",
     "extensionKept": "Расширение будет сохранено",
-    "stepsNotices": "Для этого пакета изменены шаги или guidance:"
+    "stepsNotices": "Для этого пакета изменены шаги или guidance:",
+    "changedSteps_few": "{{count}} шага вместо запрошенных {{requested}}",
+    "changedSteps_many": "{{count}} шагов вместо запрошенных {{requested}}",
+    "changedSteps_one": "{{count}} шаг вместо запрошенных {{requested}}",
+    "changedGuidance": "Guidance {{guidance}} вместо запрошенного {{requested}}"
   },
   "batchWindow": {
     "downloadStarted": "Загрузка началась для {{name}}",

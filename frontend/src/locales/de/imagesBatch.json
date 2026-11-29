@@ -256,9 +256,9 @@
     "shippedEncoder": "Mitgelieferter Encoder",
     "encodersHint": "Text-Encoder, die du unter „Manage Image Models“ hinzugefügt hast. Der mitgelieferte Encoder wird verwendet, sofern du hier keinen anderen auswählst.",
     "autoControls": {
-      "settings": "Auto rendert mit {{model}}, dem in Einstellungen > Generierung gewählten Stills-Modell, daher gelten diese Vorgaben, Schritte und Guidance für {{model}}.",
-      "router": "Auto rendert auf diesem Rechner mit {{model}}, daher gelten diese Vorgaben, Schritte und Guidance für {{model}}.",
-      "varies": "Auto wählt hier für jeden Prompt ein Modell: meist {{model}}, für manche {{others}}. Diese Vorgaben, Schritte und Guidance gelten für {{model}}; geht ein Prompt an ein anderes Modell, können sie dafür geändert werden. Wähle ein Modell, um sie für jeden Prompt festzulegen."
+      "settings": "Auto rendert mit {{model}}, dem in Einstellungen > Generierung gewählten Stills-Modell. Vorgaben, Schritte und Guidance unten sind dafür eingestellt.",
+      "router": "Auto rendert auf diesem Rechner mit {{model}}. Vorgaben, Schritte und Guidance unten sind dafür eingestellt.",
+      "varies": "Auto wählt hier für jeden Prompt ein Modell: meist {{model}}, für manche {{others}}. Vorgaben, Schritte und Guidance unten sind für {{model}} eingestellt; geht ein Prompt an ein anderes Modell, können sie dafür geändert werden. Wähle ein Modell, um sie für jeden Prompt festzulegen."
     }
   },
   "enhance": {
@@ -316,7 +316,10 @@
     "count": "Fortschritt: {{done}}/{{total}}",
     "download": "Ergebnisse herunterladen",
     "adjustRetry": "Anpassen & wiederholen",
-    "stepsNotices": "Schritte oder Guidance wurden für diesen Batch geändert:"
+    "stepsNotices": "Schritte oder Guidance wurden für diesen Batch geändert:",
+    "changedSteps_one": "{{count}} Schritt statt der angeforderten {{requested}}",
+    "changedSteps_other": "{{count}} Schritte statt der angeforderten {{requested}}",
+    "changedGuidance": "Guidance {{guidance}} statt der angeforderten {{requested}}"
   },
   "gallery": {
     "title": "Generierte Bilder ({{count}})",
@@ -329,7 +332,8 @@
   "lightbox": {
     "sentToModel": "An das Modell gesendet: {{prompt}}",
     "seedUsed": "Seed {{seed}} ist im Seed-Feld. Leere es, um wieder zufällige Seeds zu erhalten.",
-    "stepsChanged": "Mit {{steps}} Schritten gerendert ({{requested}} angefordert)"
+    "stepsChanged_one": "Mit {{count}} Schritt gerendert ({{requested}} angefordert)",
+    "stepsChanged_other": "Mit {{count}} Schritten gerendert ({{requested}} angefordert)"
   },
   "preview": {
     "titleQuantity": "Vorschau generierter Prompts ({{count}} × {{quantity}})",

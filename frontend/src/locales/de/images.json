@@ -45,7 +45,10 @@
     "view": "Anzeigen",
     "newName": "Neuer Name",
     "extensionKept": "Die Endung bleibt erhalten",
-    "stepsNotices": "Schritte oder Guidance wurden für diesen Batch geändert:"
+    "stepsNotices": "Schritte oder Guidance wurden für diesen Batch geändert:",
+    "changedSteps_one": "{{count}} Schritt statt der angeforderten {{requested}}",
+    "changedSteps_other": "{{count}} Schritte statt der angeforderten {{requested}}",
+    "changedGuidance": "Guidance {{guidance}} statt der angeforderten {{requested}}"
   },
   "batchWindow": {
     "downloadStarted": "Download gestartet für {{name}}",

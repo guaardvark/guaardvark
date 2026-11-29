@@ -256,9 +256,9 @@
     "shippedEncoder": "Shipped encoder",
     "encodersHint": "Text encoders you added in Manage Image Models. The shipped encoder is used unless you pick one here.",
     "autoControls": {
-      "settings": "Auto renders with {{model}}, the Stills model chosen in Settings > Generation, so these presets, steps and guidance are {{model}}'s.",
-      "router": "Auto renders with {{model}} on this machine, so these presets, steps and guidance are {{model}}'s.",
-      "varies": "Auto picks a model for each prompt here: {{model}} for most, {{others}} for some. These presets, steps and guidance are {{model}}'s; a prompt that goes to another model may have them changed for it. Pick a model to set them for every prompt."
+      "settings": "Auto renders with {{model}}, the Stills model chosen in Settings > Generation. Presets, steps and guidance below are set for it.",
+      "router": "Auto renders with {{model}} on this machine. Presets, steps and guidance below are set for it.",
+      "varies": "Auto picks a model for each prompt here: {{model}} for most, {{others}} for some. Presets, steps and guidance below are set for {{model}}; a prompt that goes to another model may have them changed for it. Pick a model to set them for every prompt."
     }
   },
   "enhance": {
@@ -316,7 +316,10 @@
     "count": "Progress: {{done}}/{{total}}",
     "download": "Download Results",
     "adjustRetry": "Adjust & Retry",
-    "stepsNotices": "Steps or guidance changed for this batch:"
+    "stepsNotices": "Steps or guidance changed for this batch:",
+    "changedSteps_one": "{{count}} step instead of the {{requested}} asked for",
+    "changedSteps_other": "{{count}} steps instead of the {{requested}} asked for",
+    "changedGuidance": "Guidance {{guidance}} instead of the {{requested}} asked for"
   },
   "gallery": {
     "title": "Generated Images ({{count}})",
@@ -329,7 +332,8 @@
   "lightbox": {
     "sentToModel": "Sent to the model: {{prompt}}",
     "seedUsed": "Seed {{seed}} is in the Seed box. Clear it to get random seeds again.",
-    "stepsChanged": "Rendered at {{steps}} steps ({{requested}} asked for)"
+    "stepsChanged_one": "Rendered at {{count}} step ({{requested}} asked for)",
+    "stepsChanged_other": "Rendered at {{count}} steps ({{requested}} asked for)"
   },
   "preview": {
     "titleQuantity": "Preview Generated Prompts ({{count}} × {{quantity}})",

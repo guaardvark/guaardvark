@@ -236,6 +236,9 @@ export function resolveQualityPreset(model, current) {
 /** Families whose stills render on a ComfyUI graph, one picture at a time. */
 export const COMFY_STILLS_FAMILIES = new Set(['flux', 'qwen-image-21', 'moss-image', 'flux3-klein', 'minimax-h3-t2i']);
 
+/** The page's Max Workers where no family renders one picture at a time. */
+export const DEFAULT_MAX_WORKERS = 2;
+
 /**
  * The model whose family sets the page's quality presets, steps, guidance,
  * sizes and family notes: the picked model, or on Auto the model Auto renders
@@ -282,8 +285,12 @@ export function paramsForModel(prev, model, samplingModel, { followAuto = false,
   }
   if (fam === 'flux3-klein') next.guidance = FLUX3_KLEIN_GUIDANCE;
   if (fam === 'minimax-h3-t2i') next.guidance = H3_STILL_GUIDANCE;
-  // VRAM safety: a ComfyUI graph renders one picture at a time.
+  // VRAM safety: a ComfyUI graph renders one picture at a time. The slider is
+  // locked there, so a 1 left from such a family was never picked: leaving it
+  // restores the default.
+  const prevFam = modelFamily(controlsModelFor(prev.model, prev.sampling_model));
   if (COMFY_STILLS_FAMILIES.has(fam)) next.max_workers = 1;
+  else if (COMFY_STILLS_FAMILIES.has(prevFam) && prev.max_workers === 1) next.max_workers = DEFAULT_MAX_WORKERS;
 
   // SD 1.5-class finetunes are 512-native; every other family starts at 1024.
   const familySide = fam === 'sd' ? 512 : 1024;
@@ -348,6 +355,46 @@ export function stepsChangeOf(metadata) {
   const asked = Number(requested);
   if (!Number.isFinite(steps) || !Number.isFinite(asked) || steps === asked) return null;
   return { steps, requested: asked };
+}
+
+/**
+ * What the backend changed in a batch's sampling, from its images' metadata,
+ * for the queue card and the batch window to say in the reader's language:
+ * `changes` holds one { model, steps, guidance } per distinct change, where
+ * `model` is the model the image names (null when it names none or Auto),
+ * `steps` is stepsChangeOf's { steps, requested } and `guidance` is
+ * { guidance, requested } for an image with a notice whose guidance differs
+ * from what a typed-prompt batch sent (retry_data). `unexplained` keeps the
+ * backend's own sentences for notices those fields do not account for (a
+ * status without results, a guidance-only change the batch cannot show), so
+ * nothing the backend said is dropped.
+ */
+export function batchSamplingChanges(batch) {
+  const results = Array.isArray(batch?.results) ? batch.results : [];
+  if (!results.length) return { changes: [], unexplained: batchStepsNotices(batch) };
+  const sent = batch?.retry_data?.mode === 'text' ? Number(batch.retry_data?.params?.guidance) : NaN;
+  const changes = new Map();
+  const unexplained = new Set();
+  results.forEach((r) => {
+    const md = r?.metadata;
+    if (!md) return;
+    const notice = typeof md.steps_notice === 'string' ? md.steps_notice.trim() : '';
+    const steps = stepsChangeOf(md);
+    const rendered = Number(md.guidance);
+    const guidance = notice && Number.isFinite(sent) && Number.isFinite(rendered) && Math.abs(rendered - sent) > 1e-6
+      ? { guidance: rendered, requested: sent }
+      : null;
+    // 'auto' names no model: a prompt the router placed records Auto itself.
+    const used = typeof md.model_used === 'string' ? md.model_used.trim() : '';
+    const model = used && used.toLowerCase() !== 'auto' ? used : null;
+    if (!steps && !guidance) {
+      if (notice) unexplained.add(notice);
+      return;
+    }
+    const key = JSON.stringify([model, steps, guidance]);
+    if (!changes.has(key)) changes.set(key, { model, steps, guidance });
+  });
+  return { changes: [...changes.values()], unexplained: [...unexplained] };
 }
 
 // Legacy batches stored prompts with the old " (i+1)" copy counter baked in.

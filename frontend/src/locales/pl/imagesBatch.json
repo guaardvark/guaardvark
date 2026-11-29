@@ -257,9 +257,9 @@
     "shippedEncoder": "Dostarczony enkoder",
     "encodersHint": "Enkodery tekstu dodane w Zarządzaj modelami obrazów. Używany jest dostarczony enkoder, chyba że wybierzesz inny tutaj.",
     "autoControls": {
-      "settings": "Auto renderuje modelem {{model}}, modelem Stills wybranym w Ustawienia > Generowanie, więc te presety, kroki i guidance dotyczą {{model}}.",
-      "router": "Na tym komputerze Auto renderuje modelem {{model}}, więc te presety, kroki i guidance dotyczą {{model}}.",
-      "varies": "Tutaj Auto wybiera model dla każdego promptu: zwykle {{model}}, dla niektórych {{others}}. Te presety, kroki i guidance dotyczą {{model}}; prompt wysłany do innego modelu może mieć je zmienione pod ten model. Wybierz model, aby ustalić je dla każdego promptu."
+      "settings": "Auto renderuje modelem {{model}}, modelem Stills wybranym w Ustawienia > Generowanie. Presety, kroki i guidance poniżej są ustawione dla niego.",
+      "router": "Na tym komputerze Auto renderuje modelem {{model}}. Presety, kroki i guidance poniżej są ustawione dla niego.",
+      "varies": "Tutaj Auto wybiera model dla każdego promptu: zwykle {{model}}, dla niektórych {{others}}. Presety, kroki i guidance poniżej są ustawione dla {{model}}; prompt wysłany do innego modelu może mieć je zmienione pod ten model. Wybierz model, aby ustalić je dla każdego promptu."
     }
   },
   "enhance": {
@@ -317,7 +317,11 @@
     "count": "Postęp: {{done}}/{{total}}",
     "download": "Pobierz wyniki",
     "adjustRetry": "Dostosuj i Powtórz",
-    "stepsNotices": "Kroki lub guidance zmieniono dla tej partii:"
+    "stepsNotices": "Kroki lub guidance zmieniono dla tej partii:",
+    "changedSteps_few": "{{count}} kroki zamiast żądanych {{requested}}",
+    "changedSteps_many": "{{count}} kroków zamiast żądanych {{requested}}",
+    "changedSteps_one": "{{count}} krok zamiast żądanych {{requested}}",
+    "changedGuidance": "Guidance {{guidance}} zamiast żądanego {{requested}}"
   },
   "gallery": {
     "title": "Wygenerowane obrazy ({{count}})",
@@ -330,7 +334,9 @@
   "lightbox": {
     "sentToModel": "Przesłano do modelu: {{prompt}}",
     "seedUsed": "Ziarno {{seed}} znajduje się w polu Seed. Wyczyść je, aby ponownie otrzymywać losowe ziarna.",
-    "stepsChanged": "Wyrenderowano w {{steps}} krokach (zamówiono {{requested}})"
+    "stepsChanged_few": "Wyrenderowano w {{count}} krokach (żądano {{requested}})",
+    "stepsChanged_many": "Wyrenderowano w {{count}} krokach (żądano {{requested}})",
+    "stepsChanged_one": "Wyrenderowano w {{count}} kroku (żądano {{requested}})"
   },
   "preview": {
     "titleQuantity": "Podgląd wygenerowanych promptów ({{count}} × {{quantity}})",

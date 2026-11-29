@@ -256,9 +256,9 @@
     "shippedEncoder": "Meegestuurde encoder",
     "encodersHint": "Tekstencoders die je hebt toegevoegd in Beheer afbeeldingmodellen. De meegestuurde encoder wordt gebruikt, tenzij je hier een andere selecteert.",
     "autoControls": {
-      "settings": "Auto rendert met {{model}}, het Stills-model geselecteerd in Instellingen > Generatie, dus deze presets, stappen en guidance zijn die van {{model}}.",
-      "router": "Auto rendert op deze machine met {{model}}, dus deze presets, stappen en guidance zijn die van {{model}}.",
-      "varies": "Auto kiest hier per prompt een model: meestal {{model}}, voor sommige {{others}}. Deze presets, stappen en guidance zijn die van {{model}}; gaat een prompt naar een ander model, dan kunnen ze daarvoor worden aangepast. Kies een model om ze voor elke prompt vast te zetten."
+      "settings": "Auto rendert met {{model}}, het Stills-model geselecteerd in Instellingen > Generatie. De presets, stappen en guidance hieronder zijn daarvoor ingesteld.",
+      "router": "Auto rendert op deze machine met {{model}}. De presets, stappen en guidance hieronder zijn daarvoor ingesteld.",
+      "varies": "Auto kiest hier per prompt een model: meestal {{model}}, voor sommige {{others}}. De presets, stappen en guidance hieronder zijn ingesteld voor {{model}}; gaat een prompt naar een ander model, dan kunnen ze daarvoor worden aangepast. Kies een model om ze voor elke prompt vast te zetten."
     }
   },
   "enhance": {
@@ -316,7 +316,10 @@
     "count": "Voortgang: {{done}}/{{total}}",
     "download": "Resultaten downloaden",
     "adjustRetry": "Aanpassen & Opnieuw proberen",
-    "stepsNotices": "Stappen of guidance gewijzigd voor deze batch:"
+    "stepsNotices": "Stappen of guidance gewijzigd voor deze batch:",
+    "changedSteps_one": "{{count}} stap in plaats van de gevraagde {{requested}}",
+    "changedSteps_other": "{{count}} stappen in plaats van de gevraagde {{requested}}",
+    "changedGuidance": "Guidance {{guidance}} in plaats van de gevraagde {{requested}}"
   },
   "gallery": {
     "title": "Gegenereerde afbeeldingen ({{count}})",
@@ -329,7 +332,8 @@
   "lightbox": {
     "sentToModel": "Verzonden naar het model: {{prompt}}",
     "seedUsed": "Seed {{seed}} staat in het Seed-vak. Wis het om weer willekeurige seeds te krijgen.",
-    "stepsChanged": "Gerenderd met {{steps}} stappen ({{requested}} gevraagd)"
+    "stepsChanged_one": "Gerenderd met {{count}} stap ({{requested}} gevraagd)",
+    "stepsChanged_other": "Gerenderd met {{count}} stappen ({{requested}} gevraagd)"
   },
   "preview": {
     "titleQuantity": "Voorbeeld van gegenereerde prompts ({{count}} × {{quantity}})",

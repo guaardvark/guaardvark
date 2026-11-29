@@ -17080,6 +17080,21 @@
       "en": "2898e9f87701",
       "out": "d79d346a519b"
     },
+    "batchContents.stepsNotices": {
+      "en": "faf53acf106a"
+    },
+    "batchContents.changedSteps_few": {
+      "en": "9ef4c496cba3"
+    },
+    "batchContents.changedSteps_many": {
+      "en": "9ef4c496cba3"
+    },
+    "batchContents.changedSteps_one": {
+      "en": "6d8bf1908b66"
+    },
+    "batchContents.changedGuidance": {
+      "en": "0d9633858b9b"
+    },
     "batchWindow.downloadStarted": {
       "en": "88829619a7ab",
       "out": "3284eddf0b2b"
@@ -18023,9 +18038,6 @@
     "upscale.videoFailed": {
       "en": "37eaecf1d2f6",
       "out": "90e3f7eff3f8"
-    },
-    "batchContents.stepsNotices": {
-      "en": "faf53acf106a"
     }
   },
   "imagesBatch": {
@@ -18060,6 +18072,9 @@
     "models.autoDescription": {
       "en": "97ed925487b5",
       "out": "079817146ba8"
+    },
+    "models.autoLabelModel": {
+      "en": "580ff9642965"
     },
     "errors.modelsLoadFailed": {
       "en": "db3fa767f5d2",
@@ -18849,6 +18864,15 @@
       "en": "969d757f72d6",
       "out": "354aaff4503f"
     },
+    "advanced.autoControls.settings": {
+      "en": "6e25f75d4005"
+    },
+    "advanced.autoControls.router": {
+      "en": "f58fb40f44e2"
+    },
+    "advanced.autoControls.varies": {
+      "en": "66f704fc794c"
+    },
     "enhance.label": {
       "en": "ba721bd47c49",
       "out": "281d2951e06f"
@@ -19017,6 +19041,21 @@
       "en": "f067d32c17a0",
       "out": "2bfbb74ddfdb"
     },
+    "progress.stepsNotices": {
+      "en": "faf53acf106a"
+    },
+    "progress.changedSteps_few": {
+      "en": "9ef4c496cba3"
+    },
+    "progress.changedSteps_many": {
+      "en": "9ef4c496cba3"
+    },
+    "progress.changedSteps_one": {
+      "en": "6d8bf1908b66"
+    },
+    "progress.changedGuidance": {
+      "en": "0d9633858b9b"
+    },
     "gallery.title": {
       "en": "f6b4d129cc49",
       "out": "f8773742ff95"
@@ -19049,6 +19088,15 @@
       "en": "8f6a0ecc1b3d",
       "out": "ed1a6abab57e"
     },
+    "lightbox.stepsChanged_few": {
+      "en": "ba498c12668f"
+    },
+    "lightbox.stepsChanged_many": {
+      "en": "ba498c12668f"
+    },
+    "lightbox.stepsChanged_one": {
+      "en": "7d8cbe3a91b0"
+    },
     "preview.titleQuantity": {
       "en": "a0283b057b7c",
       "out": "9cd5e43bb4d1"
@@ -19072,24 +19120,6 @@
     "scheduledName": {
       "en": "d3c68430dc72",
       "out": "08746c5a90e1"
-    },
-    "models.autoLabelModel": {
-      "en": "580ff9642965"
-    },
-    "advanced.autoControls.settings": {
-      "en": "024734d20d1f"
-    },
-    "advanced.autoControls.router": {
-      "en": "1ba3c3e4930b"
-    },
-    "advanced.autoControls.varies": {
-      "en": "1d2359e4fa5b"
-    },
-    "progress.stepsNotices": {
-      "en": "faf53acf106a"
-    },
-    "lightbox.stepsChanged": {
-      "en": "5bf75e8b74e3"
     }
   },
   "inboundGuard": {

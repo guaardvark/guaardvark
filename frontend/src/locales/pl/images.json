@@ -46,7 +46,11 @@
     "view": "Widok",
     "newName": "Nowa nazwa",
     "extensionKept": "Rozszerzenie zostanie zachowane",
-    "stepsNotices": "Kroki lub guidance zmieniono dla tej partii:"
+    "stepsNotices": "Kroki lub guidance zmieniono dla tej partii:",
+    "changedSteps_few": "{{count}} kroki zamiast żądanych {{requested}}",
+    "changedSteps_many": "{{count}} kroków zamiast żądanych {{requested}}",
+    "changedSteps_one": "{{count}} krok zamiast żądanych {{requested}}",
+    "changedGuidance": "Guidance {{guidance}} zamiast żądanego {{requested}}"
   },
   "batchWindow": {
     "downloadStarted": "Rozpoczęto pobieranie dla {{name}}",

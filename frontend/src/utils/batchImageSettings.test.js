@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  batchSamplingChanges,
   batchStepsNotices,
   buildFinalPrompts,
   clampQuantity,
@@ -248,6 +249,16 @@ describe('Auto controls follow the model Auto renders with', () => {
     expect(syncSamplingControls(p, 'moss-image')).toBe(p);
   });
 
+  it('gives the workers back when Auto leaves a one-at-a-time family, and keeps a choice made elsewhere', () => {
+    const moss = syncSamplingControls(autoParams, 'moss-image');
+    expect(moss.max_workers).toBe(1);
+    expect(syncSamplingControls(moss, 'zimage-turbo')).toMatchObject({ sampling_model: 'zimage-turbo', max_workers: 2 });
+    const three = { ...autoParams, sampling_model: 'zimage-turbo', max_workers: 3 };
+    expect(syncSamplingControls(three, 'sd-xl').max_workers).toBe(3);
+    const one = { ...autoParams, sampling_model: 'zimage-turbo', max_workers: 1 };
+    expect(syncSamplingControls(one, 'sd-xl').max_workers).toBe(1);
+  });
+
   it('keeps a typed step count when Auto moves, and resets it when a model is picked', () => {
     const typed = { ...autoParams, steps: 14, steps_explicit: true };
     expect(syncSamplingControls(typed, 'moss-image')).toMatchObject({ steps: 14, steps_explicit: true, guidance: 2.5 });
@@ -289,5 +300,37 @@ describe('batch sampling notices', () => {
     expect(stepsChangeOf({ steps: 9, steps_requested: 9 })).toBeNull();
     expect(stepsChangeOf({ steps: 9, steps_requested: null })).toBeNull();
     expect(stepsChangeOf({ steps: 9 })).toBeNull();
+  });
+});
+
+describe('batch sampling changes, for lines in the reader\'s language', () => {
+  const image = (metadata) => ({ success: true, metadata });
+  const note = 'Auto renders with MOSS-Image (Settings > Stills): steps 9 → 25, guidance 0.0 → 2.5.';
+
+  it('reads each change once from the images, with the model and the guidance sent', () => {
+    const batch = {
+      retry_data: { mode: 'text', params: { guidance: 0 } },
+      results: [
+        image({ model_used: 'moss-image', steps: 25, steps_requested: 9, guidance: 2.5, steps_notice: note }),
+        image({ model_used: 'moss-image', steps: 25, steps_requested: 9, guidance: 2.5, steps_notice: note }),
+        image({ model_used: 'moss-image', steps: 25, steps_requested: 25, guidance: 2.5 }),
+      ],
+    };
+    expect(batchSamplingChanges(batch)).toEqual({
+      changes: [{ model: 'moss-image', steps: { steps: 25, requested: 9 }, guidance: { guidance: 2.5, requested: 0 } }],
+      unexplained: [],
+    });
+  });
+
+  it('names no model for a prompt Auto placed, and keeps the steps line', () => {
+    const batch = { results: [image({ model_used: 'auto', steps: 9, steps_requested: 25, guidance: 0, steps_notice: 'x' })] };
+    expect(batchSamplingChanges(batch).changes).toEqual([{ model: null, steps: { steps: 9, requested: 25 }, guidance: null }]);
+  });
+
+  it('keeps the backend sentence for a notice the metadata cannot show', () => {
+    const guidanceOnly = { results: [image({ model_used: 'moss-image', steps: 30, steps_requested: 30, guidance: 2.5, steps_notice: note })] };
+    expect(batchSamplingChanges(guidanceOnly)).toEqual({ changes: [], unexplained: [note] });
+    expect(batchSamplingChanges({ steps_notices: [note] })).toEqual({ changes: [], unexplained: [note] });
+    expect(batchSamplingChanges(null)).toEqual({ changes: [], unexplained: [] });
   });
 });

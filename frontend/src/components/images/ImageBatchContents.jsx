@@ -4,7 +4,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Alert,
   Box,
   Grid,
   Card,
@@ -36,7 +35,7 @@ import {
 } from '@mui/icons-material';
 import { useTheme } from '@mui/material/styles';
 import ImageLightbox from './ImageLightbox';
-import { batchStepsNotices } from '../../utils/batchImageSettings';
+import BatchSamplingNotice from './BatchSamplingNotice';
 import { useUiTranslation } from '../../i18n';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -60,8 +59,9 @@ const ImageBatchContents = ({ batch, onFeedback }) => {
   const [renameOpen, setRenameOpen] = useState(false);
   const [newImageName, setNewImageName] = useState('');
   const [renameTarget, setRenameTarget] = useState(null);
-  // Steps or guidance the backend changed from what was sent for this batch.
-  const [stepsNotices, setStepsNotices] = useState([]);
+  // The batch's status with its results, for the steps or guidance the backend
+  // changed from what was sent.
+  const [batchStatus, setBatchStatus] = useState(null);
 
   // Fetch batch images
   const fetchImages = useCallback(async () => {
@@ -72,7 +72,7 @@ const ImageBatchContents = ({ batch, onFeedback }) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
 
-      if (data.success) setStepsNotices(batchStepsNotices(data.data));
+      if (data.success) setBatchStatus(data.data);
       if (data.success && data.data.results) {
         const imgs = data.data.results
           .filter(r => r.success && r.image_path)
@@ -303,14 +303,12 @@ const ImageBatchContents = ({ batch, onFeedback }) => {
         </Tooltip>
       </Box>
 
-      {stepsNotices.length > 0 && (
-        <Alert severity="info" sx={{ m: 1, mb: 0, py: 0, flexShrink: 0 }}>
-          {t('images.batchContents.stepsNotices')}
-          {stepsNotices.map((notice) => (
-            <Typography key={notice} variant="caption" sx={{ display: 'block' }}>{notice}</Typography>
-          ))}
-        </Alert>
-      )}
+      <BatchSamplingNotice
+        batch={batchStatus}
+        keyBase="images.batchContents"
+        lineVariant="caption"
+        sx={{ m: 1, mb: 0, py: 0, flexShrink: 0 }}
+      />
 
       {/* Select all bar */}
       {imageSelectMode && (
