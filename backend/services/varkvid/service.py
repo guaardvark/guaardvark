@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
-from backend.services import footer_jobs, tool_jobs, varkvid
+from backend.services import footer_jobs, tool_jobs
 from backend.services.agent_tools import ToolResult
 from backend.services.varkvid import design, music, plan as plan_module, render, voice, writer
 from backend.services.varkvid.templates import FIELDS
@@ -115,7 +115,6 @@ def status() -> Dict:
     except Exception:  # noqa: BLE001 - the catalog is optional here
         kokoro = []
     return {
-        "enabled": varkvid.enabled(),
         "melt": bool(render.resolve_melt()),
         "engines": engines,
         "voices": {"kokoro": kokoro if engines["kokoro"] else [],

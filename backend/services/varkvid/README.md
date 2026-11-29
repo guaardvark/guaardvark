@@ -4,8 +4,7 @@ A couple of sentences become a plan a person approves, and the plan becomes a
 narrated video with motion graphics, captions and a music bed, as an MP4 and a
 Shotcut project. It needs no GPU.
 
-Off by default. Set `GUAARDVARK_VARKVID=1` in `.env` and restart; the page is at
-`/varkvid`. While the flag is unset the page is unlisted and the API answers 404.
+The page is at `/varkvid`, in Studio beside Infographic.
 
 | File | What it holds |
 |---|---|

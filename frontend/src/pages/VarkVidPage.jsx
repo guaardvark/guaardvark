@@ -508,14 +508,6 @@ export default function VarkVidPage() {
   const noVoice = status && !status.engines?.kokoro && !status.engines?.piper;
   const blocked = status && (!status.melt || noVoice);
 
-  if (status && status.enabled === false) {
-    return (
-      <Box sx={{ p: 2 }}>
-        <Alert severity="info">{t("varkvid.off")}</Alert>
-      </Box>
-    );
-  }
-
   return (
     <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2, maxWidth: 1180, mx: "auto", width: "100%" }}>
       <Box>

@@ -1,7 +1,6 @@
 {
   "title": "VarkVid",
   "subtitle": "Describe a video in a sentence or two. You get a plan to approve, then a narrated video with motion graphics, captions and music. No GPU needed.",
-  "off": "VarkVid is off on this install. Set GUAARDVARK_VARKVID=1 in .env and restart to turn it on.",
   "needsMelt": "VarkVid renders with melt, which is not installed here. Install Shotcut or the melt package, then reload this page.",
   "needsVoice": "No voice is available. Start Audio Foundry on the Plugins page, or install a Piper voice in Settings.",
   "planning": "Writing the plan. On a CPU this usually takes under a minute.",

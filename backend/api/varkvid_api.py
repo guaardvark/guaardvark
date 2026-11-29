@@ -1,7 +1,6 @@
 """VarkVid: plan a narrated motion-graphics video, approve it, render it.
 
-Off unless GUAARDVARK_VARKVID is set. Plans and renders start tool jobs, read
-back over GET /api/tools/jobs/<id>; the render's stage is on /progress/<key>.
+Plans and renders start tool jobs, read back over GET /api/tools/jobs/<id>; the render's stage is on /progress/<key>.
 """
 
 from __future__ import annotations
@@ -11,7 +10,7 @@ from typing import Dict, List
 
 from flask import Blueprint, Response, request, send_file
 
-from backend.services import tool_jobs, varkvid
+from backend.services import tool_jobs
 from backend.utils.response_utils import error_response, success_response
 
 logger = logging.getLogger(__name__)
@@ -28,13 +27,6 @@ def _service():
     return service
 
 
-@varkvid_bp.before_request
-def _only_when_enabled():
-    if request.endpoint == "varkvid.status_route" or varkvid.enabled():
-        return None
-    return error_response("VarkVid is off.", 404, "VARKVID_OFF")
-
-
 def _shapes(body: Dict) -> List[str]:
     from backend.services.varkvid.render import SHAPES
     wanted = body.get("shapes") or ["wide"]
@@ -44,8 +36,6 @@ def _shapes(body: Dict) -> List[str]:
 
 @varkvid_bp.route("/status", methods=["GET"])
 def status_route():
-    if not varkvid.enabled():
-        return success_response({"enabled": False})
     return success_response(_service().status())
 
 

@@ -219,11 +219,3 @@ def test_word_times_line_up_with_punctuation_split_off():
               {"text": "world", "start": 0.5, "end": 0.9}, {"text": ".", "start": 0.9, "end": 0.9}]
     assert voice.match_words("Hello, world.", tokens) == [("Hello,", 0.0, 0.4), ("world.", 0.5, 0.9)]
     assert voice.match_words("Something else", tokens) is None
-
-
-def test_the_flag_hides_the_page(monkeypatch):
-    from backend import profiles
-    monkeypatch.delenv("GUAARDVARK_VARKVID", raising=False)
-    assert "/varkvid" in profiles._off_feature_routes()
-    monkeypatch.setenv("GUAARDVARK_VARKVID", "1")
-    assert profiles._off_feature_routes() == []
