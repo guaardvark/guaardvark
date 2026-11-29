@@ -142,8 +142,9 @@ function ImageSettingsCard({
                       {t('imagesBatch.advanced.yourLoras')}
                     </Typography>
                     {/* On Auto the list is for the model Auto renders with, and a
-                        LoRA batch renders every prompt with that model. */}
-                    {params.model === 'auto' && autoModelLabel && (
+                        LoRA batch renders every prompt with that model. CSV and
+                        cast renders send no LoRAs, so nothing is pinned there. */}
+                    {params.model === 'auto' && autoModelLabel && !adaptersUnused && (
                       <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
                         {t('imagesBatch.advanced.lorasOnAuto', { model: autoModelLabel })}
                       </Typography>
