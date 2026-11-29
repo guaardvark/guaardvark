@@ -615,6 +615,12 @@ def _parse_generation_params(data: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict
     _raw_h = data.get('height', None)
     _raw_steps = data.get('steps', None)
     params['steps_explicit'] = _as_bool(data.get('steps_explicit'), False)
+    if (
+        not params['steps_explicit']
+        and params['model'].lower() == 'auto'
+        and _auto_sampling_stands(data.get('sampling_model'), bool(data.get('adapters')))
+    ):
+        params['steps_explicit'] = True
     _raw_g = data.get('guidance', None)
     _resolved = resolve_stills_defaults(
         params['model'],
@@ -811,6 +817,91 @@ def _auto_resolves_to(gen) -> Optional[str]:
     return None
 
 
+# One prompt for each intent branch of OfflineImageGenerator._auto_select_model
+# (plain, face, person, illustration, landscape, product), so the models list
+# can say whether Auto, with no Stills model chosen, sends prompts to more than
+# one model on this machine.
+_AUTO_ROUTER_PROBES = (
+    "",
+    "close-up portrait of a woman's face",
+    "a man walking down a city street",
+    "an anime illustration of a castle",
+    "a mountain landscape at sunrise",
+    "a product photo of a watch on a white table",
+)
+# Router picks per set of installed models; they change only with an install.
+_AUTO_ROUTER_PICKS: dict = {}
+
+
+def _auto_routing(gen, auto_model: Optional[str], installed: tuple) -> tuple:
+    """How Auto picks its model here, as (source, models).
+
+    source "settings": every Auto prompt renders with the Stills model chosen
+    in Settings > Generation, and models is [auto_model]. "router": none is
+    chosen, so the router picks per prompt; models is its picks over one prompt
+    per intent branch, auto_model first, and lists more than one model when
+    prompts can land on different ones. (None, []) when Auto names no model.
+    """
+    if gen is None or not auto_model:
+        return None, []
+    preferred = getattr(gen, "configured_default_for_auto", None)
+    try:
+        if callable(preferred) and preferred() == auto_model:
+            return "settings", [auto_model]
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Stills default not consulted for Auto's routing: %s", e)
+    picks = _AUTO_ROUTER_PICKS.get(installed)
+    if picks is None:
+        picks = [auto_model]
+        select = getattr(gen, "_auto_select_model", None)
+        for probe in _AUTO_ROUTER_PROBES if callable(select) else ():
+            try:
+                key = select(probe, "realistic")
+            except Exception as e:  # noqa: BLE001
+                logger.debug("Auto router probe failed: %s", e)
+                continue
+            if key and key not in picks:
+                picks.append(str(key))
+        _AUTO_ROUTER_PICKS.clear()
+        _AUTO_ROUTER_PICKS[installed] = picks
+    return "router", list(picks)
+
+
+def _auto_sampling_stands(sampling_model, has_adapters: bool) -> bool:
+    """Whether steps an Auto request carries were set for the model the batch
+    renders every Auto prompt with, and must stand as a picked model's would.
+
+    The page sets its presets, steps and guidance on Auto for the model Auto
+    renders with (``sampling_model``, the auto_model of /batch-image/models).
+    Intake pins Auto to the Settings > Generation choice, or with LoRAs to the
+    model they were checked against, and resamples untyped steps for a pinned
+    model outside the default stills family
+    (BatchImageGenerator._resample_for_stills_default), which would replace
+    the preset the person picked for that very model. Those steps stand when
+    the pinned model is of ``sampling_model``'s family; a page that was set for
+    another model (Settings changed since it loaded) is still resampled.
+    """
+    sampling = str(sampling_model or "").strip()
+    if not sampling or sampling.lower() == "auto" or not service_available:
+        return False
+    try:
+        from backend.services.media_model_registry import DEFAULT_STILLS_MODEL
+        from backend.services.stills_defaults import model_family
+        gen = get_batch_image_generator().image_generator
+        if gen is None:
+            return False
+        preferred = getattr(gen, "configured_default_for_auto", None)
+        pinned = preferred() if callable(preferred) else None
+        if not pinned and has_adapters:
+            pinned = _auto_resolves_to(gen)
+        if not pinned or model_family(pinned) == model_family(DEFAULT_STILLS_MODEL):
+            return False
+        return model_family(pinned) == model_family(sampling)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Auto sampling model not checked: %s", e)
+        return False
+
+
 def _lora_check_model(gen, model: Optional[str]) -> Optional[str]:
     """The model user LoRAs are checked against, and render with, for a request
     naming ``model``: the model itself, or for Auto the model Auto resolves to
@@ -933,6 +1024,10 @@ def list_models():
             logger.warning("image editing pack rows failed: %s", e)
             editing = []
         auto_model = _auto_resolves_to(generator.image_generator)
+        auto_source, auto_models = _auto_routing(
+            generator.image_generator, auto_model,
+            tuple(sorted(mid for mid, info in meta.items() if info.get("downloaded"))),
+        )
         return success_response({
             "models": models,
             "unavailable_models": unavailable,
@@ -941,6 +1036,11 @@ def list_models():
             # apply before a model is picked.
             "auto_model": auto_model,
             "auto_prompt_style": prompt_style(auto_model or "auto"),
+            # "settings" (every Auto prompt renders with auto_model) or "router"
+            # (picked per prompt; auto_models has more than one entry when
+            # prompts can land on different models here).
+            "auto_source": auto_source,
+            "auto_models": auto_models,
             # The RAM this system sees (under WSL, what Ubuntu was given) and the
             # admission floor, for the cards' RAM figures and Install's warning.
             "machine": {
