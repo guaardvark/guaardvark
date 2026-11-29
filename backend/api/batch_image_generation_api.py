@@ -1342,7 +1342,7 @@ def preview_hf_image_model():
 def add_user_image_model():
     """Register a user image model, LoRA or text encoder, then Install it unless told not to."""
     from backend.services.user_image_models import add_user_model, header_problem, preview_hf_url
-    from backend.services.user_model_families import DuplicateUserModel, hf_inspect_url
+    from backend.services.user_model_families import DuplicateUserModel, hf_inspect_url, sanitize_repo_src
     from backend.services.video_model_registry import classify_hf_download_error
     if not service_available:
         return error_response("Batch image generation service not available", 503)
@@ -1374,32 +1374,48 @@ def add_user_image_model():
         has_model_index = bool(inspected.get("has_model_index"))
     else:
         return error_response("Paste a Hugging Face URL or org/repo.", 400)
-    # Z-Image and Krea 2 LoRAs load through Diffusers, which takes plain LoRA files
-    # only. Read the file's header now so a LoKr file or a full checkpoint is turned
-    # away with a reason before its download starts.
-    _lora_family = (data.get("family") or "").strip()
-    if (data.get("role") or "").strip() == "lora" and _lora_family in ("zimage", "krea2"):
-        from backend.services.zimage_lora_check import hf_lora_problem
-        srcs = [f.get("src") if isinstance(f, dict) else f for f in files]
-        if len(srcs) == 1 and srcs[0]:
-            problem = hf_lora_problem(hf_repo, srcs[0], revision, _lora_family)
-            if problem:
-                _fam_label = "Krea 2" if _lora_family == "krea2" else "Z-Image"
-                return error_response(
-                    f"{Path(srcs[0]).name} can't be added as a {_fam_label} LoRA. {problem}", 400
-                )
-    # A text encoder added as a model (or a model added as a text encoder) is
-    # turned away here, from the file's header, before its download starts.
     role = (data.get("role") or "").strip()
     family = (data.get("family") or "").strip()
     slot = (data.get("slot") or "").strip() or None
-    srcs = [f.get("src") if isinstance(f, dict) else f for f in files]
-    if len(srcs) == 1 and srcs[0] and not has_model_index:
+    # The files as the catalog will record them: build_user_entry drops a row
+    # without a src and cleans the path, so the header checks below read the
+    # same files that would be downloaded.
+    try:
+        srcs = [
+            sanitize_repo_src(s) for s in (
+                (f.get("src") if isinstance(f, dict) else None) or "" for f in files
+            ) if s
+        ]
+    except ValueError as e:
+        return error_response(str(e), 400)
+    # Z-Image and Krea 2 LoRAs load through Diffusers, which takes plain LoRA files
+    # only. Read each file's header now so a LoKr file or a full checkpoint is
+    # turned away with a reason before its download starts.
+    if role == "lora" and family in ("zimage", "krea2"):
+        from backend.services.zimage_lora_check import hf_lora_problem
+        for src in srcs:
+            problem = hf_lora_problem(hf_repo, src, revision, family)
+            if problem:
+                _fam_label = "Krea 2" if family == "krea2" else "Z-Image"
+                return error_response(
+                    f"{Path(src).name} can't be added as a {_fam_label} LoRA. {problem}", 400
+                )
+    # A text encoder added as a model (or a model added as a text encoder) is
+    # turned away here, from the file's header, before its download starts.
+    if len(srcs) == 1 and not has_model_index:
         problem = header_problem(
             role=role, family=family, slot=slot, hf_repo=hf_repo, src=srcs[0], revision=revision,
         )
         if problem:
             return error_response(problem, 400)
+    # A LoRA keeps the trigger words its card and its file header declare, for
+    # the page to offer. The header is the one the checks above read.
+    trigger_words = None
+    if role == "lora":
+        from backend.services.lora_trigger_words import hf_header_trigger_words
+        trigger_words = list((inspected or {}).get("trigger_words") or [])
+        if len(srcs) == 1:
+            trigger_words += hf_header_trigger_words(hf_repo, srcs[0], revision)
     generator = get_batch_image_generator()
     if not generator.image_generator:
         return error_response("Image generator not initialized", 503)
@@ -1416,6 +1432,7 @@ def add_user_image_model():
             description=(data.get("description") or "").strip() or None,
             revision=revision,
             known_files=inspected["files"] if inspected else None,
+            trigger_words=trigger_words,
         )
     except DuplicateUserModel as e:
         return error_response(str(e), 409, data={"id": e.model_id})
@@ -1441,7 +1458,7 @@ def add_user_image_model():
         "id": mid,
         "entry": {k: entry.get(k) for k in (
             "name", "role", "family", "kind", "hf_repo", "files", "size_gb", "applies_to", "engine",
-            "slot", "shared_with",
+            "slot", "shared_with", "trigger_words",
         )},
         "download": download_payload,
     })

@@ -15,6 +15,9 @@ import json
 import logging
 import re
 import struct
+import threading
+import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Optional
 
@@ -140,14 +143,31 @@ def local_tensors(path) -> dict:
     return {k: list(v.get("shape") or []) for k, v in header.items() if k != "__metadata__"}
 
 
-def hf_tensors(hf_repo: str, filename: str, revision: str = "main") -> Optional[dict]:
-    """``{name: shape}`` for a file on the Hub, fetched as its header alone.
+# Headers read from the Hub, kept briefly so the checks one Look-up or Add
+# makes on a file (its architecture, its LoRA layout, its trigger words) and
+# the Add that follows a Look-up share one request. Only successful reads are
+# kept; a file is checked again on disk before it renders.
+_HF_HEADER_TTL_S = 600
+_HF_HEADER_MAX = 32
+_hf_headers: "OrderedDict[tuple, tuple]" = OrderedDict()
+_hf_headers_lock = threading.Lock()
+
+
+def hf_header(hf_repo: str, filename: str, revision: str = "main") -> Optional[tuple]:
+    """``({name: shape}, __metadata__)`` for a .safetensors file on the Hub,
+    fetched as its header alone.
 
     None when the header cannot be read (a gated repo without access, the
     network): the check is then made on the downloaded file before a render.
     """
     if not filename.lower().endswith(".safetensors"):
         return None
+    key = (hf_repo, filename, revision)
+    now = time.monotonic()
+    with _hf_headers_lock:
+        hit = _hf_headers.get(key)
+        if hit and now - hit[0] < _HF_HEADER_TTL_S:
+            return hit[1]
     try:
         from huggingface_hub import HfApi
 
@@ -155,7 +175,22 @@ def hf_tensors(hf_repo: str, filename: str, revision: str = "main") -> Optional[
     except Exception as e:  # noqa: BLE001 — an unread header is not a verdict
         logger.info("Could not read the header of %s/%s: %s", hf_repo, filename, e)
         return None
-    return {name: list(info.shape) for name, info in meta.tensors.items()}
+    header = (
+        {name: list(info.shape) for name, info in meta.tensors.items()},
+        dict(getattr(meta, "metadata", None) or {}),
+    )
+    with _hf_headers_lock:
+        _hf_headers[key] = (now, header)
+        _hf_headers.move_to_end(key)
+        while len(_hf_headers) > _HF_HEADER_MAX:
+            _hf_headers.popitem(last=False)
+    return header
+
+
+def hf_tensors(hf_repo: str, filename: str, revision: str = "main") -> Optional[dict]:
+    """``{name: shape}`` for a file on the Hub; see ``hf_header``."""
+    header = hf_header(hf_repo, filename, revision)
+    return header[0] if header else None
 
 
 def mismatch(arch: Optional[str], want: str, filename: str, slot_label: str) -> Optional[str]:
