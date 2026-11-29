@@ -126,10 +126,7 @@ def _settings(mv: MusicVideo) -> dict:
                     read_lora_sidecar,
                     resolve_inference_for_loras,
                 )
-                paths = []
-                for p in (s.get("loras") or s.get("lora_paths") or []):
-                    if isinstance(p, str) and p.strip():
-                        paths.append(p.strip())
+                paths = _explicit_loras(s)
                 if not paths and s.get("subject_ids"):
                     from backend.models import Subject
                     for sid in s["subject_ids"]:
@@ -321,6 +318,21 @@ def _resolve_song_path(mv: MusicVideo) -> str | None:
     return None
 
 
+def _explicit_loras(s: dict) -> list[str]:
+    """The video's explicit ``loras`` / ``lora_paths``, stripped. Raises ValueError
+    with a sentence for the person when one lies outside Guaardvark's model and
+    Cast Library folders (a row saved before the API checked them)."""
+    from backend.services.music_video_service import explicit_lora_problem
+
+    problem = explicit_lora_problem(s)
+    if problem:
+        raise ValueError(problem)
+    explicit = s.get("loras") or s.get("lora_paths") or []
+    if not isinstance(explicit, (list, tuple)):
+        return []
+    return [p.strip() for p in explicit if isinstance(p, str) and p.strip()]
+
+
 def _keyframe_cast_context(
     mv: MusicVideo, s: dict, base_prompt: str, cut: dict | None = None
 ) -> tuple[list[str], list[int], str]:
@@ -341,11 +353,7 @@ def _keyframe_cast_context(
     lora_paths: list[str] = []
     subject_ids: list[int] = []
 
-    explicit = s.get("loras") or s.get("lora_paths") or []
-    if isinstance(explicit, (list, tuple)):
-        for p in explicit:
-            if isinstance(p, str) and p.strip():
-                lora_paths.append(p.strip())
+    lora_paths.extend(_explicit_loras(s))
 
     raw_ids = s.get("subject_ids") or []
     if cut is not None and isinstance(cut.get("subject_ids"), list):
@@ -436,7 +444,7 @@ def _keyframe_lora_strength(s: dict) -> float:
     if model in ("", "from-lora", "auto", "from_lora"):
         model = "zimage-turbo"
         try:
-            paths = list(s.get("loras") or s.get("lora_paths") or [])
+            paths = _explicit_loras(s)
             sids = s.get("subject_ids") or []
             if sids and not paths:
                 from backend.models import Subject

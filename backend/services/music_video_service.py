@@ -576,6 +576,31 @@ def clean_settings(settings: dict | None) -> dict:
     return {k: v for k, v in (settings or {}).items() if k not in TRANSIENT_SETTING_KEYS}
 
 
+EXPLICIT_LORA_KEYS = ("loras", "lora_paths")
+
+
+def explicit_lora_problem(settings: dict | None) -> str | None:
+    """Why a video's explicit ``loras`` / ``lora_paths`` cannot be used, in a
+    sentence for the person, or None. Each entry must be a bare LoRA name or a
+    file inside Guaardvark's model and Cast Library folders (lora_library_paths);
+    Cast members chosen by ``subject_ids`` are resolved from the library already."""
+    from backend.services.lora_library_paths import lora_path_problem
+
+    for key in EXPLICIT_LORA_KEYS:
+        value = (settings or {}).get(key)
+        if value in (None, "", [], ()):
+            continue
+        if not isinstance(value, (list, tuple)):
+            return f"Settings '{key}' must be a list of LoRA files."
+        for p in value:
+            if not isinstance(p, str):
+                return f"Settings '{key}' must be a list of LoRA files."
+            problem = lora_path_problem(p.strip()) if p.strip() else None
+            if problem:
+                return problem
+    return None
+
+
 def snapshot_of(mv) -> dict:
     """Everything needed to bring a music video's creative state back."""
     import copy
@@ -685,6 +710,9 @@ class MusicVideoService(PipelineService):
         settings: dict | None = None,
     ) -> MusicVideo:
         settings = dict(settings or {})
+        lora_problem = explicit_lora_problem(settings)
+        if lora_problem:
+            raise ValueError(lora_problem)
         if not settings.get("keyframe_model"):
             settings["keyframe_model"] = default_keyframe_model()
         mv = MusicVideo(

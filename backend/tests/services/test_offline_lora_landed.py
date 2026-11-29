@@ -14,6 +14,14 @@ from safetensors.torch import save_file
 from backend.services.offline_image_generator import OfflineImageGenerator
 
 
+@pytest.fixture(autouse=True)
+def library(tmp_path, monkeypatch):
+    """tmp_path stands in for Guaardvark's model and Cast Library folders."""
+    from backend.services import comfyui_zimage_lora as z
+    monkeypatch.setattr(z, "_library_roots", lambda loras_dir: [str(tmp_path)])
+    return tmp_path
+
+
 class _FakePipeline:
     """Registers the adapter only when a key survives Diffusers' prefix filter."""
 
