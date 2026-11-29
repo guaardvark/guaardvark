@@ -94,7 +94,9 @@ One 16 GB card runs the whole studio ("the 16 GB ceiling is the design target" �
 
 - Every image model: Z-Image Turbo, FLUX.1, FLUX 3 Klein, Krea 2, Qwen-Image 2.1,
   MOSS-Image and SDXL, and the Qwen-Image-Edit, FLUX Kontext and MOSS-Image
-  editors. Each needs 8–14 GB (`video_model_registry.py`, `media_model_registry.py`).
+  editors, each needing 8–14 GB, and MiniMax H3 Stills, which renders from the
+  H3 video model's files and needs a 16 GB card (`video_model_registry.py`,
+  `media_model_registry.py`).
 - Every video model except the two larger MiniMax H3 builds (Int8 unpruned for
   24 GB, BF16 for 48 GB): Wan 2.2 14B and 5B, LTX-2.3 FP8, LTX-2.5 Int8,
   HunyuanVideo 13B, CogVideoX-5B, PAN 2 (Int8, and NVFP4 for RTX 50 cards), and
