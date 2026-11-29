@@ -40,8 +40,12 @@ def _wait_for_card():
         if event == "chat:tool_approval_request":
             shown.set()
 
-    t = threading.Thread(target=lambda: result.update(
-        ok=engine._await_tool_approval(SID, emit, "req-1", 1, [{"tool": "system_command", "params": {}}])))
+    def wait():
+        result["ok"] = engine._await_tool_approval(
+            SID, emit, "req-1", 1, [{"tool": "system_command", "params": {}}])
+        result["outcome"] = uce._last_approval_outcome()
+
+    t = threading.Thread(target=wait)
     t.start()
     assert shown.wait(2)
     return t, result
@@ -55,6 +59,7 @@ def test_a_stop_declines_the_waiting_card_at_once(stop):
     t.join(2)
     assert not t.is_alive()
     assert result["ok"] is False
+    assert result["outcome"] == "stopped"
     assert time.monotonic() - started < 2
 
 

@@ -169,9 +169,11 @@ class Session:
 REFUSAL = "waits for an approved plan"
 # The other answers the chat engine gives before a tool runs: the repeat
 # guard's block, a name the registry does not have, parameters that fail
-# validation, a tool withheld from the turn, a declined approval card.
+# validation, a tool withheld from the turn, an approval card declined, left
+# unanswered or closed by Stop.
 NOT_RUN = (REFUSAL, "[BLOCKED]", "not found in registry", "validation failed",
-           "is not available for this request", "USER REJECTED")
+           "is not available for this request", "USER REJECTED", "NOT APPROVED:",
+           "STOPPED: The turn was stopped")
 
 
 def _refused(data: dict) -> bool:
