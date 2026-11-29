@@ -108,6 +108,7 @@
   "imageModels": {
     "removed": "{{name}}이(가) 삭제되었습니다.",
     "title": "이미지 생성 모델 관리",
+    "triggerWords": "트리거 단어 (이 LoRA를 사용하려면 프롬프트에 넣으세요): {{words}}",
     "recommended": "권장됨",
     "yours": "내 모델 · {{family}}",
     "modelFallback": "모델",

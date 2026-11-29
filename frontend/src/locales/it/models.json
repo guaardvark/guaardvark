@@ -108,6 +108,7 @@
   "imageModels": {
     "removed": "Rimosso {{name}}.",
     "title": "Gestisci Modelli Generazione Immagini",
+    "triggerWords": "Parole di attivazione (inseriscile nel tuo prompt per usare questo LoRA): {{words}}",
     "recommended": "Consigliato",
     "yours": "Tuo · {{family}}",
     "modelFallback": "modello",

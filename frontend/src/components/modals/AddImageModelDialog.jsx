@@ -5,7 +5,7 @@
 // ships with, in a slot its family declares (FLUX: T5-XXL or CLIP-L). Look up
 // reads each file's header, so the list says what each file is.
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -49,6 +49,7 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [fileFilter, setFileFilter] = useState("");
+  const errorRef = useRef(null);
 
   const families = preview?.families || [];
   const familyChoices = useMemo(() => {
@@ -81,7 +82,8 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
 
   useEffect(() => {
     if (preview?.suggested_role) setRole(preview.suggested_role);
-    if (preview?.suggested_family) setFamily(preview.suggested_family);
+    // A new lookup with no suggestion must not keep the last repo's family picked.
+    setFamily(preview?.suggested_family || "");
     setSlot(preview?.suggested_slot || "");
     if (preview?.src) {
       setSelected([preview.src]);
@@ -114,6 +116,12 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
   const pending = Boolean(
     preview && !unwired && familyOk && slotOk && !saving && (snapshot || selected.length === 1),
   );
+
+  // A refusal from Add arrives while the file list may be scrolled past the top,
+  // where the message is shown.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
 
   const handleAdd = async (install) => {
     if (!pending) return;
@@ -168,6 +176,8 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
     : files;
   const bytes = snapshot ? 0 : selectedBytes(files, selected);
   const repoUrl = preview?.hf_repo ? `https://huggingface.co/${preview.hf_repo}` : "";
+  const roleLabel = roleOptions().find((o) => o.value === role)?.label || role;
+  const triggerWords = role === "lora" ? preview?.trigger_words || [] : [];
   const familyLabel =
     role === "lora"
       ? t("models.addModel.appliesTo")
@@ -199,7 +209,7 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
         </Box>
         {looking && <LinearProgress />}
         {error && (
-          <Typography variant="body2" color="error">
+          <Typography ref={errorRef} variant="body2" color="error">
             {error}
           </Typography>
         )}
@@ -331,7 +341,7 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
               </>
             )}
             <Hint>
-              {name.trim() || t("models.addModel.unnamed")} · {familySpec?.label || family || t("models.addImageModel.familyFallback")} · {role}
+              {name.trim() || t("models.addModel.unnamed")} · {familySpec?.label || family || t("models.addImageModel.familyFallback")} · {roleLabel}
               {bytes > 0 ? ` · ${(bytes / 1024 ** 3).toFixed(2)} GB` : ""}
               {preview.license ? " · " + t("models.addModel.licence", { licence: preview.license }) : ""}
               {preview.gated && repoUrl && (
@@ -343,6 +353,11 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
                 </>
               )}
             </Hint>
+            {triggerWords.length > 0 && (
+              <Typography variant="body2" sx={{ color: "text.secondary", wordBreak: "break-word" }}>
+                {t("models.imageModels.triggerWords", { words: triggerWords.join(", ") })}
+              </Typography>
+            )}
           </>
         )}
       </DialogContent>

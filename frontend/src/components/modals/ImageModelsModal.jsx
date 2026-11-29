@@ -55,6 +55,13 @@ const modelMatchesDownload = (model, currentModel) =>
 // "21 GB", "10.7 GB": one decimal, none when it is whole.
 const gbLabel = (gb) => `${Number(gb.toFixed(1))} GB`;
 
+// Rows carry a family id ("krea2"); the list's `families` names it ("Krea 2").
+// An id the list does not name is shown as it is.
+const familyNamer = (families) => {
+  const labels = new Map((families || []).map((f) => [f.id, f.label]));
+  return (id) => labels.get(id) || id;
+};
+
 // installModelId: opened from a page's Install button. That row is brought into
 // view and its install started, as if the person had clicked Install on it.
 const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
@@ -64,6 +71,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
   const [encoders, setEncoders] = useState([]);
   // Chat photo-tool packs (Qwen-Image-Edit, Kontext, PuLID, background removal).
   const [editing, setEditing] = useState([]);
+  const [families, setFamilies] = useState([]);
   const [addOpen, setAddOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState(null);
   // A model whose RAM need this system can never hold, waiting on the
@@ -98,6 +106,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
         setAdapters(res.data.data.adapters || []);
         setEncoders(res.data.data.encoders || []);
         setEditing(res.data.data.editing || []);
+        setFamilies(res.data.data.families || []);
         setMachine(res.data.data.machine || null);
         setUnavailable(check ? res.data.data.unavailable_models || [] : []);
         setChecked(check);
@@ -194,6 +203,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
   };
 
   const isDownloading = downloadStatus.is_downloading;
+  const familyName = familyNamer(families);
   const currentModel = downloadStatus.current_model;
 
   const editingMissing = editing.filter((p) => !p.installed);
@@ -316,7 +326,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
                         {model.recommended && (
                           <Chip label={t("models.imageModels.recommended")} size="small" color="primary" variant="outlined" />
                         )}
-                        {model.user && <Chip label={t("models.imageModels.yours", { family: model.family || t("models.imageModels.modelFallback") })} size="small" variant="outlined" />}
+                        {model.user && <Chip label={t("models.imageModels.yours", { family: model.family ? familyName(model.family) : t("models.imageModels.modelFallback") })} size="small" variant="outlined" />}
                         {model.size_gb > 0 && (
                           <Chip label={`${model.size_gb} GB`} size="small" variant="outlined" />
                         )}
@@ -398,7 +408,9 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
                 {t("models.imageModels.yourLoras")}
               </Typography>
             )}
-            {adapters.map((a) => (
+            {adapters.map((a) => {
+              const triggerWords = a.trigger_words || [];
+              return (
               <ListItem key={a.id} divider sx={{ py: 1.5 }}>
                 <ListItemIcon>
                   <ImageIcon color={a.is_downloaded ? "primary" : "action"} />
@@ -409,23 +421,35 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
                       <Typography variant="body1" sx={{ fontWeight: 500 }}>
                         {a.name}
                       </Typography>
-                      <Chip label={`LoRA · ${a.family}`} size="small" variant="outlined" />
+                      <Chip label={`LoRA · ${familyName(a.family)}`} size="small" variant="outlined" />
                       {a.size_gb > 0 && <Chip label={`${a.size_gb} GB`} size="small" variant="outlined" />}
                     </Box>
                   }
                   secondary={
-                    <Typography
-                      variant="caption"
-                      component="span"
-                      sx={{ color: "text.secondary", display: "block" }}
-                    >
-                      {a.hf_repo}
-                    </Typography>
+                    <>
+                      {triggerWords.length > 0 && (
+                        <Typography
+                          variant="body2"
+                          component="span"
+                          sx={{ color: "text.secondary", display: "block", wordBreak: "break-word" }}
+                        >
+                          {t("models.imageModels.triggerWords", { words: triggerWords.join(", ") })}
+                        </Typography>
+                      )}
+                      <Typography
+                        variant="caption"
+                        component="span"
+                        sx={{ color: "text.secondary", display: "block" }}
+                      >
+                        {a.hf_repo}
+                      </Typography>
+                    </>
                   }
                 />
                 <Box sx={{ ml: 2, minWidth: 120, textAlign: "right" }}>{renderInstallCell(a)}</Box>
               </ListItem>
-            ))}
+              );
+            })}
             {encoders.length > 0 && (
               <Typography variant="overline" sx={{ color: "text.secondary", display: "block", mt: 2 }}>
                 {t("models.imageModels.yourEncoders")}
@@ -443,7 +467,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
                         {e.name}
                       </Typography>
                       <Chip
-                        label={t("models.imageModels.encoderChip", { slot: e.slot_label, family: e.family })}
+                        label={t("models.imageModels.encoderChip", { slot: e.slot_label, family: familyName(e.family) })}
                         size="small"
                         variant="outlined"
                       />

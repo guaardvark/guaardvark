@@ -108,6 +108,7 @@
   "imageModels": {
     "removed": "{{name}} supprimé.",
     "title": "Gérer les modèles de génération d'images",
+    "triggerWords": "Mots déclencheurs (ajoutez-les à votre prompt pour utiliser ce LoRA) : {{words}}",
     "recommended": "Recommandé",
     "yours": "Le vôtre · {{family}}",
     "modelFallback": "modèle",
