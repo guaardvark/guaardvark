@@ -47,6 +47,13 @@ export const DOWNLOAD_KINDS = {
     envelope: true,
     modelKey: "current_model",
   },
+  // Chat models pulled through the local Ollama (Manage Chat Models).
+  ollama: {
+    statusUrl: "/api/ollama-models/pull-status",
+    startUrl: "/api/ollama-models/pull",
+    envelope: true,
+    modelKey: "current_model",
+  },
 };
 
 const KINDS = Object.keys(DOWNLOAD_KINDS);

@@ -35,6 +35,7 @@ import InfographicModelsModal from "../components/modals/InfographicModelsModal"
 import VideoModelsModal from "../components/modals/VideoModelsModal";
 import VoiceModelsModal from "../components/modals/VoiceModelsModal";
 import AudioFoundryModelsModal from "../components/modals/AudioFoundryModelsModal";
+import OllamaModelsModal from "../components/modals/OllamaModelsModal";
 import TrainingLibrariesModal from "../components/modals/TrainingLibrariesModal";
 import InterconnectorSettingsModal from "../components/modals/InterconnectorSettingsModal";
 import VoiceSettingsModal from "../components/modals/VoiceSettingsModal";
@@ -375,6 +376,7 @@ const SettingsPage = () => {
   const [videoModelsModalOpen, setVideoModelsModalOpen] = useState(false);
   const [voiceModelsModalOpen, setVoiceModelsModalOpen] = useState(false);
   const [audioModelsModalOpen, setAudioModelsModalOpen] = useState(false);
+  const [ollamaModelsModalOpen, setOllamaModelsModalOpen] = useState(false);
   const [trainingLibrariesModalOpen, setTrainingLibrariesModalOpen] = useState(false);
   const [imageGenStatus, setImageGenStatus] = useState(null);
   // /api/batch-image/status reports service_available (the batch image service
@@ -3006,6 +3008,14 @@ const SettingsPage = () => {
             <RefreshIcon sx={{ fontSize: 16 }} />
           </ActionButton>
         </Line>
+        <Line>
+          <ActionButton
+            onClick={() => setOllamaModelsModalOpen(true)}
+            tooltip={t("settings.modelsPanel.manageTooltip")}
+          >
+            {t("settings.modelsPanel.manage")}
+          </ActionButton>
+        </Line>
         {modelSwitchStatus === "loading" && (
           <Box>
             <LinearProgress sx={{ height: 4, borderRadius: 2 }} />
@@ -4617,6 +4627,15 @@ const SettingsPage = () => {
         open={audioModelsModalOpen}
         onClose={() => setAudioModelsModalOpen(false)}
         showMessage={showMessage}
+      />
+      <OllamaModelsModal
+        open={ollamaModelsModalOpen}
+        onClose={() => setOllamaModelsModalOpen(false)}
+        showMessage={showMessage}
+        onModelsChanged={() => {
+          fetchAvailableModels();
+          fetchEmbeddingModels();
+        }}
       />
       <TrainingLibrariesModal
         open={trainingLibrariesModalOpen}

@@ -1,0 +1,100 @@
+"""Manage Chat Models: the curated Ollama catalog, Install (pull) and Delete.
+
+Every call goes to the local Ollama only; see backend/services/ollama_model_catalog.py.
+"""
+
+import logging
+
+from flask import Blueprint, jsonify, request
+
+from backend.services import ollama_model_catalog as omc
+
+logger = logging.getLogger(__name__)
+
+ollama_models_bp = Blueprint("ollama_models_api", __name__, url_prefix="/api/ollama-models")
+
+
+def _fail(message, status, code):
+    return jsonify({"success": False, "error": {"message": message, "code": code}}), status
+
+
+@ollama_models_bp.route("", methods=["GET"])
+def list_models():
+    """Catalog rows with install state and fit, other installed models, machine and Ollama state."""
+    try:
+        return jsonify({"success": True, "data": omc.build_listing()})
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Listing Ollama models failed: %s", exc, exc_info=True)
+        return _fail(f"Could not list models: {exc}", 500, "LIST_FAILED")
+
+
+@ollama_models_bp.route("/normalize", methods=["POST"])
+def normalize():
+    """The Ollama name a typed name or pasted link stands for, without pulling it."""
+    text = (request.get_json(silent=True) or {}).get("model", "")
+    try:
+        name = omc.normalize_model_ref(text if isinstance(text, str) else "")
+    except omc.ModelRefError as exc:
+        return _fail(str(exc), 400, "INVALID_MODEL")
+    return jsonify({"success": True, "data": {"model": name}})
+
+
+@ollama_models_bp.route("/pull", methods=["POST"])
+def pull():
+    """Start pulling a model through the local Ollama. Body: {model, update?}."""
+    body = request.get_json(silent=True) or {}
+    text = body.get("model", "")
+    try:
+        name = omc.normalize_model_ref(text if isinstance(text, str) else "")
+    except omc.ModelRefError as exc:
+        return _fail(str(exc), 400, "INVALID_MODEL")
+
+    ollama = omc.read_ollama()
+    if not ollama["online"]:
+        return _fail("Ollama is not running. Start it on the Plugins page, then try again.", 503, "OLLAMA_OFFLINE")
+
+    from backend.utils.ollama_resource_manager import installed_name_for
+    installed = installed_name_for(name, ollama["tags"])
+    if installed and not body.get("update"):
+        return jsonify({"success": True, "data": {"model": installed, "already_installed": True}})
+
+    size_hint = 0.0
+    for entry in omc.load_catalog()["models"]:
+        if entry["name"] == name:
+            size_hint = round(int(entry.get("size_bytes") or 0) / omc.GIB, 2)
+            break
+    try:
+        status = omc.start_pull(name, size_hint)
+    except omc.PullBusyError as exc:
+        return _fail(f"{exc} is still downloading; one model at a time.", 409, "PULL_BUSY")
+    return jsonify({"success": True, "data": {"model": name, "status": status}})
+
+
+@ollama_models_bp.route("/pull-status", methods=["GET"])
+def pull_status():
+    return jsonify({"success": True, "data": omc.pull_status()})
+
+
+@ollama_models_bp.route("/delete", methods=["POST"])
+def delete():
+    """Delete an installed model. Body: {model}. The active chat and embedding models are refused."""
+    text = (request.get_json(silent=True) or {}).get("model", "")
+    try:
+        name = omc.normalize_model_ref(text if isinstance(text, str) else "")
+    except omc.ModelRefError as exc:
+        return _fail(str(exc), 400, "INVALID_MODEL")
+    try:
+        deleted = omc.delete_model(name)
+    except omc.ModelInUseError as exc:
+        what = "embedding model" if exc.role == "embedding" else "chat model"
+        return _fail(f"{name} is the active {what}. Choose another one in Settings first.", 409, "MODEL_IN_USE")
+    except omc.ModelNotInstalledError:
+        return _fail(f"{name} is not installed.", 404, "NOT_INSTALLED")
+    except omc.PullBusyError:
+        return _fail(f"{name} is downloading; wait for it to finish.", 409, "PULL_BUSY")
+    except ConnectionError:
+        return _fail("Ollama is not running. Start it on the Plugins page, then try again.", 503, "OLLAMA_OFFLINE")
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Deleting %s failed: %s", name, exc)
+        return _fail(f"Could not delete {name}: {exc}", 502, "DELETE_FAILED")
+    return jsonify({"success": True, "data": {"model": deleted}})

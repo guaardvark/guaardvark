@@ -71,6 +71,7 @@ import {
 } from '../api/pluginsService';
 import { getGpuStatus } from '../api/gpuService';
 import OllamaLifecycleSection from '../components/settings/OllamaLifecycleSection';
+import OllamaModelsModal from '../components/modals/OllamaModelsModal';
 import ComfyUILifecycleSection from '../components/settings/ComfyUILifecycleSection';
 import { ComfyUpdateSection, useComfyUpdate } from '../components/plugins/ComfyUpdate';
 import { EmbeddingPathSection, PluginInstallSection } from '../components/plugins/PluginInstall';
@@ -323,6 +324,8 @@ export const PluginCard = ({ plugin, onAction, onConfigOpen, showMessage }) => {
   const [expanded, setExpanded] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [actionLoading, setActionLoading] = useState(null);
+  // Ollama card only: Manage Chat Models.
+  const [modelsOpen, setModelsOpen] = useState(false);
   const cardMenu = useContextMenu();
   // Inert for every plugin but ComfyUI.
   const comfy = useComfyUpdate(plugin, showMessage);
@@ -580,8 +583,12 @@ export const PluginCard = ({ plugin, onAction, onConfigOpen, showMessage }) => {
         <>
           <Divider />
           <Box sx={{ px: 2, pb: 2, pt: 0.5 }}>
+            <Button size="small" variant="outlined" sx={{ mt: 1.5 }} onClick={() => setModelsOpen(true)}>
+              {t('plugins.card.manageChatModels')}
+            </Button>
             <OllamaLifecycleSection title={t('plugins.card.lifecycle')} />
           </Box>
+          <OllamaModelsModal open={modelsOpen} onClose={() => setModelsOpen(false)} showMessage={showMessage} />
         </>
       )}
       {plugin.id === 'comfyui' && (
