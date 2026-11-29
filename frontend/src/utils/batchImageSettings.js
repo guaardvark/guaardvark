@@ -28,7 +28,9 @@ export function modelFamily(model) {
   if (m.includes('flux3')) return 'flux3-klein';
   if (m.includes('flux')) return 'flux';
   if (m.includes('zimage') || m.includes('z-image')) return 'zimage';
-  if (m.includes('krea')) return m.includes('raw') ? 'krea-raw' : 'krea-turbo';
+  // Raw only when "raw" is a whole id segment (krea2-raw), not part of a word
+  // in a user model's name ("drawing"); stills_defaults.is_krea2_raw matches.
+  if (m.includes('krea')) return /(^|[^a-z0-9])raw($|[^a-z0-9])/.test(m) ? 'krea-raw' : 'krea-turbo';
   if (m.includes('sana')) return 'sana';
   if (m.includes('xl')) return m.includes('turbo') ? 'sdxl-turbo' : 'sdxl';
   return 'sd';

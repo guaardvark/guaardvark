@@ -33,6 +33,11 @@ describe('modelFamily', () => {
     expect(modelFamily('krea2-turbo')).toBe('krea-turbo');
     expect(modelFamily('krea2-raw')).toBe('krea-raw');
     expect(modelFamily('sd-xl')).toBe('sdxl');
+    expect(modelFamily('krea/Krea-2-Raw')).toBe('krea-raw');
+    expect(modelFamily('user-krea2-raw')).toBe('krea-raw');
+    // "raw" inside a word of a user model's name is not the Raw checkpoint.
+    expect(modelFamily('user-krea2-drawing-style')).toBe('krea-turbo');
+    expect(modelFamily('user-krea2-strawberry')).toBe('krea-turbo');
     expect(modelFamily('sdxl-turbo')).toBe('sdxl-turbo');
     expect(modelFamily('realistic-vision')).toBe('sd');
     expect(modelFamily('sana-sprint')).toBe('sana');

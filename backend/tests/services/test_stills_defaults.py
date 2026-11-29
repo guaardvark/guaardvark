@@ -96,6 +96,21 @@ def test_krea_raw_vs_turbo():
     assert turbo["steps"] == 8 and turbo["guidance"] == 0.0
 
 
+@pytest.mark.parametrize("model, family", [
+    ("krea/Krea-2-Raw", "krea2-raw"),
+    ("user-krea2-raw", "krea2-raw"),
+    ("user-krea2-my-raw-finetune", "krea2-raw"),
+    # "raw" inside a word of a user model's name is not the Raw checkpoint.
+    ("user-krea2-drawing-style", "krea2-turbo"),
+    ("user-krea2-strawberry", "krea2-turbo"),
+])
+def test_krea_raw_is_a_whole_id_segment(model, family):
+    from backend.services.image_render_limits import model_key
+
+    assert model_family(model) == family
+    assert model_key(model) == family
+
+
 def test_flux_and_sdxl():
     flux = resolve_stills_defaults("flux-dev")
     assert flux["family"] == "flux"
