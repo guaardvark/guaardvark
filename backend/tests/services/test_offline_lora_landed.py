@@ -75,3 +75,124 @@ def test_zimage_load_that_places_nothing_fails(tmp_path):
     with pytest.raises(RuntimeError, match="Z-Image LoRA bare.safetensors: none of its weights"):
         gen._apply_loras("zimage", [str(lora)], 1.0)
     assert gen._loaded_lora_adapters == []
+
+
+class _RecordingPipeline(_FakePipeline):
+    """Records deletes; ``fail_on`` registers that adapter, then raises (a shape
+    mismatch after injection)."""
+
+    def __init__(self, fail_on=None):
+        super().__init__()
+        self.fail_on = fail_on
+        self.deleted = []
+
+    def load_lora_weights(self, state_dict, adapter_name=None):
+        super().load_lora_weights(state_dict, adapter_name=adapter_name)
+        if adapter_name == self.fail_on:
+            raise RuntimeError("size mismatch for lora_A")
+
+    def delete_adapters(self, names):
+        self.deleted.extend(names)
+        super().delete_adapters(names)
+
+
+def test_stack_that_fails_midway_deletes_the_adapters_it_loaded(tmp_path):
+    good = _write_lora(tmp_path / "a.safetensors", "transformer.", ZIMAGE_BLOCK)
+    bad = _write_lora(tmp_path / "b.safetensors", "transformer.", ZIMAGE_BLOCK)
+    pipe = _RecordingPipeline(fail_on="cast_1")
+    gen = _generator(pipe)
+
+    with pytest.raises(RuntimeError, match="Z-Image LoRA b.safetensors: .*size mismatch"):
+        gen._apply_loras("zimage", [str(good), str(bad)], 0.8)
+
+    assert pipe.deleted == ["cast_0", "cast_1"]
+    assert pipe.transformer.peft_config == {}
+    assert gen._loaded_lora_adapters == []
+    assert pipe.adapters_set is None
+
+
+def test_stack_whose_later_file_places_nothing_deletes_the_earlier_one(tmp_path):
+    good = _write_lora(tmp_path / "a.safetensors", "transformer.", ZIMAGE_BLOCK)
+    bare = _write_lora(tmp_path / "bare.safetensors", "", ZIMAGE_BLOCK)
+    pipe = _RecordingPipeline()
+    gen = _generator(pipe)
+
+    with pytest.raises(RuntimeError, match="none of its weights"):
+        gen._apply_loras("zimage", [str(good), str(bare)], 0.8)
+
+    assert pipe.deleted == ["cast_0", "cast_1"]
+    assert pipe.transformer.peft_config == {}
+    assert gen._loaded_lora_adapters == []
+
+
+def test_stack_refused_before_loading_deletes_the_earlier_one(tmp_path):
+    good = _write_lora(tmp_path / "a.safetensors", "transformer.", ZIMAGE_BLOCK)
+    sdxl = _write_lora(tmp_path / "s.safetensors", "transformer.", ZIMAGE_BLOCK)
+    (tmp_path / "s.json").write_text('{"family": "sdxl"}')
+    pipe = _RecordingPipeline()
+    gen = _generator(pipe)
+
+    with pytest.raises(RuntimeError, match="family=sdxl"):
+        gen._apply_loras("zimage", [str(good), str(sdxl)], 0.8)
+
+    assert pipe.deleted == ["cast_0"]
+    assert pipe.transformer.peft_config == {}
+
+
+class _OffloadedPipeline(_RecordingPipeline):
+    """Model-offloaded pipeline whose failed load strips the hooks, as diffusers'
+    load_lora_adapter does when injection or the state-dict copy fails."""
+
+    def __init__(self, fail_on, strip=True, enable_error=None):
+        super().__init__(fail_on=fail_on)
+        self.module = torch.nn.Linear(2, 2)
+        self.module._hf_hook = object()
+        self.components = {"transformer": self.module, "scheduler": object()}
+        self.strip = strip
+        self.enable_error = enable_error
+        self.enabled = []
+
+    def load_lora_weights(self, state_dict, adapter_name=None):
+        if adapter_name == self.fail_on and self.strip:
+            del self.module._hf_hook
+        super().load_lora_weights(state_dict, adapter_name=adapter_name)
+
+    def enable_model_cpu_offload(self):
+        self.enabled.append("model")
+        if self.enable_error:
+            raise RuntimeError(self.enable_error)
+        self.module._hf_hook = object()
+
+
+def _offloaded_run(tmp_path, pipe):
+    good = _write_lora(tmp_path / "a.safetensors", "transformer.", ZIMAGE_BLOCK)
+    bad = _write_lora(tmp_path / "b.safetensors", "transformer.", ZIMAGE_BLOCK)
+    gen = _generator(pipe)
+    gen._pipeline_offload_mode = "model"
+    unloaded = []
+    gen._unload_pipeline_unlocked = lambda: unloaded.append(True) or True
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        gen._apply_loras("zimage", [str(good), str(bad)], 0.8)
+    return unloaded
+
+
+def test_failed_load_puts_back_stripped_offload_hooks(tmp_path):
+    pipe = _OffloadedPipeline(fail_on="cast_1")
+    unloaded = _offloaded_run(tmp_path, pipe)
+    assert pipe.enabled == ["model"]
+    assert hasattr(pipe.module, "_hf_hook")
+    assert unloaded == []
+
+
+def test_failed_load_leaves_intact_offload_hooks_alone(tmp_path):
+    pipe = _OffloadedPipeline(fail_on="cast_1", strip=False)
+    unloaded = _offloaded_run(tmp_path, pipe)
+    assert pipe.enabled == []
+    assert unloaded == []
+
+
+def test_offload_that_cannot_be_restored_unloads_the_pipeline(tmp_path):
+    pipe = _OffloadedPipeline(fail_on="cast_1", enable_error="no accelerator")
+    unloaded = _offloaded_run(tmp_path, pipe)
+    assert pipe.enabled == ["model"]
+    assert unloaded == [True]
