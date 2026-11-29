@@ -37,10 +37,16 @@ def zimage_via_comfyui_enabled() -> bool:
     Diffusers pipeline (``GUAARDVARK_ZIMAGE_USE_COMFYUI`` truthy).
 
     Single source of truth: ``character_still_pipeline``,
-    ``character_generation_tasks`` and ``batch_image_generator`` all delegate
-    here, so renaming the flag updates every routing site at once. The offline
-    Z-Image path is CUDA-only; on Apple Silicon (MPS) the ComfyUI workflow is the
-    only working Z-Image path, so this routes those stills there.
+    ``character_generation_tasks``, ``batch_image_generator`` and
+    ``comfyui_image_generator`` all delegate here, so renaming the flag updates
+    every routing site at once.
+
+    Off by default. The offline Z-Image pipeline runs on CUDA and on Apple
+    Silicon (MPS, in bf16; ``OfflineImageGenerator`` refuses only the CPU). The
+    flag is for machines where a ComfyUI install should do the Z-Image work
+    instead: it already has the Z-Image weights, so nothing is downloaded twice,
+    or the offline pipeline cannot run there. With it on, Cast and user-catalog
+    LoRAs render on the ComfyUI Z-Image graph too (``comfyui_zimage_lora``).
     """
     _v = os.environ.get("GUAARDVARK_ZIMAGE_USE_COMFYUI", "").strip().lower()
     return _v in ("1", "true", "yes", "on")
