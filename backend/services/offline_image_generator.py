@@ -253,6 +253,8 @@ def normalize_zimage_lora_state_dict(state_dict: Dict[str, Any]) -> Dict[str, An
       ZImagePipeline expects ``transformer.layers.*.attention.to_q.lora_A.weight``
       (no PEFT ``base_model.model`` wrapper). Without this remap, PEFT raises
       "Target modules {...} not found in the base model".
+    - Bare Diffusers names (``layers.0.attention.to_q.lora_A.weight``) get the
+      ``transformer.`` prefix the loader filters on.
     - LoRAs trained against ComfyUI's Z-Image module tree name the attention
       projections ``attention.qkv`` (fused) and ``attention.out``. See
       ``_split_fused_zimage_attention``.
@@ -266,8 +268,19 @@ def normalize_zimage_lora_state_dict(state_dict: Dict[str, Any]) -> Dict[str, An
             nk = "transformer." + nk[len("base_model.model.") :]
         elif ".base_model.model." in nk:
             nk = nk.replace(".base_model.model.", ".", 1)
+        elif nk.split(".", 1)[0] in _ZIMAGE_TRANSFORMER_ROOTS:
+            # Bare Diffusers names (some PEFT and ai-toolkit saves): Diffusers keeps
+            # only "transformer."-prefixed keys and would place none of these.
+            nk = "transformer." + nk
         out[nk] = value
     return _split_fused_zimage_attention(out)
+
+
+# Top-level modules of ZImageTransformer2DModel.
+_ZIMAGE_TRANSFORMER_ROOTS = frozenset({
+    "layers", "context_refiner", "noise_refiner", "t_embedder", "cap_embedder",
+    "all_x_embedder", "all_final_layer",
+})
 
 
 # ComfyUI's Z-Image attention block ("<block>.attention.qkv" / ".out", or the kohya
