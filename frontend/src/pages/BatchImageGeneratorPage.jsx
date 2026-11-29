@@ -25,6 +25,7 @@ import { useImageProcesses } from '../contexts/UnifiedProgressContext';
 import { useSearchParams } from 'react-router-dom';
 import PageLayout from '../components/layout/PageLayout';
 import PageStatus, { PagePrimaryAction, StatusChip } from '../components/layout/PageStatus';
+import { usePageHeaderSlot } from '../components/layout/pageHeaderSlot';
 import { useSnackbar } from '../components/common/SnackbarProvider';
 import { useModelsChanged } from '../stores/useModelDownloadsStore';
 import ResetSettingsButton from '../components/layout/ResetSettingsButton';
@@ -71,7 +72,6 @@ import useStableCallbacks from '../hooks/useStableCallbacks';
 import { API_BASE, HISTORY_PAGE, encodeFilename } from '../components/images/imageGenPage';
 import ImagePromptCard from "../components/images/cards/ImagePromptCard";
 import ImageSettingsCard from "../components/images/cards/ImageSettingsCard";
-import ImageQueueCard from "../components/images/cards/ImageQueueCard";
 import ImageLibraryCard from "../components/images/cards/ImageLibraryCard";
 
 const ImageModelsModal = lazyWithReload(() => import('../components/modals/ImageModelsModal'));
@@ -113,16 +113,26 @@ const debugLog = (...args) => {
 // Pull a renderable message out of an API error envelope or a fetch failure.
 const errorMessageFrom = (payload, fallback) => formatUiError(payload) || fallback;
 
-// Ready-made arrangements of the page's cards (175 columns). The first is the default.
+// Ready-made arrangements of the page's cards (175 columns, 100 rows; the board
+// stretches the rows to the screen's height). The first is the default.
 const IMAGE_GEN_LAYOUTS = [
+  {
+    // Prompt over settings on the left; results take the rest.
+    id: "compose",
+    labelKey: "layout.board.layouts.compose",
+    layout: {
+      prompt: { x: 0, y: 0, w: 80, h: 56 },
+      settings: { x: 0, y: 56, w: 80, h: 44 },
+      results: { x: 80, y: 0, w: 95, h: 100 },
+    },
+  },
   {
     id: "columns",
     labelKey: "layout.board.layouts.columns",
     layout: {
-      prompt: { x: 0, y: 0, w: 60, h: 86 },
-      settings: { x: 60, y: 0, w: 55, h: 86 },
-      queue: { x: 115, y: 0, w: 60, h: 36 },
-      results: { x: 115, y: 36, w: 60, h: 50 },
+      prompt: { x: 0, y: 0, w: 62, h: 100 },
+      settings: { x: 62, y: 0, w: 52, h: 100 },
+      results: { x: 114, y: 0, w: 61, h: 100 },
     },
   },
   {
@@ -130,24 +140,14 @@ const IMAGE_GEN_LAYOUTS = [
     id: "library",
     labelKey: "layout.board.layouts.library",
     layout: {
-      prompt: { x: 0, y: 0, w: 60, h: 50 },
-      settings: { x: 60, y: 0, w: 60, h: 50 },
-      queue: { x: 120, y: 0, w: 55, h: 50 },
-      results: { x: 0, y: 50, w: 175, h: 70 },
-    },
-  },
-  {
-    // Prompt and settings side by side at full height; queue and results in a side column.
-    id: "compose",
-    labelKey: "layout.board.layouts.compose",
-    layout: {
-      prompt: { x: 0, y: 0, w: 65, h: 99 },
-      settings: { x: 65, y: 0, w: 60, h: 99 },
-      queue: { x: 125, y: 0, w: 50, h: 40 },
-      results: { x: 125, y: 40, w: 50, h: 59 },
+      prompt: { x: 0, y: 0, w: 90, h: 48 },
+      settings: { x: 90, y: 0, w: 85, h: 48 },
+      results: { x: 0, y: 48, w: 175, h: 52 },
     },
   },
 ];
+// Arrangement shape; 2 dropped the Queue card (now part of Results) and fills the screen.
+const IMAGE_GEN_BOARD_VERSION = 2;
 
 // The settings the page remembers between visits (utils/savedSettings), with
 // the value each has on a first visit and after Reset settings.
@@ -1651,11 +1651,20 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     openImageViewer,
     openModels,
     requestCancel: cancelQueuedJob,
+    cancelQueued: async (batchId) => {
+      const ok = await cancelQueuedJob(batchId);
+      fetchQueue();
+      if (ok && activeBatch?.batch_id === batchId) {
+        setActiveBatch((prev) => (prev ? { ...prev, status: 'cancelled' } : prev));
+      }
+    },
     startGeneration,
     scheduleGeneration,
   });
 
   const activeInQueue = queue.filter((q) => POLLABLE_STATUSES.has(q.status)).length;
+  // Start sits in the header; a page shown without a header keeps it in the Prompt card.
+  const headerHasStart = Boolean(usePageHeaderSlot("primary"));
 
   return (
     <PageLayout
@@ -1722,12 +1731,13 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       </PagePrimaryAction>
       <CardWorkspace
         boardKey="image-gen"
+        version={IMAGE_GEN_BOARD_VERSION}
         presets={IMAGE_GEN_LAYOUTS.map((preset) => ({ ...preset, label: t(preset.labelKey) }))}
         cards={[
           {
             id: "prompt",
             title: t("layout.board.cards.prompt"),
-            layout: { x: 0, y: 0, w: 60, h: 86 },
+            layout: IMAGE_GEN_LAYOUTS[0].layout.prompt,
             body: (
               <ImagePromptCard
                 activeBatch={activeBatch}
@@ -1747,6 +1757,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 finalPrompts={finalPrompts}
                 gpuBusy={gpuBusy}
                 handleBlueprintFileUpload={actions.handleBlueprintFileUpload}
+                handleDirectorExpand={actions.handleDirectorExpand}
                 handleFileUpload={actions.handleFileUpload}
                 handlePresetChange={actions.handlePresetChange}
                 inputMode={inputMode}
@@ -1754,6 +1765,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 installButton={installButton}
                 installName={installName}
                 installNeed={installNeed}
+                isExpanding={isExpanding}
                 loading={loading}
                 lookAndFeel={lookAndFeel}
                 modelLabel={modelLabel}
@@ -1770,6 +1782,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 setLookAndFeel={setLookAndFeel}
                 setNegativePrompt={setNegativePrompt}
                 setShowPromptPreview={setShowPromptPreview}
+                showStart={!headerHasStart}
                 startGeneration={actions.startGeneration}
                 uniquePromptCount={uniquePromptCount}
                 unusedNegAnat={unusedNegAnat}
@@ -1778,8 +1791,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           },
           {
             id: "settings",
-            title: t("imagesBatch.advanced.title"),
-            layout: { x: 60, y: 0, w: 55, h: 86 },
+            title: t("layout.board.cards.settings"),
+            layout: IMAGE_GEN_LAYOUTS[0].layout.settings,
             body: (
               <ImageSettingsCard
                 adaptersUnused={adaptersUnused}
@@ -1796,7 +1809,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 effectiveWorkers={effectiveWorkers}
                 encoderSlots={encoderSlots}
                 family={family}
-                handleDirectorExpand={actions.handleDirectorExpand}
                 handleModelChange={actions.handleModelChange}
                 handleQualityPresetChange={actions.handleQualityPresetChange}
                 highResOkPixels={highResOkPixels}
@@ -1806,7 +1818,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 installName={installName}
                 installNeed={installNeed}
                 installSizeGb={installSizeGb}
-                isExpanding={isExpanding}
                 isFlux={isFlux}
                 isFlux3Klein={isFlux3Klein}
                 isH3Still={isH3Still}
@@ -1842,35 +1853,20 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
             ),
           },
           {
-            id: "queue",
-            title: t("layout.board.cards.queue"),
-            layout: { x: 115, y: 0, w: 60, h: 36 },
-            body: (
-              <ImageQueueCard
-                activeBatch={activeBatch}
-                downloadResults={actions.downloadResults}
-                fetchQueue={actions.fetchQueue}
-                handleAdjustRetry={actions.handleAdjustRetry}
-                handleClearCompletedQueue={actions.handleClearCompletedQueue}
-                queue={queue}
-                requestCancel={actions.requestCancel}
-                setActiveBatch={setActiveBatch}
-              />
-            ),
-          },
-          {
             id: "results",
             title: t("layout.board.cards.results"),
-            layout: { x: 115, y: 36, w: 60, h: 50 },
+            layout: IMAGE_GEN_LAYOUTS[0].layout.results,
             body: (
               <ImageLibraryCard
                 activeBatch={activeBatch}
                 batchHistory={batchHistory}
+                cancelQueued={actions.cancelQueued}
                 downloadResults={actions.downloadResults}
                 formatImageDate={actions.formatImageDate}
                 generatedImages={generatedImages}
                 handleAdjustRetry={actions.handleAdjustRetry}
                 handleClearBatchList={actions.handleClearBatchList}
+                handleClearCompletedQueue={actions.handleClearCompletedQueue}
                 hideBatch={actions.hideBatch}
                 historyError={historyError}
                 historyShown={historyShown}
@@ -1880,6 +1876,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 loadBatchHistory={actions.loadBatchHistory}
                 openHistoryBatchGallery={actions.openHistoryBatchGallery}
                 openImageViewer={actions.openImageViewer}
+                queue={queue}
                 setHistoryShown={setHistoryShown}
               />
             ),

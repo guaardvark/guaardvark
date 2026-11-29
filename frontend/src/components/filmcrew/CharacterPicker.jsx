@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import {
+  Avatar,
   Box,
   Card,
   Typography,
   Chip,
   CircularProgress,
+  Tooltip,
   useTheme
 } from '@mui/material';
+import { InfoOutlined } from '@mui/icons-material';
 import { listCastLibrary } from '../../api/productionService';
 import { subjectMayHavePreview, trainingStatusLabel } from './CastLibraryView';
 import { useUiTranslation } from '../../i18n';
@@ -21,13 +24,18 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
  * @param {boolean} multiple - If true, allow multiple selection (default: true)
  * @param {string} kind - Filter subjects by this kind (default: 'character')
  * @param {boolean} onlyTrained - If true, only show subjects with training_status === 'trained' (default: false)
+ * @param {boolean} compact - One row of small portrait chips after `label` (with `help` on an
+ *   info mark), and nothing at all while loading or when there is no one to pick.
  */
 const CharacterPicker = ({
   value = [],
   onChange,
   multiple = true,
   kind = 'character',
-  onlyTrained = false
+  onlyTrained = false,
+  compact = false,
+  label,
+  help,
 }) => {
   const { t } = useUiTranslation();
   const theme = useTheme();
@@ -85,6 +93,49 @@ const CharacterPicker = ({
       .toUpperCase()
       .substring(0, 2);
   };
+
+  if (compact) {
+    if (loading || subjects.length === 0) return null;
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
+        {label && (
+          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+            {label}
+            {help && (
+              <Tooltip title={help} arrow>
+                <InfoOutlined sx={{ fontSize: 15 }} />
+              </Tooltip>
+            )}
+          </Typography>
+        )}
+        {subjects.map((s) => {
+          const isSelected = value.includes(s.id);
+          const hasError = imgErrors[s.id] || !subjectMayHavePreview(s);
+          return (
+            <Tooltip key={s.id} title={s.trigger_word || ''} arrow disableHoverListener={!s.trigger_word}>
+              <Chip
+                avatar={
+                  <Avatar
+                    alt={s.name}
+                    src={hasError ? undefined : `${API_BASE}/cast-library/subjects/${s.id}/preview`}
+                    slotProps={{ img: { onError: () => setImgErrors(prev => ({ ...prev, [s.id]: true })) } }}
+                  >
+                    {getInitials(s.name)}
+                  </Avatar>
+                }
+                label={s.name}
+                size="small"
+                color={isSelected ? 'primary' : 'default'}
+                variant={isSelected ? 'filled' : 'outlined'}
+                onClick={() => handleToggle(s.id)}
+                aria-pressed={isSelected}
+              />
+            </Tooltip>
+          );
+        })}
+      </Box>
+    );
+  }
 
   if (loading) {
     return (

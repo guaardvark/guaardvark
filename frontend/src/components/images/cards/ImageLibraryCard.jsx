@@ -1,11 +1,10 @@
-// The Image Gen Results card: what has been made. The open batch's images
-// and the recent batches.
+// The Image Gen Results card: what is rendering and what has been made. The
+// queue (only while it holds something), the open batch's images, and the
+// recent batches, as plain sections of the one card.
 
 import React, { memo, useState } from "react";
 import {
   Box,
-  Card,
-  CardContent,
   Typography,
   Button,
   Grid,
@@ -26,11 +25,17 @@ import {
   ViewList as ViewListIcon,
   ViewModule as ViewModuleIcon,
   VisibilityOff as HideAllIcon,
+  Download,
+  Settings as SettingsIcon,
 } from '@mui/icons-material';
 import BatchHistoryCard from '../BatchHistoryCard';
 import BatchHistoryRow from '../BatchHistoryRow';
+import BatchQueuePanel from '../BatchQueuePanel';
 import { useUiTranslation } from '../../../i18n';
-import { API_BASE, HISTORY_PAGE, encodeFilename, statusSx } from "../imageGenPage";
+import { API_BASE, HISTORY_PAGE, encodeFilename } from "../imageGenPage";
+
+const sectionHeadSx = { display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.75, minHeight: 30 };
+const sectionTitleSx = { color: 'text.secondary', lineHeight: 1.6, flex: 1, minWidth: 0 };
 
 // Recent batches as rows or as the thumbnail grid; the choice is kept per browser.
 const BATCH_VIEW_KEY = 'imageGenBatchView';
@@ -45,11 +50,13 @@ const readBatchView = () => {
 function ImageLibraryCard({
   activeBatch,
   batchHistory,
+  cancelQueued,
   downloadResults,
   formatImageDate,
   generatedImages,
   handleAdjustRetry,
   handleClearBatchList,
+  handleClearCompletedQueue,
   hideBatch,
   historyError,
   historyShown,
@@ -59,6 +66,7 @@ function ImageLibraryCard({
   loadBatchHistory,
   openHistoryBatchGallery,
   openImageViewer,
+  queue,
   setHistoryShown,
 }) {
   const { t } = useUiTranslation();
@@ -82,26 +90,37 @@ function ImageLibraryCard({
     onDownload: downloadResults,
     onAdjustRetry: handleAdjustRetry,
   });
+  const finished = activeBatch && ['completed', 'error', 'cancelled'].includes(activeBatch.status);
   return (
-        <Box sx={statusSx}>
-    {/* Generated Images Gallery */}
+    <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+    {queue.length > 0 && (
+      <Box>
+        <BatchQueuePanel dense queue={queue} onClearCompleted={handleClearCompletedQueue} onCancel={cancelQueued} />
+      </Box>
+    )}
+    {/* The open batch's images, with its download and retry on the heading. */}
     {
       (generatedImages.length > 0 || (activeBatch && activeBatch.results && activeBatch.results.some(r => r.success && r.image_path))) && (
-        <Card sx={{
-          boxShadow: 2,
-          borderRadius: 2
-        }}>
-          <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-            <Typography
-              variant="h6"
-              sx={{
-                fontWeight: 600,
-                mb: 2,
-                color: 'text.primary'
-              }}
-            >
-              {t('imagesBatch.gallery.title', { count: generatedImages.length || (activeBatch?.results?.filter(r => r.success && r.image_path).length || 0) })}
-            </Typography>
+        <Box>
+            <Box sx={sectionHeadSx}>
+              <Typography variant="overline" noWrap sx={sectionTitleSx}>
+                {t('imagesBatch.gallery.title', { count: generatedImages.length || (activeBatch?.results?.filter(r => r.success && r.image_path).length || 0) })}
+              </Typography>
+              {activeBatch?.status === 'completed' && (
+                <Tooltip title={t('imagesBatch.progress.download')}>
+                  <IconButton size="small" onClick={() => downloadResults(activeBatch.batch_id)} aria-label={t('imagesBatch.progress.download')}>
+                    <Download fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+              {finished && (
+                <Tooltip title={t('imagesBatch.progress.adjustRetry')}>
+                  <IconButton size="small" onClick={() => handleAdjustRetry(activeBatch.batch_id)} aria-label={t('imagesBatch.progress.adjustRetry')}>
+                    <SettingsIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
 
             <ImageList
               cols={imageListCols}
@@ -180,19 +199,13 @@ function ImageLibraryCard({
                 );
               })}
             </ImageList>
-          </CardContent>
-        </Card>
+        </Box>
       )
     }
-    {/* Batch History — Stacked Thumbnail Gallery */}
-    <Card sx={{
-      mt: 3,
-      boxShadow: 2,
-      borderRadius: 2
-    }}>
-      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-        <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 2 }}>
-          <Typography variant="h6" sx={{ fontWeight: 600 }}>
+    {/* Recent batches, as rows or thumbnails. */}
+    <Box>
+        <Stack direction="row" sx={sectionHeadSx}>
+          <Typography variant="overline" noWrap sx={sectionTitleSx}>
             {t('imagesBatch.history.title')}
           </Typography>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
@@ -203,8 +216,8 @@ function ImageLibraryCard({
                 </IconButton>
               </Tooltip>
             )}
-            <IconButton size="small" onClick={loadBatchHistory} title={t('imagesBatch.history.refresh')}>
-              <RefreshIcon />
+            <IconButton size="small" onClick={loadBatchHistory} title={t('imagesBatch.history.refresh')} aria-label={t('imagesBatch.history.refresh')}>
+              <RefreshIcon fontSize="small" />
             </IconButton>
             <ToggleButtonGroup
               size="small"
@@ -223,7 +236,7 @@ function ImageLibraryCard({
           </Stack>
         </Stack>
 
-        <Box sx={{ maxHeight: 520, overflowY: 'auto', pr: 0.5 }}>
+        <Box>
           {batchView === 'rows' ? (
             <Box>
               {shownBatches.map((batch) => (
@@ -265,9 +278,8 @@ function ImageLibraryCard({
             </Box>
           )}
         </Box>
-      </CardContent>
-    </Card>
-        </Box>
+    </Box>
+    </Box>
   );
 }
 
