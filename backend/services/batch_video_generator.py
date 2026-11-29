@@ -172,6 +172,17 @@ def _reused_item_ids(ids, count: int) -> List[str]:
     return [str(uuid.uuid4()) for _ in range(count)]
 
 
+def _optional_strength(raw) -> Optional[float]:
+    """A LoRA strength from request or saved params; None when none was named,
+    so the LoRA's own default applies instead of a stand-in 1.0."""
+    if raw in (None, ""):
+        return None
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
+
+
 @dataclass
 class BatchVideoItem:
     id: str
@@ -211,7 +222,8 @@ class BatchVideoRequest:
     negative_prompt: str = ""
     face_restore: bool = False
     lora_name: Optional[str] = None
-    lora_strength: float = 1.0
+    # None when the request named no strength (see VideoGenerationRequest).
+    lora_strength: Optional[float] = None
     adapters: List[Dict] = field(default_factory=list)
     text_encoder: Optional[str] = None
     # Capability-contract knobs (video_model_registry): a declared speed profile
@@ -1343,7 +1355,7 @@ class BatchVideoGenerator:
             # Reuses cast_lock (the single source of truth, same as music-video).
             cast_lora_paths: list[str] = []
             cast_lock_prefix = ""
-            cast_lora_strength = batch_request.lora_strength
+            cast_lora_strength = 1.0 if batch_request.lora_strength is None else batch_request.lora_strength
             cast_training_res: int = 768  # representative from subjects; used for keyframe sizing
             # Q1: an explicitly-picked approved reference still (metadata.keyframe_sample_id)
             # is animated directly as the I2V start frame — that exact 1024-class character
@@ -1379,7 +1391,11 @@ class BatchVideoGenerator:
                             default=768
                         )
                         # Family-aware strength from first LoRA sidecar (Z-Image ~0.9, SDXL ~0.25).
-                        _override = None if batch_request.lora_strength == 1.0 else batch_request.lora_strength
+                        # Batches saved or scheduled before an unnamed strength was
+                        # recorded as None carry 1.0 for it, so 1.0 still reads as
+                        # "use the family default" here.
+                        _override = (None if batch_request.lora_strength in (None, 1.0)
+                                     else batch_request.lora_strength)
                         _strength_model = "zimage-turbo"
                         if cast_lora_paths:
                             try:
@@ -1896,7 +1912,7 @@ class BatchVideoGenerator:
             negative_prompt=params.get("negative_prompt", "") or "",
             face_restore=bool(params.get("face_restore", False)),
             lora_name=params.get("lora_name"),
-            lora_strength=float(params.get("lora_strength", 1.0)),
+            lora_strength=_optional_strength(params.get("lora_strength")),
             adapters=list(params.get("adapters") or []) if isinstance(params.get("adapters"), list) else [],
             text_encoder=params.get("text_encoder") or None,
             speed_profile=params.get("speed_profile") or None,

@@ -184,13 +184,15 @@ const ADVANCED_DEFAULTS = {
   combine_frames: false,
   face_restore: false,
   lora_name: "",
-  lora_strength: 1.0,
+  // null: the LoRA's own strength (its catalog entry's). A number overrides it.
+  lora_strength: null,
   wan_sampler_profile: "official",
   // Capability-contract knobs; only sent when the model declares them.
   speed_profile: "standard",
   style_embedding: "",
   adapters: [],
-  adapter_strength: 0.7,
+  // null: each picked LoRA at its own catalog strength. A number overrides them all.
+  adapter_strength: null,
   // User text encoder id ("" = the one the model ships with).
   text_encoder: "",
   // Typed seed; blank gives every clip a new random seed.
@@ -1075,10 +1077,12 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       combine_frames: advancedParams.combine_frames,
       face_restore: advancedParams.face_restore,
       lora_name: advancedParams.lora_name,
-      lora_strength: advancedParams.lora_strength,
+      lora_strength: advancedParams.lora_strength ?? undefined,
       adapters: (advancedParams.adapters || [])
         .filter((id) => applicableAdapters.some((a) => a.id === id))
-        .map((id) => ({ id, strength: advancedParams.adapter_strength ?? 0.7 })),
+        .map((id) => (advancedParams.adapter_strength != null
+          ? { id, strength: advancedParams.adapter_strength }
+          : { id })),
       text_encoder: applicableEncoders.some((e) => e.id === advancedParams.text_encoder)
         ? advancedParams.text_encoder
         : undefined,

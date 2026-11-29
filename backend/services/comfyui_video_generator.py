@@ -282,7 +282,9 @@ class VideoGenerationRequest:
     freeu: bool = False
     face_restore: bool = False
     lora_name: Optional[str] = None
-    lora_strength: float = 1.0
+    # None: the LoRA's own strength (its catalog entry's, else
+    # DEFAULT_ADAPTER_STRENGTH), as an adapter picked without one gets.
+    lora_strength: Optional[float] = None
     # User-catalog LoRAs: [{"id": "user-...", "strength": 0.7}]
     adapters: List[Dict] = field(default_factory=list)
     # User-catalog text encoder id that replaces the model's shipped CLIPLoader file.
