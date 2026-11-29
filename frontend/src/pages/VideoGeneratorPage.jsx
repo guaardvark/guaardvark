@@ -199,6 +199,16 @@ const ADVANCED_DEFAULTS = {
   seed: "",
 };
 
+// No control on the page sets these, so they are not kept between visits: a
+// saved value is a stand-in from before null meant "the LoRA's own strength"
+// (1.0 and 0.7) or a retried batch's, and would override every LoRA after it.
+const UNKEPT_ADVANCED = ["lora_strength", "adapter_strength"];
+const keptAdvanced = (advanced) => {
+  const kept = { ...advanced, seed: "" };
+  UNKEPT_ADVANCED.forEach((key) => { kept[key] = ADVANCED_DEFAULTS[key]; });
+  return kept;
+};
+
 /** The settings to open with: what was saved, each falling back to its default. */
 const openingSettings = () => {
   const saved = readSavedSettings(SAVED_SETTINGS_PAGE);
@@ -210,11 +220,10 @@ const openingSettings = () => {
   // "from-lora" belongs to a cast pick, and the cast is not kept.
   if (settings.keyframeModel === "from-lora") settings.keyframeModel = DEFAULT_KEYFRAME_MODEL;
   const advanced = saved?.advancedParams;
-  settings.advancedParams = {
+  settings.advancedParams = keptAdvanced({
     ...ADVANCED_DEFAULTS,
     ...(advanced && typeof advanced === "object" && !Array.isArray(advanced) ? advanced : {}),
-    seed: "",
-  };
+  });
   return settings;
 };
 
@@ -1154,7 +1163,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       directorMode, directorGuidance, storyboardMode, storyboardShots, highConsistencyMode,
       postUpscale, lookAndFeel, negativePrompt, fetaEnabled, fetaWeight,
       ...keptKeyframe.current,
-      advancedParams: { ...advancedParams, seed: "" },
+      advancedParams: keptAdvanced(advancedParams),
     });
   }, [settingsLive, inputMode, model, qualityPreset, durationPreset, motionPreset, aspectRatio,
     pickedVideoSize, qualityTier, promptStyle, enhancePrompt, fidelityMode, directorMode,
@@ -1803,7 +1812,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           wan_sampler_profile: p.wan_sampler_profile ?? prev.wan_sampler_profile,
           face_restore: !!p.face_restore,
           lora_name: p.lora_name || "",
-          lora_strength: p.lora_strength ?? prev.lora_strength,
+          // A batch saved with no strength rendered at the LoRA's own.
+          lora_strength: p.lora_strength ?? null,
           frames_per_batch: p.frames_per_batch ?? prev.frames_per_batch,
           combine_frames: !!p.combine_frames,
           seed: p.seed != null ? String(p.seed) : "",
