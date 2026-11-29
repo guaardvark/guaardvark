@@ -238,6 +238,7 @@
     "title": "Advanced Settings",
     "model": "Model",
     "yourLoras": "Your LoRAs (off until you turn one on):",
+    "lorasOnAuto": "On Auto these LoRAs are for {{model}}, the model Auto uses here. With one on, every prompt renders with {{model}}.",
     "triggerWords": "Trigger words: {{words}}",
     "addTriggerWords": "Add to prompt",
     "addTriggerWordsEach": "Add to each prompt",

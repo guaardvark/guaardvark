@@ -389,7 +389,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   }, [fetchedModelRows, params.model, autoModel]);
 
   // LoRAs that stack on the model this render uses; Auto is read as the model
-  // it renders with here (autoModel), which can be Krea 2 as well as Z-Image.
+  // it renders with here (autoModel), of any LoRA family.
   // Picks for another family stay in selectedAdapters, so switching back
   // restores them, but they are neither shown as on nor sent.
   const family = modelFamily(params.model);
@@ -1786,6 +1786,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 addTriggerWords={actions.addTriggerWords}
                 applicableAdapters={applicableAdapters}
                 autoEnhance={autoEnhance}
+                autoModelLabel={autoModelLabel}
                 batchItems={batchItems}
                 castLocked={castLocked}
                 castLockedNote={castLockedNote}

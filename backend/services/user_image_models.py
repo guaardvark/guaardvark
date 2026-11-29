@@ -1188,7 +1188,10 @@ def resolve_user_loras(generator, model: str, adapters: list) -> tuple[list, flo
 
 def _adapter_strength(raw):
     """The strength an adapter request asks for: ``strength``, or ``scale`` (the
-    Diffusers word, accepted as an alias); ``strength`` wins when both are sent."""
+    Diffusers word, accepted as an alias); ``strength`` wins when both are sent.
+
+    Video adapters resolve through this too (comfyui_video_generator), so a
+    change here changes both paths."""
     if not isinstance(raw, dict):
         return None
     if raw.get("strength") is not None:

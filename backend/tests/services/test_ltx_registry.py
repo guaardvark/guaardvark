@@ -146,3 +146,20 @@ def test_adapter_check_accepts_a_named_model(monkeypatch):
     out, err = _adapter_gen()._resolve_adapters(
         SimpleNamespace(adapters=[{"id": "test-lora-wan5b", "strength": 0.6}]), "wan22-5b")
     assert err is None and out == [{"filename": "s.safetensors", "strength": 0.6}]
+
+
+def test_adapter_check_reads_scale_as_strength(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(vmr.VIDEO_MODEL_REGISTRY, "test-lora-wan5b", {
+        "name": "Style", "type": "lora", "applies_to": ["wan22-5b"], "strength": 0.9,
+        "files": [{"dst": "s.safetensors"}], "local_subdir": "loras"})
+    monkeypatch.setattr(vmr, "is_model_installed", lambda mid: True)
+    gen = _adapter_gen()
+    for raw, want in (
+        ({"id": "test-lora-wan5b", "scale": 0.4}, 0.4),
+        ({"id": "test-lora-wan5b", "strength": 0.6, "scale": 0.4}, 0.6),
+        ({"id": "test-lora-wan5b"}, 0.9),
+    ):
+        out, err = gen._resolve_adapters(SimpleNamespace(adapters=[raw]), "wan22-5b")
+        assert err is None and out == [{"filename": "s.safetensors", "strength": want}], raw

@@ -238,6 +238,7 @@
     "title": "Paramètres avancés",
     "model": "Modèle",
     "yourLoras": "Vos LoRA (éteints jusqu'à ce que vous en activiez un) :",
+    "lorasOnAuto": "En Auto, ces LoRA sont pour {{model}}, le modèle qu'Auto utilise ici. Dès qu'un LoRA est activé, chaque prompt est rendu avec {{model}}.",
     "triggerWords": "Mots déclencheurs : {{words}}",
     "addTriggerWords": "Ajouter au prompt",
     "addTriggerWordsEach": "Ajouter à chaque prompt",
