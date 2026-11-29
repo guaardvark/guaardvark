@@ -1961,6 +1961,19 @@ def queue_prompts_batch(data: dict) -> dict:
         cast = bool(params.get("subject_ids"))
         check_model = _lora_check_model(gen, params.get("model"))
         if check_model is None and not cast:
+            # Auto names no model only when nothing is installed; refuse with the
+            # same install failure _refuse_uninstalled_model gives a plain Auto batch.
+            missing = None
+            try:
+                missing = gen.missing_model_message("auto") if gen is not None else None
+            except Exception as e:  # noqa: BLE001
+                logger.debug("Auto install check skipped: %s", e)
+            if missing:
+                from backend.services.job_types import RenderErrorKind
+                raise BatchRequestError(
+                    str(missing), 409,
+                    failure=describe_failure(RenderErrorKind.MODEL_NOT_INSTALLED, missing, "image"),
+                )
             raise BatchRequestError(
                 "Auto has no installed model to stack your LoRAs on. Pick a model, "
                 "or install one in Manage Image Models."

@@ -116,3 +116,22 @@ def test_auto_with_loras_and_no_model_to_name_is_refused(queued):
     with pytest.raises(api.BatchRequestError, match="Auto has no installed model"):
         call(_Gen(), model="auto", adapters=[{"id": "user-lora-style"}])
     assert "params" not in seen
+
+
+def test_auto_with_loras_on_a_machine_with_no_model_gets_the_install_failure(queued):
+    """The same structured refusal a plain Auto batch gets from
+    _refuse_uninstalled_model, so Regenerate and API callers can offer an install."""
+    from backend.services.job_types import RenderErrorKind, RenderFailure
+
+    class _Empty(_Gen):
+        def missing_model_message(self, model_key):
+            assert model_key == "auto"
+            return RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, "No image model is downloaded yet.")
+
+    call, seen = queued
+    with pytest.raises(api.BatchRequestError) as err:
+        call(_Empty(), model="auto", adapters=[{"id": "user-lora-style"}])
+    assert err.value.status == 409
+    assert err.value.failure["kind"] == RenderErrorKind.MODEL_NOT_INSTALLED.value
+    assert str(err.value) == "No image model is downloaded yet."
+    assert "params" not in seen
