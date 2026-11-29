@@ -183,6 +183,32 @@ def _optional_strength(raw) -> Optional[float]:
         return None
 
 
+def _recorded_adapters(adapters) -> List[Dict]:
+    """The user-catalog LoRAs as they render, for retry data: each with the strength
+    it is applied at (the request's, else its catalog entry's, else
+    DEFAULT_ADAPTER_STRENGTH, as ComfyUIVideoGenerator._resolve_adapters reads them),
+    so a retry or a Media-page Regenerate keeps that strength if the catalog changes.
+    An id the catalog does not have is kept as sent; the render refuses it."""
+    from backend.services.user_image_models import _adapter_strength
+    from backend.services.user_video_models import DEFAULT_ADAPTER_STRENGTH
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+
+    out: List[Dict] = []
+    for raw in adapters or []:
+        aid = ((raw.get("id") if isinstance(raw, dict) else raw) or "").strip()
+        if not aid:
+            continue
+        entry = VIDEO_MODEL_REGISTRY.get(aid)
+        strength = _adapter_strength(raw)
+        if strength is None and entry is not None:
+            strength = entry.get("strength") or DEFAULT_ADAPTER_STRENGTH
+        try:
+            out.append({"id": aid, "strength": float(strength)} if strength is not None else {"id": aid})
+        except (TypeError, ValueError):
+            out.append(dict(raw) if isinstance(raw, dict) else {"id": aid})
+    return out
+
+
 @dataclass
 class BatchVideoItem:
     id: str
@@ -1970,7 +1996,7 @@ class BatchVideoGenerator:
                 "face_restore": batch_request.face_restore,
                 "lora_name": batch_request.lora_name,
                 "lora_strength": batch_request.lora_strength,
-                "adapters": list(batch_request.adapters or []),
+                "adapters": _recorded_adapters(batch_request.adapters),
                 "text_encoder": batch_request.text_encoder,
                 "subject_ids": list(batch_request.subject_ids or []),
                 "cinematic_keyframe": bool(batch_request.cinematic_keyframe),

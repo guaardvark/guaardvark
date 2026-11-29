@@ -80,3 +80,23 @@ def test_the_batch_keeps_and_saves_what_was_sent(tmp_path, monkeypatch, sent, ex
     request, _ = gen.batch_queue.get_nowait()
     assert request.lora_strength == expected
     assert status.retry_data["params"]["lora_strength"] == expected
+
+
+def test_retry_data_records_each_adapter_at_the_strength_it_renders_at(catalog):
+    from backend.services.batch_video_generator import _recorded_adapters
+
+    assert _recorded_adapters([
+        {"id": "user-own"},
+        "user-plain",
+        {"id": "user-own", "strength": 0.3},
+        {"id": "user-plain", "scale": 0.2},
+        {"id": "user-gone"},
+        {"id": " "},
+    ]) == [
+        {"id": "user-own", "strength": 0.45},
+        {"id": "user-plain", "strength": DEFAULT_ADAPTER_STRENGTH},
+        {"id": "user-own", "strength": 0.3},
+        {"id": "user-plain", "strength": 0.2},
+        {"id": "user-gone"},
+    ]
+    assert _recorded_adapters(None) == []
