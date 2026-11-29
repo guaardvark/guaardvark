@@ -255,6 +255,8 @@
     "textEncoderSlot": "Text-Encoder ({{slot}})",
     "shippedEncoder": "Mitgelieferter Encoder",
     "encodersHint": "Text-Encoder, die du unter „Manage Image Models“ hinzugefügt hast. Der mitgelieferte Encoder wird verwendet, sofern du hier keinen anderen auswählst.",
+    "unavailableCount_one": "{{count}} Modell auf diesem Rechner nicht verfügbar",
+    "unavailableCount_other": "{{count}} Modelle auf diesem Rechner nicht verfügbar",
     "autoControls": {
       "settings": "Auto rendert mit {{model}}, dem in Einstellungen > Generierung gewählten Stills-Modell. Vorgaben, Schritte und Guidance unten sind dafür eingestellt.",
       "router": "Auto rendert auf diesem Rechner mit {{model}}. Vorgaben, Schritte und Guidance unten sind dafür eingestellt.",
@@ -344,5 +346,8 @@
   "cards": {
     "noSettings": "Dieser Eingabemodus hat hier keine Einstellungen."
   },
-  "scheduledName": "Bilder: {{prompt}}"
+  "scheduledName": "Bilder: {{prompt}}",
+  "more": {
+    "title": "Weitere Optionen"
+  }
 }

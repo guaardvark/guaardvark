@@ -255,6 +255,8 @@
     "textEncoderSlot": "Codificador de texto ({{slot}})",
     "shippedEncoder": "Codificador padrão",
     "encodersHint": "Codificadores de texto que você adicionou em Gerenciar Modelos de Imagem. O codificador padrão é usado, a menos que você escolha um aqui.",
+    "unavailableCount_one": "{{count}} modelo indisponível nesta máquina",
+    "unavailableCount_other": "{{count}} modelos indisponíveis nesta máquina",
     "autoControls": {
       "settings": "O Auto gera com {{model}}, o modelo de Imagens selecionado em Configurações > Geração. As predefinições, etapas e guidance abaixo estão ajustadas para ele.",
       "router": "Nesta máquina o Auto gera com {{model}}. As predefinições, etapas e guidance abaixo estão ajustadas para ele.",
@@ -344,5 +346,8 @@
   "cards": {
     "noSettings": "Este modo de entrada não possui Configurações aqui."
   },
-  "scheduledName": "Imagens: {{prompt}}"
+  "scheduledName": "Imagens: {{prompt}}",
+  "more": {
+    "title": "Mais opções"
+  }
 }

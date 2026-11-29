@@ -255,6 +255,8 @@
     "textEncoderSlot": "Tekstencoder ({{slot}})",
     "shippedEncoder": "Meegestuurde encoder",
     "encodersHint": "Tekstencoders die je hebt toegevoegd in Beheer afbeeldingmodellen. De meegestuurde encoder wordt gebruikt, tenzij je hier een andere selecteert.",
+    "unavailableCount_one": "{{count}} model niet beschikbaar op deze computer",
+    "unavailableCount_other": "{{count}} modellen niet beschikbaar op deze computer",
     "autoControls": {
       "settings": "Auto rendert met {{model}}, het Stills-model geselecteerd in Instellingen > Generatie. De presets, stappen en guidance hieronder zijn daarvoor ingesteld.",
       "router": "Auto rendert op deze machine met {{model}}. De presets, stappen en guidance hieronder zijn daarvoor ingesteld.",
@@ -344,5 +346,8 @@
   "cards": {
     "noSettings": "Deze invoermodus heeft hier geen Instellingen."
   },
-  "scheduledName": "Afbeeldingen: {{prompt}}"
+  "scheduledName": "Afbeeldingen: {{prompt}}",
+  "more": {
+    "title": "Meer opties"
+  }
 }

@@ -254,6 +254,7 @@
     "textEncoderSlot": "文本编码器 ({{slot}})",
     "shippedEncoder": "内置编码器",
     "encodersHint": "您在“管理图像模型”中添加的文本编码器。除非在此处选择其中一个，否则将使用内置编码器。",
+    "unavailableCount_other": "本机有 {{count}} 个模型不可用",
     "autoControls": {
       "settings": "自动使用在 设置 > 生成 中选择的 Stills 模型 {{model}} 生成。下方的预设、步数和引导比例已按该模型设置。",
       "router": "在这台机器上，自动使用 {{model}} 生成。下方的预设、步数和引导比例已按该模型设置。",
@@ -341,5 +342,8 @@
   "cards": {
     "noSettings": "此输入模式在此处没有“设置”。"
   },
-  "scheduledName": "图像：{{prompt}}"
+  "scheduledName": "图像：{{prompt}}",
+  "more": {
+    "title": "更多选项"
+  }
 }

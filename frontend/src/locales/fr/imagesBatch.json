@@ -255,6 +255,8 @@
     "textEncoderSlot": "Encodeur de texte ({{slot}})",
     "shippedEncoder": "Encodeur fourni",
     "encodersHint": "Encodeurs de texte ajoutés dans Gérer les modèles d'image. L'encodeur fourni est utilisé à moins d'en choisir un ici.",
+    "unavailableCount_one": "{{count}} modèle indisponible sur cette machine",
+    "unavailableCount_other": "{{count}} modèles indisponibles sur cette machine",
     "autoControls": {
       "settings": "Auto rend avec {{model}}, le modèle Stills choisi dans Paramètres > Génération. Les préréglages, étapes et guidance ci-dessous sont réglés pour lui.",
       "router": "Auto rend avec {{model}} sur cette machine. Les préréglages, étapes et guidance ci-dessous sont réglés pour lui.",
@@ -344,5 +346,8 @@
   "cards": {
     "noSettings": "Ce mode d'entrée n'a aucun Paramètres ici."
   },
-  "scheduledName": "Images : {{prompt}}"
+  "scheduledName": "Images : {{prompt}}",
+  "more": {
+    "title": "Plus d'options"
+  }
 }

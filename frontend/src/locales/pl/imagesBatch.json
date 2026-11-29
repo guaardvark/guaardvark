@@ -256,6 +256,9 @@
     "textEncoderSlot": "Kodowanie tekstu ({{slot}})",
     "shippedEncoder": "Dostarczony enkoder",
     "encodersHint": "Enkodery tekstu dodane w Zarządzaj modelami obrazów. Używany jest dostarczony enkoder, chyba że wybierzesz inny tutaj.",
+    "unavailableCount_one": "{{count}} model niedostępny na tym komputerze",
+    "unavailableCount_few": "{{count}} modele niedostępne na tym komputerze",
+    "unavailableCount_many": "{{count}} modeli niedostępnych na tym komputerze",
     "autoControls": {
       "settings": "Auto renderuje modelem {{model}}, modelem Stills wybranym w Ustawienia > Generowanie. Presety, kroki i guidance poniżej są ustawione dla niego.",
       "router": "Na tym komputerze Auto renderuje modelem {{model}}. Presety, kroki i guidance poniżej są ustawione dla niego.",
@@ -347,5 +350,8 @@
   "cards": {
     "noSettings": "Ten tryb wejściowy nie posiada tutaj żadnych ustawień."
   },
-  "scheduledName": "Obrazy: {{prompt}}"
+  "scheduledName": "Obrazy: {{prompt}}",
+  "more": {
+    "title": "Więcej opcji"
+  }
 }
