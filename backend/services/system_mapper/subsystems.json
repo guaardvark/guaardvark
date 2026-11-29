@@ -335,6 +335,17 @@
    ]
   },
   {
+   "name": "varkvid",
+   "description": "Narrated motion-graphics videos made without video generation: the planner, designed shots, Shotcut project writing and the plan card.",
+   "globs": [
+    "backend/services/varkvid/**",
+    "backend/api/varkvid_api.py",
+    "backend/tests/test_varkvid.py",
+    "frontend/src/pages/VarkVidPage.jsx",
+    "frontend/src/api/varkvidService.js"
+   ]
+  },
+  {
    "name": "video editor",
    "description": "Timeline video editing, text overlays and the video editor plugin's render service.",
    "globs": [

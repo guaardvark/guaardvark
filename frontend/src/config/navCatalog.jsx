@@ -30,6 +30,7 @@ import CampaignIcon from "@mui/icons-material/Campaign";
 import TextFieldsIcon from "@mui/icons-material/TextFields";
 import QueueIcon from "@mui/icons-material/Queue";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
+import MovieCreationIcon from "@mui/icons-material/MovieCreation";
 import MovieFilterIcon from "@mui/icons-material/MovieFilter";
 import LocalMoviesIcon from "@mui/icons-material/LocalMovies";
 import MusicVideoIcon from "@mui/icons-material/MusicVideo";
@@ -217,6 +218,16 @@ export const CORE_NAV_CATALOG = Object.freeze([
     menu: "Studio",
     workspace: "studio",
     stripOrder: 100,
+  }),
+  page({
+    id: "varkvid",
+    path: "/varkvid",
+    label: "VarkVid",
+    icon: <MovieCreationIcon />,
+    sidebarGroup: "Studio",
+    menu: "Studio",
+    workspace: "studio",
+    stripOrder: 58,
   }),
   page({
     id: "video-editor",

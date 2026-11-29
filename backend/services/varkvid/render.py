@@ -1,0 +1,370 @@
+"""Turn an approved plan into a finished video and a Shotcut project."""
+
+from __future__ import annotations
+
+import io
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+from PIL import Image
+
+from backend.services.varkvid import captions, design, mlt, music, voice
+from backend.services.varkvid.scene import (
+    CROSSFADE_S, FPS, Frame, Layer, Scene, SceneContext,
+)
+from backend.services.varkvid.templates import BUILDERS
+
+logger = logging.getLogger(__name__)
+
+SHAPES = {"wide": Frame(1920, 1080), "tall": Frame(1080, 1920)}
+
+# Silence around a shot's narration. The first shot starts a little later so the
+# title lands before the voice; the last holds so the video does not stop dead.
+LEAD_S = 0.4
+FIRST_LEAD_S = 0.7
+TAIL_S = 0.55
+LAST_TAIL_S = 1.9
+SENTENCE_GAP_S = 0.14
+
+# Tracks: two backgrounds that overlap to crossfade, one of drifting light, then
+# one per element of the busiest shot, then captions.
+_BACKGROUND_DRIFT = (1.03, 1.09)
+# The swipe between shots, in seconds; it hides the cut at its midpoint.
+SWIPE_S = 0.7
+ENDING_FADE_S = 0.8
+
+
+class RenderFailed(RuntimeError):
+    pass
+
+
+class RenderStopped(RuntimeError):
+    """The person stopped the render. The progress footer knows this name."""
+
+
+def resolve_melt() -> Optional[str]:
+    """Same search as the Video Editor plugin: explicit setting, PATH, the usual installs."""
+    for key in ("VIDEO_EDITOR_MELT_PATH", "MELT_PATH"):
+        value = os.environ.get(key)
+        if value and os.access(value, os.X_OK):
+            return value
+    found = shutil.which("melt")
+    if found:
+        return found
+    for candidate in ("/snap/shotcut/current/melt", "/usr/local/bin/melt", "/opt/homebrew/bin/melt",
+                      "/Applications/Shotcut.app/Contents/MacOS/melt"):
+        if os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+@dataclass
+class Result:
+    video: str
+    project: str
+    captions: str
+    duration: float
+    timings: Dict[str, float] = field(default_factory=dict)
+    spoken: List[List[voice.Spoken]] = field(default_factory=list)
+
+
+def _background(ctx: SceneContext, look: design.Look, cache: Dict) -> None:
+    frame = ctx.frame
+    variant = "flood" if ctx.flood else ctx.scene.index % 4
+    key = (look.id, frame.width, frame.height, variant)
+    path = cache.get(key)
+    if path is None:
+        picture = design.mesh_background(look, frame.width, frame.height, seed=7 + ctx.scene.index % 4 * 13)
+        shade = design.vignette(frame.width, frame.height, 0.55 if look.dark else 0.14)
+        composed = picture.convert("RGBA")
+        composed.alpha_composite(shade)
+        path = ctx.assets / f"background_{variant}.jpg"
+        composed.convert("RGB").save(path, quality=94, subsampling=0)
+        cache[key] = path
+    # Odd shots sit on the upper background track, so they fade in over the shot before
+    # and out over the shot after. Even shots run underneath and need no fade of their own.
+    upper = ctx.scene.index % 2 == 1
+    layer = Layer(str(path), -CROSSFADE_S / 2, ctx.duration + CROSSFADE_S / 2,
+                  "fade" if upper else "none", CROSSFADE_S, "fade" if upper else "none", exit_s=CROSSFADE_S,
+                  drift=_BACKGROUND_DRIFT, role="background", z=0,
+                  anchor=(0.5 + 0.12 * ((ctx.scene.index % 3) - 1), 0.5))
+    ctx.scene.layers.append(layer)
+    light_key = ("light", look.id, frame.width, frame.height, ctx.scene.index % 3)
+    light = cache.get(light_key)
+    if light is None:
+        spots = [(0.2, 0.3), (0.78, 0.68), (0.72, 0.22)]
+        cx, cy = spots[ctx.scene.index % 3]
+        colour = look.accent if look.dark else look.glows[0]
+        picture = design.orb(frame.width, frame.height, colour, 0.55, cx, cy, 0.16 if look.dark else 0.34)
+        light = ctx.assets / f"light_{ctx.scene.index % 3}.png"
+        picture.save(light, compress_level=1)
+        cache[light_key] = light
+    ctx.scene.layers.append(Layer(str(light), 0.0, ctx.duration, "fade", 0.7, "fade", exit_s=0.4,
+                                  drift=(1.0, 1.22), role="light", z=1,
+                                  anchor=(0.5, 0.5)))
+
+
+def _voice_layout(rows: List[List[voice.Spoken]], last: int) -> List[Dict]:
+    """Where each shot and each sentence falls on the timeline."""
+    out = []
+    cursor = 0.0
+    for i, row in enumerate(rows):
+        lead = FIRST_LEAD_S if i == 0 else LEAD_S
+        t = lead
+        lines = []
+        for spoken in row:
+            lines.append((spoken, t, t + spoken.duration))
+            t += spoken.duration + SENTENCE_GAP_S
+        voice_end = t - SENTENCE_GAP_S if row else t
+        tail = LAST_TAIL_S if i == last else TAIL_S
+        duration = voice_end + tail
+        out.append({"start": cursor, "duration": duration, "lines": lines, "voice_start": lead, "voice_end": voice_end})
+        cursor += duration
+    return out
+
+
+def _floods(shot: Dict, index: int, count: int) -> bool:
+    """Every statement in the middle of a video sits on the accent colour, for rhythm."""
+    return shot["template"] == "statement" and 0 < index < count - 1
+
+
+def _ending(total: float, frame: Frame, assets: Path) -> mlt.Clip:
+    """The last moments fade to black, so a video ends rather than stops."""
+    path = assets / "ending.png"
+    Image.new("RGB", (frame.width, frame.height), (0, 0, 0)).save(path)
+    length = mlt.frames(ENDING_FADE_S)
+    return mlt.Clip(Layer(str(path), 0, ENDING_FADE_S, "fade", ENDING_FADE_S, "none", role="swipe"),
+                    mlt.frames(total) - length, length, "swipe")
+
+
+def _swipes(scenes: Sequence[Scene], look: design.Look, frame: Frame, assets: Path) -> List[mlt.Clip]:
+    """A coloured panel across every other cut; the shots change while it covers the frame."""
+    path = assets / "swipe.png"
+    design.swipe_panel(frame.width, frame.height, look).save(path, compress_level=1)
+    span = mlt.frames(SWIPE_S)
+    w = frame.width
+    clips = []
+    for scene in scenes[1:]:
+        if scene.index % 2 == 0:
+            continue
+        start = mlt.frames(scene.start) - span // 2
+        rect = (f"0i={-1.75 * w:.1f} 0 {1.75 * w:.1f} {frame.height} 1;"
+                f"{span - 1}={w:.1f} 0 {1.75 * w:.1f} {frame.height} 1")
+        layer = Layer(str(path), 0, SWIPE_S, "none", 0, "none", role="swipe", rect=rect)
+        clips.append(mlt.Clip(layer, start, span, "swipe"))
+    return clips
+
+
+def _tracks(scenes: Sequence[Scene], caption_clips: Sequence[mlt.Clip],
+            swipes: Sequence[mlt.Clip]) -> List[Tuple[str, List[mlt.Clip]]]:
+    backgrounds: Tuple[List[mlt.Clip], List[mlt.Clip]] = ([], [])
+    light: List[mlt.Clip] = []
+    elements: List[List[mlt.Clip]] = []
+    total = sum(s.duration for s in scenes)
+    for scene in scenes:
+        position = 0
+        for layer in sorted(scene.layers, key=lambda l: l.z):
+            start = max(0.0, scene.start + layer.start)
+            end = min(total, scene.start + layer.end)
+            clip = mlt.Clip(layer, mlt.frames(start), max(1, mlt.frames(end) - mlt.frames(start)), layer.role)
+            if layer.role == "background":
+                backgrounds[scene.index % 2].append(clip)
+            elif layer.role == "light":
+                light.append(clip)
+            else:
+                while len(elements) <= position:
+                    elements.append([])
+                elements[position].append(clip)
+                position += 1
+    tracks: List[Tuple[str, List[mlt.Clip]]] = [("Background A", backgrounds[0]), ("Background B", backgrounds[1]),
+                                                ("Light", light)]
+    for i, clips in enumerate(elements, 1):
+        tracks.append((f"Element {i}", clips))
+    if swipes:
+        tracks.append(("Swipes", list(swipes)))
+    if caption_clips:
+        tracks.append(("Captions", list(caption_clips)))
+    return tracks
+
+
+def _melt_render(melt_path: str, project: Path, video: Path, progress: Optional[Callable[[float], None]], total_frames: int,
+                 stopped: Optional[Callable[[], bool]] = None) -> None:
+    # Compositing is the slow part, not the encoder. Drawing frames on several threads
+    # took a 38 s video on 4 cores from 127 s to 86 s with the same picture and 1.8 GB of RAM.
+    workers = max(1, min(8, (os.cpu_count() or 2) - 1))
+    command = [
+        melt_path, "-progress", str(project.resolve()), "-consumer", f"avformat:{video.resolve()}",
+        "vcodec=libx264", "crf=19", "preset=medium", "pix_fmt=yuv420p", "movflags=+faststart",
+        "acodec=aac", "ab=192k", "ar=48000", "channels=2", f"real_time=-{workers}", "threads=2",
+    ]
+    env = {**os.environ, "CUDA_VISIBLE_DEVICES": "", "LIBGL_ALWAYS_SOFTWARE": "1", "QT_QPA_PLATFORM": "offscreen"}
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    tail: List[str] = []
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        if stopped and stopped():
+            proc.terminate()
+            proc.wait(timeout=20)
+            video.unlink(missing_ok=True)
+            raise RenderStopped("Stopped")
+        line = line.strip()
+        match = re.search(r"Current Frame:\s+(\d+)", line)
+        if match:
+            if progress:
+                progress(min(1.0, int(match.group(1)) / max(1, total_frames)))
+        elif line:
+            tail = (tail + [line])[-12:]
+    if proc.wait() != 0 or not video.exists():
+        raise RenderFailed("melt could not render the video: " + " ".join(tail)[-400:])
+
+
+def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[str] = None, engine: str = "auto",
+           music_track: Optional[music.Track] = None, spoken: Optional[List[List[voice.Spoken]]] = None,
+           progress: Optional[Callable[[str, float], None]] = None,
+           stopped: Optional[Callable[[], bool]] = None) -> Result:
+    """Render ``plan`` into ``folder``. ``spoken`` reuses a narration already read for another shape."""
+    report = progress or (lambda stage, share: None)
+    melt_path = resolve_melt()
+    if melt_path is None:
+        raise RenderFailed("VarkVid renders with melt, which is not installed. Install the Shotcut or melt package.")
+    frame = SHAPES[shape]
+    look = design.get_look(plan.get("look"))
+    folder.mkdir(parents=True, exist_ok=True)
+    assets = folder / "assets"
+    assets.mkdir(exist_ok=True)
+    shots = plan["shots"]
+    timings: Dict[str, float] = {}
+
+    started = time.monotonic()
+    if spoken is None:
+        report("Reading the script aloud", 0.02)
+        spoken = voice.speak([s["narration"] for s in shots], folder / "voice", voice=voice_id, engine=engine,
+                             progress=lambda done, total: report("Reading the script aloud", 0.02 + 0.28 * done / total))
+    timings["voice_s"] = time.monotonic() - started
+
+    started = time.monotonic()
+    report("Drawing the shots", 0.32)
+    layout = _voice_layout(spoken, len(shots) - 1)
+    scenes: List[Scene] = []
+    cues: List[captions.Cue] = []
+    voice_clips: List[mlt.AudioClip] = []
+    voice_spans: List[Tuple[float, float]] = []
+    cache: Dict = {}
+    max_chars = captions.MAX_CHARS_TALL if frame.portrait else captions.MAX_CHARS_WIDE
+    for index, (shot, place) in enumerate(zip(shots, layout)):
+        if stopped and stopped():
+            raise RenderStopped("Stopped")
+        scene = Scene(index, shot["template"], place["start"], place["duration"])
+        scene_words: List[Tuple[str, float, float]] = []
+        for said, start, end in place["lines"]:
+            timed = ([(w, start + a, start + b) for w, a, b in said.words] if said.words
+                     else captions.word_times(said.text, start, end))
+            scene_words.extend(timed)
+            absolute = [(w, a + place["start"], b + place["start"]) for w, a, b in timed]
+            cues.extend(captions.phrases(absolute, max_chars))
+            voice_clips.append(mlt.AudioClip(said.path, mlt.frames(place["start"] + start),
+                                             max(1, mlt.frames(end - start))))
+            voice_spans.append((place["start"] + start, place["start"] + end))
+        flood = _floods(shot, index, len(shots))
+        ctx = SceneContext(scene, frame, design.flooded(look) if flood else look, assets, scene_words,
+                           place["voice_start"], place["voice_end"], flood=flood)
+        _background(ctx, ctx.look, cache)
+        BUILDERS[shot["template"]](ctx, shot)
+        scenes.append(scene)
+        report("Drawing the shots", 0.32 + 0.12 * (index + 1) / len(shots))
+    total = layout[-1]["start"] + layout[-1]["duration"]
+    cues = _no_overlap(cues)
+    lit = captions.lit_colour(look)
+    caption_clips: List[mlt.Clip] = []
+    for i, cue in enumerate(cues):
+        for step, (word, start, end) in enumerate(captions.lit_steps(cue)):
+            path = assets / f"caption_{i:03d}_{step:02d}.png"
+            captions.draw_cue(cue, frame, word, lit).save(path, compress_level=1)
+            first = mlt.frames(start)
+            length = mlt.frames(end) - first
+            if length > 0:
+                caption_clips.append(mlt.Clip(Layer(str(path), 0, end - start, "none", 0, "none", role="caption"),
+                                              first, length, "caption"))
+    timings["draw_s"] = time.monotonic() - started
+
+    audio_tracks: List[Tuple[str, List[mlt.AudioClip]]] = [("Voice", voice_clips)]
+    if music_track is not None:
+        bed = music.write_bed(music_track, total, folder / "music_bed.wav")
+        audio_tracks.append(("Music", [mlt.AudioClip(str(bed), 0, mlt.frames(total), music.duck_level(voice_spans, total))]))
+
+    swipes = _swipes(scenes, look, frame, assets)
+    if swipes:
+        swoosh = music.write_swoosh(folder / "swoosh.wav", SWIPE_S)
+        audio_tracks.append(("Sound effects", [mlt.AudioClip(str(swoosh), clip.start, clip.length) for clip in swipes]))
+    moves = [*swipes, _ending(total, frame, assets)]
+    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, caption_clips, moves), audio_tracks)
+    project_path = mlt.write_project(project, folder / "project.mlt")
+    captions.write_srt(cues, folder / "captions.srt")
+    (folder / "plan.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    started = time.monotonic()
+    video = folder / "video.mp4"
+    report("Rendering the video", 0.46)
+    _melt_render(melt_path, project_path, video, lambda share: report("Rendering the video", 0.46 + 0.52 * share),
+                 project.length, stopped=stopped)
+    timings["render_s"] = time.monotonic() - started
+    report("Done", 1.0)
+    return Result(str(video), str(project_path), str(folder / "captions.srt"), total, timings, spoken)
+
+
+class _Preview(SceneContext):
+    """A context that keeps the pictures in memory, in order, for a still of the finished shot."""
+
+    dry = True
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.pictures: List[Tuple[Image.Image, Optional[Tuple[float, float, float, float]]]] = []
+
+    def add(self, picture, name, start=0.0, **kwargs):  # noqa: D102
+        self.pictures.append((picture, kwargs.get("box")))
+        return Layer("", start, 1.0)
+
+    def add_sequence(self, pictures, name, start):  # noqa: D102
+        return Layer("", start, 1.0)
+
+    def place(self, path, **kwargs):  # noqa: D102
+        return Layer("", 0.0, 1.0)
+
+
+def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: int) -> bytes:
+    """A small still of a shot as it will look once everything has arrived, as JPEG."""
+    full = SHAPES[shape]
+    frame = Frame(full.width // 2, full.height // 2)
+    base = design.get_look(look_id)
+    flood = _floods(shot, index, count)
+    look = design.flooded(base) if flood else base
+    scene = Scene(index, shot["template"], 0.0, 8.0)
+    words = captions.word_times(shot.get("narration", ""), 0.4, 7.4)
+    ctx = _Preview(scene, frame, look, Path("."), words, 0.4, 7.4, flood=flood)
+    BUILDERS[shot["template"]](ctx, dict(shot))
+    canvas = design.mesh_background(look, frame.width, frame.height, seed=7 + index % 4 * 13).convert("RGBA")
+    canvas.alpha_composite(design.vignette(frame.width, frame.height, 0.55 if look.dark else 0.14))
+    for picture, box in ctx.pictures:
+        if box:
+            layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+            layer.paste(picture, (int(box[0]), int(box[1])), picture)
+            picture = layer
+        canvas.alpha_composite(picture)
+    buffer = io.BytesIO()
+    canvas.convert("RGB").save(buffer, "JPEG", quality=84)
+    return buffer.getvalue()
+
+
+def _no_overlap(cues: List[captions.Cue]) -> List[captions.Cue]:
+    for current, following in zip(cues, cues[1:]):
+        current.end = min(current.end, following.start)
+    return cues

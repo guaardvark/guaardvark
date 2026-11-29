@@ -39,6 +39,7 @@ describe("catalogToNavGroups", () => {
       ["Studio", "Film Crew", "/film-crew", null],
       ["Studio", "Cast & LoRA", "/cast", null],
       ["Studio", "Music Video", "/music-video", null],
+      ["Studio", "VarkVid", "/varkvid", null],
       ["Studio", "Video Editor", "/video-editor", null],
       ["Studio", "Video Gen", "/video", null],
       ["Studio", "Image Gen", "/batch-images", null],
