@@ -108,6 +108,7 @@
   "imageModels": {
     "removed": "Удалено {{name}}.",
     "title": "Управление моделями генерации изображений",
+    "triggerWords": "Слова-триггеры: {{words}}",
     "recommended": "Рекомендуется",
     "yours": "Ваши · {{family}}",
     "modelFallback": "модель",

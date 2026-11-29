@@ -108,6 +108,7 @@
   "imageModels": {
     "removed": "已移除 {{name}}。",
     "title": "管理图像生成模型",
+    "triggerWords": "触发词：{{words}}",
     "recommended": "推荐",
     "yours": "您的 · {{family}}",
     "modelFallback": "模型",

@@ -111,6 +111,7 @@
   "imageModels": {
     "removed": "Removed {{name}}.",
     "title": "Manage Image Generation Models",
+    "triggerWords": "Trigger words: {{words}}",
     "recommended": "Recommended",
     "yours": "Yours · {{family}}",
     "modelFallback": "model",

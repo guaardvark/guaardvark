@@ -108,6 +108,7 @@
   "imageModels": {
     "removed": "Removido {{name}}.",
     "title": "Gerenciar Modelos de Geração de Imagem",
+    "triggerWords": "Palavras-gatilho: {{words}}",
     "recommended": "Recomendado",
     "yours": "Seus · {{family}}",
     "modelFallback": "modelo",

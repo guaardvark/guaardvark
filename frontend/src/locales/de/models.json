@@ -108,6 +108,7 @@
   "imageModels": {
     "removed": "{{name}} entfernt.",
     "title": "Bildmodelle verwalten",
+    "triggerWords": "Triggerwörter: {{words}}",
     "recommended": "Empfohlen",
     "yours": "Dein · {{family}}",
     "modelFallback": "Modell",

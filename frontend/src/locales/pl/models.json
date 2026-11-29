@@ -108,6 +108,7 @@
   "imageModels": {
     "removed": "Usunięto {{name}}.",
     "title": "Zarządzaj modelami generowania obrazów",
+    "triggerWords": "Słowa wyzwalające: {{words}}",
     "recommended": "Polecane",
     "yours": "Twoje · {{family}}",
     "modelFallback": "model",
