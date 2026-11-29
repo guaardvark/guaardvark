@@ -73,10 +73,11 @@ def test_an_sdxl_pin_routes_lora_rows_to_the_comfy_sdxl_graph():
     assert bg._should_use_comfy_stills(row) is True
 
 
-def test_an_uninstalled_sdxl_choice_no_longer_sends_zimage_loras_to_comfy():
+def test_an_uninstalled_sdxl_choice_keeps_zimage_loras_off_comfy():
     """Settings says SDXL but it is not installed, so Auto (and the LoRA check)
-    resolve to Z-Image. The row used to stay "auto" and be routed by the Stills
-    setting's family, putting Z-Image LoRA files on the ComfyUI SDXL graph."""
+    resolve to Z-Image. The row is pinned to zimage-turbo and is not routed by
+    the Stills setting's family, so Z-Image LoRA files never reach the ComfyUI
+    SDXL graph."""
     row = _row()
     bg = _batch(None)          # configured_default_for_auto: not installed -> None
     bg._apply_stills_default_to_auto(_request(row, pin="zimage-turbo"))
