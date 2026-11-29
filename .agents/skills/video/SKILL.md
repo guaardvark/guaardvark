@@ -73,7 +73,8 @@ model's default 16:9 frame. Keys the server does not know are ignored, so spell 
 Optional keys the server honours: `negative_prompt`, `guidance_scale`, `motion_strength`,
 `interpolation_multiplier` (RIFE frame interpolation), `combine_frames`, `lora_name` +
 `lora_strength`, `adapters`, `guides` (per-prompt audio/image anchors on models that declare them),
-`last_frame_paths` (image route), `storyboard_concept` / `storyboard_shots`.
+`last_frame_paths` (image route), `storyboard_concept` / `storyboard_shots`. Leave `lora_strength`
+out to use the LoRA's catalog strength; send a number to override it.
 Poll `GET $B/api/batch-video/status/<batch_id>`; files via
 `GET $B/api/batch-video/video/<batch_id>/<video_name>`; cancel `POST $B/api/batch-video/batch/<batch_id>/cancel`;
 retry `POST $B/api/batch-video/retry/<batch_id>`.
