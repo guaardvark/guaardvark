@@ -80,6 +80,23 @@ const contentKey = (text) => {
   return `${text.length}:${hash}`;
 };
 
+// What the session autosave compares, so an unchanged session is not written again.
+const sessionFingerprint = ({ openTabs, activeTabIndex, chatMessages, fileTree, searchResults }) =>
+  JSON.stringify({
+    openTabs: openTabs.map((tab) => ({
+      id: tab.id,
+      filePath: tab.filePath,
+      content: contentKey(tab.content),
+      language: tab.language,
+      isModified: tab.isModified,
+    })),
+    activeTabIndex,
+    chatMessagesCount: chatMessages.length,
+    chatMessagesLastId: chatMessages.length > 0 ? chatMessages[chatMessages.length - 1]?.id : null,
+    fileTreeCount: fileTree.length,
+    searchResultsCount: searchResults.length,
+  });
+
 
 const buildUnavailableReason = () => translate("code.page.buildUnavailable");
 
@@ -737,20 +754,7 @@ const CodeEditorPage = () => {
         lastSaved: new Date().toISOString(),
       };
 
-      const sessionString = JSON.stringify({
-        openTabs: openTabs.map(tab => ({
-          id: tab.id,
-          filePath: tab.filePath,
-          content: contentKey(tab.content),
-          language: tab.language,
-          isModified: tab.isModified,
-        })),
-        activeTabIndex,
-        chatMessagesCount: chatMessages.length,
-        chatMessagesLastId: chatMessages.length > 0 ? chatMessages[chatMessages.length - 1]?.id : null,
-        fileTreeCount: fileTree.length,
-        searchResultsCount: searchResults.length,
-      });
+      const sessionString = sessionFingerprint({ openTabs, activeTabIndex, chatMessages, fileTree, searchResults });
 
       if (lastSavedSession.current === sessionString) {
         return;
@@ -846,33 +850,26 @@ const CodeEditorPage = () => {
     saveCodeEditorState(newLayout, cardColors, minimizedCards);
   }, [layoutProfiles, cardMinGridW, cardMinGridH, cardColors, minimizedCards, saveCodeEditorState]);
 
+  // The session as loaded is the baseline: opening the page writes nothing,
+  // so a second tab does not overwrite the first one's session.
   useEffect(() => {
-    if (initialStateLoaded) {
-      const timeoutId = setTimeout(() => {
-        saveCodeEditorSession();
-      }, 3000);
-
-      return () => clearTimeout(timeoutId);
+    if (!initialStateLoaded) return undefined;
+    const fingerprint = sessionFingerprint({ openTabs, activeTabIndex, chatMessages, fileTree, searchResults });
+    if (lastSavedSession.current === null) {
+      lastSavedSession.current = fingerprint;
+      return undefined;
     }
+    if (fingerprint === lastSavedSession.current) return undefined;
+    const timeoutId = setTimeout(() => {
+      saveCodeEditorSession();
+    }, 3000);
+    return () => clearTimeout(timeoutId);
   }, [openTabs, activeTabIndex, chatMessages, fileTree, searchResults, initialStateLoaded, saveCodeEditorSession]);
 
   useEffect(() => {
     const handleBeforeUnload = () => {
-      if (initialStateLoaded) {
-        const sessionString = JSON.stringify({
-          openTabs: openTabs.map(tab => ({
-            id: tab.id,
-            filePath: tab.filePath,
-            content: contentKey(tab.content),
-            language: tab.language,
-            isModified: tab.isModified,
-          })),
-          activeTabIndex,
-          chatMessagesCount: chatMessages.length,
-          chatMessagesLastId: chatMessages.length > 0 ? chatMessages[chatMessages.length - 1]?.id : null,
-          fileTreeCount: fileTree.length,
-          searchResultsCount: searchResults.length,
-        });
+      if (initialStateLoaded && lastSavedSession.current !== null) {
+        const sessionString = sessionFingerprint({ openTabs, activeTabIndex, chatMessages, fileTree, searchResults });
 
         if (lastSavedSession.current !== sessionString && navigator.sendBeacon) {
           const blob = new Blob([JSON.stringify({
