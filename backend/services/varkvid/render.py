@@ -44,6 +44,15 @@ SWIPE_S = 0.7
 ENDING_FADE_S = 0.8
 
 
+# The stages a render reports, by the code the page translates.
+STAGES = {
+    "voice": "Reading the script aloud",
+    "draw": "Drawing the shots",
+    "render": "Rendering the video",
+    "done": "Done",
+}
+
+
 class RenderFailed(RuntimeError):
     pass
 
@@ -249,18 +258,17 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
 
     started = time.monotonic()
     if spoken is None:
-        report("Reading the script aloud", 0.02)
+        report(STAGES["voice"], 0.02)
         try:
             spoken = voice.speak([s["narration"] for s in shots], folder / "voice", voice=voice_id, engine=engine,
                                  cast=plan.get("cast"), stopped=stopped,
-                                 progress=lambda done, total: report("Reading the script aloud",
-                                                                     0.02 + 0.28 * done / total))
+                                 progress=lambda done, total: report(STAGES["voice"], 0.02 + 0.28 * done / total))
         except voice.SpeakingStopped:
             raise RenderStopped("Stopped") from None
     timings["voice_s"] = time.monotonic() - started
 
     started = time.monotonic()
-    report("Drawing the shots", 0.32)
+    report(STAGES["draw"], 0.32)
     layout = _voice_layout(spoken, len(shots) - 1)
     scenes: List[Scene] = []
     cues: List[captions.Cue] = []
@@ -288,7 +296,7 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         _background(ctx, ctx.look, cache)
         BUILDERS[shot["template"]](ctx, shot)
         scenes.append(scene)
-        report("Drawing the shots", 0.32 + 0.12 * (index + 1) / len(shots))
+        report(STAGES["draw"], 0.32 + 0.12 * (index + 1) / len(shots))
     total = layout[-1]["start"] + layout[-1]["duration"]
     cues = _no_overlap(cues)
     lit = captions.lit_colour(look)
@@ -321,11 +329,11 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
 
     started = time.monotonic()
     video = folder / "video.mp4"
-    report("Rendering the video", 0.46)
-    _melt_render(melt_path, project_path, video, lambda share: report("Rendering the video", 0.46 + 0.52 * share),
+    report(STAGES["render"], 0.46)
+    _melt_render(melt_path, project_path, video, lambda share: report(STAGES["render"], 0.46 + 0.52 * share),
                  project.length, stopped=stopped)
     timings["render_s"] = time.monotonic() - started
-    report("Done", 1.0)
+    report(STAGES["done"], 1.0)
     return Result(str(video), str(project_path), str(folder / "captions.srt"), total, timings, spoken)
 
 
