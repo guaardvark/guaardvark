@@ -375,7 +375,7 @@ export default function VarkVidPage() {
     setOpenShot(null);
     const fromMood = status?.mood_looks?.[run.plan.mood];
     setLook(run.plan.look && run.plan.look !== fromMood ? run.plan.look : "");
-    setShapes(Object.keys(run.shapes));
+    setShapes(["wide", "tall"].filter((name) => run.shapes[name]));
   };
 
   const onConfirm = () => {

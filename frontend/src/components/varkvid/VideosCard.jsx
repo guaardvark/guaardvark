@@ -26,9 +26,12 @@ import { stageText } from "./shared";
 const actionSx = { textTransform: "none", minWidth: 0, px: 1 };
 const madeOn = (run) => formatDateTime(run.created * 1000, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
+// Wide first, whatever order the server lists a run's shapes in.
+const shapesOf = (run) => ["wide", "tall"].filter((name) => run.shapes[name]);
+
 const VideosCard = ({ runs, selectedId, shape, onSelect, onShape, rendering, progress, stopping, onStop, canShotcut, onShotcut, onOpenPlan, t }) => {
   const run = runs.find((r) => r.id === selectedId) || runs[0];
-  const shapes = run ? Object.keys(run.shapes) : [];
+  const shapes = run ? shapesOf(run) : [];
   const showing = shapes.includes(shape) ? shape : shapes[0];
   const info = run?.shapes[showing];
   const waiting = progress?.code === "waiting";
@@ -126,7 +129,7 @@ const VideosCard = ({ runs, selectedId, shape, onSelect, onShape, rendering, pro
               }}
             >
               {runs.map((item) => {
-                const first = Object.entries(item.shapes)[0];
+                const listed = shapesOf(item);
                 return (
                   <Box
                     key={item.id}
@@ -148,7 +151,7 @@ const VideosCard = ({ runs, selectedId, shape, onSelect, onShape, rendering, pro
                   >
                     <Box
                       component="img"
-                      src={first[1].poster}
+                      src={item.shapes[listed[0]].poster}
                       alt=""
                       loading="lazy"
                       sx={{ width: 64, height: 36, objectFit: "contain", bgcolor: "black", borderRadius: 0.5, flexShrink: 0 }}
@@ -156,7 +159,7 @@ const VideosCard = ({ runs, selectedId, shape, onSelect, onShape, rendering, pro
                     <Box sx={{ minWidth: 0 }}>
                       <Typography variant="body2" noWrap>{item.title}</Typography>
                       <Typography variant="caption" noWrap sx={{ color: "text.secondary", display: "block" }}>
-                        {madeOn(item)} · {Object.keys(item.shapes).map((name) => t(`varkvid.shapes.${name}`)).join(", ")}
+                        {madeOn(item)} · {listed.map((name) => t(`varkvid.shapes.${name}`)).join(", ")}
                       </Typography>
                     </Box>
                   </Box>
