@@ -175,7 +175,7 @@ def review(planned: Dict, shapes: Sequence[str]) -> List[Dict]:
         if shot.get("template") not in FIELDS:
             problems.append({"shot": index, "code": "unknown_template"})
             continue
-        if not str(shot.get("narration") or "").strip():
+        if not voice.spoken_text(str(shot.get("narration") or ""), _cast(planned)):
             problems.append({"shot": index, "code": "no_narration"})
             continue
         spec = FIELDS[shot["template"]]
@@ -194,6 +194,15 @@ def review(planned: Dict, shapes: Sequence[str]) -> List[Dict]:
                 problems.append({"shot": index, "code": "too_long"})
                 break
     return problems
+
+
+def _cast(planned: Dict) -> Dict[str, str]:
+    """The plan's speaker names and their voices; anything else a plan carries there is dropped."""
+    cast = planned.get("cast")
+    if not isinstance(cast, dict):
+        return {}
+    return {str(name): str(who) for name, who in list(cast.items())[:6]
+            if re.fullmatch(r"[A-Za-z][\w ]{0,23}", str(name)) and isinstance(who, str) and who.strip()}
 
 
 _SLUG = re.compile(r"[^a-z0-9]+")
@@ -340,7 +349,7 @@ def _copy_voice(rows: List[List[voice.Spoken]], folder: Path) -> List[List[voice
         for spoken in row:
             destination = folder / Path(spoken.path).name
             shutil.copy2(spoken.path, destination)
-            copied.append(voice.Spoken(spoken.text, str(destination), spoken.duration))
+            copied.append(voice.Spoken(spoken.text, str(destination), spoken.duration, spoken.words, spoken.voice))
         out.append(copied)
     return out
 
@@ -374,7 +383,7 @@ def _with_media(planned: Dict) -> Dict:
         if shot["template"] in ("still", "clip"):
             shot = {**shot, ("image" if shot["template"] == "still" else "video"): str(media_path(shot["media"]))}
         shots.append(shot)
-    return {**planned, "shots": shots}
+    return {**planned, "shots": shots, "cast": _cast(planned)}
 
 
 def add_track(name: str, saver) -> Dict:

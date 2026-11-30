@@ -24,6 +24,11 @@ The page is at `/varkvid`, in Studio beside Infographic.
 A run lives in `data/outputs/varkvid/<run>/<shape>/`: `video.mp4`, `captions.srt`
 and `project.mlt` with everything it needs beside it, so the folder can move.
 
+A plan may name speakers: `"cast": {"A": "af_heart", "B": "am_michael"}` beside
+its shots, and a narration written `A: A question? B: The answer.` is read as a
+conversation, each name by its own voice. The names are not spoken or shown. The
+page does not offer this yet; it is for plans sent to `POST /api/varkvid/render`.
+
 Melt must be installed: it comes with Shotcut, or as the `melt` package.
 
 Music is read from `data/varkvid/music/manifest.json`, a list of rows in the

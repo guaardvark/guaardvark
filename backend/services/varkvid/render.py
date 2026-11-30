@@ -33,6 +33,8 @@ FIRST_LEAD_S = 0.7
 TAIL_S = 0.55
 LAST_TAIL_S = 1.9
 SENTENCE_GAP_S = 0.14
+# The beat between two speakers of a conversation, where one voice hands over to the other.
+SPEAKER_GAP_S = 0.3
 
 # Tracks: two backgrounds that overlap to crossfade, one of drifting light, then
 # one per element of the busiest shot, then captions.
@@ -120,10 +122,12 @@ def _voice_layout(rows: List[List[voice.Spoken]], last: int) -> List[Dict]:
         lead = FIRST_LEAD_S if i == 0 else LEAD_S
         t = lead
         lines = []
-        for spoken in row:
+        voice_end = t
+        for spoken, following in zip(row, [*row[1:], None]):
             lines.append((spoken, t, t + spoken.duration))
-            t += spoken.duration + SENTENCE_GAP_S
-        voice_end = t - SENTENCE_GAP_S if row else t
+            voice_end = t + spoken.duration
+            handover = following is not None and following.voice != spoken.voice
+            t = voice_end + (SPEAKER_GAP_S if handover else SENTENCE_GAP_S)
         tail = LAST_TAIL_S if i == last else TAIL_S
         duration = voice_end + tail
         out.append({"start": cursor, "duration": duration, "lines": lines, "voice_start": lead, "voice_end": voice_end})
@@ -247,6 +251,7 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
     if spoken is None:
         report("Reading the script aloud", 0.02)
         spoken = voice.speak([s["narration"] for s in shots], folder / "voice", voice=voice_id, engine=engine,
+                             cast=plan.get("cast"),
                              progress=lambda done, total: report("Reading the script aloud", 0.02 + 0.28 * done / total))
     timings["voice_s"] = time.monotonic() - started
 
