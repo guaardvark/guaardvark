@@ -277,7 +277,21 @@
     "audio": "Audio",
     "gain": "Gain",
     "noise": "Ruis",
-    "echo": "Echo"
+    "echo": "Echo",
+    "myVoices": "Mijn stemmen",
+    "builtInVoices": "Ingebouwde stemmen",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry draait niet)",
+    "myVoiceGone": "{{name}} (niet meer opgeslagen)",
+    "myVoiceGoneHelp": "Deze opgeslagen stem is verwijderd of de toestemming is ingetrokken. Antwoorden worden niet uitgesproken totdat je een andere stem kiest.",
+    "myVoiceStoppedHelp": "{{name}} wordt uitgesproken door de Audio Foundry-plugin, die niet draait. Antwoorden worden niet uitgesproken totdat deze draait of je een andere stem kiest.",
+    "audioStudioHint": "Neem je eigen stem op of importeer deze in <audioLink>Audio Studio</audioLink>.",
+    "systemVoice": "Systeemstem: {{name}}",
+    "systemVoiceNone": "Systeemstem: niet ingesteld",
+    "systemVoiceLoadFailed": "Systeemstem: kon niet worden gelezen ({{error}})",
+    "systemVoiceHelp": "De stem die wordt gebruikt door tools, de Discord-bot, de opdrachtregel en geplande vertellingen wanneer er geen stem is opgegeven.",
+    "systemVoiceUse": "Gebruik {{name}}",
+    "systemVoiceClear": "Wissen",
+    "systemVoiceSaveFailed": "De systeemstem is niet gewijzigd: {{error}}"
   },
   "agentDisplay": {
     "components": {

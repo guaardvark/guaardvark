@@ -1719,12 +1719,12 @@
       "out": "e2743f14d0ae"
     },
     "voice.referenceHintChatterbox": {
-      "en": "26a6e293dcdf",
-      "out": "de8831e0e802"
+      "en": "6b406bfded73",
+      "out": "0abd47e15b3a"
     },
     "voice.referenceHintAuto": {
-      "en": "91d139640ef7",
-      "out": "b46b57ef3df7"
+      "en": "ee986a5314a5",
+      "out": "867c8339ba4f"
     },
     "voice.clear": {
       "en": "719ea396ad92",
@@ -1733,18 +1733,6 @@
     "voice.importing": {
       "en": "b7353a71e042",
       "out": "93bfa32d2b1f"
-    },
-    "voice.importClip": {
-      "en": "c490daa5b46e",
-      "out": "9cee1912e0c9"
-    },
-    "voice.pickPrevious": {
-      "en": "546eaa8a9c30",
-      "out": "f377204c6dfa"
-    },
-    "voice.needsConsent": {
-      "en": "553213607f67",
-      "out": "cf6114ef83ad"
     },
     "voice.synthesizing": {
       "en": "81648730c6be",
@@ -1773,6 +1761,10 @@
     "voice.withoutPreprocessor": {
       "en": "14d95f28c299",
       "out": "d2061d89488a"
+    },
+    "voice.pickUnconsented": {
+      "en": "c7c002a4481d",
+      "out": "3c6245412b29"
     },
     "music.title": {
       "en": "a5bfc01270b2",
@@ -2281,6 +2273,170 @@
     "player.download": {
       "en": "a479c9c34e87",
       "out": "5c5095ab96c4"
+    },
+    "myVoices.title": {
+      "en": "fe40db65ad7d",
+      "out": "1510599cf52b"
+    },
+    "myVoices.record": {
+      "en": "2da360ec86ae",
+      "out": "049275f7362e"
+    },
+    "myVoices.import": {
+      "en": "5772e48a5571",
+      "out": "7747f88cceab"
+    },
+    "myVoices.empty": {
+      "en": "de9f149b38c9",
+      "out": "c9e2991ebf8a"
+    },
+    "myVoices.recorded": {
+      "en": "24dc2cc4d283",
+      "out": "b177de574ae9"
+    },
+    "myVoices.imported": {
+      "en": "f6e83e6895f6",
+      "out": "e419391d7645"
+    },
+    "myVoices.originalClip": {
+      "en": "a25a15259869",
+      "out": "0d34a3fb5a75"
+    },
+    "myVoices.use": {
+      "en": "1d4d43cc6f3a",
+      "out": "7f3ba385e9db"
+    },
+    "myVoices.inUse": {
+      "en": "20716e9262a7",
+      "out": "2394e1a2ff84"
+    },
+    "myVoices.makeSystem": {
+      "en": "b910683b0e90",
+      "out": "ff028a3891ba"
+    },
+    "myVoices.clearSystem": {
+      "en": "83ca639166ac",
+      "out": "dcd8c9c180c6"
+    },
+    "myVoices.systemVoice": {
+      "en": "6fee05d3fbc9",
+      "out": "6cdd1a8dc896"
+    },
+    "myVoices.systemHelp": {
+      "en": "8f0ae53e004e",
+      "out": "102bcc73cdec"
+    },
+    "myVoices.systemFailed": {
+      "en": "6f24c040b3b6",
+      "out": "1c0662299576"
+    },
+    "myVoices.rename": {
+      "en": "d3f4cb898fbe",
+      "out": "73e5a894f765"
+    },
+    "myVoices.renameTitle": {
+      "en": "a68d3ae669c9",
+      "out": "ff48060978c5"
+    },
+    "myVoices.renameKeeps": {
+      "en": "a4c57840075f",
+      "out": "43fcfbd6b3c9"
+    },
+    "myVoices.renameFailed": {
+      "en": "34c3539ab00b",
+      "out": "de5c9f47bd38"
+    },
+    "myVoices.saved": {
+      "en": "a32e2baeb51b",
+      "out": "5f80a14306c2"
+    },
+    "recorder.title": {
+      "en": "2da360ec86ae",
+      "out": "eefd74b1ee82"
+    },
+    "recorder.how": {
+      "en": "6e8a18c02bef",
+      "out": "72f189d88bc6"
+    },
+    "recorder.readThis": {
+      "en": "9418fcd3b633",
+      "out": "530c8f62a7cf"
+    },
+    "recorder.script": {
+      "en": "ee9c8d51dd88",
+      "out": "a888dadc3f65"
+    },
+    "recorder.record": {
+      "en": "1c54132b8e5a",
+      "out": "29336d14e1e8"
+    },
+    "recorder.again": {
+      "en": "3a32b23fb22b",
+      "out": "71800c7a7d45"
+    },
+    "recorder.stop": {
+      "en": "9e253470c876",
+      "out": "9cb606b22df4"
+    },
+    "recorder.notStarted": {
+      "en": "17c1969919e3",
+      "out": "be9fc48d772a"
+    },
+    "recorder.clock": {
+      "en": "b908cfc091f5",
+      "out": "e73aad0b0475"
+    },
+    "recorder.length": {
+      "en": "8ea27c6aae77",
+      "out": "6935e6cd76c4"
+    },
+    "recorder.level": {
+      "en": "7b9bf79afe34",
+      "out": "2d77fdd85391"
+    },
+    "recorder.name": {
+      "en": "743d686dfdcc",
+      "out": "42dcf6390c50"
+    },
+    "recorder.save": {
+      "en": "4f517638c58f",
+      "out": "1266483775c5"
+    },
+    "recorder.saveFailed": {
+      "en": "832275c0afe4",
+      "out": "60fe3c54523a"
+    },
+    "recorder.staysHere": {
+      "en": "b516ba7bb1c8",
+      "out": "71f702de350d"
+    },
+    "recorder.problem.short": {
+      "en": "4b99e67f4a73",
+      "out": "883a4bd5acc1"
+    },
+    "recorder.problem.quiet": {
+      "en": "c3aacbb60587",
+      "out": "26c1c10e4e71"
+    },
+    "recorder.problem.clipped": {
+      "en": "03973297ec9b",
+      "out": "f20b2a952b61"
+    },
+    "recorder.error.unsupported": {
+      "en": "3d8cd8310544",
+      "out": "0e0375c5604a"
+    },
+    "recorder.error.denied": {
+      "en": "ceb0e2a1dcee",
+      "out": "82d4b8000c5a"
+    },
+    "recorder.error.no-microphone": {
+      "en": "8acc4fe1ad43",
+      "out": "1131c3726a1f"
+    },
+    "recorder.error.failed": {
+      "en": "7315ef3ae7d3",
+      "out": "ea6bbf908a09"
     }
   },
   "autoresearch": {
@@ -15595,20 +15751,44 @@
       "out": "07487660cacd"
     },
     "voicePicker.savedInvalid": {
-      "en": "a82046c5b7f0",
+      "en": "df3331397589",
       "out": "d981ca8f7ec0"
     },
     "voicePicker.saved": {
-      "en": "c75c31dffb08",
+      "en": "ab514b9a49fb",
       "out": "be8373be9f75"
     },
     "voicePicker.notInstalled": {
       "en": "1aab9f182430",
       "out": "a64e640f166a"
     },
+    "voicePicker.myVoices": {
+      "en": "fe40db65ad7d",
+      "out": "9b093aad022b"
+    },
+    "voicePicker.savedVoiceValue": {
+      "en": "c45d93095f3b",
+      "out": "a8fe176ddf05"
+    },
+    "voicePicker.savedVoiceHint": {
+      "en": "8e658aa73d93",
+      "out": "4dd7354423e9"
+    },
+    "voicePicker.savedVoiceGone": {
+      "en": "8743075b8a14",
+      "out": "86703c4bd122"
+    },
+    "voicePicker.savedVoiceGoneCaption": {
+      "en": "42b251698347",
+      "out": "7d36c0eb6353"
+    },
+    "voicePicker.savedVoiceGoneAlert": {
+      "en": "7b6adc2a3c57",
+      "out": "488a716a0d50"
+    },
     "voicePicker.invalidAlert": {
-      "en": "3c74f11257fb",
-      "out": "e141dd09a54b"
+      "en": "65d4883bf7c4",
+      "out": "16164c86d2d3"
     },
     "voicePicker.manageModels": {
       "en": "2a990186c78b",
@@ -15619,8 +15799,8 @@
       "out": "f333d1a8deca"
     },
     "voicePicker.loadFailed": {
-      "en": "b9670d0c8162",
-      "out": "28788936a7df"
+      "en": "860eab6b3b95",
+      "out": "4ce8a4181888"
     },
     "voicePicker.installLanguageFirst": {
       "en": "6ba8dba0ca7b",
@@ -30134,6 +30314,10 @@
       "en": "70c90e8a6eca",
       "out": "3a93fdb4793a"
     },
+    "voice.myVoiceNeedsPlugin": {
+      "en": "8e3038aebffd",
+      "out": "959c7ec8686e"
+    },
     "models.loading": {
       "en": "dec3fe7cee6b",
       "out": "ab83348e22e4"
@@ -35750,6 +35934,62 @@
       "en": "e738c7d89afb",
       "out": "bca821814504"
     },
+    "voice.myVoices": {
+      "en": "fe40db65ad7d",
+      "out": "9b093aad022b"
+    },
+    "voice.builtInVoices": {
+      "en": "606d72afb506",
+      "out": "3310ad947769"
+    },
+    "voice.myVoiceNeedsPlugin": {
+      "en": "76c9b0d84aa4",
+      "out": "9c6f883527ce"
+    },
+    "voice.myVoiceGone": {
+      "en": "403c368d093d",
+      "out": "a83407b19042"
+    },
+    "voice.myVoiceGoneHelp": {
+      "en": "472136205707",
+      "out": "6b7099a52571"
+    },
+    "voice.myVoiceStoppedHelp": {
+      "en": "4bc5a84ed534",
+      "out": "d0d289366f78"
+    },
+    "voice.audioStudioHint": {
+      "en": "5f1a1fc160b9",
+      "out": "75d301aef4c7"
+    },
+    "voice.systemVoice": {
+      "en": "cdc7d95d2c0d",
+      "out": "7a6a5fde12a0"
+    },
+    "voice.systemVoiceNone": {
+      "en": "578f26d88945",
+      "out": "b84fb5894966"
+    },
+    "voice.systemVoiceLoadFailed": {
+      "en": "5268804c3836",
+      "out": "6f8181709826"
+    },
+    "voice.systemVoiceHelp": {
+      "en": "e8b72c1341d3",
+      "out": "eed596030223"
+    },
+    "voice.systemVoiceUse": {
+      "en": "cf3add735820",
+      "out": "42d3116031d6"
+    },
+    "voice.systemVoiceClear": {
+      "en": "719ea396ad92",
+      "out": "bc539fed7842"
+    },
+    "voice.systemVoiceSaveFailed": {
+      "en": "341590dfeb58",
+      "out": "2f9ef784e721"
+    },
     "agentDisplay.components.xvfb": {
       "en": "4f758c584ecf",
       "out": "2cfe775b50f8"
@@ -40037,6 +40277,22 @@
     "referenceBoard.chooseSoundtrack": {
       "en": "07b9a69ee8d7",
       "out": "1e0efd3857c0"
+    },
+    "referenceBoard.savedVoice": {
+      "en": "89b24bd764f0",
+      "out": "329847d619f7"
+    },
+    "referenceBoard.savedVoiceTooltip": {
+      "en": "a9f20218dcf1",
+      "out": "1d3a683a422e"
+    },
+    "referenceBoard.noSavedVoices": {
+      "en": "bbe8bfa8f4c2",
+      "out": "cb219bdf84ed"
+    },
+    "referenceBoard.savedVoicesFailed": {
+      "en": "f742460bd4f9",
+      "out": "ea74ffc6345c"
     }
   },
   "videoEditor": {
@@ -41673,6 +41929,86 @@
     "more.title": {
       "en": "86c0a35ec883",
       "out": "09468419266f"
+    },
+    "speakLine.open": {
+      "en": "bf8e3238d787",
+      "out": "3ded1a54783c"
+    },
+    "speakLine.openTooltip": {
+      "en": "a504acb5b4f6",
+      "out": "ab0a511636b3"
+    },
+    "speakLine.title": {
+      "en": "8fe0c2ba9f06",
+      "out": "fed5e10d2f80"
+    },
+    "speakLine.about": {
+      "en": "28cda0f88a05",
+      "out": "e9c42541bbaf"
+    },
+    "speakLine.voice": {
+      "en": "89b24bd764f0",
+      "out": "329847d619f7"
+    },
+    "speakLine.line": {
+      "en": "49dfbe47d916",
+      "out": "37b3bd586063"
+    },
+    "speakLine.render": {
+      "en": "087209346b67",
+      "out": "f582ef21e628"
+    },
+    "speakLine.cancel": {
+      "en": "77dfd2135f4d",
+      "out": "19b2d19bc141"
+    },
+    "speakLine.close": {
+      "en": "bbfa773e5a63",
+      "out": "94b7dba15907"
+    },
+    "speakLine.noVoices": {
+      "en": "bbe8bfa8f4c2",
+      "out": "cb219bdf84ed"
+    },
+    "speakLine.loadFailed": {
+      "en": "f742460bd4f9",
+      "out": "264dfed37798"
+    },
+    "speakLine.failed": {
+      "en": "d51381ba677e",
+      "out": "43ee66959d7b"
+    },
+    "speakLine.jobLost": {
+      "en": "56c63fa6b7d5",
+      "out": "2ec8f03cd041"
+    },
+    "speakLine.notInLibrary": {
+      "en": "3abd76eb2ecb",
+      "out": "8dbecbf705b3"
+    },
+    "speakLine.fits": {
+      "en": "67117b786df7",
+      "out": "be8d22bfe8b9"
+    },
+    "speakLine.tooLong": {
+      "en": "bf3ff03fb301",
+      "out": "929a6688c1f6"
+    },
+    "speakLine.lengthUnknown": {
+      "en": "4794264b3803",
+      "out": "c10d534c74f6"
+    },
+    "speakLine.inUse": {
+      "en": "3bf18842283f",
+      "out": "14036e99125b"
+    },
+    "speakLine.use": {
+      "en": "5c3a83e9d958",
+      "out": "2733d1006ce6"
+    },
+    "speakLine.guideName": {
+      "en": "cdedcb02ff2a",
+      "out": "03708165c5f1"
     }
   },
   "videoTextOverlay": {
@@ -42054,6 +42390,30 @@
       "en": "9f03da24d1dd",
       "out": "2c045a126e6e"
     },
+    "session.myVoices": {
+      "en": "fe40db65ad7d",
+      "out": "9b093aad022b"
+    },
+    "session.builtInVoices": {
+      "en": "606d72afb506",
+      "out": "3310ad947769"
+    },
+    "session.ownVoiceStoppedOption": {
+      "en": "76c9b0d84aa4",
+      "out": "9c6f883527ce"
+    },
+    "session.ownVoiceGoneOption": {
+      "en": "403c368d093d",
+      "out": "a83407b19042"
+    },
+    "session.ownVoiceStopped": {
+      "en": "4bc5a84ed534",
+      "out": "e49a4c96607a"
+    },
+    "session.ownVoiceGone": {
+      "en": "fc08a792f4cb",
+      "out": "2e8f5ca1ed93"
+    },
     "settingsManager.recordingVolumeRange": {
       "en": "62bab79fac6e",
       "out": "ed0f7155c389"
@@ -42381,6 +42741,14 @@
     "settingsModal.save": {
       "en": "0022a3e10caa",
       "out": "b25827149b66"
+    },
+    "settingsModal.myVoices": {
+      "en": "fe40db65ad7d",
+      "out": "9b093aad022b"
+    },
+    "settingsModal.myVoiceNeedsPlugin": {
+      "en": "76c9b0d84aa4",
+      "out": "9c6f883527ce"
     },
     "popup.yourVoice": {
       "en": "43c1a80ada8e",

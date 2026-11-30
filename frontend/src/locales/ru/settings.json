@@ -52,7 +52,8 @@
     "whisperFailed": "Ошибка установки Whisper.cpp: {{error}}",
     "commandCopied": "Команда скопирована в буфер обмена.",
     "copyFailed": "Не удалось скопировать — выберите команду и скопируйте её вручную.",
-    "speechModelFailed": "Не удалось запустить установку модели речи: {{error}}"
+    "speechModelFailed": "Не удалось запустить установку модели речи: {{error}}",
+    "myVoiceNeedsPlugin": "{{name}} озвучивается плагином Audio Foundry, который сейчас не запущен. Запустите Audio Foundry на странице Плагины, затем проверьте еще раз."
   },
   "models": {
     "loading": "Загрузка {{model}}...",

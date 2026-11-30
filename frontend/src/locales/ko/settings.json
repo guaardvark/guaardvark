@@ -52,7 +52,8 @@
     "whisperFailed": "Whisper.cpp 설치 실패: {{error}}",
     "commandCopied": "명령어가 클립보드에 복사되었습니다.",
     "copyFailed": "복사할 수 없습니다. 명령을 선택하고 수동으로 복사하세요.",
-    "speechModelFailed": "음성 모델 설치를 시작할 수 없습니다: {{error}}"
+    "speechModelFailed": "음성 모델 설치를 시작할 수 없습니다: {{error}}",
+    "myVoiceNeedsPlugin": "{{name}}은(는) 현재 실행 중이 아닌 Audio Foundry 플러그인에 의해 처리됩니다. 플러그인 페이지에서 Audio Foundry를 시작한 후 다시 테스트해 주세요."
   },
   "models": {
     "loading": "{{model}} 로딩 중...",

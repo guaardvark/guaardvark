@@ -308,5 +308,27 @@
   "scheduledName": "Video: {{prompt}}",
   "more": {
     "title": "Más opciones"
+  },
+  "speakLine": {
+    "open": "Decir una línea",
+    "openTooltip": "Haz que una Voz guardada diga una línea y usa la grabación como el audio a ejecutar.",
+    "title": "Decir una línea en una Voz guardada",
+    "about": "Audio Foundry dice la línea en la Voz que elijas. El video luego ejecuta esa grabación desde su primer fotograma.",
+    "voice": "Voz guardada",
+    "line": "Línea a decir",
+    "render": "Decirla",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "noVoices": "Aún no hay Voces guardadas. Las Voces se graban en <studio>Estudio de audio</studio>.",
+    "loadFailed": "No se pudieron listar las Voces guardadas: {{reason}}",
+    "failed": "La línea no se dijo y Audio Foundry no dio ninguna razón.",
+    "jobLost": "Audio Foundry perdió este trabajo (puede que se haya reiniciado). Di la línea de nuevo.",
+    "notInLibrary": "La línea se dijo pero no se añadió a la Biblioteca, por lo que no se puede reproducir ni usar aquí.",
+    "fits": "Grabación de {{line}} s; el clip dura {{clip}} s.",
+    "tooLong": "Grabación de {{line}} s; el clip dura {{clip}} s. El clip termina primero, por lo que los últimos {{over}} s de la línea no se ejecutan.",
+    "lengthUnknown": "Longitud de grabación desconocida; el clip dura {{clip}} s. El audio después del final del clip no se ejecuta.",
+    "inUse": "Esta grabación es el audio a ejecutar.",
+    "use": "Usar esta grabación",
+    "guideName": "Línea hablada ({{voice}})"
   }
 }

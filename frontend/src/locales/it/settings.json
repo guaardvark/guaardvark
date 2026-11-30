@@ -52,7 +52,8 @@
     "whisperFailed": "Impossibile installare Whisper.cpp: {{error}}",
     "commandCopied": "Comando copiato negli appunti.",
     "copyFailed": "Impossibile copiare — seleziona il comando e copialo manualmente.",
-    "speechModelFailed": "Impossibile avviare l'installazione del modello vocale: {{error}}"
+    "speechModelFailed": "Impossibile avviare l'installazione del modello vocale: {{error}}",
+    "myVoiceNeedsPlugin": "{{name}} è gestito dal plugin Audio Foundry, che non è in esecuzione. Avvia Audio Foundry nella pagina Plugin, quindi riprova."
   },
   "models": {
     "loading": "Caricamento di {{model}}...",

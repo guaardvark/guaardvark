@@ -58,7 +58,13 @@
     "noVoiceInstalled": "Не установлен Голос: ответы не могут быть озвучены, пока вы не установите его в <settingsLink>Настройках Голоса</settingsLink> или пока в Audio Foundry не будет установлен пакет голосов Kokoro.",
     "shortcutHint": "Ctrl+Shift+Space: нажмите, чтобы начать или остановить, удерживайте, чтобы говорить",
     "voicePage": "Страница Голоса",
-    "voiceSettings": "Настройки Голоса"
+    "voiceSettings": "Настройки Голоса",
+    "myVoices": "Мои голоса",
+    "builtInVoices": "Встроенные голоса",
+    "ownVoiceStoppedOption": "{{name}} (Audio Foundry не запущен)",
+    "ownVoiceGoneOption": "{{name}} (больше не сохранен)",
+    "ownVoiceStopped": "{{name}} воспроизводится плагином Audio Foundry, который сейчас не запущен. Ответы не будут озвучиваться, пока он не будет запущен или пока вы не выберете другой голос.",
+    "ownVoiceGone": "Сохраненный голос {{name}} был удален или отозвано согласие на его использование. Ответы не будут озвучиваться, пока вы не выберете другой голос."
   },
   "settingsManager": {
     "recordingVolumeRange": "Уровень записи должен быть от 0 до 2",
@@ -150,7 +156,9 @@
     "silenceDelay": "Задержка паузы (мс)",
     "resetDefaults": "Сбросить настройки",
     "cancel": "Отмена",
-    "save": "Сохранить настройки"
+    "save": "Сохранить настройки",
+    "myVoices": "Мои голоса",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry не запущен)"
   },
   "popup": {
     "yourVoice": "Ваш Голос",

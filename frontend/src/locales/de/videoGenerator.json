@@ -308,5 +308,27 @@
   "scheduledName": "Video: {{prompt}}",
   "more": {
     "title": "Mehr Optionen"
+  },
+  "speakLine": {
+    "open": "Zeile sprechen",
+    "openTooltip": "Lasse eine gespeicherte Sprache eine Zeile sprechen und verwende die Aufnahme als Audio für die Performance.",
+    "title": "Zeile in einer gespeicherten Sprache sprechen",
+    "about": "Audio Foundry spricht die Zeile in der von dir gewählten Sprache. Das Video führt diese Aufnahme dann ab dem ersten Frame aus.",
+    "voice": "Gespeicherte Sprache",
+    "line": "Zu sprechende Zeile",
+    "render": "Sprechen",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "noVoices": "Noch keine gespeicherte Sprache. Sprachen werden in <studio>Audio Studio</studio> aufgenommen.",
+    "loadFailed": "Gespeicherte Sprachen konnten nicht aufgelistet werden: {{reason}}",
+    "failed": "Die Zeile wurde nicht gesprochen und Audio Foundry gab keinen Grund an.",
+    "jobLost": "Audio Foundry hat diesen Job verloren (er wurde möglicherweise neu gestartet). Sprich die Zeile erneut.",
+    "notInLibrary": "Die Zeile wurde gesprochen, aber nicht zur Bibliothek hinzugefügt, daher kann sie hier nicht abgespielt oder verwendet werden.",
+    "fits": "Aufnahme {{line}} s; der Clip ist {{clip}} s.",
+    "tooLong": "Aufnahme {{line}} s; der Clip ist {{clip}} s. Der Clip endet zuerst, daher werden die letzten {{over}} s der Zeile nicht ausgeführt.",
+    "lengthUnknown": "Aufnahmelänge unbekannt; der Clip ist {{clip}} s. Audio nach dem Ende des Clips wird nicht ausgeführt.",
+    "inUse": "Diese Aufnahme ist das Audio für die Performance.",
+    "use": "Diese Aufnahme verwenden",
+    "guideName": "Gesprochene Zeile ({{voice}})"
   }
 }

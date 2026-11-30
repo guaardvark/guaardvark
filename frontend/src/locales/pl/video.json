@@ -195,6 +195,10 @@
     "couldNotRead": "Nie można było odczytać {{file}}.",
     "uploadFailed": "Błąd przesyłania.",
     "fileCount": "{{used}} z {{total}} plików. Każdy osobny tor klipu liczy się jako jeden.",
-    "chooseSoundtrack": "Wybierz ścieżkę dźwiękową klipu"
+    "chooseSoundtrack": "Wybierz ścieżkę dźwiękową klipu",
+    "savedVoice": "Zapisany głos",
+    "savedVoiceTooltip": "Dodaj głos zapisany w Studio audio jako referencję głosu.",
+    "noSavedVoices": "Brak zapisanych głosów. Głosy są nagrywane w <studio>Studio audio</studio>.",
+    "savedVoicesFailed": "Nie można wyświetlić zapisanych głosów: {{reason}}"
   }
 }

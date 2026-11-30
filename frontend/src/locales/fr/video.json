@@ -195,6 +195,10 @@
     "couldNotRead": "Impossible de lire {{file}}.",
     "uploadFailed": "Échec du téléchargement.",
     "fileCount": "{{used}} sur {{total}} fichiers. Chaque piste séparée d'un clip compte pour un.",
-    "chooseSoundtrack": "Choisir la bande sonore du clip"
+    "chooseSoundtrack": "Choisir la bande sonore du clip",
+    "savedVoice": "Voix enregistrée",
+    "savedVoiceTooltip": "Ajouter une voix enregistrée dans le Studio Audio comme référence de voix.",
+    "noSavedVoices": "Aucune voix enregistrée pour le moment. Les voix sont enregistrées dans <studio>Studio Audio</studio>.",
+    "savedVoicesFailed": "Impossible de lister les voix enregistrées : {{reason}}"
   }
 }

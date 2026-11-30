@@ -52,7 +52,8 @@
     "whisperFailed": "Fout bij installeren van Whisper.cpp: {{error}}",
     "commandCopied": "Opdracht gekopieerd naar klembord.",
     "copyFailed": "Konni niet kopiëren — selecteer de opdracht en kopieer deze handmatig.",
-    "speechModelFailed": "Konni de installatie van het spraakmodel niet starten: {{error}}"
+    "speechModelFailed": "Konni de installatie van het spraakmodel niet starten: {{error}}",
+    "myVoiceNeedsPlugin": "{{name}} wordt gesproken door de Audio Foundry-plugin, die niet draait. Start Audio Foundry op de Plugins-pagina en test het daarna opnieuw."
   },
   "models": {
     "loading": "Laden van {{model}}...",

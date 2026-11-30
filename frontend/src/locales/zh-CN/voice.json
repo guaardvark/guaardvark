@@ -58,7 +58,13 @@
     "noVoiceInstalled": "未安装语音：在 <settingsLink>语音设置</settingsLink> 中安装一个，或在 Audio Foundry 中安装 Kokoro 语音包后，回复才能以语音播放。",
     "shortcutHint": "Ctrl+Shift+Space：点击开始或停止，按住说话",
     "voicePage": "语音页面",
-    "voiceSettings": "语音设置"
+    "voiceSettings": "语音设置",
+    "myVoices": "我的语音",
+    "builtInVoices": "内置语音",
+    "ownVoiceStoppedOption": "{{name}} (Audio Foundry 未运行)",
+    "ownVoiceGoneOption": "{{name}} (不再保存)",
+    "ownVoiceStopped": "{{name}} 由 Audio Foundry 插件提供，但该插件当前未运行。在插件运行或您选择其他语音之前，回复将不会有语音输出。",
+    "ownVoiceGone": "已保存的语音 {{name}} 已被删除或撤回授权。在您选择其他语音之前，回复将不会有语音输出。"
   },
   "settingsManager": {
     "recordingVolumeRange": "录制音量必须在 0 到 2 之间",
@@ -148,7 +154,9 @@
     "silenceDelay": "静音延迟 (ms)",
     "resetDefaults": "恢复默认",
     "cancel": "取消",
-    "save": "保存设置"
+    "save": "保存设置",
+    "myVoices": "我的语音",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry 未运行)"
   },
   "popup": {
     "yourVoice": "您的语音",

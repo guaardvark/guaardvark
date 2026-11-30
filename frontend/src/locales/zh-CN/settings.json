@@ -52,7 +52,8 @@
     "whisperFailed": "安装 Whisper.cpp 失败：{{error}}",
     "commandCopied": "命令已复制到剪贴板。",
     "copyFailed": "无法复制 — 请选择命令并手动复制。",
-    "speechModelFailed": "无法启动语音模型安装：{{error}}"
+    "speechModelFailed": "无法启动语音模型安装：{{error}}",
+    "myVoiceNeedsPlugin": "{{name}} 由 Audio Foundry 插件生成，但该插件未运行。请在“插件”页面启动 Audio Foundry，然后再次测试。"
   },
   "models": {
     "loading": "正在加载 {{model}}...",

@@ -311,5 +311,27 @@
   "scheduledName": "Wideo: {{prompt}}",
   "more": {
     "title": "Więcej opcji"
+  },
+  "speakLine": {
+    "open": "Powiedz linię",
+    "openTooltip": "Niech zapisany Głos wypowie linię, a nagranie posłuży jako ścieżka dźwiękowa do wykonania.",
+    "title": "Powiedz linię zapisanym Głosem",
+    "about": "Audio Foundry wypowiada linię wybranym Głosem. Wideo następnie wykonuje to nagranie od pierwszego kadru.",
+    "voice": "Zapisany Głos",
+    "line": "Linia do wypowiedzenia",
+    "render": "Powiedz to",
+    "cancel": "Anuluj",
+    "close": "Zamknij",
+    "noVoices": "Brak zapisanych Głosów. Głosy są nagrywane w <studio>Studio audio</studio>.",
+    "loadFailed": "Nie można wyświetlić listy zapisanych Głosów: {{reason}}",
+    "failed": "Linia nie została wypowiedziana, a Audio Foundry nie podało powodu.",
+    "jobLost": "Audio Foundry straciło to zadanie (może ono zostać uruchomione ponownie). Powtórz wypowiedzenie linii.",
+    "notInLibrary": "Linia została wypowiedziana, ale nie została dodana do Biblioteki, więc nie może być tu odtworzona ani użyta.",
+    "fits": "Nagranie: {{line}} s; klip: {{clip}} s.",
+    "tooLong": "Nagranie: {{line}} s; klip: {{clip}} s. Klip kończy się wcześniej, więc ostatnie {{over}} s linii nie zostaną wykonane.",
+    "lengthUnknown": "Długość nagrania nieznana; klip: {{clip}} s. Dźwięk po zakończeniu klipu nie zostanie wykonany.",
+    "inUse": "To nagranie jest ścieżką dźwiękową do wykonania.",
+    "use": "Użyj tego nagrania",
+    "guideName": "Wypowiedziana linia ({{voice}})"
   }
 }

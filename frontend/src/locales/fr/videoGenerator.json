@@ -308,5 +308,27 @@
   "scheduledName": "Vidéo : {{prompt}}",
   "more": {
     "title": "Plus d'options"
+  },
+  "speakLine": {
+    "open": "Dire une ligne",
+    "openTooltip": "Faire dire une ligne par une Voix enregistrée, et utiliser l'enregistrement comme audio à interpréter.",
+    "title": "Dire une ligne avec une Voix enregistrée",
+    "about": "Audio Foundry prononce la ligne avec la Voix choisie. La vidéo interprète ensuite cet enregistrement à partir de sa première image.",
+    "voice": "Voix enregistrée",
+    "line": "Ligne à dire",
+    "render": "Le dire",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "noVoices": "Aucune Voix enregistrée pour le moment. Les Voix sont enregistrées dans le <studio>Studio Audio</studio>.",
+    "loadFailed": "Impossible de lister les Voix enregistrées : {{reason}}",
+    "failed": "La ligne n'a pas été prononcée et Audio Foundry n'a donné aucune raison.",
+    "jobLost": "Audio Foundry a perdu ce travail (il a peut-être redémarré). Dites la ligne à nouveau.",
+    "notInLibrary": "La ligne a été prononcée mais n'a pas été ajoutée à la Bibliothèque, elle ne peut donc pas être jouée ou utilisée ici.",
+    "fits": "Enregistrement de {{line}} s ; le clip dure {{clip}} s.",
+    "tooLong": "Enregistrement de {{line}} s ; le clip dure {{clip}} s. Le clip se termine en premier, donc les dernières {{over}} s de la ligne ne sont pas interprétées.",
+    "lengthUnknown": "Durée de l'enregistrement inconnue ; le clip dure {{clip}} s. L'audio après la fin du clip n'est pas interprété.",
+    "inUse": "Cet enregistrement est l'audio à interpréter.",
+    "use": "Utiliser cet enregistrement",
+    "guideName": "Ligne prononcée ({{voice}})"
   }
 }

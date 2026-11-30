@@ -58,7 +58,13 @@
     "noVoiceInstalled": "Keine Sprache installiert: Antworten können erst gesprochen werden, wenn eine in <settingsLink>Sprache-Einstellungen</settingsLink> installiert wurde oder Audio Foundry mit einem Kokoro-Sprachpaket läuft.",
     "shortcutHint": "Strg+Umschalt+Leertaste: tippen zum Starten oder Stoppen, gedrückt halten zum Sprechen",
     "voicePage": "Sprachseite",
-    "voiceSettings": "Sprache-Einstellungen"
+    "voiceSettings": "Sprache-Einstellungen",
+    "myVoices": "Meine Stimmen",
+    "builtInVoices": "Integrierte Stimmen",
+    "ownVoiceStoppedOption": "{{name}} (Audio Foundry läuft nicht)",
+    "ownVoiceGoneOption": "{{name}} (nicht mehr gespeichert)",
+    "ownVoiceStopped": "{{name}} wird vom Audio Foundry-Plugin gesprochen, das momentan nicht läuft. Antworten werden nicht gesprochen, bis es läuft oder du eine andere Stimme auswählst.",
+    "ownVoiceGone": "Die gespeicherte Stimme {{name}} wurde gelöscht oder die Zustimmung wurde widerrufen. Antworten werden nicht gesprochen, bis du eine andere Stimme auswählst."
   },
   "settingsManager": {
     "recordingVolumeRange": "Aufnahmelautstärke muss zwischen 0 und 2 liegen",
@@ -149,7 +155,9 @@
     "silenceDelay": "Stillen-Verzögerung (ms)",
     "resetDefaults": "Standardeinstellungen",
     "cancel": "Abbrechen",
-    "save": "Einstellungen speichern"
+    "save": "Einstellungen speichern",
+    "myVoices": "Meine Stimmen",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry läuft nicht)"
   },
   "popup": {
     "yourVoice": "Deine Stimme",

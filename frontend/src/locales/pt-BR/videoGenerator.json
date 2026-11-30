@@ -308,5 +308,27 @@
   "scheduledName": "Vídeo: {{prompt}}",
   "more": {
     "title": "Mais opções"
+  },
+  "speakLine": {
+    "open": "Falar uma linha",
+    "openTooltip": "Faça uma Voz salva falar uma linha e use a gravação como o áudio para a performance.",
+    "title": "Falar uma linha em uma Voz salva",
+    "about": "O Audio Foundry fala a linha na Voz que você escolher. O vídeo então executa essa gravação a partir do seu primeiro quadro.",
+    "voice": "Voz salva",
+    "line": "Linha a falar",
+    "render": "Falar",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "noVoices": "Nenhuma Voz salva ainda. As Vozes são gravadas no <studio>Estúdio de Áudio</studio>.",
+    "loadFailed": "Não foi possível listar as Vozes salvas: {{reason}}",
+    "failed": "A linha não foi falada e o Audio Foundry não forneceu nenhum motivo.",
+    "jobLost": "O Audio Foundry perdeu este trabalho (ele pode ter reiniciado). Fale a linha novamente.",
+    "notInLibrary": "A linha foi falada, mas não foi adicionada à Biblioteca, portanto não pode ser reproduzida ou usada aqui.",
+    "fits": "Gravação {{line}} s; o clipe tem {{clip}} s.",
+    "tooLong": "Gravação {{line}} s; o clipe tem {{clip}} s. O clipe termina primeiro, então os últimos {{over}} s da linha não são executados.",
+    "lengthUnknown": "Comprimento da gravação desconhecido; o clipe tem {{clip}} s. O áudio após o fim do clipe não é executado.",
+    "inUse": "Esta gravação é o áudio para a performance.",
+    "use": "Usar esta gravação",
+    "guideName": "Linha falada ({{voice}})"
   }
 }

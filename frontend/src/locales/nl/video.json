@@ -195,6 +195,10 @@
     "couldNotRead": "Kon {{file}} niet lezen.",
     "uploadFailed": "Upload mislukt.",
     "fileCount": "{{used}} van de {{total}} Bestanden. Elke aparte track van een fragment telt als één.",
-    "chooseSoundtrack": "Kies de soundtrack van het fragment"
+    "chooseSoundtrack": "Kies de soundtrack van het fragment",
+    "savedVoice": "Opgeslagen Stem",
+    "savedVoiceTooltip": "Voeg een in Audio Studio opgeslagen Stem toe als Stemreferentie.",
+    "noSavedVoices": "Nog geen opgeslagen Stem. Stemmen worden opgenomen in <studio>Audio Studio</studio>.",
+    "savedVoicesFailed": "Kon de opgeslagen stemmen niet ophalen: {{reason}}"
   }
 }

@@ -109,20 +109,18 @@
     "voice": "음성",
     "automatic": "자동: Chatterbox 기본 음성 (Chatterbox 실행 불가 시 Kokoro Heart)",
     "defaultHeart": "기본 (Heart)",
-    "referenceHintChatterbox": "참조 클립 (복제하려는 음성의 깨끗한 음성 5~10초). 선택 사항 — 비워두면 Chatterbox 기본 음성을 사용합니다.",
-    "referenceHintAuto": "복제용 선택적 참조 클립 (Chatterbox). 클립이 있으면 해당 음성을 사용하고, 없으면 위의 음성을 사용합니다.",
+    "referenceHintChatterbox": "본인의 목소리 중 하나로 말하거나, Chatterbox의 기본 목소리를 위해 모두 사용하지 않은 상태로 둡니다.",
+    "referenceHintAuto": "말할 목소리 중 하나를 선택하세요 (Chatterbox). 선택된 목소리가 적용되며, 선택하지 않은 경우 위의 목소리가 사용됩니다.",
     "clear": "지우기",
     "importing": "가져오는 중...",
-    "importClip": "참조 클립 가져오기",
-    "pickPrevious": "...또는 이전에 가져온 클립 선택",
-    "needsConsent": "동의 필요",
     "synthesizing": "합성 중...",
     "generate": "음성 생성",
     "installLanguageFirst": "먼저 {{language}}를 설치하세요",
     "chatterboxLanguage": "언어 (Chatterbox)",
     "installMultilingualFirst": "먼저 Chatterbox Multilingual을 설치하세요",
     "moreLanguages": "22개 언어 더 추가...",
-    "withoutPreprocessor": "{{what}} 없이"
+    "withoutPreprocessor": "{{what}} 없이",
+    "pickUnconsented": "동의 없이 가져온 클립: 확인을 위해 하나를 선택하세요"
   },
   "music": {
     "title": "Music Composer",
@@ -262,5 +260,54 @@
   "player": {
     "generatedAudio": "생성된 오디오",
     "download": "다운로드"
+  },
+  "myVoices": {
+    "title": "내 목소리",
+    "record": "내 목소리 녹음",
+    "import": "클립 가져오기",
+    "empty": "저장된 목소리가 없습니다. 약 10초 정도의 음성을 녹음하거나 깨끗한 음성 클립을 가져오세요. 가져온 클립은 목소리 선택이 필요한 모든 곳에서 사용할 수 있습니다.",
+    "recorded": "여기에서 녹음됨",
+    "imported": "가져온 클립",
+    "originalClip": "{{name}} 클립의 원본",
+    "use": "사용",
+    "inUse": "사용 중",
+    "makeSystem": "시스템 목소리로 설정",
+    "clearSystem": "시스템 목소리 해제",
+    "systemVoice": "시스템 목소리",
+    "systemHelp": "시스템 목소리는 다른 목소리가 지정되지 않았을 때 채팅 답변, Discord 봇, 도구 및 명령줄의 내레이션을 담당합니다.",
+    "systemFailed": "시스템 목소리를 변경할 수 없습니다.",
+    "rename": "이름 변경",
+    "renameTitle": "이 목소리의 이름 변경",
+    "renameKeeps": "이미 이 목소리로 설정된 모든 항목은 계속 이 목소리를 사용합니다.",
+    "renameFailed": "이름을 저장할 수 없습니다.",
+    "saved": "{{name}} 저장됨. 이 목소리 낭독에 선택되었습니다: 스크립트를 입력하고 생성하여 들어보세요."
+  },
+  "recorder": {
+    "title": "내 음성 녹음",
+    "how": "조용한 방에서 마이크에 가까이 대고 {{seconds}}초 동안 평소 속도로 말씀해 주세요. 클론은 녹음 시작 부분부터 생성됩니다.",
+    "readThis": "이 문장을 소리 내어 읽거나, 원하는 내용을 말씀해 주세요:",
+    "script": "이것은 제 개인 기기에서 녹음된 저의 음성입니다. 이 음성은 비디오 내레이션, 스크립트 낭독, 또는 질문에 대한 답변용으로 사용할 수 있습니다. 여기서 말하는 내용은 그 어디에도 전송되지 않습니다.",
+    "record": "녹음",
+    "again": "다시 녹음",
+    "stop": "중지",
+    "notStarted": "아직 녹음되지 않음",
+    "clock": "{{seconds}}s / {{max}}s",
+    "length": "{{seconds}}s 녹음됨",
+    "level": "마이크 레벨",
+    "name": "음성 이름",
+    "save": "음성 저장",
+    "saveFailed": "음성을 저장할 수 없습니다.",
+    "staysHere": "녹음 파일은 이 기기에 저장되며, 귀하가 이를 확인했다는 기록이 남습니다. '가져온 클립 관리' 메뉴에서 언제든지 동의를 철회하거나 녹음 파일을 삭제할 수 있습니다.",
+    "problem": {
+      "short": "녹음 시간이 {{seconds}}초 미만으로, 클론이 읽기에 너무 짧습니다. 다시 녹음하며 조금 더 길게 말씀해 주세요.",
+      "quiet": "마이크로 감지된 소리가 거의 없습니다. 올바른 마이크가 선택되었는지, 음소거 상태는 아닌지 확인한 후 다시 녹음해 주세요.",
+      "clipped": "녹음 소리가 너무 커서 피크가 잘렸습니다. 마이크에서 멀어지거나 볼륨을 낮춘 후 다시 녹음하세요."
+    },
+    "error": {
+      "unsupported": "이 브라우저에서는 녹음할 수 없습니다. 녹음을 하려면 페이지가 이 기기(localhost)에서 열려 있거나 https를 통해 연결되어야 합니다. 대신 클립을 가져오세요.",
+      "denied": "브라우저의 마이크 사용 권한이 거부되었습니다. 이 페이지에 대한 권한을 허용한 후 다시 녹음하세요.",
+      "no-microphone": "마이크를 찾을 수 없습니다.",
+      "failed": "마이크를 시작할 수 없습니다."
+    }
   }
 }

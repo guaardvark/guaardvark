@@ -109,20 +109,18 @@
     "voice": "语音",
     "automatic": "自动：Chatterbox 默认语音（若 Chatterbox 无法运行，则使用 Kokoro Heart）",
     "defaultHeart": "默认 (Heart)",
-    "referenceHintChatterbox": "参考片段（目标语音中 5-10 秒的清晰语音）。可选 — 若留空，将使用 Chatterbox 的默认语音。",
-    "referenceHintAuto": "可选的克隆参考片段 (Chatterbox)。片段决定语音；若无片段，则使用上方的语音。",
+    "referenceHintChatterbox": "使用其中一个声音说话，或者全部不选，Chatterbox 将使用默认声音。",
+    "referenceHintAuto": "选择一个声音供其使用 (Chatterbox)。若已选择，则使用该声音；若未选择，则使用上方声音。",
     "clear": "清除",
     "importing": "正在导入...",
-    "importClip": "导入参考片段",
-    "pickPrevious": "...或选择之前导入的片段",
-    "needsConsent": "需要授权",
     "synthesizing": "正在合成...",
     "generate": "生成语音",
     "installLanguageFirst": "请先安装{{language}}",
     "chatterboxLanguage": "语言（Chatterbox）",
     "installMultilingualFirst": "请先安装 Chatterbox Multilingual",
     "moreLanguages": "再添加 22 种语言...",
-    "withoutPreprocessor": "不使用{{what}}"
+    "withoutPreprocessor": "不使用{{what}}",
+    "pickUnconsented": "导入的未授权片段：请选择一个进行确认"
   },
   "music": {
     "title": "音乐作曲",
@@ -262,5 +260,54 @@
   "player": {
     "generatedAudio": "生成的音频",
     "download": "下载"
+  },
+  "myVoices": {
+    "title": "我的声音",
+    "record": "录制我的声音",
+    "import": "导入片段",
+    "empty": "尚未保存声音。录制约 10 秒的语音，或导入一段清晰的语音片段，即可在任何需要选择声音的地方使用。",
+    "recorded": "在此录制",
+    "imported": "导入的片段",
+    "originalClip": "片段 {{name}} 源自",
+    "use": "使用",
+    "inUse": "正在使用",
+    "makeSystem": "设为系统声音",
+    "clearSystem": "取消作为系统声音",
+    "systemVoice": "系统声音",
+    "systemHelp": "当未指定其他声音时，系统声音将用于对话回复、Discord 机器人，以及来自工具和命令行的内容旁白。",
+    "systemFailed": "无法更改系统声音。",
+    "rename": "重命名",
+    "renameTitle": "重命名此声音",
+    "renameKeeps": "所有已设置为此声音的内容将继续使用它。",
+    "renameFailed": "无法保存名称。",
+    "saved": "已保存 {{name}}。它已被选为此配音：输入脚本并生成即可试听。"
+  },
+  "recorder": {
+    "title": "录制我的语音",
+    "how": "在安静的房间里，靠近麦克风，以正常语速说约 {{seconds}} 秒。克隆将从录音的开头开始生成。",
+    "readThis": "大声朗读这段文字，或说任何你喜欢的内容：",
+    "script": "这是我自己的语音，在我的机器上录制的。我可以用来为视频配音、朗读剧本或回答我的问题。我在这里说的任何内容都不会发送到任何地方。",
+    "record": "录制",
+    "again": "重新录制",
+    "stop": "停止",
+    "notStarted": "尚未录制",
+    "clock": "{{seconds}} s / {{max}} s",
+    "length": "已录制 {{seconds}} s",
+    "level": "麦克风电平",
+    "name": "此语音的名称",
+    "save": "保存语音",
+    "saveFailed": "无法保存语音。",
+    "staysHere": "录音保存在此机器上，并保留了您确认此项的记录。您可以在“管理导入片段”中随时撤销或删除录音。",
+    "problem": {
+      "short": "录制时间不足 {{seconds}} 秒，少于克隆所需的长度。请重新录制并继续说得长一点。",
+      "quiet": "麦克风几乎没有采集到声音。请检查是否选择了正确的麦克风且未被静音，然后重新录制。",
+      "clipped": "录音音量过大导致波峰被切除。请远离麦克风或降低其音量，然后重新录制。"
+    },
+    "error": {
+      "unsupported": "此浏览器无法在此进行录制。录制需要页面在本地机器（localhost）或通过 https 打开；您也可以导入剪辑。",
+      "denied": "浏览器未获准使用麦克风。请为当前页面授予权限，然后重新录制。",
+      "no-microphone": "未找到麦克风。",
+      "failed": "无法启动麦克风。"
+    }
   }
 }
