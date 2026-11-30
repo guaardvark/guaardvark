@@ -10,7 +10,9 @@
  * Contract (every key optional):
  *   id            string — must match the folder
  *   routes        [{ path, element, errorBoundary = true }]   injected before "*"
- *   navGroups     [{ label, items: [{ text, icon, path, badge? }] }]  listed ahead of the brand's groups
+ *   navGroups     [{ label, placement?, items: [{ text, icon, path, badge? }] }]  a label matching a core
+ *                 group or workspace ("Studio", "Agents", "System", ...) adds the items there; any other
+ *                 label is its own sidebar section above System, or first with `placement: "top"`
  *   themes        { key: { label, description, previewGradient, theme } }
  *   pageContext   { routeMap: { path: { page, entityType } }, paramRoutes: [{ pattern, page, entityType, paramName }] }
  *   chatSurfaces  [route | "prefix*"]   pages that are chat surfaces themselves

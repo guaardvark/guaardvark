@@ -60,10 +60,11 @@
   },
   "groups": {
     "Main": "Главное",
-    "Code": "Код",
     "Studio": "Студия",
-    "Management": "Управление",
-    "Configuration": "Настройки"
+    "Work": "Работа",
+    "Code": "Код",
+    "Agents": "Агенты",
+    "System": "Система"
   },
   "workspaces": {
     "home": "Главная",

@@ -60,10 +60,11 @@
   },
   "groups": {
     "Main": "主菜单",
-    "Code": "代码",
     "Studio": "工作室",
-    "Management": "管理",
-    "Configuration": "配置"
+    "Work": "工作",
+    "Code": "代码",
+    "Agents": "智能体",
+    "System": "系统"
   },
   "workspaces": {
     "home": "主页",

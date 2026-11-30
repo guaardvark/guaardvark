@@ -60,10 +60,11 @@
   },
   "groups": {
     "Main": "メイン",
-    "Code": "コード",
     "Studio": "スタジオ",
-    "Management": "管理",
-    "Configuration": "設定"
+    "Work": "ワーク",
+    "Code": "コード",
+    "Agents": "エージェント",
+    "System": "システム"
   },
   "workspaces": {
     "home": "ホーム",

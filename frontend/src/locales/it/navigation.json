@@ -60,10 +60,11 @@
   },
   "groups": {
     "Main": "Principale",
-    "Code": "Codice",
     "Studio": "Studio",
-    "Management": "Gestione",
-    "Configuration": "Configurazione"
+    "Work": "Lavoro",
+    "Code": "Codice",
+    "Agents": "Agenti",
+    "System": "Sistema"
   },
   "workspaces": {
     "home": "Home",

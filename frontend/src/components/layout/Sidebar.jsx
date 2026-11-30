@@ -27,7 +27,7 @@ import { spacing } from "../../theme/tokens";
 import { BrandLogo } from "../branding";
 import brand from "../../config/brand";
 import { filterNavGroups, landingRouteFor } from "../../config/profile";
-import { longestActivePath } from "../../config/navCatalog";
+import { longestActivePath, mergeSidebarGroups } from "../../config/navCatalog";
 import { extensionNavGroups } from "../../extensions";
 import { usePendingApprovals } from "../../hooks/usePendingApprovals";
 import { useNavBadgeCounts } from "../../config/navBadges";
@@ -52,7 +52,7 @@ const Sidebar = () => {
   // is the sidebar projection. The active profile decides which items are listed.
   const profile = useAppStore((state) => state.profile);
   const navGroups = useMemo(
-    () => filterNavGroups([...extensionNavGroups(), ...brand.navGroups], profile?.hidden_routes),
+    () => filterNavGroups(mergeSidebarGroups(brand.navGroups, extensionNavGroups()), profile?.hidden_routes),
     [profile],
   );
   const activePath = longestActivePath(

@@ -61,10 +61,11 @@
   },
   "groups": {
     "Main": "Main",
-    "Code": "Code",
     "Studio": "Studio",
-    "Management": "Management",
-    "Configuration": "Configuration"
+    "Work": "Work",
+    "Code": "Code",
+    "Agents": "Agents",
+    "System": "System"
   },
   "workspaces": {
     "home": "Home",

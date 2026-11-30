@@ -60,10 +60,11 @@
   },
   "groups": {
     "Main": "메인",
-    "Code": "코드",
     "Studio": "스튜디오",
-    "Management": "관리",
-    "Configuration": "설정"
+    "Work": "작업",
+    "Code": "코드",
+    "Agents": "에이전트",
+    "System": "시스템"
   },
   "workspaces": {
     "home": "홈",

@@ -4,6 +4,7 @@ import {
   NAV_CHROME,
   SIDEBAR_GROUPS,
   catalogToNavGroups,
+  mergeSidebarGroups,
   filterCatalog,
   buildNavCatalog,
   pathIsActive,
@@ -24,7 +25,7 @@ const listedPaths = (groups) =>
 describe("catalogToNavGroups", () => {
   const groups = catalogToNavGroups(CORE_NAV_CATALOG);
 
-  it("projects the same sidebar groups and items as the current rail", () => {
+  it("projects the sidebar groups and items in catalog order", () => {
     expect(groups.map((group) => group.label)).toEqual([...SIDEBAR_GROUPS]);
     expect(listedPaths(groups)).toEqual([
       ["Main", "Dashboard", "/", null],
@@ -32,41 +33,41 @@ describe("catalogToNavGroups", () => {
       ["Main", "Files", "/documents", null],
       ["Main", "Media", "/images", null],
       ["Main", "Notes", "/notes", null],
+      ["Studio", "Image Gen", "/batch-images", null],
+      ["Studio", "Image Edit", "/image-edit", null],
+      ["Studio", "Upscaling", "/upscaling", null],
+      ["Studio", "Infographic", "/infographic", null],
+      ["Studio", "Video Gen", "/video", null],
+      ["Studio", "Video Editor", "/video-editor", null],
+      ["Studio", "Video Text", "/video-text-overlay", null],
+      ["Studio", "Audio Studio", "/audio", null],
+      ["Studio", "VarkVid", "/varkvid", null],
+      ["Studio", "Music Video", "/music-video", null],
+      ["Studio", "Film Crew", "/film-crew", null],
+      ["Studio", "Cast & LoRA", "/cast", null],
+      ["Work", "Clients", "/clients", null],
+      ["Work", "Projects", "/projects", null],
+      ["Work", "Websites", "/websites", null],
+      ["Work", "Social Accounts", "/social/accounts", null],
+      ["Work", "Social Posts", "/social/posts", null],
+      ["Work", "Outreach", "/outreach", null],
+      ["Work", "File Gen", "/file-generation", null],
+      ["Work", "CSV Gen", "/content-library", null],
+      ["Work", "Jobs", "/tasks", null],
+      ["Work", "Activity", "/activity", null],
       ["Code", "Code Editor", "/code-editor", null],
       ["Code", "Swarm", "/swarm", null],
       ["Code", "System Map", "/system-map", null],
       ["Code", "Self-Improvement", "/self-improvement", "pendingFixes"],
-      ["Studio", "Film Crew", "/film-crew", null],
-      ["Studio", "Cast & LoRA", "/cast", null],
-      ["Studio", "Music Video", "/music-video", null],
-      ["Studio", "VarkVid", "/varkvid", null],
-      ["Studio", "Video Editor", "/video-editor", null],
-      ["Studio", "Video Gen", "/video", null],
-      ["Studio", "Image Gen", "/batch-images", null],
-      ["Studio", "Image Edit", "/image-edit", null],
-      ["Studio", "Infographic", "/infographic", null],
-      ["Studio", "Upscaling", "/upscaling", null],
-      ["Studio", "Audio Studio", "/audio", null],
-      ["Studio", "Video Text", "/video-text-overlay", null],
-      ["Management", "Clients", "/clients", null],
-      ["Management", "Projects", "/projects", null],
-      ["Management", "Websites", "/websites", null],
-      ["Management", "Jobs", "/tasks", null],
-      ["Management", "Activity", "/activity", null],
-      ["Management", "Outreach", "/outreach", null],
-      ["Management", "Social Accounts", "/social/accounts", null],
-      ["Management", "Social Posts", "/social/posts", null],
-      ["Configuration", "Rules & Prompts", "/rules", null],
-      ["Configuration", "Agent Tools", "/tools", null],
-      ["Configuration", "Agents", "/agents", null],
-      ["Configuration", "Agent Memory", "/agents/memory", null],
-      ["Configuration", "File Gen", "/file-generation", null],
-      ["Configuration", "CSV Gen", "/content-library", null],
-      ["Configuration", "Autoresearch", "/autoresearch", null],
-      ["Configuration", "Plugins", "/plugins", null],
-      ["Configuration", "Connections", "/connections", null],
-      ["Configuration", "Approvals", "/approvals", "pendingApprovals"],
-      ["Configuration", "Settings", "/settings", null],
+      ["Agents", "Agents", "/agents", null],
+      ["Agents", "Agent Memory", "/agents/memory", null],
+      ["Agents", "Agent Tools", "/tools", null],
+      ["Agents", "Rules & Prompts", "/rules", null],
+      ["Agents", "Autoresearch", "/autoresearch", null],
+      ["Agents", "Approvals", "/approvals", "pendingApprovals"],
+      ["System", "Plugins", "/plugins", null],
+      ["System", "Connections", "/connections", null],
+      ["System", "Settings", "/settings", null],
     ]);
   });
 
@@ -86,6 +87,43 @@ describe("catalogToNavGroups", () => {
         expect(item.icon).toBeTruthy();
       }
     }
+  });
+});
+
+describe("mergeSidebarGroups", () => {
+  const brandGroups = catalogToNavGroups(CORE_NAV_CATALOG);
+  const labels = (groups) => groups.map((group) => group.label);
+
+  it("returns the brand groups untouched when there are no extensions", () => {
+    expect(mergeSidebarGroups(brandGroups, [])).toBe(brandGroups);
+  });
+
+  it("places an extension's own group above the last brand group", () => {
+    const merged = mergeSidebarGroups(brandGroups, [
+      { label: "Acme", items: [{ text: "Reports", path: "/acme" }] },
+    ]);
+    expect(labels(merged)).toEqual(["Main", "Studio", "Work", "Code", "Agents", "Acme", "System"]);
+  });
+
+  it("adds items to a brand group of the same label without changing the input", () => {
+    const merged = mergeSidebarGroups(brandGroups, [
+      { label: "System", items: [{ text: "Remote", path: "/remote" }] },
+      { label: "Studio", items: [{ text: "Worlds", path: "/worlds" }] },
+    ]);
+    expect(labels(merged)).toEqual([...SIDEBAR_GROUPS]);
+    expect(merged.at(-1).items.at(-1).path).toBe("/remote");
+    expect(merged[1].items.at(-1).path).toBe("/worlds");
+    expect(brandGroups.at(-1).items.some((item) => item.path === "/remote")).toBe(false);
+  });
+
+  it("lists a group first when it asks for the top, and joins same-label groups", () => {
+    const merged = mergeSidebarGroups(brandGroups, [
+      { label: "Field", placement: "top", items: [{ text: "Jobs", path: "/field/jobs" }] },
+      { label: "Field", items: [{ text: "Crews", path: "/field/crews" }] },
+    ]);
+    expect(labels(merged)[0]).toBe("Field");
+    expect(merged[0].items.map((item) => item.path)).toEqual(["/field/jobs", "/field/crews"]);
+    expect(labels(merged).slice(1)).toEqual([...SIDEBAR_GROUPS]);
   });
 });
 
