@@ -27,7 +27,10 @@ and `project.mlt` with everything it needs beside it, so the folder can move.
 A plan may name speakers: `"cast": {"A": "af_heart", "B": "am_michael"}` beside
 its shots, and a narration written `A: A question? B: The answer.` is read as a
 conversation, each name by its own voice. The names are not spoken or shown. The
-page does not offer this yet; it is for plans sent to `POST /api/varkvid/render`.
+planner writes a cast when the brief asks for a conversation, an interview or two
+people talking, and the service gives each speaker a different installed voice;
+the plan card lets a person change them. A speaker's voice that the engine reading
+the line does not have, and a speaker with no voice, use the render's voice.
 
 Melt must be installed: it comes with Shotcut, or as the `melt` package.
 

@@ -50,10 +50,15 @@ def plan_route():
         return error_response(f"Keep the brief under {MAX_BRIEF_CHARS} characters.", 400, "BRIEF_TOO_LONG")
     seconds = body.get("seconds")
     seconds = seconds if seconds in LENGTHS else 60
+    # The plan on the card, sent with a note so the planner changes it rather than starting over.
+    previous = body.get("previous")
+    if not isinstance(previous, dict) or not isinstance(previous.get("shots"), list):
+        previous = None
     try:
         job = _service().start_plan(
             brief, seconds=seconds, shapes=_shapes(body), look=body.get("look") or None,
-            facts=str(body.get("facts") or "")[:MAX_FACTS_CHARS], notes=str(body.get("notes") or "")[:500])
+            facts=str(body.get("facts") or "")[:MAX_FACTS_CHARS], notes=str(body.get("notes") or "")[:500],
+            previous=previous)
     except tool_jobs.ToolJobsBusy as e:
         return error_response(str(e), 429, "BUSY")
     return success_response(job, message="Planning", status_code=202)

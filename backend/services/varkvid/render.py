@@ -250,9 +250,13 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
     started = time.monotonic()
     if spoken is None:
         report("Reading the script aloud", 0.02)
-        spoken = voice.speak([s["narration"] for s in shots], folder / "voice", voice=voice_id, engine=engine,
-                             cast=plan.get("cast"),
-                             progress=lambda done, total: report("Reading the script aloud", 0.02 + 0.28 * done / total))
+        try:
+            spoken = voice.speak([s["narration"] for s in shots], folder / "voice", voice=voice_id, engine=engine,
+                                 cast=plan.get("cast"), stopped=stopped,
+                                 progress=lambda done, total: report("Reading the script aloud",
+                                                                     0.02 + 0.28 * done / total))
+        except voice.SpeakingStopped:
+            raise RenderStopped("Stopped") from None
     timings["voice_s"] = time.monotonic() - started
 
     started = time.monotonic()

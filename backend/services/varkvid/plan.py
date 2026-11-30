@@ -456,9 +456,34 @@ def normalise(raw: Any, brief: str, *, seconds: int = 60, shapes: Sequence[str] 
             report.check("number_not_in_brief", len(kept), value=number)
         kept.append(shot)
 
-    return {"title": title, "summary": shorten(summary, 240), "mood": mood, "look": chosen_look,
-            "music": MOODS[mood][1], "seconds": seconds, "shots": kept, "notes": report.notes,
-            "repairs": report.repairs, "estimated_seconds": round(estimated_seconds(kept))}
+    planned = {"title": title, "summary": shorten(summary, 240), "mood": mood, "look": chosen_look,
+               "music": MOODS[mood][1], "seconds": seconds, "shots": kept, "notes": report.notes,
+               "repairs": report.repairs, "estimated_seconds": round(estimated_seconds(kept))}
+    cast = _speakers(data.get("speakers"), kept)
+    if cast:
+        planned["cast"] = cast
+    return planned
+
+
+_SPEAKER_NAME = re.compile(r"[A-Za-z][\w ]{0,23}")
+
+
+def _speakers(value: Any, shots: Sequence[Dict]) -> Dict[str, str]:
+    """The speakers a conversation names, when its narration really hands lines to them.
+
+    Voices are left empty here; the service gives each one an installed voice.
+    """
+    if not isinstance(value, list):
+        return {}
+    names: List[str] = []
+    for item in value[:3]:
+        name = clean_text(item)
+        if _SPEAKER_NAME.fullmatch(name) and name.lower() not in (n.lower() for n in names):
+            names.append(name)
+    said = " ".join(s.get("narration", "") for s in shots)
+    if len(names) < 2 or not any(re.search(rf"(?:^|\s){re.escape(n)}:\s", said) for n in names):
+        return {}
+    return {name: "" for name in names}
 
 
 def _from_brief(brief: str, title: str) -> List[Dict]:
