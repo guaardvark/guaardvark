@@ -1,8 +1,9 @@
 // NarrateButton.jsx — Generates narration audio from text content
 // Two engines: "Fast" (Piper, the user-selected voice) and "Expressive"
-// (audio_foundry plugin: Chatterbox primary, Kokoro fallback). Backend
-// silently falls back to Piper if audio_foundry isn't running, so the
-// button never breaks even when the plugin is disabled.
+// (the Audio Foundry plugin, with the selected voice when it is a Kokoro
+// one). The backend falls back to Piper if Audio Foundry isn't running.
+// A saved voice (the person's own cloned voice) is spoken by Audio Foundry
+// on either engine and never replaced: a failure shows the backend's reason.
 import React, { useState, useRef } from 'react';
 import {
   IconButton,
@@ -20,6 +21,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import voiceService from '../../api/voiceService';
 import { BASE_URL } from '../../api/apiClient';
 import { useUiTranslation } from '../../i18n';
+import { isSavedVoiceId } from '../../config/voiceDefaults';
 
 export default function NarrateButton({ text, voice, size = 'small', variant = 'icon', showEngineToggle = true }) {
   const { t } = useUiTranslation();
@@ -30,6 +32,8 @@ export default function NarrateButton({ text, voice, size = 'small', variant = '
   const audioRef = useRef(null);
 
   const isExpressive = engine === 'expressive';
+  // The engine choice does not apply to a saved voice, so it is not offered.
+  const savedVoice = isSavedVoiceId(voice);
 
   const handleNarrate = async () => {
     if (!text || loading) return;
@@ -38,9 +42,6 @@ export default function NarrateButton({ text, voice, size = 'small', variant = '
     setResult(null);
 
     try {
-      // For Expressive, voice id is irrelevant — audio_foundry's dispatcher
-      // picks Chatterbox first, Kokoro on fallback. For Piper we honor the
-      // user's selected voice.
       const options = {
         voice: voice || 'libritts',
         engine: engine,
@@ -63,7 +64,7 @@ export default function NarrateButton({ text, voice, size = 'small', variant = '
     setError(null);
   };
 
-  const engineToggle = showEngineToggle ? (
+  const engineToggle = showEngineToggle && !savedVoice ? (
     <Box sx={{ display: 'inline-flex', gap: 0.5, ml: 0.5 }}>
       <Chip
         label={t('layoutCommon.narrate.fast')}

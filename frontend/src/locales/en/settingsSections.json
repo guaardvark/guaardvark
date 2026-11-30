@@ -277,7 +277,15 @@
     "audio": "Audio",
     "gain": "Gain",
     "noise": "Noise",
-    "echo": "Echo"
+    "echo": "Echo",
+    "myVoices": "My voices",
+    "builtInVoices": "Built-in voices",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry is not running)",
+    "myVoiceGone": "{{name}} (no longer saved)",
+    "myVoiceGoneHelp": "This saved voice was deleted or its consent was withdrawn. Replies are not spoken until you choose another voice.",
+    "myVoiceStoppedHelp": "{{name}} is spoken by the Audio Foundry plugin, which is not running. Replies are not spoken until it runs or you choose another voice.",
+    "systemVoiceNote": "The voice you choose here is also what tools and the Discord bot speak with; a Piper voice applies to this browser only.",
+    "audioStudioHint": "Record or import your own voice in <audioLink>Audio Studio</audioLink>."
   },
   "agentDisplay": {
     "components": {

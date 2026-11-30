@@ -5,6 +5,7 @@ import { BASE_URL, handleResponse } from './apiClient';
 import { openSocket } from "./sharedSocket";
 import { debugLog } from "../utils/debugLog";
 import { translate } from "../i18n";
+import { systemVoiceIdFor } from "../config/voiceDefaults";
 
 /**
  * Voice API Service - Handles all voice-related API interactions
@@ -276,6 +277,20 @@ class VoiceService {
       console.error('Failed to convert text to speech:', error);
       throw error;
     }
+  }
+
+  /**
+   * Choose the system voice: what the Discord bot, the command line and
+   * tools speak with when they name no voice. An empty id clears it.
+   * Resolves to {voice, label, stored}.
+   */
+  async setSystemVoice(voiceId) {
+    const response = await fetch(`${BASE_URL}/audio-foundry/system-voice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voice: voiceId || '' }),
+    });
+    return handleResponse(response);
   }
 
   /**
@@ -1277,6 +1292,11 @@ export const speechToText = (audioBlob) => voiceService.speechToText(audioBlob);
 export const textToSpeech = (text, voice = 'libritts', engine = null, options = {}) =>
   voiceService.textToSpeech(text, voice, engine, options);
 export const getAvailableVoices = () => voiceService.getVoices();
+/**
+ * Make the reply voice just chosen (a /voice/voices entry) the system voice
+ * too. A Piper voice clears the system voice: Audio Foundry cannot speak it.
+ */
+export const followSystemVoice = (voice) => voiceService.setSystemVoice(systemVoiceIdFor(voice));
 export const getVoiceStatus = () => voiceService.getStatus();
 export const playAudio = (audioUrl, options = {}) => voiceService.playAudio(audioUrl, options);
 export const getVoiceModelsStatus = () => voiceService.getVoiceModelsStatus();

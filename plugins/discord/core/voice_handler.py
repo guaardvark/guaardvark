@@ -304,7 +304,7 @@ class VoiceHandler:
 
     async def speak(self, text: str):
         """TTS the text and play it in the connected voice channel."""
-        # An empty tts_voice lets Guaardvark speak in its own default voice.
+        # An empty tts_voice lets Guaardvark speak in its system voice, or its default.
         tts_result = await self.api.text_to_speech(text, voice=self.config.get("voice", {}).get("tts_voice") or None)
         audio_url = tts_result.get("audio_url")
         if not audio_url and tts_result.get("filename"):

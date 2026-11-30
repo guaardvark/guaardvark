@@ -61,6 +61,37 @@ describe("CastVoicePicker", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("lists the saved voices first, under My voices, and picks one", async () => {
+    getVoiceCatalog.mockResolvedValue({ ...CATALOG, saved: [{ id: "clone:anna.wav", label: "Anna", clip: "anna.wav" }] });
+    const onChange = renderPicker("");
+    await screen.findByText(/Chatterbox's stock voice, or Kokoro's Heart/);
+    fireEvent.mouseDown(screen.getByRole("combobox"));
+    const anna = await screen.findByRole("option", { name: /Anna/ });
+    const rows = Array.from(screen.getByRole("listbox").children).map((row) => row.textContent);
+    const at = (text) => rows.findIndex((row) => row.includes(text));
+    expect(at("My voices")).toBeGreaterThan(-1);
+    expect(at("My voices")).toBeLessThan(at("Anna"));
+    expect(at("Anna")).toBeLessThan(at("American Female"));
+    fireEvent.click(anna);
+    expect(onChange).toHaveBeenCalledWith("clone:anna.wav");
+  });
+
+  it("shows a chosen saved voice by its name", async () => {
+    getVoiceCatalog.mockResolvedValue({ ...CATALOG, saved: [{ id: "clone:anna.wav", label: "Anna", clip: "anna.wav" }] });
+    renderPicker("clone:anna.wav");
+    expect(await screen.findByText(/Your saved voice, cloned by Chatterbox/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveTextContent("Anna (my voice)");
+  });
+
+  it("shows a saved voice that is gone as unavailable and leaves it alone", async () => {
+    getVoiceCatalog.mockResolvedValue(CATALOG);
+    const onChange = renderPicker("clone:anna.wav");
+    expect(await screen.findByText(/its clip was deleted or its consent was withdrawn/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveTextContent("clone:anna.wav (saved voice no longer available)");
+    expect(screen.queryByText(/is not an Audio Foundry voice/)).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("picks a voice from the list", async () => {
     getVoiceCatalog.mockResolvedValue(CATALOG);
     const onChange = renderPicker("af_bellla");

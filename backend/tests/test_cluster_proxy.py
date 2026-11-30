@@ -98,6 +98,33 @@ def test_classify_unknown_path_stays_local():
     assert c.classify("POST", "/api/something/random") is None
 
 
+# ---- requests that need this machine's files ------------------------
+
+def _tts_request(body):
+    req = MagicMock()
+    req.get_json.return_value = body
+    return req
+
+
+def test_speech_in_a_saved_voice_stays_local(monkeypatch):
+    from backend.services import cluster_proxy, system_voice
+    monkeypatch.setattr(system_voice, "system_voice", lambda: "")
+    stay = cluster_proxy.must_stay_local
+    assert stay("voice_tts", _tts_request({"text": "hi", "voice": "clone:my-voice.wav"})) is True
+    assert stay("voice_tts", _tts_request({"text": "hi", "voice": "af_heart"})) is False
+    assert stay("voice_tts", _tts_request({"text": "hi"})) is False
+    assert stay("llm_chat", _tts_request({"voice": "clone:my-voice.wav"})) is False
+
+
+def test_speech_with_no_voice_stays_local_when_the_system_voice_is_saved(monkeypatch):
+    from backend.services import cluster_proxy, system_voice
+    monkeypatch.setattr(system_voice, "system_voice", lambda: "clone:my-voice.wav")
+    stay = cluster_proxy.must_stay_local
+    assert stay("voice_tts", _tts_request({"text": "hi"})) is True
+    # A voice named in the request decides, not the system voice.
+    assert stay("voice_tts", _tts_request({"text": "hi", "voice": "libritts"})) is False
+
+
 # ---- loop detector --------------------------------------------------
 
 def test_loop_detector_force_local_at_max_hops():

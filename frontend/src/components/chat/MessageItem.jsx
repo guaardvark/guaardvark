@@ -83,8 +83,8 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate, 
   const planActions = usePlanActions();
 
   // Read narrate visibility + selected voice from voice settings (localStorage).
-  // The voice picked in Settings flows through to NarrateButton's Fast (Piper)
-  // path; Expressive ignores it (audio_foundry's dispatcher picks Chatterbox/Kokoro).
+  // The voice picked in Settings flows through to NarrateButton: a Piper id
+  // narrates on Fast, a Kokoro id on Expressive, a saved voice on either.
   const readVoiceSettings = () => {
     try {
       const vs = localStorage.getItem('guaardvark_voiceSettings');

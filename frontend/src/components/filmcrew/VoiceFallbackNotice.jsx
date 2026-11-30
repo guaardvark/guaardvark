@@ -1,7 +1,7 @@
 // frontend/src/components/filmcrew/VoiceFallbackNotice.jsx
 // Lines of a rendered production that were not spoken in the voice asked for:
-// a Cast voice that is not a built-in voice, Chatterbox failing so Kokoro
-// spoke, or no voiceover at all. Each shot's voice_record comes from the
+// a Cast voice that is not a built-in voice, a saved voice that is gone,
+// Chatterbox failing so Kokoro spoke, or no voiceover at all. Each shot's voice_record comes from the
 // Editor (backend swarm/clients.build_voice_record).
 
 import React from 'react';

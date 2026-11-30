@@ -12,7 +12,7 @@ vi.mock("socket.io-client", () => ({
   }),
 }));
 
-import voiceService from "../voiceService";
+import voiceService, { followSystemVoice } from "../voiceService";
 
 beforeEach(() => {
   emitted.length = 0;
@@ -118,6 +118,36 @@ describe("textToSpeech named export", () => {
     expect(calls[0][1]).toEqual({ text: "Hello.", voice: "af_heart", stream: true });
     expect(result.stream).toBe(true);
     expect(result.response.ok).toBe(true);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("system voice", () => {
+  const answered = () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => "application/json" },
+      text: async () => JSON.stringify({ voice: "", label: "", stored: "" }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+  const sentVoice = (fetchMock) => JSON.parse(fetchMock.mock.calls[0][1].body).voice;
+
+  it("a chosen Audio Foundry voice is posted as the system voice", async () => {
+    const fetchMock = answered();
+    await followSystemVoice({ id: "clone:my-voice.wav", engine: "chatterbox" });
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/audio-foundry\/system-voice$/);
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+    expect(sentVoice(fetchMock)).toBe("clone:my-voice.wav");
+    vi.unstubAllGlobals();
+  });
+
+  it("a chosen Piper voice clears the system voice", async () => {
+    const fetchMock = answered();
+    await followSystemVoice({ id: "libritts", engine: "piper-tts" });
+    expect(sentVoice(fetchMock)).toBe("");
     vi.unstubAllGlobals();
   });
 });

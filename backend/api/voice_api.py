@@ -1360,7 +1360,9 @@ def text_to_speech():
             return jsonify({"error": "Request must be JSON"}), 400
         
         text = data.get("text")
-        voice = data.get("voice", DEFAULT_VOICE)
+        # A caller that names no voice (the Discord bot, tools) speaks with
+        # the system voice when one is chosen.
+        voice = data["voice"] if "voice" in data else (_system_voice() or DEFAULT_VOICE)
         stream = bool(data.get("stream", False))
         
         if not text:
@@ -1393,6 +1395,16 @@ def text_to_speech():
         # /narrate expressive route so no-plugin installs still speak.
         narrations_dir = _narrations_dir()
         os.makedirs(narrations_dir, exist_ok=True)
+
+        if _is_saved_voice(voice):
+            # A saved voice is the person's own; no other voice stands in for
+            # it. Chatterbox does not stream, so the file path serves it.
+            af_result, failure = _speak_saved_voice(text_for_tts, "wav", narrations_dir, voice)
+            if failure is not None:
+                return failure
+            af_result["audio_url"] = f"/api/voice/audio/{af_result['filename']}"
+            af_result["text"] = text
+            return jsonify(af_result)
 
         # The voice setting names Piper voices; Kokoro speaks one only when it
         # is also a Kokoro voice id, and its default voice otherwise.
@@ -1542,6 +1554,93 @@ def _kokoro_voice_for(voice: Optional[str]) -> Optional[str]:
         return None
 
 
+def _system_voice() -> str:
+    """The chosen system voice (backend/services/system_voice.py), '' when none."""
+    try:
+        from backend.services.system_voice import system_voice
+        return system_voice()
+    except Exception as e:  # noqa: BLE001 - settings unreadable: the caller's own default speaks
+        logger.warning("Voice API: system voice unreadable (%s)", e)
+        return ""
+
+
+def _is_saved_voice(voice) -> bool:
+    """Whether ``voice`` is a saved cloned voice id (``clone:<clip>``)."""
+    from backend.services.audio_foundry_models import is_saved_voice_id
+    return is_saved_voice_id(voice)
+
+
+def _saved_voice_name(voice: str) -> str:
+    from backend.services.audio_foundry_models import voice_label
+    label = voice_label(voice)
+    return label[len("clone:"):] if label == voice else label
+
+
+def _saved_voice_problem(voice: str) -> Optional[str]:
+    """Why the saved voice cannot be spoken with (its clip was deleted, or
+    consent was withdrawn), or None. Read from disk, so the reason is known
+    with Audio Foundry stopped."""
+    from backend.services.audio_foundry_models import saved_voices, voice_consent
+    try:
+        saved_voices().resolve(voice)
+    except (voice_consent().ConsentRequired, saved_voices().UnknownSavedVoice) as e:
+        return str(e)
+    return None
+
+
+def _speak_saved_voice(text: str, output_format: str, narrations_dir: str, voice: str):
+    """Speak ``text`` with a saved voice through Audio Foundry (Chatterbox).
+
+    Returns ``(result, None)``, or ``(None, error response)`` saying why the
+    voice could not speak. Never falls back to another voice: a person who
+    chose their own voice is told when it cannot be used.
+    """
+    name = _saved_voice_name(voice)
+    problem = _saved_voice_problem(voice)
+    if problem:
+        return None, (jsonify({
+            "error": f"Your saved voice '{name}' can no longer be used: {problem}",
+            "code": "saved_voice_unavailable",
+            "voice": voice,
+        }), 403)
+    result, failure = _request_audio_foundry_voice(text, output_format, narrations_dir, voice_id=voice)
+    if result is not None:
+        logger.info("Voice API: saved voice %s spoken via audio_foundry (%s)", voice, result["engine"])
+        return result, None
+    if failure["kind"] == "unreachable":
+        return None, (jsonify({
+            "error": (f"Your saved voice '{name}' is spoken by the Audio Foundry plugin, which is not "
+                      "running. Start Audio Foundry on the Plugins page, or choose another voice."),
+            "code": "audio_foundry_not_running",
+            "voice": voice,
+        }), 503)
+    if failure["kind"] == "refused":
+        # 403 is the plugin's consent check; other refusals (Chatterbox not
+        # installed, a bad request) carry their own status.
+        status = failure["status"] if 400 <= failure["status"] < 500 else 502
+        return None, (jsonify({
+            "error": f"Your saved voice '{name}' could not speak: {failure['message']}",
+            "code": "saved_voice_unavailable" if status == 403 else "saved_voice_failed",
+            "voice": voice,
+        }), status)
+    return None, (jsonify({
+        "error": f"Your saved voice '{name}' could not speak: {failure['message']}",
+        "code": "saved_voice_failed",
+        "voice": voice,
+    }), 502)
+
+
+def _audio_foundry_error_text(resp) -> str:
+    """The plugin's own words for a refusal (FastAPI's ``detail``), else the body."""
+    try:
+        detail = resp.json().get("detail")
+    except (ValueError, AttributeError):
+        detail = None
+    if isinstance(detail, str) and detail.strip():
+        return detail.strip()
+    return (resp.text or "").strip()[:300] or f"Audio Foundry answered {resp.status_code}."
+
+
 def _open_audio_foundry_stream(text: str, voice_id: Optional[str]):
     """Start Audio Foundry's streamed Kokoro voice; an iterator of WAV bytes, or None.
 
@@ -1587,6 +1686,20 @@ def _try_audio_foundry_voice(text: str, output_format: str, narrations_dir: str,
     Multi-section scripts are flattened into a single text body; Chatterbox
     handles long-text chunking internally (see voice_gen_chatterbox.py).
     """
+    result, _failure = _request_audio_foundry_voice(text, output_format, narrations_dir, voice_id=voice_id)
+    return result
+
+
+def _request_audio_foundry_voice(text: str, output_format: str, narrations_dir: str,
+                                 voice_id: Optional[str] = None):
+    """One /generate/voice call. Returns ``(result, None)`` on success, else
+    ``(None, {"kind", "message", "status"})`` with kind ``unreachable`` (the
+    plugin did not answer), ``refused`` (it answered with an error status) or
+    ``failed`` (its answer or its file could not be used).
+
+    ``backend`` is sent as "kokoro" for every voice: the plugin speaks a saved
+    voice (``clone:<clip>``) with Chatterbox whatever backend is named.
+    """
     payload = {"text": text, "backend": "kokoro", "output_format": output_format}
     if voice_id:
         payload["voice_id"] = voice_id
@@ -1596,17 +1709,19 @@ def _try_audio_foundry_voice(text: str, output_format: str, narrations_dir: str,
             json=payload,
             timeout=(2, 180),  # 2s connect — fails fast when plugin is off
         )
+    except (requests.exceptions.ConnectionError, requests.exceptions.ConnectTimeout) as e:
+        # Connection refused / DNS / connect timeout. Plugin probably not running.
+        logger.info("Voice API: audio_foundry unreachable (%s)", e)
+        return None, {"kind": "unreachable", "message": str(e), "status": None}
     except requests.exceptions.RequestException as e:
-        # Connection refused / DNS / timeout. Plugin probably not running.
-        logger.info("Voice API: audio_foundry unreachable (%s) — using Piper fallback", e)
-        return None
+        logger.info("Voice API: audio_foundry request failed (%s)", e)
+        message = ("Audio Foundry took longer than 180 seconds to answer."
+                   if isinstance(e, requests.exceptions.ReadTimeout) else str(e))
+        return None, {"kind": "failed", "message": message, "status": None}
 
     if resp.status_code != 200:
-        logger.warning(
-            "Voice API: audio_foundry returned %d: %s — using Piper fallback",
-            resp.status_code, resp.text[:200],
-        )
-        return None
+        logger.warning("Voice API: audio_foundry returned %d: %s", resp.status_code, resp.text[:200])
+        return None, {"kind": "refused", "message": _audio_foundry_error_text(resp), "status": resp.status_code}
 
     try:
         body = resp.json()
@@ -1614,12 +1729,12 @@ def _try_audio_foundry_voice(text: str, output_format: str, narrations_dir: str,
         actual_backend = body.get("meta", {}).get("backend", "audio_foundry")
         duration = body.get("duration_s", 0.0)
     except (ValueError, KeyError) as e:
-        logger.warning("Voice API: audio_foundry response malformed (%s) — using Piper fallback", e)
-        return None
+        logger.warning("Voice API: audio_foundry response malformed (%s)", e)
+        return None, {"kind": "failed", "message": "Audio Foundry's answer could not be read.", "status": None}
 
     if not os.path.exists(src_path):
-        logger.warning("Voice API: audio_foundry path %s missing — using Piper fallback", src_path)
-        return None
+        logger.warning("Voice API: audio_foundry path %s missing", src_path)
+        return None, {"kind": "failed", "message": "Audio Foundry's audio file is missing.", "status": None}
 
     # Copy into narrations dir under the existing naming so /voice/audio/ can
     # serve it without changing the security check on that endpoint.
@@ -1629,8 +1744,8 @@ def _try_audio_foundry_voice(text: str, output_format: str, narrations_dir: str,
         out_path = contained_path(narrations_dir, out_filename)
         shutil.copy2(src_path, out_path)
     except (OSError, IOError, PathEscapesRoot) as e:
-        logger.warning("Voice API: failed to stage audio_foundry output (%s) — using Piper fallback", e)
-        return None
+        logger.warning("Voice API: failed to stage audio_foundry output (%s)", e)
+        return None, {"kind": "failed", "message": f"The audio could not be saved: {e}", "status": None}
 
     return {
         "audio_url": f"/voice/audio/{out_filename}",
@@ -1641,7 +1756,7 @@ def _try_audio_foundry_voice(text: str, output_format: str, narrations_dir: str,
         "voice": actual_backend,
         "output_format": output_format,
         "engine": actual_backend,  # "chatterbox" or "kokoro" — whichever ran
-    }
+    }, None
 
 
 @voice_bp.route("/narrate", methods=["POST"])
@@ -1664,6 +1779,8 @@ def narrate():
         script = data.get("script")
         engine = data.get("engine", "piper")
         voice = data.get("voice", DEFAULT_VOICE)
+        # What Audio Foundry is asked for: the voice named, else the system voice.
+        foundry_voice = data.get("voice") or _system_voice()
         pause_between = float(data.get("pause_between_sections", 1.0))
         output_format = data.get("output_format", "wav").lower()
 
@@ -1678,6 +1795,16 @@ def narrate():
         narrations_dir = _narrations_dir()
         backend_path = get_backend_path()
         os.makedirs(narrations_dir, exist_ok=True)
+
+        # A saved voice is spoken by Audio Foundry on either engine (Piper has
+        # no cloned voices) and by nothing else: a failure is reported.
+        if _is_saved_voice(foundry_voice):
+            if isinstance(script, list):
+                text_body = "\n\n".join(s for s in script if isinstance(s, str) and s.strip())
+            else:
+                text_body = str(script)
+            af_result, failure = _speak_saved_voice(text_body, output_format, narrations_dir, foundry_voice)
+            return failure if failure is not None else jsonify(af_result)
 
         # Expressive route: try audio_foundry first, fall through to Piper on miss.
         # "bark" stays accepted for back-compat with older frontend builds.
@@ -1945,6 +2072,31 @@ def _piper_reply_voices():
     return voices, default
 
 
+def _saved_reply_voices():
+    """The saved cloned voices as the /voices shape. Chatterbox speaks them
+    inside Audio Foundry, so one can be chosen only while the plugin runs."""
+    from backend.services.audio_foundry_models import saved_voice_choices
+    running = _audio_foundry_running()
+    return [
+        {
+            "id": choice["id"],
+            "name": choice["label"],
+            "description": "Your saved voice, spoken by Chatterbox in Audio Foundry",
+            "available": running,
+            "engine": "chatterbox",
+        }
+        for choice in saved_voice_choices()
+    ]
+
+
+def _default_reply_voice(voices, engine_default):
+    """The system voice when one is chosen and listed, else the engine's default."""
+    chosen = _system_voice()
+    if chosen and any(v["id"] == chosen for v in voices):
+        return chosen
+    return engine_default
+
+
 def reply_tts_engine() -> str:
     """The engine /text-to-speech will speak with right now: "kokoro" when
     Audio Foundry is running with a Kokoro voice pack installed, else "piper-tts"."""
@@ -1966,26 +2118,33 @@ def get_available_voices():
     Piper, so with the plugin running the list is Kokoro's installed voices
     and the chosen id reaches Kokoro; otherwise it is the Piper voices. The
     `engine` field names which one.
+
+    The saved cloned voices are listed first under either engine, each with
+    ``engine: "chatterbox"`` and ``available`` false while Audio Foundry is
+    stopped. ``default_voice`` is the system voice when it is in the list.
     """
     engine = reply_tts_engine()
+    saved = _saved_reply_voices()
     if engine == "kokoro":
         voices, default = _kokoro_reply_voices()
         piper_voices, _piper_default = _piper_reply_voices()
+        voices = saved + voices
         return jsonify({
             "voices": voices,
-            "default_voice": default,
+            "default_voice": _default_reply_voice(voices, default),
             "engine": "kokoro",
             "models_installed": True,
             "fallback_engine": "piper-tts",
             "fallback_installed": any(v["available"] for v in piper_voices),
         })
 
-    voices, default = _piper_reply_voices()
+    piper_voices, default = _piper_reply_voices()
+    voices = saved + piper_voices
     return jsonify({
         "voices": voices,
-        "default_voice": default or DEFAULT_VOICE,
+        "default_voice": _default_reply_voice(voices, default or DEFAULT_VOICE),
         "engine": "piper-tts",
-        "models_installed": any(v["available"] for v in voices),
+        "models_installed": any(v["available"] for v in piper_voices),
     })
 
 @voice_bp.route("/models", methods=["GET"])

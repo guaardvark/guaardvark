@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { catalogGroups, indexVoices, voiceStatus } from "./voiceCatalog";
+import { catalogGroups, indexVoices, savedVoices, voiceStatus } from "./voiceCatalog";
 
 const answer = {
   kokoro: {
@@ -57,6 +57,23 @@ describe("voiceCatalog", () => {
     expect(voiceStatus("af_bellla", index)).toEqual({ state: "invalid", id: "af_bellla" });
     expect(voiceStatus("AF_HEART", index).state).toBe("invalid");
     expect(voiceStatus(" af_heart ", index).state).toBe("installed");
+  });
+
+  it("reads the saved voices of a /voices answer", () => {
+    const saved = [{ id: "clone:anna.wav", label: "Anna", clip: "anna.wav" }];
+    expect(savedVoices({ ...answer, saved })).toEqual(saved);
+    expect(savedVoices(answer)).toEqual([]);
+    expect(savedVoices({ saved: [{ id: "af_heart", label: "not a saved id" }] })).toEqual([]);
+  });
+
+  it("knows a saved voice, and says when one is no longer saved", () => {
+    const withSaved = indexVoices(catalogGroups(answer), [{ id: "clone:anna.wav", label: "Anna", clip: "anna.wav" }]);
+    expect(voiceStatus("clone:anna.wav", withSaved)).toMatchObject({ state: "saved", voice: { label: "Anna", saved: true } });
+    expect(voiceStatus("clone:deleted.wav", withSaved)).toEqual({ state: "saved_gone", id: "clone:deleted.wav" });
+    expect(voiceStatus("clone:anna.wav", index).state).toBe("saved_gone");
+    // The built-in voices are still read the same way beside them.
+    expect(voiceStatus("af_heart", withSaved).state).toBe("installed");
+    expect(voiceStatus("clone:anna.wav", null).state).toBe("unknown");
   });
 
   it("claims nothing when the catalog could not be loaded", () => {

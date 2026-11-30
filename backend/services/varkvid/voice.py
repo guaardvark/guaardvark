@@ -3,6 +3,10 @@
 Kokoro through the Audio Foundry plugin when it is running, otherwise Piper in
 the backend's own environment. Both run on a CPU. Kokoro falls back to CPU by
 itself on a machine with no GPU.
+
+A saved voice (``clone:<clip>``, a person's own cloned voice) is spoken by
+Chatterbox through the same plugin and by nothing else: when the plugin cannot
+speak it the render stops with the reason, and no other voice reads the line.
 """
 
 from __future__ import annotations
@@ -124,26 +128,67 @@ def match_words(text: str, tokens: Sequence[Dict]) -> Optional[List[Tuple[str, f
     return out or None
 
 
+def is_saved_voice(voice: Optional[str]) -> bool:
+    """Whether ``voice`` is a saved cloned voice id (``clone:<clip>``)."""
+    try:
+        from backend.services.audio_foundry_models import is_saved_voice_id
+        return is_saved_voice_id(voice)
+    except Exception:  # noqa: BLE001 - the shape alone still keeps the id away from Kokoro and Piper
+        return isinstance(voice, str) and voice.startswith("clone:")
+
+
+def _saved_voice_name(voice: str) -> str:
+    try:
+        from backend.services.audio_foundry_models import voice_label
+        return voice_label(voice)
+    except Exception:  # noqa: BLE001 - the id still says which voice it was
+        return voice
+
+
+def _refusal(response) -> str:
+    """Why Audio Foundry refused a line, in its own words."""
+    try:
+        detail = response.json().get("detail")
+    except (ValueError, AttributeError):
+        detail = None
+    return str(detail or response.text or f"HTTP {response.status_code}")[:300]
+
+
 def foundry_voice(text: str, voice: Optional[str], output: Path) -> Optional[List[Dict]]:
-    """Kokoro through Audio Foundry: its word timings, or None when the plugin is off or refuses."""
+    """A line through Audio Foundry: Kokoro's word timings, or None when the plugin is off or refuses.
+
+    A saved voice is cloned by Chatterbox, which reports no word timings (an
+    empty list). It raises ``VoiceUnavailable`` with the reason instead of
+    returning None, so a caller never moves on to another voice.
+    """
+    saved = is_saved_voice(voice)
     # The run folder keeps the narration; a script is too many lines for Files.
-    payload: Dict = {"text": text, "backend": "kokoro", "output_format": "wav", "register": False,
-                     "word_times": True}
+    payload: Dict = {"text": text, "backend": "chatterbox" if saved else "kokoro", "output_format": "wav",
+                     "register": False, "word_times": True}
     if voice:
         payload["voice_id"] = voice
+
+    def failed(why: str) -> None:
+        if saved:
+            raise VoiceUnavailable(f"Your saved voice \"{_saved_voice_name(voice)}\" could not read the script: {why}")
+
     try:
         response = requests.post(f"{_foundry_url()}/generate/voice", json=payload, timeout=(2, 300))
     except requests.exceptions.RequestException:
+        failed("Audio Foundry did not answer. Start it on the Plugins page, then render again.")
         return None
     if response.status_code != 200:
         logger.info("Audio Foundry refused a VarkVid line: %s", response.text[:200])
+        failed(_refusal(response))
         return None
     try:
         body = response.json()
         source = body["path"]
     except (ValueError, KeyError):
+        failed("Audio Foundry answered without a sound file.")
         return None
     if not os.path.exists(source):
+        failed("Audio Foundry answered without a sound file.")
         return None
     # A plugin started before the register field existed still files the clip, so
     # the original has to stay where its library entry points.
@@ -254,6 +299,9 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
     ``cast`` maps the speaker names a narration may carry to their voices; see ``parts``.
     A speaker's voice that the engine reading the line does not have gives way to
     ``voice``, so a Kokoro id never reaches Piper as its first installed model.
+    A saved voice, the render's or a speaker's, is never replaced and is read by
+    Audio Foundry whatever ``engine`` says; ``VoiceUnavailable`` carries the
+    reason when it cannot be.
     ``stopped`` is checked before each sentence and raises ``SpeakingStopped``.
     """
     folder.mkdir(parents=True, exist_ok=True)
@@ -267,6 +315,8 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
     def voice_for(name: str, who: Optional[str]) -> Optional[str]:
         if not who:
             return voice
+        if is_saved_voice(who):
+            return who
         if name == "piper":
             return who if any(who in model for model in piper_names) else voice
         return who if kokoro is None or who in kokoro else voice
@@ -284,7 +334,9 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
             path = folder / f"line_{shot:02d}_{i:02d}.wav"
             for name in order:
                 chosen = voice_for(name, who)
-                said = speakers[name](sentence, chosen, path)
+                # Only Audio Foundry speaks a saved voice, and it raises rather
+                # than leave the line to the next engine.
+                said = speakers["kokoro" if is_saved_voice(chosen) else name](sentence, chosen, path)
                 if said is not None:
                     tokens.append(said)
                     break

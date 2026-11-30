@@ -70,6 +70,28 @@ class WorkloadClassifier:
         return None
 
 
+def must_stay_local(workload: str, request) -> bool:
+    """Whether a routed workload's request has to be served by this machine.
+
+    Speech in a saved voice (``clone:<clip>``, named in the body or, with no
+    voice named, chosen as the system voice) needs the reference clip, which
+    exists only on the machine it was saved on.
+    """
+    if workload != "voice_tts":
+        return False
+    try:
+        from backend.services.audio_foundry_models import is_saved_voice_id
+        data = request.get_json(silent=True)
+        voice = data.get("voice") if isinstance(data, dict) else None
+        if not voice:
+            from backend.services.system_voice import system_voice
+            voice = system_voice()
+        return is_saved_voice_id(voice)
+    except Exception as e:  # noqa: BLE001 - undecided: route as the table says
+        log.warning("[ROUTE] saved-voice check failed (%s)", e)
+        return False
+
+
 class LoopDetector:
     MAX_HOPS = 2
 

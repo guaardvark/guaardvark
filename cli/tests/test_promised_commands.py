@@ -152,6 +152,53 @@ def test_audio_music_sends_style_prompt_async(monkeypatch):
     assert "prompt" not in body
 
 
+# ── audio tts / voices ──────────────────────────────────────────────────
+
+
+def test_audio_tts_sends_the_named_voice(monkeypatch):
+    client = _Client(posts={"/api/audio-foundry/generate/voice": {"path": "/x/Audio/v.wav"}})
+    monkeypatch.setattr("llx.commands.audio.get_client", lambda server=None: client)
+    result = runner.invoke(app, ["audio", "tts", "Hello there", "--voice", "clone:anna.wav", "--json"])
+    assert result.exit_code == 0, result.output
+    assert client.sent == [("POST", "/api/audio-foundry/generate/voice",
+                            {"text": "Hello there", "voice_id": "clone:anna.wav"})]
+
+
+def test_audio_tts_uses_the_system_voice_when_none_is_named(monkeypatch):
+    client = _Client(routes={"/api/audio-foundry/system-voice": {"voice": "bm_george", "label": "George"}},
+                     posts={"/api/audio-foundry/generate/voice": {"path": "/x/Audio/v.wav"}})
+    monkeypatch.setattr("llx.commands.audio.get_client", lambda server=None: client)
+    result = runner.invoke(app, ["audio", "tts", "Hello there", "--json"])
+    assert result.exit_code == 0, result.output
+    assert client.sent[-1][2] == {"text": "Hello there", "voice_id": "bm_george"}
+
+
+def test_audio_tts_with_a_voice_does_not_fall_back_to_another_voice(monkeypatch):
+    # /api/voice would speak in its own voice.
+    client = _Client(posts={"/api/audio-foundry/generate/voice": LlxError("consent withdrawn", 403),
+                            "/api/voice/text-to-speech": {"path": "/x/other.wav"}})
+    monkeypatch.setattr("llx.commands.audio.get_client", lambda server=None: client)
+    result = runner.invoke(app, ["audio", "tts", "Hello there", "--voice", "clone:gone.wav", "--json"])
+    assert result.exit_code != 0
+    assert [s[1] for s in client.sent] == ["/api/audio-foundry/generate/voice"]
+
+
+def test_audio_voices_lists_saved_voices_before_the_built_in_ones():
+    from llx.commands.audio import voice_rows
+
+    rows = voice_rows({
+        "saved": [{"id": "clone:anna.wav", "label": "Anna", "clip": "anna.wav"}],
+        "kokoro": {"default": "af_heart", "groups": [
+            {"label": "American Female", "voices": [{"id": "af_heart", "label": "Heart", "installed": True},
+                                                    {"id": "af_bella", "label": "Bella", "installed": False}]},
+            {"label": "Japanese Female", "language": "Japanese", "language_installed": False,
+             "voices": [{"id": "jf_alpha", "label": "Alpha", "installed": True}]}]},
+    })
+    assert rows[0] == {"id": "clone:anna.wav", "name": "Anna", "group": "My voices", "status": "saved voice"}
+    assert [(r["id"], r["status"]) for r in rows[1:]] == [
+        ("af_heart", "installed"), ("af_bella", "not installed"), ("jf_alpha", "install Japanese first")]
+
+
 # ── swarm run ───────────────────────────────────────────────────────────
 
 

@@ -58,7 +58,15 @@
     "noVoiceInstalled": "No voice is installed: replies cannot be spoken until one is installed in <settingsLink>Voice settings</settingsLink>, or Audio Foundry runs with a Kokoro voice pack installed.",
     "shortcutHint": "Ctrl+Shift+Space: tap to start or stop, hold to talk",
     "voicePage": "Voice page",
-    "voiceSettings": "Voice settings"
+    "voiceSettings": "Voice settings",
+    "myVoices": "My voices",
+    "builtInVoices": "Built-in voices",
+    "ownVoiceStoppedOption": "{{name}} (Audio Foundry is not running)",
+    "ownVoiceGoneOption": "{{name}} (no longer saved)",
+    "ownVoiceStopped": "{{name}} is spoken by the Audio Foundry plugin, which is not running. Replies are not spoken until it runs or you choose another voice.",
+    "ownVoiceGone": "The saved voice {{name}} was deleted or its consent was withdrawn. Replies are not spoken until you choose another voice.",
+    "systemVoiceNote": "Choosing a voice here also sets it for tools and the Discord bot.",
+    "systemVoiceNotSet": "This browser now uses the voice, but tools and the Discord bot were not switched: {{error}}"
   },
   "settingsManager": {
     "recordingVolumeRange": "Recording volume must be between 0 and 2",
@@ -149,7 +157,9 @@
     "silenceDelay": "Silence delay (ms)",
     "resetDefaults": "Reset to Defaults",
     "cancel": "Cancel",
-    "save": "Save Settings"
+    "save": "Save Settings",
+    "myVoices": "My voices",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry is not running)"
   },
   "popup": {
     "yourVoice": "Your Voice",

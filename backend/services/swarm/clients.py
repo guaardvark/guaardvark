@@ -39,23 +39,34 @@ def _service_up(base_url: str, timeout: float = 2.0) -> bool:
         return False
 
 
-def _builtin_voice(voice: str | None) -> str | None:
-    """``voice`` when it is one of Audio Foundry's built-in (Kokoro) voices, else None.
+def _is_saved_voice(voice: str | None) -> bool:
+    """Whether ``voice`` has the shape of a saved cloned voice (``clone:<clip>``)."""
+    try:
+        from backend.services.audio_foundry_models import is_saved_voice_id
+        return is_saved_voice_id(voice)
+    except Exception:  # noqa: BLE001 - the rules ship in the checkout; never block a render on them
+        return isinstance(voice, str) and voice.startswith("clone:")
+
+
+def _foundry_voice(voice: str | None) -> str | None:
+    """``voice`` when Audio Foundry can speak with it, else None: a built-in
+    (Kokoro) voice, or a saved cloned voice (``clone:<clip>``).
 
     A Cast member's voice_id is free text (typed on the Cast page, or picked by
     the Casting Director). Audio Foundry refuses a voice id it does not offer,
     and the Editor then renders the shot with no voiceover at all, so an id
-    that is not in the catalog is left out and the default voice speaks the
-    line; the log names the id.
+    that is not known is left out and the default voice speaks the line; the
+    log names the id. A saved voice that was deleted, or whose consent was
+    withdrawn, is such an id.
     """
     voice = (voice or "").strip()
     if not voice or voice == "default":
         return None
     try:
-        from backend.services.audio_foundry_models import kokoro_voice_ids
-        known = kokoro_voice_ids()
+        from backend.services.audio_foundry_models import known_voice_ids
+        known = known_voice_ids()
     except Exception as e:  # noqa: BLE001 - the catalog ships in the checkout; never block a render on it
-        logger.warning("Kokoro voice catalog unreadable (%s); sending voice %r unchecked", e, voice)
+        logger.warning("Voice catalog unreadable (%s); sending voice %r unchecked", e, voice)
         return voice
     if voice in known:
         return voice
@@ -63,26 +74,50 @@ def _builtin_voice(voice: str | None) -> str | None:
     return None
 
 
+def _saved_voice_name(voice_id: str) -> str:
+    try:
+        from backend.services.audio_foundry_models import voice_label
+        return voice_label(voice_id)
+    except Exception:  # noqa: BLE001 - the id still says which voice it was
+        return voice_id
+
+
 def build_voice_record(requested: str | None, sent: str | None, meta: dict) -> dict:
     """What a Film Crew line was spoken in, from the request and Audio Foundry's meta.
 
     ``fallbacks`` lists every way the line ended up in a voice other than the
     one asked for, in plain words, so the production view can show it: a Cast
-    voice id that is not a built-in voice (the default voice spoke instead),
-    and Chatterbox failing so Kokoro spoke the line (meta["fallback"]).
+    voice id that is not a built-in voice, or a saved voice that is gone (the
+    default voice spoke instead), and Chatterbox failing so Kokoro spoke the
+    line (meta["fallback"]).
+
+    A saved voice that spoke is recorded by its name with ``saved_voice: true``:
+    Chatterbox cloned it from the person's clip.
     """
     requested = (requested or "").strip() or None
     if requested == "default":
         requested = None
     backend = meta.get("backend")
-    spoken = meta.get("voice") or ("stock voice" if backend == "chatterbox" else None)
+    # Audio Foundry clones a saved voice or refuses the line; it has no fallback voice.
+    cloned = bool(sent) and _is_saved_voice(sent)
+    if cloned:
+        spoken = f"{_saved_voice_name(sent)} (saved voice, cloned)"
+    else:
+        spoken = meta.get("voice") or ("stock voice" if backend == "chatterbox" else None)
     fallbacks = []
     if requested and not sent:
-        fallbacks.append({
-            "kind": "voice_not_built_in",
-            "message": f"Voice '{requested}' is not one of Audio Foundry's built-in voices; "
-                       "the default voice spoke this line.",
-        })
+        if _is_saved_voice(requested):
+            fallbacks.append({
+                "kind": "saved_voice_unavailable",
+                "message": f"The saved voice '{requested}' is no longer available (its clip was deleted "
+                           "or its consent withdrawn); the default voice spoke this line.",
+            })
+        else:
+            fallbacks.append({
+                "kind": "voice_not_built_in",
+                "message": f"Voice '{requested}' is not one of Audio Foundry's built-in voices; "
+                           "the default voice spoke this line.",
+            })
     fb = meta.get("fallback")
     if isinstance(fb, dict):
         fallbacks.append({
@@ -97,6 +132,7 @@ def build_voice_record(requested: str | None, sent: str | None, meta: dict) -> d
         "voice_id_sent": sent,
         "backend": backend,
         "voice": spoken,
+        "saved_voice": cloned,
         "fallbacks": fallbacks,
     }
 
@@ -136,8 +172,9 @@ class AudioFoundryClient:
         payload = {"text": text, "backend": "auto", "output_format": "wav"}
         # The Editor passes a voice *id*; "default" means "let the backend choose".
         # A built-in voice id makes Audio Foundry's auto mode speak it with
-        # Kokoro (plugins/audio_foundry/backends/voice_gen.py).
-        voice_id = _builtin_voice(voice)
+        # Kokoro (plugins/audio_foundry/backends/voice_gen.py); a saved voice
+        # (clone:<clip>) is cloned by Chatterbox, with no fallback voice.
+        voice_id = _foundry_voice(voice)
         if voice_id:
             payload["voice_id"] = voice_id
         written = self._generate("/generate/voice", payload, output_path)
