@@ -179,19 +179,6 @@ class VoiceService {
   }
 
   /**
-   * Get available Bark TTS voices (expressive engine)
-   */
-  async getBarkVoices() {
-    try {
-      const response = await fetch(`${BASE_URL}/voice/bark-voices`);
-      return await handleResponse(response);
-    } catch (error) {
-      console.error('Failed to get Bark voices:', error);
-      throw error;
-    }
-  }
-
-  /**
    * PERFORMANCE MONITORING: Get system status
    */
   async getSystemStatus() {
