@@ -1360,17 +1360,11 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           failed_images: 0,
           progress_percentage: 0,
         });
-        const queuedMessage = inputMode === 'blueprint'
-          ? (data.data?.message || t('imagesBatch.messages.blueprintQueued'))
-          : t('imagesBatch.messages.queued');
-        // What intake changed or left out (a LoRA not stacked, a seed ignored)
-        // is said with the confirmation, not only logged.
-        const warnings = (data.data?.validation?.warnings || []).filter(Boolean);
-        if (warnings.length) {
-          toast?.showMessage(`${queuedMessage} ${warnings.join(' ')}`, 'warning');
-        } else {
-          setSuccess(queuedMessage);
-        }
+        setSuccess(
+          inputMode === 'blueprint'
+            ? (data.data?.message || t('imagesBatch.messages.blueprintQueued'))
+            : t('imagesBatch.messages.queued'),
+        );
         // Free the form so the next job can be composed immediately (like Video Gen).
         if (inputMode === 'single' || inputMode === 'bulk') {
           setBatchItems('');
