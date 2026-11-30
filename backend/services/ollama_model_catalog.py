@@ -283,23 +283,35 @@ def fit_for(need_mb: int, machine: Dict[str, Any]) -> Dict[str, Any]:
 
 # --- rows ------------------------------------------------------------------
 
-def _models_in_use() -> Dict[str, str]:
-    """{installed name: 'chat' | 'embedding'} for the models Guaardvark runs now."""
+class InUseUnknownError(RuntimeError):
+    """Which models Guaardvark runs now could not be read."""
+
+
+def _models_in_use(strict: bool = False) -> Dict[str, str]:
+    """{model name: 'chat' | 'embedding'} for the models Guaardvark runs now.
+
+    Chat counts both the saved choice and the model chat resolves to, which
+    differs when the saved one is not installed or cannot chat. ``strict``
+    raises :class:`InUseUnknownError` when either cannot be read, instead of
+    leaving that model out.
+    """
     used: Dict[str, str] = {}
     try:
         from backend import config
-        chat = config._read_saved_model_name() or config.get_default_llm()
-        if chat:
-            used[str(chat)] = "chat"
-    except Exception:  # noqa: BLE001
-        pass
+        for chat in (config._read_saved_model_name(), config.get_default_llm()):
+            if chat:
+                used[str(chat)] = "chat"
+    except Exception as exc:  # noqa: BLE001
+        if strict:
+            raise InUseUnknownError(f"the chat model could not be read: {exc}") from exc
     try:
         from backend.config import get_active_embedding_model
         embed = get_active_embedding_model()
         if embed:
             used[str(embed)] = "embedding"
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        if strict:
+            raise InUseUnknownError(f"the embedding model could not be read: {exc}") from exc
     return used
 
 
@@ -311,12 +323,38 @@ def _in_use_role(name: str, used: Dict[str, str], tags: list) -> Optional[str]:
     return None
 
 
+def _pulled_on(name: str, tags: list) -> Optional[str]:
+    """The date (YYYY-MM-DD) Ollama last wrote ``name``'s manifest, from
+    /api/tags ``modified_at``; the latest when it lists the name twice."""
+    days = [str(tag.get("modified_at") or "")[:10] for tag in tags if tag.get("name") == name]
+    days = [d for d in days if re.match(r"^\d{4}-\d{2}-\d{2}$", d)]
+    return max(days) if days else None
+
+
+def update_available(installed: Optional[str], catalog_digest: str, refreshed_at: Optional[str],
+                     tags: list) -> bool:
+    """Whether the catalog lists a newer build than the installed one.
+
+    The catalog's digest is what the registry served when the catalog was
+    refreshed. A build pulled on or after that day is the registry's build of
+    that day or a later one, so a different digest does not make it older;
+    without this, a tag republished after the refresh would offer Update
+    forever, and pressing it would change nothing.
+    """
+    from backend.utils.ollama_resource_manager import model_digests
+    if not installed or not catalog_digest or catalog_digest in model_digests(installed, tags):
+        return False
+    pulled = _pulled_on(installed, tags)
+    refreshed = str(refreshed_at or "")[:10]
+    if pulled and refreshed and pulled >= refreshed:
+        return False
+    return True
+
+
 def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Catalog rows with install state and fit, the installed models outside
     the catalog, this machine's memory and the local Ollama's state."""
-    from backend.utils.ollama_resource_manager import (
-        installed_name_for, is_llamacpp_alias, model_digests,
-    )
+    from backend.utils.ollama_resource_manager import installed_name_for, is_llamacpp_alias
     catalog = load_catalog()
     ollama = read_ollama()
     tags = ollama["tags"]
@@ -343,17 +381,20 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
             **fit_for(need, machine),
             "installed": bool(installed),
             "installed_name": installed,
-            "update_available": bool(installed and digest and digest not in model_digests(installed, tags)),
+            "update_available": update_available(installed, digest, catalog["refreshed_at"], tags),
             "needs_newer_ollama": needs_newer_ollama(entry.get("requires_ollama"), ollama["version"]),
             "in_use": _in_use_role(installed, used, tags) if installed else None,
             "catalog": True,
         })
 
     others: List[Dict[str, Any]] = []
+    # Ollama 0.40 lists one pulled tag under two manifests with the same name.
+    seen = set(catalog_installed)
     for tag in tags:
         name = str(tag.get("name") or "")
-        if not name or name in catalog_installed or is_llamacpp_alias(name):
+        if not name or name in seen or is_llamacpp_alias(name):
             continue
+        seen.add(name)
         details = tag.get("details") or {}
         others.append({
             "name": name,
@@ -508,8 +549,13 @@ def _friendly_error(exc: Exception) -> str:
     if isinstance(exc, requests.exceptions.Timeout):
         return "The download stalled; Install again resumes it."
     text = str(exc) or exc.__class__.__name__
-    if "file does not exist" in text or "manifest unknown" in text or "pull model manifest" in text:
-        return f"No model by that name was found: {text}"
+    lowered = text.lower()
+    # Ollama prefixes every manifest-stage failure (network, auth, version)
+    # with "pull model manifest", so only these say the name was not found.
+    if "newer version of ollama" in lowered or re.search(r"\b412\b", text):
+        return f"This model needs a newer Ollama than this machine has: {text}"[:400]
+    if "file does not exist" in lowered or "manifest unknown" in lowered:
+        return f"No model by that name was found: {text}"[:400]
     return text[:300]
 
 
@@ -544,16 +590,21 @@ class ModelNotInstalledError(LookupError):
 
 
 def delete_model(name: str, in_use: Optional[Dict[str, str]] = None) -> str:
-    """Delete an installed model by its listed name; returns that name."""
-    from backend.utils.ollama_resource_manager import installed_name_for
+    """Delete an installed model by the exact name /api/tags lists; returns it.
+
+    The name is not normalised: a listed name such as
+    ``huggingface.co/user/repo:Q4`` or ``registry.example.com/ns/m:tag`` is
+    deleted as listed, and anything not listed is refused. Raises
+    :class:`InUseUnknownError` when the models in use cannot be read.
+    """
     ollama = read_ollama()
     if not ollama["online"]:
         raise ConnectionError("Ollama is not running.")
     tags = ollama["tags"]
-    listed = installed_name_for(name, tags)
+    listed = name if any(str(tag.get("name") or "") == name for tag in tags if name) else None
     if not listed:
         raise ModelNotInstalledError(name)
-    role = _in_use_role(listed, _models_in_use() if in_use is None else in_use, tags)
+    role = _in_use_role(listed, _models_in_use(strict=True) if in_use is None else in_use, tags)
     if role:
         raise ModelInUseError(role)
     with _state_lock:

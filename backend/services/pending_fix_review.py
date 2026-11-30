@@ -38,9 +38,13 @@ _MTIME_SLACK_S = 2.0
 CLEARED_SETTING = "pending_fixes_cleared"
 
 # SystemSetting holding, per file, the writes made by applying fixes:
-# {path: [mtime after our last write, mtime before our first]}. Applying one
-# fix must not make the next fix for the same file look out of step with it.
+# {path: [mtime after our last write, mtime before our first,
+#         [[mtime after a write, the text it put in], ...]]}.
+# Applying one fix must not make the next fix for the same file look out of
+# step with it, unless the next fix replaces lines the first one wrote.
 OWN_WRITES_SETTING = "pending_fixes_own_writes"
+# Written texts kept per file; older ones drop off.
+_OWN_WRITE_TEXTS_KEPT = 20
 
 
 def freshness(fix) -> Dict[str, Any]:
@@ -67,6 +71,12 @@ def freshness(fix) -> Dict[str, Any]:
         return _state(OUT_OF_DATE, "file_missing", f"The file this fix changes could not be read: {exc}")
     modified_iso = datetime.fromtimestamp(modified).isoformat(timespec="seconds")
     old, new = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
+    # A fix that adds to the text it replaces still finds that text once it
+    # has landed, so the whole new text is the test for "already there".
+    if old != new and old in new and new in content:
+        return _state(OUT_OF_DATE, "already_in_code",
+                      "The code already contains this change, so there is nothing left to apply.",
+                      modified_iso)
     count = content.count(old)
     if count == 0:
         if new and new in content:
@@ -81,6 +91,12 @@ def freshness(fix) -> Dict[str, Any]:
                       "The text this fix replaces now appears more than once in the file, "
                       "so it cannot be placed safely.", modified_iso)
     created = fix.created_at
+    created_ts = created.timestamp() if created is not None else None
+    if _own_write_overlaps(path, modified, content, old, created_ts):
+        return _state(FILE_CHANGED, "file_changed",
+                      "Another fix applied to this file after this one was written changed the same "
+                      "lines. Check this fix still makes sense before applying it.",
+                      modified_iso)
     # When the file's last change was a fix being applied, what counts is when
     # something else last changed it.
     modified = _before_own_writes(path, modified)
@@ -122,15 +138,52 @@ def _before_own_writes(path: str, modified: float) -> float:
     except Exception:
         logger.debug("own-writes record unreadable; using the file's mtime", exc_info=True)
         return modified
-    if entry and len(entry) == 2 and _same_time(float(entry[0]), modified):
+    if entry and len(entry) >= 2 and _same_time(float(entry[0]), modified):
         return float(entry[1])
     return modified
 
 
-def note_own_write(path: str, mtime_before: Optional[float]) -> None:
+def _own_write_overlaps(path: str, modified: float, content: str, old: str,
+                        created_ts: Optional[float]) -> bool:
+    """Whether a fix applied after ``created_ts``, in the run of fix writes
+    that last changed ``path``, wrote text overlapping where ``old`` sits now."""
+    try:
+        entry = _own_writes().get(os.path.realpath(path))
+    except Exception:
+        logger.debug("own-writes record unreadable; no overlap check", exc_info=True)
+        return False
+    if not entry or len(entry) < 3 or not isinstance(entry[2], list):
+        return False
+    try:
+        if not _same_time(float(entry[0]), modified):
+            return False
+    except (TypeError, ValueError):
+        return False
+    start = content.find(old)
+    if start < 0:
+        return False
+    end = start + len(old)
+    for item in entry[2]:
+        try:
+            written_at, text = float(item[0]), item[1]
+        except (TypeError, ValueError, IndexError):
+            continue
+        if not isinstance(text, str) or not text:
+            continue
+        if created_ts is not None and written_at <= created_ts + _MTIME_SLACK_S:
+            continue
+        at = content.find(text)
+        while at >= 0:
+            if at < end and start < at + len(text):
+                return True
+            at = content.find(text, at + 1)
+    return False
+
+
+def note_own_write(path: str, mtime_before: Optional[float], written: Optional[str] = None) -> None:
     """Record that applying a fix (or undoing one that failed its checks) is
     what changed ``path``. ``mtime_before`` is the file's mtime read just
-    before the apply."""
+    before the apply; ``written`` is the text the fix put in, when it stayed."""
     from backend.models import SystemSetting, db
     path = os.path.realpath(_absolute(path))
     try:
@@ -141,14 +194,17 @@ def note_own_write(path: str, mtime_before: Optional[float]) -> None:
         return
     writes = _own_writes()
     entry = writes.get(path)
-    origin = float(entry[1]) if entry and len(entry) == 2 and _same_time(float(entry[0]), mtime_before) \
-        else mtime_before
-    writes[path] = [after, origin]
+    chained = bool(entry and len(entry) >= 2 and _same_time(float(entry[0]), mtime_before))
+    origin = float(entry[1]) if chained else mtime_before
+    texts = list(entry[2]) if chained and len(entry) >= 3 and isinstance(entry[2], list) else []
+    if written:
+        texts.append([after, written.replace("\r\n", "\n")])
+    writes[path] = [after, origin, texts[-_OWN_WRITE_TEXTS_KEPT:]]
     # An entry is live only while its file still carries that mtime.
     live = {}
     for other, pair in writes.items():
         try:
-            if len(pair) == 2 and _same_time(os.path.getmtime(other), float(pair[0])):
+            if len(pair) >= 2 and _same_time(os.path.getmtime(other), float(pair[0])):
                 live[other] = pair
         except (OSError, TypeError, ValueError):
             continue

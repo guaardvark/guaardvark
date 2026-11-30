@@ -52,8 +52,10 @@ export const selfImprovementService = {
   },
 
   // { waiting }: fixes still waiting on a person, counted on the server.
-  async countWaitingFixes() {
-    const res = await fetch(`${BASE_URL}/self-improvement/pending-fixes/count`);
+  // With detail, also { out_of_date, finished }: what Reject out of date and
+  // Clear act on, beyond the rows a list call returns.
+  async countWaitingFixes({ detail = false } = {}) {
+    const res = await fetch(`${BASE_URL}/self-improvement/pending-fixes/count${detail ? "?detail=1" : ""}`);
     return handleResponse(res);
   },
 

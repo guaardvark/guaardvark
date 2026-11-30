@@ -268,6 +268,25 @@ def test_listing_marks_installed_updates_and_in_use(fake_ollama, monkeypatch):
     assert data["catalog_refreshed_at"] == catalog["refreshed_at"]
 
 
+def test_update_is_offered_only_for_a_build_older_than_the_catalog():
+    old = {"name": "m:1", "digest": "a" * 64, "modified_at": "2026-10-01T10:00:00.1-05:00"}
+    fresh = {**old, "modified_at": "2026-11-30T10:00:00.1-05:00"}
+    assert omc.update_available("m:1", "b" * 12, "2026-11-29", [old]) is True
+    # Pulled on or after the refresh: the build served then, or a later one.
+    assert omc.update_available("m:1", "b" * 12, "2026-11-29", [fresh]) is False
+    assert omc.update_available("m:1", "a" * 12, "2026-11-29", [old]) is False
+    no_date = {k: v for k, v in old.items() if k != "modified_at"}
+    assert omc.update_available("m:1", "b" * 12, "2026-11-29", [no_date]) is True
+
+
+def test_listing_names_a_twice_listed_model_once(fake_ollama, monkeypatch):
+    monkeypatch.setattr(omc, "machine_info", lambda: dict(MACHINE_16G_CARD))
+    fake_ollama.tags = [_tag("someone/custom:latest", digest="1" * 64),
+                        _tag("someone/custom:latest", digest="2" * 64)]
+    others = omc.build_listing(in_use={})["installed_other"]
+    assert [o["name"] for o in others] == ["someone/custom:latest"]
+
+
 def test_listing_when_ollama_is_offline(monkeypatch):
     monkeypatch.setattr(omc, "ollama_base_url", lambda: "http://127.0.0.1:9")
     monkeypatch.setattr(omc, "machine_info", lambda: dict(MACHINE_CPU_8G))
@@ -320,6 +339,15 @@ def test_pull_unknown_model_fails(fake_ollama):
     assert st["status"] == "failed" and "No model by that name" in st["error"]
 
 
+def test_pull_errors_say_which_manifest_failure_it_was():
+    assert "No model by that name" in omc._friendly_error(
+        RuntimeError("pull model manifest: file does not exist"))
+    assert "needs a newer Ollama" in omc._friendly_error(RuntimeError(
+        "pull model manifest: 412: The model you are attempting to pull requires a newer version of Ollama."))
+    network = omc._friendly_error(RuntimeError("pull model manifest: dial tcp: lookup example.invalid: no such host"))
+    assert "No model by that name" not in network and "no such host" in network
+
+
 def test_pull_cut_short_is_a_failure(fake_ollama):
     fake_ollama.pull_lines = [
         {"status": "pulling manifest"},
@@ -343,9 +371,38 @@ def test_pull_with_ollama_down(monkeypatch):
 
 def test_delete_installed_model(fake_ollama):
     fake_ollama.tags = [_tag("someone/custom:latest")]
-    assert omc.delete_model("someone/custom", in_use={}) == "someone/custom:latest"
+    assert omc.delete_model("someone/custom:latest", in_use={}) == "someone/custom:latest"
     assert fake_ollama.deleted == [{"model": "someone/custom:latest"}]
     assert fake_ollama.forgotten == ["someone/custom:latest"]
+
+
+def test_delete_takes_the_listed_name_as_it_is(fake_ollama):
+    fake_ollama.tags = [_tag("huggingface.co/u/r:Q4"), _tag("someone/custom:latest")]
+    assert omc.delete_model("huggingface.co/u/r:Q4", in_use={}) == "huggingface.co/u/r:Q4"
+    with pytest.raises(omc.ModelNotInstalledError):
+        omc.delete_model("someone/custom", in_use={})
+    assert fake_ollama.deleted == [{"model": "huggingface.co/u/r:Q4"}]
+
+
+def test_delete_is_refused_when_the_models_in_use_cannot_be_read(fake_ollama, monkeypatch):
+    fake_ollama.tags = [_tag("qwen3.5:4b")]
+    from backend import config
+
+    def unreadable():
+        raise OSError("settings unreadable")
+
+    monkeypatch.setattr(config, "_read_saved_model_name", unreadable)
+    with pytest.raises(omc.InUseUnknownError):
+        omc.delete_model("qwen3.5:4b")
+    assert fake_ollama.deleted == []
+
+
+def test_the_model_chat_falls_back_to_counts_as_in_use(monkeypatch):
+    from backend import config
+    monkeypatch.setattr(config, "_read_saved_model_name", lambda: "gone:latest")
+    monkeypatch.setattr(config, "get_default_llm", lambda: "qwen3.5:4b")
+    monkeypatch.setattr(config, "get_active_embedding_model", lambda: None)
+    assert omc._models_in_use() == {"gone:latest": "chat", "qwen3.5:4b": "chat"}
 
 
 def test_delete_refuses_models_in_use(fake_ollama):

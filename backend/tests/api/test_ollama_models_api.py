@@ -22,7 +22,7 @@ def client(monkeypatch):
     monkeypatch.setattr(omc, "read_ollama", lambda: {"online": state["online"], "version": "0.40.17", "tags": state["tags"]})
     monkeypatch.setattr(omc, "machine_info", lambda: {
         "total_ram_gb": 31.0, "ram_floor_gb": 3.1, "total_vram_mb": 12288, "gpu_reserve_mb": 2048, "wsl": False})
-    monkeypatch.setattr(omc, "_models_in_use", lambda: state["in_use"])
+    monkeypatch.setattr(omc, "_models_in_use", lambda strict=False: state["in_use"])
 
     def fake_start(name, size_hint_gb=0.0):
         if state["started"]:

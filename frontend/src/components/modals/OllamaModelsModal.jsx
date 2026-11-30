@@ -168,6 +168,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
   };
 
   const requestInstall = (row, update = false) => {
+    if (row.needs_newer_ollama) return;
     if (!update && ASK_FIRST.has(row.fit)) {
       setFitTarget(row);
     } else {
@@ -265,6 +266,11 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
     const isThis = isDownloading && currentModel && (currentModel === row.name || currentModel === row.installed_name);
     const Icon = GROUP_ICONS[row.group] || ChatIcon;
     const ctx = contextLabel(row.context_length);
+    // This Ollama cannot run the listed build, so Install and Update stay off:
+    // the pull would fail or download a model that will not load.
+    const newerOllamaText = row.needs_newer_ollama
+      ? t("models.ollamaModels.needsNewerOllama", { need: row.requires_ollama, have: data?.ollama?.version || "?" })
+      : "";
     return (
       <ListItem key={row.name} divider sx={{ py: 1.25, alignItems: "flex-start" }}>
         <ListItemIcon sx={{ mt: 0.5 }}>
@@ -312,7 +318,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
               {row.good_at}
               {row.needs_newer_ollama && (
                 <Typography component="span" variant="caption" sx={{ display: "block", color: "warning.main" }}>
-                  {t("models.ollamaModels.needsNewerOllama", { need: row.requires_ollama, have: data?.ollama?.version || "?" })}
+                  {newerOllamaText}
                 </Typography>
               )}
             </>
@@ -343,8 +349,8 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
               {row.update_available && (
                 <ActionButton
                   onClick={() => requestInstall(row, true)}
-                  disabled={isDownloading || !online}
-                  tooltip={t("models.ollamaModels.updateTooltip")}
+                  disabled={isDownloading || !online || row.needs_newer_ollama}
+                  tooltip={newerOllamaText || t("models.ollamaModels.updateTooltip")}
                 >
                   {t("models.ollamaModels.update")}
                 </ActionButton>
@@ -352,15 +358,19 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
               {deleteButton(row)}
             </>
           ) : (
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<CloudDownloadIcon />}
-              onClick={() => requestInstall(row)}
-              disabled={isDownloading || !online}
-            >
-              {t("dialogs.shared.install")}
-            </Button>
+            <Tooltip title={newerOllamaText}>
+              <span>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<CloudDownloadIcon />}
+                  onClick={() => requestInstall(row)}
+                  disabled={isDownloading || !online || row.needs_newer_ollama}
+                >
+                  {t("dialogs.shared.install")}
+                </Button>
+              </span>
+            </Tooltip>
           )}
         </Box>
       </ListItem>

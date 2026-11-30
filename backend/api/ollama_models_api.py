@@ -77,12 +77,13 @@ def pull_status():
 
 @ollama_models_bp.route("/delete", methods=["POST"])
 def delete():
-    """Delete an installed model. Body: {model}. The active chat and embedding models are refused."""
+    """Delete an installed model. Body: {model}, exactly as the list names it.
+    The active chat and embedding models are refused."""
     text = (request.get_json(silent=True) or {}).get("model", "")
-    try:
-        name = omc.normalize_model_ref(text if isinstance(text, str) else "")
-    except omc.ModelRefError as exc:
-        return _fail(str(exc), 400, "INVALID_MODEL")
+    name = text.strip() if isinstance(text, str) else ""
+    if not name or len(name) > omc.MAX_INPUT_LEN or ".." in name \
+            or any(ch.isspace() or ch == "\x00" for ch in name):
+        return _fail("Give the model name exactly as the list shows it.", 400, "INVALID_MODEL")
     try:
         deleted = omc.delete_model(name)
     except omc.ModelInUseError as exc:
@@ -90,6 +91,10 @@ def delete():
         return _fail(f"{name} is the active {what}. Choose another one in Settings first.", 409, "MODEL_IN_USE")
     except omc.ModelNotInstalledError:
         return _fail(f"{name} is not installed.", 404, "NOT_INSTALLED")
+    except omc.InUseUnknownError as exc:
+        logger.warning("Refusing to delete %s: %s", name, exc)
+        return _fail(f"Nothing was deleted: Guaardvark could not tell whether {name} is its active "
+                     f"chat or embedding model ({exc}).", 503, "IN_USE_UNKNOWN")
     except omc.PullBusyError:
         return _fail(f"{name} is downloading; wait for it to finish.", 409, "PULL_BUSY")
     except ConnectionError:

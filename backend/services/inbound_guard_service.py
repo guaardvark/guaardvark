@@ -1134,9 +1134,11 @@ def approve_and_land(scan_id: int, *, by: str, note: str = "", override_block: b
 def _land_pending_fix(row, *, by: str, note: str) -> List[str]:
     """Apply the pending fix a held edit is waiting in, after checking it still reads as held."""
     import hashlib
+    import os
     from datetime import datetime
 
     from backend.models import InboundScan, PendingFix, db
+    from backend.services import pending_fix_review as review
     from backend.services.guarded_code_service import GuardedCodeError, apply_exact_replacement
 
     fix = db.session.get(PendingFix, row.pending_fix_id)
@@ -1146,10 +1148,22 @@ def _land_pending_fix(row, *, by: str, note: str) -> List[str]:
         raise ValueError(f"The pending fix is already {fix.status}")
     if fix.original_content is None or fix.proposed_new_content is None:
         raise ValueError("The pending fix has no text to apply")
+    # The same staleness check as the fixes list: a fix for a file that changed
+    # since it was written lands only from there, where that is shown first.
+    fresh = review.freshness(fix)
+    if fresh["state"] in (review.OUT_OF_DATE, review.MANUAL):
+        raise ValueError(f"{fresh['detail']} Reject it and propose the edit again.")
+    if fresh["state"] == review.FILE_CHANGED:
+        raise ValueError(f"{fresh['detail']} Open it under Self-improvement fixes, check it, "
+                         "and apply it there.")
     path = Path(fix.file_path)
     if not path.is_absolute():
         path = REPO_ROOT / path
     current = path.read_text(encoding="utf-8") if path.is_file() else None
+    try:
+        mtime_before = os.path.getmtime(path)
+    except OSError:
+        mtime_before = None
     if current is None or current.count(fix.original_content) != 1:
         raise ValueError("Changed since it was held: the text it replaces is no longer in the file exactly once. "
                          "Reject it and propose the edit again.")
@@ -1197,6 +1211,7 @@ def _land_pending_fix(row, *, by: str, note: str) -> List[str]:
         if twin.id != row.id:
             _settle(twin, "approved", by, f"applied with #{row.id}")
     db.session.commit()
+    review.note_own_write(str(path), mtime_before, fix.proposed_new_content)
     resolve_for_fix(fix.id, "approve", by=by, note=note)
     return [relative(path)]
 

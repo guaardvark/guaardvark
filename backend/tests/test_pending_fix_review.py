@@ -89,6 +89,29 @@ def test_applying_one_fix_does_not_date_the_next_fix_for_that_file(app, tmp_path
     assert review.freshness(second)["state"] == review.FILE_CHANGED
 
 
+def test_an_insertion_already_in_the_code_is_out_of_date(app, tmp_path):
+    # The fix keeps the text it replaces, so that text is still found once.
+    target = _aged(tmp_path / "a.py", "x = 1\nx += 1\n", days_old=1)
+    fresh = review.freshness(_fix(target, "x = 1\n", "x = 1\nx += 1\n", age_days=30))
+    assert (fresh["state"], fresh["reason"]) == (review.OUT_OF_DATE, "already_in_code")
+
+
+def test_a_fix_over_lines_another_fix_just_wrote_is_flagged(app, tmp_path):
+    target = _aged(tmp_path / "a.py", "x = 1\ny = 1\n", days_old=5)
+    first = _fix(target, "x = 1\n", "x = 1\nlog(x)\n")
+    overlapping = _fix(target, "x = 1\n", "x = 1\nassert x\n")
+    elsewhere = _fix(target, "y = 1\n", "y = 2\n")
+    before = os.path.getmtime(target)
+    # What applying the first fix does: rewrite the file some time later.
+    target.write_text("x = 1\nlog(x)\ny = 1\n")
+    later = (datetime.now() + timedelta(minutes=5)).timestamp()
+    os.utime(target, (later, later))
+    review.note_own_write(str(target), before, first.proposed_new_content)
+    fresh = review.freshness(overlapping)
+    assert (fresh["state"], fresh["reason"]) == (review.FILE_CHANGED, "file_changed")
+    assert review.freshness(elsewhere)["state"] == review.CURRENT
+
+
 def test_reject_waiting_takes_approved_fixes_too_and_leaves_applied_ones(app, tmp_path):
     target = _aged(tmp_path / "a.py", "x = 1\n", days_old=5)
     proposed = _fix(target, "x = 1", "x = 2", status="proposed")

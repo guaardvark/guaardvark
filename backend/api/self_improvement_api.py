@@ -213,10 +213,25 @@ WAITING_FIX_STATUSES = WAITING_STATUSES
 @self_improvement_bp.route("/pending-fixes/count", methods=["GET"])
 def count_pending_fixes():
     """How many fixes wait on a person, counted in the database (the list route
-    returns at most 100, so a count taken from it stops at 100)."""
+    returns at most 100, so a count taken from it stops at 100).
+
+    With ``detail=1`` also ``out_of_date`` (waiting fixes that no longer fit
+    the code) and ``finished`` (applied or rejected, still on the list): the
+    sets Reject out of date and Clear act on.
+    """
     from backend.models import db, PendingFix
-    waiting = db.session.query(PendingFix).filter(PendingFix.status.in_(WAITING_FIX_STATUSES)).count()
-    return success_response(data={"waiting": waiting})
+    waiting_query = db.session.query(PendingFix).filter(PendingFix.status.in_(WAITING_FIX_STATUSES))
+    data = {"waiting": waiting_query.count()}
+    if request.args.get("detail", "").lower() in ("1", "true"):
+        from backend.services import pending_fix_review as review
+        data["out_of_date"] = sum(
+            1 for fix in waiting_query.all() if review.freshness(fix)["state"] == review.OUT_OF_DATE)
+        finished = db.session.query(PendingFix).filter(PendingFix.status.in_(review.FINISHED_STATUSES))
+        cleared = review.cleared_ids()
+        if cleared:
+            finished = finished.filter(PendingFix.id.notin_(cleared))
+        data["finished"] = finished.count()
+    return success_response(data=data)
 
 
 @self_improvement_bp.route("/pending-fixes", methods=["GET"])
@@ -332,10 +347,15 @@ def apply_fix(fix_id):
         return error_response("Fix not found", 404)
     if fix.status != "approved":
         return error_response(f"Fix must be approved before applying (current: {fix.status})", 400)
+    # Imported before the try: its except clauses name GuardedCodeError.
+    from backend.services import pending_fix_review as review
+    from backend.services import self_edit
+    from backend.services.guarded_code_service import (
+        GuardedCodeError, apply_exact_replacement, resolve_repo_path,
+    )
     try:
         if fix.original_content is None or fix.proposed_new_content is None:
             return error_response("Fix is missing original or new content", 400)
-        from backend.services import pending_fix_review as review
         fresh = review.freshness(fix)
         if fresh["state"] == review.MANUAL:
             return error_response(f"Fix #{fix.id} was not applied. {fresh['detail']}", 409,
@@ -350,10 +370,6 @@ def apply_fix(fix_id):
             return error_response(
                 f"Fix #{fix.id} was not applied. {fresh['detail']} Open it and apply it on its own.",
                 409, error_code="FIX_FILE_CHANGED", data={"freshness": fresh})
-        from backend.services import self_edit
-        from backend.services.guarded_code_service import (
-            GuardedCodeError, apply_exact_replacement, resolve_repo_path,
-        )
 
         # The approval above is a person's answer to an inbound-guard hold on
         # this edit; a block still needs its own approval. The text that was
@@ -396,7 +412,7 @@ def apply_fix(fix_id):
         fix.status = "applied"
         fix.applied_at = datetime.now()
         db.session.commit()
-        review.note_own_write(str(target), mtime_before)
+        review.note_own_write(str(target), mtime_before, fix.proposed_new_content)
         from backend.services import inbound_guard_service
 
         inbound_guard_service.resolve_for_fix(fix.id, "approve", by=fix.reviewed_by or "user",

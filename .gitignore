@@ -57,6 +57,7 @@ data/training/.gguf_converter-*/
 # Per-machine UI state and MCP server config
 data/folder_state.json
 data/images_windows_state.json
+data/boards/
 data/config/
 # Demo render workspaces: logs, pids and scripts with machine paths
 data/demo_assets/launch/

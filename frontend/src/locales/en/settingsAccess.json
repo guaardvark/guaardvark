@@ -230,7 +230,9 @@
     "clearTitle_one": "Clear {{count}} finished fix from the list",
     "rejectAllTitle_one": "Reject {{count}} waiting fix",
     "rejectOutOfDateTitle_one": "Reject {{count}} out-of-date fix",
-    "applySkips_one": "{{count}} approved fix is left out because the code changed after it was written. Open it to apply it on its own, or reject it."
+    "applySkips_one": "{{count}} approved fix is left out because the code changed after it was written. Open it to apply it on its own, or reject it.",
+    "bulkNotShown": "{{count}} of these are older than the newest 100 fixes this list shows, and are included too.",
+    "bulkNotShown_one": "{{count}} of these is older than the newest 100 fixes this list shows, and is included too."
   },
   "inboundGuard": {
     "modes": {

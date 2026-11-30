@@ -306,15 +306,17 @@ def create():
     style_prompt = (body.get("style_prompt") or "").strip()
     project_id = body.get("project_id")
     settings = body.get("settings") or {}
+    if not isinstance(settings, dict):
+        return jsonify({"error": "settings must be an object"}), 400
     # User-provided treatment / short story takes precedence as the creative source
     if body.get("user_treatment"):
+        if not isinstance(body["user_treatment"], str):
+            return jsonify({"error": "user_treatment must be text"}), 400
         settings["user_treatment"] = body.get("user_treatment").strip()
         settings["director_treatment"] = body.get("user_treatment").strip()  # seed the visible treatment
 
     if not name or not style_prompt or not song_document_id:
         return jsonify({"error": "name, song_document_id and style_prompt are required"}), 400
-    if not isinstance(settings, dict):
-        return jsonify({"error": "settings must be an object"}), 400
     lora_problem = explicit_lora_problem(settings)
     if lora_problem:
         return jsonify({"error": lora_problem}), 400
