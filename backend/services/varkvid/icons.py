@@ -92,7 +92,9 @@ def find(text: str, taken: Iterable[str] = ()) -> Optional[str]:
     catalog = _catalog()
     names = _names()
     used = set(taken)
-    words = sorted({w for w in re.findall(r"[A-Za-z]+", text)}, key=len, reverse=True)
+    # In reading order before the sort: of two words the same length the earlier one wins,
+    # and the same text picks the same icon on every run.
+    words = sorted(dict.fromkeys(re.findall(r"[A-Za-z]+", text)), key=len, reverse=True)
     for word in words:
         for key in (word.lower(), _stem(word)):
             name = SYNONYMS.get(key) or names.get(key)
