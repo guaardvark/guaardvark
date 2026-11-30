@@ -95,6 +95,15 @@ const platformOptions = () => [
 // Terminal statuses the History panel lists ("all" shows these together).
 const HISTORY_STATUSES = ["posted", "aborted", "rejected", "unsupported"];
 
+// "last 5 minutes ago", "last 3 hours ago", "last 52 days ago".
+const lastPostAgo = (t, seconds) => {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return t("outreach.header.lastPost", { count: minutes, minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t("outreach.header.lastPostHours", { count: hours });
+  return t("outreach.header.lastPostDays", { count: Math.floor(hours / 24) });
+};
+
 // Labels for the audit statuses shown as chips; any other status shows as sent.
 const statusLabels = () => ({
   posted: translate("outreach.statuses.posted"),
@@ -763,9 +772,7 @@ const OutreachPage = () => {
                           cap: c.daily_cap ?? 0,
                         }) +
                         (c.last_post_seconds_ago != null
-                          ? ` · ${t("outreach.header.lastPost", {
-                              minutes: Math.floor(c.last_post_seconds_ago / 60),
-                            })}`
+                          ? ` · ${lastPostAgo(t, c.last_post_seconds_ago)}`
                           : "")
                   }
                 />
