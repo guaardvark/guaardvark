@@ -156,13 +156,16 @@ def build_messages(brief: str, seconds: int, facts: str, notes: str = "") -> Lis
 
 
 def ask(model: str, messages: Sequence[Dict], middle_shots: int, *, has_numbers: bool = False,
-        timeout: float = 900.0, cpu_only: bool = False) -> Tuple[Optional[Dict], Dict]:
+        timeout: float = 900.0, cpu_only: bool = False,
+        keep_alive: Optional[Any] = None) -> Tuple[Optional[Dict], Dict]:
     """One planner call. Returns the parsed reply (None if unusable) and what it cost."""
     options: Dict[str, Any] = {"temperature": 0.5, "num_ctx": 8192, "num_predict": 2400}
     if cpu_only:
         options["num_gpu"] = 0
     body = {"model": model, "messages": list(messages), "stream": False, "think": False,
             "format": schema(middle_shots, has_numbers), "options": options}
+    if keep_alive is not None:
+        body["keep_alive"] = keep_alive
     started = time.monotonic()
     response = requests.post(f"{_ollama_url()}/api/chat", json=body, timeout=(5, timeout))
     elapsed = time.monotonic() - started
@@ -185,12 +188,13 @@ def ask(model: str, messages: Sequence[Dict], middle_shots: int, *, has_numbers:
 
 
 def write_plan(brief: str, *, model: str, seconds: int = 60, shapes: Sequence[str] = ("wide",),
-               look: Optional[str] = None, facts: str = "", notes: str = "", cpu_only: bool = False) -> Dict:
+               look: Optional[str] = None, facts: str = "", notes: str = "", cpu_only: bool = False,
+               keep_alive: Optional[Any] = None) -> Dict:
     """Brief to checked plan. A planner that fails still gives a plan, from the brief itself."""
     messages = build_messages(brief, seconds, facts, notes)
     try:
         raw, info = ask(model, messages, shot_count(seconds), has_numbers=_has_numbers(f"{brief} {facts}"),
-                        cpu_only=cpu_only)
+                        cpu_only=cpu_only, keep_alive=keep_alive)
     except requests.exceptions.RequestException as e:
         logger.warning("VarkVid planner call failed: %s", e)
         raw, info = None, {"error": str(e)[:200]}

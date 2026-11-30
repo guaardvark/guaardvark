@@ -158,8 +158,15 @@ def start_plan(brief: str, *, seconds: int, shapes: Sequence[str], look: Optiona
     def run() -> ToolResult:
         if not model:
             return ToolResult(False, error="No chat model is set. Pick one in Settings.")
-        planned = writer.write_plan(brief, model=model, seconds=seconds, shapes=shapes, look=look, facts=facts,
-                                    notes=notes, cpu_only=_cpu_planner())
+        # While a render or training job holds the GPU, plan the way chat
+        # answers then: with the render-time model, on the CPU unless it is
+        # already on the card.
+        from backend.services import render_time_chat
+        turn = render_time_chat.for_turn(model)
+        planned = writer.write_plan(brief, model=turn.model if turn else model, seconds=seconds, shapes=shapes,
+                                    look=look, facts=facts, notes=notes,
+                                    cpu_only=_cpu_planner() or bool(turn and turn.on_cpu),
+                                    keep_alive=turn.keep_alive if turn else None)
         planned["estimate"] = estimate(planned["estimated_seconds"], shapes)
         return ToolResult(True, output=planned)
 
