@@ -71,6 +71,15 @@ def _truthy(value) -> bool:
 _COLLISION_SUFFIX = re.compile(r" \([1-9][0-9]{0,3}\)$")
 
 
+def _without_audio_ext(name: str) -> str:
+    """``name`` without a trailing audio extension. An import is named after
+    its file (``me.wav``); a recorded voice after what the person typed, where
+    a dot or a slash is part of the name (``Dr. Dean``)."""
+    name = str(name or "").strip()
+    suffix = Path(name).suffix
+    return name[: -len(suffix)] if suffix.lower() in _ALLOWED_AUDIO_EXTS else name
+
+
 def _valid_clip_ref(ref: str) -> bool:
     """Whether ``ref`` has the shape of a clip reference: a clip id (the file
     name without its extension) or the file name itself. Either way the stem
@@ -712,7 +721,7 @@ def upload_voice_clip():
     # path separators and weird control chars. secure_filename strips the
     # extension if the user supplied one in display_name (e.g. "my voice.wav"),
     # so we re-attach raw_ext to be sure.
-    safe_stem = secure_filename(Path(display_name).stem) or "voice_clip"
+    safe_stem = secure_filename(_without_audio_ext(display_name)) or "voice_clip"
     desired = f"{safe_stem}{raw_ext}"
 
     from backend.utils.filename_resolver import resolve_filesystem_filename
@@ -764,7 +773,7 @@ def upload_voice_clip():
     source = flask_request.form.get("source")
     if given_name or source in saved.SOURCES:
         try:
-            saved.write_meta(target, name=Path(given_name).stem if given_name else None, source=source)
+            saved.write_meta(target, name=_without_audio_ext(given_name) if given_name else None, source=source)
         except OSError as e:
             logger.warning("voice name record not written for %s: %s", target.name, e)
 

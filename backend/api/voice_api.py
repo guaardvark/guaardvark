@@ -1779,7 +1779,7 @@ def narrate():
         script = data.get("script")
         engine = data.get("engine", "piper")
         voice = data.get("voice", DEFAULT_VOICE)
-        # What Audio Foundry is asked for: the voice named, else the system voice.
+        # Checked for a saved voice only: the voice named, else the system voice.
         foundry_voice = data.get("voice") or _system_voice()
         pause_between = float(data.get("pause_between_sections", 1.0))
         output_format = data.get("output_format", "wav").lower()

@@ -284,8 +284,14 @@
     "myVoiceGone": "{{name}} (no longer saved)",
     "myVoiceGoneHelp": "This saved voice was deleted or its consent was withdrawn. Replies are not spoken until you choose another voice.",
     "myVoiceStoppedHelp": "{{name}} is spoken by the Audio Foundry plugin, which is not running. Replies are not spoken until it runs or you choose another voice.",
-    "systemVoiceNote": "The voice you choose here is also what tools and the Discord bot speak with; a Piper voice applies to this browser only.",
-    "audioStudioHint": "Record or import your own voice in <audioLink>Audio Studio</audioLink>."
+    "audioStudioHint": "Record or import your own voice in <audioLink>Audio Studio</audioLink>.",
+    "systemVoice": "System voice: {{name}}",
+    "systemVoiceNone": "System voice: none set",
+    "systemVoiceLoadFailed": "System voice: could not be read ({{error}})",
+    "systemVoiceHelp": "What tools, the Discord bot, the command line and scheduled narration speak with when no voice is named.",
+    "systemVoiceUse": "Use {{name}}",
+    "systemVoiceClear": "Clear",
+    "systemVoiceSaveFailed": "The system voice was not changed: {{error}}"
   },
   "agentDisplay": {
     "components": {

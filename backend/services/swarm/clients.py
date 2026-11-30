@@ -56,12 +56,17 @@ def _foundry_voice(voice: str | None) -> str | None:
     the Casting Director). Audio Foundry refuses a voice id it does not offer,
     and the Editor then renders the shot with no voiceover at all, so an id
     that is not known is left out and the default voice speaks the line; the
-    log names the id. A saved voice that was deleted, or whose consent was
-    withdrawn, is such an id.
+    log names the id.
+
+    A saved voice is always sent, known or not: when its clip was deleted or
+    its consent withdrawn Audio Foundry refuses the line, and the shot goes
+    without voiceover rather than in a voice nobody chose for it.
     """
     voice = (voice or "").strip()
     if not voice or voice == "default":
         return None
+    if _is_saved_voice(voice):
+        return voice
     try:
         from backend.services.audio_foundry_models import known_voice_ids
         known = known_voice_ids()
@@ -87,9 +92,8 @@ def build_voice_record(requested: str | None, sent: str | None, meta: dict) -> d
 
     ``fallbacks`` lists every way the line ended up in a voice other than the
     one asked for, in plain words, so the production view can show it: a Cast
-    voice id that is not a built-in voice, or a saved voice that is gone (the
-    default voice spoke instead), and Chatterbox failing so Kokoro spoke the
-    line (meta["fallback"]).
+    voice id that is not a built-in voice (the default voice spoke instead),
+    and Chatterbox failing so Kokoro spoke the line (meta["fallback"]).
 
     A saved voice that spoke is recorded by its name with ``saved_voice: true``:
     Chatterbox cloned it from the person's clip.
@@ -106,18 +110,11 @@ def build_voice_record(requested: str | None, sent: str | None, meta: dict) -> d
         spoken = meta.get("voice") or ("stock voice" if backend == "chatterbox" else None)
     fallbacks = []
     if requested and not sent:
-        if _is_saved_voice(requested):
-            fallbacks.append({
-                "kind": "saved_voice_unavailable",
-                "message": f"The saved voice '{requested}' is no longer available (its clip was deleted "
-                           "or its consent withdrawn); the default voice spoke this line.",
-            })
-        else:
-            fallbacks.append({
-                "kind": "voice_not_built_in",
-                "message": f"Voice '{requested}' is not one of Audio Foundry's built-in voices; "
-                           "the default voice spoke this line.",
-            })
+        fallbacks.append({
+            "kind": "voice_not_built_in",
+            "message": f"Voice '{requested}' is not one of Audio Foundry's built-in voices; "
+                       "the default voice spoke this line.",
+        })
     fb = meta.get("fallback")
     if isinstance(fb, dict):
         fallbacks.append({
@@ -158,7 +155,18 @@ class AudioFoundryClient:
 
     def _generate(self, path: str, payload: dict, output_path: str) -> str:
         resp = requests.post(f"{self.base_url}{path}", json=payload, timeout=_GEN_TIMEOUT_S)
-        resp.raise_for_status()
+        try:
+            resp.raise_for_status()
+        except requests.HTTPError as e:
+            # The plugin says why in ``detail`` (a saved voice whose consent
+            # was withdrawn, a voice that is not installed).
+            try:
+                detail = resp.json().get("detail")
+            except ValueError:
+                detail = None
+            if detail:
+                raise RuntimeError(f"Audio Foundry refused ({resp.status_code}): {detail}") from e
+            raise
         data = resp.json()
         src = data.get("path") or data.get("output_path") or data.get("file")
         if not src or not Path(src).is_file():

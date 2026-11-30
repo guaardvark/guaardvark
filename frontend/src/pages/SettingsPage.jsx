@@ -98,9 +98,10 @@ import { formatUiError } from "../utils/uiError";
 import * as interconnectorApi from "../api/interconnectorService";
 import { useVoice } from "../contexts/VoiceContext";
 import * as apiService from "../api";
-import voiceService, { followSystemVoice } from "../api/voiceService";
+import voiceService from "../api/voiceService";
 import {
   VOICE_SETTINGS_EVENT,
+  groupReplyVoices,
   isSavedVoiceId,
   normalizeVoiceSettings,
   readVoiceSettings,
@@ -533,11 +534,16 @@ const SettingsPage = () => {
         const isVoiceAvailable = voices.voices.some((v) => v.id === savedVoice);
 
         if (!savedVoice || (!isVoiceAvailable && !isSavedVoiceId(savedVoice))) {
-          const defaultVoice = voices.default_voice || voices.voices[0].id;
-          setVoiceSettings((prev) => ({
-            ...prev,
-            voice: defaultVoice,
-          }));
+          // Only a built-in voice is chosen for the person; a saved voice
+          // (listed first, and possibly the default) is theirs to pick.
+          const { builtIn } = groupReplyVoices(voices.voices);
+          const defaultVoice = (builtIn.find((v) => v.id === voices.default_voice) || builtIn[0])?.id;
+          if (defaultVoice) {
+            setVoiceSettings((prev) => ({
+              ...prev,
+              voice: defaultVoice,
+            }));
+          }
         }
       }
       // An empty or failed voice list keeps the saved voice: the setting is
@@ -616,11 +622,6 @@ const SettingsPage = () => {
       const voiceName =
         availableVoices.find((v) => v.id === value)?.name || value;
       showMessage(t("settings.voice.voiceChanged", { name: voiceName }), "success");
-      // The same choice becomes the machine's system voice (a Piper voice
-      // clears it), so the Discord bot, the command line and tools follow.
-      followSystemVoice(availableVoices.find((v) => v.id === value)).catch((error) => {
-        showMessage(t("settings.voice.systemVoiceNotSet", { error: error?.message || String(error) }), "warning");
-      });
     } else if (setting === "ttsEnabled") {
       if (voiceContext?.setTtsEnabled) {
         voiceContext.setTtsEnabled(value);

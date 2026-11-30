@@ -64,9 +64,7 @@
     "ownVoiceStoppedOption": "{{name}} (Audio Foundry is not running)",
     "ownVoiceGoneOption": "{{name}} (no longer saved)",
     "ownVoiceStopped": "{{name}} is spoken by the Audio Foundry plugin, which is not running. Replies are not spoken until it runs or you choose another voice.",
-    "ownVoiceGone": "The saved voice {{name}} was deleted or its consent was withdrawn. Replies are not spoken until you choose another voice.",
-    "systemVoiceNote": "Choosing a voice here also sets it for tools and the Discord bot.",
-    "systemVoiceNotSet": "This browser now uses the voice, but tools and the Discord bot were not switched: {{error}}"
+    "ownVoiceGone": "The saved voice {{name}} was deleted or its consent was withdrawn. Replies are not spoken until you choose another voice."
   },
   "settingsManager": {
     "recordingVolumeRange": "Recording volume must be between 0 and 2",

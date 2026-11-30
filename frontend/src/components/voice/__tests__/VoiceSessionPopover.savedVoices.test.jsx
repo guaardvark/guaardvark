@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { VOICE_SETTINGS_KEY, readVoiceSettings } from "../../../config/voiceDefaults";
 
@@ -13,8 +13,8 @@ vi.mock("../../../contexts/VoiceSessionContext", async () => {
   };
 });
 vi.mock("../../../contexts/VoiceContext", () => ({ useVoice: () => voiceContext }));
-const followSystemVoice = vi.fn(async () => ({}));
-vi.mock("../../../api/voiceService", () => ({ followSystemVoice: (...args) => followSystemVoice(...args) }));
+// Picking a reply voice is for this browser only: no request may follow it.
+const fetchSpy = vi.fn();
 
 import VoiceSessionPopover from "../VoiceSessionPopover";
 
@@ -35,11 +35,12 @@ const openChooser = (voices, storedVoice) => {
 
 beforeEach(() => {
   localStorage.clear();
-  followSystemVoice.mockClear();
+  fetchSpy.mockClear();
+  vi.stubGlobal("fetch", fetchSpy);
 });
 
 describe("VoiceSessionPopover saved voices", () => {
-  it("lists saved voices first, and choosing one also sets the system voice", async () => {
+  it("lists saved voices first, and choosing one changes this browser only", () => {
     const list = openChooser([mine, heart], "af_heart");
     // MUI gives the group headings the option role too.
     const options = list.getAllByRole("option").map((o) => o.textContent);
@@ -47,7 +48,7 @@ describe("VoiceSessionPopover saved voices", () => {
 
     fireEvent.click(list.getByText("My voice"));
     expect(readVoiceSettings().voice).toBe(mine.id);
-    await waitFor(() => expect(followSystemVoice).toHaveBeenCalledWith(mine));
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("keeps a chosen saved voice, with the reason, while Audio Foundry is stopped", () => {

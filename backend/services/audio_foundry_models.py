@@ -421,11 +421,38 @@ def is_saved_voice_id(voice_id: Any) -> bool:
     return saved_voices().is_saved_voice_id(voice_id)
 
 
+# The last saved-voice list and the folder stamp it was read under.
+_saved_voice_list: Optional[tuple] = None
+
+
+def _references_stamp(folder) -> tuple:
+    """Name, size and modified time of everything in the voice references
+    folder: clips, consent records and name records alike."""
+    try:
+        with os.scandir(folder) as entries:
+            return tuple(sorted(
+                (e.name, e.stat(follow_symlinks=False).st_size, e.stat(follow_symlinks=False).st_mtime_ns)
+                for e in entries))
+    except OSError:
+        return ()
+
+
 def saved_voice_choices() -> List[Dict[str, Any]]:
     """The saved voices as ``{id, label, clip, source, saved_at}``, by name.
-    Empty when none is saved or the folder cannot be read."""
+    Empty when none is saved or the folder cannot be read.
+
+    Listing hashes every consented clip against its record, and a spoken
+    reply asks several times per sentence, so the list is kept until a file
+    in the folder changes. The plugin checks consent itself when it clones.
+    """
+    global _saved_voice_list
     try:
-        return saved_voices().list_voices()
+        module = saved_voices()
+        folder = module.consent.references_dir()
+        stamp = (str(folder), _references_stamp(folder))
+        if _saved_voice_list is None or _saved_voice_list[0] != stamp:
+            _saved_voice_list = (stamp, module.list_voices(folder))
+        return [dict(voice) for voice in _saved_voice_list[1]]
     except Exception as e:  # noqa: BLE001 - a picker still lists the built-in voices
         logger.warning("saved voices unreadable: %s", e)
         return []

@@ -18,6 +18,11 @@ import { useVoiceSessionStore } from "../../stores/useVoiceSessionStore";
 import { mergePersistedAppState } from "../../stores/useAppStore";
 
 vi.mock("../../contexts/VoiceContext", () => ({ useVoice: () => ({ availableVoices: [] }) }));
+const setSystemVoice = vi.fn();
+vi.mock("../../api/savedVoicesService", () => ({
+  getSystemVoice: async () => ({ voice: "", label: "", stored: "" }),
+  setSystemVoice: (...args) => setSystemVoice(...args),
+}));
 
 import VoiceSettingsContent from "../../components/settings/VoiceSettingsContent";
 
@@ -112,7 +117,7 @@ describe("saved voices", () => {
     expect(groupReplyVoices([heart, mine, piper])).toEqual({ saved: [mine], builtIn: [heart, piper] });
   });
 
-  it("only a voice Audio Foundry speaks becomes the system voice", () => {
+  it("only a voice Audio Foundry speaks can be the system voice", () => {
     expect(systemVoiceIdFor(mine)).toBe("clone:my-voice.wav");
     expect(systemVoiceIdFor(heart)).toBe("af_heart");
     expect(systemVoiceIdFor(piper)).toBe("");
@@ -126,7 +131,8 @@ describe("saved voices", () => {
     screen.getByText("My voice").click();
     expect(chosen).toHaveBeenCalledWith("voice", "clone:my-voice.wav");
     expect(screen.getByRole("link", { name: "Audio Studio" })).toHaveAttribute("href", "/audio");
-    expect(screen.getByText(/also what tools and the Discord bot speak with/)).toBeInTheDocument();
+    // Picking a reply voice leaves the system voice alone.
+    expect(setSystemVoice).not.toHaveBeenCalled();
   });
 
   it("a saved voice stays shown, with the reason, while Audio Foundry is stopped", () => {

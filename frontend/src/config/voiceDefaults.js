@@ -92,9 +92,9 @@ export function groupReplyVoices(voices) {
 }
 
 /**
- * The machine-wide system voice a chosen reply voice stands for: its own id
- * when Audio Foundry speaks it (a Kokoro or saved voice), "" for a Piper
- * voice, which Audio Foundry cannot speak.
+ * The id a reply voice has as the machine-wide system voice: its own when
+ * Audio Foundry speaks it (a Kokoro or saved voice), "" for a Piper voice,
+ * which cannot be the system voice.
  */
 export const systemVoiceIdFor = (voice) =>
   voice && (voice.engine === "kokoro" || isSavedVoice(voice)) ? voice.id : "";

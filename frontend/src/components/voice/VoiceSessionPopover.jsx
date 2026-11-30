@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import PropTypes from "prop-types";
 import { Link as RouterLink } from "react-router-dom";
 import {
@@ -30,10 +30,8 @@ import {
   groupReplyVoices,
   isSavedVoiceId,
   savedVoiceClipName,
-  systemVoiceIdFor,
   updateVoiceSettings,
 } from "../../config/voiceDefaults";
-import { followSystemVoice } from "../../api/voiceService";
 import { describeVoicePhase, OUTCOME_LABELS } from "../../utils/voicePhase";
 import brand from "../../config/brand";
 import { useUiTranslation, Trans } from "../../i18n";
@@ -104,18 +102,12 @@ const VoiceSessionPopover = ({ anchorEl, open, onClose, placement = "below" }) =
   const savedVoiceListed = ownVoiceChosen || selectableVoices.some((v) => v.id === settings.voice);
   const effectiveVoice = savedVoiceListed
     ? settings.voice
-    : selectableVoices.some((v) => v.id === defaultVoice) ? defaultVoice : "";
-  const effectiveVoiceName = selectableVoices.find((v) => v.id === effectiveVoice)?.name || effectiveVoice;
-  const chosenEntry = availableVoices.find((v) => v.id === effectiveVoice);
+    : installedVoices.some((v) => v.id === defaultVoice) ? defaultVoice : "";
+  const effectiveVoiceName = installedVoices.find((v) => v.id === effectiveVoice)?.name || effectiveVoice;
 
-  const [systemVoiceError, setSystemVoiceError] = useState(null);
   const chooseVoice = (voiceId) => {
     // A click on a group heading in the list carries no voice.
-    if (!voiceId) return;
-    updateVoiceSettings({ voice: voiceId });
-    setSystemVoiceError(null);
-    followSystemVoice(availableVoices.find((v) => v.id === voiceId))
-      .catch((error) => setSystemVoiceError(error?.message || String(error)));
+    if (voiceId) updateVoiceSettings({ voice: voiceId });
   };
 
   let voiceHelp;
@@ -127,8 +119,6 @@ const VoiceSessionPopover = ({ anchorEl, open, onClose, placement = "below" }) =
     voiceHelp = engineLabel
       ? t("voice.session.savedVoiceMissing", { engine: engineLabel, voice: effectiveVoiceName })
       : t("voice.session.savedVoiceMissingThisEngine", { voice: effectiveVoiceName });
-  } else if (systemVoiceIdFor(chosenEntry)) {
-    voiceHelp = t("voice.session.systemVoiceNote");
   }
   const { title, hint } = describeVoicePhase(state, { systemName, mode });
   const running = Boolean(state.session);
@@ -301,11 +291,6 @@ const VoiceSessionPopover = ({ anchorEl, open, onClose, placement = "below" }) =
             </MenuItem>
           ))}
         </TextField>
-      )}
-      {systemVoiceError && (
-        <Typography variant="caption" sx={{ color: "warning.main", display: "block", mt: 0.5 }}>
-          {t("voice.session.systemVoiceNotSet", { error: systemVoiceError })}
-        </Typography>
       )}
       {settings.ttsEnabled && selectableVoices.length === 0 && !ownVoiceChosen && (
         <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>

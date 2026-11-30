@@ -108,18 +108,28 @@ def test_a_saved_voice_is_sent_and_recorded_as_the_cloned_voice(plugin_reply, sa
     assert record["fallbacks"] == []
 
 
-def test_a_saved_voice_that_is_gone_is_left_out_and_recorded(plugin_reply, saved_voice, tmp_path):
+def test_a_saved_voice_that_is_gone_is_still_sent_so_the_plugin_refuses_the_line(plugin_reply, tmp_path):
     sent = plugin_reply({"backend": "chatterbox"})
     client = clients.AudioFoundryClient("http://127.0.0.1:1")
-    out = str(tmp_path / "vo.wav")
 
-    client.tts(text="Hello there.", voice="clone:deleted.wav", output_path=out)
-    assert "voice_id" not in sent[0]
-    record = client.voice_record(out)
-    assert record["saved_voice"] is False and record["voice"] == "stock voice"
-    [fallback] = record["fallbacks"]
-    assert fallback["kind"] == "saved_voice_unavailable"
-    assert "'clone:deleted.wav' is no longer available" in fallback["message"]
+    client.tts(text="Hello there.", voice="clone:deleted.wav", output_path=str(tmp_path / "vo.wav"))
+    assert sent[0]["voice_id"] == "clone:deleted.wav"
+
+
+def test_a_refusal_carries_the_plugins_reason(monkeypatch, tmp_path):
+    class Refused:
+        status_code = 403
+
+        def raise_for_status(self):
+            raise clients.requests.HTTPError("403 Client Error")
+
+        def json(self):
+            return {"detail": "Voice clip 'deleted.wav' cannot be cloned: no consent has been recorded for it."}
+
+    monkeypatch.setattr(clients.requests, "post", lambda url, json=None, timeout=None: Refused())
+    client = clients.AudioFoundryClient("http://127.0.0.1:1")
+    with pytest.raises(RuntimeError, match="no consent has been recorded"):
+        client.tts(text="Hello there.", voice="clone:deleted.wav", output_path=str(tmp_path / "vo.wav"))
 
 
 def _shot(num, dialogue):

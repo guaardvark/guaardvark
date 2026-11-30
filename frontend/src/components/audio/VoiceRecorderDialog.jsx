@@ -64,6 +64,10 @@ const VoiceRecorderDialog = ({ open, statement, onSaved, onClose }) => {
   const timer = useRef(null);
   const startedAt = useRef(0);
   const levelRef = useRef(0);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const takeUrlRef = useRef(null);
+  takeUrlRef.current = takeUrl;
 
   const discardTake = useCallback(() => {
     setTake(null);
@@ -97,9 +101,15 @@ const VoiceRecorderDialog = ({ open, statement, onSaved, onClose }) => {
     levelRef.current = 0;
     setPhase("starting");
     try {
-      recorder.current = await startWavRecording({
+      const started = await startWavRecording({
         onLevel: (peak) => { levelRef.current = Math.max(levelRef.current * 0.8, peak); },
       });
+      // The dialog may have closed while the browser asked for the microphone.
+      if (!openRef.current) {
+        started.cancel();
+        return;
+      }
+      recorder.current = started;
     } catch (err) {
       setPhase("idle");
       setError(t(`audio.recorder.error.${recorderErrorCode(err)}`));
@@ -130,8 +140,10 @@ const VoiceRecorderDialog = ({ open, statement, onSaved, onClose }) => {
     return undefined;
   }, [open, discardTake]);
   useEffect(() => () => {
+    openRef.current = false;
     stopTimer();
     recorder.current?.cancel();
+    if (takeUrlRef.current) URL.revokeObjectURL(takeUrlRef.current);
   }, []);
 
   const problem = takeProblem(take);
@@ -142,7 +154,9 @@ const VoiceRecorderDialog = ({ open, statement, onSaved, onClose }) => {
     setPhase("saving");
     setError(null);
     try {
-      const file = new File([take.blob], `${cleanName}.wav`, { type: "audio/wav" });
+      // The name travels in its own field: a file name would lose a name
+      // written in another script.
+      const file = new File([take.blob], "voice.wav", { type: "audio/wav" });
       const saved = await saveVoice({ file, name: cleanName, source: "recorded" });
       if (!saved?.consented) throw new Error(t("audio.page.consentNotSaved"));
       onSaved(saved);
