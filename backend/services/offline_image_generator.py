@@ -3831,8 +3831,14 @@ Negative Prompt: {negative_prompt}""",
                 raise RuntimeError(outside)
             p = Path(path)
             if not p.is_file():
-                logger.warning("LoRA path missing, skipping: %s", path)
-                continue
+                # Skipping it would render without the character or style that
+                # was asked for and report success.
+                from backend.services.job_types import RenderErrorKind, RenderFailure
+                raise RuntimeError(RenderFailure(
+                    RenderErrorKind.INVALID_REQUEST,
+                    f"LoRA {p.name} is missing: {path} is not on disk. Install it again in "
+                    "Manage Image Models, retrain it in the Cast Library, or take it off this render.",
+                ))
             from backend.utils.model_file_integrity import file_incomplete
             cut = file_incomplete(p)
             if cut:

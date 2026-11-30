@@ -91,6 +91,10 @@ ROLES = ("generation", "lora", "encoder")
 HEADER_PREVIEW_MAX_FILES = 8
 # User encoders install under <encoder_subdir>/user/<id>/.
 USER_ENCODER_DIR = "user"
+# User LoRAs rendered in ComfyUI install under loras/user/<id>/: Hub repos often
+# ship the same file name (pytorch_lora_weights.safetensors), and one shared
+# folder would let a second LoRA read as installed with the first one's weights.
+USER_LORA_DIR = "user"
 
 
 def user_catalog_path() -> Path:
@@ -554,6 +558,8 @@ def build_user_entry(
             shared_with, local_subdir, specs[0]["dst"] = shipped
         else:
             specs[0]["dst"] = f"{USER_ENCODER_DIR}/{mid}/{Path(specs[0]['src']).name}"
+    if role == "lora" and local_subdir == "loras":
+        specs[0]["dst"] = f"{USER_LORA_DIR}/{mid}/{Path(specs[0]['src']).name}"
     kind_word = {"lora": "LoRA", "encoder": "text encoder"}.get(role, "model")
     entry = {
         "name": name or stem,
@@ -731,12 +737,25 @@ def remove_user_model(generator, model_id: str, *, delete_files: bool = False) -
         if (entry.get("engine") == "comfy" or entry.get("local_subdir")) and entry.get("files"):
             from backend.services.video_model_registry import comfyui_models_dir
             base = comfyui_models_dir() / (entry.get("local_subdir") or "unet")
+            # Entries added before LoRAs got their own folder can share one file.
+            in_use = {
+                (other.get("local_subdir") or "unet", f.get("dst"))
+                for oid, other in catalog["models"].items() if oid != model_id
+                for f in other.get("files") or []
+            }
             for spec in entry.get("files") or []:
                 path = base / spec.get("dst")
+                if (entry.get("local_subdir") or "unet", spec.get("dst")) in in_use:
+                    logger.info("Keeping %s: another model you added uses the same file", path)
+                    continue
                 if path.exists() and path.is_file():
                     path.unlink()
                     removed.append(str(path))
-                if entry.get("role") == "encoder" and path.parent.name == model_id:
+                    sidecar = path.with_suffix(".json")
+                    if entry.get("role") == "lora" and sidecar.is_file():
+                        sidecar.unlink()
+                        removed.append(str(sidecar))
+                if entry.get("role") in ("encoder", "lora") and path.parent.name == model_id:
                     try:
                         path.parent.rmdir()
                     except OSError:
@@ -1099,7 +1118,10 @@ def download_user_files(generator, sentinel: str, stop=None) -> tuple[bool, str 
             # An encoder is fetched into its own folder: fetched straight into
             # clip/, a file named like a shipped one (clip_l.safetensors) would
             # replace the shipped file before being moved away.
-            fetch_dir = want.parent / ".download" if uf.get("kind") == "encoder" else base
+            # A LoRA in its own folder is fetched beside it for the same reason:
+            # fetched into loras/, it would replace another LoRA of that name.
+            own_folder = uf.get("kind") == "encoder" or (uf.get("kind") == "lora" and want.parent != base)
+            fetch_dir = want.parent / ".download" if own_folder else base
             got = Path(hf_hub_download(
                 repo_id=uf["hf_repo"], filename=spec["src"], revision=uf.get("revision") or "main",
                 local_dir=str(fetch_dir),

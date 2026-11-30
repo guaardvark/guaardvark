@@ -35,8 +35,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
 
-from backend.utils.path_guard import PathEscapesRoot, contained_path
-
 logger = logging.getLogger(__name__)
 
 # Z-Image Turbo's transformer (transformer/config.json): 30 main layers and 2 of
@@ -500,17 +498,26 @@ def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
 
 
 def _library_roots(loras_dir: Optional[Path]) -> list[str]:
-    """Folders a LoRA may be read from and linked out of: Guaardvark's storage
-    (Cast Library and trained LoRAs), its models folder, ComfyUI's models tree
-    (LoRAs added in Manage Image Models) and ComfyUI's LoRA folder."""
+    """Folders a LoRA may be read from and linked out of: the Cast Library
+    (trained and imported LoRAs, ``training/loras``), the offline engine's
+    models folder (LoRAs added in Manage Image Models), ComfyUI's models tree
+    and ComfyUI's LoRA folder. Uploads, outputs and the rest of the data folder
+    are not among them."""
+    checkout_data = Path(__file__).resolve().parents[2] / "data"
     # The checkout's own data/ too: the offline engine keeps its models there
     # whatever GUAARDVARK_ROOT says (OfflineImageGenerator.models_dir).
-    roots: list[str] = [str(Path(__file__).resolve().parents[2] / "data")]
+    data_dirs = [str(checkout_data)]
     try:
         from backend.config import GUAARDVARK_ROOT, STORAGE_DIR
-        roots += [str(STORAGE_DIR), os.path.join(str(GUAARDVARK_ROOT), "data")]
+        data_dirs += [str(STORAGE_DIR), os.path.join(str(GUAARDVARK_ROOT), "data")]
     except Exception:  # noqa: BLE001 — config may be unavailable outside the app
         pass
+    roots: list[str] = []
+    for d in data_dirs:
+        for sub in (os.path.join("training", "loras"), "models"):
+            root = os.path.join(d, sub)
+            if root not in roots:
+                roots.append(root)
     try:
         from backend.services.video_model_registry import comfyui_models_dir
         roots.append(str(comfyui_models_dir()))
@@ -523,15 +530,12 @@ def _library_roots(loras_dir: Optional[Path]) -> list[str]:
 
 def _library_file(path, loras_dir: Optional[Path]) -> Optional[Path]:
     """``path`` as an absolute path when it lies inside one of ``_library_roots``,
-    else None. The check is lexical (``path_guard``), so a library folder the
-    operator symlinked to another disk still counts as inside."""
-    absolute = os.path.abspath(os.fspath(path))
-    for root in _library_roots(loras_dir):
-        try:
-            return Path(contained_path(root, absolute))
-        except PathEscapesRoot:
-            continue
-    return None
+    else None. The same check as ``lora_library_paths.library_lora_file``: a
+    library folder the operator symlinked to another disk counts as inside
+    whichever way the path names it, and a link dropped in a library folder must
+    itself point inside one."""
+    from backend.services.lora_library_paths import library_lora_file
+    return library_lora_file(path, loras_dir)
 
 
 _OUTSIDE_LIBRARY = (

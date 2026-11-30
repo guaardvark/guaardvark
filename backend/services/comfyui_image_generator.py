@@ -7,8 +7,8 @@ entirely). This class builds an SDXL txt2img workflow with a LoraLoader chain so
 the trained character actually shows up in the frame — and that consistent frame
 is what the SVD I2V step animates, carrying identity into video.
 
-Model loading uses DiffusersLoader against ComfyUI/models/diffusers/sdxl-base-1.0
-(a symlink to the diffusers-format SDXL we already have on disk), so no
+Model loading uses DiffusersLoader against ComfyUI/models/diffusers/sdxl-base-1.0,
+linked to the SDXL Base the offline engine installed (sdxl_diffusers_folder), so no
 single-file checkpoint conversion is needed. Trained LoRAs are referenced by
 basename because STORAGE_DIR/training/loras is on ComfyUI's LoRA search path
 (plugins/comfyui/guaardvark_model_paths.yaml, passed at launch).
@@ -33,8 +33,8 @@ logger = logging.getLogger(__name__)
 
 from backend.config import COMFYUI_URL as _COMFY_URL
 
-# DiffusersLoader reads from ComfyUI/models/diffusers/<this>. Set up as a symlink
-# to the diffusers-format SDXL base by the LoRA-consistency wiring.
+# DiffusersLoader reads from ComfyUI/models/diffusers/<this>. A folder already
+# there is used as is; otherwise sdxl_diffusers_folder links the installed SDXL Base.
 SDXL_DIFFUSERS_MODEL = os.environ.get("GUAARDVARK_SDXL_DIFFUSERS", "sdxl-base-1.0")
 
 # Flux asset names for the keyframe/storyboard flux branch (align with infographic
@@ -374,6 +374,32 @@ def _comfyui_loras_dir() -> Optional[Path]:
     return None
 
 
+def _inside_dir(path, folder: Optional[Path]) -> Optional[str]:
+    """``path`` relative to ``folder`` when it lies inside it, else None."""
+    if folder is None:
+        return None
+    for root, p in ((os.path.abspath(folder), os.path.abspath(path)),
+                    (os.path.realpath(folder), os.path.realpath(path))):
+        try:
+            rel = os.path.relpath(p, root)
+        except ValueError:  # another drive (Windows)
+            continue
+        if rel != "." and rel != os.pardir and not rel.startswith(os.pardir + os.sep):
+            return rel
+    return None
+
+
+def comfy_lora_load_name(path, loras_dir: Optional[Path]) -> str:
+    """The ``lora_name`` ComfyUI loads ``path`` by: its path under ComfyUI's
+    LoRA folder when it is in there (subfolders included, the way ComfyUI
+    lists them), else its file name, which ComfyUI looks up in its LoRA folders."""
+    raw = os.fspath(path)
+    name = os.path.basename(raw)
+    if raw == name:
+        return name
+    return _inside_dir(raw, loras_dir) or name
+
+
 def ensure_lora_in_comfyui(lora_path: str) -> bool:
     """Symlink a trained LoRA into ComfyUI's ``models/loras`` so a
     ``LoraLoaderModelOnly`` node can resolve it by basename.
@@ -408,6 +434,10 @@ def ensure_lora_in_comfyui(lora_path: str) -> bool:
         return False
     if not p.exists():
         return False
+    if _inside_dir(p, loras_dir):
+        # Already in ComfyUI's LoRA folder (a LoRA added in Manage Image Models
+        # sits in its own subfolder there): loaded by its path, never re-linked.
+        return True
     target = loras_dir / p.name
     if target.is_symlink() and not target.exists():
         # Dangling symlink (target moved or removed): a broken link reads as
@@ -426,6 +456,84 @@ def ensure_lora_in_comfyui(lora_path: str) -> bool:
     except Exception as e:  # noqa: BLE001
         logger.warning("Could not link LoRA %s into ComfyUI: %s", p.name, e)
         return False
+
+
+# Model keys the SDXL LoRA graph renders as SDXL Base: the offline catalog key,
+# and the tags music-video and storyboard settings pass.
+_SDXL_BASE_KEYS = ("", "auto", "sdxl", "sd-xl", "sdxl-lora", "sdxl-base", "sdxl-base-1.0")
+
+
+def _sdxl_base_snapshot(model_key: str | None) -> tuple[Optional[Path], Optional[str]]:
+    """(diffusers folder of the installed SDXL Base, None), or (None, why not).
+
+    The SDXL graph's sampler settings are SDXL Base's, so another SDXL model
+    (Turbo, a user checkpoint) is refused rather than rendered on them."""
+    from backend.services.offline_image_generator import get_image_generator
+    gen = get_image_generator()
+    key = (model_key or "").strip()
+    if key.lower() not in _SDXL_BASE_KEYS:
+        from backend.services.user_image_models import model_label
+        return None, (
+            f"SDXL LoRAs render in ComfyUI on SDXL Base, and {model_label(gen, key)} is "
+            "another SDXL model. Pick SDXL Base for these LoRAs."
+        )
+    model_id = (getattr(gen, "available_models", {}) or {}).get("sd-xl")
+    if model_id:
+        snapshot = gen._get_model_path(model_id)
+        if gen._is_model_downloaded(model_id) and (snapshot / "model_index.json").is_file():
+            return snapshot, None
+    return None, (
+        "SDXL LoRAs render in ComfyUI on SDXL Base, which is not installed. "
+        "Install SDXL Base in Manage Image Models."
+    )
+
+
+def sdxl_lora_graph_problem(model_key: str | None) -> Optional[str]:
+    """Why the SDXL LoRA graph cannot render for ``model_key``, or None. Asked
+    before a batch is queued, so it is refused once instead of failing every row."""
+    from backend.services.video_model_registry import comfyui_models_dir
+    if (comfyui_models_dir() / "diffusers" / SDXL_DIFFUSERS_MODEL / "model_index.json").is_file() \
+            and (model_key or "").strip().lower() in _SDXL_BASE_KEYS:
+        return None
+    return _sdxl_base_snapshot(model_key)[1]
+
+
+def sdxl_diffusers_folder(model_key: str | None = None) -> str:
+    """The ``model_path`` the SDXL graph's DiffusersLoader loads.
+
+    A folder already at ``ComfyUI/models/diffusers/<SDXL_DIFFUSERS_MODEL>`` is
+    used as it is. Otherwise the SDXL Base the offline engine installed is
+    linked there (DiffusersLoader follows links), so nothing is downloaded or
+    copied. Raises a RenderFailure saying what is missing.
+    """
+    from backend.services.video_model_registry import comfyui_models_dir
+    models_dir = comfyui_models_dir()
+    target = models_dir / "diffusers" / SDXL_DIFFUSERS_MODEL
+    base_key = (model_key or "").strip().lower() in _SDXL_BASE_KEYS
+    if base_key and (target / "model_index.json").is_file():
+        return SDXL_DIFFUSERS_MODEL
+    snapshot, why = _sdxl_base_snapshot(model_key)
+    if snapshot is None:
+        raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, why))
+    if not models_dir.is_dir():
+        raise RuntimeError(_failure(
+            K.MODEL_NOT_INSTALLED,
+            f"ComfyUI's models folder was not found at {models_dir}, so SDXL Base cannot "
+            "be linked into it. Check that ComfyUI is installed through Guaardvark.",
+        ))
+    if target.is_symlink():
+        # A link to a folder that moved or was removed, or to another model.
+        target.unlink()
+    elif target.exists():
+        raise RuntimeError(_failure(
+            K.INVALID_REQUEST,
+            f"{target} is not a diffusers SDXL folder. Remove it, or set "
+            "GUAARDVARK_SDXL_DIFFUSERS to the folder ComfyUI should load.",
+        ))
+    target.parent.mkdir(exist_ok=True)
+    target.symlink_to(snapshot.resolve(), target_is_directory=True)
+    logger.info("Linked SDXL Base %s into ComfyUI as diffusers/%s", snapshot, SDXL_DIFFUSERS_MODEL)
+    return SDXL_DIFFUSERS_MODEL
 
 
 # /object_info is a large payload that answers both "which engines are installed"
@@ -511,6 +619,26 @@ def _uuid_hex() -> str:
     return uuid.uuid4().hex
 
 
+def _prompt_rejection_detail(response) -> str:
+    """ComfyUI's reason for refusing a /prompt, from its validation body: the
+    error message and the first few node errors (which input, which value)."""
+    try:
+        body = response.json()
+    except Exception:  # noqa: BLE001 — not JSON: the raw text is the reason
+        return (getattr(response, "text", "") or "")[:500] or f"HTTP {response.status_code}"
+    if not isinstance(body, dict):
+        return str(body)[:500]
+    err = body.get("error", body)
+    detail = (err.get("message") or str(err)) if isinstance(err, dict) else str(err)
+    specifics = []
+    for node in (body.get("node_errors") or {}).values():
+        for ne in (node or {}).get("errors") or []:
+            msg, det = ne.get("message", ""), ne.get("details", "")
+            specifics.append(f"{msg}: {det}" if det else msg)
+    specifics = [x for x in specifics[:3] if x]
+    return detail + (" — " + "; ".join(specifics) if specifics else "")
+
+
 def _failure(kind, message: str):
     """A failure message that carries its RenderErrorKind (job_types)."""
     return RenderFailure(kind, message)
@@ -530,8 +658,11 @@ class ComfyUIImageGenerator:
                  flux_clip: str | None = None, flux_vae: str | None = None,
                  flux_dev_unet: str | None = None, qwen21_unet: str | None = None,
                  flux_dev_t5: str | None = None, text_encoders: dict | None = None,
-                 moss_unet: str | None = None, flux3_unet: str | None = None):
+                 moss_unet: str | None = None, flux3_unet: str | None = None,
+                 sdxl_model: str | None = None):
         self.comfy_url = (comfy_url or _COMFY_URL).rstrip("/")
+        # The catalog key an SDXL LoRA render was asked for (sdxl_diffusers_folder).
+        self.sdxl_model = sdxl_model
         self.lora_strength = lora_strength
         self.model = model or "sdxl"  # "flux-schnell", "sdxl", "sdxl-lora" etc. (from MV keyframe_model)
         # Allow per-instance override (e.g. from MV settings for different quants)
@@ -1045,12 +1176,27 @@ class ComfyUIImageGenerator:
         }
         return wf
 
+    def _place_sdxl_model(self, workflow: dict) -> None:
+        """Point the SDXL graph's DiffusersLoader at a folder ComfyUI has."""
+        loader = workflow.get("loader") or {}
+        if loader.get("class_type") == "DiffusersLoader":
+            loader["inputs"]["model_path"] = sdxl_diffusers_folder(self.sdxl_model)
+
     # ── submission ────────────────────────────────────────────────────
     def _queue(self, workflow: dict, client_id: Optional[str] = None) -> Optional[str]:
         body = {"prompt": workflow}
         if client_id:
             body["client_id"] = client_id
         resp = requests.post(f"{self.comfy_url}/prompt", json=body, timeout=15)
+        status = getattr(resp, "status_code", None)
+        if isinstance(status, int) and status >= 400:
+            # ComfyUI says why in the body (a loader file not in its list, a node
+            # it does not have); raise_for_status alone keeps only "400 Bad Request".
+            from backend.services.comfyui_video_generator import ComfyUIVideoGenerator
+            raise RuntimeError(_failure(
+                ComfyUIVideoGenerator._prompt_rejection_kind(resp),
+                f"ComfyUI refused the image workflow: {_prompt_rejection_detail(resp)}",
+            ))
         resp.raise_for_status()
         return resp.json().get("prompt_id")
 
@@ -2086,11 +2232,14 @@ class ComfyUIImageGenerator:
         return "zimage" in ml or "z-image" in ml
 
     def _preflight_loras(self, lora_paths: list[str], link: bool = True) -> None:
-        """Best-effort preflight for LoRA paths (media team audit P1-5 / P3-12).
-        Checks common locations (data/training/loras + Comfy loras search).
-        Logs warning + skips missing ones instead of hard-failing the batch
-        (one bad cast LoRA shouldn't nuke an entire storyboard pass).
-        Also clamps strength at call sites.
+        """Check every LoRA is somewhere ComfyUI can load it from before the graph
+        is queued: Guaardvark's Cast Library folder, ComfyUI's LoRA folder, or the
+        list the running ComfyUI gives for its LoRA loaders.
+
+        A missing file raises (INVALID_REQUEST) naming it. Rendering without it
+        would hand back a picture without the character or style that was asked
+        for, reported as a success; ComfyUI itself would refuse the graph with a
+        bare 400.
         """
         if not lora_paths:
             return
@@ -2101,14 +2250,11 @@ class ComfyUIImageGenerator:
             search_dirs.append(Path(STORAGE_DIR) / "training" / "loras")
         except Exception:
             pass
-        try:
-            # ComfyUI's own loras/ folder, the other place a LoRA name can resolve.
-            # This is read-only best-effort; the actual LoraLoader inside Comfy will
-            # resolve by basename anyway.
-            search_dirs.append(Path(__file__).resolve().parents[3] / "plugins" / "comfyui" / "ComfyUI" / "models" / "loras")
-        except Exception:
-            pass
+        loras_dir = _comfyui_loras_dir()
+        if loras_dir is not None:
+            search_dirs.append(loras_dir)
 
+        missing = []
         for p in lora_paths:
             if not p:
                 continue
@@ -2132,8 +2278,35 @@ class ComfyUIImageGenerator:
                 cut = file_incomplete(pth)
                 if cut:
                     logger.warning("LoRA preflight: %s is incomplete (%s); the render will fail to load it", pth, cut)
-            if not found:
-                logger.warning("LoRA preflight: %s not found in training/loras or Comfy loras search; proceeding without it (cast identity may be lost)", p)
+            elif not self._comfy_lists_lora(p):
+                missing.append(os.path.basename(os.fspath(p)))
+        if missing:
+            names = ", ".join(missing)
+            raise RuntimeError(_failure(
+                K.INVALID_REQUEST,
+                f"LoRA {names} is missing: the file is not in Guaardvark's LoRA folders or "
+                "ComfyUI's. Install it again in Manage Image Models, retrain it in the Cast "
+                "Library, or take it off this render.",
+            ))
+
+    def _comfy_lists_lora(self, path) -> bool:
+        """Whether the running ComfyUI lists ``path`` (by its name) for its LoRA
+        loaders, which covers LoRA folders Guaardvark does not know about. True
+        when ComfyUI cannot be asked: its own validation then has the last word."""
+        info = self._object_info()
+        if not info:
+            return True
+        raw = os.fspath(path)
+        wanted = {raw, os.path.basename(raw)}
+        listed: set[str] = set()
+        for node in ("LoraLoader", "LoraLoaderModelOnly"):
+            spec = info.get(node, {}).get("input", {}).get("required", {}).get("lora_name") or []
+            if spec and spec[0] == "COMBO" and len(spec) > 1 and isinstance(spec[1], dict):
+                listed.update(str(x) for x in spec[1].get("options") or [])
+            else:
+                listed.update(_input_choices(info, node, "lora_name"))
+        # No list to read (an unfamiliar answer): ComfyUI's validation decides.
+        return not listed or bool(wanted & listed)
 
     def generate_image(
         self, *, prompt: str, loras: list[str] | None = None,
@@ -2169,13 +2342,14 @@ class ComfyUIImageGenerator:
             require_library_loras(lora_paths, _comfyui_loras_dir())
         except LoraOutsideLibrary as e:
             raise RuntimeError(_failure(K.INVALID_REQUEST, str(e))) from None
-        lora_names = [os.path.basename(p) for p in lora_paths]
+        loras_dir = _comfyui_loras_dir()
+        lora_names = [comfy_lora_load_name(p, loras_dir) for p in lora_paths]
         # Full paths for media_model_registry sidecar lookup in _build_workflow.
         self._last_lora_paths = lora_paths
 
         zimage_loras = self._loras_on_zimage_graph(effective_model, lora_paths)
-        # Run preflight (logs warnings for missing; does not raise). The Z-Image
-        # graph links its own files below, under names that cannot collide.
+        # Refuses a LoRA that is not on disk. The Z-Image graph links its own
+        # files below, under names that cannot collide.
         self._preflight_loras(lora_paths, link=not zimage_loras)
         if zimage_loras:
             # Refuses a file ComfyUI would apply only in part, and renames a
@@ -2211,6 +2385,7 @@ class ComfyUIImageGenerator:
         self.check_text_encoder_files(self.user_text_encoders.values())
 
         if admit_vram_mb:
+            self._place_sdxl_model(workflow)
             result = self._run_edit_graph(
                 workflow, output_path, job="stills_comfy", vram_mb=int(admit_vram_mb), timeout=300,
                 should_stop=should_stop,
@@ -2218,6 +2393,7 @@ class ComfyUIImageGenerator:
         else:
             from backend.services.gpu_resource_policy import raise_if_stopped
             raise_if_stopped(should_stop, "before ComfyUI was given the graph")
+            self._place_sdxl_model(workflow)
             prompt_id = self._queue(workflow)
             if not prompt_id:
                 raise RuntimeError(_failure(K.NODE_ERROR, "ComfyUI did not accept the image workflow"))
