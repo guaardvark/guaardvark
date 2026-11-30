@@ -37,7 +37,7 @@ import {
   DeleteOutlineOutlined as DeleteIcon,
 } from "@mui/icons-material";
 import {
-  listJobs,
+  listActiveJobs,
   listJobHistory,
   jobsSummary,
   cancelJob,
@@ -147,7 +147,7 @@ const JobsList = ({ title: _title, subtitle: _subtitle, kinds }) => {
     setLoading(true);
     setError(null);
     try {
-      const data = await listJobs({ kinds, limit: 200 });
+      const data = await listActiveJobs({ kinds, limit: 200 });
       setActiveRows(data?.jobs || []);
     } catch (e) {
       console.error("JobsList: list failed:", e);
@@ -157,9 +157,12 @@ const JobsList = ({ title: _title, subtitle: _subtitle, kinds }) => {
     }
   }, [kinds]);
 
-  const refreshHistory = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  // `quiet` loads the rows behind the History tab's count without the spinner.
+  const refreshHistory = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       // history endpoint takes a single kind; fetch per kind and merge.
       // Cheaper than a general endpoint that ignores kind, but fine for
@@ -174,9 +177,9 @@ const JobsList = ({ title: _title, subtitle: _subtitle, kinds }) => {
       setHistoryRows(all);
     } catch (e) {
       console.error("JobsList: history failed:", e);
-      setError(formatUiError(e.response?.data?.error) || e.message || t("jobs.list.historyFailed"));
+      if (!quiet) setError(formatUiError(e.response?.data?.error) || e.message || t("jobs.list.historyFailed"));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [kinds]);
 
@@ -195,6 +198,11 @@ const JobsList = ({ title: _title, subtitle: _subtitle, kinds }) => {
     else refreshHistory();
     refreshSummary();
   }, [tab, refreshActive, refreshHistory, refreshSummary]);
+
+  // The History tab shows its count before it is opened.
+  useEffect(() => {
+    refreshHistory({ quiet: true });
+  }, [refreshHistory]);
 
   // Fetch global indexing pause state to integrate with job list
   const fetchIndexingPauseState = useCallback(async () => {
