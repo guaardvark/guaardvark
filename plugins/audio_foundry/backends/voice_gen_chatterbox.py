@@ -70,11 +70,6 @@ class ChatterboxBackend(AudioBackend):
         # request without a clip never speaks in the last cloned voice.
         self._generate_lock = threading.Lock()
         self._stock_conds: Any = None
-        # Conditionals already made from a reference clip, newest last, so a
-        # script spoken a sentence per request embeds its clip once. Keyed by
-        # the clip's path, size and modified time; consent is still checked
-        # on every request before this is read.
-        self._clip_conds: dict[tuple[str, int, int], Any] = {}
 
     @property
     def is_loaded(self) -> bool:
@@ -124,27 +119,9 @@ class ChatterboxBackend(AudioBackend):
         del self._model
         self._model = None
         self._stock_conds = None
-        self._clip_conds.clear()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
         logger.info("Chatterbox unloaded")
-
-    _CLIP_CONDS_KEPT = 4
-
-    def _use_clip_conds(self, model: Any, prepare: Any, clip: Path) -> None:
-        """Put the clip's conditionals on the model, embedding the clip only
-        the first time it is seen since the model loaded."""
-        info = clip.stat()
-        key = (str(clip), info.st_size, info.st_mtime_ns)
-        conds = self._clip_conds.pop(key, None)
-        if conds is None:
-            prepare(str(clip))
-            conds = model.conds
-        else:
-            model.conds = conds
-        self._clip_conds[key] = conds
-        while len(self._clip_conds) > self._CLIP_CONDS_KEPT:
-            self._clip_conds.pop(next(iter(self._clip_conds)))
 
     def _supported_kwargs(self, kwargs: dict[str, Any]) -> dict[str, Any]:
         """Keep only the keywords this build's ``generate`` actually declares."""
@@ -248,7 +225,7 @@ class ChatterboxBackend(AudioBackend):
         t0 = time.monotonic()
         try:
             if prepare is not None:
-                self._use_clip_conds(model, prepare, Path(reference_clip))
+                prepare(str(reference_clip))
             elif stock_conds is not None:
                 model.conds = stock_conds
             with sf.SoundFile(

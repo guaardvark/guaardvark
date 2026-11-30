@@ -34,7 +34,6 @@ import {
   AutoFixHigh as MagicIcon,
   Save as SaveIcon,
   PlayArrow as PlayIcon,
-  CloudUpload as UploadIcon,
   Close as CloseIcon,
   ExpandMore as ExpandMoreIcon,
 } from "@mui/icons-material";
@@ -48,6 +47,7 @@ import { openSocket } from "../api/sharedSocket";
 import { startPluginsForRoute } from "../hooks/useGpuIntent";
 import { ActionButton, DashboardStrip, DashboardTile } from "../components/settings/ui";
 import AlertSnackbar from "../components/common/AlertSnackbar";
+import MyVoices from "../components/audio/MyVoices";
 import VoiceConsentDialog from "../components/audio/VoiceConsentDialog";
 import VoiceClipManager from "../components/audio/VoiceClipManager";
 import { confirmVoiceClipConsent, voiceClipAudioUrl } from "../api/audioFoundryService";
@@ -671,6 +671,7 @@ const AudioFoundryPage = () => {
         const fd = new FormData();
         fd.append("file", request.file);
         fd.append("name", request.file.name);
+        fd.append("source", "imported");
         fd.append("consent_confirmed", "true");
         const res = await axios.post(
           `${API_BASE}/audio-foundry/voice-clips/upload`,
@@ -695,6 +696,15 @@ const AudioFoundryPage = () => {
       setUploadingClip(false);
     }
   };
+
+  // A voice recorded in the Studio arrives saved, with consent recorded, and
+  // becomes the voice of this voiceover.
+  const handleVoiceSaved = (saved) => {
+    setReferenceClip(saved);
+    refreshVoiceClips();
+    showMessage(t("audio.myVoices.saved", { name: saved.display_name || saved.filename }), "success");
+  };
+  const unconsentedClips = voiceClipLibrary.filter((clip) => !clip.consented);
 
   // A clip whose consent was withdrawn, or that was deleted, stops being the
   // selected reference; picking a withdrawn clip again asks for consent.
@@ -1575,45 +1585,36 @@ const AudioFoundryPage = () => {
                               </Button>
                             </Stack>
                           </Card>
-                        ) : (
-                          <Button
-                            component="label"
-                            variant="outlined"
-                            startIcon={uploadingClip ? <CircularProgress size={16} /> : <UploadIcon />}
-                            disabled={uploadingClip}
-                            sx={{ borderRadius: 2, justifyContent: "flex-start" }}
-                          >
-                            {uploadingClip ? t("audio.voice.importing") : t("audio.voice.importClip")}
-                            <input
-                              hidden
-                              type="file"
-                              accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a"
-                              onChange={(e) => {
-                                handleClipUpload(e.target.files?.[0]);
-                                // Picking the same file again after Cancel must reopen the dialog.
-                                e.target.value = "";
-                              }}
-                            />
-                          </Button>
-                        )}
+                        ) : null}
 
-                        {voiceClipLibrary.length > 0 && !referenceClip && (
+                        <MyVoices
+                          clips={voiceClipLibrary}
+                          selected={referenceClip}
+                          statement={consentStatement}
+                          importing={uploadingClip}
+                          onUse={handlePickClip}
+                          onImportFile={handleClipUpload}
+                          onSaved={handleVoiceSaved}
+                          onChanged={refreshVoiceClips}
+                        />
+
+                        {unconsentedClips.length > 0 && !referenceClip && (
                           <FormControl variant="filled" size="small" fullWidth>
-                            <InputLabel>{t("audio.voice.pickPrevious")}</InputLabel>
+                            <InputLabel>{t("audio.voice.pickUnconsented")}</InputLabel>
                             <Select
                               value=""
                               onChange={(e) => {
-                                handlePickClip(voiceClipLibrary.find((x) => x.filename === e.target.value));
+                                handlePickClip(unconsentedClips.find((x) => x.filename === e.target.value));
                               }}
                               MenuProps={{ slotProps: { paper: { sx: { maxHeight: 300 } } } }}
                               sx={{ borderRadius: 2 }}
                             >
-                              {voiceClipLibrary.map((c) => (
+                              {unconsentedClips.map((c) => (
                                 <MenuItem key={c.filename} value={c.filename}>
                                   <Box sx={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
                                     <span>{c.filename}</span>
                                     <Typography component="span" variant="caption" sx={{ opacity: 0.5, ml: 2 }}>
-                                      {c.consented ? "" : `${t("audio.voice.needsConsent")} · `}{(c.size_bytes / 1024).toFixed(0)} KB
+                                      {(c.size_bytes / 1024).toFixed(0)} KB
                                     </Typography>
                                   </Box>
                                 </MenuItem>
