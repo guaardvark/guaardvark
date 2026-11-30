@@ -192,6 +192,7 @@
   "saveStateFailed": "Błąd zapisu zmian w panelu.",
   "menu": {
     "cycleLayout": "Przełącz układ (następny: {{mode}})",
+    "tileCards": "Ułóż karty obok siebie",
     "resetLayout": "Resetuj układ…",
     "noHiddenCards": "Brak ukrytych kart",
     "showCard": "Pokaż {{card}}",

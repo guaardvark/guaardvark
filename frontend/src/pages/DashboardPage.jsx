@@ -4,6 +4,8 @@
 // layout modes (Normal, Compact, Compact Layered, Mode-X), hidden cards, card
 // colours and where the arrangement is saved.
 // - Each mode change is a one-shot placement; the cards are then free to move.
+// - A narrow board starts from a re-packed placement of its own, kept apart from
+//   the wide arrangement, and is as free to move as any other.
 // - Right-click: each card has its own menu (Hide card among them); the empty
 //   board has one for layout mode, reset, hidden cards and Sticky Notes.
 // WARNING: Visual/UX changes to this file are forbidden without explicit written approval from the project maintainer.
@@ -65,13 +67,15 @@ import {
   barRows,
   barsPreset,
   compactPreset,
+  gridLayout,
   loadBoardState,
   narrowReflow,
   COMPACT_SCALE,
   nextMode,
-  repackRows,
+  repackFree,
   restoreMinimizedSizes,
   saveBoardState,
+  tileLayout,
   useBoardGestures,
   useBoardWidth,
   useCardStacking,
@@ -225,8 +229,16 @@ const DashboardPage = () => {
   );
 
   const [layout, setLayout] = useState(defaultFixedLayout);
+  // What a narrow board shows instead of `layout`, per card-grid mode:
+  // { cardsPerRow, layout }. Normal's is saved; Compact's lasts until the mode changes.
+  const [narrowLayouts, setNarrowLayouts] = useState({});
+  const narrowRef = useRef(narrowLayouts);
+  const putNarrowLayouts = useCallback((next) => {
+    narrowRef.current = next;
+    setNarrowLayouts(next);
+  }, []);
+  const scrollerRef = useRef(null);
   const layoutRef = useRef(layout);
-  layoutRef.current = layout;
   const minimizedRef = useRef(minimizedCards);
   minimizedRef.current = minimizedCards;
   const gestures = useBoardGestures(
@@ -240,6 +252,7 @@ const DashboardPage = () => {
   // Load the saved board: layout, minimized cards, colours, hidden cards, layout mode.
   useEffect(() => {
     const applyDefaults = () => {
+      putNarrowLayouts({});
       normalLayoutRef.current = defaultFixedLayout;
       setLayout(defaultFixedLayout);
       setCardColors({});
@@ -283,6 +296,8 @@ const DashboardPage = () => {
             setLayout(defaultFixedLayout);
           }
 
+          const narrow = savedState.narrowLayout;
+          putNarrowLayouts(isMap(narrow) && Array.isArray(narrow.layout) ? { normal: narrow } : {});
           if (isMap(savedState.cardColors)) setCardColors(savedState.cardColors);
           setMinimizedCards(minimized);
           if (isMap(savedState.hiddenCards)) setHiddenCards(savedState.hiddenCards);
@@ -322,6 +337,7 @@ const DashboardPage = () => {
       try {
         await saveBoardState("dashboard", {
           layout: normalLayoutRef.current || newLayout || layout,
+          narrowLayout: narrowRef.current.normal || null,
           cardColors: newCardColors || cardColors,
           minimizedCards: newMinimizedCards || minimizedCards,
           layoutMode: newLayoutMode !== undefined ? newLayoutMode : layoutMode,
@@ -337,12 +353,11 @@ const DashboardPage = () => {
     [layout, cardColors, minimizedCards, layoutMode, hiddenCards],
   );
 
-  // On a narrow board the two card-grid modes are shown re-packed into columns
-  // of readable width instead of shrinking; the bar modes are narrow strips
+  // On a narrow board the two card-grid modes are placed in columns of
+  // readable width instead of shrinking; the bar modes are narrow strips
   // already and are left alone.
   // Compact cards are small on purpose, so the board is only narrow for them
-  // below their own scaled-down minimum; at the full-size minimum Compact was
-  // re-packed (and locked) on every ordinary screen.
+  // below their own scaled-down minimum.
   const compact = layoutMode === "compact";
   const reflow = narrowReflow(
     gridSettings,
@@ -352,24 +367,80 @@ const DashboardPage = () => {
   );
   const isNarrow = (layoutMode === "normal" || layoutMode === "compact") && reflow.isNarrow;
 
+  // The arrangement on the board: the stored one, or on a narrow board the one
+  // made there. That starts as the stored cards re-packed, and is made again
+  // when the board fits a different number of cards across or a card has
+  // appeared that it has no place for.
+  const activeLayout = useMemo(() => {
+    if (!isNarrow) return layout;
+    const kept = narrowLayouts[layoutMode];
+    const hasAll =
+      kept?.cardsPerRow === reflow.cardsPerRow &&
+      visibleLayout(layout, hiddenCards).every((item) => kept.layout.some((other) => other.i === item.i));
+    if (hasAll) return kept.layout.filter((item) => layout.some((other) => other.i === item.i));
+    return withHiddenItems(
+      repackFree(
+        visibleLayout(layout, hiddenCards),
+        minimizedCards,
+        barRows(ROW_HEIGHT_PX, CARD_MARGIN_PX),
+        COLS_COUNT,
+        reflow.cardsPerRow,
+        cardGridH,
+      ),
+      layout,
+      hiddenCards,
+    );
+  }, [isNarrow, narrowLayouts, layoutMode, reflow.cardsPerRow, layout, hiddenCards, minimizedCards, ROW_HEIGHT_PX, CARD_MARGIN_PX, COLS_COUNT, cardGridH]);
+  layoutRef.current = activeLayout;
+
+  // Keep an arrangement a person made: the narrow board's own, or the stored one.
+  const commitLayout = useCallback(
+    (next) => {
+      if (isNarrow) {
+        putNarrowLayouts({ ...narrowRef.current, [layoutMode]: { cardsPerRow: reflow.cardsPerRow, layout: next } });
+        saveDashboardState(layout, cardColors, minimizedCards);
+        return;
+      }
+      // Dragging in a preset mode must not change the Normal layout.
+      if (layoutMode === "normal") normalLayoutRef.current = next;
+      setLayout(next);
+      saveDashboardState(next, cardColors, minimizedCards);
+    },
+    [isNarrow, layoutMode, reflow.cardsPerRow, layout, cardColors, minimizedCards, putNarrowLayouts, saveDashboardState],
+  );
+
   // A drag or resize ended. The grid also reports programmatic changes through
   // onLayoutChange, which would overwrite a preset; these two only fire for a person.
   const onUserLayoutChange = useCallback(
     (reported, fromDrag) => {
-      // The re-packed view is derived from the saved layout; nothing done in it is kept.
-      if (isNarrow) return;
       const settled = gestures.settle(reported, fromDrag);
       if (!settled) return;
-      const validLayout = withHiddenItems(settled, layout, hiddenCards);
-      // Dragging in a preset mode must not change the Normal layout.
-      if (layoutMode === "normal") {
-        normalLayoutRef.current = validLayout;
-      }
-      setLayout(validLayout);
-      saveDashboardState(validLayout, cardColors, minimizedCards);
+      commitLayout(withHiddenItems(settled, activeLayout, hiddenCards));
     },
-    [cardColors, minimizedCards, saveDashboardState, layoutMode, gestures, isNarrow, layout, hiddenCards],
+    [gestures, commitLayout, activeLayout, hiddenCards],
   );
+
+  // Fit the cards together from the top left at the sizes they have, filling
+  // the part of the board that is on screen first.
+  const handleTileCards = useCallback(() => {
+    const barH = barRows(ROW_HEIGHT_PX, CARD_MARGIN_PX);
+    const shown = visibleLayout(activeLayout, hiddenCards);
+    const drawn = new Map(gridLayout(shown, minimizedCards, barH).map((item) => [item.i, item.h]));
+    const scroller = scrollerRef.current;
+    const board = gridContainerRef.current;
+    const availPx =
+      scroller && board
+        ? scroller.clientHeight - (board.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop)
+        : 0;
+    const screenRows = Math.max(
+      0,
+      Math.floor((availPx - 2 * gridSettings.CONTAINER_PADDING_PX + CARD_MARGIN_PX) / (ROW_HEIGHT_PX + CARD_MARGIN_PX)),
+    );
+    const tiled = tileLayout(shown, COLS_COUNT, screenRows, (item) => drawn.get(item.i));
+    setLayoutKey((k) => k + 1); // remount the grid so the new positions apply
+    commitLayout(withHiddenItems(tiled, activeLayout, hiddenCards));
+    if (scroller) scroller.scrollTop = 0;
+  }, [activeLayout, hiddenCards, minimizedCards, gridSettings, ROW_HEIGHT_PX, CARD_MARGIN_PX, COLS_COUNT, gridContainerRef, commitLayout]);
 
   // A null colour resets the card to the theme's.
   const handleCardColorChange = useCallback(
@@ -404,6 +475,7 @@ const DashboardPage = () => {
   );
 
   const handleResetLayout = useCallback(() => {
+    putNarrowLayouts({});
     normalLayoutRef.current = defaultFixedLayout;
     setLayout(defaultFixedLayout);
     setLayoutKey((k) => k + 1);
@@ -413,7 +485,7 @@ const DashboardPage = () => {
     stacking.reset();
     setLayoutMode("normal");
     saveDashboardState(defaultFixedLayout, {}, {}, "normal", {});
-  }, [defaultFixedLayout, saveDashboardState, stacking]);
+  }, [defaultFixedLayout, saveDashboardState, stacking, putNarrowLayouts]);
 
   const handleHideCard = useCallback(
     (cardId) => {
@@ -465,26 +537,17 @@ const DashboardPage = () => {
       newLayout = normalLayoutRef.current || defaultFixedLayout;
     }
 
+    // A preset is placed afresh each time, on a narrow board too.
+    if (mode === "compact") putNarrowLayouts({ ...narrowRef.current, compact: undefined });
     setLayoutMode(mode);
     setLayoutKey((k) => k + 1); // remount the grid so the preset's positions apply
     setLayout(newLayout);
     setMinimizedCards(newMinimizedCards);
     saveDashboardState(normalLayoutRef.current || newLayout, cardColors, newMinimizedCards, mode);
-  }, [layoutMode, layout, cardColors, defaultFixedLayout, compactLayout, barsLayout, allMinimized, saveDashboardState]);
+  }, [layoutMode, layout, cardColors, defaultFixedLayout, compactLayout, barsLayout, allMinimized, saveDashboardState, putNarrowLayouts]);
 
-  // What the board shows: the visible cards, re-packed when the board is narrow.
-  // A minimized card counts as its bar when rows are packed.
-  const boardLayout = useMemo(() => {
-    const shown = visibleLayout(layout, hiddenCards);
-    if (!isNarrow) return shown;
-    const rows = barRows(ROW_HEIGHT_PX, CARD_MARGIN_PX);
-    return repackRows(
-      shown.map((item) => (minimizedCards[item.i] ? { ...item, h: rows } : item)),
-      COLS_COUNT,
-      reflow.cardsPerRow,
-      cardGridH,
-    );
-  }, [isNarrow, reflow.cardsPerRow, layout, hiddenCards, minimizedCards, ROW_HEIGHT_PX, CARD_MARGIN_PX, COLS_COUNT, cardGridH]);
+  // What the board shows: the visible cards of the arrangement in use.
+  const boardLayout = useMemo(() => visibleLayout(activeLayout, hiddenCards), [activeLayout, hiddenCards]);
 
   const LayoutModeIcon = LAYOUT_MODE_ICONS[layoutMode];
   const nextLayoutMode = nextMode(LAYOUT_MODES, layoutMode);
@@ -502,6 +565,7 @@ const DashboardPage = () => {
   const backgroundActions = backgroundMenu.isOpen
     ? [
         { label: t("dashboard.menu.cycleLayout", { mode: layoutModeLabels()[nextLayoutMode] }), onClick: handleCycleLayoutMode },
+        { label: t("dashboard.menu.tileCards"), onClick: handleTileCards },
         { label: t("dashboard.menu.resetLayout"), onClick: () => setResetConfirmOpen(true) },
         hiddenIds.length === 0 && { label: t("dashboard.menu.noHiddenCards"), disabled: true, dividerBefore: true },
         ...hiddenIds.map((id, idx) => ({
@@ -564,6 +628,7 @@ const DashboardPage = () => {
     >
 
         <Box
+          ref={scrollerRef}
           onContextMenu={handleBackgroundContextMenu}
           sx={{
             flex: 1,
@@ -591,7 +656,6 @@ const DashboardPage = () => {
           layout={boardLayout}
           minimized={minimizedCards}
           stacking={stacking}
-          locked={isNarrow}
           dragHandle=".card-header-buttons"
           onDragStart={(cardId) => {
             stacking.raise(cardId);

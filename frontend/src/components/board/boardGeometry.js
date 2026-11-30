@@ -207,6 +207,78 @@ export function repackRows(layout, cols, cardsPerRow, fallbackH) {
 }
 
 /**
+ * repackRows as a starting arrangement instead of a locked view: the cards land
+ * in the same equal columns and are then free to move and resize. A minimized
+ * card counts as its bar (`barH` rows) when rows are packed and keeps the
+ * height it opens to.
+ */
+export function repackFree(layout, minimized, barH, cols, cardsPerRow, fallbackH) {
+  const stored = new Map(layout.map((item) => [item.i, item]));
+  const drawn = layout.map((item) => (minimized?.[item.i] ? { ...item, h: barH } : item));
+  return repackRows(drawn, cols, cardsPerRow, fallbackH).map((item) => {
+    const { minH: _minH, maxH: _maxH, ...rest } = item;
+    return { ...rest, h: stored.get(item.i).h, isDraggable: true, isResizable: true };
+  });
+}
+
+const TILE_ORDERS = [
+  (a, b) => b.h - a.h || b.w - a.w,
+  (a, b) => b.w * b.h - a.w * a.h || b.h - a.h,
+  (a, b) => b.w - a.w || b.h - a.h,
+  (a, b) => a.item.y - b.item.y || a.item.x - b.item.x,
+];
+
+// Each box goes to the highest free place, leftmost among equals, against the
+// board's edge or the cards already down.
+function packBoxes(boxes, cols) {
+  const placed = [];
+  for (const box of boxes) {
+    const xs = [0, ...placed.map((p) => p.x + p.w)];
+    const ys = [0, ...placed.map((p) => p.y + p.h)];
+    let best = null;
+    for (const y of ys) {
+      for (const x of xs) {
+        if (x + box.w > cols) continue;
+        if (best && (y > best.y || (y === best.y && x >= best.x))) continue;
+        const at = { ...box, x, y };
+        if (!placed.some((other) => collide(at, other))) best = at;
+      }
+    }
+    placed.push(best || { ...box, x: 0, y: layoutBottom(placed) });
+  }
+  return placed;
+}
+
+/**
+ * The cards fitted together like a puzzle from the top left, every one at the
+ * size it has. Several placing orders are tried (tallest first, largest first,
+ * widest first, as they lie now) and the best result kept: the one with the
+ * fewest cards reaching below the screen, then the shortest board, then the
+ * least movement from where the cards were.
+ * @param {number} cols  the board's column count
+ * @param {number} [screenRows]  grid rows visible without scrolling; 0 when unknown
+ * @param {(item: object) => number} [heightOf]  the height a card is drawn at (a minimized card's bar)
+ */
+export function tileLayout(layout, cols, screenRows = 0, heightOf = (item) => item.h) {
+  if (!layout.length) return layout;
+  const boxes = layout.map((item) => ({ item, w: Math.min(item.w, cols), h: heightOf(item) }));
+  let best = null;
+  for (const order of TILE_ORDERS) {
+    const placed = packBoxes([...boxes].sort(order), cols);
+    const score = [
+      screenRows > 0 ? placed.filter((p) => p.y + p.h > screenRows).length : 0,
+      layoutBottom(placed),
+      placed.reduce((sum, p) => sum + Math.abs(p.x - p.item.x) + Math.abs(p.y - p.item.y), 0),
+    ];
+    const differs = best ? score.findIndex((value, i) => value !== best.score[i]) : 0;
+    const better = !best || (differs >= 0 && score[differs] < best.score[differs]);
+    if (better) best = { placed, score };
+  }
+  const at = new Map(best.placed.map((p) => [p.item, p]));
+  return layout.map((item) => ({ ...item, x: at.get(item).x, y: at.get(item).y }));
+}
+
+/**
  * Row height and vertical gap that make `rows` grid rows fill `availPx`, so a
  * board's whole arrangement is on screen at once. The gap shrinks with the
  * rows (never over `marginPx`), so a short screen still gets usable rows.

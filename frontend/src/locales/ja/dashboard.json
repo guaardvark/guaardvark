@@ -190,6 +190,7 @@
   "saveStateFailed": "ダッシュボード状態の保存に失敗しました。",
   "menu": {
     "cycleLayout": "レイアウトを切り替え（次: {{mode}}）",
+    "tileCards": "カードを並べて配置",
     "resetLayout": "レイアウトをリセット…",
     "noHiddenCards": "非表示のカードなし",
     "showCard": "{{card}} を表示",

@@ -191,6 +191,7 @@
   "saveStateFailed": "Error al guardar los cambios del panel.",
   "menu": {
     "cycleLayout": "Ciclar diseño (siguiente: {{mode}})",
+    "tileCards": "Encajar tarjetas",
     "resetLayout": "Restablecer diseño…",
     "noHiddenCards": "Sin tarjetas ocultas",
     "showCard": "Mostrar {{card}}",

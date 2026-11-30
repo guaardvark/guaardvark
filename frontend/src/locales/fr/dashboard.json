@@ -191,6 +191,7 @@
   "saveStateFailed": "Échec de l'enregistrement des modifications du tableau de bord.",
   "menu": {
     "cycleLayout": "Changer de mise en page (suivant : {{mode}})",
+    "tileCards": "Juxtaposer les cartes",
     "resetLayout": "Réinitialiser la mise en page...",
     "noHiddenCards": "Aucune carte masquée",
     "showCard": "Afficher {{card}}",

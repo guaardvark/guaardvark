@@ -191,6 +191,7 @@
   "saveStateFailed": "Fehler beim Speichern der Dashboard-Statusänderungen.",
   "menu": {
     "cycleLayout": "Layout wechseln (nächstes: {{mode}})",
+    "tileCards": "Karten anordnen",
     "resetLayout": "Layout zurücksetzen…",
     "noHiddenCards": "Keine ausgeblendeten Karten",
     "showCard": "{{card}} anzeigen",

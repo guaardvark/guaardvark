@@ -191,6 +191,7 @@
   "saveStateFailed": "Falha ao salvar as alterações do painel.",
   "menu": {
     "cycleLayout": "Alternar layout (próximo: {{mode}})",
+    "tileCards": "Encaixar cartões",
     "resetLayout": "Redefinir layout…",
     "noHiddenCards": "Nenhum cartão oculto",
     "showCard": "Mostrar {{card}}",

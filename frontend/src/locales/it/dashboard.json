@@ -191,6 +191,7 @@
   "saveStateFailed": "Impossibile salvare le modifiche della dashboard.",
   "menu": {
     "cycleLayout": "Cambia layout (prossimo: {{mode}})",
+    "tileCards": "Affianca le schede",
     "resetLayout": "Ripristina layout…",
     "noHiddenCards": "Nessuna scheda nascosta",
     "showCard": "Mostra {{card}}",

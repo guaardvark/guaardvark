@@ -9,8 +9,10 @@ import {
   mergeReported,
   narrowReflow,
   nextMode,
+  repackFree,
   repackRows,
   resolveOverlaps,
+  tileLayout,
 } from "../boardGeometry";
 
 const grid = {
@@ -180,5 +182,52 @@ describe("fitting a board to the screen", () => {
     expect(kept[1]).toMatchObject({ y: 0, h: 86 });
     expect(kept[2]).toBe(layout[2]);
     expect(clampToRows([layout[2]], 86)).toEqual([layout[2]]);
+  });
+
+  it("re-packs a narrow board as cards that stay free, minimized ones keeping the height they open to", () => {
+    const layout = [
+      { i: "a", x: 0, y: 0, w: 35, h: 49, minW: 30, minH: 18 },
+      { i: "b", x: 40, y: 0, w: 35, h: 60, minW: 30 },
+      { i: "c", x: 0, y: 60, w: 70, h: 49, minW: 30 },
+    ];
+    const packed = repackFree(layout, { b: true }, 3, 175, 2, 49);
+    expect(packed.map(({ i, x, y, w, h }) => [i, x, y, w, h])).toEqual([
+      ["a", 0, 0, 87, 49],
+      ["b", 87, 0, 87, 60],
+      ["c", 0, 49, 87, 49],
+    ]);
+    expect(packed.every((item) => item.isDraggable && item.isResizable && item.minH === undefined)).toBe(true);
+  });
+
+  it("tiles scattered cards together without changing a size or leaving two overlapping", () => {
+    const layout = [
+      { i: "wide", x: 90, y: 300, w: 70, h: 49, minW: 30 },
+      { i: "tall", x: 10, y: 120, w: 35, h: 74 },
+      { i: "small", x: 130, y: 5, w: 35, h: 25 },
+      { i: "small2", x: 60, y: 210, w: 35, h: 24 },
+      { i: "bar", x: 20, y: 400, w: 35, h: 49 },
+    ];
+    const tiled = tileLayout(layout, 175, 80, (item) => (item.i === "bar" ? 3 : item.h));
+    expect(tiled.map((item) => [item.i, item.w, item.h])).toEqual(layout.map((item) => [item.i, item.w, item.h]));
+    expect(tiled[0].minW).toBe(30);
+    const drawn = tiled.map((item) => ({ ...item, h: item.i === "bar" ? 3 : item.h }));
+    for (const a of drawn) {
+      expect(a.x).toBeGreaterThanOrEqual(0);
+      expect(a.x + a.w).toBeLessThanOrEqual(175);
+      for (const b of drawn) {
+        if (a === b) continue;
+        expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false);
+      }
+    }
+    // 210 columns of cards on a 175-column board: one row cannot hold them, two can.
+    expect(Math.min(...drawn.map((item) => item.y))).toBe(0);
+    expect(Math.max(...drawn.map((item) => item.y + item.h))).toBeLessThanOrEqual(80);
+  });
+
+  it("tiles a second row under the first when the cards are wider than the board", () => {
+    const layout = ["a", "b", "c", "d", "e", "f"].map((i, n) => ({ i, x: n * 3, y: n * 40, w: 35, h: 49 }));
+    const tiled = tileLayout(layout, 175);
+    expect(tiled.filter((item) => item.y === 0)).toHaveLength(5);
+    expect(tiled.filter((item) => item.y === 49)).toEqual([expect.objectContaining({ x: 0 })]);
   });
 });

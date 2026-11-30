@@ -191,6 +191,7 @@
   "saveStateFailed": "Failed to save dashboard state changes.",
   "menu": {
     "cycleLayout": "Cycle layout (next: {{mode}})",
+    "tileCards": "Tile cards",
     "resetLayout": "Reset layout…",
     "noHiddenCards": "No hidden cards",
     "showCard": "Show {{card}}",

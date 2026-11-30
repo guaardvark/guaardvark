@@ -117,6 +117,7 @@ describe("DashboardPage right-click", () => {
     const labels = screen.getAllByRole("menuitem").map((el) => el.textContent);
     expect(labels).toEqual([
       "Cycle layout (next: Compact)",
+      "Tile cards",
       "Reset layout…",
       "Show GPU Memory",
       "Show Tasks",
@@ -150,6 +151,7 @@ describe("DashboardPage right-click", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dashboard Cards" }));
     expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual([
       "Cycle layout (next: Compact)",
+      "Tile cards",
       "Reset layout…",
       "Show GPU Memory",
       "Sticky Notes",

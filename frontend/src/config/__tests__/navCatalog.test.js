@@ -232,6 +232,7 @@ describe("workspaces", () => {
       "infographic",
       "upscaling",
       "audio",
+      "varkvid",
       "video-editor",
       "video-text",
       "film-crew",

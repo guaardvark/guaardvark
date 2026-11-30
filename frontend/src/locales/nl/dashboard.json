@@ -191,6 +191,7 @@
   "saveStateFailed": "Fout bij opslaan van dashboardwijzigingen.",
   "menu": {
     "cycleLayout": "Layout wisselen (volgende: {{mode}})",
+    "tileCards": "Kaarten naast elkaar zetten",
     "resetLayout": "Layout resetten…",
     "noHiddenCards": "Geen verborgen kaarten",
     "showCard": "Toon {{card}}",
