@@ -598,6 +598,28 @@ def _reference_file(ref, kind: str, index: int):
     return path, None
 
 
+def _voice_reference_refusal(path) -> Optional[str]:
+    """Why ``path`` may not be a voice reference, or None when it may.
+
+    A clip in Audio Studio's voice references folder shapes the dialogue into
+    that person's voice, so it needs the consent record Chatterbox cloning
+    needs (plugins/audio_foundry/backends/voice_consent.py). Audio from
+    anywhere else is not checked here.
+    """
+    from backend import config
+    from backend.services.audio_foundry_models import voice_consent
+    from backend.utils.path_safety import is_within
+    consent = voice_consent()
+    folder = consent.references_dir(config.UPLOAD_DIR)
+    if not is_within(str(path), [str(folder)]):
+        return None
+    try:
+        consent.require_consent(os.path.realpath(str(path)), folder)
+    except consent.ConsentRequired as e:
+        return str(e)
+    return None
+
+
 def _resolve_references(board, model_id: str):
     """The reference board as (render inputs, intent spec) or (None, why).
 
@@ -640,6 +662,8 @@ def _resolve_references(board, model_id: str):
         spec["videos"].append({"role": entry.get("role"), "name": entry.get("name"), "soundtrack": soundtrack})
     for j, entry in enumerate(audios, start=1):
         path, err = _reference_file(entry.get("ref"), "audio", j)
+        if not err and entry.get("role") == "voice":
+            err = _voice_reference_refusal(path)
         if err:
             return None, err
         inputs["ref_audios"].append(path)

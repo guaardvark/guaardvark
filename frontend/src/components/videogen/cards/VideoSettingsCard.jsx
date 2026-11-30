@@ -40,6 +40,7 @@ import {
 } from "../../../constants/videoGeneratorPresets";
 import { comfyUiLink } from "../../../utils/comfyUiLink";
 import VideoGenEffectiveSettings from "../VideoGenEffectiveSettings";
+import SpeakLineDialog from "../SpeakLineDialog";
 import { Trans } from "../../../i18n";
 import { stripGlyph, composeCardSx } from "../videoGenPage";
 import { useUiTranslation } from "../../../i18n";
@@ -189,6 +190,7 @@ function VideoSettingsCard({
 }) {
   const { t } = useUiTranslation();
   const [moreOpen, setMoreOpen] = useState(readMoreOpen);
+  const [speakLineOpen, setSpeakLineOpen] = useState(false);
   const toggleMore = () => {
     const next = !moreOpen;
     setMoreOpen(next);
@@ -549,6 +551,7 @@ function VideoSettingsCard({
               <Select
                 value={audioGuide?.path || ""}
                 onChange={(e) => {
+                  if (audioGuide?.spoken && e.target.value === audioGuide.path) return;
                   const clip = voiceClips.find((c) => c.path === e.target.value);
                   setAudioGuide(clip ? { path: clip.path, name: clip.filename } : null);
                 }}
@@ -558,8 +561,14 @@ function VideoSettingsCard({
                 {voiceClips.map((c) => (
                   <MenuItem key={c.id || c.path} value={c.path}>{c.filename}</MenuItem>
                 ))}
+                {audioGuide?.spoken && (
+                  <MenuItem value={audioGuide.path}>{audioGuide.name}</MenuItem>
+                )}
               </Select>
             </FormControl>
+            <ActionButton tooltip={t("videoGenerator.speakLine.openTooltip")} onClick={() => setSpeakLineOpen(true)}>
+              {t("videoGenerator.speakLine.open")}
+            </ActionButton>
             <ActionButton component="label" loading={isUploadingAudioGuide}>
               {t("videoGenerator.finish.upload")}
               <input
@@ -572,6 +581,14 @@ function VideoSettingsCard({
                 }}
               />
             </ActionButton>
+            <SpeakLineDialog
+              open={speakLineOpen}
+              onClose={() => setSpeakLineOpen(false)}
+              clipSeconds={computedParams?.duration_frames && computedParams?.fps
+                ? computedParams.duration_frames / computedParams.fps : null}
+              guide={audioGuide}
+              onSpoken={setAudioGuide}
+            />
           </Box>
         )}
         <Line>

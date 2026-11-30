@@ -5,18 +5,23 @@
 // shows the tag the prompt can name it by, a role in plain words and a name;
 // names typed here are matched in the prompt when it is compiled. Files come
 // from the library (MediaPickerDialog), a drop on the row, or an upload; all
-// three end as Documents in Files.
+// three end as Documents in Files. The audio row also takes a saved voice:
+// the consented clip from Audio Studio's voice references, by its path.
 //
 // `onChange` must accept an updater function (a useState setter does): the
 // clip probe resolves after the board may have changed again.
 
 import React, { useCallback, useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
 import axios from "axios";
 import {
   Box,
+  CircularProgress,
   FormControl,
   IconButton,
   InputLabel,
+  Link,
+  Menu,
   MenuItem,
   Paper,
   Select,
@@ -35,7 +40,8 @@ import MediaPickerDialog from "../common/MediaPickerDialog";
 import FileDropOverlay from "../chat/FileDropOverlay";
 import useFileDropZone from "../../hooks/useFileDropZone";
 import { kindForFile, uploadDroppedMedia } from "../videoeditor/useExternalDrop";
-import { useUiTranslation, translate } from "../../i18n";
+import { Trans, useUiTranslation, translate } from "../../i18n";
+import { fetchSavedVoiceClips } from "./videoGenPage";
 import {
   KIND_OF_ROW,
   REF_KINDS,
@@ -47,6 +53,7 @@ import {
   clipFramesAllowed,
   defaultClipAudio,
   entryFromDocument,
+  entryFromSavedVoice,
   roomInRow,
 } from "./referenceBoardModel";
 
@@ -238,6 +245,47 @@ const ReferenceTile = ({ row, entry, index, count, tags, names, limits, readS, o
   );
 };
 
+/** The audio row's second source: a menu of the saved voices, read when it opens. */
+const SavedVoiceButton = ({ onPick, onError }) => {
+  const { t } = useUiTranslation();
+  const [anchor, setAnchor] = useState(null);
+  const [voices, setVoices] = useState(null); // null while loading
+  const open = (event) => {
+    setAnchor(event.currentTarget);
+    setVoices(null);
+    fetchSavedVoiceClips()
+      .then(setVoices)
+      .catch((e) => {
+        setAnchor(null);
+        onError?.(t("video.referenceBoard.savedVoicesFailed", { reason: e.message }));
+      });
+  };
+  const close = () => setAnchor(null);
+  return (
+    <>
+      <ActionButton tooltip={t("video.referenceBoard.savedVoiceTooltip")} onClick={open}>
+        {t("video.referenceBoard.savedVoice")}
+      </ActionButton>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={close}>
+        {voices === null && <Box sx={{ px: 2, py: 0.5 }}><CircularProgress size={16} /></Box>}
+        {voices?.length === 0 && (
+          <Typography variant="body2" sx={{ px: 2, py: 0.5, maxWidth: 280 }}>
+            <Trans
+              i18nKey="video.referenceBoard.noSavedVoices"
+              components={{ studio: <Link component={RouterLink} to="/audio" /> }}
+            />
+          </Typography>
+        )}
+        {(voices || []).map((clip) => (
+          <MenuItem key={clip.voice_id} onClick={() => { close(); onPick(clip); }}>
+            {clip.display_name || clip.filename}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+};
+
 const ReferenceRow = ({ row, board, limits, readS, tags, names, onAdd, onUpdate, onOpenPicker, onInsertTag, onError, uploading }) => {
   const { t } = useUiTranslation();
   const kind = KIND_OF_ROW[row];
@@ -286,7 +334,10 @@ const ReferenceRow = ({ row, board, limits, readS, tags, names, onAdd, onUpdate,
         {room > 0 && (
           <Box
             sx={{
-              width: 208,
+              // The audio row's two buttons stay on one line, so the box
+              // widens instead of growing taller.
+              width: row === "audios" ? "auto" : 208,
+              minWidth: 208,
               minHeight: entries.length ? 96 : 64,
               border: "2px dashed",
               borderColor: "divider",
@@ -299,10 +350,18 @@ const ReferenceRow = ({ row, board, limits, readS, tags, names, onAdd, onUpdate,
             }}
           >
             <Hint>{t("video.referenceBoard.dropHereOr", { rows: rowNames(row) })}</Hint>
-            <Line>
+            <Line sx={{ flexWrap: "nowrap" }}>
               <ActionButton loading={uploading} onClick={() => onOpenPicker({ row, max: room })}>
                 {t("video.common.addFromFiles")}
               </ActionButton>
+              {row === "audios" && (
+                <SavedVoiceButton
+                  onError={onError}
+                  onPick={(clip) => onUpdate((b) => (roomInRow(b, "audios", limits) > 0
+                    ? { ...b, audios: [...b.audios, entryFromSavedVoice(clip)] }
+                    : b))}
+                />
+              )}
             </Line>
           </Box>
         )}

@@ -308,5 +308,27 @@
   "scheduledName": "Video: {{prompt}}",
   "more": {
     "title": "More options"
+  },
+  "speakLine": {
+    "open": "Speak a line",
+    "openTooltip": "Have a saved voice speak a line, and use the recording as the audio to perform.",
+    "title": "Speak a line in a saved voice",
+    "about": "Audio Foundry speaks the line in the voice you pick. The video then performs that recording from its first frame.",
+    "voice": "Saved voice",
+    "line": "Line to speak",
+    "render": "Speak it",
+    "cancel": "Cancel",
+    "close": "Close",
+    "noVoices": "No saved voice yet. Voices are recorded in <studio>Audio Studio</studio>.",
+    "loadFailed": "Could not list the saved voices: {{reason}}",
+    "failed": "The line was not spoken, and Audio Foundry gave no reason.",
+    "jobLost": "Audio Foundry lost this job (it may have restarted). Speak the line again.",
+    "notInLibrary": "The line was spoken but was not added to the library, so it cannot be played or used here.",
+    "fits": "Recording {{line}} s; the clip is {{clip}} s.",
+    "tooLong": "Recording {{line}} s; the clip is {{clip}} s. The clip ends first, so the last {{over}} s of the line are not performed.",
+    "lengthUnknown": "Recording length unknown; the clip is {{clip}} s. Audio past the clip's end is not performed.",
+    "inUse": "This recording is the audio to perform.",
+    "use": "Use this recording",
+    "guideName": "Spoken line ({{voice}})"
   }
 }

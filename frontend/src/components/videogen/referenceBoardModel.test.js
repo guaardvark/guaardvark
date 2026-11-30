@@ -10,6 +10,7 @@ import {
   h3LatentFrames,
   roomInRow,
   serializeBoard,
+  entryFromSavedVoice,
 } from "./referenceBoardModel";
 
 const LIMITS = { images: 9, videos: 3, audios: 3, files: 12, video_seconds: [2, 15] };
@@ -67,6 +68,26 @@ describe("reference board", () => {
       ],
       audios: [{ ref: "4", role: "voice", speaker: "Maya" }],
     });
+  });
+
+  it("sends a saved voice as its consented clip, a voice reference", () => {
+    const clip = {
+      filename: "my-voice.wav", display_name: "My voice", voice_id: "clone:my-voice.wav",
+      path: "/data/uploads/voice_references/my-voice.wav", consented: true,
+    };
+    const entry = entryFromSavedVoice(clip);
+    expect(entry).toMatchObject({ ref: clip.path, role: "voice", fileName: "My voice", savedVoice: clip.voice_id });
+    expect(entry.previewUrl).toMatch(/\/audio-foundry\/voice-clips\/my-voice\.wav\/download$/);
+    expect(serializeBoard({ images: [], videos: [], audios: [{ ...entry, speaker: "Maya" }] }).audios)
+      .toEqual([{ ref: clip.path, role: "voice", speaker: "Maya" }]);
+  });
+
+  it("sends an audio entry's description when it has one", () => {
+    const b = board();
+    b.audios[0] = { ...b.audios[0], role: "sound", description: "rain on a tin roof" };
+    expect(serializeBoard(b).audios).toEqual([
+      { ref: "4", role: "sound", speaker: "", description: "rain on a tin roof" },
+    ]);
   });
 
   it("shares a measured card budget the way the backend does", () => {

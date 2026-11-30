@@ -10,6 +10,7 @@
 // first, in clip order, then the standalone tracks.
 
 import { translate } from "../../i18n";
+import { voiceClipAudioUrl } from "../../api/audioFoundryService";
 
 export const REF_KINDS = ["images", "videos", "audios"];
 
@@ -79,6 +80,31 @@ export function entryFromDocument(doc, row) {
     audioPicked: false,
     durationS: null,
     hasAudio: null,
+  };
+}
+
+/**
+ * An audio entry from a saved voice: the consented clip itself, as a voice
+ * reference. `clip` is a row of GET /audio-foundry/voice-clips; its path is
+ * inside uploads, which the references route accepts, and the route checks
+ * the clip's consent again when the entry is still a voice reference.
+ */
+export function entryFromSavedVoice(clip) {
+  return {
+    key: nextKey(),
+    ref: String(clip?.path || ""),
+    fileName: clip?.display_name || clip?.filename || "",
+    previewUrl: voiceClipAudioUrl(clip),
+    thumbnailUrl: null,
+    role: "voice",
+    name: "",
+    note: "",
+    speaker: "",
+    audio: undefined,
+    audioPicked: false,
+    durationS: null,
+    hasAudio: null,
+    savedVoice: clip?.voice_id || null,
   };
 }
 
@@ -223,7 +249,14 @@ export function serializeBoard(board) {
       name: e.name,
       audio: typeof e.audio === "object" && e.audio !== null ? { ref: e.audio.ref } : e.audio || defaultClipAudio(e.role),
     })),
-    audios: (board?.audios || []).map((e) => ({ ref: e.ref, role: e.role, speaker: e.speaker })),
+    audios: (board?.audios || []).map((e) => ({
+      ref: e.ref,
+      role: e.role,
+      speaker: e.speaker,
+      // What the track is, for the prompt's audio section; the backend words
+      // an entry without one by its role.
+      ...(e.description ? { description: e.description } : {}),
+    })),
   };
 }
 
