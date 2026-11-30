@@ -213,7 +213,7 @@ def _cast(planned: Dict) -> Dict[str, str]:
 
 
 # Tried first for a planned conversation, so the first two speakers differ.
-_KOKORO_PAIR = ("af_heart", "am_michael", "bf_emma", "bm_george")
+_KOKORO_PAIR = ("af_heart", "am_michael", "bf_emma", "bm_lewis")
 
 
 def _cast_voices(names: Sequence[str], kept: Dict[str, str]) -> Dict[str, str]:
