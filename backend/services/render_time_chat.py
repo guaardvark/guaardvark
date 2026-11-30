@@ -169,13 +169,61 @@ def _job_words(reason: str) -> str:
     return "a render or training job"
 
 
+def _no_gpu_hardware() -> bool:
+    """True when the GPU probe found no NVIDIA, AMD or Apple GPU at all, so a
+    job holding the lease is not using one. A card that could not be read this
+    time is not this."""
+    try:
+        from backend.services.gpu_resource_coordinator import get_available_vram
+        return (get_available_vram() or {}).get("reason") == "no_gpu_hardware"
+    except Exception as e:  # noqa: BLE001 - an unknown card is treated as present
+        logger.debug("GPU presence probe failed: %s", e)
+        return False
+
+
+def fits_in_ram(model: str, num_ctx: int) -> bool:
+    """Whether ``model`` can load on the CPU at ``num_ctx`` and leave the RAM
+    floor the load gate refuses jobs below (effective_ram_hard_min_gb) free.
+
+    The need is the weights plus the per-family overhead at ``num_ctx``, the
+    sizing chat fits its own window with. True when RAM or the model cannot be
+    read: never refuse on a guess.
+    """
+    try:
+        import psutil
+        from backend.services.system_load_gate import effective_ram_hard_min_gb
+        from backend.utils.ollama_resource_manager import (
+            _estimate_total_overhead_mb,
+            get_model_info,
+            overhead_profile,
+        )
+        info = get_model_info(model)
+        if not info or not info.get("size_mb"):
+            return True
+        vm = psutil.virtual_memory()
+        mib = 1024 * 1024
+        need_mb = info["size_mb"] + _estimate_total_overhead_mb(
+            int(info.get("parameter_count") or 0), int(num_ctx), overhead_profile(model, info))
+        floor_mb = effective_ram_hard_min_gb(vm.total / (1024 * mib)) * 1024
+        if need_mb + floor_mb <= vm.available / mib:
+            return True
+        logger.info("%s needs about %.0f MB of RAM on the CPU plus a %.0f MB floor; %.0f MB is available",
+                    model, need_mb, floor_mb, vm.available / mib)
+        return False
+    except Exception as e:  # noqa: BLE001
+        logger.debug("RAM fit for %s not checked: %s", model, e)
+        return True
+
+
 def for_turn(chat_model: str) -> Optional[RenderTimeTurn]:
     """How to answer a turn that starts now, or None to answer as usual.
 
-    None when no job holds the GPU, when the choice is ``same``, when the chat
-    model is already on the card (it answers from there and loads nothing), or
-    when no model qualifies. A render-time model that is itself on the card
-    answers from there; otherwise it is asked for on the CPU.
+    None when no job holds the GPU, when the machine has no GPU, when the
+    choice is ``same``, when the chat model is already on the card (it answers
+    from there and loads nothing), when no model qualifies, or when the model
+    would have to load on the CPU and system RAM cannot take it. A
+    render-time model that is itself on the card answers from there;
+    otherwise it is asked for on the CPU.
     """
     try:
         from backend.utils.gpu_check import gpu_reserved_reason
@@ -183,11 +231,11 @@ def for_turn(chat_model: str) -> Optional[RenderTimeTurn]:
     except Exception as e:  # noqa: BLE001 - without the probe no job is known to hold the card
         logger.debug("GPU hold probe failed: %s", e)
         return None
-    if reason is None:
+    if reason is None or _no_gpu_hardware():
         return None
     try:
         from backend.services.model_capability_data import RENDER_TIME_KEEP_ALIVE, RENDER_TIME_NUM_CTX
-        from backend.utils.ollama_resource_manager import resident_entry
+        from backend.utils.ollama_resource_manager import loaded_entry, resident_entry
         if saved_choice() == SAME:
             return None
         if chat_model and resident_entry(chat_model) is not None:
@@ -198,6 +246,10 @@ def for_turn(chat_model: str) -> Optional[RenderTimeTurn]:
                         "%s answers as usual (%s)", chat_model, reason)
             return None
         on_cpu = resident_entry(model) is None
+        if on_cpu and loaded_entry(model) is None and not fits_in_ram(model, RENDER_TIME_NUM_CTX):
+            logger.warning("Not enough free RAM to load %s on the CPU while a job holds the GPU; "
+                           "%s answers as usual (%s)", model, chat_model, reason)
+            return None
     except Exception as e:  # noqa: BLE001 - a failed lookup answers as usual
         logger.warning("Could not pick the chat model while rendering: %s", e)
         return None
