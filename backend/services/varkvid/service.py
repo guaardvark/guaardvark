@@ -12,7 +12,7 @@ import time
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from backend.services import footer_jobs, tool_jobs
 from backend.services.agent_tools import ToolResult
@@ -152,14 +152,17 @@ def _stop_asked(job_key: str) -> bool:
 
 
 def start_plan(brief: str, *, seconds: int, shapes: Sequence[str], look: Optional[str], facts: str,
-               notes: str = "") -> Dict:
+               notes: str = "", previous: Optional[Dict] = None) -> Dict:
+    """``previous`` is the plan a person is changing; the planner sees it with their ``notes``."""
     model = planner_model()
 
     def run() -> ToolResult:
         if not model:
             return ToolResult(False, error="No chat model is set. Pick one in Settings.")
         planned = writer.write_plan(brief, model=model, seconds=seconds, shapes=shapes, look=look, facts=facts,
-                                    notes=notes, cpu_only=_cpu_planner())
+                                    notes=notes, previous=previous, cpu_only=_cpu_planner())
+        if planned.get("cast"):
+            planned["cast"] = _cast_voices(list(planned["cast"]), _cast(previous or {}))
         planned["estimate"] = estimate(planned["estimated_seconds"], shapes)
         return ToolResult(True, output=planned)
 
@@ -197,12 +200,44 @@ def review(planned: Dict, shapes: Sequence[str]) -> List[Dict]:
 
 
 def _cast(planned: Dict) -> Dict[str, str]:
-    """The plan's speaker names and their voices; anything else a plan carries there is dropped."""
+    """The plan's speaker names and their voices; anything else a plan carries there is dropped.
+
+    A name with no voice stays, so its label is still taken out of the narration; its
+    lines are read in the voice chosen for the render.
+    """
     cast = planned.get("cast")
     if not isinstance(cast, dict):
         return {}
-    return {str(name): str(who) for name, who in list(cast.items())[:6]
-            if re.fullmatch(r"[A-Za-z][\w ]{0,23}", str(name)) and isinstance(who, str) and who.strip()}
+    return {str(name): (who.strip() if isinstance(who, str) else "") for name, who in list(cast.items())[:6]
+            if re.fullmatch(r"[A-Za-z][\w ]{0,23}", str(name))}
+
+
+# Tried first for a planned conversation, so the first two speakers differ.
+_KOKORO_PAIR = ("af_heart", "am_michael", "bf_emma", "bm_george")
+
+
+def _cast_voices(names: Sequence[str], kept: Dict[str, str]) -> Dict[str, str]:
+    """A different installed voice for each speaker the planner named.
+
+    A name the person already gave a voice keeps it. Names left over when this
+    machine has too few voices get none, and are read in the render's voice.
+    """
+    engines = voice.engines()
+    pool: List[str] = []
+    if engines["kokoro"]:
+        from backend.services.audio_foundry_models import kokoro_voice_ids
+        try:
+            ids = list(kokoro_voice_ids())
+        except Exception:  # noqa: BLE001 - the catalog is optional here
+            ids = []
+        pool = [v for v in _KOKORO_PAIR if v in ids] + [v for v in ids if v not in _KOKORO_PAIR]
+    elif engines["piper"]:
+        pool = [p.name.replace(".onnx", "") for p in voice.piper_models()]
+    pool = [v for v in pool if v not in kept.values()]
+    out: Dict[str, str] = {}
+    for name in names:
+        out[name] = kept.get(name) or (pool.pop(0) if pool else "")
+    return out
 
 
 _SLUG = re.compile(r"[^a-z0-9]+")
@@ -296,6 +331,9 @@ def start_render(planned: Dict, *, shapes: Sequence[str], voice_id: Optional[str
 
     def run() -> ToolResult:
         with _render_lock:
+            # A stop pressed while this render waited for another one to finish.
+            if _stop_asked(job_key):
+                raise render.RenderStopped("Stopped")
             return _render_all(planned, shapes, voice_id, engine, track, job_key, title)
 
     snapshot = tool_jobs.submit("varkvid_render", run, for_mcp=False, title=f"VarkVid: {title}", footer_type="production")
@@ -310,6 +348,7 @@ def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], e
     chosen = _pick_track(track, planned.get("music") or "")
     spoken = None
     timings: Dict[str, Dict] = {}
+    finished: List[Tuple[str, Path]] = []
     count = len(shapes)
     for position, shape in enumerate(shapes):
         target = folder / shape
@@ -324,9 +363,9 @@ def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], e
             result = render.render(_with_media(planned), target, shape=shape, voice_id=voice_id, engine=engine,
                                    music_track=chosen, spoken=spoken, progress=report,
                                    stopped=lambda: _stop_asked(job_key))
-        except voice.VoiceUnavailable as e:
-            return ToolResult(False, error=str(e))
-        except render.RenderFailed as e:
+        except (voice.VoiceUnavailable, render.RenderFailed) as e:
+            for done_shape, video in finished:
+                _register(video, folder.name, title, done_shape)
             return ToolResult(False, error=str(e))
         except render.RenderStopped:
             shutil.rmtree(folder, ignore_errors=True)
@@ -335,7 +374,10 @@ def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], e
             spoken = result.spoken
         _record_rate(shape, result.duration, time.monotonic() - started)
         timings[shape] = result.timings
-        _register(Path(result.video), folder.name, title, shape)
+        finished.append((shape, Path(result.video)))
+    # Listed only once every shape is done, so a stopped run leaves nothing in Files.
+    for done_shape, video in finished:
+        _register(video, folder.name, title, done_shape)
     info = _describe(folder) or {}
     return ToolResult(True, output=info, metadata={"timings": timings})
 

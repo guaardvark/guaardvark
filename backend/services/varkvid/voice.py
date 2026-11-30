@@ -38,6 +38,10 @@ class VoiceUnavailable(RuntimeError):
     """No speech engine on this machine can read the script."""
 
 
+class SpeakingStopped(RuntimeError):
+    """The person stopped the render while the script was being read."""
+
+
 @dataclass
 class Spoken:
     text: str
@@ -59,10 +63,11 @@ def parts(text: str, cast: Optional[Dict[str, str]] = None) -> List[Tuple[str, O
     A plan with a ``cast`` such as ``{"A": "af_heart", "B": "am_michael"}`` writes a
     conversation as ``A: A question? B: The answer.`` Each name hands the lines after
     it to that voice; the names are never spoken or shown. Words before the first
-    name, and every plan without a cast, keep the voice chosen for the render.
+    name, a name with no voice, and every plan without a cast keep the voice chosen
+    for the render.
     """
     text = (text or "").strip()
-    names = [n for n in (cast or {}) if n and cast[n]]
+    names = [n for n in (cast or {}) if n]
     if not names:
         return [(text, None)] if text else []
     label = re.compile(r"(?:^|(?<=\s))(" + "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True)) + r"):\s+")
@@ -73,7 +78,7 @@ def parts(text: str, cast: Optional[Dict[str, str]] = None) -> List[Tuple[str, O
         said = text[cursor:match.start()].strip()
         if said:
             out.append((said, current))
-        current = cast[match.group(1)]
+        current = cast[match.group(1)] or None
         cursor = match.end()
     said = text[cursor:].strip()
     if said:
@@ -233,16 +238,39 @@ def level_lines(paths: Sequence[Path], voices: Optional[Sequence[Optional[str]]]
     return [head for _, head in trimmed]
 
 
+def _kokoro_ids() -> Optional[set]:
+    """Voice ids Kokoro accepts, or None when the catalog cannot be read here."""
+    try:
+        from backend.services.audio_foundry_models import kokoro_voice_ids
+        return set(kokoro_voice_ids())
+    except Exception:  # noqa: BLE001 - the plugin decides then
+        return None
+
+
 def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, engine: str = "auto",
-          progress=None, cast: Optional[Dict[str, str]] = None) -> List[List[Spoken]]:
+          progress=None, cast: Optional[Dict[str, str]] = None, stopped=None) -> List[List[Spoken]]:
     """Speak each shot's narration; returns the sentences of each shot with their files.
 
     ``cast`` maps the speaker names a narration may carry to their voices; see ``parts``.
+    A speaker's voice that the engine reading the line does not have gives way to
+    ``voice``, so a Kokoro id never reaches Piper as its first installed model.
+    ``stopped`` is checked before each sentence and raises ``SpeakingStopped``.
     """
     folder.mkdir(parents=True, exist_ok=True)
-    order = {"auto": (foundry_voice, piper_voice), "kokoro": (foundry_voice,), "piper": (piper_voice,)}[engine]
-    script = [[(sentence, who or voice) for said, who in parts(line, cast) for sentence in sentences(said)]
+    speakers = {"kokoro": foundry_voice, "piper": piper_voice}
+    order = {"auto": ("kokoro", "piper"), "kokoro": ("kokoro",), "piper": ("piper",)}[engine]
+    script = [[(sentence, who) for said, who in parts(line, cast) for sentence in sentences(said)]
               for line in lines]
+    kokoro = _kokoro_ids() if any(who for row in script for _, who in row) else None
+    piper_names = [m.name for m in piper_models()]
+
+    def voice_for(name: str, who: Optional[str]) -> Optional[str]:
+        if not who:
+            return voice
+        if name == "piper":
+            return who if any(who in model for model in piper_names) else voice
+        return who if kokoro is None or who in kokoro else voice
+
     done: List[List[Spoken]] = []
     written: List[Path] = []
     tokens: List[List[Dict]] = []
@@ -251,9 +279,12 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
     for shot, sentences_of_shot in enumerate(script):
         row: List[Spoken] = []
         for i, (sentence, who) in enumerate(sentences_of_shot):
+            if stopped and stopped():
+                raise SpeakingStopped("Stopped")
             path = folder / f"line_{shot:02d}_{i:02d}.wav"
-            for attempt in order:
-                said = attempt(sentence, who, path)
+            for name in order:
+                chosen = voice_for(name, who)
+                said = speakers[name](sentence, chosen, path)
                 if said is not None:
                     tokens.append(said)
                     break
@@ -262,7 +293,7 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
                     "No voice is available. Start Audio Foundry on the Plugins page, or install a Piper voice in Settings.")
             _resample(path)
             written.append(path)
-            row.append(Spoken(sentence, str(path), 0.0, voice=who))
+            row.append(Spoken(sentence, str(path), 0.0, voice=chosen))
             count += 1
             if progress:
                 progress(count, total)

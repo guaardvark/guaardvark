@@ -58,21 +58,25 @@ const POLL_WAIT_S = 3;
 const PREVIEW_DELAY_MS = 500;
 const PENDING_KEY = "varkvid.pendingJob.v1";
 const DRAFT_KEY = "varkvid.plan.v1";
+// What the plan was asked for, so Redo still works after a reload.
+const BRIEF_KEY = "varkvid.brief.v1";
 
 // The text fields each layout shows on the plan card. List fields hold one item per line.
 const LAYOUT_FIELDS = {
   title: [["heading", 70], ["kicker", 34]],
   statement: [["heading", 110]],
-  stat: [["value", 12], ["label", 70]],
+  stat: [["value", 12], ["label", 70], ["kicker", 34]],
   list: [["heading", 60], ["items", 58, true]],
   steps: [["heading", 60], ["items", 44, true]],
   compare: [["left_title", 22], ["right_title", 22], ["left_items", 40, true], ["right_items", 40, true]],
   quote: [["heading", 150], ["attribution", 50]],
+  chart: [["heading", 60]],
   still: [["heading", 70]],
   clip: [["heading", 70]],
   closing: [["heading", 70], ["action", 46]],
 };
-const LAYOUTS = Object.keys(LAYOUT_FIELDS);
+// A chart's bars come only from the planner, so it is not offered as a layout to switch to.
+const LAYOUTS = Object.keys(LAYOUT_FIELDS).filter((name) => name !== "chart");
 const MEDIA_LAYOUTS = new Set(["still", "clip"]);
 
 const readStored = (key) => {
@@ -92,6 +96,14 @@ const writeStored = (key, value) => {
     // Storage blocked: the page still works, it only forgets on reload.
   }
 };
+
+// Plan notes point at shots by position; keep them on the same shots as shots move.
+const remapNotes = (notes, where) =>
+  (notes || []).flatMap((note) => {
+    if (note.shot == null) return [note];
+    const shot = where(note.shot);
+    return shot == null ? [] : [{ ...note, shot }];
+  });
 
 const minutes = (seconds) => {
   const whole = Math.round(seconds);
@@ -167,7 +179,7 @@ const ShotCard = React.memo(function ShotCard({ shot, index, count, look, shape,
               value={shot.template}
               onChange={(e) => onChange(index, { ...shot, template: e.target.value })}
             >
-              {LAYOUTS.map((name) => (
+              {(shot.template === "chart" ? [...LAYOUTS, "chart"] : LAYOUTS).map((name) => (
                 <MenuItem key={name} value={name}>{t(`varkvid.layouts.${name}`)}</MenuItem>
               ))}
             </Select>
@@ -305,12 +317,13 @@ export default function VarkVidPage() {
   const { t } = useUiTranslation();
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState("");
-  const [brief, setBrief] = useState("");
-  const [facts, setFacts] = useState("");
+  const [asked] = useState(() => readStored(BRIEF_KEY) || {});
+  const [brief, setBrief] = useState(asked.brief || "");
+  const [facts, setFacts] = useState(asked.facts || "");
   const [showFacts, setShowFacts] = useState(false);
-  const [seconds, setSeconds] = useState(60);
-  const [shapes, setShapes] = useState(["wide"]);
-  const [look, setLook] = useState("");
+  const [seconds, setSeconds] = useState(asked.seconds || 60);
+  const [shapes, setShapes] = useState(asked.shapes?.length ? asked.shapes : ["wide"]);
+  const [look, setLook] = useState(asked.look || "");
   const [plan, setPlan] = useState(() => readStored(DRAFT_KEY));
   const [redoNote, setRedoNote] = useState("");
   const [track, setTrack] = useState("auto");
@@ -355,6 +368,10 @@ export default function VarkVidPage() {
   useEffect(() => {
     writeStored(DRAFT_KEY, plan);
   }, [plan]);
+
+  useEffect(() => {
+    writeStored(BRIEF_KEY, { brief, facts, seconds, shapes, look });
+  }, [brief, facts, seconds, shapes, look]);
 
   const follow = useCallback(async (kind, jobId, progressKey) => {
     pollingRef.current = jobId;
@@ -412,7 +429,9 @@ export default function VarkVidPage() {
   const beginPlan = async (notes = "") => {
     setError("");
     try {
-      const res = await startPlan({ brief, seconds, shapes, look: look || null, facts, notes });
+      // With a note, the planner is shown the plan as it is on the card and asked to change it.
+      const previous = notes.trim() && plan?.shots ? plan : null;
+      const res = await startPlan({ brief, seconds, shapes, look: look || null, facts, notes, previous });
       writeStored(PENDING_KEY, { kind: "plan", jobId: res.data.job_id });
       follow("plan", res.data.job_id);
     } catch (err) {
@@ -454,24 +473,35 @@ export default function VarkVidPage() {
     setPlan((current) => ({ ...current, shots: current.shots.map((s, i) => (i === index ? shot : s)) }));
   }, []);
 
+  // Review problems are by position too; they are cleared when shots move and found again on Approve.
   const moveShot = useCallback((index, step) => {
+    setProblems([]);
     setPlan((current) => {
       const next = [...current.shots];
       const [shot] = next.splice(index, 1);
       next.splice(index + step, 0, shot);
-      return { ...current, shots: next };
+      const other = index + step;
+      const where = (i) => (i === index ? other : i === other ? index : i);
+      return { ...current, shots: next, notes: remapNotes(current.notes, where) };
     });
   }, []);
 
   const removeShot = useCallback((index) => {
-    setPlan((current) => ({ ...current, shots: current.shots.filter((_, i) => i !== index) }));
+    setProblems([]);
+    setPlan((current) => ({
+      ...current,
+      shots: current.shots.filter((_, i) => i !== index),
+      notes: remapNotes(current.notes, (i) => (i === index ? null : i > index ? i - 1 : i)),
+    }));
   }, []);
 
   const addShot = () => {
+    setProblems([]);
     setPlan((current) => {
       const next = [...current.shots];
-      next.splice(Math.max(1, next.length - 1), 0, { template: "statement", heading: "", narration: "" });
-      return { ...current, shots: next };
+      const at = Math.max(1, next.length - 1);
+      next.splice(at, 0, { template: "statement", heading: "", narration: "" });
+      return { ...current, shots: next, notes: remapNotes(current.notes, (i) => (i >= at ? i + 1 : i)) };
     });
   };
 
@@ -506,6 +536,7 @@ export default function VarkVidPage() {
   }, [plan]);
 
   const planNotes = (plan?.notes || []).filter((n) => n.level === "check" && n.shot == null);
+  const speakers = Object.entries(plan?.cast || {});
   const voices = status?.voices || {};
   const allVoices = [...(voices.kokoro || []), ...(voices.piper || [])];
   const noVoice = status && !status.engines?.kokoro && !status.engines?.piper;
@@ -667,6 +698,32 @@ export default function VarkVidPage() {
                 <Button size="small" startIcon={<AddIcon />} onClick={addShot}>{t("varkvid.plan.addShot")}</Button>
               </Box>
               <Divider />
+              {speakers.length > 0 && (
+                <Stack spacing={1}>
+                  <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
+                    {speakers.map(([name, who]) => (
+                      <FormControl key={name} size="small" sx={{ minWidth: 190 }}>
+                        <InputLabel shrink>{t("varkvid.plan.speaker", { name })}</InputLabel>
+                        <Select
+                          notched
+                          displayEmpty
+                          label={t("varkvid.plan.speaker", { name })}
+                          value={who || ""}
+                          onChange={(e) => setPlan({ ...plan, cast: { ...plan.cast, [name]: e.target.value } })}
+                        >
+                          <MenuItem value="">{t("varkvid.plan.speakerNarrator")}</MenuItem>
+                          {(who && !allVoices.includes(who) ? [who, ...allVoices] : allVoices).map((v) => (
+                            <MenuItem key={v} value={v}>{v}</MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+                    ))}
+                  </Stack>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("varkvid.plan.speakersHelp", { name: speakers[0][0] })}
+                  </Typography>
+                </Stack>
+              )}
               <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
                 <FormControl size="small" sx={{ minWidth: 190 }}>
                   <InputLabel shrink>{t("varkvid.plan.voice")}</InputLabel>
@@ -699,7 +756,11 @@ export default function VarkVidPage() {
                   value={redoNote}
                   onChange={(e) => setRedoNote(e.target.value)}
                 />
-                <Button startIcon={<ReplayIcon />} disabled={Boolean(busy)} onClick={() => beginPlan(redoNote)}>
+                <Button
+                  startIcon={<ReplayIcon />}
+                  disabled={Boolean(busy) || brief.trim().length < 10 || Boolean(status && !status.model)}
+                  onClick={() => beginPlan(redoNote)}
+                >
                   {t("varkvid.plan.redo")}
                 </Button>
                 <Button variant="contained" startIcon={<PlayIcon />} disabled={Boolean(busy) || Boolean(blocked)} onClick={beginRender}>
