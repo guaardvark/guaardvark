@@ -101,14 +101,24 @@ export default function FixesModal({ open, onClose, showMessage }) {
   const [progress, setProgress] = useState(null);
   // The last completed action, kept on screen until the next one starts.
   const [lastResult, setLastResult] = useState(null);
+  // Server-side counts of what Reject all, Reject out of date and Clear act
+  // on; the list holds only the newest 100 rows. null when they could not be read.
+  const [serverCounts, setServerCounts] = useState(null);
 
   const fetchFixes = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await selfImprovementService.listPendingFixes({ limit: 100 });
+      const [res, counts] = await Promise.all([
+        selfImprovementService.listPendingFixes({ limit: 100 }),
+        // A failed count falls back to the list's own numbers.
+        Promise.resolve()
+          .then(() => selfImprovementService.countWaitingFixes({ detail: true }))
+          .catch(() => null),
+      ]);
       const data = Array.isArray(res?.data) ? res.data : [];
       setFixes(data);
+      setServerCounts(counts?.data ?? null);
     } catch (err) {
       setError(err?.message || t("settingsAccess.fixes.loadFailed"));
     } finally {
@@ -226,6 +236,20 @@ export default function FixesModal({ open, onClose, showMessage }) {
     () => fixes.filter((f) => f.status === "applied" || f.status === "rejected"),
     [fixes],
   );
+  // Reject all, Reject out of date and Clear act on the server, rows past the
+  // newest 100 included, so their buttons show the server's count of what
+  // they act on.
+  const countOr = (key, shown) => (
+    Number.isFinite(serverCounts?.[key]) ? Math.max(serverCounts[key], shown) : shown
+  );
+  const rejectAllCount = countOr("waiting", waitingFixes.length);
+  const outOfDateCount = countOr("out_of_date", outOfDateFixes.length);
+  const finishedCount = countOr("finished", finishedFixes.length);
+  const notShownNote = (total, shown) => (total > shown ? (
+    <Alert severity="info" variant="outlined">
+      {t("settingsAccess.fixes.bulkNotShown", { count: total - shown })}
+    </Alert>
+  ) : null);
 
   // Reject all and Clear all are one request each: the server decides which
   // fixes they cover, so a list cut at 100 rows does not leave some behind.
@@ -529,7 +553,7 @@ export default function FixesModal({ open, onClose, showMessage }) {
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
             {selected ? t("settingsAccess.fixes.selectedFix", { id: selected.id }) : t("settingsAccess.fixes.noneSelected")}
           </Typography>
-          {waitingFixes.length > 0 && (
+          {rejectAllCount > 0 && (
             <Button
               size="small"
               color="error"
@@ -537,17 +561,17 @@ export default function FixesModal({ open, onClose, showMessage }) {
               disabled={actionBusy}
               onClick={() => setConfirmBulk("rejectAll")}
             >
-              {t("settingsAccess.fixes.rejectAll", { count: waitingFixes.length })}
+              {t("settingsAccess.fixes.rejectAll", { count: rejectAllCount })}
             </Button>
           )}
-          {outOfDateFixes.length > 0 && outOfDateFixes.length < waitingFixes.length && (
+          {outOfDateCount > 0 && outOfDateCount < rejectAllCount && (
             <Button
               size="small"
               color="error"
               disabled={actionBusy}
               onClick={() => setConfirmBulk("rejectOutOfDate")}
             >
-              {t("settingsAccess.fixes.rejectOutOfDate", { count: outOfDateFixes.length })}
+              {t("settingsAccess.fixes.rejectOutOfDate", { count: outOfDateCount })}
             </Button>
           )}
           {proposedFixes.length > 1 && (
@@ -576,7 +600,7 @@ export default function FixesModal({ open, onClose, showMessage }) {
               </span>
             </Tooltip>
           )}
-          {finishedFixes.length > 0 && (
+          {finishedCount > 0 && (
             <Tooltip title={t("settingsAccess.fixes.clearAllTooltip")}>
               <span>
                 <Button
@@ -585,7 +609,7 @@ export default function FixesModal({ open, onClose, showMessage }) {
                   disabled={actionBusy}
                   onClick={() => setConfirmBulk("clear")}
                 >
-                  {t("settingsAccess.fixes.clearAll", { count: finishedFixes.length })}
+                  {t("settingsAccess.fixes.clearAll", { count: finishedCount })}
                 </Button>
               </span>
             </Tooltip>
@@ -670,11 +694,14 @@ export default function FixesModal({ open, onClose, showMessage }) {
         onClose={() => setConfirmBulk(null)}
         onConfirm={() => runBulk(confirmBulk)}
         title={confirmBulk === "rejectOutOfDate"
-          ? t("settingsAccess.fixes.rejectOutOfDateTitle", { count: outOfDateFixes.length })
-          : t("settingsAccess.fixes.rejectAllTitle", { count: waitingFixes.length })}
+          ? t("settingsAccess.fixes.rejectOutOfDateTitle", { count: outOfDateCount })
+          : t("settingsAccess.fixes.rejectAllTitle", { count: rejectAllCount })}
         description={confirmBulk === "rejectOutOfDate"
           ? t("settingsAccess.fixes.rejectOutOfDateDescription")
           : t("settingsAccess.fixes.rejectAllDescription")}
+        extra={confirmBulk === "rejectOutOfDate"
+          ? notShownNote(outOfDateCount, outOfDateFixes.length)
+          : notShownNote(rejectAllCount, waitingFixes.length)}
         facts={(confirmBulk === "rejectOutOfDate" ? outOfDateFixes : waitingFixes)
           .slice(0, 8).map((f) => ({ label: `#${f.id}`, value: f.file_path || "" }))}
         keeps={t("settingsAccess.fixes.rejectAllKeeps")}
@@ -684,8 +711,9 @@ export default function FixesModal({ open, onClose, showMessage }) {
         open={confirmBulk === "clear"}
         onClose={() => setConfirmBulk(null)}
         onConfirm={() => runBulk("clear")}
-        title={t("settingsAccess.fixes.clearTitle", { count: finishedFixes.length })}
+        title={t("settingsAccess.fixes.clearTitle", { count: finishedCount })}
         description={t("settingsAccess.fixes.clearDescription")}
+        extra={notShownNote(finishedCount, finishedFixes.length)}
         keeps={t("settingsAccess.fixes.clearKeeps")}
         confirmLabel={t("settingsAccess.fixes.clearConfirm")}
         reversible
