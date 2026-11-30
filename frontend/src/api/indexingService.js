@@ -38,40 +38,6 @@ export const indexBulk = async (folderIds = [], documentIds = []) => {
   }
 };
 
-export const startIndexing = async (indexingData) => {
-  try {
-    const response = await fetch(`${BASE_URL}/indexing/start`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(indexingData),
-    });
-    const data = await handleResponse(response);
-    if (typeof data === "object" && data !== null && data.error)
-      throw new Error(data.error);
-    return data;
-  } catch (err) {
-    console.error("indexingService: Error starting indexing:", err.message);
-    throw err;
-  }
-};
-
-export const getIndexingJobStatus = async (jobId) => {
-  if (!jobId) return { error: "Job ID is required." };
-  try {
-    const response = await fetch(`${BASE_URL}/indexing/status/${jobId}`);
-    const data = await handleResponse(response);
-    if (typeof data === "object" && data !== null && data.error)
-      throw new Error(data.error);
-    return data;
-  } catch (err) {
-    console.error(
-      `indexingService: Error fetching indexing job status for ${jobId}:`,
-      err.message,
-    );
-    throw err;
-  }
-};
-
 export const cancelJob = async (jobId) => {
   if (!jobId) return { error: "Job ID is required for cancel." };
   try {
@@ -83,22 +49,6 @@ export const cancelJob = async (jobId) => {
   } catch (err) {
     console.error(`indexingService: Error cancelling job ${jobId}:`, err);
     return { error: err.message || translate("messages.indexing.cancelFailed") };
-  }
-};
-
-export const getAllJobs = async (queryParams = {}) => {
-  try {
-    const params = new URLSearchParams(queryParams);
-    const queryString = params.toString();
-    const url = `${BASE_URL}/indexing/jobs${queryString ? `?${queryString}` : ""}`;
-    const response = await fetch(url);
-    const data = await handleResponse(response);
-    if (typeof data === "object" && data !== null && data.error)
-      throw new Error(data.error);
-    return Array.isArray(data) ? data : [];
-  } catch (err) {
-    console.error("indexingService: Error fetching all jobs:", err.message);
-    return { error: err.message || translate("messages.indexing.jobsFailed") };
   }
 };
 
