@@ -14,7 +14,7 @@ import time
 import threading
 from typing import Dict, List, Optional, Any, Tuple
 from datetime import datetime, timezone
-from flask import Blueprint, current_app, request, jsonify, Response, stream_with_context, send_file
+from flask import Blueprint, current_app, g, request, jsonify, Response, stream_with_context, send_file
 
 logger = logging.getLogger(__name__)
 
@@ -135,6 +135,46 @@ class StaticResponseStream:
     def __init__(self, text: str):
         self.response_gen = [text]
         self.response = text
+
+
+def _build_render_time_llm(turn, chat_llm):
+    """The LLM a render-time turn (render_time_chat.for_turn) answers with.
+
+    Every request through it carries the turn's placement (``num_gpu: 0`` on
+    the CPU), window and keep_alive, as the web chat's render-time requests do,
+    with the default chat sampling and the chat LLM's request timeout.
+    """
+    from backend.config import LLM_REQUEST_TIMEOUT
+    from backend.utils.llm_service import _default_chat_sampling
+    from backend.utils.ollama_resource_manager import build_ollama, follow_loaded_window
+    temperature, sampling = _default_chat_sampling()
+    kwargs: Dict[str, Any] = {
+        "temperature": temperature,
+        "keep_alive": turn.keep_alive,
+        "request_timeout": getattr(chat_llm, "request_timeout", None) or min(LLM_REQUEST_TIMEOUT, 180.0),
+        "additional_kwargs": {**sampling, **turn.options},
+    }
+    if turn.num_ctx:
+        kwargs["context_window"] = turn.num_ctx
+    llm = build_ollama(turn.model, **kwargs)
+    if not turn.num_ctx:
+        follow_loaded_window(llm)
+    return llm
+
+
+def _render_time_llm():
+    """The LLM this request's turn answers with while a job holds the GPU, else None."""
+    try:
+        return g.get("render_time_llm")
+    except RuntimeError:  # no app context
+        return None
+
+
+def _chat_llm():
+    """The LLM this request's turn answers with: the chat model while rendering
+    when a render or training job held the GPU as the turn started, else the
+    app's chat LLM."""
+    return _render_time_llm() or current_app.config.get('LLAMA_INDEX_LLM')
 
 
 def _contains_whole(text: str, name: str) -> bool:
@@ -703,10 +743,32 @@ class EnhancedChatManager:
                 self._rag_chunker = None
         return self._rag_chunker
 
+    def _use_render_time_model(self) -> None:
+        """Answer this request's turn with the chat model while rendering when
+        a render or training job holds the GPU (render_time_chat), as the web
+        chat does; otherwise leave the turn as it is. The turn books no VRAM
+        and loads nothing onto the GPU.
+        """
+        try:
+            g.render_time_llm = None
+            from backend.services import render_time_chat
+            chat_llm = current_app.config.get('LLAMA_INDEX_LLM')
+            turn = render_time_chat.for_turn(self._get_active_model())
+            if turn is None:
+                return
+            llm = _build_render_time_llm(turn, chat_llm)
+            if turn.on_cpu:
+                from backend.utils.ollama_resource_manager import note_cpu_placement
+                note_cpu_placement(turn.model)
+        except Exception as e:  # noqa: BLE001 - the turn is then answered as usual
+            logger.warning(f"Chat model while rendering not used: {e}")
+            return
+        g.render_time_llm = llm
+
     def _get_active_model(self) -> str:
         """Get the currently active model"""
         try:
-            llm_instance = current_app.config.get('LLAMA_INDEX_LLM')
+            llm_instance = _chat_llm()
             if llm_instance and hasattr(llm_instance, 'model'):
                 return llm_instance.model
         except Exception as e:
@@ -1205,7 +1267,9 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
 
     def _create_chat_engine(self, session_id: str, model_name: str, web_search_context: str = "", chat_mode: str = None, voice_mode: bool = False, bypass_rules: bool = False, project_id: int = None):
         """Create or get cached chat engine for session with web search context"""
-        if session_id in self.chat_engines:
+        # A render-time turn's engine is built for that turn and not cached.
+        render_time = _render_time_llm() is not None
+        if session_id in self.chat_engines and not render_time:
             cached_project = getattr(self.chat_engines[session_id], '_project_id', None)
             if cached_project == project_id:
                 return self.chat_engines[session_id]
@@ -1217,7 +1281,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
             model_config = self._get_model_config(model_name)
 
             # Derive memory token limit from actual LLM context window (not model config)
-            llm_instance = current_app.config.get('LLAMA_INDEX_LLM')
+            llm_instance = _chat_llm()
             actual_ctx = getattr(llm_instance, 'context_window', 8192) if llm_instance else 8192
             memory_token_limit = max(1024, int(actual_ctx * 0.6))
             logger.info(f"Chat engine memory limit: {memory_token_limit} (context_window={actual_ctx})")
@@ -1304,7 +1368,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                         retriever=retriever,
                         memory=memory,
                         system_prompt=system_prompt,
-                        llm=current_app.config.get('LLAMA_INDEX_LLM'),
+                        llm=_chat_llm(),
                         verbose=current_app.debug,
                         streaming=True
                     )
@@ -1316,7 +1380,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                     chat_engine = SimpleChatEngine.from_defaults(
                         memory=memory,
                         system_prompt=system_prompt,
-                        llm=current_app.config.get('LLAMA_INDEX_LLM'),
+                        llm=_chat_llm(),
                         verbose=current_app.debug
                     )
                     logger.info(f"Created basic chat engine (fallback) for session {session_id}")
@@ -1326,14 +1390,15 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                 chat_engine = SimpleChatEngine.from_defaults(
                     memory=memory,
                     system_prompt=system_prompt,
-                    llm=current_app.config.get('LLAMA_INDEX_LLM'),
+                    llm=_chat_llm(),
                     verbose=current_app.debug
                 )
                 logger.info(f"Created basic chat engine (no RAG) for session {session_id}")
 
             # Cache the engine with project_id tag
             chat_engine._project_id = project_id
-            self.chat_engines[session_id] = chat_engine
+            if not render_time:
+                self.chat_engines[session_id] = chat_engine
 
             return chat_engine
 
@@ -1422,7 +1487,8 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
 
     def _create_simple_chat_engine(self, session_id: str, model_name: str, web_search_context: str = "", voice_mode: bool = False, bypass_rules: bool = False):
         """Create a simple chat engine without RAG capabilities but with web search context"""
-        if session_id in self.chat_engines:
+        render_time = _render_time_llm() is not None
+        if session_id in self.chat_engines and not render_time:
             return self.chat_engines[session_id]
 
         try:
@@ -1430,7 +1496,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
             model_config = self._get_model_config(model_name)
 
             # Derive memory token limit from actual LLM context window (not model config)
-            llm_instance = current_app.config.get('LLAMA_INDEX_LLM')
+            llm_instance = _chat_llm()
             actual_ctx = getattr(llm_instance, 'context_window', 8192) if llm_instance else 8192
             memory_token_limit = max(1024, int(actual_ctx * 0.6))
             logger.info(f"Simple chat engine memory limit: {memory_token_limit} (context_window={actual_ctx})")
@@ -1484,7 +1550,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
             from llama_index.core.chat_engine import SimpleChatEngine
 
             # Debug logging
-            llm_instance = current_app.config.get('LLAMA_INDEX_LLM')
+            llm_instance = _chat_llm()
             logger.info(f"Creating SimpleChatEngine with LLM: {llm_instance}")
             logger.info(f"System prompt length: {len(system_prompt) if system_prompt else 0}")
             logger.info(f"Memory: {memory}")
@@ -1498,7 +1564,8 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
             logger.info(f"Created simple chat engine for session {session_id}")
 
             # Cache the engine
-            self.chat_engines[session_id] = chat_engine
+            if not render_time:
+                self.chat_engines[session_id] = chat_engine
 
             return chat_engine
 
@@ -2004,6 +2071,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
         self._cleanup_old_sessions()
 
         try:
+            self._use_render_time_model()
             # ── Media command shortcut: bypass LLM for play/pause/volume/status ──
             # NOTE: AgentBrain integration lives in unified_chat_api.py (Socket.IO path).
             # This REST endpoint uses synchronous LlamaIndex streaming, so AgentBrain
@@ -2501,7 +2569,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                 filename = f"generated_file_{timestamp}.{file_type}"
 
             # Simple, clean prompt - trust the LLM
-            llm = current_app.config.get('LLAMA_INDEX_LLM')
+            llm = _chat_llm()
             if not llm:
                 return {
                     "success": False,
@@ -2897,7 +2965,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
             """
 
             # Use LLM to generate improvements
-            llm = current_app.config.get('LLAMA_INDEX_LLM')
+            llm = _chat_llm()
             if llm:
                 improved_content = llm_service.run_llm_chat_prompt(
                     improvement_prompt,
@@ -3479,8 +3547,7 @@ You are analyzing code files. When responding to questions about code:
                             # Use direct LLM with minimal context
                             logger.info("Attempting direct LLM with context recovery")
                             from backend.utils.llm_service import run_llm_chat_prompt
-                            from flask import current_app
-                            llm_instance = current_app.config.get("LLAMA_INDEX_LLM")
+                            llm_instance = _chat_llm()
 
                             if llm_instance:
                                 # Prepare minimal context
@@ -3507,8 +3574,7 @@ You are analyzing code files. When responding to questions about code:
                             # Use direct LLM with just the user message
                             logger.info("Attempting direct LLM minimal recovery")
                             from backend.utils.llm_service import run_llm_chat_prompt
-                            from flask import current_app
-                            llm_instance = current_app.config.get("LLAMA_INDEX_LLM")
+                            llm_instance = _chat_llm()
 
                             if llm_instance:
                                 direct_response = run_llm_chat_prompt(
@@ -3538,8 +3604,7 @@ You are analyzing code files. When responding to questions about code:
                 if 'response_stream' not in locals():
                     logger.error("All recovery strategies failed, using original fallback")
                     from backend.utils.llm_service import run_llm_chat_prompt
-                    from flask import current_app
-                    llm_instance = current_app.config.get("LLAMA_INDEX_LLM")
+                    llm_instance = _chat_llm()
                 
                 try:
                     # Generate response using direct LLM (no RAG/vector store)
@@ -3598,7 +3663,7 @@ You are analyzing code files. When responding to questions about code:
 
                 # Implement multiple fallback strategies
                 fallback_success = False
-                llm = current_app.config.get('LLAMA_INDEX_LLM')
+                llm = _chat_llm()
 
                 if llm:
                     # Strategy 1: Minimal context with conversation history
@@ -3948,7 +4013,7 @@ You are analyzing code files. When responding to questions about code:
             """
 
             # Use LLM to generate improved content
-            llm = current_app.config.get('LLAMA_INDEX_LLM')
+            llm = _chat_llm()
             if not llm:
                 return {
                     "success": False,
@@ -4875,6 +4940,7 @@ def enhanced_chat_stream():
         def generate_stream():
             try:
                 chat_manager = get_chat_manager()
+                chat_manager._use_render_time_model()
                 # Get or create session
                 session = chat_manager._get_or_create_session(session_id, project_id=project_id)
 
@@ -4920,7 +4986,7 @@ def enhanced_chat_stream():
                     logger.warning("Streaming: LlamaIndex returned 'Empty Response' - using direct LLM fallback.")
                     try:
                         # Direct LLM call for streaming
-                        llm = current_app.config.get('LLAMA_INDEX_LLM')
+                        llm = _chat_llm()
                         if llm:
                             msg_lower = message.lower().strip()
                             if len(message) < 50 and any(word in msg_lower for word in ['hello', 'hi', 'hey', 'how are you']):
