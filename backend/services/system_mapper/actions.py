@@ -36,6 +36,26 @@ DISPATCHABLE_KINDS = frozenset({
 })
 
 
+def is_advisory(finding: dict) -> bool:
+    """A usage observation from the runtime tracing window, not a defect."""
+    from .store import LIVENESS_KINDS
+    return finding.get("kind") in LIVENESS_KINDS
+
+
+def advisory_reason(finding: dict) -> str | None:
+    """Why a liveness finding is never handed to self-improvement, in words
+    for the person who asked; None for any other finding."""
+    if not is_advisory(finding):
+        return None
+    return (
+        f"Finding {finding.get('id')} ({finding.get('kind')}) is a usage observation, not a defect: "
+        f"{finding.get('summary')}. It records what ran on this machine in the tracing window; a "
+        "feature nobody used here lately looks the same as dead code. There is nothing to fix, so "
+        "it is not sent to self-improvement and no other tool should be used to send it. Tell the "
+        "person that, and offer the findings marked dispatchable instead."
+    )
+
+
 def _store_dir() -> Path:
     from .store import cache_dir
     return cache_dir()

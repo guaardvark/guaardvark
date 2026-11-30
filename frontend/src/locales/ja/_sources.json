@@ -32531,8 +32531,8 @@
       "out": "87717018e38e"
     },
     "fixes.applyDescription": {
-      "en": "86785bb032a6",
-      "out": "2de258b017f8"
+      "en": "9d60c0340705",
+      "out": "7ba67f9c8434"
     },
     "fixes.applyKeeps": {
       "en": "eebfa387f983",
@@ -32545,6 +32545,134 @@
     "fixes.apply": {
       "en": "cfea419c3b4e",
       "out": "63d11baf469d"
+    },
+    "fixes.clearAll": {
+      "en": "9ef5cc63eec6",
+      "out": "7b4fbb4cf1c2"
+    },
+    "fixes.clearAllTooltip": {
+      "en": "b59c090c164e",
+      "out": "2121e89214be"
+    },
+    "fixes.clearTitle": {
+      "en": "74d04a2cbaad",
+      "out": "90a01a0c3d6b"
+    },
+    "fixes.clearDescription": {
+      "en": "8d8630ac8cb5",
+      "out": "10005fbad6af"
+    },
+    "fixes.clearKeeps": {
+      "en": "6612832078a0",
+      "out": "7a191a0dcd86"
+    },
+    "fixes.clearConfirm": {
+      "en": "c043160a89ba",
+      "out": "29b6513360ed"
+    },
+    "fixes.cleared": {
+      "en": "835f9ba70a3b",
+      "out": "200ed01bbe68"
+    },
+    "fixes.clearFailed": {
+      "en": "b185c0fc7323",
+      "out": "ed4820670310"
+    },
+    "fixes.rejectAllTitle": {
+      "en": "6b5f55c2b25a",
+      "out": "05bfe808aacf"
+    },
+    "fixes.rejectAllDescription": {
+      "en": "3164a1d45f29",
+      "out": "6ae4e216d6d1"
+    },
+    "fixes.rejectAllKeeps": {
+      "en": "3796cb61174e",
+      "out": "127a72886439"
+    },
+    "fixes.rejectAllConfirm": {
+      "en": "35c291a4ab2f",
+      "out": "98ad5abafae3"
+    },
+    "fixes.rejectedAll": {
+      "en": "d7420e551d72",
+      "out": "a65cfeb909a7"
+    },
+    "fixes.rejectAllFailed": {
+      "en": "df3045e2e930",
+      "out": "a2ae2e4b555a"
+    },
+    "fixes.rejectOutOfDate": {
+      "en": "4325e406f902",
+      "out": "1022cff644f7"
+    },
+    "fixes.freshness.file_changed": {
+      "en": "f394f672bcdd",
+      "out": "dc17de76e958"
+    },
+    "fixes.freshness.out_of_date": {
+      "en": "b4ac18bf17f9",
+      "out": "a5b7c11b7d3c"
+    },
+    "fixes.freshness.manual": {
+      "en": "6980f4fa3c15",
+      "out": "3e521b7c07be"
+    },
+    "fixes.fileModified": {
+      "en": "b303ea2943c5",
+      "out": "37e7ed91b1b9"
+    },
+    "fixes.applySkips": {
+      "en": "aba667e8c8a8",
+      "out": "2e9bc02cd7a9"
+    },
+    "fixes.applyNoneFit": {
+      "en": "945cca245daa",
+      "out": "4acc1bfb8845"
+    },
+    "fixes.applyChangedTitle": {
+      "en": "f6a966e1194c",
+      "out": "a7a241c07d85"
+    },
+    "fixes.applyChangedWarning": {
+      "en": "63f43722eea0",
+      "out": "8c769355000f"
+    },
+    "fixes.cannotApply": {
+      "en": "f9f7aa5409cc",
+      "out": "d2010140ac01"
+    },
+    "fixes.rejectOutOfDateTitle": {
+      "en": "0208e83290e1",
+      "out": "add431f9e772"
+    },
+    "fixes.rejectOutOfDateDescription": {
+      "en": "a3cf9191d40d",
+      "out": "704f6c187331"
+    },
+    "fixes.rejectedAll_one": {
+      "en": "5cdb3ecc9b2b",
+      "out": "ed05cddf447e"
+    },
+    "fixes.cleared_one": {
+      "en": "3b8739cea04b",
+      "out": "76e9ab8e319b"
+    },
+    "fixes.clearTitle_one": {
+      "en": "7ebd5497afb5",
+      "out": "76e9ab8e319b"
+    },
+    "fixes.rejectAllTitle_one": {
+      "en": "9ebb975d5273",
+      "out": "3770e6187982"
+    },
+    "fixes.rejectOutOfDateTitle_one": {
+      "en": "45aecc82effe",
+      "out": "add431f9e772"
+    },
+    "fixes.applySkips_one": {
+      "en": "6d11d228d883",
+      "out": "d7c882b4ba26"
     },
     "inboundGuard.modes.off": {
       "en": "e3de5ab0ca4c",

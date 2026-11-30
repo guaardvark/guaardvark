@@ -1057,8 +1057,20 @@ class SelfImprovementService:
                     (change or {}).get("fix_description") or "agent produced no answer")
             db.session.commit()
 
-            return {"success": bool(staged), "change": change,
-                    "pending_fix_ids": [f.id for f in staged]}
+            result = {"success": bool(staged), "change": change, "run_id": run_record.id,
+                      "pending_fix_ids": [f.id for f in staged]}
+            if not staged:
+                # The caller is a person or a model deciding what to do next:
+                # a bare failure reads as a broken tool and gets retried.
+                said = ((change or {}).get("fix_description") or "").strip()
+                result["reason"] = (
+                    f"Run #{run_record.id} finished without proposing a change, so nothing was "
+                    "added to the pending fixes. "
+                    + (f"What it concluded: {said}" if said else
+                       "The code agent gave no answer; the task may need a narrower description "
+                       "that names the file and what is wrong in it.")
+                    + " Sending the same task again will end the same way.")
+            return result
         except Exception as e:
             error = e
             logger.error(f"Directed improvement failed: {e}", exc_info=True)

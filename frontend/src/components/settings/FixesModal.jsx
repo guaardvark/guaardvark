@@ -25,6 +25,7 @@ import {
   Cancel as CancelIcon,
   PlayArrow as PlayIcon,
   DoneAll as DoneAllIcon,
+  ClearAll as ClearAllIcon,
   Refresh as RefreshIcon,
   BugReport as BugReportIcon,
 } from "@mui/icons-material";
@@ -53,6 +54,16 @@ const STATUS_COLOR = {
 
 const STATUS_FILTERS = ["all", "proposed", "approved", "applied", "rejected"];
 
+// How a waiting fix stands against today's code (the server's `freshness`).
+// "current" gets no chip: it is the ordinary case.
+const FRESHNESS_COLOR = {
+  file_changed: "warning",
+  out_of_date: "error",
+  manual: "default",
+};
+
+const freshnessOf = (fix) => fix?.freshness?.state || "current";
+
 function shortPath(fullPath) {
   if (!fullPath) return "";
   const parts = fullPath.split("/");
@@ -77,6 +88,8 @@ export default function FixesModal({ open, onClose, showMessage }) {
   const snackbar = useSnackbar();
   // Pending "apply" targets awaiting confirmation; null when the dialog is closed.
   const [confirmApply, setConfirmApply] = useState(null);
+  // "rejectAll" | "rejectOutOfDate" | "clear" while that confirmation is open.
+  const [confirmBulk, setConfirmBulk] = useState(null);
   const [fixes, setFixes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -144,7 +157,11 @@ export default function FixesModal({ open, onClose, showMessage }) {
       progress: (fix) => t("settingsAccess.fixes.actions.apply.progress", { id: fix.id, path: fix.file_path || "" }),
       one: (id) => t("settingsAccess.fixes.actions.apply.one", { id }),
       many: (ok, total) => t("settingsAccess.fixes.actions.apply.many", { ok, total }),
-      call: (id) => selfImprovementService.applyFix(id),
+      // Only a single fix reaches here with a changed file, after its own
+      // confirmation said so; bulk apply never includes one.
+      call: (id, fix) => selfImprovementService.applyFix(id, {
+        acceptChangedFile: freshnessOf(fix) === "file_changed",
+      }),
     },
   };
 
@@ -165,7 +182,7 @@ export default function FixesModal({ open, onClose, showMessage }) {
         total: list.length,
       });
       try {
-        await action.call(fix.id);
+        await action.call(fix.id, fix);
       } catch (err) {
         failures.push(`#${fix.id}: ${err?.message || t("settingsAccess.fixes.failedFallback")}`);
       }
@@ -193,6 +210,52 @@ export default function FixesModal({ open, onClose, showMessage }) {
     [fixes],
   );
   const approvedFixes = useMemo(() => fixes.filter((f) => f.status === "approved"), [fixes]);
+  // Apply all takes only the fixes that still fit today's code. One written
+  // for a file that has since changed is applied on its own, after a look.
+  const applicableFixes = useMemo(
+    () => approvedFixes.filter((f) => freshnessOf(f) === "current"),
+    [approvedFixes],
+  );
+  const heldBackCount = approvedFixes.length - applicableFixes.length;
+  const waitingFixes = useMemo(() => [...proposedFixes, ...approvedFixes], [proposedFixes, approvedFixes]);
+  const outOfDateFixes = useMemo(
+    () => waitingFixes.filter((f) => freshnessOf(f) === "out_of_date"),
+    [waitingFixes],
+  );
+  const finishedFixes = useMemo(
+    () => fixes.filter((f) => f.status === "applied" || f.status === "rejected"),
+    [fixes],
+  );
+
+  // Reject all and Clear all are one request each: the server decides which
+  // fixes they cover, so a list cut at 100 rows does not leave some behind.
+  const runBulk = async (kind) => {
+    setConfirmBulk(null);
+    setActionBusy(true);
+    setLastResult(null);
+    let result;
+    try {
+      if (kind === "clear") {
+        const res = await selfImprovementService.clearFinishedFixes();
+        result = { severity: "success", text: t("settingsAccess.fixes.cleared", { count: res?.data?.cleared ?? 0 }) };
+      } else {
+        const res = await selfImprovementService.rejectAllFixes(
+          kind === "rejectOutOfDate" ? { only: "out_of_date" } : {},
+        );
+        result = { severity: "success", text: t("settingsAccess.fixes.rejectedAll", { count: res?.data?.rejected ?? 0 }) };
+      }
+    } catch (err) {
+      const key = kind === "clear" ? "settingsAccess.fixes.clearFailed" : "settingsAccess.fixes.rejectAllFailed";
+      result = { severity: "error", text: t(key, { error: err?.message || t("settingsAccess.fixes.failedFallback") }) };
+    }
+    await fetchFixes();
+    setLastResult(result);
+    notify(result.text, result.severity);
+    setActionBusy(false);
+  };
+
+  const selectedFreshness = freshnessOf(selected);
+  const applyingChangedFile = confirmApply?.length === 1 && freshnessOf(confirmApply[0]) === "file_changed";
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth>
@@ -323,6 +386,15 @@ export default function FixesModal({ open, onClose, showMessage }) {
                               color={STATUS_COLOR[fix.status] || "default"}
                               sx={{ height: 16, fontSize: "0.6rem" }}
                             />
+                            {FRESHNESS_COLOR[freshnessOf(fix)] && (
+                              <Chip
+                                label={t(`settingsAccess.fixes.freshness.${freshnessOf(fix)}`)}
+                                size="small"
+                                variant="outlined"
+                                color={FRESHNESS_COLOR[freshnessOf(fix)]}
+                                sx={{ height: 16, fontSize: "0.6rem" }}
+                              />
+                            )}
                             <Typography variant="caption" sx={{ color: "text.secondary" }}>
                               {formatRelative(fix.created_at)}
                             </Typography>
@@ -377,6 +449,18 @@ export default function FixesModal({ open, onClose, showMessage }) {
                       />
                     )}
                   </Stack>
+
+                  {FRESHNESS_COLOR[selectedFreshness] && (
+                    <Alert severity={selectedFreshness === "file_changed" ? "warning" : selectedFreshness === "out_of_date" ? "error" : "info"} variant="outlined">
+                      {selected.freshness.detail}
+                      {selected.freshness.file_modified_at
+                        ? ` ${t("settingsAccess.fixes.fileModified", {
+                            when: formatRelative(selected.freshness.file_modified_at),
+                            written: formatRelative(selected.created_at),
+                          })}`
+                        : ""}
+                    </Alert>
+                  )}
 
                   {selected.inbound && selected.inbound.findings?.length > 0 && (
                     <Box>
@@ -445,41 +529,80 @@ export default function FixesModal({ open, onClose, showMessage }) {
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
             {selected ? t("settingsAccess.fixes.selectedFix", { id: selected.id }) : t("settingsAccess.fixes.noneSelected")}
           </Typography>
-          {proposedFixes.length > 1 && (
-            <>
-              <Button
-                size="small"
-                color="error"
-                startIcon={<CancelIcon />}
-                disabled={actionBusy}
-                onClick={() => runAction("reject", proposedFixes)}
-              >
-                {t("settingsAccess.fixes.rejectAll", { count: proposedFixes.length })}
-              </Button>
-              <Button
-                size="small"
-                color="primary"
-                startIcon={<DoneAllIcon />}
-                disabled={actionBusy}
-                onClick={() => runAction("approve", proposedFixes)}
-              >
-                {t("settingsAccess.fixes.approveAll", { count: proposedFixes.length })}
-              </Button>
-            </>
-          )}
-          {approvedFixes.length > 1 && (
+          {waitingFixes.length > 0 && (
             <Button
               size="small"
-              color="success"
-              startIcon={<PlayIcon />}
+              color="error"
+              startIcon={<CancelIcon />}
               disabled={actionBusy}
-              onClick={() => setConfirmApply(approvedFixes)}
+              onClick={() => setConfirmBulk("rejectAll")}
             >
-              {t("settingsAccess.fixes.applyAllCount", { count: approvedFixes.length })}
+              {t("settingsAccess.fixes.rejectAll", { count: waitingFixes.length })}
             </Button>
+          )}
+          {outOfDateFixes.length > 0 && outOfDateFixes.length < waitingFixes.length && (
+            <Button
+              size="small"
+              color="error"
+              disabled={actionBusy}
+              onClick={() => setConfirmBulk("rejectOutOfDate")}
+            >
+              {t("settingsAccess.fixes.rejectOutOfDate", { count: outOfDateFixes.length })}
+            </Button>
+          )}
+          {proposedFixes.length > 1 && (
+            <Button
+              size="small"
+              color="primary"
+              startIcon={<DoneAllIcon />}
+              disabled={actionBusy}
+              onClick={() => runAction("approve", proposedFixes)}
+            >
+              {t("settingsAccess.fixes.approveAll", { count: proposedFixes.length })}
+            </Button>
+          )}
+          {approvedFixes.length > 1 && (
+            <Tooltip title={heldBackCount ? t(applicableFixes.length ? "settingsAccess.fixes.applySkips" : "settingsAccess.fixes.applyNoneFit", { count: heldBackCount }) : ""}>
+              <span>
+                <Button
+                  size="small"
+                  color="success"
+                  startIcon={<PlayIcon />}
+                  disabled={actionBusy || applicableFixes.length === 0}
+                  onClick={() => setConfirmApply(applicableFixes)}
+                >
+                  {t("settingsAccess.fixes.applyAllCount", { count: applicableFixes.length })}
+                </Button>
+              </span>
+            </Tooltip>
+          )}
+          {finishedFixes.length > 0 && (
+            <Tooltip title={t("settingsAccess.fixes.clearAllTooltip")}>
+              <span>
+                <Button
+                  size="small"
+                  startIcon={<ClearAllIcon />}
+                  disabled={actionBusy}
+                  onClick={() => setConfirmBulk("clear")}
+                >
+                  {t("settingsAccess.fixes.clearAll", { count: finishedFixes.length })}
+                </Button>
+              </span>
+            </Tooltip>
           )}
         </Stack>
         <Stack direction="row" spacing={1}>
+          {selected && selected.status === "approved" && (
+            <Button
+              size="small"
+              color="error"
+              startIcon={<CancelIcon />}
+              disabled={actionBusy}
+              onClick={() => handleReject(selected)}
+            >
+              {t("settingsAccess.fixes.reject")}
+            </Button>
+          )}
           {selected && (selected.status === "proposed" || selected.status === "triaged") && (
             <>
               <Button
@@ -509,10 +632,12 @@ export default function FixesModal({ open, onClose, showMessage }) {
               variant="contained"
               color="success"
               startIcon={<PlayIcon />}
-              disabled={actionBusy}
+              disabled={actionBusy || selectedFreshness === "out_of_date" || selectedFreshness === "manual"}
               onClick={() => handleApply(selected)}
             >
-              {t("settingsAccess.fixes.applyToFilesystem")}
+              {selectedFreshness === "out_of_date" || selectedFreshness === "manual"
+                ? t("settingsAccess.fixes.cannotApply")
+                : t("settingsAccess.fixes.applyToFilesystem")}
             </Button>
           )}
           <Button size="small" onClick={onClose}>{t("settingsAccess.fixes.close")}</Button>
@@ -526,11 +651,44 @@ export default function FixesModal({ open, onClose, showMessage }) {
           setConfirmApply(null);
           runAction("apply", targets);
         }}
-        title={confirmApply && confirmApply.length > 1 ? t("settingsAccess.fixes.applyManyTitle", { count: confirmApply.length }) : t("settingsAccess.fixes.applyOneTitle")}
+        title={applyingChangedFile
+          ? t("settingsAccess.fixes.applyChangedTitle")
+          : confirmApply && confirmApply.length > 1 ? t("settingsAccess.fixes.applyManyTitle", { count: confirmApply.length }) : t("settingsAccess.fixes.applyOneTitle")}
         description={t("settingsAccess.fixes.applyDescription")}
+        extra={applyingChangedFile ? (
+          <Alert severity="warning" variant="outlined">{t("settingsAccess.fixes.applyChangedWarning")}</Alert>
+        ) : confirmApply && confirmApply.length > 1 && heldBackCount > 0 ? (
+          <Alert severity="info" variant="outlined">{t("settingsAccess.fixes.applySkips", { count: heldBackCount })}</Alert>
+        ) : null}
         facts={(confirmApply || []).slice(0, 8).map((f) => ({ label: `#${f.id}`, value: f.file_path || "" }))}
         keeps={t("settingsAccess.fixes.applyKeeps")}
+        reversible
         confirmLabel={confirmApply && confirmApply.length > 1 ? t("settingsAccess.fixes.applyAll") : t("settingsAccess.fixes.apply")}
+      />
+      <ConfirmActionDialog
+        open={confirmBulk === "rejectAll" || confirmBulk === "rejectOutOfDate"}
+        onClose={() => setConfirmBulk(null)}
+        onConfirm={() => runBulk(confirmBulk)}
+        title={confirmBulk === "rejectOutOfDate"
+          ? t("settingsAccess.fixes.rejectOutOfDateTitle", { count: outOfDateFixes.length })
+          : t("settingsAccess.fixes.rejectAllTitle", { count: waitingFixes.length })}
+        description={confirmBulk === "rejectOutOfDate"
+          ? t("settingsAccess.fixes.rejectOutOfDateDescription")
+          : t("settingsAccess.fixes.rejectAllDescription")}
+        facts={(confirmBulk === "rejectOutOfDate" ? outOfDateFixes : waitingFixes)
+          .slice(0, 8).map((f) => ({ label: `#${f.id}`, value: f.file_path || "" }))}
+        keeps={t("settingsAccess.fixes.rejectAllKeeps")}
+        confirmLabel={t("settingsAccess.fixes.rejectAllConfirm")}
+      />
+      <ConfirmActionDialog
+        open={confirmBulk === "clear"}
+        onClose={() => setConfirmBulk(null)}
+        onConfirm={() => runBulk("clear")}
+        title={t("settingsAccess.fixes.clearTitle", { count: finishedFixes.length })}
+        description={t("settingsAccess.fixes.clearDescription")}
+        keeps={t("settingsAccess.fixes.clearKeeps")}
+        confirmLabel={t("settingsAccess.fixes.clearConfirm")}
+        reversible
       />
     </Dialog>
   );

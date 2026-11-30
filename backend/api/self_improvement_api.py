@@ -3,6 +3,7 @@ import json
 import logging
 import os
 from flask import Blueprint, request
+from backend.services.pending_fix_review import WAITING_STATUSES
 from backend.utils.response_utils import success_response, error_response
 
 logger = logging.getLogger(__name__)
@@ -206,7 +207,7 @@ def trigger_check():
 
 
 # Fixes a person still has to act on (FixesModal's proposed/triaged/approved groups).
-WAITING_FIX_STATUSES = ("proposed", "triaged", "approved")
+WAITING_FIX_STATUSES = WAITING_STATUSES
 
 
 @self_improvement_bp.route("/pending-fixes/count", methods=["GET"])
@@ -220,18 +221,60 @@ def count_pending_fixes():
 
 @self_improvement_bp.route("/pending-fixes", methods=["GET"])
 def list_pending_fixes():
-    """List all pending fixes, optionally filtered by status."""
+    """List pending fixes, optionally filtered by status.
+
+    Finished fixes that Clear took off the list are left out unless
+    ``include_cleared=1``. Each fix still waiting on a person carries
+    ``freshness``: how it stands against the file as it is now.
+    """
     from backend.models import db, PendingFix
+    from backend.services import pending_fix_review as review
     status_filter = request.args.get("status")
     query = db.session.query(PendingFix).order_by(PendingFix.created_at.desc())
     if status_filter:
         query = query.filter_by(status=status_filter)
+    if request.args.get("include_cleared", "").lower() not in ("1", "true"):
+        cleared = review.cleared_ids()
+        if cleared:
+            query = query.filter(PendingFix.id.notin_(cleared))
     limit = min(int(request.args.get("limit", 50)), 100)
     fixes = query.limit(limit).all()
     from backend.services import inbound_guard_service
 
     inbound = inbound_guard_service.verdicts_for_fixes([f.id for f in fixes])
-    return success_response(data=[{**f.to_dict(), "inbound": inbound.get(f.id)} for f in fixes])
+    return success_response(data=[
+        {**f.to_dict(), "inbound": inbound.get(f.id),
+         "freshness": review.freshness(f) if f.status in WAITING_FIX_STATUSES else None}
+        for f in fixes
+    ])
+
+
+@self_improvement_bp.route("/pending-fixes/reject-all", methods=["POST"])
+def reject_all_fixes():
+    """Reject every fix still waiting on a person, approved ones included.
+
+    Body (optional): ``only`` = "out_of_date" rejects just the fixes that no
+    longer fit the code; ``reviewer``, ``notes``.
+    """
+    from backend.services import pending_fix_review as review
+    data = request.get_json(silent=True) or {}
+    only = data.get("only")
+    if only not in (None, "", review.OUT_OF_DATE):
+        return error_response(f"only must be '{review.OUT_OF_DATE}' when given", 400)
+    rejected = review.reject_waiting(
+        reviewer=data.get("reviewer", "user"), notes=data.get("notes", ""),
+        states=[review.OUT_OF_DATE] if only else None)
+    return success_response(data={"rejected": len(rejected), "ids": rejected},
+                            message=f"{len(rejected)} fix(es) rejected")
+
+
+@self_improvement_bp.route("/pending-fixes/clear", methods=["POST"])
+def clear_finished_fixes():
+    """Take applied and rejected fixes off the list. Waiting fixes stay, no
+    applied change is undone, and a rejected change is still not proposed again."""
+    from backend.services import pending_fix_review as review
+    cleared = review.clear_finished()
+    return success_response(data={"cleared": cleared}, message=f"{cleared} fix(es) cleared from the list")
 
 
 @self_improvement_bp.route("/pending-fixes/<int:fix_id>/approve", methods=["POST"])
@@ -263,6 +306,10 @@ def reject_fix(fix_id):
     fix = db.session.get(PendingFix, fix_id)
     if not fix:
         return error_response("Fix not found", 404)
+    if fix.status not in WAITING_FIX_STATUSES:
+        # Marking an applied fix rejected would leave its change in the code
+        # under a status that says it never landed.
+        return error_response(f"Cannot reject fix in status: {fix.status}", 400)
     data = request.get_json() or {}
     fix.status = "rejected"
     fix.reviewed_by = data.get("reviewer", "user")
@@ -288,6 +335,21 @@ def apply_fix(fix_id):
     try:
         if fix.original_content is None or fix.proposed_new_content is None:
             return error_response("Fix is missing original or new content", 400)
+        from backend.services import pending_fix_review as review
+        fresh = review.freshness(fix)
+        if fresh["state"] == review.MANUAL:
+            return error_response(f"Fix #{fix.id} was not applied. {fresh['detail']}", 409,
+                                  error_code="FIX_NOT_APPLICABLE", data={"freshness": fresh})
+        if fresh["state"] == review.OUT_OF_DATE:
+            return error_response(
+                f"Fix #{fix.id} was not applied. {fresh['detail']} Reject it; a new self-check "
+                "proposes a fix for the code as it is now if one is still needed.",
+                409, error_code="FIX_OUT_OF_DATE", data={"freshness": fresh})
+        accepted = bool((request.get_json(silent=True) or {}).get("accept_changed_file"))
+        if fresh["state"] == review.FILE_CHANGED and not accepted:
+            return error_response(
+                f"Fix #{fix.id} was not applied. {fresh['detail']} Open it and apply it on its own.",
+                409, error_code="FIX_FILE_CHANGED", data={"freshness": fresh})
         from backend.services import self_edit
         from backend.services.guarded_code_service import (
             GuardedCodeError, apply_exact_replacement, resolve_repo_path,
@@ -297,6 +359,10 @@ def apply_fix(fix_id):
         # this edit; a block still needs its own approval. The text that was
         # approved is applied exactly, or not at all.
         target, _rel = resolve_repo_path(fix.file_path)
+        try:
+            mtime_before = os.path.getmtime(target)
+        except OSError:
+            mtime_before = None
         if self_edit.is_own_code(target):
             # Same path as every other change to the install's own code: a
             # restore point, the import and test checks, and Revert.
@@ -309,6 +375,8 @@ def apply_fix(fix_id):
                 f"{c['check']}: {'ok' if c['ok'] and c.get('checked', True) else c['detail']}"
                 for c in record["checks"])
             if record["status"] == "failed_checks":
+                # The file was written and put back; both writes are ours.
+                review.note_own_write(str(target), mtime_before)
                 return error_response(
                     f"The fix was applied, failed its checks and was undone: {record.get('error')} ({checks})",
                     409, error_code="FIX_FAILED_CHECKS", data={"self_edit": record})
@@ -328,6 +396,7 @@ def apply_fix(fix_id):
         fix.status = "applied"
         fix.applied_at = datetime.now()
         db.session.commit()
+        review.note_own_write(str(target), mtime_before)
         from backend.services import inbound_guard_service
 
         inbound_guard_service.resolve_for_fix(fix.id, "approve", by=fix.reviewed_by or "user",

@@ -306,3 +306,28 @@ def test_web_process_route_hits_are_flushed_off_the_request_thread(monkeypatch):
 @pytest.mark.parametrize("kind", ["runtime-zombie", "contextual-discovery", "hot-path-spike", "dead-symbol"])
 def test_advisory_kinds_stay_undispatchable(kind):
     assert kind not in actions.DISPATCHABLE_KINDS
+
+
+def test_usage_observations_are_explained_not_dispatched():
+    zombie = {"id": "z1", "kind": "runtime-zombie", "severity": "high",
+              "summary": "Statically reachable but not fired in 30d: plans.approve"}
+    assert actions.is_advisory(zombie)
+    assert "usage observation, not a defect" in actions.advisory_reason(zombie)
+    assert actions.advisory_reason({"id": "g1", "kind": "ghost-api-caller"}) is None
+
+
+def test_the_map_report_lists_defects_before_usage_observations():
+    from backend.tools import workstation_tools as wt
+
+    findings = [
+        {"id": f"z{i}", "kind": "runtime-zombie", "severity": "high", "summary": "not fired", "dispatchable": False}
+        for i in range(20)
+    ] + [{"id": "g1", "kind": "ghost-api-caller", "severity": "medium", "summary": "no route",
+          "dispatchable": True}]
+    text = wt._map_text(Path("/repo"), {"file_count": 1}, sorted(findings, key=actions.is_advisory), 5, None, False)
+    listed = [line for line in text.splitlines() if line.startswith("  ")]
+    assert "g1" in listed[0] and "(dispatchable)" in listed[0]
+    assert "(usage observation, nothing to fix)" in listed[1]
+    assert "Findings: 1 open (medium 1); 1 of them can be handed" in text
+    assert "20 usage observations" in text
+

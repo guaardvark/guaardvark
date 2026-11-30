@@ -247,8 +247,15 @@ def _map_text(root: Path, snapshot: dict, findings: List[dict], limit: int, note
     dep, reach, tool = st.get("dependency") or {}, st.get("reachability") or {}, st.get("tool") or {}
     subs = st.get("subsystems") or {}
     cache = snapshot.get("_cache") or {}
+    from backend.services.system_mapper.actions import is_advisory
+    # Usage observations (a handler nobody called lately) are not defects and
+    # cannot be handed to self-improvement. Counted and listed with the
+    # defects they filled the "most severe" list on their own, so they are
+    # counted apart and listed last.
+    defects = [f for f in findings if not is_advisory(f)]
+    advisory = [f for f in findings if is_advisory(f)]
     counts: Dict[str, int] = {}
-    for f in findings:
+    for f in defects:
         counts[f.get("severity")] = counts.get(f.get("severity"), 0) + 1
     lines = [
         f"System map of {_root_label(root)}: {_num(snapshot.get('file_count'))} source files "
@@ -258,12 +265,18 @@ def _map_text(root: Path, snapshot: dict, findings: List[dict], limit: int, note
     if note:
         lines.append(note)
     sev = ", ".join(f"{k} {counts[k]}" for k in ("high", "medium", "low", "info") if counts.get(k))
-    shown = findings[:limit]
-    lines.append(f"Findings: {len(findings)} open ({sev or 'none'}); the {len(shown)} most severe:")
+    dispatchable = sum(1 for f in defects if f.get("dispatchable"))
+    shown = (defects + advisory)[:limit]
+    lines.append(
+        f"Findings: {len(defects)} open ({sev or 'none'}); {dispatchable} of them can be handed to "
+        f"self-improvement (marked dispatchable). Apart from those, {len(advisory)} usage observations: "
+        f"code that did not run on this machine lately, which is not a defect and is never dispatched. "
+        f"The first {len(shown)}, defects before observations:")
     for f in shown:
         paths = f.get("paths") or []
         where = f" [{', '.join(paths[:3])}{' …' if len(paths) > 3 else ''}]" if paths else ""
-        mark = " (dispatchable)" if f.get("dispatchable") else ""
+        mark = (" (dispatchable)" if f.get("dispatchable")
+                else " (usage observation, nothing to fix)" if is_advisory(f) else "")
         lines.append(f"  {f.get('severity')} {f.get('kind')} {f.get('id')}: {f.get('summary')}{where}{mark}")
     lines.append(
         f"Stats: {_num(dep.get('internal_edges'))} load-time import edges and {_num(dep.get('lazy_edges'))} inside "
@@ -278,7 +291,8 @@ def _map_text(root: Path, snapshot: dict, findings: List[dict], limit: int, note
     lines.append(
         "To hand a dispatchable finding to self-improvement, open the System Map page (/system-map) in Guaardvark."
         if over_mcp else
-        "dispatch_map_finding with a finding id hands a dispatchable finding to self-improvement (PendingFix)."
+        "dispatch_map_finding with a finding id hands a finding marked dispatchable to self-improvement "
+        "(PendingFix); it refuses the others."
     )
     return "\n".join(lines)
 
@@ -370,7 +384,10 @@ class MapCodebaseTool(BaseTool):
                 )
             from backend.services.system_mapper.actions import ranked_findings
 
-            findings = ranked_findings(snapshot, root)
+            from backend.services.system_mapper.actions import is_advisory
+
+            # Defects before usage observations, as the text lists them.
+            findings = sorted(ranked_findings(snapshot, root), key=is_advisory)
             text = _map_text(root, snapshot, findings, limit, note, over_mcp)
             meta = {
                 "root": _root_label(root),
@@ -525,6 +542,16 @@ class DispatchMapFindingTool(BaseTool):
         ),
     }
 
+    def refusal_reason(self, params: Dict[str, Any]) -> Optional[str]:
+        """Why this finding cannot be handed over, known before anyone is
+        asked to approve the call: an advisory finding has nothing to fix."""
+        finding_id = (params.get("finding_id") or "").strip()
+        if not finding_id:
+            return None
+        from backend.services.system_mapper.actions import advisory_reason, find_finding
+        finding = find_finding(_load_snapshot(_safe_root(params.get("root") or None)), finding_id)
+        return advisory_reason(finding) if finding else None
+
     def execute(self, **kwargs) -> ToolResult:
         finding_id = (kwargs.get("finding_id") or "").strip()
         if not finding_id:
@@ -534,6 +561,7 @@ class DispatchMapFindingTool(BaseTool):
             snapshot = _load_snapshot(root)
             from backend.services.system_mapper.actions import (
                 DISPATCHABLE_KINDS,
+                advisory_reason,
                 dispatch_finding,
                 find_finding,
             )
@@ -542,6 +570,9 @@ class DispatchMapFindingTool(BaseTool):
             finding = find_finding(snapshot, finding_id)
             if not finding:
                 return ToolResult(success=False, error=f"No finding {finding_id} in the stored map. Run map_codebase first.")
+            advisory = advisory_reason(finding)
+            if advisory:
+                return ToolResult(success=False, error=advisory, metadata={"finding": finding})
             planned = _plan_instead(self, kwargs, (
                 f"fix System Map finding {finding_id} ({finding.get('kind')}): {finding.get('summary')}; "
                 f"files: {', '.join(finding.get('paths') or [])}. Check in the code that it is real first."))

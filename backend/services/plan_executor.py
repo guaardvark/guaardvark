@@ -127,7 +127,10 @@ class _StepWatch:
             # The engine nests the outcome under "result".
             outcome = payload.get("result") if isinstance(payload.get("result"), dict) else payload
             if outcome.get("success") is False:
-                self.tool_failed.append(str(outcome.get("error") or payload.get("tool") or "tool failed")[:300])
+                tool = payload.get("tool") or payload.get("tool_name") or "a tool"
+                # A failure with no reason is still named as one: the bare
+                # tool name read on the plan card as "Failed: submit_improvement".
+                self.tool_failed.append(str(outcome.get("error") or f"{tool} failed without saying why")[:300])
             elif outcome.get("success"):
                 self.tool_ok += 1
                 self.acted += self.acts(payload.get("tool") or payload.get("tool_name"))
