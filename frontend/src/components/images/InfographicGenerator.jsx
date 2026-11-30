@@ -3,11 +3,14 @@
 //   - Structured: guided fields (Title / Scene / Footer / Hashtags / Style / Aspect)
 //   - Freeform:   single textarea sent to the model as written
 //
-// Generate queues a batch (/api/infographic/batch) on the image batch queue
-// and returns at once, so the next one can be composed while it renders. The
-// form stays filled: changing one word and sending it again is the usual loop.
-// Results, Recent Infographics and Adjust & Retry read the batch back through
-// /api/batch-image. The page also opens pre-filled from the Media page:
+// Three cards on the shared board (components/images/infographic): Prompt,
+// Settings and Results. Generate, in the page header, queues a batch
+// (/api/infographic/batch) on the image batch queue and returns at once, so
+// the next one can be composed while it renders. The form stays filled:
+// changing one word and sending it again is the usual loop. Results (the
+// queue, the open batch, the recent ones) and Adjust & Retry read the batch
+// back through /api/batch-image. The page also opens pre-filled from the
+// Media page:
 //   ?retry=<batch id>                  the batch's form as it was sent
 //   ?retry=<batch id>&doc=<document>   that one image: its spec and seed
 //   ?doc=<document>                    a single infographic made before batches
@@ -16,35 +19,35 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Box,
-  Typography,
-  TextField,
   Button,
-  MenuItem,
-  Alert,
   CircularProgress,
-  LinearProgress,
-  Stack,
-  ToggleButtonGroup,
-  ToggleButton,
-  Chip,
-  Grid,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Tooltip,
+  Typography,
 } from '@mui/material';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import {
   getInfographicStatus,
+  previewInfographic,
   queueInfographicBatch,
-  INFOGRAPHIC_STYLES,
-  INFOGRAPHIC_ASPECTS,
 } from '../../api/infographicService';
-import BatchQueuePanel from './BatchQueuePanel';
 import ScheduleRequestButton from '../jobs/ScheduleRequestButton';
 import { CardWorkspace } from '../board';
 import PageStatus, { PagePrimaryAction, StatusChip } from '../layout/PageStatus';
-import BatchHistoryCard from './BatchHistoryCard';
 import ImageLightbox from './ImageLightbox';
+import InfographicPromptCard from './infographic/InfographicPromptCard';
+import InfographicSettingsCard from './infographic/InfographicSettingsCard';
+import InfographicResultsCard from './infographic/InfographicResultsCard';
+import { blockedReason } from './infographic/infographicForm';
+import InfographicModelsModal from '../modals/InfographicModelsModal';
+import { useSnackbar } from '../common/SnackbarProvider';
+import { useModelsChanged } from '../../stores/useModelDownloadsStore';
 import useImageBatchQueue, { POLLABLE_STATUSES } from '../../hooks/useImageBatchQueue';
-import { IMAGE_MAX_SEED, clampQuantity, parseImageSeed } from '../../utils/batchImageSettings';
-import { uiLocale, useUiTranslation, Trans } from '../../i18n';
+import { clampQuantity, parseImageSeed } from '../../utils/batchImageSettings';
+import { uiLocale, useUiTranslation } from '../../i18n';
 import ResetSettingsButton from '../layout/ResetSettingsButton';
 import { useOpeningSettings, useSaveSettings } from '../../hooks/useSavedSettings';
 import { clearSavedSettings } from '../../utils/savedSettings';
@@ -104,6 +107,41 @@ const fetchJson = async (url) => {
 const SAVED_SETTINGS_PAGE = 'infographic';
 const SETTING_DEFAULTS = { mode: 'structured', style: 'editorial', aspect: '16:9', model: '', quantity: 1 };
 
+// Ready-made arrangements of the page's cards (175 columns, 100 rows; the board
+// stretches the rows to the screen's height). The first is the default.
+const BOARD_VERSION = 2;
+const LAYOUTS = [
+  {
+    // Prompt over settings on the left; results take the rest.
+    id: 'compose',
+    labelKey: 'layout.board.layouts.compose',
+    layout: {
+      prompt: { x: 0, y: 0, w: 80, h: 66 },
+      settings: { x: 0, y: 66, w: 80, h: 34 },
+      results: { x: 80, y: 0, w: 95, h: 100 },
+    },
+  },
+  {
+    id: 'columns',
+    labelKey: 'layout.board.layouts.columns',
+    layout: {
+      prompt: { x: 0, y: 0, w: 66, h: 100 },
+      settings: { x: 66, y: 0, w: 48, h: 100 },
+      results: { x: 114, y: 0, w: 61, h: 100 },
+    },
+  },
+  {
+    // The pictures across the full width, for browsing what has been made.
+    id: 'library',
+    labelKey: 'layout.board.layouts.library',
+    layout: {
+      prompt: { x: 0, y: 0, w: 100, h: 50 },
+      settings: { x: 100, y: 0, w: 75, h: 50 },
+      results: { x: 0, y: 50, w: 175, h: 50 },
+    },
+  },
+];
+
 const InfographicGenerator = () => {
   const { t } = useUiTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -131,7 +169,12 @@ const InfographicGenerator = () => {
   // Run state
   const [queuing, setQueuing] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  // Confirmations go to the app's toast, so they do not push the cards about.
+  const toast = useSnackbar();
+  const setNotice = useCallback((text) => { if (text) toast?.showMessage(text, 'success'); }, [toast]);
+  const [modelsOpen, setModelsOpen] = useState(false);
+  // The prompt preview: null when closed, else {loading} | {error} | the preview.
+  const [preview, setPreview] = useState(null);
   const [status, setStatus] = useState(null); // {ready, default_model, models:[...]}
   // Saved once the model list has had its say on a restored model.
   useSaveSettings(SAVED_SETTINGS_PAGE, { mode, style, aspect, model, quantity }, status !== null);
@@ -143,6 +186,7 @@ const InfographicGenerator = () => {
     setAspect(SETTING_DEFAULTS.aspect);
     setQuantity(SETTING_DEFAULTS.quantity);
     setModel(installed.includes(status?.default_model) ? status.default_model : installed[0] || '');
+    toast?.showMessage(t('layout.savedSettings.resetDone'), 'success');
   };
   // The batch shown under Results: the last one queued here, or one opened from Recent.
   const [currentBatchId, setCurrentBatchId] = useState(null);
@@ -174,6 +218,8 @@ const InfographicGenerator = () => {
   installedIdsRef.current = installedModels.map((m) => m.id);
 
   useEffect(() => { refreshStatus(); }, [refreshStatus]);
+  // A model installed or removed anywhere in the app shows here at once.
+  useModelsChanged('image', refreshStatus);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -189,6 +235,17 @@ const InfographicGenerator = () => {
 
   const currentRunning = !!currentBatch && POLLABLE_STATUSES.has(currentBatch.status);
   const { queue, fetchQueue, clearCompleted } = useImageBatchQueue({ keepWatching: currentRunning });
+
+  // Opened while an infographic is already rendering or waiting (queued here
+  // before a reload, by a schedule, or from chat): show that one.
+  const followedRef = useRef(false);
+  useEffect(() => {
+    if (followedRef.current || currentBatchId) return;
+    const active = queue.find((q) => q.kind === 'infographic' && POLLABLE_STATUSES.has(q.status));
+    if (!active) return;
+    followedRef.current = true;
+    setCurrentBatchId(active.batch_id);
+  }, [queue, currentBatchId]);
 
   // Follow the batch under Results until it finishes, so images appear as they land.
   useEffect(() => {
@@ -287,11 +344,10 @@ const InfographicGenerator = () => {
         }
         setNotice(t('images.infographic.retryLoaded', { name }));
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
       setError(t('images.infographic.retryFailed', { error: e.message }));
     }
-  }, [t, applySpec, applyModel]);
+  }, [t, applySpec, applyModel, setNotice]);
 
   // A single infographic from before batches: its record has the spec (or only
   // the prompt it was sent with), the model id, the seed and the size.
@@ -312,7 +368,7 @@ const InfographicGenerator = () => {
     } catch (e) {
       setError(t('images.infographic.retryFailed', { error: e.message }));
     }
-  }, [t, applySpec, applyModel]);
+  }, [t, applySpec, applyModel, setNotice]);
 
   // Opened from the Media page: load once, then drop the parameters so a
   // reload or a later visit does not load them again.
@@ -328,17 +384,18 @@ const InfographicGenerator = () => {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, handleAdjustRetry, loadFromDocument]);
 
-  const canGenerate = (() => {
-    if (queuing || !model) return false;
-    if (mode === 'freeform') return rawPrompt.trim().length > 0;
-    return scene.trim().length > 0;
-  })();
+  // Why Generate is off (shown on the button), or null when it can run.
+  const blocked = blockedReason({ mode, scene, rawPrompt, model, hasInstalled: installedModels.length > 0 });
+  const canGenerate = !queuing && !blocked;
+
+  // The fields as every request sends them: the form's own, by mode.
+  const specFields = () => (mode === 'freeform'
+    ? { raw_prompt: rawPrompt, style, aspect, model }
+    : { title, scene, footer, hashtags, callouts, style, aspect, model });
 
   // The request Generate sends now and a scheduled job sends later.
   const batchRequest = () => {
-    const fields = mode === 'freeform'
-      ? { raw_prompt: rawPrompt, style, aspect, model }
-      : { title, scene, footer, hashtags, callouts, style, aspect, model };
+    const fields = specFields();
     const seed = parseImageSeed(seedText);
     return { ...fields, quantity, ...(seed != null ? { seed } : {}), ui_config: formConfig() };
   };
@@ -352,12 +409,13 @@ const InfographicGenerator = () => {
   });
 
   const handleGenerate = async () => {
+    if (!canGenerate) return;
     setError('');
-    setNotice('');
     setQueuing(true);
     try {
       const data = await queueInfographicBatch(batchRequest());
       setNotice(t('images.infographic.queued', { count: data.total_images }));
+      followedRef.current = true;
       setCurrentBatch(null);
       setCurrentBatchId(data.batch_id);
       fetchQueue();
@@ -384,10 +442,30 @@ const InfographicGenerator = () => {
     setCurrentBatchId(batch.batch_id);
   }, []);
 
-  const loadBatch = useCallback((batchId) => {
+  const closeBatch = useCallback(() => {
+    // Closing the one that is rendering should not reopen it a poll later.
+    followedRef.current = true;
     setCurrentBatch(null);
-    setCurrentBatchId(batchId);
+    setCurrentBatchId(null);
   }, []);
+
+  // The prompt as the model would receive it, from the backend that composes it.
+  const openPreview = async () => {
+    setPreview({ loading: true });
+    try {
+      setPreview(await previewInfographic(specFields()));
+    } catch (e) {
+      setPreview({ error: t('images.infographic.preview.failed', { error: e.message }) });
+    }
+  };
+
+  // Structured fields give a good first draft; this hands that draft over to
+  // be edited freely.
+  const editPreviewAsFreeform = () => {
+    setRawPrompt(preview.prompt);
+    setMode('freeform');
+    setPreview(null);
+  };
 
   const hideBatch = useCallback((batchId) => {
     try {
@@ -396,6 +474,7 @@ const InfographicGenerator = () => {
       // Storage refused: it still leaves this view.
     }
     setHistory((prev) => prev.filter((b) => b.batch_id !== batchId));
+    setCurrentBatchId((open) => (open === batchId ? null : open));
   }, []);
 
   const downloadBatch = useCallback((batchId) => {
@@ -411,370 +490,181 @@ const InfographicGenerator = () => {
 
   const results = resultsOf(currentBatch);
   const lightboxItem = lightboxIndex != null ? results[lightboxIndex] : null;
-  const queueBusy = queue.some((q) => POLLABLE_STATUSES.has(q.status));
-  const typedSeed = parseImageSeed(seedText);
+  const activeCount = queue.filter((q) => POLLABLE_STATUSES.has(q.status)).length;
+  const queueBusy = activeCount > 0;
+  const allModels = status?.models || [];
+  // The model the open batch was sent with, for its "Rendering with" line.
+  const batchModelId = currentBatch?.retry_data?.params?.model;
+  const batchModelName = allModels.find((m) => m.id === batchModelId)?.name
+    || batchModelId || chosenModel?.name || model;
 
-  // Status banner: no model installed means nothing can render, so say how
-  // to get one before the user fills in the form.
-  const renderStatusBanner = () => {
-    if (!status || installedModels.length) return null;
-    return (
-      <Alert severity="warning" sx={{ mb: 2 }}>
-        <Trans i18nKey="images.infographic.noModel" components={{ bold: <strong /> }} />
-        <Button size="small" onClick={refreshStatus} sx={{ ml: 1 }}>{t('images.infographic.refresh')}</Button>
-      </Alert>
-    );
-  };
-
-  const renderResults = () => {
-    if (!currentBatchId) {
-      return (
-        <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center', py: 6 }}>
-          {t('images.infographic.previewEmpty')}
-        </Typography>
-      );
-    }
-    const total = currentBatch?.total_images || 0;
-    const done = (currentBatch?.completed_images || 0) + (currentBatch?.failed_images || 0);
-    const running = currentBatch && POLLABLE_STATUSES.has(currentBatch.status);
-    return (
-      <Stack spacing={1.5}>
-        <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
-          <Typography variant="subtitle2" sx={{ flex: 1, minWidth: 0 }} noWrap title={currentBatch?.display_name || currentBatchId}>
-            {currentBatch?.display_name || currentBatchId}
-          </Typography>
-          {currentBatch && (
-            <Chip size="small" variant="outlined" label={t('images.infographic.progress', { done, total })} />
-          )}
-          {currentBatch && !running && currentBatch.retry_data && (
-            <Button size="small" onClick={() => handleAdjustRetry(currentBatchId)}>
-              {t('images.batchCard.adjustRetry')}
-            </Button>
-          )}
-        </Stack>
-        {(running || !currentBatch) && (
-          <Box>
-            <LinearProgress
-              variant={total ? 'determinate' : 'indeterminate'}
-              value={total ? Math.round((done / total) * 100) : 0}
-              sx={{ height: 4, borderRadius: 2 }}
-            />
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              {currentBatch?.status === 'queued'
-                ? t('images.infographic.waiting')
-                : t('images.infographic.generatingHint', { model: chosenModel?.name || model })}
-            </Typography>
-          </Box>
-        )}
-        {currentBatch?.error && !running && (
-          <Alert severity="error" sx={{ py: 0 }}>{currentBatch.error}</Alert>
-        )}
-        {results.length > 0 && (
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 1 }}>
-            {results.map((r, idx) => (
-              <Box
-                key={r.id}
-                component="button"
-                type="button"
-                onClick={() => setLightboxIndex(idx)}
-                sx={{
-                  p: 0, border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden',
-                  cursor: 'pointer', bgcolor: 'grey.900', position: 'relative',
-                }}
-              >
-                <img
-                  src={imageUrl(currentBatchId, r.path, true)}
-                  alt={t('images.infographic.resultAlt')}
-                  loading="lazy"
-                  style={{ width: '100%', display: 'block' }}
-                />
-                {r.seed != null && (
-                  <Chip
-                    size="small"
-                    label={t('images.infographic.seed', { seed: r.seed })}
-                    sx={{ position: 'absolute', bottom: 4, left: 4, height: 18, fontSize: '0.65rem', bgcolor: 'rgba(0,0,0,0.7)', color: 'white' }}
-                  />
-                )}
-              </Box>
-            ))}
-          </Box>
-        )}
-      </Stack>
-    );
-  };
-
-  const cardBodySx = { p: 1.5, display: 'flex', flexDirection: 'column', gap: 2 };
+  const generateLabel = queuing
+    ? t('images.infographic.queuing')
+    : queueBusy
+      ? t('images.infographic.addToQueue')
+      : quantity > 1 ? t('images.infographic.generateCount', { count: quantity }) : t('images.shared.generate');
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', p: 1 }}>
       <ResetSettingsButton onReset={resetSettings} disabled={queuing} />
-      {renderStatusBanner()}
 
       <PageStatus>
         <StatusChip
           label={t('layout.board.status.queue')}
-          value={queueBusy
-            ? t('layout.board.status.active', { count: queue.filter((q) => POLLABLE_STATUSES.has(q.status)).length })
-            : t('layout.board.status.idle')}
+          value={queueBusy ? t('layout.board.status.active', { count: activeCount }) : t('layout.board.status.idle')}
           tone={queueBusy ? 'warn' : 'ok'}
         />
       </PageStatus>
       <PagePrimaryAction>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Button
-          variant="contained"
-          size="small"
-          startIcon={<AutoAwesomeIcon />}
-          onClick={handleGenerate}
-          disabled={!canGenerate}
-          sx={{ textTransform: 'none', borderRadius: 1, fontWeight: 600, whiteSpace: 'nowrap' }}
-        >
-          {queuing
-            ? t('images.infographic.queuing')
-            : queueBusy ? t('images.infographic.addToQueue') : t('images.shared.generate')}
-        </Button>
-        <ScheduleRequestButton job={scheduledJob} disabled={!canGenerate} />
+          <Tooltip title={blocked ? t(blocked) : t('images.infographic.generateShortcut')}>
+            <span>
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={queuing ? <CircularProgress size={14} color="inherit" /> : <AutoAwesomeIcon />}
+                onClick={handleGenerate}
+                disabled={!canGenerate}
+                sx={{ textTransform: 'none', borderRadius: 1, fontWeight: 600, whiteSpace: 'nowrap' }}
+              >
+                {generateLabel}
+              </Button>
+            </span>
+          </Tooltip>
+          <ScheduleRequestButton job={scheduledJob} disabled={!canGenerate} />
         </Box>
       </PagePrimaryAction>
 
-      {/* Four cards on the shared board: what to draw, what is rendering, what came out, and earlier ones. */}
       <CardWorkspace
         boardKey="infographic"
+        version={BOARD_VERSION}
+        presets={LAYOUTS.map((preset) => ({ ...preset, label: t(preset.labelKey) }))}
         cards={[
           {
-            id: 'compose',
+            id: 'prompt',
             title: t('layout.board.cards.prompt'),
-            layout: { x: 0, y: 0, w: 85, h: 90 },
+            layout: LAYOUTS[0].layout.prompt,
             body: (
-              <Box sx={cardBodySx}>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  {t('images.infographic.intro')}
-                </Typography>
-                <ToggleButtonGroup
-                  value={mode}
-                  exclusive
-                  onChange={(_e, v) => v && setMode(v)}
-                  size="small"
-                  sx={{ alignSelf: 'flex-start' }}
-                >
-                  <ToggleButton value="structured">{t('images.infographic.structured')}</ToggleButton>
-                  <ToggleButton value="freeform">{t('images.infographic.freeform')}</ToggleButton>
-                </ToggleButtonGroup>
-
-          {mode === 'structured' ? (
-            <>
-              <TextField
-                label={t('images.infographic.titleLabel')}
-                placeholder={t('images.infographic.titlePlaceholder')}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                size="small"
-                fullWidth
-                slotProps={{
-                  htmlInput: { maxLength: 90 }
-                }}
+              <InfographicPromptCard
+                callouts={callouts}
+                error={error}
+                footer={footer}
+                hashtags={hashtags}
+                mode={mode}
+                model={model}
+                models={allModels}
+                onGenerate={handleGenerate}
+                onPreview={openPreview}
+                rawPrompt={rawPrompt}
+                scene={scene}
+                setCallouts={setCallouts}
+                setError={setError}
+                setFooter={setFooter}
+                setHashtags={setHashtags}
+                setMode={setMode}
+                setModel={setModel}
+                setRawPrompt={setRawPrompt}
+                setScene={setScene}
+                setTitle={setTitle}
+                title={title}
               />
-              <TextField
-                label={t('images.infographic.sceneLabel')}
-                placeholder={t('images.infographic.scenePlaceholder')}
-                value={scene}
-                onChange={(e) => setScene(e.target.value)}
-                multiline
-                minRows={4}
-                size="small"
-                fullWidth
-              />
-              <TextField
-                label={t('images.infographic.calloutsLabel')}
-                placeholder={t('images.infographic.calloutsPlaceholder')}
-                value={callouts}
-                onChange={(e) => setCallouts(e.target.value)}
-                multiline
-                minRows={3}
-                size="small"
-                fullWidth
-                helperText={t('images.infographic.calloutsHelp')}
-              />
-              <TextField
-                label={t('images.infographic.footerLabel')}
-                placeholder={t('images.infographic.footerPlaceholder')}
-                value={footer}
-                onChange={(e) => setFooter(e.target.value)}
-                size="small"
-                fullWidth
-                slotProps={{
-                  htmlInput: { maxLength: 140 }
-                }}
-              />
-              <TextField
-                label={t('images.infographic.hashtagsLabel')}
-                placeholder={t('images.infographic.hashtagsPlaceholder')}
-                value={hashtags}
-                onChange={(e) => setHashtags(e.target.value)}
-                size="small"
-                fullWidth
-                helperText={t('images.infographic.hashtagsHelp')}
-              />
-            </>
-          ) : (
-            <TextField
-              label={t('images.infographic.freeformLabel')}
-              placeholder={t('images.infographic.freeformPlaceholder')}
-              value={rawPrompt}
-              onChange={(e) => setRawPrompt(e.target.value)}
-              multiline
-              minRows={10}
-              size="small"
-              fullWidth
-            />
-          )}
-
-          <TextField
-            select
-            label={t('images.infographic.model')}
-            value={chosenModel ? model : ''}
-            onChange={(e) => setModel(e.target.value)}
-            size="small"
-            fullWidth
-            disabled={!installedModels.length}
-            helperText={chosenModel?.license_note || ' '}
-          >
-            {installedModels.map((m) => (
-              <MenuItem key={m.id} value={m.id}>{m.name}</MenuItem>
-            ))}
-          </TextField>
-
-          <Stack direction="row" spacing={2}>
-            <TextField
-              select
-              label={t('images.infographic.style')}
-              value={style}
-              onChange={(e) => setStyle(e.target.value)}
-              size="small"
-              sx={{ flex: 1 }}
-            >
-              {INFOGRAPHIC_STYLES.map((s) => (
-                <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              label={t('images.infographic.aspect')}
-              value={aspect}
-              onChange={(e) => setAspect(e.target.value)}
-              size="small"
-              sx={{ flex: 1 }}
-            >
-              {INFOGRAPHIC_ASPECTS.map((a) => (
-                <MenuItem key={a.value} value={a.value}>{a.label}</MenuItem>
-              ))}
-            </TextField>
-          </Stack>
-
-          <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
-            <TextField
-              label={t('images.infographic.quantity')}
-              type="number"
-              value={quantity}
-              onChange={(e) => setQuantity(clampQuantity(e.target.value))}
-              size="small"
-              sx={{ width: 120 }}
-              slotProps={{
-                htmlInput: { min: 1, max: 100 }
-              }}
-            />
-            <Box sx={{ flex: 1 }}>
-              <TextField
-                size="small"
-                label={t('imagesBatch.seed.label')}
-                placeholder={t('imagesBatch.seed.placeholder')}
-                value={seedText}
-                onChange={(e) => setSeedText(e.target.value.replace(/\D/g, '').slice(0, String(IMAGE_MAX_SEED).length))}
-                sx={{ width: 180 }}
-                slotProps={{
-                  htmlInput: { inputMode: 'numeric' }
-                }}
-              />
-              <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mt: 0.5 }}>
-                {typedSeed != null
-                  ? t('imagesBatch.seed.fixed', { seed: typedSeed })
-                  : seedText.trim()
-                    ? t('imagesBatch.seed.tooLarge', { max: IMAGE_MAX_SEED })
-                    : t('images.infographic.seedBlank')}
-              </Typography>
-            </Box>
-          </Stack>
-
-          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Button
-              variant="contained"
-              startIcon={queuing ? <CircularProgress size={16} color="inherit" /> : <AutoAwesomeIcon />}
-              onClick={handleGenerate}
-              disabled={!canGenerate}
-              size="medium"
-            >
-              {queuing
-                ? t('images.infographic.queuing')
-                : queueBusy ? t('images.infographic.addToQueue') : t('images.shared.generate')}
-            </Button>
-            {notice && !error && (
-              <Alert severity="success" sx={{ flex: 1, py: 0 }} onClose={() => setNotice('')}>{notice}</Alert>
-            )}
-            {error && (
-              <Alert severity="error" sx={{ flex: 1, py: 0 }} onClose={() => setError('')}>{error}</Alert>
-            )}
-          </Box>
-              </Box>
             ),
           },
           {
-            id: 'queue',
-            title: t('layout.board.cards.queue'),
-            layout: { x: 85, y: 0, w: 90, h: 22 },
+            id: 'settings',
+            title: t('layout.board.cards.settings'),
+            layout: LAYOUTS[0].layout.settings,
             body: (
-              <Box sx={cardBodySx}>
-                {queue.length === 0 && (
-                  <Typography variant="body2" sx={{ color: "text.secondary" }}>{t('layout.board.queueEmpty')}</Typography>
-                )}
-                <BatchQueuePanel queue={queue} onCancel={handleCancel} onClearCompleted={clearCompleted} />
-              </Box>
+              <InfographicSettingsCard
+                aspect={aspect}
+                model={model}
+                models={allModels}
+                onManageModels={() => setModelsOpen(true)}
+                quantity={quantity}
+                seedText={seedText}
+                setAspect={setAspect}
+                setModel={setModel}
+                setQuantity={setQuantity}
+                setSeedText={setSeedText}
+                setStyle={setStyle}
+                statusLoaded={status !== null}
+                style={style}
+              />
             ),
           },
           {
             id: 'results',
             title: t('images.infographic.results'),
-            layout: { x: 85, y: 22, w: 90, h: 68 },
-            body: <Box sx={cardBodySx}>{renderResults()}</Box>,
-          },
-          {
-            id: 'recent',
-            title: t('images.infographic.recent'),
-            layout: { x: 0, y: 90, w: 175, h: 40 },
+            layout: LAYOUTS[0].layout.results,
             body: (
-              <Box sx={cardBodySx}>
-                {history.length === 0 && (
-                  <Typography variant="body2" sx={{ color: "text.secondary" }}>{t('images.infographic.noRecent')}</Typography>
-                )}
-          <Grid container spacing={2}>
-            {history.map((batch) => (
-              <Grid key={batch.batch_id} size={{ xs: 6, sm: 4, md: 3, lg: 2 }}>
-                <BatchHistoryCard
-                  batch={batch}
-                  dateStr={formatDate(batch.start_time)}
-                  onOpen={openBatch}
-                  onLoad={loadBatch}
-                  onHide={hideBatch}
-                  onDownload={downloadBatch}
-                  onAdjustRetry={handleAdjustRetry}
-                />
-              </Grid>
-            ))}
-          </Grid>
-              </Box>
+              <InfographicResultsCard
+                currentBatch={currentBatch}
+                currentBatchId={currentBatchId}
+                formatDate={formatDate}
+                history={history}
+                imageUrl={imageUrl}
+                modelName={batchModelName}
+                onAdjustRetry={handleAdjustRetry}
+                onCancel={handleCancel}
+                onClearCompleted={clearCompleted}
+                onCloseBatch={closeBatch}
+                onDownloadBatch={downloadBatch}
+                onHideBatch={hideBatch}
+                onOpenBatch={openBatch}
+                onOpenImage={setLightboxIndex}
+                onRefreshHistory={loadHistory}
+                queue={queue}
+                results={results}
+              />
             ),
           },
         ]}
       />
+
+      {/* The prompt as the model receives it. */}
+      <Dialog open={preview !== null} onClose={() => setPreview(null)} maxWidth="md" fullWidth>
+        <DialogTitle>{t('images.infographic.preview.title')}</DialogTitle>
+        <DialogContent>
+          {preview?.loading && <CircularProgress size={20} />}
+          {preview?.error && <Typography variant="body2" color="error">{preview.error}</Typography>}
+          {preview?.prompt && (
+            <>
+              <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1 }}>
+                {preview.model_name
+                  ? t('images.infographic.preview.meta', {
+                    model: preview.model_name, width: preview.width, height: preview.height,
+                  })
+                  : t('images.infographic.noModelShort')}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{
+                  fontFamily: 'monospace', whiteSpace: 'pre-wrap', p: 1.5, border: 1, borderColor: 'divider',
+                  borderRadius: 1, bgcolor: 'background.default', maxHeight: 360, overflow: 'auto',
+                }}
+              >
+                {preview.prompt}
+              </Typography>
+            </>
+          )}
+        </DialogContent>
+        <DialogActions>
+          {preview?.prompt && (
+            <Button onClick={editPreviewAsFreeform} sx={{ mr: 'auto' }}>
+              {t('images.infographic.preview.editFreeform')}
+            </Button>
+          )}
+          <Button onClick={() => setPreview(null)}>{t('dialogs.shared.close')}</Button>
+        </DialogActions>
+      </Dialog>
+
+      {modelsOpen && (
+        <InfographicModelsModal
+          open
+          onClose={() => { setModelsOpen(false); refreshStatus(); }}
+          showMessage={(text, severity) => toast?.showMessage(text, severity)}
+        />
+      )}
 
       {lightboxItem && (
         <ImageLightbox

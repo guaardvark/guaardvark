@@ -170,7 +170,41 @@
     "retryNoSettings": "このバッチの設定は保存されていません。",
     "retryFailed": "設定を読み込めませんでした: {{error}}",
     "quantity": "数量",
-    "scheduledName": "インフォグラフィック：{{title}}"
+    "scheduledName": "インフォグラフィック：{{title}}",
+    "lettered": {
+      "summary": "文字入り: {{parts}}",
+      "none": "シーンのみ: 文字は入りません",
+      "title": "タイトル",
+      "labels_other": "{{count}} 個のラベル",
+      "footer": "フッター",
+      "hashtags_other": "{{count}} 個のハッシュタグ"
+    },
+    "quoted_other": "文字を入れる引用テキスト: {{count}} 個",
+    "quotedNone": "文字を入れる単語を「」で囲んでください",
+    "crowded": "{{model}} は {{limit}} 個以上のラベルがある場合、ラベルを落としたり統合したりする傾向があります。",
+    "crowdedSwitch": "{{model}} を使用",
+    "preview": {
+      "open": "変換後のプロンプトを表示",
+      "title": "モデルに送られるプロンプト",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "フリーフォームとして編集",
+      "failed": "プロンプトを構築できませんでした: {{error}}"
+    },
+    "blocked": {
+      "noModel": "先にインフォグラフィックモデルをインストールしてください",
+      "pickModel": "先にモデルを選択してください",
+      "noPrompt": "先にプロンプトを入力してください",
+      "noScene": "先にシーンを説明してください"
+    },
+    "generateCount": "{{count}} 個生成",
+    "generateShortcut": "どのフィールドでも Ctrl+Enter で同様の操作が可能です",
+    "manageModels": "インフォグラフィックモデル",
+    "notInstalled": "未インストール",
+    "noModelShort": "インフォグラフィックモデルがインストールされていません。",
+    "installModel": "モデルをインストール",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_other": "{{count}} 個失敗",
+    "closeBatch": "このバッチを閉じる（「最近」に保持されます）"
   },
   "tokenCounter": {
     "longest": "最長プロンプト：{{limit}} トークン中 {{tokens}} トークン",

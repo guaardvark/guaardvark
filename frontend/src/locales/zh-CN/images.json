@@ -170,7 +170,41 @@
     "retryNoSettings": "此批次未保存设置。",
     "retryFailed": "无法加载设置：{{error}}",
     "quantity": "数量",
-    "scheduledName": "信息图：{{title}}"
+    "scheduledName": "信息图：{{title}}",
+    "lettered": {
+      "summary": "标注：{{parts}}",
+      "none": "仅场景：不标注文字",
+      "title": "标题",
+      "labels_other": "{{count}} 个标签",
+      "footer": "页脚",
+      "hashtags_other": "{{count}} 个标签"
+    },
+    "quoted_other": "{{count}} 段待标注的引用文本",
+    "quotedNone": "将需标注的文字放入引号中",
+    "crowded": "当数量达到或超过 {{limit}} 时，{{model}} 往往会丢弃或合并标签。",
+    "crowdedSwitch": "使用 {{model}}",
+    "preview": {
+      "open": "查看生成的提示词",
+      "title": "模型接收到的提示词",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "作为自由文本编辑",
+      "failed": "无法构建提示词：{{error}}"
+    },
+    "blocked": {
+      "noModel": "请先安装信息图模型",
+      "pickModel": "请先选择模型",
+      "noPrompt": "请先输入提示词",
+      "noScene": "请先描述场景"
+    },
+    "generateCount": "生成 {{count}} 个",
+    "generateShortcut": "在任何字段中按 Ctrl+Enter 即可执行",
+    "manageModels": "信息图模型",
+    "notInstalled": "未安装",
+    "noModelShort": "未安装任何信息图模型。",
+    "installModel": "安装模型",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_other": "{{count}} 个失败",
+    "closeBatch": "关闭此批次（仍保留在“最近”中）"
   },
   "tokenCounter": {
     "longest": "最长提示词：{{tokens}} / {{limit}} token",

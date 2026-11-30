@@ -174,7 +174,45 @@
     "retryNoSettings": "Este lote no guardó sus Ajustes.",
     "retryFailed": "No se pudieron cargar los Ajustes: {{error}}",
     "quantity": "Cantidad",
-    "scheduledName": "Infografía: {{title}}"
+    "scheduledName": "Infografía: {{title}}",
+    "lettered": {
+      "summary": "Letrado: {{parts}}",
+      "none": "Solo escena: no se letrarán palabras",
+      "title": "título",
+      "labels_one": "{{count}} etiqueta",
+      "labels_other": "{{count}} etiquetas",
+      "footer": "pie de página",
+      "hashtags_one": "{{count}} hashtag",
+      "hashtags_other": "{{count}} hashtags"
+    },
+    "quoted_one": "{{count}} texto entre comillas para letrar",
+    "quoted_other": "{{count}} textos entre comillas para letrar",
+    "quotedNone": "Pon las palabras a letrar entre comillas",
+    "crowded": "{{model}} tiende a omitir o fusionar una etiqueta cuando hay {{limit}} o más.",
+    "crowdedSwitch": "Usar {{model}}",
+    "preview": {
+      "open": "Ver el prompt resultante",
+      "title": "El prompt tal como lo recibe el modelo",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "Editar como libre",
+      "failed": "No se pudo construir el prompt: {{error}}"
+    },
+    "blocked": {
+      "noModel": "Instala primero un modelo de Infografía",
+      "pickModel": "Elige un modelo primero",
+      "noPrompt": "Escribe un prompt primero",
+      "noScene": "Describe la escena primero"
+    },
+    "generateCount": "Generar {{count}}",
+    "generateShortcut": "Ctrl+Enter en cualquier campo hace lo mismo",
+    "manageModels": "Modelos de Infografía",
+    "notInstalled": "no instalado",
+    "noModelShort": "No hay ningún modelo de Infografía instalado.",
+    "installModel": "Instalar un modelo",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_one": "{{count}} fallido",
+    "failedCount_other": "{{count}} fallidos",
+    "closeBatch": "Cerrar este lote (se mantiene en Recientes)"
   },
   "tokenCounter": {
     "longest": "Prompt más largo: {{tokens}} de {{limit}} tokens",

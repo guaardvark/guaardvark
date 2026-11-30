@@ -12,6 +12,26 @@
       "vertical": "9:16  (720×1280)  — 세로형 / Reels",
       "portrait": "4:5   (1024×1280) — Instagram 세로형",
       "landscape": "3:2   (1216×832)  — 가로형"
+    },
+    "styleShort": {
+      "editorial": "에디토리얼",
+      "flatVector": "플랫 벡터",
+      "photoReal": "사진",
+      "comic": "코믹"
+    },
+    "aspectNames": {
+      "wide": "와이드",
+      "square": "정사각형",
+      "vertical": "세로",
+      "portrait": "인물",
+      "landscape": "가로"
+    },
+    "aspectUses": {
+      "wide": "소셜 게시물 및 비디오 썸네일",
+      "square": "정사각형 피드 게시물",
+      "vertical": "Reels, Shorts 및 스토리",
+      "portrait": "인물 피드 게시물",
+      "landscape": "슬라이드 및 인쇄물"
     }
   },
   "tips": {

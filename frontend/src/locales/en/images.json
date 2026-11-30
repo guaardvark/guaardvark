@@ -174,7 +174,45 @@
     "retryNoSettings": "This batch did not store its settings.",
     "retryFailed": "Could not load the settings: {{error}}",
     "quantity": "Quantity",
-    "scheduledName": "Infographic: {{title}}"
+    "scheduledName": "Infographic: {{title}}",
+    "lettered": {
+      "summary": "Lettered: {{parts}}",
+      "none": "Scene only: no words will be lettered",
+      "title": "title",
+      "labels_one": "{{count}} label",
+      "labels_other": "{{count}} labels",
+      "footer": "footer",
+      "hashtags_one": "{{count}} hashtag",
+      "hashtags_other": "{{count}} hashtags"
+    },
+    "quoted_one": "{{count}} quoted text to letter",
+    "quoted_other": "{{count}} quoted texts to letter",
+    "quotedNone": "Put the words to letter in quotes",
+    "crowded": "{{model}} tends to drop or merge a label once there are {{limit}} or more.",
+    "crowdedSwitch": "Use {{model}}",
+    "preview": {
+      "open": "See the prompt this becomes",
+      "title": "The prompt as the model receives it",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "Edit as freeform",
+      "failed": "Could not build the prompt: {{error}}"
+    },
+    "blocked": {
+      "noModel": "Install an infographic model first",
+      "pickModel": "Choose a model first",
+      "noPrompt": "Type a prompt first",
+      "noScene": "Describe the scene first"
+    },
+    "generateCount": "Generate {{count}}",
+    "generateShortcut": "Ctrl+Enter in any field does the same",
+    "manageModels": "Infographic models",
+    "notInstalled": "not installed",
+    "noModelShort": "No infographic model is installed.",
+    "installModel": "Install a model",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_one": "{{count}} failed",
+    "failedCount_other": "{{count}} failed",
+    "closeBatch": "Close this batch (it stays under Recent)"
   },
   "tokenCounter": {
     "longest": "Longest prompt: {{tokens}} of {{limit}} tokens",

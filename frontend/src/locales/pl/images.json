@@ -178,7 +178,49 @@
     "retryNoSettings": "Ta partia nie zapisała swoich ustawień.",
     "retryFailed": "Nie można załadować ustawień: {{error}}",
     "quantity": "Ilość",
-    "scheduledName": "Infografika: {{title}}"
+    "scheduledName": "Infografika: {{title}}",
+    "lettered": {
+      "summary": "Oznaczone: {{parts}}",
+      "none": "Tylko scena: żadne słowa nie zostaną oznaczone",
+      "title": "tytuł",
+      "labels_few": "{{count}} etykiety",
+      "labels_many": "{{count}} etykiety",
+      "labels_one": "1 etykieta",
+      "footer": "stopka",
+      "hashtags_few": "{{count}} hashtagi",
+      "hashtags_many": "{{count}} hashtagi",
+      "hashtags_one": "1 hashtag"
+    },
+    "quoted_few": "{{count}} cytowanych tekstów do oznaczenia",
+    "quoted_many": "{{count}} cytowanych tekstów do oznaczenia",
+    "quoted_one": "1 cytowany tekst do oznaczenia",
+    "quotedNone": "Umieść słowa do oznaczenia w cudzysłowie",
+    "crowded": "{{model}} ma tendencję do pomijania lub łączenia etykiety, gdy jest ich {{limit}} lub więcej.",
+    "crowdedSwitch": "Użyj {{model}}",
+    "preview": {
+      "open": "Zobacz, jak będzie wyglądał prompt",
+      "title": "Prompt w takiej formie, jaką otrzymuje model",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "Edytuj jako swobodny tekst",
+      "failed": "Nie można zbudować promptu: {{error}}"
+    },
+    "blocked": {
+      "noModel": "Najpierw zainstaluj model do infografik",
+      "pickModel": "Najpierw wybierz model",
+      "noPrompt": "Najpierw wpisz prompt",
+      "noScene": "Najpierw opisz scenę"
+    },
+    "generateCount": "Wygeneruj {{count}}",
+    "generateShortcut": "Ctrl+Enter w dowolnym polu robi to samo",
+    "manageModels": "Modele Infografika",
+    "notInstalled": "nie zainstalowany",
+    "noModelShort": "Nie zainstalowano żadnego modelu Infografika.",
+    "installModel": "Zainstaluj model",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_few": "{{count}} nie udało się",
+    "failedCount_many": "{{count}} nie udało się",
+    "failedCount_one": "{{count}} nie udało się",
+    "closeBatch": "Zamknij tę partię (zostanie w Ostatnich)"
   },
   "tokenCounter": {
     "longest": "Najdłuższy prompt: {{tokens}} z {{limit}} tokenów",

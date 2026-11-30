@@ -21,12 +21,19 @@
 #       the image batch queue; follow it with /api/batch-image/queue and
 #       /api/batch-image/status/<batch_id>.
 #
+#   POST /api/infographic/preview
+#       body: the /generate fields
+#       returns: {prompt, model, model_name, width, height}: the prompt as the
+#       model would receive it and the size it would render at. Renders nothing.
+#
 #   GET  /api/infographic/view?filename=...
 #       Serves a saved infographic.
 #
 #   GET  /api/infographic/status
 #       Whether a default model is installed, which one renders, and the
-#       offered models with their install state.
+#       offered models with their install state, the size each renders every
+#       aspect at (canvas) and, where measured, the label count a model starts
+#       dropping labels at (crowded_at).
 #
 #   GET  /api/infographic/models
 #       The offered models. They install through the Image Models downloader
@@ -198,6 +205,18 @@ def queue_batch():
         return jsonify({"success": False, "error": str(e)}), 500
 
     return jsonify({"success": True, **queued}), 201
+
+
+@infographic_bp.route("/preview", methods=["POST"])
+def preview():
+    from backend.services.infographic_generator import get_infographic_generator
+
+    body = request.get_json(silent=True) or {}
+    spec, error = _spec_from_body(body)
+    if error:
+        return jsonify({"success": False, "error": error}), 400
+    model = str(body.get("model") or "").strip() or None
+    return jsonify({"success": True, **get_infographic_generator().preview(spec, model)})
 
 
 @infographic_bp.route("/view", methods=["GET"])
