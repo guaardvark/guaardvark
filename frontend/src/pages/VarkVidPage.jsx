@@ -55,7 +55,7 @@ import EmptyState from "../components/common/EmptyState";
 import { ConfirmActionDialog } from "../components/settings/ui";
 import ShotCard from "../components/varkvid/ShotCard";
 import VideosCard from "../components/varkvid/VideosCard";
-import VoiceSelect from "../components/varkvid/VoiceSelect";
+import VoiceSelect, { isSavedVoice } from "../components/varkvid/VoiceSelect";
 import { minutes, stageText } from "../components/varkvid/shared";
 import { useUiTranslation } from "../i18n";
 
@@ -164,8 +164,10 @@ export default function VarkVidPage() {
         if (current === "none" || tracks.some((x) => x.id === current)) return current;
         return hasPack ? "auto" : "none";
       });
+      // A saved voice is the exception: it stays chosen and is shown as unavailable, so
+      // the person's own voice is never swapped for another one without them seeing it.
       const voices = [...(data.voices?.kokoro || []), ...(data.voices?.piper || [])];
-      setVoiceId((current) => (current && !voices.includes(current) ? "" : current));
+      setVoiceId((current) => (current && !isSavedVoice(current) && !voices.includes(current) ? "" : current));
     } catch (err) {
       setStatusError(err.message);
     }
@@ -283,7 +285,10 @@ export default function VarkVidPage() {
         shapes,
         track,
         voice: voiceId || null,
-        engine: voiceId ? (status?.voices?.kokoro?.includes(voiceId) ? "kokoro" : "piper") : "auto",
+        // "kokoro" is the Audio Foundry engine, which also speaks a saved voice.
+        engine: voiceId
+          ? (isSavedVoice(voiceId) || status?.voices?.kokoro?.includes(voiceId) ? "kokoro" : "piper")
+          : "auto",
       });
       writeStored(PENDING_KEY, { kind: "render", jobId: res.data.job_id, progressKey: res.data.progress_key });
       follow("render", res.data.job_id, res.data.progress_key);
@@ -428,7 +433,10 @@ export default function VarkVidPage() {
   const voiceProps = {
     groups: voiceGroups,
     piper: piperVoices,
+    saved: status?.saved_voices || [],
     piperLabel: t("varkvid.plan.piper"),
+    savedLabel: t("varkvid.plan.myVoices"),
+    savedGoneLabel: (clip) => t("varkvid.plan.savedVoiceUnavailable", { clip }),
   };
 
   let primary;

@@ -53,3 +53,15 @@ export const statusSx = {
   p: 0.5,
   "& > .MuiCard-root": { boxShadow: "none", backgroundColor: "transparent", backgroundImage: "none", mb: 1 },
 };
+
+/**
+ * The saved voices as reference clips: the clips in Audio Studio's voice
+ * references that have consent recorded, each `{filename, display_name,
+ * voice_id, path, ...}` (GET /audio-foundry/voice-clips).
+ */
+export async function fetchSavedVoiceClips() {
+  const res = await fetch(`${API_BASE}/audio-foundry/voice-clips`);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+  return (data?.clips || []).filter((clip) => clip.consented && clip.voice_id);
+}

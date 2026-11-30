@@ -20,12 +20,32 @@ def _unwrap(data):
     return data.get("data", data) if isinstance(data, dict) else data
 
 
+def voice_rows(data) -> list[dict]:
+    """GET /api/audio-foundry/voices as table rows: the saved (cloned) voices
+    first, then Kokoro's built-in voices in catalog order."""
+    data = data if isinstance(data, dict) else {}
+    rows = []
+    for voice in data.get("saved") or []:
+        rows.append({"id": voice.get("id", ""), "name": voice.get("label", ""),
+                     "group": "My voices", "status": "saved voice"})
+    kokoro = data.get("kokoro") if isinstance(data.get("kokoro"), dict) else {}
+    for group in kokoro.get("groups") or []:
+        for voice in group.get("voices") or []:
+            if group.get("language_installed") is False:
+                status = f"install {group.get('language') or 'its language'} first"
+            else:
+                status = "not installed" if voice.get("installed") is False else "installed"
+            rows.append({"id": voice.get("id", ""), "name": voice.get("label", ""),
+                         "group": group.get("label", ""), "status": status})
+    return rows
+
+
 @audio_app.command("voices")
 def audio_voices(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
-    """List available TTS voices."""
+    """List the voices speech can use: your saved voices, then the built-in ones."""
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
     try:
@@ -33,37 +53,49 @@ def audio_voices(
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": data})
             return
-        voices = data.get("voices", data) if isinstance(data, dict) else data
-        if isinstance(voices, list):
-            rows = []
-            for v in voices:
-                if isinstance(v, dict):
-                    rows.append({"id": v.get("id", v.get("name", "")), "name": v.get("name", ""), "engine": v.get("engine", "")})
-                else:
-                    rows.append({"id": str(v), "name": str(v), "engine": ""})
-            output.print_table(rows, title="Voices")
-        else:
-            output.print_kv(data if isinstance(data, dict) else {"voices": voices})
+        output.print_table(voice_rows(data), columns=["id", "name", "group", "status"], title="Voices")
+        output.print_hint('Speak with one: guaardvark audio tts "Hello" --voice <id>')
     except LlxError as e:
         raise output.fail(e)
+
+
+def _system_voice(client) -> str:
+    """The system voice chosen in Settings, or '' when none is set or the
+    server does not have the setting."""
+    try:
+        data = _unwrap(client.get("/api/audio-foundry/system-voice"))
+    except LlxError:
+        return ""
+    return str(data.get("voice") or "") if isinstance(data, dict) else ""
 
 
 @audio_app.command("tts")
 def audio_tts(
     text: str = typer.Argument(..., help="Text to speak"),
+    voice: str = typer.Option(None, "--voice", help="A voice id from 'guaardvark audio voices': "
+                              "a built-in voice (af_heart) or a saved voice (clone:my-voice.wav). "
+                              "Default: the system voice, when one is set"),
     no_play: bool = typer.Option(False, "--no-play", help="Make the file without playing it"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
-    """Generate speech from text (Audio Foundry, falls back to /api/voice)."""
+    """Generate speech from text (Audio Foundry; with no voice chosen, falls back to /api/voice)."""
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
     client = _client(server)
     try:
-        try:
-            data = client.post("/api/audio-foundry/generate/voice", json={"text": text})
-        except LlxError:
-            data = client.post("/api/voice/text-to-speech", json={"text": text})
+        body = {"text": text}
+        voice_id = (voice or "").strip() or _system_voice(client)
+        if voice_id:
+            # The other speech route would answer in a different voice, so a
+            # chosen voice is spoken by Audio Foundry or reported as failed.
+            body["voice_id"] = voice_id
+            data = client.post("/api/audio-foundry/generate/voice", json=body)
+        else:
+            try:
+                data = client.post("/api/audio-foundry/generate/voice", json=body)
+            except LlxError:
+                data = client.post("/api/voice/text-to-speech", json=body)
         result = _unwrap(data)
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": result})

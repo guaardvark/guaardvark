@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import voiceService from '../../api/voiceService';
 import { useUiTranslation, Trans } from '../../i18n';
+import { groupReplyVoices } from '../../config/voiceDefaults';
 
 /**
  * VoiceSettingsModal Component
@@ -90,6 +91,8 @@ const VoiceSettingsModal = ({
       setIsLoading(false);
     }
   };
+
+  const { saved: savedVoices, builtIn: builtInVoices } = groupReplyVoices(availableVoices);
 
   const handleSettingChange = (key, value) => {
     setSettings(prev => ({
@@ -233,7 +236,19 @@ const VoiceSettingsModal = ({
                       onChange={(e) => handleSettingChange('voice', e.target.value)}
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      {availableVoices.map((voice) => (
+                      {savedVoices.length > 0 && (
+                        <optgroup label={t('voice.settingsModal.myVoices')}>
+                          {savedVoices.map((voice) => (
+                            // Kept in the list while Audio Foundry is stopped, with the reason.
+                            <option key={voice.id} value={voice.id} disabled={voice.available === false}>
+                              {voice.available === false
+                                ? t('voice.settingsModal.myVoiceNeedsPlugin', { name: voice.name || voice.id })
+                                : voice.name || voice.id}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {builtInVoices.map((voice) => (
                         <option key={voice.id || voice} value={voice.id || voice}>
                           {voice.name || (typeof voice === 'string' ? voice.charAt(0).toUpperCase() + voice.slice(1) : voice.id)}
                         </option>

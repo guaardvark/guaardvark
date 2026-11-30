@@ -62,6 +62,8 @@
     "problems_one": "{{count}} shot needs a fix before this can render.",
     "problems_other": "{{count}} shots need a fix before this can render.",
     "piper": "Piper",
+    "myVoices": "My voices",
+    "savedVoiceUnavailable": "{{clip}} (saved voice, not available now)",
     "musicEmpty": "No music is installed here. Add a track of your own, or render without music.",
     "change": "Change the plan"
   },

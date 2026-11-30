@@ -1,10 +1,14 @@
 import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import {
   VOICE_DEFAULTS,
   VOICE_SETTINGS_KEY,
+  groupReplyVoices,
+  isSavedVoiceId,
   normalizeVoiceSettings,
+  systemVoiceIdFor,
   readVoiceSettings,
   updateVoiceSettings,
   vadConfigFrom,
@@ -14,6 +18,11 @@ import { useVoiceSessionStore } from "../../stores/useVoiceSessionStore";
 import { mergePersistedAppState } from "../../stores/useAppStore";
 
 vi.mock("../../contexts/VoiceContext", () => ({ useVoice: () => ({ availableVoices: [] }) }));
+const setSystemVoice = vi.fn();
+vi.mock("../../api/savedVoicesService", () => ({
+  getSystemVoice: async () => ({ voice: "", label: "", stored: "" }),
+  setSystemVoice: (...args) => setSystemVoice(...args),
+}));
 
 import VoiceSettingsContent from "../../components/settings/VoiceSettingsContent";
 
@@ -29,17 +38,19 @@ describe("voice defaults", () => {
     // SettingsPage seeds its state from readVoiceSettings().
     const settings = readVoiceSettings();
     render(
-      <VoiceSettingsContent
-        voiceSettings={settings}
-        availableVoices={[]}
-        voiceStatus={null}
-        voiceError={null}
-        isVoiceLoading={false}
-        voiceModelsStatus={null}
-        handleVoiceSettingChange={() => {}}
-        testVoice={() => {}}
-        systemName="Guaardvark"
-      />
+      <MemoryRouter>
+        <VoiceSettingsContent
+          voiceSettings={settings}
+          availableVoices={[]}
+          voiceStatus={null}
+          voiceError={null}
+          isVoiceLoading={false}
+          voiceModelsStatus={null}
+          handleVoiceSettingChange={() => {}}
+          testVoice={() => {}}
+          systemName="Guaardvark"
+        />
+      </MemoryRouter>
     );
     const engine = new VoiceSessionEngine({ store: useVoiceSessionStore });
     engine.configure({ settings: readVoiceSettings() });
@@ -74,6 +85,68 @@ describe("voice defaults", () => {
     window.removeEventListener("voiceSettingsChanged", heard);
     expect(heard).toHaveBeenCalledTimes(2);
     expect(readVoiceSettings()).toMatchObject({ wakeWordEnabled: true, silenceTimeout: 2000 });
+  });
+});
+
+describe("saved voices", () => {
+  const mine = { id: "clone:my-voice.wav", name: "My voice", engine: "chatterbox", available: true };
+  const heart = { id: "af_heart", name: "Heart", engine: "kokoro", available: true };
+  const piper = { id: "libritts", name: "LibriTTS", engine: "piper-tts", available: true };
+
+  const renderVoices = (voices, voice, onChange = () => {}) =>
+    render(
+      <MemoryRouter>
+        <VoiceSettingsContent
+          voiceSettings={{ ...readVoiceSettings(), voice }}
+          availableVoices={voices}
+          voiceStatus={null}
+          voiceError={null}
+          isVoiceLoading={false}
+          voiceModelsStatus={null}
+          handleVoiceSettingChange={onChange}
+          testVoice={() => {}}
+          systemName="Guaardvark"
+        />
+      </MemoryRouter>
+    );
+
+  it("a saved voice id is clone:<clip>, and saved voices are grouped first", () => {
+    expect(isSavedVoiceId("clone:my-voice.wav")).toBe(true);
+    expect(isSavedVoiceId("clone:")).toBe(false);
+    expect(isSavedVoiceId("af_heart")).toBe(false);
+    expect(groupReplyVoices([heart, mine, piper])).toEqual({ saved: [mine], builtIn: [heart, piper] });
+  });
+
+  it("only a voice Audio Foundry speaks can be the system voice", () => {
+    expect(systemVoiceIdFor(mine)).toBe("clone:my-voice.wav");
+    expect(systemVoiceIdFor(heart)).toBe("af_heart");
+    expect(systemVoiceIdFor(piper)).toBe("");
+    expect(systemVoiceIdFor(undefined)).toBe("");
+  });
+
+  it("Settings → Voice lists saved voices under My voices and points to Audio Studio", () => {
+    const chosen = vi.fn();
+    renderVoices([mine, heart], "af_heart", chosen);
+    expect(screen.getByText("My voices")).toBeInTheDocument();
+    screen.getByText("My voice").click();
+    expect(chosen).toHaveBeenCalledWith("voice", "clone:my-voice.wav");
+    expect(screen.getByRole("link", { name: "Audio Studio" })).toHaveAttribute("href", "/audio");
+    // Picking a reply voice leaves the system voice alone.
+    expect(setSystemVoice).not.toHaveBeenCalled();
+  });
+
+  it("a saved voice stays shown, with the reason, while Audio Foundry is stopped", () => {
+    const chosen = vi.fn();
+    renderVoices([{ ...mine, available: false }, piper], mine.id, chosen);
+    screen.getByText("My voice (Audio Foundry is not running)").click();
+    expect(chosen).not.toHaveBeenCalled();
+    expect(screen.getByText(/which is not running\. Replies are not spoken/)).toBeInTheDocument();
+  });
+
+  it("a chosen saved voice that was removed is named, not swapped", () => {
+    renderVoices([piper], "clone:gone.wav");
+    expect(screen.getByText("gone.wav (no longer saved)")).toBeInTheDocument();
+    expect(screen.getByText(/deleted or its consent was withdrawn/)).toBeInTheDocument();
   });
 });
 

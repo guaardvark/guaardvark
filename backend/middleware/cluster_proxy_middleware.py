@@ -22,7 +22,7 @@ def cluster_proxy_before_request():
         # Lazy imports — avoids triggering cluster_* module loading in solo mode
         from backend.services.cluster_proxy import (
             WorkloadClassifier, LoopDetector, ProxyTargetResolver,
-            HttpProxyForwarder,
+            HttpProxyForwarder, must_stay_local,
         )
         from backend.services.cluster_routing import get_routing_store
 
@@ -37,6 +37,10 @@ def cluster_proxy_before_request():
         table = get_routing_store().get()
         if table is None:
             log.debug("[ROUTE] %s %s → local (no_table)", workload, request.path)
+            return None
+
+        if must_stay_local(workload, request):
+            log.debug("[ROUTE] %s %s → local (needs this machine's files)", workload, request.path)
             return None
 
         from backend.utils.node_identity import local_node_id

@@ -195,6 +195,10 @@
     "couldNotRead": "Could not read {{file}}.",
     "uploadFailed": "Upload failed.",
     "fileCount": "{{used}} of {{total}} files. Each clip's separate track counts as one.",
-    "chooseSoundtrack": "Choose the clip's soundtrack"
+    "chooseSoundtrack": "Choose the clip's soundtrack",
+    "savedVoice": "Saved voice",
+    "savedVoiceTooltip": "Add a voice saved in Audio Studio as a voice reference.",
+    "noSavedVoices": "No saved voice yet. Voices are recorded in <studio>Audio Studio</studio>.",
+    "savedVoicesFailed": "Could not list the saved voices: {{reason}}"
   }
 }

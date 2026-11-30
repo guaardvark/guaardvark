@@ -109,20 +109,18 @@
     "voice": "Voice",
     "automatic": "Automatic: Chatterbox's stock voice (Kokoro Heart if Chatterbox cannot run)",
     "defaultHeart": "Default (Heart)",
-    "referenceHintChatterbox": "Reference clip (5–10s of clean speech in the voice you want to clone). Optional — leave empty to use Chatterbox's default voice.",
-    "referenceHintAuto": "Optional reference clip to clone (Chatterbox). A clip decides the voice; without one, the voice above is used.",
+    "referenceHintChatterbox": "Speak in one of your voices, or leave them all unused for Chatterbox's default voice.",
+    "referenceHintAuto": "Pick one of your voices to speak in it (Chatterbox). A picked voice decides the voice; without one, the voice above is used.",
     "clear": "Clear",
     "importing": "Importing...",
-    "importClip": "Import reference clip",
-    "pickPrevious": "...or pick a previously imported clip",
-    "needsConsent": "needs consent",
     "synthesizing": "Synthesizing...",
     "generate": "Generate Voiceover",
     "installLanguageFirst": "Install {{language}} first",
     "chatterboxLanguage": "Language (Chatterbox)",
     "installMultilingualFirst": "Install Chatterbox Multilingual first",
     "moreLanguages": "Add 22 more languages...",
-    "withoutPreprocessor": "without {{what}}"
+    "withoutPreprocessor": "without {{what}}",
+    "pickUnconsented": "Imported clips without consent: pick one to confirm it"
   },
   "music": {
     "title": "Music Composer",
@@ -262,5 +260,54 @@
   "player": {
     "generatedAudio": "Generated Audio",
     "download": "Download"
+  },
+  "myVoices": {
+    "title": "My voices",
+    "record": "Record my voice",
+    "import": "Import a clip",
+    "empty": "No voice saved yet. Record about 10 seconds of speech, or import a clip of clean speech, and it can be used anywhere a voice is picked.",
+    "recorded": "Recorded here",
+    "imported": "Imported clip",
+    "originalClip": "The clip {{name}} was made from",
+    "use": "Use",
+    "inUse": "In use",
+    "makeSystem": "Make system voice",
+    "clearSystem": "Stop using as system voice",
+    "systemVoice": "System voice",
+    "systemHelp": "The system voice speaks chat replies, the Discord bot, and narration from tools and the command line when no other voice is named.",
+    "systemFailed": "The system voice could not be changed.",
+    "rename": "Rename",
+    "renameTitle": "Rename this voice",
+    "renameKeeps": "Everything already set to this voice keeps using it.",
+    "renameFailed": "The name could not be saved.",
+    "saved": "Saved {{name}}. It is picked for this voiceover: type a script and generate to hear it."
+  },
+  "recorder": {
+    "title": "Record my voice",
+    "how": "Speak for about {{seconds}} seconds in a quiet room, close to the microphone, at your normal pace. The clone is made from the start of the recording.",
+    "readThis": "Read this aloud, or say anything you like:",
+    "script": "This is my own voice, recorded on my own machine. I can use it to narrate a video, to read a script out loud, or to answer when I ask a question. Nothing I say here is sent anywhere else.",
+    "record": "Record",
+    "again": "Record again",
+    "stop": "Stop",
+    "notStarted": "Not recorded yet",
+    "clock": "{{seconds}} s of {{max}} s",
+    "length": "{{seconds}} s recorded",
+    "level": "Microphone level",
+    "name": "Name of this voice",
+    "save": "Save voice",
+    "saveFailed": "The voice could not be saved.",
+    "staysHere": "The recording is saved on this machine, with a record that you confirmed this. You can withdraw that or delete the recording at any time under Manage imported clips.",
+    "problem": {
+      "short": "That was under {{seconds}} seconds, which is less than the clone reads. Record again and keep going a little longer.",
+      "quiet": "The microphone picked up almost nothing. Check that the right microphone is selected and not muted, then record again.",
+      "clipped": "The recording was too loud and the peaks were cut off. Move back from the microphone or lower its level, then record again."
+    },
+    "error": {
+      "unsupported": "This browser cannot record here. Recording needs the page opened on this machine (localhost) or over https; you can import a clip instead.",
+      "denied": "The browser was not allowed to use the microphone. Allow it for this page, then record again.",
+      "no-microphone": "No microphone was found.",
+      "failed": "The microphone could not be started."
+    }
   }
 }

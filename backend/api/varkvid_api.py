@@ -19,6 +19,8 @@ varkvid_bp = Blueprint("varkvid", __name__, url_prefix="/api/varkvid")
 
 MAX_BRIEF_CHARS = 2000
 MAX_FACTS_CHARS = 8000
+# "kokoro" is the Audio Foundry engine: Kokoro's voices, and a saved voice
+# (clone:<clip>), which the plugin speaks with Chatterbox.
 ENGINES = ("auto", "kokoro", "piper")
 
 
@@ -103,8 +105,15 @@ def render_route():
     if problems:
         return error_response("Fix the marked shots first.", 400, "PLAN_HAS_PROBLEMS", details={"problems": problems})
     engine = body.get("engine") if body.get("engine") in ENGINES else "auto"
+    voice_id = body.get("voice") if isinstance(body.get("voice"), str) and body.get("voice") else None
+    gone = service.missing_saved_voices(planned, voice_id)
+    if gone:
+        return error_response(
+            "A saved voice this video uses is no longer available (its clip was deleted or its consent "
+            "withdrawn): " + ", ".join(gone) + ". Choose another voice, then render again.",
+            400, "SAVED_VOICE_GONE", details={"voices": gone})
     try:
-        job = service.start_render(planned, shapes=shapes, voice_id=body.get("voice") or None, engine=engine,
+        job = service.start_render(planned, shapes=shapes, voice_id=voice_id, engine=engine,
                                    track=body.get("track") or None)
     except tool_jobs.ToolJobsBusy as e:
         return error_response(str(e), 429, "BUSY")

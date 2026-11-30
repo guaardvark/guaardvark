@@ -12,6 +12,8 @@ import { chunkForSpeech, describeSpeakError, speakInChunks } from "../utils/repl
 import {
   VOICE_SETTINGS_EVENT,
   VOICE_SETTINGS_KEY,
+  groupReplyVoices,
+  isSavedVoiceId,
   readVoiceSettings,
 } from "../config/voiceDefaults";
 import { translate } from "../i18n";
@@ -351,12 +353,17 @@ export const VoiceProvider = ({ children }) => {
       if (voices.voices && voices.voices.length > 0) {
         if (!isMountedRef.current) return;
 
-        // The saved voice may belong to the other engine (a Piper id while
+        // The stored voice may belong to the other engine (a Piper id while
         // Kokoro speaks, or the reverse): speak with this engine's default.
+        // A person's own saved voice is never swapped: while it cannot speak,
+        // the reply fails with the reason (speakError).
         const isCurrentVoiceAvailable = voices.voices.some(v => v.id === selectedVoice && v.available !== false);
-        if (!isCurrentVoiceAvailable) {
-          const fallback = voices.voices.find(v => v.id === voices.default_voice)
-            || voices.voices.find(v => v.available !== false);
+        if (!isCurrentVoiceAvailable && !isSavedVoiceId(selectedVoice)) {
+          // The fallback is a built-in voice; a saved voice is only ever
+          // spoken with because the person chose it.
+          const { builtIn } = groupReplyVoices(voices.voices);
+          const fallback = builtIn.find(v => v.id === voices.default_voice)
+            || builtIn.find(v => v.available !== false);
           if (fallback) {
             if (!isMountedRef.current) return;
             setSelectedVoice(fallback.id);

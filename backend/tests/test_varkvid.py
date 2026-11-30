@@ -221,6 +221,78 @@ def test_word_times_line_up_with_punctuation_split_off():
     assert voice.match_words("Something else", tokens) is None
 
 
+class _FoundryReply:
+    def __init__(self, status_code, body):
+        self.status_code = status_code
+        self._body = body
+        self.text = str(body)
+
+    def json(self):
+        return self._body
+
+
+def test_a_saved_voice_is_sent_to_chatterbox_and_gets_estimated_word_times(monkeypatch, tmp_path):
+    from backend.services.varkvid import voice
+    source = tmp_path / "plugin.wav"
+    source.write_bytes(b"RIFF")
+    sent = []
+
+    def post(url, json=None, timeout=None):
+        sent.append(json)
+        return _FoundryReply(200, {"path": str(source), "meta": {"backend": "chatterbox"}})
+
+    monkeypatch.setattr(voice.requests, "post", post)
+    out = tmp_path / "line.wav"
+    assert voice.foundry_voice("Hello there.", "clone:anna.wav", out) == []
+    assert sent[0]["voice_id"] == "clone:anna.wav" and sent[0]["backend"] == "chatterbox"
+    assert out.exists()
+    # No timings from Chatterbox: the sentence is not lined up, and the render estimates.
+    assert voice.match_words("Hello there.", []) is None
+    assert [w for w, _, _ in captions.word_times("Hello there.", 0.0, 1.0)] == ["Hello", "there."]
+    # A built-in voice still goes to Kokoro.
+    voice.foundry_voice("Hello there.", "af_heart", tmp_path / "other.wav")
+    assert sent[1]["backend"] == "kokoro"
+
+
+@pytest.mark.parametrize("engine", ["auto", "kokoro", "piper"])
+def test_a_refused_saved_voice_stops_the_render_and_piper_never_reads_the_line(monkeypatch, tmp_path, engine):
+    from backend.services.varkvid import voice
+    refusal = "Consent for 'anna.wav' was withdrawn."
+    monkeypatch.setattr(voice.requests, "post",
+                        lambda url, json=None, timeout=None: _FoundryReply(403, {"detail": refusal}))
+    piper = []
+    monkeypatch.setattr(voice, "piper_voice", lambda *a: piper.append(a) or [])
+    monkeypatch.setattr(voice, "piper_models", lambda: [Path("en_US-ryan-high.onnx")])
+    with pytest.raises(voice.VoiceUnavailable) as raised:
+        voice.speak(["One line."], tmp_path / "voice", voice="clone:anna.wav", engine=engine)
+    assert refusal in str(raised.value)
+    assert piper == []
+
+
+def test_a_speakers_saved_voice_is_not_replaced_by_the_narrator(monkeypatch, tmp_path):
+    from backend.services.varkvid import voice
+    asked = []
+
+    def refuse(text, who, output):
+        asked.append(who)
+        raise voice.VoiceUnavailable("stop here")
+
+    monkeypatch.setattr(voice, "foundry_voice", refuse)
+    with pytest.raises(voice.VoiceUnavailable):
+        voice.speak(["A: Hello."], tmp_path / "voice", voice="af_heart", engine="kokoro",
+                    cast={"A": "clone:anna.wav"})
+    assert asked == ["clone:anna.wav"]
+
+
+def test_a_render_names_the_saved_voices_that_are_gone(monkeypatch):
+    from backend.services.varkvid import service
+    monkeypatch.setattr(service, "_saved_voices", lambda: [{"id": "clone:anna.wav", "label": "Anna"}])
+    planned = {"cast": {"A": "clone:anna.wav", "B": "clone:old.wav", "C": "af_heart"}}
+    assert service.missing_saved_voices(planned, "clone:gone.wav") == ["clone:gone.wav", "clone:old.wav"]
+    assert service.missing_saved_voices(planned | {"cast": {"A": "clone:anna.wav"}}, "af_heart") == []
+    assert service.missing_saved_voices({}, None) == []
+
+
 def test_a_cast_splits_narration_between_its_voices():
     from backend.services.varkvid import voice
     cast = {"A": "af_heart", "B": "am_michael"}

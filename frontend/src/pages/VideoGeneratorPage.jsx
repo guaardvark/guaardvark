@@ -311,7 +311,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const [refBoard, setRefBoard] = useState(emptyBoard);
   const promptInputRef = useRef(null);
   // Audio guide for models that declare audio_in: a voice clip or track the
-  // model performs from the start of the clip. {path, name}
+  // model performs from the start of the clip. {path, name}; a line spoken in
+  // a saved voice (SpeakLineDialog) has its library document id as path and
+  // `spoken: true`.
   const [audioGuide, setAudioGuide] = useState(null);
   const [voiceClips, setVoiceClips] = useState([]);
   const [isUploadingAudioGuide, setIsUploadingAudioGuide] = useState(false);

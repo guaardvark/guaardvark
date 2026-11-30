@@ -46,6 +46,12 @@ def _consent():
     return voice_consent()
 
 
+def _saved():
+    """Saved-voice rules, shared with the plugin (backends/saved_voices.py)."""
+    from backend.services.audio_foundry_models import saved_voices
+    return saved_voices()
+
+
 def _voice_ref_dir() -> Path:
     """Resolve the absolute voice_references directory; create it if missing."""
     upload_root = Path(current_app.config.get("UPLOAD_FOLDER", "data/uploads"))
@@ -63,6 +69,15 @@ def _truthy(value) -> bool:
 # The import names a clip after its file: a secure_filename stem, plus the
 # Files-app " (n)" it adds when that name is taken (filename_resolver).
 _COLLISION_SUFFIX = re.compile(r" \([1-9][0-9]{0,3}\)$")
+
+
+def _without_audio_ext(name: str) -> str:
+    """``name`` without a trailing audio extension. An import is named after
+    its file (``me.wav``); a recorded voice after what the person typed, where
+    a dot or a slash is part of the name (``Dr. Dean``)."""
+    name = str(name or "").strip()
+    suffix = Path(name).suffix
+    return name[: -len(suffix)] if suffix.lower() in _ALLOWED_AUDIO_EXTS else name
 
 
 def _valid_clip_ref(ref: str) -> bool:
@@ -236,6 +251,7 @@ def voices():
     catalog file and the same local Hugging Face cache check the plugin uses,
     with ``plugin_running: false``: the Audio Studio and the Cast page's voice
     pickers list the voices, and which are installed, with the plugin stopped.
+    ``saved`` lists the saved cloned voices either way.
     """
     try:
         resp = requests.get(f"{AUDIO_FOUNDRY_URL}/voices", timeout=QUICK_TIMEOUT)
@@ -251,7 +267,7 @@ def voices():
     except Exception as e:  # noqa: BLE001 - the catalog ships in the checkout
         logger.warning("Kokoro voice catalog unreadable: %s", e)
         return _not_running("voice catalog unreadable")
-    body = {"kokoro": kokoro, "plugin_running": False}
+    body = {"kokoro": kokoro, "plugin_running": False, "saved": _saved().list_voices(_voice_ref_dir())}
     try:
         from backend.services.audio_foundry_models import chatterbox_multilingual_voices
         body["chatterbox"] = {"type": "reference_clip", "multilingual": chatterbox_multilingual_voices()}
@@ -264,6 +280,25 @@ def voices():
 #
 # Weights live in the shared Hugging Face cache. Listing and download run in
 # this process so a stopped sidecar does not hide the Install button.
+
+
+@audio_foundry_bp.route("/system-voice", methods=["GET"])
+def get_system_voice():
+    """The voice spoken with when a caller names none (backend/services/system_voice.py)."""
+    from backend.services import system_voice
+    return jsonify(system_voice.describe()), 200
+
+
+@audio_foundry_bp.route("/system-voice", methods=["POST"])
+def set_system_voice():
+    """Choose the system voice. Body: ``{"voice": "<id>"}``; an empty id clears it."""
+    from backend.services import system_voice
+    body = flask_request.get_json(silent=True) or {}
+    try:
+        system_voice.set_system_voice(str(body.get("voice") or ""))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify(system_voice.describe()), 200
 
 
 @audio_foundry_bp.route("/models", methods=["GET"])
@@ -294,6 +329,16 @@ def download_status():
 def generate_voice():
     data = flask_request.get_json(silent=True) or {}
     ref = data.get("reference_clip_path")
+    voice_id = data.get("voice_id")
+    if not ref and _saved().is_saved_voice_id(voice_id):
+        # A saved voice is a consented clip named by id. Checked here so the
+        # refusal reaches the caller as needs_consent; the plugin resolves
+        # the id itself.
+        consent = _consent()
+        try:
+            _saved().resolve(voice_id, _voice_ref_dir())
+        except consent.ConsentRequired as e:
+            return jsonify({"error": str(e), "needs_consent": True}), 403
     if ref:
         # A clone needs a clip in voice_references with an explicit consent
         # record. The plugin checks again where it clones.
@@ -613,12 +658,19 @@ def list_voice_clips():
     try:
         d = _voice_ref_dir()
         consent = _consent()
+        saved = _saved()
         clips = []
         for f in sorted(d.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
             if f.is_file() and f.suffix.lower() in _ALLOWED_AUDIO_EXTS:
+                meta = saved.read_meta(f)
                 clips.append({
                     "id": f.stem,
                     "filename": f.name,
+                    # What pickers show, and the id a consented clip is
+                    # spoken with as a saved voice.
+                    "display_name": saved.display_name(f),
+                    "voice_id": saved.voice_id_for(f),
+                    "source": meta.get("source"),
                     "path": str(f.resolve()),
                     "size_bytes": f.stat().st_size,
                     "modified_ts": f.stat().st_mtime,
@@ -642,6 +694,10 @@ def upload_voice_clip():
     (``GET /voice-clips`` returns it as ``consent_statement``), and a consent
     record is written for it. Without that the clip is stored but cannot be
     cloned, which suits other uses such as the Video page's audio guide.
+
+    ``name`` is the name the voice is listed under, and ``source``
+    (``recorded`` or ``imported``) says how the clip was made; both are kept
+    beside the clip (backends/saved_voices.py).
     """
     if "file" not in flask_request.files:
         return {"error": "No file part in request (expected multipart field 'file')"}, 400
@@ -665,7 +721,7 @@ def upload_voice_clip():
     # path separators and weird control chars. secure_filename strips the
     # extension if the user supplied one in display_name (e.g. "my voice.wav"),
     # so we re-attach raw_ext to be sure.
-    safe_stem = secure_filename(Path(display_name).stem) or "voice_clip"
+    safe_stem = secure_filename(_without_audio_ext(display_name)) or "voice_clip"
     desired = f"{safe_stem}{raw_ext}"
 
     from backend.utils.filename_resolver import resolve_filesystem_filename
@@ -680,6 +736,7 @@ def upload_voice_clip():
     # not cover the new recording, even when the bytes are the same.
     try:
         _consent().remove_record(target)
+        _saved().remove_meta(target)
     except OSError as e:
         logger.warning("stale consent record for %s not removed: %s", target.name, e)
         return jsonify({"error": f"An old consent record for '{target.name}' could not be removed: {e}"}), 500
@@ -711,14 +768,49 @@ def upload_voice_clip():
         except OSError as e:
             logger.warning("voice clip consent record not written for %s: %s", target.name, e)
 
+    saved = _saved()
+    given_name = flask_request.form.get("name")
+    source = flask_request.form.get("source")
+    if given_name or source in saved.SOURCES:
+        try:
+            saved.write_meta(target, name=_without_audio_ext(given_name) if given_name else None, source=source)
+        except OSError as e:
+            logger.warning("voice name record not written for %s: %s", target.name, e)
+
     return {
         "id": asset_id,
         "filename": target.name,
-        "display_name": display_name,
+        "display_name": saved.display_name(target),
+        "voice_id": saved.voice_id_for(target),
         "path": str(target.resolve()),
         "size_bytes": written,
         "consented": consented,
     }, 201
+
+
+@audio_foundry_bp.route("/voice-clips/<clip_id>", methods=["PATCH"])
+def rename_voice_clip(clip_id):
+    """Change the name a clip is listed under. Body: ``{"name": "..."}``.
+
+    The file keeps its name, so the voice's id, and everything that stored
+    it, still points at the same clip."""
+    if not _valid_clip_ref(clip_id):
+        return {"error": "Invalid clip id"}, 400
+    body = flask_request.get_json(silent=True) or {}
+    saved = _saved()
+    name = saved.clean_name(body.get("name"))
+    if not name:
+        return {"error": "A voice needs a name."}, 400
+    clip = _clip_file(clip_id)
+    if clip is None:
+        return {"error": "Clip not found"}, 404
+    try:
+        saved.write_meta(clip, name=name)
+    except OSError as e:
+        logger.exception("voice rename failed")
+        return jsonify({"error": f"The name could not be saved: {e}"}), 500
+    return {"id": clip.stem, "filename": clip.name, "display_name": name,
+            "voice_id": saved.voice_id_for(clip)}, 200
 
 
 @audio_foundry_bp.route("/voice-clips/<clip_id>/consent", methods=["POST"])
@@ -823,6 +915,7 @@ def delete_voice_clip(clip_id):
         return jsonify({"error": f"The clip was not deleted: its consent record could not be removed ({e})."}), 500
     try:
         clip.unlink()
+        _saved().remove_meta(clip)
     except OSError as e:
         logger.exception("voice clip not deleted")
         return jsonify({"error": f"Consent for '{clip.name}' was withdrawn, but the clip could not be deleted: {e}",

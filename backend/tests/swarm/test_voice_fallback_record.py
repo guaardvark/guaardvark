@@ -85,6 +85,53 @@ def test_a_line_spoken_as_asked_has_no_fallbacks(plugin_reply, tmp_path):
     assert client.voice_record(out)["fallbacks"] == []
 
 
+@pytest.fixture
+def saved_voice(monkeypatch):
+    """One saved voice, 'Anna' (clone:anna.wav), beside the built-in voices."""
+    from backend.services import audio_foundry_models as models
+
+    monkeypatch.setattr(models, "saved_voice_choices", lambda: [
+        {"id": "clone:anna.wav", "label": "Anna", "clip": "anna.wav", "source": "recorded", "saved_at": None}])
+    return "clone:anna.wav"
+
+
+def test_a_saved_voice_is_sent_and_recorded_as_the_cloned_voice(plugin_reply, saved_voice, tmp_path):
+    sent = plugin_reply({"backend": "chatterbox", "reference_clip_path": "/refs/anna.wav"})
+    client = clients.AudioFoundryClient("http://127.0.0.1:1")
+    out = str(tmp_path / "vo.wav")
+
+    client.tts(text="Hello there.", voice=saved_voice, output_path=out)
+    assert sent[0]["voice_id"] == saved_voice and sent[0]["backend"] == "auto"
+    record = client.voice_record(out)
+    assert record["voice_id_sent"] == saved_voice and record["saved_voice"] is True
+    assert record["voice"] == "Anna (saved voice, cloned)"
+    assert record["fallbacks"] == []
+
+
+def test_a_saved_voice_that_is_gone_is_still_sent_so_the_plugin_refuses_the_line(plugin_reply, tmp_path):
+    sent = plugin_reply({"backend": "chatterbox"})
+    client = clients.AudioFoundryClient("http://127.0.0.1:1")
+
+    client.tts(text="Hello there.", voice="clone:deleted.wav", output_path=str(tmp_path / "vo.wav"))
+    assert sent[0]["voice_id"] == "clone:deleted.wav"
+
+
+def test_a_refusal_carries_the_plugins_reason(monkeypatch, tmp_path):
+    class Refused:
+        status_code = 403
+
+        def raise_for_status(self):
+            raise clients.requests.HTTPError("403 Client Error")
+
+        def json(self):
+            return {"detail": "Voice clip 'deleted.wav' cannot be cloned: no consent has been recorded for it."}
+
+    monkeypatch.setattr(clients.requests, "post", lambda url, json=None, timeout=None: Refused())
+    client = clients.AudioFoundryClient("http://127.0.0.1:1")
+    with pytest.raises(RuntimeError, match="no consent has been recorded"):
+        client.tts(text="Hello there.", voice="clone:deleted.wav", output_path=str(tmp_path / "vo.wav"))
+
+
 def _shot(num, dialogue):
     return ShotInput(shot_number=num, storyboard_image_path=f"/tmp/s{num}.png", image_prompt="p",
                      duration_seconds=3.0, dialogue_text=dialogue, lora_paths=[], scene_number=1)

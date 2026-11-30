@@ -1744,17 +1744,32 @@ def _ref_list(value) -> list:
     return [str(v).strip() for v in value if str(v or "").strip()]
 
 
-def _default_reference_prompt(prompt: str, refs: dict, params: dict) -> str:
+def _saved_voice_clip(voice_id: str) -> tuple:
+    """The consented clip a saved-voice id (``clone:<clip>``) names, as
+    (path, None), or (None, why) when it is gone or its consent was withdrawn."""
+    from backend import config
+    from backend.services.audio_foundry_models import saved_voices, voice_consent
+    consent = voice_consent()
+    voices = saved_voices()
+    try:
+        return str(voices.resolve(voice_id, consent.references_dir(config.UPLOAD_DIR))), None
+    except (consent.ConsentRequired, voices.UnknownSavedVoice) as e:
+        return None, str(e)
+
+
+def _default_reference_prompt(prompt: str, refs: dict, params: dict, voice_audios=()) -> str:
     """The reference build's prompt for a tool call, which carries no roles:
     pictures and clips are kept as shown, clips go in silent, and audio is a
-    sound reference. Compiled before queuing, as the Studio route does;
-    Verbatim Prompts drops only the style opening."""
+    sound reference, except the ``voice_audios`` (indexes into ref_audios:
+    the saved voices), which are voice references. Compiled before queuing,
+    as the Studio route does; Verbatim Prompts drops only the style opening."""
     from backend.services import h3_prompt_compiler as h3
     from backend.services.media_director import verbatim_prompts_enabled
     spec = {
         "images": [{"role": "keep"} for _ in refs["ref_images"]],
         "videos": [{"role": "subject", "soundtrack": False} for _ in refs["ref_videos"]],
-        "audios": [{"role": "sound"} for _ in refs["ref_audios"]],
+        "audios": [{"role": "voice" if i in voice_audios else "sound"}
+                   for i in range(len(refs["ref_audios"]))],
     }
     fps = float(params.get("fps") or 24)
     style = None if verbatim_prompts_enabled() else params.get("prompt_style") or "cinematic"
@@ -1875,9 +1890,11 @@ class VideoGeneratorTool(BaseTool):
             name="reference_audio",
             type="list",
             items="string",
-            description=("Voice or music references (up to 3), each in the same forms as first_image "
-                         "(a generated song's document id works); a single string also works. Needs "
-                         "the reference build."),
+            description=("Audio references (up to 3); a single string also works. A saved voice id "
+                         "(clone:<clip file>, a voice saved in Audio Studio) is used as the voice the "
+                         "dialogue is spoken in, and is refused when its consent was withdrawn. Any "
+                         "other entry, in the same forms as first_image (a generated song's document "
+                         "id works), is a sound the scene should match. Needs the reference build."),
             required=False,
         ),
         "speed_profile": ToolParameter(
@@ -2107,14 +2124,22 @@ class VideoGeneratorTool(BaseTool):
         first_path, err = _resolve("first_image", first_image)
         if not err:
             last_path, err = _resolve("last_image", last_image)
+        from backend.services.audio_foundry_models import is_saved_voice_id
         resolved_refs = {"ref_images": [], "ref_videos": [], "ref_audios": []}
+        # Saved voices among the audio: resolved under the consent rules and
+        # compiled as voice references.
+        voice_audios = set()
         for key, label, refs in (("ref_images", "reference image", reference_images),
                                  ("ref_videos", "reference clip", reference_clips),
                                  ("ref_audios", "reference audio", reference_audio)):
             for ref in refs:
                 if err:
                     break
-                path, err = _resolve(label, ref)
+                if key == "ref_audios" and is_saved_voice_id(ref):
+                    path, err = _saved_voice_clip(ref)
+                    voice_audios.add(len(resolved_refs[key]))
+                else:
+                    path, err = _resolve(label, ref)
                 resolved_refs[key].append({"path": path, "include_audio": False} if key == "ref_videos" else path)
         if err:
             return ToolResult(success=False, error=err)
@@ -2144,7 +2169,7 @@ class VideoGeneratorTool(BaseTool):
                 # them as <Picture N> / <Video N> / <Audio N> in wiring order.
                 sent = prompt
                 if params.get("enhance_prompt", True):
-                    sent = _default_reference_prompt(prompt, resolved_refs, params)
+                    sent = _default_reference_prompt(prompt, resolved_refs, params, voice_audios)
                     params["enhance_prompt"] = False
                     from backend.services.batch_video_generator import _derive_display_name
                     params["metadata"].setdefault("display_name", _derive_display_name(prompt))

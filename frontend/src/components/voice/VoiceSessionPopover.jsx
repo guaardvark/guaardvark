@@ -9,6 +9,7 @@ import {
   FormControlLabel,
   LinearProgress,
   Link,
+  ListSubheader,
   MenuItem,
   Popover,
   Switch,
@@ -26,6 +27,9 @@ import {
   ACTIVATION_MODES,
   ACTIVATION_MODE_HELP,
   ACTIVATION_MODE_LABELS,
+  groupReplyVoices,
+  isSavedVoiceId,
+  savedVoiceClipName,
   updateVoiceSettings,
 } from "../../config/voiceDefaults";
 import { describeVoicePhase, OUTCOME_LABELS } from "../../utils/voicePhase";
@@ -82,14 +86,40 @@ const VoiceSessionPopover = ({ anchorEl, open, onClose, placement = "below" }) =
   useEffect(() => {
     if (open && refreshVoices) refreshVoices().catch(() => {});
   }, [open, refreshVoices]);
-  const installedVoices = availableVoices.filter((v) => v.available !== false);
+  // The person's own saved voices, then the voices of the engine that speaks now.
+  const { saved: myVoices, builtIn } = groupReplyVoices(availableVoices);
+  const installedVoices = builtIn.filter((v) => v.available !== false);
+  const selectableVoices = [...myVoices.filter((v) => v.available !== false), ...installedVoices];
   // /voices lists the engine that speaks replies now, so the choice reaches it.
   const engineLabel = ENGINE_LABELS[voiceEngine] || voiceEngine || null;
-  const savedVoiceListed = installedVoices.some((v) => v.id === settings.voice);
+  // A saved voice stays the choice while it cannot speak (Audio Foundry
+  // stopped, or the voice removed): the chooser says why instead of
+  // switching to another voice.
+  const ownVoiceChosen = isSavedVoiceId(settings.voice);
+  const ownVoice = ownVoiceChosen ? myVoices.find((v) => v.id === settings.voice) : null;
+  const ownVoiceGone = ownVoiceChosen && !ownVoice;
+  const ownVoiceStopped = Boolean(ownVoice) && ownVoice.available === false;
+  const savedVoiceListed = ownVoiceChosen || selectableVoices.some((v) => v.id === settings.voice);
   const effectiveVoice = savedVoiceListed
     ? settings.voice
     : installedVoices.some((v) => v.id === defaultVoice) ? defaultVoice : "";
   const effectiveVoiceName = installedVoices.find((v) => v.id === effectiveVoice)?.name || effectiveVoice;
+
+  const chooseVoice = (voiceId) => {
+    // A click on a group heading in the list carries no voice.
+    if (voiceId) updateVoiceSettings({ voice: voiceId });
+  };
+
+  let voiceHelp;
+  if (ownVoiceGone) {
+    voiceHelp = t("voice.session.ownVoiceGone", { name: savedVoiceClipName(settings.voice) });
+  } else if (ownVoiceStopped) {
+    voiceHelp = t("voice.session.ownVoiceStopped", { name: ownVoice.name || ownVoice.id });
+  } else if (!savedVoiceListed && effectiveVoice) {
+    voiceHelp = engineLabel
+      ? t("voice.session.savedVoiceMissing", { engine: engineLabel, voice: effectiveVoiceName })
+      : t("voice.session.savedVoiceMissingThisEngine", { voice: effectiveVoiceName });
+  }
   const { title, hint } = describeVoicePhase(state, { systemName, mode });
   const running = Boolean(state.session);
   const fixInSettings = state.errorCode === "model" || state.errorCode === "mic-off";
@@ -220,27 +250,41 @@ const VoiceSessionPopover = ({ anchorEl, open, onClose, placement = "below" }) =
         }
         label={<Typography variant="body2">{t("voice.session.speakReplies")}</Typography>}
       />
-      {installedVoices.length > 0 && (
+      {(selectableVoices.length > 0 || myVoices.length > 0 || ownVoiceChosen) && (
         <TextField
           select
           size="small"
           fullWidth
-          label={engineLabel ? t("voice.session.replyVoiceEngine", { engine: engineLabel }) : t("voice.session.replyVoice")}
+          label={engineLabel && !ownVoiceChosen ? t("voice.session.replyVoiceEngine", { engine: engineLabel }) : t("voice.session.replyVoice")}
           value={effectiveVoice}
-          onChange={(e) => updateVoiceSettings({ voice: e.target.value })}
+          onChange={(e) => chooseVoice(e.target.value)}
           disabled={!settings.ttsEnabled}
-          helperText={
-            !savedVoiceListed && effectiveVoice
-              ? engineLabel
-                ? t("voice.session.savedVoiceMissing", { engine: engineLabel, voice: effectiveVoiceName })
-                : t("voice.session.savedVoiceMissingThisEngine", { voice: effectiveVoiceName })
-              : undefined
-          }
+          helperText={voiceHelp}
           sx={{ mt: 1 }}
           slotProps={{
             select: { MenuProps: { sx: { zIndex: 1600 } } }
           }}
         >
+          {(myVoices.length > 0 || ownVoiceGone) && (
+            <ListSubheader sx={{ lineHeight: "28px" }}>{t("voice.session.myVoices")}</ListSubheader>
+          )}
+          {ownVoiceGone && (
+            <MenuItem value={settings.voice} disabled>
+              {t("voice.session.ownVoiceGoneOption", { name: savedVoiceClipName(settings.voice) })}
+            </MenuItem>
+          )}
+          {myVoices.map((v) => (
+            <MenuItem key={v.id} value={v.id} disabled={v.available === false}>
+              {v.available === false
+                ? t("voice.session.ownVoiceStoppedOption", { name: v.name || v.id })
+                : v.name || v.id}
+            </MenuItem>
+          ))}
+          {(myVoices.length > 0 || ownVoiceGone) && installedVoices.length > 0 && (
+            <ListSubheader sx={{ lineHeight: "28px" }}>
+              {t("voice.session.builtInVoices")}
+            </ListSubheader>
+          )}
           {installedVoices.map((v) => (
             <MenuItem key={v.id} value={v.id}>
               {v.name || v.id}
@@ -248,7 +292,7 @@ const VoiceSessionPopover = ({ anchorEl, open, onClose, placement = "below" }) =
           ))}
         </TextField>
       )}
-      {settings.ttsEnabled && installedVoices.length === 0 && (
+      {settings.ttsEnabled && selectableVoices.length === 0 && !ownVoiceChosen && (
         <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
           <Trans
             i18nKey="voice.session.noVoiceInstalled"

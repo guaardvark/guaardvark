@@ -45,6 +45,7 @@ def fake_backend(monkeypatch):
     monkeypatch.setattr(audio_tools.time, "monotonic", clock.monotonic)
     monkeypatch.setattr(audio_tools.time, "sleep", clock.sleep)
     monkeypatch.setattr(audio_tools, "_speech_wait_s", lambda: 60.0)
+    monkeypatch.setattr(audio_tools, "_system_voice", lambda: "")
     return answers, calls
 
 

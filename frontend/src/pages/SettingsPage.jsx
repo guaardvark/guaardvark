@@ -101,6 +101,8 @@ import * as apiService from "../api";
 import voiceService from "../api/voiceService";
 import {
   VOICE_SETTINGS_EVENT,
+  groupReplyVoices,
+  isSavedVoiceId,
   normalizeVoiceSettings,
   readVoiceSettings,
 } from "../config/voiceDefaults";
@@ -524,17 +526,24 @@ const SettingsPage = () => {
       setAvailableVoices(voices.voices || voices.available_voices || []);
       setVoiceModelsStatus(modelsStatus);
 
-      // Set default voice if not already set or if saved voice is not available
+      // Set default voice if not already set or if the stored voice is not
+      // listed. A person's own saved voice stays the choice even when it is
+      // gone from the list; the Voice dialog says why it cannot speak.
       if (voices.voices && voices.voices.length > 0) {
         const savedVoice = voiceSettings.voice;
         const isVoiceAvailable = voices.voices.some((v) => v.id === savedVoice);
 
-        if (!savedVoice || !isVoiceAvailable) {
-          const defaultVoice = voices.default_voice || voices.voices[0].id;
-          setVoiceSettings((prev) => ({
-            ...prev,
-            voice: defaultVoice,
-          }));
+        if (!savedVoice || (!isVoiceAvailable && !isSavedVoiceId(savedVoice))) {
+          // Only a built-in voice is chosen for the person; a saved voice
+          // (listed first, and possibly the default) is theirs to pick.
+          const { builtIn } = groupReplyVoices(voices.voices);
+          const defaultVoice = (builtIn.find((v) => v.id === voices.default_voice) || builtIn[0])?.id;
+          if (defaultVoice) {
+            setVoiceSettings((prev) => ({
+              ...prev,
+              voice: defaultVoice,
+            }));
+          }
         }
       }
       // An empty or failed voice list keeps the saved voice: the setting is
@@ -557,7 +566,9 @@ const SettingsPage = () => {
       const voice = availableVoices.find((v) => v.id === voiceId);
       if (voice && voice.available === false) {
         showMessage(
-          t("settings.voice.voiceNotInstalled", { name: voice.name }),
+          isSavedVoiceId(voice.id)
+            ? t("settings.voice.myVoiceNeedsPlugin", { name: voice.name })
+            : t("settings.voice.voiceNotInstalled", { name: voice.name }),
           "warning",
         );
         setIsVoiceTestPlaying(false);
@@ -580,7 +591,10 @@ const SettingsPage = () => {
     } catch (error) {
       console.error("Voice test failed:", error);
       const errorMessage = error.message || t("settings.voice.testFailedPlain");
-      if (
+      if (isSavedVoiceId(voiceId)) {
+        // The backend says why a saved voice cannot speak; show that as it is.
+        showMessage(errorMessage, "error");
+      } else if (
         errorMessage.includes("not found") ||
         errorMessage.includes("not installed")
       ) {

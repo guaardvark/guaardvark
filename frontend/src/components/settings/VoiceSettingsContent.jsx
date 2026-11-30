@@ -1,5 +1,7 @@
 import React from "react";
+import { Link as RouterLink } from "react-router-dom";
 import {
+  Link,
   Typography,
   Box,
   Button,
@@ -13,7 +15,13 @@ import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import VoiceListeningSettings from "../voice/VoiceListeningSettings";
 import SpeechModelSelect from "../voice/SpeechModelSelect";
-import { useUiTranslation } from "../../i18n";
+import SystemVoiceRow from "./SystemVoiceRow";
+import { useUiTranslation, Trans } from "../../i18n";
+import {
+  groupReplyVoices,
+  isSavedVoiceId,
+  savedVoiceClipName,
+} from "../../config/voiceDefaults";
 
 const VoiceSettingsContent = ({
   voiceSettings,
@@ -48,6 +56,36 @@ const VoiceSettingsContent = ({
   const installTooltip = voiceStatus?.install_method === 'pkexec'
     ? t("settingsSections.voice.installTooltipPkexec")
     : t("settingsSections.voice.installTooltip");
+
+  // The person's own saved voices are listed first, in their own group.
+  const { saved: myVoices, builtIn: builtInVoices } = groupReplyVoices(availableVoices);
+  const chosenVoice = availableVoices.find((voice) => voice.id === voiceSettings.voice);
+  // A saved voice that is chosen but no longer listed was deleted, or its
+  // consent was withdrawn; it stays the choice until the person picks another.
+  const ownVoiceGone = isSavedVoiceId(voiceSettings.voice) && !chosenVoice;
+  const ownVoiceStopped = Boolean(chosenVoice) && isSavedVoiceId(chosenVoice.id) && chosenVoice.available === false;
+
+  const voiceChip = (voice, unavailableLabel) => {
+    const isAvailable = voice.available !== false;
+    const isSelected = voiceSettings.voice === voice.id;
+    return (
+      <Chip
+        key={voice.id}
+        label={isAvailable ? voice.name : unavailableLabel}
+        size="small"
+        color={isSelected ? 'primary' : 'default'}
+        onClick={() => isAvailable && handleVoiceSettingChange('voice', voice.id)}
+        variant={isSelected ? 'filled' : 'outlined'}
+        disabled={!voiceSettings.ttsEnabled || !isAvailable}
+        sx={{
+          '& .MuiChip-label': {
+            color: isSelected ? 'inherit' : (isAvailable ? 'text.secondary' : 'text.disabled')
+          },
+          opacity: isAvailable ? 1 : 0.5
+        }}
+      />
+    );
+  };
 
   return (
     <>
@@ -237,28 +275,46 @@ const VoiceSettingsContent = ({
             {/* Voice Selection */}
             <Grid size={12}>
               <Typography variant="body2" sx={{ color: "text.primary", mb: 0.5, fontSize: '0.75rem' }}>{t("common.voice")}</Typography>
+              {(myVoices.length > 0 || ownVoiceGone) && (
+                <Box sx={{ mb: 1 }}>
+                  <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 0.5 }}>
+                    {t("settingsSections.voice.myVoices")}
+                  </Typography>
+                  <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {ownVoiceGone && (
+                      <Chip
+                        label={t("settingsSections.voice.myVoiceGone", { name: savedVoiceClipName(voiceSettings.voice) })}
+                        size="small"
+                        color="primary"
+                        variant="filled"
+                        disabled
+                      />
+                    )}
+                    {myVoices.map((voice) => voiceChip(
+                      voice,
+                      t("settingsSections.voice.myVoiceNeedsPlugin", { name: voice.name }),
+                    ))}
+                  </Box>
+                  {ownVoiceGone && (
+                    <Typography variant="caption" sx={{ color: "warning.main", display: "block", mt: 0.5 }}>
+                      {t("settingsSections.voice.myVoiceGoneHelp")}
+                    </Typography>
+                  )}
+                  {ownVoiceStopped && (
+                    <Typography variant="caption" sx={{ color: "warning.main", display: "block", mt: 0.5 }}>
+                      {t("settingsSections.voice.myVoiceStoppedHelp", { name: chosenVoice.name })}
+                    </Typography>
+                  )}
+                  <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1, mb: 0.5 }}>
+                    {t("settingsSections.voice.builtInVoices")}
+                  </Typography>
+                </Box>
+              )}
               <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
-                {availableVoices.map((voice) => {
-                  const isAvailable = voice.available !== false;
-                  const isSelected = voiceSettings.voice === voice.id;
-                  return (
-                    <Chip
-                      key={voice.id}
-                      label={isAvailable ? voice.name : t("settingsSections.voice.voiceNotInstalled", { name: voice.name })}
-                      size="small"
-                      color={isSelected ? 'primary' : 'default'}
-                      onClick={() => isAvailable && handleVoiceSettingChange('voice', voice.id)}
-                      variant={isSelected ? 'filled' : 'outlined'}
-                      disabled={!voiceSettings.ttsEnabled || !isAvailable}
-                      sx={{
-                        '& .MuiChip-label': {
-                          color: isSelected ? 'inherit' : (isAvailable ? 'text.secondary' : 'text.disabled')
-                        },
-                        opacity: isAvailable ? 1 : 0.5
-                      }}
-                    />
-                  );
-                })}
+                {builtInVoices.map((voice) => voiceChip(
+                  voice,
+                  t("settingsSections.voice.voiceNotInstalled", { name: voice.name }),
+                ))}
                 <Chip
                   label={isVoiceTestPlaying ? "..." : t("settingsSections.voice.test")}
                   onClick={() => testVoice(voiceSettings.voice)}
@@ -269,6 +325,13 @@ const VoiceSettingsContent = ({
                   sx={{ ml: 0.5 }}
                 />
               </Box>
+              <SystemVoiceRow replyVoice={chosenVoice} />
+              <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+                <Trans
+                  i18nKey="settingsSections.voice.audioStudioHint"
+                  components={{ audioLink: <Link component={RouterLink} to="/audio" /> }}
+                />
+              </Typography>
             </Grid>
 
             {/* Quality and Audio in same row */}

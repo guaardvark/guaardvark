@@ -69,6 +69,36 @@ export const VOICE_LIMITS = Object.freeze({
   activeListeningDuration: { min: 10000, max: 120000, step: 5000 },
 });
 
+/**
+ * A saved voice is the person's own cloned voice. Its id is `clone:<clip file>`
+ * and GET /voice/voices lists it with engine "chatterbox"; it is spoken by the
+ * Audio Foundry plugin and by nothing else.
+ */
+export const SAVED_VOICE_PREFIX = "clone:";
+export const isSavedVoiceId = (id) =>
+  typeof id === "string" && id.startsWith(SAVED_VOICE_PREFIX) && id.length > SAVED_VOICE_PREFIX.length;
+export const isSavedVoice = (voice) => voice?.engine === "chatterbox" || isSavedVoiceId(voice?.id);
+
+/** The clip file name inside a saved-voice id, for naming one that is no longer listed. */
+export const savedVoiceClipName = (id) => (isSavedVoiceId(id) ? id.slice(SAVED_VOICE_PREFIX.length) : "");
+
+/** /voice/voices entries split for a chooser: the saved voices, then the engine's own. */
+export function groupReplyVoices(voices) {
+  const list = Array.isArray(voices) ? voices : [];
+  return {
+    saved: list.filter(isSavedVoice),
+    builtIn: list.filter((voice) => !isSavedVoice(voice)),
+  };
+}
+
+/**
+ * The id a reply voice has as the machine-wide system voice: its own when
+ * Audio Foundry speaks it (a Kokoro or saved voice), "" for a Piper voice,
+ * which cannot be the system voice.
+ */
+export const systemVoiceIdFor = (voice) =>
+  voice && (voice.engine === "kokoro" || isSavedVoice(voice)) ? voice.id : "";
+
 const NUMERIC_KEYS = Object.keys(VOICE_DEFAULTS).filter(
   (key) => typeof VOICE_DEFAULTS[key] === "number"
 );

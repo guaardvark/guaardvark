@@ -120,15 +120,38 @@ def _kokoro_groups() -> List[Dict]:
     return [{"label": label, "voices": voices} for label, voices in groups.items()]
 
 
+def _saved_voices() -> List[Dict]:
+    """The person's saved (cloned) voices as ``{id, label}``, by name."""
+    from backend.services.audio_foundry_models import saved_voice_choices
+    return [{"id": v["id"], "label": v["label"]} for v in saved_voice_choices()]
+
+
+def missing_saved_voices(planned: Dict, voice_id: Optional[str]) -> List[str]:
+    """Saved voices the render names, as narrator or speaker, that no longer exist.
+
+    Checked before a render starts, so a deleted voice is reported at once and
+    not at the first line it would have read.
+    """
+    asked = [v for v in [voice_id, *_cast(planned).values()] if voice.is_saved_voice(v)]
+    if not asked:
+        return []
+    known = {v["id"] for v in _saved_voices()}
+    return sorted({v for v in asked if v not in known})
+
+
 def status() -> Dict:
     engines = voice.engines()
     groups = _kokoro_groups() if engines["kokoro"] else []
+    # Audio Foundry speaks them (Chatterbox), so they are offered while it runs, as Kokoro's are.
+    saved = _saved_voices() if engines["kokoro"] else []
     return {
         "melt": bool(render.resolve_melt()),
         "shotcut": bool(_shotcut()),
         "engines": engines,
-        "voices": {"kokoro": [v["id"] for g in groups for v in g["voices"]],
+        "voices": {"saved": [v["id"] for v in saved],
+                   "kokoro": [v["id"] for g in groups for v in g["voices"]],
                    "piper": [p.name.replace(".onnx", "") for p in voice.piper_models()]},
+        "saved_voices": saved,
         "voice_groups": groups,
         "model": planner_model(),
         "mood_looks": {mood: pair[0] for mood, pair in plan_module.MOODS.items()},

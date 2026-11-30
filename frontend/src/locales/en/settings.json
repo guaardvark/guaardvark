@@ -52,7 +52,8 @@
     "whisperFailed": "Failed to install Whisper.cpp: {{error}}",
     "commandCopied": "Command copied to clipboard.",
     "copyFailed": "Could not copy — select the command and copy it manually.",
-    "speechModelFailed": "Could not start the speech model install: {{error}}"
+    "speechModelFailed": "Could not start the speech model install: {{error}}",
+    "myVoiceNeedsPlugin": "{{name}} is spoken by the Audio Foundry plugin, which is not running. Start Audio Foundry on the Plugins page, then test again."
   },
   "models": {
     "loading": "Loading {{model}}...",

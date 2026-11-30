@@ -392,6 +392,96 @@ def voice_consent():
     return _voice_consent_module
 
 
+_saved_voices_module = None
+
+
+def saved_voices():
+    """The plugin's saved-voice rules (plugins/audio_foundry/backends/saved_voices.py):
+    cloned voices addressed as ``clone:<clip>``. Loaded by path like the
+    consent rules, and bound to this process's copy of them, so both raise the
+    same ConsentRequired."""
+    global _saved_voices_module
+    if _saved_voices_module is None:
+        import importlib.util
+        import sys
+
+        name = "guaardvark_audio_foundry_saved_voices"
+        spec = importlib.util.spec_from_file_location(
+            name, PLUGIN_SOURCE_DIR / "backends" / "saved_voices.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        module.consent = voice_consent()
+        _saved_voices_module = module
+    return _saved_voices_module
+
+
+def is_saved_voice_id(voice_id: Any) -> bool:
+    """Whether ``voice_id`` has the shape of a saved voice (``clone:<clip>``)."""
+    return saved_voices().is_saved_voice_id(voice_id)
+
+
+# The last saved-voice list and the folder stamp it was read under.
+_saved_voice_list: Optional[tuple] = None
+
+
+def _references_stamp(folder) -> tuple:
+    """Name, size and modified time of everything in the voice references
+    folder: clips, consent records and name records alike."""
+    try:
+        with os.scandir(folder) as entries:
+            return tuple(sorted(
+                (e.name, e.stat(follow_symlinks=False).st_size, e.stat(follow_symlinks=False).st_mtime_ns)
+                for e in entries))
+    except OSError:
+        return ()
+
+
+def saved_voice_choices() -> List[Dict[str, Any]]:
+    """The saved voices as ``{id, label, clip, source, saved_at}``, by name.
+    Empty when none is saved or the folder cannot be read.
+
+    Listing hashes every consented clip against its record, and a spoken
+    reply asks several times per sentence, so the list is kept until a file
+    in the folder changes. The plugin checks consent itself when it clones.
+    """
+    global _saved_voice_list
+    try:
+        module = saved_voices()
+        folder = module.consent.references_dir()
+        stamp = (str(folder), _references_stamp(folder))
+        if _saved_voice_list is None or _saved_voice_list[0] != stamp:
+            _saved_voice_list = (stamp, module.list_voices(folder))
+        return [dict(voice) for voice in _saved_voice_list[1]]
+    except Exception as e:  # noqa: BLE001 - a picker still lists the built-in voices
+        logger.warning("saved voices unreadable: %s", e)
+        return []
+
+
+def saved_voice_ids() -> List[str]:
+    return [v["id"] for v in saved_voice_choices()]
+
+
+def known_voice_ids() -> List[str]:
+    """Every id Audio Foundry speaks with: the built-in Kokoro voices and the
+    saved voices. What a caller checks a stored or requested voice against."""
+    return kokoro_voice_ids() + saved_voice_ids()
+
+
+def voice_label(voice_id: str) -> str:
+    """The name to show for a voice id; the id itself when it is not known."""
+    if is_saved_voice_id(voice_id):
+        for voice in saved_voice_choices():
+            if voice["id"] == voice_id:
+                return voice["label"]
+        return voice_id
+    for group in kokoro_catalog()["groups"]:
+        for voice in group["voices"]:
+            if voice["id"] == voice_id:
+                return voice["label"]
+    return voice_id
+
+
 def chatterbox_multilingual_voices() -> Dict[str, Any]:
     """The ``chatterbox.multilingual`` part of the plugin's GET /voices, for when
     the plugin is not running. Whether a language's optional text package is in
