@@ -219,3 +219,16 @@ def test_word_times_line_up_with_punctuation_split_off():
               {"text": "world", "start": 0.5, "end": 0.9}, {"text": ".", "start": 0.9, "end": 0.9}]
     assert voice.match_words("Hello, world.", tokens) == [("Hello,", 0.0, 0.4), ("world.", 0.5, 0.9)]
     assert voice.match_words("Something else", tokens) is None
+
+
+def test_a_cast_splits_narration_between_its_voices():
+    from backend.services.varkvid import voice
+    cast = {"A": "af_heart", "B": "am_michael"}
+    assert voice.parts("A: How much? B: One card. It fits. A: One.", cast) == [
+        ("How much?", "af_heart"), ("One card. It fits.", "am_michael"), ("One.", "af_heart")]
+    assert voice.parts("Before anyone is named. B: Then him.", cast) == [
+        ("Before anyone is named.", None), ("Then him.", "am_michael")]
+    # Without a cast a name and colon are ordinary words, and so is a name inside a word.
+    assert voice.parts("A: stays as written.", None) == [("A: stays as written.", None)]
+    assert voice.parts("B: Vitamin A: good.", {"B": "am_michael"}) == [("Vitamin A: good.", "am_michael")]
+    assert voice.spoken_text("A: Hello. B: Hi.", cast) == "Hello. Hi."

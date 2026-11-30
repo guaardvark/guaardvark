@@ -45,10 +45,45 @@ class Spoken:
     duration: float
     # Each word of ``text`` with its start and end in this file, when the engine reports them.
     words: Optional[List[Tuple[str, float, float]]] = None
+    # The voice that read it, when the plan names its speakers.
+    voice: Optional[str] = None
 
 
 def sentences(text: str) -> List[str]:
     return [s.strip() for s in _SENTENCE.split((text or "").strip()) if s.strip()]
+
+
+def parts(text: str, cast: Optional[Dict[str, str]] = None) -> List[Tuple[str, Optional[str]]]:
+    """A shot's narration as (words, voice) runs.
+
+    A plan with a ``cast`` such as ``{"A": "af_heart", "B": "am_michael"}`` writes a
+    conversation as ``A: A question? B: The answer.`` Each name hands the lines after
+    it to that voice; the names are never spoken or shown. Words before the first
+    name, and every plan without a cast, keep the voice chosen for the render.
+    """
+    text = (text or "").strip()
+    names = [n for n in (cast or {}) if n and cast[n]]
+    if not names:
+        return [(text, None)] if text else []
+    label = re.compile(r"(?:^|(?<=\s))(" + "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True)) + r"):\s+")
+    out: List[Tuple[str, Optional[str]]] = []
+    current: Optional[str] = None
+    cursor = 0
+    for match in label.finditer(text):
+        said = text[cursor:match.start()].strip()
+        if said:
+            out.append((said, current))
+        current = cast[match.group(1)]
+        cursor = match.end()
+    said = text[cursor:].strip()
+    if said:
+        out.append((said, current))
+    return out
+
+
+def spoken_text(text: str, cast: Optional[Dict[str, str]] = None) -> str:
+    """The narration as it is heard, with the speaker names taken out."""
+    return " ".join(said for said, _ in parts(text, cast))
 
 
 def _foundry_url() -> str:
@@ -168,20 +203,26 @@ def _trim(audio: np.ndarray, floor_db: float = -48.0) -> Tuple[np.ndarray, float
     return audio[first:min(audio.size, loud[-1] + pad)], first / SAMPLE_RATE
 
 
-def level_lines(paths: Sequence[Path]) -> List[float]:
-    """One gain for the whole narration, so sentences keep their relative loudness.
+def level_lines(paths: Sequence[Path], voices: Optional[Sequence[Optional[str]]] = None) -> List[float]:
+    """One gain for each voice, so its sentences keep their relative loudness.
 
+    Two voices are levelled apart because they do not come out equally loud.
     Returns the seconds trimmed off the front of each line.
     """
     trimmed = [_trim(soundfile.read(str(p), dtype="float32")[0]) for p in paths]
     clips = [c for c, _ in trimmed]
-    joined = np.concatenate(clips)
-    rms = float(np.sqrt(np.mean(joined ** 2))) or 1e-6
-    gain = 10 ** (TARGET_RMS_DB / 20) / rms
-    peak = float(np.abs(joined).max()) * gain
-    if peak > PEAK_LIMIT:
-        gain *= PEAK_LIMIT / peak
-    for path, clip in zip(paths, clips):
+    voices = list(voices) if voices else [None] * len(clips)
+    gains: Dict[Optional[str], float] = {}
+    for name in set(voices):
+        joined = np.concatenate([c for c, v in zip(clips, voices) if v == name])
+        rms = float(np.sqrt(np.mean(joined ** 2))) or 1e-6
+        gain = 10 ** (TARGET_RMS_DB / 20) / rms
+        peak = float(np.abs(joined).max()) * gain
+        if peak > PEAK_LIMIT:
+            gain *= PEAK_LIMIT / peak
+        gains[name] = gain
+    for path, clip, name in zip(paths, clips, voices):
+        gain = gains[name]
         fade = min(clip.size // 2, int(0.008 * SAMPLE_RATE))
         out = clip * gain
         if fade:
@@ -193,21 +234,26 @@ def level_lines(paths: Sequence[Path]) -> List[float]:
 
 
 def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, engine: str = "auto",
-          progress=None) -> List[List[Spoken]]:
-    """Speak each shot's narration; returns the sentences of each shot with their files."""
+          progress=None, cast: Optional[Dict[str, str]] = None) -> List[List[Spoken]]:
+    """Speak each shot's narration; returns the sentences of each shot with their files.
+
+    ``cast`` maps the speaker names a narration may carry to their voices; see ``parts``.
+    """
     folder.mkdir(parents=True, exist_ok=True)
     order = {"auto": (foundry_voice, piper_voice), "kokoro": (foundry_voice,), "piper": (piper_voice,)}[engine]
+    script = [[(sentence, who or voice) for said, who in parts(line, cast) for sentence in sentences(said)]
+              for line in lines]
     done: List[List[Spoken]] = []
     written: List[Path] = []
     tokens: List[List[Dict]] = []
-    total = sum(len(sentences(line)) for line in lines) or 1
+    total = sum(len(row) for row in script) or 1
     count = 0
-    for shot, line in enumerate(lines):
+    for shot, sentences_of_shot in enumerate(script):
         row: List[Spoken] = []
-        for i, sentence in enumerate(sentences(line)):
+        for i, (sentence, who) in enumerate(sentences_of_shot):
             path = folder / f"line_{shot:02d}_{i:02d}.wav"
             for attempt in order:
-                said = attempt(sentence, voice, path)
+                said = attempt(sentence, who, path)
                 if said is not None:
                     tokens.append(said)
                     break
@@ -216,12 +262,12 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
                     "No voice is available. Start Audio Foundry on the Plugins page, or install a Piper voice in Settings.")
             _resample(path)
             written.append(path)
-            row.append(Spoken(sentence, str(path), 0.0))
+            row.append(Spoken(sentence, str(path), 0.0, voice=who))
             count += 1
             if progress:
                 progress(count, total)
         done.append(row)
-    heads = level_lines(written) if written else []
+    heads = level_lines(written, [spoken.voice for row in done for spoken in row]) if written else []
     line = 0
     for row in done:
         for spoken in row:
