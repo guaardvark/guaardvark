@@ -1,5 +1,99 @@
 # Changelog
 
+## 3.8.0 — VarkVid: narrated videos with no GPU, and chat that keeps answering during a render
+
+- **Before you update:**
+  - start.sh now serves the interface as React's production build, built from `frontend/` on the first start
+    after the update with about 3 GB of memory. To work on the interface with live reload, start with
+    `./start.sh --dev-server` or set `GUAARDVARK_FRONTEND_SERVE=dev` in `.env`.
+  - That first start also moves Guaardvark's Redis settings out of the packaged `/etc/redis/redis.conf` into
+    `/etc/redis/guaardvark.conf`, so Redis package updates install without a prompt. It needs sudo once: run it in
+    a terminal.
+  - Rootless Podman: copy the updated `docker/quadlet/guaardvark-backend.container` into
+    `~/.config/containers/systemd/` and run `systemctl --user daemon-reload`. Its two new volumes keep app settings
+    and the node id across restarts.
+  - Playwright moves to 1.65. If you installed its Chromium for the agent's web browser, install it again:
+    `backend/venv/bin/python -m playwright install chromium`.
+  - Scripts that call the CLI: errors now exit 3 (server unreachable), 4 (not found), 5 (not authorized), 6 (job
+    failed or cancelled) or 7 (timed out) instead of 1, and `guaardvark start --backend-only` is refused.
+  - The Interconnector sends a folder under `extensions/` only when `GUAARDVARK_SYNC_EXTENSIONS` names it.
+  - New installs on Ubuntu 22.04 and 26.04, WSL included, get Python 3.12 through uv instead of the deadsnakes PPA,
+    so no third-party apt source is added. Existing installs keep their Python.
+- **VarkVid.** A new Studio page beside Infographic turns a couple of sentences into a narrated video with motion
+  graphics and captions lit word by word as they are spoken, with your own music tracks lowered under the voice.
+  You approve the plan, with a still of each shot, before it renders, and Redo with a note changes the plan you
+  edited rather than starting over. No graphics card is needed: a local model writes the plan, Kokoro or Piper
+  speaks it, and melt (it comes with Shotcut, or as the `melt` package) renders an MP4, an SRT and a Shotcut
+  project you can keep editing, all on the CPU when the card is busy or missing. The page fits one screen as
+  four cards: the plan reads as a storyboard of stills, each row opens into its editor, and a finished video's
+  plan opens again to change and re-render.
+- **Manage Chat Models.** Settings → Models and the Ollama card open a model manager like the video and image ones:
+  curated picks with download size, the memory each needs against this machine, context and licence, plus a field
+  for any Ollama name or ollama.com / huggingface.co link. Downloads keep going when the dialog closes.
+- **Krea 2 LoRAs.** A LoRA added from a Hugging Face link can be stacked on Krea 2 Turbo and Raw renders. Kohya and
+  bare Diffusers files are converted on load, files that cannot load are named before the download, Regenerate
+  reuses the LoRAs an image was rendered with, and the Studio shows each file's trigger words.
+- **Chatterbox in 23 languages.** Chatterbox Multilingual is an optional install in Manage models, and the Voice tab
+  gets a language picker. English keeps using the English model as before.
+- **Saved voices.** Record your own voice in the Audio Studio, or import a clip with its consent record, name it,
+  and use it for spoken replies, the Narrate button, VarkVid, Film Crew cast lines, MiniMax H3 video and
+  `generate_speech`. Settings sets the system voice for callers that name none. A saved voice that cannot be
+  spoken (plugin stopped, clip deleted, consent withdrawn) is refused with the reason, never swapped for another.
+- **Card pages fit the screen.** Every card page opens sized to the window. Image Gen, Video Gen and Infographic are
+  condensed to three cards (Prompt, Settings, Results), with the queue at the top of Results and rarely used settings under
+  More options.
+- **Self-improvement fixes checked against today's code.** Each waiting fix shows whether it still fits;
+  Apply all takes only the ones that do, and Reject all, Reject out of date and Clear all tidy the list. A chat plan
+  stops at an action you did not approve, and the System Map ranks real defects above usage notes.
+- **Chat keeps answering during a render.** While a video, image or training job holds the GPU, chat and document
+  questions go to a small model on the CPU (gemma4:e4b first, when installed) and the status line says so, so the
+  render keeps the memory it counted on. That holds for a render that starts partway through a reply, for
+  `guaardvark ask` and other clients of the chat API, and for VarkVid's planner. Settings → Models picks that model or keeps your own chat model. A
+  picture asked for in chat waits behind the render, and Film Crew stages wait for the card and show why.
+- **Video on smaller cards.** Wan 2.2 5B renders from 6 GB of VRAM and the Wan 2.2 14B image-to-video pair from
+  8 GB, with the weights that do not fit kept in system memory. Video model cards lead with the VRAM a model
+  needs and ask before installing one the card is under. Image models show the RAM and VRAM they need, and Auto
+  passes over one this machine cannot hold. Wan 2.2 14B now renders the full length asked for at 1280x720 and
+  above, and idle backend processes no longer hold VRAM.
+- **Stable Audio 3 Medium.** Install it from Manage models for sound effects and instrumentals up to 330 seconds;
+  the FX tab gets a model picker. Music and sound-effect files record an estimated musical key, Audio Foundry
+  hands its VRAM back after an unload, and a film's score uses the music model you have installed.
+- **Pages keep your settings.** Video Gen, Image Gen, Image Edit, Upscaling, Infographic, Audio Studio and Music
+  Video reopen with the model and settings you left, each with a Reset. Image, video, voice and audio model
+  downloads keep going when their dialog closes and show in the progress footer. A power button in the header
+  offers Shut down, Restart and Fast restart, naming any GPU job it would stop. New browsers start on the
+  Workspaces menu.
+- **Upscaling and edits.** The 4K and 8K choices set the output size, 4x Foolhardy Remacri is the default model,
+  HAT-L runs at a precision that returns a picture, and an output that is not a picture fails the job. Upscaling
+  on AMD cards returns clean pictures (thanks @patmansk, #452). Image edits and Expand come back at the size
+  asked for.
+- **Swarms on Guaardvark's own agent.** A swarm task that names no agent runs on the built-in code agent with a
+  local model, so a machine with no agent CLI can launch one. The Swarm page can launch on another repository,
+  the tests a task adds run before it merges, and Clean up keeps branches that were never merged. Code edits land
+  only where the quoted text matches, and code tools report a failed model call instead of placeholder code.
+- **A CLI for scripts.** Help is grouped into sections, `images generate` takes `--wait`, `--save` and render
+  options, `images download` fetches a batch, and `doctor`, `jobs watch`, `start`, `stop` and the `mcp` commands
+  take `--json`. `pip install guaardvark` installs on Python 3.13 and 3.14.
+- **Outreach from chat.** `/outreach` finds posts, drafts replies and takes you through them one at a time,
+  answered in words. Drafts can carry an infographic a vision model has read back and follow a voice sheet you
+  keep per platform. They never answer the outreach account itself, and link only to your own pages and the
+  thread they answer.
+- **Safer by default.** Stored files are served and deleted only inside the uploads and output folders, and
+  consent records and chat exports are never served. Two installs on one machine no longer stop each other's
+  services. The Redis password stays out of the process list, and NLTK data sits in a folder only this account
+  can write.
+- **Also:** the sidebar reads Main, Studio, Work, Code, Agents and System, with extension pages placed inside it;
+  Dashboard cards move and resize on a narrow board, and Tile cards fits them together; Expressive narration
+  speaks in the voice you picked; the interface loads as a production bundle the browser caches; diagnostics and the test suite run in
+  the background with live progress; Ollama runs on Intel integrated graphics, with a Vulkan driver, when they are
+  the only GPU; a Linux desktop window that starts and stops Guaardvark runs from `desktop/` in the checkout; and
+  first-run fixes on Windows through WSL2 follow @Dustin117's reports (#445-#451). Chat says plainly when an approval
+  was declined, timed out or stopped and shows an agent's step budget; `process_file` keeps PDF page numbers;
+  `guaardvark chat` no longer hangs on an open, silent stdin; and browsers no longer offer to save an API key as a
+  password. Activity shows how long jobs really took, SDXL LoRAs render on Auto, a LoRA you pick is no longer
+  replaced by a Cast member the prompt names, a missing LoRA file is named instead of left out, and the Fixes
+  dialog's Reject all and Clear counts match what they do.
+
 ## 3.7.0 — The night shift: queue work for tonight, pause a batch, edit what's waiting
 
 - **The night shift.** Any page with a render button can also schedule it: **Add to night shift** runs the job when
