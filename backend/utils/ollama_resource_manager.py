@@ -279,6 +279,17 @@ _placement_reloaded: Dict[str, float] = {}
 _placement_lock = threading.Lock()
 
 
+def gpu_job_running() -> bool:
+    """Whether a render or training job holds the GPU now (gpu_reserved_reason).
+    False when the probe fails, as gpu_reserved_reason's own probes do."""
+    try:
+        from backend.utils.gpu_check import gpu_reserved_reason
+        return gpu_reserved_reason() is not None
+    except Exception as e:  # noqa: BLE001
+        logger.debug("GPU hold probe failed: %s", e)
+        return False
+
+
 def reload_onto_gpu_if_room(model_name: str) -> bool:
     """Unload a model that sits partly on the CPU when the GPU now has room for
     all of it, so the next request loads it whole onto the GPU.
@@ -288,6 +299,10 @@ def reload_onto_gpu_if_room(model_name: str) -> bool:
     Ollama made under pressure (wholly on the CPU: Ollama is not using the
     GPU); that is logged and the check backs off for half an hour instead of
     reloading on every chat. True when the model was unloaded.
+
+    Never while a render or training job holds the GPU: the free memory read
+    here is what the job has not taken yet, and a reload loads the whole model
+    into it. The first call after the job ends checks at once.
     """
     if not model_name:
         return False
@@ -296,6 +311,10 @@ def reload_onto_gpu_if_room(model_name: str) -> bool:
         if now - _placement_checked.get(model_name, 0.0) < _PLACEMENT_CHECK_EVERY_S:
             return False
         _placement_checked[model_name] = now
+    if gpu_job_running():
+        with _placement_lock:
+            _placement_checked.pop(model_name, None)
+        return False
     base = get_ollama_base_url()
     try:
         models = requests.get(f"{base}/api/ps", timeout=3).json().get("models") or []
