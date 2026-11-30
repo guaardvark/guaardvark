@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from backends.voice_gen_chatterbox import EMOTION_PRESETS
 from backends import voice_gen_chatterbox_mtl as chatterbox_mtl
 from backends.kokoro_voices import UnknownVoice, check_voice_id
+from backends import saved_voices
 from backends.voice_consent import ConsentRequired, require_consent
 from service.bootstrap import bootstrap
 from service.config_loader import load_config, resolve_backend_url
@@ -334,6 +335,8 @@ def list_voices() -> dict[str, Any]:
     A voice missing either is refused at generation with an Install hint
     rather than downloaded. Chatterbox voices come from reference clips at
     request-time, so the Chatterbox section just describes the contract.
+    ``saved`` lists the cloned voices that can be sent as ``voice_id``
+    (``clone:<clip>``): the reference clips with a consent record.
 
     Frontend uses this to render the voice picker dropdown so we don't have
     to redeploy the UI when the catalog changes.
@@ -348,6 +351,7 @@ def list_voices() -> dict[str, Any]:
     )
     missing = chatterbox_mtl.missing_weights()
     return {
+        "saved": saved_voices.list_voices(),
         "kokoro": {"default": catalog["default"], "groups": groups},
         "chatterbox": {
             "type": "reference_clip",
@@ -389,12 +393,15 @@ def _checked_voice_request(req: VoiceRequest) -> VoiceRequest:
 
     * a reference clip without a consent record (403); ChatterboxBackend
       checks again when it clones. The clip travels on as the real path that
-      was checked, and decides the voice, so voice_id is then not used;
+      was checked, and decides the voice, so voice_id is then not used.
+      A saved voice (voice_id ``clone:<clip>``) is such a clip, named by id;
     * a voice_id with backend 'chatterbox', which has no built-in voices, or
       one that is not a catalog Kokoro voice (400);
     * a language Chatterbox does not speak, or one sent with a Kokoro voice
       (400), and one that needs Chatterbox Multilingual before it is installed (409).
     """
+    if not req.reference_clip_path and saved_voices.is_saved_voice_id(req.voice_id):
+        req = _with_saved_voice(req)
     _check_chatterbox_language(req)
     if req.reference_clip_path:
         try:
@@ -414,6 +421,20 @@ def _checked_voice_request(req: VoiceRequest) -> VoiceRequest:
             raise HTTPException(status_code=400, detail=str(e))
         _require_voice_language(voice_id)
     return req
+
+
+def _with_saved_voice(req: VoiceRequest) -> VoiceRequest:
+    """The request with its saved voice (backends/saved_voices.py) turned into
+    the clip it names. Chatterbox speaks it whatever backend was asked for:
+    callers that only know built-in voices send 'kokoro' with every voice id,
+    and Kokoro cannot speak a cloned voice."""
+    try:
+        clip = saved_voices.resolve(req.voice_id)
+    except ConsentRequired as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    backend = "chatterbox" if req.backend == "kokoro" else req.backend
+    return req.model_copy(update={
+        "reference_clip_path": str(clip), "voice_id": None, "backend": backend})
 
 
 def _check_chatterbox_language(req: VoiceRequest) -> None:
