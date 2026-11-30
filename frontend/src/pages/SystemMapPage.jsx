@@ -105,9 +105,11 @@ function pathIndexOf(map) {
 // How often the page asks again while the map is being built.
 const POLL_MS = 4000;
 
+// Counts the findings the panel lists: a dismissed one is left out.
 function severityCounts(map) {
   const c = { high: 0, medium: 0, low: 0, info: 0 };
   for (const f of map?.findings || []) {
+    if (f.dismissed) continue;
     if (c[f.severity] !== undefined) c[f.severity]++;
   }
   return c;
@@ -405,11 +407,16 @@ export default function SystemMapPage() {
 
   const handleDismiss = useCallback(
     async (finding) => {
-      // optimistic remove
+      // Optimistic: off the panel, and out of the header counts.
+      const markDismissed = (dismissed) => setMap((prev) => prev?.findings
+        ? { ...prev, findings: prev.findings.map((f) => (f.id === finding.id ? { ...f, dismissed } : f)) }
+        : prev);
       setFindings((prev) => prev.filter((f) => f.id !== finding.id));
+      markDismissed(true);
       try {
         await dismissFinding(finding.id);
       } catch {
+        markDismissed(false);
         loadFindings(); // restore truth on failure
       }
     },
@@ -515,6 +522,7 @@ export default function SystemMapPage() {
     if (!map?.findings) return out;
     const index = pathIndexOf(map);
     for (const f of map.findings) {
+      if (f.dismissed) continue;
       for (const p of f.paths || []) {
         const m = index[p] || (p.endsWith(".py") ? p.slice(0, -3).replace(/\//g, ".") : null);
         if (!m) continue;
