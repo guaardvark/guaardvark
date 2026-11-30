@@ -509,219 +509,223 @@ export default function VarkVidPage() {
   const blocked = status && (!status.melt || noVoice);
 
   return (
-    <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2, maxWidth: 1180, mx: "auto", width: "100%" }}>
-      <Box>
-        <Typography variant="h5" sx={{ fontWeight: 700 }}>{t("varkvid.title")}</Typography>
-        <Typography variant="body2" color="text.secondary">{t("varkvid.subtitle")}</Typography>
-      </Box>
-      {statusError && <Alert severity="error">{statusError}</Alert>}
-      {status && !status.melt && <Alert severity="warning">{t("varkvid.needsMelt")}</Alert>}
-      {noVoice && <Alert severity="warning">{t("varkvid.needsVoice")}</Alert>}
-      {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
+    // The app shell clips its content, so the page scrolls itself: a plan
+    // with many shots runs well past one screen.
+    <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+      <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2, maxWidth: 1180, mx: "auto", width: "100%" }}>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 700 }}>{t("varkvid.title")}</Typography>
+          <Typography variant="body2" color="text.secondary">{t("varkvid.subtitle")}</Typography>
+        </Box>
+        {statusError && <Alert severity="error">{statusError}</Alert>}
+        {status && !status.melt && <Alert severity="warning">{t("varkvid.needsMelt")}</Alert>}
+        {noVoice && <Alert severity="warning">{t("varkvid.needsVoice")}</Alert>}
+        {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
 
-      <Paper variant="outlined" sx={{ p: 2 }}>
-        <Stack spacing={1.5}>
-          <TextField
-            multiline
-            minRows={3}
-            label={t("varkvid.brief.label")}
-            placeholder={t("varkvid.brief.placeholder")}
-            value={brief}
-            onChange={(e) => setBrief(e.target.value)}
-          />
-          <Box>
-            <Button size="small" onClick={() => setShowFacts((v) => !v)}
-              endIcon={showFacts ? <ExpandLessIcon /> : <ExpandMoreIcon />}>
-              {t("varkvid.brief.factsToggle")}
-            </Button>
-            <Collapse in={showFacts}>
-              <TextField
-                fullWidth
-                multiline
-                minRows={3}
-                sx={{ mt: 1 }}
-                label={t("varkvid.brief.facts")}
-                helperText={t("varkvid.brief.factsHelp")}
-                value={facts}
-                onChange={(e) => setFacts(e.target.value)}
-              />
-            </Collapse>
-          </Box>
-          <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
-            <FormControl size="small" sx={{ minWidth: 130 }}>
-              <InputLabel>{t("varkvid.brief.length")}</InputLabel>
-              <Select label={t("varkvid.brief.length")} value={seconds} onChange={(e) => setSeconds(e.target.value)}>
-                {(status?.lengths || [30, 60, 90, 120]).map((s) => (
-                  <MenuItem key={s} value={s}>{minutes(s)}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <ToggleButtonGroup
-              size="small"
-              value={shapes}
-              onChange={(_e, value) => value.length && setShapes(value)}
-              aria-label={t("varkvid.brief.shape")}
-            >
-              <ToggleButton value="wide" sx={{ textTransform: "none" }}>{t("varkvid.shapes.wide")}</ToggleButton>
-              <ToggleButton value="tall" sx={{ textTransform: "none" }}>{t("varkvid.shapes.tall")}</ToggleButton>
-            </ToggleButtonGroup>
-            <FormControl size="small" sx={{ minWidth: 150 }}>
-              <InputLabel shrink>{t("varkvid.brief.look")}</InputLabel>
-              <Select
-                notched
-                label={t("varkvid.brief.look")}
-                value={look}
-                onChange={(e) => {
-                  setLook(e.target.value);
-                  if (e.target.value) setPlan((p) => (p ? { ...p, look: e.target.value } : p));
-                }}
-                displayEmpty
-              >
-                <MenuItem value="">{t("varkvid.brief.lookAuto")}</MenuItem>
-                {(status?.looks || []).map((l) => (
-                  <MenuItem key={l.id} value={l.id}>
-                    <Box component="span" sx={{ display: "inline-block", width: 12, height: 12, mr: 1,
-                      borderRadius: "50%", bgcolor: l.accent, border: "2px solid", borderColor: l.base }} />
-                    {t(`varkvid.looks.${l.id}`, { defaultValue: l.label })}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <Box sx={{ flexGrow: 1 }} />
-            <Button
-              variant="contained"
-              disabled={Boolean(busy) || brief.trim().length < 10 || Boolean(status && !status.model)}
-              onClick={() => beginPlan()}
-            >
-              {t("varkvid.brief.plan")}
-            </Button>
-          </Stack>
-          {status?.model && (
-            <Typography variant="caption" color="text.secondary">
-              {t("varkvid.brief.model", { model: status.model })}
-            </Typography>
-          )}
-          {busy === "plan" && <LinearProgress aria-label={t("varkvid.planning")} />}
-          {busy === "plan" && (
-            <Typography variant="caption" color="text.secondary">{t("varkvid.planning")}</Typography>
-          )}
-        </Stack>
-      </Paper>
-
-      {plan?.shots && (
         <Paper variant="outlined" sx={{ p: 2 }}>
           <Stack spacing={1.5}>
-            <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-              <Typography variant="h6" sx={{ fontWeight: 700, flexGrow: 1 }}>{t("varkvid.plan.heading")}</Typography>
-              <Chip size="small" label={t("varkvid.plan.spoken", { time: minutes(plan.estimated_seconds || 0) })} />
-              <Chip
-                size="small"
-                variant="outlined"
-                label={plan.estimate
-                  ? t("varkvid.plan.renderTime", { time: minutes(plan.estimate.seconds), count: plan.estimate.from_renders })
-                  : t("varkvid.plan.renderUnmeasured")}
-              />
-            </Stack>
             <TextField
-              size="small"
-              label={t("varkvid.plan.title")}
-              value={plan.title || ""}
-              onChange={(e) => setPlan({ ...plan, title: e.target.value })}
-            />
-            <TextField
-              size="small"
               multiline
-              label={t("varkvid.plan.summary")}
-              value={plan.summary || ""}
-              onChange={(e) => setPlan({ ...plan, summary: e.target.value })}
+              minRows={3}
+              label={t("varkvid.brief.label")}
+              placeholder={t("varkvid.brief.placeholder")}
+              value={brief}
+              onChange={(e) => setBrief(e.target.value)}
             />
-            {planNotes.map((note, i) => (
-              <Alert key={i} severity="warning" sx={{ py: 0 }}>
-                {t(`varkvid.notes.${note.code}`, { value: note.seconds ?? note.value, defaultValue: note.code })}
-              </Alert>
-            ))}
-            {plan.shots.map((shot, index) => (
-              <ShotCard
-                key={index}
-                shot={shot}
-                index={index}
-                count={plan.shots.length}
-                look={plan.look}
-                shape={shapes[0]}
-                notes={notesByShot[index] || []}
-                problem={problems.find((p) => p.shot === index)}
-                onChange={changeShot}
-                onMove={moveShot}
-                onRemove={removeShot}
-                onError={setError}
-                t={t}
-              />
-            ))}
             <Box>
-              <Button size="small" startIcon={<AddIcon />} onClick={addShot}>{t("varkvid.plan.addShot")}</Button>
-            </Box>
-            <Divider />
-            <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
-              <FormControl size="small" sx={{ minWidth: 190 }}>
-                <InputLabel shrink>{t("varkvid.plan.voice")}</InputLabel>
-                <Select notched label={t("varkvid.plan.voice")} value={voiceId} onChange={(e) => setVoiceId(e.target.value)} displayEmpty>
-                  <MenuItem value="">{t("varkvid.plan.voiceAuto")}</MenuItem>
-                  {allVoices.map((v) => <MenuItem key={v} value={v}>{v}</MenuItem>)}
-                </Select>
-              </FormControl>
-              <FormControl size="small" sx={{ minWidth: 210 }}>
-                <InputLabel>{t("varkvid.plan.music")}</InputLabel>
-                <Select label={t("varkvid.plan.music")} value={track} onChange={(e) => setTrack(e.target.value)}>
-                  {(status?.tracks || []).some((x) => x.mood !== "own") && (
-                    <MenuItem value="auto">{t("varkvid.plan.musicAuto")}</MenuItem>
-                  )}
-                  <MenuItem value="none">{t("varkvid.plan.musicNone")}</MenuItem>
-                  {(status?.tracks || []).map((x) => <MenuItem key={x.id} value={x.id}>{x.title}</MenuItem>)}
-                </Select>
-              </FormControl>
-              <input ref={fileRef} type="file" accept="audio/*" hidden onChange={onUpload} />
-              <Button size="small" startIcon={<UploadIcon />} onClick={() => fileRef.current?.click()}>
-                {t("varkvid.plan.addMusic")}
+              <Button size="small" onClick={() => setShowFacts((v) => !v)}
+                endIcon={showFacts ? <ExpandLessIcon /> : <ExpandMoreIcon />}>
+                {t("varkvid.brief.factsToggle")}
               </Button>
-              <Box sx={{ flexGrow: 1 }} />
-            </Stack>
-            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
-              <TextField
-                size="small"
-                sx={{ flex: "1 1 260px" }}
-                label={t("varkvid.plan.redoNote")}
-                value={redoNote}
-                onChange={(e) => setRedoNote(e.target.value)}
-              />
-              <Button startIcon={<ReplayIcon />} disabled={Boolean(busy)} onClick={() => beginPlan(redoNote)}>
-                {t("varkvid.plan.redo")}
-              </Button>
-              <Button variant="contained" startIcon={<PlayIcon />} disabled={Boolean(busy) || Boolean(blocked)} onClick={beginRender}>
-                {t("varkvid.plan.approve")}
-              </Button>
-            </Stack>
-            {busy === "render" && (
-              <Box>
-                <LinearProgress
-                  variant={progress?.share ? "determinate" : "indeterminate"}
-                  value={Math.round((progress?.share || 0) * 100)}
+              <Collapse in={showFacts}>
+                <TextField
+                  fullWidth
+                  multiline
+                  minRows={3}
+                  sx={{ mt: 1 }}
+                  label={t("varkvid.brief.facts")}
+                  helperText={t("varkvid.brief.factsHelp")}
+                  value={facts}
+                  onChange={(e) => setFacts(e.target.value)}
                 />
-                <Stack direction="row" alignItems="center" justifyContent="space-between">
-                  <Typography variant="caption" color="text.secondary">{progress?.stage || t("varkvid.rendering")}</Typography>
-                  <Button size="small" onClick={stop}>{t("varkvid.stop")}</Button>
-                </Stack>
-              </Box>
+              </Collapse>
+            </Box>
+            <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
+              <FormControl size="small" sx={{ minWidth: 130 }}>
+                <InputLabel>{t("varkvid.brief.length")}</InputLabel>
+                <Select label={t("varkvid.brief.length")} value={seconds} onChange={(e) => setSeconds(e.target.value)}>
+                  {(status?.lengths || [30, 60, 90, 120]).map((s) => (
+                    <MenuItem key={s} value={s}>{minutes(s)}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <ToggleButtonGroup
+                size="small"
+                value={shapes}
+                onChange={(_e, value) => value.length && setShapes(value)}
+                aria-label={t("varkvid.brief.shape")}
+              >
+                <ToggleButton value="wide" sx={{ textTransform: "none" }}>{t("varkvid.shapes.wide")}</ToggleButton>
+                <ToggleButton value="tall" sx={{ textTransform: "none" }}>{t("varkvid.shapes.tall")}</ToggleButton>
+              </ToggleButtonGroup>
+              <FormControl size="small" sx={{ minWidth: 150 }}>
+                <InputLabel shrink>{t("varkvid.brief.look")}</InputLabel>
+                <Select
+                  notched
+                  label={t("varkvid.brief.look")}
+                  value={look}
+                  onChange={(e) => {
+                    setLook(e.target.value);
+                    if (e.target.value) setPlan((p) => (p ? { ...p, look: e.target.value } : p));
+                  }}
+                  displayEmpty
+                >
+                  <MenuItem value="">{t("varkvid.brief.lookAuto")}</MenuItem>
+                  {(status?.looks || []).map((l) => (
+                    <MenuItem key={l.id} value={l.id}>
+                      <Box component="span" sx={{ display: "inline-block", width: 12, height: 12, mr: 1,
+                        borderRadius: "50%", bgcolor: l.accent, border: "2px solid", borderColor: l.base }} />
+                      {t(`varkvid.looks.${l.id}`, { defaultValue: l.label })}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <Box sx={{ flexGrow: 1 }} />
+              <Button
+                variant="contained"
+                disabled={Boolean(busy) || brief.trim().length < 10 || Boolean(status && !status.model)}
+                onClick={() => beginPlan()}
+              >
+                {t("varkvid.brief.plan")}
+              </Button>
+            </Stack>
+            {status?.model && (
+              <Typography variant="caption" color="text.secondary">
+                {t("varkvid.brief.model", { model: status.model })}
+              </Typography>
+            )}
+            {busy === "plan" && <LinearProgress aria-label={t("varkvid.planning")} />}
+            {busy === "plan" && (
+              <Typography variant="caption" color="text.secondary">{t("varkvid.planning")}</Typography>
             )}
           </Stack>
         </Paper>
-      )}
 
-      {runs.length > 0 && (
-        <Stack spacing={1.5}>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>{t("varkvid.run.heading")}</Typography>
-          {runs.map((run) => <RunCard key={run.id} run={run} t={t} onShotcut={onShotcut} />)}
-        </Stack>
-      )}
+        {plan?.shots && (
+          <Paper variant="outlined" sx={{ p: 2 }}>
+            <Stack spacing={1.5}>
+              <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+                <Typography variant="h6" sx={{ fontWeight: 700, flexGrow: 1 }}>{t("varkvid.plan.heading")}</Typography>
+                <Chip size="small" label={t("varkvid.plan.spoken", { time: minutes(plan.estimated_seconds || 0) })} />
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={plan.estimate
+                    ? t("varkvid.plan.renderTime", { time: minutes(plan.estimate.seconds), count: plan.estimate.from_renders })
+                    : t("varkvid.plan.renderUnmeasured")}
+                />
+              </Stack>
+              <TextField
+                size="small"
+                label={t("varkvid.plan.title")}
+                value={plan.title || ""}
+                onChange={(e) => setPlan({ ...plan, title: e.target.value })}
+              />
+              <TextField
+                size="small"
+                multiline
+                label={t("varkvid.plan.summary")}
+                value={plan.summary || ""}
+                onChange={(e) => setPlan({ ...plan, summary: e.target.value })}
+              />
+              {planNotes.map((note, i) => (
+                <Alert key={i} severity="warning" sx={{ py: 0 }}>
+                  {t(`varkvid.notes.${note.code}`, { value: note.seconds ?? note.value, defaultValue: note.code })}
+                </Alert>
+              ))}
+              {plan.shots.map((shot, index) => (
+                <ShotCard
+                  key={index}
+                  shot={shot}
+                  index={index}
+                  count={plan.shots.length}
+                  look={plan.look}
+                  shape={shapes[0]}
+                  notes={notesByShot[index] || []}
+                  problem={problems.find((p) => p.shot === index)}
+                  onChange={changeShot}
+                  onMove={moveShot}
+                  onRemove={removeShot}
+                  onError={setError}
+                  t={t}
+                />
+              ))}
+              <Box>
+                <Button size="small" startIcon={<AddIcon />} onClick={addShot}>{t("varkvid.plan.addShot")}</Button>
+              </Box>
+              <Divider />
+              <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
+                <FormControl size="small" sx={{ minWidth: 190 }}>
+                  <InputLabel shrink>{t("varkvid.plan.voice")}</InputLabel>
+                  <Select notched label={t("varkvid.plan.voice")} value={voiceId} onChange={(e) => setVoiceId(e.target.value)} displayEmpty>
+                    <MenuItem value="">{t("varkvid.plan.voiceAuto")}</MenuItem>
+                    {allVoices.map((v) => <MenuItem key={v} value={v}>{v}</MenuItem>)}
+                  </Select>
+                </FormControl>
+                <FormControl size="small" sx={{ minWidth: 210 }}>
+                  <InputLabel>{t("varkvid.plan.music")}</InputLabel>
+                  <Select label={t("varkvid.plan.music")} value={track} onChange={(e) => setTrack(e.target.value)}>
+                    {(status?.tracks || []).some((x) => x.mood !== "own") && (
+                      <MenuItem value="auto">{t("varkvid.plan.musicAuto")}</MenuItem>
+                    )}
+                    <MenuItem value="none">{t("varkvid.plan.musicNone")}</MenuItem>
+                    {(status?.tracks || []).map((x) => <MenuItem key={x.id} value={x.id}>{x.title}</MenuItem>)}
+                  </Select>
+                </FormControl>
+                <input ref={fileRef} type="file" accept="audio/*" hidden onChange={onUpload} />
+                <Button size="small" startIcon={<UploadIcon />} onClick={() => fileRef.current?.click()}>
+                  {t("varkvid.plan.addMusic")}
+                </Button>
+                <Box sx={{ flexGrow: 1 }} />
+              </Stack>
+              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
+                <TextField
+                  size="small"
+                  sx={{ flex: "1 1 260px" }}
+                  label={t("varkvid.plan.redoNote")}
+                  value={redoNote}
+                  onChange={(e) => setRedoNote(e.target.value)}
+                />
+                <Button startIcon={<ReplayIcon />} disabled={Boolean(busy)} onClick={() => beginPlan(redoNote)}>
+                  {t("varkvid.plan.redo")}
+                </Button>
+                <Button variant="contained" startIcon={<PlayIcon />} disabled={Boolean(busy) || Boolean(blocked)} onClick={beginRender}>
+                  {t("varkvid.plan.approve")}
+                </Button>
+              </Stack>
+              {busy === "render" && (
+                <Box>
+                  <LinearProgress
+                    variant={progress?.share ? "determinate" : "indeterminate"}
+                    value={Math.round((progress?.share || 0) * 100)}
+                  />
+                  <Stack direction="row" alignItems="center" justifyContent="space-between">
+                    <Typography variant="caption" color="text.secondary">{progress?.stage || t("varkvid.rendering")}</Typography>
+                    <Button size="small" onClick={stop}>{t("varkvid.stop")}</Button>
+                  </Stack>
+                </Box>
+              )}
+            </Stack>
+          </Paper>
+        )}
+
+        {runs.length > 0 && (
+          <Stack spacing={1.5}>
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>{t("varkvid.run.heading")}</Typography>
+            {runs.map((run) => <RunCard key={run.id} run={run} t={t} onShotcut={onShotcut} />)}
+          </Stack>
+        )}
+      </Box>
     </Box>
   );
 }
