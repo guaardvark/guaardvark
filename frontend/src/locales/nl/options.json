@@ -12,6 +12,26 @@
       "vertical": "9:16  (720×1280)  — verticaal / Reels",
       "portrait": "4:5   (1024×1280) — Instagram portret",
       "landscape": "3:2   (1216×832)  — landschap"
+    },
+    "styleShort": {
+      "editorial": "Redactioneel",
+      "flatVector": "Flat vector",
+      "photoReal": "Foto",
+      "comic": "Strip"
+    },
+    "aspectNames": {
+      "wide": "Breed",
+      "square": "Vierkant",
+      "vertical": "Verticaal",
+      "portrait": "Portret",
+      "landscape": "Landschap"
+    },
+    "aspectUses": {
+      "wide": "Sociale Berichten en videominiaturen",
+      "square": "vierkante feedberichten",
+      "vertical": "Reels, Shorts en stories",
+      "portrait": "portret feedberichten",
+      "landscape": "slides en print"
     }
   },
   "tips": {

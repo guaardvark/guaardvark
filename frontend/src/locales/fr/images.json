@@ -174,7 +174,45 @@
     "retryNoSettings": "Ce lot n'a pas enregistré ses paramètres.",
     "retryFailed": "Impossible de charger les paramètres : {{error}}",
     "quantity": "Quantité",
-    "scheduledName": "Infographie : {{title}}"
+    "scheduledName": "Infographie : {{title}}",
+    "lettered": {
+      "summary": "Lettré : {{parts}}",
+      "none": "Scène uniquement : aucun mot ne sera lettré",
+      "title": "titre",
+      "labels_one": "{{count}} étiquette",
+      "labels_other": "{{count}} étiquettes",
+      "footer": "pied de page",
+      "hashtags_one": "{{count}} hashtag",
+      "hashtags_other": "{{count}} hashtags"
+    },
+    "quoted_one": "{{count}} texte cité à lettrer",
+    "quoted_other": "{{count}} textes cités à lettrer",
+    "quotedNone": "Mettez les mots à lettrer entre guillemets",
+    "crowded": "{{model}} a tendance à supprimer ou fusionner une étiquette lorsqu'il y en a {{limit}} ou plus.",
+    "crowdedSwitch": "Utiliser {{model}}",
+    "preview": {
+      "open": "Voir le prompt résultant",
+      "title": "Le prompt tel que le modèle le reçoit",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "Modifier en mode libre",
+      "failed": "Impossible de construire le prompt : {{error}}"
+    },
+    "blocked": {
+      "noModel": "Installez d'abord un modèle d'infographie",
+      "pickModel": "Choisissez d'abord un modèle",
+      "noPrompt": "Saisissez d'abord un prompt",
+      "noScene": "Décrivez d'abord la scène"
+    },
+    "generateCount": "Générer {{count}}",
+    "generateShortcut": "Ctrl+Entrée dans n'importe quel champ fait la même chose",
+    "manageModels": "Modèles d'Infographie",
+    "notInstalled": "non installé",
+    "noModelShort": "Aucun modèle d'Infographie n'est installé.",
+    "installModel": "Installer un modèle",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_one": "{{count}} échec",
+    "failedCount_other": "{{count}} échecs",
+    "closeBatch": "Fermer ce lot (il reste sous Récents)"
   },
   "tokenCounter": {
     "longest": "Prompt le plus long : {{tokens}} sur {{limit}} jetons",

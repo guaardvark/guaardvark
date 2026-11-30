@@ -170,7 +170,41 @@
     "retryNoSettings": "이 배치의 설정이 저장되지 않았습니다.",
     "retryFailed": "설정을 불러올 수 없습니다: {{error}}",
     "quantity": "수량",
-    "scheduledName": "인포그래픽: {{title}}"
+    "scheduledName": "인포그래픽: {{title}}",
+    "lettered": {
+      "summary": "글자 표시: {{parts}}",
+      "none": "장면만 표시: 글자는 표시되지 않음",
+      "title": "제목",
+      "labels_other": "{{count}}개 라벨",
+      "footer": "푸터",
+      "hashtags_other": "{{count}}개 해시태그"
+    },
+    "quoted_other": "글자 표시할 인용구 {{count}}개",
+    "quotedNone": "글자 표시할 단어를 큰따옴표로 묶으세요",
+    "crowded": "{{model}}은(는) {{limit}}개 이상이 되면 라벨을 누락하거나 병합하는 경향이 있습니다.",
+    "crowdedSwitch": "{{model}} 사용",
+    "preview": {
+      "open": "변환될 프롬프트 보기",
+      "title": "모델이 수신하는 프롬프트",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "자유 형식으로 편집",
+      "failed": "프롬프트를 생성할 수 없습니다: {{error}}"
+    },
+    "blocked": {
+      "noModel": "먼저 인포그래픽 모델을 설치하세요",
+      "pickModel": "먼저 모델을 선택하세요",
+      "noPrompt": "먼저 프롬프트를 입력하세요",
+      "noScene": "먼저 장면을 설명하세요"
+    },
+    "generateCount": "{{count}}개 생성",
+    "generateShortcut": "모든 필드에서 Ctrl+Enter를 누르면 동일하게 작동합니다",
+    "manageModels": "인포그래픽 모델",
+    "notInstalled": "설치되지 않음",
+    "noModelShort": "설치된 인포그래픽 모델이 없습니다.",
+    "installModel": "모델 설치",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_other": "{{count}}개 실패",
+    "closeBatch": "이 배치 닫기 (최근 항목에 유지됨)"
   },
   "tokenCounter": {
     "longest": "가장 긴 프롬프트: {{limit}} 토큰 중 {{tokens}} 토큰",

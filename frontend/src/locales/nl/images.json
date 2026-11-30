@@ -174,7 +174,45 @@
     "retryNoSettings": "Deze batch heeft geen instellingen opgeslagen.",
     "retryFailed": "Kon de instellingen niet laden: {{error}}",
     "quantity": "Aantal",
-    "scheduledName": "Infographic: {{title}}"
+    "scheduledName": "Infographic: {{title}}",
+    "lettered": {
+      "summary": "Gelabeld: {{parts}}",
+      "none": "Alleen scène: geen woorden worden gelabeld",
+      "title": "titel",
+      "labels_one": "{{count}} label",
+      "labels_other": "{{count}} labels",
+      "footer": "voettekst",
+      "hashtags_one": "{{count}} hashtag",
+      "hashtags_other": "{{count}} hashtags"
+    },
+    "quoted_one": "{{count}} geciteerde tekst om te labelen",
+    "quoted_other": "{{count}} geciteerde teksten om te labelen",
+    "quotedNone": "Zet de woorden om te labelen tussen aanhalingstekens",
+    "crowded": "{{model}} heeft de neiging om een label te laten vallen of samen te voegen zodra er {{limit}} of meer zijn.",
+    "crowdedSwitch": "Gebruik {{model}}",
+    "preview": {
+      "open": "Bekijk de prompt die hieruit ontstaat",
+      "title": "De prompt zoals het model deze ontvangt",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "Bewerken als vrije vorm",
+      "failed": "Kon de prompt niet bouwen: {{error}}"
+    },
+    "blocked": {
+      "noModel": "Installeer eerst een infographic-model",
+      "pickModel": "Kies eerst een model",
+      "noPrompt": "Typ eerst een prompt",
+      "noScene": "Beschrijf eerst de scène"
+    },
+    "generateCount": "Genereer {{count}}",
+    "generateShortcut": "Ctrl+Enter in elk veld doet hetzelfde",
+    "manageModels": "Infographic-modellen",
+    "notInstalled": "niet geïnstalleerd",
+    "noModelShort": "Er is geen infographic-model geïnstalleerd.",
+    "installModel": "Model installeren",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_one": "{{count}} mislukt",
+    "failedCount_other": "{{count}} mislukt",
+    "closeBatch": "Sluiten van deze batch (blijft onder Recent)"
   },
   "tokenCounter": {
     "longest": "Langste prompt: {{tokens}} van {{limit}} tokens",

@@ -174,7 +174,45 @@
     "retryNoSettings": "Diese Charge hat keine Einstellungen gespeichert.",
     "retryFailed": "Einstellungen konnten nicht geladen werden: {{error}}",
     "quantity": "Anzahl",
-    "scheduledName": "Infografik: {{title}}"
+    "scheduledName": "Infografik: {{title}}",
+    "lettered": {
+      "summary": "Beschriftet: {{parts}}",
+      "none": "Nur Szene: keine Wörter werden beschriftet",
+      "title": "Titel",
+      "labels_one": "{{count}} Beschriftung",
+      "labels_other": "{{count}} Beschriftungen",
+      "footer": "Fußzeile",
+      "hashtags_one": "{{count}} Hashtag",
+      "hashtags_other": "{{count}} Hashtags"
+    },
+    "quoted_one": "{{count}} zitierter Text zum Beschriften",
+    "quoted_other": "{{count}} zitierte Texte zum Beschriften",
+    "quotedNone": "Setze die zu beschriftenden Wörter in Anführungszeichen",
+    "crowded": "{{model}} neigt dazu, eine Beschriftung wegzulassen oder zusammenzuführen, sobald {{limit}} oder mehr vorhanden sind.",
+    "crowdedSwitch": "Verwende {{model}}",
+    "preview": {
+      "open": "Sieh dir den Prompt an, zu dem dies wird",
+      "title": "Der Prompt, wie das Modell ihn erhält",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "Als Freiform bearbeiten",
+      "failed": "Prompt konnte nicht erstellt werden: {{error}}"
+    },
+    "blocked": {
+      "noModel": "Installiere zuerst ein Infografik-Modell",
+      "pickModel": "Wähle zuerst ein Modell aus",
+      "noPrompt": "Gib zuerst einen Prompt ein",
+      "noScene": "Beschreibe zuerst die Szene"
+    },
+    "generateCount": "{{count}} generieren",
+    "generateShortcut": "Strg+Enter in jedem Feld bewirkt das Gleiche",
+    "manageModels": "Infografik-Modelle",
+    "notInstalled": "nicht installiert",
+    "noModelShort": "Kein Infografik-Modell ist installiert.",
+    "installModel": "Modell installieren",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_one": "{{count}} fehlgeschlagen",
+    "failedCount_other": "{{count}} fehlgeschlagen",
+    "closeBatch": "Diese Charge schließen (sie bleibt unter „Zuletzt verwendet“)"
   },
   "tokenCounter": {
     "longest": "Längster Prompt: {{tokens}} von {{limit}} Token",

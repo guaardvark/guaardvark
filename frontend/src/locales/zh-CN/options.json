@@ -12,6 +12,26 @@
       "vertical": "9:16  (720×1280)  — 竖屏 / Reels",
       "portrait": "4:5   (1024×1280) — Instagram 纵幕",
       "landscape": "3:2   (1216×832)  — 横屏"
+    },
+    "styleShort": {
+      "editorial": "社论",
+      "flatVector": "扁平矢量",
+      "photoReal": "照片",
+      "comic": "漫画"
+    },
+    "aspectNames": {
+      "wide": "宽屏",
+      "square": "正方形",
+      "vertical": "垂直",
+      "portrait": "人像",
+      "landscape": "横屏"
+    },
+    "aspectUses": {
+      "wide": "社交发布和视频缩略图",
+      "square": "正方形动态",
+      "vertical": "Reels、Shorts 和故事",
+      "portrait": "人像动态",
+      "landscape": "幻灯片和印刷"
     }
   },
   "tips": {

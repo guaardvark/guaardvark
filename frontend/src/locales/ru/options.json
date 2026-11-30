@@ -12,6 +12,26 @@
       "vertical": "9:16  (720×1280)  — вертикальное / Reels",
       "portrait": "4:5   (1024×1280) — портрет Instagram",
       "landscape": "3:2   (1216×832)  — пейзаж"
+    },
+    "styleShort": {
+      "editorial": "Редакционный",
+      "flatVector": "Плоский вектор",
+      "photoReal": "Фото",
+      "comic": "Комикс"
+    },
+    "aspectNames": {
+      "wide": "Широкий",
+      "square": "Квадратный",
+      "vertical": "Вертикальный",
+      "portrait": "Портретный",
+      "landscape": "Альбомный"
+    },
+    "aspectUses": {
+      "wide": "Посты в соцсетях и превью видео",
+      "square": "Квадратные посты в ленте",
+      "vertical": "Reels, Shorts и сторис",
+      "portrait": "Портретные посты в ленте",
+      "landscape": "Слайды и печать"
     }
   },
   "tips": {

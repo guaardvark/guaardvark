@@ -174,7 +174,45 @@
     "retryNoSettings": "Questo lotto non ha salvato le sue impostazioni.",
     "retryFailed": "Impossibile caricare le impostazioni: {{error}}",
     "quantity": "Quantità",
-    "scheduledName": "Infografica: {{title}}"
+    "scheduledName": "Infografica: {{title}}",
+    "lettered": {
+      "summary": "Lettrato: {{parts}}",
+      "none": "Solo scena: nessuna parola sarà lettrata",
+      "title": "titolo",
+      "labels_one": "{{count}} etichetta",
+      "labels_other": "{{count}} etichette",
+      "footer": "piè di pagina",
+      "hashtags_one": "{{count}} hashtag",
+      "hashtags_other": "{{count}} hashtag"
+    },
+    "quoted_one": "{{count}} testo citato da lettrato",
+    "quoted_other": "{{count}} testi citati da lettrato",
+    "quotedNone": "Metti le parole da lettrato tra virgolette",
+    "crowded": "{{model}} tende a scartare o unire un'etichetta quando ce ne sono {{limit}} o più.",
+    "crowdedSwitch": "Usa {{model}}",
+    "preview": {
+      "open": "Vedi il prompt risultante",
+      "title": "Il prompt come lo riceve il modello",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "Modifica come testo libero",
+      "failed": "Impossibile costruire il prompt: {{error}}"
+    },
+    "blocked": {
+      "noModel": "Installa prima un modello per Infografica",
+      "pickModel": "Scegli prima un modello",
+      "noPrompt": "Digita prima un prompt",
+      "noScene": "Descrivi prima la scena"
+    },
+    "generateCount": "Genera {{count}}",
+    "generateShortcut": "Ctrl+Invio in qualsiasi campo fa la stessa cosa",
+    "manageModels": "Modelli Infografica",
+    "notInstalled": "non installato",
+    "noModelShort": "Nessun modello Infografica è installato.",
+    "installModel": "Installa un modello",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_one": "{{count}} fallito",
+    "failedCount_other": "{{count}} falliti",
+    "closeBatch": "Chiudi questo batch (rimarrà sotto Recenti)"
   },
   "tokenCounter": {
     "longest": "Prompt più lungo: {{tokens}} di {{limit}} token",

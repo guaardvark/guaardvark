@@ -17041,6 +17041,118 @@
       "en": "3c980466a783",
       "out": "4aae99a0e625"
     },
+    "infographic.lettered.summary": {
+      "en": "8420516a5427",
+      "out": "5b9dcf30c2dc"
+    },
+    "infographic.lettered.none": {
+      "en": "b7df28df0d2f",
+      "out": "a272f827364c"
+    },
+    "infographic.lettered.title": {
+      "en": "3c6de1b7dd91",
+      "out": "078b3a1b0a3d"
+    },
+    "infographic.lettered.labels_other": {
+      "en": "181195096c6c",
+      "out": "c53cc7127e70"
+    },
+    "infographic.lettered.footer": {
+      "en": "d7eb6b340a11",
+      "out": "cbf879a03885"
+    },
+    "infographic.lettered.hashtags_other": {
+      "en": "3676d0847e37",
+      "out": "7d410720fd42"
+    },
+    "infographic.quoted_other": {
+      "en": "5be63f785a6b",
+      "out": "ea20b12ee4d3"
+    },
+    "infographic.quotedNone": {
+      "en": "455b02ab1dca",
+      "out": "9b76d79c9ed5"
+    },
+    "infographic.crowded": {
+      "en": "5010930686f8",
+      "out": "8ec7a7df8b12"
+    },
+    "infographic.crowdedSwitch": {
+      "en": "b0ccfb9e2182",
+      "out": "ec9f81281f9f"
+    },
+    "infographic.preview.open": {
+      "en": "7cedf638f30c",
+      "out": "4c43f2250ee7"
+    },
+    "infographic.preview.title": {
+      "en": "7e0838150031",
+      "out": "60bcb0556654"
+    },
+    "infographic.preview.meta": {
+      "en": "7d88b58c9240",
+      "out": "7d88b58c9240"
+    },
+    "infographic.preview.editFreeform": {
+      "en": "6dccdb4f775f",
+      "out": "1543626d82b2"
+    },
+    "infographic.preview.failed": {
+      "en": "ee1d41048838",
+      "out": "c9005059b6b9"
+    },
+    "infographic.blocked.noModel": {
+      "en": "2a33b5ccbf2c",
+      "out": "3f4ec62b30d6"
+    },
+    "infographic.blocked.pickModel": {
+      "en": "8337d628cec7",
+      "out": "73d25381eada"
+    },
+    "infographic.blocked.noPrompt": {
+      "en": "eda2b8978be5",
+      "out": "e8b92997662e"
+    },
+    "infographic.blocked.noScene": {
+      "en": "adbc36eee0b9",
+      "out": "2a9adfd65b22"
+    },
+    "infographic.generateCount": {
+      "en": "4a70d71133b3",
+      "out": "9eec8429dbef"
+    },
+    "infographic.generateShortcut": {
+      "en": "df77c9d62486",
+      "out": "d99c8bb2b707"
+    },
+    "infographic.manageModels": {
+      "en": "984397effd76",
+      "out": "89cb10f4c875"
+    },
+    "infographic.notInstalled": {
+      "en": "d49fe2c40394",
+      "out": "a64e640f166a"
+    },
+    "infographic.noModelShort": {
+      "en": "c6464924711b",
+      "out": "f05454ac826a"
+    },
+    "infographic.installModel": {
+      "en": "e4f5ca130a7b",
+      "out": "3b75b808a9b6"
+    },
+    "infographic.shapeLine": {
+      "en": "cda7cd62ae50",
+      "out": "cda7cd62ae50"
+    },
+    "infographic.failedCount_other": {
+      "en": "be83f5d7d98e",
+      "out": "b34e027a39fa"
+    },
+    "infographic.closeBatch": {
+      "en": "9c67f0f003de",
+      "out": "3901954f32f5"
+    },
     "tokenCounter.longest": {
       "en": "3974ab256507",
       "out": "9839ef38befd"
@@ -26075,6 +26187,62 @@
     "infographic.aspects.landscape": {
       "en": "098aa49f33e2",
       "out": "27fdec4bc343"
+    },
+    "infographic.styleShort.editorial": {
+      "en": "a58b1ef1f0bf",
+      "out": "697df7db97df"
+    },
+    "infographic.styleShort.flatVector": {
+      "en": "0a9ca75990c5",
+      "out": "609bc78dbc3a"
+    },
+    "infographic.styleShort.photoReal": {
+      "en": "d01d900383e4",
+      "out": "2f826f3ee651"
+    },
+    "infographic.styleShort.comic": {
+      "en": "5549c5222b1b",
+      "out": "d827a5bf2f30"
+    },
+    "infographic.aspectNames.wide": {
+      "en": "9ec4d86f6bc5",
+      "out": "b6a087e480ef"
+    },
+    "infographic.aspectNames.square": {
+      "en": "82810cb97184",
+      "out": "949c9140c3f5"
+    },
+    "infographic.aspectNames.vertical": {
+      "en": "4b937cc841d8",
+      "out": "4f2a033d8739"
+    },
+    "infographic.aspectNames.portrait": {
+      "en": "92b6b1bf71e0",
+      "out": "b41b3f3d587a"
+    },
+    "infographic.aspectNames.landscape": {
+      "en": "7dc4bea61853",
+      "out": "330edc6a06dc"
+    },
+    "infographic.aspectUses.wide": {
+      "en": "401d7b0367aa",
+      "out": "9d000f965cc3"
+    },
+    "infographic.aspectUses.square": {
+      "en": "5138bdb85e68",
+      "out": "06553700c106"
+    },
+    "infographic.aspectUses.vertical": {
+      "en": "ccd90f23ab19",
+      "out": "3538d0ddefb1"
+    },
+    "infographic.aspectUses.portrait": {
+      "en": "234401f0987f",
+      "out": "37c5cf5d68af"
+    },
+    "infographic.aspectUses.landscape": {
+      "en": "bba4497771cb",
+      "out": "f1026d6986b0"
     },
     "tips.dashboardCardMenu": {
       "en": "e406e4cd0346",

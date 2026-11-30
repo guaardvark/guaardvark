@@ -178,7 +178,49 @@
     "retryNoSettings": "Эта партия не сохранила свои настройки.",
     "retryFailed": "Не удалось загрузить настройки: {{error}}",
     "quantity": "Количество",
-    "scheduledName": "Инфографика: {{title}}"
+    "scheduledName": "Инфографика: {{title}}",
+    "lettered": {
+      "summary": "Буквенные: {{parts}}",
+      "none": "Только сцена: слова не будут буквенными",
+      "title": "заголовок",
+      "labels_few": "{{count}} этикетки",
+      "labels_many": "{{count}} этикетки",
+      "labels_one": "{{count}} этикетка",
+      "footer": "подвал",
+      "hashtags_few": "{{count}} хэштега",
+      "hashtags_many": "{{count}} хэштега",
+      "hashtags_one": "{{count}} хэштег"
+    },
+    "quoted_few": "{{count}} цитатных текста для букв",
+    "quoted_many": "{{count}} цитатных текста для букв",
+    "quoted_one": "{{count}} цитатного текста для букв",
+    "quotedNone": "Поместите слова для букв в кавычки",
+    "crowded": "{{model}} имеет тенденцию отбрасывать или объединять этикетку, когда их {{limit}} или больше.",
+    "crowdedSwitch": "Использовать {{model}}",
+    "preview": {
+      "open": "Посмотреть, во что превратится промпт",
+      "title": "Промпт в том виде, в котором его получает модель",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "Редактировать как свободный текст",
+      "failed": "Не удалось построить промпт: {{error}}"
+    },
+    "blocked": {
+      "noModel": "Сначала установите модель для инфографики",
+      "pickModel": "Сначала выберите модель",
+      "noPrompt": "Сначала введите промпт",
+      "noScene": "Сначала опишите сцену"
+    },
+    "generateCount": "Сгенерировать {{count}}",
+    "generateShortcut": "Ctrl+Enter в любом поле делает то же самое",
+    "manageModels": "Модели Инфографики",
+    "notInstalled": "не установлена",
+    "noModelShort": "Модель Инфографики не установлена.",
+    "installModel": "Установить модель",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_few": "{{count}} ошибок",
+    "failedCount_many": "{{count}} ошибок",
+    "failedCount_one": "{{count}} ошибка",
+    "closeBatch": "Закрыть этот пакет (он останется в «Недавних»)"
   },
   "tokenCounter": {
     "longest": "Самый длинный запрос: {{tokens}} из {{limit}} токенов",

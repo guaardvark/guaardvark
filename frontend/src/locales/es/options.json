@@ -12,6 +12,26 @@
       "vertical": "9:16  (720×1280)  — vertical / Reels",
       "portrait": "4:5   (1024×1280) — retrato de Instagram",
       "landscape": "3:2   (1216×832)  — paisaje"
+    },
+    "styleShort": {
+      "editorial": "Editorial",
+      "flatVector": "Vector plano",
+      "photoReal": "Foto",
+      "comic": "Cómic"
+    },
+    "aspectNames": {
+      "wide": "Ancho",
+      "square": "Cuadrado",
+      "vertical": "Vertical",
+      "portrait": "Retrato",
+      "landscape": "Paisaje"
+    },
+    "aspectUses": {
+      "wide": "Publicaciones sociales y miniaturas de vídeo",
+      "square": "publicaciones de feed cuadradas",
+      "vertical": "Reels, Shorts e historias",
+      "portrait": "publicaciones de feed en retrato",
+      "landscape": "diapositivas e impresión"
     }
   },
   "tips": {

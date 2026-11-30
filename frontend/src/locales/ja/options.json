@@ -12,6 +12,26 @@
       "vertical": "9:16  (720×1280)  — 縦型 / Reels",
       "portrait": "4:5   (1024×1280) — Instagram ポートレート",
       "landscape": "3:2   (1216×832)  — 横長"
+    },
+    "styleShort": {
+      "editorial": "エディトリアル",
+      "flatVector": "フラットベクター",
+      "photoReal": "フォト",
+      "comic": "コミック"
+    },
+    "aspectNames": {
+      "wide": "ワイド",
+      "square": "スクエア",
+      "vertical": "垂直",
+      "portrait": "ポートレート",
+      "landscape": "ランドスケープ"
+    },
+    "aspectUses": {
+      "wide": "ソーシャル投稿と動画サムネイル",
+      "square": "スクエアフィード投稿",
+      "vertical": "Reels、Shorts、ストーリーズ",
+      "portrait": "ポートレートフィード投稿",
+      "landscape": "スライドと印刷"
     }
   },
   "tips": {

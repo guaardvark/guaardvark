@@ -174,7 +174,45 @@
     "retryNoSettings": "Este lote não salvou suas configurações.",
     "retryFailed": "Não foi possível carregar as configurações: {{error}}",
     "quantity": "Quantidade",
-    "scheduledName": "Infográfico: {{title}}"
+    "scheduledName": "Infográfico: {{title}}",
+    "lettered": {
+      "summary": "Letrado: {{parts}}",
+      "none": "Apenas cena: nenhuma palavra será letrada",
+      "title": "título",
+      "labels_one": "{{count}} rótulo",
+      "labels_other": "{{count}} rótulos",
+      "footer": "rodapé",
+      "hashtags_one": "{{count}} hashtag",
+      "hashtags_other": "{{count}} hashtags"
+    },
+    "quoted_one": "{{count}} texto citado para letrar",
+    "quoted_other": "{{count}} textos citados para letrar",
+    "quotedNone": "Coloque as palavras para letrar entre aspas",
+    "crowded": "{{model}} tende a descartar ou mesclar um rótulo quando há {{limit}} ou mais.",
+    "crowdedSwitch": "Usar {{model}}",
+    "preview": {
+      "open": "Ver o prompt resultante",
+      "title": "O prompt como o modelo o recebe",
+      "meta": "{{model}} · {{width}} × {{height}}",
+      "editFreeform": "Editar como livre",
+      "failed": "Não foi possível construir o prompt: {{error}}"
+    },
+    "blocked": {
+      "noModel": "Instale um modelo de infográfico primeiro",
+      "pickModel": "Escolha um modelo primeiro",
+      "noPrompt": "Digite um prompt primeiro",
+      "noScene": "Descreva a cena primeiro"
+    },
+    "generateCount": "Gerar {{count}}",
+    "generateShortcut": "Ctrl+Enter em qualquer campo faz o mesmo",
+    "manageModels": "Modelos de Infográfico",
+    "notInstalled": "não instalado",
+    "noModelShort": "Nenhum modelo de Infográfico está instalado.",
+    "installModel": "Instalar um modelo",
+    "shapeLine": "{{name}} · {{width}} × {{height}}",
+    "failedCount_one": "{{count}} falhou",
+    "failedCount_other": "{{count}} falharam",
+    "closeBatch": "Fechar este lote (ele permanece em Recentes)"
   },
   "tokenCounter": {
     "longest": "Prompt mais longo: {{tokens}} de {{limit}} tokens",

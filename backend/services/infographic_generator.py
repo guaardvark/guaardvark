@@ -38,7 +38,10 @@ logger = logging.getLogger(__name__)
 INFOGRAPHIC_MODELS: List[Dict[str, Any]] = [
     {"id": "krea2-turbo", "default": True},
     {"id": "moss-image", "default": True},
-    {"id": "zimage-turbo", "default": True},
+    # crowded_at: the label count from which the 2026-10-27 run above saw
+    # Z-Image drop or merge a label (clean at three and four, not at five).
+    # The page says so and offers a model without the limit; it stays selectable.
+    {"id": "zimage-turbo", "default": True, "crowded_at": 5},
     {"id": "qwen-image-21", "default": False,
      "license_note": "Qwen Research License: non-commercial use only."},
 ]
@@ -192,8 +195,37 @@ class InfographicGenerator:
                 "size_gb": info.get("size_gb"),
                 "default": bool(entry.get("default")),
                 "license_note": entry.get("license_note"),
+                "crowded_at": entry.get("crowded_at"),
+                "canvas": self._canvases(entry["id"]),
             })
         return rows
+
+    def _canvases(self, model_id: str) -> Dict[str, List[int]]:
+        """{aspect: [width, height]} as this model renders each offered aspect."""
+        sizes: Dict[str, List[int]] = {}
+        for aspect in ASPECT_DIMS:
+            try:
+                sizes[aspect] = list(self.canvas(aspect, model_id))
+            except Exception as e:  # noqa: BLE001 — the size is a caption, the page works without it
+                logger.debug("No canvas for %s at %s: %s", model_id, aspect, e)
+        return sizes
+
+    def preview(self, spec: InfographicSpec, model: Optional[str] = None) -> Dict[str, Any]:
+        """What a render of this spec would be sent with: the prompt as the
+        model receives it, the model that would render it and the size. The
+        model is None when none is installed; the prompt does not depend on it."""
+        rows = {row["id"]: row for row in self.models()}
+        row = rows.get(model or "")
+        model_id = model if row and row["installed"] else self.default_model()
+        width, height = self.canvas(spec.aspect, model_id) if model_id else ASPECT_DIMS.get(
+            spec.aspect, ASPECT_DIMS["16:9"])
+        return {
+            "prompt": spec.compose_prompt(),
+            "model": model_id,
+            "model_name": rows[model_id]["name"] if model_id in rows else None,
+            "width": width,
+            "height": height,
+        }
 
     def default_model(self) -> Optional[str]:
         for row in self.models():
