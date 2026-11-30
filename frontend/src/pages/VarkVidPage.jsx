@@ -123,6 +123,9 @@ const ShotPreview = ({ shot, index, count, look, shape, t }) => {
     <Box
       sx={{
         flex: "0 0 auto",
+        // Sits beside a taller column of fields; without this the row
+        // stretches the box and the still is squashed to fit.
+        alignSelf: "flex-start",
         width: tall ? 120 : 256,
         aspectRatio: tall ? "9 / 16" : "16 / 9",
         borderRadius: 1,
@@ -131,7 +134,7 @@ const ShotPreview = ({ shot, index, count, look, shape, t }) => {
       }}
     >
       {url && (
-        <Box component="img" src={url} alt={t("varkvid.shot.preview")} sx={{ width: "100%", height: "100%", display: "block" }} />
+        <Box component="img" src={url} alt={t("varkvid.shot.preview")} sx={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
       )}
     </Box>
   );
