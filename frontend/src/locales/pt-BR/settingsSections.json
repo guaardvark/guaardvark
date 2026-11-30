@@ -277,7 +277,21 @@
     "audio": "Áudio",
     "gain": "Ganho",
     "noise": "Ruído",
-    "echo": "Eco"
+    "echo": "Eco",
+    "myVoices": "Minhas vozes",
+    "builtInVoices": "Vozes integradas",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry não está em execução)",
+    "myVoiceGone": "{{name}} (não está mais salva)",
+    "myVoiceGoneHelp": "Esta voz salva foi excluída ou seu consentimento foi retirado. As respostas não serão faladas até que você escolha outra voz.",
+    "myVoiceStoppedHelp": "{{name}} é falada pelo plugin Audio Foundry, que não está em execução. As respostas não serão faladas até que ele seja executado ou você escolha outra voz.",
+    "audioStudioHint": "Grave ou importe sua própria voz em <audioLink>Estúdio de Áudio</audioLink>.",
+    "systemVoice": "Voz do Sistema: {{name}}",
+    "systemVoiceNone": "Voz do Sistema: nenhuma definida",
+    "systemVoiceLoadFailed": "Voz do Sistema: não pôde ser lida ({{error}})",
+    "systemVoiceHelp": "O que as ferramentas, o bot do Discord, a linha de comando e a narração agendada falam quando nenhuma voz é nomeada.",
+    "systemVoiceUse": "Usar {{name}}",
+    "systemVoiceClear": "Limpar",
+    "systemVoiceSaveFailed": "A voz do Sistema não foi alterada: {{error}}"
   },
   "agentDisplay": {
     "components": {

@@ -308,5 +308,27 @@
   "scheduledName": "Video: {{prompt}}",
   "more": {
     "title": "Altre opzioni"
+  },
+  "speakLine": {
+    "open": "Pronuncia una riga",
+    "openTooltip": "Fai parlare una voce salvata e usa la registrazione come audio da eseguire.",
+    "title": "Pronuncia una riga con una voce salvata",
+    "about": "Audio Foundry pronuncia la riga nella voce che scegli. Il video eseguirà poi quella registrazione dal suo primo fotogramma.",
+    "voice": "Voce salvata",
+    "line": "Riga da pronunciare",
+    "render": "Pronunciala",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "noVoices": "Nessuna voce salvata ancora. Le voci vengono registrate in <studio>Studio Audio</studio>.",
+    "loadFailed": "Impossibile elencare le voci salvate: {{reason}}",
+    "failed": "La riga non è stata pronunciata e Audio Foundry non ha fornito alcun motivo.",
+    "jobLost": "Audio Foundry ha perso questo lavoro (potrebbe essere stato riavviato). Pronuncia di nuovo la riga.",
+    "notInLibrary": "La riga è stata pronunciata ma non è stata aggiunta alla Libreria, quindi non può essere riprodotta o usata qui.",
+    "fits": "Registrazione {{line}} s; la clip è di {{clip}} s.",
+    "tooLong": "Registrazione {{line}} s; la clip è di {{clip}} s. La clip finisce prima, quindi gli ultimi {{over}} s della riga non vengono eseguiti.",
+    "lengthUnknown": "Lunghezza registrazione sconosciuta; la clip è di {{clip}} s. L'audio oltre la fine della clip non viene eseguito.",
+    "inUse": "Questa registrazione è l'audio da eseguire.",
+    "use": "Usa questa registrazione",
+    "guideName": "Riga pronunciata ({{voice}})"
   }
 }

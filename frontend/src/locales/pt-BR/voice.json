@@ -58,7 +58,13 @@
     "noVoiceInstalled": "Nenhuma Voz instalada: as respostas não podem ser faladas até que uma seja instalada em <settingsLink>Configurações de Voz</settingsLink>, ou o Audio Foundry seja executado com um pacote de voz Kokoro instalado.",
     "shortcutHint": "Ctrl+Shift+Espaço: toque para iniciar ou parar, segure para falar",
     "voicePage": "Página de Voz",
-    "voiceSettings": "Configurações de Voz"
+    "voiceSettings": "Configurações de Voz",
+    "myVoices": "Minhas vozes",
+    "builtInVoices": "Vozes integradas",
+    "ownVoiceStoppedOption": "{{name}} (Audio Foundry não está em execução)",
+    "ownVoiceGoneOption": "{{name}} (não está mais salva)",
+    "ownVoiceStopped": "{{name}} é falada pelo plugin Audio Foundry, que não está em execução. As respostas não serão faladas até que ele seja executado ou você escolha outra voz.",
+    "ownVoiceGone": "A voz salva {{name}} foi excluída ou seu consentimento foi retirado. As respostas não serão faladas até que você escolha outra voz."
   },
   "settingsManager": {
     "recordingVolumeRange": "O volume de gravação deve estar entre 0 e 2",
@@ -149,7 +155,9 @@
     "silenceDelay": "Atraso de silêncio (ms)",
     "resetDefaults": "Redefinir para o Padrão",
     "cancel": "Cancelar",
-    "save": "Salvar Configurações"
+    "save": "Salvar Configurações",
+    "myVoices": "Minhas vozes",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry não está em execução)"
   },
   "popup": {
     "yourVoice": "Sua Voz",

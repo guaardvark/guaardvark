@@ -52,7 +52,8 @@
     "whisperFailed": "Nie udało się zainstalować Whisper.cpp: {{error}}",
     "commandCopied": "Polecenie skopiowane do schowka.",
     "copyFailed": "Nie udało się skopiować — wybierz polecenie i skopiuj je ręcznie.",
-    "speechModelFailed": "Nie udało się uruchomić instalacji modelu mowy: {{error}}"
+    "speechModelFailed": "Nie udało się uruchomić instalacji modelu mowy: {{error}}",
+    "myVoiceNeedsPlugin": "{{name}} jest generowane przez wtyczkę Audio Foundry, która nie jest uruchomiona. Uruchom Audio Foundry na stronie Wtyczki, a następnie przetestuj ponownie."
   },
   "models": {
     "loading": "Ładowanie {{model}}...",

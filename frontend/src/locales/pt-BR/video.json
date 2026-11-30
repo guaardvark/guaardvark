@@ -195,6 +195,10 @@
     "couldNotRead": "Não foi possível ler {{file}}.",
     "uploadFailed": "Falha no upload.",
     "fileCount": "{{used}} de {{total}} Arquivos. Cada trilha separada de um clipe conta como um.",
-    "chooseSoundtrack": "Escolha a trilha sonora do clipe"
+    "chooseSoundtrack": "Escolha a trilha sonora do clipe",
+    "savedVoice": "Voz salva",
+    "savedVoiceTooltip": "Adicione uma voz salva no Estúdio de Áudio como referência de voz.",
+    "noSavedVoices": "Nenhuma voz salva ainda. As vozes são gravadas no <studio>Estúdio de Áudio</studio>.",
+    "savedVoicesFailed": "Não foi possível listar as vozes salvas: {{reason}}"
   }
 }

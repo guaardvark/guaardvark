@@ -278,7 +278,21 @@
     "audio": "Audio",
     "gain": "Wzmocnienie",
     "noise": "Szum",
-    "echo": "Echo"
+    "echo": "Echo",
+    "myVoices": "Moje głosy",
+    "builtInVoices": "Wbudowane głosy",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry nie jest uruchomione)",
+    "myVoiceGone": "{{name}} (nie jest już zapisany)",
+    "myVoiceGoneHelp": "Ten zapisany głos został usunięty lub wycofano zgodę na jego użycie. Odpowiedzi nie będą wypowiadane, dopóki nie wybierzesz innego głosu.",
+    "myVoiceStoppedHelp": "Głos {{name}} jest generowany przez wtyczkę Audio Foundry, która nie jest uruchomiona. Odpowiedzi nie będą wypowiadane, dopóki wtyczka nie zostanie uruchomiona lub nie wybierzesz innego głosu.",
+    "audioStudioHint": "Nagraj lub zaimportuj własny głos w <audioLink>Studio audio</audioLink>.",
+    "systemVoice": "Głos systemowy: {{name}}",
+    "systemVoiceNone": "Głos systemowy: żaden nie został ustawiony",
+    "systemVoiceLoadFailed": "Głos systemowy: nie można odczytać ({{error}})",
+    "systemVoiceHelp": "Głos, z którego korzystają narzędzia, bot Discord, wiersz poleceń i zaplanowana narracja, gdy nie określono głosu.",
+    "systemVoiceUse": "Użyj {{name}}",
+    "systemVoiceClear": "Wyczyść",
+    "systemVoiceSaveFailed": "Nie udało się zmienić głosu systemowego: {{error}}"
   },
   "agentDisplay": {
     "components": {

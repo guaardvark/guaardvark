@@ -276,7 +276,21 @@
     "audio": "オーディオ",
     "gain": "ゲイン",
     "noise": "ノイズ",
-    "echo": "エコー"
+    "echo": "エコー",
+    "myVoices": "マイ音声",
+    "builtInVoices": "内蔵音声",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundryが実行されていません)",
+    "myVoiceGone": "{{name}} (保存されていません)",
+    "myVoiceGoneHelp": "この保存済み音声は削除されたか、同意が撤回されました。別の音声を選択するまで、返答は読み上げられません。",
+    "myVoiceStoppedHelp": "{{name}} は実行されていないAudio Foundryプラグインによって読み上げられます。プラグインを実行するか、別の音声を選択するまで、返答は読み上げられません。",
+    "audioStudioHint": "<audioLink>オーディオスタジオ</audioLink>で独自の音声を録音またはインポートしてください。",
+    "systemVoice": "システム音声: {{name}}",
+    "systemVoiceNone": "システム音声: 設定なし",
+    "systemVoiceLoadFailed": "システム音声: 読み込めませんでした ({{error}})",
+    "systemVoiceHelp": "音声が指定されていない場合、ツール、Discordボット、コマンドライン、およびスケジュールされたナレーションが使用する音声です。",
+    "systemVoiceUse": "{{name}} を使用",
+    "systemVoiceClear": "クリア",
+    "systemVoiceSaveFailed": "システム音声を変更できませんでした: {{error}}"
   },
   "agentDisplay": {
     "components": {

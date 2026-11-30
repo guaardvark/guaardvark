@@ -277,7 +277,21 @@
     "audio": "Audio",
     "gain": "Verstärkung",
     "noise": "Rauschen",
-    "echo": "Echo"
+    "echo": "Echo",
+    "myVoices": "Meine Stimmen",
+    "builtInVoices": "Integrierte Stimmen",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry läuft nicht)",
+    "myVoiceGone": "{{name}} (nicht mehr gespeichert)",
+    "myVoiceGoneHelp": "Diese gespeicherte Stimme wurde gelöscht oder die Zustimmung wurde widerrufen. Antworten werden nicht gesprochen, bis du eine andere Stimme auswählst.",
+    "myVoiceStoppedHelp": "{{name}} wird vom Audio Foundry-Plugin gesprochen, das nicht läuft. Antworten werden nicht gesprochen, bis es läuft oder du eine andere Stimme auswählst.",
+    "audioStudioHint": "Nimm deine eigene Stimme auf oder importiere sie in <audioLink>Audio Studio</audioLink>.",
+    "systemVoice": "Systemstimme: {{name}}",
+    "systemVoiceNone": "Systemstimme: keine eingestellt",
+    "systemVoiceLoadFailed": "Systemstimme: konnte nicht gelesen werden ({{error}})",
+    "systemVoiceHelp": "Wird verwendet, wenn keine Stimme benannt ist, für Tools, den Discord-Bot, die Befehlszeile und geplante Narrationen.",
+    "systemVoiceUse": "{{name}} verwenden",
+    "systemVoiceClear": "Löschen",
+    "systemVoiceSaveFailed": "Die Systemstimme wurde nicht geändert: {{error}}"
   },
   "agentDisplay": {
     "components": {

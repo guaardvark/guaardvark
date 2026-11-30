@@ -308,5 +308,27 @@
   "scheduledName": "Video: {{prompt}}",
   "more": {
     "title": "Meer opties"
+  },
+  "speakLine": {
+    "open": "Zeg een regel",
+    "openTooltip": "Laat een opgeslagen Stem een regel uitspreken en gebruik de opname als audio om uit te voeren.",
+    "title": "Zeg een regel in een opgeslagen Stem",
+    "about": "Audio Foundry spreekt de regel uit in de Stem die je kiest. De video voert die opname vervolgens uit vanaf het eerste frame.",
+    "voice": "Opgeslagen Stem",
+    "line": "Regel om uit te spreken",
+    "render": "Zeg het uit",
+    "cancel": "Annuleren",
+    "close": "Sluiten",
+    "noVoices": "Nog geen opgeslagen Stem. Stemmen worden opgenomen in <studio>Audio Studio</studio>.",
+    "loadFailed": "Kon de opgeslagen stemmen niet ophalen: {{reason}}",
+    "failed": "De regel is niet uitgesproken en Audio Foundry gaf geen reden.",
+    "jobLost": "Audio Foundry is deze taak kwijtgeraakt (hij is mogelijk opnieuw gestart). Zeg de regel opnieuw.",
+    "notInLibrary": "De regel is uitgesproken maar niet aan de Bibliotheek toegevoegd, dus kan deze hier niet worden afgespeeld of gebruikt.",
+    "fits": "Opname {{line}} s; de clip is {{clip}} s.",
+    "tooLong": "Opname {{line}} s; de clip is {{clip}} s. De clip eindigt eerst, dus de laatste {{over}} s van de regel worden niet uitgevoerd.",
+    "lengthUnknown": "Opnamelengte onbekend; de clip is {{clip}} s. Audio na het einde van de clip wordt niet uitgevoerd.",
+    "inUse": "Deze opname is de audio om uit te voeren.",
+    "use": "Gebruik deze opname",
+    "guideName": "Uitgesproken regel ({{voice}})"
   }
 }

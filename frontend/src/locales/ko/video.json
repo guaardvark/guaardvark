@@ -195,6 +195,10 @@
     "couldNotRead": "{{file}}을(를) 읽을 수 없습니다.",
     "uploadFailed": "업로드 실패.",
     "fileCount": "총 {{total}}개의 파일 중 {{used}}개. 각 클립의 별도 트랙은 하나로 계산됩니다.",
-    "chooseSoundtrack": "클립의 사운드트랙 선택"
+    "chooseSoundtrack": "클립의 사운드트랙 선택",
+    "savedVoice": "저장된 음성",
+    "savedVoiceTooltip": "오디오 스튜디오에 저장된 음성을 음성 참조로 추가합니다.",
+    "noSavedVoices": "저장된 음성이 없습니다. 음성은 <studio>오디오 스튜디오</studio>에서 녹음됩니다.",
+    "savedVoicesFailed": "저장된 음성을 불러올 수 없습니다: {{reason}}"
   }
 }

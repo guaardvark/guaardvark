@@ -195,6 +195,10 @@
     "couldNotRead": "无法读取 {{file}}。",
     "uploadFailed": "上传失败。",
     "fileCount": "共有 {{total}} 个文件，其中 {{used}} 个已使用。每个片段的独立轨道计为一个。",
-    "chooseSoundtrack": "选择片段的配乐"
+    "chooseSoundtrack": "选择片段的配乐",
+    "savedVoice": "已保存的语音",
+    "savedVoiceTooltip": "将“音频工作室”中保存的语音添加为语音参考。",
+    "noSavedVoices": "尚未保存任何语音。可在 <studio>音频工作室</studio> 中录制语音。",
+    "savedVoicesFailed": "无法列出已保存的语音：{{reason}}"
   }
 }

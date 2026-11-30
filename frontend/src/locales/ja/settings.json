@@ -52,7 +52,8 @@
     "whisperFailed": "Whisper.cpp のインストールに失敗しました: {{error}}",
     "commandCopied": "コマンドをクリップボードにコピーしました。",
     "copyFailed": "コピーできません。コマンドを選択して手動でコピーしてください。",
-    "speechModelFailed": "音声モデルのインストールを開始できませんでした: {{error}}"
+    "speechModelFailed": "音声モデルのインストールを開始できませんでした: {{error}}",
+    "myVoiceNeedsPlugin": "{{name}} は、現在実行されていない Audio Foundry プラグインによって話されています。プラグインのページで Audio Foundry を起動してから、再度テストしてください。"
   },
   "models": {
     "loading": "{{model}}を読み込み中...",

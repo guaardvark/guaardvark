@@ -109,20 +109,18 @@
     "voice": "Sprache",
     "automatic": "Automatisch: Chatterbox Standardstimme (Kokoro Heart, falls Chatterbox nicht läuft)",
     "defaultHeart": "Standard (Heart)",
-    "referenceHintChatterbox": "Referenzclip (5–10s klarer Sprache in der Stimme, die du klonen möchtest). Optional – leer lassen, um die Standardstimme von Chatterbox zu verwenden.",
-    "referenceHintAuto": "Optionaler Referenzclip zum Klonen (Chatterbox). Ein Clip bestimmt die Stimme; ohne Clip wird die oben genannte Stimme verwendet.",
+    "referenceHintChatterbox": "Sprich in einer deiner Stimmen oder lass sie alle ungenutzt für die Standardstimme von Chatterbox.",
+    "referenceHintAuto": "Wähle eine deiner Stimmen aus, um damit zu sprechen (Chatterbox). Eine gewählte Stimme legt die Sprache fest; ohne Auswahl wird die Stimme oben verwendet.",
     "clear": "Löschen",
     "importing": "Importieren...",
-    "importClip": "Referenzclip importieren",
-    "pickPrevious": "...oder einen zuvor importierten Clip auswählen",
-    "needsConsent": "erfordert Zustimmung",
     "synthesizing": "Synthese...",
     "generate": "Voiceover generieren",
     "installLanguageFirst": "Installiere zuerst {{language}}",
     "chatterboxLanguage": "Sprache (Chatterbox)",
     "installMultilingualFirst": "Installiere zuerst Chatterbox Multilingual",
     "moreLanguages": "22 weitere Sprachen hinzufügen...",
-    "withoutPreprocessor": "ohne {{what}}"
+    "withoutPreprocessor": "ohne {{what}}",
+    "pickUnconsented": "Importierte Clips ohne Zustimmung: Wähle einen aus, um ihn zu bestätigen"
   },
   "music": {
     "title": "Musikkomponist",
@@ -262,5 +260,54 @@
   "player": {
     "generatedAudio": "Generiertes Audio",
     "download": "Herunterladen"
+  },
+  "myVoices": {
+    "title": "Meine Stimmen",
+    "record": "Meine Stimme aufnehmen",
+    "import": "Clip importieren",
+    "empty": "Noch keine Stimme gespeichert. Nimm etwa 10 Sekunden Sprache auf oder importiere einen Clip mit sauberer Sprache, damit er überall dort verwendet werden kann, wo eine Stimme ausgewählt wird.",
+    "recorded": "Hier aufgenommen",
+    "imported": "Importierter Clip",
+    "originalClip": "Der Clip, aus dem {{name}} erstellt wurde",
+    "use": "Verwenden",
+    "inUse": "In Verwendung",
+    "makeSystem": "Als Systemstimme festlegen",
+    "clearSystem": "Nicht mehr als Systemstimme verwenden",
+    "systemVoice": "Systemstimme",
+    "systemHelp": "Die Systemstimme spricht Chat-Antworten, den Discord-Bot und die Narration von Tools und der Befehlszeile, wenn keine andere Stimme benannt ist.",
+    "systemFailed": "Die Systemstimme konnte nicht geändert werden.",
+    "rename": "Umbenennen",
+    "renameTitle": "Diese Stimme umbenennen",
+    "renameKeeps": "Alles, was bereits auf diese Stimme eingestellt ist, behält diese bei.",
+    "renameFailed": "Der Name konnte nicht gespeichert werden.",
+    "saved": "{{name}} gespeichert. Es wurde für dieses Voiceover ausgewählt: Gib ein Skript ein und generiere es, um es zu hören."
+  },
+  "recorder": {
+    "title": "Meine Sprache aufnehmen",
+    "how": "Sprich für etwa {{seconds}} Sekunden in einem ruhigen Raum, nah am Mikrofon und in deinem normalen Tempo. Der Klon wird aus dem Anfang der Aufnahme erstellt.",
+    "readThis": "Lies dies laut vor oder sage etwas, was du möchtest:",
+    "script": "Dies ist meine eigene Sprache, aufgenommen auf meiner eigenen Maschine. Ich kann sie verwenden, um ein Video zu vertonen, ein Skript laut vorzulesen oder um zu antworten, wenn ich eine Frage stelle. Nichts, was ich hier sage, wird an einen anderen Ort gesendet.",
+    "record": "Aufnehmen",
+    "again": "Erneut aufnehmen",
+    "stop": "Stopp",
+    "notStarted": "Noch nicht aufgenommen",
+    "clock": "{{seconds}} s von {{max}} s",
+    "length": "{{seconds}} s aufgenommen",
+    "level": "Mikrofonpegel",
+    "name": "Name dieser Sprache",
+    "save": "Sprache speichern",
+    "saveFailed": "Die Sprache konnte nicht gespeichert werden.",
+    "staysHere": "Die Aufnahme wird auf dieser Maschine gespeichert, mit einem Eintrag, den du bestätigt hast. Du kannst dies unter „Importierte Clips verwalten“ jederzeit widerrufen oder die Aufnahme Löschen.",
+    "problem": {
+      "short": "Das waren weniger als {{seconds}} Sekunden, was weniger ist, als der Klon liest. Nimm erneut auf und sprich etwas länger weiter.",
+      "quiet": "Das Mikrofon hat fast nichts aufgenommen. Überprüfe, ob das richtige Mikrofon ausgewählt und nicht stummgeschaltet ist, und nimm dann erneut auf.",
+      "clipped": "Die Aufnahme war zu laut und die Spitzen wurden abgeschnitten. Geh weiter vom Mikrofon zurück oder senke dessen Pegel und nimm dann erneut auf."
+    },
+    "error": {
+      "unsupported": "Dieser Browser kann hier nicht aufnehmen. Die Aufnahme erfordert, dass die Seite auf dieser Maschine (localhost) oder über https geöffnet ist; du kannst stattdessen einen Clip importieren.",
+      "denied": "Dem Browser wurde der Zugriff auf das Mikrofon verweigert. Erlaube ihn für diese Seite und nimm dann erneut auf.",
+      "no-microphone": "Kein Mikrofon gefunden.",
+      "failed": "Das Mikrofon konnte nicht gestartet werden."
+    }
   }
 }

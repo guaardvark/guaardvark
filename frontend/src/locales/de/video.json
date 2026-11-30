@@ -195,6 +195,10 @@
     "couldNotRead": "{{file}} konnte nicht gelesen werden.",
     "uploadFailed": "Upload fehlgeschlagen.",
     "fileCount": "{{used}} von {{total}} Dateien. Jede separate Spur eines Clips zählt als eine.",
-    "chooseSoundtrack": "Wähle den Soundtrack für den Clip"
+    "chooseSoundtrack": "Wähle den Soundtrack für den Clip",
+    "savedVoice": "Gespeicherte Sprache",
+    "savedVoiceTooltip": "Füge eine im Audio Studio gespeicherte Sprache als Sprachreferenz hinzu.",
+    "noSavedVoices": "Noch keine gespeicherte Sprache. Sprachen werden in <studio>Audio Studio</studio> aufgezeichnet.",
+    "savedVoicesFailed": "Die gespeicherten Sprachen konnten nicht aufgelistet werden: {{reason}}"
   }
 }

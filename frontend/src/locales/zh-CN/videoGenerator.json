@@ -305,5 +305,27 @@
   "scheduledName": "视频：{{prompt}}",
   "more": {
     "title": "更多选项"
+  },
+  "speakLine": {
+    "open": "说出台词",
+    "openTooltip": "让已保存的语音说出台词，并使用该录音作为执行音频。",
+    "title": "使用已保存的语音说出台词",
+    "about": "Audio Foundry 将使用你选择的语音说出台词。视频随后将从第一帧开始执行该录音。",
+    "voice": "已保存的语音",
+    "line": "待说的台词",
+    "render": "开始朗读",
+    "cancel": "取消",
+    "close": "关闭",
+    "noVoices": "尚未保存任何语音。语音可在 <studio>音频工作室</studio> 中录制。",
+    "loadFailed": "无法列出已保存的语音：{{reason}}",
+    "failed": "台词未被朗读，且 Audio Foundry 未提供原因。",
+    "jobLost": "Audio Foundry 丢失了此任务（可能已重启）。请重新朗读台词。",
+    "notInLibrary": "台词已朗读但未添加到库中，因此无法在此播放或使用。",
+    "fits": "录音时长 {{line}} 秒；片段时长为 {{clip}} 秒。",
+    "tooLong": "录音时长 {{line}} 秒；片段时长为 {{clip}} 秒。片段先结束，因此台词最后的 {{over}} 秒将不会被执行。",
+    "lengthUnknown": "录音长度未知；片段时长为 {{clip}} 秒。超出片段末尾的音频将不会被执行。",
+    "inUse": "此录音正被用作执行音频。",
+    "use": "使用此录音",
+    "guideName": "朗读台词 ({{voice}})"
   }
 }

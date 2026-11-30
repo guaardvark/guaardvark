@@ -109,20 +109,18 @@
     "voice": "Głos",
     "automatic": "Automatyczny: standardowy głos Chatterbox (Kokoro Heart, jeśli Chatterbox nie może zostać uruchomiony)",
     "defaultHeart": "Domyślny (Heart)",
-    "referenceHintChatterbox": "Klip referencyjny (5–10 s czystej mowy w głosie, który chcesz sklonować). Opcjonalne – pozostaw puste, aby użyć domyślnego głosu Chatterbox.",
-    "referenceHintAuto": "Opcjonalny klip referencyjny do klonowania (Chatterbox). Klip decyduje o głosie; bez niego użyty zostanie głos powyżej.",
+    "referenceHintChatterbox": "Mów jednym ze swoich głosów lub pozostaw je wszystkie niewykorzystane, aby użyć domyślnego głosu Chatterbox.",
+    "referenceHintAuto": "Wybierz jeden ze swoich głosów, aby w nim mówić (Chatterbox). Wybrany głos określa głos; bez wyboru użyty zostanie głos powyżej.",
     "clear": "Wyczyść",
     "importing": "Importowanie...",
-    "importClip": "Importuj klip referencyjny",
-    "pickPrevious": "...lub wybierz wcześniej zaimportowany klip",
-    "needsConsent": "wymaga zgody",
     "synthesizing": "Syntezowanie...",
     "generate": "Generuj Narrację",
     "installLanguageFirst": "Najpierw zainstaluj: {{language}}",
     "chatterboxLanguage": "Język (Chatterbox)",
     "installMultilingualFirst": "Najpierw zainstaluj Chatterbox Multilingual",
     "moreLanguages": "Dodaj 22 kolejne języki...",
-    "withoutPreprocessor": "bez {{what}}"
+    "withoutPreprocessor": "bez {{what}}",
+    "pickUnconsented": "Zaimportowane klipy bez zgody: wybierz jeden, aby go potwierdzić"
   },
   "music": {
     "title": "Kompozytor Muzyki",
@@ -262,5 +260,54 @@
   "player": {
     "generatedAudio": "Wygenerowane Audio",
     "download": "Pobierz"
+  },
+  "myVoices": {
+    "title": "Moje głosy",
+    "record": "Nagraj mój głos",
+    "import": "Importuj klip",
+    "empty": "Nie zapisano jeszcze żadnego głosu. Nagraj około 10 sekund mowy lub zaimportuj klip z czystej mowy, a będzie on mógł być użyty wszędzie tam, gdzie wybierany jest głos.",
+    "recorded": "Nagrane tutaj",
+    "imported": "Zaimportowany klip",
+    "originalClip": "Klip, z którego powstał {{name}}",
+    "use": "Użyj",
+    "inUse": "W użyciu",
+    "makeSystem": "Ustaw jako głos systemowy",
+    "clearSystem": "Przestań używać jako głos systemowy",
+    "systemVoice": "Głos systemowy",
+    "systemHelp": "Głos systemowy odczytuje odpowiedzi czatu, bota Discord oraz narrację z narzędzi i linii komend, gdy nie wskazano innego głosu.",
+    "systemFailed": "Nie udało się zmienić głosu systemowego.",
+    "rename": "Zmień nazwę",
+    "renameTitle": "Zmień nazwę tego głosu",
+    "renameKeeps": "Wszystko, co jest już przypisane do tego głosu, nadal będzie go używać.",
+    "renameFailed": "Nie udało się zapisać nazwy.",
+    "saved": "Zapisano {{name}}. Został wybrany dla tej narracji: wpisz skrypt i wygeneruj, aby go usłyszeć."
+  },
+  "recorder": {
+    "title": "Nagraj mój Głos",
+    "how": "Mów przez około {{seconds}} sekund w cichym pomieszczeniu, blisko mikrofonu, w normalnym tempie. Klon jest tworzony z początku nagrania.",
+    "readThis": "Przeczytaj to na głos lub powiedz cokolwiek chcesz:",
+    "script": "To mój własny Głos, nagrany na moim własnym urządzeniu. Mogę go użyć do narracji wideo, czytania scenariusza na głos lub odpowiadania, gdy zadaję pytanie. Nic, co tutaj powiem, nie jest wysyłane w inne miejsce.",
+    "record": "Nagraj",
+    "again": "Nagraj ponownie",
+    "stop": "Stop",
+    "notStarted": "Jeszcze nie nagrano",
+    "clock": "{{seconds}} s z {{max}} s",
+    "length": "Nagrano {{seconds}} s",
+    "level": "Poziom mikrofonu",
+    "name": "Nazwa tego Głosu",
+    "save": "Zapisz Głos",
+    "saveFailed": "Nie udało się zapisać Głosu.",
+    "staysHere": "Nagranie jest zapisane na tym urządzeniu, wraz z potwierdzeniem, że wyraziłeś na to zgodę. Możesz wycofać zgodę lub Usuń nagranie w dowolnym momencie w sekcji Zarządzaj importowanymi klipami.",
+    "problem": {
+      "short": "To trwało krócej niż {{seconds}} sekund, co jest mniej niż to, co czyta klon. Nagraj ponownie i mów nieco dłużej.",
+      "quiet": "Mikrofon nie zarejestrował prawie niczego. Sprawdź, czy wybrany jest właściwy mikrofon i czy nie jest wyciszony, a następnie nagraj ponownie.",
+      "clipped": "Nagranie było zbyt głośne i szczyty zostały przycięte. Odsuń się od mikrofonu lub zmniejsz jego poziom, a następnie nagraj ponownie."
+    },
+    "error": {
+      "unsupported": "Ta przeglądarka nie może tutaj nagrywać. Nagrywanie wymaga otwarcia strony na tej maszynie (localhost) lub przez https; możesz zamiast tego zaimportować klip.",
+      "denied": "Przeglądarka nie otrzymała zgody na użycie mikrofonu. Zezwól na to dla tej strony, a następnie nagraj ponownie.",
+      "no-microphone": "Nie znaleziono mikrofonu.",
+      "failed": "Nie można było uruchomić mikrofonu."
+    }
   }
 }

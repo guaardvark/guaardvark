@@ -109,20 +109,18 @@
     "voice": "Stem",
     "automatic": "Automatisch: standaardstem van Chatterbox (Kokoro Heart als Chatterbox niet kan draaien)",
     "defaultHeart": "Standaard (Heart)",
-    "referenceHintChatterbox": "Referentieklip (5–10s van schone spraak in de stem die je wilt klonen). Optioneel — laat leeg om de standaardstem van Chatterbox te gebruiken.",
-    "referenceHintAuto": "Optionele referentieklip om te klonen (Chatterbox). Een clip bepaalt de stem; zonder clip wordt de bovenstaande stem gebruikt.",
+    "referenceHintChatterbox": "Spreek in een van je stemmen, of laat ze allemaal ongebruikt voor de standaardstem van Chatterbox.",
+    "referenceHintAuto": "Kies een van je stemmen om in te spreken (Chatterbox). Een gekozen stem bepaalt de stem; zonder keuze wordt de stem hierboven gebruikt.",
     "clear": "Wissen",
     "importing": "Importeren...",
-    "importClip": "Importeer referentieklip",
-    "pickPrevious": "...of kies een eerder geïmporteerde clip",
-    "needsConsent": "vereist toestemming",
     "synthesizing": "Synthetiseren...",
     "generate": "Genereer Stemoverdracht",
     "installLanguageFirst": "Installeer eerst {{language}}",
     "chatterboxLanguage": "Taal (Chatterbox)",
     "installMultilingualFirst": "Installeer eerst Chatterbox Multilingual",
     "moreLanguages": "Nog 22 talen toevoegen...",
-    "withoutPreprocessor": "zonder {{what}}"
+    "withoutPreprocessor": "zonder {{what}}",
+    "pickUnconsented": "Geïmporteerde clips zonder toestemming: kies er een om deze te bevestigen"
   },
   "music": {
     "title": "Muziekcomponist",
@@ -262,5 +260,54 @@
   "player": {
     "generatedAudio": "Gegenereerd Audio",
     "download": "Download"
+  },
+  "myVoices": {
+    "title": "Mijn stemmen",
+    "record": "Neem mijn stem op",
+    "import": "Importeer een clip",
+    "empty": "Nog geen stem opgeslagen. Neem ongeveer 10 seconden spraak op, of importeer een clip van heldere spraak, en het kan overal gebruikt worden waar een stem wordt gekozen.",
+    "recorded": "Hier opgenomen",
+    "imported": "Geïmporteerde clip",
+    "originalClip": "De clip waarvan {{name}} is gemaakt",
+    "use": "Gebruik",
+    "inUse": "In gebruik",
+    "makeSystem": "Maak Systeemstem",
+    "clearSystem": "Stop met gebruik als Systeemstem",
+    "systemVoice": "Systeemstem",
+    "systemHelp": "De Systeemstem spreekt chatreacties, de Discord-bot en de vertelling van tools en de opdrachtregel wanneer er geen andere stem is opgegeven.",
+    "systemFailed": "De Systeemstem kon niet worden gewijzigd.",
+    "rename": "Hernoem",
+    "renameTitle": "Hernoem deze stem",
+    "renameKeeps": "Alles wat al op deze stem staat, blijft deze gebruiken.",
+    "renameFailed": "De naam kon niet worden opgeslagen.",
+    "saved": "{{name}} opgeslagen. Het is gekozen voor deze voice-over: typ een script en genereer om het te horen."
+  },
+  "recorder": {
+    "title": "Neem mijn Stem op",
+    "how": "Praat ongeveer {{seconds}} seconden in een stille kamer, dicht bij de microfoon, in je normale tempo. De kloon wordt gemaakt vanaf het begin van de opname.",
+    "readThis": "Lees dit hardop voor, of zeg wat je maar wilt:",
+    "script": "Dit is mijn eigen Stem, opgenomen op mijn eigen machine. Ik kan het gebruiken om een video te vertonen, een script hardop voor te lezen, of om te antwoorden wanneer ik een vraag stel. Niets wat ik hier zeg, wordt ergens anders verzonden.",
+    "record": "Opnemen",
+    "again": "Opnieuw opnemen",
+    "stop": "Stop",
+    "notStarted": "Nog niet opgenomen",
+    "clock": "{{seconds}} s van {{max}} s",
+    "length": "{{seconds}} s opgenomen",
+    "level": "Microfoonniveau",
+    "name": "Naam van deze Stem",
+    "save": "Stem opslaan",
+    "saveFailed": "De Stem kon niet worden opgeslagen.",
+    "staysHere": "De opname wordt op deze machine opgeslagen, met een registratie dat je dit hebt bevestigd. Je kunt dit op elk moment intrekken of de opname verwijderen onder 'Beheer geïmporteerde clips'.",
+    "problem": {
+      "short": "Dat was minder dan {{seconds}} seconden, wat minder is dan de kloon voorleest. Neem opnieuw op en ga nog iets langer door.",
+      "quiet": "De microfoon heeft bijna niets opgepikt. Controleer of de juiste microfoon is geselecteerd en niet gedempt, en neem dan opnieuw op.",
+      "clipped": "De opname was te luid en de pieken zijn afgekapt. Ga verder van de microfoon af of verlaag het volume, en neem dan opnieuw op."
+    },
+    "error": {
+      "unsupported": "Deze browser kan hier niet opnemen. Opname vereist dat de pagina op deze machine (localhost) of via https is geopend; je kunt in plaats daarvan een clip importeren.",
+      "denied": "De browser kreeg geen toestemming om de microfoon te gebruiken. Geef toestemming voor deze pagina en neem dan opnieuw op.",
+      "no-microphone": "Er is geen microfoon gevonden.",
+      "failed": "De microfoon kon niet worden gestart."
+    }
   }
 }

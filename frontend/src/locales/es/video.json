@@ -195,6 +195,10 @@
     "couldNotRead": "No se pudo leer {{file}}.",
     "uploadFailed": "Error en la subida.",
     "fileCount": "{{used}} de {{total}} archivos. Cada pista separada de un clip cuenta como uno.",
-    "chooseSoundtrack": "Elegir la banda sonora del clip"
+    "chooseSoundtrack": "Elegir la banda sonora del clip",
+    "savedVoice": "Voz guardada",
+    "savedVoiceTooltip": "Añade una voz guardada en el Estudio de audio como referencia de voz.",
+    "noSavedVoices": "Aún no hay voces guardadas. Las voces se graban en <studio>Estudio de audio</studio>.",
+    "savedVoicesFailed": "No se pudieron listar las voces guardadas: {{reason}}"
   }
 }

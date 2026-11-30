@@ -109,20 +109,18 @@
     "voice": "Voz",
     "automatic": "Automático: Voz padrão do Chatterbox (Kokoro Heart se o Chatterbox não puder ser executado)",
     "defaultHeart": "Padrão (Heart)",
-    "referenceHintChatterbox": "Clipe de referência (5–10s de fala limpa na voz que você deseja clonar). Opcional — deixe em branco para usar a voz padrão do Chatterbox.",
-    "referenceHintAuto": "Clipe de referência opcional para clonar (Chatterbox). Um clipe define a voz; sem um, a voz acima será usada.",
+    "referenceHintChatterbox": "Fale em uma de suas vozes, ou deixe todas sem uso para a voz padrão do Chatterbox.",
+    "referenceHintAuto": "Escolha uma de suas vozes para falar nela (Chatterbox). Uma voz escolhida define a voz; sem uma, a voz acima é usada.",
     "clear": "Limpar",
     "importing": "Importando...",
-    "importClip": "Importar clipe de referência",
-    "pickPrevious": "...ou escolha um clipe importado anteriormente",
-    "needsConsent": "precisa de consentimento",
     "synthesizing": "Sintetizando...",
     "generate": "Gerar Narração",
     "installLanguageFirst": "Instale {{language}} primeiro",
     "chatterboxLanguage": "Idioma (Chatterbox)",
     "installMultilingualFirst": "Instale o Chatterbox Multilingual primeiro",
     "moreLanguages": "Adicionar mais 22 idiomas...",
-    "withoutPreprocessor": "sem {{what}}"
+    "withoutPreprocessor": "sem {{what}}",
+    "pickUnconsented": "Clipes importados sem consentimento: escolha um para confirmar"
   },
   "music": {
     "title": "Compositor de Música",
@@ -262,5 +260,54 @@
   "player": {
     "generatedAudio": "Áudio Gerado",
     "download": "Download"
+  },
+  "myVoices": {
+    "title": "Minhas vozes",
+    "record": "Gravar minha voz",
+    "import": "Importar um clipe",
+    "empty": "Nenhuma voz salva ainda. Grave cerca de 10 segundos de fala, ou importe um clipe de fala limpa, e ela poderá ser usada em qualquer lugar onde uma voz for escolhida.",
+    "recorded": "Gravado aqui",
+    "imported": "Clipe importado",
+    "originalClip": "O clipe {{name}} foi feito a partir de",
+    "use": "Usar",
+    "inUse": "Em uso",
+    "makeSystem": "Tornar voz do Sistema",
+    "clearSystem": "Parar de usar como voz do Sistema",
+    "systemVoice": "Voz do Sistema",
+    "systemHelp": "A voz do Sistema fala as respostas do chat, o bot do Discord e a narração de ferramentas e da linha de comando quando nenhuma outra voz é nomeada.",
+    "systemFailed": "A voz do Sistema não pôde ser alterada.",
+    "rename": "Renomear",
+    "renameTitle": "Renomear esta voz",
+    "renameKeeps": "Tudo que já está definido para esta voz continuará usando-a.",
+    "renameFailed": "O nome não pôde ser salvo.",
+    "saved": "Salvo {{name}}. Está selecionado para esta locução: digite um roteiro e gere para ouvir."
+  },
+  "recorder": {
+    "title": "Gravar minha Voz",
+    "how": "Fale por cerca de {{seconds}} segundos em uma sala silenciosa, perto do microfone, no seu ritmo normal. O clone é feito a partir do início da gravação.",
+    "readThis": "Leia isto em voz alta, ou diga o que quiser:",
+    "script": "Esta é a minha própria Voz, gravada na minha própria máquina. Posso usá-la para narrar um vídeo, ler um roteiro em voz alta ou responder quando eu fizer uma pergunta. Nada do que eu digo aqui é enviado para outro lugar.",
+    "record": "Gravar",
+    "again": "Gravar novamente",
+    "stop": "Parar",
+    "notStarted": "Ainda não gravado",
+    "clock": "{{seconds}} s de {{max}} s",
+    "length": "{{seconds}} s gravados",
+    "level": "Nível do microfone",
+    "name": "Nome desta Voz",
+    "save": "Salvar Voz",
+    "saveFailed": "A Voz não pôde ser salva.",
+    "staysHere": "A gravação é salva nesta máquina, com um registro de que você confirmou isso. Você pode retirar essa confirmação ou Excluir a gravação a qualquer momento em \"Gerenciar clipes importados\".",
+    "problem": {
+      "short": "Isso durou menos de {{seconds}} segundos, o que é menos do que o clone lê. Grave novamente e continue por um pouco mais de tempo.",
+      "quiet": "O microfone quase não captou nada. Verifique se o microfone correto está selecionado e não está mudo, depois grave novamente.",
+      "clipped": "A gravação estava muito alta e os picos foram cortados. Afaste-se do microfone ou diminua o nível e grave novamente."
+    },
+    "error": {
+      "unsupported": "Este navegador não pode gravar aqui. A gravação precisa da página aberta nesta máquina (localhost) ou via https; você pode importar um clipe em vez disso.",
+      "denied": "O navegador não teve permissão para usar o microfone. Permita para esta página e grave novamente.",
+      "no-microphone": "Nenhum microfone foi encontrado.",
+      "failed": "O microfone não pôde ser iniciado."
+    }
   }
 }

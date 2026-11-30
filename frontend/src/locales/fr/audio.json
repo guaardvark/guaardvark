@@ -109,20 +109,18 @@
     "voice": "Voix",
     "automatic": "Automatique : voix de stock de Chatterbox (Kokoro Heart si Chatterbox ne peut pas s'exécuter)",
     "defaultHeart": "Par défaut (Heart)",
-    "referenceHintChatterbox": "Clip de référence (5–10s de parole claire dans la voix que vous voulez cloner). Optionnel — laissez vide pour utiliser la voix par défaut de Chatterbox.",
-    "referenceHintAuto": "Clip de référence optionnel à cloner (Chatterbox). Un clip définit la voix ; sans lui, la voix ci-dessus est utilisée.",
+    "referenceHintChatterbox": "Parlez avec l'une de vos Voix, ou laissez-les toutes inutilisées pour la Voix par défaut de Chatterbox.",
+    "referenceHintAuto": "Choisissez l'une de vos Voix pour parler (Chatterbox). Une Voix choisie détermine la Voix ; sans choix, la Voix ci-dessus est utilisée.",
     "clear": "Effacer",
     "importing": "Importation...",
-    "importClip": "Importer un clip de référence",
-    "pickPrevious": "...ou choisir un clip importé précédemment",
-    "needsConsent": "nécessite un consentement",
     "synthesizing": "Synthèse...",
     "generate": "Générer la voix off",
     "installLanguageFirst": "Installez d'abord {{language}}",
     "chatterboxLanguage": "Langue (Chatterbox)",
     "installMultilingualFirst": "Installez d'abord Chatterbox Multilingual",
     "moreLanguages": "Ajouter 22 langues de plus...",
-    "withoutPreprocessor": "sans {{what}}"
+    "withoutPreprocessor": "sans {{what}}",
+    "pickUnconsented": "Extraits importés sans consentement : choisissez-en un pour confirmer"
   },
   "music": {
     "title": "Compositeur de musique",
@@ -262,5 +260,54 @@
   "player": {
     "generatedAudio": "Audio généré",
     "download": "Télécharger"
+  },
+  "myVoices": {
+    "title": "Mes Voix",
+    "record": "Enregistrer ma Voix",
+    "import": "Importer un extrait",
+    "empty": "Aucune Voix enregistrée pour le moment. Enregistrez environ 10 secondes de parole, ou importez un extrait de parole claire, et elle pourra être utilisée partout où une Voix est sélectionnée.",
+    "recorded": "Enregistré ici",
+    "imported": "Extrait importé",
+    "originalClip": "L'extrait {{name}} a été créé à partir de",
+    "use": "Utiliser",
+    "inUse": "En cours d'utilisation",
+    "makeSystem": "Définir comme Voix Système",
+    "clearSystem": "Arrêter d'utiliser comme Voix Système",
+    "systemVoice": "Voix Système",
+    "systemHelp": "La Voix Système lit les réponses du chat, le bot Discord, et la narration des outils et de la ligne de commande lorsqu'aucune autre Voix n'est nommée.",
+    "systemFailed": "La Voix Système n'a pas pu être modifiée.",
+    "rename": "Renommer",
+    "renameTitle": "Renommer cette Voix",
+    "renameKeeps": "Tout ce qui est déjà configuré sur cette Voix continuera de l'utiliser.",
+    "renameFailed": "Le nom n'a pas pu être enregistré.",
+    "saved": "{{name}} enregistré. Il est sélectionné pour cette voix off : tapez un script et générez pour l'écouter."
+  },
+  "recorder": {
+    "title": "Enregistrer ma Voix",
+    "how": "Parlez pendant environ {{seconds}} secondes dans une pièce calme, près du microphone, à votre rythme habituel. Le clone est créé à partir du début de l'enregistrement.",
+    "readThis": "Lisez ceci à voix haute, ou dites ce que vous voulez :",
+    "script": "C'est ma propre Voix, enregistrée sur ma propre machine. Je peux l'utiliser pour narrer une vidéo, lire un script à voix haute ou répondre quand je pose une question. Rien de ce que je dis ici n'est envoyé ailleurs.",
+    "record": "Enregistrer",
+    "again": "Enregistrer à nouveau",
+    "stop": "Arrêter",
+    "notStarted": "Pas encore enregistré",
+    "clock": "{{seconds}} s sur {{max}} s",
+    "length": "{{seconds}} s enregistrés",
+    "level": "Niveau du microphone",
+    "name": "Nom de cette Voix",
+    "save": "Sauvegarder la Voix",
+    "saveFailed": "La Voix n'a pas pu être sauvegardée.",
+    "staysHere": "L'enregistrement est sauvegardé sur cette machine, avec un enregistrement confirmant que vous l'avez accepté. Vous pouvez retirer cette autorisation ou Supprimer l'enregistrement à tout moment sous « Gérer les clips importés ».",
+    "problem": {
+      "short": "C'était moins de {{seconds}} secondes, ce qui est inférieur à la durée de lecture du clone. Enregistrez à nouveau et continuez un peu plus longtemps.",
+      "quiet": "Le microphone n'a presque rien capté. Vérifiez que le bon microphone est sélectionné et n'est pas en sourdine, puis enregistrez à nouveau.",
+      "clipped": "L'enregistrement était trop fort et les pics ont été coupés. Éloignez-vous du microphone ou baissez son niveau, puis enregistrez à nouveau."
+    },
+    "error": {
+      "unsupported": "Ce navigateur ne peut pas enregistrer ici. L'enregistrement nécessite que la page soit ouverte sur cette machine (localhost) ou via https ; vous pouvez importer un clip à la place.",
+      "denied": "Le navigateur n'a pas reçu l'autorisation d'utiliser le microphone. Autorisez-le pour cette page, puis enregistrez à nouveau.",
+      "no-microphone": "Aucun microphone n'a été trouvé.",
+      "failed": "Le microphone n'a pas pu être démarré."
+    }
   }
 }

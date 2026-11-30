@@ -195,6 +195,10 @@
     "couldNotRead": "{{file}} を読み取れませんでした。",
     "uploadFailed": "アップロードに失敗しました。",
     "fileCount": "{{total}}個中{{used}}個のファイル。各クリップの個別のトラックは1つとしてカウントされます。",
-    "chooseSoundtrack": "クリップのサウンドトラックを選択"
+    "chooseSoundtrack": "クリップのサウンドトラックを選択",
+    "savedVoice": "保存済み音声",
+    "savedVoiceTooltip": "オーディオスタジオで保存した音声を音声リファレンスとして追加します。",
+    "noSavedVoices": "保存済みの音声がありません。音声は<studio>オーディオスタジオ</studio>で録音されます。",
+    "savedVoicesFailed": "保存済み音声をリスト表示できませんでした: {{reason}}"
   }
 }

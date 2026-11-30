@@ -58,7 +58,13 @@
     "noVoiceInstalled": "Er is geen Stem geïnstalleerd: antwoorden kunnen niet worden uitgesproken totdat er een is geïnstalleerd in <settingsLink>Stem Instellingen</settingsLink>, of Audio Foundry wordt uitgevoerd met een Kokoro stempakket.",
     "shortcutHint": "Ctrl+Shift+Space: tik om te starten of te stoppen, houd vast om te praten",
     "voicePage": "Stempagina",
-    "voiceSettings": "Stem Instellingen"
+    "voiceSettings": "Stem Instellingen",
+    "myVoices": "Mijn stemmen",
+    "builtInVoices": "Ingebouwde stemmen",
+    "ownVoiceStoppedOption": "{{name}} (Audio Foundry draait niet)",
+    "ownVoiceGoneOption": "{{name}} (niet meer opgeslagen)",
+    "ownVoiceStopped": "{{name}} wordt gesproken door de Audio Foundry-plugin, die niet draait. Antwoorden worden niet uitgesproken totdat deze draait of je een andere stem kiest.",
+    "ownVoiceGone": "De opgeslagen stem {{name}} is verwijderd of de toestemming is ingetrokken. Antwoorden worden niet uitgesproken totdat je een andere stem kiest."
   },
   "settingsManager": {
     "recordingVolumeRange": "Opnamevolume moet tussen 0 en 2 liggen",
@@ -149,7 +155,9 @@
     "silenceDelay": "Stiltevertraging (ms)",
     "resetDefaults": "Terugzetten naar standaard",
     "cancel": "Annuleren",
-    "save": "Instellingen opslaan"
+    "save": "Instellingen opslaan",
+    "myVoices": "Mijn stemmen",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry draait niet)"
   },
   "popup": {
     "yourVoice": "Jouw Stem",

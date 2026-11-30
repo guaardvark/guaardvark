@@ -195,6 +195,10 @@
     "couldNotRead": "Impossibile leggere {{file}}.",
     "uploadFailed": "Caricamento fallito.",
     "fileCount": "{{used}} di {{total}} file. Ogni traccia separata della clip conta come uno.",
-    "chooseSoundtrack": "Scegli la colonna sonora della clip"
+    "chooseSoundtrack": "Scegli la colonna sonora della clip",
+    "savedVoice": "Voce salvata",
+    "savedVoiceTooltip": "Aggiungi una voce salvata in Studio Audio come riferimento vocale.",
+    "noSavedVoices": "Nessuna voce salvata ancora. Le voci sono registrate in <studio>Studio Audio</studio>.",
+    "savedVoicesFailed": "Impossibile elencare le voci salvate: {{reason}}"
   }
 }

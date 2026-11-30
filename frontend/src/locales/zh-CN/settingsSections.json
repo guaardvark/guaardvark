@@ -276,7 +276,21 @@
     "audio": "音频",
     "gain": "增益",
     "noise": "噪声",
-    "echo": "回声"
+    "echo": "回声",
+    "myVoices": "我的语音",
+    "builtInVoices": "内置语音",
+    "myVoiceNeedsPlugin": "{{name}} (Audio Foundry 未运行)",
+    "myVoiceGone": "{{name}} (不再保存)",
+    "myVoiceGoneHelp": "此保存的语音已被删除或已撤回授权。在您选择其他语音之前，回复将不会被朗读。",
+    "myVoiceStoppedHelp": "{{name}} 由 Audio Foundry 插件朗读，但该插件当前未运行。在插件运行或您选择其他语音之前，回复将不会被朗读。",
+    "audioStudioHint": "在 <audioLink>音频工作室</audioLink> 中录制或导入您自己的语音。",
+    "systemVoice": "系统语音：{{name}}",
+    "systemVoiceNone": "系统语音：未设置",
+    "systemVoiceLoadFailed": "系统语音：无法读取 ({{error}})",
+    "systemVoiceHelp": "当未命名语音时，工具、Discord 机器人、命令行和计划朗读将使用的语音。",
+    "systemVoiceUse": "使用 {{name}}",
+    "systemVoiceClear": "清除",
+    "systemVoiceSaveFailed": "系统语音未更改：{{error}}"
   },
   "agentDisplay": {
     "components": {
