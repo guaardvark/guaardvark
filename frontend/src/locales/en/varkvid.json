@@ -1,6 +1,5 @@
 {
   "title": "VarkVid",
-  "subtitle": "Describe a video in a sentence or two. You get a plan to approve, then a narrated video with motion graphics, captions and music. No GPU needed.",
   "needsMelt": "VarkVid renders with melt, which is not installed here. Install Shotcut or the melt package, then reload this page.",
   "needsVoice": "No voice is available. Start Audio Foundry on the Plugins page, or install a Piper voice in Settings.",
   "planning": "Writing the plan. On a CPU this usually takes under a minute.",
@@ -19,7 +18,9 @@
     "look": "Look",
     "lookAuto": "Match the mood",
     "plan": "Write a plan",
-    "model": "Planned by {{model}}"
+    "lookAutoNow": "Mood: {{look}}",
+    "newPlan": "Write a new plan",
+    "newPlanHelp": "A new plan replaces the one on the Plan card."
   },
   "shapes": {
     "wide": "Wide 16:9",
@@ -34,7 +35,6 @@
     "tide": "Tide"
   },
   "plan": {
-    "heading": "The plan",
     "title": "Title",
     "summary": "Summary",
     "spoken": "About {{time}} long",
@@ -53,7 +53,17 @@
     "addMusic": "Use my own track",
     "redoNote": "What should change? (optional)",
     "redo": "Redo the plan",
-    "approve": "Approve and render"
+    "approve": "Approve and render",
+    "emptyTitle": "No plan yet",
+    "emptyText": "Describe the video in the Brief card and press Write a plan. You get a shot-by-shot plan to change or approve before anything renders, then a narrated video with motion graphics, captions and music. No GPU needed.",
+    "shots_one": "{{count}} shot",
+    "shots_other": "{{count}} shots",
+    "clear": "Clear the plan",
+    "problems_one": "{{count}} shot needs a fix before this can render.",
+    "problems_other": "{{count}} shots need a fix before this can render.",
+    "piper": "Piper",
+    "musicEmpty": "No music is installed here. Add a track of your own, or render without music.",
+    "change": "Change the plan"
   },
   "shot": {
     "layout": "Layout",
@@ -64,7 +74,14 @@
     "remove": "Remove this shot",
     "preview": "How this shot will look",
     "choosePicture": "Choose a picture",
-    "chooseClip": "Choose a clip"
+    "chooseClip": "Choose a clip",
+    "number": "Shot {{number}} of {{count}}",
+    "close": "Close this shot",
+    "edit": "Edit shot {{number}}",
+    "noWords": "No words on screen yet",
+    "noNarration": "No narration yet",
+    "previewTooLong": "The text is too long for this layout",
+    "previewIncomplete": "This layout needs more text before it can be drawn"
   },
   "layouts": {
     "title": "Title",
@@ -102,12 +119,68 @@
     "missing": "This layout needs more text.",
     "no_narration": "Add narration for this shot.",
     "no_media": "Choose a file for this shot.",
-    "unknown_template": "Choose a layout."
+    "unknown_template": "Choose a layout.",
+    "missingFields": "This layout needs: {{fields}}."
   },
   "run": {
-    "heading": "Your videos",
     "video": "Video",
     "captions": "Captions",
-    "shotcut": "Open in Shotcut"
+    "shotcut": "Open in Shotcut",
+    "emptyTitle": "No videos yet",
+    "emptyText": "Videos you render appear here.",
+    "openPlan": "Open its plan"
+  },
+  "needsModel": "No chat model is set, so a plan cannot be written. Pick one in Settings.",
+  "openSettings": "Open Settings",
+  "planningShort": "Writing the plan",
+  "stopRender": "Stop the render",
+  "stopping": "Stopping",
+  "stages": {
+    "waiting": "Waiting for another video to finish",
+    "voice": "Reading the script aloud",
+    "draw": "Drawing the shots",
+    "render": "Rendering the video",
+    "done": "Done"
+  },
+  "stageOf": "{{shape}} ({{position}} of {{count}}): {{stage}}",
+  "cards": {
+    "brief": "Brief",
+    "sound": "Voice and music",
+    "plan": "Plan",
+    "videos": "Videos"
+  },
+  "status": {
+    "planner": "Planner",
+    "plannerHelp": "The chat model that writes the plan. Change it in Settings.",
+    "noModel": "No chat model",
+    "voice": "Voice",
+    "noVoice": "None available",
+    "renderer": "Renderer",
+    "noMelt": "melt not installed"
+  },
+  "why": {
+    "noModel": "Pick a chat model in Settings first.",
+    "brief": "Say what the video is about first.",
+    "noMelt": "melt is not installed, so nothing can render.",
+    "noVoice": "No voice is available to read the script."
+  },
+  "lengths": {
+    "30": "30 seconds",
+    "60": "1 minute",
+    "90": "1½ minutes",
+    "120": "2 minutes"
+  },
+  "plannerErrors": {
+    "model_missing": "Ollama does not have {{model}}. Pull it, or pick another chat model in Settings.",
+    "unreachable": "Ollama could not be reached. Start it on the Plugins page.",
+    "timeout": "{{model}} took too long to answer.",
+    "failed": "Ollama returned an error."
+  },
+  "confirm": {
+    "openTitle": "Replace the plan on the card?",
+    "openText": "The plan this video was made from takes the place of the plan you are editing.",
+    "clearTitle": "Clear the plan?",
+    "clearText": "The plan on the card is removed. The brief stays.",
+    "keeps": "your finished videos"
   }
 }
