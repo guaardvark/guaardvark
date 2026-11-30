@@ -86,10 +86,31 @@ export const selfImprovementService = {
     return handleResponse(res);
   },
 
-  async applyFix(fixId) {
+  // acceptChangedFile: the person was told the file changed after the fix
+  // was written and applies it anyway. Without it the server refuses such a fix.
+  async applyFix(fixId, { acceptChangedFile = false } = {}) {
     const res = await fetch(`${BASE_URL}/self-improvement/pending-fixes/${fixId}/apply`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accept_changed_file: acceptChangedFile }),
     });
+    return handleResponse(res);
+  },
+
+  // Rejects every fix still waiting, approved ones included; with
+  // only: "out_of_date", just the ones that no longer fit the code.
+  async rejectAllFixes({ only, reviewer = "user", notes = "" } = {}) {
+    const res = await fetch(`${BASE_URL}/self-improvement/pending-fixes/reject-all`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ only, reviewer, notes }),
+    });
+    return handleResponse(res);
+  },
+
+  // Takes applied and rejected fixes off the list; nothing is undone.
+  async clearFinishedFixes() {
+    const res = await fetch(`${BASE_URL}/self-improvement/pending-fixes/clear`, { method: "POST" });
     return handleResponse(res);
   },
 };
