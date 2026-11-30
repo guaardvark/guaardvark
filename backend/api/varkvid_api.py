@@ -84,7 +84,9 @@ def preview_route():
     shape = body.get("shape") if body.get("shape") in render.SHAPES else "wide"
     try:
         image = render.preview(shot, body.get("look"), shape, int(body.get("index") or 0), int(body.get("count") or 1))
-    except (Overflow, KeyError, TypeError, ValueError) as e:
+    except Overflow as e:
+        return error_response(str(e), 422, "TOO_LONG")
+    except (KeyError, TypeError, ValueError) as e:
         return error_response(str(e), 422, "NO_PREVIEW")
     return Response(image, mimetype="image/jpeg")
 
@@ -131,6 +133,14 @@ def file_route(run_id: str, shape: str, name: str):
     if path is None:
         return error_response("No such file.", 404, "NOT_FOUND")
     return send_file(path, conditional=True, as_attachment=request.args.get("download") == "1")
+
+
+@varkvid_bp.route("/runs/<run_id>/poster/<shape>", methods=["GET"])
+def poster_route(run_id: str, shape: str):
+    path = _service().poster(run_id, shape)
+    if path is None:
+        return error_response("No poster for that video.", 404, "NOT_FOUND")
+    return send_file(path, conditional=True)
 
 
 @varkvid_bp.route("/tracks", methods=["POST"])

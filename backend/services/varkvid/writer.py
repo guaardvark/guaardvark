@@ -271,6 +271,18 @@ def ask(model: str, messages: Sequence[Dict], middle_shots: int, *, has_numbers:
     return None, info
 
 
+def _failure_code(error: requests.exceptions.RequestException) -> str:
+    """Why the planner call failed, as a code the page has words for."""
+    if isinstance(error, requests.exceptions.Timeout):
+        return "timeout"
+    if isinstance(error, requests.exceptions.ConnectionError):
+        return "unreachable"
+    response = getattr(error, "response", None)
+    if response is not None and response.status_code == 404:
+        return "model_missing"
+    return "failed"
+
+
 def write_plan(brief: str, *, model: str, seconds: int = 60, shapes: Sequence[str] = ("wide",),
                look: Optional[str] = None, facts: str = "", notes: str = "", previous: Optional[Dict] = None,
                cpu_only: bool = False, keep_alive: Optional[Any] = None) -> Dict:
@@ -282,7 +294,7 @@ def write_plan(brief: str, *, model: str, seconds: int = 60, shapes: Sequence[st
                         speakers=speakers, cpu_only=cpu_only, keep_alive=keep_alive)
     except requests.exceptions.RequestException as e:
         logger.warning("VarkVid planner call failed: %s", e)
-        raw, info = None, {"error": str(e)[:200]}
+        raw, info = None, {"error": str(e)[:200], "error_code": _failure_code(e)}
     plan = normalise(raw, brief, seconds=seconds, shapes=shapes, look=look, facts=facts)
     plan["planner"] = {"model": model, **info}
     return plan

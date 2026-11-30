@@ -1,0 +1,327 @@
+// One shot of a VarkVid plan. Closed, it is a storyboard row: a still, the words
+// on screen and the narration. Open, it is the editor for that shot.
+
+import React, { useEffect, useRef, useState } from "react";
+import PropTypes from "prop-types";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  FormControl,
+  IconButton,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import {
+  ArrowDownward as DownIcon,
+  ArrowUpward as UpIcon,
+  DeleteOutlined as DeleteIcon,
+  ExpandLess as CloseIcon,
+  UploadFile as UploadIcon,
+  WarningAmber as WarningIcon,
+} from "@mui/icons-material";
+import { addMedia, previewShot } from "../../api/varkvidService";
+import { LAYOUT_FIELDS, LAYOUTS, MEDIA_LAYOUTS, shotLine } from "./shared";
+
+const PREVIEW_DELAY_MS = 500;
+
+/** A still of the shot, redrawn a moment after its text stops changing. */
+const ShotPreview = ({ shot, index, count, look, shape, large, onClick, t }) => {
+  const [url, setUrl] = useState(null);
+  // Why the still on show is not the shot as it now stands, if it is not.
+  const [reason, setReason] = useState(null);
+  const shown = useRef(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const made = await previewShot({ shot, look, shape, index, count }, controller.signal);
+        if (controller.signal.aborted) {
+          if (made.url) URL.revokeObjectURL(made.url);
+          return;
+        }
+        if (made.url) {
+          if (shown.current) URL.revokeObjectURL(shown.current);
+          shown.current = made.url;
+          setUrl(made.url);
+          setReason(null);
+        } else {
+          // The last still stays, marked as out of date.
+          setReason(made.code);
+        }
+      } catch {
+        // Cancelled, or the server could not be reached: the last still stays.
+      }
+    }, PREVIEW_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [shot, look, shape, index, count]);
+  useEffect(() => () => {
+    if (shown.current) URL.revokeObjectURL(shown.current);
+  }, []);
+  const tall = shape === "tall";
+  const width = large ? (tall ? 124 : 256) : tall ? 40 : 112;
+  const why = reason && t(reason === "TOO_LONG" ? "varkvid.shot.previewTooLong" : "varkvid.shot.previewIncomplete");
+  return (
+    <Tooltip title={why || ""}>
+      <Box
+        onClick={onClick}
+        sx={{
+          position: "relative",
+          flex: "0 0 auto",
+          // Beside a taller column of fields the row would stretch the box and squash the still.
+          alignSelf: "flex-start",
+          width,
+          aspectRatio: tall ? "9 / 16" : "16 / 9",
+          borderRadius: 1,
+          overflow: "hidden",
+          bgcolor: "action.hover",
+          cursor: onClick ? "pointer" : "default",
+        }}
+      >
+        {url && (
+          <Box
+            component="img"
+            src={url}
+            alt={t("varkvid.shot.preview")}
+            sx={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+          />
+        )}
+        {reason && (
+          <Box sx={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", p: 1, bgcolor: "rgba(0, 0, 0, 0.72)" }}>
+            {large ? (
+              <Typography variant="caption" sx={{ textAlign: "center", color: "warning.light", fontWeight: 600 }}>{why}</Typography>
+            ) : (
+              <WarningIcon fontSize="small" color="warning" />
+            )}
+          </Box>
+        )}
+      </Box>
+    </Tooltip>
+  );
+};
+
+ShotPreview.propTypes = {
+  shot: PropTypes.object.isRequired,
+  index: PropTypes.number.isRequired,
+  count: PropTypes.number.isRequired,
+  look: PropTypes.string,
+  shape: PropTypes.string.isRequired,
+  large: PropTypes.bool,
+  onClick: PropTypes.func,
+  t: PropTypes.func.isRequired,
+};
+
+const iconSx = { p: 0.25, opacity: 0.6, "&:hover": { opacity: 1 } };
+
+const ShotCard = React.memo(function ShotCard({
+  shot, index, count, look, shape, notes, problem, open, onToggle, onChange, onMove, onRemove, onError, t,
+}) {
+  const fields = LAYOUT_FIELDS[shot.template];
+  const set = (name, value) => onChange(index, { ...shot, [name]: value });
+  const mediaRef = useRef(null);
+  const onMedia = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const res = await addMedia(file);
+      onChange(index, { ...shot, media: res.data.id, media_url: res.data.url, media_kind: res.data.kind });
+    } catch (err) {
+      onError(err.message);
+    }
+  };
+  const toggle = () => onToggle(index);
+  const flagged = Boolean(problem) || notes.length > 0;
+  const problemText = problem && (
+    problem.code === "missing" && problem.fields?.length
+      ? t("varkvid.problems.missingFields", { fields: problem.fields.map((name) => t(`varkvid.fields.${name}`, { defaultValue: name })).join(", ") })
+      : t(`varkvid.problems.${problem.code}`)
+  );
+
+  const tools = (
+    <Stack direction="row" sx={{ alignItems: "center", flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+      <Tooltip title={t("varkvid.shot.up")}>
+        <span>
+          <IconButton size="small" sx={iconSx} disabled={index === 0} onClick={() => onMove(index, -1)}>
+            <UpIcon sx={{ fontSize: 16 }} />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip title={t("varkvid.shot.down")}>
+        <span>
+          <IconButton size="small" sx={iconSx} disabled={index === count - 1} onClick={() => onMove(index, 1)}>
+            <DownIcon sx={{ fontSize: 16 }} />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip title={t("varkvid.shot.remove")}>
+        <span>
+          <IconButton size="small" sx={iconSx} disabled={count <= 2} onClick={() => onRemove(index)}>
+            <DeleteIcon sx={{ fontSize: 16 }} />
+          </IconButton>
+        </span>
+      </Tooltip>
+    </Stack>
+  );
+
+  return (
+    <Paper
+      variant="outlined"
+      data-shot={index}
+      sx={{
+        p: 1,
+        flexShrink: 0,
+        borderColor: problem ? "error.main" : open ? "primary.main" : undefined,
+        "&:hover": open ? undefined : { borderColor: "text.disabled" },
+      }}
+    >
+      <Box sx={{ display: "flex", gap: 1.25, alignItems: "flex-start", flexWrap: open ? "wrap" : "nowrap" }}>
+        <ShotPreview shot={shot} index={index} count={count} look={look} shape={shape} large={open} onClick={toggle} t={t} />
+        {open ? (
+          <Stack spacing={1} sx={{ flex: "1 1 260px", minWidth: 0 }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Typography variant="overline" sx={{ lineHeight: 1.6, color: "text.secondary" }}>
+                {t("varkvid.shot.number", { number: index + 1, count })}
+              </Typography>
+              {fields ? (
+                <FormControl size="small" sx={{ minWidth: 130 }}>
+                  <Select
+                    value={shot.template}
+                    onChange={(e) => onChange(index, { ...shot, template: e.target.value })}
+                    inputProps={{ "aria-label": t("varkvid.shot.layout") }}
+                    sx={{ fontSize: "0.8rem", "& .MuiSelect-select": { py: 0.5 } }}
+                  >
+                    {(shot.template === "chart" ? [...LAYOUTS, "chart"] : LAYOUTS).map((name) => (
+                      <MenuItem key={name} value={name}>{t(`varkvid.layouts.${name}`)}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              ) : (
+                <Chip size="small" variant="outlined" label={t(`varkvid.layouts.${shot.template}`, { defaultValue: shot.template })} />
+              )}
+              <Box sx={{ flexGrow: 1 }} />
+              {tools}
+              <Tooltip title={t("varkvid.shot.close")}>
+                <IconButton size="small" sx={iconSx} onClick={toggle}>
+                  <CloseIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+            {MEDIA_LAYOUTS.has(shot.template) && (
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <input
+                  ref={mediaRef}
+                  type="file"
+                  hidden
+                  accept={shot.template === "still" ? "image/*" : "video/*"}
+                  onChange={onMedia}
+                />
+                <Button size="small" startIcon={<UploadIcon />} onClick={() => mediaRef.current?.click()} sx={{ textTransform: "none" }}>
+                  {t(shot.template === "still" ? "varkvid.shot.choosePicture" : "varkvid.shot.chooseClip")}
+                </Button>
+                {shot.media_url && (
+                  <Box
+                    component={shot.media_kind === "video" ? "video" : "img"}
+                    src={shot.media_url}
+                    alt=""
+                    sx={{ height: 48, borderRadius: 0.5 }}
+                  />
+                )}
+              </Stack>
+            )}
+            <TextField
+              size="small"
+              multiline
+              minRows={2}
+              label={t("varkvid.shot.narration")}
+              value={shot.narration || ""}
+              onChange={(e) => set("narration", e.target.value)}
+            />
+            {(fields || []).map(([name, limit, isList]) => (
+              <TextField
+                key={name}
+                size="small"
+                multiline={Boolean(isList)}
+                minRows={isList ? 2 : 1}
+                label={t(`varkvid.fields.${name}`)}
+                value={isList ? (shot[name] || []).join("\n") : shot[name] || ""}
+                helperText={isList ? t("varkvid.shot.onePerLine") : undefined}
+                slotProps={isList ? undefined : { htmlInput: { maxLength: limit } }}
+                onChange={(e) => set(name, isList ? e.target.value.split("\n") : e.target.value)}
+                onBlur={isList ? () => set(name, (shot[name] || []).map((s) => s.trim()).filter(Boolean)) : undefined}
+              />
+            ))}
+          </Stack>
+        ) : (
+          <Box
+            onClick={toggle}
+            role="button"
+            tabIndex={0}
+            aria-label={t("varkvid.shot.edit", { number: index + 1 })}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toggle())}
+            sx={{ flex: 1, minWidth: 0, cursor: "pointer", alignSelf: "stretch" }}
+          >
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+              <Typography variant="overline" noWrap sx={{ lineHeight: 1.5, color: "text.secondary", flexGrow: 1, minWidth: 0 }}>
+                {index + 1} · {t(`varkvid.layouts.${shot.template}`, { defaultValue: shot.template })}
+              </Typography>
+              {flagged && <WarningIcon sx={{ fontSize: 16 }} color={problem ? "error" : "warning"} />}
+              {tools}
+            </Stack>
+            <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+              {shotLine(shot) || <Box component="span" sx={{ color: "text.disabled", fontWeight: 400 }}>{t("varkvid.shot.noWords")}</Box>}
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{ color: "text.secondary", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", lineHeight: 1.35 }}
+            >
+              {shot.narration || t("varkvid.shot.noNarration")}
+            </Typography>
+          </Box>
+        )}
+      </Box>
+      {problem && <Alert severity="error" sx={{ mt: 1, py: 0 }}>{problemText}</Alert>}
+      {(open || !problem) && notes.length > 0 && (
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 0.75 }}>
+          {notes.map((note, i) => (
+            <Chip
+              key={i}
+              size="small"
+              color={note.level === "check" ? "warning" : "default"}
+              variant="outlined"
+              label={t(`varkvid.notes.${note.code}`, { value: note.value, defaultValue: note.code })}
+            />
+          ))}
+        </Stack>
+      )}
+    </Paper>
+  );
+});
+
+ShotCard.propTypes = {
+  shot: PropTypes.object.isRequired,
+  index: PropTypes.number.isRequired,
+  count: PropTypes.number.isRequired,
+  look: PropTypes.string,
+  shape: PropTypes.string.isRequired,
+  notes: PropTypes.array.isRequired,
+  problem: PropTypes.object,
+  open: PropTypes.bool,
+  onToggle: PropTypes.func.isRequired,
+  onChange: PropTypes.func.isRequired,
+  onMove: PropTypes.func.isRequired,
+  onRemove: PropTypes.func.isRequired,
+  onError: PropTypes.func.isRequired,
+  t: PropTypes.func.isRequired,
+};
+
+export default ShotCard;

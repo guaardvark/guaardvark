@@ -107,19 +107,31 @@ def estimate(video_seconds: float, shapes: Sequence[str]) -> Optional[Dict]:
     return {"seconds": round(total), "from_renders": runs}
 
 
-def status() -> Dict:
-    from backend.services.audio_foundry_models import kokoro_voice_ids
-    engines = voice.engines()
+def _kokoro_groups() -> List[Dict]:
+    """The Kokoro voices a render can use here, grouped by accent in catalog order."""
+    from backend.services.audio_foundry_models import kokoro_voice_choices
     try:
-        kokoro = sorted(kokoro_voice_ids())
+        choices = kokoro_voice_choices()
     except Exception:  # noqa: BLE001 - the catalog is optional here
-        kokoro = []
+        return []
+    groups: Dict[str, List[Dict]] = {}
+    for choice in choices:
+        groups.setdefault(choice["group"], []).append({"id": choice["id"], "label": choice["label"]})
+    return [{"label": label, "voices": voices} for label, voices in groups.items()]
+
+
+def status() -> Dict:
+    engines = voice.engines()
+    groups = _kokoro_groups() if engines["kokoro"] else []
     return {
         "melt": bool(render.resolve_melt()),
+        "shotcut": bool(_shotcut()),
         "engines": engines,
-        "voices": {"kokoro": kokoro if engines["kokoro"] else [],
+        "voices": {"kokoro": [v["id"] for g in groups for v in g["voices"]],
                    "piper": [p.name.replace(".onnx", "") for p in voice.piper_models()]},
+        "voice_groups": groups,
         "model": planner_model(),
+        "mood_looks": {mood: pair[0] for mood, pair in plan_module.MOODS.items()},
         "looks": [{"id": l.id, "label": l.label, "dark": l.dark, "base": l.base, "accent": l.accent}
                   for l in design.LOOKS.values()],
         "lengths": list(plan_module.LENGTHS),
@@ -128,9 +140,15 @@ def status() -> Dict:
     }
 
 
-def _set_progress(job_key: str, stage: str, share: float) -> None:
+WAITING = "Waiting for another video to finish"
+_STAGE_CODES = {text: code for code, text in render.STAGES.items()}
+_STAGE_CODES[WAITING] = "waiting"
+
+
+def _set_progress(job_key: str, stage: str, share: float, **where: Any) -> None:
+    """``where`` says which of the render's shapes the stage belongs to."""
     with _progress_lock:
-        _progress[job_key] = {"stage": stage, "share": round(share, 3)}
+        _progress[job_key] = {"stage": stage, "code": _STAGE_CODES.get(stage), "share": round(share, 3), **where}
     entry = footer_jobs.current()
     if entry is not None:
         entry.update(stage, int(share * 100))
@@ -311,11 +329,30 @@ def _describe(folder: Path) -> Optional[Dict]:
             shapes[shape] = {
                 "video": _served(folder.name, shape, "video.mp4"),
                 "captions": _served(folder.name, shape, "captions.srt"),
+                "poster": f"/api/varkvid/runs/{folder.name}/poster/{shape}",
                 "project": str(folder / shape / "project.mlt"),
                 "bytes": video.stat().st_size,
             }
     return {"id": folder.name, "title": planned.get("title"), "summary": planned.get("summary"),
             "created": folder.stat().st_mtime, "shapes": shapes, "plan": planned}
+
+
+def poster(run_id: str, shape: str) -> Optional[Path]:
+    """A still of a finished video's opening shot, drawn once and kept beside the video."""
+    folder = outputs_root() / Path(run_id).name / shape
+    if shape not in render.SHAPES or not (folder / "video.mp4").is_file():
+        return None
+    path = folder / "poster.jpg"
+    if path.is_file():
+        return path
+    try:
+        planned = _with_media(json.loads((folder.parent / "plan.json").read_text(encoding="utf-8")))
+        shots = planned["shots"]
+        path.write_bytes(render.preview(shots[0], planned.get("look"), shape, 0, len(shots)))
+    except Exception as e:  # noqa: BLE001 - a video with no poster still plays
+        logger.info("VarkVid poster not drawn for %s: %s", run_id, e)
+        return None
+    return path
 
 
 def run_info(run_id: str) -> Optional[Dict]:
@@ -337,6 +374,8 @@ def start_render(planned: Dict, *, shapes: Sequence[str], voice_id: Optional[str
     title = str(planned.get("title") or "Video")[:60]
 
     def run() -> ToolResult:
+        if _render_lock.locked():
+            _set_progress(job_key, WAITING, 0.0)
         with _render_lock:
             # A stop pressed while this render waited for another one to finish.
             if _stop_asked(job_key):
@@ -361,8 +400,8 @@ def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], e
         target = folder / shape
         started = time.monotonic()
 
-        def report(stage: str, share: float, place: int = position) -> None:
-            _set_progress(job_key, stage, (place + share) / count)
+        def report(stage: str, share: float, place: int = position, shape: str = shape) -> None:
+            _set_progress(job_key, stage, (place + share) / count, shape=shape, position=place + 1, count=count)
 
         if spoken is not None:
             spoken = _copy_voice(spoken, target / "voice")
@@ -446,11 +485,15 @@ def add_track(name: str, saver) -> Dict:
     return {"id": f"own:{safe}", "title": Path(safe).stem, "mood": "own"}
 
 
+def _shotcut() -> Optional[str]:
+    return shutil.which("shotcut") or ("/snap/bin/shotcut" if os.path.exists("/snap/bin/shotcut") else None)
+
+
 def open_in_shotcut(run_id: str, shape: str) -> bool:
     project = outputs_root() / Path(run_id).name / shape / "project.mlt"
     if not project.exists():
         return False
-    binary = shutil.which("shotcut") or ("/snap/bin/shotcut" if os.path.exists("/snap/bin/shotcut") else None)
+    binary = _shotcut()
     if binary is None:
         raise FileNotFoundError("Shotcut is not installed.")
     import subprocess

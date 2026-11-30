@@ -22,14 +22,15 @@ export const listRuns = () => getJson("/runs");
 export const getProgress = (key) => getJson(`/progress/${encodeURIComponent(key)}`);
 export const stopRender = (key) => postJson(`/progress/${encodeURIComponent(key)}/stop`);
 
-// { brief, seconds, shapes, look, facts, notes } -> the job's first snapshot
+// { brief, seconds, shapes, look, facts, notes, previous } -> the job's first snapshot
 export const startPlan = (payload) => postJson("/plan", payload);
 export const reviewPlan = (plan, shapes) => postJson("/review", { plan, shapes });
 export const startRender = (payload) => postJson("/render", payload);
 export const openInShotcut = (runId, shape) =>
   postJson(`/runs/${encodeURIComponent(runId)}/open/${encodeURIComponent(shape)}`);
 
-// A still of the shot as it will look, as an object URL; null when it cannot be drawn yet.
+// A still of the shot as it will look: { url } (an object URL), or { code } saying
+// why it cannot be drawn ("TOO_LONG" when the text does not fit the layout).
 export const previewShot = async (payload, signal) => {
   const response = await fetch(`${BASE_URL}/preview`, {
     method: "POST",
@@ -37,8 +38,11 @@ export const previewShot = async (payload, signal) => {
     body: JSON.stringify(payload),
     signal,
   });
-  if (!response.ok) return null;
-  return URL.createObjectURL(await response.blob());
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    return { code: body?.error?.code || "NO_PREVIEW" };
+  }
+  return { url: URL.createObjectURL(await response.blob()) };
 };
 
 export const addTrack = async (file) => {
