@@ -5819,6 +5819,16 @@ class UnifiedChatEngine:
         # model onto the GPU), and it books no VRAM (the booking evicts other
         # models).
         render_time = getattr(self, "_render_time", None)
+        job_on_gpu = False
+        if render_time is None:
+            # A job that took the GPU after the turn started: the rest of the
+            # turn is answered as one that started now would be.
+            from backend.utils.ollama_resource_manager import gpu_job_running
+            job_on_gpu = gpu_job_running()
+            if job_on_gpu:
+                self._use_render_time_model(emit_fn)
+                render_time = getattr(self, "_render_time", None)
+                model_name = getattr(self.llm, "model", model_name)
         placement = render_time.options if render_time else {}
         from backend.config import get_chat_keep_alive
         keep_alive = render_time.keep_alive if render_time else get_chat_keep_alive()
@@ -5827,7 +5837,10 @@ class UnifiedChatEngine:
         # jobs from evicting the chat model mid-analysis (the cause of the
         # "Ollama EOF (runner dropped)" errors the user saw when analyzing
         # external project folders like dat4.net).
-        if render_time is None:
+        # None of it while a job holds the GPU: the model answers from where
+        # it is, since booking evicts other models and a release or reload
+        # loads it whole into memory the job has not taken yet.
+        if render_time is None and not job_on_gpu:
             try:
                 # A copy an earlier render-time turn left on the CPU would
                 # answer from there; unloaded here, it loads onto the GPU.
@@ -5851,7 +5864,7 @@ class UnifiedChatEngine:
                 reload_onto_gpu_if_room(model_name)
             except Exception as _perr:
                 logger.debug(f"GPU placement check skipped: {_perr}")
-        elif render_time.on_cpu:
+        elif render_time is not None and render_time.on_cpu:
             from backend.utils.ollama_resource_manager import note_cpu_placement
             note_cpu_placement(model_name)
 
@@ -6350,6 +6363,10 @@ class UnifiedChatEngine:
                 render_time = getattr(self, "_render_time", None)
                 # Small delay to let the just-finished gpu_session fully release VRAM
                 time.sleep(1.5)
+                from backend.utils.ollama_resource_manager import gpu_job_running
+                if render_time is None and gpu_job_running():
+                    # Another job has the GPU; the next model call decides where chat runs.
+                    return
                 # Same window and placement the chat will ask for, or the runner
                 # loads at the Modelfile's size here and reloads seconds later
                 # for the answer.

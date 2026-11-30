@@ -16,6 +16,7 @@ research.
 """
 import logging
 import subprocess
+import threading
 import time
 from typing import Callable, Optional
 
@@ -25,6 +26,13 @@ VRAM_BUSY_THRESHOLD_PCT = 60.0
 # How often a waiting model call looks again. A render holds the card for
 # minutes, so a few seconds of lag after it ends costs nothing.
 GPU_TURN_POLL_S = 5.0
+# Chat asks before every model call, so a ComfyUI that accepts the connection
+# and then hangs must not hold a turn for long, and the answer is reused for a
+# few seconds. ComfyUI answers /queue from its server thread while it renders.
+COMFYUI_PROBE_TIMEOUT_S = 1.0
+COMFYUI_PROBE_TTL_S = 3.0
+_comfyui_probe = {"at": None, "busy": False}
+_comfyui_probe_lock = threading.Lock()
 
 
 def vram_used_pct() -> float:
@@ -50,17 +58,25 @@ def vram_used_pct() -> float:
 
 
 def comfyui_generating() -> bool:
-    """Is ComfyUI actively rendering something right now?"""
+    """Is ComfyUI actively rendering something right now? Asked of ComfyUI at
+    most once per COMFYUI_PROBE_TTL_S."""
+    now = time.monotonic()
+    with _comfyui_probe_lock:
+        at = _comfyui_probe["at"]
+        if at is not None and now - at < COMFYUI_PROBE_TTL_S:
+            return _comfyui_probe["busy"]
+    busy = False
     try:
         import requests
         from backend.config import COMFYUI_URL
-        resp = requests.get(f"{COMFYUI_URL}/queue", timeout=5)
-        if resp.status_code != 200:
-            return False
-        data = resp.json()
-        return bool(data.get("queue_running"))
+        resp = requests.get(f"{COMFYUI_URL}/queue", timeout=COMFYUI_PROBE_TIMEOUT_S)
+        if resp.status_code == 200:
+            busy = bool(resp.json().get("queue_running"))
     except Exception:
-        return False
+        busy = False
+    with _comfyui_probe_lock:
+        _comfyui_probe.update(at=time.monotonic(), busy=busy)
+    return busy
 
 
 def gpu_reserved_reason() -> Optional[str]:
