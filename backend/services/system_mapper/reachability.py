@@ -309,15 +309,26 @@ _PARAM_PATTERNS = [
 _GLUED_TAIL = re.compile(r"(?<=[^/])\$\{.*$")
 
 
+# Everything before the query string or fragment. A "?" or "#" inside a
+# template expression is JavaScript, not the URL: cutting
+# `/batch/${id}/${paused ? "pause" : "resume"}` there left `/batch/<param>/${paused `
+# and reported a caller with no route.
+_PATH_PART = re.compile(r"(?:\$\{[^}]*\}|[^?#])*")
+
+
+def _path_part(path: str) -> str:
+    return _PATH_PART.match(path).group(0)
+
+
 def _strip_template_tail(path: str) -> tuple[str, bool]:
     """(path without a glued trailing expression, whether one was cut)."""
-    p = path.split("?")[0].split("#")[0]
+    p = _path_part(path)
     cut = _GLUED_TAIL.sub("", p)
     return cut, cut != p
 
 
 def _normalize(path: str) -> str:
-    p = path.split("?")[0].split("#")[0]
+    p = _path_part(path)
     # find /api/... if present
     if "/api/" in p and not p.startswith("/api/"):
         p = "/api/" + p.split("/api/", 1)[1]
@@ -325,6 +336,25 @@ def _normalize(path: str) -> str:
         p = rx.sub(sub, p)
     p = re.sub(r"/+", "/", p).rstrip("/")
     return p or "/"
+
+
+# A path segment chosen between two string literals:
+# `/batch/${id}/${paused ? "pause" : "resume"}` calls two routes, both known.
+_LITERAL_CHOICE = re.compile(
+    r"""(?<=/)\$\{[^}?]*\?\s*(["'])([\w.-]+)\1\s*:\s*(["'])([\w.-]+)\3\s*\}""")
+
+
+def _literal_choices(call: dict) -> list[dict]:
+    """``call`` once per URL it can make when a segment is a choice between
+    two literals; ``[call]`` otherwise. Each is then judged like any caller."""
+    url = call.get("resolved", call["raw"])
+    m = _LITERAL_CHOICE.search(url)
+    if not m:
+        return [call]
+    out = []
+    for choice in (m.group(2), m.group(4)):
+        out += _literal_choices({**call, "resolved": url[:m.start()] + choice + url[m.end():]})
+    return out
 
 
 def _caller_key(call: dict) -> tuple[str, bool]:
@@ -512,7 +542,7 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=Non
     # each literal URL its call sites pass, and under the URL as written.
     passed_calls: dict[str, list[dict]] = defaultdict(list)
     passed_prefixes: set[str] = set()
-    for c in callers:
+    for c in (choice for caller in callers for choice in _literal_choices(caller)):
         norm, prefix = _caller_key(c)
         norm_calls[norm].append(c)
         if prefix:
