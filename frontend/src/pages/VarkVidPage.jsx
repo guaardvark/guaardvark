@@ -138,6 +138,9 @@ export default function VarkVidPage() {
   const progressKeyRef = useRef(null);
   const fileRef = useRef(null);
   const shotsRef = useRef(null);
+  // What the plan being written was asked for; it is kept on the plan, so a
+  // finished video's plan can be opened later with its brief.
+  const askedRef = useRef(null);
 
   const refreshRuns = useCallback(async () => {
     try {
@@ -229,7 +232,8 @@ export default function VarkVidPage() {
         if (!result.success) {
           if (!stoppingRef.current) setError(result.error || t("varkvid.failed"));
         } else if (kind === "plan") {
-          setPlan(result.output);
+          const stored = askedRef.current || readStored(BRIEF_KEY) || {};
+          setPlan({ ...result.output, asked: { brief: stored.brief || "", facts: stored.facts || "" } });
           setProblems([]);
           setOpenShot(null);
           setRedoNote("");
@@ -255,6 +259,7 @@ export default function VarkVidPage() {
     try {
       // With a note, the planner is shown the plan as it is on the card and asked to change it.
       const previous = notes.trim() && plan?.shots ? plan : null;
+      askedRef.current = { brief, facts };
       const res = await startPlan({ brief, seconds, shapes, look: look || null, facts, notes, previous });
       writeStored(PENDING_KEY, { kind: "plan", jobId: res.data.job_id });
       follow("plan", res.data.job_id);
@@ -376,6 +381,12 @@ export default function VarkVidPage() {
     const fromMood = status?.mood_looks?.[run.plan.mood];
     setLook(run.plan.look && run.plan.look !== fromMood ? run.plan.look : "");
     setShapes(["wide", "tall"].filter((name) => run.shapes[name]));
+    if ((status?.lengths || []).includes(run.plan.seconds)) setSeconds(run.plan.seconds);
+    if (run.plan.asked?.brief) {
+      setBrief(run.plan.asked.brief);
+      setFacts(run.plan.asked.facts || "");
+      setShowFacts(Boolean(run.plan.asked.facts));
+    }
   };
 
   const onConfirm = () => {
