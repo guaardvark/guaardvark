@@ -887,6 +887,25 @@ def always_ask_reason(tool, params: Dict[str, Any]) -> Optional[str]:
         return "This call could not be checked, so it asks first."
 
 
+def call_refusal_reason(tool, params: Dict[str, Any]) -> Optional[str]:
+    """Why this call would do nothing, when the tool can tell before running.
+
+    A tool opts in with ``refusal_reason(params)``. The chat answers such a
+    call with the reason instead of running it, and before any approval card:
+    a person is not asked to approve an action that was never going to happen.
+    A check that fails lets the call go on as usual.
+    """
+    check = getattr(tool, "refusal_reason", None)
+    if not callable(check):
+        return None
+    try:
+        return check(params or {}) or None
+    except Exception:
+        logger.debug("refusal_reason check failed for %s; running as usual",
+                     getattr(tool, "name", tool), exc_info=True)
+        return None
+
+
 def tool_needs_approval_card(tool, tool_name: str, params: Dict[str, Any], preapproved: set) -> bool:
     """Whether this call must pause for a person's approval card.
 

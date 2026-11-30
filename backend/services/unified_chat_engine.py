@@ -23,6 +23,7 @@ from backend.utils.display_paths import display_params
 from backend.services import chat_media_followup
 # Shared with AgentExecutor, which refuses these calls instead of showing a card.
 from backend.services.agent_tools import (
+    call_refusal_reason,
     consent_reference as _consent_reference,
     tool_needs_approval_card as _tool_needs_approval_card,
 )
@@ -3865,7 +3866,29 @@ class UnifiedChatEngine:
                     )
                 else:
                     allowed, block_reason = guard.check_call(tool_name, params)
-                if allowed:
+                refusal = call_refusal_reason(self.registry.get_tool(tool_name), params) if allowed else None
+                if refusal:
+                    # The tool already knows this call does nothing: answer
+                    # with why, before anyone is asked to approve it.
+                    guard.record_result(tool_name, params, False, refusal, iteration)
+                    log_tool_result("unified_chat", tool_name, False, refusal, iteration=iteration)
+                    blocked_observations.append(
+                        f"<observation>\n<tool>{tool_name}</tool>\n"
+                        f"<result>NOT RUN: {refusal}</result>\n</observation>"
+                    )
+                    emit_fn("chat:tool_result", {
+                        "tool": tool_name,
+                        "result": {"success": False, "error": refusal},
+                        "duration_ms": 0,
+                    })
+                    step_info["tool_calls"].append({
+                        "tool_name": tool_name,
+                        "params": display_params(params),
+                        "success": False,
+                        "duration_ms": 0,
+                        "output_preview": refusal[:1200],
+                    })
+                elif allowed:
                     allowed_jobs.append((tc, tool_name, params))
                 else:
                     log_guard_event("unified_chat", "BLOCKED", tool_name, details=block_reason)
@@ -3951,6 +3974,13 @@ class UnifiedChatEngine:
                     if not tool_jobs:
                         # All tools in this iteration were rejected
                         steps.append(step_info)
+                        if isinstance(options, dict) and options.get("plan_step"):
+                            # A plan step's action was not approved: the step
+                            # ends and the plan pauses there for the person to
+                            # choose. Left to continue, the model reaches for
+                            # another tool to do what was just turned down.
+                            accumulated_response = f"{refusal} This step stopped there."
+                            break
                         ollama_messages.append({
                             "role": "assistant",
                             "content": _assistant_turn_text(llm_response, parsed.tool_calls),
