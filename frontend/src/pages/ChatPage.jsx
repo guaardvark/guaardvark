@@ -23,6 +23,7 @@ import ChatInput from "../components/chat/ChatInput";
 import MessageList from "../components/chat/MessageList";
 import FileDropOverlay from "../components/chat/FileDropOverlay";
 import useFileDropZone from "../hooks/useFileDropZone";
+import useProjectMissing from "../hooks/useProjectMissing";
 import UnifiedUploadModal from "../components/modals/UnifiedUploadModal";
 import PageLayout from "../components/layout/PageLayout";
 import BackgroundWaveform from "../components/voice/BackgroundWaveform";
@@ -93,6 +94,7 @@ const planFields = (result) => {
 const ChatPage = () => {
   const { t } = useUiTranslation();
   const { projectId } = useParams();
+  const projectMissing = useProjectMissing(projectId);
   const navHistory = useNavigate();
 
   const resourceManager = getResourceManager();
@@ -2623,6 +2625,12 @@ const ChatPage = () => {
           </Tooltip>
         </Box>
       </Box>
+
+      {projectMissing && (
+        <Alert severity="warning" sx={{ mx: 2, mb: 1 }}>
+          {t("projects.missingFromAddress", { id: projectId })}
+        </Alert>
+      )}
 
       {!llmReady && (
         <Alert severity="info" sx={{ mx: 2, mb: 1 }}>

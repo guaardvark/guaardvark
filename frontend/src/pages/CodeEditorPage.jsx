@@ -49,6 +49,7 @@ import PageLayout from "../components/layout/PageLayout";
 import { useStatus } from "../contexts/StatusContext";
 import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
 import { useLayout } from "../contexts/LayoutContext";
+import useProjectMissing from "../hooks/useProjectMissing";
 import * as apiService from "../api";
 import * as codeExecutionService from "../api/codeExecutionService";
 
@@ -113,6 +114,7 @@ const CodeEditorPage = () => {
   const { t } = useUiTranslation();
   const theme = useTheme();
   const { projectId } = useParams();
+  const projectMissing = useProjectMissing(projectId);
   const codeNavHistory = useNavigate();
   const location = useLocation();
   const { gridSettings } = useLayout();
@@ -1215,6 +1217,11 @@ const CodeEditorPage = () => {
             onClose={() => setLayoutError(null)}
           >
             {layoutErrorText}
+          </MuiAlert>
+        )}
+        {projectMissing && (
+          <MuiAlert severity="warning" sx={{ mb: 1 }}>
+            {t("projects.missingFromAddress", { id: projectId })}
           </MuiAlert>
         )}
 
