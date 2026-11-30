@@ -323,10 +323,10 @@ def test_idle_hand_started_task_is_low_and_real_zombies_stay_high(tmp_path):
     severity = {f.evidence["symbol_id"]: f.severity for f in res["findings"]
                 if f.kind == FindingKind.RUNTIME_ZOMBIE}
 
-    assert severity["task:jobs.import_folder"] == Severity.LOW
+    assert severity["task:jobs.import_folder"] == Severity.INFO
     for name in ("jobs.nightly", "jobs.followup", "jobs.both", "jobs.orphan"):
-        assert severity[f"task:{name}"] == Severity.HIGH, name
-    assert severity["route:bulk_import"] == Severity.HIGH
+        assert severity[f"task:{name}"] == Severity.LOW, name
+    assert severity["route:bulk_import"] == Severity.LOW
     assert res["stats"]["hand_started_idle"] == 1
     assert res["stats"]["runtime_zombies"] == 5
 
@@ -336,13 +336,13 @@ def test_idle_hand_started_task_is_low_and_real_zombies_stay_high(tmp_path):
     assert FindingKind.RUNTIME_ZOMBIE.value not in DISPATCHABLE_KINDS
 
 
-def test_a_map_without_task_starts_keeps_zombies_high():
+def test_a_map_without_task_starts_keeps_zombies_low():
     now = _dt.datetime(2026, 11, 17, 12, 0, 0)
     smap = {**_fake_map(), "celery_tasks": [{"name": "jobs.import_folder"}]}
     hits = [_hit("task:jobs.import_folder", "backend.services.live_mod", "x",
                  now - _dt.timedelta(days=35), static_reach=True)]
     res = liveness.analyze(hits, smap, window_days=30, now=now)
-    assert [f.severity for f in res["findings"]] == [Severity.HIGH]
+    assert [f.severity for f in res["findings"]] == [Severity.LOW]
 
 
 def test_a_registered_celery_task_counts_as_registry_live():

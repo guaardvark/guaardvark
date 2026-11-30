@@ -331,3 +331,17 @@ def test_the_map_report_lists_defects_before_usage_observations():
     assert "Findings: 1 open (medium 1); 1 of them can be handed" in text
     assert "20 usage observations" in text
 
+
+
+def test_a_question_mark_inside_a_template_expression_is_not_a_query_string():
+    url = '/api/batch-video/batch/${batchId}/${paused ? "pause" : "resume"}'
+    assert reachability._normalize(url) == "/api/batch-video/batch/<param>/<param>"
+    assert reachability._normalize("/api/docs/${id}/sources?full=1#top") == "/api/docs/<param>/sources"
+
+
+def test_a_segment_chosen_between_two_literals_is_judged_as_both_urls():
+    call = {"raw": "x", "resolved": '/api/batch-video/batch/${batchId}/${paused ? "pause" : "resume"}'}
+    keys = [reachability._caller_key(c)[0] for c in reachability._literal_choices(call)]
+    assert keys == ["/api/batch-video/batch/<param>/pause", "/api/batch-video/batch/<param>/resume"]
+    plain = {"raw": "/api/a/${b}"}
+    assert reachability._literal_choices(plain) == [plain]
