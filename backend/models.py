@@ -407,12 +407,10 @@ class Task(db.Model):
     target_website = db.Column(db.String(2048), nullable=True)  # Store target website URL
     competitor_url = db.Column(db.String(2048), nullable=True)  # Store competitor website URL for analysis
 
+    # created_at is local wall time like the other models; updated_at is naive
+    # UTC, which every status writer and the stuck-task sweep rely on.
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(), index=True)
-    updated_at = db.Column(
-        db.DateTime,
-        default=lambda: datetime.now(),
-        onupdate=lambda: datetime.now(),
-    )
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
     project_id = db.Column(
         db.Integer,
         db.ForeignKey("projects.id", name="fk_task_project_id", ondelete="SET NULL"),
