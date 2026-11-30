@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Dict, List, Optional, Any
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.utils.clock import utcnow
 from backend.utils.db_utils import DatabaseConnectionManager
 from backend.models import db, Task, Document, Client, Project
 from backend.utils.unified_progress_system import get_unified_progress
@@ -218,7 +219,7 @@ class UnifiedJobMetadata:
                 
                 # Update database
                 task.status = status
-                task.updated_at = datetime.now()
+                task.updated_at = utcnow()
                 db.session.commit()
                 
                 # Update progress system

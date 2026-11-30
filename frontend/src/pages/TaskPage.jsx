@@ -817,7 +817,14 @@ const TaskPage = () => {
   const statusOf = (task) => task.status?.toLowerCase();
   const countIn = (group) => tasks.filter((task) => STATUS_GROUPS[group].includes(statusOf(task))).length;
   const queuedCount = tasks.filter((task) => ["pending", "queued"].includes(statusOf(task))).length;
-  const runningCount = countIn("active") - queuedCount;
+  // Video batches are not Task rows; count the running ones a task is not already following.
+  const followedBatches = new Set(tasks
+    .map((task) => task.handler_config?.handoff?.batch_id)
+    .filter(Boolean)
+    .map(String));
+  const runningVideoCount = videoGenJobs.filter((job) =>
+    job.status === "running" && !followedBatches.has(String(job.native_id))).length;
+  const runningCount = countIn("active") - queuedCount + runningVideoCount;
   // tasks.updated_at is UTC without a zone.
   const dayStart = new Date().setHours(0, 0, 0, 0);
   const endedToday = (group) => tasks.filter((task) =>
@@ -830,7 +837,7 @@ const TaskPage = () => {
   const scheduledTotal = scheduledCount(nightShift.status);
   const statusOptions = ["history", "scheduled", "active", "completed", "failed"].map((value) => ({
     value,
-    label: `${t(`jobs.page.filter.${value}`)} ${countIn(value)}`,
+    label: `${t(`jobs.page.filter.${value}`)} ${countIn(value) + (value === "active" ? runningVideoCount : 0)}`,
   }));
   // One chip per kind of job that is in the list.
   const kindsPresent = [...new Set(tasks.map(jobKind))];

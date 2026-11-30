@@ -118,6 +118,10 @@ def snapshot():
     payload, err = _stored(root, refresh=request.args.get("refresh") == "1")
     if err:
         return err
+    from backend.services.system_mapper.actions import load_dismissed
+    dismissed = load_dismissed(root)
+    payload["findings"] = [{**f, "dismissed": f.get("id") in dismissed}
+                           for f in payload.get("findings") or []]
     return jsonify(payload)
 
 

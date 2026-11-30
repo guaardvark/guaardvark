@@ -961,8 +961,16 @@ const FileDesktop = forwardRef(({
       }
       return merged;
     });
-    saveWindowState(windowsRef.current, clamped, windowColors, windowZIndex, maxZIndex);
-  }, [windowColors, windowZIndex, maxZIndex, saveWindowState]);
+    // RGL also reports the layout it was handed (on mount, after a load).
+    // Only a real move or resize is saved, so opening the page in a second
+    // tab does not overwrite the arrangement saved by the first.
+    const changed = clamped.some((item) => {
+      const current = windowLayout.find((l) => l.i === item.i);
+      return !current || current.x !== item.x || current.y !== item.y
+        || current.w !== item.w || current.h !== item.h;
+    });
+    if (changed) saveWindowState(windowsRef.current, clamped, windowColors, windowZIndex, maxZIndex);
+  }, [windowLayout, windowColors, windowZIndex, maxZIndex, saveWindowState]);
 
   // Bring window to front on click
   const handleWindowClick = useCallback((windowId) => {

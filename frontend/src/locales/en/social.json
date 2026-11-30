@@ -139,7 +139,8 @@
       "unconfigured": "unconfigured"
     },
     "noCredentials": "No credentials",
-    "usage": "{{count}} posts · last {{when}}",
+    "usage_one": "{{count}} post · last {{when}}",
+    "usage_other": "{{count}} posts · last {{when}}",
     "scheduledCount": "{{count}} scheduled",
     "rateUsage": "{{used}}/{{posts}} per {{window}}",
     "authExpired": "Authorization expired {{when}}; Edit, then authorize again.",

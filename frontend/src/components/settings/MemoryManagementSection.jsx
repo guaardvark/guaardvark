@@ -72,14 +72,18 @@ const requestJson = async (url, init) => {
 // rows remain.
 const PAGE_SIZE = 100;
 
-// Parse a lesson_summary memory's JSON content. Returns null if the content
-// isn't valid JSON — caller falls back to generic rendering so malformed
-// lessons are still visible (and editable via the plain text dialog).
+// Parse a lesson's JSON content: a lesson_summary memory, or a type "lesson"
+// row holding the same {title, steps} JSON (lessons shipped in a bundle).
+// Returns null if the content isn't valid JSON — caller falls back to generic
+// rendering so malformed lessons are still visible (and editable via the
+// plain text dialog).
 const parseLesson = (memory) => {
-  if (memory?.source !== "lesson_summary") return null;
+  const isSummary = memory?.source === "lesson_summary";
+  if (!isSummary && memory?.type !== "lesson") return null;
   try {
     const parsed = JSON.parse(memory.content);
     if (!parsed || typeof parsed !== "object") return null;
+    if (!isSummary && !Array.isArray(parsed.steps)) return null;
     return {
       title: (parsed.title || translate("settingsMemory.untitledLesson")).toString(),
       stepCount: Array.isArray(parsed.steps) ? parsed.steps.length : 0,
@@ -110,13 +114,13 @@ const memoryWords = (text) =>
 
 /**
  * Loaded memories that read like `memory`, the ones Merge Duplicate offers.
- * Lesson summaries hold JSON steps, so they are never merged into.
+ * Lessons hold JSON steps, so they are never merged into.
  */
 const similarMemories = (memory, memories) => {
   const words = memoryWords(memory?.content);
   if (!memory || words.size === 0) return [];
   return memories.filter((m) => {
-    if (String(m.id) === String(memory.id) || m.source === "lesson_summary") return false;
+    if (String(m.id) === String(memory.id) || m.source === "lesson_summary" || parseLesson(m)) return false;
     const other = memoryWords(m.content);
     let shared = 0;
     for (const w of words) if (other.has(w)) shared += 1;

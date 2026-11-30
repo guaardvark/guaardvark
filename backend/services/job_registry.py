@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 from backend.services.job_types import Job, JobKind, JobStatus, batch_failure, failure_text, map_status
@@ -30,6 +30,8 @@ def adapt_task(row, *, started_at: datetime | None = None) -> Job:
     """Task → Job. The Task row already exposes most fields directly."""
     progress = float(row.progress) if row.progress is not None else None
     status = map_status(JobKind.TASK, row.status)
+    start = started_at or row.created_at
+    finished = _task_finished_at(start, row.updated_at, status)
 
     return Job(
         id=f"task:{row.id}",
@@ -38,10 +40,9 @@ def adapt_task(row, *, started_at: datetime | None = None) -> Job:
         status=status,
         label=row.name or f"Task #{row.id}",
         progress=progress,
-        started_at=started_at or row.created_at,
-        finished_at=row.updated_at if status.is_terminal else None,
-        duration_s=_compute_duration(started_at or row.created_at,
-                                     row.updated_at if status.is_terminal else None),
+        started_at=start,
+        finished_at=finished,
+        duration_s=_compute_duration(start, finished),
         cancellable=status.is_active,
         parent_id=f"task:{row.parent_task_id}" if getattr(row, "parent_task_id", None) else None,
         error_message=getattr(row, "error_message", None),
@@ -96,8 +97,8 @@ def adapt_publish_task(row) -> Job:
         label=row.name or f"Publish #{row.id}",
         progress=progress,
         started_at=row.created_at,
-        finished_at=row.updated_at if status.is_terminal else None,
-        duration_s=_compute_duration(row.created_at, row.updated_at if status.is_terminal else None),
+        finished_at=_task_finished_at(row.created_at, row.updated_at, status),
+        duration_s=_compute_duration(row.created_at, _task_finished_at(row.created_at, row.updated_at, status)),
         cancellable=status.is_active,
         error_message=getattr(row, "error_message", None),
         metadata={
@@ -123,8 +124,8 @@ def adapt_outreach_task(row) -> Job:
         label=row.name or f"Outreach task #{row.id}",
         progress=progress,
         started_at=row.created_at,
-        finished_at=row.updated_at if status.is_terminal else None,
-        duration_s=_compute_duration(row.created_at, row.updated_at if status.is_terminal else None),
+        finished_at=_task_finished_at(row.created_at, row.updated_at, status),
+        duration_s=_compute_duration(row.created_at, _task_finished_at(row.created_at, row.updated_at, status)),
         cancellable=status.is_active,
         parent_id=f"task:{row.parent_task_id}" if getattr(row, "parent_task_id", None) else None,
         error_message=getattr(row, "error_message", None),
@@ -151,8 +152,8 @@ def adapt_website_task(row) -> Job:
         label=row.name or f"Website task #{row.id}",
         progress=progress,
         started_at=row.created_at,
-        finished_at=row.updated_at if status.is_terminal else None,
-        duration_s=_compute_duration(row.created_at, row.updated_at if status.is_terminal else None),
+        finished_at=_task_finished_at(row.created_at, row.updated_at, status),
+        duration_s=_compute_duration(row.created_at, _task_finished_at(row.created_at, row.updated_at, status)),
         cancellable=status.is_active,
         parent_id=f"task:{row.parent_task_id}" if getattr(row, "parent_task_id", None) else None,
         error_message=getattr(row, "error_message", None),
@@ -717,6 +718,26 @@ def _compute_duration(start: datetime | None, end: datetime | None) -> float | N
         return (end - start).total_seconds()
     except Exception:
         return None
+
+
+def _task_finished_at(created_at: datetime | None, updated_at: datetime | None, status) -> datetime | None:
+    """A terminal Task row's finish time as local wall time, matching created_at.
+
+    tasks.created_at is local wall time and tasks.updated_at is naive UTC, so
+    updated_at is converted before it is shown or subtracted. A row whose
+    updated_at was stored as local time (the ORM default did that before it
+    was made UTC) converts to a moment before its own start; that row's value
+    is already local and is used as stored.
+    """
+    if updated_at is None or not status.is_terminal:
+        return None
+    try:
+        local = updated_at.replace(tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+    except Exception:
+        return updated_at
+    if created_at is not None and local < created_at <= updated_at:
+        return updated_at
+    return local
 
 
 def _iso(dt: datetime | None) -> str | None:
