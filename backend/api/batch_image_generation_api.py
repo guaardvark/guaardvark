@@ -434,12 +434,16 @@ def _apply_character_casting(data: Dict[str, Any], params: Dict[str, Any]) -> No
     ``[bracket]`` tokens, cast names) so Discord / bare callers load LoRAs the same
     way the chat ``generate_image`` tool does. ``auto_cast: false`` turns that off,
     for a caller passing on text from people who must not reach the Cast Library.
+    A request that picks its own LoRAs (``adapters``) is not cast from its text
+    either: a cast render skips those LoRAs, so a name in the prompt would drop
+    the style the person switched on.
 
     Raises ValueError if every selected id is untrained or missing.
     """
     subject_ids = data.get("subject_ids") or []
     auto_resolved = False
-    if not subject_ids and data.get("auto_cast", True) is not False:
+    picked_loras = isinstance(data.get("adapters"), list) and any(data.get("adapters"))
+    if not subject_ids and data.get("auto_cast", True) is not False and not picked_loras:
         subject_ids = _resolve_subject_ids_from_prompts(data.get("prompts"))
         auto_resolved = bool(subject_ids)
         if auto_resolved:
@@ -958,6 +962,31 @@ def _lora_check_model(gen, model: Optional[str]) -> Optional[str]:
     if key.lower() != "auto":
         return key
     return _auto_resolves_to(gen)
+
+
+def _lora_auto_pin(gen, model: Optional[str], sampling_model, adapters: list) -> Optional[str]:
+    """For Auto with LoRAs, the model the page showed them for (``sampling_model``)
+    while it is installed and takes every one of them; else None.
+
+    A scheduled batch or a Media-page Regenerate replays its request later, when
+    Auto may resolve to another model (one installed since), which would refuse
+    the LoRAs as another family's or stack them on a model nobody picked.
+    """
+    if (model or "").strip().lower() not in ("", "auto") or gen is None:
+        return None
+    pinned = str(sampling_model or "").strip()
+    if not pinned or pinned.lower() == "auto":
+        return None
+    try:
+        model_id = (getattr(gen, "available_models", {}) or {}).get(pinned)
+        if not model_id or not gen._is_model_downloaded(model_id):
+            return None
+        from backend.services.user_image_models import resolve_user_loras
+        _paths, _scale, err = resolve_user_loras(gen, pinned, adapters)
+    except Exception as e:  # noqa: BLE001 — Auto is resolved as it is today
+        logger.debug("LoRAs not pinned to %s: %s", pinned, e)
+        return None
+    return None if err else pinned
 
 
 _VRAM_GB: list = []
@@ -1479,7 +1508,9 @@ def preview_hf_image_model():
 
 @batch_image_bp.route("/models/user", methods=["POST"])
 def add_user_image_model():
-    """Register a user image model, LoRA or text encoder, then Install it unless told not to."""
+    """Register a user image model, LoRA or text encoder; Install it only when
+    the request says ``install: true``. Downloads start only from a visible
+    Install, so a caller that leaves the flag out registers the entry and no more."""
     from backend.services.user_image_models import add_user_model, header_problem, preview_hf_url
     from backend.services.user_model_families import DuplicateUserModel, hf_inspect_url, sanitize_repo_src
     from backend.services.video_model_registry import classify_hf_download_error
@@ -1581,7 +1612,7 @@ def add_user_image_model():
         logger.error("add user image model failed: %s", e)
         return error_response(str(e), 500)
     download_payload = None
-    if str(data.get("install", "true")).lower() != "false":
+    if str(data.get("install", "false")).strip().lower() in ("true", "1", "yes"):
         dl = _start_image_model_download(mid)
         resp_obj, status = dl if isinstance(dl, tuple) else (dl, getattr(dl, "status_code", 200))
         body = resp_obj.get_json(silent=True) or {}
@@ -2105,7 +2136,8 @@ def queue_prompts_batch(data: dict) -> dict:
         from backend.services.user_image_models import resolve_user_loras
         gen = get_batch_image_generator().image_generator
         cast = bool(params.get("subject_ids"))
-        check_model = _lora_check_model(gen, params.get("model"))
+        check_model = _lora_auto_pin(gen, params.get("model"), data.get("sampling_model"), adapters) \
+            or _lora_check_model(gen, params.get("model"))
         if check_model is None and not cast:
             # Auto names no model only when nothing is installed; refuse with the
             # same install failure _refuse_uninstalled_model gives a plain Auto batch.

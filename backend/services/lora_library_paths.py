@@ -1,8 +1,9 @@
 """Keep caller-given LoRA paths inside the folders Guaardvark keeps LoRAs in.
 
 A LoRA named by a bare file name is ComfyUI's to find in its own folders. A path
-is accepted only inside the roots ``comfyui_zimage_lora`` links from (Guaardvark's
-storage and data folders, ComfyUI's models tree and its LoRA folder); anything
+is accepted only inside the roots ``comfyui_zimage_lora`` links from (the Cast
+Library's ``training/loras``, Guaardvark's models folder, ComfyUI's models tree and
+its LoRA folder); anything
 else would be read, loaded or linked into ComfyUI from wherever the request
 pointed. One list of roots, kept in ``comfyui_zimage_lora._library_roots``.
 

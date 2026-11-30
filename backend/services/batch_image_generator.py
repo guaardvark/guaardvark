@@ -940,11 +940,12 @@ class BatchImageGenerator:
     def _missing_offline_model(self, prompt: BatchPrompt) -> Optional[str]:
         """The install hint when this prompt would render offline with a model that
         is not installed, else None. Cast characters and ComfyUI routes have their
-        own weights and are never refused here."""
+        own weights and are not refused here, except the SDXL LoRA graph, which
+        loads the SDXL Base the offline engine installs."""
         if getattr(prompt, "subject_ids", None) or getattr(prompt, "loras", None):
             return None
         if self._should_use_comfy_stills(prompt):
-            return None
+            return self._missing_sdxl_lora_base(prompt)
         if self._comfy_zimage_route(prompt):
             return None
         gen = self.image_generator
@@ -955,6 +956,21 @@ class BatchImageGenerator:
         if model == "auto" and (prompt.metadata or {}).get("render") == "infographic":
             return None
         return gen.missing_model_message(prompt.model or "auto")
+
+    def _missing_sdxl_lora_base(self, prompt: BatchPrompt) -> Optional[str]:
+        """Why a prompt bound for the SDXL LoRA graph cannot render, else None.
+        Other ComfyUI stills graphs load their own registry files."""
+        if self._comfy_t2i_family(prompt.model):
+            return None
+        try:
+            from backend.services.stills_defaults import model_family
+            if model_family(prompt.model) != "sdxl":
+                return None
+            from backend.services.comfyui_image_generator import sdxl_lora_graph_problem
+            return sdxl_lora_graph_problem(prompt.model)
+        except Exception as e:  # noqa: BLE001 — the render says what is missing
+            logger.debug("SDXL LoRA base check skipped: %s", e)
+            return None
 
     @staticmethod
     def _comfy_t2i_family(model_key: str | None) -> str | None:
@@ -1077,6 +1093,7 @@ class BatchImageGenerator:
                 moss_unet=unet if family == "moss-image" else None,
                 flux3_unet=unet if family == "flux3-klein" else None,
                 text_encoders=picked_encoders,
+                sdxl_model=prompt.model if not family else None,
             )
             path = gen.generate_image(
                 prompt=prompt.prompt,

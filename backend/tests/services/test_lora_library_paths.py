@@ -171,5 +171,7 @@ def test_offline_loader_still_reads_a_library_file(tmp_path, library, monkeypatc
     with pytest.raises(_Stop) as err:
         gen._load_lora_stack("zimage", "Z-Image", [str(inside)], 1.0, [], [])
     assert str(err.value) == str(inside)
-    # A bare name is not a file the offline engine can find; it is skipped as before.
-    gen._load_lora_stack("zimage", "Z-Image", ["only_a_name.safetensors"], 1.0, [], [])
+    # A bare name is not a file the offline engine can find; it is refused by name
+    # rather than skipped, so the render does not come back without it.
+    with pytest.raises(RuntimeError, match="LoRA only_a_name.safetensors is missing"):
+        gen._load_lora_stack("zimage", "Z-Image", ["only_a_name.safetensors"], 1.0, [], [])

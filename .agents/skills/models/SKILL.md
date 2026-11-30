@@ -34,7 +34,9 @@ the product never phones home on its own. Always confirm the size and the licenc
    `model_index` exists, and a proposed catalog entry.
 2. Show that to the user: which file(s), role, family, size, licence.
 3. Register (and optionally install) with `POST $B/api/batch-video/models/user` (or `batch-image`)
-   sending the entry back. `role` and `family` (image) or `like` (video) decide where the Studio
+   sending the entry back. Send `"install": true` to start the download (only once the user has
+   said yes to the size and licence) or `"install": false` to register it without downloading;
+   always send the flag. `role` and `family` (image) or `like` (video) decide where the Studio
    offers it. The server re-inspects the repo; do not send `has_model_index` from the client.
    Gated repos need `HF_TOKEN`; confirm size and licence from the Look-up response first.
 4. Remove: `DELETE .../models/user/<model_id>` with `{"delete_files": true|false}`.
