@@ -866,6 +866,8 @@ const RulesPage = () => {
               display: "block",
               textAlign: "right",
               p: 1,
+              // Clear of the floating chat button in the corner.
+              pr: 10,
               color: "text.secondary",
               borderTop: 1,
               borderColor: "divider"

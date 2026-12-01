@@ -160,13 +160,13 @@ const VideoEditorPage = () => {
   const { gridSettings } = useLayout();
   const gridWidth = useDashboardWidth();
   const [layout, setLayout] = useState(DEFAULT_VE_LAYOUT);
-  // The default arrangement's rows fill the room under the project bar, so the
-  // Bin and the Arrangement are on screen without scrolling.
+  // The arrangement's rows (the default's, or a saved one's when it reaches
+  // lower) fill the room under the project bar, so every card is on screen.
   const [boardBox, setBoardBox] = useState(null);
   const boardHeight = useAvailableHeight(boardBox);
   const boardFit = fitRows(
     boardHeight - 2 * BOARD_BOX_PAD_PX,
-    layoutBottom(DEFAULT_VE_LAYOUT),
+    Math.max(layoutBottom(DEFAULT_VE_LAYOUT), layoutBottom(layout)),
     gridSettings.CONTAINER_PADDING_PX * TILED.paddingScale,
     gridSettings.CARD_MARGIN_PX * TILED.marginScale,
   );
