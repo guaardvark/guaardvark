@@ -4244,6 +4244,7 @@ class UnifiedChatEngine:
                             on_output=on_output,
                             agent_context={
                                 "transport": "chat",
+                                "model_call": True,
                                 # save_memory keeps what it stores in this
                                 # chat's project. No session id: what the model
                                 # saves is for later chats too, like a

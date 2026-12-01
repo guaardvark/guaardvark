@@ -718,7 +718,11 @@ class ToolRegistry:
                 error=f"Tool '{tool_name}' validation failed - missing required parameters: {expected_params}. Received: {received_params}"
             )
 
-        schema_error = tool_argument_error(tool, kwargs)
+        # A call the model wrote is also refused for an argument the tool does
+        # not take. Guaardvark's own callers build their arguments in code and
+        # may pass more than a tool reads, so that rule is not theirs.
+        from_model = bool((agent_context or {}).get(MODEL_CALL_KEY))
+        schema_error = tool_argument_error(tool, kwargs, refuse_unknown=from_model)
         if schema_error:
             if strict_tool_args_enabled():
                 logger.warning(f"Tool {tool_name} refused: invalid arguments: {schema_error}")
@@ -731,9 +735,9 @@ class ToolRegistry:
                     ),
                     metadata={"invalid_arguments": schema_error},
                 )
-            # Off by default: these calls ran before schema checks existed, so
-            # report what strict mode would refuse without changing the outcome.
-            # A warning, because the backend's log keeps nothing below one.
+            # Switched off: report what the check would refuse without
+            # changing the outcome. A warning, because the backend's log keeps
+            # nothing below one.
             logger.warning(f"Tool {tool_name} arguments fail its schema (not enforced): {schema_error}")
 
         try:
@@ -907,17 +911,24 @@ def consent_reference(tool, params: Dict[str, Any]) -> Optional[str]:
 
 
 # Chat tool calls are checked against the same JSON Schema an MCP client sees
-# (backend/mcp/tools_adapter.py). Enforced only when this is on: a stricter
-# check refuses some calls (out-of-range numbers, values outside an enum) that
-# run today after type coercion.
+# (backend/mcp/tools_adapter.py), and a call that fails is answered with what
+# was wrong and the tool's parameters instead of being run. On unless this is
+# set to 0/false/off. Replaying the 1,708 chat tool calls recorded from
+# 2026-09-02 to 11-30 through the check refused 80 that ran before (4.7%; 3 of
+# the 268 since 11-01), most of them calls that ran while ignoring the argument
+# the model sent, such as find_records(query=...).
 STRICT_TOOL_ARGS_ENV = "GUAARDVARK_STRICT_TOOL_ARGS"
 
 
 def strict_tool_args_enabled() -> bool:
-    return os.environ.get(STRICT_TOOL_ARGS_ENV, "").strip().lower() in ("1", "true", "yes", "on")
+    return os.environ.get(STRICT_TOOL_ARGS_ENV, "").strip().lower() not in ("0", "false", "no", "off")
 
 
-def tool_argument_error(tool, arguments: Dict[str, Any]) -> Optional[str]:
+# agent_context key a caller sets to True when the model chose the arguments.
+MODEL_CALL_KEY = "model_call"
+
+
+def tool_argument_error(tool, arguments: Dict[str, Any], refuse_unknown: bool = True) -> Optional[str]:
     """The schema violation in ``arguments`` for ``tool``, or None.
 
     Uses the MCP server's schema builder and validator, so chat and MCP judge a
@@ -935,9 +946,9 @@ def tool_argument_error(tool, arguments: Dict[str, Any]) -> Optional[str]:
     present = {k: v for k, v in arguments.items() if not str(k).startswith("_")}
     if not own_schema:
         unknown = unknown_argument_error(tool, present)
-        if unknown:
+        if unknown and refuse_unknown:
             return unknown
-        extra = set(getattr(tool, "extra_arguments", ()) or ())
+        extra = set(getattr(tool, "extra_arguments", ()) or ()) | (set(present) - set(tool.parameters or {}))
         # A value equal to the parameter's own default is what an omitted
         # argument becomes (_coerce_params), whatever the enum or range says.
         declared = tool.parameters or {}
