@@ -77,6 +77,7 @@
     "environmentNote": "从后端进程环境检测得出。在应用外部管理，此处仅供只读显示。",
     "encrypted": "已加密",
     "unencrypted": "未加密",
-    "credentialCount": "{{count}} 个凭据"
+    "credentialCount": "{{count}} 个凭据",
+    "fileMode": "文件模式 {{mode}}"
   }
 }

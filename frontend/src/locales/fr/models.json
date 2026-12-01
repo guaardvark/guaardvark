@@ -214,7 +214,13 @@
     "title": "Modèles de chat",
     "intro": "Modèles pour le chat, les images, le code et la recherche de documents, exécutés par Ollama sur cette machine. Notre sélection figure ci-dessous ; vous pouvez aussi installer n'importe quel autre modèle Ollama.",
     "failedToLoad": "Impossible de charger la liste des modèles de chat.",
-    "offline": "Ollama ne tourne pas, rien ne peut donc être installé ni supprimé. Démarrez-le sur la page Plugins.",
+    "offline": "Ollama ne répond pas, cette liste ne peut donc pas afficher ce qui est installé et rien ne peut être installé ou supprimé. Démarrez-le sur la page des Plugins.",
+    "offlineShort": "Ollama ne répond pas.",
+    "installStateUnknown": "Impossible de vérifier",
+    "phase": {
+      "verifying": "Vérification des Fichiers...",
+      "installing": "Finalisation de l'installation..."
+    },
     "alreadyInstalled": "{{name}} est déjà installé.",
     "deleted": "{{name}} supprimé.",
     "needs": "Nécessite {{size}}",
@@ -222,7 +228,7 @@
     "fit": {
       "gpu": "Tient sur la carte de {{card}} Go de cette machine avec le plus petit contexte utilisé par le chat.",
       "split": "Dépasse la carte de {{card}} Go de cette machine : une partie tourne depuis la RAM système, ce qui est plus lent.",
-      "cpu": "Tourne depuis la RAM système ({{ram}} ici) ; aucune carte graphique n'a été trouvée.",
+      "cpu": "S'exécute sur la RAM du Système ({{ram}} ici) ; aucune mémoire de carte graphique n'a été détectée.",
       "tooBig": "Dépasse ce que la carte de cette machine et {{ram}} de RAM peuvent contenir ensemble."
     },
     "needsNewerOllama": "Nécessite Ollama {{need}} ou plus récent ; cette machine a {{have}}.",

@@ -22,7 +22,7 @@
     "columns": {
       "id": "ID",
       "name": "Naam / Beschrijving",
-      "x": "X",
+      "x": "Type",
       "targetModels": "Doelmodel(en)",
       "status": "Status"
     },

@@ -311,6 +311,7 @@
     "renderTimeModel": "Modello di chat durante il render",
     "renderTimeAuto": "Automatico ({{model}})",
     "renderTimeAutoNone": "Automatico (nessun modello piccolo installato, usa il modello di chat)",
+    "renderTimeAutoOffline": "Automatic (Ollama non risponde, quindi i suoi modelli non possono essere letti)",
     "renderTimeSame": "Uguale al mio modello di chat",
     "renderTimeHelp": "Mentre un render o un addestramento usa la GPU, la chat risponde con questo modello sulla CPU, senza ragionamento, così il lavoro mantiene la sua memoria. La chat torna al tuo modello di chat quando il lavoro termina. Scegli «Uguale al mio modello di chat» se hai VRAM in abbondanza o una seconda GPU.",
     "embedding": "Embedding",

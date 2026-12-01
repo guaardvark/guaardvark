@@ -156,14 +156,29 @@
     "filters": {
       "all": "wszystkie",
       "proposed": "proponowane",
+      "triaged": "przepracowane",
       "approved": "zatwierdzone",
       "applied": "zastosowane",
       "rejected": "odrzucone"
     },
+    "severityNames": {
+      "critical": "krytyczny",
+      "high": "wysoki",
+      "medium": "średni",
+      "low": "niski"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "Ten wpis nie posiada dokładnego tekstu do zastąpienia, więc nie można go zastosować z tego miejsca; opisuje Prace do ręcznego sprawdzenia.",
+      "already_in_code": "Kod już zawiera tę zmianę, więc nie ma już nic do zastosowania.",
+      "text_changed": "Kod, dla którego napisano tę poprawkę, uległ zmianie, więc już do niego nie pasuje.",
+      "text_not_unique": "Tekst, który ta poprawka zastępuje, pojawia się teraz więcej niż raz w pliku, więc nie można go bezpiecznie umieścić."
+    },
+    "applyFileChangedSince": "Poprawki #{{id}} nie zastosowano: plik uległ zmianie po załadowaniu tej listy. Lista jest teraz aktualna; odczytaj różnicę względem dzisiejszego kodu, a następnie zastosuj ją ponownie.",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "Brak poprawek. Uruchom autodiagnozę, aby wygenerować poprawki.",
     "noneWithStatus": {
       "proposed": "Brak proponowanych poprawek.",
+      "triaged": "Brak przepracowanych poprawek.",
       "approved": "Brak zatwierdzonych poprawek.",
       "applied": "Brak zastosowanych poprawek.",
       "rejected": "Brak odrzuconych poprawek."
@@ -230,7 +245,9 @@
     "clearTitle_one": "Usuń {{count}} ukończoną poprawkę z listy",
     "rejectAllTitle_one": "Odrzuć {{count}} oczekującą poprawkę",
     "rejectOutOfDateTitle_one": "Odrzuć {{count}} nieaktualną poprawkę",
-    "applySkips_one": "{{count}} zatwierdzona poprawka została pominięta, ponieważ Kod zmienił się po jej napisaniu. Otwórz ją, aby zastosować ją osobno, lub odrzuć."
+    "applySkips_one": "{{count}} zatwierdzona poprawka została pominięta, ponieważ Kod zmienił się po jej napisaniu. Otwórz ją, aby zastosować ją osobno, lub odrzuć.",
+    "bulkNotShown": "{{count}} z tych pozycji jest starszych niż 100 najnowszych poprawek wyświetlanych na tej liście i również zostały uwzględnione.",
+    "bulkNotShown_one": "{{count}} z tych pozycji jest starsza niż 100 najnowszych poprawek wyświetlanych na tej liście i również została uwzględniona."
   },
   "inboundGuard": {
     "modes": {

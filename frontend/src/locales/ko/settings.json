@@ -310,6 +310,7 @@
     "renderTimeModel": "렌더링 중 채팅 모델",
     "renderTimeAuto": "자동 ({{model}})",
     "renderTimeAutoNone": "자동 (설치된 소형 모델이 없어 채팅 모델 사용)",
+    "renderTimeAutoOffline": "자동 (Ollama가 응답하지 않아 모델을 읽을 수 없습니다)",
     "renderTimeSame": "내 채팅 모델과 동일",
     "renderTimeHelp": "렌더링이나 학습 작업이 GPU를 사용하는 동안에는 작업이 메모리를 유지할 수 있도록, 채팅이 이 모델을 CPU에서 생각 기능 없이 사용해 답합니다. 작업이 끝나면 채팅은 원래 채팅 모델로 돌아갑니다. VRAM이 넉넉하거나 GPU가 하나 더 있다면 ‘내 채팅 모델과 동일’을 선택하세요.",
     "embedding": "임베딩",

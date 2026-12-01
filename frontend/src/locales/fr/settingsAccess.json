@@ -156,14 +156,29 @@
     "filters": {
       "all": "tous",
       "proposed": "proposés",
+      "triaged": "trié",
       "approved": "approuvés",
       "applied": "appliqués",
       "rejected": "rejetés"
     },
+    "severityNames": {
+      "critical": "critique",
+      "high": "élevé",
+      "medium": "moyen",
+      "low": "faible"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "Cette entrée n'a pas de texte exact à remplacer, elle ne peut donc pas être appliquée d'ici ; elle décrit un Travail à réviser manuellement.",
+      "already_in_code": "Le code contient déjà ce changement, il n'y a donc plus rien à appliquer.",
+      "text_changed": "Le code pour lequel ce correctif a été écrit a changé, il ne correspond plus.",
+      "text_not_unique": "Le texte que ce correctif remplace apparaît désormais plus d'une fois dans le fichier, il ne peut donc pas être placé en toute sécurité."
+    },
+    "applyFileChangedSince": "Le correctif n°{{id}} n'a pas été appliqué : son fichier a été modifié après le chargement de cette liste. La liste est maintenant à jour ; lisez la différence par rapport au code d'aujourd'hui, puis appliquez-la à nouveau.",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "Aucune correction pour le moment. Lancez un auto-contrôle pour en générer.",
     "noneWithStatus": {
       "proposed": "Aucune correction proposée.",
+      "triaged": "Aucun correctif trié.",
       "approved": "Aucune correction approuvée.",
       "applied": "Aucune correction appliquée.",
       "rejected": "Aucune correction rejetée."
@@ -230,7 +245,9 @@
     "clearTitle_one": "Supprimer {{count}} correction terminée de la liste",
     "rejectAllTitle_one": "Rejeter {{count}} correction en attente",
     "rejectOutOfDateTitle_one": "Rejeter {{count}} correction obsolète",
-    "applySkips_one": "{{count}} correction approuvée est exclue car le code a changé après sa rédaction. Ouvrez-la pour l'appliquer seule, ou rejetez-la."
+    "applySkips_one": "{{count}} correction approuvée est exclue car le code a changé après sa rédaction. Ouvrez-la pour l'appliquer seule, ou rejetez-la.",
+    "bulkNotShown": "{{count}} de ceux-ci sont plus anciens que les 100 derniers correctifs affichés dans cette liste, et sont également inclus.",
+    "bulkNotShown_one": "{{count}} de ceux-ci est plus ancien que les 100 derniers correctifs affichés dans cette liste, et est également inclus."
   },
   "inboundGuard": {
     "modes": {

@@ -156,14 +156,29 @@
     "filters": {
       "all": "tutte",
       "proposed": "proposte",
+      "triaged": "triaged",
       "approved": "approvate",
       "applied": "applicate",
       "rejected": "rifiutate"
     },
+    "severityNames": {
+      "critical": "critical",
+      "high": "high",
+      "medium": "medium",
+      "low": "low"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "Questa voce non ha un testo esatto da sostituire, quindi non può essere applicata da qui; descrive un Lavoro da revisionare a mano.",
+      "already_in_code": "Il Codice contiene già questa modifica, quindi non c'è nulla da applicare.",
+      "text_changed": "Il Codice per cui è stata scritta questa correzione è cambiato, quindi non è più adatto.",
+      "text_not_unique": "Il testo che questa correzione sostituisce appare ora più di una volta nel file, quindi non può essere inserito in modo sicuro."
+    },
+    "applyFileChangedSince": "La correzione #{{id}} non è stata applicata: il suo file è cambiato dopo il caricamento di questa lista. La lista è ora aggiornata; leggi il diff rispetto al Codice di oggi, poi applicala di nuovo.",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "Nessuna correzione ancora. Esegui un'autocontrollistica per generarne alcune.",
     "noneWithStatus": {
       "proposed": "Nessuna correzione proposta.",
+      "triaged": "Nessuna correzione triaged.",
       "approved": "Nessuna correzione approvata.",
       "applied": "Nessuna correzione applicata.",
       "rejected": "Nessuna correzione rifiutata."
@@ -230,7 +245,9 @@
     "clearTitle_one": "Rimuovi {{count}} correzione finita dalla lista",
     "rejectAllTitle_one": "Rifiuta {{count}} correzione in attesa",
     "rejectOutOfDateTitle_one": "Rifiuta {{count}} correzione non aggiornata",
-    "applySkips_one": "{{count}} correzione approvata è esclusa perché il Codice è cambiato dopo la sua scrittura. Aprilo per applicarla singolarmente, oppure rifiutala."
+    "applySkips_one": "{{count}} correzione approvata è esclusa perché il Codice è cambiato dopo la sua scrittura. Aprilo per applicarla singolarmente, oppure rifiutala.",
+    "bulkNotShown": "{{count}} di queste sono più vecchie delle ultime 100 correzioni mostrate in questa lista e sono incluse comunque.",
+    "bulkNotShown_one": "{{count}} di queste è più vecchia delle ultime 100 correzioni mostrate in questa lista ed è inclusa comunque."
   },
   "inboundGuard": {
     "modes": {

@@ -156,14 +156,29 @@
     "filters": {
       "all": "全部",
       "proposed": "提议中",
+      "triaged": "已分类",
       "approved": "已批准",
       "applied": "已应用",
       "rejected": "已拒绝"
     },
+    "severityNames": {
+      "critical": "紧急",
+      "high": "高",
+      "medium": "中",
+      "low": "低"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "此条目没有可替换的精确文本，因此无法从此处应用；它描述了需要手动审查的工作。",
+      "already_in_code": "代码中已包含此更改，因此没有剩余内容可供应用。",
+      "text_changed": "此修复所针对的代码已更改，因此不再适用。",
+      "text_not_unique": "此修复要替换的文本现在在文件中出现多次，因此无法安全放置。"
+    },
+    "applyFileChangedSince": "修复 #{{id}} 未被应用：在加载此列表后，其文件已更改。列表现已更新；请读取与今日代码的差异，然后再次应用。",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "暂无修复。运行自我检查以生成修复。",
     "noneWithStatus": {
       "proposed": "无提议中的修复。",
+      "triaged": "没有已分类的修复。",
       "approved": "无已批准的修复。",
       "applied": "无已应用的修复。",
       "rejected": "无已拒绝的修复。"
@@ -230,7 +245,9 @@
     "clearTitle_one": "从列表中清除 {{count}} 个已完成的修复",
     "rejectAllTitle_one": "拒绝 {{count}} 个待处理修复",
     "rejectOutOfDateTitle_one": "拒绝 {{count}} 个已过时的修复",
-    "applySkips_one": "{{count}} 个已批准的修复被跳过，因为代码在编写后发生了变化。打开它以单独应用，或将其拒绝。"
+    "applySkips_one": "{{count}} 个已批准的修复被跳过，因为代码在编写后发生了变化。打开它以单独应用，或将其拒绝。",
+    "bulkNotShown": "其中 {{count}} 个比此列表显示的最新 100 个修复更旧，但也已包含在内。",
+    "bulkNotShown_one": "其中 {{count}} 个比此列表显示的最新 100 个修复更旧，但也已包含在内。"
   },
   "inboundGuard": {
     "modes": {

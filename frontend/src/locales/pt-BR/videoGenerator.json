@@ -173,7 +173,11 @@
     "lowVramTooltip": "Reduz quadros, resolução e passos para CogVideoX e Wan em placas que ficam sem memória. Desativado por padrão.",
     "lowVramOtherModel": "Limita quadros, resolução e passos apenas para CogVideoX e Wan; este modelo renderiza com as configurações exibidas.",
     "highConsistency": "Alta consistência",
-    "highConsistencyTooltip": "Diretor, keyframe→I2V, pós-produção de cinema, restauração de rosto quando disponível. Desativa o VRAM Baixo."
+    "highConsistencyTooltip": "Diretor, keyframe→I2V, pós-produção de cinema, restauração de rosto quando disponível. Desativa o VRAM Baixo.",
+    "needPrompt": "Digite um prompt primeiro.",
+    "needPromptAndReference": "Digite um prompt e adicione pelo menos uma referência primeiro.",
+    "needImage": "Escolha uma imagem primeiro.",
+    "needImageOrPrompt": "Escolha uma imagem ou digite um prompt primeiro."
   },
   "prompt": {
     "title": "Prompt",
@@ -307,7 +311,8 @@
   },
   "scheduledName": "Vídeo: {{prompt}}",
   "more": {
-    "title": "Mais opções"
+    "title": "Mais opções",
+    "changed": "Algo aqui foi alterado do padrão e ainda se aplica."
   },
   "speakLine": {
     "open": "Falar uma linha",

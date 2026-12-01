@@ -22,7 +22,7 @@
     "columns": {
       "id": "ID",
       "name": "Nome / Descrizione",
-      "x": "X",
+      "x": "Tipo",
       "targetModels": "Modello(i) di destinazione",
       "status": "Stato"
     },

@@ -139,7 +139,9 @@
       "unconfigured": "не настроено"
     },
     "noCredentials": "Нет учетных данных",
-    "usage": "{{count}} постов · последний раз {{when}}",
+    "usage_few": "{{count}} поста · последний {{when}}",
+    "usage_many": "{{count}} постов · последний {{when}}",
+    "usage_one": "{{count}} пост · последний {{when}}",
     "scheduledCount": "{{count}} запланировано",
     "rateUsage": "{{used}}/{{posts}} за {{window}}",
     "authExpired": "Авторизация истекла {{when}}; Отредактируйте и авторизуйте снова.",

@@ -173,7 +173,11 @@
     "lowVramTooltip": "Reduziert Frames, Auflösung und Schritte für CogVideoX und Wan bei Karten mit begrenztem Speicher. Standardmäßig ausgeschaltet.",
     "lowVramOtherModel": "Begrenzt Frames, Auflösung und Schritte nur für CogVideoX und Wan; dieses Modell wird mit den angezeigten Einstellungen gerendert.",
     "highConsistency": "Hohe Konsistenz",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore bei Verfügbarkeit. Schaltet Niedriges VRAM aus."
+    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore bei Verfügbarkeit. Schaltet Niedriges VRAM aus.",
+    "needPrompt": "Gib zuerst einen Prompt ein.",
+    "needPromptAndReference": "Gib zuerst einen Prompt ein und füge mindestens eine Referenz hinzu.",
+    "needImage": "Wähle zuerst ein Bild aus.",
+    "needImageOrPrompt": "Wähle zuerst ein Bild aus oder gib einen Prompt ein."
   },
   "prompt": {
     "title": "Prompt",
@@ -307,7 +311,8 @@
   },
   "scheduledName": "Video: {{prompt}}",
   "more": {
-    "title": "Mehr Optionen"
+    "title": "Mehr Optionen",
+    "changed": "Etwas hier wurde von seinem Standardwert geändert und wird noch angewendet."
   },
   "speakLine": {
     "open": "Zeile sprechen",

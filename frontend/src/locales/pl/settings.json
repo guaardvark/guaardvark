@@ -312,6 +312,7 @@
     "renderTimeModel": "Model czatu podczas renderowania",
     "renderTimeAuto": "Automatycznie ({{model}})",
     "renderTimeAutoNone": "Automatycznie (brak małego modelu, używany jest model czatu)",
+    "renderTimeAutoOffline": "Automatyczne (Ollama nie odpowiada, więc nie można odczytać jej modeli)",
     "renderTimeSame": "Taki sam jak mój model czatu",
     "renderTimeHelp": "Gdy render lub trening używa GPU, czat odpowiada tym modelem na CPU, z wyłączonym myśleniem, aby zlecenie zachowało swoją pamięć. Po zakończeniu zlecenia czat wraca do Twojego modelu czatu. Wybierz „Taki sam jak mój model czatu”, jeśli masz zapas VRAM lub drugie GPU.",
     "embedding": "Embedding",

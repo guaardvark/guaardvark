@@ -156,14 +156,29 @@
     "filters": {
       "all": "전체",
       "proposed": "제안됨",
+      "triaged": "분류됨",
       "approved": "승인됨",
       "applied": "적용됨",
       "rejected": "거부됨"
     },
+    "severityNames": {
+      "critical": "심각",
+      "high": "높음",
+      "medium": "중간",
+      "low": "낮음"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "이 항목은 교체할 정확한 텍스트가 없어 여기서 적용할 수 없습니다. 수동으로 검토해야 할 작업입니다.",
+      "already_in_code": "코드에 이미 이 변경 사항이 포함되어 있어 적용할 내용이 없습니다.",
+      "text_changed": "이 수정 사항이 작성된 코드가 변경되어 더 이상 맞지 않습니다.",
+      "text_not_unique": "이 수정 사항이 교체하는 텍스트가 파일 내에 여러 번 나타나므로 안전하게 배치할 수 없습니다."
+    },
+    "applyFileChangedSince": "수정 사항 #{{id}}이 적용되지 않았습니다: 이 목록을 불러온 후 파일이 변경되었습니다. 목록이 최신 상태로 업데이트되었으니, 오늘 날짜의 코드와 비교하여 다시 적용하십시오.",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "아직 수정 사항이 없습니다. 셀프 체크를 실행하여 생성하세요.",
     "noneWithStatus": {
       "proposed": "제안된 수정 사항이 없습니다.",
+      "triaged": "분류된 수정 사항이 없습니다.",
       "approved": "승인된 수정 사항이 없습니다.",
       "applied": "적용된 수정 사항이 없습니다.",
       "rejected": "거부된 수정 사항이 없습니다."
@@ -230,7 +245,9 @@
     "clearTitle_one": "완료된 수정 사항 {{count}}개를 목록에서 제거",
     "rejectAllTitle_one": "대기 중인 수정 사항 {{count}}개 거부",
     "rejectOutOfDateTitle_one": "최신 버전이 아닌 수정 사항 {{count}}개 거부",
-    "applySkips_one": "{{count}}개의 승인된 수정 사항은 코드가 작성된 후 변경되었기 때문에 제외되었습니다. 단독으로 적용하려면 열기 또는 거부하십시오."
+    "applySkips_one": "{{count}}개의 승인된 수정 사항은 코드가 작성된 후 변경되었기 때문에 제외되었습니다. 단독으로 적용하려면 열기 또는 거부하십시오.",
+    "bulkNotShown": "이 중 {{count}}개는 이 목록에 표시된 최신 100개보다 오래된 항목이며, 함께 포함되었습니다.",
+    "bulkNotShown_one": "이 중 {{count}}개는 이 목록에 표시된 최신 100개보다 오래된 항목이며, 함께 포함되었습니다."
   },
   "inboundGuard": {
     "modes": {

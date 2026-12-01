@@ -173,7 +173,11 @@
     "lowVramTooltip": "Vermindert frames, resolutie en stappen voor CogVideoX en Wan voor een kaart die uit geheugen raakt. Standaard uit.",
     "lowVramOtherModel": "Beperkt frames, resolutie en stappen alleen voor CogVideoX en Wan; dit model wordt gerenderd met de getoonde instellingen.",
     "highConsistency": "Hoge consistentie",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore indien beschikbaar. Zet Lage VRAM uit."
+    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore indien beschikbaar. Zet Lage VRAM uit.",
+    "needPrompt": "Typ een prompt eerst.",
+    "needPromptAndReference": "Typ een prompt en voeg eerst ten minste één referentie toe.",
+    "needImage": "Kies eerst een afbeelding.",
+    "needImageOrPrompt": "Kies eerst een afbeelding of typ een prompt."
   },
   "prompt": {
     "title": "Prompt",
@@ -307,7 +311,8 @@
   },
   "scheduledName": "Video: {{prompt}}",
   "more": {
-    "title": "Meer opties"
+    "title": "Meer opties",
+    "changed": "Iets hier is gewijzigd ten opzichte van de standaard en is nog van toepassing."
   },
   "speakLine": {
     "open": "Zeg een regel",

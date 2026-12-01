@@ -802,7 +802,8 @@
     "deleting": "Aufgabe wird gelöscht...",
     "createAndStart": "Erstellen & Auftrag starten",
     "createTask": "Aufgabe erstellen",
-    "saveChanges": "Änderungen speichern"
+    "saveChanges": "Änderungen speichern",
+    "itemsPlaceholder": "Tampa\nOrlando\nMiami\nJacksonville"
   },
   "testRetrieval": {
     "queryRequired": "Bitte gib eine Abfrage zum Testen ein",

@@ -76,7 +76,15 @@
     "approvalChip": "Каждый пост требует вашего одобрения",
     "redisOffline": "{{platform}}: Redis не в сети",
     "cadence": "{{platform}}: {{posts}}/{{cap}} сегодня",
-    "lastPost": "последний пост {{minutes}}м назад",
+    "lastPost_few": "{{count}} минуты назад",
+    "lastPost_many": "{{count}} минут назад",
+    "lastPost_one": "{{count}} минуту назад",
+    "lastPostHours_few": "{{count}} часа назад",
+    "lastPostHours_many": "{{count}} часа назад",
+    "lastPostHours_one": "{{count}} час назад",
+    "lastPostDays_few": "{{count}} дня назад",
+    "lastPostDays_many": "{{count}} дня назад",
+    "lastPostDays_one": "{{count}} день назад",
     "resumePosting": "Возобновить публичную публикацию",
     "stopPosting": "Остановить всю публичную публикацию",
     "lastPass": "Последний проход: <jobLink>Задача №{{id}}</jobLink>",
@@ -312,5 +320,10 @@
     "altFallback": "Инфографика для этого поста",
     "enlarge": "Открыть инфографику крупнее",
     "chip": "инфографика"
+  },
+  "groups": {
+    "reference": "Справочник",
+    "records": "История и инфографика",
+    "setup": "Настройка"
   }
 }

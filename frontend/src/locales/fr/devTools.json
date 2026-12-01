@@ -154,5 +154,10 @@
   },
   "retrievalDebug": {
     "heading": "Débogage de récupération"
+  },
+  "groups": {
+    "services": "Services",
+    "activity": "Emplois et journaux",
+    "checks": "Contrôles et métriques"
   }
 }

@@ -97,7 +97,8 @@
     "expanding": "Escrevendo cenas…",
     "expand": "Expandir para cenas",
     "rewriteTooltip": "Faz o modelo de chat reescrever cada prompt em uma descrição mais completa antes da renderização, em vez da frase de tags rápidas. Modelos de prosa recebem essa reescrita de qualquer forma quando 'Aprimorar prompts' está ativado.",
-    "rewrite": "Reescrever prompts com o modelo de chat"
+    "rewrite": "Reescrever prompts com o modelo de chat",
+    "rewriteNotWithLoras": "Não usado enquanto um LoRA estiver ativo: os prompts vão para o modelo como digitados, pois uma reescrita descartaria as palavras de gatilho do LoRA. Desligue os LoRAs para usá-lo."
   },
   "service": {
     "statusFailedHttp": "Falha na verificação de status do serviço: HTTP {{status}}",
@@ -261,7 +262,11 @@
       "settings": "O Auto gera com {{model}}, o modelo de Imagens selecionado em Configurações > Geração. As predefinições, etapas e guidance abaixo estão ajustadas para ele.",
       "router": "Nesta máquina o Auto gera com {{model}}. As predefinições, etapas e guidance abaixo estão ajustadas para ele.",
       "varies": "Aqui o Auto escolhe um modelo para cada prompt: {{model}} para a maioria, {{others}} para alguns. As predefinições, etapas e guidance abaixo estão ajustadas para {{model}}; um prompt que vai para outro modelo pode tê-las alteradas para ele. Escolha um modelo para fixá-las em todos os prompts."
-    }
+    },
+    "lorasForOtherModels_one": "Seu {{count}} LoRA é para outro modelo, não {{model}}. Escolha o modelo para o qual ele foi adicionado para usá-lo.",
+    "lorasForOtherModels_other": "Seus {{count}} LoRAs são para outros modelos, não {{model}}. Escolha um modelo para o qual eles foram adicionados para usá-los.",
+    "lorasNotInstalled_one": "{{count}} LoRA foi adicionado mas não instalado, portanto não está na lista.",
+    "lorasNotInstalled_other": "{{count}} LoRAs foram adicionados mas não instalados, portanto não estão na lista."
   },
   "enhance": {
     "label": "Melhorar prompts automaticamente",
@@ -269,7 +274,10 @@
     "prose": "Reescreve cada prompt em uma descrição mais completa com o modelo de chat antes da renderização. Se nenhum modelo de chat responder, o prompt é enviado como digitado. Etapas e orientações não são alteradas.",
     "proseStyle": "Reescreve cada prompt em uma descrição mais completa com o modelo de chat antes da renderização. Se nenhum modelo de chat responder, o prompt é enviado como digitado mais uma frase pedindo o visual {{style}}. Etapas e orientações não são alteradas.",
     "tagsNoNegative": "Adiciona a frase de qualidade e anatomia do tipo de conteúdo a cada prompt. Este modelo ignora prompts negativos. Etapas e orientações não são alteradas.",
-    "tags": "Adiciona a frase de qualidade e anatomia do tipo de conteúdo (e negativos) a cada prompt. Etapas e orientações não são alteradas."
+    "tags": "Adiciona a frase de qualidade e anatomia do tipo de conteúdo (e negativos) a cada prompt. Etapas e orientações não são alteradas.",
+    "proseLoras": "Um LoRA está ativo, então o modelo de chat não reescreve os prompts: cada um vai para o modelo como digitado, o que mantém as palavras de gatilho do LoRA.",
+    "proseStyleLoras": "Um LoRA está ativo, então o modelo de chat não reescreve os prompts: cada um vai como digitado mais uma frase pedindo o visual {{style}}, o que mantém as palavras de gatilho do LoRA.",
+    "notWithLoras": "não com LoRAs"
   },
   "steps": {
     "cast": "Etapas: definido pelo personagem",
@@ -321,7 +329,9 @@
     "stepsNotices": "Etapas ou guidance alteradas neste lote:",
     "changedSteps_one": "{{count}} etapa em vez das {{requested}} pedidas",
     "changedSteps_other": "{{count}} etapas em vez das {{requested}} pedidas",
-    "changedGuidance": "Guidance {{guidance}} em vez de {{requested}} pedido"
+    "changedGuidance": "Guidance {{guidance}} em vez de {{requested}} pedido",
+    "endedFailed": "Este lote falhou antes da primeira imagem.",
+    "endedCancelled": "Este lote foi cancelado antes da primeira imagem."
   },
   "gallery": {
     "title": "Imagens Geradas ({{count}})",
@@ -348,6 +358,7 @@
   },
   "scheduledName": "Imagens: {{prompt}}",
   "more": {
-    "title": "Mais opções"
+    "title": "Mais opções",
+    "changed": "Algo aqui foi alterado em relação ao padrão e ainda se aplica."
   }
 }

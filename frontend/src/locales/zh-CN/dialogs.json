@@ -790,7 +790,8 @@
     "deleting": "正在删除任务...",
     "createAndStart": "创建并启动任务",
     "createTask": "创建任务",
-    "saveChanges": "保存更改"
+    "saveChanges": "保存更改",
+    "itemsPlaceholder": "坦帕\n奥兰多\n迈阿密\n杰克逊维尔"
   },
   "testRetrieval": {
     "queryRequired": "请输入查询内容以进行测试",

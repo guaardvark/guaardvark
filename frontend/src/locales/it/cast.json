@@ -171,7 +171,9 @@
     "overview": "Panoramica",
     "trainingData": "Dati di Addestramento",
     "generate": "Genera Personaggio",
-    "versions": "Versioni"
+    "versions": "Versioni",
+    "generateEnvironment": "Genera Ambiente",
+    "generateProp": "Genera Prop"
   },
   "common": {
     "saving": "Salvataggio in corso…",

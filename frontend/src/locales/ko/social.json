@@ -139,7 +139,7 @@
       "unconfigured": "설정되지 않음"
     },
     "noCredentials": "자격 증명 없음",
-    "usage": "{{count}} 게시물 · 마지막 {{when}}",
+    "usage_other": "{{count}} 게시물 · {{when}} 전",
     "scheduledCount": "{{count}}개 예약됨",
     "rateUsage": "{{window}}당 {{used}}/{{posts}}",
     "authExpired": "인증이 {{when}}에 만료됨; 수정 후 다시 인증하세요.",

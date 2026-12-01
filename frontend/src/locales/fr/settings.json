@@ -311,6 +311,7 @@
     "renderTimeModel": "Modèle de chat pendant un rendu",
     "renderTimeAuto": "Automatique ({{model}})",
     "renderTimeAutoNone": "Automatique (aucun petit modèle installé, utilise le modèle de chat)",
+    "renderTimeAutoOffline": "Automatique (Ollama ne répond pas, ses modèles ne peuvent donc pas être lus)",
     "renderTimeSame": "Identique à mon modèle de chat",
     "renderTimeHelp": "Pendant qu'une tâche de rendu ou d'entraînement utilise le GPU, le chat répond avec ce modèle sur le CPU, sans réflexion, pour que la tâche garde sa mémoire. Le chat revient à votre modèle de chat à la fin de la tâche. Choisissez « Identique à mon modèle de chat » si vous avez de la VRAM en réserve ou un second GPU.",
     "embedding": "Embedding",

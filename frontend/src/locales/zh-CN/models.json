@@ -211,7 +211,13 @@
     "title": "对话模型",
     "intro": "用于对话、图像、代码和文档搜索的模型，由本机的 Ollama 运行。下方是我们的推荐；您也可以安装任何其他 Ollama 模型。",
     "failedToLoad": "无法加载对话模型列表。",
-    "offline": "Ollama 未运行，因此无法安装或删除任何模型。请在“插件”页面启动它。",
+    "offline": "Ollama 未响应，因此此列表无法显示已安装的内容，且无法安装或删除任何内容。请在“插件”页面启动它。",
+    "offlineShort": "Ollama 未响应。",
+    "installStateUnknown": "无法检查",
+    "phase": {
+      "verifying": "正在检查文件...",
+      "installing": "正在完成安装..."
+    },
     "alreadyInstalled": "{{name}} 已安装。",
     "deleted": "已删除 {{name}}。",
     "needs": "需要 {{size}}",
@@ -219,7 +225,7 @@
     "fit": {
       "gpu": "以对话使用的最小上下文计算，可完全放入本机 {{card}} GB 的显卡。",
       "split": "超出本机 {{card}} GB 显卡的容量：部分模型将从系统内存运行，速度较慢。",
-      "cpu": "从系统内存运行（本机 {{ram}}）；未检测到显卡。",
+      "cpu": "运行于系统内存（此处为 {{ram}}）；未检测到显卡内存。",
       "tooBig": "超出本机显卡与 {{ram}} 内存合计的容量。"
     },
     "needsNewerOllama": "需要 Ollama {{need}} 或更高版本；本机为 {{have}}。",

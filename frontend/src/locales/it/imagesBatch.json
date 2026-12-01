@@ -97,7 +97,8 @@
     "expanding": "Scrittura inquadrature…",
     "expand": "Espandi in inquadrature",
     "rewriteTooltip": "Chiede al modello di chat di riscrivere ogni prompt in una descrizione più completa prima del rendering, invece della sintassi a tag rapidi. I modelli di prosa eseguono comunque questa riscrittura quando «Migliora prompt» è attivo.",
-    "rewrite": "Riscrivi i prompt con il modello di chat"
+    "rewrite": "Riscrivi i prompt con il modello di chat",
+    "rewriteNotWithLoras": "Non usato quando un LoRA è attivo: i prompt vanno al modello come digitati, perché una riscrittura eliminerebbe le parole trigger del LoRA. Disattiva i LoRA per usarlo."
   },
   "service": {
     "statusFailedHttp": "Controllo stato servizio fallito: HTTP {{status}}",
@@ -261,7 +262,11 @@
       "settings": "Auto genera con {{model}}, il modello Stills selezionato in Impostazioni > Generazione. Preset, passaggi e guidance qui sotto sono impostati per questo modello.",
       "router": "Auto genera con {{model}} su questa macchina. Preset, passaggi e guidance qui sotto sono impostati per questo modello.",
       "varies": "Qui Auto sceglie un modello per ogni prompt: {{model}} per la maggior parte, {{others}} per alcuni. Preset, passaggi e guidance qui sotto sono impostati per {{model}}; un prompt che va a un altro modello può vederli cambiati per quel modello. Scegli un modello per fissarli per ogni prompt."
-    }
+    },
+    "lorasForOtherModels_one": "Il tuo {{count}} LoRA è per un altro modello, non per {{model}}. Seleziona il modello per cui è stato aggiunto per usarlo.",
+    "lorasForOtherModels_other": "I tuoi {{count}} LoRA sono per altri modelli, non per {{model}}. Seleziona un modello per cui sono stati aggiunti per usarli.",
+    "lorasNotInstalled_one": "Il {{count}} LoRA è aggiunto ma non installato, quindi non è in elenco.",
+    "lorasNotInstalled_other": "I {{count}} LoRA sono aggiunti ma non installati, quindi non sono in elenco."
   },
   "enhance": {
     "label": "Migliora i prompt automaticamente",
@@ -269,7 +274,10 @@
     "prose": "Riscrive ogni prompt in una descrizione più completa con il modello chat prima del rendering. Se nessun modello chat risponde, il prompt viene inviato come digitato. Passaggi e indicazioni non vengono modificati.",
     "proseStyle": "Riscrive ogni prompt in una descrizione più completa con il modello chat prima del rendering. Se nessun modello chat risponde, il prompt viene inviato come digitato più una frase che richiede il look {{style}}. Passaggi e indicazioni non vengono modificati.",
     "tagsNoNegative": "Aggiunge la qualità e la terminologia anatomica del tipo di contenuto a ogni prompt. Questo modello ignora i prompt negativi. Passaggi e indicazioni non vengono modificati.",
-    "tags": "Aggiunge la qualità e la terminologia anatomica del tipo di contenuto (e i negativi) a ogni prompt. Passaggi e indicazioni non vengono modificati."
+    "tags": "Aggiunge la qualità e la terminologia anatomica del tipo di contenuto (e i negativi) a ogni prompt. Passaggi e indicazioni non vengono modificati.",
+    "proseLoras": "Un LoRA è attivo, quindi il modello di chat non riscrive i prompt: ognuno va al modello come digitato, mantenendo le parole trigger del LoRA.",
+    "proseStyleLoras": "Un LoRA è attivo, quindi il modello di chat non riscrive i prompt: ognuno va come digitato più una frase che richiede l'aspetto {{style}}, mantenendo le parole trigger del LoRA.",
+    "notWithLoras": "non con LoRA"
   },
   "steps": {
     "cast": "Passaggi: impostati dal personaggio",
@@ -321,7 +329,9 @@
     "stepsNotices": "Passaggi o guidance cambiati per questo batch:",
     "changedSteps_one": "{{count}} passaggio invece dei {{requested}} richiesti",
     "changedSteps_other": "{{count}} passaggi invece dei {{requested}} richiesti",
-    "changedGuidance": "Guidance {{guidance}} invece di {{requested}} richiesta"
+    "changedGuidance": "Guidance {{guidance}} invece di {{requested}} richiesta",
+    "endedFailed": "Questo batch è fallito prima della prima immagine.",
+    "endedCancelled": "Questo batch è stato annullato prima della prima immagine."
   },
   "gallery": {
     "title": "Immagini generate ({{count}})",
@@ -348,6 +358,7 @@
   },
   "scheduledName": "Immagini: {{prompt}}",
   "more": {
-    "title": "Altre opzioni"
+    "title": "Altre opzioni",
+    "changed": "Qualcosa qui è cambiato rispetto al predefinito e è ancora applicato."
   }
 }

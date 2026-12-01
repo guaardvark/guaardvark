@@ -154,5 +154,10 @@
   },
   "retrievalDebug": {
     "heading": "Depuração de Recuperação"
+  },
+  "groups": {
+    "services": "Serviços",
+    "activity": "Trabalhos e logs",
+    "checks": "Verificações e métricas"
   }
 }

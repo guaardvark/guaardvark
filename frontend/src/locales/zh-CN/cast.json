@@ -167,7 +167,9 @@
     "overview": "概览",
     "trainingData": "训练数据",
     "generate": "生成角色",
-    "versions": "版本"
+    "versions": "版本",
+    "generateEnvironment": "生成环境",
+    "generateProp": "生成道具"
   },
   "common": {
     "saving": "正在保存…",

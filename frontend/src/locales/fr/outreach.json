@@ -76,7 +76,12 @@
     "approvalChip": "Chaque post nécessite votre approbation",
     "redisOffline": "{{platform}}: Redis hors ligne",
     "cadence": "{{platform}}: {{posts}}/{{cap}} aujourd'hui",
-    "lastPost": "il y a {{minutes}}m",
+    "lastPost_one": "il y a {{count}} minute",
+    "lastPost_other": "il y a {{count}} minutes",
+    "lastPostHours_one": "il y a {{count}} heure",
+    "lastPostHours_other": "il y a {{count}} heures",
+    "lastPostDays_one": "il y a {{count}} jour",
+    "lastPostDays_other": "il y a {{count}} jours",
     "resumePosting": "Reprendre la publication publique",
     "stopPosting": "Arrêter toute publication publique",
     "lastPass": "Dernier passage : <jobLink>Emploi n°{{id}}</jobLink>",
@@ -309,5 +314,10 @@
     "altFallback": "Infographie pour ce post",
     "enlarge": "Agrandir l'infographie",
     "chip": "infographie"
+  },
+  "groups": {
+    "reference": "Référence",
+    "records": "Historique et infographies",
+    "setup": "Configuration"
   }
 }

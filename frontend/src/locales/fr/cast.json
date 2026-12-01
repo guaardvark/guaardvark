@@ -171,7 +171,9 @@
     "overview": "Aperçu",
     "trainingData": "Données d'entraînement",
     "generate": "Générer Personnage",
-    "versions": "Versions"
+    "versions": "Versions",
+    "generateEnvironment": "Générer l'environnement",
+    "generateProp": "Générer l'accessoire"
   },
   "common": {
     "saving": "Enregistrement…",

@@ -77,6 +77,7 @@
     "environmentNote": "Gedetecteerd uit de backend-procesomgeving. Beheerd buiten de app en hier alleen leesbaar weergegeven.",
     "encrypted": "Versleuteld",
     "unencrypted": "Niet versleuteld",
-    "credentialCount": "{{count}} inloggegevens"
+    "credentialCount": "{{count}} inloggegevens",
+    "fileMode": "bestandsmodus {{mode}}"
   }
 }

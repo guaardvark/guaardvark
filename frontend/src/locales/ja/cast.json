@@ -167,7 +167,9 @@
     "overview": "概要",
     "trainingData": "トレーニングデータ",
     "generate": "キャラクター生成",
-    "versions": "バージョン"
+    "versions": "バージョン",
+    "generateEnvironment": "環境を生成",
+    "generateProp": "プロップを生成"
   },
   "common": {
     "saving": "保存中…",

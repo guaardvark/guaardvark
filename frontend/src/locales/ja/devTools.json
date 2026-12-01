@@ -154,5 +154,10 @@
   },
   "retrievalDebug": {
     "heading": "検索デバッグ"
+  },
+  "groups": {
+    "services": "サービス",
+    "activity": "ジョブとログ",
+    "checks": "チェックとメトリクス"
   }
 }

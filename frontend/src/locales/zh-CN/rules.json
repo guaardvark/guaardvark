@@ -22,7 +22,7 @@
     "columns": {
       "id": "ID",
       "name": "名称 / 描述",
-      "x": "X",
+      "x": "类型",
       "targetModels": "目标模型",
       "status": "状态"
     },

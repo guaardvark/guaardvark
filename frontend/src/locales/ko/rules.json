@@ -22,7 +22,7 @@
     "columns": {
       "id": "ID",
       "name": "이름 / 설명",
-      "x": "X",
+      "x": "유형",
       "targetModels": "대상 모델",
       "status": "상태"
     },

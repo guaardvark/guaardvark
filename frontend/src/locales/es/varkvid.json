@@ -1,0 +1,192 @@
+{
+  "title": "VarkVid",
+  "needsMelt": "VarkVid renderiza con melt, que no está instalado aquí. Instala Shotcut o el paquete melt, luego recarga esta página.",
+  "needsVoice": "No hay ninguna Voz disponible. Inicia Audio Foundry en la página de Plugins, o instala una Voz Piper en Ajustes.",
+  "planning": "Escribiendo el plan. En una CPU esto suele tardar menos de un minuto.",
+  "rendering": "Renderizando",
+  "stop": "Detener",
+  "failed": "Eso no terminó.",
+  "jobLost": "El servidor se reinició y ese trabajo se perdió. Inícialo de nuevo.",
+  "brief": {
+    "label": "¿De qué trata el video?",
+    "placeholder": "Un video de un minuto sobre por qué es importante respaldar tus fotos, para personas que nunca lo han hecho.",
+    "factsToggle": "Añadir datos o cifras",
+    "facts": "Datos que el video puede usar",
+    "factsHelp": "Pega Notas o números. Un número solo aparece en una estadística o gráfico si está aquí o en tu resumen.",
+    "length": "Duración",
+    "shape": "Formato",
+    "look": "Estilo",
+    "lookAuto": "Ajustar el ambiente",
+    "plan": "Escribir un plan",
+    "lookAutoNow": "Ambiente: {{look}}",
+    "newPlan": "Escribir un nuevo plan",
+    "newPlanHelp": "Un nuevo plan reemplaza el de la tarjeta de Plan."
+  },
+  "shapes": {
+    "wide": "Ancho 16:9",
+    "tall": "Alto 9:16"
+  },
+  "looks": {
+    "midnight": "Medianoche",
+    "ember": "Brasa",
+    "forest": "Bosque",
+    "paper": "Papel",
+    "signal": "Señal",
+    "tide": "Marea"
+  },
+  "plan": {
+    "title": "Título",
+    "summary": "Resumen",
+    "spoken": "Aproximadamente {{time}} de duración",
+    "renderTime_one": "Se renderiza en unos {{time}} aquí, desde tu último render",
+    "renderTime_other": "Se renderiza en unos {{time}} aquí, desde {{count}} renders anteriores",
+    "renderUnmeasured": "Tiempo de renderizado aún no medido en esta máquina",
+    "addShot": "Añadir toma",
+    "voice": "Voz",
+    "voiceAuto": "Mejor disponible",
+    "speaker": "Voz de {{name}}",
+    "speakerNarrator": "Igual que el narrador",
+    "speakersHelp": "Este plan es una conversación. Una línea de narración que comienza con el nombre de un hablante y dos puntos, como \"{{name}}: ...\", se lee con la Voz de ese hablante. Los nombres no se pronuncian ni se muestran.",
+    "music": "Música",
+    "musicAuto": "Ajustar al estado de ánimo",
+    "musicNone": "Sin música",
+    "addMusic": "Usar mi propia pista",
+    "redoNote": "¿Qué debería cambiar? (opcional)",
+    "redo": "Rehacer el plan",
+    "approve": "Aprobar y renderizar",
+    "emptyTitle": "Aún sin plan",
+    "emptyText": "Describe el vídeo en la tarjeta Brief y pulsa Escribir un plan. Obtendrás un plan toma a toma para cambiar o aprobar antes de que se renderice nada, y luego un vídeo narrado con gráficos en movimiento, subtítulos y música. No requiere GPU.",
+    "shots_one": "{{count}} toma",
+    "shots_other": "{{count}} tomas",
+    "clear": "Limpiar el plan",
+    "problems_one": "{{count} toma necesita un arreglo antes de que esto pueda renderizarse.",
+    "problems_other": "{{count}} tomas necesitan arreglo antes de que esto pueda renderizarse.",
+    "piper": "Piper",
+    "myVoices": "Mis voces",
+    "savedVoiceUnavailable": "{{clip}} (Voz guardada, no disponible ahora)",
+    "musicEmpty": "No hay música instalada aquí. Añade una pista propia o renderiza sin música.",
+    "change": "Cambiar plan"
+  },
+  "shot": {
+    "layout": "Diseño",
+    "narration": "Narración",
+    "onePerLine": "Uno por línea",
+    "up": "Subir",
+    "down": "Bajar",
+    "remove": "Eliminar esta toma",
+    "preview": "Cómo se verá esta toma",
+    "choosePicture": "Elegir imagen",
+    "chooseClip": "Elegir clip",
+    "number": "Toma {{number}} de {{count}}",
+    "close": "Cerrar esta toma",
+    "edit": "Editar toma {{number}}",
+    "noWords": "Aún no hay palabras en pantalla",
+    "noNarration": "Aún no hay narración",
+    "previewTooLong": "El texto es demasiado largo para este diseño",
+    "previewIncomplete": "Este diseño necesita más texto antes de poder dibujarse"
+  },
+  "layouts": {
+    "title": "Título",
+    "statement": "Línea grande",
+    "stat": "Número grande",
+    "list": "Lista",
+    "steps": "Pasos",
+    "compare": "Comparar",
+    "quote": "Cita",
+    "chart": "Gráfico",
+    "still": "Imagen",
+    "clip": "Clip de vídeo",
+    "closing": "Cierre"
+  },
+  "fields": {
+    "heading": "Palabras en pantalla",
+    "kicker": "Etiqueta pequeña",
+    "value": "Número",
+    "label": "Qué mide",
+    "items": "Elementos",
+    "left_title": "Encabezado izquierdo",
+    "right_title": "Encabezado derecho",
+    "left_items": "Elementos izquierdos",
+    "right_items": "Elementos derechos",
+    "attribution": "Quién lo dijo",
+    "action": "Texto del botón"
+  },
+  "notes": {
+    "number_not_in_brief": "Revisa este número: {{value}} no está en tu brief",
+    "shorter_than_asked": "Este plan dura unos {{value}}s, menos de lo que pediste.",
+    "planner_fallback": "El planificador no dio un plan utilizable, así que este se construyó con tus propias palabras. Edítalo o vuelve a generar el plan."
+  },
+  "problems": {
+    "too_long": "Este texto no cabe en el diseño. Acórtalo.",
+    "missing": "Este diseño necesita más texto.",
+    "no_narration": "Añade narración para esta toma.",
+    "no_media": "Elige un archivo para esta toma.",
+    "unknown_template": "Elige un diseño.",
+    "missingFields": "Este diseño necesita: {{fields}}."
+  },
+  "run": {
+    "video": "Video",
+    "captions": "Subtítulos",
+    "shotcut": "Abrir en Shotcut",
+    "shotcutHelp": "Shotcut se abre en la computadora que ejecuta Guaardvark, no en este navegador.",
+    "emptyTitle": "Aún no hay videos",
+    "emptyText": "Aquí aparecerán los videos que renderices.",
+    "openPlan": "Abrir su plan"
+  },
+  "needsModel": "No hay un modelo de chat configurado, por lo que no se puede escribir un plan. Elige uno en Ajustes.",
+  "openSettings": "Abrir Ajustes",
+  "planningShort": "Escribiendo el plan",
+  "stopRender": "Detener el render",
+  "stopping": "Deteniendo",
+  "stages": {
+    "waiting": "Esperando a que termine otro video",
+    "voice": "Leyendo el guion en voz alta",
+    "draw": "Dibujando las tomas",
+    "render": "Renderizando el video",
+    "done": "Finalizado"
+  },
+  "stageOf": "{{shape}} ({{position}} de {{count}}): {{stage}}",
+  "cards": {
+    "brief": "Brief",
+    "sound": "Voz y música",
+    "plan": "Plan",
+    "videos": "Videos"
+  },
+  "status": {
+    "planner": "Planificador",
+    "plannerHelp": "El modelo de chat que escribe el plan. Cámbialo en Ajustes.",
+    "noModel": "Sin modelo de chat",
+    "voice": "Voz",
+    "noVoice": "Ninguna disponible",
+    "renderer": "Renderizador",
+    "noMelt": "melt no está instalado"
+  },
+  "why": {
+    "noModel": "Elige un modelo de chat en Ajustes primero.",
+    "brief": "Di primero de qué trata el video.",
+    "noMelt": "melt no está instalado, así que no se puede renderizar nada.",
+    "noVoice": "No hay ninguna Voz disponible para leer el guion."
+  },
+  "lengths": {
+    "30": "30 segundos",
+    "60": "1 minuto",
+    "90": "1½ minutos",
+    "120": "2 minutos"
+  },
+  "plannerErrors": {
+    "model_missing": "Ollama no tiene {{model}}. Descárgalo o elige otro modelo de chat en Ajustes.",
+    "unreachable": "No se pudo contactar con Ollama. Inícialo en la página de Plugins.",
+    "timeout": "{{model}} tardó demasiado en responder.",
+    "failed": "Ollama devolvió un error."
+  },
+  "confirm": {
+    "openTitle": "¿Reemplazar el plan en la tarjeta?",
+    "openText": "El plan del que se hizo este video ocupará el lugar del plan que estás editando.",
+    "clearTitle": "¿Borrar el plan?",
+    "clearText": "El plan de la tarjeta se elimina. El resumen se mantiene.",
+    "replanTitle": "¿Sobrescribir tus cambios?",
+    "replanText": "Cambiaste este plan manualmente. El planificador escribirá un plan nuevo en su lugar.",
+    "replan": "Escribir el plan",
+    "keeps": "tus videos terminados"
+  }
+}

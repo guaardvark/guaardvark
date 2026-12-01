@@ -97,7 +97,8 @@
     "expanding": "Pisanie ujęć…",
     "expand": "Rozwiń na ujęcia",
     "rewriteTooltip": "Zmuś model Czat do przeredagowania każdego promptu na pełniejszy opis przed renderowaniem, zamiast używania krótkich tagów. Modele prozajowe i tak wykonują to przeredagowanie, gdy opcja Ulepszaj prompty jest włączona.",
-    "rewrite": "Przeredaguj prompty za pomocą modelu Czat"
+    "rewrite": "Przeredaguj prompty za pomocą modelu Czat",
+    "rewriteNotWithLoras": "Nieużywane, gdy aktywny jest LoRA: prompty trafiają do modelu w niezmienionej formie, ponieważ przeredagowanie usunęłoby słowa wyzwalające LoRA. Wyłącz LoRAs, aby go użyć."
   },
   "service": {
     "statusFailedHttp": "Błąd sprawdzenia statusu usługi: HTTP {{status}}",
@@ -256,14 +257,20 @@
     "textEncoderSlot": "Kodowanie tekstu ({{slot}})",
     "shippedEncoder": "Dostarczony enkoder",
     "encodersHint": "Enkodery tekstu dodane w Zarządzaj modelami obrazów. Używany jest dostarczony enkoder, chyba że wybierzesz inny tutaj.",
-    "unavailableCount_one": "{{count}} model niedostępny na tym komputerze",
     "unavailableCount_few": "{{count}} modele niedostępne na tym komputerze",
     "unavailableCount_many": "{{count}} modeli niedostępnych na tym komputerze",
+    "unavailableCount_one": "{{count}} model niedostępny na tym komputerze",
     "autoControls": {
       "settings": "Auto renderuje modelem {{model}}, modelem Stills wybranym w Ustawienia > Generowanie. Presety, kroki i guidance poniżej są ustawione dla niego.",
       "router": "Na tym komputerze Auto renderuje modelem {{model}}. Presety, kroki i guidance poniżej są ustawione dla niego.",
       "varies": "Tutaj Auto wybiera model dla każdego promptu: zwykle {{model}}, dla niektórych {{others}}. Presety, kroki i guidance poniżej są ustawione dla {{model}}; prompt wysłany do innego modelu może mieć je zmienione pod ten model. Wybierz model, aby ustalić je dla każdego promptu."
-    }
+    },
+    "lorasForOtherModels_few": "Twoje {{count}} LoRAs są dla innych modeli, nie dla {{model}}. Wybierz model, dla którego zostały dodane, aby ich użyć.",
+    "lorasForOtherModels_many": "Twoje {{count}} LoRAs są dla innych modeli, nie dla {{model}}. Wybierz model, dla którego zostały dodane, aby ich użyć.",
+    "lorasForOtherModels_one": "Twoje {{count}} LoRA jest dla innego modelu, nie dla {{model}}. Wybierz model, dla którego zostało dodane, aby go użyć.",
+    "lorasNotInstalled_few": "{{count}} LoRAs zostało dodanych, ale nie zainstalowanych, więc nie są wyświetlane.",
+    "lorasNotInstalled_many": "{{count}} LoRAs zostało dodanych, ale nie zainstalowanych, więc nie są wyświetlane.",
+    "lorasNotInstalled_one": "{{count}} LoRA zostało dodane, ale nie zainstalowane, więc nie jest wyświetlane."
   },
   "enhance": {
     "label": "Ulepszaj prompty automatycznie",
@@ -271,7 +278,10 @@
     "prose": "Przepisuje każdy prompt na pełniejszy opis za pomocą modelu Czat przed renderowaniem. Jeśli model Czat nie odpowie, prompt zostanie wysłany w oryginalnej formie. Kroki i wytyczne nie są zmieniane.",
     "proseStyle": "Przepisuje każdy prompt na pełniejszy opis za pomocą modelu Czat przed renderowaniem. Jeśli model Czat nie odpowie, prompt zostanie wysłany w oryginalnej formie z dodatkiem jednego zdania o wyglądzie {{style}}. Kroki i wytyczne nie są zmieniane.",
     "tagsNoNegative": "Dodaje frazy dotyczące jakości i anatomii dla danego typu treści do każdego promptu. Ten model ignoruje prompty negatywne. Kroki i wytyczne nie są zmieniane.",
-    "tags": "Dodaje frazy dotyczące jakości i anatomii (oraz negatywy) dla danego typu treści do każdego promptu. Kroki i wytyczne nie są zmieniane."
+    "tags": "Dodaje frazy dotyczące jakości i anatomii (oraz negatywy) dla danego typu treści do każdego promptu. Kroki i wytyczne nie są zmieniane.",
+    "proseLoras": "Aktywny jest LoRA, więc model Czat nie przeredagowuje promptów: każdy trafia do modelu w niezmienionej formie, co zachowuje słowa wyzwalające LoRA.",
+    "proseStyleLoras": "Aktywny jest LoRA, więc model Czat nie przeredagowuje promptów: każdy trafia w niezmienionej formie z dodatkowym zdaniem o wyglądzie {{style}}, co zachowuje słowa wyzwalające LoRA.",
+    "notWithLoras": "nie z LoRAs"
   },
   "steps": {
     "cast": "Kroki: ustawione przez postać",
@@ -324,7 +334,9 @@
     "changedSteps_few": "{{count}} kroki zamiast żądanych {{requested}}",
     "changedSteps_many": "{{count}} kroków zamiast żądanych {{requested}}",
     "changedSteps_one": "{{count}} krok zamiast żądanych {{requested}}",
-    "changedGuidance": "Guidance {{guidance}} zamiast żądanego {{requested}}"
+    "changedGuidance": "Guidance {{guidance}} zamiast żądanego {{requested}}",
+    "endedFailed": "Ta partia zakończyła się błędem przed wygenerowaniem pierwszego obrazu.",
+    "endedCancelled": "Tę partię anulowano przed wygenerowaniem pierwszego obrazu."
   },
   "gallery": {
     "title": "Wygenerowane obrazy ({{count}})",
@@ -352,6 +364,7 @@
   },
   "scheduledName": "Obrazy: {{prompt}}",
   "more": {
-    "title": "Więcej opcji"
+    "title": "Więcej opcji",
+    "changed": "Coś tutaj zostało zmienione względem domyślnych ustawień i nadal obowiązuje."
   }
 }

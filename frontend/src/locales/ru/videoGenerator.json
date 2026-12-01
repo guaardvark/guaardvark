@@ -175,7 +175,11 @@
     "lowVramTooltip": "Сокращает количество кадров, разрешение и шаги для CogVideoX и Wan на картах с нехваткой памяти. По умолчанию выключено.",
     "lowVramOtherModel": "Ограничивает кадры, разрешение и шаги только для CogVideoX и Wan; эта модель рендерится с настройками, указанными в интерфейсе.",
     "highConsistency": "Высокая согласованность",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore (если доступно). Отключает режим «Низкая VRAM»."
+    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore (если доступно). Отключает режим «Низкая VRAM».",
+    "needPrompt": "Сначала введите запрос.",
+    "needPromptAndReference": "Сначала введите запрос и добавьте хотя бы одну ссылку.",
+    "needImage": "Сначала выберите изображение.",
+    "needImageOrPrompt": "Сначала выберите изображение или введите запрос."
   },
   "prompt": {
     "title": "Промпт",
@@ -310,7 +314,8 @@
   },
   "scheduledName": "Видео: {{prompt}}",
   "more": {
-    "title": "Дополнительно"
+    "title": "Дополнительно",
+    "changed": "Некоторые параметры изменены относительно значений по умолчанию и все еще применяются."
   },
   "speakLine": {
     "open": "Озвучить строку",

@@ -154,5 +154,10 @@
   },
   "retrievalDebug": {
     "heading": "Debugowanie pobierania"
+  },
+  "groups": {
+    "services": "Usługi",
+    "activity": "Zlecenia i logi",
+    "checks": "Sprawdzenia i metryki"
   }
 }

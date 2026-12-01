@@ -167,7 +167,9 @@
     "overview": "개요",
     "trainingData": "학습 데이터",
     "generate": "캐릭터 생성",
-    "versions": "버전"
+    "versions": "버전",
+    "generateEnvironment": "환경 생성",
+    "generateProp": "소품 생성"
   },
   "common": {
     "saving": "저장 중…",

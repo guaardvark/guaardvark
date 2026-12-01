@@ -77,6 +77,7 @@
     "environmentNote": "バックエンドのプロセス環境から検出されました。アプリ外で管理され、ここでは読み取り専用で表示されます。",
     "encrypted": "暗号化済み",
     "unencrypted": "未暗号化",
-    "credentialCount": "資格情報 {{count}}"
+    "credentialCount": "資格情報 {{count}}",
+    "fileMode": "ファイルモード {{mode}}"
   }
 }

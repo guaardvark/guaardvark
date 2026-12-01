@@ -1,4 +1,5 @@
 {
+  "missingFromAddress": "No existe el proyecto {{id}}. Abre un proyecto desde la página de Proyectos para trabajar en él.",
   "videos": {
     "kindMusicVideo": "Video musical",
     "kindFilm": "Film Crew",

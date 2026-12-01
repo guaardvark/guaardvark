@@ -171,7 +171,11 @@
     "lowVramTooltip": "메모리가 부족한 카드를 위해 CogVideoX 및 Wan의 프레임, 해상도, 단계를 줄입니다. 기본값은 꺼짐 상태입니다.",
     "lowVramOtherModel": "CogVideoX 및 Wan에 대해서만 프레임, 해상도, 단계를 제한합니다. 이 모델은 표시된 설정대로 렌더링됩니다.",
     "highConsistency": "높은 일관성",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, 사용 가능한 경우 face restore를 적용합니다. '낮은 VRAM' 모드를 끕니다."
+    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, 사용 가능한 경우 face restore를 적용합니다. '낮은 VRAM' 모드를 끕니다.",
+    "needPrompt": "프롬프트를 먼저 입력하세요.",
+    "needPromptAndReference": "프롬프트를 입력하고 참조를 최소 하나 이상 추가하세요.",
+    "needImage": "이미지를 먼저 선택하세요.",
+    "needImageOrPrompt": "이미지를 선택하거나 프롬프트를 먼저 입력하세요."
   },
   "prompt": {
     "title": "프롬프트",
@@ -304,7 +308,8 @@
   },
   "scheduledName": "비디오: {{prompt}}",
   "more": {
-    "title": "추가 옵션"
+    "title": "추가 옵션",
+    "changed": "일부 항목이 기본값에서 변경되었으며 여전히 적용 중입니다."
   },
   "speakLine": {
     "open": "대사 말하기",

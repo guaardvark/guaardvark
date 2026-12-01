@@ -310,6 +310,7 @@
     "renderTimeModel": "渲染期间的对话模型",
     "renderTimeAuto": "自动（{{model}}）",
     "renderTimeAutoNone": "自动（未安装小模型，使用对话模型）",
+    "renderTimeAutoOffline": "自动（Ollama 未响应，无法读取其模型）",
     "renderTimeSame": "与我的对话模型相同",
     "renderTimeHelp": "当渲染或训练任务占用显卡时，对话会在 CPU 上使用此模型作答，并关闭思考，以便任务保留其显存。任务结束后，对话会切换回您的对话模型。如果您有富余的显存或第二块 GPU，请选择“与我的对话模型相同”。",
     "embedding": "向量嵌入",

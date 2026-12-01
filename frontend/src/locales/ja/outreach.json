@@ -76,7 +76,9 @@
     "approvalChip": "すべての投稿に承認が必要です",
     "redisOffline": "{{platform}}: Redis オフライン",
     "cadence": "{{platform}}: 本日の投稿数 {{posts}}/{{cap}}",
-    "lastPost": "最終投稿: {{minutes}}分前",
+    "lastPost_other": "{{count}} 分前",
+    "lastPostHours_other": "{{count}} 時間前",
+    "lastPostDays_other": "{{count}} 日前",
     "resumePosting": "公開投稿を再開",
     "stopPosting": "すべての公開投稿を停止",
     "lastPass": "最終パス: <jobLink>ジョブ #{{id}}</jobLink>",
@@ -306,5 +308,10 @@
     "altFallback": "この投稿のインフォグラフィック",
     "enlarge": "インフォグラフィックを拡大して開く",
     "chip": "インフォグラフィック"
+  },
+  "groups": {
+    "reference": "リファレンス",
+    "records": "履歴とインフォグラフィック",
+    "setup": "セットアップ"
   }
 }

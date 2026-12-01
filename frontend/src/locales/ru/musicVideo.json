@@ -137,6 +137,7 @@
   },
   "create": {
     "keyframeFromLora": "Авто (база персонажа LoRA — Z-Image / SDXL / FLUX)",
+    "keyframeMossDefault": "MOSS-Image — по умолчанию",
     "keyframeZimageDefault": "Z-Image Turbo — по умолчанию",
     "keyframeFluxFast": "FLUX.1-schnell (быстрые кадры)",
     "keyframeFluxDefault": "FLUX.1-schnell (быстрые, красивые кадры) — по умолчанию",
@@ -193,7 +194,7 @@
     "i2vModelHelp": "По умолчанию используется активная видеомодель. Выберите любую установленную модель семейства I2V, которую поддерживает ваша карта.",
     "keyframeAuto": "Модель статики ключевых кадров определяется автоматически на основе базы обучения персонажа (Z-Image / SDXL / FLUX). Кадры раскадровки генерируются по запросу из промпта каждой сцены + LoRA.",
     "keyframeModel": "Модель изображений ключевых кадров / раскадровки",
-    "keyframeModelHelp": "Z-Image Turbo рендерит статику офлайн с моделью из раздела Изображения; FLUX-schnell и SDXL рендерятся через ComfyUI.",
+    "keyframeModelHelp": "MOSS-Image рендерит кадры через ComfyUI в Настройках страницы Images, Z-Image Turbo офлайн с моделью страницы Images; FLUX-schnell и SDXL рендерятся через ComfyUI.",
     "addToQueue": "Добавить в очередь",
     "submit": "Создать и проанализировать",
     "queueHint": "Идет процесс генерации — дополнительные создания будут добавлены в очередь (Работа GPU сериализуется автоматически)."

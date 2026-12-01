@@ -1,0 +1,189 @@
+{
+  "title": "VarkVid",
+  "needsMelt": "VarkVidはmeltを使用してレンダリングされますが、ここにはインストールされていません。Shotcutまたはmeltパッケージをインストールしてから、このページを再読み込みしてください。",
+  "needsVoice": "音声が利用できません。プラグインページでAudio Foundryを開始するか、設定でPiperの音声をインストールしてください。",
+  "planning": "計画を執筆中。CPUでは通常1分以内に完了します。",
+  "rendering": "レンダリング中",
+  "stop": "停止",
+  "failed": "完了できませんでした。",
+  "jobLost": "サーバーが再起動したため、ジョブが失われました。もう一度開始してください。",
+  "brief": {
+    "label": "動画の内容は？",
+    "placeholder": "バックアップの重要性について、一度もやったことがない人向けの1分間の動画。",
+    "factsToggle": "事実や数値を追加",
+    "facts": "動画で使用する可能性のある事実",
+    "factsHelp": "ノートや数値を貼り付けてください。数値は、ここまたはブリーフに含まれている場合のみ、統計やチャートに表示されます。",
+    "length": "長さ",
+    "shape": "形状",
+    "look": "ルック",
+    "lookAuto": "ムードに合わせる",
+    "plan": "計画を執筆",
+    "lookAutoNow": "ムード: {{look}}",
+    "newPlan": "新しい計画を執筆",
+    "newPlanHelp": "新しい計画は、計画カードのものを置き換えます。"
+  },
+  "shapes": {
+    "wide": "ワイド 16:9",
+    "tall": "縦長 9:16"
+  },
+  "looks": {
+    "midnight": "ミッドナイト",
+    "ember": "エンバー",
+    "forest": "フォレスト",
+    "paper": "ペーパー",
+    "signal": "シグナル",
+    "tide": "タイド"
+  },
+  "plan": {
+    "title": "タイトル",
+    "summary": "概要",
+    "spoken": "{{time}} 程度",
+    "renderTime_other": "ここでのレンダリング時間は約{{time}}です（過去の{{count}}回のレンダリングより）",
+    "renderUnmeasured": "このマシンでのレンダリング時間はまだ測定されていません",
+    "addShot": "ショットを追加",
+    "voice": "音声",
+    "voiceAuto": "最適なものを選択",
+    "speaker": "{{name}}の音声",
+    "speakerNarrator": "ナレーターと同じ",
+    "speakersHelp": "このプランは会話です。\"{{name}}: ...\"のように、話者の名前とコロンで始まるナレーション行は、その話者の音声で読み上げられます。名前は読み上げられたり表示されたりしません。",
+    "music": "音楽",
+    "musicAuto": "雰囲気に合わせる",
+    "musicNone": "音楽なし",
+    "addMusic": "自分のトラックを使用",
+    "redoNote": "変更点は何ですか？（任意）",
+    "redo": "プランをやり直す",
+    "approve": "承認してレンダリング",
+    "emptyTitle": "まだプランがありません",
+    "emptyText": "Briefカードに動画の内容を記述して「プランを作成」を押してください。レンダリングの前に、変更または承認するためのショットごとのプランが表示されます。その後、モーショングラフィックス、字幕、音楽付きのナレーション動画が生成されます。GPUは不要です。",
+    "shots_other": "{{count}} 個のショット",
+    "clear": "プランをクリア",
+    "problems_other": "レンダリングの前に{{count}} 個のショットを修正する必要があります。",
+    "piper": "Piper",
+    "myVoices": "マイ音声",
+    "savedVoiceUnavailable": "{{clip}}（保存済み音声、現在は利用不可）",
+    "musicEmpty": "音楽がインストールされていません。自分のトラックを追加するか、音楽なしでレンダリングしてください。",
+    "change": "プランを変更"
+  },
+  "shot": {
+    "layout": "レイアウト",
+    "narration": "ナレーション",
+    "onePerLine": "1行ずつ",
+    "up": "上に移動",
+    "down": "下に移動",
+    "remove": "このショットを削除",
+    "preview": "ショットのプレビュー",
+    "choosePicture": "画像を選択",
+    "chooseClip": "クリップを選択",
+    "number": "ショット {{number}} / {{count}}",
+    "close": "このショットを閉じる",
+    "edit": "ショット {{number}} を編集",
+    "noWords": "まだ画面に文字がありません",
+    "noNarration": "まだナレーションがありません",
+    "previewTooLong": "このレイアウトに対してテキストが長すぎます",
+    "previewIncomplete": "このレイアウトを描画するには、さらにテキストが必要です"
+  },
+  "layouts": {
+    "title": "タイトル",
+    "statement": "大きな一文",
+    "stat": "大きな数字",
+    "list": "リスト",
+    "steps": "ステップ",
+    "compare": "比較",
+    "quote": "引用",
+    "chart": "チャート",
+    "still": "画像",
+    "clip": "ビデオクリップ",
+    "closing": "結び"
+  },
+  "fields": {
+    "heading": "画面上の文字",
+    "kicker": "小さなラベル",
+    "value": "数値",
+    "label": "測定項目",
+    "items": "項目",
+    "left_title": "左の見出し",
+    "right_title": "右の見出し",
+    "left_items": "左の項目",
+    "right_items": "右の項目",
+    "attribution": "発言者",
+    "action": "ボタンのテキスト"
+  },
+  "notes": {
+    "number_not_in_brief": "この数値をチェックしてください：{{value}} はブリーフに含まれていません",
+    "shorter_than_asked": "このプランの実行時間は約 {{value}} 秒で、依頼された時間より短いです。",
+    "planner_fallback": "プランナーが利用可能なプランを生成できなかったため、このプランはあなたの言葉から構成されています。編集するか、プランをやり直してください。"
+  },
+  "problems": {
+    "too_long": "このテキストはレイアウトに収まりません。短くしてください。",
+    "missing": "このレイアウトにはもっとテキストが必要です。",
+    "no_narration": "このショットにナレーションを追加してください。",
+    "no_media": "このショット用のファイルを選択してください。",
+    "unknown_template": "レイアウトを選択してください。",
+    "missingFields": "このレイアウトには {{fields}} が必要です。"
+  },
+  "run": {
+    "video": "ビデオ",
+    "captions": "キャプション",
+    "shotcut": "Shotcutで開く",
+    "shotcutHelp": "Shotcutはブラウザ内ではなく、Guaardvarkを実行しているコンピュータ上で開きます。",
+    "emptyTitle": "ビデオはまだありません",
+    "emptyText": "レンダリングしたビデオがここに表示されます。",
+    "openPlan": "プランを開く"
+  },
+  "needsModel": "チャットモデルが設定されていないため、プランを作成できません。設定でモデルを選択してください。",
+  "openSettings": "設定を開く",
+  "planningShort": "プランを作成中",
+  "stopRender": "レンダリングを停止",
+  "stopping": "停止中",
+  "stages": {
+    "waiting": "他のビデオの終了を待機中",
+    "voice": "スクリプトを読み上げ中",
+    "draw": "ショットを描画中",
+    "render": "ビデオをレンダリング中",
+    "done": "完了"
+  },
+  "stageOf": "{{shape}} ({{count}} の {{position}}): {{stage}}",
+  "cards": {
+    "brief": "概要",
+    "sound": "音声と音楽",
+    "plan": "プラン",
+    "videos": "ビデオ"
+  },
+  "status": {
+    "planner": "プランナー",
+    "plannerHelp": "プランを作成するチャットモデルです。設定から変更できます。",
+    "noModel": "チャットモデルなし",
+    "voice": "音声",
+    "noVoice": "利用不可",
+    "renderer": "レンダラー",
+    "noMelt": "meltがインストールされていません"
+  },
+  "why": {
+    "noModel": "まず「設定」でチャットモデルを選択してください。",
+    "brief": "まず動画の内容を説明してください。",
+    "noMelt": "meltがインストールされていないため、レンダリングできません。",
+    "noVoice": "スクリプトを読み上げるための音声が利用できません。"
+  },
+  "lengths": {
+    "30": "30秒",
+    "60": "1分",
+    "90": "1分半",
+    "120": "2分"
+  },
+  "plannerErrors": {
+    "model_missing": "Ollamaに{{model}}が含まれていません。プルするか、「設定」で別のチャットモデルを選択してください。",
+    "unreachable": "Ollamaに接続できません。「プラグイン」ページで起動してください。",
+    "timeout": "{{model}}の回答に時間がかかりすぎました。",
+    "failed": "Ollamaがエラーを返しました。"
+  },
+  "confirm": {
+    "openTitle": "カードのプランを置き換えますか？",
+    "openText": "この動画の元となったプランが、現在編集中のプランに置き換わります。",
+    "clearTitle": "プランをクリアしますか？",
+    "clearText": "カードのプランが削除されます。概要は保持されます。",
+    "replanTitle": "変更内容を上書きしますか？",
+    "replanText": "このプランを手動で変更しました。プランナーが新しいプランを書き込みます。",
+    "replan": "プランを書き込む",
+    "keeps": "完成した動画を保持します"
+  }
+}

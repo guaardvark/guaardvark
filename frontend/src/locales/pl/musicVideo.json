@@ -137,6 +137,7 @@
   },
   "create": {
     "keyframeFromLora": "Auto (baza postaci LoRA — Z-Image / SDXL / FLUX)",
+    "keyframeMossDefault": "MOSS-Image — domyślne",
     "keyframeZimageDefault": "Z-Image Turbo — domyślne",
     "keyframeFluxFast": "FLUX.1-schnell (szybkie obrazy statyczne)",
     "keyframeFluxDefault": "FLUX.1-schnell (szybkie, piękne obrazy statyczne) — domyślne",
@@ -193,7 +194,7 @@
     "i2vModelHelp": "Domyślny wybór podąża za aktywnym modelem wideo. Wybierz dowolną zainstalowaną rodzinę I2V, którą obsłuży Twoja karta.",
     "keyframeAuto": "Model statyczny kluczowych klatek jest automatyczny na podstawie bazy treningu postaci z obsady (Z-Image / SDXL / FLUX). Kadry storyboardu są generowane na żądanie z promptu każdego ujęcia + LoRA.",
     "keyframeModel": "Model obrazu kluczowych klatek / Storyboardu",
-    "keyframeModelHelp": "Z-Image Turbo renderuje obrazy statyczne w trybie offline z modelem ze strony Obrazy; FLUX-schnell i SDXL renderują przez ComfyUI.",
+    "keyframeModelHelp": "MOSS-Image renderuje klatki statyczne przez ComfyUI w ustawieniach strony Images, Z-Image Turbo offline z modelem strony Images; FLUX-schnell i SDXL renderują przez ComfyUI.",
     "addToQueue": "Dodaj kolejny do kolejki",
     "submit": "Utwórz i przeanalizuj",
     "queueHint": "Trwa generowanie — dodatkowe utwory trafią do kolejki (praca GPU jest szeregowana automatycznie)."

@@ -154,5 +154,10 @@
   },
   "retrievalDebug": {
     "heading": "검색 디버그"
+  },
+  "groups": {
+    "services": "서비스",
+    "activity": "작업 및 로그",
+    "checks": "점검 및 메트릭"
   }
 }

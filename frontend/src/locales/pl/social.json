@@ -139,7 +139,9 @@
       "unconfigured": "niekonfigurowane"
     },
     "noCredentials": "Brak danych uwierzytelniających",
-    "usage": "{{count}} postów · ostatnio {{when}}",
+    "usage_few": "{{count}} postów · ostatnio {{when}}",
+    "usage_many": "{{count}} postów · ostatnio {{when}}",
+    "usage_one": "{{count}} post · ostatnio {{when}}",
     "scheduledCount": "{{count}} zaplanowanych",
     "rateUsage": "{{used}}/{{posts}} na {{window}}",
     "authExpired": "Autoryzacja wygasła {{when}}; Edytuj, a następnie ponownie autoryzuj.",

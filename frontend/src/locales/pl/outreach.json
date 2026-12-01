@@ -76,7 +76,15 @@
     "approvalChip": "Każdy post wymaga Twojego zatwierdzenia",
     "redisOffline": "{{platform}}: Redis offline",
     "cadence": "{{platform}}: {{posts}}/{{cap}} dziś",
-    "lastPost": "ostatni {{minutes}}m temu",
+    "lastPost_few": "{{count}} minuty temu",
+    "lastPost_many": "{{count}} minut temu",
+    "lastPost_one": "{{count}} minutę temu",
+    "lastPostHours_few": "{{count}} godziny temu",
+    "lastPostHours_many": "{{count}} godzin temu",
+    "lastPostHours_one": "{{count}} godzinę temu",
+    "lastPostDays_few": "{{count}} dni temu",
+    "lastPostDays_many": "{{count}} dni temu",
+    "lastPostDays_one": "{{count}} dzień temu",
     "resumePosting": "Wznów publiczne publikowanie",
     "stopPosting": "Zatrzymaj całe publiczne publikowanie",
     "lastPass": "Ostatni przebieg: <jobLink>Zadanie nr {{id}}</jobLink>",
@@ -312,5 +320,10 @@
     "altFallback": "Infografika do tego posta",
     "enlarge": "Otwórz infografikę w powiększeniu",
     "chip": "infografika"
+  },
+  "groups": {
+    "reference": "Referencja",
+    "records": "Historia i infografiki",
+    "setup": "Konfiguracja"
   }
 }

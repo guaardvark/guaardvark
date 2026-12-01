@@ -790,7 +790,8 @@
     "deleting": "작업 삭제 중...",
     "createAndStart": "작업 생성 및 시작",
     "createTask": "작업 생성",
-    "saveChanges": "변경 사항 저장"
+    "saveChanges": "변경 사항 저장",
+    "itemsPlaceholder": "Tampa\nOrlando\nMiami\nJacksonville"
   },
   "testRetrieval": {
     "queryRequired": "테스트할 쿼리를 입력해 주세요",

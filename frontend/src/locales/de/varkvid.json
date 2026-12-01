@@ -1,0 +1,192 @@
+{
+  "title": "VarkVid",
+  "needsMelt": "VarkVid rendert mit melt, das hier nicht installiert ist. Installiere Shotcut oder das melt-Paket und lade diese Seite dann neu.",
+  "needsVoice": "Keine Sprache verfügbar. Starte Audio Foundry auf der Plugins-Seite oder installiere eine Piper-Sprache in den Einstellungen.",
+  "planning": "Schreibe den Plan. Auf einer CPU dauert das normalerweise weniger als eine Minute.",
+  "rendering": "Rendering",
+  "stop": "Stopp",
+  "failed": "Das wurde nicht abgeschlossen.",
+  "jobLost": "Der Server wurde neu gestartet und dieser Job ging verloren. Starte ihn erneut.",
+  "brief": {
+    "label": "Worum geht es in dem Video?",
+    "placeholder": "Ein einminütiges Video darüber, warum das Sichern deiner Fotos wichtig ist, für Leute, die es noch nie gemacht haben.",
+    "factsToggle": "Fakten oder Zahlen hinzufügen",
+    "facts": "Fakten, die das Video verwenden kann",
+    "factsHelp": "Notizen oder Zahlen einfügen. Eine Zahl erscheint nur in einer Statistik oder Grafik, wenn sie hier oder in deinem Brief steht.",
+    "length": "Länge",
+    "shape": "Format",
+    "look": "Stil",
+    "lookAuto": "Stimmung anpassen",
+    "plan": "Plan schreiben",
+    "lookAutoNow": "Stimmung: {{look}}",
+    "newPlan": "Neuen Plan schreiben",
+    "newPlanHelp": "Ein neuer Plan ersetzt den auf der Plan-Karte."
+  },
+  "shapes": {
+    "wide": "Breit 16:9",
+    "tall": "Hoch 9:16"
+  },
+  "looks": {
+    "midnight": "Mitternacht",
+    "ember": "Glut",
+    "forest": "Wald",
+    "paper": "Papier",
+    "signal": "Signal",
+    "tide": "Gezeiten"
+  },
+  "plan": {
+    "title": "Titel",
+    "summary": "Zusammenfassung",
+    "spoken": "Etwa {{time}} lang",
+    "renderTime_one": "Rendert in etwa {{time}} hier, basierend auf deinem letzten Render",
+    "renderTime_other": "Rendert in etwa {{time}} hier, basierend auf {{count}} vergangenen Rendern",
+    "renderUnmeasured": "Renderzeit auf dieser Maschine noch nicht gemessen",
+    "addShot": "Shot hinzufügen",
+    "voice": "Sprache",
+    "voiceAuto": "Bestverfügbar",
+    "speaker": "Sprache von {{name}}",
+    "speakerNarrator": "Gleich wie der Erzähler",
+    "speakersHelp": "Dieser Plan ist ein Gespräch. Eine Erzählerzeile, die mit dem Namen eines Sprechers und einem Doppelpunkt beginnt, wie „{{name}}: ...“, wird in der Sprache dieses Sprechers gelesen. Die Namen werden nicht gesprochen oder angezeigt.",
+    "music": "Musik",
+    "musicAuto": "Stimmung anpassen",
+    "musicNone": "Keine Musik",
+    "addMusic": "Eigenen Track verwenden",
+    "redoNote": "Was soll sich ändern? (optional)",
+    "redo": "Plan überarbeiten",
+    "approve": "Genehmigen und rendern",
+    "emptyTitle": "Noch kein Plan",
+    "emptyText": "Beschreibe das Video in der Brief-Karte und drücke auf „Schreibe einen Plan“. Du erhältst einen Shot-für-Shot-Plan zum Ändern oder Genehmigen, bevor etwas gerendert wird, und danach ein erzähltes Video mit Motion Graphics, Untertiteln und Musik. Keine GPU erforderlich.",
+    "shots_one": "{{count}} Shot",
+    "shots_other": "{{count}} Shots",
+    "clear": "Plan löschen",
+    "problems_one": "{{count}} Shot muss repariert werden, bevor dies gerendert werden kann.",
+    "problems_other": "{{count}} Shots müssen repariert werden, bevor dies gerendert werden kann.",
+    "piper": "Piper",
+    "myVoices": "Meine Stimmen",
+    "savedVoiceUnavailable": "{{clip}} (gespeicherte Sprache, derzeit nicht verfügbar)",
+    "musicEmpty": "Hier ist keine Musik installiert. Füge einen eigenen Track hinzu oder rendere ohne Musik.",
+    "change": "Plan ändern"
+  },
+  "shot": {
+    "layout": "Layout",
+    "narration": "Narration",
+    "onePerLine": "Eins pro Zeile",
+    "up": "Nach oben bewegen",
+    "down": "Nach unten bewegen",
+    "remove": "Diesen Shot entfernen",
+    "preview": "So wird dieser Shot aussehen",
+    "choosePicture": "Bild auswählen",
+    "chooseClip": "Clip auswählen",
+    "number": "Shot {{number}} von {{count}}",
+    "close": "Diesen Shot schließen",
+    "edit": "Shot {{number}} bearbeiten",
+    "noWords": "Noch kein Text auf dem Bildschirm",
+    "noNarration": "Noch keine Narration",
+    "previewTooLong": "Der Text ist zu lang für dieses Layout",
+    "previewIncomplete": "Dieses Layout benötigt mehr Text, bevor es gezeichnet werden kann"
+  },
+  "layouts": {
+    "title": "Titel",
+    "statement": "Große Zeile",
+    "stat": "Große Zahl",
+    "list": "Liste",
+    "steps": "Schritte",
+    "compare": "Vergleich",
+    "quote": "Zitat",
+    "chart": "Diagramm",
+    "still": "Bild",
+    "clip": "Videoclip",
+    "closing": "Abschluss"
+  },
+  "fields": {
+    "heading": "Text auf dem Bildschirm",
+    "kicker": "Kleines Label",
+    "value": "Zahl",
+    "label": "Was es misst",
+    "items": "Elemente",
+    "left_title": "Linke Überschrift",
+    "right_title": "Rechte Überschrift",
+    "left_items": "Linke Elemente",
+    "right_items": "Rechte Elemente",
+    "attribution": "Wer es gesagt hat",
+    "action": "Schaltflächentext"
+  },
+  "notes": {
+    "number_not_in_brief": "Prüfe diese Zahl: {{value}} ist nicht in deinem Brief",
+    "shorter_than_asked": "Dieser Plan dauert etwa {{value}}s, kürzer als du es angefordert hast.",
+    "planner_fallback": "Der Planer hat keinen nutzbaren Plan geliefert, daher wurde dieser aus deinen eigenen Worten erstellt. Bearbeite ihn oder erstelle den Plan neu."
+  },
+  "problems": {
+    "too_long": "Dieser Text passt nicht in das Layout. Kürze ihn.",
+    "missing": "Dieses Layout benötigt mehr Text.",
+    "no_narration": "Füge eine Narration für diese Einstellung hinzu.",
+    "no_media": "Wähle eine Datei für diese Einstellung.",
+    "unknown_template": "Wähle ein Layout.",
+    "missingFields": "Dieses Layout benötigt: {{fields}}."
+  },
+  "run": {
+    "video": "Video",
+    "captions": "Untertitel",
+    "shotcut": "In Shotcut öffnen",
+    "shotcutHelp": "Shotcut öffnet sich auf dem Computer, auf dem Guaardvark läuft, nicht in diesem Browser.",
+    "emptyTitle": "Noch keine Videos",
+    "emptyText": "Die von dir gerenderten Videos erscheinen hier.",
+    "openPlan": "Sein Plan öffnen"
+  },
+  "needsModel": "Kein Chat-Modell eingestellt, daher kann kein Plan geschrieben werden. Wähle eines in den Einstellungen.",
+  "openSettings": "Einstellungen öffnen",
+  "planningShort": "Plan wird geschrieben",
+  "stopRender": "Rendering stoppen",
+  "stopping": "Stoppe...",
+  "stages": {
+    "waiting": "Warte, bis ein anderes Video fertig ist",
+    "voice": "Skript wird laut vorgelesen",
+    "draw": "Einstellungen werden gezeichnet",
+    "render": "Video wird gerendert",
+    "done": "Fertig"
+  },
+  "stageOf": "{{shape}} ({{position}} von {{count}}): {{stage}}",
+  "cards": {
+    "brief": "Brief",
+    "sound": "Sprache und Musik",
+    "plan": "Plan",
+    "videos": "Videos"
+  },
+  "status": {
+    "planner": "Planer",
+    "plannerHelp": "Das Chat-Modell, das den Plan schreibt. Ändere es in den Einstellungen.",
+    "noModel": "Kein Chat-Modell",
+    "voice": "Sprache",
+    "noVoice": "Keine verfügbar",
+    "renderer": "Renderer",
+    "noMelt": "melt nicht installiert"
+  },
+  "why": {
+    "noModel": "Wähle zuerst ein Chat-Modell in den Einstellungen aus.",
+    "brief": "Sag zuerst, worum es in dem Video geht.",
+    "noMelt": "melt ist nicht installiert, daher kann nichts gerendert werden.",
+    "noVoice": "Keine Sprache ist verfügbar, um das Skript vorzulesen."
+  },
+  "lengths": {
+    "30": "30 Sekunden",
+    "60": "1 Minute",
+    "90": "1½ Minuten",
+    "120": "2 Minuten"
+  },
+  "plannerErrors": {
+    "model_missing": "Ollama hat {{model}} nicht. Lade es herunter oder wähle ein anderes Chat-Modell in den Einstellungen.",
+    "unreachable": "Ollama konnte nicht erreicht werden. Starte es auf der Plugins-Seite.",
+    "timeout": "{{model}} hat zu lange zum Antworten gebraucht.",
+    "failed": "Ollama hat einen Fehler zurückgegeben."
+  },
+  "confirm": {
+    "openTitle": "Plan auf der Karte ersetzen?",
+    "openText": "Der Plan, aus dem dieses Video erstellt wurde, ersetzt den Plan, den du gerade bearbeitest.",
+    "clearTitle": "Plan löschen?",
+    "clearText": "Der Plan auf der Karte wird entfernt. Der Brief bleibt bestehen.",
+    "replanTitle": "Änderungen überschreiben?",
+    "replanText": "Du hast diesen Plan manuell geändert. Der Planer schreibt an dieser Stelle einen neuen Plan.",
+    "replan": "Plan schreiben",
+    "keeps": "deine fertigen Videos"
+  }
+}

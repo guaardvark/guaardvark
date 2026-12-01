@@ -76,7 +76,9 @@
     "approvalChip": "每条帖子都需要您的审批",
     "redisOffline": "{{platform}}: Redis 离线",
     "cadence": "{{platform}}: 今日已发布 {{posts}}/{{cap}}",
-    "lastPost": "最后发布于 {{minutes}}m 前",
+    "lastPost_other": "{{count}} 分钟前",
+    "lastPostHours_other": "{{count}} 小时前",
+    "lastPostDays_other": "{{count}} 天前",
     "resumePosting": "恢复公共发布",
     "stopPosting": "停止所有公共发布",
     "lastPass": "最后通过：<jobLink>任务 #{{id}}</jobLink>",
@@ -306,5 +308,10 @@
     "altFallback": "此帖子的信息图",
     "enlarge": "放大查看信息图",
     "chip": "信息图"
+  },
+  "groups": {
+    "reference": "参考",
+    "records": "历史与信息图",
+    "setup": "设置"
   }
 }

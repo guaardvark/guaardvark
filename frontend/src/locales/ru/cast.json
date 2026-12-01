@@ -175,7 +175,9 @@
     "overview": "Обзор",
     "trainingData": "Данные обучения",
     "generate": "Создать персонажа",
-    "versions": "Версии"
+    "versions": "Версии",
+    "generateEnvironment": "Создать окружение",
+    "generateProp": "Создать проп"
   },
   "common": {
     "saving": "Сохранение…",

@@ -137,6 +137,7 @@
   },
   "create": {
     "keyframeFromLora": "自动（角色 LoRA 基底 — Z-Image / SDXL / FLUX）",
+    "keyframeMossDefault": "MOSS-Image — 默认",
     "keyframeZimageDefault": "Z-Image Turbo — 默认",
     "keyframeFluxFast": "FLUX.1-schnell (快速静态图)",
     "keyframeFluxDefault": "FLUX.1-schnell (快速且精美的静态图) — 默认",
@@ -193,7 +194,7 @@
     "i2vModelHelp": "默认跟随当前活跃的视频模型。请选择您的 GPU 能够支持的任何已安装的 I2V 系列模型。",
     "keyframeAuto": "关键帧静态图模型将根据演员角色的训练基础自动选择 (Z-Image / SDXL / FLUX)。分镜帧将根据每个镜头的提示词 + LoRA 按需生成。",
     "keyframeModel": "关键帧 / 分镜图像模型",
-    "keyframeModelHelp": "Z-Image Turbo 将使用“图像”页面的模型离线渲染静态图；FLUX-schnell 和 SDXL 通过 ComfyUI 渲染。",
+    "keyframeModelHelp": "MOSS-Image 通过其 Images 页面的设置通过 ComfyUI 渲染静态图，使用 Images 页面的模型进行 Z-Image Turbo 离线渲染；FLUX-schnell 和 SDXL 通过 ComfyUI 渲染。",
     "addToQueue": "添加到队列",
     "submit": "创建并分析",
     "queueHint": "生成正在进行中 —— 额外的创建将进入队列（GPU 工作将自动串行化）。"

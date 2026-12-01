@@ -97,7 +97,8 @@
     "expanding": "正在生成镜头……",
     "expand": "展开为镜头",
     "rewriteTooltip": "在渲染前，让对话模型将每个提示词重写为更完整的描述，而非简短的标签式表述。当开启“增强提示词”时，散文模型会自动执行此重写。",
-    "rewrite": "使用对话模型重写提示词"
+    "rewrite": "使用对话模型重写提示词",
+    "rewriteNotWithLoras": "启用 LoRA 时不可用：提示词将按原样发送至模型，因为重写会丢失 LoRA 的触发词。请关闭 LoRA 以使用此功能。"
   },
   "service": {
     "statusFailedHttp": "服务状态检查失败：HTTP {{status}}",
@@ -259,7 +260,9 @@
       "settings": "自动使用在 设置 > 生成 中选择的 Stills 模型 {{model}} 生成。下方的预设、步数和引导比例已按该模型设置。",
       "router": "在这台机器上，自动使用 {{model}} 生成。下方的预设、步数和引导比例已按该模型设置。",
       "varies": "此处自动会为每条提示词选择模型：大多数用 {{model}}，部分用 {{others}}。下方的预设、步数和引导比例按 {{model}} 设置；发往其他模型的提示词可能会按该模型调整。选择一个模型即可让每条提示词都使用这些设置。"
-    }
+    },
+    "lorasForOtherModels_other": "您的 {{count}} 个 LoRA 是为其他模型准备的，而非 {{model}}。请选择它们添加时对应的模型以使用它们。",
+    "lorasNotInstalled_other": "{{count}} 个 LoRA 已添加但未安装，因此未列出。"
   },
   "enhance": {
     "label": "自动增强提示词",
@@ -267,7 +270,10 @@
     "prose": "在渲染前，使用对话模型将每个提示词重写为更完整的描述。如果对话模型未响应，则按原样发送提示词。步骤和指导不会改变。",
     "proseStyle": "在渲染前，使用对话模型将每个提示词重写为更完整的描述。如果对话模型未响应，则在原提示词基础上增加一句要求 {{style}} 风格的描述。步骤和指导不会改变。",
     "tagsNoNegative": "在每个提示词中添加内容类型的质量和解剖学措辞。此模型忽略负面提示词。步骤和指导不会改变。",
-    "tags": "在每个提示词中添加内容类型的质量、解剖学措辞（及负面词）。步骤和指导不会改变。"
+    "tags": "在每个提示词中添加内容类型的质量、解剖学措辞（及负面词）。步骤和指导不会改变。",
+    "proseLoras": "由于已启用 LoRA，对话模型不会重写提示词：每条提示词将按原样发送至模型，以保留 LoRA 的触发词。",
+    "proseStyleLoras": "由于已启用 LoRA，对话模型不会重写提示词：每条提示词将按原样发送并加上一句要求 {{style}} 风格的描述，以保留 LoRA 的触发词。",
+    "notWithLoras": "不含 LoRA"
   },
   "steps": {
     "cast": "步数：由角色设定",
@@ -318,7 +324,9 @@
     "adjustRetry": "调整并重试",
     "stepsNotices": "此批次的步数或引导比例已更改：",
     "changedSteps_other": "{{count}} 步，而非请求的 {{requested}} 步",
-    "changedGuidance": "引导比例 {{guidance}}，而非请求的 {{requested}}"
+    "changedGuidance": "引导比例 {{guidance}}，而非请求的 {{requested}}",
+    "endedFailed": "此批次在生成第一张图像前失败。",
+    "endedCancelled": "此批次在生成第一张图像前被取消。"
   },
   "gallery": {
     "title": "已生成的图像 ({{count}})",
@@ -344,6 +352,7 @@
   },
   "scheduledName": "图像：{{prompt}}",
   "more": {
-    "title": "更多选项"
+    "title": "更多选项",
+    "changed": "此处有内容已更改且仍处于生效状态。"
   }
 }
