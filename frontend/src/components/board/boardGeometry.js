@@ -51,6 +51,33 @@ export function compactPreset(ids, grid, width, itemProps = {}) {
 }
 
 /**
+ * Every card as an equal tile, in reading order, inside `screenRows` rows: the
+ * whole board on one screen. As many tiles go across as stay `minTilePx` wide,
+ * the rows are evened out, and a short last row is widened to fill the board.
+ * @param {Array} items       layout items in the order to place them
+ * @param {number} cols       grid columns
+ * @param {number} screenRows grid rows that are on screen
+ * @param {number} widthPx    board width in px
+ */
+export function fitScreenLayout(items, cols, screenRows, widthPx, minTilePx = 240) {
+  const count = items.length;
+  if (!count || !(screenRows > 0)) return items;
+  const across = Math.max(1, Math.min(count, Math.floor(widthPx / minTilePx)));
+  const rows = Math.ceil(count / across);
+  const perRow = Math.ceil(count / rows);
+  const h = Math.max(1, Math.floor(screenRows / rows));
+  return items.map((item, idx) => {
+    const row = Math.floor(idx / perRow);
+    const inRow = Math.min(perRow, count - row * perRow);
+    const col = idx % perRow;
+    const w = Math.floor(cols / inRow);
+    // The last tile of a row takes the columns the division left over.
+    const width = col === inRow - 1 ? cols - w * col : w;
+    return { ...item, x: col * w, y: row * h, w: width, h, minW: Math.min(item.minW ?? width, width), minH: Math.min(item.minH ?? h, h) };
+  });
+}
+
+/**
  * Bars preset: one bar per card stacked down the right edge of the board.
  * @param {number} barPx  the height each bar's slot is given, in px
  */

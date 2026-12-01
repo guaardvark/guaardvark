@@ -192,6 +192,7 @@
   "menu": {
     "cycleLayout": "Cycle layout (next: {{mode}})",
     "tileCards": "Tile cards",
+    "fitScreen": "Fit all cards on screen",
     "resetLayout": "Reset layout…",
     "noHiddenCards": "No hidden cards",
     "showCard": "Show {{card}}",
