@@ -4,6 +4,7 @@ Agent Tools System - Base Infrastructure
 Provides tool definition, registry, and execution patterns for agent capabilities
 """
 
+import contextvars
 import os
 import inspect
 import threading
@@ -38,6 +39,13 @@ def _coerce_list_param(value: Any) -> list:
             pass
         return [part.strip() for part in stripped.split(",") if part.strip()]
     return [value]
+
+
+# Each tool's context for the current thread or task, by id(tool). A context
+# variable follows asyncio.to_thread and contextvars.copy_context, so work a
+# call hands to another thread keeps the caller's context.
+_TOOL_CONTEXTS: contextvars.ContextVar[Dict[int, Dict[str, Any]]] = contextvars.ContextVar(
+    "guaardvark_tool_contexts", default={})
 
 
 @dataclass
@@ -129,11 +137,21 @@ class BaseTool:
         if self.parameters is None:
             self.parameters = {}
         
-        self._context: Dict[str, Any] = {}
-            
-    def set_context(self, context: Dict[str, Any]):
-        """Inject execution context (user, project, session)"""
-        self._context = context
+    def set_context(self, context: Optional[Dict[str, Any]]):
+        """Give this call its execution context (user, project, session).
+
+        A registered tool is one instance shared by every chat and client, so
+        the context belongs to the calling thread or task, not to the tool: a
+        second caller cannot replace it mid-call, and a call that brings none
+        does not inherit the last caller's.
+        """
+        contexts = dict(_TOOL_CONTEXTS.get())
+        contexts[id(self)] = dict(context or {})
+        _TOOL_CONTEXTS.set(contexts)
+
+    @property
+    def _context(self) -> Dict[str, Any]:
+        return _TOOL_CONTEXTS.get().get(id(self)) or {}
     
     def can_execute(self, **kwargs) -> bool:
         """
@@ -720,10 +738,9 @@ class ToolRegistry:
         try:
             logger.info(f"Executing tool: {tool_name}")
             
-            # Inject context if available
-            if agent_context:
-                tool.set_context(agent_context)
-                
+            # Always set, so a call without context does not see the previous one's.
+            tool.set_context(agent_context)
+
             # Pass agent_context as a dedicated kwarg — tools opt in by
             # accepting **kwargs or an explicit _agent_context parameter
             if agent_context:

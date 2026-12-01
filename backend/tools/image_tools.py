@@ -332,7 +332,7 @@ class ImageGeneratorTool(BaseTool):
         generator instead (the same queue the Images page uses) and the call
         returns the batch id without touching the GPU."""
         wait_for_result = str(wait_for_result).lower() in ("1", "true", "yes")
-        remote = self._context.get("transport") == "mcp"
+        remote = is_mcp_transport(self)
         # Unwrap LLM mistakes: entire JSON stuffed into prompt=
         prompt, nested_ids = _unwrap_nested_prompt_json(prompt or "")
         # Explicit kwargs win, then nested JSON, then kwargs aliases
@@ -1357,7 +1357,7 @@ class GenerationStatusTool(BaseTool):
         """(info, unreachable): the job from whichever reader knows its id."""
         info = None
         unreachable = None
-        remote = self._context.get("transport") == "mcp"
+        remote = is_mcp_transport(self)
         from backend.services.pipeline_status import parse_pipeline_id
         if parse_pipeline_id(batch_id):
             readers = (self._pipeline_status_http,) if remote else (self._pipeline_status,)

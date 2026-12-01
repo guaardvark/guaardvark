@@ -107,9 +107,10 @@ def in_mcp_process() -> bool:
 
 
 def is_mcp_transport(tool: Any) -> bool:
-    """True when the MCP adapter is the one calling this tool."""
+    """True when the MCP adapter is the one calling this tool. Every call made
+    inside the MCP server process is, on whichever thread the tool reads this."""
     context = getattr(tool, "_context", None) or {}
-    return context.get("transport") == "mcp"
+    return context.get("transport") == "mcp" or in_mcp_process()
 
 
 # Body field run_tool_in_backend adds so POST /api/tools/execute knows the call
