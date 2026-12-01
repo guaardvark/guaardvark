@@ -436,6 +436,11 @@ def save_session(session_id: str, preview: str, message_count: int = 1, working_
     sessions = sessions[:max_history]
     with open(SESSIONS_FILE, "w") as f:
         json.dump(sessions, f, indent=2)
+    # Chat previews are private: the owner's eyes only.
+    try:
+        os.chmod(SESSIONS_FILE, 0o600)
+    except OSError:
+        pass
 
 
 def get_last_session_id() -> str | None:
