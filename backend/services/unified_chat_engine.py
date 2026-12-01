@@ -2214,8 +2214,10 @@ def _tool_results_note(extra_data) -> str:
 _TOOL_LINE_CHARS = 160
 # A parameter's choices are listed in place of its type when they are this few
 # and this short; a longer list stays in the tool's own error message.
-_TOOL_LINE_MAX_CHOICES = 8
-_TOOL_LINE_CHOICES_CHARS = 60
+# 12 and 100 admit schedule_job's eleven features: with only "string" shown,
+# gemma4:12b sent feature=generate_image on both tries; with the list, image.
+_TOOL_LINE_MAX_CHOICES = 12
+_TOOL_LINE_CHOICES_CHARS = 100
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Za-z'\"<(])")
 _ABBREVIATIONS = ("e.g.", "i.e.", "etc.")
 # Where an over-long opening sentence may end early, best first.
@@ -3385,6 +3387,10 @@ class UnifiedChatEngine:
 
         _t = self._stage_done("system_prompt", _t)
         # ── Native tool-calling gate (feature-flagged, default OFF) ──────────
+        # Measured 2026-12 on gemma4:12b, 20 tools, 24 requests x 2 seeds: text
+        # calls with the tool list picked the right tool and arguments 45/48
+        # times in 2,296 prompt tokens; native calls 42/48 in 12,977, because
+        # the native schema carries every full description. It stays off.
         # GUAARDVARK_NATIVE_TOOLCALLS toggles passing Ollama's native tools=[...]
         # schema in the Tier 2 streaming call and reading structured
         # message.tool_calls instead of XML-in-content. Defaults OFF so the

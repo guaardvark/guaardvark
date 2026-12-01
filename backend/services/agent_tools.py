@@ -938,7 +938,12 @@ def tool_argument_error(tool, arguments: Dict[str, Any]) -> Optional[str]:
         if unknown:
             return unknown
         extra = set(getattr(tool, "extra_arguments", ()) or ())
-        present = {k: v for k, v in present.items() if k not in extra}
+        # A value equal to the parameter's own default is what an omitted
+        # argument becomes (_coerce_params), whatever the enum or range says.
+        declared = tool.parameters or {}
+        present = {k: v for k, v in present.items()
+                   if k not in extra and not (k in declared and not declared[k].required
+                                              and v == declared[k].default)}
     schema = own_schema or tool_input_schema(tool)
     try:
         validator = Draft202012Validator(schema)
