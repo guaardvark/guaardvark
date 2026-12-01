@@ -382,3 +382,17 @@ def test_the_catalog_names_one_file_with_its_address_length_and_sha256():
     assert detail["bytes"] == 334697255 and re.fullmatch(r"[0-9a-f]{64}", detail["sha256"])
     assert CATALOG["local_dir"] == "data/models/hdemucs-high"
     assert sing_in_voice.reserve_mb() == CATALOG["vram"]["reserve_mb"] and CATALOG["vram"]["exclusive"] is False
+
+
+def test_consent_withdrawn_while_the_job_waits_for_the_card_stops_it(library, monkeypatch):
+    seen: list = []
+    monkeypatch.setattr(voice_sing, "sing_in_voice", _stand_in(seen))
+
+    def run_after_withdrawal(name, vram_mb, work, **kw):
+        Path(str(library["voice"]) + ".consent").unlink()
+        return work()
+
+    monkeypatch.setattr(app_module._dispatcher, "run_transient", run_after_withdrawal)
+    job = _finished(_post(library).json()["job_id"])
+    assert job["status"] == "error", job
+    assert seen == [] and list(library["out"].glob("*.wav")) == []

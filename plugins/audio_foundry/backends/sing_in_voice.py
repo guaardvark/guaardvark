@@ -47,7 +47,7 @@ _WORK_SUBDIR = ".sing"
 # Share of a job each step takes, as (from, to) of the whole, so one bar can
 # cross all of them. Measured 2026-11-30 on a 16 GB RTX card over a 180 s song
 # through this service: separate 2.8 s, convert 9.7 s, melody 59.4 s (on the
-# CPU). The melody step reports only its start, so the bar rests there.
+# CPU, reported every MELODY_PIECE_S of song).
 _SPANS = {
     True: {"separate": (0.0, 0.04), "convert": (0.04, 0.17), "melody": (0.17, 1.0)},
     False: {"separate": (0.0, 0.23), "convert": (0.23, 1.0)},
@@ -103,8 +103,8 @@ def require_melody_step() -> None:
     except Exception as e:  # noqa: BLE001 - a wheel built for another numpy fails in its own way
         raise MelodyStepUnavailable(
             "Keeping the original melody needs the 'pyworld' package, which this Audio Foundry "
-            f"environment does not have ({type(e).__name__}: {e}). Restart Audio Foundry so it "
-            "installs its requirements, or turn off \"Keep the original melody\".") from e
+            f"environment does not have ({type(e).__name__}: {e}). Open Audio Studio → Manage "
+            f"models and Install {INSTALL_NAME}, or turn off \"Keep the original melody\".") from e
 
 
 def require_ready(keep_melody: bool) -> Path:
@@ -127,6 +127,8 @@ def locate_song(ref: Any, roots: Iterable[os.PathLike | str]) -> Path:
     raw = os.fspath(ref).strip() if isinstance(ref, (str, os.PathLike)) else ""
     if not raw or not os.path.isabs(raw):
         raise SongNotAllowed("Name the song by the full path of a file in the library.")
+    if "\x00" in raw:
+        raise SongNotAllowed("Name the song by the full path of a file in the library.")
     real = os.path.realpath(raw)
     bases = [os.path.realpath(os.fspath(root)) for root in roots]
     if not any(real.startswith(base.rstrip(os.sep) + os.sep) for base in bases):
@@ -148,7 +150,7 @@ def _job_progress(progress_cb: Optional[Callable[..., None]], cancel_event: Opti
                   keep_melody: bool) -> Callable[[str, float], None]:
     """voice_sing's ``progress(step, fraction)`` as a job's ``(current, total, stage)``
     out of 100, and the place a cancel takes effect: between the separator's
-    windows and the conversion's pieces."""
+    windows, the conversion's pieces and the melody step's pieces."""
     spans = _SPANS[bool(keep_melody)]
 
     def tell(step: str, fraction: float) -> None:

@@ -59,6 +59,8 @@ VC_REFERENCE_S = 10.0
 F0_FLOOR_HZ = 65.0
 F0_CEIL_HZ = 1000.0
 WORLD_FRAME_MS = 5.0
+MELODY_PIECE_S = 10.0
+MELODY_CONTEXT_S = 1.0
 
 DYNAMICS_FRAME_S = 0.02
 DYNAMICS_MAX_GAIN = 2.0
@@ -181,8 +183,47 @@ def convert(vocal, sr: int, reference_clip_path: str | Path, converter, progress
     return np.concatenate(out).astype(np.float32)
 
 
-def restore_melody(original_vocal, original_sr: int, converted):
-    """``converted`` (at VC_SR) with the original vocal's pitch: ``(audio, octaves)``.
+def _world_frames(source, target, progress: Progress = None):
+    """WORLD's analysis of the two vocals, frame by frame: the source's pitch
+    and the target's pitch, spectral envelope and aperiodicity.
+
+    The analysis is the slow part of the job (about 0.3 s per second of song on
+    one core), so it runs in pieces of MELODY_PIECE_S: progress is reported and
+    a cancel raised from ``progress`` takes effect between them. Each piece is
+    analysed with MELODY_CONTEXT_S of audio on either side, and only its own
+    frames are kept, so a note is not cut at a piece's edge.
+    """
+    import numpy as np
+    import pyworld
+
+    hop = int(VC_SR * WORLD_FRAME_MS / 1000)
+    piece = int(MELODY_PIECE_S * VC_SR) // hop * hop
+    context = int(MELODY_CONTEXT_S * VC_SR) // hop * hop
+    total = len(source)
+    f0_source, f0_target, envelope, aperiodicity = [], [], [], []
+    for start in range(0, total, piece):
+        lo = max(0, start - context)
+        hi = min(total, start + piece + context)
+        opts = dict(f0_floor=F0_FLOOR_HZ, f0_ceil=F0_CEIL_HZ, frame_period=WORLD_FRAME_MS)
+        src_f0, _ = pyworld.harvest(source[lo:hi], VC_SR, **opts)
+        tgt_f0, times = pyworld.harvest(target[lo:hi], VC_SR, **opts)
+        env = pyworld.cheaptrick(target[lo:hi], tgt_f0, times, VC_SR)
+        ap = pyworld.d4c(target[lo:hi], tgt_f0, times, VC_SR)
+        first = (start - lo) // hop
+        # The last piece keeps WORLD's closing frame; the others stop where the next begins.
+        last = len(tgt_f0) if start + piece >= total else first + piece // hop
+        f0_source.append(src_f0[first:last])
+        f0_target.append(tgt_f0[first:last])
+        envelope.append(env[first:last])
+        aperiodicity.append(ap[first:last])
+        _tell(progress, "melody", min(start + piece, total) / total)
+    return (np.concatenate(f0_source), np.concatenate(f0_target),
+            np.concatenate(envelope), np.concatenate(aperiodicity))
+
+
+def restore_melody(original_vocal, original_sr: int, converted, progress: Progress = None):
+    """``converted`` (at VC_SR) with the original vocal's pitch: ``(audio, octaves)``;
+    ``(converted, None)`` when the two vocals share no voiced frame.
 
     The converted vocal keeps its spectral envelope, which is what makes it
     the new voice, and takes the original's pitch moved by whole octaves to
@@ -199,17 +240,12 @@ def restore_melody(original_vocal, original_sr: int, converted):
     n = min(len(source), len(converted))
     source = source[:n].astype(np.float64)
     target = converted[:n].astype(np.float64)
-
-    f0_source, times = pyworld.harvest(source, VC_SR, f0_floor=F0_FLOOR_HZ, f0_ceil=F0_CEIL_HZ,
-                                       frame_period=WORLD_FRAME_MS)
-    f0_target, times = pyworld.harvest(target, VC_SR, f0_floor=F0_FLOOR_HZ, f0_ceil=F0_CEIL_HZ,
-                                       frame_period=WORLD_FRAME_MS)
-    envelope = pyworld.cheaptrick(target, f0_target, times, VC_SR)
-    aperiodicity = pyworld.d4c(target, f0_target, times, VC_SR)
+    f0_source, f0_target, envelope, aperiodicity = _world_frames(source, target, progress)
 
     both = (f0_target > 0) & (f0_source > 0)
     if not both.any():
-        return converted[:n].astype(np.float32), 0
+        # No frame has a note in both vocals, so there is no melody to copy.
+        return converted[:n].astype(np.float32), None
     octaves = int(round(float(np.median(np.log2(f0_target[both] / f0_source[both])))))
     # Unvoiced frames are resynthesised from noise through the converted
     # envelope: a whisper stays a whisper, in the new voice.
@@ -296,6 +332,11 @@ def sing_in_voice(
     started = time.time()
     converter = load_converter(device)
     converted = convert(vocals.mean(0), SEPARATOR_SR, reference_clip_path, converter, progress)
+    watermarker = converter.watermarker
+    # The melody step is a minute of CPU work; the card is free for it.
+    del converter
+    if device.startswith("cuda"):
+        torch.cuda.empty_cache()
     timings["convert_s"] = round(time.time() - started, 2)
 
     octaves = None
@@ -303,15 +344,12 @@ def sing_in_voice(
     if keep_melody:
         started = time.time()
         _tell(progress, "melody", 0.0)
-        new_vocal, octaves = restore_melody(vocals.mean(0), SEPARATOR_SR, converted)
+        new_vocal, octaves = restore_melody(vocals.mean(0), SEPARATOR_SR, converted, progress)
         timings["melody_s"] = round(time.time() - started, 2)
     new_vocal = follow_dynamics(vocals.mean(0), SEPARATOR_SR, new_vocal, VC_SR)
     # Chatterbox marks its output with Resemble AI's Perth watermark; the
     # melody step resynthesises the audio, so the mark goes on afterwards.
-    new_vocal = np.asarray(converter.watermarker.apply_watermark(new_vocal, sample_rate=VC_SR), dtype=np.float32)
-    del converter
-    if device.startswith("cuda"):
-        torch.cuda.empty_cache()
+    new_vocal = np.asarray(watermarker.apply_watermark(new_vocal, sample_rate=VC_SR), dtype=np.float32)
 
     song = remix(backing, vocals, new_vocal, VC_SR)
     paths = {
@@ -329,7 +367,7 @@ def sing_in_voice(
         "paths": {key: str(path) for key, path in paths.items()},
         "sample_rate": SEPARATOR_SR,
         "duration_s": round(song.shape[1] / SEPARATOR_SR, 2),
-        "melody_kept": keep_melody,
+        "melody_kept": octaves is not None,
         "melody_octaves": octaves,
         "timings": timings,
     }

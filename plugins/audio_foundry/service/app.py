@@ -308,19 +308,21 @@ def _song_roots() -> list[Path]:
 
 def _run_sing(params: dict, progress_cb, cancel_event) -> dict:
     """The job behind POST /generate/sing. The song and the voice are checked
-    again here: consent may have been withdrawn while the job waited."""
+    again here, and the voice once more when the card is free: consent may be
+    withdrawn while the job is queued or waits for the GPU."""
     song = sing_in_voice.locate_song(params["song_path"], _song_roots())
-    clip = saved_voices.resolve(params["voice_id"])
-    voice_label = saved_voices.display_name(clip)
-    result = _dispatcher.run_transient(
-        sing_in_voice.JOB,
-        sing_in_voice.reserve_mb(),
-        lambda: sing_in_voice.run(
-            song, clip, _out_dir,
+    voice_label = saved_voices.display_name(saved_voices.resolve(params["voice_id"]))
+
+    def work():
+        return sing_in_voice.run(
+            song, saved_voices.resolve(params["voice_id"]), _out_dir,
             voice_id=params["voice_id"], voice_label=voice_label,
             keep_melody=bool(params.get("keep_melody", True)),
             progress_cb=progress_cb, cancel_event=cancel_event,
-        ),
+        )
+
+    result = _dispatcher.run_transient(
+        sing_in_voice.JOB, sing_in_voice.reserve_mb(), work,
         progress_cb=progress_cb, cancel_event=cancel_event,
     )
     name = sung_display_name(params.get("title") or song.stem, voice_label, Path(result.path).suffix)
