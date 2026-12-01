@@ -76,6 +76,7 @@ import {
   restoreMinimizedSizes,
   saveBoardState,
   tileLayout,
+  fitScreenLayout,
   useBoardGestures,
   useBoardWidth,
   useCardStacking,
@@ -237,6 +238,9 @@ const DashboardPage = () => {
     narrowRef.current = next;
     setNarrowLayouts(next);
   }, []);
+  // True while the board has no arrangement of a person's own: it is then
+  // fitted to the screen once the board has been measured.
+  const [fitPending, setFitPending] = useState(false);
   const scrollerRef = useRef(null);
   const layoutRef = useRef(layout);
   const minimizedRef = useRef(minimizedCards);
@@ -259,6 +263,7 @@ const DashboardPage = () => {
       setMinimizedCards({});
       setHiddenCards({});
       setLayoutMode("normal");
+      setFitPending(true);
     };
     const isMap = (value) => Boolean(value) && typeof value === "object";
 
@@ -294,6 +299,7 @@ const DashboardPage = () => {
           } else {
             normalLayoutRef.current = defaultFixedLayout;
             setLayout(defaultFixedLayout);
+            setFitPending(true);
           }
 
           const narrow = savedState.narrowLayout;
@@ -420,6 +426,46 @@ const DashboardPage = () => {
     [gestures, commitLayout, activeLayout, hiddenCards],
   );
 
+  // The grid rows of the board that are on screen.
+  const screenRowCount = useCallback(() => {
+    const scroller = scrollerRef.current;
+    const board = gridContainerRef.current;
+    const availPx =
+      scroller && board
+        ? scroller.clientHeight - (board.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop)
+        : 0;
+    return Math.max(
+      0,
+      Math.floor((availPx - 2 * gridSettings.CONTAINER_PADDING_PX + CARD_MARGIN_PX) / (ROW_HEIGHT_PX + CARD_MARGIN_PX)),
+    );
+  }, [gridSettings, ROW_HEIGHT_PX, CARD_MARGIN_PX, gridContainerRef]);
+
+  // Every card open as an equal tile, the whole Dashboard on one screen.
+  const handleFitScreen = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (scroller) scroller.scrollTop = 0;
+    const shown = [...visibleLayout(activeLayout, hiddenCards)].sort((a, b) => a.y - b.y || a.x - b.x);
+    const fitted = fitScreenLayout(shown, COLS_COUNT, screenRowCount(), gridWidth);
+    setLayoutKey((k) => k + 1); // remount the grid so the new positions apply
+    commitLayout(withHiddenItems(fitted, activeLayout, hiddenCards));
+  }, [activeLayout, hiddenCards, COLS_COUNT, gridWidth, screenRowCount, commitLayout]);
+
+  // The arrangement a new or reset Dashboard opens with: every card on one
+  // screen. It is placed without being saved; the first change a person makes
+  // saves it with that change.
+  useEffect(() => {
+    if (!fitPending || !initialStateLoaded || layoutMode !== "normal") return;
+    const screenRows = screenRowCount();
+    if (!screenRows || !(gridWidth > 0)) return;
+    const shown = [...visibleLayout(defaultFixedLayout, hiddenCards)].sort((a, b) => a.y - b.y || a.x - b.x);
+    const fitted = withHiddenItems(fitScreenLayout(shown, COLS_COUNT, screenRows, gridWidth), defaultFixedLayout, hiddenCards);
+    if (isNarrow) putNarrowLayouts({ ...narrowRef.current, normal: { cardsPerRow: reflow.cardsPerRow, layout: fitted } });
+    normalLayoutRef.current = fitted;
+    setLayout(fitted);
+    setLayoutKey((k) => k + 1);
+    setFitPending(false);
+  }, [fitPending, initialStateLoaded, layoutMode, gridWidth, screenRowCount, defaultFixedLayout, hiddenCards, COLS_COUNT, isNarrow, reflow.cardsPerRow, putNarrowLayouts]);
+
   // Fit the cards together from the top left at the sizes they have, filling
   // the part of the board that is on screen first.
   const handleTileCards = useCallback(() => {
@@ -427,20 +473,12 @@ const DashboardPage = () => {
     const shown = visibleLayout(activeLayout, hiddenCards);
     const drawn = new Map(gridLayout(shown, minimizedCards, barH).map((item) => [item.i, item.h]));
     const scroller = scrollerRef.current;
-    const board = gridContainerRef.current;
-    const availPx =
-      scroller && board
-        ? scroller.clientHeight - (board.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop)
-        : 0;
-    const screenRows = Math.max(
-      0,
-      Math.floor((availPx - 2 * gridSettings.CONTAINER_PADDING_PX + CARD_MARGIN_PX) / (ROW_HEIGHT_PX + CARD_MARGIN_PX)),
-    );
+    const screenRows = screenRowCount();
     const tiled = tileLayout(shown, COLS_COUNT, screenRows, (item) => drawn.get(item.i));
     setLayoutKey((k) => k + 1); // remount the grid so the new positions apply
     commitLayout(withHiddenItems(tiled, activeLayout, hiddenCards));
     if (scroller) scroller.scrollTop = 0;
-  }, [activeLayout, hiddenCards, minimizedCards, gridSettings, ROW_HEIGHT_PX, CARD_MARGIN_PX, COLS_COUNT, gridContainerRef, commitLayout]);
+  }, [activeLayout, hiddenCards, minimizedCards, ROW_HEIGHT_PX, CARD_MARGIN_PX, COLS_COUNT, screenRowCount, commitLayout]);
 
   // A null colour resets the card to the theme's.
   const handleCardColorChange = useCallback(
@@ -476,7 +514,8 @@ const DashboardPage = () => {
 
   const handleResetLayout = useCallback(() => {
     putNarrowLayouts({});
-    normalLayoutRef.current = defaultFixedLayout;
+    // Saved without an arrangement, so the next visit fits the cards to that screen too.
+    normalLayoutRef.current = null;
     setLayout(defaultFixedLayout);
     setLayoutKey((k) => k + 1);
     setCardColors({});
@@ -484,7 +523,8 @@ const DashboardPage = () => {
     setHiddenCards({});
     stacking.reset();
     setLayoutMode("normal");
-    saveDashboardState(defaultFixedLayout, {}, {}, "normal", {});
+    setFitPending(true);
+    saveDashboardState([], {}, {}, "normal", {});
   }, [defaultFixedLayout, saveDashboardState, stacking, putNarrowLayouts]);
 
   const handleHideCard = useCallback(
@@ -566,6 +606,7 @@ const DashboardPage = () => {
     ? [
         { label: t("dashboard.menu.cycleLayout", { mode: layoutModeLabels()[nextLayoutMode] }), onClick: handleCycleLayoutMode },
         { label: t("dashboard.menu.tileCards"), onClick: handleTileCards },
+        { label: t("dashboard.menu.fitScreen"), onClick: handleFitScreen },
         { label: t("dashboard.menu.resetLayout"), onClick: () => setResetConfirmOpen(true) },
         hiddenIds.length === 0 && { label: t("dashboard.menu.noHiddenCards"), disabled: true, dividerBefore: true },
         ...hiddenIds.map((id, idx) => ({
