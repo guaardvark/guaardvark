@@ -181,6 +181,7 @@ class WebAnalysisTool(BaseTool):
     """
 
     name = "analyze_website"
+    open_world = True
     read_only = True
     description = (
         "Audit one public web page's SEO live and return a JSON report, computed without an LLM: "
@@ -414,6 +415,7 @@ class FetchUrlTool(BaseTool):
     """
 
     name = "fetch_url"
+    open_world = True
     read_only = True
     description = (
         "Read one public web page live, for ANY question about a specific webpage or domain (e.g. "
@@ -514,6 +516,7 @@ class WebSearchTool(BaseTool):
     """
 
     name = "web_search"
+    open_world = True
     read_only = True
     description = (
         "Search the web: returns a ranked list of titles, snippets and URLs for a query, and a "

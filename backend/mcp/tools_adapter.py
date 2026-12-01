@@ -39,7 +39,13 @@ from backend.mcp.config import (
     toolset_members,
     toolsets_with,
 )
-from backend.services.agent_tools import BaseTool, get_tool_registry
+from backend.services.agent_tools import (
+    BaseTool,
+    get_tool_registry,
+    tool_input_schema,
+    tool_title,
+    unknown_argument_error,
+)
 from backend.services.tool_execution_guard import ToolExecutionGuard
 
 logger = logging.getLogger(__name__)
@@ -55,73 +61,25 @@ BREAKER_COOLDOWN_S = 60.0
 GUARD_HISTORY = 200
 
 
-# Map our ToolParameter.type strings → JSON Schema types.
-_JSON_SCHEMA_TYPES = {
-    "string": "string",
-    "str": "string",
-    "int": "integer",
-    "integer": "integer",
-    "float": "number",
-    "number": "number",
-    "bool": "boolean",
-    "boolean": "boolean",
-    "list": "array",
-    "array": "array",
-    "dict": "object",
-    "object": "object",
-}
-
-
-def _json_type(type_name: str | None) -> str:
-    return _JSON_SCHEMA_TYPES.get((type_name or "string").lower(), "string")
-
-
 def _tool_input_schema(
     tool: BaseTool,
     defaults: dict[str, Any] | None = None,
     accepts_idempotency_key: bool = False,
 ) -> dict[str, Any]:
-    """Build a JSON Schema object for a BaseTool's parameters.
+    """The tool's argument schema as this server publishes it.
 
     ``defaults`` are this server's argument overrides, so the published default
     is the value a call gets when the client omits the key.
     """
-    properties: dict[str, Any] = {}
-    required: list[str] = []
-    defaults = defaults or {}
-
-    for param_name, param in (tool.parameters or {}).items():
-        json_type = _json_type(param.type)
-        prop: dict[str, Any] = {"type": json_type}
-        if param.description:
-            prop["description"] = param.description
-        default = defaults.get(param_name, param.default)
-        if default is not None:
-            prop["default"] = default
-        if getattr(param, "enum", None):
-            prop["enum"] = list(param.enum)
-        if getattr(param, "minimum", None) is not None:
-            prop["minimum"] = param.minimum
-        if getattr(param, "maximum", None) is not None:
-            prop["maximum"] = param.maximum
-        if json_type == "array" and getattr(param, "items", None):
-            prop["items"] = {"type": _json_type(param.items)}
-        properties[param_name] = prop
-        if param.required:
-            required.append(param_name)
-
-    if accepts_idempotency_key and IDEMPOTENCY_KEY not in properties:
-        properties[IDEMPOTENCY_KEY] = {
+    schema = tool_input_schema(tool, defaults)
+    if accepts_idempotency_key and IDEMPOTENCY_KEY not in schema["properties"]:
+        schema["properties"][IDEMPOTENCY_KEY] = {
             "type": "string",
             "description": (
                 "Optional. Send the same key when retrying this call: the retry waits for or "
                 "returns the first run instead of starting a second one."
             ),
         }
-
-    schema: dict[str, Any] = {"type": "object", "properties": properties}
-    if required:
-        schema["required"] = required
     return schema
 
 
@@ -132,10 +90,11 @@ def _annotations(tool: BaseTool) -> mcp_types.ToolAnnotations:
     if destructive is None and getattr(tool, "is_dangerous", False):
         destructive = True
     return mcp_types.ToolAnnotations(
-        title=tool.name,
+        title=tool_title(tool),
         read_only_hint=read_only,
         destructive_hint=None if read_only else destructive,
         idempotent_hint=True if getattr(tool, "idempotent", False) else None,
+        open_world_hint=bool(getattr(tool, "open_world", False)),
     )
 
 
@@ -188,6 +147,7 @@ def collect_exposed_tools(config: MCPConfig) -> list[tuple[BaseTool, mcp_types.T
             description += f" Over this MCP server, omitted arguments default to {rendered}."
         mcp_tool = mcp_types.Tool(
             name=tool.name,
+            title=tool_title(tool),
             description=description,
             input_schema=_tool_input_schema(tool, defaults, accepts_idempotency_key=read_only is not True),
             annotations=_annotations(tool),
@@ -529,7 +489,12 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
             # Defaults first, so validation and the guard see the call that will run.
             for default_key, value in (config.tools.argument_defaults or {}).get(name, {}).items():
                 arguments.setdefault(default_key, value)
-            problem = _argument_error(validators.get(name), arguments)
+            published = mcp_tool.input_schema.get("properties") or {}
+            problem = unknown_argument_error(base_tool, arguments, published)
+            if problem is None:
+                extra = set(getattr(base_tool, "extra_arguments", ()) or ())
+                problem = _argument_error(
+                    validators.get(name), {k: v for k, v in arguments.items() if k not in extra})
             if problem:
                 rec["outcome"] = "error"
                 rec["error_code"] = "invalid_arguments"

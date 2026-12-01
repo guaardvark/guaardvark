@@ -106,6 +106,17 @@ class BaseTool:
     # depends on them; a tool that needs more sets this (keep it under ~250).
     # MCP clients always get the full description.
     chat_summary: str = ""
+    # The name a person reads in a client's tool list. Empty derives one from
+    # `name` (tool_title).
+    title: str = ""
+    # True for a tool that reaches beyond this machine: the web, a social
+    # platform, another MCP server. Clients treat an undeclared tool as
+    # open-world, so the MCP server always publishes this.
+    open_world: bool = False
+    # Arguments execute() reads that the tool does not publish in `parameters`:
+    # aliases and options Guaardvark's own callers pass. Any other undeclared
+    # name is refused as a misspelling.
+    extra_arguments: tuple = ()
     requires_confirmation: bool = False
     required_context: List[str] = []  # e.g., ['project_id', 'user_id'] (read-only; never mutate)
     
@@ -181,6 +192,110 @@ class BaseTool:
         }
 
 
+# ToolParameter.type → JSON Schema type. Every emitter (MCP, Ollama native
+# tool calls, LlamaIndex, the chat tool list) reads types through this.
+JSON_SCHEMA_TYPES = {
+    "string": "string", "str": "string",
+    "int": "integer", "integer": "integer",
+    "float": "number", "number": "number",
+    "bool": "boolean", "boolean": "boolean",
+    "list": "array", "array": "array",
+    "dict": "object", "object": "object",
+}
+
+_PYTHON_TYPES = {"string": str, "integer": int, "number": float, "boolean": bool,
+                 "array": list, "object": dict}
+
+# Tools offered for vision-based screen automation.
+_VISION_TOOL_NAMES = frozenset({
+    "agent_mode_start", "agent_mode_stop", "agent_task_execute",
+    "agent_screen_capture", "agent_status", "web_search",
+})
+
+_TITLE_WORDS = {"gui": "GUI", "csv": "CSV", "gpu": "GPU", "ast": "AST", "url": "URL",
+                "wordpress": "WordPress", "mcp": "MCP", "html": "HTML", "js": "JS"}
+
+
+def json_schema_type(type_name: Optional[str]) -> str:
+    return JSON_SCHEMA_TYPES.get((type_name or "string").lower(), "string")
+
+
+def tool_title(tool: "BaseTool") -> str:
+    """The tool's display name: its `title`, or one made from `name`
+    (generate_bulk_csv → "Generate bulk CSV")."""
+    declared = getattr(tool, "title", "")
+    if declared:
+        return declared
+    words = [_TITLE_WORDS.get(word, word) for word in tool.name.split("_") if word]
+    if words and words[0].islower():
+        words[0] = words[0].capitalize()
+    return " ".join(words) or tool.name
+
+
+def tool_input_schema(tool: "BaseTool", defaults: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The JSON Schema of a tool's arguments, built from its ToolParameters.
+
+    The one schema every caller sees: MCP clients, native tool calling and the
+    argument check before a call. ``defaults`` replace a parameter's declared
+    default with the value the caller's surface applies when the key is omitted.
+    """
+    properties: Dict[str, Any] = {}
+    required: List[str] = []
+    defaults = defaults or {}
+    for param_name, param in (tool.parameters or {}).items():
+        json_type = json_schema_type(param.type)
+        prop: Dict[str, Any] = {"type": json_type}
+        if param.description:
+            prop["description"] = param.description
+        default = defaults.get(param_name, param.default)
+        if default is not None:
+            prop["default"] = default
+        if getattr(param, "enum", None):
+            prop["enum"] = list(param.enum)
+        if getattr(param, "minimum", None) is not None:
+            prop["minimum"] = param.minimum
+        if getattr(param, "maximum", None) is not None:
+            prop["maximum"] = param.maximum
+        if json_type == "array" and getattr(param, "items", None):
+            prop["items"] = {"type": json_schema_type(param.items)}
+        properties[param_name] = prop
+        if param.required:
+            required.append(param_name)
+    schema: Dict[str, Any] = {"type": "object", "properties": properties,
+                              "additionalProperties": False}
+    if required:
+        schema["required"] = required
+    return schema
+
+
+def unknown_argument_error(tool: "BaseTool", arguments: Dict[str, Any],
+                           published: Optional[Any] = None) -> Optional[str]:
+    """Why ``arguments`` names something the tool does not take, or None.
+
+    ``published`` is the set of names the caller's schema offers (default: the
+    tool's parameters). Names in ``extra_arguments`` and keys starting with
+    ``_`` pass. The message names the closest real argument, so a misspelling
+    is corrected rather than dropped and the call run on defaults.
+    """
+    known = set(published if published is not None else (tool.parameters or {}))
+    allowed = known | set(getattr(tool, "extra_arguments", ()) or ())
+    unknown = sorted(str(key) for key in arguments
+                     if key not in allowed and not str(key).startswith("_"))
+    if not unknown:
+        return None
+    parts = []
+    for name in unknown:
+        close = difflib.get_close_matches(name, sorted(known), n=1, cutoff=0.6)
+        parts.append(f"'{name}' (did you mean '{close[0]}'?)" if close else f"'{name}'")
+    plural = "s" if len(unknown) > 1 else ""
+    takes = ", ".join(sorted(known)) or "no arguments"
+    return f"unknown argument{plural} {', '.join(parts)}. '{tool.name}' takes: {takes}."
+
+
+def _vision_tools(tools) -> List["BaseTool"]:
+    return [t for t in tools if t.name in _VISION_TOOL_NAMES or t.name.startswith("agent_")]
+
+
 class ToolRegistry:
     """Registry of all tools (follows PYDANTIC_MODELS pattern)"""
     
@@ -253,14 +368,7 @@ class ToolRegistry:
         tools = self.tools.values()
 
         if tool_filter == 'vision':
-            # Only tools relevant to vision-based screen automation
-            VISION_TOOL_PREFIXES = ('agent_', 'web_search')
-            VISION_TOOL_NAMES = {
-                'agent_mode_start', 'agent_mode_stop', 'agent_task_execute',
-                'agent_screen_capture', 'agent_status', 'web_search',
-            }
-            tools = [t for t in tools if t.name in VISION_TOOL_NAMES
-                     or t.name.startswith('agent_')]
+            tools = _vision_tools(tools)
 
         if format == 'xml':
             schemas = []
@@ -299,30 +407,16 @@ class ToolRegistry:
         from pydantic import BaseModel, Field as PydanticField, create_model
         from llama_index.core.tools import FunctionTool
 
-        TYPE_MAP = {
-            'string': str, 'str': str,
-            'int': int, 'integer': int,
-            'float': float, 'number': float,
-            'bool': bool, 'boolean': bool,
-            'list': list, 'array': list,
-            'dict': dict, 'object': dict,
-        }
-
         tools = list(self.tools.values())
         if tool_filter == 'vision':
-            VISION_TOOL_NAMES = {
-                'agent_mode_start', 'agent_mode_stop', 'agent_task_execute',
-                'agent_screen_capture', 'agent_status', 'web_search',
-            }
-            tools = [t for t in tools if t.name in VISION_TOOL_NAMES
-                     or t.name.startswith('agent_')]
+            tools = _vision_tools(tools)
 
         li_tools = []
         for tool in tools:
             # Build a Pydantic model for the parameter schema
             fields = {}
             for pname, param in tool.parameters.items():
-                py_type = TYPE_MAP.get(param.type, str)
+                py_type = _PYTHON_TYPES[json_schema_type(param.type)]
                 if param.required:
                     if param.default is not None:
                         fields[pname] = (py_type, PydanticField(default=param.default, description=param.description))
@@ -371,54 +465,28 @@ class ToolRegistry:
         ``tool_calls`` referencing these names, and the caller routes them
         through ``execute_tool()`` exactly like the XML path.
         """
-        # JSON-Schema type strings (Ollama forwards these to the model's
-        # function-calling template, which expects standard JSON-schema types).
-        JSON_TYPE_MAP = {
-            'string': 'string', 'str': 'string',
-            'int': 'integer', 'integer': 'integer',
-            'float': 'number', 'number': 'number',
-            'bool': 'boolean', 'boolean': 'boolean',
-            'list': 'array', 'array': 'array',
-            'dict': 'object', 'object': 'object',
-        }
-
         if tool_names is not None:
             tools = [self.tools[n] for n in tool_names if n in self.tools]
         else:
             tools = list(self.tools.values())
 
         if tool_filter == 'vision':
-            VISION_TOOL_NAMES = {
-                'agent_mode_start', 'agent_mode_stop', 'agent_task_execute',
-                'agent_screen_capture', 'agent_status', 'web_search',
-            }
-            tools = [t for t in tools if t.name in VISION_TOOL_NAMES
-                     or t.name.startswith('agent_')]
+            tools = _vision_tools(tools)
 
         ollama_tools = []
         for tool in tools:
-            properties = {}
-            required = []
-            for pname, param in tool.parameters.items():
-                json_type = JSON_TYPE_MAP.get(param.type, 'string')
-                prop: Dict[str, Any] = {
-                    'type': json_type,
-                    'description': param.description or '',
-                }
-                properties[pname] = prop
-                if param.required:
-                    required.append(pname)
-
+            schema = getattr(tool, "input_schema", None) or tool_input_schema(tool)
+            parameters = {
+                'type': 'object',
+                'properties': schema.get('properties') or {},
+                'required': list(schema.get('required') or []),
+            }
             ollama_tools.append({
                 'type': 'function',
                 'function': {
                     'name': tool.name,
                     'description': tool.description,
-                    'parameters': {
-                        'type': 'object',
-                        'properties': properties,
-                        'required': required,
-                    },
+                    'parameters': parameters,
                 },
             })
 
@@ -841,17 +909,24 @@ def tool_argument_error(tool, arguments: Dict[str, Any]) -> Optional[str]:
     """
     try:
         from jsonschema import Draft202012Validator
-        from backend.mcp.tools_adapter import _argument_error, _tool_input_schema
+        from backend.mcp.tools_adapter import _argument_error
     except Exception as exc:  # noqa: BLE001 - jsonschema / mcp missing: no check
         logger.debug("tool argument schema check unavailable: %s", exc)
         return None
-    schema = getattr(tool, "input_schema", None) or _tool_input_schema(tool)
+    own_schema = getattr(tool, "input_schema", None)
+    present = {k: v for k, v in arguments.items() if not str(k).startswith("_")}
+    if not own_schema:
+        unknown = unknown_argument_error(tool, present)
+        if unknown:
+            return unknown
+        extra = set(getattr(tool, "extra_arguments", ()) or ())
+        present = {k: v for k, v in present.items() if k not in extra}
+    schema = own_schema or tool_input_schema(tool)
     try:
         validator = Draft202012Validator(schema)
     except Exception as exc:  # noqa: BLE001 - a bad schema must not block the tool
         logger.warning("no argument validation for %s: %s", getattr(tool, "name", "?"), exc)
         return None
-    present = {k: v for k, v in arguments.items() if not str(k).startswith("_")}
     return _argument_error(validator, present)
 
 

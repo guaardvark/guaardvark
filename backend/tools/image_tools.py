@@ -220,6 +220,11 @@ class ImageGeneratorTool(BaseTool):
     name = "generate_image"
     read_only = False
     destructive = False
+    # Options the Studio's own callers and chat's slash commands pass.
+    extra_arguments = (
+        "seed", "negative_prompt", "negative", "guidance", "guidance_scale", "enhance",
+        "director", "director_mode", "restore_faces", "cast_subject_ids",
+    )
     description = (
         "Generate a new image from a text prompt on this machine's GPU. Returns the image's "
         "URL, or with wait_for_result=false a batch id to poll with get_generation_status. "

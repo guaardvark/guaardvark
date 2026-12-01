@@ -108,6 +108,7 @@ class MCPListServersTool(BaseTool):
 
 class MCPConnectTool(BaseTool):
     name = "mcp_connect"
+    open_world = True
     read_only = False
     description = "Connect to a configured MCP server so its tools become available as mcp__<server>__<tool>."
     parameters = {
@@ -186,6 +187,7 @@ class MCPListToolsTool(BaseTool):
 class MCPExecuteTool(BaseTool):
     observation_chars = 4000
     name = "mcp_execute"
+    open_world = True
     read_only = False
     description = ("Execute a tool on an MCP server by name. Prefer calling the "
                    "mcp__<server>__<tool> tools directly.")
@@ -265,6 +267,7 @@ class MCPListResourcesTool(BaseTool):
 class MCPReadResourceTool(BaseTool):
     observation_chars = 4000
     name = "mcp_read_resource"
+    open_world = True
     read_only = True
     plan_research = False
     description = "Read a resource from an MCP server by URI (see mcp_list_resources)."
@@ -317,6 +320,7 @@ class MCPListPromptsTool(BaseTool):
 
 class MCPGetPromptTool(BaseTool):
     name = "mcp_get_prompt"
+    open_world = True
     read_only = True
     plan_research = False
     description = "Render a prompt template from an MCP server with arguments."
@@ -354,6 +358,7 @@ class MCPProxyTool(BaseTool):
     """A single remote MCP tool exposed as a normal registry tool."""
 
     name = "mcp_proxy"  # overwritten per instance
+    open_world = True
     read_only = False
     plan_research = False
     description = "MCP tool"

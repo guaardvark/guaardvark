@@ -122,6 +122,25 @@ def test_every_published_list_says_what_it_holds():
             if prop.get("type") == "array" and "items" not in prop]
     assert bare == []
 
+def test_titles_and_open_world_are_always_published():
+    class Local(BaseTool):
+        name, description, read_only = "generate_bulk_csv", "writes a file", False
+
+    class Web(BaseTool):
+        name, description, read_only, open_world, title = "web_search", "searches", True, True, "Search the web"
+
+    local, web = tools_adapter._annotations(Local()), tools_adapter._annotations(Web())
+    assert (local.title, local.open_world_hint) == ("Generate bulk CSV", False)
+    assert (web.title, web.open_world_hint) == ("Search the web", True)
+
+
+def test_the_published_schema_admits_no_other_argument():
+    class Reader(BaseTool):
+        name, description, read_only = "r", "reads", True
+
+    assert tools_adapter._tool_input_schema(Reader())["additionalProperties"] is False
+
+
 # ── validation and exposure ───────────────────────────────────────────────────
 
 class _Recording(BaseTool):
@@ -152,6 +171,26 @@ async def test_invalid_arguments_are_rejected_before_the_tool_runs(monkeypatch, 
     result = await on_call(_Ctx(), _params("recording", arguments))
     assert result.is_error and fragment in result.content[0].text
     assert tool.calls == []
+
+
+@pytest.mark.asyncio
+async def test_a_misspelled_argument_is_refused_with_the_name_it_meant(monkeypatch):
+    tool = _Recording()
+    on_call = _handlers(monkeypatch, tool)
+    result = await on_call(_Ctx(), _params("recording", {"status": "drafted", "limt": 5}))
+    assert result.is_error and "'limt' (did you mean 'limit'?)" in result.content[0].text
+    assert tool.calls == []
+
+
+@pytest.mark.asyncio
+async def test_an_argument_the_tool_names_as_extra_reaches_it(monkeypatch):
+    class _Extra(_Recording):
+        name, extra_arguments = "extra", ("seed",)
+
+    tool = _Extra()
+    on_call = _handlers(monkeypatch, tool)
+    result = await on_call(_Ctx(), _params("extra", {"status": "drafted", "seed": 7}))
+    assert not result.is_error and tool.calls == [{"status": "drafted", "seed": 7}]
 
 
 @pytest.mark.asyncio

@@ -436,6 +436,7 @@ def _query_inputs(root: Path, wait_seconds: float) -> Tuple[Optional[dict], Opti
 
 class SystemMapQueryTool(BaseTool):
     name = "system_map_query"
+    extra_arguments = ("question", "query")
     read_only = True
     plan_research = True
     idempotent = True
