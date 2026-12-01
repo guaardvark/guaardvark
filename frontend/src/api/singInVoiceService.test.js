@@ -74,4 +74,15 @@ describe("singInVoiceService", () => {
     expect(post).toHaveBeenLastCalledWith("/api/audio-foundry/jobs/j1/cancel");
     expect(get).not.toHaveBeenCalled();
   });
+
+  it("stops watching without cancelling when the caller leaves", async () => {
+    const leave = new AbortController();
+    post.mockImplementation(async () => {
+      leave.abort();
+      return { data: { job_id: "j1" } };
+    });
+    await expect(sing({ leaveSignal: leave.signal })).rejects.toMatchObject({ code: "left" });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(get).not.toHaveBeenCalled();
+  });
 });

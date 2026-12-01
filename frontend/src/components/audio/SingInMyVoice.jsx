@@ -49,6 +49,7 @@ const SingInMyVoice = ({ clips, madeSong, onOpenModels }) => {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const abortRef = useRef(null);
+  const leaveRef = useRef(null);
   const voices = savedVoicesOf(clips);
 
   useEffect(() => {
@@ -56,9 +57,11 @@ const SingInMyVoice = ({ clips, madeSong, onOpenModels }) => {
     getSingSetting()
       .then((data) => { if (alive) setEnabled(Boolean(data?.enabled)); })
       .catch(() => { /* backend unreachable: stays hidden */ });
+    // Leaving the tab stops watching a running job; it is not cancelled, and
+    // its song is filed in the library when it finishes.
     return () => {
       alive = false;
-      abortRef.current?.abort();
+      leaveRef.current?.abort();
     };
   }, []);
 
@@ -82,18 +85,21 @@ const SingInMyVoice = ({ clips, madeSong, onOpenModels }) => {
 
   const start = async () => {
     const controller = new AbortController();
+    const leave = new AbortController();
     abortRef.current = controller;
+    leaveRef.current = leave;
     setRunning(true);
     setError(null);
     setResult(null);
     setProgress({ status: "queued", stage: "", percent: null });
     try {
       const made = await singInSavedVoice({
-        documentId: song.id, voiceId, keepMelody, signal: controller.signal, onProgress: setProgress,
+        documentId: song.id, voiceId, keepMelody,
+        signal: controller.signal, leaveSignal: leave.signal, onProgress: setProgress,
       });
       setResult(made);
     } catch (err) {
-      if (err.code === "cancelled") return;
+      if (err.code === "cancelled" || err.code === "left") return;
       if (err.code === "job_lost") setError({ message: t("audio.page.jobLost") });
       else if (err.code) setError({ message: t("audio.sing.failed") });
       else setError({ message: err.message, needsInstall: err.needsInstall || null });
@@ -101,6 +107,7 @@ const SingInMyVoice = ({ clips, madeSong, onOpenModels }) => {
       setRunning(false);
       setProgress(null);
       abortRef.current = null;
+      leaveRef.current = null;
     }
   };
 
