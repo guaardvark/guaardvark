@@ -1,8 +1,19 @@
 diff --git a/pulidflux.py b/pulidflux.py
-index 50c0818..e198e97 100644
+index 50c0818..bf355b2 100644
 --- a/pulidflux.py
 +++ b/pulidflux.py
-@@ -72,7 +72,17 @@ def forward_orig(
+@@ -18,6 +18,10 @@ from .encoders_flux import IDFormer, PerceiverAttentionCA
+ INSIGHTFACE_DIR = os.path.join(folder_paths.models_dir, "insightface")
+ 
+ MODELS_DIR = os.path.join(folder_paths.models_dir, "pulid")
++# facexlib's detector and parser load from here, not from facexlib's package
++# folder: with ComfyUI in its own container this is the folder the backend
++# installs into and checks (models/facedetection on the shared models volume).
++FACEXLIB_DIR = os.path.join(folder_paths.models_dir, "facedetection")
+ if "pulid" not in folder_paths.folder_names_and_paths:
+     current_paths = [MODELS_DIR]
+ else:
+@@ -72,7 +76,17 @@ def forward_orig(
      y: Tensor,
      guidance: Tensor = None,
      control=None,
@@ -20,7 +31,7 @@ index 50c0818..e198e97 100644
      if img.ndim != 3 or txt.ndim != 3:
          raise ValueError("Input img and txt tensors must have 3 dimensions.")
  
-@@ -91,6 +101,11 @@ def forward_orig(
+@@ -91,6 +105,11 @@ def forward_orig(
      pe = self.pe_embedder(ids)
  
      ca_idx = 0
@@ -32,7 +43,7 @@ index 50c0818..e198e97 100644
      for i, block in enumerate(self.double_blocks):
          img, txt = block(img=img, txt=txt, vec=vec, pe=pe)
  
-@@ -102,12 +117,14 @@ def forward_orig(
+@@ -102,12 +121,14 @@ def forward_orig(
                      img += add
  
          # PuLID attention
@@ -50,7 +61,7 @@ index 50c0818..e198e97 100644
                  ca_idx += 1
  
      img = torch.cat((txt, img), 1)
-@@ -123,13 +140,15 @@ def forward_orig(
+@@ -123,13 +144,15 @@ def forward_orig(
                      img[:, txt.shape[1] :, ...] += add
  
          # PuLID attention
@@ -69,7 +80,7 @@ index 50c0818..e198e97 100644
                  ca_idx += 1
              img = torch.cat((txt, real_img), 1)
  
-@@ -138,6 +157,28 @@ def forward_orig(
+@@ -138,6 +161,28 @@ def forward_orig(
      img = self.final_layer(img, vec)  # (N, T, patch_size ** 2 * out_channels)
      return img
  
@@ -98,7 +109,7 @@ index 50c0818..e198e97 100644
  def tensor_to_image(tensor):
      image = tensor.mul(255).clamp(0, 255).byte().cpu()
      image = image[..., [2, 1, 0]].numpy()
-@@ -269,7 +310,8 @@ class ApplyPulidFlux:
+@@ -269,7 +314,8 @@ class ApplyPulidFlux:
          eva_clip.to(device, dtype=dtype)
          pulid_flux.to(device, dtype=dtype)
  
@@ -108,7 +119,20 @@ index 50c0818..e198e97 100644
          if attn_mask is not None:
              if attn_mask.dim() > 3:
                  attn_mask = attn_mask.squeeze(-1)
-@@ -384,25 +426,24 @@ class ApplyPulidFlux:
+@@ -286,10 +332,11 @@ class ApplyPulidFlux:
+             det_model='retinaface_resnet50',
+             save_ext='png',
+             device=device,
++            model_rootpath=FACEXLIB_DIR,
+         )
+ 
+         face_helper.face_parse = None
+-        face_helper.face_parse = init_parsing_model(model_name='bisenet', device=device)
++        face_helper.face_parse = init_parsing_model(model_name='bisenet', device=device, model_rootpath=FACEXLIB_DIR)
+ 
+         bg_label = [0, 16, 18, 7, 8, 9, 14, 15]
+         cond = []
+@@ -384,25 +431,24 @@ class ApplyPulidFlux:
              new_method = forward_orig.__get__(flux_model, flux_model.__class__)
              setattr(flux_model, 'forward_orig', new_method)
  

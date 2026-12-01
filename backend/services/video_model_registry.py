@@ -51,15 +51,32 @@ def background_removal_dir() -> Path:
 
 
 def facexlib_weight_dirs() -> list:
-    """Every facexlib weights folder a loader on this machine reads, ComfyUI's first.
+    """Every facexlib weights folder a loader on this machine reads, the shared one first.
 
     facexlib loads from its own package folder and downloads into it when a file
     is missing there. ComfyUI's nodes (PuLID-FLUX) import the facexlib of the
     Python ComfyUI runs from, which is not the backend's once ComfyUI has its
     own environment (GUAARDVARK_COMFYUI_OWN_VENV); the backend's own copy
     serves face restoration and the identity face check.
+
+    The patched PuLID-FLUX node loads its detector and parser from
+    models/facedetection (model_rootpath), so that folder is always listed,
+    first. With an external ComfyUI the backend cannot see ComfyUI's package
+    folder, and the backend's face check and face restoration read the files
+    by path, so models/facedetection on the shared volume is the only folder
+    listed: the pack does not count as incomplete when a recreated backend
+    container comes back without a package-folder copy.
     """
-    dirs: list = []
+    try:
+        from backend.plugins.plugin_manager import comfyui_is_external
+        external = comfyui_is_external()
+    except Exception:  # noqa: BLE001 - treat as a managed ComfyUI
+        logger.debug("ComfyUI external switch not read", exc_info=True)
+        external = False
+    shared = comfyui_models_dir() / "facedetection"
+    if external:
+        return [shared]
+    dirs: list = [shared]
     try:
         from backend.services.comfyui_update_service import DEFAULT_PYTHON, comfyui_python
         python = comfyui_python()
@@ -74,8 +91,6 @@ def facexlib_weight_dirs() -> list:
         dirs.append(Path(facexlib.__file__).resolve().parent / "weights")
     except Exception:  # noqa: BLE001 - no facexlib in the backend
         pass
-    if not dirs:
-        dirs.append(comfyui_models_dir() / "facedetection")
     unique: list = []
     for folder in dirs:
         if folder not in unique:
