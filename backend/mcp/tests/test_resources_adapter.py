@@ -31,13 +31,43 @@ def _collect(root: Path, page_size: int, scope=None):
             return seen
 
 
-def test_pages_return_every_file_once_in_a_stable_order(tmp_path):
+def test_pages_return_every_file_once_newest_first(tmp_path):
     root = tmp_path.resolve()
     _make(root, ["z.txt", "b/d/e.txt", "a.txt", "b.txt", "b/c.txt", "f/g.txt",
                  ".progress_jobs/job.json", "Thumbs.db"])
-    expected = ["a.txt", "b/c.txt", "b/d/e.txt", "b.txt", "f/g.txt", "z.txt"]
+    # Oldest to newest; a.txt and b.txt share a time and fall back to path order.
+    for age, name in enumerate(["f/g.txt", "b/c.txt", "z.txt", "b/d/e.txt"]):
+        os.utime(root / name, (1000 + age, 1000 + age))
+    for name in ("a.txt", "b.txt"):
+        os.utime(root / name, (2000, 2000))
+    expected = ["a.txt", "b.txt", "b/d/e.txt", "z.txt", "b/c.txt", "f/g.txt"]
     for page_size in (1, 2, 4, 100):
         assert _collect(root, page_size, _scope("b", "f")) == expected
+
+
+def test_a_file_written_while_paging_is_not_repeated(tmp_path):
+    root = tmp_path.resolve()
+    _make(root, ["a.txt", "b.txt", "c.txt"])
+    for age, name in enumerate(["a.txt", "b.txt", "c.txt"]):
+        os.utime(root / name, (1000 + age, 1000 + age))
+    first, cursor = ra._list_page(root, _scope(), None, page_size=2)
+    _make(root, ["new.txt"])
+    rest, cursor = ra._list_page(root, _scope(), cursor, page_size=2)
+    assert [p.name for p in first] == ["c.txt", "b.txt"]
+    assert [p.name for p in rest] == ["a.txt"] and cursor is None
+
+
+def test_a_result_links_only_the_served_files_it_names(tmp_path):
+    root = tmp_path.resolve()
+    _make(root, ["generated_images/a.png", "chat-exports/talk.md"])
+    cfg = MCPConfig()
+    cfg.resources.outputs_root = str(root)
+    find = ra.output_links(cfg)
+    links = find('{"url": "/api/outputs/generated_images/a.png", "again": "http://h/outputs/generated_images/a.png?v=2",'
+                 ' "private": "/api/outputs/chat-exports/talk.md", "gone": "/api/outputs/generated_images/b.png",'
+                 ' "up": "/api/outputs/../secret"}')
+    assert [str(link.uri) for link in links] == ["guaardvark://outputs/generated_images/a.png"]
+    assert links[0].mime_type == "image/png" and links[0].size == len("generated_images/a.png")
 
 
 def test_more_files_than_the_old_listing_cap_are_all_reachable(tmp_path):
@@ -46,7 +76,11 @@ def test_more_files_than_the_old_listing_cap_are_all_reachable(tmp_path):
     assert len(_collect(root, ra.PAGE_SIZE, _scope("batch"))) == 510
 
 
-@pytest.mark.parametrize("cursor", ["!!not-base64!!", "Li4vZXRjL3Bhc3N3ZA=="])  # the second is ../etc/passwd
+@pytest.mark.parametrize("cursor", [
+    "!!not-base64!!",
+    "Li4vZXRjL3Bhc3N3ZA==",      # ../etc/passwd
+    "NTouLi9ldGMvcGFzc3dk",      # 5:../etc/passwd
+])
 def test_an_invalid_cursor_is_refused(tmp_path, cursor):
     with pytest.raises(ValueError):
         ra._list_page(tmp_path.resolve(), _scope(), cursor)
@@ -113,4 +147,4 @@ async def test_the_list_handler_pages_with_next_cursor(tmp_path, monkeypatch):
         cursor = page.next_cursor
         if cursor is None:
             break
-    assert names == [f"{i}.txt" for i in range(5)]
+    assert sorted(names) == [f"{i}.txt" for i in range(5)]

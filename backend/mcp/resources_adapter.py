@@ -10,9 +10,9 @@ Only the generated-media folders named in ``ResourcePolicy.outputs_folders``
 :class:`OutputScope` decides both what a listing shows and what a read
 returns, so a path that is never listed cannot be read by guessing its URI.
 
-Listing walks the tree lazily in a stable order and returns one page at a
-time, so a large outputs directory costs only the directories a page reads.
-Filesystem work runs off the event loop. A file above the inline limit is not
+Listing is newest first, one page at a time, so a render that just finished
+is on the first page. Every page walks the served folders again, which keeps
+new files visible without a restart. Filesystem work runs off the event loop. A file above the inline limit is not
 embedded in the protocol response; the result names where to download it.
 """
 
@@ -24,7 +24,9 @@ import binascii
 import logging
 import mimetypes
 import os
+import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from itertools import islice
 from pathlib import Path
 from typing import Any, Iterator
@@ -170,53 +172,56 @@ def _mime_for(path: Path) -> str:
 
 def _walk(
     directory: Path,
-    after: tuple[str, ...],
     scope: OutputScope,
     parts: tuple[str, ...] = (),
-) -> Iterator[Path]:
-    """Served files below ``directory`` (whose path from the root is ``parts``),
-    names sorted within each directory, starting after the relative path parts
-    ``after``. Symlinks are not listed; folders outside ``scope`` are not read."""
+) -> Iterator[os.DirEntry]:
+    """Served files below ``directory`` (whose path from the root is ``parts``).
+    Symlinks are not listed; folders outside ``scope`` are not read."""
     try:
         with os.scandir(directory) as scan:
-            entries = sorted(scan, key=lambda entry: entry.name)
+            entries = list(scan)
     except OSError:
         return
-    head = after[0] if after else None
     for entry in entries:
-        if head is not None and entry.name < head:
-            continue
-        rest = after[1:] if head is not None and entry.name == head else ()
         entry_parts = parts + (entry.name,)
         try:
             if entry.is_dir(follow_symlinks=False):
                 if scope.enters(entry_parts):
-                    yield from _walk(Path(entry.path), rest, scope, entry_parts)
-            elif entry.is_file(follow_symlinks=False):
-                if head is not None and entry.name == head:
-                    continue  # the cursor itself ended the previous page
-                if scope.serves(entry_parts):
-                    yield Path(entry.path)
+                    yield from _walk(Path(entry.path), scope, entry_parts)
+            elif entry.is_file(follow_symlinks=False) and scope.serves(entry_parts):
+                yield entry
         except OSError:
             continue  # removed between the listing and the check
 
 
-def _cursor_for(path: Path, root: Path) -> str:
-    rel = path.relative_to(root).as_posix()
-    return base64.urlsafe_b64encode(rel.encode("utf-8")).decode("ascii")
+# A page position: the modification time and relative path of the last file on
+# the page before. Files are ordered newest first, then by path, so a file
+# written while a client pages sorts ahead of the cursor and is not repeated.
+_Position = tuple[int, str]
 
 
-def _cursor_parts(cursor: str | None) -> tuple[str, ...]:
+def _cursor_for(position: _Position) -> str:
+    mtime_ns, rel = position
+    return base64.urlsafe_b64encode(f"{mtime_ns}:{rel}".encode("utf-8")).decode("ascii")
+
+
+def _cursor_position(cursor: str | None) -> _Position | None:
     if not cursor:
-        return ()
+        return None
     try:
-        rel = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
+        text = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
+        stamp, sep, rel = text.partition(":")
+        mtime_ns = int(stamp)
     except (binascii.Error, UnicodeError, ValueError) as exc:
         raise ValueError(f"Invalid resources cursor: {cursor!r}") from exc
-    parts = tuple(part for part in rel.split("/") if part)
-    if not parts or any(part in (".", "..") for part in parts):
+    parts = rel.split("/")
+    if not sep or not rel or any(part in ("", ".", "..") for part in parts):
         raise ValueError(f"Invalid resources cursor: {cursor!r}")
-    return parts
+    return mtime_ns, rel
+
+
+def _order(position: _Position) -> tuple[int, str]:
+    return -position[0], position[1]
 
 
 def _list_page(
@@ -225,27 +230,110 @@ def _list_page(
     cursor: str | None,
     page_size: int | None = None,
 ) -> tuple[list[Path], str | None]:
-    """One page of served files and the cursor for the next page (None on the last)."""
+    """One page of served files, newest first, and the cursor for the next page
+    (None on the last)."""
     page_size = page_size or PAGE_SIZE
-    after = _cursor_parts(cursor)
+    after = _cursor_position(cursor)
     if not root.exists():
         return [], None
-    files: list[Path] = []
-    for path in _walk(root, after, scope):
-        if len(files) == page_size:
-            return files, _cursor_for(files[-1], root)
-        files.append(path)
-    return files, None
+    found: list[tuple[_Position, Path]] = []
+    for entry in _walk(root, scope):
+        try:
+            mtime_ns = entry.stat(follow_symlinks=False).st_mtime_ns
+        except OSError:
+            continue
+        path = Path(entry.path)
+        position = (mtime_ns, path.relative_to(root).as_posix())
+        if after is None or _order(position) > _order(after):
+            found.append((position, path))
+    found.sort(key=lambda item: _order(item[0]))
+    page = found[:page_size]
+    more = len(found) > page_size
+    return [path for _position, path in page], (_cursor_for(page[-1][0]) if more else None)
 
 
 def _count(root: Path, scope: OutputScope, limit: int | None = None) -> int:
     """Served files under ``root``, counting at most ``limit`` when given."""
     if not root.exists():
         return 0
-    files = _walk(root, (), scope)
+    files = _walk(root, scope)
     if limit is not None:
         files = islice(files, limit)
     return sum(1 for _ in files)
+
+
+def _file_facts(path: Path) -> tuple[int | None, mcp_types.Annotations | None]:
+    """A file's size and, as an annotation, when it was last written."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return None, None
+    modified = datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(timespec="seconds")
+    return stat.st_size, mcp_types.Annotations(last_modified=modified)
+
+
+def _list_resources(
+    root: Path, scope: OutputScope, cursor: str | None,
+) -> tuple[list[mcp_types.Resource], str | None]:
+    files, next_cursor = _list_page(root, scope, cursor)
+    resources = []
+    for path in files:
+        size, annotations = _file_facts(path)
+        resources.append(mcp_types.Resource(
+            uri=_uri_for(path, root),
+            name=path.name,
+            description=f"Generated output: {path.relative_to(root).as_posix()}",
+            mime_type=_mime_for(path),
+            size=size,
+            annotations=annotations,
+        ))
+    return resources, next_cursor
+
+
+# What may follow "/outputs/" in a tool's result: a path up to whitespace or a
+# closing quote or bracket.
+_OUTPUT_REF_RE = re.compile(r"/outputs/([^\s\"'<>)\]}]+)")
+# Links attached to one tool result.
+MAX_RESULT_LINKS = 20
+
+
+def output_links(config: MCPConfig):
+    """A function that finds the served output files a tool result names and
+    returns them as MCP resource links, so a client opens the file with
+    resources/read instead of parsing a URL out of the text. Each link is a
+    file resources/list would show. None when the outputs provider is off."""
+    if not config.resources.outputs_enabled:
+        return None
+    root = _outputs_root(config)
+    scope = OutputScope.from_policy(config.resources)
+
+    def find(text: str) -> list[mcp_types.ResourceLink]:
+        links: list[mcp_types.ResourceLink] = []
+        seen: set[Path] = set()
+        for match in _OUTPUT_REF_RE.finditer(text or ""):
+            rel = unquote(match.group(1)).split("?", 1)[0].rstrip(".,;:")
+            try:
+                path = (root / rel).resolve()
+                parts = path.relative_to(root).parts
+            except (OSError, ValueError):
+                continue
+            if path in seen or not scope.serves(parts) or not path.is_file():
+                continue
+            seen.add(path)
+            size, annotations = _file_facts(path)
+            links.append(mcp_types.ResourceLink(
+                type="resource_link",
+                uri=_uri_for(path, root),
+                name=path.name,
+                mime_type=_mime_for(path),
+                size=size,
+                annotations=annotations,
+            ))
+            if len(links) == MAX_RESULT_LINKS:
+                break
+        return links
+
+    return find
 
 
 def count_resources(config: MCPConfig) -> int:
@@ -323,20 +411,9 @@ def build_resource_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
     ) -> mcp_types.ListResourcesResult:
         cursor = getattr(params, "cursor", None) if params is not None else None
         with audit_call(method="resources/list", target=str(root)) as rec:
-            files, next_cursor = await asyncio.to_thread(_list_page, root, scope, cursor)
-            rec["bytes_out"] = len(files)
-            return mcp_types.ListResourcesResult(
-                resources=[
-                    mcp_types.Resource(
-                        uri=_uri_for(path, root),
-                        name=path.name,
-                        description=f"Generated output: {path.relative_to(root).as_posix()}",
-                        mime_type=_mime_for(path),
-                    )
-                    for path in files
-                ],
-                next_cursor=next_cursor,
-            )
+            resources, next_cursor = await asyncio.to_thread(_list_resources, root, scope, cursor)
+            rec["bytes_out"] = len(resources)
+            return mcp_types.ListResourcesResult(resources=resources, next_cursor=next_cursor)
 
     async def on_read_resource(
         _ctx: Any,

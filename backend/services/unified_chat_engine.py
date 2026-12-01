@@ -2209,21 +2209,84 @@ def _tool_results_note(extra_data) -> str:
             "do not reproduce this block:\n" + "\n".join(parts))
 
 
+# The chat tool list gives a tool this many characters of description when it
+# sets no chat_summary: whole sentences, never a cut word.
+_TOOL_LINE_CHARS = 160
+# A parameter's choices are listed in place of its type when they are this few
+# and this short; a longer list stays in the tool's own error message.
+# 12 and 100 admit schedule_job's eleven features: with only "string" shown,
+# gemma4:12b sent feature=generate_image on both tries; with the list, image.
+_TOOL_LINE_MAX_CHOICES = 12
+_TOOL_LINE_CHOICES_CHARS = 100
+_SENTENCE_END_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Za-z'\"<(])")
+_ABBREVIATIONS = ("e.g.", "i.e.", "etc.")
+# Where an over-long opening sentence may end early, best first.
+_CLAUSE_BREAKS = (": ", "; ", " (", ", ")
+_CLAUSE_MIN_CHARS = 30
+
+
+def _closed(text: str) -> bool:
+    """True when ``text`` leaves no bracket or quoted example open. An
+    apostrophe inside a word (Guaardvark's) is not a quote."""
+    if text.count("(") != text.count(")") or text.count("{") != text.count("}"):
+        return False
+    return len(re.findall(r"(?<![A-Za-z0-9])'", text)) == len(re.findall(r"'(?![A-Za-z0-9])", text))
+
+
+def _tool_line_description(tool) -> str:
+    """What the chat model reads about a tool: its chat_summary, or the opening
+    sentences of its description that fit in ``_TOOL_LINE_CHARS``."""
+    summary = getattr(tool, "chat_summary", "")
+    if summary:
+        return summary
+    text = " ".join((tool.description or "").split())
+    if len(text) <= _TOOL_LINE_CHARS:
+        return text
+    kept = ""
+    for sentence in _SENTENCE_END_RE.split(text):
+        candidate = f"{kept} {sentence}".strip()
+        if len(candidate) > _TOOL_LINE_CHARS:
+            break
+        kept = candidate
+    while kept.endswith(_ABBREVIATIONS):  # the split fell inside a sentence
+        kept = kept.rsplit(" ", 1)[0].rstrip(" (,;:") if " " in kept else ""
+        if kept and not kept.endswith((".", "!", "?")):
+            kept = ""
+    if kept:
+        return kept
+    # The opening sentence alone is too long: end it at a clause, else on a word.
+    head = text[:_TOOL_LINE_CHARS]
+    for mark in _CLAUSE_BREAKS:
+        cut = head.find(mark, _CLAUSE_MIN_CHARS) if mark != ", " else head.rfind(mark)
+        clause = head[:cut].rstrip() if cut >= _CLAUSE_MIN_CHARS else ""
+        # Not inside a bracket or a quoted example.
+        if clause and _closed(clause):
+            return clause + "."
+    return head.rsplit(" ", 1)[0].rstrip(",;:(") + "…"
+
+
+def _tool_line_param(pname: str, param) -> str:
+    """``name:type`` for the tool list, ``?`` when optional. A short set of
+    allowed values stands in for the type (``action:play|pause|stop``), since
+    a model that cannot see the choices invents one."""
+    kind = param.type
+    choices = [str(value) for value in (getattr(param, "enum", None) or [])]
+    if (choices and len(choices) <= _TOOL_LINE_MAX_CHOICES
+            and len("|".join(choices)) <= _TOOL_LINE_CHOICES_CHARS
+            and all(re.fullmatch(r"[\w.\-]+", value) for value in choices)):
+        kind = "|".join(choices)
+    return f"{pname}:{kind}{'' if param.required else '?'}"
+
+
 def build_concise_tool_list(registry, tool_names: List[str]) -> str:
-    """Build a concise tool description list for the system prompt (~20 tokens per tool)."""
+    """Build a concise tool description list for the system prompt."""
     lines = []
     for name in tool_names:
         tool = registry.get_tool(name)
         if not tool:
             continue
-        # Build param signature
-        params = []
-        for pname, param in tool.parameters.items():
-            req = "" if param.required else "?"
-            params.append(f"{pname}:{param.type}{req}")
-        param_str = ", ".join(params)
-        desc = getattr(tool, "chat_summary", "") or (tool.description[:80] if tool.description else "")
-        lines.append(f"- {name}({param_str}) - {desc}")
+        param_str = ", ".join(_tool_line_param(pname, param) for pname, param in tool.parameters.items())
+        lines.append(f"- {name}({param_str}) - {_tool_line_description(tool)}")
     return "\n".join(lines)
 
 
@@ -3324,6 +3387,10 @@ class UnifiedChatEngine:
 
         _t = self._stage_done("system_prompt", _t)
         # ── Native tool-calling gate (feature-flagged, default OFF) ──────────
+        # Measured 2026-12 on gemma4:12b, 20 tools, 24 requests x 2 seeds: text
+        # calls with the tool list picked the right tool and arguments 45/48
+        # times in 2,296 prompt tokens; native calls 42/48 in 12,977, because
+        # the native schema carries every full description. It stays off.
         # GUAARDVARK_NATIVE_TOOLCALLS toggles passing Ollama's native tools=[...]
         # schema in the Tier 2 streaming call and reading structured
         # message.tool_calls instead of XML-in-content. Defaults OFF so the

@@ -39,7 +39,14 @@ from backend.mcp.config import (
     toolset_members,
     toolsets_with,
 )
-from backend.services.agent_tools import BaseTool, get_tool_registry
+from backend.mcp.resources_adapter import output_links
+from backend.services.agent_tools import (
+    BaseTool,
+    get_tool_registry,
+    tool_input_schema,
+    tool_title,
+    unknown_argument_error,
+)
 from backend.services.tool_execution_guard import ToolExecutionGuard
 
 logger = logging.getLogger(__name__)
@@ -55,73 +62,25 @@ BREAKER_COOLDOWN_S = 60.0
 GUARD_HISTORY = 200
 
 
-# Map our ToolParameter.type strings → JSON Schema types.
-_JSON_SCHEMA_TYPES = {
-    "string": "string",
-    "str": "string",
-    "int": "integer",
-    "integer": "integer",
-    "float": "number",
-    "number": "number",
-    "bool": "boolean",
-    "boolean": "boolean",
-    "list": "array",
-    "array": "array",
-    "dict": "object",
-    "object": "object",
-}
-
-
-def _json_type(type_name: str | None) -> str:
-    return _JSON_SCHEMA_TYPES.get((type_name or "string").lower(), "string")
-
-
 def _tool_input_schema(
     tool: BaseTool,
     defaults: dict[str, Any] | None = None,
     accepts_idempotency_key: bool = False,
 ) -> dict[str, Any]:
-    """Build a JSON Schema object for a BaseTool's parameters.
+    """The tool's argument schema as this server publishes it.
 
     ``defaults`` are this server's argument overrides, so the published default
     is the value a call gets when the client omits the key.
     """
-    properties: dict[str, Any] = {}
-    required: list[str] = []
-    defaults = defaults or {}
-
-    for param_name, param in (tool.parameters or {}).items():
-        json_type = _json_type(param.type)
-        prop: dict[str, Any] = {"type": json_type}
-        if param.description:
-            prop["description"] = param.description
-        default = defaults.get(param_name, param.default)
-        if default is not None:
-            prop["default"] = default
-        if getattr(param, "enum", None):
-            prop["enum"] = list(param.enum)
-        if getattr(param, "minimum", None) is not None:
-            prop["minimum"] = param.minimum
-        if getattr(param, "maximum", None) is not None:
-            prop["maximum"] = param.maximum
-        if json_type == "array" and getattr(param, "items", None):
-            prop["items"] = {"type": _json_type(param.items)}
-        properties[param_name] = prop
-        if param.required:
-            required.append(param_name)
-
-    if accepts_idempotency_key and IDEMPOTENCY_KEY not in properties:
-        properties[IDEMPOTENCY_KEY] = {
+    schema = tool_input_schema(tool, defaults)
+    if accepts_idempotency_key and IDEMPOTENCY_KEY not in schema["properties"]:
+        schema["properties"][IDEMPOTENCY_KEY] = {
             "type": "string",
             "description": (
                 "Optional. Send the same key when retrying this call: the retry waits for or "
                 "returns the first run instead of starting a second one."
             ),
         }
-
-    schema: dict[str, Any] = {"type": "object", "properties": properties}
-    if required:
-        schema["required"] = required
     return schema
 
 
@@ -132,10 +91,11 @@ def _annotations(tool: BaseTool) -> mcp_types.ToolAnnotations:
     if destructive is None and getattr(tool, "is_dangerous", False):
         destructive = True
     return mcp_types.ToolAnnotations(
-        title=tool.name,
+        title=tool_title(tool),
         read_only_hint=read_only,
         destructive_hint=None if read_only else destructive,
         idempotent_hint=True if getattr(tool, "idempotent", False) else None,
+        open_world_hint=bool(getattr(tool, "open_world", False)),
     )
 
 
@@ -188,6 +148,7 @@ def collect_exposed_tools(config: MCPConfig) -> list[tuple[BaseTool, mcp_types.T
             description += f" Over this MCP server, omitted arguments default to {rendered}."
         mcp_tool = mcp_types.Tool(
             name=tool.name,
+            title=tool_title(tool),
             description=description,
             input_schema=_tool_input_schema(tool, defaults, accepts_idempotency_key=read_only is not True),
             annotations=_annotations(tool),
@@ -392,8 +353,20 @@ def _record_outcome(guard: ToolExecutionGuard, name: str, arguments: dict[str, A
     guard.record_result(name, arguments, success=success, error=error, iteration=next(sequence))
 
 
+def _structured(payload: Any) -> dict[str, Any] | None:
+    """A dict result as MCP structured content, so a client reads fields
+    instead of parsing the text block. None for anything else."""
+    if not isinstance(payload, dict):
+        return None
+    try:
+        return json.loads(json.dumps(payload, default=str))
+    except (TypeError, ValueError):
+        return None
+
+
 async def _await_result(task: asyncio.Future, name: str, timeout: float, read_only: bool,
-                        key: str | None, rec: dict[str, Any]) -> mcp_types.CallToolResult:
+                        key: str | None, rec: dict[str, Any],
+                        find_links: Any = None) -> mcp_types.CallToolResult:
     """Wait for a run and turn its ToolResult into an MCP result. The run itself
     is shielded: a timeout or a cancelled request leaves it going."""
     if task.cancelled():
@@ -440,7 +413,13 @@ async def _await_result(task: asyncio.Future, name: str, timeout: float, read_on
             return mcp_types.CallToolResult(content=blocks, is_error=True, meta=meta)
     blocks = _content_blocks_from_result(payload) + (_image_blocks(tool_result) if success else [])
     rec["bytes_out"] = sum(len(getattr(b, "text", "") or getattr(b, "data", "")) for b in blocks)
-    return mcp_types.CallToolResult(content=blocks, is_error=not success, meta=meta)
+    if success and find_links is not None:
+        text = "\n".join(getattr(b, "text", "") or "" for b in blocks)
+        blocks += await asyncio.to_thread(find_links, text)
+    return mcp_types.CallToolResult(
+        content=blocks, is_error=not success, meta=meta,
+        structured_content=_structured(payload) if success else None,
+    )
 
 
 def _failure_meta(tool_result: Any) -> dict[str, Any] | None:
@@ -466,6 +445,8 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
         except Exception as exc:  # noqa: BLE001 - a bad schema must not take the server down
             logger.warning("MCP: no argument validation for %s: %s", name, exc)
             validators[name] = None
+
+    find_links = output_links(config)
 
     # State belongs to a client connection (one stdio client, or one HTTP
     # session) and goes away with it. mcp 2.x builds a session object per
@@ -529,7 +510,12 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
             # Defaults first, so validation and the guard see the call that will run.
             for default_key, value in (config.tools.argument_defaults or {}).get(name, {}).items():
                 arguments.setdefault(default_key, value)
-            problem = _argument_error(validators.get(name), arguments)
+            published = mcp_tool.input_schema.get("properties") or {}
+            problem = unknown_argument_error(base_tool, arguments, published)
+            if problem is None:
+                extra = set(getattr(base_tool, "extra_arguments", ()) or ())
+                problem = _argument_error(
+                    validators.get(name), {k: v for k, v in arguments.items() if k not in extra})
             if problem:
                 rec["outcome"] = "error"
                 rec["error_code"] = "invalid_arguments"
@@ -548,7 +534,7 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
                         return _error_result(
                             f"{IDEMPOTENCY_KEY} '{key}' was already used for a different call."
                         )
-                    return await _await_result(earlier.task, name, timeout, read_only, key, rec)
+                    return await _await_result(earlier.task, name, timeout, read_only, key, rec, find_links)
 
             # A status poll repeats on purpose, so idempotent tools always run; the
             # circuit breaker still applies to them. A new idempotency_key marks a
@@ -557,7 +543,7 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
                 running = state.running.get(args_hash)
                 if running is not None and not running.done():
                     logger.info("MCP: '%s' repeats a call still running; waiting for that run", name)
-                    return await _await_result(running, name, timeout, read_only, None, rec)
+                    return await _await_result(running, name, timeout, read_only, None, rec, find_links)
             ok, guard_reason = state.guard.check_call(name, arguments, dedupe=False)
             if not ok:
                 rec["outcome"] = "error"
@@ -576,6 +562,6 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
             state.track(args_hash, task)
             if key is not None:
                 state.remember(key, _KeyedCall(name, args_hash, task))
-            return await _await_result(task, name, timeout, read_only, key, rec)
+            return await _await_result(task, name, timeout, read_only, key, rec, find_links)
 
     return on_list_tools, on_call_tool, len(by_name)

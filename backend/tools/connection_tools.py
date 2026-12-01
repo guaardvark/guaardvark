@@ -104,6 +104,7 @@ class RequestPublishTool(BaseTool):
     """Queue a post to a social connection for a person to approve."""
 
     name = "request_publish"
+    open_world = True
     read_only = False
     destructive = False
     # The approval happens on the Approvals page, which gates.requires_approval
