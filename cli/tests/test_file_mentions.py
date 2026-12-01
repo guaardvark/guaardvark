@@ -90,3 +90,12 @@ def test_parse_file_mentions_returns_structured_metadata(tmp_path):
     assert attachments[0]["source"] == "quoted"
     assert attachments[0]["read_status"] == "ok"
     assert attachments[0]["sha256"]
+
+
+def test_quotes_and_apostrophes_in_a_sentence_attach_nothing(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    for message in ("I don't know why it doesn't work", 'what does "hello world" mean in C'):
+        result, attachments = parse_file_mentions_with_metadata(message)
+        assert result == message
+        assert attachments == []

@@ -673,12 +673,17 @@ class SlashRouter:
                 rows.append((name, f"{meta}{suffix}"))
             if not rows:
                 continue
+            from rich.table import Table
+
             self._console.print(f"[llx.brand_bright]{section_title}:[/llx.brand_bright]")
+            # One width for every section, so the descriptions line up down the page.
+            grid = Table.grid(padding=(0, 2))
+            grid.add_column(style="llx.accent", no_wrap=True, min_width=14)
+            grid.add_column(style="llx.dim")
             for name, desc in rows:
-                self._console.print(
-                    f"  [llx.accent]/{name}[/llx.accent]  [llx.dim]{desc}[/llx.dim]"
-                )
+                grid.add_row(f"  /{name}", escape(desc))
                 shown += 1
+            self._console.print(grid)
             self._console.print()
 
         if query and shown == 0:

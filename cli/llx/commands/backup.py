@@ -71,11 +71,29 @@ def list_backups(
             console.print("[llx.dim]No backups found.[/llx.dim]")
         else:
             from llx.theme import make_table
-            table = make_table(title="Backups")
+            import time
+
+            table = make_table(title=f"Backups ({len(backups)})")
             table.add_column("Filename")
+            table.add_column("Type")
+            table.add_column("Size", justify="right")
+            table.add_column("Created")
+            total = 0
             for b in backups:
-                table.add_row(str(b.get("name", "")) if isinstance(b, dict) else str(b))
+                if not isinstance(b, dict):
+                    table.add_row(str(b), "", "", "")
+                    continue
+                size = b.get("size") or 0
+                total += size
+                when = b.get("modified")
+                table.add_row(
+                    str(b.get("name", "")) + (" (pinned)" if b.get("pinned") else ""),
+                    str(b.get("type") or ""),
+                    f"{size / 1e9:.2f} GB" if size >= 1e8 else f"{size / 1e6:.1f} MB",
+                    time.strftime("%Y-%m-%d %H:%M", time.localtime(when)) if isinstance(when, (int, float)) else "",
+                )
             console.print(table)
+            console.print(f"[llx.dim]{total / 1e9:.1f} GB in all[/llx.dim]")
 
     except LlxError as e:
         raise output.fail(e)

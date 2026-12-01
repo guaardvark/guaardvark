@@ -255,3 +255,36 @@ class TestEnglishSentencesAreChat:
     )
     def test_command_form_still_runs(self, line, expected, folder):
         assert resolve_repl_line(line, cwd=folder) == expected
+
+
+class TestFreeTextCommandsNeedTheirSlash:
+    """A command that takes free words runs bare, with options or with one
+    existing path; a sentence that starts with its name is chat."""
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "video games are fun",
+            "voice acting tips for beginners",
+            "analyze this data for me",
+            "init the database for me",
+            "remember when we talked about rust",
+            "diff between tcp and udp",
+            "load balancing explained",
+            "tool recommendations for woodworking",
+            "imagine a world without bees",
+        ],
+    )
+    def test_sentence_is_chat(self, line, tmp_path):
+        assert resolve_repl_line(line, cwd=tmp_path) is None
+
+    def test_bare_options_and_one_path_still_run(self, tmp_path):
+        (tmp_path / "site").mkdir()
+        assert resolve_repl_line("init", cwd=tmp_path) == ("init", [])
+        assert resolve_repl_line("init --force", cwd=tmp_path) == ("init", ["--force"])
+        assert resolve_repl_line("diff", cwd=tmp_path) == ("diff", [])
+        assert resolve_repl_line("analyze site", cwd=tmp_path) == ("analyze", ["site"])
+        assert resolve_repl_line("analyze nothing-here", cwd=tmp_path) is None
+
+    def test_an_apostrophe_survives_the_image_route(self):
+        assert resolve_repl_line("make an image of a dog's dinner") == ("imagine", ["a dog's dinner"])

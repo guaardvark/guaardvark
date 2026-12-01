@@ -117,7 +117,7 @@ def swarm_run(
     except LlxConnectionError as e:
         raise output.fail(e)
     except LlxError as e:
-        if e.status_code == 409 and "uncommitted" in str(e).lower():
+        if e.status_code == 409:
             output.print_error(
                 "Guaardvark's own checkout has uncommitted changes, and a swarm would build on top of "
                 "them. Commit them first, or run again with --allow-dirty.", code="DIRTY_TREE")

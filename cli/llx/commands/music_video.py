@@ -92,7 +92,8 @@ def music_video_create(
     try:
         api_client = _client(server)
         song_id = _song_document_id(api_client, song)
-        title = (name or "").strip() or Path(song).expanduser().stem or "Music video"
+        # A song given as a document id has no filename to borrow a title from.
+        title = (name or "").strip() or ("" if song.strip().isdigit() else Path(song).expanduser().stem) or "Music video"
         body = {
             "name": title,
             "song_document_id": song_id,
