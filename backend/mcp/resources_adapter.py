@@ -554,21 +554,21 @@ def build_resource_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
     batches = batch_images(config)
 
     async def on_list_resources(
-        _ctx: Any,
+        ctx: Any,
         params: mcp_types.PaginatedRequestParams | None,
     ) -> mcp_types.ListResourcesResult:
         cursor = getattr(params, "cursor", None) if params is not None else None
-        with audit_call(method="resources/list", target=str(root)) as rec:
+        with audit_call(method="resources/list", target=str(root), ctx=ctx) as rec:
             resources, next_cursor = await asyncio.to_thread(_list_resources, root, scope, cursor, batches)
-            rec["bytes_out"] = len(resources)
+            rec["count"] = len(resources)
             return mcp_types.ListResourcesResult(resources=resources, next_cursor=next_cursor)
 
     async def on_read_resource(
-        _ctx: Any,
+        ctx: Any,
         params: mcp_types.ReadResourceRequestParams,
     ) -> mcp_types.ReadResourceResult:
         uri_str = str(params.uri)
-        with audit_call(method="resources/read", target=uri_str) as rec:
+        with audit_call(method="resources/read", target=uri_str, ctx=ctx) as rec:
             try:
                 contents, size = await asyncio.to_thread(_read_contents, uri_str, root, scope, max_inline_bytes, batches)
             except FileNotFoundError:
