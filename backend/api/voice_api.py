@@ -1726,7 +1726,8 @@ def _request_audio_foundry_voice(text: str, output_format: str, narrations_dir: 
     try:
         body = resp.json()
         src_path = body["path"]
-        actual_backend = body.get("meta", {}).get("backend", "audio_foundry")
+        meta = body.get("meta") or {}
+        actual_backend = meta.get("backend", "audio_foundry")
         duration = body.get("duration_s", 0.0)
     except (ValueError, KeyError) as e:
         logger.warning("Voice API: audio_foundry response malformed (%s)", e)
@@ -1753,7 +1754,7 @@ def _request_audio_foundry_voice(text: str, output_format: str, narrations_dir: 
         "duration_seconds": round(float(duration), 2),
         "sections": 1,
         "total_sections": 1,
-        "voice": actual_backend,
+        "voice": meta.get("voice") or actual_backend,
         "output_format": output_format,
         "engine": actual_backend,  # "chatterbox" or "kokoro" — whichever ran
     }, None
@@ -1814,7 +1815,10 @@ def narrate():
                 if isinstance(script, list)
                 else str(script)
             )
-            af_result = _try_audio_foundry_voice(text_body, output_format, narrations_dir)
+            # The picked voice narrates when Audio Foundry has it; a Piper id
+            # is not one of its voices, so its default voice speaks then.
+            af_result = _try_audio_foundry_voice(
+                text_body, output_format, narrations_dir, voice_id=_kokoro_voice_for(voice))
             if af_result is not None:
                 logger.info("Voice API: Narration via audio_foundry (%s)", af_result["engine"])
                 return jsonify(af_result)
@@ -1832,7 +1836,9 @@ def narrate():
         if not sections:
             return jsonify({"error": "Script contains no non-empty sections"}), 400
 
-        if voice not in PIPER_VOICES:
+        # The voice setting lists Audio Foundry's voices while it runs; Piper
+        # narrates one of those ids with its own default voice.
+        if voice not in PIPER_VOICES and _kokoro_voice_for(voice) is None:
             return jsonify({
                 "error": f"Invalid voice. Must be one of: {list(PIPER_VOICES.keys())}"
             }), 400

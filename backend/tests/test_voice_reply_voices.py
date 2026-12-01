@@ -278,3 +278,29 @@ def test_narration_in_a_saved_voice_goes_to_audio_foundry_on_either_engine(clien
         lambda *a, **k: (None, {"kind": "unreachable", "message": "refused", "status": None}))
     resp = client.post("/api/voice/narrate", json={"script": "One. Two.", "voice": my_voice})
     assert resp.status_code == 503 and resp.get_json()["code"] == "audio_foundry_not_running"
+
+
+def test_expressive_narration_speaks_the_picked_audio_foundry_voice(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("GUAARDVARK_ROOT", str(tmp_path))
+    monkeypatch.setattr(afm, "kokoro_voice_ids", lambda: ["af_heart", "bm_george"])
+    asked = []
+    monkeypatch.setattr(
+        voice_api, "_request_audio_foundry_voice",
+        lambda text, fmt, folder, voice_id=None: (asked.append(voice_id), (
+            {"filename": "narration_x.wav", "engine": "kokoro"}, None))[1])
+    for voice in ("bm_george", "libritts"):
+        resp = client.post("/api/voice/narrate", json={"script": "One.", "voice": voice, "engine": "expressive"})
+        assert resp.status_code == 200, resp.get_json()
+    # A Piper id is not one of Audio Foundry's voices: its default speaks.
+    assert asked == ["bm_george", None]
+
+
+def test_fast_narration_accepts_an_audio_foundry_voice_id(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("GUAARDVARK_ROOT", str(tmp_path))
+    monkeypatch.setattr(afm, "kokoro_voice_ids", lambda: ["bm_george"])
+    monkeypatch.setattr(voice_api, "_installed_piper_voice", lambda voice: None)
+    resp = client.post("/api/voice/narrate", json={"script": "One.", "voice": "bm_george"})
+    # Past the voice check, stopped only by this fake machine having no Piper voice.
+    assert resp.status_code == 503
+    resp = client.post("/api/voice/narrate", json={"script": "One.", "voice": "nobody"})
+    assert resp.status_code == 400

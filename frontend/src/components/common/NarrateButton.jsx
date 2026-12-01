@@ -1,8 +1,8 @@
 // NarrateButton.jsx — Generates narration audio from text content
-// Two engines: "Fast" (Piper, the user-selected voice) and "Expressive"
-// (the Audio Foundry plugin, in its own default voice whatever built-in
-// voice is selected). The backend falls back to Piper if Audio Foundry
-// isn't running.
+// Two engines: "Fast" (Piper) and "Expressive" (the Audio Foundry plugin).
+// Each narrates in the selected voice when it has that voice and in its own
+// default otherwise. The backend falls back to Piper if Audio Foundry isn't
+// running.
 // A saved voice (the person's own cloned voice) is spoken by Audio Foundry
 // on either engine and never replaced: a failure shows the backend's reason.
 import React, { useState, useRef } from 'react';

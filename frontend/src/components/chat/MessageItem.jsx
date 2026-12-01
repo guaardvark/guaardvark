@@ -84,8 +84,8 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate, 
 
   // Read narrate visibility + selected voice from voice settings (localStorage).
   // The voice picked in Settings flows through to NarrateButton: a Piper id
-  // narrates on Fast, a saved voice on either engine. Expressive ignores a
-  // built-in voice (Audio Foundry speaks in its default).
+  // narrates on Fast, an Audio Foundry voice on Expressive, a saved voice on
+  // either engine.
   const readVoiceSettings = () => {
     try {
       const vs = localStorage.getItem('guaardvark_voiceSettings');
