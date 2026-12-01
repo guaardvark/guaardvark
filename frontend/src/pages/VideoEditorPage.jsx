@@ -54,7 +54,17 @@ import {
   saveProjectAs,
   renameProject,
 } from "../api/videoEditorService";
-import { CardBoard, TILED, loadBoardState, saveBoardState, useBoardGestures, useCardStacking } from "../components/board";
+import {
+  CardBoard,
+  TILED,
+  fitRows,
+  layoutBottom,
+  loadBoardState,
+  saveBoardState,
+  useAvailableHeight,
+  useBoardGestures,
+  useCardStacking,
+} from "../components/board";
 import DashboardCardWrapper from "../components/dashboard/DashboardCardWrapper";
 import { useLayout, useDashboardWidth } from "../contexts/LayoutContext";
 import { useUiTranslation, translate, uiLocale } from "../i18n";
@@ -69,6 +79,8 @@ const LAYOUT_VERSION = 3;
 // arrangement) — the familiar NLE layout, but every card is draggable/resizable.
 // Each row's widths sum to COLS_COUNT (175) so there's no right-edge gap, and the
 // two row heights fill the ~calc(100vh-96px) canvas.
+// Padding of the box the board scrolls in.
+const BOARD_BOX_PAD_PX = 4;
 const DEFAULT_VE_LAYOUT = [
   { i: "media",       x: 0,   y: 0,  w: 32,  h: 46, minW: 16, minH: 14 },
   { i: "preview",     x: 32,  y: 0,  w: 111, h: 46, minW: 30, minH: 14 },
@@ -148,6 +160,20 @@ const VideoEditorPage = () => {
   const { gridSettings } = useLayout();
   const gridWidth = useDashboardWidth();
   const [layout, setLayout] = useState(DEFAULT_VE_LAYOUT);
+  // The default arrangement's rows fill the room under the project bar, so the
+  // Bin and the Arrangement are on screen without scrolling.
+  const [boardBox, setBoardBox] = useState(null);
+  const boardHeight = useAvailableHeight(boardBox);
+  const boardFit = fitRows(
+    boardHeight - 2 * BOARD_BOX_PAD_PX,
+    layoutBottom(DEFAULT_VE_LAYOUT),
+    gridSettings.CONTAINER_PADDING_PX * TILED.paddingScale,
+    gridSettings.CARD_MARGIN_PX * TILED.marginScale,
+  );
+  const fittedGrid = useMemo(
+    () => (boardFit ? { ...gridSettings, ROW_HEIGHT_PX: boardFit.rowHeight } : gridSettings),
+    [gridSettings, boardFit?.rowHeight],
+  );
   const [cardColors, setCardColors] = useState({});
   const [minimizedCards, setMinimizedCards] = useState({});
   const layoutLoadedRef = useRef(false);
@@ -955,11 +981,18 @@ const VideoEditorPage = () => {
       />
       {/* Drag a card by its title bar, resize it from any edge, double-click
           the bar to minimize. */}
-      <Box sx={{ height: "calc(100vh - 136px)", overflow: "auto", p: 0.5 }}>
+      <Box
+        ref={setBoardBox}
+        sx={{
+          height: boardHeight > 0 ? `${boardHeight}px` : "calc(100vh - 136px)",
+          overflow: "auto",
+          p: `${BOARD_BOX_PAD_PX}px`,
+        }}
+      >
         <CardBoard
           fitWidth
           width={gridWidth}
-          grid={gridSettings}
+          grid={fittedGrid}
           spacing={TILED}
           layout={layout}
           minimized={minimizedCards}

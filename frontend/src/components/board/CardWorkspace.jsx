@@ -28,6 +28,10 @@ import { useUiTranslation } from "../../i18n";
 // columns at least STACKED_CARD_PX wide.
 const NARROW_CARD_PX = 360;
 const STACKED_CARD_PX = 420;
+// The arrangement is fitted to the screen while its shortest card keeps this
+// much height (a title bar and as much again for content); below that the
+// board scrolls at the grid's own row height instead.
+const MIN_FITTED_CARD_PX = 96;
 
 /**
  * The arrangement to show for a saved one: saved cards keep their place and
@@ -213,7 +217,12 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
     );
   }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, COLS_COUNT, cardInset]);
   // The stacked view fits too, when its rows would still be usable.
-  const boardFit = fitRows(availHeight, reflow.isNarrow ? layoutBottom(shown) : boardRows, padding, margin);
+  // Measured on the page's own arrangement, so resizing one card small never
+  // tips the whole board into scrolling.
+  const shortestRows = Math.min(...defaults.map((item) => item.h));
+  const boardFit = reflow.isNarrow
+    ? fitRows(availHeight, layoutBottom(shown), padding, margin)
+    : fitRows(availHeight, boardRows, padding, margin, MIN_FITTED_CARD_PX / shortestRows);
   const fittedGrid = useMemo(
     () => (boardFit ? { ...gridSettings, ROW_HEIGHT_PX: boardFit.rowHeight } : gridSettings),
     [gridSettings, boardFit?.rowHeight],
