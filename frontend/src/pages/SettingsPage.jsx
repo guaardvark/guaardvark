@@ -1062,6 +1062,8 @@ const SettingsPage = () => {
   useEffect(() => {
     fetchRenderTimeChat();
   }, [fetchRenderTimeChat]);
+  // A model pulled anywhere in the app can change what Automatic resolves to.
+  useModelsChanged("ollama", fetchRenderTimeChat);
 
   const handleRenderTimeChatChange = async (choice) => {
     setSavingRenderTimeChat(true);
@@ -3105,7 +3107,9 @@ const SettingsPage = () => {
                 <MenuItem value="auto">
                   {renderTimeChat.automatic
                     ? t("settings.modelsPanel.renderTimeAuto", { model: renderTimeChat.automatic })
-                    : t("settings.modelsPanel.renderTimeAutoNone")}
+                    : t(renderTimeChat.ollama_online === false
+                      ? "settings.modelsPanel.renderTimeAutoOffline"
+                      : "settings.modelsPanel.renderTimeAutoNone")}
                 </MenuItem>
                 <MenuItem value="same">{t("settings.modelsPanel.renderTimeSame")}</MenuItem>
                 {renderTimeChat.models.map((m) => (
@@ -4649,6 +4653,7 @@ const SettingsPage = () => {
         onModelsChanged={() => {
           fetchAvailableModels();
           fetchEmbeddingModels();
+          fetchRenderTimeChat();
         }}
       />
       <TrainingLibrariesModal
