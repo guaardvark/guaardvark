@@ -183,9 +183,10 @@ class LlxStreamer:
             if on_error:
                 on_error(f"Failed to connect for streaming: {e}")
             self._done.set()
-            return
+            return False
         if on_connected:
             on_connected()
+        return True
 
     def wait(self, timeout: float = DEFAULT_IDLE_TIMEOUT) -> bool:
         """Block until streaming is done. Returns True if completed, False on timeout."""

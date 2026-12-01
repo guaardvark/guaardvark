@@ -225,7 +225,12 @@ def resolve_timeout() -> tuple[float, str]:
             except ValueError:
                 pass
     value, source = _saved_or_default("timeout")
-    return float(value if value is not None else 60), source
+    try:
+        seconds = float(value if value is not None else 60)
+    except (TypeError, ValueError):
+        # A bad saved value must not stop every command, the one that fixes it included.
+        return 60.0, f"default (saved value {value!r} is not a number)"
+    return (seconds, source) if seconds > 0 else (60.0, "default (saved value was not above zero)")
 
 
 def get_timeout() -> float:
@@ -382,6 +387,12 @@ def ensure_history_file() -> Path:
             HISTORY_FILE.write_text(LEGACY_HISTORY_FILE.read_text(encoding="utf-8"), encoding="utf-8")
         except OSError:
             pass
+    # Typed lines can hold a key (/config api_key ...): the owner's eyes only.
+    try:
+        HISTORY_FILE.touch(mode=0o600, exist_ok=True)
+        os.chmod(HISTORY_FILE, 0o600)
+    except OSError:
+        pass
     return HISTORY_FILE
 
 

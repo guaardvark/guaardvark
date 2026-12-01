@@ -79,7 +79,7 @@ class LlxClient:
         except httpx.ConnectError:
             raise LlxConnectionError(
                 f"Cannot connect to Guaardvark at {self.server_url}. "
-                "Is the server running? Try: guaardvark (auto-start) or guaardvark start --full"
+                "Is the server running? Try: guaardvark start"
             )
         except httpx.TimeoutException:
             raise LlxError(
@@ -118,10 +118,12 @@ class LlxClient:
             try:
                 resp = self.http.post(path, files=files, data=data)
                 return self._handle_response(resp)
+            except httpx.TimeoutException:
+                raise LlxError(f"Upload of {file_path.name} timed out. Try a longer --timeout.", 408)
             except httpx.ConnectError:
                 raise LlxConnectionError(
                     f"Cannot connect to Guaardvark at {self.server_url}. "
-                    "Is the server running? Try: guaardvark (auto-start) or guaardvark start --full"
+                    "Is the server running? Try: guaardvark start"
                 )
 
     def upload_with_progress(self, path: str, file_path: Path, console=None, **extra_fields) -> dict:
@@ -157,10 +159,12 @@ class LlxClient:
                 try:
                     resp = self.http.post(path, files=files, data=data)
                     return self._handle_response(resp)
+                except httpx.TimeoutException:
+                    raise LlxError(f"Upload of {file_path.name} timed out. Try a longer --timeout.", 408)
                 except httpx.ConnectError:
                     raise LlxConnectionError(
                         f"Cannot connect to Guaardvark at {self.server_url}. "
-                        "Is the server running? Try: guaardvark (auto-start) or guaardvark start --full"
+                        "Is the server running? Try: guaardvark start"
                     )
 
     def download(self, path: str, dest: Path, console=None) -> Path:
@@ -207,7 +211,7 @@ class LlxClient:
         except httpx.ConnectError:
             raise LlxConnectionError(
                 f"Cannot connect to Guaardvark at {self.server_url}. "
-                "Is the server running? Try: guaardvark (auto-start) or guaardvark start --full"
+                "Is the server running? Try: guaardvark start"
             )
         except httpx.TimeoutException:
             raise LlxError("Download timed out.", 408)

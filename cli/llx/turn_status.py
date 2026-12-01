@@ -12,6 +12,7 @@ and never enter the thinking trail; only the agent loop's steps do.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import PurePath
 from typing import Any
@@ -52,6 +53,10 @@ _TOOL_LABELS = {
     "generate_speech": "Generating speech…",
 }
 # Tools that act on one file: the label names the file.
+# A leaked tool-call tag: <tool>, <tools>, <tool_call ...>, their closers, or a
+# bare "<tool" fragment. Not other words that start the same way.
+_TOOL_TAG = re.compile(r"</?tool(?:$|[_s>\s])")
+
 _FILE_TOOLS = {"read_code": "Reading", "analyze_code": "Reading", "edit_code": "Editing"}
 _FILE_PARAMS = ("filepath", "file_path", "path", "filename")
 
@@ -200,9 +205,10 @@ def _on_token(state: TurnState, data: dict, now: float) -> None:
     if not content:
         return
     # Raw tool-call markup leaked by the model is not part of the answer.
-    if content.startswith("<tool") or content.startswith("</tool"):
+    # The tag itself only: "<tooltip>" in an answer about HTML is content.
+    if _TOOL_TAG.match(content):
         return
-    if state.text and state.text[-1].startswith("<tool"):
+    if state.text and _TOOL_TAG.match(state.text[-1]):
         state.text.pop()
         return
     state.text.append(content)
