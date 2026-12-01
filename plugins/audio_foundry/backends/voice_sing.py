@@ -1,6 +1,6 @@
 """Re-sing a song's vocal in another voice.
 
-Four steps, each a function here so they can be measured apart:
+Five steps, each a function here so they can be measured apart:
 
 1. ``separate``        Hybrid Demucs (torchaudio's hdemucs_high) splits the song
                        into a vocal stem and everything else.
@@ -10,7 +10,9 @@ Four steps, each a function here so they can be measured apart:
 3. ``restore_melody``  The conversion keeps the words and timing but not the
                        notes, so the original vocal's pitch is put back with the
                        WORLD vocoder.
-4. ``remix``           The new vocal goes back over the backing at the old
+4. ``follow_dynamics`` The new vocal takes the original's loudness over time,
+                       which also empties the gaps the conversion sings through.
+5. ``remix``           The new vocal goes back over the backing at the old
                        vocal's loudness.
 
 Measured 2026-11-30 on two 40 s excerpts (a grunge and a metal track, female
@@ -18,6 +20,10 @@ leads, to a female spoken reference): step 2 alone came out 300 to 620 cents
 flat and drifting, 3-5% of voiced frames within 50 cents of the original;
 after step 3, 91% and 80%. Speaker similarity to the reference (Chatterbox's
 voice encoder) rose from 0.64/0.72 for the original singer to 0.72/0.79.
+On a 110 s duet with a silent intro and a whispered section, the conversion
+was voiced through 69-81% of the silent intro and 28% of frames in the
+whisper had a tone the original lacks; with voicing copied from the original
+and step 4, 0-2% and 11%.
 
 Nothing here downloads: the separator weights are a local file the caller
 names, and the S3Gen weights are read from the Hugging Face cache or refused
@@ -53,6 +59,11 @@ VC_REFERENCE_S = 10.0
 F0_FLOOR_HZ = 65.0
 F0_CEIL_HZ = 1000.0
 WORLD_FRAME_MS = 5.0
+
+DYNAMICS_FRAME_S = 0.02
+DYNAMICS_MAX_GAIN = 2.0
+# RMS below which the vocal stem counts as empty (about -54 dBFS).
+DYNAMICS_SILENCE = 0.002
 
 Progress = Optional[Callable[[str, float], None]]
 
@@ -176,7 +187,9 @@ def restore_melody(original_vocal, original_sr: int, converted):
     The converted vocal keeps its spectral envelope, which is what makes it
     the new voice, and takes the original's pitch moved by whole octaves to
     sit nearest the register the conversion chose (a low voice sings a high
-    melody an octave down rather than out of its range).
+    melody an octave down rather than out of its range). Voicing follows the
+    original too: the conversion gives whispers and breaths a sung tone, and
+    with no note to copy there that tone wanders.
     """
     import librosa
     import numpy as np
@@ -194,21 +207,40 @@ def restore_melody(original_vocal, original_sr: int, converted):
     envelope = pyworld.cheaptrick(target, f0_target, times, VC_SR)
     aperiodicity = pyworld.d4c(target, f0_target, times, VC_SR)
 
-    voiced = f0_target > 0
-    both = voiced & (f0_source > 0)
+    both = (f0_target > 0) & (f0_source > 0)
     if not both.any():
         return converted[:n].astype(np.float32), 0
     octaves = int(round(float(np.median(np.log2(f0_target[both] / f0_source[both])))))
-    ratio = np.ones_like(f0_target)
-    ratio[both] = f0_source[both] * 2.0 ** octaves / f0_target[both]
-    # Where only the converted vocal is voiced there is no note to copy: carry
-    # the correction from the nearest frame that has one.
-    alone = voiced & ~both
-    known = np.flatnonzero(both)
-    ratio[alone] = np.interp(np.flatnonzero(alone), known, ratio[known])
-    f0_new = np.where(voiced, f0_target * ratio, 0.0)
+    # Unvoiced frames are resynthesised from noise through the converted
+    # envelope: a whisper stays a whisper, in the new voice.
+    f0_new = np.where(f0_source > 0, f0_source * 2.0 ** octaves, 0.0)
     audio = pyworld.synthesize(f0_new, envelope, aperiodicity, VC_SR, WORLD_FRAME_MS)
     return audio[:n].astype(np.float32), octaves
+
+
+def follow_dynamics(original_vocal, original_sr: int, new_vocal, new_vocal_sr: int):
+    """``new_vocal`` shaped to the original vocal's loudness over time.
+
+    The conversion sings through gaps where the stem holds only the
+    separator's residue, and levels out the difference between a whisper and
+    a shout. Each DYNAMICS_FRAME_S of the new vocal is brought to the
+    original's level, by at most DYNAMICS_MAX_GAIN upward.
+    """
+    import librosa
+    import numpy as np
+
+    source = librosa.resample(original_vocal, orig_sr=original_sr, target_sr=new_vocal_sr)
+    n = min(len(source), len(new_vocal))
+    source, new = source[:n], new_vocal[:n]
+    frame = int(DYNAMICS_FRAME_S * new_vocal_sr)
+    rms = lambda x: librosa.feature.rms(y=x, frame_length=4 * frame, hop_length=frame, center=True)[0]
+    level_source, level_new = rms(source), rms(new)
+    # Overall loudness is matched first, so the cap bounds local changes only.
+    level_new = level_new * (np.sqrt(np.mean(source ** 2)) / max(np.sqrt(np.mean(new ** 2)), 1e-9))
+    gain = np.clip(level_source / np.maximum(level_new, 1e-6), 0.0, DYNAMICS_MAX_GAIN)
+    gain[level_source < DYNAMICS_SILENCE] = 0.0
+    per_sample = np.interp(np.arange(n), np.arange(len(gain)) * frame, gain)
+    return (new * per_sample).astype(np.float32)
 
 
 def remix(backing, original_vocal, new_vocal, new_vocal_sr: int):
@@ -273,6 +305,7 @@ def sing_in_voice(
         _tell(progress, "melody", 0.0)
         new_vocal, octaves = restore_melody(vocals.mean(0), SEPARATOR_SR, converted)
         timings["melody_s"] = round(time.time() - started, 2)
+    new_vocal = follow_dynamics(vocals.mean(0), SEPARATOR_SR, new_vocal, VC_SR)
     # Chatterbox marks its output with Resemble AI's Perth watermark; the
     # melody step resynthesises the audio, so the mark goes on afterwards.
     new_vocal = np.asarray(converter.watermarker.apply_watermark(new_vocal, sample_rate=VC_SR), dtype=np.float32)
