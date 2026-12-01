@@ -229,9 +229,9 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
     }
     return out;
   }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, padding, availHeight, COLS_COUNT, cardInset]);
-  // The stacked view fits too, when its rows would still be usable.
-  // Measured on the page's own arrangement, so resizing one card small never
-  // tips the whole board into scrolling.
+  // The shortest card is taken from the page's own arrangement, so resizing
+  // one card small never tips the whole board into scrolling. The stacked
+  // view fits too, when its rows would still be usable.
   const shortestRows = Math.min(...defaults.map((item) => item.h));
   const boardFit = reflow.isNarrow
     ? fitRows(availHeight, layoutBottom(shown), padding, margin)
