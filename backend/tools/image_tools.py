@@ -851,6 +851,11 @@ class GenerationStatusTool(BaseTool):
     """Read the state of a queued image or video batch, bulk CSV job, song, style analysis or tool job by id."""
 
     name = "get_generation_status"
+    chat_summary = (
+        "Report the state of a queued render or job by its id (ImageBatch_..., a video batch, "
+        "bulk_gen_..., tooljob_..., music_video:<id>, production:<id>): status, progress and "
+        "finished files."
+    )
     read_only = True
     idempotent = True
     description = (
