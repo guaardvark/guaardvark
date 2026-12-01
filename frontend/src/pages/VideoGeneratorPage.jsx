@@ -18,6 +18,7 @@ import {
   DialogContent,
   DialogActions,
   CircularProgress,
+  Tooltip,
 } from "@mui/material";
 import PageLayout from "../components/layout/PageLayout";
 import { CardWorkspace } from "../components/board";
@@ -95,7 +96,7 @@ import TextInputDialog from "../components/common/TextInputDialog";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import lazyWithReload from "../utils/lazyWithReload";
 import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
-import { usePageHeaderSlot } from "../components/layout/pageHeaderSlot";
+import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
 import { useSnackbar } from "../components/common/SnackbarProvider";
 import { useModelsChanged } from "../stores/useModelDownloadsStore";
 import { useUiTranslation, uiLocale, Trans } from "../i18n";
@@ -1931,6 +1932,16 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           ? promptsText.trim().length > 0 && refBoard.images.length + refBoard.videos.length > 0
           : selectedImages.length > 0 || (lastFrameOnly && promptsText.trim().length > 0)
     );
+  // What Add to queue is waiting for, in the terms of the input mode.
+  const queueBlockedWhy = canQueue || isGenerating
+    ? ""
+    : inputMode === "text"
+      ? t("videoGenerator.mode.needPrompt")
+      : inputMode === "references"
+        ? t("videoGenerator.mode.needPromptAndReference")
+        : lastFrameOnly
+          ? t("videoGenerator.mode.needImageOrPrompt")
+          : t("videoGenerator.mode.needImage");
   const { gpuBusy, blockReason, blockDetail } = useJobsGate({ submitMode: "queue" });
   const castIdentityLocked = selectedSubjectIds.length > 0;
   const keyframeModelOptions = useMemo(() => {
@@ -2055,7 +2066,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // identity; each call still runs this render's version.
   // The header carries Add to queue when this page renders inside the app
   // frame; the Settings card keeps its own button only when it does not.
-  const headerHasStart = Boolean(usePageHeaderSlot("primary"));
+  const headerHasStart = usePageHasHeader();
   const actions = useStableCallbacks({
     applyPromptPreset,
     batchMenuActions,
@@ -2174,6 +2185,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         <ResetSettingsButton onReset={resetSettings} disabled={controlsDisabled} />
         <PagePrimaryAction>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          {/* The span takes the tooltip while the button is disabled. */}
+          <Tooltip arrow title={queueBlockedWhy}>
+          <span>
           <Button
             variant="contained"
             size="small"
@@ -2184,6 +2198,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           >
             {t("videoGenerator.mode.addToQueue")}
           </Button>
+          </span>
+          </Tooltip>
           <ScheduleButton onSchedule={actions.handleSchedule} disabled={!canQueue || controlsDisabled} />
           </Box>
         </PagePrimaryAction>

@@ -12,3 +12,12 @@ export const PageHeaderSlotContext = createContext(null);
 export function usePageHeaderSlot(name = "actions") {
   return useContext(PageHeaderSlotContext)?.[name] || null;
 }
+
+/**
+ * Whether a page header is there to portal into. True from the first render,
+ * before the header's slot elements exist, so a page can decide where its
+ * controls go without drawing them in both places for a frame.
+ */
+export function usePageHasHeader() {
+  return useContext(PageHeaderSlotContext) !== null;
+}

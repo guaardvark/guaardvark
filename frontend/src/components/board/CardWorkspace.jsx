@@ -206,16 +206,29 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
   const shown = useMemo(() => {
     const visible = layout.filter((item) => !hidden[item.i]);
     if (!reflow.isNarrow) return clampToRows(visible, boardRows);
-    // Minimized cards keep a bar's worth of the grid's own rows here; the board
-    // redraws a minimized card at its bar's height whatever rows it is fitted to.
-    const rows = barRows(gridSettings.ROW_HEIGHT_PX, margin, SPACING.barPx + 2 * cardInset);
-    return repackRows(
-      visible.map((item) => (minimized[item.i] ? { ...item, h: rows } : item)),
-      COLS_COUNT,
-      reflow.cardsPerRow,
-      40,
-    );
-  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, COLS_COUNT, cardInset]);
+    // A minimized card keeps a bar's worth of rows. The board draws that bar
+    // in the rows it is fitted to, which are shorter than the grid's own, so
+    // the count is taken again from the fitted rows until the two agree;
+    // otherwise the bar is drawn taller than its slot and covers the next card.
+    const barPx = SPACING.barPx + 2 * cardInset;
+    const packed = (rows) =>
+      repackRows(
+        visible.map((item) => (minimized[item.i] ? { ...item, h: rows } : item)),
+        COLS_COUNT,
+        reflow.cardsPerRow,
+        40,
+      );
+    let rows = barRows(gridSettings.ROW_HEIGHT_PX, margin, barPx);
+    let out = packed(rows);
+    for (let pass = 0; pass < 4; pass += 1) {
+      const fit = fitRows(availHeight, layoutBottom(out), padding, margin);
+      const fitted = fit ? barRows(fit.rowHeight, fit.marginY, barPx) : rows;
+      if (fitted <= rows) break;
+      rows = fitted;
+      out = packed(rows);
+    }
+    return out;
+  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, padding, availHeight, COLS_COUNT, cardInset]);
   // The stacked view fits too, when its rows would still be usable.
   // Measured on the page's own arrangement, so resizing one card small never
   // tips the whole board into scrolling.

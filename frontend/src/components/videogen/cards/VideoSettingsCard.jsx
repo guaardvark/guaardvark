@@ -25,6 +25,7 @@ import {
 } from "@mui/icons-material";
 import GpuGateBanner from "../../common/GpuGateBanner";
 import { SettingChip, ChoiceChips, ActionButton, Line, Sep, Hint } from "../../settings/ui";
+import ChangedDot from "../../settings/ui/ChangedDot";
 import {
   WAN5B_SAMPLER_PROFILES,
   MOTION_PRESETS,
@@ -33,6 +34,8 @@ import {
   PROMPT_STYLES,
   VIDEO_SIZE_PRESETS,
   MODEL_OPTIONS,
+  MODEL_DEFAULT_GUIDANCE,
+  familyType,
   isCogVideoXModel,
   MAX_SEED,
   isLtxModel,
@@ -44,6 +47,16 @@ import SpeakLineDialog from "../SpeakLineDialog";
 import { Trans } from "../../../i18n";
 import { stripGlyph, composeCardSx } from "../videoGenPage";
 import { useUiTranslation } from "../../../i18n";
+
+// Low VRAM is kept per browser; where storage refuses the write it still
+// holds for this visit, and the rest of the toggle goes ahead.
+const rememberLowVram = (on) => {
+  try {
+    localStorage.setItem("lowVramMode", on ? "true" : "false");
+  } catch {
+    // The page state already changed.
+  }
+};
 
 // More options open or closed, kept per browser.
 const MORE_KEY = "videoGenMoreOptions";
@@ -204,6 +217,15 @@ function VideoSettingsCard({
   const meta = modelMeta[model];
   const isCog = isCogVideoXModel(model, meta);
   const noCfg = modelCaps?.cfg === false || isMinimaxModel(model, meta);
+  // Something under More options differs from what a fresh page sends for this
+  // model. Prompt style is left out: its default follows the model's own list.
+  const defaultGuidance = MODEL_OPTIONS[model]?.defaultGuidance ?? MODEL_DEFAULT_GUIDANCE[familyType(model, meta)];
+  const moreChanged =
+    (!noCfg && defaultGuidance != null && Number(advancedParams.guidance_scale) !== defaultGuidance) ||
+    Number(advancedParams.frames_per_batch) !== 1 ||
+    (!!MODEL_OPTIONS[model]?.samplerProfiles && advancedParams.wan_sampler_profile !== "official") ||
+    (modelCaps?.style_embeddings?.length > 0 && !!advancedParams.style_embedding) ||
+    applicableEncoders.some((e) => e.id === advancedParams.text_encoder);
   const fetaOn = fetaEnabled || qualityTier === "cinema" || highConsistencyMode;
   const comfyUrl = comfyUiLink(window.location.hostname, comfyUiUrl);
   const license = meta?.license?.name
@@ -230,7 +252,7 @@ function VideoSettingsCard({
               : t("videoGenerator.mode.lowVramOtherModel")}
             onToggle={(next) => {
               setLowVramMode(next);
-              localStorage.setItem("lowVramMode", next.toString());
+              rememberLowVram(next);
               if (next && highConsistencyMode) setHighConsistencyMode(false);
             }}
           />
@@ -242,7 +264,7 @@ function VideoSettingsCard({
               setHighConsistencyMode(next);
               if (next && lowVramMode) {
                 setLowVramMode(false);
-                localStorage.setItem("lowVramMode", "false");
+                rememberLowVram(false);
               }
             }}
           />
@@ -640,6 +662,7 @@ function VideoSettingsCard({
             sx={{ textTransform: "none", color: "text.secondary", px: 0.5, minWidth: 0 }}
           >
             {t("videoGenerator.more.title")}
+            {!moreOpen && moreChanged && <ChangedDot title={t("videoGenerator.more.changed")} />}
           </Button>
           <Collapse in={moreOpen} unmountOnExit>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25, pt: 1 }}>
