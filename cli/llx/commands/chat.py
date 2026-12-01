@@ -115,8 +115,10 @@ def chat(
                 os.chdir(Path(candidate).expanduser().resolve())
             except:
                 pass
-            rest = path_match.group(2).strip() or "analyze this project"
-            full_message = rest
+            # The sentence stays whole ("/tmp is full, what can go?"); only a
+            # bare path becomes a request.
+            if not path_match.group(2).strip():
+                full_message = "analyze this project"
             project_root = str(find_project_root())
             # Populate for local context if needed
             try:
