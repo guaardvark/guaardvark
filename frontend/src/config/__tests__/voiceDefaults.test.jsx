@@ -24,6 +24,11 @@ vi.mock("../../api/savedVoicesService", () => ({
   setSystemVoice: (...args) => setSystemVoice(...args),
 }));
 
+vi.mock("../../api/singInVoiceService", () => ({
+  getSingSetting: async () => ({ enabled: false }),
+  setSingSetting: async () => ({ enabled: false }),
+}));
+
 import VoiceSettingsContent from "../../components/settings/VoiceSettingsContent";
 
 beforeEach(() => {
