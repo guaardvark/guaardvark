@@ -100,7 +100,7 @@ def _has_command_shape(verb: str, cmd: str, tail: str, cwd: Path | None) -> bool
         return _path_exists(_read_target(tail), cwd, file_only=True)
     if cmd == "edit":
         return _path_exists(_first_word(tail), cwd, file_only=True)
-    if cmd == "grep" and verb in ("search", "find"):
+    if cmd == "grep" and verb == "find":
         words = tail.split()
         return len(words) == 1 or _path_exists(words[-1], cwd)
     if cmd == "ls" and verb == "list":
@@ -239,13 +239,16 @@ _NL_INTENT_RULES: list[tuple[re.Pattern[str], str, list[str] | None]] = [
     (re.compile(r"^(?:cd|chdir)\s+(.+)$", re.I), "cd", None),
     (re.compile(r"^pwd\s*$", re.I), "pwd", []),
     (re.compile(r"^(?:cat|read|show|view)\s+(?:file\s+)?(.+)$", re.I), "read", None),
-    (re.compile(r"^(?:grep|search|find)\s+(.+)$", re.I), "grep", None),
+    # "search" is not here: it is the document search command, and typed
+    # without a slash a search request is a chat message.
+    (re.compile(r"^(?:grep|find)\s+(.+)$", re.I), "grep", None),
     (re.compile(r"^(?:edit|fix|update|implement|change)\s+(.+)$", re.I), "edit", None),
     # run/test are checked again in resolve_repl_line: English that only starts
     # with these verbs ("run through the plan", "check the weather") is chat.
     (re.compile(r"^(?:run|exec|execute|sh)\s+(.+)$", re.I), "run", None),
     (re.compile(r"^(?:test|pytest|check)\b\s*(.*)$", re.I), "test", None),
-    (re.compile(r"^(?:todo|tasks?)\b\s*(.*)$", re.I), "todo", None),
+    # "tasks" is its own command (background tasks), reached through the catalog.
+    (re.compile(r"^todos?\b\s*(.*)$", re.I), "todo", None),
     (re.compile(r"^(?:context|status|state|where am i)\s*$", re.I), "context", []),
     (re.compile(r"^(?:suggest|what tools?|recommend tools?)\s*$", re.I), "suggest", []),
     (re.compile(r"^(?:init|initialize|setup project|create guaardvark)\s*$", re.I), "init", []),
@@ -293,6 +296,9 @@ def resolve_repl_line(line: str, cwd: Path | None = None) -> tuple[str, list[str
         if cmd == "run" and not _starts_with_program(tail, cwd):
             return None
         if cmd == "test" and tail and not _names_test_target(tail, cwd):
+            return None
+        if cmd == "test" and not tail and raw.split()[0].lower() != "pytest":
+            # A lone "test" or "check" is a word, not a request to run the suite.
             return None
         if not _has_command_shape(raw.split()[0].lower(), cmd, tail, cwd):
             return None

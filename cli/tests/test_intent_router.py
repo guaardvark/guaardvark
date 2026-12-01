@@ -157,14 +157,15 @@ class TestCommandWordsInEnglish:
         assert resolve_repl_line("run build.sh", cwd=tmp_path) == ("run", ["build.sh"])
         assert resolve_repl_line("run ./missing.sh", cwd=tmp_path) is None
 
-    def test_test_needs_no_tail_or_an_existing_path(self, tmp_path):
+    def test_test_needs_an_existing_path_and_pytest_runs_bare(self, tmp_path):
         (tmp_path / "tests").mkdir()
         (tmp_path / "tests" / "test_x.py").write_text("")
         assert resolve_repl_line("check the weather in Boston", cwd=tmp_path) is None
         assert resolve_repl_line("test my knowledge of French", cwd=tmp_path) is None
         assert resolve_repl_line("checkout the main branch", cwd=tmp_path) is None
-        assert resolve_repl_line("check", cwd=tmp_path) == ("test", [])
-        assert resolve_repl_line("test", cwd=tmp_path) == ("test", [])
+        assert resolve_repl_line("check", cwd=tmp_path) is None
+        assert resolve_repl_line("test", cwd=tmp_path) is None
+        assert resolve_repl_line("pytest", cwd=tmp_path) == ("test", [])
         assert resolve_repl_line("pytest tests", cwd=tmp_path) == ("test", ["tests"])
         assert resolve_repl_line("test tests/test_x.py::test_one -q", cwd=tmp_path) == (
             "test",
@@ -197,6 +198,8 @@ class TestEnglishSentencesAreChat:
             "implement a linked list in C",
             "find a good pizza place nearby",
             "search for flights to Lisbon",
+            "search invoices",
+            "search resolve_repl_line",
             "show me how closures work",
             "read me a bedtime story",
             "view from the top of the tower",
@@ -232,7 +235,6 @@ class TestEnglishSentencesAreChat:
             ("update notes.md add a heading", ("edit", ["notes.md add a heading"])),
             ("find TODO", ("grep", ["TODO"])),
             ("find TODO in cli", ("grep", ["TODO in cli"])),
-            ("search resolve_repl_line", ("grep", ["resolve_repl_line"])),
             ("grep anything at all", ("grep", ["anything at all"])),
             ("list", ("ls", [])),
             ("list files", ("ls", [])),
@@ -240,7 +242,8 @@ class TestEnglishSentencesAreChat:
             ("list files in cli", ("ls", ["cli"])),
             ("ls -la", ("ls", ["-la"])),
             ("todo", ("todo", [])),
-            ("tasks list", ("todo", ["list"])),
+            ("tasks list", ("tasks", ["list"])),
+            ("todos", ("todo", [])),
             ("todo done 2", ("todo", ["done 2"])),
             ("help", ("help", [])),
             ("help agents", ("help", ["agents"])),

@@ -1420,26 +1420,6 @@ class SlashRouter:
             text = " ".join(args[1:])
             item = store.add(text)
             self._console.print(f"[llx.success]Added todo {item['id']}: {text}[/llx.success]")
-
-            # Also persist to the backend's long-term memory system (save_memory tool)
-            server = self._state.get("server")
-            try:
-                from llx.client import get_client
-                client = get_client(server)
-                mem_res = client.execute_tool("save_memory", {
-                    "content": f"[CLI TODO] {text}",
-                    "type": "note",
-                    "tags": ["cli-todo", "task"],
-                    "importance": 0.7
-                })
-                if mem_res.get("success"):
-                    meta = (mem_res.get("result") or {}).get("metadata") or {}
-                    if meta.get("already_saved"):
-                        self._console.print("[llx.dim]  (already in agent long-term memory)[/llx.dim]")
-                    else:
-                        self._console.print("[llx.dim]  (also saved to the assistant's long-term memory)[/llx.dim]")
-            except Exception:
-                pass  # non-fatal
         elif sub in ("done", "complete", "finish") and len(args) > 1:
             tid = args[1]
             # A list number or the start of an id, besides the full id.
