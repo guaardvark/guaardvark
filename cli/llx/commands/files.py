@@ -133,8 +133,7 @@ def files_delete(
 ):
     """Delete a file by ID."""
     server = server or get_global_server()
-    if not force:
-        typer.confirm(f"Delete document {doc_id}?", abort=True)
+    output.confirm_destructive(f"Delete document {doc_id}?", force)
     try:
         client = get_client(server)
         client.delete(f"/api/files/document/{doc_id}")

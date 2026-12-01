@@ -169,8 +169,7 @@ def music_video_delete(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
 ):
     """Delete a music-video project row. Song and output files stay on disk."""
-    if not force:
-        typer.confirm(f"Delete music video {mv_id}?", abort=True)
+    output.confirm_destructive(f"Delete music video {mv_id}?", force)
     try:
         _client(server).delete(f"/api/music-video/{mv_id}")
         output.print_success(f"Deleted music video {mv_id}")

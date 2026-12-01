@@ -120,11 +120,7 @@ def restore_backup(
         output.print_error("Only .zip backup files are supported.", code="INVALID_ARGUMENT")
         raise typer.Exit(1)
 
-    if not force and not json_out:
-        confirm = typer.confirm(f"Restore from {file.name}? This will overwrite existing data")
-        if not confirm:
-            console.print("[llx.dim]Cancelled.[/llx.dim]")
-            raise typer.Exit(0)
+    output.confirm_destructive(f"Restore from {file.name}? This will overwrite existing data", force)
 
     try:
         client = get_client(server)
@@ -160,11 +156,7 @@ def delete_backup(
     """Delete a backup from the server."""
     server = server or get_global_server()
 
-    if not force:
-        confirm = typer.confirm(f"Delete backup {filename}?")
-        if not confirm:
-            console.print("[llx.dim]Cancelled.[/llx.dim]")
-            raise typer.Exit(0)
+    output.confirm_destructive(f"Delete backup {filename}?", force)
 
     try:
         client = get_client(server)

@@ -132,8 +132,7 @@ def film_crew_delete(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
 ):
     """Delete a production and its shots. Subjects are kept."""
-    if not force:
-        typer.confirm(f"Delete Film Crew production {prod_id}?", abort=True)
+    output.confirm_destructive(f"Delete Film Crew production {prod_id}?", force)
     try:
         _client(server).delete(f"/api/production/{prod_id}")
         output.print_success(f"Deleted production {prod_id}")
