@@ -19,6 +19,11 @@
     "card": "16 GB card",
     "method": "nvidia-smi peak of the Audio Foundry process over a 180 s song (POST /generate/sing), read about twice a second: 2,666 MiB on each of two whole jobs and 2,672 MiB (2,802 MB) on one cancelled during conversion, CUDA context included; 288 MiB stayed after each, with no model left loaded. The two GPU steps of backends/voice_sing.py run one after the other and each frees its model before the next. The steps were also measured on their own the same day (it was not recorded whether these include the CUDA context): the separator 2,042 MiB over a 40 s excerpt in 30 s windows, the voice conversion (Chatterbox S3Gen) 1,685 MiB. 16 GB RTX card, torch 2.14.1+cu132, chatterbox-tts 0.1.7. The separator works in fixed 30 s windows, so a longer song should not raise its peak; songs longer than 180 s are not measured. reserve_mb is the process peak rounded up for what a reading every half second can miss."
   },
+  "venv_requirements": {
+    "packages": ["pyworld-prebuilt"],
+    "requirements": "requirements-sing.txt",
+    "note": "The WORLD vocoder the melody step of backends/voice_sing.py imports as pyworld. Installed into the Audio Foundry venv by this row's Install, after the weights."
+  },
   "files": [
     "hdemucs_high_trained.pt"
   ],

@@ -1068,10 +1068,14 @@ def venv_has_package(package: str) -> Optional[bool]:
 
 def required_venv_packages(entry: Dict[str, Any]) -> List[Dict[str, str]]:
     """Python packages generation needs in the plugin venv: {package, wheel},
-    or for a language pack {package, requirements} (one file for the pack)."""
+    or {package, requirements} for a language pack (one file for the pack) and
+    for a direct-download entry whose catalog names ``venv_requirements``."""
     if entry.get("language_pack"):
         pack = load_voice_catalog(entry["pack_catalog"])["language_packs"][entry["language_pack"]]
         return [{"package": name, "requirements": pack["requirements"]} for name in pack["packages"]]
+    if entry.get("direct_download"):
+        extra = load_voice_catalog(entry["required_files_catalog"]).get("venv_requirements")
+        return [{"package": name, "requirements": extra["requirements"]} for name in extra["packages"]] if extra else []
     if not entry.get("voice_catalog"):
         return []
     g2p = load_voice_catalog(entry["voice_catalog"]).get("english_g2p")
@@ -1757,6 +1761,8 @@ def download_direct_files(entry: Dict[str, Any], folder: Path, stopped=None) -> 
                         fh.write(block)
                         sha.update(block)
                         size += len(block)
+                        if size > int(spec["bytes"]):
+                            break
             if size != int(spec["bytes"]) or sha.hexdigest() != spec["sha256"]:
                 raise DirectDownloadFailed(
                     f"{name} from {spec['url']} is not the file this install expects "
@@ -1829,6 +1835,13 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
     dest = local if local is not None else _hf_repo_cache_dir(repo_id)
     dest.mkdir(parents=True, exist_ok=True)
     direct = bool(entry.get("direct_download"))
+    if direct:
+        # A .part left by a killed install would count as progress already made.
+        for stale in dest.rglob("*.part"):
+            try:
+                stale.unlink()
+            except OSError:
+                pass
     baseline = _dir_bytes(dest)
     total_bytes = int(float(entry["size_gb"]) * 1024**3) or 1
     started = time.time()
@@ -1940,9 +1953,14 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
         # pip run is not reported as a stall, and so a late progress tick cannot
         # overwrite the final "completed".
         _stop_monitor()
-        for pkg in missing_venv_packages(entry):
+        missing_packages = missing_venv_packages(entry)
+        for pkg in missing_packages:
+            if "wheel" in pkg:
+                _update(status="downloading", progress=99)
+                pip_install_into_plugin_venv(pkg["wheel"])
+        for requirements in sorted({p["requirements"] for p in missing_packages if "requirements" in p}):
             _update(status="downloading", progress=99)
-            pip_install_into_plugin_venv(pkg["wheel"])
+            pip_install_requirements_into_plugin_venv(PLUGIN_SOURCE_DIR / requirements)
         leftover = missing_venv_packages(entry)
         if leftover:
             raise VenvInstallFailed(

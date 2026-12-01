@@ -76,11 +76,6 @@ spacy-pkuseg
 numpy>=1.26.4,<2.0; python_version < "3.13"
 numpy>=2.0.0; python_version >= "3.13"
 
-# The WORLD vocoder, imported as `pyworld` by the melody step of
-# backends/voice_sing.py only. This distribution publishes Linux, macOS and
-# Windows wheels; `pyworld` itself publishes none for Linux and would compile.
-pyworld-prebuilt==0.3.6.post1
-
 # audio_fx (Stable Audio Open) needs StableAudioPipeline, added in diffusers
 # 0.30.0. Chatterbox uses only scheduler, attention and activation classes
 # that are stable across this range.
