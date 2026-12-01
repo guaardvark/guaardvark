@@ -10,7 +10,8 @@
      batman:    c6d9d18b-cfff-4ae2-8220-dc7f329fee5d
      bladevark: 158c431c-0ff8-4b25-a1b2-b5fbebdc81d4
      batvark:   b8f28582-6c1d-45b8-862e-9206a28cf103
-     hey babe:  6ee72d6a-3a25-4380-92a9-a4b66e8b7e05 -->
+     hey babe:  6ee72d6a-3a25-4380-92a9-a4b66e8b7e05
+     in motion 3.8: e7bab24c-e92f-4f40-80df-e4ed65fa9add -->
 
 <div align="center">
 
@@ -27,7 +28,7 @@
 
 [Quick start](#quick-start) · [Features](#features) · [Videos](#watch-it-work) · [FAQ](#faq) · [Full capability list](CAPABILITIES.md) · [guaardvark.com](https://guaardvark.com)
 
-https://github.com/user-attachments/assets/6ee72d6a-3a25-4380-92a9-a4b66e8b7e05
+https://github.com/user-attachments/assets/e7bab24c-e92f-4f40-80df-e4ed65fa9add
 
 </div>
 
@@ -83,7 +84,7 @@ The complete, enumerated list of models, tools, plugins and pages is in **[CAPAB
 
 ## Chat with your own files (local RAG)
 
-<p align="center"><img src="docs/media/readme/chat.gif" width="100%" alt="A question about a service agreement answered in Guaardvark chat, naming the document it came from"></p>
+<p align="center"><img src="docs/media/readme/chat.gif" width="100%" alt="A question about a film's score agreement answered in Guaardvark chat, naming the document it came from"></p>
 
 **Chat with your files.** Answers come from your own index, from a model on your own machine, and name the document they used.
 
