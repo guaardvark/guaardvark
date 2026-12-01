@@ -26,6 +26,10 @@ its own Python environment, which Install builds first
 its weights from a plain folder under data/models/ downloaded at a pinned
 revision, rather than from the shared cache. ACE-Step 1.5's loader rewrites code
 files inside its folder; stable-audio-3's loader would fetch by repo id.
+
+Hybrid Demucs (the vocal separator of "Sing it in my voice") is one file that
+is on no Hugging Face repo: Install fetches it from the address its catalog
+names and checks its length and sha256 before it is used (download_direct_files).
 """
 
 from __future__ import annotations
@@ -65,6 +69,9 @@ PLUGIN_DIR = PLUGIN_SOURCE_DIR
 SA3_CATALOG = "backends/stable_audio3_files.json"
 # Chatterbox Multilingual's pinned files, languages and memory estimate (shared with the sidecar).
 CHATTERBOX_MTL_CATALOG = "backends/chatterbox_mtl_files.json"
+# Hybrid Demucs' weights file, where it is fetched from, its sha256 and its memory peak
+# (shared with the sidecar).
+HDEMUCS_CATALOG = "backends/hdemucs_high_files.json"
 
 
 def _plugin_catalog(relpath: str) -> Dict[str, Any]:
@@ -152,6 +159,29 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "gated": False,
         # Installed only by its own Install button, never by "Install all missing".
         "optional": True,
+    },
+    {
+        "id": "hdemucs-high",
+        "name": "Hybrid Demucs",
+        "description": (
+            "Splits a song into its vocal and everything else. Needed by the experimental "
+            "\"Sing it in my voice\" in the Audio Studio. 335 MB."
+        ),
+        "group": "voice",
+        # Not a Hugging Face repo: the catalog gives the address of its one file,
+        # its length and sha256, and the folder under the repo root it goes to.
+        "hf_repo": None,
+        "probe_file": "hdemucs_high_trained.pt",
+        "required_files_catalog": HDEMUCS_CATALOG,
+        "local_weights": True,
+        "direct_download": True,
+        # The catalog's file (334,697,255 bytes).
+        "size_gb": 0.31,
+        "gated": False,
+        "optional": True,
+        # Listed only while the feature it serves is switched on
+        # (backend/services/sing_in_voice.py). Install by id works either way.
+        "listed_with": "sing_in_voice",
     },
     {
         "id": "ace-step",
@@ -1250,8 +1280,19 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _listed(entry: Dict[str, Any]) -> bool:
+    """Whether Manage models shows the entry: not one marked unlisted, and not
+    one that serves a feature that is switched off."""
+    if not entry.get("listed", True):
+        return False
+    if entry.get("listed_with") == "sing_in_voice":
+        from backend.services import sing_in_voice
+        return sing_in_voice.enabled()
+    return True
+
+
 def list_models() -> Dict[str, Any]:
-    models = [_hub_row(e) for e in AUDIO_FOUNDRY_MODELS if e.get("listed", True)]
+    models = [_hub_row(e) for e in AUDIO_FOUNDRY_MODELS if _listed(e)]
     try:
         models.append(_minimax_row())
     except Exception as e:
@@ -1678,6 +1719,60 @@ def _install_pack_files(entry: Dict[str, Any], on_bytes=None) -> None:
             dest.unlink()
 
 
+class DirectDownloadFailed(RuntimeError):
+    """A file fetched from the address its catalog names did not arrive whole."""
+
+
+_DIRECT_CONNECT_TIMEOUT_S = 15
+_DIRECT_READ_TIMEOUT_S = 60
+
+
+def download_direct_files(entry: Dict[str, Any], folder: Path, stopped=None) -> None:
+    """Fetch the entry's missing files, each from ``file_details[name]["url"]`` in its catalog.
+
+    A file is written as ``<name>.part`` and takes its name only once its length and
+    sha256 match the catalog, so a cut-short or altered download is never read as
+    the model. ``stopped`` is asked between blocks and ends the fetch when true.
+    """
+    import hashlib
+
+    import requests
+
+    details = load_voice_catalog(entry["required_files_catalog"])["file_details"]
+    for name in missing_hub_files(entry):
+        spec = details[name]
+        target = folder / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        part = target.with_name(target.name + ".part")
+        sha = hashlib.sha256()
+        size = 0
+        try:
+            with requests.get(spec["url"], stream=True,
+                              timeout=(_DIRECT_CONNECT_TIMEOUT_S, _DIRECT_READ_TIMEOUT_S)) as response:
+                response.raise_for_status()
+                with open(part, "wb") as fh:
+                    for block in response.iter_content(chunk_size=1024 * 1024):
+                        if stopped is not None and stopped():
+                            raise DirectDownloadFailed(f"The download of {name} was stopped.")
+                        fh.write(block)
+                        sha.update(block)
+                        size += len(block)
+            if size != int(spec["bytes"]) or sha.hexdigest() != spec["sha256"]:
+                raise DirectDownloadFailed(
+                    f"{name} from {spec['url']} is not the file this install expects "
+                    f"({size} bytes; {spec['bytes']} with sha256 {spec['sha256'][:12]}… expected). "
+                    "Click Install to fetch it again."
+                )
+            os.replace(part, target)
+        except requests.RequestException as e:
+            raise DirectDownloadFailed(f"Could not download {name} from {spec['url']}: {e}") from e
+        finally:
+            try:
+                part.unlink()
+            except OSError:
+                pass
+
+
 def _run_pack_install(entry: Dict[str, Any], epoch: int) -> None:
     """Install thread for a language pack: one pip run, then any model files it names."""
     def _update(**kw) -> None:
@@ -1723,7 +1818,8 @@ def _run_pack_install(entry: Dict[str, Any], epoch: int) -> None:
 
 def _run_install(entry: Dict[str, Any], epoch: int) -> None:
     """Install thread: the model's own environment when it has one, the repo
-    snapshot when files are missing, then venv packages."""
+    snapshot (or, for a direct_download entry, the files at the addresses its
+    catalog names) when files are missing, then venv packages."""
     if entry.get("language_pack"):
         _run_pack_install(entry, epoch)
         return
@@ -1732,6 +1828,7 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
     local = local_weights_dir(entry)
     dest = local if local is not None else _hf_repo_cache_dir(repo_id)
     dest.mkdir(parents=True, exist_ok=True)
+    direct = bool(entry.get("direct_download"))
     baseline = _dir_bytes(dest)
     total_bytes = int(float(entry["size_gb"]) * 1024**3) or 1
     started = time.time()
@@ -1806,7 +1903,10 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
         started = time.time()
         monitor.start()
         fetched = bool(missing_hub_files(entry))
-        if fetched:
+        if fetched and direct:
+            _discard_incomplete_hub_files(entry)
+            download_direct_files(entry, local, stopped=stalled.is_set)
+        elif fetched:
             from huggingface_hub import snapshot_download
 
             _discard_incomplete_hub_files(entry)
@@ -1827,7 +1927,8 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
             raise RuntimeError(
                 f"Download of {entry['id']} finished but {still_missing[0]} is still missing"
             )
-        corrupt = checksum_mismatches(entry) if fetched else []
+        # A direct download is checked against its sha256 before it takes its name.
+        corrupt = checksum_mismatches(entry) if fetched and not direct else []
         if corrupt:
             raise RuntimeError(
                 f"Download of {entry['id']} finished but {corrupt[0]} does not match its "
@@ -1860,7 +1961,7 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
             from backend.services.video_model_registry import classify_hf_download_error
             _update(
                 status="failed",
-                error=(str(e) if isinstance(e, VenvInstallFailed)
+                error=(str(e) if isinstance(e, (VenvInstallFailed, DirectDownloadFailed))
                        else classify_hf_download_error(e, repo_id=last_repo)),
                 progress=0,
                 is_downloading=False,

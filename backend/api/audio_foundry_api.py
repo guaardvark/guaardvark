@@ -678,6 +678,121 @@ def start_fx(payload: dict):
     return body, status_code
 
 
+# ---------- Sing it in my voice (experimental) ------------------------------
+#
+# A song's vocal re-sung in a saved voice (plugins/audio_foundry/backends/
+# voice_sing.py). Off until switched on in Settings → Voice
+# (backend/services/sing_in_voice.py); while it is off the start route refuses.
+# A started job is polled and cancelled through /jobs/<id> like any other.
+
+
+def _sing_state() -> dict:
+    from backend.services import audio_foundry_models as afm
+    from backend.services import sing_in_voice
+    entry = afm.get_entry(sing_in_voice.SEPARATOR_MODEL_ID)
+    return {
+        "enabled": sing_in_voice.enabled(),
+        # The Manage-models row the feature needs before its first job.
+        "install": {"id": entry["id"], "name": entry["name"]},
+        "installed": not afm.missing_parts(entry["id"]),
+    }
+
+
+@audio_foundry_bp.route("/sing/setting", methods=["GET"])
+def get_sing_setting():
+    return jsonify(_sing_state()), 200
+
+
+@audio_foundry_bp.route("/sing/setting", methods=["POST"])
+def set_sing_setting():
+    """Switch the feature. Body: ``{"enabled": true|false}``."""
+    from backend.services import sing_in_voice
+    body = flask_request.get_json(silent=True) or {}
+    if not isinstance(body.get("enabled"), bool):
+        return jsonify({"error": "enabled must be true or false"}), 400
+    sing_in_voice.set_enabled(body["enabled"])
+    return jsonify(_sing_state()), 200
+
+
+def _library_song(doc_id):
+    """``(path, name)`` of a library document's file, or None when the document
+    or its file is gone."""
+    from backend.models import Document, db
+    from backend.services.document_path_resolver import resolve_document_path
+    try:
+        document = db.session.get(Document, int(doc_id))
+    except (TypeError, ValueError):
+        return None
+    path = resolve_document_path(document) if document is not None else None
+    return (path, document.filename or path.name) if path is not None else None
+
+
+def _song_to_sing(data: dict):
+    """``(path, title)`` of the song a /sing request names, or ``(None, refusal)``.
+
+    ``document_id`` names a file in the library; ``song_path`` a file inside
+    the uploads folder. The plugin checks the path again where it is read."""
+    if data.get("document_id") is not None:
+        found = _library_song(data["document_id"])
+        if found is None:
+            return None, (jsonify({"error": "That song is not in the library any more."}), 404)
+        return found[0], Path(found[1]).stem
+    raw = str(data.get("song_path") or "").strip()
+    if not raw:
+        return None, (jsonify({"error": "document_id or song_path is required"}), 400)
+    upload_root = Path(current_app.config.get("UPLOAD_FOLDER", "data/uploads"))
+    if not upload_root.is_absolute():
+        upload_root = Path.cwd() / upload_root
+    try:
+        path = contained(upload_root, raw)
+    except PathEscapesRoot:
+        return None, (jsonify({"error": "A song must be a file in the library; other files are never read."}), 400)
+    return path, None
+
+
+@audio_foundry_bp.route("/sing", methods=["POST"])
+def sing_in_saved_voice():
+    """Start re-singing a song in a saved voice; answers 202 with a job id.
+
+    Body: ``document_id`` (or ``song_path``), ``voice_id`` (``clone:<clip>``)
+    and ``keep_melody`` (default true). Refused while the feature is switched
+    off (403, ``feature_disabled``), for a voice without a consent record
+    (403, ``needs_consent``) and before the separator is installed (400,
+    ``needs_install``)."""
+    from backend.services import audio_foundry_models as afm
+    from backend.services import sing_in_voice
+    if not sing_in_voice.enabled():
+        return jsonify({"error": (
+            "\"Sing it in my voice\" is experimental and switched off. "
+            "Turn it on in Settings → Voice."), "feature_disabled": True}), 403
+    data = flask_request.get_json(silent=True) or {}
+    voice_id = data.get("voice_id")
+    if not _saved().is_saved_voice_id(voice_id):
+        return jsonify({"error": "voice_id must be one of your saved voices (clone:<clip>)."}), 400
+    # Checked here so the refusal reaches the caller as needs_consent; the
+    # plugin resolves the id itself, and again when the job starts.
+    consent = _consent()
+    try:
+        _saved().resolve(voice_id, _voice_ref_dir())
+    except consent.ConsentRequired as e:
+        return jsonify({"error": str(e), "needs_consent": True}), 403
+    song, title = _song_to_sing(data)
+    if song is None:
+        return title
+    missing = afm.missing_parts(sing_in_voice.SEPARATOR_MODEL_ID)
+    if missing:
+        name = afm.get_entry(sing_in_voice.SEPARATOR_MODEL_ID)["name"]
+        return jsonify({"success": False, "needs_install": sing_in_voice.SEPARATOR_MODEL_ID, "error": (
+            f"{name} is not installed (missing {missing[0]}). Open Audio Studio → "
+            "Manage models and Install it; nothing is downloaded on its own.")}), 400
+    payload = {"song_path": str(song), "voice_id": voice_id,
+               "keep_melody": data.get("keep_melody", True) is not False}
+    if title:
+        payload["title"] = title[:200]
+    body, status_code = _proxy_generate("/generate/sing", payload)
+    return body, status_code
+
+
 # ---------- Async job lifecycle ---------------------------------------------
 #
 # Large transcripts return 202 + job_id from /generate/* (when the client sends
