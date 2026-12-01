@@ -194,6 +194,20 @@ async def test_an_argument_the_tool_names_as_extra_reaches_it(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_dict_result_is_also_structured_content(monkeypatch):
+    class _Dict(_Recording):
+        name = "dict"
+
+        def execute(self, **kwargs):
+            return ToolResult(success=True, output={"status": "done", "count": 2})
+
+    on_call = _handlers(monkeypatch, _Dict())
+    result = await on_call(_Ctx(), _params("dict", {"status": "drafted"}))
+    assert result.structured_content == {"status": "done", "count": 2}
+    assert '"count": 2' in result.content[0].text
+
+
+@pytest.mark.asyncio
 async def test_a_null_optional_argument_counts_as_omitted(monkeypatch):
     tool = _Recording()
     on_call = _handlers(monkeypatch, tool)

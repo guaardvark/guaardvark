@@ -39,6 +39,7 @@ from backend.mcp.config import (
     toolset_members,
     toolsets_with,
 )
+from backend.mcp.resources_adapter import output_links
 from backend.services.agent_tools import (
     BaseTool,
     get_tool_registry,
@@ -352,8 +353,20 @@ def _record_outcome(guard: ToolExecutionGuard, name: str, arguments: dict[str, A
     guard.record_result(name, arguments, success=success, error=error, iteration=next(sequence))
 
 
+def _structured(payload: Any) -> dict[str, Any] | None:
+    """A dict result as MCP structured content, so a client reads fields
+    instead of parsing the text block. None for anything else."""
+    if not isinstance(payload, dict):
+        return None
+    try:
+        return json.loads(json.dumps(payload, default=str))
+    except (TypeError, ValueError):
+        return None
+
+
 async def _await_result(task: asyncio.Future, name: str, timeout: float, read_only: bool,
-                        key: str | None, rec: dict[str, Any]) -> mcp_types.CallToolResult:
+                        key: str | None, rec: dict[str, Any],
+                        find_links: Any = None) -> mcp_types.CallToolResult:
     """Wait for a run and turn its ToolResult into an MCP result. The run itself
     is shielded: a timeout or a cancelled request leaves it going."""
     if task.cancelled():
@@ -400,7 +413,13 @@ async def _await_result(task: asyncio.Future, name: str, timeout: float, read_on
             return mcp_types.CallToolResult(content=blocks, is_error=True, meta=meta)
     blocks = _content_blocks_from_result(payload) + (_image_blocks(tool_result) if success else [])
     rec["bytes_out"] = sum(len(getattr(b, "text", "") or getattr(b, "data", "")) for b in blocks)
-    return mcp_types.CallToolResult(content=blocks, is_error=not success, meta=meta)
+    if success and find_links is not None:
+        text = "\n".join(getattr(b, "text", "") or "" for b in blocks)
+        blocks += await asyncio.to_thread(find_links, text)
+    return mcp_types.CallToolResult(
+        content=blocks, is_error=not success, meta=meta,
+        structured_content=_structured(payload) if success else None,
+    )
 
 
 def _failure_meta(tool_result: Any) -> dict[str, Any] | None:
@@ -426,6 +445,8 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
         except Exception as exc:  # noqa: BLE001 - a bad schema must not take the server down
             logger.warning("MCP: no argument validation for %s: %s", name, exc)
             validators[name] = None
+
+    find_links = output_links(config)
 
     # State belongs to a client connection (one stdio client, or one HTTP
     # session) and goes away with it. mcp 2.x builds a session object per
@@ -513,7 +534,7 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
                         return _error_result(
                             f"{IDEMPOTENCY_KEY} '{key}' was already used for a different call."
                         )
-                    return await _await_result(earlier.task, name, timeout, read_only, key, rec)
+                    return await _await_result(earlier.task, name, timeout, read_only, key, rec, find_links)
 
             # A status poll repeats on purpose, so idempotent tools always run; the
             # circuit breaker still applies to them. A new idempotency_key marks a
@@ -522,7 +543,7 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
                 running = state.running.get(args_hash)
                 if running is not None and not running.done():
                     logger.info("MCP: '%s' repeats a call still running; waiting for that run", name)
-                    return await _await_result(running, name, timeout, read_only, None, rec)
+                    return await _await_result(running, name, timeout, read_only, None, rec, find_links)
             ok, guard_reason = state.guard.check_call(name, arguments, dedupe=False)
             if not ok:
                 rec["outcome"] = "error"
@@ -541,6 +562,6 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
             state.track(args_hash, task)
             if key is not None:
                 state.remember(key, _KeyedCall(name, args_hash, task))
-            return await _await_result(task, name, timeout, read_only, key, rec)
+            return await _await_result(task, name, timeout, read_only, key, rec, find_links)
 
     return on_list_tools, on_call_tool, len(by_name)
