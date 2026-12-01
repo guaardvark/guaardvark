@@ -476,7 +476,7 @@
       "celeryUnreachable": "de taakwachtrij is niet bereikbaar",
       "baselineEvalFailed": "de basislijn kon niet worden gemeten",
       "prerequisiteCheckFailed": "de startchecks konden niet worden uitgevoerd",
-      "codebaseLocked": "de codebase is vergrenderd",
+      "codebaseLocked": "de codebase is vergrendeld",
       "selfImprovementDisabled": "Zelfverbetering staat uit"
     },
     "noReason": "geen reden geregistreerd",

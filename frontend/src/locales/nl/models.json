@@ -96,7 +96,7 @@
     "errorFetching": "Fout bij ophalen van audiomodellen",
     "alreadyInstalled": "Al geïnstalleerd",
     "pluginStarted": "Audio Foundry gestart",
-    "pluginStartFailed": "Konni niet starten. Controleer Plugins en audio_foundry.log.",
+    "pluginStartFailed": "Kon Audio Foundry niet starten. Controleer Plugins en audio_foundry.log.",
     "gated": "Beperkt",
     "acceptTerms": "Accepteer voorwaarden op <anchor>{{repo}}</anchor>, stel daarna HF_TOKEN in in .env.",
     "licenseNote": "Licentie: <anchor>{{name}}</anchor>. {{note}}",

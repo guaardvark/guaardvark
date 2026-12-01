@@ -51,8 +51,8 @@
     "whisperInstalled": "Whisper.cpp succesvol geïnstalleerd! Je kunt nu spraakherkenning gebruiken.",
     "whisperFailed": "Fout bij installeren van Whisper.cpp: {{error}}",
     "commandCopied": "Opdracht gekopieerd naar klembord.",
-    "copyFailed": "Konni niet kopiëren — selecteer de opdracht en kopieer deze handmatig.",
-    "speechModelFailed": "Konni de installatie van het spraakmodel niet starten: {{error}}",
+    "copyFailed": "Kon niet kopiëren — selecteer de opdracht en kopieer deze handmatig.",
+    "speechModelFailed": "Kon de installatie van het spraakmodel niet starten: {{error}}",
     "myVoiceNeedsPlugin": "{{name}} wordt gesproken door de Audio Foundry-plugin, die niet draait. Start Audio Foundry op de Plugins-pagina en test het daarna opnieuw."
   },
   "models": {
@@ -64,14 +64,14 @@
     "listLoadFailed": "Laden van beschikbare modellen mislukt: {{error}}",
     "ollamaCooldown": "Ollama is net gestart; probeer het over {{seconds}} s opnieuw",
     "ollamaRunning": "Ollama is aan het draaien",
-    "ollamaStartFailed": "Konni Ollama niet starten: {{error}}",
-    "keepReadyFailed": "Konni 'Keep ready' niet wijzigen: {{error}}",
+    "ollamaStartFailed": "Kon Ollama niet starten: {{error}}",
+    "keepReadyFailed": "Kon 'Keep ready' niet wijzigen: {{error}}",
     "renderTimeFailed": "Het chatmodel tijdens het renderen kon niet worden gewijzigd: {{error}}",
     "selectFirst": "Selecteer eerst een model.",
     "switching": "Wisselen naar {{model}}..."
   },
   "knowledge": {
-    "autoresearchSaveFailed": "Konni de autoresearch-instelling niet opslaan; deze is niet gewijzigd."
+    "autoresearchSaveFailed": "Kon de autoresearch-instelling niet opslaan; deze is niet gewijzigd."
   },
   "actions": {
     "processing": "Bezig met verwerken...",

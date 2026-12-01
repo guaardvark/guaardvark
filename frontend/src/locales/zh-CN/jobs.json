@@ -191,7 +191,7 @@
     "style": "风格",
     "seed": "种子",
     "randomSeed": "随机",
-    "negative": "反向提示词",
+    "negative": "负向提示词",
     "runAgainWhen": "再次运行",
     "runAgainHelp": "以这些设置保存一个新任务。当前任务会按其运行时的状态保留在列表中。",
     "runAgainNow": "立即再次运行",

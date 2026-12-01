@@ -47,9 +47,9 @@
     "dropIntoChat": "Faites glisser un document ou une image dans n'importe quel chat pour l'ajouter : les documents sont indexés, une image est jointe à votre prochain message.",
     "micPushToTalk": "Maintenez le microphone, ou maintenez Ctrl+Shift+Espace, pour parler uniquement pendant que vous le maintenez. Faites un clic droit sur le micro pour modifier l'action d'un clic.",
     "dashboardLayouts": "Faites un clic droit sur une zone vide du Tableau de bord pour changer sa mise en page : Normal, Compact, Compact Layered et Mode-X. Les cartes restent libres de mouvement dans chaque mise en page.",
-    "footerJobs": "Pendant que les Emplois s'exécutent, la barre en bas les affiche côte à côte. Survolez-la pour lister chaque emploi ; cliquez pour laisser la liste ouverte.",
+    "footerJobs": "Pendant que les Tâches s'exécutent, la barre en bas les affiche côte à côte. Survolez-la pour lister chaque tâche ; cliquez pour laisser la liste ouverte.",
     "updateNotice": "Lorsque Guaardvark est mis à jour pendant son exécution, une notification au-dessus de la barre inférieure indique si un rechargement de page ou un redémarrage finalise la mise à jour.",
-    "rightClickEverywhere": "Le clic droit fonctionne partout dans l'application : les fichiers, notes, messages de chat, emplois, règles, plugins et plus encore ont chacun leur propre menu."
+    "rightClickEverywhere": "Le clic droit fonctionne partout dans l'application : les fichiers, notes, messages de chat, tâches, règles, plugins et plus encore ont chacun leur propre menu."
   },
   "voiceActivation": {
     "push": {

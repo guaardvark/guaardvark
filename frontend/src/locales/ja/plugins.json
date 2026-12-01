@@ -43,7 +43,7 @@
   },
   "status": {
     "running": "実行中",
-    "stopped": "停止中",
+    "stopped": "停止済み",
     "starting": "開始中",
     "stopping": "停止中",
     "error": "エラー",

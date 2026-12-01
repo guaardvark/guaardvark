@@ -1,7 +1,7 @@
 {
   "agentResult": {
-    "thinking": "Agent 正在思考...",
-    "title_other": "Agent 结果（{{count}} 次迭代）",
+    "thinking": "智能体正在思考...",
+    "title_other": "智能体结果（{{count}} 次迭代）",
     "reasoningSteps": "推理步骤",
     "step": "步骤 {{step}}",
     "toolCount_other": "{{count}} 个工具",
@@ -165,9 +165,9 @@
     "enableHint": "网络访问已关闭，因此未发送任何内容。请在“设置 > 对话 > 网络访问”中开启，然后再次提问。"
   },
   "agentNote": {
-    "sending": "给代理的备注 — 发送中……",
-    "sent": "在运行期间给代理的备注",
-    "stopping": "给代理的备注 — 停止运行",
+    "sending": "给智能体的备注 — 发送中……",
+    "sent": "在运行期间给智能体的备注",
+    "stopping": "给智能体的备注 — 停止运行",
     "late": "智能体已完成任务，未看到此消息。如仍需要，请重新发送。",
     "failed": "消息未送达智能体"
   },

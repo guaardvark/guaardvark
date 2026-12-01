@@ -207,7 +207,7 @@
   },
   "indexing": {
     "paused": "Indeksowanie wstrzymane: nowe dokumenty będą czekać na wznowienie",
-    "resumed": "Wznow oczekiwane",
+    "resumed": "Indeksowanie wznowione",
     "pauseFailed": "Błąd zmiany stanu pauzy indeksowania: {{error}}"
   },
   "data": {
@@ -255,7 +255,7 @@
     "checking": "sprawdzanie",
     "available": "Dostępne",
     "unavailable": "Niedostępne",
-    "interconnectorHelp": "Synchronizacja z Twoimii innymi maszynami Guaardvark. Kliknij, aby otworzyć ich ustawienia.",
+    "interconnectorHelp": "Synchronizacja z Twoimi innymi maszynami Guaardvark. Kliknij, aby otworzyć ich ustawienia.",
     "codeUpdates": "{{count}} aktualizacji kodu",
     "pending": "{{count}} oczekujących",
     "inSync": "Zsynchronizowane",
@@ -434,11 +434,11 @@
     "rerankerHelp": "Drugi model, który ponownie czyta fragmenty znalezione przez wyszukiwanie i ustawia te najbardziej istotne na początku. Wyszukiwanie działa bez niego.",
     "doclingModels": "Modele układu PDF",
     "doclingModelsHelp": "Odczytują nagłówki, kolejność czytania i tabele w pliku PDF, aby fragment mógł wskazać swoją sekcję i stronę. Bez nich pliki PDF są indeksowane jako zwykły tekst.",
-    "autoresearch": "Autodobadania",
-    "autoresearchHelp": "Nocne testy dostosowujące sposób, w jaki Czat przeszukuje Twoje dokumenty. Ich ustawienia i historia znajdują się na stronie Autodobadania.",
+    "autoresearch": "Autoresearch",
+    "autoresearchHelp": "Nocne testy dostosowujące sposób, w jaki Czat przeszukuje Twoje dokumenty. Ich ustawienia i historia znajdują się na stronie Autoresearch.",
     "nightly": "Automatyczne uruchamianie nocne",
     "nightlyTooltip": "Uruchamia jeden etap badań w oknie nocnym, gdy maszyna jest bezczynna.",
-    "autoresearchLink": "Autodobadania",
+    "autoresearchLink": "Autoresearch",
     "retrievalHealth": "Stan wydajności wyszukiwania"
   },
   "agentsPanel": {

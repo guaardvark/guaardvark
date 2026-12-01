@@ -163,7 +163,7 @@
     "tierMenu": {
       "speed": "速度ティア",
       "balanced": "バランス重視ティア",
-      "quality": "品質重視ティア"
+      "quality": "品質ティア"
     },
     "states": {
       "loaded": "ロード済み",

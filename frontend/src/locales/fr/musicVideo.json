@@ -229,7 +229,7 @@
     "project": "Projet",
     "openProject": "Ouvrir le projet",
     "analysisFailed": "Échec de l'analyse{{error}}. Votre chanson et vos paramètres sont sauvegardés — cliquez sur <bold>Continuer & Analyser</bold> pour réessayer.",
-    "notAnalyzed": "Cet emploi a été créé mais la chanson n'a pas encore été analysée{{stuck}}. Cliquez sur <bold>Continuer & Analyser</bold> pour créer la carte du rythme et le plan du Réalisateur — pas besoin de re-télécharger.",
+    "notAnalyzed": "Cette tâche a été créée mais la chanson n'a pas encore été analysée{{stuck}}. Cliquez sur <bold>Continuer & Analyser</bold> pour créer la carte du rythme et le plan du Réalisateur — pas besoin de re-télécharger.",
     "stuckAtGate": "(bloqué à la porte d'approbation sans plan de montage)",
     "cancel": "Annuler",
     "savePlanFailed": "Échec de l'enregistrement des modifications du plan",

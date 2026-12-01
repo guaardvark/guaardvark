@@ -93,29 +93,29 @@
     "autoRefresh": "Auto-actualisation toutes les 5 secondes"
   },
   "jobs": {
-    "heading": "Gestion de l'avancement des Emplois",
+    "heading": "Gestion de l'avancement des Tâches",
     "activeCount": "{{count}} Actifs",
     "completedCount": "{{count}} Terminés",
     "stuckCount": "{{count}} Bloqués",
     "systemUnhealthy": "Système instable",
     "cleaning": "Nettoyage...",
-    "cleanStuck": "Nettoyer les Emplois bloqués",
-    "cleanStuckCount": "Nettoyer les Emplois bloqués ({{count}})",
+    "cleanStuck": "Nettoyer les Tâches bloquées",
+    "cleanStuckCount": "Nettoyer les Tâches bloquées ({{count}})",
     "indexing": "Indexation...",
     "indexEntities": "Indexer les entités",
-    "stuckWarning": "{{count}} emplois semblent bloqués (aucune tâche Celery active ou horodatage obsolète). Envisagez de lancer un nettoyage.",
-    "systemIssues": "Des problèmes ont été détectés dans le système de progression. Certains emplois peuvent ne pas fonctionner correctement.",
-    "details": "Détails des emplois ({{count}} au total)",
-    "noActive": "Aucun emploi actif",
+    "stuckWarning": "{{count}} tâches semblent bloquées (aucune tâche Celery active ou horodatage obsolète). Envisagez de lancer un nettoyage.",
+    "systemIssues": "Des problèmes ont été détectés dans le système de progression. Certaines tâches peuvent ne pas fonctionner correctement.",
+    "details": "Détails des tâches ({{count}} au total)",
+    "noActive": "Aucune tâche active",
     "columns": {
-      "jobId": "ID de l'emploi",
+      "jobId": "ID de la tâche",
       "type": "Type",
       "status": "Statut",
       "progress": "Progression",
       "lastUpdate": "Dernière mise à jour",
       "message": "Message"
     },
-    "staleTooltip": "Emploi obsolète (>1 heure sans mise à jour)",
+    "staleTooltip": "Tâche obsolète (>1 heure sans mise à jour)",
     "unknownType": "Inconnu",
     "complete": "Terminé",
     "processing": "En cours",
@@ -123,7 +123,7 @@
     "noTimestamp": "Pas d'horodatage",
     "hoursAgo": "(il y a {{hours}}h)",
     "noMessage": "Pas de message",
-    "moreJobs": "... et {{count}} autres emplois"
+    "moreJobs": "... et {{count}} autres tâches"
   },
   "selfImprovement": {
     "heading": "Journal d'Auto-amélioration",
@@ -143,7 +143,7 @@
     "notAvailable": "N/A",
     "backendUptime": "Temps d'activité du backend : {{seconds}}s",
     "celeryTasks": "Tâches Celery : {{tasks}} actives",
-    "activeJobs": "Emplois actifs : {{count}}",
+    "activeJobs": "Tâches actives : {{count}}",
     "failedTasks": "Tâches échouées : {{count}}"
   },
   "metrics": {

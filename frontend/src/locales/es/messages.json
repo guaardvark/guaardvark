@@ -416,13 +416,13 @@
       "redisOffline": "- {{platform}}: Redis fuera de línea",
       "cadenceLast": "- {{platform}}: {{posts}}/{{cap}} hoy, hace {{minutes}}m",
       "cadence": "- {{platform}}: {{posts}}/{{cap}} hoy",
-      "status": "**Alcance:** {{state}} ({{mode}})\n\n{{cadence}}",
+      "status": "**Difusión:** {{state}} ({{mode}})\n\n{{cadence}}",
       "noCadence": "Sin datos de cadencia.",
-      "statusFailed": "Error en el estado de alcance: {{reason}}",
-      "refused": "Alcance: solicitud denegada.",
-      "intentFailed": "Alcance: {{reason}}",
-      "queued": "Tarea de alcance en cola como tarea #{{taskId}}.",
-      "commandFailed": "Error en el comando de alcance: {{reason}}"
+      "statusFailed": "Error en el estado de difusión: {{reason}}",
+      "refused": "Difusión: solicitud denegada.",
+      "intentFailed": "Difusión: {{reason}}",
+      "queued": "Tarea de difusión en cola como tarea #{{taskId}}.",
+      "commandFailed": "Error en el comando de difusión: {{reason}}"
     },
     "training": {
       "started": "Inicio de entrenamiento (hasta 1000 iteraciones / 1 hora). Mira VNC para el progreso; revisa `logs/backend.log` para eventos de servo. Tarea: _{{task}}_",

@@ -35,7 +35,7 @@
     "silenceTimeout": "Pauza kończąca wiadomość",
     "maxSegment": "Najdłuższa pojedyncza wiadomość",
     "wakePhrase": "Fraza wybudzania",
-    "wakeToggle": "W trybie bezobsługowym, czekaj na „Hej {{systemName}}” przed wysłaniem",
+    "wakeToggle": "W trybie wolnych rąk, czekaj na „Hej {{systemName}}” przed wysłaniem",
     "wakeHelp": "Nazwa znajduje się w Ustawienia $\rightarrow$ Branding. Wszystko, co słyszy mikrofon, jest transkrybowane na tym urządzeniu w celu jej wykrycia.",
     "awakeFor": "Pozostaje wybudzone po frazie przez",
     "bargeIn": "Mówienie podczas wypowiadanej odpowiedzi przerywa ją",

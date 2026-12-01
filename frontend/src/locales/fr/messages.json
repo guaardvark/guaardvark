@@ -110,8 +110,8 @@
     "batchCsvFailed": "Échec de la génération CSV groupée"
   },
   "indexing": {
-    "cancelFailed": "Échec de l'annulation de l'emploi.",
-    "jobsFailed": "Échec de la récupération des emplois."
+    "cancelFailed": "Échec de l'annulation de la tâche.",
+    "jobsFailed": "Échec de la récupération des tâches."
   },
   "interconnector": {
     "timeout": "Délai de la requête dépassé après {{timeout}}ms",

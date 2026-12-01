@@ -2,7 +2,7 @@
   "feedback": {
     "deleted": "Output {{jobId}} eliminato con successo",
     "deleteFailed": "Impossibile eliminare l'output: {{message}}",
-    "retryStarting": "Avvio del riprovvamento per {{count}} righe fallite...",
+    "retryStarting": "Avvio del nuovo tentativo per {{count}} righe fallite...",
     "retryStarted": "Riprova avviata con successo! ID lavoro: {{jobId}}",
     "retryFailed": "Impossibile avviare la riprova: {{message}}",
     "nothingToClear": "Nessun output da cancellare",

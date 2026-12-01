@@ -231,7 +231,7 @@
   },
   "voicePhase": {
     "clickHint": {
-      "handsfree": "Kliknij, aby uruchomić tryb słuchania bezobsługowego",
+      "handsfree": "Kliknij, aby uruchomić słuchanie w trybie wolnych rąk",
       "toggle": "Kliknij i mów; wiadomość zostanie wysłana po pauzie",
       "push": "Przytrzymaj, aby mówić"
     },

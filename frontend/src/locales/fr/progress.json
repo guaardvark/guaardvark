@@ -20,6 +20,6 @@
     "modelTraining": "Un modèle est en cours d'entraînement",
     "characterTraining": "Un personnage est en cours d'entraînement",
     "generic": "Quelque chose utilise la carte graphique",
-    "coolingDown": "La carte graphique se libère après le dernier emploi ({{seconds}} s)"
+    "coolingDown": "La carte graphique se libère après la dernière tâche ({{seconds}} s)"
   }
 }

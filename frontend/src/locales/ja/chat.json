@@ -1,6 +1,6 @@
 {
   "agentResult": {
-    "thinking": "Agentが思考中...",
+    "thinking": "エージェントが思考中...",
     "title_other": "Agentの結果（{{count}}回反復）",
     "reasoningSteps": "推論ステップ",
     "step": "ステップ {{step}}",
@@ -17,10 +17,10 @@
     "finalAnswer": "最終回答"
   },
   "thinkingTrail": {
-    "summary": "Agentの思考 — {{steps}}",
-    "summaryWithNotes": "Agentの思考 — {{steps}}、あなたの {{notes}}",
+    "summary": "エージェントの思考 — {{steps}}",
+    "summaryWithNotes": "エージェントの思考 — {{steps}}、あなたの {{notes}}",
     "steps_other": "{{count}}のステップ",
-    "notes_other": "{{count}}のノート",
+    "notes_other": "{{count}}件のメモ",
     "noteBeforeStep": "ステップ {{step}}前のあなたの入力",
     "step": "ステップ {{step}}",
     "noReasoning": "（推論は記録されていません）"
@@ -300,7 +300,7 @@
     "approveAllowNoTools": "使用するツールについて、再度確認を求めずにプランを実行",
     "keepPlanning": "計画を継続",
     "edit": "編集",
-    "reject": "拒否",
+    "reject": "却下",
     "saveEdit": "新しいバージョンとして保存",
     "cancelEdit": "キャンセル",
     "stop": "停止",

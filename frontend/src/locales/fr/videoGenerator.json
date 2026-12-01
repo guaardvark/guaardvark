@@ -165,10 +165,10 @@
   },
   "mode": {
     "title": "Mode",
-    "description": "Comment cet emploi utilise le GPU.",
+    "description": "Comment cette tâche utilise le GPU.",
     "addToQueue": "Ajouter à la file d'attente",
     "lowVram": "VRAM faible",
-    "nextJob": "prochain emploi",
+    "nextJob": "prochaine tâche",
     "notForModel": "pas pour ce modèle",
     "lowVramTooltip": "Réduit les trames, la résolution et les étapes pour CogVideoX et Wan, pour une carte qui manque de mémoire. Désactivé par défaut.",
     "lowVramOtherModel": "Limite les trames, la résolution et les étapes pour CogVideoX et Wan uniquement ; ce modèle est rendu avec les paramètres affichés.",

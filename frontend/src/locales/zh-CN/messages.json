@@ -232,7 +232,7 @@
   "voicePhase": {
     "clickHint": {
       "handsfree": "点击开启免提聆听",
-      "toggle": "点击并说话；暂停时自动发送",
+      "toggle": "点击并说话；停顿时自动发送",
       "push": "按住说话"
     },
     "requestingPermission": {
@@ -253,7 +253,7 @@
     },
     "hearing": {
       "title": "正在接收",
-      "hint": "暂停以发送。"
+      "hint": "停顿以发送。"
     },
     "transcribing": "正在转录",
     "sending": "正在发送至对话",

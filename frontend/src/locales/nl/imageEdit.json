@@ -122,7 +122,7 @@
     "needConsent": "Bevestig de overeenkomst voor elke gezichtsfoto.",
     "needPrompt": "Beschrijf wat je wilt.",
     "needSides": "Kies hoe ver je ten minste één zijde wilt uitbreiden.",
-    "startFailed": "Konniet starten: {{message}}",
+    "startFailed": "Kon niet starten: {{message}}",
     "identityScene": "Maak de scène"
   },
   "job": {

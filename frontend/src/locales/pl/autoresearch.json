@@ -16,8 +16,8 @@
     "nightlyWindow": "Okno nocne",
     "nightlyWindowName": "okno nocne",
     "saveFailed": "Nie udało się zapisać {{setting}}: {{error}}",
-    "resetConfirm": "Czy zresetować Autodobadania do ustawień domyślnych?\n\nTo spowoduje odrzucenie dostosowanych parametrów wyszukiwania, punktu bazowego oraz postępów fazy nauczonych podczas poprzednich nocnych uruchomień, a także wyczyści ustawienia propozycji, oceny, okna i autostartu.\n\nPoprzednie zapisy eksperymentów zostaną zachowane. Czynność ta nie może zostać cofnięta.",
-    "resetDone": "Autodobadania zresetowane: dostosowane parametry, punkt bazowy i ustawienia powróciły do wartości domyślnych",
+    "resetConfirm": "Czy zresetować Autoresearch do ustawień domyślnych?\n\nTo spowoduje odrzucenie dostosowanych parametrów wyszukiwania, punktu bazowego oraz postępów fazy nauczonych podczas poprzednich nocnych uruchomień, a także wyczyści ustawienia propozycji, oceny, okna i autostartu.\n\nPoprzednie zapisy eksperymentów zostaną zachowane. Czynność ta nie może zostać cofnięta.",
+    "resetDone": "Autoresearch zresetowany: dostosowane parametry, punkt bazowy i ustawienia powróciły do wartości domyślnych",
     "resetFailed": "Nie udało się zresetować Autodobadań: {{error}}",
     "title": "Ustawienia",
     "intro": "Autostart przekazuje okno nocne do Beat, który uruchamia maksymalnie jedno zadanie na noc. Pozostawienie pola modelu pustym spowoduje użycie aktywnego modelu Czat. Każde pole jest zapisywane po opuszczeniu go lub naciśnięciu Enter.",
@@ -94,7 +94,7 @@
     "activate": "Aktywuj"
   },
   "codeKeepApproved": "Zachowanie Kod zatwierdzone. Zastosuj w Samodoskonalenie › Oczekujące poprawki.",
-  "title": "Autodobadania",
+  "title": "Autoresearch",
   "experiments": {
     "title": "Eksperymenty",
     "empty": "Nie zarejestrowano jeszcze żadnych eksperymentów.",

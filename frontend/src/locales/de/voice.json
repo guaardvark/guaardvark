@@ -35,7 +35,7 @@
     "silenceTimeout": "Pause, die eine Nachricht beendet",
     "maxSegment": "Längste einzelne Nachricht",
     "wakePhrase": "Aktivierungsphrase",
-    "wakeToggle": "Bei Freisprechfunktion auf „Hey {{systemName}}“ warten, bevor gesendet wird",
+    "wakeToggle": "Im freihändigen Modus auf „Hey {{systemName}}“ warten, bevor gesendet wird",
     "wakeHelp": "Der Name folgt unter Einstellungen → Branding. Alles, was das Mikrofon hört, wird auf dieser Maschine transkribiert, um danach zu suchen.",
     "awakeFor": "Bleibt nach der Phrase für ... wach",
     "bargeIn": "Unterbrechen einer gesprochenen Antwort stoppt diese",

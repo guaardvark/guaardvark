@@ -211,7 +211,7 @@
     "preview": "预览提示词"
   },
   "negative": {
-    "label": "反向提示词",
+    "label": "负向提示词",
     "unused": "此模型不使用负面提示词。"
   },
   "anatomy": {

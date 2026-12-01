@@ -291,7 +291,7 @@
     "risks": "Was schiefgehen könnte",
     "questions": "Annahmen zu bestätigen",
     "status": {
-      "awaiting": "Wartet auf deine Genehmigung",
+      "awaiting": "Wartet auf deine Freigabe",
       "running": "Läuft",
       "runningStep": "Ausführung von Schritt {{index}} von {{total}}",
       "pausedFailed": "Pausiert: Ein Schritt ist fehlgeschlagen",

@@ -161,7 +161,7 @@
     "reindexMissing": "Indexar arquivos que uma importação anterior deixou sem índice",
     "reindexMissingTooltip": "Um arquivo que uma importação anterior já trouxe é pulado e sua origem é deixada intacta; com isso ativado, ele é colocado na fila para indexação se sua indexação nunca foi concluída. Arquivos já indexados não são indexados novamente.",
     "status": {
-      "jobTooltip": "Tarefa {{id}}",
+      "jobTooltip": "Trabalho {{id}}",
       "stopTooltip": "Finaliza o arquivo em progresso e depois para",
       "stop": "Parar",
       "tooLargeFailure": "{{path}}: mais de 100 MB, não enviado",

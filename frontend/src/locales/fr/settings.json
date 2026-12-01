@@ -262,7 +262,7 @@
   },
   "generalPanel": {
     "title": "Général",
-    "help": "Votre nom, photo et thème, la langue de l'interface, l'ordre d'affichage des pages, les astuces, l'ordre des emplois, le dossier de musique et le profil produit.",
+    "help": "Votre nom, photo et thème, la langue de l'interface, l'ordre d'affichage des pages, les astuces, l'ordre des tâches, le dossier de musique et le profil produit.",
     "imageUpdated": "Image de profil mise à jour",
     "imageFailed": "Échec de la mise à jour de l'image : {{error}}",
     "changeImage": "Modifier l'image de profil",

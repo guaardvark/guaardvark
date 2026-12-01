@@ -70,7 +70,7 @@
     "postingResumed": "Publicación pública reanudada. Las Conexiones retenidas aún esperan en la página de Aprobaciones."
   },
   "header": {
-    "title": "Alcance",
+    "title": "Difusión",
     "enabled": "Activado",
     "disabled": "Desactivado",
     "approvalChip": "Cada publicación requiere tu aprobación",
@@ -81,7 +81,7 @@
     "stopPosting": "Detener toda la publicación pública",
     "lastPass": "Última pasada: <jobLink>Tarea #{{id}}</jobLink>",
     "refresh": "Actualizar",
-    "postingStoppedAlert": "Toda la publicación pública está detenida: el alcance y las Conexiones no publican nada hasta que reanudes. Los borradores de alcance aprobados permanecen aprobados; las Conexiones en cola esperan en la página de Aprobaciones.",
+    "postingStoppedAlert": "Toda la publicación pública está detenida: la difusión y las Conexiones no publican nada hasta que reanudes. Los borradores de difusión aprobados permanecen aprobados; las Conexiones en cola esperan en la página de Aprobaciones.",
     "howItWorks": "Scout/draft ejecuta la cola de comentarios aquí y nada se publica hasta que lo apruebes. Los borradores aprobados en Reddit, YouTube y Facebook se publican uno a uno desde la página de Aprobaciones, con Publicar ahora, mientras supervisas la Pantalla del agente; el bot de Discord envía los borradores de Discord."
   },
   "profile": {
@@ -101,7 +101,7 @@
     "title": "Cola ({{count}})",
     "newTooltip": "Iniciar un nuevo borrador desde cero",
     "new": "Nuevo",
-    "redditPassTooltip": "Añade una pasada de alcance en Reddit a la Cola de Tareas (siguiente sub de targets.json) — los borradores llegan aquí cuando termina",
+    "redditPassTooltip": "Añade una pasada de difusión en Reddit a la Cola de Tareas (siguiente sub de targets.json) — los borradores llegan aquí cuando termina",
     "redditPass": "Paso de Reddit",
     "youtubePassTooltip": "Busca en YouTube videos que coincidan con las palabras clave de funciones de tu perfil, luego crea borradores de comentarios con el enlace de tu repositorio en esta cola",
     "youtubePass": "Paso de YouTube",
@@ -115,7 +115,7 @@
     "approvedWaiting": "Aprobado — esperando ({{count}})",
     "approvedNote": "Inicia las publicaciones en Reddit, YouTube y Facebook desde la página de <approvalsLink>Aprobaciones</approvalsLink> con Publicar ahora; el bot de Discord envía los borradores de Discord.",
     "askInChat": "Preguntar en chat",
-    "empty": "No hay borradores pendientes. Añade una pasada de Alcance a la Cola de Tareas, o espera a los ciclos programados, y luego actualiza para ver nuevas entradas.",
+    "empty": "No hay borradores pendientes. Añade una pasada de Difusión a la Cola de Tareas, o espera a los ciclos programados, y luego actualiza para ver nuevas entradas.",
     "grade": "calificar {{grade}}",
     "emptyDraft": "(borrador vacío)"
   },
@@ -185,7 +185,7 @@
     "noTarget": "(sin URL de destino)"
   },
   "newDraft": {
-    "title": "Nuevo borrador de alcance",
+    "title": "Nuevo borrador de difusión",
     "subtitle": "Se añade a la cola como una fila de borrador. Aprueba más tarde desde el panel principal, o genera el cuerpo con el LLM, edita y guarda.",
     "platform": "Plataforma",
     "notPosted": "(no publicado)",
@@ -243,17 +243,17 @@
   "postingDialog": {
     "resumeTitle": "¿Reanudar publicaciones públicas?",
     "stopTitle": "¿Detener todas las publicaciones públicas?",
-    "resumeBody": "Las publicaciones pueden volver a salir. Las publicaciones de Conexiones retenidas permanecen en la página de Aprobaciones hasta que alguien las apruebe; los borradores de Alcance aprobados pueden volver a publicarse mientras el Alcance esté habilitado (Reddit, YouTube y Facebook con Post ahora en la página de Aprobaciones).",
-    "stopBody": "No se publicará nada públicamente desde esta instalación hasta que reanudes: ni respuestas o compartidos de Alcance, ni publicaciones de Conexiones, incluyendo las programadas, de chat y solicitudes MCP. Las publicaciones de Conexiones en cola se retienen en la página de Aprobaciones y necesitan ser aprobadas de nuevo; los borradores de Alcance aprobados permanecen aprobados. Una publicación que ya se esté enviando podría salir igualmente. Esto es independiente del interruptor de Alcance Habilitado.",
+    "resumeBody": "Las publicaciones pueden volver a salir. Las publicaciones de Conexiones retenidas permanecen en la página de Aprobaciones hasta que alguien las apruebe; los borradores de Difusión aprobados pueden volver a publicarse mientras la Difusión esté habilitada (Reddit, YouTube y Facebook con Post ahora en la página de Aprobaciones).",
+    "stopBody": "No se publicará nada públicamente desde esta instalación hasta que reanudes: ni respuestas o compartidos de Difusión, ni publicaciones de Conexiones, incluyendo las programadas, de chat y solicitudes MCP. Las publicaciones de Conexiones en cola se retienen en la página de Aprobaciones y necesitan ser aprobadas de nuevo; los borradores de Difusión aprobados permanecen aprobados. Una publicación que ya se esté enviando podría salir igualmente. Esto es independiente del interruptor de Difusión Habilitado.",
     "cancel": "Cancelar",
     "resume": "Reanudar publicación",
     "stop": "Detener publicación"
   },
   "enableDialog": {
-    "disableTitle": "¿Desactivar alcance?",
-    "enableTitle": "¿Activar alcance?",
+    "disableTitle": "¿Desactivar difusión?",
+    "enableTitle": "¿Activar difusión?",
     "disableBody": "Esto apaga el interruptor de apagado: los ciclos programados y las nuevas pasadas se detendrán. Los borradores aprobados no se publicarán hasta que lo actives de nuevo.",
-    "enableBody": "Esto activa el alcance. Cada borrador seguirá esperando tu aprobación, y las publicaciones en Reddit, YouTube y Facebook comenzarán solo desde 'Publicar ahora' en la página de Aprobaciones.",
+    "enableBody": "Esto activa la difusión. Cada borrador seguirá esperando tu aprobación, y las publicaciones en Reddit, YouTube y Facebook comenzarán solo desde 'Publicar ahora' en la página de Aprobaciones.",
     "cancel": "Cancelar",
     "disable": "Desactivar",
     "enable": "Activar"
@@ -270,21 +270,21 @@
     "progress": "{{count}} de {{needed}} teclas"
   },
   "infographics": {
-    "title": "Infografías para Alcance",
-    "explain": "Marca las infografías que Alcance puede adjuntar a una publicación. Una conservada solo se usa después de que su texto se haya vuelto a leer en la imagen terminada y se haya encontrado cada línea pedida. Esa comprobación solo lee el texto; no juzga el aspecto de la imagen.",
+    "title": "Infografías para Difusión",
+    "explain": "Marca las infografías que Difusión puede adjuntar a una publicación. Una conservada solo se usa después de que su texto se haya vuelto a leer en la imagen terminada y se haya encontrado cada línea pedida. Esa comprobación solo lee el texto; no juzga el aspecto de la imagen.",
     "filterLabel": "Qué infografías mostrar",
     "filterKeepers": "Conservadas",
     "filterAll": "Todas",
-    "emptyKeepers": "Aún no hay conservadas. Cambia a Todas y activa las que Alcance puede usar.",
+    "emptyKeepers": "Aún no hay conservadas. Cambia a Todas y activa las que Difusión puede usar.",
     "emptyAll": "Aún no hay infografías. Crea algunas en la página Infografía.",
-    "summaryKeepers": "{{total}} conservadas; Alcance puede adjuntar {{usable}} de ellas.",
-    "summaryAll": "{{total}} infografías; Alcance puede adjuntar {{usable}} de ellas.",
+    "summaryKeepers": "{{total}} conservadas; Difusión puede adjuntar {{usable}} de ellas.",
+    "summaryAll": "{{total}} infografías; Difusión puede adjuntar {{usable}} de ellas.",
     "untitled": "Infografía {{id}}",
     "enlarge": "Abrir en grande: {{name}}",
-    "keeper": "Usar para Alcance",
-    "usable": "Alcance puede adjuntar esta.",
-    "notUsable": "Conservada, pero Alcance no la adjuntará hasta que su texto se vuelva a leer y coincida.",
-    "notUsableOther": "Conservada, pero Alcance no está usando esta.",
+    "keeper": "Usar para Difusión",
+    "usable": "Difusión puede adjuntar esta.",
+    "notUsable": "Conservada, pero Difusión no la adjuntará hasta que su texto se vuelva a leer y coincida.",
+    "notUsableOther": "Conservada, pero Difusión no está usando esta.",
     "readNow": "Leer el texto",
     "readAgain": "Leer de nuevo",
     "showMore": "Mostrar más",

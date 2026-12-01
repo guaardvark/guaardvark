@@ -69,7 +69,7 @@
       "machineOnly": "uniquement sur {{machine}}"
     },
     "manageDocker": "Sous Docker, la clé est générée par ./start-docker.sh sur l'hôte Docker.",
-    "manageOnMachine": "Une clé ne peut être créée que sur {{machine}} même (ou depuis n'importe quel appareil local si la confiance au réseau local est activée) : ouvrir Paramètres $\rightarrow$ Accès dans un navigateur là-bas.",
+    "manageOnMachine": "Une clé ne peut être créée que sur {{machine}} même (ou depuis n'importe quel appareil local si la confiance au réseau local est activée) : ouvrir Paramètres → Accès dans un navigateur là-bas.",
     "manageSignIn": "Connectez-vous avec la clé actuelle ci-dessus pour la remplacer ou la supprimer. La machine Guaardvark la conserve dans son fichier .env en tant que GUAARDVARK_API_KEY.",
     "newKey": {
       "title": "Clé API de cette installation",

@@ -265,7 +265,7 @@
       "card": "Видеокарта",
       "ram": "Системная ОЗУ",
       "ramWsl": "Ubuntu видит",
-      "download": "Загрузка",
+      "download": "Скачивание",
       "installAnyway": "Установить всё равно"
     },
     "deleteTitle": "Удалить {{name}}?",
