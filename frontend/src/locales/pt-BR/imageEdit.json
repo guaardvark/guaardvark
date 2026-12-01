@@ -26,7 +26,7 @@
     "addAnother": "Adicionar outra",
     "addReference": "Adicionar uma foto de referência",
     "drop": "Solte uma foto aqui ou clique para escolher uma",
-    "uploading": "Carregando…",
+    "uploading": "Enviando…",
     "remove": "Remover foto",
     "uploadFailed": "A foto não pôde ser adicionada: {{message}}",
     "notAnImage": "Esse arquivo não é uma imagem."

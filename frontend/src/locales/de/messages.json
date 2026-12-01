@@ -231,7 +231,7 @@
   },
   "voicePhase": {
     "clickHint": {
-      "handsfree": "Klicken, um die freihändige Wiedergabe zu starten",
+      "handsfree": "Klicken, um das freihändige Zuhören zu starten",
       "toggle": "Klicken und sprechen; wird gesendet, wenn du pausierst",
       "push": "Halten zum Sprechen"
     },
@@ -244,7 +244,7 @@
       "hint": "Sage den Aktivierungsbefehl, dann deine Anfrage."
     },
     "listening": {
-      "title": "Hören",
+      "title": "Hört zu",
       "hint": "Sprich; jede Pause sendet eine Nachricht. Klicken zum Stoppen."
     },
     "recording": {

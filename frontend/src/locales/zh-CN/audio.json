@@ -176,7 +176,7 @@
     "arrangement": "编曲",
     "arrangementHint": "修改此项后进行创作。歌曲将使用此描述。",
     "keptFromDescription": "保留自您的描述：{{summary}}。",
-    "caption": "标题",
+    "caption": "描述",
     "lyrics": "歌词",
     "bpm": "BPM",
     "key": "调性",

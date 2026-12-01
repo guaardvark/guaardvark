@@ -112,8 +112,8 @@
   "schedule": {
     "jobName": "Upscaling : {{name}}",
     "help": "Envoie la vidéo maintenant et l'upscale pendant la nuit, quand la machine est laissée inactive.",
-    "added_one": "{{count}} vidéo envoyée et ajoutée à l'équipe de nuit. Elle figure sur la page Emplois, sous Planifiées.",
-    "added_other": "{{count}} vidéos envoyées et ajoutées à l'équipe de nuit. Elles figurent sur la page Emplois, sous Planifiées.",
+    "added_one": "{{count}} vidéo envoyée et ajoutée à l'équipe de nuit. Elle figure sur la page Tâches, sous Planifiées.",
+    "added_other": "{{count}} vidéos envoyées et ajoutées à l'équipe de nuit. Elles figurent sur la page Tâches, sous Planifiées.",
     "addedAt_one": "{{count}} vidéo envoyée et planifiée pour {{time}}.",
     "addedAt_other": "{{count}} vidéos envoyées et planifiées pour {{time}}."
   }

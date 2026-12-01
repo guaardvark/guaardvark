@@ -37,7 +37,7 @@
   },
   "errors": {
     "fetchDatasets": "Échec de la récupération des jeux de données.",
-    "fetchJobs": "Échec de la récupération des emplois.",
+    "fetchJobs": "Échec de la récupération des tâches.",
     "fetchProfiles": "Échec de la récupération des profils de périphériques.",
     "fetchDemos": "Échec de la récupération des démonstrations"
   },
@@ -56,7 +56,7 @@
     "editRename": "Modifier / Renommer",
     "deleteTooltip": "Supprimer le Dataset",
     "parseStarted": "Travail d'analyse démarré avec succès",
-    "buildStarted": "Construction du dataset en cours ; suivez-le dans Emplois.{{note}}"
+    "buildStarted": "Construction du dataset en cours ; suivez-le dans Tâches.{{note}}"
   },
   "jobs": {
     "cancelled": "Travail annulé",
@@ -80,8 +80,8 @@
     "requantize": "Re-quantiser",
     "exportAnyway": "Exporter quand même",
     "addAsDataset": "Ajouter comme jeu de données",
-    "title": "Emplois",
-    "new": "Nouvel emploi d'entraînement",
+    "title": "Tâches",
+    "new": "Nouvelle tâche d'entraînement",
     "requantizeTooltip": "Re-quantiser (changer le niveau de quantification)",
     "exportAnywayTooltip": "Exporter quand même (l'exécution était moins performante que son modèle de base)",
     "startTooltip": "Démarrer l'entraînement",
@@ -98,7 +98,7 @@
     "parsedPairs_other": "Analysé {{count}} paires",
     "error": "Erreur : {{error}}",
     "exportOverride": "Passage de la barrière d'export par {{by}} (via {{via}}) à {{at}}. {{note}}",
-    "empty": "Aucun emploi d'entraînement trouvé",
+    "empty": "Aucune tâche d'entraînement trouvée",
     "scheduledName": "Entraîner : {{name}}"
   },
   "devices": {
@@ -112,7 +112,7 @@
     "title": "Profils d'appareils",
     "fromThisMachine": "Créer à partir de cette machine",
     "add": "Ajouter un profil",
-    "help": "Un profil est facultatif pour un emploi d'entraînement. Un emploi utilisant un profil est refusé au démarrage si sa taille de lot ou sa longueur de séquence dépasse celle du profil, ou si son modèle de base nécessite plus de mémoire GPU que le profil n'en possède ; un emploi ne définissant pas la taille de lot ou la longueur de séquence s'entraîne avec les paramètres du profil.",
+    "help": "Un profil est facultatif pour une tâche d'entraînement. Une tâche utilisant un profil est refusée au démarrage si sa taille de lot ou sa longueur de séquence dépasse celle du profil, ou si son modèle de base nécessite plus de mémoire GPU que le profil n'en possède ; une tâche ne définissant pas la taille de lot ou la longueur de séquence s'entraîne avec les paramètres du profil.",
     "type": "Type",
     "batchSize": "Taille du lot",
     "seqLength": "Long. Séquence",
@@ -129,7 +129,7 @@
   "tabs": {
     "demonstrations": "Démonstrations",
     "datasets": "Jeux de données",
-    "jobs": "Emplois",
+    "jobs": "Tâches",
     "devices": "Appareils"
   }
 }

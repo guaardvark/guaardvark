@@ -5,7 +5,7 @@
     "uncleClaudeSettings": "Uncle Claude w Ustawieniach",
     "intro": "Guaardvark przeprowadza własne testy, przygotowuje poprawki i wystawia je do Twojej weryfikacji. Nic nie trafia do kodu, dopóki nie zatwierdzisz i nie zastosujesz tego, a Codebase locked blokuje każdą automatyczną zmianę.",
     "recentRuns": "Ostatnie uruchomienia",
-    "noCodeKeeps": "Brak zachowań kodu w Autodobadaniach."
+    "noCodeKeeps": "Brak zachowań kodu z Autoresearch."
   },
   "codeKeeps": {
     "approved": "Zachowanie kodu zatwierdzone. Zastosuj je z Pendency fixes.",

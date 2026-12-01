@@ -155,7 +155,7 @@
     "emptyBody": "Dodaj wtyczki do katalogu /plugins/ i kliknij Odśwież."
   },
   "install": {
-    "notInstalled": "Nie zainstalowano. Instalacja pobierze wymagane elementy tego wtyczki raz.",
+    "notInstalled": "Nie zainstalowano. Instalacja pobierze wymagane elementy tej wtyczki raz.",
     "downloads": "Pobieranie: {{what}}",
     "install": "Instaluj",
     "installing": "Instalowanie…",
@@ -164,7 +164,7 @@
     "failedHint": "Ostatnia instalacja nie powiodła się (kod wyjścia {{code}})."
   },
   "embeddingPath": {
-    "inUse": "Indekserator używa tej wtyczki: {{model}}, {{dim}} wymiarów, dopasowano wektor sondy.",
-    "notUsed": "Indekserator nie używa tej wtyczki: {{reason}}"
+    "inUse": "Indeksator używa tej wtyczki: {{model}}, {{dim}} wymiarów, dopasowano wektor sondy.",
+    "notUsed": "Indeksator nie używa tej wtyczki: {{reason}}"
   }
 }

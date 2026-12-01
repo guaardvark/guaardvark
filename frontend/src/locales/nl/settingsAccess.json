@@ -48,7 +48,7 @@
     "installFailed": "Install mislukt: {{error}}",
     "removeTitle": "Verwijder {{name}}?",
     "removeDescription": "De identiteitscontrole gaat terug naar wat hij deed voor de encoder: geen identiteitsscore na LoRA-training, en clips worden vergeleken met hun keyframe op kleur. Scores die al zijn opgeslagen, blijven zoals ze zijn.",
-    "deletes": "Verwijdt",
+    "deletes": "Verwijdert",
     "size": "Grootte"
   },
   "apiKey": {
@@ -114,7 +114,7 @@
     "thisInstallHelp": "Zodra deze installatie een sleutel heeft, heeft elk apparaat deze nodig, inclusief deze machine: browsers loggen hier één keer in, en scripts sturen de sleutel mee in de X-API-Key header. Het vervangen of verwijderen van de sleutel logt elke browser uit.",
     "hasKey": "heeft een sleutel",
     "noKeyYet": "nog geen sleutel",
-    "createTooltip": "Maakt een nieuwe willekeurige sleutel aan, slaft deze op in .env, logt deze browser in en toont de sleutel één keer",
+    "createTooltip": "Maakt een nieuwe willekeurige sleutel aan, slaat deze op in .env, logt deze browser in en toont de sleutel één keer",
     "create": "API-sleutel aanmaken",
     "replace": "Sleutel vervangen",
     "remove": "Sleutel verwijderen",
@@ -347,7 +347,7 @@
       "noTools": "Deze server biedt geen tools aan.",
       "connectToSee": "Verbind om de tools van deze server te zien."
     },
-    "loadFailed": "Konniet laden van MCP-status: {{error}}",
+    "loadFailed": "Kon MCP-status niet laden: {{error}}",
     "removed": "Verwijderd {{name}}",
     "disabled": "MCP is uitgeschakeld. Stel GUAARDVARK_MCP_ENABLED=true in en start opnieuw.",
     "connectedCount": "{{connected}}/{{configured}} verbonden",

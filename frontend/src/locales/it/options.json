@@ -37,7 +37,7 @@
   "tips": {
     "dashboardCardMenu": "Fai clic con il tasto destro su qualsiasi scheda nella Dashboard per aprire la sua pagina, rimpicciolirla, assegnarle un colore o nasconderla.",
     "shortcuts": "Premi ? in qualsiasi punto fuori da una casella di testo per vedere le scorciatoie da tastiera.",
-    "micHandsFree": "Clicca sul microfono per parlare senza mani: ogni pausa invia ciò che hai detto alla chat. Cliccaci di nuovo per fermarti.",
+    "micHandsFree": "Clicca sul microfono per parlare a mani libere: ogni pausa invia ciò che hai detto alla chat. Cliccaci di nuovo per fermarti.",
     "floatingChat": "Ctrl+Shift+C apre la Chat flottante su qualsiasi pagina. Il suo chip indica il nome della pagina in cui ti trovi, e la chat viene informata su quale pagina e record hai aperto.",
     "dropIntoFiles": "Trascina file o intere cartelle dal tuo computer sulla pagina File. Verranno caricati dove li rilasci e indicizzati per la chat e la ricerca.",
     "dashboardHiddenCards": "Hai nascosto per errore una scheda della Dashboard? Fai clic con il tasto destro su una parte vuota della Dashboard per mostrarla di nuovo.",

@@ -333,9 +333,9 @@
   },
   "firstRunProfile": {
     "creatorTitle": "Creador",
-    "creatorBlurb": "Imagen, video, audio y Film Crew. Los agentes, el índice de conocimiento, el alcance y la automatización permanecen instalados pero fuera de la vista.",
+    "creatorBlurb": "Imagen, video, audio y Film Crew. Los agentes, el índice de conocimiento, la difusión y la automatización permanecen instalados pero fuera de la vista.",
     "workstationTitle": "Estación de trabajo",
-    "workstationBlurb": "Todo: chat, índice de conocimiento, agentes, estudio de medios, alcance, automatización.",
+    "workstationBlurb": "Todo: chat, índice de conocimiento, agentes, estudio de medios, difusión, automatización.",
     "title": "¿Para qué quieres usar Guaardvark?",
     "restartNeeded": "Perfil establecido en <bold>{{choice}}</bold>. Reinicia Guaardvark para aplicarlo; hasta entonces estarás en <bold>{{profile}}</bold>.",
     "changeLater": "Un punto de partida, no un límite: cámbialo cuando quieras en Ajustes → Perfil del producto.",

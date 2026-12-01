@@ -219,7 +219,7 @@
     "changeColor": "Changer la couleur de la carte"
   },
   "refreshData": "Actualiser les données",
-  "viewAllJobs": "Voir tous les emplois",
+  "viewAllJobs": "Voir toutes les tâches",
   "edit": "Modifier…",
   "recentRuns": {
     "status": {
@@ -233,7 +233,7 @@
       "unknown": "Inconnu"
     },
     "images": "{{done}}/{{total}} images",
-    "jobNumber": "Emploi {{id}}",
+    "jobNumber": "Tâche {{id}}",
     "loadFailed": "Impossible de charger les exécutions récentes : {{message}}"
   },
   "systemStatus": {

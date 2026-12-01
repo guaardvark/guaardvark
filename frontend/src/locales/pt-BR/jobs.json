@@ -73,10 +73,10 @@
     "details": "Detalhes",
     "copyId": "Copiar ID",
     "resumeReindex": "Retomar / Re-indexar",
-    "cancelJob": "Cancelar tarefa"
+    "cancelJob": "Cancelar trabalho"
   },
   "detail": {
-    "title": "Detalhe da tarefa",
+    "title": "Detalhe do trabalho",
     "id": "ID",
     "error": "Erro",
     "metadata": "Metadados"

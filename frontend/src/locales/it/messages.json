@@ -231,7 +231,7 @@
   },
   "voicePhase": {
     "clickHint": {
-      "handsfree": "Clicca per avviare l'ascolto hands-free",
+      "handsfree": "Clicca per avviare l'ascolto a mani libere",
       "toggle": "Clicca e parla; viene inviato quando fai una pausa",
       "push": "Tieni premuto per parlare"
     },

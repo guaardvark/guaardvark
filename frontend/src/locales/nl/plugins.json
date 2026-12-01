@@ -32,7 +32,7 @@
     "restore": "{{version}} herstellen",
     "progress": "ComfyUI {{versions}}: {{phase}} ({{percent}}%)",
     "working": "bezig",
-    "dismiss": "Negeer",
+    "dismiss": "Sluiten",
     "resultInstalled": "Geïnstalleerd",
     "notInstalled": "ComfyUI staat nog niet op deze machine. Videogeneratie draait erop, evenals de FLUX.1, FLUX 3 Klein, Qwen-Image 2.1 en MOSS-Image modellen.",
     "installVersion": "Installeer ComfyUI {{version}}",

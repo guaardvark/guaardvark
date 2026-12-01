@@ -82,7 +82,7 @@
     "done": "Succès : {{count}} tâches supprimées",
     "failed": "Échec de l'effacement des tâches : {{error}}"
   },
-  "title": "Emplois",
+  "title": "Tâches",
   "counts": {
     "pending": "{{count}} En attente",
     "queued": "{{count}} En file d'attente",
@@ -91,13 +91,13 @@
   "runQueue_one": "Exécuter {{count}} tâche",
   "runQueue_other": "Exécuter {{count}} tâches",
   "clearAll": "Tout effacer",
-  "newJob": "Nouvel Emploi",
+  "newJob": "Nouvelle Tâche",
   "newMenu": {
     "code": "Génération de code",
     "csv": "Fichier CSV",
     "content": "Génération de contenu",
     "analysis": "Analyse de données",
-    "custom": "Emploi personnalisé"
+    "custom": "Tâche personnalisée"
   },
   "typeFilter": {
     "label": "Type",
@@ -121,7 +121,7 @@
   },
   "loading": "Chargement des tâches...",
   "emptyTitle": "Aucune tâche pour l'instant",
-  "emptyDescription": "Utilisez Nouvel Emploi pour en ajouter une.",
+  "emptyDescription": "Utilisez Nouvelle Tâche pour en ajouter une.",
   "emptyFilteredTitle": "Aucune tâche ne correspond",
   "emptyFilteredDescription": "Le filtre de statut ou de type les masque.",
   "clearFilters": "Tout afficher",
@@ -139,6 +139,6 @@
     "newCsv": "Nouveau fichier CSV",
     "newContent": "Nouvelle Génération de Contenu",
     "newAnalysis": "Nouvelle Analyse de Données",
-    "newCustom": "Nouvel Emploi Personnalisé"
+    "newCustom": "Nouvelle Tâche Personnalisée"
   }
 }

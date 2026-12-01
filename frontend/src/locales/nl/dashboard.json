@@ -164,7 +164,7 @@
     "tierMenu": {
       "speed": "Snelheidstier",
       "balanced": "Gebalanceerde tier",
-      "quality": "Kwaliteitstier"
+      "quality": "Kwaliteitsniveau"
     },
     "states": {
       "loaded": "Geladen",
@@ -175,7 +175,7 @@
     "unavailable": "GPU-status niet beschikbaar",
     "evict": "{{model}} verwijderen",
     "systemOther": "Systeem/Overig: {{size}} GB",
-    "qualityTier": "Kwaliteitstier",
+    "qualityTier": "Kwaliteitsniveau",
     "evictFromGpu": "Verwijderen van GPU",
     "noModels": "Geen modellen geladen"
   },

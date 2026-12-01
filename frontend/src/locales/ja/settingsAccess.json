@@ -69,7 +69,7 @@
       "machineOnly": "{{machine}}のみ"
     },
     "manageDocker": "Dockerの場合、キーはDockerホスト上の./start-docker.shによって作成されます。",
-    "manageOnMachine": "キーは{{machine}}自体（または「ローカルネットワークの信頼」がオンの状態で、任意のローカルデバイスから）でのみ作成できます。設定 → ブラウザでアクセスを開いてください。",
+    "manageOnMachine": "キーは{{machine}}自体（または「ローカルネットワークの信頼」がオンの状態で、任意のローカルデバイスから）でのみ作成できます。そのマシンのブラウザで設定 → アクセスを開いてください。",
     "manageSignIn": "上部の現在のキーを使用して、置き換えまたは削除を行います。Guaardvarkマシンは、それを.envファイル内のGUAARDVARK_API_KEYとして保持します。",
     "newKey": {
       "title": "このインストールのAPIキー",

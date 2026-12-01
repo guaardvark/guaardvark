@@ -28,7 +28,7 @@
     "starting": "Uruchamianie...",
     "startNow": "Uruchom teraz",
     "stoppedAutostart": "Usługa powiększania jest zatrzymana. Uruchomi się automatycznie, gdy powiększysz coś, lub możesz ją uruchomić teraz.",
-    "switchedOff": "Powikszanie jest wyłączone na stronie Wtyczki. Uruchom je tutaj, aby powiększyć.",
+    "switchedOff": "Powiększanie jest wyłączone na stronie Wtyczki. Uruchom je tutaj, aby powiększyć.",
     "stopped": "Usługa powiększania jest zatrzymana. Uruchom ją, aby powiększyć."
   },
   "errors": {
@@ -69,7 +69,7 @@
     "twoPass": "{{action}} (2-Pass)"
   },
   "page": {
-    "title": "Powikszanie",
+    "title": "Powiększanie",
     "videoGen": "Generowanie wideo"
   },
   "upload": {

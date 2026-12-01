@@ -31,7 +31,7 @@
     "xmlDone": "Génération XML réussie !",
     "xmlError": "Erreur de génération XML : {{error}}",
     "csvDone": "Le processus de génération groupée CSV est terminé avec succès.",
-    "csvStarted": "{{message}} {{details}} ID de l'emploi : {{jobId}}, ID de la tâche : {{taskId}}. Consultez le Gestionnaire de tâches pour suivre la progression.",
+    "csvStarted": "{{message}} {{details}} ID de la tâche en file : {{jobId}}, ID de la tâche : {{taskId}}. Consultez le Gestionnaire de tâches pour suivre la progression.",
     "csvUnknownError": "Erreur de traitement groupé inconnue.",
     "csvError": "Erreur CSV groupée : {{error}}",
     "taskRequired": "Veuillez remplir le nom du fichier et la règle de prompt avant d'enregistrer en tant que tâche.",
