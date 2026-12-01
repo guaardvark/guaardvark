@@ -221,6 +221,15 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
     }
   };
 
+  // After the last byte Ollama checks the files and writes the model; no speed applies then.
+  const progressLabel = () => {
+    const phase = downloadStatus.status;
+    if (phase === "starting") return t("models.shared.startingDots");
+    if (phase === "verifying") return t("models.ollamaModels.phase.verifying");
+    if (phase === "installing") return t("models.ollamaModels.phase.installing");
+    return t("models.shared.progressSpeed", { progress: downloadStatus.progress, speed: downloadStatus.speed_mbps });
+  };
+
   const fitChip = (row) => {
     if (!row.need_gb) return null;
     let color = "default";
@@ -249,12 +258,12 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
   const deleteButton = (row) => {
     const tooltip = row.in_use
       ? t(row.in_use === "embedding" ? "models.ollamaModels.inUseEmbedding" : "models.ollamaModels.inUseChat")
-      : "";
+      : online ? "" : t("models.ollamaModels.offlineShort");
     return (
       <ActionButton
         kind="destructive"
         onClick={() => setRemoveTarget(row)}
-        disabled={Boolean(row.in_use) || (isDownloading && currentModel === row.installed_name)}
+        disabled={Boolean(row.in_use) || !online || (isDownloading && currentModel === row.installed_name)}
         tooltip={tooltip}
       >
         {t("models.ollamaModels.delete")}
@@ -328,9 +337,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
           {isThis ? (
             <Box sx={{ width: 130 }}>
               <Typography variant="caption" noWrap>
-                {downloadStatus.status === "starting"
-                  ? t("models.shared.startingDots")
-                  : t("models.shared.progressSpeed", { progress: downloadStatus.progress, speed: downloadStatus.speed_mbps })}
+                {progressLabel()}
               </Typography>
               <LinearProgress
                 variant={downloadStatus.progress > 0 ? "determinate" : "indeterminate"}
@@ -357,6 +364,9 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
               )}
               {deleteButton(row)}
             </>
+          ) : !online ? (
+            // Without Ollama there is no telling which models are installed.
+            <Chip label={t("models.ollamaModels.installStateUnknown")} size="small" variant="outlined" title={t("models.ollamaModels.offline")} />
           ) : (
             <Tooltip title={newerOllamaText}>
               <span>
@@ -459,9 +469,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
             <Box sx={{ mt: 1 }}>
               <Typography variant="caption">
                 {t("models.ollamaModels.custom.downloading", { name: currentModel })}{" "}
-                {downloadStatus.status === "starting"
-                  ? t("models.shared.startingDots")
-                  : t("models.shared.progressSpeed", { progress: downloadStatus.progress, speed: downloadStatus.speed_mbps })}
+                {progressLabel()}
               </Typography>
               <LinearProgress
                 variant={downloadStatus.progress > 0 ? "determinate" : "indeterminate"}

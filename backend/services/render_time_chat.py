@@ -264,6 +264,10 @@ def for_turn(chat_model: str) -> Optional[RenderTimeTurn]:
 
 def settings_state() -> Dict[str, Any]:
     """What Settings shows: the saved choice, the models offered and what
-    ``auto`` resolves to on this machine now."""
-    rows = offered()
-    return {"choice": saved_choice(), "models": rows, "automatic": automatic_model(rows)}
+    ``auto`` resolves to on this machine now. ``ollama_online`` is False when
+    Ollama did not answer, so an empty list is not read as nothing installed."""
+    from backend.services.ollama_model_catalog import read_ollama
+    ollama = read_ollama()
+    rows = offered(ollama["tags"])
+    return {"choice": saved_choice(), "models": rows, "automatic": automatic_model(rows),
+            "ollama_online": ollama["online"]}

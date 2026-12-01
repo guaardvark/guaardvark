@@ -10,6 +10,7 @@ import {
   Stack,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import {
@@ -106,9 +107,11 @@ const VideosCard = ({ runs, selectedId, shape, onSelect, onShape, rendering, pro
                 {t("varkvid.run.captions")}
               </Button>
               {canShotcut && (
-                <Button size="small" sx={actionSx} startIcon={<ShotcutIcon />} onClick={() => onShotcut(run.id, showing)}>
-                  {t("varkvid.run.shotcut")}
-                </Button>
+                <Tooltip title={t("varkvid.run.shotcutHelp")}>
+                  <Button size="small" sx={actionSx} startIcon={<ShotcutIcon />} onClick={() => onShotcut(run.id, showing)}>
+                    {t("varkvid.run.shotcut")}
+                  </Button>
+                </Tooltip>
               )}
               {run.plan?.shots && (
                 <Button size="small" sx={actionSx} startIcon={<PlanIcon />} onClick={() => onOpenPlan(run)}>

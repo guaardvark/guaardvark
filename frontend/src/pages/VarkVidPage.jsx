@@ -65,8 +65,11 @@ const DRAFT_KEY = "varkvid.plan.v1";
 // What the plan was asked for, so Redo still works after a reload.
 const BRIEF_KEY = "varkvid.brief.v1";
 const SOUND_KEY = "varkvid.sound.v1";
+// Whether the plan on the card has been changed by hand since the planner wrote it.
+const EDITED_KEY = "varkvid.planEdited.v1";
 const MIN_BRIEF_CHARS = 10;
 const NO_NOTES = [];
+const CONFIRM_LABELS = { open: "varkvid.run.openPlan", clear: "varkvid.plan.clear", replan: "varkvid.confirm.replan" };
 
 const readStored = (key) => {
   try {
@@ -120,6 +123,7 @@ export default function VarkVidPage() {
   const [shapes, setShapes] = useState(asked.shapes?.length ? asked.shapes : ["wide"]);
   const [look, setLook] = useState(asked.look || "");
   const [plan, setPlan] = useState(() => readStored(DRAFT_KEY));
+  const [planEdited, setPlanEdited] = useState(() => Boolean(readStored(EDITED_KEY)));
   const [openShot, setOpenShot] = useState(null);
   const [redoNote, setRedoNote] = useState("");
   const [track, setTrack] = useState(sound.track || "auto");
@@ -132,7 +136,7 @@ export default function VarkVidPage() {
   const [runs, setRuns] = useState([]);
   const [selectedRun, setSelectedRun] = useState(null);
   const [runShape, setRunShape] = useState(null);
-  const [confirm, setConfirm] = useState(null); // { kind: "open", run } | { kind: "clear" }
+  const [confirm, setConfirm] = useState(null); // { kind: "open", run } | { kind: "clear" } | { kind: "replan", notes }
   const pollingRef = useRef(null);
   const stoppingRef = useRef(false);
   const progressKeyRef = useRef(null);
@@ -181,6 +185,10 @@ export default function VarkVidPage() {
   useEffect(() => {
     writeStored(DRAFT_KEY, plan);
   }, [plan]);
+
+  useEffect(() => {
+    writeStored(EDITED_KEY, planEdited || null);
+  }, [planEdited]);
 
   useEffect(() => {
     writeStored(BRIEF_KEY, { brief, facts, seconds, shapes, look });
@@ -236,6 +244,7 @@ export default function VarkVidPage() {
         } else if (kind === "plan") {
           const stored = askedRef.current || readStored(BRIEF_KEY) || {};
           setPlan({ ...result.output, asked: { brief: stored.brief || "", facts: stored.facts || "" } });
+          setPlanEdited(false);
           setProblems([]);
           setOpenShot(null);
           setRedoNote("");
@@ -308,7 +317,14 @@ export default function VarkVidPage() {
     }
   }, []);
 
+  // The planner writes over the plan on the card, so a plan changed by hand is asked about first.
+  const askPlan = (notes = "") => {
+    if (planEdited && plan?.shots) setConfirm({ kind: "replan", notes });
+    else beginPlan(notes);
+  };
+
   const changeShot = useCallback((index, shot) => {
+    setPlanEdited(true);
     setPlan((current) => ({ ...current, shots: current.shots.map((s, i) => (i === index ? shot : s)) }));
   }, []);
 
@@ -319,6 +335,7 @@ export default function VarkVidPage() {
   // Review problems are by position too; they are cleared when shots move and found again on Approve.
   const moveShot = useCallback((index, step) => {
     const other = index + step;
+    setPlanEdited(true);
     setProblems([]);
     setOpenShot((current) => (current === index ? other : current === other ? index : current));
     setPlan((current) => {
@@ -331,6 +348,7 @@ export default function VarkVidPage() {
   }, []);
 
   const removeShot = useCallback((index) => {
+    setPlanEdited(true);
     setProblems([]);
     setOpenShot((current) => (current == null || current === index ? null : current > index ? current - 1 : current));
     setPlan((current) => ({
@@ -343,6 +361,7 @@ export default function VarkVidPage() {
   const addShot = () => {
     // Before the closing shot, and open so its words can be typed straight away.
     const at = Math.max(1, plan.shots.length - 1);
+    setPlanEdited(true);
     setProblems([]);
     setOpenShot(at);
     setPlan((current) => {
@@ -381,6 +400,7 @@ export default function VarkVidPage() {
 
   const openPlanOf = (run) => {
     setPlan(run.plan);
+    setPlanEdited(false);
     setProblems([]);
     setOpenShot(null);
     const fromMood = status?.mood_looks?.[run.plan.mood];
@@ -396,8 +416,10 @@ export default function VarkVidPage() {
 
   const onConfirm = () => {
     if (confirm?.kind === "open") openPlanOf(confirm.run);
+    if (confirm?.kind === "replan") beginPlan(confirm.notes);
     if (confirm?.kind === "clear") {
       setPlan(null);
+      setPlanEdited(false);
       setProblems([]);
       setOpenShot(null);
       setRedoNote("");
@@ -560,7 +582,7 @@ export default function VarkVidPage() {
         <Box sx={{ flexShrink: 0, display: "flex", justifyContent: "flex-end" }}>
           <Tooltip title={cannotPlan || t("varkvid.brief.newPlanHelp")}>
             <span>
-              <Button size="small" variant="outlined" sx={{ ...plainButtonSx, whiteSpace: "nowrap" }} disabled={Boolean(busy) || Boolean(cannotPlan)} onClick={() => beginPlan()}>
+              <Button size="small" variant="outlined" sx={{ ...plainButtonSx, whiteSpace: "nowrap" }} disabled={Boolean(busy) || Boolean(cannotPlan)} onClick={() => askPlan()}>
                 {t("varkvid.brief.newPlan")}
               </Button>
             </span>
@@ -648,7 +670,10 @@ export default function VarkVidPage() {
           size="small"
           label={t("varkvid.plan.title")}
           value={plan.title || ""}
-          onChange={(e) => setPlan({ ...plan, title: e.target.value })}
+          onChange={(e) => {
+            setPlanEdited(true);
+            setPlan({ ...plan, title: e.target.value });
+          }}
         />
         <TextField
           size="small"
@@ -656,7 +681,10 @@ export default function VarkVidPage() {
           maxRows={3}
           label={t("varkvid.plan.summary")}
           value={plan.summary || ""}
-          onChange={(e) => setPlan({ ...plan, summary: e.target.value })}
+          onChange={(e) => {
+            setPlanEdited(true);
+            setPlan({ ...plan, summary: e.target.value });
+          }}
         />
         {planNotes.map((note, i) => (
           <Alert key={i} severity="warning" sx={{ py: 0, flexShrink: 0 }}>
@@ -703,7 +731,7 @@ export default function VarkVidPage() {
               sx={{ ...plainButtonSx, whiteSpace: "nowrap" }}
               startIcon={<ReplayIcon />}
               disabled={Boolean(busy) || Boolean(cannotPlan)}
-              onClick={() => beginPlan(redoNote)}
+              onClick={() => askPlan(redoNote)}
             >
               {t(redoNote.trim() ? "varkvid.plan.change" : "varkvid.plan.redo")}
             </Button>
@@ -793,10 +821,10 @@ export default function VarkVidPage() {
         open={Boolean(confirm)}
         onClose={() => setConfirm(null)}
         onConfirm={onConfirm}
-        title={t(confirm?.kind === "open" ? "varkvid.confirm.openTitle" : "varkvid.confirm.clearTitle")}
-        description={t(confirm?.kind === "open" ? "varkvid.confirm.openText" : "varkvid.confirm.clearText")}
+        title={t(`varkvid.confirm.${confirm?.kind || "clear"}Title`)}
+        description={t(`varkvid.confirm.${confirm?.kind || "clear"}Text`)}
         keeps={t("varkvid.confirm.keeps")}
-        confirmLabel={t(confirm?.kind === "open" ? "varkvid.run.openPlan" : "varkvid.plan.clear")}
+        confirmLabel={t(CONFIRM_LABELS[confirm?.kind] || CONFIRM_LABELS.clear)}
       />
     </PageLayout>
   );
