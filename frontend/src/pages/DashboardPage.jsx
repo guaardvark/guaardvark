@@ -238,6 +238,9 @@ const DashboardPage = () => {
     narrowRef.current = next;
     setNarrowLayouts(next);
   }, []);
+  // True while the board has no arrangement of a person's own: it is then
+  // fitted to the screen once the board has been measured.
+  const [fitPending, setFitPending] = useState(false);
   const scrollerRef = useRef(null);
   const layoutRef = useRef(layout);
   const minimizedRef = useRef(minimizedCards);
@@ -260,6 +263,7 @@ const DashboardPage = () => {
       setMinimizedCards({});
       setHiddenCards({});
       setLayoutMode("normal");
+      setFitPending(true);
     };
     const isMap = (value) => Boolean(value) && typeof value === "object";
 
@@ -295,6 +299,7 @@ const DashboardPage = () => {
           } else {
             normalLayoutRef.current = defaultFixedLayout;
             setLayout(defaultFixedLayout);
+            setFitPending(true);
           }
 
           const narrow = savedState.narrowLayout;
@@ -445,6 +450,22 @@ const DashboardPage = () => {
     commitLayout(withHiddenItems(fitted, activeLayout, hiddenCards));
   }, [activeLayout, hiddenCards, COLS_COUNT, gridWidth, screenRowCount, commitLayout]);
 
+  // The arrangement a new or reset Dashboard opens with: every card on one
+  // screen. It is placed without being saved; the first change a person makes
+  // saves it with that change.
+  useEffect(() => {
+    if (!fitPending || !initialStateLoaded || layoutMode !== "normal") return;
+    const screenRows = screenRowCount();
+    if (!screenRows || !(gridWidth > 0)) return;
+    const shown = [...visibleLayout(defaultFixedLayout, hiddenCards)].sort((a, b) => a.y - b.y || a.x - b.x);
+    const fitted = withHiddenItems(fitScreenLayout(shown, COLS_COUNT, screenRows, gridWidth), defaultFixedLayout, hiddenCards);
+    if (isNarrow) putNarrowLayouts({ ...narrowRef.current, normal: { cardsPerRow: reflow.cardsPerRow, layout: fitted } });
+    normalLayoutRef.current = fitted;
+    setLayout(fitted);
+    setLayoutKey((k) => k + 1);
+    setFitPending(false);
+  }, [fitPending, initialStateLoaded, layoutMode, gridWidth, screenRowCount, defaultFixedLayout, hiddenCards, COLS_COUNT, isNarrow, reflow.cardsPerRow, putNarrowLayouts]);
+
   // Fit the cards together from the top left at the sizes they have, filling
   // the part of the board that is on screen first.
   const handleTileCards = useCallback(() => {
@@ -493,7 +514,8 @@ const DashboardPage = () => {
 
   const handleResetLayout = useCallback(() => {
     putNarrowLayouts({});
-    normalLayoutRef.current = defaultFixedLayout;
+    // Saved without an arrangement, so the next visit fits the cards to that screen too.
+    normalLayoutRef.current = null;
     setLayout(defaultFixedLayout);
     setLayoutKey((k) => k + 1);
     setCardColors({});
@@ -501,7 +523,8 @@ const DashboardPage = () => {
     setHiddenCards({});
     stacking.reset();
     setLayoutMode("normal");
-    saveDashboardState(defaultFixedLayout, {}, {}, "normal", {});
+    setFitPending(true);
+    saveDashboardState([], {}, {}, "normal", {});
   }, [defaultFixedLayout, saveDashboardState, stacking, putNarrowLayouts]);
 
   const handleHideCard = useCallback(
