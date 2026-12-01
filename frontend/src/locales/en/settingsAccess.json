@@ -156,14 +156,29 @@
     "filters": {
       "all": "all",
       "proposed": "proposed",
+      "triaged": "triaged",
       "approved": "approved",
       "applied": "applied",
       "rejected": "rejected"
     },
+    "severityNames": {
+      "critical": "critical",
+      "high": "high",
+      "medium": "medium",
+      "low": "low"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "This entry has no exact text to replace, so it cannot be applied from here; it describes work to review by hand.",
+      "already_in_code": "The code already contains this change, so there is nothing left to apply.",
+      "text_changed": "The code this fix was written for has changed, so it no longer fits.",
+      "text_not_unique": "The text this fix replaces now appears more than once in the file, so it cannot be placed safely."
+    },
+    "applyFileChangedSince": "Fix #{{id}} was not applied: its file changed after this list was loaded. The list is up to date now; read the diff against today's code, then apply it again.",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "No fixes yet. Run a self-check to generate some.",
     "noneWithStatus": {
       "proposed": "No proposed fixes.",
+      "triaged": "No triaged fixes.",
       "approved": "No approved fixes.",
       "applied": "No applied fixes.",
       "rejected": "No rejected fixes."
