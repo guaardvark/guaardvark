@@ -21,7 +21,8 @@ def index_document(
     output.set_json_mode(json_out)
     try:
         client = get_client(server)
-        data = client.post(f"/api/index/{doc_id}")
+        # The route reads a JSON body, so an empty one is sent.
+        data = client.post(f"/api/index/{doc_id}", json={})
 
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": data})

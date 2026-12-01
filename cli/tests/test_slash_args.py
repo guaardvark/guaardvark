@@ -71,3 +71,38 @@ class TestSubappSlashArgs:
             mock_get_command.assert_called_once()
             click_cmd.assert_called_once()
             assert click_cmd.call_args.kwargs["args"] == ["list"]
+
+
+class TestDispatchKeepsWhatWasTyped:
+    def test_an_apostrophe_is_not_an_open_quote(self, router, capsys):
+        seen = []
+        router._commands["remember"] = lambda args: seen.append(args)
+        router.dispatch("/remember don't deploy on fridays")
+        assert seen == [["don't", "deploy", "on", "fridays"]]
+        assert "Parse error" not in capsys.readouterr().out
+
+    def test_a_parsed_route_is_not_split_again(self, router):
+        seen = []
+        router._commands["imagine"] = lambda args: seen.append(args)
+        router.dispatch_parsed("imagine", ["a dog's dinner"])
+        assert seen == [["a dog's dinner"]]
+
+    def test_ctrl_c_in_a_command_returns_to_the_prompt(self, router):
+        def interrupted(args):
+            raise KeyboardInterrupt
+
+        router._commands["run"] = interrupted
+        assert router.dispatch("/run sleep 30") is True
+
+    def test_json_mode_does_not_outlive_the_command(self, router):
+        from llx import output
+
+        router._commands["status"] = lambda args: output.set_json_mode(True)
+        router.dispatch("/status")
+        assert output.is_json_mode() is False
+
+    def test_run_gets_the_line_as_typed(self, router):
+        seen = []
+        router._run_local = lambda cmd, timeout=60.0: seen.append(cmd)
+        router.dispatch('/run git commit -m "fix the bug"')
+        assert seen == ['git commit -m "fix the bug"']

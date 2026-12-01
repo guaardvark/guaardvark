@@ -2,16 +2,31 @@
 
 import time
 import typer
-from rich.live import Live
-from rich.table import Table
 
 from llx.client import get_client, LlxError
 from llx.global_opts import get_global_json, get_global_server
-from llx.theme import make_console, make_panel, ICON_ONLINE, ICON_OFFLINE, ICON_SUCCESS, ICON_WARNING
+from llx.theme import make_console, make_panel, make_table, ICON_ONLINE, ICON_OFFLINE, ICON_SUCCESS, ICON_WARNING
 from llx import output
 
 console = make_console()
 family_app = typer.Typer(help="Interconnector family network management", no_args_is_help=True)
+
+
+def _node_name(node: dict) -> str:
+    return node.get("node_name") or node.get("name") or str(node.get("node_id", "?"))[:12]
+
+
+def _node_online(node: dict) -> bool:
+    if "online" in node:
+        return bool(node["online"])
+    return bool(node.get("is_online", node.get("status") == "online"))
+
+
+def _unwrap_nodes(data: dict) -> list:
+    nodes = data.get("nodes", data.get("data", []))
+    if isinstance(nodes, dict):
+        nodes = nodes.get("nodes", [])
+    return nodes or []
 
 
 @family_app.command("list")
@@ -26,9 +41,7 @@ def family_list(
     try:
         client = get_client(server)
         data = client.get("/api/interconnector/nodes")
-        nodes = data.get("nodes", data.get("data", []))
-        if isinstance(nodes, dict):
-            nodes = nodes.get("nodes", [])
+        nodes = _unwrap_nodes(data)
 
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": {"nodes": nodes}})
@@ -39,7 +52,7 @@ def family_list(
             console.print("[llx.dim]Use the Settings UI or API to register nodes.[/llx.dim]")
             return
 
-        table = Table(title="Family Network", border_style="llx.panel.border", show_lines=True)
+        table = make_table(title="Family Network")
         table.add_column("Name", style="llx.accent")
         table.add_column("Host")
         table.add_column("Port", justify="right")
@@ -48,19 +61,20 @@ def family_list(
         table.add_column("Role")
 
         for node in nodes:
-            name = node.get("name") or node.get("node_id", "?")[:12]
+            name = _node_name(node)
             host = node.get("host", "?")
             port = str(node.get("port", "?"))
-            is_online = node.get("is_online", node.get("status") == "online")
+            is_online = _node_online(node)
             icon = ICON_ONLINE if is_online else ICON_OFFLINE
             status_style = "llx.status.online" if is_online else "llx.status.offline"
             status_text = f"[{status_style}]{icon} {'Online' if is_online else 'Offline'}[/{status_style}]"
 
-            last_sync = node.get("last_sync_at") or node.get("last_seen_at", "Never")
+            last_sync = (node.get("last_sync_time") or node.get("last_sync_at")
+                         or node.get("last_heartbeat") or node.get("last_seen_at") or "Never")
             if isinstance(last_sync, str) and "T" in last_sync:
                 last_sync = last_sync.split("T")[0] + " " + last_sync.split("T")[1][:5]
 
-            role = node.get("role", "member").capitalize()
+            role = str(node.get("node_mode") or node.get("role") or "member").capitalize()
             table.add_row(name, host, port, status_text, str(last_sync), role)
 
         console.print(table)
@@ -83,30 +97,35 @@ def family_status(
         client = get_client(server)
         data = client.get("/api/interconnector/status")
         status_data = data.get("data", data)
+        # The API nests the fields one level further, under "status".
+        if isinstance(status_data.get("status"), dict):
+            status_data = status_data["status"]
 
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": status_data})
             return
 
-        enabled = status_data.get("enabled", False)
-        role = status_data.get("role", "unknown")
-        node_count = status_data.get("connected_nodes", status_data.get("node_count", 0))
+        enabled = status_data.get("is_enabled", status_data.get("enabled", False))
+        role = status_data.get("node_mode") or status_data.get("role") or "unknown"
         pending = status_data.get("pending_updates", 0)
 
         lines = []
         e_icon = ICON_ONLINE if enabled else ICON_OFFLINE
         e_style = "llx.status.online" if enabled else "llx.status.offline"
         lines.append(f"[{e_style}]{e_icon} Interconnector {'Enabled' if enabled else 'Disabled'}[/{e_style}]")
-        lines.append(f"[llx.kv.key]Role:[/llx.kv.key]             {role}")
-        lines.append(f"[llx.kv.key]Connected Nodes:[/llx.kv.key]  {node_count}")
+        if status_data.get("node_name"):
+            lines.append(f"[llx.kv.key]This node:[/llx.kv.key]   {status_data['node_name']}")
+        lines.append(f"[llx.kv.key]Role:[/llx.kv.key]        {role}")
+        if status_data.get("connection_status"):
+            lines.append(f"[llx.kv.key]Connection:[/llx.kv.key]  {status_data['connection_status']}")
+        auto = status_data.get("auto_sync_enabled")
+        if auto is not None:
+            every = status_data.get("sync_interval_seconds")
+            lines.append(f"[llx.kv.key]Auto sync:[/llx.kv.key]   "
+                         + (f"every {every}s" if auto and every else ("on" if auto else "off")))
+        lines.append(f"[llx.kv.key]Last sync:[/llx.kv.key]   {status_data.get('last_sync_time') or 'never'}")
         if pending:
-            lines.append(f"[llx.warning]{ICON_WARNING} Pending Updates: {pending}[/llx.warning]")
-        else:
-            lines.append(f"[llx.kv.key]Pending Updates:[/llx.kv.key]  0")
-
-        node_id = status_data.get("node_id")
-        if node_id:
-            lines.append(f"[llx.kv.key]Node ID:[/llx.kv.key]          {node_id[:16]}...")
+            lines.append(f"[llx.warning]{ICON_WARNING} Pending updates: {pending}[/llx.warning]")
 
         console.print(make_panel("\n".join(lines), title="Interconnector"))
 
@@ -119,25 +138,31 @@ def family_sync(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
-    """Trigger a manual sync with all connected family nodes."""
+    """Sync this machine with its master now (run it on a client node)."""
     server = server or get_global_server()
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
     try:
         client = get_client(server)
-        console.print("[llx.accent]Triggering sync...[/llx.accent]")
-        data = client.post("/api/interconnector/sync/push")
+        quiet = json_out or output.is_pipe()
+        if not quiet:
+            console.print("[llx.accent]Syncing with the master...[/llx.accent]")
+        data = client.post("/api/interconnector/sync/manual", json={})
+        result = data.get("data", data)
 
-        if json_out or output.is_pipe():
-            output.print_json({"status": "success", "data": data})
+        if quiet:
+            output.print_json({"status": "success", "data": result})
             return
 
-        synced = data.get("synced_nodes", data.get("synced", 0))
-        errors = data.get("errors", [])
-        output.print_success(f"Sync complete. {synced} node(s) synced.")
+        summary = result.get("summary") or result
+        errors = summary.get("total_errors", 0)
+        output.print_success(
+            f"Sync complete. {summary.get('total_processed', 0)} item(s) processed: "
+            f"{summary.get('total_created', 0)} created, {summary.get('total_updated', 0)} updated, "
+            f"{summary.get('total_conflicts', 0)} conflict(s)."
+        )
         if errors:
-            for err in errors:
-                output.print_warning(f"  {err}")
+            output.print_warning(f"{errors} item(s) failed. See: guaardvark logs tail")
 
     except LlxError as e:
         raise output.fail(e)
@@ -155,9 +180,7 @@ def family_health(
     try:
         client = get_client(server)
         data = client.get("/api/interconnector/nodes")
-        nodes = data.get("nodes", data.get("data", []))
-        if isinstance(nodes, dict):
-            nodes = nodes.get("nodes", [])
+        nodes = _unwrap_nodes(data)
 
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": {"nodes": nodes}})
@@ -170,10 +193,10 @@ def family_health(
         console.print("[llx.accent]Checking family node health...[/llx.accent]\n")
         online = 0
         for node in nodes:
-            name = node.get("name") or node.get("node_id", "?")[:12]
+            name = _node_name(node)
             host = node.get("host", "?")
             port = node.get("port", "?")
-            is_online = node.get("is_online", node.get("status") == "online")
+            is_online = _node_online(node)
             if is_online:
                 online += 1
                 console.print(f"  [llx.status.online]{ICON_ONLINE}[/llx.status.online] {name:<20} {host}:{port}")

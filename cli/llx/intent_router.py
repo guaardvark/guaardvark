@@ -11,6 +11,10 @@ import shlex
 import shutil
 from pathlib import Path
 
+# Commands whose argument is one string as typed (a shell line, an edit, a
+# pattern): the REPL hands these to the slash parser instead of an argument list.
+RAW_TAIL_COMMANDS = frozenset({"ls", "read", "grep", "edit", "run", "test", "cd", "todo"})
+
 from llx.command_catalog import (
     BARE_ONLY_COMMANDS,
     BARE_OR_NUMBER_COMMANDS,
@@ -106,12 +110,17 @@ def _has_command_shape(verb: str, cmd: str, tail: str, cwd: Path | None) -> bool
     return True
 
 
-def _fits_command_tree(parts: list[str]) -> bool:
+def _fits_command_tree(parts: list[str], cwd: Path | None = None) -> bool:
     """Whether a line starting with a command name reads as that command.
 
     A command with subcommands needs one of them (or an option) next: "files
     list" and "generate csv report" run, "generate ideas for a party" and
-    "rules for a board game" are chat. The limits in command_catalog apply too.
+    "rules for a board game" are chat. A command that takes free words runs
+    bare, with options, or with one existing path ("analyze ./site"); with
+    anything else it needs its slash, because the same words are how a
+    sentence starts: "video games are fun" must not queue a render, nor
+    "remember when we talked about rust" save a memory. The limits in
+    command_catalog apply too.
     """
     cmd, rest = parts[0].lower(), parts[1:]
     if cmd in BARE_ONLY_COMMANDS:
@@ -127,6 +136,9 @@ def _fits_command_tree(parts: list[str]) -> bool:
     subcommands = COMMAND_TREE.get(cmd)
     if subcommands and rest and not rest[0].startswith("-"):
         return rest[0].lower() in subcommands
+    words = [w for w in rest if not w.startswith("-")]
+    if not subcommands and words:
+        return len(words) == 1 and _path_exists(words[0], cwd)
     return True
 
 
@@ -313,7 +325,7 @@ def resolve_repl_line(line: str, cwd: Path | None = None) -> tuple[str, list[str
         return None
 
     cmd = parts[0].lower()
-    if cmd in COMMAND_TREE and _fits_command_tree(parts):
+    if cmd in COMMAND_TREE and _fits_command_tree(parts, cwd):
         return cmd, parts[1:]
 
     return None

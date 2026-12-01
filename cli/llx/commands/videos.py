@@ -91,17 +91,19 @@ def _build_gen_params(
     width: Optional[int],
     height: Optional[int],
     steps: Optional[int],
-    guidance: float,
-    motion: float,
+    guidance: Optional[float],
+    motion: Optional[float],
     seed: Optional[int],
     frames_only: bool,
 ) -> dict:
-    """Build generation parameters. Omitted size/fps/steps let the API use the model native defaults."""
-    params = {
-        "guidance_scale": guidance,
-        "motion_strength": motion,
-        "generate_frames_only": frames_only,
-    }
+    """Build generation parameters. Anything not typed is left out, so the API
+    uses the model's own value for it: guidance ranges differ per model, and a
+    fixed number here would overrule every one of them."""
+    params = {"generate_frames_only": frames_only}
+    if guidance is not None:
+        params["guidance_scale"] = guidance
+    if motion is not None:
+        params["motion_strength"] = motion
     if duration is not None:
         params["duration_frames"] = duration
     if fps is not None:
@@ -168,8 +170,8 @@ def videos_generate(
     width: int = typer.Option(None, "--width", "-W", help="Video width (default: model native)"),
     height: int = typer.Option(None, "--height", "-H", help="Video height (default: model native)"),
     steps: int = typer.Option(None, "--steps", help="Inference steps (default: model floor)"),
-    guidance: float = typer.Option(7.5, "--guidance", help="Guidance scale"),
-    motion: float = typer.Option(1.0, "--motion", help="Motion strength"),
+    guidance: float = typer.Option(None, "--guidance", help="Guidance scale (default: the model's own)"),
+    motion: float = typer.Option(None, "--motion", help="Motion strength (default: the model's own)"),
     seed: int = typer.Option(None, "--seed", help="Random seed for reproducibility"),
     frames_only: bool = typer.Option(False, "--frames-only", help="Generate frames without combining"),
     wait: bool = typer.Option(False, "--wait", "-w", help="Wait for completion with progress"),
@@ -220,8 +222,8 @@ def videos_from_image(
     width: int = typer.Option(None, "--width", "-W", help="Video width (default: model native)"),
     height: int = typer.Option(None, "--height", "-H", help="Video height (default: model native)"),
     steps: int = typer.Option(None, "--steps", help="Inference steps (default: model floor)"),
-    guidance: float = typer.Option(7.5, "--guidance", help="Guidance scale"),
-    motion: float = typer.Option(1.0, "--motion", help="Motion strength"),
+    guidance: float = typer.Option(None, "--guidance", help="Guidance scale (default: the model's own)"),
+    motion: float = typer.Option(None, "--motion", help="Motion strength (default: the model's own)"),
     seed: int = typer.Option(None, "--seed", help="Random seed for reproducibility"),
     frames_only: bool = typer.Option(False, "--frames-only", help="Generate frames without combining"),
     wait: bool = typer.Option(False, "--wait", "-w", help="Wait for completion with progress"),
@@ -331,7 +333,7 @@ def videos_models(
             "name": m.get("name", ""),
             "ready": "yes" if m.get("is_ready") else "no",
             "active": "yes" if m.get("active") else "",
-            "vram": m.get("vram_mb") or "",
+            "vram": f"{m['vram_mb'] / 1000:.0f} GB" if m.get("vram_mb") else "",
         } for m in generation]
         output.print_table(rows, columns=["id", "name", "ready", "active", "vram"], title="Video Models")
     except LlxError as e:
@@ -346,8 +348,7 @@ def videos_delete(
 ):
     """Delete a video batch."""
     server = server or get_global_server()
-    if not force:
-        typer.confirm(f"Delete video batch {batch_id}?", abort=True)
+    output.confirm_destructive(f"Delete video batch {batch_id}?", force)
     try:
         api_client = get_client(server)
         api_client.delete(f"/api/batch-video/delete/{batch_id}")

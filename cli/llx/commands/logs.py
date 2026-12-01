@@ -13,9 +13,16 @@ from llx import output
 console = make_console()
 logs_app = typer.Typer(help="Log viewing and analysis", no_args_is_help=True)
 
-# Detect project root
-_ROOT = os.environ.get("GUAARDVARK_ROOT", os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
-_LOG_DIR = os.path.join(_ROOT, "logs")
+
+def _log_dir() -> str:
+    """Where start.sh writes logs: GUAARDVARK_LOG_DIR, else logs/ in the install."""
+    explicit = os.environ.get("GUAARDVARK_LOG_DIR")
+    if explicit:
+        return explicit
+    from llx.config import install_root
+
+    root = install_root()
+    return os.path.join(str(root), "logs") if root else "logs"
 
 SERVICE_LOGS = {
     "backend": "backend.log",
@@ -28,7 +35,7 @@ SERVICE_LOGS = {
 
 def _find_log(service: str) -> str | None:
     filename = SERVICE_LOGS.get(service, f"{service}.log")
-    path = os.path.join(_LOG_DIR, filename)
+    path = os.path.join(_log_dir(), filename)
     return path if os.path.isfile(path) else None
 
 
@@ -57,38 +64,49 @@ def logs_tail(
     """Tail a service log with color-coded output."""
     log_path = _find_log(service)
     if not log_path:
-        output.print_error(f"Log file not found for '{service}'. Available: {', '.join(SERVICE_LOGS.keys())}")
-        raise typer.Exit(1)
+        if service in SERVICE_LOGS:
+            output.print_error(f"No {service} log yet in {_log_dir()}. It appears once that service has run.",
+                               code="NOT_FOUND")
+        else:
+            output.print_error(f"Unknown service '{service}'. Use one of: {', '.join(SERVICE_LOGS)}",
+                               code="USAGE")
+        raise typer.Exit(output.EXIT_NOT_FOUND if service in SERVICE_LOGS else output.EXIT_USAGE)
 
-    console.print(f"[llx.accent]{service}[/llx.accent] [llx.dim]{log_path}[/llx.dim]\n")
+    # A pipe gets the log lines and nothing else.
+    plain = output.is_pipe()
+    emit = (lambda line: print(line.rstrip("\n"), flush=True)) if plain else \
+        (lambda line: console.print(_colorize_line(line), soft_wrap=True))
+    if not plain:
+        console.print(f"[llx.accent]{service}[/llx.accent] [llx.dim]{log_path}[/llx.dim]\n")
 
     try:
-        with open(log_path, "r") as f:
-            # Read last N lines
+        with open(log_path, "r", errors="replace") as f:
             all_lines = f.readlines()
-            tail_lines = all_lines[-lines:]
+            tail_lines = all_lines[-lines:] if lines > 0 else []
 
             for line in tail_lines:
                 if filter_str and filter_str.lower() not in line.lower():
                     continue
-                console.print(_colorize_line(line))
+                emit(line)
 
             if not follow:
                 return
 
             # Follow mode
-            console.print(f"\n[llx.dim]--- Following {service} log (Ctrl+C to stop) ---[/llx.dim]\n")
+            if not plain:
+                console.print(f"\n[llx.dim]--- Following {service} log (Ctrl+C to stop) ---[/llx.dim]\n")
             while True:
                 line = f.readline()
                 if line:
                     if filter_str and filter_str.lower() not in line.lower():
                         continue
-                    console.print(_colorize_line(line))
+                    emit(line)
                 else:
                     time.sleep(0.3)
 
     except KeyboardInterrupt:
-        console.print("\n[llx.dim]Stopped.[/llx.dim]")
+        if not plain:
+            console.print("\n[llx.dim]Stopped.[/llx.dim]")
     except FileNotFoundError:
         output.print_error(f"Log file not found: {log_path}")
         raise typer.Exit(1)
@@ -106,7 +124,10 @@ def logs_search(
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
 
-    services = {service: SERVICE_LOGS[service]} if service and service in SERVICE_LOGS else SERVICE_LOGS
+    if service and service not in SERVICE_LOGS:
+        output.print_error(f"Unknown service '{service}'. Use one of: {', '.join(SERVICE_LOGS)}", code="USAGE")
+        raise typer.Exit(output.EXIT_USAGE)
+    services = {service: SERVICE_LOGS[service]} if service else SERVICE_LOGS
     results = []
 
     try:
@@ -116,11 +137,11 @@ def logs_search(
         raise typer.Exit(1)
 
     for svc, filename in services.items():
-        path = os.path.join(_LOG_DIR, filename)
+        path = os.path.join(_log_dir(), filename)
         if not os.path.isfile(path):
             continue
         try:
-            with open(path, "r") as f:
+            with open(path, "r", errors="replace") as f:
                 file_lines = f.readlines()
             for i, line in enumerate(file_lines):
                 if regex.search(line):
@@ -168,11 +189,11 @@ def logs_stats(
 
     stats = {}
     for svc, filename in SERVICE_LOGS.items():
-        path = os.path.join(_LOG_DIR, filename)
+        path = os.path.join(_log_dir(), filename)
         if not os.path.isfile(path):
             continue
         try:
-            with open(path, "r") as f:
+            with open(path, "r", errors="replace") as f:
                 content = f.read()
             size = os.path.getsize(path)
             errors = len(re.findall(r'\bERROR\b', content, re.IGNORECASE))
@@ -207,8 +228,8 @@ def logs_stats(
             "Size": f"{s['size_mb']} MB",
         })
 
-    from rich.table import Table
-    table = Table(title="Log Statistics", border_style="llx.panel.border")
+    from llx.theme import make_table
+    table = make_table(title="Log Statistics")
     table.add_column("Service", style="llx.accent")
     table.add_column("Lines", justify="right")
     table.add_column("Errors", justify="right")

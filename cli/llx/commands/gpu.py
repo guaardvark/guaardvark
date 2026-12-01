@@ -33,14 +33,27 @@ def gpu_status(
         if not isinstance(data, dict):
             output.print_json(data)
             return
+        # The lock lives at /api/gpu/status; memory and load come from the metrics route.
+        try:
+            metrics = _client(server).get("/api/meta/metrics")
+        except LlxError:
+            metrics = {}
+        used, total = metrics.get("gpu_mem_used_gb"), metrics.get("gpu_mem_total_gb")
+        lock = data.get("lock_info") or {}
         pairs = {
-            "Name": data.get("gpu_name") or data.get("name") or "—",
-            "Available": data.get("available", "—"),
+            "Available": "yes" if data.get("available") else "no",
             "Owner": data.get("owner") or "none",
-            "VRAM used": data.get("vram_used") or data.get("memory_used") or "—",
-            "VRAM total": data.get("vram_total") or data.get("memory_total") or "—",
-            "Util %": data.get("utilization") or data.get("gpu_percent") or "—",
         }
+        if isinstance(lock, dict) and lock.get("reason"):
+            pairs["Lock reason"] = lock["reason"]
+        if used is not None and total:
+            pairs["VRAM"] = f"{used:.1f} of {total:.1f} GB ({used / total * 100:.0f}%)"
+        if metrics.get("gpu_percent") is not None:
+            pairs["Load"] = f"{metrics['gpu_percent']:.0f}%"
+        if metrics.get("gpu_temp") is not None:
+            pairs["Temperature"] = f"{metrics['gpu_temp']:.0f} °C"
+        if "ollama_running" in data:
+            pairs["Ollama"] = "running" if data["ollama_running"] else "stopped"
         output.print_kv(pairs, title="GPU")
     except LlxError as e:
         raise output.fail(e)

@@ -115,8 +115,10 @@ def chat(
                 os.chdir(Path(candidate).expanduser().resolve())
             except:
                 pass
-            rest = path_match.group(2).strip() or "analyze this project"
-            full_message = rest
+            # The sentence stays whole ("/tmp is full, what can go?"); only a
+            # bare path becomes a request.
+            if not path_match.group(2).strip():
+                full_message = "analyze this project"
             project_root = str(find_project_root())
             # Populate for local context if needed
             try:
@@ -205,7 +207,8 @@ def _chat_export(session_id: str, server: str | None, output_file: Path | None, 
         if isinstance(messages, dict):
             messages = []
 
-        if json_out or output.is_pipe():
+        # With -o the file is the output, piped or not; JSON is for --json or a bare pipe.
+        if json_out or (output.is_pipe() and not output_file):
             output.print_json(
                 {"status": "success", "data": {"session_id": session_id, "messages": messages}}
             )
@@ -222,7 +225,7 @@ def _chat_export(session_id: str, server: str | None, output_file: Path | None, 
             else:
                 lines.append(prefix)
             lines.append("")
-            lines.append(content.strip())
+            lines.append((content or "").strip())
             lines.append("")
 
         markdown = "\n".join(lines)
@@ -348,6 +351,7 @@ def _chat_streaming(session_id: str, message: str, no_rag: bool, server: str | N
                     turn.stop()
 
                 if not completed:
+                    stream_failed = True
                     streamer.hard_abort(session_id, client)
                     console.print(
                         "\n[llx.error]No response after 5 minutes of silence — session aborted.[/llx.error]"

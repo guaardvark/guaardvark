@@ -27,8 +27,27 @@ def _subapp_usage(name: str) -> str:
         return f"Usage: /{name} {'|'.join(subs)}"
     return f"Usage: /{name}"
 
+def _human_size(size) -> str:
+    try:
+        size = float(size)
+    except (TypeError, ValueError):
+        return ""
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return f"{size:.0f}{unit}" if unit == "B" else f"{size:.1f}{unit}"
+        size /= 1024
+    return ""
+
+
+def _unquote(text: str) -> str:
+    """Drop one pair of matching quotes wrapped around the whole text."""
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
+        return text[1:-1]
+    return text
+
+
 _HELP_GROUPS: list[tuple[str, list[str]]] = [
-    ("Session Commands", ["new", "abort", "history", "export", "clear"]),
+    ("Session Commands", ["new", "plan", "abort", "history", "export", "clear"]),
     ("System Commands", ["health", "status", "doctor", "start", "stop", "dashboard"]),
     ("Data Commands", ["files", "projects", "rules", "agents", "clients", "websites", "tasks"]),
     ("AI Commands", ["search", "models", "generate", "images", "videos", "index", "rag"]),
@@ -65,6 +84,8 @@ class SlashRouter:
 
         # command name -> handler callable
         self._commands: dict[str, Callable] = {}
+        # The current command's text as typed, or None when it came as a list.
+        self._raw_tail: str | None = None
 
         self._register_repl_commands()
         self._register_typer_commands()
@@ -89,16 +110,25 @@ class SlashRouter:
 
         try:
             parts = shlex.split(raw)
-        except ValueError as e:
-            self._console.print(f"[llx.error]Parse error: {e}[/llx.error]")
-            return True
+        except ValueError:
+            # An apostrophe in plain words ("/remember don't deploy on fridays")
+            # is not an open quote: fall back to splitting on spaces.
+            parts = raw.split()
 
-        cmd = parts[0].lower()
-        args = parts[1:]
+        # The text after the command exactly as typed, for commands whose
+        # argument is one free string (a shell command, an edit).
+        tail = raw.split(None, 1)
+        return self.dispatch_parsed(parts[0].lower(), parts[1:], raw_tail=tail[1] if len(tail) > 1 else "")
 
+    def dispatch_parsed(self, cmd: str, args: list[str], raw_tail: str | None = None) -> bool:
+        """Run one command from its name and arguments, already split.
+
+        Callers that hold an argument list (the plain-words router) use this
+        directly, so words are never joined and split a second time.
+        """
         handler = self._commands.get(cmd)
         if handler is None:
-            self._console.print(f"[llx.error]Unknown command: /{cmd}[/llx.error]")
+            self._console.print(f"[llx.error]Unknown command: /{escape(cmd)}[/llx.error]")
             matches = suggest_command(cmd)
             if matches:
                 listed = ", ".join(f"/{m}" for m in matches)
@@ -107,6 +137,7 @@ class SlashRouter:
                 self._console.print("[llx.dim]Type /help for available commands.[/llx.dim]")
             return True
 
+        self._raw_tail = raw_tail
         try:
             result = handler(args)
             # Only /quit and /exit return False
@@ -125,6 +156,12 @@ class SlashRouter:
             # Escaped: an error carrying markup-like text (git's usage, a path in
             # brackets) would otherwise raise here and end the REPL.
             self._console.print(f"[llx.error]Error in /{escape(cmd)}: {escape(str(e))}[/llx.error]")
+        except KeyboardInterrupt:
+            self._console.print("\n[llx.dim]Cancelled.[/llx.dim]")
+        finally:
+            self._raw_tail = None
+            # A command run with --json must not leave the session printing JSON.
+            output.set_json_mode(False)
 
         return True
 
@@ -268,20 +305,29 @@ class SlashRouter:
         """Register a simple Typer command (direct function call)."""
         sig = inspect.signature(func)
 
-        def handler(args: list[str]):
-            injected = {}
-            if "server" in sig.parameters:
-                injected["server"] = self._state.get("server")
-            if "json_out" in sig.parameters:
-                injected["json_out"] = False
+        from typer.main import get_command
 
-            kwargs = build_typer_kwargs(sig, args, injected)
-            if kwargs is None:
+        mini = typer.Typer(add_completion=False)
+        mini.command(name)(func)
+        takes_text = any(
+            p.default.__class__.__name__ == "ArgumentInfo" for p in sig.parameters.values()
+        )
+
+        def handler(args: list[str]):
+            # Leading words are one argument ("/search wan sampler shift"); what
+            # follows the first option is passed on as options.
+            split_at = next((i for i, a in enumerate(args) if a.startswith("-")), len(args))
+            words, options = args[:split_at], args[split_at:]
+            if build_typer_kwargs(sig, words, {"server": None, "json_out": False}) is None:
                 self._console.print(f"[llx.error]{format_command_usage(name, func)}[/llx.error]")
                 return
+            cli_args = ([" ".join(words)] if words and takes_text else words) + options
+            server = self._state.get("server")
+            if server and "server" in sig.parameters and "--server" not in options and "-s" not in options:
+                cli_args += ["--server", server]
 
             try:
-                func(**kwargs)
+                get_command(mini)(args=cli_args, standalone_mode=False, prog_name=f"/{name}")
             except SystemExit as e:
                 if e.code not in (0, None):
                     self._console.print(f"[llx.error]Command failed (exit {e.code})[/llx.error]")
@@ -289,6 +335,8 @@ class SlashRouter:
                 code = getattr(e, "exit_code", 1)
                 if code not in (0, None):
                     self._console.print(f"[llx.error]Command failed (exit {code})[/llx.error]")
+            except click.ClickException as e:
+                self._console.print(f"[llx.error]{escape(e.format_message())}[/llx.error]")
             except Exception as e:
                 msg = str(e).strip()
                 if msg:
@@ -301,7 +349,9 @@ class SlashRouter:
         def handler(args: list[str]):
             from typer.main import get_command
 
-            from llx.global_opts import set_global_opts
+            from llx.global_opts import (
+                get_global_quiet, get_global_timeout, get_global_verbose, set_global_opts,
+            )
 
             if not args:
                 self._console.print(f"[llx.dim]{_subapp_usage(name)}[/llx.dim]")
@@ -313,7 +363,8 @@ class SlashRouter:
                 return
 
             server = self._state.get("server")
-            set_global_opts(server=server, json_out=False)
+            set_global_opts(server=server, json_out=False, timeout=get_global_timeout(),
+                            verbose=get_global_verbose(), quiet=get_global_quiet())
 
             if name == "generate" and args and args[0] == "image" and len(args) > 1:
                 self._console.print(
@@ -431,7 +482,7 @@ class SlashRouter:
         # List recent sessions
         self._console.print("\n[llx.brand_bright]Recent Sessions:[/llx.brand_bright]")
         for i, session in enumerate(sessions[:20]):
-            preview = session.get("preview", "(no preview)")
+            preview = escape(session.get("preview") or "(no preview)")
             ts = session.get("timestamp")
             age = _format_age(ts) if ts else "?"
             msgs = session.get("message_count", 0)
@@ -534,6 +585,20 @@ class SlashRouter:
         else:
             parsed = value_str
 
+        from llx.config import DEFAULT_CONFIG
+        if key not in DEFAULT_CONFIG:
+            self._console.print(f"[llx.error]Unknown setting '{escape(key)}'. "
+                                f"Settings: {', '.join(sorted(DEFAULT_CONFIG))}[/llx.error]")
+            return
+        if key in ("timeout", "chat_session_history") and parsed is not None:
+            try:
+                parsed = float(parsed) if key == "timeout" else int(parsed)
+                if parsed <= 0:
+                    raise ValueError
+            except (TypeError, ValueError):
+                self._console.print(f"[llx.error]{key} takes a number above zero, not '{escape(value_str)}'.[/llx.error]")
+                return
+
         config[key] = parsed
         save_config(config)
         shown = mask_secret(parsed) if ("key" in key or "token" in key) and parsed else parsed
@@ -608,12 +673,17 @@ class SlashRouter:
                 rows.append((name, f"{meta}{suffix}"))
             if not rows:
                 continue
+            from rich.table import Table
+
             self._console.print(f"[llx.brand_bright]{section_title}:[/llx.brand_bright]")
+            # One width for every section, so the descriptions line up down the page.
+            grid = Table.grid(padding=(0, 2))
+            grid.add_column(style="llx.accent", no_wrap=True, min_width=14)
+            grid.add_column(style="llx.dim")
             for name, desc in rows:
-                self._console.print(
-                    f"  [llx.accent]/{name}[/llx.accent]  [llx.dim]{desc}[/llx.dim]"
-                )
+                grid.add_row(f"  /{name}", escape(desc))
                 shown += 1
+            self._console.print(grid)
             self._console.print()
 
         if query and shown == 0:
@@ -952,6 +1022,14 @@ class SlashRouter:
                 self._console.print(f"[llx.error]Delete failed: {e}[/llx.error]")
 
         elif sub == "clear":
+            if "--force" not in args and "-f" not in args:
+                try:
+                    if not typer.confirm("Delete every saved memory? This cannot be undone", default=False):
+                        self._console.print("[llx.dim]Nothing deleted.[/llx.dim]")
+                        return
+                except (click.Abort, EOFError):
+                    self._console.print("\n[llx.dim]Nothing deleted.[/llx.dim]")
+                    return
             try:
                 from llx.client import get_client
                 client = get_client(server)
@@ -966,45 +1044,23 @@ class SlashRouter:
     # ── Local coding commands (agentic / like Grok + Claude Code + Cursor) ──
 
     def _cmd_ls(self, args: list[str]):
-        target = " ".join(args).strip() or "."
-        server = self._state.get("server")
-        used_backend = False
-        try:
-            from llx.client import get_client
-            client = get_client(server)
-            res = client.execute_tool("list_files", {"directory": target, "recursive": False})
-            if res.get("success"):
-                out = res.get("result", {})
-                # Backend returns ToolResult style
-                files = out.get("output") or out.get("files") or []
-                self._console.print(f"[llx.dim]list_files (backend) {target}[/llx.dim]")
-                for item in files[:100]:
-                    if isinstance(item, dict):
-                        name = item.get("name", item)
-                        is_dir = item.get("is_dir", False)
-                        marker = "/" if is_dir else ""
-                        self._console.print(f"  [llx.tree.{'folder' if is_dir else 'file'}]{name}{marker}[/]")
-                    else:
-                        self._console.print(f"  {item}")
-                used_backend = True
-        except Exception:
-            pass
+        # Always this session's folder: the backend's file tools list its own
+        # checkout, which is another place whenever the two differ.
+        from llx.local_tools import list_dir
+        from rich.tree import Tree as RichTree
 
-        if not used_backend:
-            from llx.local_tools import list_dir
-            from rich.tree import Tree as RichTree
-            res = list_dir(target, cwd=self._state.get("cwd"))
-            if "error" in res:
-                self._console.print(f"[llx.error]{res['error']}[/llx.error]")
-                return
-            tree = RichTree(f"[bold]{res['path']}[/bold]")
-            for f in res.get("folders", []):
-                tree.add(f"[llx.tree.folder]{f}[/llx.tree.folder]")
-            for fi in res.get("files", []):
-                nm = fi.get("name", "?")
-                sz = fi.get("size", 0)
-                tree.add(f"[llx.tree.file]{nm}[/llx.tree.file]  [llx.tree.meta]{sz}B[/llx.tree.meta]")
-            self._console.print(tree)
+        target = " ".join(args).strip() or "."
+        res = list_dir(target, cwd=self._state.get("cwd"))
+        if "error" in res:
+            self._console.print(f"[llx.error]{escape(str(res['error']))}[/llx.error]")
+            return
+        tree = RichTree(f"[bold]{escape(str(res['path']))}[/bold]")
+        for f in res.get("folders", []):
+            tree.add(f"[llx.tree.folder]{escape(str(f))}[/llx.tree.folder]")
+        for fi in res.get("files", []):
+            tree.add(f"[llx.tree.file]{escape(str(fi.get('name', '?')))}[/llx.tree.file]  "
+                     f"[llx.tree.meta]{_human_size(fi.get('size', 0))}[/llx.tree.meta]")
+        self._console.print(tree)
 
     def _cmd_cd(self, args: list[str]):
         if not args:
@@ -1103,51 +1159,27 @@ class SlashRouter:
             self._console.print("[llx.error]Usage: /grep <pattern> [path][/llx.error]")
             return
 
-        # last token that looks like path?
-        path = "."
-        pat_parts = []
-        for a in args:
-            if ("/" in a or a.startswith(".")) and len(pat_parts) > 0:
-                path = a
-            else:
-                pat_parts.append(a)
-        pattern = " ".join(pat_parts) or args[0]
+        # The last word is the place to search when it exists as one; else
+        # everything is the pattern.
+        from llx.local_tools import _resolve_path, grep
 
-        server = self._state.get("server")
-        used_backend = False
-        try:
-            from llx.client import get_client
-            client = get_client(server)
-            # Prefer grep_search or search_codebase
-            for tool in ("grep_search", "search_codebase"):
-                try:
-                    bres = client.execute_tool(tool, {"pattern": pattern, "path": path})
-                    if bres.get("success"):
-                        out = bres.get("result", {})
-                        matches = out.get("output") or out.get("matches") or []
-                        self._console.print(f"[llx.accent]{len(matches)} matches[/llx.accent] via backend {tool} for '{pattern}'")
-                        for m in matches[:50]:
-                            if isinstance(m, dict):
-                                self._console.print(f"  [llx.dim]{m.get('file', '?')}:{m.get('line','?')}[/llx.dim] {m.get('text','')[:120]}")
-                            else:
-                                self._console.print(f"  {m}")
-                        used_backend = True
-                        break
-                except Exception:
-                    continue
-        except Exception:
-            pass
+        path, pat_parts = ".", list(args)
+        if len(args) > 1 and _resolve_path(args[-1], self._state.get("cwd")).exists():
+            path, pat_parts = args[-1], list(args[:-1])
+        pattern = " ".join(pat_parts)
 
-        if not used_backend:
-            from llx.local_tools import grep
-            res = grep(pattern, path=path, cwd=self._state.get("cwd"))
-            if "error" in res:
-                self._console.print(f"[llx.error]{res['error']}[/llx.error]")
-                return
-            matches = res.get("matches", [])
-            self._console.print(f"[llx.accent]{len(matches)} matches[/llx.accent] (local) for '{pattern}' in {res.get('path')}")
-            for m in matches[:50]:
-                self._console.print(f"  [llx.dim]{m['file']}:{m['line']}[/llx.dim] {m['text']}")
+        res = grep(pattern, path=path, cwd=self._state.get("cwd"))
+        if "error" in res:
+            self._console.print(f"[llx.error]{escape(str(res['error']))}[/llx.error]")
+            return
+        matches = res.get("matches", [])
+        more = " (first 200)" if len(matches) >= 200 else ""
+        self._console.print(f"[llx.accent]{len(matches)} matches{more}[/llx.accent] "
+                            f"for '{escape(pattern)}' in {escape(str(res.get('path')))}")
+        for m in matches[:50]:
+            self._console.print(f"  [llx.dim]{escape(str(m['file']))}:{m['line']}[/llx.dim] {escape(m['text'][:200])}")
+        if len(matches) > 50:
+            self._console.print(f"  [llx.dim]... {len(matches) - 50} more not shown[/llx.dim]")
 
     def _cmd_edit(self, args: list[str]):
         """ /edit <file> <old> <new>   OR /edit <file> "instruction..." 
@@ -1156,22 +1188,43 @@ class SlashRouter:
         when the server is reachable for consistency with guarded edits, Uncle Claude,
         self-improvement, etc. Falls back to fast local search/replace.
         """
+        usage = ("[llx.error]Usage: /edit <file> old text -> new text[/llx.error]\n"
+                 "[llx.dim]Example: /edit app.py print(1) -> print(\"hi\")   "
+                 "(nothing after -> deletes the old text; use >>> when the code has its own ->)[/llx.dim]")
         if len(args) < 2:
-            self._console.print("[llx.error]Usage: /edit <file> <old_text> <new_text>   or provide a patch[/llx.error]")
-            self._console.print("[llx.dim]Example: /edit foo.py 'print(1)' 'print(\"hi\")'[/llx.dim]")
+            self._console.print(usage)
             return
 
-        path = args[0]
-        rest = " ".join(args[1:])
+        # Code is full of quotes, so the text is taken as typed instead of
+        # through the shell-style split that would strip them.
+        typed = (self._raw_tail or "").lstrip()
+        if typed:
+            if typed[0] in "'\"" and typed.find(typed[0], 1) > 0:
+                end = typed.find(typed[0], 1)
+                path, rest = typed[1:end], typed[end + 1:].strip()
+            else:
+                path, _, rest = typed.partition(" ")
+                rest = rest.strip()
+        else:
+            path = args[0]
+            rest = " ".join(args[1:])
 
         server = self._state.get("server")
         old_t = new_t = None
-        if " -> " in rest:
-            old_t, new_t = [x.strip() for x in rest.split(" -> ", 1)]
-        elif ">>>" in rest:
-            old_t, new_t = [x.strip() for x in rest.split(">>>", 1)]
+        if ">>>" in rest:
+            old_t, new_t = [_unquote(x.strip()) for x in rest.split(">>>", 1)]
+        elif rest.count(" -> ") > 1:
+            # The code itself holds an arrow (a return type, a pointer), so
+            # where old ends and new begins cannot be told.
+            self._console.print("[llx.error]That text has more than one ' -> '. "
+                                "Separate old and new with >>> instead: /edit <file> old >>> new[/llx.error]")
+            return
+        elif " -> " in rest:
+            old_t, new_t = [_unquote(x.strip()) for x in rest.split(" -> ", 1)]
+        elif rest.endswith(" ->"):
+            old_t, new_t = _unquote(rest[:-3].strip()), ""
 
-        if old_t and new_t:
+        if old_t and new_t is not None:
             # Strongly prefer the real backend edit_code (guarded, audited, part of the backend tool engine)
             answered = False
             try:
@@ -1188,8 +1241,13 @@ class SlashRouter:
                 answered = True
                 out = res.get("result", res)
                 if res.get("success") and not (isinstance(out, dict) and out.get("success") is False):
-                    self._console.print("[llx.success]Used backend edit_code tool (guarded)[/llx.success]")
-                    diff = (out.get("diff") if isinstance(out, dict) else None) or str(out)[:1800]
+                    meta = (out.get("metadata") or {}) if isinstance(out, dict) else {}
+                    backup = f"  Backup: {meta['backup_path']}" if meta.get("backup_path") else ""
+                    self._console.print(f"[llx.success]Edited {escape(str(meta.get('relative_path') or path))}.[/llx.success]{escape(backup)}")
+                    diff = (meta.get("diff") or (out.get("diff") if isinstance(out, dict) else None)
+                            or (out.get("output") if isinstance(out, dict) else None) or "")
+                    if not diff:
+                        return
                     try:
                         from rich.syntax import Syntax
                         self._console.print(Syntax(diff, "diff", line_numbers=False))
@@ -1239,17 +1297,12 @@ class SlashRouter:
         from llx.local_tools import apply_search_replace
         from rich.syntax import Syntax
 
-        if rest.startswith("<<"):
-            new_content = rest.split("\n", 1)[-1].strip()
-            new_content = re.sub(r"\n?EOF\s*$", "", new_content)
-            res = apply_search_replace(path, "", new_content, cwd=self._state.get("cwd"))
-        else:
-            if not (old_t and new_t):
-                self._console.print(
-                    "[llx.dim]Say what to change as: /edit <file> old text -> new text. "
-                    "For a described change, ask in plain words instead (no slash).[/llx.dim]")
-                return
-            res = apply_search_replace(path, old_t, new_t, cwd=self._state.get("cwd"))
+        if not old_t or new_t is None:
+            self._console.print(
+                "[llx.dim]Say what to change as: /edit <file> old text -> new text. "
+                "For a described change, ask in plain words instead (no slash).[/llx.dim]")
+            return
+        res = apply_search_replace(path, old_t, new_t, cwd=self._state.get("cwd"))
 
         if not res.get("success"):
             self._console.print(f"[llx.error]{res.get('error')}[/llx.error]")
@@ -1275,7 +1328,11 @@ class SlashRouter:
         if not args:
             self._console.print("[llx.error]Usage: /run <command>[/llx.error]")
             return
-        cmd = " ".join(args)
+        # As typed when it was typed; a list from elsewhere is quoted back.
+        cmd = self._raw_tail or shlex.join(args)
+        self._run_local(cmd)
+
+    def _run_local(self, cmd: str, timeout: float = 60.0):
         cwd = self._state.get("cwd")
 
         server = self._state.get("server")
@@ -1309,16 +1366,23 @@ class SlashRouter:
         if not used_backend:
             from llx.local_tools import run_command
             from rich.syntax import Syntax
-            res = run_command(cmd, cwd=cwd)
-            self._console.print(f"[llx.dim]$ {cmd}  (exit {res.get('exit_code')})[/llx.dim]")
-            out = res.get("output") or res.get("stdout", "")
+            if any(tok in ("|", "||", "&&", ";", ">", ">>", "<", "2>", "2>&1") for tok in parts):
+                self._console.print(
+                    "[llx.dim]/run starts one program without a shell, so pipes and redirects are "
+                    "passed to it as words. For a shell line: /run bash -c '...'[/llx.dim]")
+            res = run_command(cmd, cwd=cwd, timeout=timeout)
+            code = res.get("exit_code")
+            self._console.print(f"[llx.dim]$ {escape(cmd)}  (exit {code if code is not None else '?'})[/llx.dim]")
+            if res.get("error"):
+                # No such program, a timeout: the reason, not just its number.
+                self._console.print(f"[llx.error]{escape(str(res['error']))}[/llx.error]")
+            # "output" already holds stdout followed by stderr.
+            out = res.get("output") or ""
             if out.strip():
                 try:
                     self._console.print(Syntax(out[-4000:], "bash", word_wrap=False))
                 except Exception:
-                    self._console.print(out[-2000:])
-            if res.get("stderr"):
-                self._console.print(f"[llx.error]{res['stderr'][-500:]}[/llx.error]")
+                    self._console.print(escape(out[-2000:]))
 
             # record
             from llx.working_memory import normalize_working_memory, record_last_run
@@ -1328,8 +1392,16 @@ class SlashRouter:
 
     def _cmd_test(self, args: list[str]):
         # convenience wrapper around run with pytest
-        pytest_args = " ".join(args) or "."
-        self._cmd_run(["python", "-m", "pytest", pytest_args, "-q", "--tb=line"])
+        import shutil
+        import sys
+
+        # pytest from the PATH (the project's environment when one is active),
+        # else through an interpreter; "python" is absent on a stock Ubuntu.
+        if shutil.which("pytest"):
+            runner = ["pytest"]
+        else:
+            runner = [shutil.which("python") or shutil.which("python3") or sys.executable, "-m", "pytest"]
+        self._run_local(shlex.join([*runner, *(args or ["."]), "-q", "--tb=line"]), timeout=600.0)
 
     def _cmd_todo(self, args: list[str]):
         from llx.todo import TodoStore
@@ -1342,8 +1414,8 @@ class SlashRouter:
             if not items:
                 self._console.print("[llx.dim]No open todos. Use /todo add <text>[/llx.dim]")
                 return
-            for t in items:
-                self._console.print(f"  [llx.accent]{t['id']}[/llx.accent] {t['text']}")
+            for n, t in enumerate(items, 1):
+                self._console.print(f"  [llx.dim]{n}.[/llx.dim] [llx.accent]{t['id']}[/llx.accent] {escape(t['text'])}")
         elif sub == "add" and len(args) > 1:
             text = " ".join(args[1:])
             item = store.add(text)
@@ -1365,15 +1437,23 @@ class SlashRouter:
                     if meta.get("already_saved"):
                         self._console.print("[llx.dim]  (already in agent long-term memory)[/llx.dim]")
                     else:
-                        self._console.print("[llx.dim]  (also saved to agent long-term memory via save_memory)[/llx.dim]")
+                        self._console.print("[llx.dim]  (also saved to the assistant's long-term memory)[/llx.dim]")
             except Exception:
                 pass  # non-fatal
         elif sub in ("done", "complete", "finish") and len(args) > 1:
             tid = args[1]
+            # A list number or the start of an id, besides the full id.
+            open_items = store.list()
+            if tid.isdigit() and 1 <= int(tid) <= len(open_items):
+                tid = open_items[int(tid) - 1]["id"]
+            else:
+                starts = [t["id"] for t in open_items if t["id"].startswith(tid)]
+                if len(starts) == 1:
+                    tid = starts[0]
             if store.done(tid):
                 self._console.print(f"[llx.success]Marked {tid} done[/llx.success]")
             else:
-                self._console.print("[llx.error]Todo not found or already done[/llx.error]")
+                self._console.print("[llx.error]No open todo with that number or id. /todo lists them.[/llx.error]")
         elif sub == "clear":
             n = store.clear()
             self._console.print(f"[llx.dim]Cleared {n} open todos[/llx.dim]")
@@ -1450,7 +1530,8 @@ class SlashRouter:
             self._console.print(f"[llx.brand_bright]Registered Agent Tools ({len(tools)}):[/llx.brand_bright]")
             for t in tools[:80]:
                 name = t.get("name", "?")
-                desc = (t.get("description") or "")[:120].replace("\n", " ")
+                desc = " ".join((t.get("description") or "").split())
+                desc = escape(desc if len(desc) <= 120 else desc[:119].rstrip() + "…")
                 params = list((t.get("parameters") or {}).keys())
                 param_str = f"  params: {', '.join(params)}" if params else ""
                 self._console.print(f"  [llx.accent]{name}[/llx.accent]{param_str}")
@@ -1541,6 +1622,7 @@ class SlashRouter:
                 return
             except Exception:
                 self._console.print(f"[llx.dim]No detailed schema available for {tool_name} (or offline).[/llx.dim]")
+                return
 
         # Execute
         dangerous = any(x in tool_name.lower() for x in ["edit", "delete", "write", "execute", "kill", "run", "modify"])
@@ -1835,14 +1917,18 @@ class SlashRouter:
             content = p.read_text(encoding="utf-8", errors="replace")
             mem = normalize_working_memory(self._state.get("working_memory"))
             skill_name = p.stem
-            mem[f"loaded_skill_{skill_name}"] = f"[Loaded skill: {p.name}]\n{content}\n---\n"
+            if str(p) in (mem.get("loaded_skills") or []):
+                self._console.print(f"[llx.dim]{escape(p.name)} is already loaded in this session.[/llx.dim]")
+                return
             mem.setdefault("loaded_skills", []).append(str(p))
             # also put top level for easy context injection
             mem["skill_instructions"] = (mem.get("skill_instructions", "") + f"\n\n### {skill_name}\n{content}").strip()
 
             self._state["working_memory"] = mem
             self._console.print(f"[llx.success]Loaded skill: {p.name} ({len(content)} chars)[/llx.success]")
-            self._console.print("[llx.dim]Skill instructions injected. Future chat /analyze will use it. Use /context to view.[/llx.dim]")
+            sent = len(mem["skill_instructions"])
+            note = (" Only the first 1,200 characters of loaded skills are sent." if sent > 1200 else "")
+            self._console.print(f"[llx.dim]Sent with each chat message from now on.{note}[/llx.dim]")
         except Exception as e:
             self._console.print(f"[llx.error]Failed to load skill: {e}[/llx.error]")
 

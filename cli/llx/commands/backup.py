@@ -71,11 +71,29 @@ def list_backups(
             console.print("[llx.dim]No backups found.[/llx.dim]")
         else:
             from llx.theme import make_table
-            table = make_table(title="Backups")
+            import time
+
+            table = make_table(title=f"Backups ({len(backups)})")
             table.add_column("Filename")
+            table.add_column("Type")
+            table.add_column("Size", justify="right")
+            table.add_column("Created")
+            total = 0
             for b in backups:
-                table.add_row(str(b.get("name", "")) if isinstance(b, dict) else str(b))
+                if not isinstance(b, dict):
+                    table.add_row(str(b), "", "", "")
+                    continue
+                size = b.get("size") or 0
+                total += size
+                when = b.get("modified")
+                table.add_row(
+                    str(b.get("name", "")) + (" (pinned)" if b.get("pinned") else ""),
+                    str(b.get("type") or ""),
+                    f"{size / 1e9:.2f} GB" if size >= 1e8 else f"{size / 1e6:.1f} MB",
+                    time.strftime("%Y-%m-%d %H:%M", time.localtime(when)) if isinstance(when, (int, float)) else "",
+                )
             console.print(table)
+            console.print(f"[llx.dim]{total / 1e9:.1f} GB in all[/llx.dim]")
 
     except LlxError as e:
         raise output.fail(e)
@@ -120,11 +138,7 @@ def restore_backup(
         output.print_error("Only .zip backup files are supported.", code="INVALID_ARGUMENT")
         raise typer.Exit(1)
 
-    if not force and not json_out:
-        confirm = typer.confirm(f"Restore from {file.name}? This will overwrite existing data")
-        if not confirm:
-            console.print("[llx.dim]Cancelled.[/llx.dim]")
-            raise typer.Exit(0)
+    output.confirm_destructive(f"Restore from {file.name}? This will overwrite existing data", force)
 
     try:
         client = get_client(server)
@@ -160,11 +174,7 @@ def delete_backup(
     """Delete a backup from the server."""
     server = server or get_global_server()
 
-    if not force:
-        confirm = typer.confirm(f"Delete backup {filename}?")
-        if not confirm:
-            console.print("[llx.dim]Cancelled.[/llx.dim]")
-            raise typer.Exit(0)
+    output.confirm_destructive(f"Delete backup {filename}?", force)
 
     try:
         client = get_client(server)

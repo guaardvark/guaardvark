@@ -158,12 +158,18 @@ def audio_music(
             while info["status"] not in TERMINAL:
                 time.sleep(2)
                 info = read_job(client, job_id)
+        failed = info["status"] != "completed" or not info.get("files")
         if json_out or output.is_pipe():
-            output.print_json({"status": "success", "data": {k: v for k, v in info.items() if k != "raw"}})
+            data = {k: v for k, v in info.items() if k != "raw"}
+            if failed:
+                from llx.commands.jobs import job_failure_json
+                output.print_json(job_failure_json(data))
+                raise typer.Exit(output.EXIT_JOB_FAILED)
+            output.print_json({"status": "success", "data": data})
             return
-        if info["status"] != "completed" or not info.get("files"):
+        if failed:
             output.print_error(str(info.get("error") or f"Song {info['status']}"), code="JOB_FAILED")
-            raise typer.Exit(1)
+            raise typer.Exit(output.EXIT_JOB_FAILED)
         path = info["files"][0]
         output.print_success(f"Song ready: {Path(path).name}")
         player = play_audio(path, no_play=no_play)

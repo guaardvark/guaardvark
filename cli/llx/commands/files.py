@@ -133,8 +133,7 @@ def files_delete(
 ):
     """Delete a file by ID."""
     server = server or get_global_server()
-    if not force:
-        typer.confirm(f"Delete document {doc_id}?", abort=True)
+    output.confirm_destructive(f"Delete document {doc_id}?", force)
     try:
         client = get_client(server)
         client.delete(f"/api/files/document/{doc_id}")
@@ -156,7 +155,7 @@ def files_mkdir(
     output.set_json_mode(json_out)
     try:
         client = get_client(server)
-        data = client.post("/api/files/folder", json={"name": name, "parent_path": parent or ""})
+        data = client.post("/api/files/folder", json={"name": name, "parent_path": (parent or "").strip("/")})
         result = data.get("data", data)
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": result})

@@ -173,6 +173,22 @@ def fail(exc: Exception) -> typer.Exit:
     return typer.Exit(exit_code)
 
 
+def confirm_destructive(question: str, force: bool = False, flag: str = "--force") -> None:
+    """Ask before something that cannot be undone.
+
+    Without a terminal to ask at (--json, a pipe, a script's stdin) the
+    command stops unless its skip flag was passed: a script deletes on purpose,
+    never because the question could not be shown.
+    """
+    if force:
+        return
+    if _json_mode or is_pipe() or not sys.stdin.isatty():
+        print_error(f"{question.rstrip('?')} needs {flag} when there is no terminal to confirm at.",
+                    code="CONFIRMATION_REQUIRED")
+        raise typer.Exit(EXIT_USAGE)
+    typer.confirm(question, abort=True)
+
+
 def print_warning(message: str):
     _console.print(f"[llx.warning]{ICON_WARNING} Warning:[/llx.warning] {message}")
 

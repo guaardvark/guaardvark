@@ -213,12 +213,21 @@ def images_status(
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": result})
         else:
-            output.print_kv({
+            done = result.get("completed_images", result.get("image_count", 0)) or 0
+            total = result.get("total_images")
+            pairs = {
                 "Batch ID": batch_id,
                 "Status": result.get("status", ""),
-                "Progress": f"{result.get('progress', 0)}%",
-                "Images": result.get("image_count", result.get("completed", 0)),
-            }, title="Batch Status")
+                "Progress": f"{result.get('progress_percentage', result.get('progress', 0)) or 0:.0f}%",
+                "Images": f"{done} of {total}" if total else done,
+            }
+            if result.get("failed_images"):
+                pairs["Failed"] = result["failed_images"]
+            if result.get("error"):
+                pairs["Error"] = result["error"]
+            if result.get("gpu_wait_reason"):
+                pairs["Waiting"] = result["gpu_wait_reason"]
+            output.print_kv(pairs, title="Batch Status")
 
     except LlxError as e:
         raise output.fail(e)
@@ -236,17 +245,24 @@ def images_models(
     try:
         api_client = get_client(server)
         data = api_client.get("/api/batch-image/models")
-        models = data.get("models", data.get("data", []))
+        models = data.get("data", data)
+        if isinstance(models, dict):
+            models = models.get("models", [])
+        if not isinstance(models, list):
+            models = []
 
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": {"models": models}})
             return
 
-        if isinstance(models, list):
-            rows = [{"name": m.get("name", m) if isinstance(m, dict) else str(m)} for m in models]
-            output.print_table(rows, columns=["name"], title="Image Models")
-        else:
-            output.print_json({"status": "success", "data": {"models": models}})
+        rows = [{
+            "id": m.get("id", ""),
+            "name": m.get("name") or m.get("label") or "",
+            "ready": "yes" if m.get("is_downloaded") else "no",
+            "vram": f"{m['vram_mb'] / 1000:.0f} GB" if m.get("vram_mb") else "",
+        } if isinstance(m, dict) else {"id": str(m), "name": "", "ready": "", "vram": ""} for m in models]
+        output.print_table(rows, columns=["id", "name", "ready", "vram"], title="Image Models")
+        output.print_hint("Use one with: guaardvark images generate \"...\" --model <id>")
 
     except LlxError as e:
         raise output.fail(e)
@@ -263,8 +279,7 @@ def images_delete(
     server = server or get_global_server()
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
-    if not force and not (json_out or output.is_pipe()):
-        typer.confirm(f"Delete batch {batch_id}?", abort=True)
+    output.confirm_destructive(f"Delete batch {batch_id}?", force)
     try:
         api_client = get_client(server)
         api_client.delete(f"/api/batch-image/delete/{batch_id}")

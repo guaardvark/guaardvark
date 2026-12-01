@@ -89,7 +89,10 @@ def _run_analyze(
     never overwritten (guaardvark init --force rewrites it)."""
     router = _headless_router()
     if not (json_out or get_global_json()):
-        router.dispatch(f"analyze {project}" if project else "analyze")
+        if project and not Path(project).expanduser().is_dir():
+            output.print_error(f"Not a folder: {project}", code="PATH_NOT_FOUND")
+            raise typer.Exit(output.EXIT_NOT_FOUND)
+        router.dispatch_parsed("analyze", [project] if project else [])
         return
     output.set_json_mode(True)
     target = project or "."
@@ -113,7 +116,7 @@ def _run_init(
     """Scan this project and write GUAARDVARK.md, the instructions chat and /suggest follow."""
     router = _headless_router()
     if not (json_out or get_global_json()):
-        router.dispatch("init --force" if force else "init")
+        router.dispatch_parsed("init", ["--force"] if force else [])
         return
     output.set_json_mode(True)
     try:

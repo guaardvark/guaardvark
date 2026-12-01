@@ -90,7 +90,7 @@ def _build_dashboard(client) -> Panel:
     gpu_pct = metrics.get("gpu_percent")
     gpu_temp = metrics.get("gpu_temp")
     gpu_mem = metrics.get("gpu_mem")
-    gpu_owner = gpu.get("owner", "none")
+    gpu_owner = (gpu.get("data") or gpu).get("owner") or "none"
     if gpu_pct is not None:
         gpu_color = "llx.success" if gpu_pct < 50 else ("llx.warning" if gpu_pct < 80 else "llx.error")
         gpu_line = f"  [llx.accent]GPU[/llx.accent]        [{gpu_color}]{gpu_pct:.0f}% util[/{gpu_color}]"
@@ -122,9 +122,9 @@ def _build_dashboard(client) -> Panel:
         lines.append("")
         lines.append(f"  [llx.brand_bright]Active Jobs ({len(active_jobs)})[/llx.brand_bright]")
         for job in active_jobs[:5]:
-            name = job.get("description", job.get("command", job.get("id", "?")))[:30]
-            progress = job.get("progress", 0)
-            total = job.get("total", 100)
+            name = str(job.get("description") or job.get("command") or job.get("id") or "?")[:30]
+            progress = job.get("progress") or 0
+            total = job.get("total") or 100
             pct = (progress / total * 100) if total > 0 else 0
             status_str = job.get("status", "?")
             pct_color = "llx.success" if pct >= 100 else "llx.accent"
