@@ -814,7 +814,8 @@
     "deleting": "Usuwanie zadania...",
     "createAndStart": "Utwórz i uruchom",
     "createTask": "Utwórz zadanie",
-    "saveChanges": "Zapisz zmiany"
+    "saveChanges": "Zapisz zmiany",
+    "itemsPlaceholder": "Tampa\nOrlando\nMiami\nJacksonville"
   },
   "testRetrieval": {
     "queryRequired": "Wprowadź zapytanie do testu",

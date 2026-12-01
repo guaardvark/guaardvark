@@ -156,14 +156,29 @@
     "filters": {
       "all": "alle",
       "proposed": "voorgesteld",
+      "triaged": "getriept",
       "approved": "goedgekeurd",
       "applied": "toegepast",
       "rejected": "geweigerd"
     },
+    "severityNames": {
+      "critical": "kritiek",
+      "high": "hoog",
+      "medium": "gemiddeld",
+      "low": "laag"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "Deze vermelding heeft geen exacte tekst om te vervangen, dus kan het hier niet worden toegepast; het beschrijft Werk dat handmatig moet worden beoordeeld.",
+      "already_in_code": "De code bevat deze wijziging al, dus er is niets meer om toe te passen.",
+      "text_changed": "De code waarvoor deze fix is geschreven is veranderd, dus past het niet meer.",
+      "text_not_unique": "De tekst die deze fix vervangt komt nu meer dan één keer voor in het bestand, dus kan het niet veilig worden geplaatst."
+    },
+    "applyFileChangedSince": "Fix #{{id}} is niet toegepast: het bestand is veranderd nadat deze lijst werd geladen. De lijst is nu bijgewerkt; lees de diff tegenover de code van vandaag en pas het dan opnieuw toe.",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "Nog geen reparaties. Voer een zelfcontrole uit om er een paar te genereren.",
     "noneWithStatus": {
       "proposed": "Geen voorgestelde reparaties.",
+      "triaged": "Geen getriepte fixes.",
       "approved": "Geen goedgekeurde reparaties.",
       "applied": "Geen toegepaste reparaties.",
       "rejected": "Geen geweigerde reparaties."
@@ -230,7 +245,9 @@
     "clearTitle_one": "Verwijder {{count}} voltooide fix uit de lijst",
     "rejectAllTitle_one": "{{count}} wachtende fix weigeren",
     "rejectOutOfDateTitle_one": "{{count}} verouderde fix weigeren",
-    "applySkips_one": "{{count}} goedgekeurde fix wordt overgeslagen omdat de code is gewijzigd nadat deze is geschreven. Openen om deze apart toe te passen, of weiger deze."
+    "applySkips_one": "{{count}} goedgekeurde fix wordt overgeslagen omdat de code is gewijzigd nadat deze is geschreven. Openen om deze apart toe te passen, of weiger deze.",
+    "bulkNotShown": "{{count}} van deze zijn ouder dan de nieuwste 100 fixes die deze lijst toont, en zijn ook meegenomen.",
+    "bulkNotShown_one": "{{count}} van deze is ouder dan de nieuwste 100 fixes die deze lijst toont, en is ook meegenomen."
   },
   "inboundGuard": {
     "modes": {

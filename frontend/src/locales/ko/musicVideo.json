@@ -137,6 +137,7 @@
   },
   "create": {
     "keyframeFromLora": "자동 (캐릭터 LoRA 기반 — Z-Image / SDXL / FLUX)",
+    "keyframeMossDefault": "MOSS-Image — 기본값",
     "keyframeZimageDefault": "Z-Image Turbo — 기본",
     "keyframeFluxFast": "FLUX.1-schnell (빠른 정지 화면)",
     "keyframeFluxDefault": "FLUX.1-schnell (빠르고 아름다운 정지 화면) — 기본",
@@ -193,7 +194,7 @@
     "i2vModelHelp": "기본값은 활성화된 비디오 모델을 따릅니다. 사용 중인 GPU가 지원하는 설치된 I2V 계열 중 하나를 선택하세요.",
     "keyframeAuto": "키프레임 스틸 모델은 출연진 캐릭터의 학습 기반(Z-Image / SDXL / FLUX)에 따라 자동으로 설정됩니다. 스토리보드 프레임은 각 컷 프롬프트와 LoRA를 기반으로 요청 시 생성됩니다.",
     "keyframeModel": "키프레임 / 스토리보드 이미지 모델",
-    "keyframeModelHelp": "Z-Image Turbo는 이미지 페이지의 모델을 사용하여 오프라인에서 스틸을 렌더링하며, FLUX-schnell 및 SDXL은 ComfyUI를 통해 렌더링됩니다.",
+    "keyframeModelHelp": "MOSS-Image는 Images 페이지 설정에서 ComfyUI를 통해 정지 이미지를 렌더링하며, Images 페이지의 모델을 사용하여 Z-Image Turbo를 오프라인으로 실행합니다. FLUX-schnell 및 SDXL은 ComfyUI를 통해 렌더링됩니다.",
     "addToQueue": "대기열에 추가",
     "submit": "생성 및 분석",
     "queueHint": "생성이 진행 중입니다. 추가 생성 항목은 대기열에 추가됩니다 (GPU 작업이 자동으로 직렬화됩니다)."

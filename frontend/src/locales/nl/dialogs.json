@@ -802,7 +802,8 @@
     "deleting": "Taak verwijderen...",
     "createAndStart": "Aanmaken & Starten",
     "createTask": "Taak aanmaken",
-    "saveChanges": "Wijzigingen opslaan"
+    "saveChanges": "Wijzigingen opslaan",
+    "itemsPlaceholder": "Tampa\nOrlando\nMiami\nJacksonville"
   },
   "testRetrieval": {
     "queryRequired": "Voer een zoekopdracht in om te testen",

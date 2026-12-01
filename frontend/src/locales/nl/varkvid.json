@@ -1,0 +1,192 @@
+{
+  "title": "VarkVid",
+  "needsMelt": "VarkVid rendert met melt, wat hier niet is geïnstalleerd. Installeer Shotcut of het melt-pakket en herlaad dan deze pagina.",
+  "needsVoice": "Er is geen Stem beschikbaar. Start Audio Foundry op de Plugins-pagina of installeer een Piper-stem in Instellingen.",
+  "planning": "Het plan wordt geschreven. Op een CPU duurt dit meestal minder dan een minuut.",
+  "rendering": "Rendert",
+  "stop": "Stop",
+  "failed": "Dat is niet voltooid.",
+  "jobLost": "De server is opnieuw opgestart en die taak is verloren. Start hem opnieuw.",
+  "brief": {
+    "label": "Waar gaat de video over?",
+    "placeholder": "Een video van één minuut over waarom het belangrijk is om je foto's te back-uppen, voor mensen die dit nog nooit hebben gedaan.",
+    "factsToggle": "Voeg feiten of cijfers toe",
+    "facts": "Feiten die de video kan gebruiken",
+    "factsHelp": "Plak Notities of getallen. Een getal verschijnt alleen in een statistiek of grafiek als het hier of in je brief staat.",
+    "length": "Lengte",
+    "shape": "Vorm",
+    "look": "Look",
+    "lookAuto": "Stemmaat aanpassen",
+    "plan": "Schrijf een plan",
+    "lookAutoNow": "Stem: {{look}}",
+    "newPlan": "Schrijf een nieuw plan",
+    "newPlanHelp": "Een nieuw plan vervangt het plan op de Plan-kaart."
+  },
+  "shapes": {
+    "wide": "Breed 16:9",
+    "tall": "Hoog 9:16"
+  },
+  "looks": {
+    "midnight": "Midnight",
+    "ember": "Ember",
+    "forest": "Forest",
+    "paper": "Paper",
+    "signal": "Signal",
+    "tide": "Tide"
+  },
+  "plan": {
+    "title": "Titel",
+    "summary": "Samenvatting",
+    "spoken": "Ongeveer {{time}} lang",
+    "renderTime_one": "Renders in ongeveer {{time}} hier, vanaf je laatste render",
+    "renderTime_other": "Renders in ongeveer {{time}} hier, vanaf {{count}} vorige renders",
+    "renderUnmeasured": "Renderduur nog niet gemeten op deze machine",
+    "addShot": "Voeg een shot toe",
+    "voice": "Stem",
+    "voiceAuto": "Beste beschikbare",
+    "speaker": "Stem van {{name}}",
+    "speakerNarrator": "Hetzelfde als de verteller",
+    "speakersHelp": "Dit plan is een gesprek. Een narratielijn die begint met de naam van een spreker en een dubbele punt, zoals \"{{name}}: ...\", wordt voorgelezen in de stem van die spreker. De namen worden niet uitgesproken of getoond.",
+    "music": "Muziek",
+    "musicAuto": "Stemming matchen",
+    "musicNone": "Geen muziek",
+    "addMusic": "Gebruik mijn eigen track",
+    "redoNote": "Wat moet er veranderen? (optioneel)",
+    "redo": "Plan opnieuw maken",
+    "approve": "Goedkeuren en renderen",
+    "emptyTitle": "Nog geen plan",
+    "emptyText": "Beschrijf de video in de Brief-kaart en druk op Schrijf een plan. Je krijgt een shot-voor-shot plan om aan te passen of goed te keuren voordat er iets wordt gerenderd, en daarna een genarrede video met motion graphics, ondertitels en muziek. Geen GPU nodig.",
+    "shots_one": "{{count}} shot",
+    "shots_other": "{{count}} shots",
+    "clear": "Plan wissen",
+    "problems_one": "{{count}} shot moet worden aangepast voordat dit gerenderd kan worden.",
+    "problems_other": "{{count}} shots moeten worden aangepast voordat dit gerenderd kan worden.",
+    "piper": "Piper",
+    "myVoices": "Mijn stemmen",
+    "savedVoiceUnavailable": "{{clip}} (opgeslagen Stem, niet beschikbaar nu)",
+    "musicEmpty": "Er is hier geen muziek geïnstalleerd. Voeg een eigen track toe of render zonder muziek.",
+    "change": "Plan wijzigen"
+  },
+  "shot": {
+    "layout": "Layout",
+    "narration": "Narratie",
+    "onePerLine": "Eén per regel",
+    "up": "Omhoog verplaatsen",
+    "down": "Omlaag verplaatsen",
+    "remove": "Deze shot verwijderen",
+    "preview": "Hoe deze shot eruit zal zien",
+    "choosePicture": "Een afbeelding kiezen",
+    "chooseClip": "Een clip kiezen",
+    "number": "Shot {{number}} van {{count}}",
+    "close": "Deze shot Sluiten",
+    "edit": "Shot {{number}} bewerken",
+    "noWords": "Nog geen woorden op het scherm",
+    "noNarration": "Nog geen narratie",
+    "previewTooLong": "De tekst is te lang voor deze layout",
+    "previewIncomplete": "Deze layout heeft meer tekst nodig voordat deze getekend kan worden"
+  },
+  "layouts": {
+    "title": "Titel",
+    "statement": "Grote regel",
+    "stat": "Groot getal",
+    "list": "Lijst",
+    "steps": "Stappen",
+    "compare": "Vergelijken",
+    "quote": "Citaat",
+    "chart": "Grafiek",
+    "still": "Afbeelding",
+    "clip": "Videoclip",
+    "closing": "Afsluiting"
+  },
+  "fields": {
+    "heading": "Woorden op het scherm",
+    "kicker": "Klein label",
+    "value": "Getal",
+    "label": "Wat het meet",
+    "items": "Items",
+    "left_title": "Linker kop",
+    "right_title": "Rechter kop",
+    "left_items": "Linker items",
+    "right_items": "Rechter items",
+    "attribution": "Wie het zei",
+    "action": "Knoptekst"
+  },
+  "notes": {
+    "number_not_in_brief": "Controleer dit nummer: {{value}} staat niet in je brief",
+    "shorter_than_asked": "Dit plan duurt ongeveer {{value}}s, korter dan je vroeg.",
+    "planner_fallback": "De planner gaf geen bruikbaar plan, dus deze is opgebouwd uit je eigen woorden. Bewerk hem, of maak het plan opnieuw."
+  },
+  "problems": {
+    "too_long": "Deze tekst past niet in de lay-out. Maak hem korter.",
+    "missing": "Deze lay-out heeft meer tekst nodig.",
+    "no_narration": "Voeg een vertelling toe voor deze shot.",
+    "no_media": "Kies een bestand voor deze shot.",
+    "unknown_template": "Kies een lay-out.",
+    "missingFields": "Deze lay-out heeft nodig: {{fields}}."
+  },
+  "run": {
+    "video": "Video",
+    "captions": "Ondertitels",
+    "shotcut": "Openen in Shotcut",
+    "shotcutHelp": "Shotcut opent op de computer waar Guaardvark op draait, niet in deze browser.",
+    "emptyTitle": "Nog geen video's",
+    "emptyText": "Video's die je rendert, verschijnen hier.",
+    "openPlan": "Open het plan"
+  },
+  "needsModel": "Er is geen chatmodel ingesteld, dus er kan geen plan worden geschreven. Kies er een in Instellingen.",
+  "openSettings": "Instellingen Openen",
+  "planningShort": "Plan schrijven",
+  "stopRender": "Render stoppen",
+  "stopping": "Stoppen",
+  "stages": {
+    "waiting": "Wachten tot een andere video is afgerond",
+    "voice": "Script hardop voorlezen",
+    "draw": "Shots tekenen",
+    "render": "Video renderen",
+    "done": "Klaar"
+  },
+  "stageOf": "{{shape}} ({{position}} van {{count}}): {{stage}}",
+  "cards": {
+    "brief": "Brief",
+    "sound": "Stem en muziek",
+    "plan": "Plan",
+    "videos": "Video's"
+  },
+  "status": {
+    "planner": "Planner",
+    "plannerHelp": "Het chatmodel dat het plan schrijft. Wijzig dit in Instellingen.",
+    "noModel": "Geen chatmodel",
+    "voice": "Stem",
+    "noVoice": "Geen beschikbaar",
+    "renderer": "Renderer",
+    "noMelt": "melt niet geïnstalleerd"
+  },
+  "why": {
+    "noModel": "Kies eerst een chatmodel in Instellingen.",
+    "brief": "Zeg eerst waar de video over gaat.",
+    "noMelt": "melt is niet geïnstalleerd, dus kan er niets worden gerenderd.",
+    "noVoice": "Er is geen stem beschikbaar om het script voor te lezen."
+  },
+  "lengths": {
+    "30": "30 seconden",
+    "60": "1 minuut",
+    "90": "1½ minuut",
+    "120": "2 minuten"
+  },
+  "plannerErrors": {
+    "model_missing": "Ollama heeft {{model}} niet. Haal het op of kies een ander chatmodel in Instellingen.",
+    "unreachable": "Ollama kon niet worden bereikt. Start het op de Plugins-pagina.",
+    "timeout": "{{model}} deed te lang over het antwoorden.",
+    "failed": "Ollama gaf een Fout terug."
+  },
+  "confirm": {
+    "openTitle": "Plan op de kaart vervangen?",
+    "openText": "Het plan waaruit deze video is gemaakt, neemt de plaats in van het plan dat je bewerkt.",
+    "clearTitle": "Plan wissen?",
+    "clearText": "Het plan op de kaart wordt verwijderd. De brief blijft staan.",
+    "replanTitle": "Over je wijzigingen heen schrijven?",
+    "replanText": "Je hebt dit plan handmatig aangepast. De planner schrijft een nieuw plan op zijn plaats.",
+    "replan": "Plan schrijven",
+    "keeps": "je voltooide video's"
+  }
+}

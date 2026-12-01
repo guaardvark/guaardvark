@@ -137,6 +137,7 @@
   },
   "create": {
     "keyframeFromLora": "自動（キャラクター LoRA ベース — Z-Image / SDXL / FLUX）",
+    "keyframeMossDefault": "MOSS-Image — デフォルト",
     "keyframeZimageDefault": "Z-Image Turbo — デフォルト",
     "keyframeFluxFast": "FLUX.1-schnell (高速静止画)",
     "keyframeFluxDefault": "FLUX.1-schnell (高速で美しい静止画) — デフォルト",
@@ -193,7 +194,7 @@
     "i2vModelHelp": "デフォルトはアクティブなビデオモデルに従います。お使いのカードで動作する、インストール済みのI2Vファミリーから選択してください。",
     "keyframeAuto": "キーフレーム静止画モデルは、キャストキャラクターのトレーニングベース（Z-Image / SDXL / FLUX）から自動設定されます。絵コンテのフレームは、各カットのプロンプトとLoRAからオンデマンドで生成されます。",
     "keyframeModel": "キーフレーム / 絵コンテ画像モデル",
-    "keyframeModelHelp": "Z-Image Turboは、Imagesページのモデルを使用してオフラインで静止画をレンダリングします。FLUX-schnellとSDXLはComfyUI経由でレンダリングされます。",
+    "keyframeModelHelp": "MOSS-Imageは、Imagesページの「設定」を通じてComfyUIで静止画をレンダリングします。Z-Image TurboはImagesページのモデルを使用してオフラインで動作し、FLUX-schnellおよびSDXLはComfyUIを通じてレンダリングされます。",
     "addToQueue": "キューに追加",
     "submit": "作成＆分析",
     "queueHint": "生成の処理中です。追加の作成はキューに追加されます（GPUワークは自動的にシリアル化されます）。"

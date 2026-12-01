@@ -214,7 +214,13 @@
     "title": "Modelos de chat",
     "intro": "Modelos para chat, imágenes, código y búsqueda en documentos, ejecutados por Ollama en esta máquina. Abajo están nuestras recomendaciones; también puedes instalar cualquier otro modelo de Ollama.",
     "failedToLoad": "No se pudo cargar la lista de modelos de chat.",
-    "offline": "Ollama no está en ejecución, así que no se puede instalar ni eliminar nada. Inícialo en la página Plugins.",
+    "offline": "Ollama no responde, así que esta lista no puede mostrar lo que está instalado y no se puede instalar ni eliminar nada. Inícialo en la página de Plugins.",
+    "offlineShort": "Ollama no responde.",
+    "installStateUnknown": "No se puede comprobar",
+    "phase": {
+      "verifying": "Verificando los Archivos...",
+      "installing": "Finalizando la instalación..."
+    },
     "alreadyInstalled": "{{name}} ya está instalado.",
     "deleted": "{{name}} eliminado.",
     "needs": "Necesita {{size}}",
@@ -222,7 +228,7 @@
     "fit": {
       "gpu": "Cabe en la tarjeta de {{card}} GB de esta máquina con el contexto más pequeño que usa el chat.",
       "split": "Más de lo que cabe en la tarjeta de {{card}} GB de esta máquina: una parte se ejecuta desde la RAM del sistema, que es más lenta.",
-      "cpu": "Se ejecuta desde la RAM del sistema ({{ram}} aquí); no se encontró ninguna tarjeta gráfica.",
+      "cpu": "Se ejecuta desde la RAM del Sistema ({{ram}} aquí); no se detectó memoria de tarjeta gráfica.",
       "tooBig": "Más de lo que caben juntas la tarjeta de esta máquina y {{ram}} de RAM."
     },
     "needsNewerOllama": "Necesita Ollama {{need}} o posterior; esta máquina tiene {{have}}.",

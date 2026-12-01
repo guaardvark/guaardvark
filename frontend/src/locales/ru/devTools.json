@@ -154,5 +154,10 @@
   },
   "retrievalDebug": {
     "heading": "Отладка извлечения"
+  },
+  "groups": {
+    "services": "Сервисы",
+    "activity": "Задачи и логи",
+    "checks": "Проверки и метрики"
   }
 }

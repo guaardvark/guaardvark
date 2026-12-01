@@ -790,7 +790,8 @@
     "deleting": "タスクを削除中...",
     "createAndStart": "ジョブを作成して開始",
     "createTask": "タスクを作成",
-    "saveChanges": "変更を保存"
+    "saveChanges": "変更を保存",
+    "itemsPlaceholder": "タンパ\nオーランド\nマイアミ\nジャクソンビル"
   },
   "testRetrieval": {
     "queryRequired": "テスト用のクエリを入力してください",

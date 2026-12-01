@@ -22,7 +22,7 @@
     "columns": {
       "id": "ID",
       "name": "名前 / 説明",
-      "x": "X",
+      "x": "タイプ",
       "targetModels": "対象モデル",
       "status": "ステータス"
     },

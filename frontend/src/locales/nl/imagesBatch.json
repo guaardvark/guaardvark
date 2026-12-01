@@ -97,7 +97,8 @@
     "expanding": "Schrijven van shots…",
     "expand": "Uitbreiden naar shots",
     "rewriteTooltip": "Laat het chatmodel elke prompt herschrijven naar een uitgebreidere beschrijving voor het renderen, in plaats van de korte tag-formulering. Proza-modellen doen dit sowieso als 'Enhance prompts' aan staat.",
-    "rewrite": "Prompts herschrijven met het chatmodel"
+    "rewrite": "Prompts herschrijven met het chatmodel",
+    "rewriteNotWithLoras": "Niet gebruikt wanneer een LoRA aan staat: prompts gaan naar het model zoals getypt, omdat een herschrijving de triggerwoorden van de LoRA zou verwijderen. Zet de LoRAs uit om dit te gebruiken."
   },
   "service": {
     "statusFailedHttp": "Service statuscontrole mislukt: HTTP {{status}}",
@@ -261,7 +262,11 @@
       "settings": "Auto rendert met {{model}}, het Stills-model geselecteerd in Instellingen > Generatie. De presets, stappen en guidance hieronder zijn daarvoor ingesteld.",
       "router": "Auto rendert op deze machine met {{model}}. De presets, stappen en guidance hieronder zijn daarvoor ingesteld.",
       "varies": "Auto kiest hier per prompt een model: meestal {{model}}, voor sommige {{others}}. De presets, stappen en guidance hieronder zijn ingesteld voor {{model}}; gaat een prompt naar een ander model, dan kunnen ze daarvoor worden aangepast. Kies een model om ze voor elke prompt vast te zetten."
-    }
+    },
+    "lorasForOtherModels_one": "Je {{count}} LoRA is voor een ander model, niet voor {{model}}. Kies het model waarvoor het is toegevoegd om het te gebruiken.",
+    "lorasForOtherModels_other": "Je {{count}} LoRAs zijn voor andere modellen, niet voor {{model}}. Kies een model waarvoor ze zijn toegevoegd om ze te gebruiken.",
+    "lorasNotInstalled_one": "{{count}} LoRA is toegevoegd maar niet geïnstalleerd, dus wordt deze niet vermeld.",
+    "lorasNotInstalled_other": "{{count}} LoRAs zijn toegevoegd maar niet geïnstalleerd, dus worden deze niet vermeld."
   },
   "enhance": {
     "label": "Prompts automatisch verbeteren",
@@ -269,7 +274,10 @@
     "prose": "Herschrijft elke prompt naar een uitgebreidere beschrijving met het chatmodel voordat het wordt gerenderd. Als het chatmodel niet antwoordt, wordt de prompt zoals getypt verzonden. Stappen en richtlijnen worden niet gewijzigd.",
     "proseStyle": "Herschrijft elke prompt naar een uitgebreidere beschrijving met het chatmodel voordat het wordt gerenderd. Als het chatmodel niet antwoordt, wordt de prompt zoals getypt verzonden plus één zin die vraagt om de {{style}} look. Stappen en richtlijnen worden niet gewijzigd.",
     "tagsNoNegative": "Voegt de kwaliteits- en anatomie-formuleringen van het contenttype toe aan elke prompt. Dit model negeert negatieve prompts. Stappen en richtlijnen worden niet gewijzigd.",
-    "tags": "Voegt de kwaliteits- en anatomie-formuleringen (en negatieven) van het contenttype toe aan elke prompt. Stappen en richtlijnen worden niet gewijzigd."
+    "tags": "Voegt de kwaliteits- en anatomie-formuleringen (en negatieven) van het contenttype toe aan elke prompt. Stappen en richtlijnen worden niet gewijzigd.",
+    "proseLoras": "Een LoRA staat aan, dus het chatmodel herschrijft geen prompts: elke prompt gaat naar het model zoals getypt, wat de triggerwoorden van de LoRA behoudt.",
+    "proseStyleLoras": "Een LoRA staat aan, dus het chatmodel herschrijft geen prompts: elke prompt gaat zoals getypt plus één zin die vraagt om de {{style}} look, wat de triggerwoorden van de LoRA behoudt.",
+    "notWithLoras": "niet met LoRAs"
   },
   "steps": {
     "cast": "Stappen: ingesteld door het personage",
@@ -321,7 +329,9 @@
     "stepsNotices": "Stappen of guidance gewijzigd voor deze batch:",
     "changedSteps_one": "{{count}} stap in plaats van de gevraagde {{requested}}",
     "changedSteps_other": "{{count}} stappen in plaats van de gevraagde {{requested}}",
-    "changedGuidance": "Guidance {{guidance}} in plaats van de gevraagde {{requested}}"
+    "changedGuidance": "Guidance {{guidance}} in plaats van de gevraagde {{requested}}",
+    "endedFailed": "Deze batch is mislukt voor de eerste afbeelding.",
+    "endedCancelled": "Deze batch is geannuleerd voor de eerste afbeelding."
   },
   "gallery": {
     "title": "Gegenereerde afbeeldingen ({{count}})",
@@ -348,6 +358,7 @@
   },
   "scheduledName": "Afbeeldingen: {{prompt}}",
   "more": {
-    "title": "Meer opties"
+    "title": "Meer opties",
+    "changed": "Iets hier is gewijzigd ten opzichte van de standaard en is nog van kracht."
   }
 }

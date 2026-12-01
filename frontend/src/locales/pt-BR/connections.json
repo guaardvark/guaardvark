@@ -77,6 +77,7 @@
     "environmentNote": "Detectado a partir do ambiente do processo de backend. Gerenciado fora do app e exibido aqui apenas para leitura.",
     "encrypted": "Criptografado",
     "unencrypted": "Não criptografado",
-    "credentialCount": "{{count}} credencial(ões)"
+    "credentialCount": "{{count}} credencial(ões)",
+    "fileMode": "modo de arquivo {{mode}}"
   }
 }

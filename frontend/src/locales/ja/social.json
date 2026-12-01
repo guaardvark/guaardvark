@@ -139,7 +139,7 @@
       "unconfigured": "未設定"
     },
     "noCredentials": "認証情報なし",
-    "usage": "{{count}}件の投稿 ・最終 {{when}}",
+    "usage_other": "{{count}} 件の投稿 · {{when}} 前",
     "scheduledCount": "{{count}}件予約済み",
     "rateUsage": "{{window}}あたり {{used}}/{{posts}}",
     "authExpired": "認証が{{when}}に期限切れとなりました。編集して再度認証してください。",

@@ -802,7 +802,8 @@
     "deleting": "Suppression de la tâche...",
     "createAndStart": "Créer & Démarrer l'emploi",
     "createTask": "Créer la tâche",
-    "saveChanges": "Enregistrer les modifications"
+    "saveChanges": "Enregistrer les modifications",
+    "itemsPlaceholder": "Tampa\nOrlando\nMiami\nJacksonville"
   },
   "testRetrieval": {
     "queryRequired": "Veuillez saisir une requête pour tester",

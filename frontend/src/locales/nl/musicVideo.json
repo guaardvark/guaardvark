@@ -137,6 +137,7 @@
   },
   "create": {
     "keyframeFromLora": "Auto (personage LoRA basis — Z-Image / SDXL / FLUX)",
+    "keyframeMossDefault": "MOSS-Image — standaard",
     "keyframeZimageDefault": "Z-Image Turbo — standaard",
     "keyframeFluxFast": "FLUX.1-schnell (snelle stilstaande beelden)",
     "keyframeFluxDefault": "FLUX.1-schnell (snelle, mooie stilstaande beelden) — standaard",
@@ -193,7 +194,7 @@
     "i2vModelHelp": "Standaard volgt het actieve videomodel. Kies een willekeurige geïnstalleerde I2V-familie die je kaart aankan.",
     "keyframeAuto": "Het keyframe-stillmodel is automatisch gebaseerd op de trainingsbasis van het castpersonage (Z-Image / SDXL / FLUX). Storyboardframes worden op aanvraag gegenereerd uit elke cut-prompt + LoRA.",
     "keyframeModel": "Keyframe / Storyboard Beeldmodel",
-    "keyframeModelHelp": "Z-Image Turbo rendert de stills offline met het model van de pagina 'Images'; FLUX-schnell en SDXL renderen via ComfyUI.",
+    "keyframeModelHelp": "MOSS-Image rendert de stills via ComfyUI bij de Instellingen op de Images-pagina, Z-Image Turbo offline met het model van de Images-pagina; FLUX-schnell en SDXL worden via ComfyUI gerenderd.",
     "addToQueue": "Voeg een andere toe aan de wachtrij",
     "submit": "Creëer & Analyseer",
     "queueHint": "Een generatie is bezig — extra creaties worden in de wachtrij geplaatst (GPU-werk wordt automatisch geserialiseerd)."

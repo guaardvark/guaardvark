@@ -214,7 +214,13 @@
     "title": "Chat-Modelle",
     "intro": "Modelle für Chat, Bilder, Code und Dokumentensuche, ausgeführt von Ollama auf diesem Rechner. Unten stehen unsere Empfehlungen; du kannst auch jedes andere Ollama-Modell installieren.",
     "failedToLoad": "Die Liste der Chat-Modelle konnte nicht geladen werden.",
-    "offline": "Ollama läuft nicht, daher kann nichts installiert oder gelöscht werden. Starte es auf der Plugins-Seite.",
+    "offline": "Ollama antwortet nicht, daher kann diese Liste nicht anzeigen, was installiert ist, und nichts kann installiert oder gelöscht werden. Starte es auf der Plugins-Seite.",
+    "offlineShort": "Ollama antwortet nicht.",
+    "installStateUnknown": "Kann nicht prüfen",
+    "phase": {
+      "verifying": "Dateien werden geprüft...",
+      "installing": "Installation wird abgeschlossen..."
+    },
     "alreadyInstalled": "{{name}} ist bereits installiert.",
     "deleted": "{{name}} gelöscht.",
     "needs": "Benötigt {{size}}",
@@ -222,7 +228,7 @@
     "fit": {
       "gpu": "Passt auf die {{card}}-GB-Karte dieses Rechners, beim kleinsten Kontext, den der Chat nutzt.",
       "split": "Mehr, als die {{card}}-GB-Karte dieses Rechners fasst: Ein Teil läuft aus dem System-RAM, was langsamer ist.",
-      "cpu": "Läuft aus dem System-RAM (hier {{ram}}); es wurde keine Grafikkarte gefunden.",
+      "cpu": "Läuft aus dem System-RAM ({{ram}} hier); kein Grafikkartenspeicher wurde erkannt.",
       "tooBig": "Mehr, als die Karte dieses Rechners und {{ram}} RAM zusammen fassen."
     },
     "needsNewerOllama": "Benötigt Ollama {{need}} oder neuer; dieser Rechner hat {{have}}.",

@@ -154,5 +154,10 @@
   },
   "retrievalDebug": {
     "heading": "检索调试"
+  },
+  "groups": {
+    "services": "服务",
+    "activity": "任务与日志",
+    "checks": "检查与指标"
   }
 }

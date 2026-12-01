@@ -139,7 +139,8 @@
       "unconfigured": "non configurato"
     },
     "noCredentials": "Nessuna credenziale",
-    "usage": "{{count}} post · ultimi {{when}}",
+    "usage_one": "{{count}} post · ultimo {{when}}",
+    "usage_other": "{{count}} post · ultimi {{when}}",
     "scheduledCount": "{{count}} pianificati",
     "rateUsage": "{{used}}/{{posts}} per {{window}}",
     "authExpired": "Autorizzazione scaduta {{when}}; Modifica, quindi autorizza di nuovo.",

@@ -76,7 +76,12 @@
     "approvalChip": "Jeder Beitrag benötigt deine Freigabe",
     "redisOffline": "{{platform}}: Redis offline",
     "cadence": "{{platform}}: {{posts}}/{{cap}} heute",
-    "lastPost": "zuletzt vor {{minutes}}m",
+    "lastPost_one": "vor {{count}} Minute",
+    "lastPost_other": "vor {{count}} Minuten",
+    "lastPostHours_one": "vor {{count}} Stunde",
+    "lastPostHours_other": "vor {{count}} Stunden",
+    "lastPostDays_one": "vor {{count}} Tag",
+    "lastPostDays_other": "vor {{count}} Tagen",
     "resumePosting": "Öffentliches Posten fortsetzen",
     "stopPosting": "Alles öffentliche Posten stoppen",
     "lastPass": "Letzter Durchgang: <jobLink>Auftrag #{{id}}</jobLink>",
@@ -309,5 +314,10 @@
     "altFallback": "Infografik zu diesem Beitrag",
     "enlarge": "Infografik größer öffnen",
     "chip": "Infografik"
+  },
+  "groups": {
+    "reference": "Referenz",
+    "records": "Historie und Infografiken",
+    "setup": "Setup"
   }
 }

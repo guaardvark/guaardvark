@@ -76,7 +76,12 @@
     "approvalChip": "Elke post heeft jouw goedkeuring nodig",
     "redisOffline": "{{platform}}: Redis is offline",
     "cadence": "{{platform}}: {{posts}}/{{cap}} vandaag",
-    "lastPost": "laatste {{minutes}}m geleden",
+    "lastPost_one": "{{count}} minuut geleden",
+    "lastPost_other": "{{count}} minuten geleden",
+    "lastPostHours_one": "{{count}} uur geleden",
+    "lastPostHours_other": "{{count}} uur geleden",
+    "lastPostDays_one": "{{count}} dag geleden",
+    "lastPostDays_other": "{{count}} dagen geleden",
     "resumePosting": "Openbare publicatie hervatten",
     "stopPosting": "Stop alle openbare publicatie",
     "lastPass": "Laatste doorloop: <jobLink>Job #{{id}}</jobLink>",
@@ -309,5 +314,10 @@
     "altFallback": "Infographic bij dit bericht",
     "enlarge": "De infographic groter openen",
     "chip": "infographic"
+  },
+  "groups": {
+    "reference": "Referentie",
+    "records": "Geschiedenis en infographics",
+    "setup": "Instellingen"
   }
 }

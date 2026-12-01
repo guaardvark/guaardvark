@@ -139,7 +139,8 @@
       "unconfigured": "non configuré"
     },
     "noCredentials": "Aucun identifiant",
-    "usage": "{{count}} posts · dernier {{when}}",
+    "usage_one": "{{count}} publication · dernière {{when}}",
+    "usage_other": "{{count}} publications · dernières {{when}}",
     "scheduledCount": "{{count}} planifiés",
     "rateUsage": "{{used}}/{{posts}} par {{window}}",
     "authExpired": "Autorisation expirée le {{when}} ; Modifier, puis autoriser à nouveau.",

@@ -1,0 +1,189 @@
+{
+  "title": "VarkVid",
+  "needsMelt": "VarkVid 使用 melt 进行渲染，但此处未安装。请安装 Shotcut 或 melt 软件包，然后重新加载此页面。",
+  "needsVoice": "未检测到语音。请在“插件”页面启动 Audio Foundry，或在“设置”中安装 Piper 语音。",
+  "planning": "正在编写计划。在 CPU 上通常耗时不到一分钟。",
+  "rendering": "正在渲染",
+  "stop": "停止",
+  "failed": "任务未完成。",
+  "jobLost": "服务器已重启，该任务已丢失。请重新开始。",
+  "brief": {
+    "label": "视频的主题是什么？",
+    "placeholder": "一段关于备份照片重要性的 1 分钟视频，面向从未备份过照片的人群。",
+    "factsToggle": "添加事实或数据",
+    "facts": "视频可能使用的事实",
+    "factsHelp": "粘贴“笔记”或数字。只有在此处或在简报中出现的数字才会显示在统计数据或图表中。",
+    "length": "长度",
+    "shape": "比例",
+    "look": "风格",
+    "lookAuto": "匹配氛围",
+    "plan": "编写计划",
+    "lookAutoNow": "氛围：{{look}}",
+    "newPlan": "编写新计划",
+    "newPlanHelp": "新计划将替换“计划”卡片上的现有计划。"
+  },
+  "shapes": {
+    "wide": "宽屏 16:9",
+    "tall": "竖屏 9:16"
+  },
+  "looks": {
+    "midnight": "午夜",
+    "ember": "余烬",
+    "forest": "森林",
+    "paper": "纸张",
+    "signal": "信号",
+    "tide": "潮汐"
+  },
+  "plan": {
+    "title": "标题",
+    "summary": "摘要",
+    "spoken": "时长约 {{time}}",
+    "renderTime_other": "在此处约需 {{time}} 渲染，基于 {{count}} 次历史渲染",
+    "renderUnmeasured": "此机器尚未测量渲染时间",
+    "addShot": "添加镜头",
+    "voice": "语音",
+    "voiceAuto": "最佳可用",
+    "speaker": "{{name}} 的语音",
+    "speakerNarrator": "与旁白相同",
+    "speakersHelp": "此计划为对话。以说话人姓名和冒号开头的旁白行（例如 \"{{name}}: ...\"）将以该说话人的语音朗读。姓名不会被读出或显示。",
+    "music": "音乐",
+    "musicAuto": "匹配氛围",
+    "musicNone": "无音乐",
+    "addMusic": "使用我的轨道",
+    "redoNote": "需要修改什么？（可选）",
+    "redo": "重新生成计划",
+    "approve": "批准并渲染",
+    "emptyTitle": "尚未创建计划",
+    "emptyText": "在简报卡中描述视频并点击“编写计划”。在任何内容渲染之前，您将获得一个逐镜头计划供您修改或批准，随后生成带有动态图形、字幕和音乐的旁白视频。无需 GPU。",
+    "shots_other": "{{count}} 个镜头",
+    "clear": "清除计划",
+    "problems_other": "在渲染之前，有 {{count}} 个镜头需要修复。",
+    "piper": "Piper",
+    "myVoices": "我的语音",
+    "savedVoiceUnavailable": "{{clip}}（已保存的语音，当前不可用）",
+    "musicEmpty": "此处未安装任何音乐。请添加自己的轨道，或选择无音乐渲染。",
+    "change": "修改计划"
+  },
+  "shot": {
+    "layout": "布局",
+    "narration": "旁白",
+    "onePerLine": "每行一个",
+    "up": "上移",
+    "down": "下移",
+    "remove": "移除此镜头",
+    "preview": "镜头预览",
+    "choosePicture": "选择图片",
+    "chooseClip": "选择片段",
+    "number": "镜头 {{number}} / {{count}}",
+    "close": "关闭此镜头",
+    "edit": "编辑镜头 {{number}}",
+    "noWords": "屏幕上暂无文字",
+    "noNarration": "暂无旁白",
+    "previewTooLong": "文本太长，无法适配此布局",
+    "previewIncomplete": "此布局需要更多文本才能绘制"
+  },
+  "layouts": {
+    "title": "标题",
+    "statement": "核心语句",
+    "stat": "大数字",
+    "list": "列表",
+    "steps": "步骤",
+    "compare": "对比",
+    "quote": "引用",
+    "chart": "图表",
+    "still": "图片",
+    "clip": "视频片段",
+    "closing": "结尾"
+  },
+  "fields": {
+    "heading": "屏幕文字",
+    "kicker": "小标签",
+    "value": "数值",
+    "label": "衡量指标",
+    "items": "项目",
+    "left_title": "左侧标题",
+    "right_title": "右侧标题",
+    "left_items": "左侧项目",
+    "right_items": "右侧项目",
+    "attribution": "发言人",
+    "action": "按钮文字"
+  },
+  "notes": {
+    "number_not_in_brief": "检查此数值：{{value}} 未包含在您的简报中",
+    "shorter_than_asked": "此方案时长约为 {{value}} 秒，短于您要求的时长。",
+    "planner_fallback": "规划器未提供可用的计划，因此此计划是根据您的文字构建的。您可以编辑它，或重新生成计划。"
+  },
+  "problems": {
+    "too_long": "此文本不符合布局要求。请缩短内容。",
+    "missing": "此布局需要更多文本。",
+    "no_narration": "为该镜头添加旁白。",
+    "no_media": "为该镜头选择一个文件。",
+    "unknown_template": "请选择一个布局。",
+    "missingFields": "此布局需要：{{fields}}。"
+  },
+  "run": {
+    "video": "视频",
+    "captions": "字幕",
+    "shotcut": "在 Shotcut 中打开",
+    "shotcutHelp": "Shotcut 将在运行 Guaardvark 的电脑上打开，而非在此浏览器中。",
+    "emptyTitle": "暂无视频",
+    "emptyText": "渲染的视频将显示在此处。",
+    "openPlan": "打开其计划"
+  },
+  "needsModel": "未设置对话模型，因此无法编写计划。请在设置中选择一个。",
+  "openSettings": "打开设置",
+  "planningShort": "正在编写计划",
+  "stopRender": "停止渲染",
+  "stopping": "正在停止",
+  "stages": {
+    "waiting": "等待另一个视频完成",
+    "voice": "正在朗读剧本",
+    "draw": "正在绘制镜头",
+    "render": "正在渲染视频",
+    "done": "已完成"
+  },
+  "stageOf": "{{shape}} ({{position}} / {{count}}): {{stage}}",
+  "cards": {
+    "brief": "简报",
+    "sound": "语音与音乐",
+    "plan": "计划",
+    "videos": "视频"
+  },
+  "status": {
+    "planner": "规划器",
+    "plannerHelp": "负责编写计划的对话模型。可在设置中更改。",
+    "noModel": "无对话模型",
+    "voice": "语音",
+    "noVoice": "暂无可用",
+    "renderer": "渲染器",
+    "noMelt": "未安装 melt"
+  },
+  "why": {
+    "noModel": "请先在“设置”中选择一个对话模型。",
+    "brief": "请先说明视频的主题。",
+    "noMelt": "未安装 melt，因此无法进行渲染。",
+    "noVoice": "没有可用的语音来朗读脚本。"
+  },
+  "lengths": {
+    "30": "30 秒",
+    "60": "1 分钟",
+    "90": "1½ 分钟",
+    "120": "2 分钟"
+  },
+  "plannerErrors": {
+    "model_missing": "Ollama 中没有 {{model}}。请拉取该模型，或在“设置”中选择另一个对话模型。",
+    "unreachable": "无法连接到 Ollama。请在“插件”页面启动它。",
+    "timeout": "{{model}} 回答时间过长。",
+    "failed": "Ollama 返回错误。"
+  },
+  "confirm": {
+    "openTitle": "替换卡片上的计划？",
+    "openText": "制作此视频所用的计划将替换您当前正在编辑的计划。",
+    "clearTitle": "清除计划？",
+    "clearText": "卡片上的计划将被移除。简述将保留。",
+    "replanTitle": "覆盖您的更改？",
+    "replanText": "您手动更改了此计划。规划器将用新计划替换它。",
+    "replan": "重写计划",
+    "keeps": "您的已完成视频"
+  }
+}

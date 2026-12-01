@@ -217,7 +217,13 @@
     "title": "Modele czatu",
     "intro": "Modele do czatu, obrazów, kodu i wyszukiwania w dokumentach, uruchamiane przez Ollama na tym komputerze. Nasze propozycje są poniżej; możesz też zainstalować dowolny inny model Ollama.",
     "failedToLoad": "Nie udało się wczytać listy modeli czatu.",
-    "offline": "Ollama nie działa, więc nie można niczego zainstalować ani usunąć. Uruchom ją na stronie Wtyczki.",
+    "offline": "Ollama nie odpowiada, więc ta lista nie może wyświetlić zainstalowanych elementów, a nic nie można zainstalować ani usunąć. Uruchom ją na stronie Wtyczki.",
+    "offlineShort": "Ollama nie odpowiada.",
+    "installStateUnknown": "Nie można sprawdzić",
+    "phase": {
+      "verifying": "Weryfikowanie Plików...",
+      "installing": "Kończenie instalacji..."
+    },
     "alreadyInstalled": "{{name}} jest już zainstalowany.",
     "deleted": "Usunięto {{name}}.",
     "needs": "Wymaga {{size}}",
@@ -225,7 +231,7 @@
     "fit": {
       "gpu": "Mieści się na karcie {{card}} GB tego komputera przy najmniejszym kontekście używanym przez czat.",
       "split": "Więcej, niż pomieści karta {{card}} GB tego komputera: część działa z systemowej pamięci RAM, co jest wolniejsze.",
-      "cpu": "Działa z systemowej pamięci RAM (tutaj {{ram}}); nie znaleziono karty graficznej.",
+      "cpu": "Działa z pamięci RAM systemu ({{ram}} tutaj); nie wykryto pamięci karty graficznej.",
       "tooBig": "Więcej, niż razem pomieszczą karta tego komputera i {{ram}} RAM."
     },
     "needsNewerOllama": "Wymaga Ollama {{need}} lub nowszej; ten komputer ma {{have}}.",

@@ -97,7 +97,8 @@
     "expanding": "Schreibt Shots…",
     "expand": "In Shots erweitern",
     "rewriteTooltip": "Lass das Chat-Modell jeden Prompt vor dem Rendern in eine ausführlichere Beschreibung umschreiben, anstatt die kurzen Tag-Formulierungen zu nutzen. Prosa-Modelle erhalten diese Umschreibung ohnehin, wenn „Prompts verbessern“ aktiviert ist.",
-    "rewrite": "Prompts mit dem Chat-Modell umschreiben"
+    "rewrite": "Prompts mit dem Chat-Modell umschreiben",
+    "rewriteNotWithLoras": "Wird nicht verwendet, wenn ein LoRA aktiv ist: Prompts werden so an das Modell gesendet, wie sie eingegeben wurden, da eine Umschreibung die Trigger-Wörter des LoRA löschen würde. Schalte die LoRAs aus, um es zu nutzen."
   },
   "service": {
     "statusFailedHttp": "Überprüfung des Service-Status fehlgeschlagen: HTTP {{status}}",
@@ -261,7 +262,11 @@
       "settings": "Auto rendert mit {{model}}, dem in Einstellungen > Generierung gewählten Stills-Modell. Vorgaben, Schritte und Guidance unten sind dafür eingestellt.",
       "router": "Auto rendert auf diesem Rechner mit {{model}}. Vorgaben, Schritte und Guidance unten sind dafür eingestellt.",
       "varies": "Auto wählt hier für jeden Prompt ein Modell: meist {{model}}, für manche {{others}}. Vorgaben, Schritte und Guidance unten sind für {{model}} eingestellt; geht ein Prompt an ein anderes Modell, können sie dafür geändert werden. Wähle ein Modell, um sie für jeden Prompt festzulegen."
-    }
+    },
+    "lorasForOtherModels_one": "Dein {{count}} LoRA ist für ein anderes Modell, nicht für {{model}}. Wähle das Modell aus, für das es hinzugefügt wurde, um es zu verwenden.",
+    "lorasForOtherModels_other": "Deine {{count}} LoRAs sind für andere Modelle, nicht für {{model}}. Wähle ein Modell aus, für das sie hinzugefügt wurden, um sie zu verwenden.",
+    "lorasNotInstalled_one": "{{count}} LoRA ist hinzugefügt, aber nicht installiert, daher wird es nicht aufgelistet.",
+    "lorasNotInstalled_other": "{{count}} LoRAs sind hinzugefügt, aber nicht installiert, daher werden sie nicht aufgelistet."
   },
   "enhance": {
     "label": "Prompts automatisch verbessern",
@@ -269,7 +274,10 @@
     "prose": "Schreibt jeden Prompt vor dem Rendern mit dem Chat-Modell in eine ausführlichere Beschreibung um. Wenn kein Chat-Modell antwortet, wird der Prompt so übernommen, wie er eingegeben wurde. Schritte und Anleitungen werden nicht geändert.",
     "proseStyle": "Schreibt jeden Prompt vor dem Rendern mit dem Chat-Modell in eine ausführlichere Beschreibung um. Wenn kein Chat-Modell antwortet, wird der Prompt so übernommen, wie er eingegeben wurde, plus einem Satz, der nach dem {{style}}-Look fragt. Schritte und Anleitungen werden nicht geändert.",
     "tagsNoNegative": "Fügt der Qualität und der Anatomie-Formulierung des Inhaltstyps zu jedem Prompt hinzu. Dieses Modell igniert negative Prompts. Schritte und Anleitungen werden nicht geändert.",
-    "tags": "Fügt der Qualität und der Anatomie-Formulierung des Inhaltstyps (und Negativen) zu jedem Prompt hinzu. Schritte und Anleitungen werden nicht geändert."
+    "tags": "Fügt der Qualität und der Anatomie-Formulierung des Inhaltstyps (und Negativen) zu jedem Prompt hinzu. Schritte und Anleitungen werden nicht geändert.",
+    "proseLoras": "Ein LoRA ist aktiv, daher schreibt das Chat-Modell Prompts nicht um: Jeder wird so an das Modell gesendet, wie er eingegeben wurde, um die Trigger-Wörter des LoRA beizubehalten.",
+    "proseStyleLoras": "Ein LoRA ist aktiv, daher schreibt das Chat-Modell Prompts nicht um: Jeder wird so gesendet, wie er eingegeben wurde, plus ein Satz, der nach dem {{style}}-Look fragt, um die Trigger-Wörter des LoRA beizubehalten.",
+    "notWithLoras": "nicht mit LoRAs"
   },
   "steps": {
     "cast": "Schritte: festgelegt durch den Charakter",
@@ -321,7 +329,9 @@
     "stepsNotices": "Schritte oder Guidance wurden für diesen Batch geändert:",
     "changedSteps_one": "{{count}} Schritt statt der angeforderten {{requested}}",
     "changedSteps_other": "{{count}} Schritte statt der angeforderten {{requested}}",
-    "changedGuidance": "Guidance {{guidance}} statt der angeforderten {{requested}}"
+    "changedGuidance": "Guidance {{guidance}} statt der angeforderten {{requested}}",
+    "endedFailed": "Dieser Batch ist vor dem ersten Bild fehlgeschlagen.",
+    "endedCancelled": "Dieser Batch wurde vor dem ersten Bild abgebrochen."
   },
   "gallery": {
     "title": "Generierte Bilder ({{count}})",
@@ -348,6 +358,7 @@
   },
   "scheduledName": "Bilder: {{prompt}}",
   "more": {
-    "title": "Weitere Optionen"
+    "title": "Weitere Optionen",
+    "changed": "Etwas hier wurde von seinem Standardwert geändert und wird noch angewendet."
   }
 }

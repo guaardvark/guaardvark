@@ -77,6 +77,7 @@
     "environmentNote": "백엔드 프로세스 환경에서 감지되었습니다. 앱 외부에서 관리되며 여기서는 읽기 전용으로 표시됩니다.",
     "encrypted": "암호화됨",
     "unencrypted": "암호화되지 않음",
-    "credentialCount": "자격 증명 {{count}}개"
+    "credentialCount": "자격 증명 {{count}}개",
+    "fileMode": "파일 모드 {{mode}}"
   }
 }

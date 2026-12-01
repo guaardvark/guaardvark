@@ -139,7 +139,8 @@
       "unconfigured": "niet geconfigureerd"
     },
     "noCredentials": "Geen inloggegevens",
-    "usage": "{{count}} berichten · laatste {{when}}",
+    "usage_one": "{{count}} bericht · laatste {{when}}",
+    "usage_other": "{{count}} berichten · laatste {{when}}",
     "scheduledCount": "{{count}} gepland",
     "rateUsage": "{{used}}/{{posts}} per {{window}}",
     "authExpired": "Autorisatie verlopen {{when}}; Bewerk en autoriseer opnieuw.",

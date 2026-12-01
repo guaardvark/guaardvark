@@ -171,7 +171,9 @@
     "overview": "Overzicht",
     "trainingData": "Trainingsgegevens",
     "generate": "Personage Genereren",
-    "versions": "Versies"
+    "versions": "Versies",
+    "generateEnvironment": "Genereer omgeving",
+    "generateProp": "Genereer prop"
   },
   "common": {
     "saving": "Opslaan…",

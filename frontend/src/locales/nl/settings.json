@@ -311,6 +311,7 @@
     "renderTimeModel": "Chatmodel tijdens het renderen",
     "renderTimeAuto": "Automatisch ({{model}})",
     "renderTimeAutoNone": "Automatisch (geen klein model geïnstalleerd, gebruikt het chatmodel)",
+    "renderTimeAutoOffline": "Automatisch (Ollama geeft geen antwoord, dus de modellen kunnen niet worden gelezen)",
     "renderTimeSame": "Hetzelfde als mijn chatmodel",
     "renderTimeHelp": "Zolang een render- of trainingstaak de GPU gebruikt, antwoordt de chat met dit model op de CPU, zonder denken, zodat de taak zijn geheugen houdt. Na afloop van de taak gaat de chat terug naar je chatmodel. Kies “Hetzelfde als mijn chatmodel” als je VRAM over hebt of een tweede GPU.",
     "embedding": "Embedding",

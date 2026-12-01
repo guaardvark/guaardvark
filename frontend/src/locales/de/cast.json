@@ -171,7 +171,9 @@
     "overview": "Übersicht",
     "trainingData": "Trainingsdaten",
     "generate": "Charakter generieren",
-    "versions": "Versionen"
+    "versions": "Versionen",
+    "generateEnvironment": "Umgebung generieren",
+    "generateProp": "Prop generieren"
   },
   "common": {
     "saving": "Speichere…",

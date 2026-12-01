@@ -119,7 +119,7 @@
     "columnDate": "Datum",
     "columnSize": "Grootte",
     "codeRepository": "Code Repository",
-    "itemCount_one": "{{count}} item(s)",
+    "itemCount_one": "{{count}} item",
     "itemCount_other": "{{count}} items"
   },
   "mediaView": {

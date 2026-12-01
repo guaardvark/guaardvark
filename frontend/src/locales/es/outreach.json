@@ -76,7 +76,12 @@
     "approvalChip": "Cada publicación requiere tu aprobación",
     "redisOffline": "{{platform}}: Redis fuera de línea",
     "cadence": "{{platform}}: {{posts}}/{{cap}} hoy",
-    "lastPost": "último hace {{minutes}}m",
+    "lastPost_one": "hace {{count}} minuto",
+    "lastPost_other": "hace {{count}} minutos",
+    "lastPostHours_one": "hace {{count}} hora",
+    "lastPostHours_other": "hace {{count}} horas",
+    "lastPostDays_one": "hace {{count}} día",
+    "lastPostDays_other": "hace {{count}} días",
     "resumePosting": "Reanudar publicación pública",
     "stopPosting": "Detener toda la publicación pública",
     "lastPass": "Última pasada: <jobLink>Tarea #{{id}}</jobLink>",
@@ -309,5 +314,10 @@
     "altFallback": "Infografía para esta publicación",
     "enlarge": "Abrir la infografía en grande",
     "chip": "infografía"
+  },
+  "groups": {
+    "reference": "Referencia",
+    "records": "Historial e infografías",
+    "setup": "Configuración"
   }
 }

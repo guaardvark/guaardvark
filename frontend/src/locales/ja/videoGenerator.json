@@ -171,7 +171,11 @@
     "lowVramTooltip": "メモリ不足のカード向けに、CogVideoXおよびWanのフレーム数、解像度、ステップ数を削減します。デフォルトではオフです。",
     "lowVramOtherModel": "CogVideoXおよびWanのみにフレーム数、解像度、ステップ数の制限を適用します。このモデルは表示されている設定でレンダリングされます。",
     "highConsistency": "高一貫性",
-    "highConsistencyTooltip": "Director、keyframe→I2V、cinema post、利用可能な場合はface restoreを有効にします。Low VRAMをオフにします。"
+    "highConsistencyTooltip": "Director、keyframe→I2V、cinema post、利用可能な場合はface restoreを有効にします。Low VRAMをオフにします。",
+    "needPrompt": "まずプロンプトを入力してください。",
+    "needPromptAndReference": "まずプロンプトを入力し、参照を少なくとも1つ追加してください。",
+    "needImage": "まず画像を選択してください。",
+    "needImageOrPrompt": "まず画像を選択するか、プロンプトを入力してください。"
   },
   "prompt": {
     "title": "プロンプト",
@@ -304,7 +308,8 @@
   },
   "scheduledName": "ビデオ：{{prompt}}",
   "more": {
-    "title": "その他のオプション"
+    "title": "その他のオプション",
+    "changed": "ここの一部がデフォルトから変更されており、適用されています。"
   },
   "speakLine": {
     "open": "セリフを話す",

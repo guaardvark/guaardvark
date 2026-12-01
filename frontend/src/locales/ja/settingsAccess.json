@@ -156,14 +156,29 @@
     "filters": {
       "all": "すべて",
       "proposed": "提案済み",
+      "triaged": "トリアージ済み",
       "approved": "承認済み",
       "applied": "適用済み",
       "rejected": "却下済み"
     },
+    "severityNames": {
+      "critical": "致命的",
+      "high": "高",
+      "medium": "中",
+      "low": "低"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "このエントリには置換する正確なテキストがないため、ここからは適用できません。手動で確認が必要なワークです。",
+      "already_in_code": "コードにすでにこの変更が含まれているため、適用するものは何もありません。",
+      "text_changed": "この修正が対象としていたコードが変更されたため、適合しなくなりました。",
+      "text_not_unique": "この修正が置換するテキストがファイル内に複数存在するため、安全に配置できません。"
+    },
+    "applyFileChangedSince": "修正 #{{id}} は適用されませんでした：このリストを読み込んだ後にファイルが変更されました。リストは最新の状態です。今日のコードに対する差分を読み取り、再度適用してください。",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "まだ修正はありません。自己チェックを実行して生成してください。",
     "noneWithStatus": {
       "proposed": "提案済みの修正はありません。",
+      "triaged": "トリアージ済みの修正はありません。",
       "approved": "承認済みの修正はありません。",
       "applied": "適用済みの修正はありません。",
       "rejected": "却下済みの修正はありません。"
@@ -230,7 +245,9 @@
     "clearTitle_one": "完了した修正{{count}}件をリストから削除",
     "rejectAllTitle_one": "待機中の修正{{count}}件を拒否",
     "rejectOutOfDateTitle_one": "期限切れの修正{{count}}件を拒否",
-    "applySkips_one": "{{count}} 件の承認済み修正は、コードの変更後に作成されたため除外されています。個別に適用するには「開く」か、拒否してください。"
+    "applySkips_one": "{{count}} 件の承認済み修正は、コードの変更後に作成されたため除外されています。個別に適用するには「開く」か、拒否してください。",
+    "bulkNotShown": "これら {{count}} 個は、このリストに表示されている最新の100件よりも古いため、ここにも含まれています。",
+    "bulkNotShown_one": "これら {{count}} 個は、このリストに表示されている最新の100件よりも古いため、ここにも含まれています。"
   },
   "inboundGuard": {
     "modes": {

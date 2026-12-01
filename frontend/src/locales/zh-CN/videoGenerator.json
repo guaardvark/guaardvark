@@ -171,7 +171,11 @@
     "lowVramTooltip": "针对显存不足的显卡，降低 CogVideoX 和 Wan 的帧数、分辨率和步数。默认关闭。",
     "lowVramOtherModel": "仅限制 CogVideoX 和 Wan 的帧数、分辨率和步数；此模型按当前设置渲染。",
     "highConsistency": "高一致性",
-    "highConsistencyTooltip": "启用导演模式、关键帧→I2V、电影后期处理，以及可用时的面部修复。关闭“低 VRAM”模式。"
+    "highConsistencyTooltip": "启用导演模式、关键帧→I2V、电影后期处理，以及可用时的面部修复。关闭“低 VRAM”模式。",
+    "needPrompt": "请先输入提示词。",
+    "needPromptAndReference": "请先输入提示词并添加至少一个参考。",
+    "needImage": "请先选择一张图片。",
+    "needImageOrPrompt": "请先选择一张图片或输入提示词。"
   },
   "prompt": {
     "title": "提示词",
@@ -304,7 +308,8 @@
   },
   "scheduledName": "视频：{{prompt}}",
   "more": {
-    "title": "更多选项"
+    "title": "更多选项",
+    "changed": "此处有内容已更改且仍处于生效状态。"
   },
   "speakLine": {
     "open": "说出台词",

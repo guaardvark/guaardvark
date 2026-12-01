@@ -802,7 +802,8 @@
     "deleting": "Eliminando tarea...",
     "createAndStart": "Crear y comenzar tarea",
     "createTask": "Crear tarea",
-    "saveChanges": "Guardar cambios"
+    "saveChanges": "Guardar cambios",
+    "itemsPlaceholder": "Tampa\nOrlando\nMiami\nJacksonville"
   },
   "testRetrieval": {
     "queryRequired": "Por favor, introduce una consulta para probar",

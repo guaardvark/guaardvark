@@ -26,7 +26,17 @@ import {
 } from "@mui/material";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 
-import { CardBoard, TILED, loadBoardState, saveBoardState, useBoardGestures, useCardStacking } from "../components/board";
+import {
+  CardBoard,
+  TILED,
+  fitRows,
+  layoutBottom,
+  loadBoardState,
+  saveBoardState,
+  useAvailableHeight,
+  useBoardGestures,
+  useCardStacking,
+} from "../components/board";
 import { boundToBoard, savedEditorLayout } from "../components/codeeditor/codeEditorLayout";
 
 import {
@@ -109,6 +119,10 @@ const cardComponents = {
   output: OutputCard,
   wordpress: WordPressPagesCard,
 };
+
+// Rows of the default arrangement, and the padding of the box the board sits in.
+const EDITOR_ROWS = 74;
+const BOARD_BOX_PAD_PX = 4;
 
 const CodeEditorPage = () => {
   const { t } = useUiTranslation();
@@ -313,6 +327,13 @@ const CodeEditorPage = () => {
     cardMinGridW,
     cardMinGridH,
   } = gridSettings;
+
+  const [boardBox, setBoardBox] = useState(null);
+  const attachBoardBox = useCallback((el) => {
+    gridContainerRef.current = el;
+    setBoardBox(el);
+  }, []);
+  const boardHeight = useAvailableHeight(boardBox);
 
   const measureContainer = useCallback(() => {
     const element = gridContainerRef.current?.parentElement || gridContainerRef.current;
@@ -584,7 +605,7 @@ const CodeEditorPage = () => {
     const leftCols = Math.round(COLS_COUNT * 0.2);
     const centerCols = Math.round(COLS_COUNT * 0.6);
     const rightCols = Math.max(COLS_COUNT - leftCols - centerCols, 1);
-    const totalRows = 74;
+    const totalRows = EDITOR_ROWS;
     const halfRows = Math.floor(totalRows / 2);
 
     return {
@@ -618,6 +639,19 @@ const CodeEditorPage = () => {
   }, [layoutProfiles, cardMinGridW, cardMinGridH]);
 
   const [layout, setLayout] = useState(defaultCodeEditorLayout);
+  // The arrangement's rows fill the room under the toolbar: the default's, or
+  // a saved one's when it reaches lower.
+  const boardRows = Math.max(EDITOR_ROWS, layoutBottom(layout));
+  const boardFit = fitRows(
+    boardHeight - 2 * BOARD_BOX_PAD_PX,
+    boardRows,
+    CONTAINER_PADDING_PX * TILED.paddingScale,
+    gridSettings.CARD_MARGIN_PX * TILED.marginScale,
+  );
+  const fittedGrid = useMemo(
+    () => (boardFit ? { ...gridSettings, ROW_HEIGHT_PX: boardFit.rowHeight } : gridSettings),
+    [gridSettings, boardFit?.rowHeight],
+  );
   const stacking = useCardStacking();
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -1200,11 +1234,11 @@ const CodeEditorPage = () => {
       </Paper>
 
       <Box
-        ref={gridContainerRef}
+        ref={attachBoardBox}
         sx={{
           flex: 1,
           overflow: "auto",
-          p: 0.5,
+          p: `${BOARD_BOX_PAD_PX}px`,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -1231,9 +1265,9 @@ const CodeEditorPage = () => {
         <CardBoard
           fitWidth
           width={containerSize.width || 1280}
-          grid={gridSettings}
+          grid={fittedGrid}
           spacing={TILED}
-          maxRows={maxRows || undefined}
+          maxRows={boardFit ? boardRows : maxRows || undefined}
           layout={layout}
           minimized={minimizedCards}
           stacking={stacking}

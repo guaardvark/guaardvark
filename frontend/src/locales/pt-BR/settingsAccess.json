@@ -156,14 +156,29 @@
     "filters": {
       "all": "todas",
       "proposed": "propostas",
+      "triaged": "triados",
       "approved": "aprovadas",
       "applied": "aplicadas",
       "rejected": "rejeitadas"
     },
+    "severityNames": {
+      "critical": "crítico",
+      "high": "alto",
+      "medium": "médio",
+      "low": "baixo"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "Esta entrada não possui texto exato para substituir, portanto não pode ser aplicada daqui; ela descreve um Trabalho para revisar manualmente.",
+      "already_in_code": "O Código já contém esta alteração, então não há nada para aplicar.",
+      "text_changed": "O Código para o qual esta correção foi escrita mudou, então ela não se encaixa mais.",
+      "text_not_unique": "O texto que esta correção substitui agora aparece mais de uma vez no arquivo, então não pode ser colocado com segurança."
+    },
+    "applyFileChangedSince": "A correção #{{id}} não foi aplicada: seu arquivo mudou após esta lista ser carregada. A lista está atualizada agora; leia o diff contra o Código de hoje e aplique-a novamente.",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "Nenhuma correção ainda. Execute uma autoanálise para gerar algumas.",
     "noneWithStatus": {
       "proposed": "Nenhuma correção proposta.",
+      "triaged": "Nenhuma correção triada.",
       "approved": "Nenhuma correção aprovada.",
       "applied": "Nenhuma correção aplicada.",
       "rejected": "Nenhuma correção rejeitada."
@@ -230,7 +245,9 @@
     "clearTitle_one": "Limpar {{count}} correção finalizada da lista",
     "rejectAllTitle_one": "Rejeitar {{count}} correção aguardando",
     "rejectOutOfDateTitle_one": "Rejeitar {{count}} correção desatualizada",
-    "applySkips_one": "{{count}} correção aprovada foi deixada de fora porque o código mudou após ela ter sido escrita. Abra para aplicá-la sozinha ou rejeite-a."
+    "applySkips_one": "{{count}} correção aprovada foi deixada de fora porque o código mudou após ela ter sido escrita. Abra para aplicá-la sozinha ou rejeite-a.",
+    "bulkNotShown": "{{count}} destes são mais antigos que as 100 correções mais recentes que esta lista mostra, e também estão incluídos.",
+    "bulkNotShown_one": "{{count}} destes é mais antigo que as 100 correções mais recentes que esta lista mostra, e também está incluído."
   },
   "inboundGuard": {
     "modes": {

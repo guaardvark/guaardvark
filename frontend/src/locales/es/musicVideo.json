@@ -137,6 +137,7 @@
   },
   "create": {
     "keyframeFromLora": "Auto (base de personaje LoRA — Z-Image / SDXL / FLUX)",
+    "keyframeMossDefault": "MOSS-Image — por defecto",
     "keyframeZimageDefault": "Z-Image Turbo — por defecto",
     "keyframeFluxFast": "FLUX.1-schnell (imágenes fijas rápidas)",
     "keyframeFluxDefault": "FLUX.1-schnell (imágenes fijas rápidas y hermosas) — por defecto",
@@ -193,7 +194,7 @@
     "i2vModelHelp": "El predeterminado sigue al modelo de video activo. Elige cualquier familia I2V instalada que tu tarjeta pueda soportar.",
     "keyframeAuto": "El modelo de imagen fija para fotogramas clave es automático desde la base de entrenamiento del personaje del reparto (Z-Image / SDXL / FLUX). Los fotogramas del guion gráfico se generan bajo demanda desde el prompt de cada toma + LoRA.",
     "keyframeModel": "Modelo de imagen de fotogramas clave / guion gráfico",
-    "keyframeModelHelp": "Z-Image Turbo renderiza las imágenes fijas fuera de línea con el modelo de la página de Imágenes; FLUX-schnell y SDXL renderizan a través de ComfyUI.",
+    "keyframeModelHelp": "MOSS-Image renderiza las imágenes fijas a través de ComfyUI en sus Ajustes de la página de Imágenes, Z-Image Turbo offline con el modelo de la página de Imágenes; FLUX-schnell y SDXL se renderizan a través de ComfyUI.",
     "addToQueue": "Añadir otro a la cola",
     "submit": "Crear y Analizar",
     "queueHint": "Hay una generación en curso; las creaciones adicionales se añadirán a la cola (el trabajo de la GPU se serializa automáticamente)."

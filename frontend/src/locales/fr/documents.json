@@ -119,7 +119,7 @@
     "columnDate": "Date",
     "columnSize": "Taille",
     "codeRepository": "Dépôt de code",
-    "itemCount_one": "{{count}} élément(s)",
+    "itemCount_one": "{{count}} élément",
     "itemCount_other": "{{count}} éléments"
   },
   "mediaView": {

@@ -310,6 +310,7 @@
     "renderTimeModel": "レンダリング中のチャットモデル",
     "renderTimeAuto": "自動（{{model}}）",
     "renderTimeAutoNone": "自動（小型モデルがインストールされていないため、チャットモデルを使用）",
+    "renderTimeAutoOffline": "自動（Ollamaが応答していないため、モデルを読み込めません）",
     "renderTimeSame": "チャットモデルと同じ",
     "renderTimeHelp": "レンダリングやトレーニングのジョブがGPUを使っている間、チャットはこのモデルでCPU上で応答し、思考はオフになるため、ジョブはメモリを確保したままにできます。ジョブが終わるとチャットは通常のチャットモデルに戻ります。VRAMに余裕がある場合や2台目のGPUがある場合は、「チャットモデルと同じ」を選んでください。",
     "embedding": "Embedding",

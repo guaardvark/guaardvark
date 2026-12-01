@@ -156,14 +156,29 @@
     "filters": {
       "all": "alle",
       "proposed": "vorgeschlagen",
+      "triaged": "triaged",
       "approved": "genehmigt",
       "applied": "angewendet",
       "rejected": "abgelehnt"
     },
+    "severityNames": {
+      "critical": "critical",
+      "high": "high",
+      "medium": "medium",
+      "low": "low"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "Dieser Eintrag hat keinen exakten Text zum Ersetzen und kann daher hier nicht angewendet werden; er beschreibt Arbeit, die von Hand geprüft werden muss.",
+      "already_in_code": "Der Code enthält diese Änderung bereits, daher gibt es nichts mehr anzuwenden.",
+      "text_changed": "Der Code, für den dieser Fix geschrieben wurde, hat sich geändert und passt daher nicht mehr.",
+      "text_not_unique": "Der Text, den dieser Fix ersetzt, erscheint nun mehrfach in der Datei und kann daher nicht sicher platziert werden."
+    },
+    "applyFileChangedSince": "Fix #{{id}} wurde nicht angewendet: Die Datei hat sich geändert, nachdem diese Liste geladen wurde. Die Liste ist nun aktuell; lies den Diff gegen den heutigen Code und wende ihn erneut an.",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "Noch keine Korrekturen. Eine Selbstprüfung kann welche erstellen.",
     "noneWithStatus": {
       "proposed": "Keine vorgeschlagenen Fixes.",
+      "triaged": "Keine triaged Fixes.",
       "approved": "Keine genehmigten Fixes.",
       "applied": "Keine angewendeten Fixes.",
       "rejected": "Keine abgelehnten Fixes."
@@ -230,7 +245,9 @@
     "clearTitle_one": "{{count}} abgeschlossenen Fix aus der Liste entfernen",
     "rejectAllTitle_one": "{{count}} wartenden Fix ablehnen",
     "rejectOutOfDateTitle_one": "{{count}} veralteten Fix ablehnen",
-    "applySkips_one": "{{count}} genehmigter Fix wurde weggelassen, da sich der Code nach seiner Erstellung geändert hat. Öffne ihn, um ihn separat anzuwenden oder abzulehnen."
+    "applySkips_one": "{{count}} genehmigter Fix wurde weggelassen, da sich der Code nach seiner Erstellung geändert hat. Öffne ihn, um ihn separat anzuwenden oder abzulehnen.",
+    "bulkNotShown": "{{count}} davon sind älter als die neuesten 100 Fixes, die diese Liste anzeigt, und sind ebenfalls enthalten.",
+    "bulkNotShown_one": "{{count}} davon ist älter als die neuesten 100 Fixes, die diese Liste anzeigt, und ist ebenfalls enthalten."
   },
   "inboundGuard": {
     "modes": {

@@ -76,7 +76,9 @@
     "approvalChip": "모든 게시물은 승인이 필요합니다",
     "redisOffline": "{{platform}}: Redis 오프라인",
     "cadence": "{{platform}}: 오늘 {{posts}}/{{cap}}",
-    "lastPost": "{{minutes}}분 전",
+    "lastPost_other": "{{count}}분 전",
+    "lastPostHours_other": "{{count}}시간 전",
+    "lastPostDays_other": "{{count}}일 전",
     "resumePosting": "공개 게시 재개",
     "stopPosting": "모든 공개 게시 중지",
     "lastPass": "최근 통과: <jobLink>작업 #{{id}}</jobLink>",
@@ -306,5 +308,10 @@
     "altFallback": "이 게시물의 인포그래픽",
     "enlarge": "인포그래픽 크게 열기",
     "chip": "인포그래픽"
+  },
+  "groups": {
+    "reference": "참조",
+    "records": "기록 및 인포그래픽",
+    "setup": "설정"
   }
 }

@@ -97,7 +97,8 @@
     "expanding": "Rédaction des plans…",
     "expand": "Développer en plans",
     "rewriteTooltip": "Demande au modèle de chat de réécrire chaque prompt en une description plus complète avant le rendu, au lieu de la formulation courte par tags. Les modèles de prose effectuent cette réécriture de toute façon lorsque « Améliorer les prompts » est activé.",
-    "rewrite": "Réécrire les prompts avec le modèle de chat"
+    "rewrite": "Réécrire les prompts avec le modèle de chat",
+    "rewriteNotWithLoras": "Non utilisé lorsqu'un LoRA est actif : les prompts sont envoyés au modèle tels qu'ils sont saisis, car une réécriture supprimerait les mots déclencheurs du LoRA. Désactivez les LoRAs pour l'utiliser."
   },
   "service": {
     "statusFailedHttp": "Échec de la vérification du statut du service : HTTP {{status}}",
@@ -261,7 +262,11 @@
       "settings": "Auto rend avec {{model}}, le modèle Stills choisi dans Paramètres > Génération. Les préréglages, étapes et guidance ci-dessous sont réglés pour lui.",
       "router": "Auto rend avec {{model}} sur cette machine. Les préréglages, étapes et guidance ci-dessous sont réglés pour lui.",
       "varies": "Auto choisit ici un modèle pour chaque prompt : {{model}} pour la plupart, {{others}} pour certains. Les préréglages, étapes et guidance ci-dessous sont réglés pour {{model}} ; un prompt envoyé à un autre modèle peut les voir modifiés pour celui-ci. Choisissez un modèle pour les fixer pour chaque prompt."
-    }
+    },
+    "lorasForOtherModels_one": "Votre {{count}} LoRA est pour un autre modèle, pas {{model}}. Choisissez le modèle pour lequel il a été ajouté pour l'utiliser.",
+    "lorasForOtherModels_other": "Vos {{count}} LoRAs sont pour d'autres modèles, pas {{model}}. Choisissez un modèle pour lesquels ils ont été ajoutés pour les utiliser.",
+    "lorasNotInstalled_one": "{{count}} LoRA est ajouté mais non installé, il n'est donc pas listé.",
+    "lorasNotInstalled_other": "{{count}} LoRAs sont ajoutés mais non installés, ils ne sont donc pas listés."
   },
   "enhance": {
     "label": "Améliorer les prompts automatiquement",
@@ -269,7 +274,10 @@
     "prose": "Réécrit chaque prompt en une description plus complète avec le modèle de chat avant le rendu. Si aucun modèle de chat ne répond, le prompt est envoyé tel quel. Les étapes et les directives ne sont pas modifiées.",
     "proseStyle": "Réécrit chaque prompt en une description plus complète avec le modèle de chat avant le rendu. Si aucun modèle de chat ne répond, le prompt est envoyé tel quel plus une phrase demandant l'aspect {{style}}. Les étapes et les directives ne sont pas modifiées.",
     "tagsNoNegative": "Ajoute les formulations de qualité et d'anatomie du type de contenu à chaque prompt. Ce modèle ignore les prompts négatifs. Les étapes et les directives ne sont pas modifiées.",
-    "tags": "Ajoute les formulations de qualité et d'anatomie (et les négatifs) du type de contenu à chaque prompt. Les étapes et les directives ne sont pas modifiées."
+    "tags": "Ajoute les formulations de qualité et d'anatomie (et les négatifs) du type de contenu à chaque prompt. Les étapes et les directives ne sont pas modifiées.",
+    "proseLoras": "Un LoRA est actif, donc le modèle de chat ne réécrit pas les prompts : chacun est envoyé au modèle tel qu'il est saisi, ce qui conserve les mots déclencheurs du LoRA.",
+    "proseStyleLoras": "Un LoRA est actif, donc le modèle de chat ne réécrit pas les prompts : chacun est envoyé tel qu'il est saisi plus une phrase demandant le look {{style}}, ce qui conserve les mots déclencheurs du LoRA.",
+    "notWithLoras": "pas avec LoRAs"
   },
   "steps": {
     "cast": "Étapes : défini par le personnage",
@@ -321,7 +329,9 @@
     "stepsNotices": "Étapes ou guidance modifiées pour ce lot :",
     "changedSteps_one": "{{count}} étape au lieu des {{requested}} demandées",
     "changedSteps_other": "{{count}} étapes au lieu des {{requested}} demandées",
-    "changedGuidance": "Guidance {{guidance}} au lieu de {{requested}} demandée"
+    "changedGuidance": "Guidance {{guidance}} au lieu de {{requested}} demandée",
+    "endedFailed": "Ce lot a échoué avant sa première image.",
+    "endedCancelled": "Ce lot a été annulé avant sa première image."
   },
   "gallery": {
     "title": "Images générées ({{count}})",
@@ -348,6 +358,7 @@
   },
   "scheduledName": "Images : {{prompt}}",
   "more": {
-    "title": "Plus d'options"
+    "title": "Plus d'options",
+    "changed": "Quelque chose ici est modifié par rapport à sa valeur par défaut et s'applique toujours."
   }
 }

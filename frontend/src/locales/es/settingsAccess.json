@@ -156,14 +156,29 @@
     "filters": {
       "all": "todas",
       "proposed": "propuestas",
+      "triaged": "triaged",
       "approved": "aprobadas",
       "applied": "aplicadas",
       "rejected": "rechazadas"
     },
+    "severityNames": {
+      "critical": "critical",
+      "high": "high",
+      "medium": "medium",
+      "low": "low"
+    },
+    "freshnessDetail": {
+      "no_exact_text": "Esta entrada no tiene texto exacto para reemplazar, por lo que no se puede aplicar desde aquí; describe un Trabajo para revisar a mano.",
+      "already_in_code": "El Código ya contiene este cambio, por lo que no queda nada por aplicar.",
+      "text_changed": "El Código para el que se escribió esta corrección ha cambiado, por lo que ya no encaja.",
+      "text_not_unique": "El texto que esta corrección reemplaza ahora aparece más de una vez en el archivo, por lo que no se puede colocar de forma segura."
+    },
+    "applyFileChangedSince": "La corrección #{{id}} no se aplicó: su archivo cambió después de que se cargó esta lista. La lista está actualizada ahora; lee el diff contra el Código de hoy y luego aplícalo de nuevo.",
     "filterChip": "{{status}} ({{count}})",
     "noFixesYet": "Aún no hay correcciones. Ejecuta una auto-verificación para generar algunas.",
     "noneWithStatus": {
       "proposed": "Sin correcciones propuestas.",
+      "triaged": "Sin correcciones triaged.",
       "approved": "Sin correcciones aprobadas.",
       "applied": "Sin correcciones aplicadas.",
       "rejected": "Sin correcciones rechazadas."
@@ -230,7 +245,9 @@
     "clearTitle_one": "Eliminar la corrección finalizada {{count}} de la lista",
     "rejectAllTitle_one": "Rechazar la corrección pendiente {{count}}",
     "rejectOutOfDateTitle_one": "Rechazar la corrección desactualizada {{count}}",
-    "applySkips_one": "{{count}} corrección aprobada se excluye porque el Código cambió después de que se escribió. Ábrela para aplicarla por separado o recházala."
+    "applySkips_one": "{{count}} corrección aprobada se excluye porque el Código cambió después de que se escribió. Ábrela para aplicarla por separado o recházala.",
+    "bulkNotShown": "{{count}} de estas son más antiguas que las 100 correcciones más recientes que muestra esta lista, y también se incluyen.",
+    "bulkNotShown_one": "{{count}} de estas es más antigua que las 100 correcciones más recientes que muestra esta lista, y también se incluye."
   },
   "inboundGuard": {
     "modes": {

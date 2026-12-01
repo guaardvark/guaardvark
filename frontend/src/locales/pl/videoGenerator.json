@@ -175,7 +175,11 @@
     "lowVramTooltip": "Redukuje liczbę klatek, rozdzielczość i kroki dla CogVideoX i Wan na karcie, która może zabraknąć pamięci. Wyłączone domyślnie.",
     "lowVramOtherModel": "Ogranicza klatki, rozdzielczość i kroki tylko dla CogVideoX i Wan; ten model jest renderowany zgodnie z wyświetlanymi ustawieniami.",
     "highConsistency": "Wysoka spójność",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore (jeśli dostępne). Wyłącza tryb Low VRAM."
+    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore (jeśli dostępne). Wyłącza tryb Low VRAM.",
+    "needPrompt": "Najpierw wpisz prompt.",
+    "needPromptAndReference": "Najpierw wpisz prompt i dodaj przynajmniej jedno źródło.",
+    "needImage": "Najpierw wybierz obraz.",
+    "needImageOrPrompt": "Najpierw wybierz obraz lub wpisz prompt."
   },
   "prompt": {
     "title": "Prompt",
@@ -310,7 +314,8 @@
   },
   "scheduledName": "Wideo: {{prompt}}",
   "more": {
-    "title": "Więcej opcji"
+    "title": "Więcej opcji",
+    "changed": "Coś tutaj zostało zmienione względem domyślnych ustawień i nadal obowiązuje."
   },
   "speakLine": {
     "open": "Powiedz linię",

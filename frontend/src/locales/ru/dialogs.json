@@ -814,7 +814,8 @@
     "deleting": "Удаление задачи...",
     "createAndStart": "Создать и запустить",
     "createTask": "Создать задачу",
-    "saveChanges": "Сохранить изменения"
+    "saveChanges": "Сохранить изменения",
+    "itemsPlaceholder": "Тампа\nОрландо\nМайами\nДжексонвилл"
   },
   "testRetrieval": {
     "queryRequired": "Пожалуйста, введите запрос для теста",

@@ -139,7 +139,7 @@
       "unconfigured": "未配置"
     },
     "noCredentials": "无凭据",
-    "usage": "{{count}} 条帖子 · 最后 {{when}}",
+    "usage_other": "{{count}} 条动态 · {{when}} 前",
     "scheduledCount": "已计划 {{count}} 条",
     "rateUsage": "{{used}}/{{posts}} 每 {{window}}",
     "authExpired": "授权已于 {{when}} 过期；请编辑并重新授权。",

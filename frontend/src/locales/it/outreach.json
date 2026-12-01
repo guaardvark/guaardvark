@@ -76,7 +76,12 @@
     "approvalChip": "Ogni post richiede la tua approvazione",
     "redisOffline": "{{platform}}: Redis offline",
     "cadence": "{{platform}}: {{posts}}/{{cap}} oggi",
-    "lastPost": "ultimo {{minutes}}m fa",
+    "lastPost_one": "{{count}} minuto fa",
+    "lastPost_other": "{{count}} minuti fa",
+    "lastPostHours_one": "{{count}} ora fa",
+    "lastPostHours_other": "{{count}} ore fa",
+    "lastPostDays_one": "{{count}} giorno fa",
+    "lastPostDays_other": "{{count}} giorni fa",
     "resumePosting": "Riprendi pubblicazione pubblica",
     "stopPosting": "Ferma tutta la pubblicazione pubblica",
     "lastPass": "Ultimo passaggio: <jobLink>Lavoro n. {{id}}</jobLink>",
@@ -309,5 +314,10 @@
     "altFallback": "Infografica per questo post",
     "enlarge": "Apri l'infografica più grande",
     "chip": "infografica"
+  },
+  "groups": {
+    "reference": "Riferimento",
+    "records": "Cronologia e infografiche",
+    "setup": "Configurazione"
   }
 }
