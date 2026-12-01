@@ -325,6 +325,7 @@ class AppFocusTool(BaseTool):
 class GUIClickTool(BaseTool):
     
     name = "gui_click"
+    extra_arguments = ("coord", "coordinates", "position")
     read_only = False
     description = "Click the mouse at specific screen coordinates. Requires GUI automation to be enabled."
     parameters = {

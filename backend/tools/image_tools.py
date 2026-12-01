@@ -2868,6 +2868,7 @@ class InpaintImageTool(BaseTool):
     """Describe what to change or remove in an attached photo."""
 
     name = "inpaint_image"
+    extra_arguments = ("model",)
     read_only = False
     destructive = False
     description = (

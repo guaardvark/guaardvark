@@ -69,8 +69,19 @@ def test_strict_mode_runs_a_valid_call(registry, monkeypatch):
     assert tool.calls[0]["scale"] == 2  # coerced first, then checked
 
 
-def test_off_by_default_the_call_still_runs(registry, monkeypatch):
+def test_the_check_is_on_unless_switched_off(registry, monkeypatch):
     reg, tool = registry
     monkeypatch.delenv(STRICT_TOOL_ARGS_ENV, raising=False)
+    assert reg.execute_tool("resize_thing", path="a.png", scale=9).success is False
+    assert tool.calls == []
+    monkeypatch.setenv(STRICT_TOOL_ARGS_ENV, "off")
     assert reg.execute_tool("resize_thing", path="a.png", scale=9).success is True
     assert len(tool.calls) == 1
+
+
+def test_an_unknown_argument_is_refused_only_in_a_call_the_model_wrote(registry):
+    reg, tool = registry
+    refused = reg.execute_tool("resize_thing", agent_context={"model_call": True}, path="a.png", colour="red")
+    assert refused.success is False and "unknown argument 'colour'" in refused.error
+    assert tool.calls == []
+    assert reg.execute_tool("resize_thing", path="a.png", internal_note="x").success is True

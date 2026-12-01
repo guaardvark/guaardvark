@@ -5,6 +5,10 @@ Exposes generated images / videos / audio / code / docs under the
 ``guaardvark://outputs/{relative_path}`` URI scheme. Read-only. Chrooted:
 any URI that resolves outside the configured outputs root is denied.
 
+Pictures rendered in batches (generate_image, the Images page) are saved under
+the uploads folder instead and are served as
+``guaardvark://images/{batch id}/{file}``: see :class:`BatchImages`.
+
 Only the generated-media folders named in ``ResourcePolicy.outputs_folders``
 (and, when enabled, files directly in the root) are resources. The same
 :class:`OutputScope` decides both what a listing shows and what a read
@@ -104,6 +108,114 @@ class OutputScope:
             len(file_parts) > len(folder) and file_parts[:len(folder)] == folder
             for folder in self.folders
         )
+
+
+IMAGES_URI_PREFIX = f"{URI_SCHEME}://images/"
+# The record a batch folder carries (services/output_registration.BATCH_METADATA_FILE).
+_BATCH_RECORD = "batch_metadata.json"
+# The folder of a batch that holds its finished pictures.
+_BATCH_IMAGES_DIR = "images"
+# How far below the root a batch folder may have been moved
+# (services/output_registration._BATCH_SCAN_DEPTH).
+_BATCH_SCAN_DEPTH = 4
+
+
+@dataclass(frozen=True)
+class BatchImages:
+    """The finished pictures of image batches under ``root``.
+
+    A batch is a folder named after its batch id that holds a batch record;
+    its pictures are the files directly inside its ``images`` folder. Nothing
+    else under ``root`` is served: not thumbnails, not the record, not a folder
+    without a record (pictures a person uploaded).
+    """
+
+    root: Path
+
+    def batch_dirs(self) -> Iterator[Path]:
+        level = [self.root]
+        for _ in range(_BATCH_SCAN_DEPTH):
+            below = []
+            for parent in level:
+                try:
+                    with os.scandir(parent) as scan:
+                        entries = list(scan)
+                except OSError:
+                    continue
+                for entry in entries:
+                    try:
+                        if _skipped_name(entry.name) or not entry.is_dir(follow_symlinks=False):
+                            continue
+                    except OSError:
+                        continue
+                    if os.path.isfile(os.path.join(entry.path, _BATCH_RECORD)):
+                        yield Path(entry.path)
+                    else:
+                        below.append(Path(entry.path))
+            level = below
+
+    def files(self) -> Iterator[tuple[os.DirEntry, str]]:
+        """Each served picture with its batch id."""
+        for batch in self.batch_dirs():
+            try:
+                with os.scandir(batch / _BATCH_IMAGES_DIR) as scan:
+                    entries = list(scan)
+            except OSError:
+                continue
+            for entry in entries:
+                try:
+                    if not _skipped_name(entry.name) and entry.is_file(follow_symlinks=False):
+                        yield entry, batch.name
+                except OSError:
+                    continue
+
+    def find(self, batch_id: str, name: str) -> Path | None:
+        """The picture ``name`` of batch ``batch_id``, or None. Both are single
+        path parts, and the file must sit directly in that batch's images folder."""
+        for part in (batch_id, name):
+            if not part or part in (".", "..") or "/" in part or "\\" in part or "\x00" in part or _skipped_name(part):
+                return None
+        direct = self.root / batch_id
+        batch = direct if (direct / _BATCH_RECORD).is_file() else next(
+            (found for found in self.batch_dirs() if found.name == batch_id), None)
+        if batch is None:
+            return None
+        folder = (batch / _BATCH_IMAGES_DIR).resolve()
+        candidate = folder / name
+        try:
+            if candidate.is_symlink() or candidate.resolve().parent != folder or not candidate.is_file():
+                return None
+        except OSError:
+            return None
+        return candidate
+
+    @staticmethod
+    def uri(batch_id: str, name: str) -> str:
+        return IMAGES_URI_PREFIX + quote(batch_id, safe="") + "/" + quote(name, safe="")
+
+    def for_uri(self, uri: str) -> Path | None:
+        if not uri.startswith(IMAGES_URI_PREFIX):
+            return None
+        parts = [unquote(part) for part in urlparse(uri).path.lstrip("/").split("/")]
+        return self.find(parts[0], parts[1]) if len(parts) == 2 else None
+
+
+def batch_images(config: MCPConfig) -> BatchImages | None:
+    """The batch pictures this server serves, or None when they are switched off."""
+    if not config.resources.image_batches_enabled:
+        return None
+    configured = config.resources.image_batches_root
+    if configured:
+        root = Path(configured)
+        if not root.is_absolute():
+            root = _project_root() / root
+    else:
+        try:
+            from backend.config import UPLOAD_DIR
+            root = Path(UPLOAD_DIR) / "Images"
+        except Exception:  # noqa: BLE001 - no backend config: the stock location
+            root = _project_root() / "data" / "uploads" / "Images"
+    return BatchImages(root.resolve())
 
 
 def _project_root() -> Path:
@@ -224,32 +336,38 @@ def _order(position: _Position) -> tuple[int, str]:
     return -position[0], position[1]
 
 
-def _list_page(
-    root: Path,
-    scope: OutputScope,
-    cursor: str | None,
-    page_size: int | None = None,
-) -> tuple[list[Path], str | None]:
-    """One page of served files, newest first, and the cursor for the next page
-    (None on the last)."""
-    page_size = page_size or PAGE_SIZE
-    after = _cursor_position(cursor)
+def _page(found: list[tuple[_Position, Any]], after: _Position | None,
+          page_size: int) -> tuple[list[Any], str | None]:
+    """The first ``page_size`` items after ``after``, newest first, and the next cursor."""
+    if after is not None:
+        found = [item for item in found if _order(item[0]) > _order(after)]
+    found.sort(key=lambda item: _order(item[0]))
+    page = found[:page_size]
+    more = len(found) > page_size
+    return [item for _position, item in page], (_cursor_for(page[-1][0]) if more else None)
+
+
+def _output_entries(root: Path, scope: OutputScope) -> Iterator[tuple[_Position, Path]]:
     if not root.exists():
-        return [], None
-    found: list[tuple[_Position, Path]] = []
+        return
     for entry in _walk(root, scope):
         try:
             mtime_ns = entry.stat(follow_symlinks=False).st_mtime_ns
         except OSError:
             continue
         path = Path(entry.path)
-        position = (mtime_ns, path.relative_to(root).as_posix())
-        if after is None or _order(position) > _order(after):
-            found.append((position, path))
-    found.sort(key=lambda item: _order(item[0]))
-    page = found[:page_size]
-    more = len(found) > page_size
-    return [path for _position, path in page], (_cursor_for(page[-1][0]) if more else None)
+        yield (mtime_ns, path.relative_to(root).as_posix()), path
+
+
+def _list_page(
+    root: Path,
+    scope: OutputScope,
+    cursor: str | None,
+    page_size: int | None = None,
+) -> tuple[list[Path], str | None]:
+    """One page of served output files, newest first, and the cursor for the
+    next page (None on the last)."""
+    return _page(list(_output_entries(root, scope)), _cursor_position(cursor), page_size or PAGE_SIZE)
 
 
 def _count(root: Path, scope: OutputScope, limit: int | None = None) -> int:
@@ -272,27 +390,39 @@ def _file_facts(path: Path) -> tuple[int | None, mcp_types.Annotations | None]:
     return stat.st_size, mcp_types.Annotations(last_modified=modified)
 
 
+def _resource(path: Path, uri: str, description: str) -> mcp_types.Resource:
+    size, annotations = _file_facts(path)
+    return mcp_types.Resource(uri=uri, name=path.name, description=description,
+                              mime_type=_mime_for(path), size=size, annotations=annotations)
+
+
 def _list_resources(
-    root: Path, scope: OutputScope, cursor: str | None,
+    root: Path, scope: OutputScope, cursor: str | None, batches: BatchImages | None = None,
 ) -> tuple[list[mcp_types.Resource], str | None]:
-    files, next_cursor = _list_page(root, scope, cursor)
-    resources = []
-    for path in files:
-        size, annotations = _file_facts(path)
-        resources.append(mcp_types.Resource(
-            uri=_uri_for(path, root),
-            name=path.name,
-            description=f"Generated output: {path.relative_to(root).as_posix()}",
-            mime_type=_mime_for(path),
-            size=size,
-            annotations=annotations,
-        ))
-    return resources, next_cursor
+    """One page of everything served, outputs and batch pictures together, newest first."""
+    found: list[tuple[_Position, mcp_types.Resource | tuple]] = [
+        (position, (path, _uri_for(path, root), f"Generated output: {position[1]}"))
+        for position, path in _output_entries(root, scope)
+    ]
+    if batches is not None:
+        for entry, batch_id in batches.files():
+            try:
+                mtime_ns = entry.stat(follow_symlinks=False).st_mtime_ns
+            except OSError:
+                continue
+            # "images:" keeps a batch picture's position apart from an output path.
+            found.append(((mtime_ns, f"images:/{batch_id}/{entry.name}"),
+                          (Path(entry.path), BatchImages.uri(batch_id, entry.name),
+                           f"Generated image, batch {batch_id}")))
+    page, next_cursor = _page(found, _cursor_position(cursor), PAGE_SIZE)
+    return [_resource(path, uri, description) for path, uri, description in page], next_cursor
 
 
 # What may follow "/outputs/" in a tool's result: a path up to whitespace or a
 # closing quote or bracket.
 _OUTPUT_REF_RE = re.compile(r"/outputs/([^\s\"'<>)\]}]+)")
+# A batch picture's URL, as generate_image and get_generation_status print it.
+_BATCH_REF_RE = re.compile(r"/api/batch-image/image/([^\s\"'<>)\]}/]+)/([^\s\"'<>)\]}/]+)")
 # Links attached to one tool result.
 MAX_RESULT_LINKS = 20
 
@@ -306,28 +436,38 @@ def output_links(config: MCPConfig):
         return None
     root = _outputs_root(config)
     scope = OutputScope.from_policy(config.resources)
+    batches = batch_images(config)
 
-    def find(text: str) -> list[mcp_types.ResourceLink]:
-        links: list[mcp_types.ResourceLink] = []
-        seen: set[Path] = set()
-        for match in _OUTPUT_REF_RE.finditer(text or ""):
+    def served(text: str) -> Iterator[tuple[int, Path, str]]:
+        """(where in the text, file, URI) for each served file the text names."""
+        for match in _OUTPUT_REF_RE.finditer(text):
             rel = unquote(match.group(1)).split("?", 1)[0].rstrip(".,;:")
             try:
                 path = (root / rel).resolve()
                 parts = path.relative_to(root).parts
             except (OSError, ValueError):
                 continue
-            if path in seen or not scope.serves(parts) or not path.is_file():
+            if scope.serves(parts) and path.is_file():
+                yield match.start(), path, _uri_for(path, root)
+        if batches is not None:
+            for match in _BATCH_REF_RE.finditer(text):
+                batch_id = unquote(match.group(1))
+                name = unquote(match.group(2)).split("?", 1)[0].rstrip(".,;:")
+                path = batches.find(batch_id, name)
+                if path is not None:
+                    yield match.start(), path, BatchImages.uri(batch_id, name)
+
+    def find(text: str) -> list[mcp_types.ResourceLink]:
+        links: list[mcp_types.ResourceLink] = []
+        seen: set[Path] = set()
+        for _start, path, uri in sorted(served(text or ""), key=lambda item: item[0]):
+            if path in seen:
                 continue
             seen.add(path)
             size, annotations = _file_facts(path)
             links.append(mcp_types.ResourceLink(
-                type="resource_link",
-                uri=_uri_for(path, root),
-                name=path.name,
-                mime_type=_mime_for(path),
-                size=size,
-                annotations=annotations,
+                type="resource_link", uri=uri, name=path.name, mime_type=_mime_for(path),
+                size=size, annotations=annotations,
             ))
             if len(links) == MAX_RESULT_LINKS:
                 break
@@ -337,19 +477,23 @@ def output_links(config: MCPConfig):
 
 
 def count_resources(config: MCPConfig) -> int:
-    """How many files the outputs provider serves right now (a full walk)."""
+    """How many files the resource provider serves right now (a full walk)."""
     if not config.resources.outputs_enabled:
         return 0
-    return _count(_outputs_root(config), OutputScope.from_policy(config.resources))
+    batches = batch_images(config)
+    return (_count(_outputs_root(config), OutputScope.from_policy(config.resources))
+            + (sum(1 for _ in batches.files()) if batches is not None else 0))
 
 
-def _read_contents(uri: str, root: Path, scope: OutputScope, max_inline_bytes: int) -> tuple[Any, int]:
+def _read_contents(uri: str, root: Path, scope: OutputScope, max_inline_bytes: int,
+                   batches: BatchImages | None = None) -> tuple[Any, int]:
     """The resource contents for ``uri`` and the file size. Raises FileNotFoundError."""
-    path = _path_for_uri(uri, root)
+    batch_picture = batches.for_uri(uri) if batches is not None else None
+    path = batch_picture or _path_for_uri(uri, root)
     try:
         # The scope is checked on the resolved path, the file that would be sent,
         # so '..' segments and symlinks cannot reach a folder that is not served.
-        if (
+        if batch_picture is None and (
             path is None
             or not scope.serves(path.relative_to(root).parts)
             or not path.is_file()
@@ -358,8 +502,11 @@ def _read_contents(uri: str, root: Path, scope: OutputScope, max_inline_bytes: i
         size = path.stat().st_size
         mime = _mime_for(path)
         if size > max_inline_bytes:
-            rel = path.relative_to(root).as_posix()
-            link = f"{backend_base_url()}/outputs/{quote(rel)}"
+            if batch_picture is not None:
+                link = (f"{backend_base_url()}/api/batch-image/image/"
+                        f"{quote(path.parent.parent.name)}/{quote(path.name)}")
+            else:
+                link = f"{backend_base_url()}/outputs/{quote(path.relative_to(root).as_posix())}"
             return mcp_types.TextResourceContents(
                 uri=uri,
                 mime_type="text/plain",
@@ -404,25 +551,26 @@ def build_resource_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
         logger.info("MCP: outputs root %s does not exist yet — serving empty list", root)
     scope = OutputScope.from_policy(config.resources)
     max_inline_bytes = int(config.resources.max_inline_bytes)
+    batches = batch_images(config)
 
     async def on_list_resources(
-        _ctx: Any,
+        ctx: Any,
         params: mcp_types.PaginatedRequestParams | None,
     ) -> mcp_types.ListResourcesResult:
         cursor = getattr(params, "cursor", None) if params is not None else None
-        with audit_call(method="resources/list", target=str(root)) as rec:
-            resources, next_cursor = await asyncio.to_thread(_list_resources, root, scope, cursor)
-            rec["bytes_out"] = len(resources)
+        with audit_call(method="resources/list", target=str(root), ctx=ctx) as rec:
+            resources, next_cursor = await asyncio.to_thread(_list_resources, root, scope, cursor, batches)
+            rec["count"] = len(resources)
             return mcp_types.ListResourcesResult(resources=resources, next_cursor=next_cursor)
 
     async def on_read_resource(
-        _ctx: Any,
+        ctx: Any,
         params: mcp_types.ReadResourceRequestParams,
     ) -> mcp_types.ReadResourceResult:
         uri_str = str(params.uri)
-        with audit_call(method="resources/read", target=uri_str) as rec:
+        with audit_call(method="resources/read", target=uri_str, ctx=ctx) as rec:
             try:
-                contents, size = await asyncio.to_thread(_read_contents, uri_str, root, scope, max_inline_bytes)
+                contents, size = await asyncio.to_thread(_read_contents, uri_str, root, scope, max_inline_bytes, batches)
             except FileNotFoundError:
                 rec["outcome"] = "error"
                 rec["error_code"] = "not_found"
@@ -434,4 +582,6 @@ def build_resource_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
     # delay startup; count_resources gives the full figure. Every list request
     # walks again so new files show up without a restart.
     count = _count(root, scope, _BANNER_COUNT_LIMIT)
+    if batches is not None and count < _BANNER_COUNT_LIMIT:
+        count += sum(1 for _ in islice(batches.files(), _BANNER_COUNT_LIMIT - count))
     return on_list_resources, on_read_resource, count

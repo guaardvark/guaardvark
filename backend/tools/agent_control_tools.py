@@ -114,6 +114,7 @@ class AgentModeStopTool(BaseTool):
 
 class AgentTaskExecuteTool(BaseTool):
     name = "agent_task_execute"
+    extra_arguments = ("args", "param_name")
     read_only = False
     description = "Execute a task using vision-based agent control. The agent will analyze the screen and perform mouse/keyboard actions to complete the task."
     is_dangerous = True
@@ -231,6 +232,7 @@ class AgentTaskExecuteTool(BaseTool):
 
 class AgentScreenCaptureTool(BaseTool):
     name = "agent_screen_capture"
+    extra_arguments = ("args", "param_name")
     read_only = True
     description = "Take a screenshot of the local screen and analyze it with a vision model. Always pass a prompt that describes what you are looking for or verifying — the vision model will answer your specific question about the screen."
     parameters = {

@@ -486,7 +486,7 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
         # A null is an omitted argument: dropped before the published defaults
         # apply, so validation, the guard and the tool all see the same call.
         arguments = {k: v for k, v in (params.arguments or {}).items() if v is not None}
-        with audit_call(method="tools/call", target=name) as rec:
+        with audit_call(method="tools/call", target=name, ctx=ctx, arguments=arguments) as rec:
             rec["bytes_in"] = len(json.dumps(arguments, default=str))
 
             pair = by_name.get(name)
