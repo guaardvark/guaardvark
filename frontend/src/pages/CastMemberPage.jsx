@@ -107,6 +107,12 @@ const isPending = (s) => s.status === 'pending' || s.status === 'generating';
 // Generate Character sheet only: promoted samples already live on Training Data.
 const isOnGenerateSheet = (s) => !s.promoted_to_training;
 
+// The Generate card is named for what the subject is.
+const GENERATE_TITLE_KEYS = {
+  environment: 'cast.tabs.generateEnvironment',
+  prop: 'cast.tabs.generateProp',
+};
+
 const StatusChip = ({ status }) => {
   const color = status === 'done' ? 'success'
     : status === 'failed' ? 'error'
@@ -1157,7 +1163,7 @@ const CastMemberPage = () => {
           },
           {
             id: "generate",
-            title: t('cast.tabs.generate'),
+            title: t(GENERATE_TITLE_KEYS[subject.kind] || 'cast.tabs.generate'),
             layout: { x: 0, y: 60, w: 115, h: 70 },
             body: (
               <Box sx={{ p: 1.5 }}>

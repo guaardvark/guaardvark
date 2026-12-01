@@ -409,7 +409,7 @@ const ConnectionsPage = () => {
             <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: environment.length > 0 ? 2 : 0 }}>
               {storeHealth.encrypted ? t("connections.page.encrypted") : t("connections.page.unencrypted")} ·{" "}
               {t("connections.page.credentialCount", { count: storeHealth.record_count })} · {storeHealth.path}
-              {storeHealth.mode ? ` (${storeHealth.mode})` : ""}
+              {storeHealth.mode ? ` (${t("connections.page.fileMode", { mode: String(storeHealth.mode).replace(/^0o/, "") })})` : ""}
             </Typography>
 
           )}

@@ -802,7 +802,8 @@
     "deleting": "Deleting task...",
     "createAndStart": "Create & Start Job",
     "createTask": "Create Task",
-    "saveChanges": "Save Changes"
+    "saveChanges": "Save Changes",
+    "itemsPlaceholder": "Tampa\nOrlando\nMiami\nJacksonville"
   },
   "testRetrieval": {
     "queryRequired": "Please enter a query to test",

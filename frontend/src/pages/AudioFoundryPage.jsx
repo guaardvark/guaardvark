@@ -2206,7 +2206,6 @@ const AudioFoundryPage = () => {
               display: "flex",
               flexDirection: "column"
             }}>
-              <Typography variant="h6" gutterBottom sx={{ fontWeight: "bold", color: "text.secondary" }}>{t("audio.monitor.title")}</Typography>
               
               {!result && !loading && (
                 <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: 0.3 }}>

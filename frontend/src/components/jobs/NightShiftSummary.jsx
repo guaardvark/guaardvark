@@ -26,8 +26,13 @@ const NightShiftSummary = ({ shift, dense = false, limit = 0, titleOf }) => {
     ...done.map((job) => ({ job, tone: "ok", label: t("jobs.status.completed"), text: job.result })),
   ];
   const shown = limit ? rows.slice(0, limit) : rows;
-  const since = new Date(shift.opened).toLocaleString(uiLocale(), {
-    weekday: "short", hour: "2-digit", minute: "2-digit",
+  // A weekday names the day only within the last week; an older window gets its date.
+  const opened = new Date(shift.opened);
+  const withinWeek = Date.now() - opened.getTime() < 6 * 24 * 60 * 60 * 1000;
+  const since = opened.toLocaleString(uiLocale(), {
+    ...(withinWeek ? { weekday: "short" } : { month: "short", day: "numeric" }),
+    hour: "2-digit",
+    minute: "2-digit",
   });
 
   return (

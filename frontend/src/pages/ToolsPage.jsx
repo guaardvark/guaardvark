@@ -321,13 +321,24 @@ const ToolsPage = () => {
         <CardContent sx={{ flexGrow: 1 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
             <Build fontSize="small" color="action" />
-            <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-              {tool.name}
+            <Typography variant="h6" component="div" sx={{ flexGrow: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+              {/* A long name wraps after an underscore rather than mid-word. */}
+              {tool.name.split("_").map((part, idx) => (
+                <React.Fragment key={idx}>
+                  {idx > 0 && (
+                    <>
+                      _<wbr />
+                    </>
+                  )}
+                  {part}
+                </React.Fragment>
+              ))}
             </Typography>
             <Chip
               label={category}
               size="small"
               color={getCategoryColor(category)}
+              sx={{ flexShrink: 0 }}
             />
           </Box>
 

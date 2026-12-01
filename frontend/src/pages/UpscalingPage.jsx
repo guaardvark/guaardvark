@@ -861,10 +861,6 @@ const UpscalingPage = ({ embedded = false }) => {
               <Box sx={cardBodySx}>
           <Card sx={{ boxShadow: 2, borderRadius: 2, mb: 3 }}>
             <CardContent sx={{ p: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
-                {isImageMode ? t("upscaling.upload.imagesTitle") : t("upscaling.upload.videoTitle")}
-              </Typography>
-
               <ToggleButtonGroup
                 value={mediaKind}
                 exclusive
@@ -1407,10 +1403,7 @@ const UpscalingPage = ({ embedded = false }) => {
               <Box sx={cardBodySx}>
           <Card sx={{ boxShadow: 2, borderRadius: 2 }}>
             <CardContent sx={{ p: 3 }}>
-              <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 2 }}>
-                <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                  {t("upscaling.jobs.title")}
-                </Typography>
+              <Stack direction="row" sx={{ justifyContent: "flex-end", alignItems: "center", mb: 2 }}>
                 <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                   <Button
                     size="small"

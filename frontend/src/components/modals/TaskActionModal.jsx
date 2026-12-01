@@ -984,7 +984,7 @@ const TaskActionModal = ({
                   value={batchItems}
                   onChange={(e) => setBatchItems(e.target.value)}
                   disabled={anyActionInProgress}
-                  placeholder="Tampa\nOrlando\nMiami\nJacksonville"
+                  placeholder={t("dialogs.taskAction.itemsPlaceholder")}
                   helperText={t("dialogs.taskAction.itemsHelp")}
                 />
               </>
