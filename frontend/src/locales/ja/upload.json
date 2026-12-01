@@ -24,7 +24,7 @@
       "unexpectedResponse": "アップロードは成功しましたが、予期しないレスポンスを受け取りました。",
       "unknownError": "アップロード中に不明なエラーが発生しました。"
     },
-    "title": "ドキュメントのインポート",
+    "title": "インポート",
     "modelLoading": "読み込み中...",
     "modelError": "エラー",
     "modelDefault": "デフォルト",

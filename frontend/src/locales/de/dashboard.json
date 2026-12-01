@@ -192,6 +192,7 @@
   "menu": {
     "cycleLayout": "Layout wechseln (nächstes: {{mode}})",
     "tileCards": "Karten anordnen",
+    "fitScreen": "Alle Karten auf den Bildschirm anpassen",
     "resetLayout": "Layout zurücksetzen…",
     "noHiddenCards": "Keine ausgeblendeten Karten",
     "showCard": "{{card}} anzeigen",

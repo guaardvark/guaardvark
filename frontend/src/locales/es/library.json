@@ -11,7 +11,7 @@
     "clearFailed": "Error al borrar salidas: {{message}}"
   },
   "clearConfirm": "¿Estás seguro de que quieres eliminar TODAS las {{count}} salidas? Esta acción no se puede deshacer.",
-  "pageTitle": "Salidas de contenido",
+  "pageTitle": "Salida de contenido",
   "stats": {
     "total": "{{count}} Total",
     "today": "{{count}} Hoy",

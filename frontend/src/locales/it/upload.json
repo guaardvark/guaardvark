@@ -24,7 +24,7 @@
       "unexpectedResponse": "Il Caricamento è riuscito ma è stata ricevuta una risposta imprevista.",
       "unknownError": "Si è verificato un Errore sconosciuto durante il Caricamento."
     },
-    "title": "Importa Documenti",
+    "title": "Importa",
     "modelLoading": "Caricamento...",
     "modelError": "Errore",
     "modelDefault": "Predefinito",

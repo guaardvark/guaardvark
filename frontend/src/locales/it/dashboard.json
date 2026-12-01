@@ -192,6 +192,7 @@
   "menu": {
     "cycleLayout": "Cambia layout (prossimo: {{mode}})",
     "tileCards": "Affianca le schede",
+    "fitScreen": "Adatta tutte le schede allo schermo",
     "resetLayout": "Ripristina layout…",
     "noHiddenCards": "Nessuna scheda nascosta",
     "showCard": "Mostra {{card}}",

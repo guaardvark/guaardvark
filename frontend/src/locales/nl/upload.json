@@ -24,7 +24,7 @@
       "unexpectedResponse": "Upload geslaagd, maar een onverwachte reactie ontvangen.",
       "unknownError": "Er is een onbekende fout opgetreden tijdens de upload."
     },
-    "title": "Documenten Importeren",
+    "title": "Importeren",
     "modelLoading": "Laden...",
     "modelError": "Fout",
     "modelDefault": "Standaard",

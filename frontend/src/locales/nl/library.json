@@ -11,7 +11,7 @@
     "clearFailed": "Fout bij wissen van outputs: {{message}}"
   },
   "clearConfirm": "Sta je voorbereid om ALLE {{count}} outputs te verwijderen? Deze actie kan niet worden ongedaan gemaakt.",
-  "pageTitle": "Contentuitvoer",
+  "pageTitle": "Inhoudsoutput",
   "stats": {
     "total": "{{count}} Totaal",
     "today": "{{count}} Vandaag",

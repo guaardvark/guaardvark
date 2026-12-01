@@ -191,6 +191,7 @@
   "menu": {
     "cycleLayout": "레이아웃 순환 (다음: {{mode}})",
     "tileCards": "카드 맞춰 배열",
+    "fitScreen": "모든 카드를 화면에 맞추기",
     "resetLayout": "레이아웃 초기화…",
     "noHiddenCards": "숨겨진 카드 없음",
     "showCard": "{{card}} 표시",

@@ -24,7 +24,7 @@
       "unexpectedResponse": "上传成功，但收到意外响应。",
       "unknownError": "上传过程中发生未知错误。"
     },
-    "title": "导入文档",
+    "title": "导入",
     "modelLoading": "加载中...",
     "modelError": "错误",
     "modelDefault": "默认",

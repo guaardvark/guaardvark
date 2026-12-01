@@ -24,7 +24,7 @@
       "unexpectedResponse": "La subida fue exitosa pero se recibió una respuesta inesperada.",
       "unknownError": "Ocurrió un error desconocido durante la subida."
     },
-    "title": "Importar documentos",
+    "title": "Importar",
     "modelLoading": "Cargando...",
     "modelError": "Error",
     "modelDefault": "Predeterminado",

@@ -8430,6 +8430,10 @@
     "menu.tileCards": {
       "en": "99dc62e32a9c"
     },
+    "menu.fitScreen": {
+      "en": "ada8881b5b97",
+      "out": "f2273ef5ef02"
+    },
     "menu.resetLayout": {
       "en": "0a817813adbf",
       "out": "06aec55aafd4"
@@ -22523,8 +22527,8 @@
       "out": "b5c96664a8c4"
     },
     "pageTitle": {
-      "en": "3abe53e434f2",
-      "out": "bbcc0a0688d0"
+      "en": "3633270743c6",
+      "out": "60b0569994fb"
     },
     "stats.total": {
       "en": "d092a2341d53",
@@ -26481,8 +26485,8 @@
       "out": "72df70930063"
     },
     "items.csvgen": {
-      "en": "a5a6dffedb22",
-      "out": "a5a6dffedb22"
+      "en": "3633270743c6",
+      "out": "60b0569994fb"
     },
     "items.autoresearch": {
       "en": "e3910b5158e3",
@@ -26513,8 +26517,8 @@
       "out": "b40a9cfeef2f"
     },
     "items.upload": {
-      "en": "8bdf057f91e7",
-      "out": "de2a67339690"
+      "en": "d6fbc9d2bdd5",
+      "out": "f54cfe90f7d2"
     },
     "items.bulk-import": {
       "en": "b90fbf97d3c2",
@@ -39518,8 +39522,8 @@
       "out": "6091b9673a35"
     },
     "page.title": {
-      "en": "a059691c59ce",
-      "out": "fb0e411dba33"
+      "en": "d6fbc9d2bdd5",
+      "out": "f54cfe90f7d2"
     },
     "page.modelLoading": {
       "en": "b04ba49f8486",

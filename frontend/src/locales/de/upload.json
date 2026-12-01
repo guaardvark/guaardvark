@@ -24,7 +24,7 @@
       "unexpectedResponse": "Upload erfolgreich, aber eine unerwartete Antwort erhalten.",
       "unknownError": "Ein unbekannter Fehler ist beim Upload aufgetreten."
     },
-    "title": "Dokumente importieren",
+    "title": "Importieren",
     "modelLoading": "Wird geladen …",
     "modelError": "Fehler",
     "modelDefault": "Standard",

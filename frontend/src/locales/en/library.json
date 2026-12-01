@@ -11,7 +11,7 @@
     "clearFailed": "Failed to clear outputs: {{message}}"
   },
   "clearConfirm": "Are you sure you want to delete ALL {{count}} outputs? This action cannot be undone.",
-  "pageTitle": "Content Outputs",
+  "pageTitle": "Content Output",
   "stats": {
     "total": "{{count}} Total",
     "today": "{{count}} Today",

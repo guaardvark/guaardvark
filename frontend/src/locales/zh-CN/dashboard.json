@@ -191,6 +191,7 @@
   "menu": {
     "cycleLayout": "循环布局（下一个：{{mode}}）",
     "tileCards": "平铺卡片",
+    "fitScreen": "适应屏幕显示所有卡片",
     "resetLayout": "重置布局…",
     "noHiddenCards": "无隐藏卡片",
     "showCard": "显示 {{card}}",

@@ -24,7 +24,7 @@
       "unexpectedResponse": "Przesłanie zakończyło się sukcesem, ale otrzymano nieoczekiwaną odpowiedź.",
       "unknownError": "Wystąpił nieznany błąd podczas przesyłania."
     },
-    "title": "Importuj dokumenty",
+    "title": "Importuj",
     "modelLoading": "Ładowanie...",
     "modelError": "Błąd",
     "modelDefault": "Domyślny",

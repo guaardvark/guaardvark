@@ -24,7 +24,7 @@
       "unexpectedResponse": "O upload foi bem-sucedido, mas uma resposta inesperada foi recebida.",
       "unknownError": "Ocorreu um erro desconhecido durante o upload."
     },
-    "title": "Importar Documentos",
+    "title": "Importar",
     "modelLoading": "Carregando...",
     "modelError": "Erro",
     "modelDefault": "Padrão",
