@@ -166,6 +166,8 @@ def list_recipes(
     json_out: bool = typer.Option(False, "--json", "-j", help="Output structured JSON."),
 ):
     """List recipe names and one-line descriptions."""
+    json_out = json_out or get_global_json() or output.is_pipe()
+    output.set_json_mode(json_out)
     recipes = recipe_entries(_load_or_exit(_resolve_recipes_path(file)))
     rows = [
         {"name": name, "description": recipe.get("description", "")}
@@ -173,7 +175,7 @@ def list_recipes(
         if isinstance(recipe, dict)
     ]
 
-    if json_out or get_global_json():
+    if json_out:
         output.print_json({"status": "success", "data": {"recipes": rows}})
     else:
         output.print_table(rows, columns=["name", "description"], title="Agent Recipes")
@@ -188,6 +190,8 @@ def show_recipe(
     json_out: bool = typer.Option(False, "--json", "-j", help="Output structured JSON."),
 ):
     """Show a recipe's triggers, steps, and success proof."""
+    json_out = json_out or get_global_json() or output.is_pipe()
+    output.set_json_mode(json_out)
     recipes = recipe_entries(_load_or_exit(_resolve_recipes_path(file)))
     recipe = recipes.get(name)
     if not isinstance(recipe, dict):
@@ -203,7 +207,7 @@ def show_recipe(
         "success_proof": recipe.get("success_proof"),
         "success_proof_timeout_s": recipe.get("success_proof_timeout_s"),
     }
-    if json_out or get_global_json():
+    if json_out:
         output.print_json({"status": "success", "data": {"recipe": details}})
     else:
         display = dict(details)
@@ -239,13 +243,15 @@ def validate_recipe_file(
     json_out: bool = typer.Option(False, "--json", "-j", help="Output structured JSON."),
 ):
     """Validate recipe JSON shape, required fields, and action names."""
+    json_out = json_out or get_global_json() or output.is_pipe()
+    output.set_json_mode(json_out)
     path = _resolve_recipes_path(file)
     payload = _load_or_exit(path)
     errors = validate_recipes(payload, strict=strict)
     result = {"file": str(path), "recipe_count": len(recipe_entries(payload)), "errors": errors}
 
     if errors:
-        if json_out or get_global_json():
+        if json_out:
             output.print_json(
                 {"status": "error", "error": {"code": "VALIDATION_FAILED"}, "data": result}
             )
@@ -256,7 +262,7 @@ def validate_recipe_file(
             )
         raise typer.Exit(1)
 
-    if json_out or get_global_json():
+    if json_out:
         output.print_json({"status": "success", "data": result})
     else:
         output.print_success(f"Validated {result['recipe_count']} recipes in {path}")
