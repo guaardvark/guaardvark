@@ -173,7 +173,11 @@
     "lowVramTooltip": "Reduces frames, resolution, and steps for CogVideoX and Wan, for a card that runs out of memory. Off by default.",
     "lowVramOtherModel": "Clamps frames, resolution and steps for CogVideoX and Wan only; this model renders at the settings shown.",
     "highConsistency": "High consistency",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore when available. Turns Low VRAM off."
+    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore when available. Turns Low VRAM off.",
+    "needPrompt": "Type a prompt first.",
+    "needPromptAndReference": "Type a prompt and add at least one reference first.",
+    "needImage": "Pick an image first.",
+    "needImageOrPrompt": "Pick an image or type a prompt first."
   },
   "prompt": {
     "title": "Prompt",
@@ -307,7 +311,8 @@
   },
   "scheduledName": "Video: {{prompt}}",
   "more": {
-    "title": "More options"
+    "title": "More options",
+    "changed": "Something here is changed from its default and still applies."
   },
   "speakLine": {
     "open": "Speak a line",
