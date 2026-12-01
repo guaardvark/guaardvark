@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Iterator, Optional
 
 from backends.hub_weights import INSTALL_HINT, WeightsNotInstalled
+from backends.import_failure import import_failure
 from backends.voice_gen_chatterbox import ChatterboxBackend
 
 logger = logging.getLogger(__name__)
@@ -213,9 +214,9 @@ class ChatterboxMultilingualBackend(ChatterboxBackend):
         try:
             from chatterbox.mtl_tts import ChatterboxMultilingualTTS
         except ImportError as e:
-            raise RuntimeError(
-                "chatterbox-tts package not installed. "
-                "Run: plugins/audio_foundry/scripts/setup_venv.sh"
+            raise import_failure(
+                "chatterbox", "chatterbox-tts", e,
+                "Run: plugins/audio_foundry/scripts/setup_venv.sh",
             ) from e
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
