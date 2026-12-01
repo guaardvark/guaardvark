@@ -24,7 +24,7 @@
       "unexpectedResponse": "업로드는 성공했으나 예상치 못한 응답을 받았습니다.",
       "unknownError": "업로드 중 알 수 없는 오류가 발생했습니다."
     },
-    "title": "문서 가져오기",
+    "title": "가져오기",
     "modelLoading": "로딩 중...",
     "modelError": "오류",
     "modelDefault": "기본값",

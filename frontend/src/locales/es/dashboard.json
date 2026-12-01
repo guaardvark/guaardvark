@@ -192,6 +192,7 @@
   "menu": {
     "cycleLayout": "Ciclar diseño (siguiente: {{mode}})",
     "tileCards": "Encajar tarjetas",
+    "fitScreen": "Ajustar todas las tarjetas en pantalla",
     "resetLayout": "Restablecer diseño…",
     "noHiddenCards": "Sin tarjetas ocultas",
     "showCard": "Mostrar {{card}}",

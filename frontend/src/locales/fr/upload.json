@@ -24,7 +24,7 @@
       "unexpectedResponse": "Le téléchargement a réussi mais une réponse inattendue a été reçue.",
       "unknownError": "Une erreur inconnue est survenue lors du téléchargement."
     },
-    "title": "Importer des documents",
+    "title": "Importer",
     "modelLoading": "Chargement...",
     "modelError": "Erreur",
     "modelDefault": "Par défaut",

@@ -192,6 +192,7 @@
   "menu": {
     "cycleLayout": "Layout wisselen (volgende: {{mode}})",
     "tileCards": "Kaarten naast elkaar zetten",
+    "fitScreen": "Pas alle kaarten aan op scherm",
     "resetLayout": "Layout resetten…",
     "noHiddenCards": "Geen verborgen kaarten",
     "showCard": "Toon {{card}}",

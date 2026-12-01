@@ -193,6 +193,7 @@
   "menu": {
     "cycleLayout": "Przełącz układ (następny: {{mode}})",
     "tileCards": "Ułóż karty obok siebie",
+    "fitScreen": "Dopasuj wszystkie karty do ekranu",
     "resetLayout": "Resetuj układ…",
     "noHiddenCards": "Brak ukrytych kart",
     "showCard": "Pokaż {{card}}",

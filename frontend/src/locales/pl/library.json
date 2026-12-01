@@ -11,7 +11,7 @@
     "clearFailed": "Nie udało się wyczyścić wyników: {{message}}"
   },
   "clearConfirm": "Czy na pewno chcesz usunąć WSZYSTKIE {{count}} wyników? Ta akcja jest nieodwracalna.",
-  "pageTitle": "Wyniki treści",
+  "pageTitle": "Wynik treści",
   "stats": {
     "total": "{{count}} Razem",
     "today": "{{count}} Dzisiaj",

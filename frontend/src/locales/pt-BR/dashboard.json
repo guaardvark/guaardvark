@@ -192,6 +192,7 @@
   "menu": {
     "cycleLayout": "Alternar layout (próximo: {{mode}})",
     "tileCards": "Encaixar cartões",
+    "fitScreen": "Ajustar todos os cartões na tela",
     "resetLayout": "Redefinir layout…",
     "noHiddenCards": "Nenhum cartão oculto",
     "showCard": "Mostrar {{card}}",

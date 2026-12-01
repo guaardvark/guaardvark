@@ -11,7 +11,7 @@
     "clearFailed": "Impossibile cancellare gli output: {{message}}"
   },
   "clearConfirm": "Sei sicuro di voler eliminare TUTTI i {{count}} output? Questa azione non può essere annullata.",
-  "pageTitle": "Output dei Contenuti",
+  "pageTitle": "Output Contenuti",
   "stats": {
     "total": "Totale: {{count}}",
     "today": "Oggi: {{count}}",

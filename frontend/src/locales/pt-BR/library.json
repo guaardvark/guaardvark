@@ -11,7 +11,7 @@
     "clearFailed": "Falha ao limpar saídas: {{message}}"
   },
   "clearConfirm": "Você tem certeza de que deseja excluir TODAS as {{count}} saídas? Esta ação não pode ser desfeita.",
-  "pageTitle": "Saídas de Conteúdo",
+  "pageTitle": "Saída de Conteúdo",
   "stats": {
     "total": "{{count}} Total",
     "today": "{{count}} Hoje",

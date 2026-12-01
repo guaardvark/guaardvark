@@ -192,6 +192,7 @@
   "menu": {
     "cycleLayout": "Changer de mise en page (suivant : {{mode}})",
     "tileCards": "Juxtaposer les cartes",
+    "fitScreen": "Ajuster toutes les cartes à l'écran",
     "resetLayout": "Réinitialiser la mise en page...",
     "noHiddenCards": "Aucune carte masquée",
     "showCard": "Afficher {{card}}",

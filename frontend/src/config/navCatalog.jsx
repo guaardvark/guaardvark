@@ -344,7 +344,7 @@ export const CORE_NAV_CATALOG = Object.freeze([
   page({
     id: "csvgen",
     path: "/content-library",
-    label: "CSV Gen",
+    label: "Content Output",
     icon: <LibraryBooksIcon />,
     sidebarGroup: "Work",
     menu: "Library",
@@ -531,7 +531,7 @@ export const CORE_NAV_CATALOG = Object.freeze([
   softwarePage({
     id: "upload",
     path: "/upload",
-    label: "Upload",
+    label: "Import",
     icon: <UploadFileIcon />,
     sidebarGroup: "Main",
     menu: "File",

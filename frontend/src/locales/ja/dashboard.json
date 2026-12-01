@@ -191,6 +191,7 @@
   "menu": {
     "cycleLayout": "レイアウトを切り替え（次: {{mode}}）",
     "tileCards": "カードを並べて配置",
+    "fitScreen": "すべてのカードを画面に収める",
     "resetLayout": "レイアウトをリセット…",
     "noHiddenCards": "非表示のカードなし",
     "showCard": "{{card}} を表示",
