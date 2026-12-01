@@ -50,7 +50,7 @@ import * as outreachApi from "../api/outreachService";
 import TypingRhythmCard from "../components/outreach/TypingRhythmCard";
 import InfographicKeepersCard from "../components/outreach/InfographicKeepersCard";
 import OutreachDraftImage from "../components/outreach/OutreachDraftImage";
-import { CardWorkspace } from "../components/board";
+import { CardWorkspace, groupCards } from "../components/board";
 import ChoiceChips from "../components/settings/ui/ChoiceChips";
 import { AtTimeDialog } from "../components/jobs/ScheduleButton";
 import { NIGHT_SHIFT_CHANGED_EVENT, WHEN } from "../api/nightShiftService";
@@ -727,6 +727,33 @@ const OutreachPage = () => {
   // ─────────────────────────────────────────────────────────────────────────
   // Render
   // ─────────────────────────────────────────────────────────────────────────
+  // Eleven panels do not fit a screen as cards of their own: the queue, the
+  // draft and its checks stay cards, and the rest share three behind tabs.
+  const cardGroups = [
+    { id: "queue", layout: { x: 0, y: 0, w: 50, h: 58 } },
+    { id: "draft", layout: { x: 50, y: 0, w: 75, h: 58 } },
+    { id: "preflight", layout: { x: 125, y: 0, w: 50, h: 22 } },
+    { id: "action", layout: { x: 125, y: 22, w: 50, h: 36 } },
+    {
+      id: "reference",
+      title: t("outreach.groups.reference"),
+      layout: { x: 0, y: 58, w: 55, h: 42 },
+      tabs: ["source", "snippets", "citation"],
+    },
+    {
+      id: "records",
+      title: t("outreach.groups.records"),
+      layout: { x: 55, y: 58, w: 70, h: 42 },
+      tabs: ["history", "infographics"],
+    },
+    {
+      id: "setup",
+      title: t("outreach.groups.setup"),
+      layout: { x: 125, y: 58, w: 50, h: 42 },
+      tabs: ["profile", "typing"],
+    },
+  ];
+
   return (
     // Bounded scroll container. The previous `minHeight: calc(100vh - 64px)`
     // expanded the page taller than its parent (App's main content is
@@ -839,11 +866,11 @@ const OutreachPage = () => {
       {/* Each panel is a card on the shared board. */}
       <CardWorkspace
         boardKey="outreach"
-        cards={[
+        version={2}
+        cards={groupCards([
           {
             id: "profile",
             title: t("outreach.profile.title"),
-            layout: { x: 0, y: 0, w: 45, h: 16 },
             body: (
               <Box sx={{ p: 1.5 }}>
             <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
@@ -919,7 +946,6 @@ const OutreachPage = () => {
           {
             id: "queue",
             title: t("outreach.queue.title", { count: queue.length }),
-            layout: { x: 0, y: 16, w: 45, h: 40 },
             body: (
               <Box sx={{ p: 1.5 }}>
             <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
@@ -1139,7 +1165,6 @@ const OutreachPage = () => {
           {
             id: "source",
             title: t("outreach.source.title"),
-            layout: { x: 0, y: 56, w: 45, h: 18 },
             body: (
               <Box sx={{ p: 1.5 }}>
             {selected ? (
@@ -1173,7 +1198,6 @@ const OutreachPage = () => {
           {
             id: "snippets",
             title: t("outreach.snippets.title"),
-            layout: { x: 0, y: 74, w: 45, h: 22 },
             body: (
               <Box sx={{ p: 1.5 }}>
             {loadingSnippets ? (
@@ -1229,7 +1253,6 @@ const OutreachPage = () => {
           {
             id: "draft",
             title: t("outreach.newDraft.body"),
-            layout: { x: 45, y: 0, w: 85, h: 66 },
             body: (
               <Box sx={{ p: 1.5 }}>
             <Stack direction="row" spacing={2} sx={{ mb: 1.5 }}>
@@ -1290,7 +1313,6 @@ const OutreachPage = () => {
           {
             id: "citation",
             title: t("outreach.citation.title"),
-            layout: { x: 45, y: 66, w: 130, h: 30 },
             body: (
               <Box sx={{ p: 1.5 }}>
             <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
@@ -1328,7 +1350,6 @@ const OutreachPage = () => {
           {
             id: "preflight",
             title: t("outreach.preflight.title"),
-            layout: { x: 130, y: 0, w: 45, h: 24 },
             body: (
               <Box sx={{ p: 1.5 }}>
             <Stack spacing={0.75}>
@@ -1368,7 +1389,6 @@ const OutreachPage = () => {
           {
             id: "action",
             title: t("outreach.action.title"),
-            layout: { x: 130, y: 24, w: 45, h: 42 },
             body: (
               <Box sx={{ p: 1.5 }}>
             <Stack spacing={1}>
@@ -1443,7 +1463,6 @@ const OutreachPage = () => {
           {
             id: "typing",
             title: t("outreach.typing.title"),
-            layout: { x: 0, y: 96, w: 85, h: 30 },
             body: (
               <Box sx={{ p: 0.5, "& > .MuiPaper-root": { mt: 0, boxShadow: "none", backgroundColor: "transparent", backgroundImage: "none" } }}>
                 <TypingRhythmCard />
@@ -1453,7 +1472,6 @@ const OutreachPage = () => {
           {
             id: "infographics",
             title: t("outreach.infographics.title"),
-            layout: { x: 85, y: 96, w: 90, h: 30 },
             body: (
               <Box sx={{ p: 0.5, "& > .MuiPaper-root": { mt: 0, boxShadow: "none", backgroundColor: "transparent", backgroundImage: "none" } }}>
                 <InfographicKeepersCard />
@@ -1463,7 +1481,6 @@ const OutreachPage = () => {
           {
             id: "history",
             title: t("outreach.history.title"),
-            layout: { x: 0, y: 126, w: 175, h: 40 },
             body: (
               <Box sx={{ p: 1.5 }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1.5 }}>
@@ -1588,7 +1605,7 @@ const OutreachPage = () => {
               </Box>
             ),
           },
-        ]}
+        ], cardGroups)}
       />
 
       {/* ── New Draft modal ─────────────────────────────────────────── */}

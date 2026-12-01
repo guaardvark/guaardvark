@@ -314,5 +314,10 @@
     "altFallback": "Infographic for this post",
     "enlarge": "Open the infographic larger",
     "chip": "infographic"
+  },
+  "groups": {
+    "reference": "Reference",
+    "records": "History and infographics",
+    "setup": "Setup"
   }
 }

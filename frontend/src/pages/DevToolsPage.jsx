@@ -61,7 +61,7 @@ import {
   Psychology as PsychologyIcon,
   Hub as HubIcon,
 } from "@mui/icons-material";
-import { CardWorkspace } from "../components/board";
+import { CardWorkspace, groupCards } from "../components/board";
 import { useUiTranslation, uiLocale } from "../i18n";
 
 // A failed check that brought no message of its own; worded where it renders.
@@ -511,6 +511,32 @@ const DevToolsPage = () => {
     "& > .MuiCard-root": { boxShadow: "none", backgroundColor: "transparent", backgroundImage: "none", mb: 0 },
   };
 
+  // Fourteen sections do not fit a screen as cards of their own, so related
+  // ones share a card behind tabs.
+  const cardGroups = [
+    { id: "summary", layout: { x: 0, y: 0, w: 175, h: 22 } },
+    {
+      id: "services",
+      title: t("devTools.groups.services"),
+      layout: { x: 0, y: 22, w: 58, h: 35 },
+      tabs: ["backend", "database", "celery", "redis"],
+    },
+    { id: "failedTasks", layout: { x: 58, y: 22, w: 58, h: 35 } },
+    { id: "controls", layout: { x: 116, y: 22, w: 59, h: 35 } },
+    {
+      id: "activity",
+      title: t("devTools.groups.activity"),
+      layout: { x: 0, y: 57, w: 105, h: 43 },
+      tabs: ["jobs", "logs"],
+    },
+    {
+      id: "checks",
+      title: t("devTools.groups.checks"),
+      layout: { x: 105, y: 57, w: 70, h: 43 },
+      tabs: ["performance", "metrics", "selfTest", "diagnostics", "retrievalDebug"],
+    },
+  ];
+
   return (
     <PageLayout
       title={t("devTools.title")}
@@ -522,11 +548,11 @@ const DevToolsPage = () => {
       {/* Each section is a card on the shared board. */}
       <CardWorkspace
         boardKey="dev-tools"
-        cards={[
+        version={2}
+        cards={groupCards([
           {
             id: "summary",
             title: t("devTools.summary.heading"),
-            layout: { x: 0, y: 0, w: 175, h: 14 },
             body: (
               <Box sx={cardBodySx}>
       <Card sx={{ mb: 3 }}>
@@ -565,7 +591,6 @@ const DevToolsPage = () => {
           {
             id: "backend",
             title: t("devTools.backend.heading"),
-            layout: { x: 0, y: 14, w: 44, h: 26 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -614,7 +639,6 @@ const DevToolsPage = () => {
           {
             id: "database",
             title: t("devTools.database.heading"),
-            layout: { x: 44, y: 14, w: 44, h: 26 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -665,7 +689,6 @@ const DevToolsPage = () => {
           {
             id: "celery",
             title: t("devTools.celery.heading"),
-            layout: { x: 88, y: 14, w: 44, h: 26 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -689,9 +712,11 @@ const DevToolsPage = () => {
                       <Typography variant="body2">
                         {t("devTools.celery.queued", { count: Object.keys(celeryTasks.reserved || {}).length })}
                       </Typography>
-                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                        {t("devTools.celery.debug", { tasks: JSON.stringify(celeryTasks.active || {}) })}
-                      </Typography>
+                      {Object.keys(celeryTasks.active || {}).length > 0 && (
+                        <Typography variant="caption" sx={{ color: "text.secondary", wordBreak: "break-all" }}>
+                          {t("devTools.celery.debug", { tasks: JSON.stringify(celeryTasks.active) })}
+                        </Typography>
+                      )}
                     </Box>
                   )}
                 </>
@@ -717,7 +742,6 @@ const DevToolsPage = () => {
           {
             id: "redis",
             title: t("devTools.redis.heading"),
-            layout: { x: 132, y: 14, w: 43, h: 26 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -754,7 +778,6 @@ const DevToolsPage = () => {
           {
             id: "failedTasks",
             title: t("devTools.failedTasks.heading"),
-            layout: { x: 0, y: 40, w: 88, h: 30 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -776,7 +799,6 @@ const DevToolsPage = () => {
           {
             id: "controls",
             title: t("devTools.controls.heading"),
-            layout: { x: 88, y: 40, w: 87, h: 30 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -820,7 +842,6 @@ const DevToolsPage = () => {
           {
             id: "jobs",
             title: t("devTools.jobs.heading"),
-            layout: { x: 0, y: 70, w: 175, h: 60 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -1119,7 +1140,6 @@ const DevToolsPage = () => {
           {
             id: "logs",
             title: t("devTools.logs.heading"),
-            layout: { x: 0, y: 130, w: 175, h: 50 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -1157,7 +1177,6 @@ const DevToolsPage = () => {
           {
             id: "performance",
             title: t("devTools.performance.heading"),
-            layout: { x: 0, y: 180, w: 88, h: 34 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -1184,7 +1203,6 @@ const DevToolsPage = () => {
           {
             id: "metrics",
             title: t("devTools.metrics.heading"),
-            layout: { x: 88, y: 180, w: 87, h: 34 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -1200,7 +1218,6 @@ const DevToolsPage = () => {
           {
             id: "selfTest",
             title: t("devTools.selfTest.resultsHeading"),
-            layout: { x: 0, y: 214, w: 88, h: 26 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -1224,7 +1241,6 @@ const DevToolsPage = () => {
           {
             id: "diagnostics",
             title: t("devTools.diagnostics.heading"),
-            layout: { x: 88, y: 214, w: 87, h: 26 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -1238,7 +1254,6 @@ const DevToolsPage = () => {
           {
             id: "retrievalDebug",
             title: t("devTools.retrievalDebug.heading"),
-            layout: { x: 0, y: 240, w: 175, h: 30 },
             body: (
               <Box sx={cardBodySx}>
           <Card>
@@ -1249,7 +1264,7 @@ const DevToolsPage = () => {
               </Box>
             ),
           },
-        ]}
+        ], cardGroups)}
       />
       <AlertSnackbar
         open={snackbar.open}
