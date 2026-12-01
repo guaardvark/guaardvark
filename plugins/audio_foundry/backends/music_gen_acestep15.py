@@ -55,13 +55,20 @@ def environment_python(cat: dict[str, Any]) -> Path:
     return _PLUGIN_ROOT / cat["environment"] / "bin" / "python"
 
 
-def environment_ready(cat: dict[str, Any]) -> bool:
-    """The venv exists and was built from the pinned source commit."""
-    marker = _PLUGIN_ROOT / cat["environment"] / ENV_MARKER
+def _read_marker(cat: dict[str, Any]) -> str | None:
     try:
-        built_from = marker.read_text(encoding="utf-8").strip()
+        return (_PLUGIN_ROOT / cat["environment"] / ENV_MARKER).read_text(encoding="utf-8")
     except OSError:
+        return None
+
+
+def environment_ready(cat: dict[str, Any]) -> bool:
+    """The venv exists and was built from the pinned source commit (the marker's first
+    line; a build with wheels of its own, such as ROCm, records itself below it)."""
+    text = _read_marker(cat)
+    if text is None or not text.strip():
         return False
+    built_from = text.strip().splitlines()[0].strip()
     return environment_python(cat).exists() and built_from == cat["source"]["commit"]
 
 
@@ -79,9 +86,15 @@ def environment_card_note(cat: dict[str, Any]) -> str | None:
     model list says the same (backend/services/audio_foundry_models.py)."""
     tb = _torch_build()
     caps = tb.gpu_caps()
-    # The marker holds the commit alone: the environment has the lock's build.
-    if tb.card_fit(cat, {"commit": cat["source"]["commit"], "torch": None, "arch_list": None}, caps) is None:
+    # A marker holding the commit alone means the lock's build.
+    text = _read_marker(cat)
+    record = (tb.read_marker(text) if text and text.strip()
+              else {"commit": cat["source"]["commit"], "torch": None, "arch_list": None})
+    fit = tb.card_fit(cat, record, caps)
+    if fit is None:
         return None
+    if fit == "other_card":
+        return "ACE-Step 1.5 was installed for a different graphics card; reinstall it from Manage models."
     return tb.refusal(cat, "ACE-Step 1.5", caps)
 
 

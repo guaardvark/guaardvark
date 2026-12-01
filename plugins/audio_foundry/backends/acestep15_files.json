@@ -14,16 +14,97 @@
   "environment": "venv-music15",
   "torch": {
     "version": "2.10.0",
-    "note": "The one build the release's uv.lock installs. arch_list is the sm_ entries of torch._C._cuda_getArchFlags() for it; a kernel built for sm_XY runs on sm_XZ with Z >= Y, never across a major version (scripts/sa3_torch_build.py), so cards below compute capability 7.0 get no kernels. setup_music15.sh refuses such a card before fetching anything, and its environment check reads torch's own arch list again after the build.",
+    "note": "The first build is the one the release's uv.lock installs; the ROCm build after it is for AMD cards (scripts/sa3_torch_build.py). For the lock's build, arch_list is the sm_ entries of torch._C._cuda_getArchFlags() for it; a kernel built for sm_XY runs on sm_XZ with Z >= Y, never across a major version (scripts/sa3_torch_build.py), so cards below compute capability 7.0 get no kernels. setup_music15.sh refuses such a card before fetching anything, and its environment check reads torch's own arch list again after the build.",
     "builds": [
       {
         "channel": "cu128",
         "source": "uv.lock",
         "arch_list": ["sm_70", "sm_75", "sm_80", "sm_86", "sm_90", "sm_100", "sm_120"],
         "measured": "2026-11-29, torch 2.10.0+cu128 in venv-music15 built by setup_music15.sh from the lock at the pinned commit, read with CUDA hidden: sm_70 sm_75 sm_80 sm_86 sm_90 sm_100 sm_120, no PTX"
+      },
+      {
+        "channel": "rocm7.1",
+        "platform": "rocm",
+        "source": "download.pytorch.org/whl/rocm7.1",
+        "arch_list": [
+          "gfx900",
+          "gfx906",
+          "gfx908",
+          "gfx90a",
+          "gfx942",
+          "gfx950",
+          "gfx1030",
+          "gfx1100",
+          "gfx1101",
+          "gfx1102",
+          "gfx1150",
+          "gfx1151",
+          "gfx1200",
+          "gfx1201"
+        ],
+        "measured": "2026-12-01, torch 2.10.0+rocm7.1 in venv-music15 built by setup_music15.sh, torch.cuda.get_arch_list() on an RX 7900 XTX (gfx1100); gfx1103 (Radeon 780M) is not among them",
+        "note": "AMD cards: torch, torchaudio and torchvision of the lock's versions from the ROCm 7.1 index, with the triton-rocm their torch requires (no sha256 on the index for it; this one was computed from a download on 2026-12-01). The lock's CUDA-only triton and NVIDIA libraries are left out (skip).",
+        "packages": [
+          {
+            "name": "torch",
+            "url": "https://download-r2.pytorch.org/whl/rocm7.1/torch-2.10.0%2Brocm7.1-cp312-cp312-manylinux_2_28_x86_64.whl",
+            "sha256": "008ee0d77bb8b5f9f4ee1f00212019c4619171e3c4195de56f253331b3bc320d"
+          },
+          {
+            "name": "torchaudio",
+            "url": "https://download-r2.pytorch.org/whl/rocm7.1/torchaudio-2.10.0%2Brocm7.1-cp312-cp312-manylinux_2_28_x86_64.whl",
+            "sha256": "a54b8c1f61de01b1ab946589aa015821dd11093544702249d20aba56913c68bb"
+          },
+          {
+            "name": "torchvision",
+            "url": "https://download-r2.pytorch.org/whl/rocm7.1/torchvision-0.25.0%2Brocm7.1-cp312-cp312-manylinux_2_28_x86_64.whl",
+            "sha256": "8aea3ddbdb74801d3374577a10b3f04d49897c27add235cb25313df6e65b1929"
+          },
+          {
+            "name": "triton-rocm",
+            "url": "https://download-r2.pytorch.org/whl/triton_rocm-3.6.0-cp312-cp312-linux_x86_64.whl",
+            "sha256": "cff15082784c7056b0af9347770e034ab0a8ccbce0642723ddc8c8de1bd6af3f"
+          }
+        ],
+        "skip": [
+          "cuda-bindings",
+          "cuda-bindings",
+          "cuda-pathfinder",
+          "nvidia-cublas",
+          "nvidia-cublas-cu12",
+          "nvidia-cuda-cupti",
+          "nvidia-cuda-cupti-cu12",
+          "nvidia-cuda-nvrtc",
+          "nvidia-cuda-nvrtc-cu12",
+          "nvidia-cuda-runtime",
+          "nvidia-cuda-runtime-cu12",
+          "nvidia-cudnn-cu12",
+          "nvidia-cudnn-cu13",
+          "nvidia-cufft",
+          "nvidia-cufft-cu12",
+          "nvidia-cufile",
+          "nvidia-cufile-cu12",
+          "nvidia-curand",
+          "nvidia-curand-cu12",
+          "nvidia-cusolver",
+          "nvidia-cusolver-cu12",
+          "nvidia-cusparse",
+          "nvidia-cusparse-cu12",
+          "nvidia-cusparselt-cu12",
+          "nvidia-cusparselt-cu13",
+          "nvidia-nccl-cu12",
+          "nvidia-nccl-cu13",
+          "nvidia-nvjitlink",
+          "nvidia-nvjitlink-cu12",
+          "nvidia-nvshmem-cu12",
+          "nvidia-nvshmem-cu13",
+          "nvidia-nvtx",
+          "nvidia-nvtx-cu12",
+          "triton"
+        ]
       }
     ],
-    "cards": "an NVIDIA graphics card of compute capability 7.0 or newer (GeForce GTX 16 or RTX 20 series and later, or a Volta card such as the Titan V)",
+    "cards": "an NVIDIA graphics card of compute capability 7.0 or newer (GeForce GTX 16 or RTX 20 series and later, or a Volta card such as the Titan V), or an AMD graphics card the ROCm build has kernels for",
     "instead": {
       "model": "ace-step",
       "min_compute_capability": "6.0",

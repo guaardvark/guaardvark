@@ -168,7 +168,7 @@ def _do_load() -> dict[str, Any]:
     _offline_env(root)
     import torch
     if not torch.cuda.is_available():
-        return {"ok": False, "error": "No CUDA GPU available; ACE-Step 1.5 here needs an NVIDIA GPU"}
+        return {"ok": False, "error": "No GPU available to torch; ACE-Step 1.5 here needs an NVIDIA or AMD (ROCm) GPU"}
 
     _block_downloads()
     from acestep.handler import AceStepHandler

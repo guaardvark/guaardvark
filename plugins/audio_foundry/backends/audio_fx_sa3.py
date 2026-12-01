@@ -89,8 +89,7 @@ def environment_card_note(cat: dict[str, Any]) -> str | None:
     if fit == "other_card":
         return "Stable Audio 3 Medium was installed for a different graphics card; reinstall it from Manage models."
     if fit == "unsupported":
-        shown = ", ".join(f"{a}.{b}" for a, b in caps)
-        return f"Stable Audio 3 Medium has no build for the graphics card in this machine (compute capability {shown})."
+        return tb.refusal(cat, "Stable Audio 3 Medium", caps)
     return None
 
 
