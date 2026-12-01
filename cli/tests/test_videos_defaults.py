@@ -17,6 +17,15 @@ def test_build_gen_params_omits_unset_canvas():
     assert "model" not in params
 
 
+def test_build_gen_params_leaves_guidance_to_the_model():
+    params = _build_gen_params(
+        model=None, duration=None, fps=None, width=None, height=None, steps=None,
+        guidance=None, motion=None, seed=None, frames_only=False,
+    )
+    assert "guidance_scale" not in params
+    assert "motion_strength" not in params
+
+
 def test_build_gen_params_keeps_typed_values():
     params = _build_gen_params(
         model="wan22-5b", duration=73, fps=24, width=1280, height=704, steps=20,
