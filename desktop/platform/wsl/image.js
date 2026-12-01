@@ -31,14 +31,12 @@ function releaseManifestUrl(version, arch = 'x64') {
   return `${RELEASES}/v${version}/guaardvark-wsl-${version}-${arch}.json`;
 }
 
+// Node's own fetch, not Electron's net.fetch. The window is confined to this
+// computer (main.js: a request filter on the default session and a resolver
+// that knows loopback names only), and net.fetch goes through that same
+// network stack, so it cannot reach the release. Node's fetch runs in the
+// main process outside it. It does not read the Windows proxy settings.
 function pickFetch() {
-  if (!process.versions.electron) return globalThis.fetch;
-  try {
-    // Electron's net.fetch goes through Chromium's network stack, which
-    // honours the Windows proxy settings.
-    const { net } = require('electron');
-    if (net && typeof net.fetch === 'function') return net.fetch.bind(net);
-  } catch { /* plain Node */ }
   return globalThis.fetch;
 }
 
