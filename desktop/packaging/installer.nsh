@@ -4,10 +4,29 @@
 ; lives in %LOCALAPPDATA%\Guaardvark\wsl (platform/windows.js). Uninstalling
 ; the app keeps it unless the person says otherwise, so a reinstall finds
 ; everything where it was. An update runs the old uninstaller too
-; (${isUpdated}); that never asks and never removes anything. A silent
-; uninstall keeps it (/SD IDNO).
+; (${isUpdated}); that never asks and never removes anything. An uninstall
+; started with /S keeps it without asking.
+;
+; A one-click uninstaller is always in NSIS silent mode by the time
+; customUnInstall runs (the template sets it after its own confirmation), and
+; a silent MessageBox with /SD answers itself. So the boxes here carry no /SD,
+; which shows them in silent mode too, and are skipped by hand when /S was on
+; the command line.
 
 !include "LogicLib.nsh"
+!include "FileFunc.nsh"
+
+; "1" when the uninstaller was started with /S, else "".
+!macro gvAskedSilent _out
+  StrCpy ${_out} ""
+  ${GetParameters} $R9
+  ClearErrors
+  ${GetOptions} $R9 "/S" $R8
+  ${IfNot} ${Errors}
+    StrCpy ${_out} "1"
+  ${EndIf}
+  ClearErrors
+!macroend
 
 !define GV_DATA "$LOCALAPPDATA\Guaardvark"
 !define GV_DISTRO "Guaardvark"
@@ -42,10 +61,12 @@
       FileReadUTF16LE $R3 $R1
       FileClose $R3
     ${EndIf}
-    ${If} $R0 == "3"
-      MessageBox MB_OK|MB_ICONINFORMATION "$R1" /SD IDOK
-    ${ElseIf} $R0 != "0"
-      MessageBox MB_OK|MB_ICONEXCLAMATION "Guaardvark could not undo its changes to $PROFILE\.wslconfig (code $R0).$\r$\n$\r$\nOpen that file and remove the lines instanceIdleTimeout=-1, vmIdleTimeout=-1 and memory= that you did not add yourself.$\r$\n$\r$\n$R1" /SD IDOK
+    ${If} $R7 != "1"
+      ${If} $R0 == "3"
+        MessageBox MB_OK|MB_ICONINFORMATION "$R1"
+      ${ElseIf} $R0 != "0"
+        MessageBox MB_OK|MB_ICONEXCLAMATION "Guaardvark could not undo its changes to $PROFILE\.wslconfig (code $R0).$\r$\n$\r$\nOpen that file and remove the lines instanceIdleTimeout=-1, vmIdleTimeout=-1 and memory= that you did not add yourself.$\r$\n$\r$\n$R1"
+      ${EndIf}
     ${EndIf}
   ${EndIf}
 !macroend
@@ -55,9 +76,11 @@
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\RunOnce" "GuaardvarkSetup"
 
   ${IfNot} ${isUpdated}
+    !insertmacro gvAskedSilent $R7
     !insertmacro gvUndoWslSettings
     ${If} ${FileExists} "${GV_DATA}\wsl\ext4.vhdx"
-      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also remove Guaardvark's Linux system?$\r$\n$\r$\nIt holds Guaardvark and everything made or downloaded in it: chats, documents, pictures, videos, models and settings.$\r$\n$\r$\n${GV_DATA}\wsl$\r$\n$\r$\nChoose No to keep it. Installing Guaardvark again picks it up as it was." /SD IDNO IDNO gv_keep_distro
+    ${AndIf} $R7 != "1"
+      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also remove Guaardvark's Linux system?$\r$\n$\r$\nIt holds Guaardvark and everything made or downloaded in it: chats, documents, pictures, videos, models and settings.$\r$\n$\r$\n${GV_DATA}\wsl$\r$\n$\r$\nChoose No to keep it. Installing Guaardvark again picks it up as it was." IDNO gv_keep_distro
         !insertmacro gvFindWsl $R0
         DetailPrint "Stopping Guaardvark's Linux system"
         nsExec::Exec '"$R0" --terminate ${GV_DISTRO}'
@@ -68,7 +91,7 @@
         ${If} $R1 == "0"
           RMDir /r "${GV_DATA}"
         ${Else}
-          MessageBox MB_OK|MB_ICONEXCLAMATION "Guaardvark's Linux system could not be removed (code $R1).$\r$\n$\r$\nTo remove it yourself, open PowerShell and run:$\r$\nwsl --unregister ${GV_DISTRO}" /SD IDOK
+          MessageBox MB_OK|MB_ICONEXCLAMATION "Guaardvark's Linux system could not be removed (code $R1).$\r$\n$\r$\nTo remove it yourself, open PowerShell and run:$\r$\nwsl --unregister ${GV_DISTRO}"
         ${EndIf}
       gv_keep_distro:
     ${EndIf}
