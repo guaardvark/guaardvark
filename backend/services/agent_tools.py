@@ -733,7 +733,8 @@ class ToolRegistry:
                 )
             # Off by default: these calls ran before schema checks existed, so
             # report what strict mode would refuse without changing the outcome.
-            logger.info(f"Tool {tool_name} arguments fail its schema (not enforced): {schema_error}")
+            # A warning, because the backend's log keeps nothing below one.
+            logger.warning(f"Tool {tool_name} arguments fail its schema (not enforced): {schema_error}")
 
         try:
             logger.info(f"Executing tool: {tool_name}")
