@@ -1190,32 +1190,39 @@ class SlashRouter:
         """
         usage = ("[llx.error]Usage: /edit <file> old text -> new text[/llx.error]\n"
                  "[llx.dim]Example: /edit app.py print(1) -> print(\"hi\")   "
-                 "(nothing after -> deletes the old text)[/llx.dim]")
+                 "(nothing after -> deletes the old text; use >>> when the code has its own ->)[/llx.dim]")
         if len(args) < 2:
             self._console.print(usage)
             return
 
         # Code is full of quotes, so the text is taken as typed instead of
         # through the shell-style split that would strip them.
-        typed = self._raw_tail
+        typed = (self._raw_tail or "").lstrip()
         if typed:
-            try:
-                path = shlex.split(typed)[0]
-            except (ValueError, IndexError):
-                path = typed.split()[0]
-            first = typed.lstrip()
-            quoted = first[:1] in "'\"" and first[1:].find(first[0]) >= 0
-            rest = (first[first[1:].find(first[0]) + 2:] if quoted else first[len(first.split(None, 1)[0]):]).strip()
+            if typed[0] in "'\"" and typed.find(typed[0], 1) > 0:
+                end = typed.find(typed[0], 1)
+                path, rest = typed[1:end], typed[end + 1:].strip()
+            else:
+                path, _, rest = typed.partition(" ")
+                rest = rest.strip()
         else:
             path = args[0]
             rest = " ".join(args[1:])
 
         server = self._state.get("server")
         old_t = new_t = None
-        for arrow in (" -> ", " ->", ">>>"):
-            if arrow in rest:
-                old_t, new_t = [_unquote(x.strip()) for x in rest.split(arrow, 1)]
-                break
+        if ">>>" in rest:
+            old_t, new_t = [_unquote(x.strip()) for x in rest.split(">>>", 1)]
+        elif rest.count(" -> ") > 1:
+            # The code itself holds an arrow (a return type, a pointer), so
+            # where old ends and new begins cannot be told.
+            self._console.print("[llx.error]That text has more than one ' -> '. "
+                                "Separate old and new with >>> instead: /edit <file> old >>> new[/llx.error]")
+            return
+        elif " -> " in rest:
+            old_t, new_t = [_unquote(x.strip()) for x in rest.split(" -> ", 1)]
+        elif rest.endswith(" ->"):
+            old_t, new_t = _unquote(rest[:-3].strip()), ""
 
         if old_t and new_t is not None:
             # Strongly prefer the real backend edit_code (guarded, audited, part of the backend tool engine)
