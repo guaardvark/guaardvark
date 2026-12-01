@@ -43,6 +43,17 @@ def spoken_display_name(text: str | None, suffix: str) -> str:
     return f"{name or 'Voice'}{suffix}"
 
 
+def sung_display_name(title: str | None, voice: str | None, suffix: str) -> str:
+    """A Files display name for a song re-sung in a saved voice:
+    "<song> (sung by <voice>).wav"."""
+    def clean(text: str | None) -> str:
+        return " ".join(_UNSAFE_NAME_CHARS.sub(" ", text or "").split())[:_NAME_MAX_CHARS].strip(" .,;!-")
+
+    song = clean(title) or "Song"
+    singer = clean(voice)
+    return f"{song} (sung by {singer}){suffix}" if singer else f"{song} (sung){suffix}"
+
+
 def register_output(
     result: GenerationResult,
     backend_url: str | None = None,

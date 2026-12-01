@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 import threading
 from enum import Enum
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from backends.base import AudioBackend, GenerationResult
 from service.orchestrator_client import REFUSED, OrchestratorClient
@@ -151,6 +151,8 @@ class Dispatcher:
         self._last_used: dict[Intent, float] = {}
         # Intents whose slot this process reserved with the orchestrator.
         self._claimed: set[Intent] = set()
+        # Serializes run_transient, whose work is not a registered backend.
+        self._transient_lock = threading.Lock()
 
         # If no client passed, we still construct a disabled one so the call
         # sites can stay branch-free. enabled=False means every method is a no-op.
@@ -384,6 +386,42 @@ class Dispatcher:
                     yield f.read(), True
             return _one_chunk()
 
+    def run_transient(
+        self,
+        name: str,
+        vram_mb: int,
+        work: Callable[[], Any],
+        *,
+        progress_cb: Optional[Any] = None,
+        cancel_event: Optional[Any] = None,
+    ) -> Any:
+        """Run ``work()``, which loads its own models and frees them before it
+        returns (backends/voice_sing.py), with the card arbitrated as for a
+        cold backend that shares it.
+
+        ``vram_mb`` is its peak. Waits like wait_for_gpu while another job
+        holds the GPU and the card is short, reserves the slot
+        ``audio_foundry:<name>``, unloads this plugin's idle backends if the
+        card is still short, and drops the slot afterwards: nothing stays
+        loaded, so nothing is left for the orchestrator to count or evict.
+        One transient task runs at a time. Without CUDA ``work`` just runs.
+        """
+        with self._transient_lock:
+            if not _cuda_available():
+                return work()
+            slot_id = f"{_SLOT_PREFIX}:{name}"
+            if self._orch.enabled:
+                self._wait_for_holder(name, vram_mb, False, progress_cb=progress_cb, cancel_event=cancel_event)
+            self._orch.request_vram(slot_id, vram_mb, _DEFAULT_PRIORITY, exclusive=False)
+            try:
+                self._make_room(None, vram_mb, label=name)
+                self._wait_for_room(None, vram_mb, label=name)
+                self._orch.mark_loaded(slot_id)
+                return work()
+            finally:
+                _hand_back_vram()
+                self._orch.evict(slot_id)
+
     def unload(self, intent: Intent) -> bool:
         """Release VRAM for an intent. Returns True if unloaded, False if not registered/busy."""
         # Attempt to get the intent lock without blocking. If it's blocked,
@@ -433,8 +471,10 @@ class Dispatcher:
         if intent in self._claimed:
             self._orch.release(f"{_SLOT_PREFIX}:{intent.value}")
 
-    def _make_room(self, intent: Intent, vram_req: int) -> None:
+    def _make_room(self, intent: Optional[Intent], vram_req: int, label: Optional[str] = None) -> None:
         """Unload this plugin's other idle backends while the card is short.
+        ``intent`` is the backend being loaded; None with a ``label`` for a
+        task that is not a backend (run_transient).
 
         The orchestrator frees other services (Ollama, image pipelines) but for
         this plugin's slots it only stops tracking them: the models stay in this
@@ -450,11 +490,11 @@ class Dispatcher:
             if self.unload(other):
                 logger.info(
                     "Unloaded %s to make room for %s (%d MB free, %d MB wanted)",
-                    other.value, intent.value, free, vram_req,
+                    other.value, label or intent.value, free, vram_req,
                 )
 
     @staticmethod
-    def _wait_for_room(intent: Intent, vram_req: int) -> None:
+    def _wait_for_room(intent: Optional[Intent], vram_req: int, label: Optional[str] = None) -> None:
         """Give the evictions asked for just now time to hand their memory back.
 
         A model another service was told to unload leaves the card a few
@@ -466,19 +506,20 @@ class Dispatcher:
         """
         import time
 
+        name = label or intent.value
         for look in range(_ROOM_WAIT_LOOKS):
             free = _free_vram_mb()
             if free is None or free >= vram_req + _HEADROOM_MB:
                 if look:
-                    logger.info("%s has its room after %d s (%d MB free)", intent.value, look, free or 0)
+                    logger.info("%s has its room after %d s (%d MB free)", name, look, free or 0)
                 return
             if look == 0:
                 logger.info(
                     "%s waits for evicted models to leave the card (%d MB free, %d MB wanted)",
-                    intent.value, free, vram_req,
+                    name, free, vram_req,
                 )
             time.sleep(_ROOM_WAIT_POLL_S)
-        logger.warning("%s loads with the card still short of %d MB", intent.value, vram_req)
+        logger.warning("%s loads with the card still short of %d MB", name, vram_req)
 
     def _claim_card_again(self, intent: Intent, backend: AudioBackend) -> None:
         """For a loaded backend that needs the whole card (ACE-Step): ask for it
@@ -608,8 +649,6 @@ class Dispatcher:
         Returns at once without CUDA, with the orchestrator off, or when the
         backend cannot say who holds the card.
         """
-        import time
-
         with self._state_lock:
             backend = self._backends.get(intent)
         if backend is None or not _cuda_available() or not self._orch.enabled:
@@ -617,6 +656,24 @@ class Dispatcher:
         exclusive = bool(getattr(backend, "requires_exclusive_vram", False))
         if not exclusive and backend.is_loaded:
             return
+        self._wait_for_holder(
+            intent.value, max(backend.vram_mb_estimate, backend.last_vram_mb), exclusive,
+            progress_cb=progress_cb, cancel_event=cancel_event,
+        )
+
+    def _wait_for_holder(
+        self,
+        label: str,
+        vram_mb: int,
+        exclusive: bool,
+        *,
+        progress_cb: Optional[Any] = None,
+        cancel_event: Optional[Any] = None,
+    ) -> None:
+        """The wait of wait_for_gpu, for work named ``label`` that needs
+        ``vram_mb``: while another job holds the GPU and, unless ``exclusive``,
+        the card is too short for it."""
+        import time
 
         if limit is None:
             limit = self._wait_limit(progress_cb)
@@ -627,7 +684,7 @@ class Dispatcher:
             if holder is None:
                 break
             if not exclusive:
-                need = max(backend.vram_mb_estimate, backend.last_vram_mb) + _HEADROOM_MB
+                need = vram_mb + _HEADROOM_MB
                 free = _free_vram_mb()
                 if free is not None and free >= need:
                     break
@@ -641,7 +698,7 @@ class Dispatcher:
                     "Try again when that job finishes."
                 )
             if not announced:
-                logger.info("%s waits for the GPU, held by %s", intent.value, holder)
+                logger.info("%s waits for the GPU, held by %s", label, holder)
                 if progress_cb is not None:
                     try:
                         progress_cb(0, 0, "waiting_for_gpu")
@@ -653,7 +710,7 @@ class Dispatcher:
             else:
                 time.sleep(_GPU_WAIT_POLL_S)
         if announced:
-            logger.info("%s got the GPU after %.0f s", intent.value, time.monotonic() - started)
+            logger.info("%s got the GPU after %.0f s", label, time.monotonic() - started)
 
     @staticmethod
     def _free_backend(backend: AudioBackend) -> None:
