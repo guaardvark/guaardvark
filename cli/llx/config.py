@@ -245,13 +245,42 @@ def _is_loopback_url(url: str | None) -> bool:
     return host in ("localhost", "127.0.0.1", "::1")
 
 
-def _install_env_api_key() -> str | None:
+def running_install_root(server_url: str | None = None) -> Path | None:
+    """The folder of the install whose backend start.sh last started, from the
+    runtime file. With a server URL, only when that file's port is the URL's:
+    a second install on another port keeps its own key and logs."""
+    try:
+        runtime = json.loads(RUNTIME_FILE.read_text())
+        root = Path(runtime.get("root") or "")
+        if not runtime.get("root") or not root.is_dir():
+            return None
+        if server_url:
+            from urllib.parse import urlparse
+
+            if urlparse(server_url).port != int(runtime.get("backend_port") or 0):
+                return None
+        return root
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def install_root(server_url: str | None = None) -> Path | None:
+    """The install this CLI works with: GUAARDVARK_ROOT when set, else the one
+    running the server, else the one found from this file or the saved config.
+    The running install comes first because a CLI started from another folder
+    (a pip install, a second checkout) would otherwise read the wrong .env."""
+    from llx.launch_config import resolve_guaardvark_root
+
+    if os.environ.get("GUAARDVARK_ROOT"):
+        return resolve_guaardvark_root()
+    return running_install_root(server_url) or resolve_guaardvark_root()
+
+
+def _install_env_api_key(server_url: str | None = None) -> str | None:
     """GUAARDVARK_API_KEY from the local install's .env, where start.sh and
     Settings → Access keep it."""
     try:
-        from llx.launch_config import resolve_guaardvark_root
-
-        root = resolve_guaardvark_root()
+        root = install_root(server_url)
         if root is None:
             return None
         value = None
@@ -275,7 +304,7 @@ def resolve_api_key(server_url: str | None = None) -> tuple[str | None, str]:
     if saved.get("api_key"):
         return saved["api_key"], f"saved file ({path})"
     if _is_loopback_url(server_url):
-        key = _install_env_api_key()
+        key = _install_env_api_key(server_url)
         if key:
             return key, "install .env (GUAARDVARK_API_KEY)"
     return None, "not set"
