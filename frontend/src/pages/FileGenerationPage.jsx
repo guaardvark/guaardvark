@@ -969,7 +969,7 @@ const FileGenerationPage = () => {
               <TextareaAutosize
                 minRows={5}
                 maxRows={15}
-                placeholder="Tampa&#10;Orlando&#10;Miami&#10;Jacksonville"
+                placeholder={t("dialogs.taskAction.itemsPlaceholder")}
                 value={batchItems}
                 onChange={(e) => setBatchItems(e.target.value)}
                 style={{

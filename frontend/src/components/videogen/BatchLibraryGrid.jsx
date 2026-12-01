@@ -32,7 +32,9 @@ function BatchLibraryGrid({ batches, onOpen, onOpenMenu, onDelete, statusLabel }
         // after the first prompt, so two runs of one prompt tell apart here.
         const dateStr = formatVideoStamp(b.start_time || b.end_time);
         const videoCount = b.completed_videos ?? 0;
-        const rawName = b.display_name || t("videoGenerator.library.batchName", { id: b.batch_id.slice(0, 8) });
+        // A name taken from a prompt can carry its spoken-line tags (<d>…</d>); the tile shows the words only.
+        const rawName = (b.display_name || t("videoGenerator.library.batchName", { id: b.batch_id.slice(0, 8) }))
+          .replace(/<\/?d>/g, "");
         // Backend trims new names to ~40 chars; legacy batches may hold a
         // full prompt. Cap defensively so a long name can't push the card down.
         const label = rawName.length > 42 ? rawName.slice(0, 41).trimEnd() + '…' : rawName;

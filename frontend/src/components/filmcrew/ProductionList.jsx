@@ -34,9 +34,6 @@ const ProductionList = ({ productions, selectedId, onSelect }) => {
   const { t } = useUiTranslation();
   return (
     <Paper sx={{ height: '100%', overflowY: 'auto', borderRight: 1, borderColor: 'divider' }}>
-      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
-        <Typography variant="h6">{t('filmCrew.list.title')}</Typography>
-      </Box>
       <List>
         {productions.map((p) => (
           <ListItem key={p.id} disablePadding>

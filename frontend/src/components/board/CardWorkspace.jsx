@@ -28,6 +28,10 @@ import { useUiTranslation } from "../../i18n";
 // columns at least STACKED_CARD_PX wide.
 const NARROW_CARD_PX = 360;
 const STACKED_CARD_PX = 420;
+// The arrangement is fitted to the screen while its shortest card keeps this
+// much height (a title bar and as much again for content); below that the
+// board scrolls at the grid's own row height instead.
+const MIN_FITTED_CARD_PX = 96;
 
 /**
  * The arrangement to show for a saved one: saved cards keep their place and
@@ -202,18 +206,36 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
   const shown = useMemo(() => {
     const visible = layout.filter((item) => !hidden[item.i]);
     if (!reflow.isNarrow) return clampToRows(visible, boardRows);
-    // Minimized cards keep a bar's worth of the grid's own rows here; the board
-    // redraws a minimized card at its bar's height whatever rows it is fitted to.
-    const rows = barRows(gridSettings.ROW_HEIGHT_PX, margin, SPACING.barPx + 2 * cardInset);
-    return repackRows(
-      visible.map((item) => (minimized[item.i] ? { ...item, h: rows } : item)),
-      COLS_COUNT,
-      reflow.cardsPerRow,
-      40,
-    );
-  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, COLS_COUNT, cardInset]);
-  // The stacked view fits too, when its rows would still be usable.
-  const boardFit = fitRows(availHeight, reflow.isNarrow ? layoutBottom(shown) : boardRows, padding, margin);
+    // A minimized card keeps a bar's worth of rows. The board draws that bar
+    // in the rows it is fitted to, which are shorter than the grid's own, so
+    // the count is taken again from the fitted rows until the two agree;
+    // otherwise the bar is drawn taller than its slot and covers the next card.
+    const barPx = SPACING.barPx + 2 * cardInset;
+    const packed = (rows) =>
+      repackRows(
+        visible.map((item) => (minimized[item.i] ? { ...item, h: rows } : item)),
+        COLS_COUNT,
+        reflow.cardsPerRow,
+        40,
+      );
+    let rows = barRows(gridSettings.ROW_HEIGHT_PX, margin, barPx);
+    let out = packed(rows);
+    for (let pass = 0; pass < 4; pass += 1) {
+      const fit = fitRows(availHeight, layoutBottom(out), padding, margin);
+      const fitted = fit ? barRows(fit.rowHeight, fit.marginY, barPx) : rows;
+      if (fitted <= rows) break;
+      rows = fitted;
+      out = packed(rows);
+    }
+    return out;
+  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, padding, availHeight, COLS_COUNT, cardInset]);
+  // The shortest card is taken from the page's own arrangement, so resizing
+  // one card small never tips the whole board into scrolling. The stacked
+  // view fits too, when its rows would still be usable.
+  const shortestRows = Math.min(...defaults.map((item) => item.h));
+  const boardFit = reflow.isNarrow
+    ? fitRows(availHeight, layoutBottom(shown), padding, margin)
+    : fitRows(availHeight, boardRows, padding, margin, MIN_FITTED_CARD_PX / shortestRows);
   const fittedGrid = useMemo(
     () => (boardFit ? { ...gridSettings, ROW_HEIGHT_PX: boardFit.rowHeight } : gridSettings),
     [gridSettings, boardFit?.rowHeight],

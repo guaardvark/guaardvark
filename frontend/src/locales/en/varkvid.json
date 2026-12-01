@@ -128,6 +128,7 @@
     "video": "Video",
     "captions": "Captions",
     "shotcut": "Open in Shotcut",
+    "shotcutHelp": "Shotcut opens on the computer that runs Guaardvark, not in this browser.",
     "emptyTitle": "No videos yet",
     "emptyText": "Videos you render appear here.",
     "openPlan": "Open its plan"
@@ -183,6 +184,9 @@
     "openText": "The plan this video was made from takes the place of the plan you are editing.",
     "clearTitle": "Clear the plan?",
     "clearText": "The plan on the card is removed. The brief stays.",
+    "replanTitle": "Write over your changes?",
+    "replanText": "You changed this plan by hand. The planner writes a new plan in its place.",
+    "replan": "Write the plan",
     "keeps": "your finished videos"
   }
 }

@@ -27,6 +27,7 @@ import {
   Tune as ManageModelsIcon,
 } from '@mui/icons-material';
 import { SettingChip } from '../../settings/ui';
+import ChangedDot from '../../settings/ui/ChangedDot';
 import {
   QWEN_IMAGE_21_GUIDANCE_MAX,
   MOSS_IMAGE_GUIDANCE_MAX,
@@ -35,6 +36,7 @@ import {
   ZIMAGE_GUIDANCE,
   MAX_QUANTITY,
   IMAGE_MAX_SEED,
+  DEFAULT_MAX_WORKERS,
   parseImageSeed,
   clampQuantity,
 } from '../../../utils/batchImageSettings';
@@ -101,9 +103,11 @@ function ImageSettingsCard({
   isZimage,
   lookAndFeel,
   modelOptions,
+  notInstalledAdapterCount,
   oneAtATime,
   oneAtATimeNote,
   openModels,
+  otherModelAdapterCount,
   params,
   prosePrompts,
   qualityPresets,
@@ -160,10 +164,26 @@ function ImageSettingsCard({
               : family === 'auto'
                 ? t('imagesBatch.guidance.autoHelp')
                 : '';
+  // Something under More options differs from what a fresh page sends.
+  const moreChanged =
+    encoderSlots.some((group) => group.encoders.some((e) => e.id === selectedEncoders[group.slot])) ||
+    (!oneAtATime && params.max_workers !== DEFAULT_MAX_WORKERS) ||
+    params.generate_thumbnails === false;
   const seed = parseImageSeed(seedText);
   const seedTooLarge = seed == null && !!seedText.trim();
+  // A LoRA that reaches the render: the backend then sends prompts as typed
+  // and skips the chat-model rewrite (batch_image_generator director pass),
+  // so the chips must not read as if the rewrite still ran.
+  const lorasOn = !adaptersUnused && selectedAdapters.some((id) => applicableAdapters.some((a) => a.id === id));
+  // On a prose model the rewrite is all that Enhance does for the realistic
+  // style; other styles still get their one style sentence.
+  const enhanceIdle = lorasOn && prosePrompts && params.style === 'realistic';
   const enhanceHelp = !autoEnhance
     ? t('imagesBatch.enhance.off')
+    : lorasOn && prosePrompts
+      ? (params.style === 'realistic'
+        ? t('imagesBatch.enhance.proseLoras')
+        : t('imagesBatch.enhance.proseStyleLoras', { style: params.style }))
     : prosePrompts
       ? (params.style === 'realistic'
         ? t('imagesBatch.enhance.prose')
@@ -388,7 +408,9 @@ function ImageSettingsCard({
             It never touches steps, guidance or size. */}
         <SettingChip
           label={t('imagesBatch.enhance.label')}
-          on={autoEnhance}
+          on={autoEnhance && !enhanceIdle}
+          disabled={autoEnhance && enhanceIdle}
+          note={autoEnhance && enhanceIdle ? t('imagesBatch.enhance.notWithLoras') : undefined}
           tooltip={enhanceHelp}
           onToggle={setAutoEnhance}
         />
@@ -396,8 +418,10 @@ function ImageSettingsCard({
             prompt, whatever the model's default enhancement would be. */}
         <SettingChip
           label={t('imagesBatch.director.rewrite')}
-          on={directorEnabled}
-          tooltip={t('imagesBatch.director.rewriteTooltip')}
+          on={directorEnabled && !lorasOn}
+          disabled={directorEnabled && lorasOn}
+          note={directorEnabled && lorasOn ? t('imagesBatch.enhance.notWithLoras') : undefined}
+          tooltip={lorasOn ? t('imagesBatch.director.rewriteNotWithLoras') : t('imagesBatch.director.rewriteTooltip')}
           onToggle={setDirectorEnabled}
         />
       </Box>
@@ -405,6 +429,34 @@ function ImageSettingsCard({
         <Typography variant="caption" sx={{ color: 'error.main', mt: -1 }}>
           {t('imagesBatch.seed.tooLarge', { max: IMAGE_MAX_SEED })}
         </Typography>
+      )}
+
+      {/* LoRAs that are added but cannot be picked here still get a line, so
+          the list never just goes missing. */}
+      {(otherModelAdapterCount > 0 || notInstalledAdapterCount > 0) && (
+        <Box>
+          {applicableAdapters.length === 0 && otherModelAdapterCount > 0 && (
+            <Typography variant="caption" sx={{ color: "text.secondary", display: 'block' }}>
+              {t('imagesBatch.advanced.lorasForOtherModels', {
+                count: otherModelAdapterCount,
+                model: (params.model === 'auto' && autoModelLabel) || modelOptions.find((m) => m.value === params.model)?.label || params.model,
+              })}
+            </Typography>
+          )}
+          {notInstalledAdapterCount > 0 && (
+            <Typography variant="caption" sx={{ color: "text.secondary", display: 'block' }}>
+              {t('imagesBatch.advanced.lorasNotInstalled', { count: notInstalledAdapterCount })}{' '}
+              <Button
+                size="small"
+                variant="text"
+                onClick={() => openModels()}
+                sx={{ textTransform: 'none', minWidth: 0, py: 0, verticalAlign: 'baseline' }}
+              >
+                {t('imagesBatch.current.manageModels')}
+              </Button>
+            </Typography>
+          )}
+        </Box>
       )}
 
       {applicableAdapters.length > 0 && (
@@ -492,6 +544,7 @@ function ImageSettingsCard({
           sx={{ textTransform: 'none', color: 'text.secondary', px: 0.5, minWidth: 0 }}
         >
           {t('imagesBatch.more.title')}
+          {!moreOpen && moreChanged && <ChangedDot title={t('imagesBatch.more.changed')} />}
         </Button>
         <Collapse in={moreOpen} unmountOnExit>
           <Stack spacing={1.5} sx={{ pt: 1 }}>

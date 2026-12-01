@@ -110,6 +110,22 @@ function ImageLibraryCard({
         sx={{ borderRadius: 1 }}
       />
     )}
+    {/* A batch that ended before its first image has no gallery to carry its
+        outcome or its retry, so both are said here. */}
+    {finished && activeBatch.status !== 'completed' && generatedImages.length === 0 &&
+      !(activeBatch.results || []).some((r) => r.success && r.image_path) && (
+      <Alert
+        severity={activeBatch.status === 'error' ? 'error' : 'warning'}
+        sx={{ borderRadius: 1 }}
+        action={
+          <Button color="inherit" size="small" onClick={() => handleAdjustRetry(activeBatch.batch_id)} sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}>
+            {t('imagesBatch.progress.adjustRetry')}
+          </Button>
+        }
+      >
+        {activeBatch.status === 'error' ? t('imagesBatch.progress.endedFailed') : t('imagesBatch.progress.endedCancelled')}
+      </Alert>
+    )}
     {/* The open batch's images, with its download and retry on the heading. */}
     {
       (generatedImages.length > 0 || (activeBatch && activeBatch.results && activeBatch.results.some(r => r.success && r.image_path))) && (

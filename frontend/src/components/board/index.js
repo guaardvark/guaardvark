@@ -3,3 +3,4 @@ export * from "./boardGeometry";
 export * from "./boardState";
 export * from "./useBoard";
 export { default as CardWorkspace, workspaceLayout } from "./CardWorkspace";
+export { default as CardTabs, groupCards } from "./CardTabs";

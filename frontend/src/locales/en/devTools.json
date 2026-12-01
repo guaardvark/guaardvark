@@ -154,5 +154,10 @@
   },
   "retrievalDebug": {
     "heading": "Retrieval debug"
+  },
+  "groups": {
+    "services": "Services",
+    "activity": "Jobs and logs",
+    "checks": "Checks and metrics"
   }
 }

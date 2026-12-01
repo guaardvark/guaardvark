@@ -517,7 +517,7 @@ const AutoresearchPage = () => {
           {
             id: "run",
             title: t("autoresearch.run.title"),
-            layout: { x: 0, y: 0, w: 100, h: 40 },
+            layout: { x: 0, y: 0, w: 100, h: 54 },
             body: (
               <Box sx={{ p: 1.5 }}>
         <Box
@@ -671,7 +671,7 @@ const AutoresearchPage = () => {
           {
             id: "settings",
             title: t("autoresearch.settings.title"),
-            layout: { x: 100, y: 0, w: 75, h: 40 },
+            layout: { x: 100, y: 0, w: 75, h: 54 },
             body: (
               <Box sx={{ p: 1.5 }}>
         <Typography
@@ -817,7 +817,7 @@ const AutoresearchPage = () => {
           {
             id: "runs",
             title: t("autoresearch.runs.title"),
-            layout: { x: 0, y: 40, w: 110, h: 46 },
+            layout: { x: 0, y: 54, w: 110, h: 38 },
             body: (
               <Box sx={{ p: 1.5 }}>
         {runs.length === 0 ? (
@@ -960,7 +960,7 @@ const AutoresearchPage = () => {
           {
             id: "promotions",
             title: t("autoresearch.promotions.title"),
-            layout: { x: 110, y: 40, w: 65, h: 46 },
+            layout: { x: 110, y: 54, w: 65, h: 38 },
             body: (
               <Box sx={{ p: 1.5 }}>
         <Box
@@ -1067,7 +1067,7 @@ const AutoresearchPage = () => {
           {
             id: "experiments",
             title: t("autoresearch.experiments.title"),
-            layout: { x: 0, y: 86, w: 175, h: 46 },
+            layout: { x: 0, y: 92, w: 175, h: 40 },
             body: (
               <Box sx={{ p: 1.5 }}>
         {metrics.length === 0 ? (

@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  Tooltip,
   useTheme,
   useMediaQuery,
 } from '@mui/material';
@@ -25,7 +26,7 @@ import { useImageProcesses } from '../contexts/UnifiedProgressContext';
 import { useSearchParams } from 'react-router-dom';
 import PageLayout from '../components/layout/PageLayout';
 import PageStatus, { PagePrimaryAction, StatusChip } from '../components/layout/PageStatus';
-import { usePageHeaderSlot } from '../components/layout/pageHeaderSlot';
+import { usePageHasHeader } from '../components/layout/pageHeaderSlot';
 import { useSnackbar } from '../components/common/SnackbarProvider';
 import { useModelsChanged } from '../stores/useModelDownloadsStore';
 import ResetSettingsButton from '../components/layout/ResetSettingsButton';
@@ -345,6 +346,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // User LoRAs from Manage Image Models: rows from the same models call, and the
   // ids switched on for this run. Sent as adapters; the backend resolves files.
   const [userAdapters, setUserAdapters] = useState([]);
+  // LoRAs added in Manage Image Models whose file is not on disk yet.
+  const [notInstalledAdapterCount, setNotInstalledAdapterCount] = useState(0);
   const [selectedAdapters, setSelectedAdapters] = useState(opening.selectedAdapters);
   // User text encoders (Manage Image Models) and the one picked per slot for
   // this run, {slot: id}; an unpicked slot uses the shipped encoder.
@@ -393,6 +396,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         setAutoRouterModels(Array.isArray(data.data.auto_models) ? data.data.auto_models : []);
         setUnavailableModels(data.data.unavailable_models || []);
         setUserAdapters((data.data.adapters || []).filter((a) => a.is_downloaded));
+        setNotInstalledAdapterCount((data.data.adapters || []).filter((a) => !a.is_downloaded).length);
         setUserEncoders((data.data.encoders || []).filter((e) => e.is_downloaded));
       }
     } catch (e) {
@@ -1360,11 +1364,14 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           failed_images: 0,
           progress_percentage: 0,
         });
-        setSuccess(
-          inputMode === 'blueprint'
-            ? (data.data?.message || t('imagesBatch.messages.blueprintQueued'))
-            : t('imagesBatch.messages.queued'),
-        );
+        const queuedMessage = inputMode === 'blueprint'
+          ? (data.data?.message || t('imagesBatch.messages.blueprintQueued'))
+          : t('imagesBatch.messages.queued');
+        // What intake changed or left out of this batch (a LoRA or text
+        // encoder not used, a corrected value), said with the confirmation.
+        const startWarnings = (data.data?.validation?.warnings || []).filter(Boolean);
+        if (startWarnings.length) toast?.showMessage([queuedMessage, ...startWarnings].join(' '), 'info');
+        else setSuccess(queuedMessage);
         // Free the form so the next job can be composed immediately (like Video Gen).
         if (inputMode === 'single' || inputMode === 'bulk') {
           setBatchItems('');
@@ -1722,7 +1729,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
 
   const activeInQueue = queue.filter((q) => POLLABLE_STATUSES.has(q.status)).length;
   // Start sits in the header; a page shown without a header keeps it in the Prompt card.
-  const headerHasStart = Boolean(usePageHeaderSlot("primary"));
+  const headerHasStart = usePageHasHeader();
 
   return (
     <PageLayout
@@ -1766,6 +1773,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       <ResetSettingsButton onReset={resetSettings} disabled={loading} />
       <PagePrimaryAction>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        {/* The span takes the tooltip while the button is disabled. */}
+        <Tooltip arrow title={installBlocksStart ? t('imagesBatch.install.startOff', { model: installName }) : ''}>
+        <span>
         <Button
           variant="contained"
           size="small"
@@ -1780,6 +1790,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
               ? t('imagesBatch.actions.addToQueue')
               : t('imagesBatch.actions.start')}
         </Button>
+        </span>
+        </Tooltip>
         <ScheduleButton
           onSchedule={actions.scheduleGeneration}
           disabled={loading || installBlocksStart || inputMode === 'blueprint' || inputMode === 'csv'}
@@ -1856,6 +1868,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 adaptersUnused={adaptersUnused}
                 addTriggerWords={actions.addTriggerWords}
                 applicableAdapters={applicableAdapters}
+                notInstalledAdapterCount={notInstalledAdapterCount}
+                otherModelAdapterCount={userAdapters.length - applicableAdapters.length}
                 autoEnhance={autoEnhance}
                 autoControlsNote={autoControlsNote}
                 autoModelLabel={autoModelLabel}

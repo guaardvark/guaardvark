@@ -1084,7 +1084,7 @@ const PluginsPage = () => {
           {
             id: "vram",
             title: t('plugins.vram.title'),
-            layout: { x: 0, y: 0, w: 175, h: 20 },
+            layout: { x: 0, y: 0, w: 175, h: 24 },
             body: (
               <Box sx={{ p: 0.5, '& > .MuiPaper-root': { mb: 0, boxShadow: 'none', backgroundColor: 'transparent', backgroundImage: 'none' } }}>
                 <VramBudgetBar plugins={plugins} gpuVram={gpuVram} />
@@ -1094,7 +1094,7 @@ const PluginsPage = () => {
           {
             id: "plugins",
             title: t('plugins.page.title'),
-            layout: { x: 0, y: 20, w: 175, h: 90 },
+            layout: { x: 0, y: 24, w: 175, h: 86 },
             body: (
               <Box sx={{ p: 1.5 }}>
       {loading && plugins.length === 0 ? (

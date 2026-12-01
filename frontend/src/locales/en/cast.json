@@ -171,7 +171,9 @@
     "overview": "Overview",
     "trainingData": "Training Data",
     "generate": "Generate Character",
-    "versions": "Versions"
+    "versions": "Versions",
+    "generateEnvironment": "Generate Environment",
+    "generateProp": "Generate Prop"
   },
   "common": {
     "saving": "Saving…",

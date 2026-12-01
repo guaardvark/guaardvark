@@ -97,7 +97,8 @@
     "expanding": "Writing shots…",
     "expand": "Expand into shots",
     "rewriteTooltip": "Has the chat model rewrite every prompt into a fuller description before rendering, instead of the quick tag phrasing. Prose models get this rewrite anyway when Enhance prompts is on.",
-    "rewrite": "Rewrite prompts with the chat model"
+    "rewrite": "Rewrite prompts with the chat model",
+    "rewriteNotWithLoras": "Not used while a LoRA is on: prompts go to the model as typed, because a rewrite would drop the LoRA’s trigger words. Turn the LoRAs off to use it."
   },
   "service": {
     "statusFailedHttp": "Service status check failed: HTTP {{status}}",
@@ -261,7 +262,11 @@
       "settings": "Auto renders with {{model}}, the Stills model chosen in Settings > Generation. Presets, steps and guidance below are set for it.",
       "router": "Auto renders with {{model}} on this machine. Presets, steps and guidance below are set for it.",
       "varies": "Auto picks a model for each prompt here: {{model}} for most, {{others}} for some. Presets, steps and guidance below are set for {{model}}; a prompt that goes to another model may have them changed for it. Pick a model to set them for every prompt."
-    }
+    },
+    "lorasForOtherModels_one": "Your {{count}} LoRA is for another model, not {{model}}. Pick the model it was added for to use it.",
+    "lorasForOtherModels_other": "Your {{count}} LoRAs are for other models, not {{model}}. Pick a model they were added for to use them.",
+    "lorasNotInstalled_one": "{{count}} LoRA is added but not installed, so it is not listed.",
+    "lorasNotInstalled_other": "{{count}} LoRAs are added but not installed, so they are not listed."
   },
   "enhance": {
     "label": "Enhance prompts automatically",
@@ -269,7 +274,10 @@
     "prose": "Rewrites each prompt into a fuller description with the chat model before rendering. If no chat model answers, the prompt goes as typed. Steps and guidance are not changed.",
     "proseStyle": "Rewrites each prompt into a fuller description with the chat model before rendering. If no chat model answers, the prompt goes as typed plus one sentence asking for the {{style}} look. Steps and guidance are not changed.",
     "tagsNoNegative": "Adds the content type’s quality and anatomy phrasing to each prompt. This model ignores negative prompts. Steps and guidance are not changed.",
-    "tags": "Adds the content type’s quality and anatomy phrasing (and negatives) to each prompt. Steps and guidance are not changed."
+    "tags": "Adds the content type’s quality and anatomy phrasing (and negatives) to each prompt. Steps and guidance are not changed.",
+    "proseLoras": "A LoRA is on, so the chat model does not rewrite prompts: each goes to the model as typed, which keeps the LoRA’s trigger words.",
+    "proseStyleLoras": "A LoRA is on, so the chat model does not rewrite prompts: each goes as typed plus one sentence asking for the {{style}} look, which keeps the LoRA’s trigger words.",
+    "notWithLoras": "not with LoRAs"
   },
   "steps": {
     "cast": "Steps: set by the character",
@@ -321,7 +329,9 @@
     "stepsNotices": "Steps or guidance changed for this batch:",
     "changedSteps_one": "{{count}} step instead of the {{requested}} asked for",
     "changedSteps_other": "{{count}} steps instead of the {{requested}} asked for",
-    "changedGuidance": "Guidance {{guidance}} instead of the {{requested}} asked for"
+    "changedGuidance": "Guidance {{guidance}} instead of the {{requested}} asked for",
+    "endedFailed": "This batch failed before its first image.",
+    "endedCancelled": "This batch was cancelled before its first image."
   },
   "gallery": {
     "title": "Generated Images ({{count}})",
@@ -348,6 +358,7 @@
   },
   "scheduledName": "Images: {{prompt}}",
   "more": {
-    "title": "More options"
+    "title": "More options",
+    "changed": "Something here is changed from its default and still applies."
   }
 }

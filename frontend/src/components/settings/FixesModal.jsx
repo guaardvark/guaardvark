@@ -52,7 +52,8 @@ const STATUS_COLOR = {
   rejected: "error",
 };
 
-const STATUS_FILTERS = ["all", "proposed", "approved", "applied", "rejected"];
+// "triaged" is offered only while some fix has that status.
+const STATUS_FILTERS = ["all", "proposed", "triaged", "approved", "applied", "rejected"];
 
 // How a waiting fix stands against today's code (the server's `freshness`).
 // "current" gets no chip: it is the ordinary case.
@@ -63,6 +64,13 @@ const FRESHNESS_COLOR = {
 };
 
 const freshnessOf = (fix) => fix?.freshness?.state || "current";
+
+// The server's words for a severity or status it sends that this page has no name for.
+const severityName = (severity) => translate(`settingsAccess.fixes.severityNames.${severity}`, { defaultValue: severity || "" });
+const statusName = (status) => translate(`settingsAccess.fixes.filters.${status}`, { defaultValue: status || "" });
+// Reasons whose sentence never varies are said in the page's language; the rest keep the server's sentence.
+const freshnessDetail = (freshness) =>
+  translate(`settingsAccess.fixes.freshnessDetail.${freshness?.reason}`, { defaultValue: freshness?.detail || "" });
 
 function shortPath(fullPath) {
   if (!fullPath) return "";
@@ -194,7 +202,12 @@ export default function FixesModal({ open, onClose, showMessage }) {
       try {
         await action.call(fix.id, fix);
       } catch (err) {
-        failures.push(`#${fix.id}: ${err?.message || t("settingsAccess.fixes.failedFallback")}`);
+        // A single Apply refused because the file changed after this list was read:
+        // the list is read again below, and the fix then asks before it is applied.
+        const changedSince = kind === "apply" && list.length === 1 && err?.data?.error?.code === "FIX_FILE_CHANGED";
+        failures.push(changedSince
+          ? t("settingsAccess.fixes.applyFileChangedSince", { id: fix.id })
+          : `#${fix.id}: ${err?.message || t("settingsAccess.fixes.failedFallback")}`);
       }
       done += 1;
     }
@@ -334,6 +347,7 @@ export default function FixesModal({ open, onClose, showMessage }) {
         <Stack direction="row" spacing={1} sx={{ p: 1.5, borderBottom: 1, borderColor: "divider" }}>
           {STATUS_FILTERS.map((s) => {
             const count = s === "all" ? fixes.length : fixes.filter((f) => f.status === s).length;
+            if (s === "triaged" && !count && statusFilter !== s) return null;
             return (
               <Chip
                 key={s}
@@ -341,6 +355,7 @@ export default function FixesModal({ open, onClose, showMessage }) {
                   status: {
                     all: t("settingsAccess.fixes.filters.all"),
                     proposed: t("settingsAccess.fixes.filters.proposed"),
+                    triaged: t("settingsAccess.fixes.filters.triaged"),
                     approved: t("settingsAccess.fixes.filters.approved"),
                     applied: t("settingsAccess.fixes.filters.applied"),
                     rejected: t("settingsAccess.fixes.filters.rejected"),
@@ -371,6 +386,7 @@ export default function FixesModal({ open, onClose, showMessage }) {
                 ? t("settingsAccess.fixes.noFixesYet")
                 : {
                     proposed: t("settingsAccess.fixes.noneWithStatus.proposed"),
+                    triaged: t("settingsAccess.fixes.noneWithStatus.triaged"),
                     approved: t("settingsAccess.fixes.noneWithStatus.approved"),
                     applied: t("settingsAccess.fixes.noneWithStatus.applied"),
                     rejected: t("settingsAccess.fixes.noneWithStatus.rejected"),
@@ -392,7 +408,7 @@ export default function FixesModal({ open, onClose, showMessage }) {
                         primary={
                           <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
                             <Chip
-                              label={fix.severity}
+                              label={severityName(fix.severity)}
                               size="small"
                               color={SEVERITY_COLOR[fix.severity] || "default"}
                               sx={{ height: 18, fontSize: "0.65rem", textTransform: "uppercase" }}
@@ -405,7 +421,7 @@ export default function FixesModal({ open, onClose, showMessage }) {
                         secondary={
                           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                             <Chip
-                              label={fix.status}
+                              label={statusName(fix.status)}
                               size="small"
                               color={STATUS_COLOR[fix.status] || "default"}
                               sx={{ height: 16, fontSize: "0.6rem" }}
@@ -452,12 +468,12 @@ export default function FixesModal({ open, onClose, showMessage }) {
 
                   <Stack direction="row" spacing={1}>
                     <Chip
-                      label={t("settingsAccess.fixes.severity", { severity: selected.severity })}
+                      label={t("settingsAccess.fixes.severity", { severity: severityName(selected.severity) })}
                       size="small"
                       color={SEVERITY_COLOR[selected.severity] || "default"}
                     />
                     <Chip
-                      label={t("settingsAccess.fixes.status", { status: selected.status })}
+                      label={t("settingsAccess.fixes.status", { status: statusName(selected.status) })}
                       size="small"
                       color={STATUS_COLOR[selected.status] || "default"}
                     />
@@ -476,7 +492,7 @@ export default function FixesModal({ open, onClose, showMessage }) {
 
                   {FRESHNESS_COLOR[selectedFreshness] && (
                     <Alert severity={selectedFreshness === "file_changed" ? "warning" : selectedFreshness === "out_of_date" ? "error" : "info"} variant="outlined">
-                      {selected.freshness.detail}
+                      {freshnessDetail(selected.freshness)}
                       {selected.freshness.file_modified_at
                         ? ` ${t("settingsAccess.fixes.fileModified", {
                             when: formatRelative(selected.freshness.file_modified_at),
@@ -716,7 +732,6 @@ export default function FixesModal({ open, onClose, showMessage }) {
         extra={notShownNote(finishedCount, finishedFixes.length)}
         keeps={t("settingsAccess.fixes.clearKeeps")}
         confirmLabel={t("settingsAccess.fixes.clearConfirm")}
-        reversible
       />
     </Dialog>
   );
