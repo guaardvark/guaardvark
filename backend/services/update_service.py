@@ -84,6 +84,7 @@ NETWORK_ERROR = "network_error"
 RATE_LIMITED = "rate_limited"
 BAD_ANSWER = "bad_answer"
 FETCH_FAILED = "fetch_failed"
+INTERCONNECTOR_CLIENT = "interconnector_client"
 
 
 class UpdateRefused(Exception):
@@ -411,6 +412,24 @@ def _pid_alive(pid: Any) -> bool:
     return True
 
 
+def interconnector_master() -> Optional[str]:
+    """The master's address when this machine is an Interconnector client, else None.
+
+    A client takes its code from its master, so it is updated through the master.
+    Unreadable settings count as not a client.
+    """
+    try:
+        from backend.models import Setting, db
+
+        setting = db.session.get(Setting, "interconnector_config")
+        config = json.loads(setting.value) if setting and setting.value else {}
+    except Exception:  # noqa: BLE001 - no app context or no table: not a client
+        return None
+    if config.get("is_enabled") and config.get("node_mode") == "client":
+        return str(config.get("master_url") or "its master")
+    return None
+
+
 def _database_url() -> str:
     from backend.services.backup_service import _effective_db_url
 
@@ -428,6 +447,7 @@ class Collaborators:
     database_url: Callable[[], str] = _database_url
     spawn: Optional[Callable[[Path, Dict[str, str]], int]] = None
     kind: Callable[[Path], str] = install_kind
+    master: Callable[[], Optional[str]] = interconnector_master
 
 
 class UpdateService:
@@ -531,6 +551,15 @@ class UpdateService:
                 NOT_A_CHECKOUT,
                 "This install isn't a git checkout, so it can't update itself. "
                 "Install the new version the way this one was installed.",
+            )
+        master = self.c.master()
+        if master:
+            raise UpdateRefused(
+                INTERCONNECTOR_CLIENT,
+                f"This machine is an Interconnector client and gets its code from {master}. "
+                "Update the master, then sync this machine from it. To update this machine on its "
+                "own instead, set it to Master or turn the Interconnector off in Settings.",
+                master=master,
             )
         if not release_verify.signer_keys(release_verify.signers_path(self.root)):
             raise UpdateRefused(release_verify.NOT_SET_UP, release_verify.NOT_SET_UP_MESSAGE)

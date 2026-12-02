@@ -70,6 +70,7 @@ const UpdatesPanel = ({ showMessage }) => {
       host: r.host,
       reason: r.reason ? ` (${r.reason})` : "",
       command: r.command,
+      master: r.master,
       count: r.commits,
       running: (r.running || []).join("; "),
     });

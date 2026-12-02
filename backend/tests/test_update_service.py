@@ -33,6 +33,7 @@ def _service(origin, checkout, tag, **over):
         database_url=lambda: "postgresql://u:secret@localhost/db",
         spawn=spawn,
         kind=over.get("kind", lambda root: "checkout"),
+        master=over.get("master", lambda: None),
     )
     service = us.UpdateService(checkout, collaborators)
     service.spawned = spawned
@@ -182,6 +183,17 @@ def test_a_container_gets_the_command_and_no_check(origin, tmp_path):
     assert refusal.code == us.CONTAINER
     assert refusal.extra["command"] == us.DOCKER_COMMAND
     assert service.status()["container_command"] == us.DOCKER_COMMAND
+
+
+def test_an_interconnector_client_is_sent_to_its_master_without_asking_github(origin, tmp_path):
+    checkout = origin.clone(tmp_path / "install")
+    asked = []
+    service = _service(origin, checkout, "v3.9.0", master=lambda: "http://master.lan:5000",
+                       latest_tag=lambda: asked.append(1) or "v3.9.0")
+    refusal = _refusal(service.start_check)
+    assert refusal.code == us.INTERCONNECTOR_CLIENT
+    assert refusal.extra["master"] == "http://master.lan:5000"
+    assert asked == []
 
 
 def test_a_complete_clone_is_not_made_shallow_by_the_fetch(origin, tmp_path):

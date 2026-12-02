@@ -417,7 +417,8 @@
       "bad_signature": "The release wasn't signed with the Guaardvark release key, so it wasn't installed. Nothing on this install was changed.",
       "name_mismatch": "The download was a different release than the one GitHub named, so it wasn't installed. Nothing on this install was changed.",
       "version_mismatch": "The release's version number doesn't match its name, so it wasn't installed. Nothing on this install was changed.",
-      "not_newer": "The newest release isn't newer than the version installed here, so there is nothing to update to."
+      "not_newer": "The newest release isn't newer than the version installed here, so there is nothing to update to.",
+      "interconnector_client": "This machine is an Interconnector client and gets its code from {{master}}. Update the master, then sync this machine from it. To update this machine on its own instead, set it to Master or turn the Interconnector off in Settings."
     }
   }
 }

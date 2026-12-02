@@ -287,6 +287,8 @@ RUNS_CODE_MUTATION_PREFIXES = (
     '/api/self-improvement/pending-fixes/',
     '/api/settings/chat_tools_always_approved',
     '/api/agent-control/',
+    # Installing an update replaces the code and restarts Guaardvark.
+    '/api/update/',
 )
 AGENT_STOP_PATHS = (
     '/api/agent-control/kill',
