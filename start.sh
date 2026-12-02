@@ -625,7 +625,7 @@ check_node_version() {
         if is_macos; then
             vader_info "Upgrade with: brew upgrade node"
         else
-            vader_info "Install Node.js 22 LTS from https://nodejs.org, then re-run."
+            vader_info "Install Node.js 26 LTS from https://nodejs.org, then re-run."
         fi
         return 1
     fi

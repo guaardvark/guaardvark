@@ -394,7 +394,7 @@ More screenshots are on [guaardvark.com](https://guaardvark.com).
 | Dependency | Version | Notes |
 |-----------|---------|-------|
 | Python | 3.12 only | Backend. 3.13/3.14 are not supported yet: the ML stack (numpy<2.0, mediapipe, basicsr/gfpgan) has no wheels for them. `./start.sh` installs 3.12 for you. |
-| Node.js | 20.19+ or 22.12+ | Frontend build (Vite 8). On Linux, `start.sh` installs Node 22 to `~/.local/node` when the system one is older. |
+| Node.js | 20.19+ or 22.12+ | Frontend build (Vite 8). On Linux, `start.sh` installs Node 26 LTS to `~/.local/node` when the system one is older. |
 | PostgreSQL | 14+ | Auto-installed |
 | Redis | 5.0+ | Auto-installed |
 | Ollama | latest | Local LLM inference |

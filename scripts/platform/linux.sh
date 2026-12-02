@@ -230,8 +230,8 @@ _linux_ensure_node_via_binary() {
         export NPM_CMD
         return 0
     fi
-    vader_info "Installing Node.js 22 LTS to ~/.local/node (no sudo required)..."
-    local ver="v22.22.1"
+    vader_info "Installing Node.js 26 LTS to ~/.local/node (no sudo required)..."
+    local ver="v26.14.0"
     local arch="linux-x64"
     case "$(uname -m)" in
         aarch64|arm64) arch="linux-arm64" ;;
@@ -302,7 +302,7 @@ ensure_node_npm() {
             return 0
         fi
         vader_error "Node.js $GUAARDVARK_NODE_FLOOR_TEXT and npm are required but not found, and apt/sudo is unavailable."
-        vader_info "Install Node.js 22 LTS from https://nodejs.org and re-run."
+        vader_info "Install Node.js 26 LTS from https://nodejs.org and re-run."
         return 1
     fi
 
