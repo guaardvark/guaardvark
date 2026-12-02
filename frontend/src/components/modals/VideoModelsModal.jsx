@@ -25,7 +25,12 @@ import axios from "axios";
 import { GENERATION_TYPES } from "../../constants/videoGeneratorPresets";
 import { ActionButton, ConfirmActionDialog, SettingChip } from "../settings/ui";
 import AddVideoModelDialog from "./AddVideoModelDialog";
-import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked } from "../models/CommercialBlock";
+import {
+  CommercialBlockChip,
+  CommercialBlockNote,
+  isCommercialBlocked,
+  useCommercialAckRefresh,
+} from "../models/CommercialBlock";
 import { translate, useUiTranslation } from "../../i18n";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
 
@@ -107,6 +112,8 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
       setLoading(false);
     }
   }, []);
+  // A licence confirmed in a row opens up every row under it.
+  useCommercialAckRefresh(fetchModels);
 
   useEffect(() => {
     if (open) {

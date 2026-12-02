@@ -34,7 +34,12 @@ import axios from "axios";
 
 import { ActionButton, ConfirmActionDialog } from "../settings/ui";
 import { translate, useUiTranslation } from "../../i18n";
-import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked } from "../models/CommercialBlock";
+import {
+  CommercialBlockChip,
+  CommercialBlockNote,
+  isCommercialBlocked,
+  useCommercialAckRefresh,
+} from "../models/CommercialBlock";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
 
 const IDLE_DOWNLOAD = {
@@ -112,6 +117,8 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
       setLoading(false);
     }
   }, []);
+  // A licence confirmed in a row opens up every row under it.
+  useCommercialAckRefresh(fetchModels);
 
   useEffect(() => {
     if (open) {

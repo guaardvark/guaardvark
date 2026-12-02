@@ -38,9 +38,14 @@
     "on": "Commercial-safe models on",
     "off": "Commercial-safe models off: every model is available",
     "label": "Commercial-safe models",
-    "help": "For a business that may only use models licensed for commercial work. Off: every model can be installed and used, as it always could. On: a model installs and runs only when its licence plainly allows commercial use. Models under a non-commercial licence, a licence with conditions (a revenue cap, a signed form, excluded countries, a required credit) or a licence nobody has confirmed stay in the lists, marked unavailable with the licence named; ones already installed stop generating until this is turned off. Models you add from Hugging Face are judged by the licence on their model card. Renders already running finish; other parts of the app pick the change up within a few seconds.",
+    "help": "For a business that may only use models licensed for commercial work. Off: every model can be installed and used, as it always could, and nothing asks about licences. On: a model whose licence plainly allows commercial use works as before. One whose licence sets conditions (a revenue cap, a signed form, excluded countries, a required credit), or has no licence on record, shows Review licence: read the conditions, confirm you meet them once, and every model under that licence is available. A non-commercial licence stays unavailable while this is on. Renders already running finish; other parts of the app pick a change up within a few seconds.",
     "chip": "Commercial licences only",
-    "chipTooltip": "On: refuse to install or run a model whose licence does not plainly allow commercial use. Off: no licence check."
+    "chipTooltip": "On: a model with a non-commercial licence is refused, and one with conditions asks you to confirm them once. Off: no licence check.",
+    "acknowledged": "Licences you confirmed",
+    "acknowledgedNone": "None yet. A model that needs it shows Review licence.",
+    "withdraw": "Withdraw: models under this licence ask again",
+    "withdrawn": "Withdrawn: {{name}}",
+    "checkedByYou": "{{name}} (checked by you)"
   },
   "tips": {
     "label": "Tips",

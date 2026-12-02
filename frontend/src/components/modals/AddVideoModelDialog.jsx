@@ -26,6 +26,7 @@ import { ActionButton, ChoiceChips, Hint } from "../settings/ui";
 import useHfModelLookup from "../../hooks/useHfModelLookup";
 import { formatWeightSize, selectedBytes } from "../../utils/hfUrl";
 import { translate, useUiTranslation } from "../../i18n";
+import { CommercialBlockChip } from "../models/CommercialBlock";
 
 const roleOptions = () => [
   { value: "lora", label: translate("models.addModel.roleLora") },
@@ -45,6 +46,11 @@ const AddVideoModelDialog = ({ open, onClose, models, showMessage, onAdded }) =>
     endpoint: "/api/batch-video/models/from-hf",
     open,
   });
+  // Commercial-safe models refuses the repo's licence until it is confirmed here.
+  const [clearedLicence, setClearedLicence] = useState(null);
+  const licenceBlocked = Boolean(
+    preview?.commercial_blocked && !(preview.commercial_ack && preview.commercial_ack.key === clearedLicence),
+  );
   const [role, setRole] = useState("lora");
   const [like, setLike] = useState("");
   const [selected, setSelected] = useState([]);
@@ -113,7 +119,7 @@ const AddVideoModelDialog = ({ open, onClose, models, showMessage, onAdded }) =>
   const pending = Boolean(
     preview &&
       !unwired &&
-      !preview.commercial_blocked &&
+      !licenceBlocked &&
       like &&
       likeChoices.some((m) => m.id === like) &&
       selected.length > 0 &&
@@ -243,10 +249,13 @@ const AddVideoModelDialog = ({ open, onClose, models, showMessage, onAdded }) =>
             {unwired.reason}
           </Typography>
         )}
-        {preview?.commercial_blocked && (
-          <Typography variant="body2" color="error" data-testid="commercial-blocked-reason">
-            {preview.commercial_block_reason}
-          </Typography>
+        {licenceBlocked && (
+          <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
+            <Typography variant="body2" color="error" data-testid="commercial-blocked-reason" sx={{ flex: 1 }}>
+              {preview.commercial_block_reason}
+            </Typography>
+            <CommercialBlockChip row={preview} onAcknowledged={(ack) => setClearedLicence(ack.key)} />
+          </Box>
         )}
         {preview && !unwired && (
           <>

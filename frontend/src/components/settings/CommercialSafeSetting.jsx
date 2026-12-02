@@ -1,23 +1,37 @@
 // frontend/src/components/settings/CommercialSafeSetting.jsx
 import React, { useEffect, useState } from "react";
-import { getCommercialSafeModels, setCommercialSafeModels } from "../../api/settingsService";
-import { Cluster, Line, SettingChip } from "./ui";
+import { Chip, Tooltip } from "@mui/material";
+import {
+  getCommercialSafeModels,
+  revokeCommercialLicense,
+  setCommercialSafeModels,
+} from "../../api/settingsService";
+import { Cluster, Hint, Line, SettingChip } from "./ui";
 import { useUiTranslation } from "../../i18n";
 
+const payloadOf = (result) => result?.data ?? result ?? {};
+
 const readFlag = (result) => {
-  const on = result?.data?.commercial_safe_models ?? result?.commercial_safe_models;
+  const on = payloadOf(result).commercial_safe_models;
   return typeof on === "boolean" ? on : null;
+};
+
+const readAcknowledged = (result) => {
+  const list = payloadOf(result).acknowledged;
+  return Array.isArray(list) ? list : [];
 };
 
 /**
  * Settings → Generation: the Commercial-safe models switch
  * (backend/services/model_license.py). Off changes nothing. On, the backend
- * refuses to install or run a model whose licence record is not a plain
- * "yes" for commercial use, and the model lists mark those rows.
+ * refuses a model whose licence is non-commercial, and asks once per licence
+ * for one with conditions or none on record; the licences confirmed so far
+ * are listed here and each can be withdrawn.
  */
 const CommercialSafeSetting = ({ showMessage }) => {
   const { t } = useUiTranslation();
   const [on, setOn] = useState(false);
+  const [acknowledged, setAcknowledged] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -27,6 +41,7 @@ const CommercialSafeSetting = ({ showMessage }) => {
       if (!alive) return;
       const flag = readFlag(result);
       if (flag !== null) setOn(flag);
+      setAcknowledged(readAcknowledged(result));
       setLoaded(true);
     });
     return () => {
@@ -47,10 +62,23 @@ const CommercialSafeSetting = ({ showMessage }) => {
       return;
     }
     setOn(stored);
+    setAcknowledged(readAcknowledged(result));
     showMessage?.(
       stored ? t("settingsSections.commercialSafe.on") : t("settingsSections.commercialSafe.off"),
       "success",
     );
+  };
+
+  const withdraw = async (entry) => {
+    setSaving(true);
+    const result = await revokeCommercialLicense(entry.key);
+    setSaving(false);
+    if (result?.error || readFlag(result) === null) {
+      showMessage?.(t("settingsSections.commercialSafe.notSaved"), "error");
+      return;
+    }
+    setAcknowledged(readAcknowledged(result));
+    showMessage?.(t("settingsSections.commercialSafe.withdrawn", { name: entry.name || entry.key }), "success");
   };
 
   return (
@@ -68,6 +96,34 @@ const CommercialSafeSetting = ({ showMessage }) => {
           testId="commercial-safe-setting"
         />
       </Line>
+      {on && (
+        <>
+          <Hint>
+            {t("settingsSections.commercialSafe.acknowledged")}
+            {acknowledged.length === 0 ? `: ${t("settingsSections.commercialSafe.acknowledgedNone")}` : ""}
+          </Hint>
+          {acknowledged.length > 0 && (
+            <Line>
+              {acknowledged.map((entry) => (
+                <Tooltip key={entry.key} title={t("settingsSections.commercialSafe.withdraw")}>
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={
+                      entry.kind === "unknown"
+                        ? t("settingsSections.commercialSafe.checkedByYou", { name: entry.name || entry.key })
+                        : entry.name || entry.key
+                    }
+                    onDelete={() => withdraw(entry)}
+                    disabled={saving}
+                    data-testid="commercial-ack-entry"
+                  />
+                </Tooltip>
+              ))}
+            </Line>
+          )}
+        </>
+      )}
     </Cluster>
   );
 };

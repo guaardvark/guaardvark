@@ -44,7 +44,12 @@ import {
   removeTrainingLibraries,
 } from "../../api/trainingService";
 import { translate, useUiTranslation, Trans } from "../../i18n";
-import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked } from "../models/CommercialBlock";
+import {
+  CommercialBlockChip,
+  CommercialBlockNote,
+  isCommercialBlocked,
+  useCommercialAckRefresh,
+} from "../models/CommercialBlock";
 
 const sizeLabel = (mb) => {
   const n = Number(mb) || 0;
@@ -170,6 +175,8 @@ const TrainingLibrariesModal = ({
       setBaseError(err.message || translate("dialogs.trainingLibraries.baseModelsReadFailed"));
     }
   }, []);
+  // A licence confirmed in a row opens up every row under it.
+  useCommercialAckRefresh(fetchBaseModels);
 
   const fetchStatus = useCallback(async () => {
     try {

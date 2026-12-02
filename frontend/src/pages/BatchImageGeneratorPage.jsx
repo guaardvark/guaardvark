@@ -36,6 +36,7 @@ import ImageLightbox from '../components/images/ImageLightbox';
 import useImageBatchQueue, { POLLABLE_STATUSES, TERMINAL_BATCH_STATUSES } from '../hooks/useImageBatchQueue';
 import useJobsGate from '../hooks/useJobsGate';
 import { formatUiError } from '../utils/uiError';
+import { CommercialAckAction, licenseAckFrom, useCommercialAckRefresh } from '../components/models/CommercialBlock';
 import { handleResponse } from '../api/apiClient';
 import {
   COMFY_STILLS_FAMILIES,
@@ -238,6 +239,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const [lightboxImage, setLightboxImage] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Set with an error that Commercial-safe models can lift once a licence is confirmed.
+  const [licenceAsk, setLicenceAsk] = useState(null);
   const [success, setSuccess] = useState('');
   // Confirmations go to the app's toast, so they do not push the cards down.
   const toast = useSnackbar();
@@ -409,6 +412,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       setModelsChecked(true);
     }
   }, []);
+  useCommercialAckRefresh(loadImageModels);
   // A model download can finish after its dialog closed.
   useModelsChanged('image', loadImageModels);
 
@@ -1328,12 +1332,17 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       // Check if response is ok before parsing JSON
       if (!response.ok) {
         let errorMessage = t('imagesBatch.errors.startFailedHttp', { status: response.status, statusText: response.statusText });
+        let ack = null;
         try {
-          errorMessage = errorMessageFrom(await response.json(), errorMessage);
+          const payload = await response.json();
+          errorMessage = errorMessageFrom(payload, errorMessage);
+          ack = licenseAckFrom(payload);
         } catch (e) {
           // Non-JSON body: keep the HTTP status text.
         }
         setError(errorMessage);
+        // A licence the person can confirm: the alert offers it and sends this request again.
+        setLicenceAsk(ack ? { ack, forError: errorMessage, retry: () => submitBatch(schedule) } : null);
         setLoading(false);
         return;
       }
@@ -1754,7 +1763,17 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
 
       {/* Error/Success Messages */}
       {error && (
-        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
+        <Alert
+          severity="error"
+          sx={{ mb: 3 }}
+          onClose={() => setError('')}
+          action={licenceAsk && licenceAsk.forError === error ? (
+            <CommercialAckAction
+              ack={licenceAsk.ack}
+              retry={() => { setError(''); setLicenceAsk(null); licenceAsk.retry(); }}
+            />
+          ) : undefined}
+        >
           {error}
         </Alert>
       )}

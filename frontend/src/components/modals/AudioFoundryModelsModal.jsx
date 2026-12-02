@@ -27,7 +27,12 @@ import { ActionButton, StatusPill } from "../settings/ui";
 import { enablePlugin, pluginGateRefusal, startPlugin } from "../../api/pluginsService";
 import { startPluginsForRoute } from "../../hooks/useGpuIntent";
 import { translate, useUiTranslation, Trans } from "../../i18n";
-import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked } from "../models/CommercialBlock";
+import {
+  CommercialBlockChip,
+  CommercialBlockNote,
+  isCommercialBlocked,
+  useCommercialAckRefresh,
+} from "../models/CommercialBlock";
 import {
   useDownloadStatus,
   useInstallAllPending,
@@ -118,6 +123,8 @@ const AudioFoundryModelsModal = ({
       setLoading(false);
     }
   }, []);
+  // A licence confirmed in a row opens up every row under it.
+  useCommercialAckRefresh(fetchModels);
 
   useEffect(() => {
     if (open) {

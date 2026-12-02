@@ -23,7 +23,12 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import axios from "axios";
 import { ActionButton, ConfirmActionDialog, SettingChip } from "../settings/ui";
 import AddImageModelDialog from "./AddImageModelDialog";
-import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked } from "../models/CommercialBlock";
+import {
+  CommercialBlockChip,
+  CommercialBlockNote,
+  isCommercialBlocked,
+  useCommercialAckRefresh,
+} from "../models/CommercialBlock";
 import { translate, useUiTranslation, Trans } from "../../i18n";
 import {
   useDownloadStatus,
@@ -123,6 +128,8 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
       setLoading(false);
     }
   }, []);
+  // A licence confirmed in a row opens up every row under it.
+  useCommercialAckRefresh(fetchModels);
 
   useEffect(() => {
     if (open) {
@@ -407,6 +414,9 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
                     secondary: { variant: "body2" }
                   }}
                 />
+                <Box sx={{ ml: 2 }}>
+                  <CommercialBlockChip row={model} />
+                </Box>
               </ListItem>
             ))}
             {adapters.length > 0 && (
