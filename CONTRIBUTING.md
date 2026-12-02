@@ -382,16 +382,35 @@ posting a version while PyPI still serves the previous one means every `pip inst
 gets stale software while the README badge advertises the new number. The two drift
 apart silently, because nothing about a tag updates PyPI on its own.
 
-1. Bump `VERSION` — the package version follows automatically.
-2. Land everything on `main` and confirm CI is green.
-3. Tag it with the release key: `scripts/sign_release_tag.sh`, then `git push origin v$(cat VERSION)`.
-   The script signs `v$(cat VERSION)`, checks the tag with the same code the updater runs, and deletes
-   it again if it does not verify. The `release` workflow builds the package and publishes it to PyPI;
-   the GitHub release is then created from that tag (`gh release create --verify-tag`) rather than
-   letting GitHub make an unsigned one.
-4. Confirm what is actually live:
-   `curl -s https://pypi.org/pypi/guaardvark/json | jq -r .info.version`
-5. Only then announce.
+1. Bump `VERSION` (the package version follows automatically) and write the `## X.Y.Z` section at the top
+   of `CHANGELOG.md`. Commit both on `main`.
+2. Run `scripts/release.py`. With no arguments it is a dry run: it makes every check that only reads and
+   prints each command the real run would use. `scripts/release.py --go` does the release, and
+   `scripts/release.py --resume` carries on a run that stopped, for instance while PyPI was slow.
+3. Only when it has finished, announce.
+
+The script exists so the steps cannot happen in the wrong order. Each step checks its own preconditions
+and refuses with a sentence saying what to fix:
+
+| Step | What it does | It refuses when |
+|---|---|---|
+| preflight | reads the checkout | not on `main`, uncommitted files, `main` behind the remote, `VERSION` not above the latest tag, no CHANGELOG section, no listed release key |
+| guards | `check_portable.sh --range` and `check_inbound.py scan --range` over what would be pushed | the portability guard finds anything; an inbound-guard hold is neither approved in the guard's log nor named with `--accept-holds <digest>` |
+| tag | `scripts/sign_release_tag.sh` (touch the hardware key), then verifies the tag with the updater's code against `packaging/release-signers`, and against the previous release's list when it has one | the tag does not verify; the local tag is deleted again |
+| push | `git push --atomic origin <commit>:refs/heads/main refs/tags/vX.Y.Z` | the remote is not the project's repository, the tag is unverified, or the push would not fast-forward. Never forced |
+| publish | watches the tag's workflow runs, then polls PyPI until it serves the version | a workflow fails, or PyPI does not serve the version in time |
+| release | `gh release create vX.Y.Z --verify-tag --latest`, notes from the CHANGELOG section | PyPI does not serve the version |
+| site | rewrites the version on the website's pages and checks the installer it serves; deploys only with `--deploy-site` | there is no GitHub release yet; with `--deploy-site`, a sentence still calls an older version the latest |
+| issues | lists the open issues the CHANGELOG section names; closes them only with `--close-issues` | there is no release to link to |
+
+`main` and the tag go out in one push because `install.sh` and the updater accept only a signed release:
+`main` on its own would publish an installer with nothing it can install. The `release` workflow builds the
+package and publishes it to PyPI, and the `Docker images` workflow builds the images, both from that tag.
+
+Per-clone settings come from git config, not from the script: `guaardvark.releaseKey` (the key file),
+`guaardvark.siteDir` (the website's web root) and `guaardvark.siteDeployCommand`.
+
+To check by hand what is live: `curl -s https://pypi.org/pypi/guaardvark/json | jq -r .info.version`
 
 To publish by hand instead — or if the workflow is unavailable:
 

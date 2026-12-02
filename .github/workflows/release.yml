@@ -3,8 +3,8 @@
 # silently — which is how `pip install guaardvark` ended up two minor versions
 # behind the repo.
 #
-# Trigger: push a tag matching the VERSION file, e.g.
-#   git tag v$(cat VERSION) && git push origin v$(cat VERSION)
+# Trigger: a version tag, pushed by scripts/release.py together with main:
+#   scripts/release.py --go
 #
 # Or run it manually from the Actions tab with publish=false to build and check
 # the artefacts without spending a version number.

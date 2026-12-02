@@ -46,4 +46,4 @@ if ! python3 "$ROOT/backend/utils/release_verify.py" "$ROOT" "refs/tags/$TAG" "$
     git -C "$ROOT" tag -d "$TAG" >/dev/null
     die "$TAG did not verify against packaging/release-signers and was deleted"
 fi
-echo "Signed and verified. Push it with:  git push origin $TAG"
+echo "Signed and verified. scripts/release.py pushes it together with main; never push the tag or main alone."
