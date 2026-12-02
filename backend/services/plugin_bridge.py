@@ -403,9 +403,10 @@ def _audio_foundry_jobs_blocked_reason() -> Optional[str]:
     """Why stopping Audio Foundry now would end a song or voice-over, or None.
 
     Reads the sidecar's own job list (GET /jobs). Requests the sidecar answers
-    inline, without a job id, do not appear there. A sidecar that refuses the
-    connection has nothing to protect; one that answers badly or too slowly
-    is kept, since a busy service is the likelier cause.
+    inline, without a job id, are reported there as ``inline_active``. A
+    sidecar that refuses the connection has nothing to protect; one that
+    answers badly or too slowly is kept, since a busy service is the likelier
+    cause.
     """
     import requests
 
@@ -419,14 +420,16 @@ def _audio_foundry_jobs_blocked_reason() -> Optional[str]:
     try:
         resp = requests.get(f"{base.rstrip('/')}/jobs", timeout=(1.0, 5.0))
         resp.raise_for_status()
-        jobs = resp.json().get("jobs") or []
+        payload = resp.json()
+        jobs = payload.get("jobs") or []
+        inline = int(payload.get("inline_active") or 0)
     except requests.ConnectionError:
         return None
     except Exception as e:  # noqa: BLE001 - timeout, HTTP error or bad JSON
         return f"Audio Foundry did not report its jobs ({e.__class__.__name__})"
     active = [j for j in jobs if isinstance(j, dict) and j.get("status") in AUDIO_FOUNDRY_ACTIVE_JOB_STATES]
-    if active:
-        return f"{len(active)} audio job(s) queued or running in Audio Foundry"
+    if active or inline > 0:
+        return f"{len(active) + max(inline, 0)} audio job(s) queued or running in Audio Foundry"
     return None
 
 

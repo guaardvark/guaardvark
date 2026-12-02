@@ -150,6 +150,36 @@ app = FastAPI(
 )
 app.add_middleware(_load_guard().HostCheckASGIMiddleware)
 
+# Generations answered inline never get a job id, so GET /jobs alone cannot
+# tell the backend that a voice-over or a song is being made. This counts the
+# POST /generate/* and /plan/* requests still open (a streamed reply stays
+# open until its last chunk); a queued request returns 202 at once and is
+# covered by its job.
+_inline = {"active": 0}
+
+
+class _InlineGenerationCounter:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        counted = (
+            scope.get("type") == "http"
+            and scope.get("method") == "POST"
+            and str(scope.get("path", "")).startswith(("/generate/", "/plan/"))
+        )
+        if not counted:
+            await self.app(scope, receive, send)
+            return
+        _inline["active"] += 1
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _inline["active"] -= 1
+
+
+app.add_middleware(_InlineGenerationCounter)
+
 _config = load_config()
 
 # GPU orchestrator client — talks to the main Guaardvark backend over HTTP
@@ -565,7 +595,7 @@ def get_job(job_id: str) -> dict[str, Any]:
 
 @app.get("/jobs")
 def list_jobs() -> dict[str, Any]:
-    return {"jobs": _jobs.list()}
+    return {"jobs": _jobs.list(), "inline_active": _inline["active"]}
 
 
 @app.post("/jobs/{job_id}/cancel")
