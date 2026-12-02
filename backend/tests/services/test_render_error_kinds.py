@@ -389,7 +389,7 @@ def test_batch_status_json_and_mcp_text_read_the_kind(comfy, tmp_path, monkeypat
     monkeypatch.setattr(image_tools, "_http_json", lambda method, path, *a, **k: (
         body if path.startswith("/api/batch-video/status/") else (_ for _ in ()).throw(RuntimeError("404 not found"))))
     tool = image_tools.GenerationStatusTool()
-    tool._context = {"transport": "mcp"}
+    tool.set_context({"transport": "mcp"})
     out = tool.execute(batch_id="b1")
     assert "Failed item: Out of GPU memory: ComfyUI ran out of GPU memory in KSampler (node 10)" in out.output
     assert "Next: Lower the size" in out.output

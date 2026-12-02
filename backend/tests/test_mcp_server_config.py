@@ -204,6 +204,7 @@ def test_argument_defaults_merge_with_the_built_in_map(mcp_json):
 class _Echo(BaseTool):
     name, description, read_only = "echo", "records what it is given", True
     parameters = {"text": ToolParameter(name="text", type="string", required=True)}
+    extra_arguments = ("extra",)
 
     def __init__(self):
         super().__init__()
