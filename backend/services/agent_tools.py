@@ -5,6 +5,7 @@ Provides tool definition, registry, and execution patterns for agent capabilitie
 """
 
 import contextvars
+import itertools
 import os
 import inspect
 import threading
@@ -41,11 +42,19 @@ def _coerce_list_param(value: Any) -> list:
     return [value]
 
 
-# Each tool's context for the current thread or task, by id(tool). A context
-# variable follows asyncio.to_thread and contextvars.copy_context, so work a
-# call hands to another thread keeps the caller's context.
+# Each tool's context for the current thread or task, by the tool's context
+# key. A context variable follows asyncio.to_thread and contextvars.copy_context,
+# so work a call hands to another thread keeps the caller's context.
 _TOOL_CONTEXTS: contextvars.ContextVar[Dict[int, Dict[str, Any]]] = contextvars.ContextVar(
     "guaardvark_tool_contexts", default={})
+# Keys are never reused. id(tool) is, once a short-lived tool is freed, and the
+# next tool built at that address would read the dead one's context.
+_CONTEXT_KEYS = itertools.count(1)
+
+
+def _context_key(tool: Any) -> int:
+    # setdefault keeps the first key when two threads ask at once.
+    return tool.__dict__.setdefault("_tool_context_key", next(_CONTEXT_KEYS))
 
 
 @dataclass
@@ -146,12 +155,12 @@ class BaseTool:
         does not inherit the last caller's.
         """
         contexts = dict(_TOOL_CONTEXTS.get())
-        contexts[id(self)] = dict(context or {})
+        contexts[_context_key(self)] = dict(context or {})
         _TOOL_CONTEXTS.set(contexts)
 
     @property
     def _context(self) -> Dict[str, Any]:
-        return _TOOL_CONTEXTS.get().get(id(self)) or {}
+        return _TOOL_CONTEXTS.get().get(_context_key(self)) or {}
     
     def can_execute(self, **kwargs) -> bool:
         """

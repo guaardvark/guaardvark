@@ -217,7 +217,7 @@ def test_status_text_names_the_flags(monkeypatch):
 
     monkeypatch.setattr(image_tools, "_http_json", fake_http)
     tool = image_tools.GenerationStatusTool()
-    tool._context = {"transport": "mcp"}
+    tool.set_context({"transport": "mcp"})
     out = tool.execute(batch_id="VideoBatch_x")
     assert out.success
     assert "Quality: flagged — black frames: 3 of 9 sampled frames" in out.output
@@ -286,7 +286,7 @@ def test_status_text_says_when_a_clip_was_not_reviewed(monkeypatch):
 
     monkeypatch.setattr(image_tools, "_http_json", fake_http)
     tool = image_tools.GenerationStatusTool()
-    tool._context = {"transport": "mcp"}
+    tool.set_context({"transport": "mcp"})
     out = tool.execute(batch_id="VideoBatch_x")
     assert "Vision review: not reviewed — the review model minicpm-v4.5:latest is not installed" in out.output
 
@@ -539,6 +539,6 @@ def test_status_text_says_a_held_clip_waits_for_a_person(monkeypatch):
 
     monkeypatch.setattr(image_tools, "_http_json", fake_http)
     tool = image_tools.GenerationStatusTool()
-    tool._context = {"transport": "mcp"}
+    tool.set_context({"transport": "mcp"})
     out = tool.execute(batch_id="VideoBatch_x")
     assert "Review: needs review — held until a person approves or re-renders it" in out.output
