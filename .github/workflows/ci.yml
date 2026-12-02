@@ -181,6 +181,7 @@ jobs:
             backend/tests/unit/test_platform.py \
             backend/tests/unit/test_ollama_lifecycle_sh.py \
             backend/tests/unit/test_env_values.py \
+            backend/tests/test_install_pytorch_rocm.py \
             backend/tests/unit/test_gpu_visibility.py \
             backend/tests/test_media_import_no_cuda.py
 
