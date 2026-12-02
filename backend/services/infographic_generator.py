@@ -201,6 +201,7 @@ class InfographicGenerator:
                 "license_info": info.get("license_info"),
                 "commercial_blocked": bool(info.get("commercial_blocked")),
                 "commercial_block_reason": info.get("commercial_block_reason"),
+                "commercial_ack": info.get("commercial_ack"),
             })
         return rows
 

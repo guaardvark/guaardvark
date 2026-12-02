@@ -1406,7 +1406,9 @@ def set_current_model():
     new_model_name = listed
     blocked = _chat_model_block_reason(new_model_name)
     if blocked:
-        return jsonify({"error": blocked, "code": "license_not_commercial"}), 409
+        from backend.services.model_license import refusal_details
+        return jsonify({"error": str(blocked), "code": "license_not_commercial",
+                        "license": refusal_details(blocked)}), 409
 
     # Start background thread for model switching
     app = current_app._get_current_object()

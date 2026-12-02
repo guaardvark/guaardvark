@@ -27,6 +27,7 @@ from typing import Optional
 import requests
 
 # Failure kinds named where each failure is detected (job_types).
+from backend.services import model_license
 from backend.services.job_types import RenderErrorKind as K, RenderFailure
 
 logger = logging.getLogger(__name__)
@@ -1219,7 +1220,7 @@ class ComfyUIImageGenerator:
         from backend.services.video_model_registry import graph_block_reason
         blocked = graph_block_reason(workflow)
         if blocked:
-            raise RuntimeError(_failure(K.LICENSE_NOT_COMMERCIAL, blocked))
+            raise RuntimeError(model_license.render_failure(blocked))
         body = {"prompt": workflow}
         if client_id:
             body["client_id"] = client_id
@@ -2123,7 +2124,7 @@ class ComfyUIImageGenerator:
         from backend.services.image_editing_packs import commercial_block_reason
         blocked = commercial_block_reason("pulid-flux")
         if blocked:
-            raise RuntimeError(_failure(K.LICENSE_NOT_COMMERCIAL, blocked))
+            raise RuntimeError(model_license.render_failure(blocked))
         if not self.pulid_installed():
             from backend.services.image_editing_packs import missing_message
             raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("generate_identity")))

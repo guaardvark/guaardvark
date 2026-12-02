@@ -102,6 +102,5 @@ def with_license_fields(models: Dict[str, Any]) -> Dict[str, Any]:
     face = models.get("face_enhance")
     if isinstance(face, dict):
         reason = face_enhance_block_reason(models)
-        out["face_enhance"] = {**face, "commercial_blocked": bool(reason),
-                               "commercial_block_reason": reason}
+        out["face_enhance"] = {**face, **model_license.block_fields(reason)}
     return out

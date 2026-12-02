@@ -1456,7 +1456,8 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         from backend.services.video_model_registry import graph_block_reason
         blocked = graph_block_reason(workflow)
         if blocked:
-            self._last_queue_error = blocked
+            from backend.services.model_license import render_failure
+            self._last_queue_error = render_failure(blocked)
             self._last_queue_error_kind = RenderErrorKind.LICENSE_NOT_COMMERCIAL
             logger.warning("Workflow not queued: %s", blocked)
             return None

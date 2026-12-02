@@ -1012,7 +1012,12 @@ class OfflineImageGenerator:
         meta = self.model_meta.get(model_key) or {}
         user = (getattr(self, "user_entries", None) or {}).get(model_key)
         licence = user.get("license") if user is not None else meta.get("license")
-        return {"name": meta.get("label") or model_key, "license": licence}
+        entry = {"name": meta.get("label") or model_key, "license": licence}
+        if user is not None and user.get("hf_repo"):
+            # What an "I've checked this licence" acknowledgement is filed under,
+            # the same before the repo is added and after.
+            entry["hf_repo"] = user["hf_repo"]
+        return entry
 
     def commercial_block_reason(self, model_key: str) -> Optional[str]:
         """Why Commercial-safe models refuses ``model_key``, or None.
@@ -1040,8 +1045,7 @@ class OfflineImageGenerator:
         blocked = self.commercial_block_reason(model_key)
         if not blocked:
             return None
-        from backend.services.job_types import RenderErrorKind, RenderFailure
-        return RenderFailure(RenderErrorKind.LICENSE_NOT_COMMERCIAL, blocked)
+        return model_license.render_failure(blocked)
 
     def _catalog_key_for(self, model_id: str) -> Optional[str]:
         """The catalog key whose weights are ``model_id`` (a repo id or a sentinel)."""

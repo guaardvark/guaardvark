@@ -296,7 +296,7 @@ RENDER_ERROR_POLICY: dict[RenderErrorKind, dict[str, Any]] = {
         "action": "Pick a lighter model; the message says how to give this system more RAM."},
     RenderErrorKind.LICENSE_NOT_COMMERCIAL: {
         "label": "Licence not commercial", "retryable": False, "retry_after_s": [],
-        "action": "Pick a model whose licence allows commercial use, or turn Commercial-safe models off in Settings."},
+        "action": "Confirm the licence's conditions when asked, pick another model, or turn Commercial-safe models off in Settings."},
     RenderErrorKind.VRAM_BUSY: {
         "label": "GPU busy", "retryable": True, "retry_after_s": [60, 180],
         "action": "Another job holds the GPU; retry when it finishes."},
@@ -374,7 +374,11 @@ def describe_failure(kind: "RenderErrorKind | str | None", message: str | None,
     where the policy has one."""
     k = RenderErrorKind(kind) if kind else RenderErrorKind.UNKNOWN
     policy = RENDER_ERROR_POLICY[k]
+    # A Commercial-safe models refusal names the licence a person can
+    # acknowledge to go ahead (model_license.LicenseRefusal).
+    ack = getattr(message, "ack", None)
     return {
+        **({"license": ack} if ack else {}),
         "kind": k.value,
         "label": (policy.get("label_by_surface") or {}).get(surface, policy["label"]),
         "message": str(message or ""),

@@ -62,6 +62,14 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+def _license_details(refusal):
+    """error.details for a Commercial-safe models refusal: the licence the
+    person can acknowledge to go ahead, when there is one."""
+    from backend.services.model_license import refusal_details
+    ack = refusal_details(refusal)
+    return {"license": ack} if ack else None
+
+
 def _gpu_queue_hint():
     """Non-blocking snapshot for enqueue responses — never rejects the job."""
     if not gpu_coordinator_available or not get_gpu_coordinator:
@@ -1612,7 +1620,7 @@ def start_video_model_download(model_id):
         # Commercial-safe models: the model and every companion Install would fetch.
         blocked = commercial_block_reason(model_id)
         if blocked:
-            return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
+            return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
         pending = [eid for eid in plan if not _check_model_downloaded(eid)]
         if not pending:
             return success_response({"message": f"{model_id} is already installed", "already_installed": True})
@@ -1881,7 +1889,7 @@ def add_user_video_model():
     from backend.services.model_license import card_license_fields
     blocked = card_license_fields((inspected or {}).get("license"), hf_repo)["commercial_block_reason"]
     if blocked:
-        return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
+        return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
     try:
         mid, entry, problems = add_user_model(
             license=(inspected or {}).get("license"),

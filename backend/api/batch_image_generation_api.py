@@ -24,6 +24,14 @@ from backend.services.job_types import batch_failure, describe_failure
 
 logger = logging.getLogger(__name__)
 
+
+def _license_details(refusal):
+    """error.details for a Commercial-safe models refusal: the licence the
+    person can acknowledge to go ahead, when there is one."""
+    from backend.services.model_license import refusal_details
+    ack = refusal_details(refusal)
+    return {"license": ack} if ack else None
+
 # Import dependencies with fallback handling
 try:
     from backend.services.batch_image_generator import (
@@ -1076,6 +1084,7 @@ def list_models():
                 "license_info": info.get("license_info"),
                 "commercial_blocked": bool(info.get("commercial_blocked")),
                 "commercial_block_reason": info.get("commercial_block_reason"),
+                "commercial_ack": info.get("commercial_ack"),
             }
             # A model the user cannot actually run must not sit in the picker — that
             # is how a gated Krea 2 got selected and silently produced SD 1.5 output.
@@ -1188,7 +1197,7 @@ def _start_image_model_download(model_path: str):
         img = generator.image_generator
         blocked = img.commercial_block_reason(catalog_key)
         if blocked:
-            return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
+            return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
         if img._is_model_downloaded(catalog_key) or img._is_model_downloaded(hf_model_id):
             return success_response({
                 "message": f"{catalog_key} is already installed",
@@ -1602,7 +1611,7 @@ def add_user_image_model():
     from backend.services.model_license import card_license_fields
     blocked = card_license_fields((inspected or {}).get("license"), hf_repo)["commercial_block_reason"]
     if blocked:
-        return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
+        return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
     try:
         mid, entry = add_user_model(
             generator.image_generator,

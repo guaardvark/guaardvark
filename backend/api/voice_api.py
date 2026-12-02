@@ -46,6 +46,14 @@ voice_bp = Blueprint("voice_api", __name__, url_prefix="/api/voice")
 
 logger = logging.getLogger(__name__)
 
+
+def _license_details(refusal):
+    """error.details for a Commercial-safe models refusal: the licence the
+    person can acknowledge to go ahead, when there is one."""
+    from backend.services.model_license import refusal_details
+    ack = refusal_details(refusal)
+    return {"license": ack} if ack else None
+
 # ── Voice Model Download Progress Tracking ───────────────────────────────
 _voice_download_lock = threading.Lock()
 _voice_download_status = {
@@ -1480,7 +1488,8 @@ def text_to_speech():
         # it was picked); Piper then speaks with its default or any installed voice.
         blocked = piper_block_reason(voice)
         if blocked:
-            return jsonify({"error": blocked, "code": "license_not_commercial"}), 409
+            return jsonify({"error": str(blocked), "code": "license_not_commercial",
+                            "license": model_license.refusal_details(blocked)}), 409
         piper_voice = _installed_piper_voice(voice)
         if piper_voice is None:
             return jsonify({
@@ -1898,7 +1907,8 @@ def narrate():
 
         blocked = piper_block_reason(voice)
         if blocked:
-            return jsonify({"error": blocked, "code": "license_not_commercial"}), 409
+            return jsonify({"error": str(blocked), "code": "license_not_commercial",
+                            "license": model_license.refusal_details(blocked)}), 409
         piper_voice = _installed_piper_voice(voice)
         if piper_voice is None:
             return jsonify({"error": "No Piper voice is installed on this machine."}), 503
@@ -2129,8 +2139,7 @@ def _piper_reply_voices():
             # Not available while Commercial-safe models refuses the voice's licence.
             "available": not blocked and file_complete(os.path.join(backend_path, voice_config["model"])),
             "engine": "piper-tts",
-            "commercial_blocked": bool(blocked),
-            "commercial_block_reason": blocked,
+            **model_license.block_fields(blocked),
         })
     default = next((v["id"] for v in voices if v["id"] == DEFAULT_VOICE and v["available"]), None)
     if not default:
@@ -2660,7 +2669,8 @@ def install_voice_model():
 
         blocked = piper_block_reason(voice_id)
         if blocked:
-            return jsonify({"success": False, "error": blocked}), 409
+            return jsonify({"success": False, "error": str(blocked),
+                            "license": model_license.refusal_details(blocked)}), 409
 
         voice_config = PIPER_VOICES[voice_id]
         model_rel_path = voice_config["model"]
@@ -2872,7 +2882,7 @@ def download_voice_model():
             return error_response(f"Unknown Whisper model: {model_id}", 400)
         blocked = piper_block_reason(model_id) if model_type == "piper" else whisper_block_reason(model_id)
         if blocked:
-            return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
+            return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
 
         whisper_missing = []
         if model_type == "whisper":

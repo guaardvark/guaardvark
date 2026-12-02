@@ -1020,8 +1020,7 @@ def license_fields(model_id: str) -> Dict[str, Any]:
     entry = next((e for e in AUDIO_FOUNDRY_MODELS if e["id"] == model_id), None) or {"id": model_id}
     fields = model_license.license_fields(license_entry(entry), entry.get("name") or model_id)
     reason = commercial_block_reason(model_id)
-    fields["commercial_blocked"] = bool(reason)
-    fields["commercial_block_reason"] = reason
+    fields.update(model_license.block_fields(reason))
     return fields
 
 
@@ -1189,7 +1188,8 @@ def start_download(model_id: str) -> tuple:
 
     blocked = commercial_block_reason(model_id)
     if blocked:
-        return {"success": False, "error": blocked, "error_kind": "license_not_commercial"}, 409
+        return {"success": False, "error": str(blocked), "error_kind": "license_not_commercial",
+                "license": model_license.refusal_details(blocked)}, 409
 
     with _download_lock:
         st = _download_state

@@ -30,6 +30,14 @@ from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
 
 logger = logging.getLogger(__name__)
 
+
+def _license_refusal_body(blocked) -> dict:
+    """The body of a Commercial-safe models refusal; ``license`` is what the
+    person can acknowledge to go ahead, None for a non-commercial licence."""
+    from backend.services.model_license import refusal_details
+    return {"success": False, "error": str(blocked), "error_kind": "license_not_commercial",
+            "license": refusal_details(blocked)}
+
 # Where uploaded reference clips live. Lives under data/uploads/ so it gets
 # the standard backup/portability treatment, but in its own subdirectory so
 # voice references don't get mixed into the user's general document tree.
@@ -355,8 +363,7 @@ def generate_voice():
     engine = str(data.get("backend") or "").strip().lower()
     blocked = generation_block_reason("voice", engine if engine in ("kokoro", "chatterbox") else None)
     if blocked:
-        return jsonify({"success": False, "error": blocked,
-                        "error_kind": "license_not_commercial"}), 409
+        return jsonify(_license_refusal_body(blocked)), 409
     body, status_code = _proxy_generate("/generate/voice", data)
     return body, status_code
 
@@ -442,8 +449,7 @@ def start_music(payload: dict):
     from backend.services.audio_foundry_models import generation_block_reason
     blocked = generation_block_reason("music", model)
     if blocked:
-        return jsonify({"success": False, "error": blocked,
-                        "error_kind": "license_not_commercial"}), 409
+        return jsonify(_license_refusal_body(blocked)), 409
     # Verbatim Prompts covers a song no one arranged on purpose, such as a chat request.
     if model == "ace-step-1.5" and not payload.get("arrangement_accepted") and "direct" not in payload:
         from backend.services.media_director import verbatim_prompts_enabled
@@ -578,8 +584,7 @@ def start_fx(payload: dict):
     blocked = afm.generation_block_reason(
         "fx", model or afm.installed_default_fx_model())
     if blocked:
-        return jsonify({"success": False, "error": blocked,
-                        "error_kind": "license_not_commercial"}), 409
+        return jsonify(_license_refusal_body(blocked)), 409
     if not model:
         default = afm.installed_default_fx_model()
         # The catalog default is what the sidecar runs when no model is named.

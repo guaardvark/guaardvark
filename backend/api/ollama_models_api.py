@@ -51,7 +51,11 @@ def pull():
 
     blocked = omc.commercial_block_reason(name)
     if blocked:
-        return _fail(blocked, 409, "LICENSE_NOT_COMMERCIAL")
+        from backend.services.model_license import refusal_details
+        return jsonify({"success": False, "error": {
+            "message": str(blocked), "code": "LICENSE_NOT_COMMERCIAL",
+            "details": {"license": refusal_details(blocked)},
+        }}), 409
 
     ollama = omc.read_ollama()
     if not ollama["online"]:

@@ -26,6 +26,14 @@ from backend.utils.sidecar_guard import read_internal_token
 
 logger = logging.getLogger(__name__)
 
+
+def _license_details(refusal):
+    """error.details for a Commercial-safe models refusal: the licence the
+    person can acknowledge to go ahead, when there is one."""
+    from backend.services.model_license import refusal_details
+    ack = refusal_details(refusal)
+    return {"license": ack} if ack else None
+
 upscaling_bp = Blueprint("upscaling", __name__, url_prefix="/api/upscaling")
 
 UPSCALING_URL = "http://localhost:8202"
@@ -217,7 +225,7 @@ def download_model():
             return error_response(_proxy_error(listing, "Failed to list models"), listing_status)
         blocked = upscaling_license.install_block_reason(listing, model)
         if blocked:
-            return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
+            return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
 
     data, status = _proxy_post_download("/models/download", {"model": model})
     if status in (200, 202) and isinstance(data, dict):
@@ -398,7 +406,7 @@ def preview_upscale():
         return down
     blocked = _license_refusal(data)
     if blocked:
-        return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
+        return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
     try:
         with _gpu_turn(data.get("model")):
             resp = requests.post(

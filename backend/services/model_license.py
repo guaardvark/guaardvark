@@ -12,22 +12,31 @@ A record is::
 under terms (a revenue cap, a signed form, excluded territories, a required
 credit in the product) and "unknown" when the licence was not confirmed.
 
-Commercial-safe models (Settings, off by default) refuses to install or run
-anything whose record is not "yes". Every install route, model list and
-generation path asks this module; none of them decides on its own. Nothing
-here reads the network: the records are static data.
+Commercial-safe models (Settings, off by default) installs and runs a "yes"
+record freely and refuses a "no" record. A "conditional" or "unknown" record
+is refused until the person acknowledges that licence ("I meet these
+conditions", "I've checked this licence"); the acknowledgement is kept with
+the setting, covers every model under the same licence and can be withdrawn
+in Settings. Every install route, model list and generation path asks this
+module; none of them decides on its own. Nothing here reads the network: the
+records are static data.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import re
 import time
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
 SETTING_KEY = "commercial_safe_models"
+# A JSON object, licence key -> {name, kind, at}: the licences a person acknowledged.
+ACK_SETTING_KEY = "commercial_safe_acknowledged"
 ENV_VAR = "GUAARDVARK_COMMERCIAL_SAFE_MODELS"
 SETTING_LABEL = "Commercial-safe models"
 
@@ -179,47 +188,68 @@ def is_commercially_usable(entry: Any) -> bool:
     return entry_license(entry)["commercial"] == "yes"
 
 
-# ── The switch ────────────────────────────────────────────────────────────
-# Render workers and download threads read the switch without an app context,
-# so the value is kept per process for a few seconds; a change made in
+# ── The switch and the acknowledgements ───────────────────────────────────
+# Render workers and download threads read these without an app context, so
+# the values are kept per process for a few seconds; a change made in
 # Settings reaches this process at once and the others within the window.
 CACHE_S = 5.0
 _TRUTHY = {"true", "1", "yes", "on"}
-_seen: dict = {"value": None, "at": 0.0}
+_seen: dict = {"value": None, "at": 0.0, "acks": {}}
+
+
+def _read_row(key: str) -> Optional[str]:
+    try:
+        try:
+            from flask import has_app_context
+            in_app = has_app_context()
+        except ImportError:
+            in_app = False
+        if in_app:
+            from backend.utils.settings_utils import get_setting
+
+            return get_setting(key, default=None)
+        from backend.celery_beat_gates import _read_setting
+
+        return _read_setting(key, None)
+    except Exception as e:
+        logger.warning("%s unreadable (%s)", key, e)
+        return None
 
 
 def _read_enabled() -> bool:
-    raw = None
-    try:
-        from flask import has_app_context
-
-        if has_app_context():
-            from backend.utils.settings_utils import get_setting
-
-            raw = get_setting(SETTING_KEY, default=None)
-        else:
-            from backend.celery_beat_gates import _read_setting
-
-            raw = _read_setting(SETTING_KEY, None)
-    except Exception as e:
-        logger.warning("%s unreadable (%s); falling back to the environment", SETTING_KEY, e)
+    raw = _read_row(SETTING_KEY)
     if raw is None:
         raw = os.environ.get(ENV_VAR, "")
     return str(raw).strip().lower() in _TRUTHY
 
 
-def commercial_safe_enabled() -> bool:
-    """Whether Commercial-safe models is on (Settings, then the environment; off unless set)."""
+def _read_acks() -> dict:
+    raw = _read_row(ACK_SETTING_KEY)
+    try:
+        data = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        data = {}
+    return {str(k): v for k, v in data.items() if isinstance(v, dict)} if isinstance(data, dict) else {}
+
+
+def _refresh() -> None:
     now = time.monotonic()
-    if _seen["value"] is not None and now - _seen["at"] < CACHE_S:
-        return _seen["value"]
+    if _seen.get("value") is not None and now - _seen.get("at", 0.0) < CACHE_S:
+        return
     try:
         value = _read_enabled()
     except Exception as e:
         logger.warning("%s unreadable (%s); treating it as off", SETTING_KEY, e)
         value = False
-    _seen.update(value=bool(value), at=now)
-    return _seen["value"]
+    # Nothing reads the acknowledgements while the switch is off.
+    acks = _read_acks() if value else {}
+    _seen.update(value=bool(value), at=now, acks=acks)
+
+
+def commercial_safe_enabled() -> bool:
+    """Whether Commercial-safe models is on (Settings, then the environment; off unless set)."""
+    _refresh()
+    return bool(_seen.get("value"))
 
 
 def set_commercial_safe_enabled(enabled: bool) -> bool:
@@ -229,15 +259,107 @@ def set_commercial_safe_enabled(enabled: bool) -> bool:
     save_setting(SETTING_KEY, "true" if enabled else "false")
     # Read back: save_setting logs a failed write instead of raising.
     stored = bool(get_setting(SETTING_KEY, default=False, cast=bool))
-    _seen.update(value=stored, at=time.monotonic())
+    _seen.update(value=stored, at=time.monotonic(), acks=_read_acks() if stored else {})
     return stored
 
 
 def forget_cached_setting() -> None:
-    _seen.update(value=None, at=0.0)
+    _seen.update(value=None, at=0.0, acks={})
+
+
+def _slug(text: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-")
+
+
+def license_key(record: dict, subject: Any = None) -> str:
+    """What an acknowledgement is filed under.
+
+    A named licence has one key however many models carry it, so one
+    acknowledgement of the MiniMax H3 licence covers every H3 entry. A model
+    with no confirmed licence is acknowledged on its own: "unknown" says
+    nothing about which licence it is, so the key names the model too.
+    """
+    if record.get("commercial") == "unknown":
+        name = record.get("name")
+        named = "" if not name or name == UNKNOWN["name"] else _slug(name) + ":"
+        return f"unknown:{named}{_slug(subject) or 'model'}"
+    return _slug(record.get("spdx") or record.get("name")) or "licence"
+
+
+def acknowledged() -> dict:
+    """{licence key: {name, kind, at}} of the licences acknowledged so far."""
+    if not commercial_safe_enabled():
+        return _read_acks()
+    return dict(_seen.get("acks") or {})
+
+
+def is_acknowledged(key: str) -> bool:
+    _refresh()
+    return key in (_seen.get("acks") or {})
+
+
+def _store_acks(acks: dict) -> dict:
+    from backend.utils.settings_utils import save_setting
+
+    save_setting(ACK_SETTING_KEY, json.dumps(acks, sort_keys=True))
+    stored = _read_acks()
+    _seen["acks"] = stored if _seen.get("value") else {}
+    return stored
+
+
+def acknowledge(key: str, name: Optional[str] = None, kind: Optional[str] = None) -> dict:
+    """Record that the person meets (or has checked) the licence filed under
+    ``key``. Needs an app context (a route). Returns every acknowledgement."""
+    key = str(key or "").strip()
+    if not key or len(key) > 200:
+        raise ValueError("A licence key is required.")
+    acks = _read_acks()
+    acks[key] = {
+        "name": str(name or key)[:200],
+        "kind": kind if kind in ("conditional", "unknown") else "conditional",
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    return _store_acks(acks)
+
+
+def revoke(key: str) -> dict:
+    """Withdraw one acknowledgement. Needs an app context. Returns what is left."""
+    acks = _read_acks()
+    acks.pop(str(key or "").strip(), None)
+    return _store_acks(acks)
 
 
 # ── What every gate asks ──────────────────────────────────────────────────
+class LicenseRefusal(str):
+    """A refusal sentence that carries what the UI needs to offer the way
+    through: ``ack`` is {key, kind, name, condition, url} for a licence a
+    person may acknowledge, None for a non-commercial one."""
+
+    ack: Optional[dict]
+
+    def __new__(cls, message: str, ack: Optional[dict] = None):
+        obj = super().__new__(cls, message)
+        obj.ack = ack
+        return obj
+
+    def __reduce__(self):
+        return (LicenseRefusal, (str(self), self.ack))
+
+
+def refusal_details(reason: Any) -> Optional[dict]:
+    """The acknowledgement a refusal offers, for a response body; None when it offers none."""
+    return getattr(reason, "ack", None)
+
+
+def render_failure(reason: Any):
+    """``reason`` as the RenderFailure a generation path returns, keeping its ``ack``."""
+    from backend.services.job_types import RenderErrorKind, RenderFailure
+
+    failure = RenderFailure(RenderErrorKind.LICENSE_NOT_COMMERCIAL, str(reason))
+    failure.ack = refusal_details(reason)
+    return failure
+
+
 def license_reason(record: dict, name: str) -> Optional[str]:
     """Why ``name`` is not commercially usable under ``record``; None when it is."""
     commercial = record.get("commercial")
@@ -255,21 +377,54 @@ def license_reason(record: dict, name: str) -> Optional[str]:
     return f"{name} is under a licence not confirmed for commercial use ({licence})"
 
 
-def refusal_message(reason: str) -> str:
-    return f"{reason}; {SETTING_LABEL} is on in Settings."
+ACK_HINT = {
+    "conditional": "Confirm you meet the conditions on the model's row to use it.",
+    "unknown": "Confirm you have checked its licence on the model's row to use it.",
+}
+
+
+def refusal_message(reason: str, kind: Optional[str] = None) -> str:
+    hint = ACK_HINT.get(kind or "")
+    return f"{reason}; {SETTING_LABEL} is on in Settings." + (f" {hint}" if hint else "")
+
+
+def _subject(entry: Any, name: Optional[str]) -> Any:
+    if isinstance(entry, dict):
+        for field in ("id", "hf_repo", "repo", "repo_id", "name"):
+            if entry.get(field):
+                return entry[field]
+    return name
 
 
 def commercial_block_reason(entry: Any, name: Optional[str] = None) -> Optional[str]:
     """The refusal for installing or running ``entry``; None when it may be used.
 
-    None whenever Commercial-safe models is off. ``entry`` is a model table
-    entry; ``name`` is what the person knows the model as.
+    None whenever Commercial-safe models is off, for a "yes" licence, and for
+    a "conditional" or "unknown" one the person has acknowledged. ``entry``
+    is a model table entry; ``name`` is what the person knows the model as.
+    The refusal is a LicenseRefusal: for a licence that can be acknowledged
+    it carries the key and terms to offer that in place.
     """
     if not commercial_safe_enabled():
         return None
     label = name or (entry.get("name") if isinstance(entry, dict) else None) or "This model"
-    reason = license_reason(entry_license(entry), label)
-    return refusal_message(reason) if reason else None
+    record = entry_license(entry)
+    reason = license_reason(record, label)
+    if not reason:
+        return None
+    kind = record["commercial"]
+    if kind == "no":
+        return LicenseRefusal(refusal_message(reason), None)
+    key = license_key(record, _subject(entry, name))
+    if is_acknowledged(key):
+        return None
+    return LicenseRefusal(refusal_message(reason, kind), {
+        "key": key,
+        "kind": kind,
+        "name": record.get("name"),
+        "condition": record.get("condition"),
+        "url": record.get("url"),
+    })
 
 
 def first_block_reason(entries) -> Optional[str]:
@@ -287,25 +442,30 @@ def first_block_reason(entries) -> Optional[str]:
     return None
 
 
+def block_fields(reason: Any) -> dict:
+    """The three row fields for a refusal (or for None)."""
+    return {
+        "commercial_blocked": bool(reason),
+        "commercial_block_reason": str(reason) if reason else None,
+        # What "I meet these conditions" would record; None when the licence
+        # is non-commercial, the row is not blocked or the switch is off.
+        "commercial_ack": refusal_details(reason),
+    }
+
+
 def license_fields(entry: Any, name: Optional[str] = None) -> dict:
     """What a model list row carries about the licence, for the pickers.
 
     ``commercial_blocked`` is true only while the switch is on; the reason is
     the same sentence the install and generation gates return.
     """
-    record = entry_license(entry)
-    reason = commercial_block_reason(entry, name)
-    return {
-        "license_info": record,
-        "commercial_blocked": bool(reason),
-        "commercial_block_reason": reason,
-    }
+    return {"license_info": entry_license(entry), **block_fields(commercial_block_reason(entry, name))}
 
 
 def card_license_fields(card_license: Any, repo: str) -> dict:
     """license_fields for a Hugging Face repo about to be added, judged by the
     ``license`` tag of its model card (None when the card has none)."""
-    return license_fields({"license": card_license}, repo)
+    return license_fields({"license": card_license, "hf_repo": repo}, repo)
 
 
 class CommercialLicenseBlocked(RuntimeError):

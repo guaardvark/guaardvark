@@ -210,8 +210,7 @@ def license_fields(model_id: str) -> dict:
     entry = VIDEO_MODEL_REGISTRY.get(model_id) or {}
     fields = model_license.license_fields(entry, entry.get("name") or model_id)
     reason = commercial_block_reason(model_id)
-    fields["commercial_blocked"] = bool(reason)
-    fields["commercial_block_reason"] = reason
+    fields.update(model_license.block_fields(reason))
     return fields
 
 
@@ -2759,7 +2758,7 @@ def preflight_video_model(model_id: str) -> tuple[bool, str]:
 
     blocked = commercial_block_reason(model_id)
     if blocked:
-        return False, RenderFailure(RenderErrorKind.LICENSE_NOT_COMMERCIAL, blocked)
+        return False, model_license.render_failure(blocked)
 
     from backend.services.comfyui_version import refusal as _comfyui_too_old
     too_old = _comfyui_too_old(model_id, name)
