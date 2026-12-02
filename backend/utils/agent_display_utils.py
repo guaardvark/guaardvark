@@ -220,10 +220,11 @@ def start_agent_display_if_needed() -> bool:
     if running:
         return True
 
+    detail = (result.get("stderr_tail") or result.get("error") or "").strip()
     logger.error(
         "Failed to start agent display (exit %s): %s",
         result.get("returncode"),
-        result.get("stderr_tail") or result.get("error"),
+        detail or "the script reported no error; see logs/xfce_agent.log and logs/x11vnc_agent.log",
     )
     return False
 

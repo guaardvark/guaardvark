@@ -1114,6 +1114,28 @@ if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
     esac
 fi
 
+# The desktop is built from system packages a lean install may not carry (the
+# Windows app's Linux image and the default container image leave them out).
+# Without this check Xvfb or the session failed in the background and the
+# caller saw exit 0 with nothing on the display.
+missing_display_tools() {
+    local tool missing=""
+    for tool in Xvfb x11vnc startxfce4 dbus-run-session; do
+        command -v "$tool" > /dev/null 2>&1 || missing="$missing $tool"
+    done
+    echo "${missing# }"
+}
+case "${1:-start}" in
+    start|restart)
+        MISSING_TOOLS="$(missing_display_tools)"
+        if [ -n "$MISSING_TOOLS" ]; then
+            echo "The agent desktop is not installed on this system (missing: $MISSING_TOOLS)." >&2
+            echo "Install it with: sudo apt install xvfb x11vnc xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings dbus-x11 xdotool scrot" >&2
+            exit 3
+        fi
+        ;;
+esac
+
 # Two starters can ask at the same moment: start.sh when a plugin needs the
 # display, and the backend when the Agent Screen or an agent tool does. Each
 # found no session on the display and launched one, and the second session's

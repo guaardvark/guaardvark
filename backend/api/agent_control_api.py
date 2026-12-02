@@ -2072,9 +2072,13 @@ def start_display():
             "message": "Agent display is up on :99.",
         })
     result = _run_display_script("start", timeout=60)
+    error = f"start_agent_display.sh start failed (exit {result.get('returncode')})"
+    if result.get("returncode") == 3:
+        # Exit 3: the desktop's system packages are missing; the script says which.
+        error = (result.get("stderr_tail") or "").strip() or error
     return jsonify({
         "success": False,
-        "error": f"start_agent_display.sh start failed (exit {result.get('returncode')})",
+        "error": error,
         "stderr_tail": result.get("stderr_tail", ""),
         "stdout_tail": result.get("stdout_tail", ""),
     }), 500
