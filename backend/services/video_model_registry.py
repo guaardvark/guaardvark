@@ -211,6 +211,20 @@ def incomplete_plan_files(model_id: str) -> dict:
     return incomplete
 
 
+def _complete_copy_elsewhere(entry: dict, name: str, local_dir: Path) -> Optional[Path]:
+    """A whole copy of ``name`` in one of the entry's other check folders, or None."""
+    sizes = entry.get("file_bytes") or {}
+    for folder in _entry_check_dirs(entry):
+        if folder == local_dir:
+            continue
+        candidate = folder / name
+        if name in sizes:
+            expect_size(candidate, sizes[name])
+        if file_complete(candidate):
+            return candidate
+    return None
+
+
 def _discard_incomplete(path: Path) -> None:
     """Remove a file that is on disk but not whole, so a download replaces it
     instead of taking it for the finished file."""
@@ -260,11 +274,22 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
             dst = local_dir / spec["dst"]
             if not file_complete(dst):
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                # An interrupted fetch must not leave its front part under the
-                # final name: these formats carry no length to check it against.
-                part = dst.with_name(dst.name + ".part")
-                urllib.request.urlretrieve(spec["url"], str(part))
-                os.replace(str(part), str(dst))
+                # A whole copy in another folder this entry is checked in (an
+                # install from before models/facedetection came first keeps
+                # facexlib's files in its package folders) is reused, not fetched.
+                elsewhere = _complete_copy_elsewhere(entry, spec["dst"], local_dir)
+                if elsewhere is not None:
+                    _discard_incomplete(dst)
+                    try:
+                        os.link(str(elsewhere), str(dst))
+                    except OSError:
+                        shutil.copy2(str(elsewhere), str(dst))
+                else:
+                    # An interrupted fetch must not leave its front part under the
+                    # final name: these formats carry no length to check it against.
+                    part = dst.with_name(dst.name + ".part")
+                    urllib.request.urlretrieve(spec["url"], str(part))
+                    os.replace(str(part), str(dst))
             # One download serves every facexlib on the machine.
             for other in _entry_check_dirs(entry):
                 copy = other / spec["dst"]
