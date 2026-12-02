@@ -161,7 +161,7 @@
     "reindexMissing": "Indexer les fichiers non indexés lors d'un import précédent",
     "reindexMissingTooltip": "Un fichier déjà importé précédemment est ignoré et sa source reste intacte ; avec cette option, il est mis en file d'attente pour l'indexation si celle-ci n'a jamais été terminée. Les fichiers déjà indexés ne sont pas indexés à nouveau.",
     "status": {
-      "jobTooltip": "Emploi {{id}}",
+      "jobTooltip": "Tâche {{id}}",
       "stopTooltip": "Termine le fichier en cours, puis s'arrête",
       "stop": "Arrêter",
       "tooLargeFailure": "{{path}}: plus de 100 Mo, non téléchargé",

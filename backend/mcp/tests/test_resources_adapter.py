@@ -31,13 +31,43 @@ def _collect(root: Path, page_size: int, scope=None):
             return seen
 
 
-def test_pages_return_every_file_once_in_a_stable_order(tmp_path):
+def test_pages_return_every_file_once_newest_first(tmp_path):
     root = tmp_path.resolve()
     _make(root, ["z.txt", "b/d/e.txt", "a.txt", "b.txt", "b/c.txt", "f/g.txt",
                  ".progress_jobs/job.json", "Thumbs.db"])
-    expected = ["a.txt", "b/c.txt", "b/d/e.txt", "b.txt", "f/g.txt", "z.txt"]
+    # Oldest to newest; a.txt and b.txt share a time and fall back to path order.
+    for age, name in enumerate(["f/g.txt", "b/c.txt", "z.txt", "b/d/e.txt"]):
+        os.utime(root / name, (1000 + age, 1000 + age))
+    for name in ("a.txt", "b.txt"):
+        os.utime(root / name, (2000, 2000))
+    expected = ["a.txt", "b.txt", "b/d/e.txt", "z.txt", "b/c.txt", "f/g.txt"]
     for page_size in (1, 2, 4, 100):
         assert _collect(root, page_size, _scope("b", "f")) == expected
+
+
+def test_a_file_written_while_paging_is_not_repeated(tmp_path):
+    root = tmp_path.resolve()
+    _make(root, ["a.txt", "b.txt", "c.txt"])
+    for age, name in enumerate(["a.txt", "b.txt", "c.txt"]):
+        os.utime(root / name, (1000 + age, 1000 + age))
+    first, cursor = ra._list_page(root, _scope(), None, page_size=2)
+    _make(root, ["new.txt"])
+    rest, cursor = ra._list_page(root, _scope(), cursor, page_size=2)
+    assert [p.name for p in first] == ["c.txt", "b.txt"]
+    assert [p.name for p in rest] == ["a.txt"] and cursor is None
+
+
+def test_a_result_links_only_the_served_files_it_names(tmp_path):
+    root = tmp_path.resolve()
+    _make(root, ["generated_images/a.png", "chat-exports/talk.md"])
+    cfg = MCPConfig()
+    cfg.resources.outputs_root = str(root)
+    find = ra.output_links(cfg)
+    links = find('{"url": "/api/outputs/generated_images/a.png", "again": "http://h/outputs/generated_images/a.png?v=2",'
+                 ' "private": "/api/outputs/chat-exports/talk.md", "gone": "/api/outputs/generated_images/b.png",'
+                 ' "up": "/api/outputs/../secret"}')
+    assert [str(link.uri) for link in links] == ["guaardvark://outputs/generated_images/a.png"]
+    assert links[0].mime_type == "image/png" and links[0].size == len("generated_images/a.png")
 
 
 def test_more_files_than_the_old_listing_cap_are_all_reachable(tmp_path):
@@ -46,7 +76,11 @@ def test_more_files_than_the_old_listing_cap_are_all_reachable(tmp_path):
     assert len(_collect(root, ra.PAGE_SIZE, _scope("batch"))) == 510
 
 
-@pytest.mark.parametrize("cursor", ["!!not-base64!!", "Li4vZXRjL3Bhc3N3ZA=="])  # the second is ../etc/passwd
+@pytest.mark.parametrize("cursor", [
+    "!!not-base64!!",
+    "Li4vZXRjL3Bhc3N3ZA==",      # ../etc/passwd
+    "NTouLi9ldGMvcGFzc3dk",      # 5:../etc/passwd
+])
 def test_an_invalid_cursor_is_refused(tmp_path, cursor):
     with pytest.raises(ValueError):
         ra._list_page(tmp_path.resolve(), _scope(), cursor)
@@ -113,4 +147,68 @@ async def test_the_list_handler_pages_with_next_cursor(tmp_path, monkeypatch):
         cursor = page.next_cursor
         if cursor is None:
             break
-    assert names == [f"{i}.txt" for i in range(5)]
+    assert sorted(names) == [f"{i}.txt" for i in range(5)]
+
+
+# ── batch pictures ────────────────────────────────────────────────────────────
+
+def _batch(root: Path, batch_id: str, names, record=True, under=""):
+    folder = root / under / batch_id
+    (folder / "images").mkdir(parents=True)
+    (folder / "thumbnails").mkdir()
+    if record:
+        (folder / "batch_metadata.json").write_text("{}")
+    for name in names:
+        (folder / "images" / name).write_bytes(b"png")
+        (folder / "thumbnails" / name).write_bytes(b"thumb")
+    return folder
+
+
+def test_only_the_pictures_of_a_recorded_batch_are_served(tmp_path):
+    root = tmp_path.resolve()
+    _batch(root, "ImageBatch_1", ["a.png", "b.png"])
+    _batch(root, "ImageBatch_2", ["c.png"], under="001")       # moved into a folder
+    _batch(root, "Holiday", ["mine.png"], record=False)        # a person's own upload
+    batches = ra.BatchImages(root)
+    assert sorted((batch, entry.name) for entry, batch in batches.files()) == [
+        ("ImageBatch_1", "a.png"), ("ImageBatch_1", "b.png"), ("ImageBatch_2", "c.png")]
+    assert batches.for_uri("guaardvark://images/ImageBatch_2/c.png") == root / "001/ImageBatch_2/images/c.png"
+    for uri in ("guaardvark://images/ImageBatch_1/batch_metadata.json",
+                "guaardvark://images/ImageBatch_1/..%2Fbatch_metadata.json",
+                "guaardvark://images/ImageBatch_1/thumbnails",
+                "guaardvark://images/Holiday/mine.png",
+                "guaardvark://images/..%2F..%2Fsecret/x",
+                "guaardvark://images/ImageBatch_1/a.png/extra"):
+        assert batches.for_uri(uri) is None
+
+
+def test_a_symlinked_picture_is_not_served(tmp_path):
+    root = tmp_path.resolve()
+    folder = _batch(root, "ImageBatch_1", ["a.png"])
+    secret = tmp_path / "secret.txt"
+    secret.write_text("no")
+    (folder / "images" / "link.png").symlink_to(secret)
+    batches = ra.BatchImages(root)
+    assert [entry.name for entry, _batch_id in batches.files()] == ["a.png"]
+    assert batches.find("ImageBatch_1", "link.png") is None
+
+
+def test_batch_pictures_list_with_outputs_and_link_from_results(tmp_path):
+    outputs, images = (tmp_path / "outputs").resolve(), (tmp_path / "Images").resolve()
+    _make(outputs, ["generated_images/edit.png"])
+    _batch(images, "ImageBatch_1", ["a.png"])
+    os.utime(outputs / "generated_images/edit.png", (1000, 1000))
+    cfg = MCPConfig()
+    cfg.resources.outputs_root, cfg.resources.image_batches_root = str(outputs), str(images)
+    scope = ra.OutputScope.from_policy(cfg.resources)
+    resources, cursor = ra._list_resources(outputs, scope, None, ra.batch_images(cfg))
+    assert [str(r.uri) for r in resources] == [
+        "guaardvark://images/ImageBatch_1/a.png", "guaardvark://outputs/generated_images/edit.png"]
+    assert cursor is None
+    links = ra.output_links(cfg)("File: /api/batch-image/image/ImageBatch_1/a.png\n"
+                                 "File: /api/batch-image/image/ImageBatch_1/gone.png")
+    assert [str(link.uri) for link in links] == ["guaardvark://images/ImageBatch_1/a.png"]
+
+    cfg.resources.image_batches_enabled = False
+    assert ra.batch_images(cfg) is None
+    assert ra.output_links(cfg)("/api/batch-image/image/ImageBatch_1/a.png") == []

@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import typer
@@ -89,7 +90,10 @@ def _run_analyze(
     never overwritten (guaardvark init --force rewrites it)."""
     router = _headless_router()
     if not (json_out or get_global_json()):
-        router.dispatch(f"analyze {project}" if project else "analyze")
+        if project and not Path(project).expanduser().is_dir():
+            output.print_error(f"Not a folder: {project}", code="PATH_NOT_FOUND")
+            raise typer.Exit(output.EXIT_NOT_FOUND)
+        router.dispatch_parsed("analyze", [project] if project else [])
         return
     output.set_json_mode(True)
     target = project or "."
@@ -113,7 +117,7 @@ def _run_init(
     """Scan this project and write GUAARDVARK.md, the instructions chat and /suggest follow."""
     router = _headless_router()
     if not (json_out or get_global_json()):
-        router.dispatch("init --force" if force else "init")
+        router.dispatch_parsed("init", ["--force"] if force else [])
         return
     output.set_json_mode(True)
     try:
@@ -178,7 +182,7 @@ def ask(
     no_rag: bool = typer.Option(False, "--no-rag", help="Answer without searching your documents"),
     stream: bool = typer.Option(False, "--stream", help="Stream the reply live through the agent path, where tools and web search are available"),
 ):
-    """Send a one-shot chat message (replaces bare guaardvark \"query\" syntax)."""
+    """Ask one question and print the answer. `guaardvark "a question"` is the same."""
     from llx.global_opts import get_global_json as _gj, get_global_server as _gs
 
     chat(
@@ -304,8 +308,36 @@ def main(
         launch_repl()
 
 
+# Root options that take a value, so the word after one is not read as the command.
+_VALUE_OPTIONS = frozenset({"-s", "--server", "-t", "--timeout", "--theme"})
+
+
+def _route_bare_question(argv: list[str]) -> list[str]:
+    """`guaardvark "why is the sky blue"` is `guaardvark ask "..."`.
+
+    Only a first word that holds a space and names no command is taken for a
+    question: a single unknown word is still an error, so a mistyped command
+    ("fiels list") gets its "Did you mean" instead of being sent to the model.
+    """
+    from typer.main import get_command
+
+    commands = set(get_command(app).commands)
+    i = 0
+    while i < len(argv):
+        word = argv[i]
+        if word == "--":
+            return argv
+        if word.startswith("-"):
+            i += 2 if (word in _VALUE_OPTIONS and "=" not in word) else 1
+            continue
+        if word not in commands and any(ch.isspace() for ch in word.strip()):
+            return argv[:i] + ["ask"] + argv[i:]
+        return argv
+    return argv
+
+
 def run():
-    app()
+    app(args=_route_bare_question(sys.argv[1:]))
 
 
 if __name__ == "__main__":

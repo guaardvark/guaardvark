@@ -159,6 +159,7 @@ def register_native_proxies(server: str, tools: List[Dict[str, Any]]) -> List[st
             # External MCP servers (fs, postgres, redis, ...) are powerful and
             # must not leak by default.
             cls.category = "mcp_native"
+            cls.open_world = True
             registry.register(cls())
             names.append(cls.name)
         except Exception as exc:

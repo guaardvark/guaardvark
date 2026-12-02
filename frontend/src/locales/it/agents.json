@@ -29,7 +29,7 @@
     "loadFailed": "Caricamento agenti fallito",
     "enabled": "{{name}} abilitato",
     "disabled": "{{name}} disabilitato",
-    "toggleFailed": "Passaggio fallito",
+    "toggleFailed": "Attivazione/disattivazione non riuscita",
     "copied": "Copiato {{id}}",
     "copyFailed": "Impossibile copiare negli appunti",
     "title": "Agenti",

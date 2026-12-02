@@ -65,7 +65,7 @@
     "intro": "Gerangschikte bevindingen · klik om te lokaliseren · verstuur om te herstellen",
     "empty": "Geen bevindingen bij deze ernst. 🎉",
     "dispatch": "Verstuur naar de Zelfverbetering-agent om een oplossing voor te stellen",
-    "dismiss": "Negeer — erken en stop met het tonen van deze bevinding",
+    "dismiss": "Sluiten — erken en stop met het tonen van deze bevinding",
     "planFix": "Fix plannen: opent de chat in planmodus met deze bevinding; niets verandert totdat je het plan goedkeurt",
     "planFixPrompt": "Plan een fix voor deze Systeemkaart bevinding: {{summary}} ({{kind}}; bestanden: {{files}}). Controleer eerst in de code of de bevinding echt is; zo niet, geef dat dan aan in plaats van te plannen."
   },

@@ -135,7 +135,10 @@ def parse_file_mentions_with_metadata(message: str) -> tuple[str, list[dict]]:
         path = _resolve_candidate(path_str)
         if path in seen:
             continue
-        if source in {"at", "quoted"} or path.is_file():
+        # Only @path is a request to attach whatever is there. Quotes and
+        # apostrophes are ordinary writing ("don't ... doesn't"), so a quoted
+        # span counts only when it names a real file.
+        if source == "at" or path.is_file():
             file_block, metadata = _read_mention(path)
             metadata["source"] = source
             metadata["original"] = path_str

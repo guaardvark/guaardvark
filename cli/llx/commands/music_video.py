@@ -92,7 +92,8 @@ def music_video_create(
     try:
         api_client = _client(server)
         song_id = _song_document_id(api_client, song)
-        title = (name or "").strip() or Path(song).expanduser().stem or "Music video"
+        # A song given as a document id has no filename to borrow a title from.
+        title = (name or "").strip() or ("" if song.strip().isdigit() else Path(song).expanduser().stem) or "Music video"
         body = {
             "name": title,
             "song_document_id": song_id,
@@ -169,8 +170,7 @@ def music_video_delete(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
 ):
     """Delete a music-video project row. Song and output files stay on disk."""
-    if not force:
-        typer.confirm(f"Delete music video {mv_id}?", abort=True)
+    output.confirm_destructive(f"Delete music video {mv_id}?", force)
     try:
         _client(server).delete(f"/api/music-video/{mv_id}")
         output.print_success(f"Deleted music video {mv_id}")

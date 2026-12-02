@@ -206,7 +206,7 @@
     "errorFetching": "Erreur lors de la récupération des modèles vocaux",
     "completed": "Téléchargement du modèle vocal terminé !",
     "title": "Gérer les modèles vocaux",
-    "whisperSection": "Synthèse vocale (Whisper)",
+    "whisperSection": "Reconnaissance vocale (Whisper)",
     "piperSection": "Synthèse vocale (Piper)",
     "noModels": "Aucun modèle vocal configuré."
   },

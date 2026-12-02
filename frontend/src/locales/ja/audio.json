@@ -84,7 +84,7 @@
     "manageModels": "モデルの管理",
     "plugin": "プラグイン",
     "running": "実行中",
-    "stopped": "停止中",
+    "stopped": "停止済み",
     "startBelow": "下の「開始」を押してください",
     "weights": "ウェイト",
     "installedCount": "{{count}} 個インストール済み",

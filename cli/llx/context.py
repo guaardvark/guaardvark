@@ -15,6 +15,9 @@ from typing import Any
 from llx.client import get_client, LlxError, LlxConnectionError
 
 _TTL_SECONDS = 30
+# How long one prompt-time request may take, and how soon a failed one is tried again.
+_PROMPT_TIMEOUT = 3.0
+_RETRY_SECONDS = 5
 
 # The seven context sources and their endpoints.
 SOURCES: dict[str, str] = {
@@ -35,6 +38,7 @@ class ContextSnapshot:
         self._server = server
         self._cache: dict[str, Any] = {}
         self._timestamps: dict[str, float] = {}
+        self._failed_at: dict[str, float] = {}
         self._lock = threading.Lock()
         self._pool = ThreadPoolExecutor(max_workers=4)
 
@@ -55,20 +59,28 @@ class ContextSnapshot:
         return ``None``.
         """
         try:
-            data = get_client(self._server).get(endpoint)
+            # One short attempt: this runs while the prompt is drawn, where the
+            # client's retries and 60 s timeout would freeze typing.
+            client = get_client(self._server)
+            resp = client.http.get(endpoint, timeout=_PROMPT_TIMEOUT)
+            data = client._handle_response(resp)
             with self._lock:
                 self._cache[key] = data
                 self._timestamps[key] = time.monotonic()
+                self._failed_at.pop(key, None)
             return data
-        except (LlxError, LlxConnectionError, Exception):
-            # Return stale cache on failure.
+        except Exception:
+            # Keep the stale value and remember the failure, so an offline
+            # server is asked every few seconds, not on every prompt.
             with self._lock:
+                self._failed_at[key] = time.monotonic()
                 return self._cache.get(key)
 
     def clear(self) -> None:
         with self._lock:
             self._cache.clear()
             self._timestamps.clear()
+            self._failed_at.clear()
 
     # ------------------------------------------------------------------
     # Async / sync accessors
@@ -85,7 +97,8 @@ class ContextSnapshot:
             return self._cache.get(key)
 
     def get_or_fetch(self, key: str, endpoint: str) -> Any:
-        if self._is_fresh(key):
+        failed = self._failed_at.get(key)
+        if self._is_fresh(key) or (failed is not None and time.monotonic() - failed < _RETRY_SECONDS):
             with self._lock:
                 return self._cache.get(key)
         return self._fetch(key, endpoint)

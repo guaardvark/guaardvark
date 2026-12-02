@@ -42,7 +42,7 @@ def clients_list(
 @clients_app.command("create")
 def clients_create(
     name: str = typer.Argument(..., help="Client name"),
-    description: str = typer.Option("", "--desc", "-d", help="Description"),
+    description: str = typer.Option("", "--notes", "--desc", "-d", help="Notes about the client"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
@@ -54,7 +54,7 @@ def clients_create(
         api_client = get_client(server)
         body = {"name": name}
         if description:
-            body["description"] = description
+            body["notes"] = description
         data = api_client.post("/api/clients/", json=body)
         result = data.get("data", data) if isinstance(data, dict) else data
 
@@ -88,7 +88,7 @@ def clients_info(
             output.print_kv({
                 "ID": result.get("id", ""),
                 "Name": result.get("name", ""),
-                "Description": result.get("description", "—"),
+                "Notes": result.get("notes") or "—",
                 "Projects": result.get("project_count", len(result.get("projects", []))),
             }, title="Client Details")
 
@@ -104,8 +104,7 @@ def clients_delete(
 ):
     """Delete a client."""
     server = server or get_global_server()
-    if not force:
-        typer.confirm(f"Delete client {client_id}?", abort=True)
+    output.confirm_destructive(f"Delete client {client_id}?", force)
     try:
         api_client = get_client(server)
         api_client.delete(f"/api/clients/{client_id}")

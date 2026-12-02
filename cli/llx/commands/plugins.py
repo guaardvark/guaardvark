@@ -151,23 +151,23 @@ def plugins_status(
 @plugins_app.command("logs")
 def plugins_logs(
     plugin_id: str = typer.Argument(..., help="Plugin id"),
+    lines: int = typer.Option(100, "--lines", "-n", help="How many of the newest lines (up to 500)"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
-    """Show plugin info (includes recent log fields when the API provides them)."""
+    """Show a plugin's most recent log lines."""
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
     try:
-        data = _unwrap(_client(server).get(f"/api/plugins/{plugin_id}"))
-        logs = ""
-        if isinstance(data, dict):
-            logs = data.get("logs") or data.get("log") or data.get("recent_logs") or ""
+        data = _unwrap(_client(server).get(f"/api/plugins/{plugin_id}/logs", lines=lines))
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": data})
             return
-        if logs:
-            console.print(logs)
-        else:
-            output.print_kv(data if isinstance(data, dict) else {"info": data}, title=plugin_id)
+        logs = (data.get("logs") or "") if isinstance(data, dict) else ""
+        if not logs.strip():
+            console.print(f"[llx.dim]No log lines for {plugin_id} yet.[/llx.dim]")
+            return
+        # Log text is not markup: brackets in it must print as they are.
+        console.print(logs.rstrip("\n"), markup=False, highlight=False)
     except LlxError as e:
         raise output.fail(e)

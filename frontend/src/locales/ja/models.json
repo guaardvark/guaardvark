@@ -104,7 +104,7 @@
     "intro": "音声、音楽、FXのウェイトは共有のHugging Faceキャッシュにインストールされます（ACE-Step 1.5は独自のPython環境を伴い、data/modelsに保存されます）。生成時に自動でダウンロードされることはありません。",
     "pluginRunning": "Audio Foundry実行中",
     "pluginStatus": "Audio Foundry {{status}}",
-    "stopped": "停止中",
+    "stopped": "停止済み",
     "startPlugin": "プラグインを開始"
   },
   "imageModels": {

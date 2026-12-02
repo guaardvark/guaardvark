@@ -57,7 +57,7 @@ def lessons_begin(
 
 @lessons_app.command("end")
 def lessons_end(
-    lesson_id: str = typer.Argument(..., help="Lesson id from /lessons begin"),
+    lesson_id: str = typer.Argument(..., help="Lesson id from: guaardvark lessons begin"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
@@ -91,7 +91,7 @@ def lessons_list(
             output.print_json({"status": "success", "data": data})
             return
         if not data or (isinstance(data, dict) and not data.get("active")):
-            console.print("[llx.dim]No active lesson. /lessons begin to start one.[/llx.dim]")
+            console.print("[llx.dim]No active lesson. Start one with: guaardvark lessons begin[/llx.dim]")
             return
         if isinstance(data, dict):
             output.print_kv({k: v for k, v in data.items()

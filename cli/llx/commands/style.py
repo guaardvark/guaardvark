@@ -120,7 +120,7 @@ def style_list(server: str = typer.Option(None, "--server", "-s", help="Override
 
 
 @style_app.command("status")
-def style_status(job: str = typer.Argument(...), server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+def style_status(job: str = typer.Argument(..., help="Analysis job id (from: guaardvark style list)"), server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
                     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON")):
     """One analysis: progress, and the profile once complete."""
     json_out = json_out or get_global_json()
@@ -137,7 +137,7 @@ def style_status(job: str = typer.Argument(...), server: str = typer.Option(None
 
 
 @style_app.command("shots")
-def style_shots(job: str = typer.Argument(...), server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+def style_shots(job: str = typer.Argument(..., help="Analysis job id (from: guaardvark style list)"), server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
                    json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON")):
     """Per-shot measurements."""
     json_out = json_out or get_global_json()
@@ -183,7 +183,7 @@ def style_recipes(server: str = typer.Option(None, "--server", "-s", help="Overr
 
 
 @style_app.command("save-recipe")
-def style_save_recipe(job: str = typer.Argument(...), name: str = typer.Option(None, "--name", "-n", help="Name for the recipe"),
+def style_save_recipe(job: str = typer.Argument(..., help="Analysis job id (from: guaardvark style list)"), name: str = typer.Option(None, "--name", "-n", help="Name for the recipe"),
                          description: str = typer.Option(None, "--description", "-d", help="One line on what it is for"),
                          overwrite: bool = typer.Option(False, "--overwrite", help="Replace a recipe that has this name"),
                          server: str = typer.Option(None, "--server", "-s", help="Override server URL"), json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON")):

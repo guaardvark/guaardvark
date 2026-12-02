@@ -66,7 +66,7 @@
     "analyzingImages": "Analisi immagini in corso...",
     "analyzingImage": "Analisi immagine in corso...",
     "attach": "Allega file o immagine",
-    "agentModeBadge": "MODA AGENTE — digita /chat per uscire",
+    "agentModeBadge": "MODALITÀ AGENTE — digita /chat per uscire",
     "placeholderNote": "Aggiungi una nota per l'agente — la leggerà al prossimo passaggio e continuerà",
     "placeholderAgent": "Descrivi un'azione a schermo — ogni messaggio è un compito mentre sei in modalità agente",
     "placeholderImage": "Chiedi informazioni su questa immagine...",
@@ -76,7 +76,7 @@
     "preparingImage": "Preparazione immagine...",
     "analyzeImage": "Analizza immagine",
     "send": "Invia messaggio",
-    "planModeBadge": "MODA PIANO",
+    "planModeBadge": "MODALITÀ PIANO",
     "planModeToggle": "Modalità piano",
     "planModeOff": "Disattiva modalità piano (/plan)",
     "placeholderPlan": "Dì cosa vuoi che venga fatto. Nulla cambierà finché non approverai il piano."

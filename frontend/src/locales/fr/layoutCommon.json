@@ -104,9 +104,9 @@
     "detailsTitle": "Détails de l'erreur"
   },
   "gpuGate": {
-    "queued": "{{reason}}. Les nouveaux emplois attendent en file et démarrent automatiquement dès que la carte graphique est libre.",
+    "queued": "{{reason}}. Les nouvelles tâches attendent en file et démarrent automatiquement dès que la carte graphique est libre.",
     "blocked": "{{reason}}. Les boutons se déverrouillent quand la carte graphique est libre.",
-    "job": "Emploi : {{detail}}"
+    "job": "Tâche : {{detail}}"
   },
   "shortcuts": {
     "groups": {

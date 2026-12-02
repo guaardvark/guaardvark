@@ -11,6 +11,10 @@ import shlex
 import shutil
 from pathlib import Path
 
+# Commands whose argument is one string as typed (a shell line, an edit, a
+# pattern): the REPL hands these to the slash parser instead of an argument list.
+RAW_TAIL_COMMANDS = frozenset({"ls", "read", "grep", "edit", "run", "test", "cd", "todo"})
+
 from llx.command_catalog import (
     BARE_ONLY_COMMANDS,
     BARE_OR_NUMBER_COMMANDS,
@@ -96,7 +100,7 @@ def _has_command_shape(verb: str, cmd: str, tail: str, cwd: Path | None) -> bool
         return _path_exists(_read_target(tail), cwd, file_only=True)
     if cmd == "edit":
         return _path_exists(_first_word(tail), cwd, file_only=True)
-    if cmd == "grep" and verb in ("search", "find"):
+    if cmd == "grep" and verb == "find":
         words = tail.split()
         return len(words) == 1 or _path_exists(words[-1], cwd)
     if cmd == "ls" and verb == "list":
@@ -106,12 +110,17 @@ def _has_command_shape(verb: str, cmd: str, tail: str, cwd: Path | None) -> bool
     return True
 
 
-def _fits_command_tree(parts: list[str]) -> bool:
+def _fits_command_tree(parts: list[str], cwd: Path | None = None) -> bool:
     """Whether a line starting with a command name reads as that command.
 
     A command with subcommands needs one of them (or an option) next: "files
     list" and "generate csv report" run, "generate ideas for a party" and
-    "rules for a board game" are chat. The limits in command_catalog apply too.
+    "rules for a board game" are chat. A command that takes free words runs
+    bare, with options, or with one existing path ("analyze ./site"); with
+    anything else it needs its slash, because the same words are how a
+    sentence starts: "video games are fun" must not queue a render, nor
+    "remember when we talked about rust" save a memory. The limits in
+    command_catalog apply too.
     """
     cmd, rest = parts[0].lower(), parts[1:]
     if cmd in BARE_ONLY_COMMANDS:
@@ -127,6 +136,9 @@ def _fits_command_tree(parts: list[str]) -> bool:
     subcommands = COMMAND_TREE.get(cmd)
     if subcommands and rest and not rest[0].startswith("-"):
         return rest[0].lower() in subcommands
+    words = [w for w in rest if not w.startswith("-")]
+    if not subcommands and words:
+        return len(words) == 1 and _path_exists(words[0], cwd)
     return True
 
 
@@ -227,13 +239,16 @@ _NL_INTENT_RULES: list[tuple[re.Pattern[str], str, list[str] | None]] = [
     (re.compile(r"^(?:cd|chdir)\s+(.+)$", re.I), "cd", None),
     (re.compile(r"^pwd\s*$", re.I), "pwd", []),
     (re.compile(r"^(?:cat|read|show|view)\s+(?:file\s+)?(.+)$", re.I), "read", None),
-    (re.compile(r"^(?:grep|search|find)\s+(.+)$", re.I), "grep", None),
+    # "search" is not here: it is the document search command, and typed
+    # without a slash a search request is a chat message.
+    (re.compile(r"^(?:grep|find)\s+(.+)$", re.I), "grep", None),
     (re.compile(r"^(?:edit|fix|update|implement|change)\s+(.+)$", re.I), "edit", None),
     # run/test are checked again in resolve_repl_line: English that only starts
     # with these verbs ("run through the plan", "check the weather") is chat.
     (re.compile(r"^(?:run|exec|execute|sh)\s+(.+)$", re.I), "run", None),
     (re.compile(r"^(?:test|pytest|check)\b\s*(.*)$", re.I), "test", None),
-    (re.compile(r"^(?:todo|tasks?)\b\s*(.*)$", re.I), "todo", None),
+    # "tasks" is its own command (background tasks), reached through the catalog.
+    (re.compile(r"^todos?\b\s*(.*)$", re.I), "todo", None),
     (re.compile(r"^(?:context|status|state|where am i)\s*$", re.I), "context", []),
     (re.compile(r"^(?:suggest|what tools?|recommend tools?)\s*$", re.I), "suggest", []),
     (re.compile(r"^(?:init|initialize|setup project|create guaardvark)\s*$", re.I), "init", []),
@@ -282,6 +297,9 @@ def resolve_repl_line(line: str, cwd: Path | None = None) -> tuple[str, list[str
             return None
         if cmd == "test" and tail and not _names_test_target(tail, cwd):
             return None
+        if cmd == "test" and not tail and raw.split()[0].lower() != "pytest":
+            # A lone "test" or "check" is a word, not a request to run the suite.
+            return None
         if not _has_command_shape(raw.split()[0].lower(), cmd, tail, cwd):
             return None
         if cmd in ("ls", "read", "grep", "edit", "run", "test", "cd", "todo"):
@@ -313,7 +331,7 @@ def resolve_repl_line(line: str, cwd: Path | None = None) -> tuple[str, list[str
         return None
 
     cmd = parts[0].lower()
-    if cmd in COMMAND_TREE and _fits_command_tree(parts):
+    if cmd in COMMAND_TREE and _fits_command_tree(parts, cwd):
         return cmd, parts[1:]
 
     return None

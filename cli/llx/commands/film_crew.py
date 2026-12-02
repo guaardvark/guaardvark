@@ -88,7 +88,11 @@ def film_crew_create(
         prod_id = result.get("id", "")
         stage = result.get("current_stage", "")
         output.print_success(f"Film Crew '{result.get('name', title)}' created (id {prod_id}, stage: {stage})")
-        console.print("[llx.dim]The screenwriter is running. Casting, storyboards and renders wait in Studio.[/llx.dim]")
+        if result.get("dispatched") is False:
+            # Created, but the first stage did not start (no worker, a busy GPU).
+            output.print_warning(result.get("warning") or "The screenwriter did not start. Start it from Studio.")
+        else:
+            console.print("[llx.dim]The screenwriter is running. Casting, storyboards and renders wait in Studio.[/llx.dim]")
         console.print("[llx.dim]Open: /film-crew    Status: guaardvark film-crew status " + str(prod_id) + "[/llx.dim]")
     except LlxError as e:
         raise output.fail(e)
@@ -132,8 +136,7 @@ def film_crew_delete(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
 ):
     """Delete a production and its shots. Subjects are kept."""
-    if not force:
-        typer.confirm(f"Delete Film Crew production {prod_id}?", abort=True)
+    output.confirm_destructive(f"Delete Film Crew production {prod_id}?", force)
     try:
         _client(server).delete(f"/api/production/{prod_id}")
         output.print_success(f"Deleted production {prod_id}")

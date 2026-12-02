@@ -143,6 +143,8 @@ def run_http(
     """
     import uvicorn
 
+    from backend.mcp.audit import set_transport
+    set_transport("http")
     server, stats = prebuilt or build_server(config)
     logger.info(
         "MCP server ready (http): %s v%s — %d tools (toolset %s), %d resources on http://%s:%d/mcp",

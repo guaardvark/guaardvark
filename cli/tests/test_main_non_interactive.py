@@ -30,3 +30,15 @@ def test_non_interactive_with_command_runs_normally():
     result = runner.invoke(app, ["--non-interactive", "--version"])
     assert result.exit_code == 0
     assert "guaardvark" in result.stdout
+
+
+def test_a_quoted_question_is_ask_and_a_typo_is_not():
+    from llx.main import _route_bare_question
+
+    assert _route_bare_question(["why is the sky blue"]) == ["ask", "why is the sky blue"]
+    assert _route_bare_question(["--json", "-s", "http://box:5000", "what now"]) == [
+        "--json", "-s", "http://box:5000", "ask", "what now"]
+    assert _route_bare_question(["fiels", "list"]) == ["fiels", "list"]
+    assert _route_bare_question(["chat", "hello there"]) == ["chat", "hello there"]
+    assert _route_bare_question(["--version"]) == ["--version"]
+    assert _route_bare_question([]) == []

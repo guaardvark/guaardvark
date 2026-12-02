@@ -252,6 +252,7 @@ class OutreachDraftPostTool(BaseTool):
     """Draft a single comment or share post and queue it for review."""
 
     name = "outreach_draft_post"
+    open_world = True
     read_only = False
     destructive = False
     description = (
@@ -539,6 +540,7 @@ class OutreachApproveDraftTool(BaseTool):
     """Approve a queued draft. Approving does not post it."""
 
     name = "outreach_approve_draft"
+    open_world = True
     read_only = False
     description = (
         "Approve an outreach draft by id. Optionally pass draft_text to overwrite "
@@ -667,6 +669,7 @@ class OutreachPostDraftTool(BaseTool):
     """Start the one post for an approved draft, as "Post now" does."""
 
     name = "outreach_post_draft"
+    open_world = True
     read_only = False
     # A public post cannot be taken back from here.
     destructive = True
@@ -715,6 +718,7 @@ class OutreachExecuteIntentTool(BaseTool):
     """Find posts to reply to and draft the replies; or act on a plain request."""
 
     name = "outreach_execute_intent"
+    open_world = True
     read_only = False
     description = (
         "Find posts to reply to and draft the replies. Give platform (reddit, youtube, "

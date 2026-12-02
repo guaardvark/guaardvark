@@ -20,6 +20,7 @@ from typing import Any
 
 from backends import voice_consent
 from backends.base import AudioBackend, GenerationResult
+from backends.import_failure import import_failure
 
 logger = logging.getLogger(__name__)
 
@@ -85,9 +86,9 @@ class ChatterboxBackend(AudioBackend):
         try:
             from chatterbox.tts import ChatterboxTTS
         except ImportError as e:
-            raise RuntimeError(
-                "chatterbox-tts package not installed. "
-                "Run: plugins/audio_foundry/scripts/setup_venv.sh"
+            raise import_failure(
+                "chatterbox", "chatterbox-tts", e,
+                "Run: plugins/audio_foundry/scripts/setup_venv.sh",
             ) from e
 
         from backends.hub_weights import require_hub_files

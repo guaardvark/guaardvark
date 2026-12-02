@@ -42,12 +42,12 @@ def projects_list(
 @projects_app.command("create")
 def projects_create(
     name: str = typer.Argument(..., help="Project name"),
-    client_id: int = typer.Option(None, "--client", "-c", help="Client ID"),
+    client_id: int = typer.Option(..., "--client", "-c", help="Client the project belongs to (see: guaardvark clients list)"),
     description: str = typer.Option("", "--desc", "-d", help="Description"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
-    """Create a new project."""
+    """Create a new project under a client."""
     server = server or get_global_server()
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
@@ -107,8 +107,7 @@ def projects_delete(
 ):
     """Delete a project."""
     server = server or get_global_server()
-    if not force:
-        typer.confirm(f"Delete project {project_id}?", abort=True)
+    output.confirm_destructive(f"Delete project {project_id}?", force)
     try:
         client = get_client(server)
         client.delete(f"/api/projects/{project_id}")

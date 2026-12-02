@@ -423,9 +423,7 @@ def mcp_remove(
     """Remove an MCP server from the configuration."""
     try:
         client, as_json = _setup(server, json_out)
-        if not yes and can_prompt() and not as_json:
-            if not typer.confirm(f"Remove MCP server '{name}'?", default=False):
-                raise typer.Exit(1)
+        output.confirm_destructive(f"Remove MCP server '{name}'?", yes, flag="--yes")
         data = client.delete(f"{BASE}/servers/{name}")
         if as_json:
             output.print_json(data)

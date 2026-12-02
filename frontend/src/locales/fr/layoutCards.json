@@ -36,8 +36,8 @@
     "edit": "Modifier",
     "noJobToStop": "Rien à annuler tant que cette tâche n'a pas démarré",
     "runTask": "Exécuter la tâche",
-    "startJob": "Démarrer l'emploi",
+    "startJob": "Démarrer la tâche",
     "cancelQueuedTask": "Annuler la tâche en file d'attente",
-    "stopJob": "Arrêter l'emploi"
+    "stopJob": "Arrêter la tâche"
   }
 }

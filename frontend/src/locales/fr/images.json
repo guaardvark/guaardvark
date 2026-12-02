@@ -165,7 +165,7 @@
     "queued_other": "{{count}} Infographies mises en file d'attente.",
     "results": "Résultats",
     "progress": "{{done}} sur {{total}} terminées",
-    "waiting": "En attente dans la file d'attentente…",
+    "waiting": "En attente dans la file d'attente…",
     "recent": "Infographies récentes",
     "noRecent": "Les infographies que vous créez apparaissent ici.",
     "seedBlank": "Vide : chaque infographie possède sa propre graine aléatoire. Ouvrez-en une et appuyez sur le dé pour réutiliser sa graine.",

@@ -20,6 +20,7 @@ belonged to the previous run instead of claiming it never existed.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import logging
 import re
 import threading
@@ -188,8 +189,10 @@ def submit(tool: str, run: Callable[[], Any], *, for_mcp: bool = True,
             )
         _jobs[job.job_id] = job
     app = _flask_app()
+    # The job's thread keeps the caller's tool context (agent_tools.set_context).
     threading.Thread(
-        target=_run, args=(job, run, app, for_mcp), name=f"tooljob-{tool}", daemon=True,
+        target=contextvars.copy_context().run, args=(_run, job, run, app, for_mcp),
+        name=f"tooljob-{tool}", daemon=True,
     ).start()
     logger.info("tool job %s started for %s", job.job_id, tool)
     return job.snapshot()

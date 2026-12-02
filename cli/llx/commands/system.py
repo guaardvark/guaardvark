@@ -295,7 +295,7 @@ def health(
             uptime = int(data.get("uptime_seconds", 0))
             h, m = divmod(uptime // 60, 60)
             console.print(f"[{style}]{icon} {status}[/{style}]  [llx.dim]|[/llx.dim]  Version: {version}  [llx.dim]|[/llx.dim]  Uptime: {h}h {m}m")
-    except LlxConnectionError as e:
+    except LlxError as e:
         raise output.fail(e)
 
 
@@ -482,6 +482,7 @@ def models_list(
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
     refresh: bool = typer.Option(False, "--refresh", help="Bypass model cache"),
 ):
+    """List the chat models installed in Ollama."""
     server = server or get_global_server()
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
@@ -495,8 +496,24 @@ def models_list(
             output.print_json({"status": "success", "data": {"models": models}})
             return
 
-        rows = [{"name": m.get("name", "?"), "id": m.get("id", m.get("full_name", "?"))} for m in models]
-        output.print_table(rows, columns=["name", "id"], title=f"Available Models ({len(rows)})")
+        try:
+            active = _payload(client.get("/api/model/status")).get("text_model")
+        except LlxError:
+            active = None
+        rows = []
+        for m in models:
+            details = m.get("details") or {}
+            size = m.get("size")
+            rows.append({
+                "name": m.get("name", "?"),
+                "size": f"{size / 1e9:.1f} GB" if isinstance(size, (int, float)) and size else "",
+                "parameters": details.get("parameter_size") or "",
+                "can do": ", ".join(c for c in (m.get("capabilities") or []) if c != "completion"),
+                "in use": "yes" if active and m.get("name") == active else "",
+            })
+        output.print_table(rows, columns=["name", "size", "parameters", "can do", "in use"],
+                           title=f"Chat Models ({len(rows)})")
+        output.print_hint("Switch with: guaardvark models set <name>")
 
     except LlxError as e:
         raise output.fail(e)
@@ -507,6 +524,7 @@ def models_active(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
+    """Show the chat, vision and image models in use."""
     server = server or get_global_server()
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
@@ -536,6 +554,7 @@ def models_set(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
+    """Switch the chat model (a name from: guaardvark models list)."""
     server = server or get_global_server()
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)

@@ -220,6 +220,11 @@ class ImageGeneratorTool(BaseTool):
     name = "generate_image"
     read_only = False
     destructive = False
+    # Options the Studio's own callers and chat's slash commands pass.
+    extra_arguments = (
+        "seed", "negative_prompt", "negative", "guidance", "guidance_scale", "enhance",
+        "director", "director_mode", "restore_faces", "cast_subject_ids",
+    )
     description = (
         "Generate a new image from a text prompt on this machine's GPU. Returns the image's "
         "URL, or with wait_for_result=false a batch id to poll with get_generation_status. "
@@ -327,7 +332,7 @@ class ImageGeneratorTool(BaseTool):
         generator instead (the same queue the Images page uses) and the call
         returns the batch id without touching the GPU."""
         wait_for_result = str(wait_for_result).lower() in ("1", "true", "yes")
-        remote = self._context.get("transport") == "mcp"
+        remote = is_mcp_transport(self)
         # Unwrap LLM mistakes: entire JSON stuffed into prompt=
         prompt, nested_ids = _unwrap_nested_prompt_json(prompt or "")
         # Explicit kwargs win, then nested JSON, then kwargs aliases
@@ -846,6 +851,11 @@ class GenerationStatusTool(BaseTool):
     """Read the state of a queued image or video batch, bulk CSV job, song, style analysis or tool job by id."""
 
     name = "get_generation_status"
+    chat_summary = (
+        "Report the state of a queued render or job by its id (ImageBatch_..., a video batch, "
+        "bulk_gen_..., tooljob_..., music_video:<id>, production:<id>): status, progress and "
+        "finished files."
+    )
     read_only = True
     idempotent = True
     description = (
@@ -1352,7 +1362,7 @@ class GenerationStatusTool(BaseTool):
         """(info, unreachable): the job from whichever reader knows its id."""
         info = None
         unreachable = None
-        remote = self._context.get("transport") == "mcp"
+        remote = is_mcp_transport(self)
         from backend.services.pipeline_status import parse_pipeline_id
         if parse_pipeline_id(batch_id):
             readers = (self._pipeline_status_http,) if remote else (self._pipeline_status,)
@@ -2858,6 +2868,7 @@ class InpaintImageTool(BaseTool):
     """Describe what to change or remove in an attached photo."""
 
     name = "inpaint_image"
+    extra_arguments = ("model",)
     read_only = False
     destructive = False
     description = (

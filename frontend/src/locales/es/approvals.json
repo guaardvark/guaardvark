@@ -1,6 +1,6 @@
 {
   "title": "Aprobaciones",
-  "subtitle": "Esperando tu acción: publicaciones y posts de alcance antes de enviarlos, código antes de que se publique",
+  "subtitle": "Esperando tu acción: publicaciones y posts de difusión antes de enviarlos, código antes de que se publique",
   "notifyMe": "Notificarme",
   "notifyBlocked": "El navegador bloqueó las notificaciones. La insignia en la barra lateral sigue funcionando.",
   "noText": "(sin texto)",
@@ -13,8 +13,8 @@
   "tabs": {
     "publishes": "Publicaciones",
     "publishesCount": "Publicaciones ({{count}})",
-    "outreach": "Alcance",
-    "outreachCount": "Alcance ({{count}})",
+    "outreach": "Difusión",
+    "outreachCount": "Difusión ({{count}})",
     "code": "Cambios de código",
     "codeCount": "Cambios de código ({{count}})",
     "chatTools": "Herramientas de chat",
@@ -121,7 +121,7 @@
     "rejected": "Rechazado; no se publicará",
     "postingStarted": "Publicando; mira la Pantalla del agente",
     "postingChip": "publicando",
-    "empty": "No hay borradores de alcance esperando.",
+    "empty": "No hay borradores de difusión esperando.",
     "readyHeading": "Aprobados: listos para Publicar ahora ({{count}})",
     "waitingHeading": "Esperando aprobación ({{count}})",
     "postNowNote": "Publicar ahora activa el navegador del agente en la Pantalla del agente: abre la página de arriba, escribe este texto y lo envía, un post por clic. Mantén la Pantalla del agente abierta y observa hasta que termine; si la pantalla se cierra antes del paso de envío, no se publicará nada.",
@@ -138,7 +138,7 @@
     "grade": "calificación {{score}}",
     "textLabel": "Lo que se publicará",
     "approve": "Aprobar",
-    "outreachPage": "Página de alcance",
+    "outreachPage": "Página de difusión",
     "approveNote": "Aprobar publicaciones no hace nada. Un borrador de Reddit, YouTube o Facebook esperará aquí para Publicar ahora; el bot de Discord envía un borrador de Discord.",
     "chat": {
       "running": "Buscando publicaciones y redactando respuestas (tarea {{tasks}})…",

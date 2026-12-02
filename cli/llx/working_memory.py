@@ -40,6 +40,9 @@ def empty_working_memory() -> dict[str, Any]:
         "todos": [],           # list of {"id", "text", "done", ...}
         "last_edit": None,
         "last_run": None,
+        # What /load put in: build_cli_context sends it with each message.
+        "skill_instructions": "",
+        "loaded_skills": [],
     }
 
 
@@ -55,6 +58,10 @@ def normalize_working_memory(value: Any) -> dict[str, Any]:
         memory["todos"] = []
     if not isinstance(memory.get("git"), dict):
         memory["git"] = {"branch": "", "dirty": False, "sha": ""}
+    if not isinstance(memory.get("loaded_skills"), list):
+        memory["loaded_skills"] = []
+    if not isinstance(memory.get("skill_instructions"), str):
+        memory["skill_instructions"] = ""
     return memory
 
 

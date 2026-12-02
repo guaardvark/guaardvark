@@ -557,7 +557,7 @@
     "selfImprovement": "自己改善"
   },
   "videoPromptControls": {
-    "enhanceOff": "Enhance promptがオフの時は効果なし",
+    "enhanceOff": "プロンプト拡張がオフの時は効果なし",
     "verbatim": "「設定」でVerbatimプロンプトがオンの時、効果はありません",
     "viaReferenceCompiler": "リファレンスコンパイラ経由",
     "viaPromptEnhancer": "プロンプト拡張経由",

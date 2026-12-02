@@ -71,6 +71,8 @@ def outreach_say(
 
     if json_out:
         output.print_json(data)
+        if data.get("refused") or not data.get("ok"):
+            raise typer.Exit(1)
         return
     msg = data.get("message") or data.get("error") or str(data)
     if data.get("refused"):
@@ -126,7 +128,7 @@ def outreach_queue(
         output.print_json(rows)
         return
     if not rows:
-        output.print_warning(f"No rows with status={status}")
+        output.print_hint(f"Nothing in the outreach queue with status '{status}'.")
         return
     table = []
     for r in rows:

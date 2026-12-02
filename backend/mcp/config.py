@@ -207,6 +207,15 @@ class ResourcePolicy:
     outputs_root_files: bool = True
     # Largest file resources/read embeds; a bigger one gets a download link instead.
     max_inline_bytes: int = 8 * 1024 * 1024
+    # Expose the pictures generate_image and the Images page render, as
+    # ``guaardvark://images/<batch id>/<file>``. They are saved outside the
+    # outputs root, under the uploads folder; only the ``images/`` folder of a
+    # folder that carries a batch record is served, never a thumbnail, the
+    # record itself or anything a person uploaded beside the batches.
+    image_batches_enabled: bool = True
+    # Where the batch folders are. Empty: ``Images`` under the backend's upload
+    # folder (GUAARDVARK_UPLOAD_DIR, data/uploads by default).
+    image_batches_root: str = ""
 
 
 @dataclass
@@ -392,7 +401,7 @@ def _apply_file(cfg: MCPConfig, raw: Any) -> None:
         _set_toolset(cfg, tools["toolset"], "server.tools.toolset in data/config/mcp.json")
 
     resources = _table(server, "resources", "server.resources")
-    for key in ("outputs_enabled", "outputs_root_files"):
+    for key in ("outputs_enabled", "outputs_root_files", "image_batches_enabled"):
         if key in resources:
             flag = _flag(resources[key], f"server.resources.{key} in mcp.json")
             if flag is not None:
@@ -402,6 +411,11 @@ def _apply_file(cfg: MCPConfig, raw: Any) -> None:
             cfg.resources.outputs_root = resources["outputs_root"]
         else:
             logger.warning("server.resources.outputs_root in mcp.json is not a path; keeping the default")
+    if "image_batches_root" in resources:
+        if isinstance(resources["image_batches_root"], str):
+            cfg.resources.image_batches_root = resources["image_batches_root"].strip()
+        else:
+            logger.warning("server.resources.image_batches_root in mcp.json is not a path; keeping the default")
     if "outputs_folders" in resources:
         folders = _names(resources["outputs_folders"], "server.resources.outputs_folders")
         if folders is not None:

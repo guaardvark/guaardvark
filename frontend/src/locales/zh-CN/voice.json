@@ -82,7 +82,7 @@
     "statusFailed": "无法读取语音状态",
     "title": "语音",
     "intro": "使用顶部栏（或侧边栏）的麦克风进行对话。您说的话将发送到悬浮聊天，或在打开时发送到对话页面，回复将被朗读。",
-    "thisMachine": "本设备",
+    "thisMachine": "此机器",
     "refresh": "刷新",
     "microphone": "麦克风",
     "speechRecognition": "语音识别",

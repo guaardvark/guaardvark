@@ -110,6 +110,8 @@ class TodoStore:
             if not it.get("done"):
                 it["done"] = True
                 it["completed"] = time.time()
+                # Written like done(), or the todos return with the next session.
+                self._append({"id": it.get("id"), "done": True, "completed": it["completed"]})
         return n
 
     def count_open(self) -> int:

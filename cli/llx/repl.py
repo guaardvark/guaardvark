@@ -1,5 +1,6 @@
 """Interactive REPL — chat-first with slash commands."""
 
+import html
 import time
 import uuid
 from pathlib import Path
@@ -9,6 +10,7 @@ from prompt_toolkit.application import run_in_terminal
 from prompt_toolkit.formatted_text import HTML
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
+from rich.markup import escape
 
 from llx import __version__
 from llx.client import get_client, LlxError, LlxConnectionError
@@ -77,6 +79,22 @@ def _format_age(timestamp: float) -> str:
         return f"{days}d ago"
 
 
+# What Shift+Tab hands back so the prompt is redrawn; never typed text.
+_REDRAW = "\x00redraw"
+
+
+def _h(value) -> str:
+    """Text for the prompt's HTML: a folder named R&D or a branch a<b is not markup."""
+    return html.escape(str(value), quote=False)
+
+
+def _starts_with_folder(line: str) -> bool:
+    """True when the line opens with the path of a real folder (one dragged
+    in, then a question about it) rather than a slash command."""
+    first = line.split(None, 1)[0].strip("'\"")
+    return first.count("/") > 1 and Path(first).is_dir()
+
+
 def _build_prompt(ctx: ContextSnapshot, state: dict) -> HTML:
     """Build the prompt string as prompt_toolkit HTML, using the active theme."""
     c = prompt_colors()
@@ -86,7 +104,7 @@ def _build_prompt(ctx: ContextSnapshot, state: dict) -> HTML:
     if online:
         model = ctx.get_model_name()
         if model and model != "unknown":
-            parts.append(f" <style fg='{c['dim']}'>{model}</style>")
+            parts.append(f" <style fg='{c['dim']}'>{_h(model)}</style>")
 
         jobs = ctx.get_active_jobs_count()
         if jobs > 0:
@@ -97,7 +115,7 @@ def _build_prompt(ctx: ContextSnapshot, state: dict) -> HTML:
     scope = get_project_scope()
     if scope:
         name = scope.get("name") or f"id:{scope.get('id')}"
-        parts.append(f" <style fg='{c['info']}'>[{name}]</style>")
+        parts.append(f" <style fg='{c['info']}'>[{_h(name)}]</style>")
 
     if state.get("agent_mode"):
         parts.append(f" <style fg='{c['agent']}'>[agent]</style>")
@@ -108,7 +126,7 @@ def _build_prompt(ctx: ContextSnapshot, state: dict) -> HTML:
     git = mem.get("git") or {}
     if git.get("branch"):
         dirty = "*" if git.get("dirty") else ""
-        parts.append(f" <style fg='{c['accent']}'>{git['branch']}{dirty}</style>")
+        parts.append(f" <style fg='{c['accent']}'>{_h(git['branch'])}{dirty}</style>")
     todos = mem.get("todos") or []
     open_t = sum(1 for t in todos if not t.get("done"))
     if open_t > 0:
@@ -122,7 +140,7 @@ def _build_prompt(ctx: ContextSnapshot, state: dict) -> HTML:
     if recent:
         last = recent[-1].get("tool", "")
         if last:
-            parts.append(f" <style fg='{c['accent_bright']}'>[{last}]</style>")
+            parts.append(f" <style fg='{c['accent_bright']}'>[{_h(last)}]</style>")
 
     cwd = mem.get("cwd") or str(Path.cwd())
     proj_name = mem.get("project_name")
@@ -131,9 +149,9 @@ def _build_prompt(ctx: ContextSnapshot, state: dict) -> HTML:
     except Exception:
         short = cwd
     if proj_name and proj_name != short:
-        parts.append(f" <style fg='{c['muted']}'>[{proj_name} @ {short}]</style>")
+        parts.append(f" <style fg='{c['muted']}'>[{_h(proj_name)} @ {_h(short)}]</style>")
     else:
-        parts.append(f" <style fg='{c['muted']}'>[{short}]</style>")
+        parts.append(f" <style fg='{c['muted']}'>[{_h(short)}]</style>")
 
     parts.append(f" <style fg='{c['brand']}'><b>&gt;</b></style> ")
     return HTML("".join(parts))
@@ -186,8 +204,9 @@ def _handle_chat(state: dict, ctx: ContextSnapshot, message: str, raw_message: s
     # Freshen context in background
     ctx.refresh_async()
 
-    # Refresh local git/cwd snapshot into working memory for every chat turn
-    mem = normalize_working_memory(state.get("working_memory"))
+    # Refresh local git/cwd snapshot into working memory for every chat turn.
+    # The same object as `memory`: what is sent, saved and kept is one thing.
+    mem = memory
     if state.get("cwd"):
         mem["cwd"] = str(state["cwd"])
     mem["git"] = get_git_info(Path(mem.get("cwd") or Path.cwd()))
@@ -204,10 +223,9 @@ def _handle_chat(state: dict, ctx: ContextSnapshot, message: str, raw_message: s
         if Path(candidate).is_dir():
             mem["project_root"] = candidate
             state["cwd"] = Path(candidate)
-            rest = path_match.group(2).strip()
-            if rest:
-                message = rest  # strip the path from the query sent to LLM
-            else:
+            # The sentence stays whole ("/tmp is full, what can go?"); only a
+            # bare path becomes a request.
+            if not path_match.group(2).strip():
                 message = "analyze this project"
             # re-populate local context for the new root
             try:
@@ -230,7 +248,9 @@ def _handle_chat(state: dict, ctx: ContextSnapshot, message: str, raw_message: s
         # Lite mode: synchronous chat (no Socket.IO)
         assistant_text = ""
         try:
+            # The lite server waits up to 180 s for a cold model; give up after it does.
             client = get_client(server)
+            client.http.timeout = max(200.0, float(getattr(client.http.timeout, "read", None) or 0))
             with working("Thinking…", console=console):
                 response = client.post("/api/chat/unified", json={
                     "session_id": session_id,
@@ -250,7 +270,9 @@ def _handle_chat(state: dict, ctx: ContextSnapshot, message: str, raw_message: s
             console.print(Markdown(content))
             console.print()
         except (LlxConnectionError, LlxError, Exception) as e:
-            console.print(f"[llx.error]Chat error: {e}[/llx.error]")
+            console.print(f"[llx.error]Chat error: {escape(str(e))}[/llx.error]")
+        except KeyboardInterrupt:
+            console.print("[llx.dim]Chat aborted.[/llx.dim]")
     else:
         # Full mode: streaming via Socket.IO
         context_block = build_cli_context(ctx.format_context_block(), memory)
@@ -283,7 +305,11 @@ def _handle_chat(state: dict, ctx: ContextSnapshot, message: str, raw_message: s
 
         callbacks["on_complete"] = _keep_complete
         try:
-            streamer.stream_chat(session_id, **callbacks)
+            if streamer.stream_chat(session_id, **callbacks) is False:
+                # Nothing is listening for the reply, so the request is not sent.
+                renderer.stop()
+                streamer.disconnect()
+                return
 
             posted = False
             for attempt in range(2):
@@ -311,8 +337,14 @@ def _handle_chat(state: dict, ctx: ContextSnapshot, message: str, raw_message: s
                     return
                 except (LlxConnectionError, Exception) as e:
                     renderer.stop()
-                    console.print(f"[llx.error]Chat error: {e}[/llx.error]")
+                    console.print(f"[llx.error]Chat error: {escape(str(e))}[/llx.error]")
                     streamer.disconnect()
+                    return
+                except KeyboardInterrupt:
+                    renderer.stop()
+                    streamer.hard_abort(session_id, client)
+                    streamer.disconnect()
+                    console.print("[llx.dim]Chat aborted.[/llx.dim]")
                     return
 
             if not posted:
@@ -349,7 +381,7 @@ def _handle_chat(state: dict, ctx: ContextSnapshot, message: str, raw_message: s
             pass
         elif not completed:
             console.print(
-                "[llx.error]No response after 5 minutes of silence — session aborted. "
+                "[llx.error]No response from the server for too long, so the session was aborted. "
                 "Try again, or /abort / /new if it stays stuck.[/llx.error]"
             )
         assistant_text = renderer.text
@@ -482,7 +514,7 @@ def launch_repl():
             f"[llx.dim]Resume previous session? ({msgs} msgs, {age})[/llx.dim]"
         )
         if preview:
-            console.print(f"[llx.dim]  Last: {preview}[/llx.dim]")
+            console.print(f"[llx.dim]  Last: {escape(preview)}[/llx.dim]")
         console.print("[llx.dim]Press Enter to resume, or type to start fresh.[/llx.dim]\n")
         state["pending_resume"] = recent
     else:
@@ -515,7 +547,8 @@ def launch_repl():
         # redrawn after the switch so its [plan] marker follows.
         from llx import plan_mode
         run_in_terminal(lambda: plan_mode.toggle(state, console))
-        event.app.exit(result="")
+        state["type_ahead"] = event.app.current_buffer.text
+        event.app.exit(result=_REDRAW)
 
     # Create prompt session
     history_file = ensure_history_file()
@@ -534,6 +567,9 @@ def launch_repl():
             console.print("\n[llx.dim]Goodbye.[/llx.dim]")
             break
         except KeyboardInterrupt:
+            continue
+
+        if line == _REDRAW:
             continue
 
         if not line:
@@ -557,7 +593,7 @@ def launch_repl():
                 )
                 preview = pending.get("preview", "")
                 if preview:
-                    console.print(f"[llx.dim]{preview}[/llx.dim]\n")
+                    console.print(f"[llx.dim]{escape(preview)}[/llx.dim]\n")
             continue
 
         # Any typed input clears pending resume
@@ -567,7 +603,8 @@ def launch_repl():
 
         # In plan mode a command that would act here goes to the server as the
         # objective of a plan instead; only looking and switching run locally.
-        if line.startswith("/") and not (state.get("plan_mode") and not command_runs_in_plan_mode(line)):
+        if line.startswith("/") and not _starts_with_folder(line) and not (
+                state.get("plan_mode") and not command_runs_in_plan_mode(line)):
             keep_going = router.dispatch(line)
             if not keep_going:
                 break
@@ -576,15 +613,15 @@ def launch_repl():
             if not line:
                 continue
 
-        from llx.intent_router import resolve_repl_line
+        from llx.intent_router import RAW_TAIL_COMMANDS, resolve_repl_line
 
         cli_route = None if state.get("plan_mode") else resolve_repl_line(line, cwd=state.get("cwd"))
         if cli_route:
             cmd, cmd_args = cli_route
-            slash_line = f"/{cmd}"
-            if cmd_args:
-                slash_line = f"{slash_line} {' '.join(cmd_args)}"
-            keep_going = router.dispatch(slash_line)
+            if cmd in RAW_TAIL_COMMANDS:
+                keep_going = router.dispatch(f"/{cmd} {' '.join(cmd_args)}")
+            else:
+                keep_going = router.dispatch_parsed(cmd, list(cmd_args))
             if not keep_going:
                 break
             continue

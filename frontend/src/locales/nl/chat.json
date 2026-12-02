@@ -199,7 +199,7 @@
     "voiceTurnsWaiting_other": "{{count}} Stemberichten wachten op dit antwoord",
     "removeImage": "Afbeelding verwijderen",
     "firstImageOnly": "Alleen de eerste afbeelding wordt naar het model verzonden",
-    "dismissVoiceMessage": "Negeer Stem-bericht",
+    "dismissVoiceMessage": "Stem-bericht sluiten",
     "placeholderNote": "Voeg een notitie toe voor de agent — hij blijft werken"
   },
   "slashCommands": {

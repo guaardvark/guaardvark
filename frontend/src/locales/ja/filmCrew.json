@@ -138,7 +138,7 @@
     "confirm": "キャスティングを確定"
   },
   "characterPicker": {
-    "empty": "キャラクターがいません。Cast Libraryで学習させてください。"
+    "empty": "キャラクターがいません。キャストライブラリで学習させてください。"
   },
   "voicePicker": {
     "defaultVoice": "デフォルトの音声",
