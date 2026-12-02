@@ -1992,6 +1992,50 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             return False
 
 
+    @staticmethod
+    def _embed_recipe(video_file: Path, request: VideoGenerationRequest, prompt: str,
+                      negative_prompt: str, model: str, seed: int) -> None:
+        """Write what this clip was made with into the file, so dropping it
+        back onto Video Gen loads the settings (backend/utils/embedded_recipe.py).
+        ``prompt`` and ``negative_prompt`` are the request's own, before the
+        enhancer rewrote them."""
+        from backend.utils.settings_utils import embed_recipe
+
+        meta = request.metadata or {}
+        start_image = request.first_frame_path or meta.get("image_path")
+        if request.ref_images or request.ref_videos:
+            mode = "ref2v"
+        elif request.last_frame_path:
+            mode = "flf2v"
+        else:
+            mode = "i2v" if start_image else "t2v"
+        loras = []
+        if request.lora_name:
+            loras.append({"name": request.lora_name, "strength": request.lora_strength})
+        loras += [{"name": a.get("id"), "strength": a.get("strength")}
+                  for a in request.adapters or [] if isinstance(a, dict) and a.get("id")]
+        embed_recipe(
+            video_file, "video",
+            mode=mode,
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            model=model,
+            seed=seed,
+            steps=request.num_inference_steps,
+            steps_typed=str(meta.get("steps_explicit", "")).lower() in ("1", "true"),
+            guidance=request.guidance_scale,
+            width=request.width,
+            height=request.height,
+            frames=request.duration_frames,
+            fps=request.fps,
+            motion_strength=request.motion_strength,
+            prompt_style=request.prompt_style,
+            speed_profile=request.speed_profile,
+            start_image=str(start_image) if start_image else None,
+            end_image=str(request.last_frame_path) if request.last_frame_path else None,
+            loras=loras,
+        )
+
     def generate_video(self, request: VideoGenerationRequest) -> VideoGenerationResult:
         # Re-check live connection if the cached flag says unavailable.
         # ComfyUI may have been started on-demand by the router since init.
@@ -2025,6 +2069,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             ) if self._check_comfyui_connection() else self._comfyui_down_result(request)
 
         # ── Prompt enhancement ───────────────────────────────────────
+        user_prompt = request.prompt
         user_negative = request.negative_prompt
         # Settings → Verbatim Prompts (or VERBATIM_PROMPTS=1) means exact user text.
         _verbatim_video = False
@@ -2828,6 +2873,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             _fp_source = frame_files if frame_files else (video_files or downloaded_files)
             result.frame_paths = [str(Path(f).relative_to(batch_dir)) for f in _fp_source]
             result.success = True
+            self._embed_recipe(Path(primary), request, user_prompt, user_negative, model, seed)
 
             # Extract thumbnail from the primary video file
             video_file = Path(primary)

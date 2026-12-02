@@ -1449,6 +1449,7 @@ class BatchImageGenerator:
 
             prompt_record = self._prompt_record(prompt)
             typed_prompt = prompt_record["original_prompt"]
+            self._embed_recipe(target_path, prompt, result, batch_status, typed_prompt, actual)
 
             if self.progress_system:
                 completed = batch_status.completed_images + 1
@@ -1578,6 +1579,35 @@ class BatchImageGenerator:
         if prompt.metadata is None:
             prompt.metadata = {}
         prompt.metadata.setdefault("typed_prompt", (prompt.prompt or "").strip())
+
+    @staticmethod
+    def _embed_recipe(image_path: Path, prompt: BatchPrompt, result, batch_status,
+                      typed_prompt: str, dimensions: str) -> None:
+        """Write what this picture was made with into the file, so dropping it
+        back onto the page loads the settings (backend/utils/embedded_recipe.py)."""
+        from backend.utils.settings_utils import embed_recipe
+
+        meta = result.metadata or {}
+        params = (getattr(batch_status, "retry_data", None) or {}).get("params") or {}
+        width, _, height = str(dimensions).partition("x")
+        loras = [{"name": a.get("id"), "strength": a.get("strength")}
+                 for a in params.get("adapters") or [] if isinstance(a, dict) and a.get("id")]
+        embed_recipe(
+            image_path, "image",
+            mode="t2i",
+            prompt=typed_prompt,
+            negative_prompt=prompt.negative_prompt,
+            model=prompt.model if prompt.model and prompt.model != "auto" else result.model_used,
+            seed=result.seed_used,
+            steps=meta.get("steps", prompt.steps),
+            guidance=prompt.guidance if prompt.guidance is not None else meta.get("guidance"),
+            width=int(width) if width.isdigit() else prompt.width,
+            height=int(height) if height.isdigit() else prompt.height,
+            style=prompt.style,
+            sampler=meta.get("sampler"),
+            scheduler=meta.get("scheduler"),
+            loras=loras,
+        )
 
     @staticmethod
     def _prompt_record(prompt: BatchPrompt) -> Dict[str, Any]:
