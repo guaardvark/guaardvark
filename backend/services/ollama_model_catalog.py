@@ -175,6 +175,47 @@ def load_catalog() -> Dict[str, Any]:
     return _catalog_cache["data"]
 
 
+def catalog_entry(name: str) -> Optional[Dict[str, Any]]:
+    """The catalog entry ``name`` is (a name without a tag reads as ``:latest``)."""
+    from backend.utils.ollama_resource_manager import _full_model_name
+
+    full = _full_model_name(name)
+    if not full:
+        return None
+    return next((m for m in load_catalog()["models"] if _full_model_name(m["name"]) == full), None)
+
+
+def license_entry(name: str) -> Dict[str, Any]:
+    """``name`` as a model-table entry for backend/services/model_license.py.
+
+    A catalog model's licence is its ``license`` name (or the name in
+    ``license_terms`` when the tag ships no licence text) with the curated
+    ``license_terms`` (commercial, url, condition) beside it; without the
+    terms nobody has read the licence, and it is "unknown". So is any name
+    outside the catalog: a typed name or a pasted link carries no licence.
+    """
+    entry = catalog_entry(name)
+    if not entry:
+        return {"name": name, "license": None}
+    terms = entry.get("license_terms") or {}
+    return {
+        "name": name,
+        "license": {
+            "name": terms.get("name") or entry.get("license"),
+            "url": terms.get("url"),
+            "commercial": terms.get("commercial") or "unknown",
+            "condition": terms.get("condition"),
+        },
+    }
+
+
+def commercial_block_reason(name: str) -> Optional[str]:
+    """Why Commercial-safe models refuses ``name``; None when it may be pulled and used."""
+    from backend.services import model_license
+
+    return model_license.commercial_block_reason(license_entry(name), name)
+
+
 # --- local Ollama ----------------------------------------------------------
 
 def ollama_base_url() -> str:
@@ -354,6 +395,7 @@ def update_available(installed: Optional[str], catalog_digest: str, refreshed_at
 def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Catalog rows with install state and fit, the installed models outside
     the catalog, this machine's memory and the local Ollama's state."""
+    from backend.services import model_license
     from backend.utils.ollama_resource_manager import installed_name_for, is_llamacpp_alias
     catalog = load_catalog()
     ollama = read_ollama()
@@ -385,6 +427,7 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
             "needs_newer_ollama": needs_newer_ollama(entry.get("requires_ollama"), ollama["version"]),
             "in_use": _in_use_role(installed, used, tags) if installed else None,
             "catalog": True,
+            **model_license.license_fields(license_entry(name), name),
         })
 
     others: List[Dict[str, Any]] = []
@@ -407,6 +450,7 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
             "installed_name": name,
             "in_use": _in_use_role(name, used, tags),
             "catalog": False,
+            **model_license.license_fields(license_entry(name), name),
         })
     others.sort(key=lambda r: r["name"])
 

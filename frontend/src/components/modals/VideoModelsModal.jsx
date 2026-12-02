@@ -25,6 +25,12 @@ import axios from "axios";
 import { GENERATION_TYPES } from "../../constants/videoGeneratorPresets";
 import { ActionButton, ConfirmActionDialog, SettingChip } from "../settings/ui";
 import AddVideoModelDialog from "./AddVideoModelDialog";
+import {
+  CommercialBlockChip,
+  CommercialBlockNote,
+  isCommercialBlocked,
+  useCommercialAckRefresh,
+} from "../models/CommercialBlock";
 import { translate, useUiTranslation } from "../../i18n";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
 
@@ -106,6 +112,8 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
       setLoading(false);
     }
   }, []);
+  // A licence confirmed in a row opens up every row under it.
+  useCommercialAckRefresh(fetchModels);
 
   useEffect(() => {
     if (open) {
@@ -175,7 +183,10 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
         showMessageRef.current?.(res.data.error || t("models.shared.failedToStartDownload"), "error");
       }
     } catch (err) {
-      if (err.response?.status === 409) {
+      const refusal = err.response?.data?.error;
+      if (refusal?.code === "LICENSE_NOT_COMMERCIAL") {
+        showMessageRef.current?.(refusal.message, "warning");
+      } else if (err.response?.status === 409) {
         showMessageRef.current?.(t("models.shared.downloadInProgress"), "warning");
       } else {
         showMessageRef.current?.(err.message || t("models.shared.errorStartingDownload"), "error");
@@ -303,6 +314,12 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
                     </>
                   )}
                 </Typography>
+                <CommercialBlockNote row={model} />
+              </>
+            ) : isCommercialBlocked(model) ? (
+              <>
+                {model.description}
+                <CommercialBlockNote row={model} />
               </>
             ) : (
               model.description
@@ -336,6 +353,7 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
                 size="small"
                 variant="outlined"
               />
+              <CommercialBlockChip row={model} />
               {model.user && (
                 <ActionButton
                   kind="destructive"
@@ -348,16 +366,20 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
             </Box>
           ) : (
             <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.5 }}>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<CloudDownloadIcon />}
-                onClick={() => requestInstall(model)}
-                disabled={isDownloading}
-              >
-                {model.install_size_gb ? t("models.videoModels.installWithSize", { size: model.install_size_gb }) : t("dialogs.shared.install")}
-              </Button>
-              {model.below_card_floor && cardGb > 0 && (
+              {isCommercialBlocked(model) ? (
+                <CommercialBlockChip row={model} />
+              ) : (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<CloudDownloadIcon />}
+                  onClick={() => requestInstall(model)}
+                  disabled={isDownloading}
+                >
+                  {model.install_size_gb ? t("models.videoModels.installWithSize", { size: model.install_size_gb }) : t("dialogs.shared.install")}
+                </Button>
+              )}
+              {model.below_card_floor && cardGb > 0 && !isCommercialBlocked(model) && (
                 <Typography variant="caption" noWrap sx={{ color: "warning.main" }}>
                   {t("models.videoModels.belowCard", { gb: cardGb })}
                 </Typography>

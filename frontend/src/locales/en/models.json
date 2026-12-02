@@ -29,7 +29,8 @@
     "couldNotRemove": "Could not remove",
     "addNewModel": "Add new model",
     "deleteDownloadedFiles": "Delete downloaded files",
-    "removeTitle": "Remove {{name}}?"
+    "removeTitle": "Remove {{name}}?",
+    "notCommercial": "Not available"
   },
   "addModel": {
     "couldNotAdd": "Could not add",
@@ -275,5 +276,18 @@
     "deleteDescription": "Removes the model from Ollama on this machine. Installing it again downloads it again.",
     "deleteFrees": "Frees up to",
     "deleteKeeps": "your chats, documents and other models"
+  },
+  "commercialAck": {
+    "review": "Review licence",
+    "title": "{{name}}",
+    "titleUnknown": "No licence on record",
+    "body": "This licence allows commercial use under these conditions:",
+    "bodyUnknown": "No licence that allows commercial use is on record for this model. Read its licence where you got it, and confirm here once you have.",
+    "readLicence": "Read the licence",
+    "scope": "Confirming covers every model under this licence. You can withdraw it in Settings > Generation > Commercial-safe models.",
+    "scopeUnknown": "Confirming covers this model only. You can withdraw it in Settings > Generation > Commercial-safe models.",
+    "confirm": "I meet these conditions",
+    "confirmUnknown": "I've checked this licence",
+    "notSaved": "That was not saved. Try again."
   }
 }

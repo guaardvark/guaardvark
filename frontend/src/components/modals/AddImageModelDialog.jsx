@@ -30,6 +30,7 @@ import useHfModelLookup from "../../hooks/useHfModelLookup";
 import { formatWeightSize, selectedBytes } from "../../utils/hfUrl";
 import { lookupTriggerWords } from "../../utils/loraTriggerWords";
 import { translate, useUiTranslation } from "../../i18n";
+import { CommercialBlockChip } from "../models/CommercialBlock";
 
 const roleOptions = () => [
   { value: "generation", label: translate("models.addModel.roleGeneration") },
@@ -43,6 +44,11 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
     endpoint: "/api/batch-image/models/from-hf",
     open,
   });
+  // Commercial-safe models refuses the repo's licence until it is confirmed here.
+  const [clearedLicence, setClearedLicence] = useState(null);
+  const licenceBlocked = Boolean(
+    preview?.commercial_blocked && !(preview.commercial_ack && preview.commercial_ack.key === clearedLicence),
+  );
   const [role, setRole] = useState("generation");
   const [family, setFamily] = useState("");
   const [slot, setSlot] = useState("");
@@ -115,7 +121,7 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
 
   const familyOk = familyChoices.some((f) => f.id === family);
   const pending = Boolean(
-    preview && !unwired && familyOk && slotOk && !saving && (snapshot || selected.length === 1),
+    preview && !unwired && !licenceBlocked && familyOk && slotOk && !saving && (snapshot || selected.length === 1),
   );
 
   // A refusal from Add arrives while the file list may be scrolled past the top,
@@ -218,6 +224,14 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
           <Typography variant="body2" color="error">
             {unwired.reason}
           </Typography>
+        )}
+        {licenceBlocked && (
+          <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
+            <Typography variant="body2" color="error" data-testid="commercial-blocked-reason" sx={{ flex: 1 }}>
+              {preview.commercial_block_reason}
+            </Typography>
+            <CommercialBlockChip row={preview} onAcknowledged={(ack) => setClearedLicence(ack.key)} />
+          </Box>
         )}
         {preview && !unwired && (
           <>

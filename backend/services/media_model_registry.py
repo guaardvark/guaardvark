@@ -21,6 +21,8 @@ import os
 from pathlib import Path
 from typing import Any, Optional
 
+from backend.services import model_license
+
 logger = logging.getLogger(__name__)
 
 # ── Profile IDs (stable API / DB values) ─────────────────────────────────────
@@ -47,6 +49,8 @@ ENV_MAX_QUALITY = "GUAARDVARK_MAX_QUALITY_MODEL"
 MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
     ZIMAGE_TURBO: {
         "id": ZIMAGE_TURBO,
+        # The base model's licence (backend/services/model_license.py), read 2026-12-02.
+        "license": model_license.APACHE_2,
         "name": "Z-Image Turbo",
         "description": (
             "Default stills + character LoRA base. Fast, strong prompt adherence, "
@@ -114,6 +118,8 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
     },
     FLUX_DEV: {
         "id": FLUX_DEV,
+        # The base model's licence (backend/services/model_license.py), read 2026-12-02.
+        "license": model_license.FLUX_DEV_NON_COMMERCIAL,
         "name": "FLUX.1 Dev",
         "description": (
             "Max-quality stills / character path. Heavier, slower, stronger ceiling "
@@ -140,6 +146,8 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
     },
     KREA2_TURBO: {
         "id": KREA2_TURBO,
+        # The base model's licence (backend/services/model_license.py), read 2026-12-02.
+        "license": model_license.KREA2_COMMUNITY,
         "name": "Krea 2 Turbo",
         "description": "Optional stills model. High quality but much slower than Z-Image on this box.",
         "family": "krea2",
@@ -160,6 +168,8 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
     },
     SDXL_LEGACY: {
         "id": SDXL_LEGACY,
+        # The base model's licence (backend/services/model_license.py), read 2026-12-02.
+        "license": model_license.OPENRAIL_PP_M,
         "name": "SDXL (Legacy)",
         "description": (
             "Deprecated identity base. Kept only so existing SDXL LoRAs and the "
@@ -619,6 +629,13 @@ def assert_train_ready(base_model_id: str) -> dict[str, Any]:
         raise ValueError(f"Unknown train base: {base_model_id}")
     if "lora_train" not in (p.get("roles") or []):
         raise ValueError(f"{p['id']} does not support LoRA training")
+    # Commercial-safe models: the base a LoRA is trained on, and the training
+    # adapter fused into it for the run.
+    blocked = model_license.first_block_reason(
+        [(p, p["name"])] + ([(p["train_adapter"], p["train_adapter"].get("name"))]
+                            if p.get("train_adapter") else []))
+    if blocked:
+        raise ValueError(blocked)
     if not p.get("train_ready"):
         note = p.get("train_status_note") or "Trainer not ready for this base."
         raise ValueError(

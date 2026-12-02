@@ -453,6 +453,61 @@ def set_job_priority_route():
     return success_response({"job_priority_enabled": get_job_priority_enabled()})
 
 
+def _commercial_safe_payload() -> dict:
+    """The switch and the licences acknowledged so far, newest first."""
+    from backend.services import model_license
+
+    acks = [{"key": key, **value} for key, value in model_license.acknowledged().items()]
+    acks.sort(key=lambda a: str(a.get("at") or ""), reverse=True)
+    return {"commercial_safe_models": model_license.commercial_safe_enabled(), "acknowledged": acks}
+
+
+@settings_bp.route("/commercial_safe_models", methods=["GET"])
+def get_commercial_safe_models_route():
+    """Commercial-safe models: whether only commercially licensed models install and run,
+    and which licences with conditions the person has acknowledged (services/model_license.py)."""
+    return success_response(_commercial_safe_payload())
+
+
+@settings_bp.route("/commercial_safe_models", methods=["POST"])
+def set_commercial_safe_models_route():
+    payload = request.get_json(silent=True) or {}
+    enabled = payload.get("commercial_safe_models")
+    if not isinstance(enabled, bool):
+        return error_response('Send {"commercial_safe_models": true} or false.', 400)
+    from backend.services.model_license import set_commercial_safe_enabled
+
+    set_commercial_safe_enabled(enabled)
+    return success_response(_commercial_safe_payload())
+
+
+@settings_bp.route("/commercial_safe_models/acknowledge", methods=["POST"])
+def acknowledge_commercial_license_route():
+    """Record "I meet these conditions" (or "I've checked this licence") for one
+    licence key, as a refusal or a model row names it. Body: {key, name?, kind?}."""
+    payload = request.get_json(silent=True) or {}
+    from backend.services import model_license
+
+    try:
+        model_license.acknowledge(payload.get("key"), payload.get("name"), payload.get("kind"))
+    except ValueError as e:
+        return error_response(str(e), 400)
+    return success_response(_commercial_safe_payload())
+
+
+@settings_bp.route("/commercial_safe_models/revoke", methods=["POST"])
+def revoke_commercial_license_route():
+    """Withdraw one acknowledgement. Body: {key}."""
+    payload = request.get_json(silent=True) or {}
+    key = payload.get("key")
+    if not isinstance(key, str) or not key.strip():
+        return error_response("A licence key is required.", 400)
+    from backend.services import model_license
+
+    model_license.revoke(key)
+    return success_response(_commercial_safe_payload())
+
+
 @settings_bp.route("/llm_debug", methods=["GET"])
 def get_llm_debug():
     enabled = False

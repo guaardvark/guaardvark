@@ -744,6 +744,10 @@ def _comfyui_backend_choice() -> tuple[str, str] | None:
                     continue
                 return ("zimage", "zimage")
             if engine == "flux-dev":
+                # The router passes over an engine Commercial-safe models refuses.
+                from backend.services.video_model_registry import commercial_block_reason
+                if commercial_block_reason("flux-dev"):
+                    continue
                 return ("flux-dev", "flux-dev")
             if engine == "flux-schnell":
                 return ("flux-schnell", "flux")

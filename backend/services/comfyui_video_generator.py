@@ -1452,6 +1452,15 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         self, workflow: dict, client_id: Optional[str] = None, *, live_preview: bool = True,
         owner: Optional[str] = None,
     ) -> Optional[str]:
+        # Commercial-safe models: the last check, on the files the finished graph loads.
+        from backend.services.video_model_registry import graph_block_reason
+        blocked = graph_block_reason(workflow)
+        if blocked:
+            from backend.services.model_license import render_failure
+            self._last_queue_error = render_failure(blocked)
+            self._last_queue_error_kind = RenderErrorKind.LICENSE_NOT_COMMERCIAL
+            logger.warning("Workflow not queued: %s", blocked)
+            return None
         try:
             payload = {"prompt": workflow}
             # client_id scopes ComfyUI's /ws progress messages back to us so the
@@ -2736,6 +2745,8 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             if not prompt_id:
                 progress_bridge.stop()
                 queue_detail = getattr(self, "_last_queue_error", None)
+                if getattr(self, "_last_queue_error_kind", None) == RenderErrorKind.LICENSE_NOT_COMMERCIAL:
+                    return result.fail(RenderErrorKind.LICENSE_NOT_COMMERCIAL, queue_detail)
                 return result.fail(getattr(self, "_last_queue_error_kind", None) or RenderErrorKind.NODE_ERROR, (
                     f"Failed to queue workflow in ComfyUI: {queue_detail}"
                     if queue_detail else "Failed to queue workflow in ComfyUI"

@@ -194,9 +194,14 @@ class InfographicGenerator:
                 "gated": bool(info.get("gated")),
                 "size_gb": info.get("size_gb"),
                 "default": bool(entry.get("default")),
-                "license_note": entry.get("license_note"),
+                # While Commercial-safe models refuses the model, the note is that refusal.
+                "license_note": info.get("commercial_block_reason") or entry.get("license_note"),
                 "crowded_at": entry.get("crowded_at"),
                 "canvas": self._canvases(entry["id"]),
+                "license_info": info.get("license_info"),
+                "commercial_blocked": bool(info.get("commercial_blocked")),
+                "commercial_block_reason": info.get("commercial_block_reason"),
+                "commercial_ack": info.get("commercial_ack"),
             })
         return rows
 
@@ -229,7 +234,8 @@ class InfographicGenerator:
 
     def default_model(self) -> Optional[str]:
         for row in self.models():
-            if row["default"] and row["installed"]:
+            # A default never lands on a model Commercial-safe models refuses.
+            if row["default"] and row["installed"] and not row["commercial_blocked"]:
                 return row["id"]
         return None
 
@@ -241,6 +247,8 @@ class InfographicGenerator:
                 raise ValueError(
                     f"'{requested}' is not an infographic model; choose one of: {', '.join(rows)}"
                 )
+            if row["commercial_blocked"]:
+                raise InfographicModelMissing(row["commercial_block_reason"])
             if not row["installed"]:
                 raise InfographicModelMissing(
                     f"{row['name']} is not installed. Install it from Settings > Generation > Infographic."

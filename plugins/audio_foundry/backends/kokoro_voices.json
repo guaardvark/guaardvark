@@ -31,14 +31,16 @@
       "requirements": "language_packs/kokoro-japanese.txt",
       "packages": ["fugashi", "mojimoji", "pyopenjtalk", "unidic-lite"],
       "download_mb": 50,
-      "builds_from_source": ["pyopenjtalk"]
+      "builds_from_source": ["pyopenjtalk"],
+      "license": {"name": "MIT, BSD 3-Clause and Apache 2.0 (the packages it installs)", "commercial": "yes"}
     },
     "kokoro-mandarin": {
       "name": "Kokoro Mandarin Chinese",
       "language": "Mandarin Chinese",
       "requirements": "language_packs/kokoro-mandarin.txt",
       "packages": ["cn2an", "jieba", "ordered-set", "proces", "pypinyin", "pypinyin-dict"],
-      "download_mb": 30
+      "download_mb": 30,
+      "license": {"name": "MIT (the packages it installs)", "commercial": "yes"}
     }
   },
   "withheld": [

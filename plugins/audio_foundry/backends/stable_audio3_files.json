@@ -140,7 +140,9 @@
   "license": {
     "name": "Stability AI Community License",
     "url": "https://stability.ai/license",
-    "note": "Free for research, personal use and organisations under US $1M annual revenue; commercial use asks you to register with Stability AI. The text encoder is under Google's Gemma Terms of Use."
+    "note": "Free for research, personal use and organisations under US $1M annual revenue; commercial use asks you to register with Stability AI. The text encoder is under Google's Gemma Terms of Use.",
+    "commercial": "conditional",
+    "condition": "commercial use requires registering with Stability AI and ends once annual revenue passes US$1,000,000, when an Enterprise licence is needed"
   },
   "generation": {
     "steps": 8,

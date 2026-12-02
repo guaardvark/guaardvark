@@ -183,6 +183,8 @@ ENV_VAR_MAP = {
     "decision_modes": "GUAARDVARK_DECISION_MODES",
     # Job order (get_job_priority_enabled); off unless set.
     "job_priority_enabled": "GUAARDVARK_JOB_PRIORITY",
+    # Commercial-safe models (services/model_license.py); off unless set.
+    "commercial_safe_models": "GUAARDVARK_COMMERCIAL_SAFE_MODELS",
 }
 
 _BOOL_TRUTHY = {"true", "1", "yes"}

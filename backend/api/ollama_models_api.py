@@ -49,6 +49,14 @@ def pull():
     except omc.ModelRefError as exc:
         return _fail(str(exc), 400, "INVALID_MODEL")
 
+    blocked = omc.commercial_block_reason(name)
+    if blocked:
+        from backend.services.model_license import refusal_details
+        return jsonify({"success": False, "error": {
+            "message": str(blocked), "code": "LICENSE_NOT_COMMERCIAL",
+            "details": {"license": refusal_details(blocked)},
+        }}), 409
+
     ollama = omc.read_ollama()
     if not ollama["online"]:
         return _fail("Ollama is not running. Start it on the Plugins page, then try again.", 503, "OLLAMA_OFFLINE")

@@ -63,9 +63,14 @@ def band(score: Optional[float]) -> str:
 
 
 def _model_root() -> Optional[str]:
-    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, resolve_entry_dir
+    from backend.services.video_model_registry import (
+        VIDEO_MODEL_REGISTRY, commercial_block_reason, resolve_entry_dir,
+    )
     entry = VIDEO_MODEL_REGISTRY.get("pulid-antelopev2")
     if not entry:
+        return None
+    # No score while Commercial-safe models refuses the face model's licence.
+    if commercial_block_reason("pulid-antelopev2"):
         return None
     folder = resolve_entry_dir(entry)
     from backend.utils.model_file_integrity import file_complete

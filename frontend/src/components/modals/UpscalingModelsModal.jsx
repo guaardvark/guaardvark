@@ -26,6 +26,12 @@ import CloudDownloadIcon from "@mui/icons-material/CloudDownload";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import * as upscalingService from "../../api/upscalingService";
 import { translate, useUiTranslation } from "../../i18n";
+import {
+  CommercialBlockChip,
+  CommercialBlockNote,
+  isCommercialBlocked,
+  useCommercialAckRefresh,
+} from "../models/CommercialBlock";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
 
 const IDLE_DOWNLOAD = {
@@ -50,6 +56,8 @@ function buildRows(payload) {
     scale: m.scale,
     size_mb: m.size_mb,
     is_downloaded: true,
+    commercial_blocked: m.commercial_blocked,
+    commercial_block_reason: m.commercial_block_reason,
   }));
   const available = (payload.available || []).map((m) => ({
     name: m.name,
@@ -57,6 +65,8 @@ function buildRows(payload) {
     size_mb: m.size_mb,
     is_downloaded: false,
     incomplete: m.incomplete,
+    commercial_blocked: m.commercial_blocked,
+    commercial_block_reason: m.commercial_block_reason,
   }));
   const rows = [...downloaded, ...available];
   // Offered only where gfpgan loads in the service; elsewhere the weights
@@ -68,6 +78,8 @@ function buildRows(payload) {
       size_mb: face.installed ? null : face.size_mb,
       is_downloaded: !!face.installed,
       is_face_enhance: true,
+      commercial_blocked: face.commercial_blocked,
+      commercial_block_reason: face.commercial_block_reason,
     });
   }
   rows.sort((a, b) => a.name.localeCompare(b.name));
@@ -103,6 +115,8 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, installModelName }) 
       setLoading(false);
     }
   }, []);
+  // A licence confirmed in a row opens up every row under it.
+  useCommercialAckRefresh(fetchModels);
 
   useEffect(() => {
     if (open) {
@@ -156,7 +170,7 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, installModelName }) 
     const row = rows.find((r) => r.name === installModelName);
     if (!row) return;
     installStartedRef.current = true;
-    if (!row.is_downloaded && !isDownloading) handleDownload(row);
+    if (!row.is_downloaded && !isDownloading && !isCommercialBlocked(row)) handleDownload(row);
   }, [open, installModelName, loading, rows, isDownloading]);
 
   return (
@@ -210,7 +224,9 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, installModelName }) 
                       </Box>
                     }
                     secondary={
-                      model.is_face_enhance ? (
+                      isCommercialBlocked(model) ? (
+                        <CommercialBlockNote row={model} sx={{ mt: 0 }} />
+                      ) : model.is_face_enhance ? (
                         model.is_downloaded
                           ? t("models.upscalingModels.faceEnhanceReady")
                           : t("models.upscalingModels.faceEnhanceNotInstalled")
@@ -248,13 +264,18 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, installModelName }) 
                         </Typography>
                       </Box>
                     ) : model.is_downloaded ? (
-                      <Chip
-                        icon={<CheckCircleIcon />}
-                        label={t("models.shared.installed")}
-                        color="success"
-                        size="small"
-                        variant="outlined"
-                      />
+                      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.5 }}>
+                        <Chip
+                          icon={<CheckCircleIcon />}
+                          label={t("models.shared.installed")}
+                          color="success"
+                          size="small"
+                          variant="outlined"
+                        />
+                        <CommercialBlockChip row={model} />
+                      </Box>
+                    ) : isCommercialBlocked(model) ? (
+                      <CommercialBlockChip row={model} />
                     ) : (
                       <Button
                         variant="outlined"

@@ -1,5 +1,5 @@
 {
-  "about": "Curated Ollama models offered in Manage Chat Models. Curated fields: name, group, good_at, license_override. Everything else is written by scripts/refresh_ollama_catalog.py from registry.ollama.ai manifests and ollama.com tag pages; never fetched at runtime.",
+  "about": "Curated Ollama models offered in Manage Chat Models. Curated fields: name, group, good_at, license_override, license_terms (whether the licence allows commercial use, where it was read and when, and its name when the tag ships none; backend/services/model_license.py). Everything else is written by scripts/refresh_ollama_catalog.py from registry.ollama.ai manifests and ollama.com tag pages; never fetched at runtime.",
   "refreshed_at": "2026-11-29",
   "models": [
     {
@@ -26,7 +26,12 @@
         "tools",
         "vision"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "lfm3:1.7b",
@@ -50,7 +55,14 @@
         "thinking",
         "tools"
       ],
-      "license": "LFM Open License"
+      "license": "LFM Open License",
+      "license_terms": {
+        "name": "LFM Open License v1.0",
+        "commercial": "conditional",
+        "url": "https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE",
+        "condition": "commercial use is licensed only while the organisation stays under US$10,000,000 annual revenue (section 5)",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "granite4.2:3b",
@@ -71,7 +83,12 @@
         "text"
       ],
       "capabilities": [],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "qwen3.5:4b",
@@ -97,7 +114,12 @@
         "tools",
         "vision"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "gemma4:e4b",
@@ -124,7 +146,12 @@
         "tools",
         "vision"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://gemma.ai/resources/apache-2/",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "lfm2.5:8b",
@@ -148,7 +175,14 @@
         "thinking",
         "tools"
       ],
-      "license": "LFM Open License"
+      "license": "LFM Open License",
+      "license_terms": {
+        "name": "LFM Open License v1.0",
+        "commercial": "conditional",
+        "url": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B/blob/main/LICENSE",
+        "condition": "commercial use is licensed only while the organisation stays under US$10,000,000 annual revenue (section 5)",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "granite4.2:8b",
@@ -169,7 +203,12 @@
         "text"
       ],
       "capabilities": [],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "qwen3.5:9b",
@@ -195,7 +234,12 @@
         "tools",
         "vision"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "gemma4:12b",
@@ -222,7 +266,12 @@
         "tools",
         "vision"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://gemma.ai/resources/apache-2/",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "gpt-oss:20b",
@@ -246,7 +295,12 @@
         "thinking",
         "tools"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://huggingface.co/openai/gpt-oss-20b/blob/main/LICENSE",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "gemma4:26b",
@@ -273,7 +327,12 @@
         "tools",
         "vision"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://gemma.ai/resources/apache-2/",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "qwen3.8:27b",
@@ -299,7 +358,12 @@
         "tools",
         "vision"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "muse-glimmer:30b",
@@ -326,7 +390,12 @@
         "tools",
         "vision"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://huggingface.co/meta-models/Muse-Glimmer-30B/blob/main/LICENSE",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "lfm3-vl:2b",
@@ -352,7 +421,14 @@
         "tools",
         "vision"
       ],
-      "license": "LFM Open License"
+      "license": "LFM Open License",
+      "license_terms": {
+        "name": "LFM Open License v1.0",
+        "commercial": "conditional",
+        "url": "https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/LICENSE",
+        "condition": "commercial use is licensed only while the organisation stays under US$10,000,000 annual revenue (section 5)",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "glm-ocr:latest",
@@ -377,7 +453,13 @@
         "tools",
         "vision"
       ],
-      "license": null
+      "license": null,
+      "license_terms": {
+        "name": "MIT",
+        "commercial": "yes",
+        "url": "https://huggingface.co/zai-org/GLM-OCR#license",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "mimo-v2.6:9b",
@@ -403,7 +485,12 @@
         "tools",
         "vision"
       ],
-      "license": "MIT"
+      "license": "MIT",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "devstral-small-2:24b",
@@ -429,7 +516,12 @@
         "tools",
         "vision"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "qwen3.6:27b",
@@ -455,7 +547,12 @@
         "tools",
         "vision"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://huggingface.co/Qwen/Qwen3.6-27B/blob/main/LICENSE",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "laguna-xs-2.1:latest",
@@ -479,7 +576,12 @@
         "thinking",
         "tools"
       ],
-      "license": "OpenMDW-1.1"
+      "license": "OpenMDW-1.1",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://huggingface.co/poolside/Laguna-XS-2.1/blob/main/LICENSE.md",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "nomic-embed-text:latest",
@@ -502,7 +604,12 @@
       "capabilities": [
         "embedding"
       ],
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "license_terms": {
+        "commercial": "yes",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "embeddinggemma-2:latest",
@@ -528,7 +635,13 @@
         "embedding",
         "vision"
       ],
-      "license": null
+      "license": null,
+      "license_terms": {
+        "name": "Apache-2.0",
+        "commercial": "yes",
+        "url": "https://gemma.ai/resources/apache-2/",
+        "checked": "2026-12-02"
+      }
     },
     {
       "name": "qwen3-embedding:0.6b",
@@ -551,7 +664,13 @@
       "capabilities": [
         "embedding"
       ],
-      "license": null
+      "license": null,
+      "license_terms": {
+        "name": "Apache-2.0",
+        "commercial": "yes",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "checked": "2026-12-02"
+      }
     }
   ]
 }

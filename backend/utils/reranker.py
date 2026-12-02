@@ -65,6 +65,9 @@ def model_name() -> str:
 # Install takes the files CrossEncoder reads, not the repo's other formats.
 _INSTALL_PATTERNS = ["*.json", "*.safetensors", "*.model", "*.txt"]
 INSTALL_SIZE_GB = {"BAAI/bge-reranker-v2-m3": 2.3}
+# Licence of each model Install knows (backend/services/model_license.py), read
+# 2026-12-02. A model named in GUAARDVARK_RERANK_MODEL that is not here has none on record.
+MODEL_LICENSES = {"BAAI/bge-reranker-v2-m3": "Apache-2.0"}
 
 _install_lock = threading.Lock()
 _install: Dict[str, Any] = {"state": "idle", "model": None, "progress": None,
@@ -332,6 +335,14 @@ def status() -> Dict[str, Any]:
     }
 
 
+def commercial_block_reason(name: Optional[str] = None) -> Optional[str]:
+    """Why Commercial-safe models refuses to install the reranker model, or None."""
+    from backend.services import model_license
+
+    name = name or model_name()
+    return model_license.commercial_block_reason({"license": MODEL_LICENSES.get(name)}, name)
+
+
 def install_status() -> Dict[str, Any]:
     """For Settings > Knowledge: on or off, installed or not, and any install in progress."""
     name = model_name()
@@ -351,6 +362,12 @@ def start_install() -> Dict[str, Any]:
     """Download the reranker's weights in the background. The only path that fetches them."""
     name = model_name()
     if is_installed():
+        return install_status()
+    blocked = commercial_block_reason(name)
+    if blocked:
+        with _install_lock:
+            if _install["state"] != "running":
+                _install.update({"state": "failed", "model": name, "progress": None, "error": blocked})
         return install_status()
     with _install_lock:
         # install_status() takes _install_lock too, so it is called only

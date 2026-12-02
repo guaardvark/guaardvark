@@ -837,6 +837,61 @@ export const setJobPriority = async (enabled) => {
   }
 };
 
+// Commercial-safe models (backend/services/model_license.py): off unless set.
+export const getCommercialSafeModels = async () => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/commercial_safe_models`);
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error getting commercial-safe models:", err.message);
+    return { error: err.message };
+  }
+};
+
+export const setCommercialSafeModels = async (enabled) => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/commercial_safe_models`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ commercial_safe_models: !!enabled }),
+    });
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error setting commercial-safe models:", err.message);
+    return { error: err.message };
+  }
+};
+
+// "I meet these conditions" for one licence, as a refusal or a model row names it
+// ({key, name, kind}); revoke withdraws it. Both answer with the switch and the list.
+export const acknowledgeCommercialLicense = async (ack) => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/commercial_safe_models/acknowledge`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: ack?.key, name: ack?.name, kind: ack?.kind }),
+    });
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error acknowledging a licence:", err.message);
+    return { error: err.message };
+  }
+};
+
+export const revokeCommercialLicense = async (key) => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/commercial_safe_models/revoke`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key }),
+    });
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error withdrawing a licence acknowledgement:", err.message);
+    return { error: err.message };
+  }
+};
+
 export const getLlmDebug = async () => {
   try {
     const response = await fetch(`${BASE_URL}/settings/llm_debug`);

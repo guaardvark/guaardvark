@@ -48,9 +48,30 @@ def _contained(root, *parts) -> Path:
 # precisions: the only precisions the model may be loaded at, for one that is
 # wrong at some of them. A model without the field runs at whatever spandrel
 # says its architecture supports (allowed_precisions).
+# license: the licence of the weights and whether it allows commercial use
+# ("yes", "no", "conditional" or "unknown"), read 2026-12-02 from the
+# author's repository and, for the community ESRGAN models, their OpenModelDB
+# entries. The backend reads it from the model list; with its Commercial-safe
+# models setting on it installs and runs only the "yes" ones.
+_BSD_3 = {
+    "name": "BSD 3-Clause License", "spdx": "BSD-3-Clause",
+    "url": "https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE", "commercial": "yes",
+}
+_CC_BY_NC_SA_4 = {
+    "name": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0", "spdx": "CC-BY-NC-SA-4.0",
+    "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/", "commercial": "no",
+}
+_MIT_FACEXLIB = {
+    "name": "MIT License", "spdx": "MIT",
+    "url": "https://github.com/xinntao/facexlib/blob/master/LICENSE", "commercial": "yes",
+}
 MODEL_REGISTRY: List[Dict[str, Any]] = [
     {
         "name": "HAT-L_SRx4",
+        "license": {
+            "name": "Apache License 2.0", "spdx": "Apache-2.0",
+            "url": "https://github.com/XPixelGroup/HAT/blob/main/LICENSE", "commercial": "yes",
+        },
         "scale": 4,
         "size_mb": 159,
         "size_bytes": 165774123,
@@ -62,6 +83,7 @@ MODEL_REGISTRY: List[Dict[str, Any]] = [
     },
     {
         "name": "RealESRGAN_x4plus",
+        "license": _BSD_3,
         "scale": 4,
         "size_mb": 64,
         "size_bytes": 67040989,
@@ -71,6 +93,7 @@ MODEL_REGISTRY: List[Dict[str, Any]] = [
     },
     {
         "name": "RealESRGAN_x2plus",
+        "license": _BSD_3,
         "scale": 2,
         "size_mb": 64,
         "size_bytes": 67061725,
@@ -80,6 +103,7 @@ MODEL_REGISTRY: List[Dict[str, Any]] = [
     },
     {
         "name": "RealESRGAN_x4plus_anime_6B",
+        "license": _BSD_3,
         "scale": 4,
         "size_mb": 17,
         "size_bytes": 17938799,
@@ -89,6 +113,7 @@ MODEL_REGISTRY: List[Dict[str, Any]] = [
     },
     {
         "name": "realesr-animevideov3",
+        "license": _BSD_3,
         "scale": 4,
         "size_mb": 6,
         "size_bytes": 2504012,
@@ -98,6 +123,7 @@ MODEL_REGISTRY: List[Dict[str, Any]] = [
     },
     {
         "name": "realesr-general-x4v3",
+        "license": _BSD_3,
         "scale": 4,
         "size_mb": 6,
         "size_bytes": 4885111,
@@ -107,6 +133,7 @@ MODEL_REGISTRY: List[Dict[str, Any]] = [
     },
     {
         "name": "4x-UltraSharp",
+        "license": _CC_BY_NC_SA_4,
         "scale": 4,
         "size_mb": 67,
         "size_bytes": 66961958,
@@ -116,6 +143,7 @@ MODEL_REGISTRY: List[Dict[str, Any]] = [
     },
     {
         "name": "4x_NMKD-Superscale-SP_178000_G",
+        "license": {"name": "WTFPL", "spdx": "WTFPL", "url": "http://www.wtfpl.net/", "commercial": "yes"},
         "scale": 4,
         "size_mb": 67,
         "size_bytes": 66958607,
@@ -129,6 +157,9 @@ MODEL_REGISTRY: List[Dict[str, Any]] = [
         # HAT-L took about 29 min (0.094 fps) and is black at fp16 (2026-11-25);
         # realesr-general-x4v3 smoothed bark and cloth to a waxy look.
         "name": "4x_foolhardy_Remacri",
+        # OpenModelDB lists it as CC BY-NC-SA 4.0; the Hugging Face copy this
+        # url serves declares no licence.
+        "license": _CC_BY_NC_SA_4,
         "scale": 4,
         "size_mb": 67,
         "size_bytes": 67025055,
@@ -198,16 +229,26 @@ FACE_ENHANCE_FILES: List[Dict[str, Any]] = [
     {
         "file": GFPGAN_FILE,
         "size_mb": 332,
+        # The repository is Apache 2.0 "except for the third-party components"
+        # (StyleGAN2 code under NVIDIA's non-commercial licence, DFDNet under
+        # CC BY-NC-SA); nothing published says which terms cover the weights.
+        "license": {
+            "name": "Apache License 2.0 with non-commercial third-party components",
+            "url": "https://github.com/TencentARC/GFPGAN/blob/master/LICENSE", "commercial": "unknown",
+            "condition": "the licence excepts third-party components that are non-commercial",
+        },
         "url": "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth",
     },
     {
         "file": "detection_Resnet50_Final.pth",
+        "license": _MIT_FACEXLIB,
         "size_mb": 104,
         "size_bytes": 109497761,
         "url": "https://github.com/xinntao/facexlib/releases/download/v0.1.0/detection_Resnet50_Final.pth",
     },
     {
         "file": "parsing_parsenet.pth",
+        "license": _MIT_FACEXLIB,
         "size_mb": 81,
         "size_bytes": 85331193,
         "url": "https://github.com/xinntao/facexlib/releases/download/v0.2.2/parsing_parsenet.pth",
@@ -273,6 +314,8 @@ def face_enhance_status(supported: bool) -> Dict[str, Any]:
         "installed": supported and not missing,
         "missing": [s["file"] for s in missing],
         "size_mb": sum(s["size_mb"] for s in missing),
+        # Every file Face Enhancement loads; the least permissive decides.
+        "licenses": [s["license"] for s in FACE_ENHANCE_FILES],
     }
 
 
@@ -465,6 +508,7 @@ class ModelManager:
                 "scale": entry["scale"],
                 "size_mb": entry["size_mb"],
                 "vram_mb": vram_estimate_mb(entry["name"]),
+                "license": entry.get("license"),
             }
             if self.is_downloaded(entry["name"]):
                 info["compiled"] = (

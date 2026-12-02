@@ -23,6 +23,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from backend.services import model_license
+
 logger = logging.getLogger(__name__)
 
 # Qwen2.5's ChatML, written in Ollama's template language: the default system
@@ -288,6 +290,7 @@ def model_status(entry: dict[str, Any], hardware: dict[str, Any]) -> dict[str, A
         "revision": installed_revision(entry) if snapshot else None,
         "fits": fits, "fit_reason": fit_reason,
         "ollama_tags": list(entry["ollama_tags"]),
+        **model_license.license_fields(entry, entry["name"]),
     }
 
 
@@ -320,6 +323,9 @@ def refusal_for_job(model_id: Any, *, vision: bool = False) -> str | None:
             return (f"{text} looks like an Ollama model; fine-tuning loads Hugging Face weights. "
                     f"Choose one of: {names}.")
         return f"{text or 'That'} is not a base model Guaardvark can fine-tune. Choose one of: {names}."
+    blocked = model_license.commercial_block_reason(entry, entry["name"])
+    if blocked:
+        return blocked
     if vision and not entry.get("vision"):
         return f"{entry['name']} is a text model; no vision base model is declared yet."
     if not trainable(entry):
@@ -340,6 +346,9 @@ def resolve_for_training(model_id: Any) -> tuple[dict[str, Any], str]:
     entry = get(model_id)
     if entry is None:
         raise BaseModelUnavailable(refusal_for_job(model_id))
+    blocked = model_license.commercial_block_reason(entry, entry["name"])
+    if blocked:
+        raise BaseModelUnavailable(blocked)
     path = local_snapshot(entry)
     if path is None:
         raise BaseModelUnavailable(
@@ -405,6 +414,9 @@ def start_install(token: Any, model_id: Any) -> dict[str, Any]:
     entry = get(model_id)
     if entry is None:
         raise Refused(f"{model_id} is not a declared base model.", 404, "UNKNOWN_MODEL")
+    blocked = model_license.commercial_block_reason(entry, entry["name"])
+    if blocked:
+        raise Refused(blocked, 409, "LICENSE_NOT_COMMERCIAL")
     fits, why = fit(entry)
     if not fits:
         raise Refused(f"{entry['name']} does not fit this machine: {why}. Nothing was downloaded.",

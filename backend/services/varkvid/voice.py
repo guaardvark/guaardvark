@@ -205,7 +205,13 @@ def piper_models() -> List[Path]:
     if not folder.is_dir():
         return []
     models = sorted(folder.glob("*.onnx"), key=lambda p: ("high" not in p.name, "ryan" not in p.name, p.name))
-    return [m for m in models if m.with_suffix(".onnx.json").exists()]
+    return [m for m in models if m.with_suffix(".onnx.json").exists() and _licence_allows(m.name)]
+
+
+def _licence_allows(filename: str) -> bool:
+    """False for a Piper voice Commercial-safe models refuses (the voice table's licence)."""
+    from backend.api.voice_api import piper_file_block_reason
+    return not piper_file_block_reason(filename)
 
 
 def piper_voice(text: str, voice: Optional[str], output: Path) -> Optional[List[Dict]]:

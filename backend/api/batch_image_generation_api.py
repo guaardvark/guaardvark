@@ -24,6 +24,14 @@ from backend.services.job_types import batch_failure, describe_failure
 
 logger = logging.getLogger(__name__)
 
+
+def _license_details(refusal):
+    """error.details for a Commercial-safe models refusal: the licence the
+    person can acknowledge to go ahead, when there is one."""
+    from backend.services.model_license import refusal_details
+    ack = refusal_details(refusal)
+    return {"license": ack} if ack else None
+
 # Import dependencies with fallback handling
 try:
     from backend.services.batch_image_generator import (
@@ -1075,6 +1083,10 @@ def list_models():
                 # system has in all: Install warns, and the suggestion skips it.
                 "fits_ram": ram_fits_machine(ram_need, total_ram) is not False,
                 "engine": info.get("engine"),
+                "license_info": info.get("license_info"),
+                "commercial_blocked": bool(info.get("commercial_blocked")),
+                "commercial_block_reason": info.get("commercial_block_reason"),
+                "commercial_ack": info.get("commercial_ack"),
             }
             # A model the user cannot actually run must not sit in the picker — that
             # is how a gated Krea 2 got selected and silently produced SD 1.5 output.
@@ -1082,7 +1094,8 @@ def list_models():
             if info.get("selectable", True):
                 models.append(row)
             else:
-                row["reason"] = _availability_reason(row["availability"])
+                row["reason"] = (row["commercial_block_reason"]
+                                 or _availability_reason(row["availability"]))
                 unavailable.append(row)
 
         # The suggestion follows this machine's RAM: where the catalog's
@@ -1184,6 +1197,9 @@ def _start_image_model_download(model_path: str):
             )
 
         img = generator.image_generator
+        blocked = img.commercial_block_reason(catalog_key)
+        if blocked:
+            return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
         if img._is_model_downloaded(catalog_key) or img._is_model_downloaded(hf_model_id):
             return success_response({
                 "message": f"{catalog_key} is already installed",
@@ -1500,7 +1516,10 @@ def preview_hf_image_model():
     repo_id = None
     try:
         repo_id = parse_hf_url(url)["hf_repo"]
-        return success_response(preview_hf_url(url))
+        preview = preview_hf_url(url)
+        from backend.services.model_license import card_license_fields
+        preview.update(card_license_fields(preview.get("license"), preview["hf_repo"]))
+        return success_response(preview)
     except ValueError as e:
         return error_response(str(e), 400)
     except Exception as e:
@@ -1591,9 +1610,14 @@ def add_user_image_model():
     generator = get_batch_image_generator()
     if not generator.image_generator:
         return error_response("Image generator not initialized", 503)
+    from backend.services.model_license import card_license_fields
+    blocked = card_license_fields((inspected or {}).get("license"), hf_repo)["commercial_block_reason"]
+    if blocked:
+        return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
     try:
         mid, entry = add_user_model(
             generator.image_generator,
+            license=(inspected or {}).get("license"),
             role=role,
             family=family,
             slot=slot,
@@ -2084,10 +2108,12 @@ def _refuse_uninstalled_model(prompt: str, params: dict) -> None:
         logger.debug("model preflight skipped: %s", e)
         return
     if refusal:
-        from backend.services.job_types import RenderErrorKind
+        from backend.services.job_types import RenderErrorKind, failure_kind
+        kind = RenderErrorKind.MODEL_NOT_INSTALLED
+        if failure_kind(refusal) == RenderErrorKind.LICENSE_NOT_COMMERCIAL:
+            kind = RenderErrorKind.LICENSE_NOT_COMMERCIAL
         raise BatchRequestError(
-            str(refusal), 409,
-            failure=describe_failure(RenderErrorKind.MODEL_NOT_INSTALLED, refusal, "image"),
+            str(refusal), 409, failure=describe_failure(kind, refusal, "image"),
         )
 
 
@@ -2245,8 +2271,10 @@ def generate_from_prompts():
 
     except BatchRequestError as e:
         if e.failure:
-            return error_response(str(e), e.status, error_code="MODEL_NOT_INSTALLED",
-                                  data={"failure": e.failure})
+            return error_response(
+                str(e), e.status,
+                error_code=str(e.failure.get("kind") or "model_not_installed").upper(),
+                data={"failure": e.failure})
         return error_response(str(e), e.status)
     except ValueError as e:
         logger.warning(f"Invalid batch image request: {e}")

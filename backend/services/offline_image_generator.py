@@ -12,6 +12,8 @@ from datetime import datetime
 import tempfile
 import threading
 
+from backend.services import model_license
+
 # Prevent PyTorch VRAM heap fragmentation
 if "PYTORCH_CUDA_ALLOC_CONF" not in os.environ:
     os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
@@ -432,8 +434,13 @@ class OfflineImageGenerator:
         self.user_entries: Dict[str, Dict[str, Any]] = {}
         # UI metadata for the visible models (label/description/recommended/order).
         # Drives the centralized dropdown via get_available_models().
+        # ``license`` is the model's licence record (backend/services/model_license.py),
+        # read from its repo 2026-12-02; Commercial-safe models offers only the "yes"
+        # ones. The ComfyUI rows carry none here: their weights are video-registry
+        # entries of the same id and that record decides. Realistic Vision and Epic
+        # Realism declare theirs in card metadata only, with no licence file.
         self.model_meta = {
-            "zimage-turbo": {"label": "Z-Image Turbo (Best daily)", "description": "Strong prompt adherence + text, fast (~9 steps / CFG 0). Default daily driver.", "recommended": True, "order": 0,
+            "zimage-turbo": {"license": model_license.APACHE_2, "label": "Z-Image Turbo (Best daily)", "description": "Strong prompt adherence + text, fast (~9 steps / CFG 0). Default daily driver.", "recommended": True, "order": 0,
                              # Largest size rendered cleanly on a card this size; Image Gen warns about memory only above it.
                              "high_res": {"max_pixels": 2688 * 1472, "min_vram_gb": 16,
                                           "measured": "2688x1472, four pictures per batch, 16 GB NVIDIA card, 2026-11-03"}},
@@ -443,14 +450,14 @@ class OfflineImageGenerator:
             "flux3-klein": {"label": "FLUX 3 Image Klein (ComfyUI)", "description": "BFL's FLUX 3 open-weights model with its prompt upsampler; 15 steps, cfg 1 (official template). Needs ComfyUI 0.41+ and a Hugging Face login. FLUX Kommunity Licence: commercial use only under US$5M annual revenue.", "recommended": False, "order": 1, "engine": "comfy"},
             "minimax-h3-t2i": {"label": "MiniMax H3 Stills (ComfyUI)", "description": "Still pictures from the MiniMax H3 video model, with the files the H3 video model installs; 30 steps, no CFG (official template). Needs ComfyUI 0.46+. MiniMax H3 Community License: the USA, EU, UK and South Korea are Excluded Territories; commercial products must display 'MiniMax H3'.", "recommended": False, "order": 1, "engine": "comfy"},
             "comfyui": {"label": "ComfyUI (auto backend)", "description": "Routes image generation to the running ComfyUI plugin and picks the installed engine (Z-Image or FLUX).", "recommended": False, "order": 1, "engine": "comfy"},
-            "krea2-turbo": {"label": "Krea 2 Turbo", "description": "12B aesthetic-first model, native 2K, 8 steps CFG-free. Fast inference.", "recommended": False, "order": 2},
-            "krea2-raw": {"label": "Krea 2 Raw", "description": "Base 12B checkpoint — less post-trained than Turbo (~52 steps, CFG 3.5). Use for mature/creative prompts or LoRA base.", "recommended": False, "order": 3},
-            "sd-xl": {"label": "SDXL Base", "description": "High-res 1024, reliable, huge LoRA ecosystem.", "recommended": False, "order": 4},
-            "sdxl-turbo": {"label": "SDXL Turbo (Fast)", "description": "Fast 1024 previews, few steps.", "recommended": False, "order": 5},
-            "realistic-vision": {"label": "Realistic Vision", "description": "Top photoreal faces & portraits.", "recommended": False, "order": 6},
-            "epic-realism": {"label": "Epic Realism", "description": "Cinematic photorealism.", "recommended": False, "order": 7},
-            "sana-sprint": {"label": "Sana Sprint 1.6B (Fast)", "description": "1024 stills in 2 steps; sharper than the 0.6B.", "recommended": False, "order": 8},
-            "sana-sprint-0.6b": {"label": "Sana Sprint 0.6B (Fastest)", "description": "The quickest 1024 stills; runs on 8 GB cards.", "recommended": False, "order": 9},
+            "krea2-turbo": {"license": model_license.KREA2_COMMUNITY, "label": "Krea 2 Turbo", "description": "12B aesthetic-first model, native 2K, 8 steps CFG-free. Fast inference.", "recommended": False, "order": 2},
+            "krea2-raw": {"license": model_license.KREA2_COMMUNITY, "label": "Krea 2 Raw", "description": "Base 12B checkpoint — less post-trained than Turbo (~52 steps, CFG 3.5). Use for mature/creative prompts or LoRA base.", "recommended": False, "order": 3},
+            "sd-xl": {"license": model_license.OPENRAIL_PP_M, "label": "SDXL Base", "description": "High-res 1024, reliable, huge LoRA ecosystem.", "recommended": False, "order": 4},
+            "sdxl-turbo": {"license": model_license.STABILITY_COMMUNITY, "label": "SDXL Turbo (Fast)", "description": "Fast 1024 previews, few steps.", "recommended": False, "order": 5},
+            "realistic-vision": {"license": model_license.CREATIVEML_OPENRAIL_M, "label": "Realistic Vision", "description": "Top photoreal faces & portraits.", "recommended": False, "order": 6},
+            "epic-realism": {"license": model_license.CREATIVEML_OPENRAIL_M, "label": "Epic Realism", "description": "Cinematic photorealism.", "recommended": False, "order": 7},
+            "sana-sprint": {"license": model_license.APACHE_2, "label": "Sana Sprint 1.6B (Fast)", "description": "1024 stills in 2 steps; sharper than the 0.6B.", "recommended": False, "order": 8},
+            "sana-sprint-0.6b": {"license": model_license.APACHE_2, "label": "Sana Sprint 0.6B (Fastest)", "description": "The quickest 1024 stills; runs on 8 GB cards.", "recommended": False, "order": 9},
         }
 
         self.anatomy_negative = "deformed body, distorted anatomy, extra limbs, missing limbs, extra arms, missing arms, extra legs, missing legs, fused limbs, disconnected limbs, floating limbs, asymmetrical body, disproportionate limbs, twisted torso, broken spine, impossible pose, malformed body, mutated anatomy, gross proportions, extra heads, conjoined, siamese, bad anatomy, cropped body, out of frame body, duplicate person, clone"
@@ -939,6 +946,9 @@ class OfflineImageGenerator:
         fault = self.gpu_fault_message()
         if fault:
             return fault
+        refusal = self.license_refusal(model_key or self._catalog_key_for(model_id) or "")
+        if refusal:
+            return refusal
         if self.is_comfy_only_model(model_key or ""):
             return (
                 f"'{model_key}' runs through ComfyUI and its weights are not installed. "
@@ -992,8 +1002,73 @@ class OfflineImageGenerator:
             "log for the loader error — usually VRAM pressure or an incomplete download."
         )
 
+    def license_entry(self, model_key: str) -> Dict[str, Any]:
+        """``model_key`` as a model-table entry for model_license: its name and licence record.
+
+        A user-added model carries the licence tag of its Hugging Face card,
+        or none; both read as the helper reads them (an unknown tag or no tag
+        is "unknown").
+        """
+        meta = self.model_meta.get(model_key) or {}
+        user = (getattr(self, "user_entries", None) or {}).get(model_key)
+        licence = user.get("license") if user is not None else meta.get("license")
+        entry = {"name": meta.get("label") or model_key, "license": licence}
+        if user is not None and user.get("hf_repo"):
+            # What an "I've checked this licence" acknowledgement is filed under,
+            # the same before the repo is added and after.
+            entry["hf_repo"] = user["hf_repo"]
+        return entry
+
+    def commercial_block_reason(self, model_key: str) -> Optional[str]:
+        """Why Commercial-safe models refuses ``model_key``, or None.
+
+        None whenever the setting is off, for "auto" and for the ComfyUI
+        router row, which name no model of their own. A ComfyUI model is the
+        video-registry entry of the same id, companions included.
+        """
+        if not model_license.commercial_safe_enabled():
+            return None
+        if not model_key or model_key in ("auto", "comfyui") or model_key not in self.available_models:
+            return None
+        if model_key not in (getattr(self, "user_entries", None) or {}):
+            try:
+                from backend.services import video_model_registry as vmr
+                if model_key in vmr.VIDEO_MODEL_REGISTRY:
+                    return vmr.commercial_block_reason(model_key)
+            except Exception as e:
+                logger.debug("video registry licence lookup failed for %s: %s", model_key, e)
+        entry = self.license_entry(model_key)
+        return model_license.commercial_block_reason(entry, entry["name"])
+
+    def license_refusal(self, model_key: str):
+        """commercial_block_reason as the failure a generation path returns, or None."""
+        blocked = self.commercial_block_reason(model_key)
+        if not blocked:
+            return None
+        return model_license.render_failure(blocked)
+
+    def _catalog_key_for(self, model_id: str) -> Optional[str]:
+        """The catalog key whose weights are ``model_id`` (a repo id or a sentinel)."""
+        if model_id in self.available_models:
+            return model_id
+        return next((k for k, v in self.available_models.items() if v == model_id), None)
+
+    def license_fields(self, model_key: str) -> Dict[str, Any]:
+        """model_license.license_fields for a model row."""
+        entry = self.license_entry(model_key)
+        if model_key not in (getattr(self, "user_entries", None) or {}):
+            try:
+                from backend.services import video_model_registry as vmr
+                if model_key in vmr.VIDEO_MODEL_REGISTRY:
+                    return vmr.license_fields(model_key)
+            except Exception as e:
+                logger.debug("video registry licence lookup failed for %s: %s", model_key, e)
+        return model_license.license_fields(entry, entry["name"])
+
     def missing_model_message(self, model_key: str) -> Optional[str]:
-        """The install hint when an offline model's weights are not on this machine, else None.
+        """Why ``model_key`` cannot render on this machine, else None: its licence
+        while Commercial-safe models is on, or the install hint when an offline
+        model's weights are not here.
 
         For every generation path, none of which downloads; checked before any
         GPU admission, which would evict the chat model for a request about to
@@ -1001,6 +1076,9 @@ class OfflineImageGenerator:
         """
         if not model_key or model_key == "auto":
             return None if self._auto_has_model() else self._no_model_failure()
+        refusal = self.license_refusal(model_key)
+        if refusal:
+            return refusal
         if self.is_comfy_only_model(model_key):
             return None
         model_id = self.available_models.get(model_key)
@@ -1661,16 +1739,27 @@ class OfflineImageGenerator:
         else:  # general / complex
             prefs = [lead, second, "sd-xl", "realistic-vision"]
 
+        # Installed models Commercial-safe models refuses: never picked while a
+        # usable one is installed. With none usable the first of these is
+        # returned, so the refusal names the licence instead of "no model".
+        blocked_installed = []
+
+        def _usable(key):
+            if self.commercial_block_reason(key):
+                blocked_installed.append(key)
+                return False
+            return True
+
         def _installed():
             for key in prefs:
                 model_id = self.available_models.get(key)
-                if model_id and self._is_model_downloaded(model_id):
+                if model_id and self._is_model_downloaded(model_id) and _usable(key):
                     yield key
             # Nothing preferred is downloaded — fall back to any downloaded model.
             for key, model_id in self.available_models.items():
                 if key in prefs or key in self.comfy_only_models:
                     continue  # comfy-only: sentinel id, nothing on disk to load
-                if self._is_model_downloaded(model_id):
+                if self._is_model_downloaded(model_id) and _usable(key):
                     yield key
 
         # An installed model whose RAM need this machine can never hold would be
@@ -1687,6 +1776,8 @@ class OfflineImageGenerator:
             logger.info("Auto: skipping %r, its RAM need does not fit this machine", key)
         if first_installed:
             return first_installed
+        if blocked_installed:
+            return blocked_installed[0]
         # Genuinely nothing on disk. Returning a model that isn't there would only
         # push the failure downstream, so let the caller report it honestly.
         return None
@@ -1709,7 +1800,7 @@ class OfflineImageGenerator:
             mid = self.available_models.get(key)
             if not mid or mid == failed_resolved or key == failed_key:
                 continue
-            if self._is_model_downloaded(mid):
+            if self._is_model_downloaded(mid) and not self.commercial_block_reason(key):
                 return key
         return None
 
@@ -1886,6 +1977,11 @@ class OfflineImageGenerator:
             msg = "Diffusion service not available for model download"
             logger.error(msg)
             return False, msg
+
+        blocked = self.commercial_block_reason(self._catalog_key_for(model_id) or "")
+        if blocked:
+            logger.warning("Not downloading %s: %s", model_id, blocked)
+            return False, blocked
 
         try:
             if stop is not None and stop.is_set():
@@ -2087,6 +2183,12 @@ class OfflineImageGenerator:
             logger.error(
                 "Refusing to load %s: %s", model_id, self.gpu_fault_message()
             )
+            return False
+
+        # The last stop for Commercial-safe models: every render loads here.
+        blocked = self.commercial_block_reason(self._catalog_key_for(model_id) or "")
+        if blocked:
+            logger.error("Refusing to load %s: %s", model_id, blocked)
             return False
 
         # Whatever happens next, the pipeline is no longer waiting idle.
@@ -3033,6 +3135,11 @@ Negative Prompt: {negative_prompt}""",
                 )
                 return result
             logger.info(f"Using model: {request.model} -> {model_id}")
+            refusal = self.license_refusal(request.model)
+            if refusal:
+                result.error = refusal
+                logger.warning(f"Model {request.model} ({model_id}) refused: {refusal}")
+                return result
             if not request.allow_model_download:
                 missing = self.missing_model_message(request.model)
                 if missing:
@@ -4360,6 +4467,10 @@ Negative Prompt: {negative_prompt}""",
                     # string into a Hugging Face repo download.
                     result.error = f"Unknown image model: {model}"
                     return result
+                refusal = self.license_refusal(model)
+                if refusal:
+                    result.error = refusal
+                    return result
                 model_id = self.available_models[model]
                 family = self._model_family(model_id)
 
@@ -4532,6 +4643,7 @@ Negative Prompt: {negative_prompt}""",
           ``unreachable``    not on disk and the repo could not be reached
           ``comfyui_down``   the ComfyUI router row: ComfyUI is not answering
           ``no_engine``      the ComfyUI router row: ComfyUI runs, with no image engine
+          ``license``        Commercial-safe models is on and the licence is not commercial
 
         A row's ``gated`` is true when a probe found the repo gated while a token is
         configured: still downloadable, with the terms checked at download time.
@@ -4600,7 +4712,12 @@ Negative Prompt: {negative_prompt}""",
                 access = self._probe_repo_access(model_id)
                 availability = "downloadable" if access in ("ok", "gated") else access
                 gated = access == "gated"
+            licence = self.license_fields(model_key) if model_key != "comfyui" else {}
+            if licence.get("commercial_blocked"):
+                # Listed, never selectable: the row says which licence and why.
+                availability = "license"
             models[model_key] = {
+                **licence,
                 "id": model_id,
                 "name": model_key,
                 "label": meta.get("label", model_key),

@@ -125,9 +125,15 @@ def pack_installed(pack: dict) -> bool:
     return all(api._check_model_downloaded(eid) for eid in pack_plan(pack))
 
 
+def commercial_block_reason(pack_id: str) -> Optional[str]:
+    """Why Commercial-safe models refuses a pack (any file of its install plan), or None."""
+    from backend.services import video_model_registry as vmr
+    return vmr.commercial_block_reason(pack_id)
+
+
 def pack_rows() -> List[Dict]:
     """Rows for the modal's Image editing section, in table order."""
-    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, license_fields
 
     api = _video_api()
     rows = []
@@ -156,6 +162,7 @@ def pack_rows() -> List[Dict]:
             "tools": list(pack["tools"]),
             "entries": plan,
             "group": "editing",
+            **license_fields(pack["id"]),
         })
     return rows
 

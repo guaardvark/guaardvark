@@ -6,7 +6,8 @@
   "license": {
     "name": "MIT",
     "url": "https://huggingface.co/ResembleAI/chatterbox",
-    "note": "Every output carries Resemble AI's Perth watermark, applied by the package."
+    "note": "Every output carries Resemble AI's Perth watermark, applied by the package.",
+    "commercial": "yes"
   },
   "sample_rate": 24000,
   "vram": {

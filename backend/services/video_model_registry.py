@@ -27,6 +27,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
+from backend.services import model_license
 from backend.services.job_types import RenderErrorKind, RenderFailure
 from backend.utils.model_file_integrity import expect_size, file_complete, file_incomplete
 
@@ -187,6 +188,96 @@ def install_plan(model_id: str) -> list:
     return plan
 
 
+def license_notice(entry: dict) -> Optional[dict]:
+    """The entry's licence when it asks for something a person must see
+    (a credit in the product, a form); None for the rest.
+
+    The pickers print this beside the model. The full record, for every
+    entry, is in ``model_license.license_fields``.
+    """
+    lic = (entry or {}).get("license")
+    return lic if isinstance(lic, dict) and lic.get("attribution") else None
+
+
+def commercial_block_reason(model_id: str) -> Optional[str]:
+    """Why Commercial-safe models refuses ``model_id``, or None.
+
+    Walks the install plan: a model is as usable as the least usable file it
+    loads, so a blocked encoder or VAE blocks the model that requires it.
+    None whenever the setting is off, and for an id outside the registry.
+    """
+    if not model_license.commercial_safe_enabled():
+        return None
+    name = (VIDEO_MODEL_REGISTRY.get(model_id) or {}).get("name") or model_id
+
+    def _label(eid: str) -> str:
+        own = VIDEO_MODEL_REGISTRY[eid].get("name") or eid
+        return own if eid == model_id else f"{name} needs {own}, which"
+
+    return model_license.first_block_reason(
+        (VIDEO_MODEL_REGISTRY[eid], _label(eid)) for eid in install_plan(model_id)
+    )
+
+
+def license_fields(model_id: str) -> dict:
+    """model_license.license_fields for a registry row: the entry's own record,
+    blocked when anything in its install plan is."""
+    entry = VIDEO_MODEL_REGISTRY.get(model_id) or {}
+    fields = model_license.license_fields(entry, entry.get("name") or model_id)
+    reason = commercial_block_reason(model_id)
+    fields.update(model_license.block_fields(reason))
+    return fields
+
+
+# Graph inputs that name a weights file, across the loader nodes the
+# workflows use (UNETLoader, CLIPLoader, VAELoader, LoraLoader, upscale and
+# face-restore loaders, GGUF loaders).
+_GRAPH_FILE_SUFFIXES = (".safetensors", ".gguf", ".pth", ".pt", ".ckpt", ".bin", ".onnx")
+
+
+def _entries_by_file() -> dict:
+    """{file name: [entry id, ...]} over every entry's check_files."""
+    index: dict = {}
+    for mid, entry in VIDEO_MODEL_REGISTRY.items():
+        for name in entry.get("check_files") or []:
+            index.setdefault(Path(str(name)).name, []).append(mid)
+    return index
+
+
+def graph_block_reason(workflow: dict) -> Optional[str]:
+    """Why Commercial-safe models refuses a ComfyUI graph, or None.
+
+    The last check before a graph is queued, whatever built it: every weights
+    file a node names is matched to the registry entries that install it, and
+    a file that only blocked entries install refuses the graph. A file no
+    entry names (a checkpoint dropped into ComfyUI by hand) has no licence
+    record here and is let through.
+    """
+    if not model_license.commercial_safe_enabled() or not isinstance(workflow, dict):
+        return None
+    index = None
+    for node in workflow.values():
+        inputs = node.get("inputs") if isinstance(node, dict) else None
+        if not isinstance(inputs, dict):
+            continue
+        for value in inputs.values():
+            if not isinstance(value, str) or not value.lower().endswith(_GRAPH_FILE_SUFFIXES):
+                continue
+            if index is None:
+                index = _entries_by_file()
+            owners = index.get(Path(value.replace("\\", "/")).name)
+            if not owners:
+                continue
+            reasons = [
+                model_license.commercial_block_reason(
+                    VIDEO_MODEL_REGISTRY[mid], VIDEO_MODEL_REGISTRY[mid].get("name") or mid)
+                for mid in owners
+            ]
+            if all(reasons):
+                return reasons[0]
+    return None
+
+
 def missing_plan_files(model_id: str) -> list:
     """``"<entry>:<file>"`` for every file of the plan Install still has to
     fetch: absent on disk, or there but not whole (see incomplete_plan_files)."""
@@ -253,6 +344,13 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
     kept; a truncated one is fetched again.
     """
     import shutil
+
+    # The install routes refuse before a download starts; this stops any other
+    # caller that reaches the network with a blocked entry.
+    blocked = model_license.commercial_block_reason(entry)
+    if blocked:
+        raise model_license.CommercialLicenseBlocked(blocked)
+
     from huggingface_hub import hf_hub_download, snapshot_download
 
     def _check():
@@ -366,6 +464,13 @@ H3_LICENSE = {
     "url": "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE",
     "form_url": "https://platform.minimax.io/h3-license",
     "attribution": "MiniMax H3",
+    # Read 2026-12-02 (agreement dated 2026-08-02).
+    "commercial": "conditional",
+    "condition": (
+        "it grants no licence in the EU, the UK, South Korea or the USA without MiniMax's "
+        "application form; elsewhere commercial products must show 'MiniMax H3' and need "
+        "written authorization above US$20M yearly revenue"
+    ),
     # Static text only. The product never checks entitlement online; the
     # person installing reads this and decides, as with every gated model.
     "note": (
@@ -531,8 +636,10 @@ _H3_REF_LIMITS = {"images": 9, "videos": 3, "audios": 3, "files": 12, "video_sec
 # so those are the declared limits until a measured run says otherwise.
 PAN2_LICENSE = {
     "name": "Apache License 2.0",
+    "spdx": "Apache-2.0",
     "url": "https://huggingface.co/IFM/PAN2",
     "attribution": "PAN 2 (IFM, MBZUAI)",
+    "commercial": "yes",
 }
 _PAN2_COMMON = {
     "type": "pan2",
@@ -565,8 +672,92 @@ _PAN2_COMMON = {
     "license": PAN2_LICENSE,
 }
 
+# ── Licence records ──────────────────────────────────────────────────────
+# Every entry below carries a ``license`` record (backend/services/model_license.py):
+# whether the weights it downloads may be used commercially, read from the
+# licence text on the date given. A repackaged file (Comfy-Org, city96,
+# QuantStack, Kijai) is under the original model's licence; where the repo
+# it is fetched from is tagged with a stricter one, the stricter one is
+# recorded unless the entry says why not. Commercial-safe models (Settings)
+# installs and renders only the entries whose record says "yes".
+_APACHE = model_license.APACHE_2
+_MIT = model_license.MIT
+# Read 2026-12-02 (zai-org/CogVideoX-5b LICENSE). The 2B model is Apache 2.0;
+# the 5B models, and the VAE as their repos ship it, are not.
+COGVIDEOX_LICENSE = {
+    "name": "The CogVideoX License",
+    "url": "https://huggingface.co/zai-org/CogVideoX-5b/blob/main/LICENSE",
+    "commercial": "conditional",
+    "condition": (
+        "commercial use needs the registered basic commercial licence from Zhipu AI and "
+        "is capped at 1 million visits a month"
+    ),
+}
+# Read 2026-12-02 (Lightricks/LTX-2 LICENSE-2, dated 2026-01-05).
+LTX2_LICENSE = {
+    "name": "LTX-2 Community License",
+    "url": "https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2",
+    "commercial": "conditional",
+    "condition": (
+        "free only for organisations under US$10,000,000 annual revenue; at or above that "
+        "a paid licence from Lightricks is required"
+    ),
+}
+# Read 2026-12-02 (Lightricks/LTX-2 LICENSE-2_x, amended 2026-11-11).
+LTX2X_LICENSE = {
+    "name": "LTX-2.x Community License",
+    "url": "https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x",
+    "commercial": "conditional",
+    "condition": (
+        "organisations with US$10,000,000 or more annual revenue need a paid licence from "
+        "Lightricks; below that the model's watermark and provenance features must stay on"
+    ),
+}
+# Read 2026-12-02 (tencent/HunyuanVideo LICENSE).
+HUNYUAN_LICENSE = {
+    "name": "Tencent Hunyuan Community License",
+    "url": "https://huggingface.co/tencent/HunyuanVideo/blob/main/LICENSE",
+    "commercial": "conditional",
+    "condition": (
+        "it does not apply in the EU, the UK or South Korea; elsewhere commercial use is "
+        "allowed below 100 million monthly active users"
+    ),
+}
+# Read 2026-12-02 (Qwen/Qwen-Image-2.1 LICENSE, dated 2026-09-20).
+QWEN_RESEARCH_LICENSE = {
+    "name": "Qwen Research License",
+    "url": "https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE",
+    "commercial": "no",
+    "condition": "Research and evaluation only; commercial use needs a licence from Tongyi Lab.",
+}
+# Read 2026-12-02 (black-forest-labs/flux-3-image-klein-comfy LICENSE.md). The
+# model card puts the text encoder and the prompt upsampler under Apache 2.0.
+FLUX_KOMMUNITY_LICENSE = {
+    "name": "FLUX Kommunity License v1.0",
+    "url": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/blob/main/LICENSE.md",
+    "commercial": "conditional",
+    "condition": (
+        "non-commercial, except that an organisation under US$5,000,000 annual revenue may "
+        "run it to make pictures it uses commercially, with content filtering and AI disclosure"
+    ),
+}
+# Read 2026-12-02. No territory clause, unlike H3.
+MUSIC3_LICENSE = {
+    "name": "MiniMax Music 3 Community License",
+    "url": "https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE",
+    "attribution": "MiniMax-Music3",
+    "note": "Commercial products must display 'MiniMax-Music3'; revenue above 20M USD "
+            "needs written authorization. No territory restriction.",
+    "commercial": "conditional",
+    "condition": (
+        "commercial products must show 'MiniMax-Music3' and need written authorization "
+        "above US$20M yearly revenue"
+    ),
+}
+
 VIDEO_MODEL_REGISTRY = {
     "cogvideox-5b": {
+        "license": COGVIDEOX_LICENSE,
         "name": "CogVideoX 5B",
         "description": "Text-to-video, 6s clips. Best quality, needs ~16GB VRAM.",
         "hf_repo": "THUDM/CogVideoX-5b",
@@ -598,6 +789,7 @@ VIDEO_MODEL_REGISTRY = {
         },
     },
     "cogvideox-5b-i2v": {
+        "license": COGVIDEOX_LICENSE,
         "name": "CogVideoX 1.5 5B I2V (BF16)",
         "description": "Image-to-video, 5 s clips at 1360x768, 16 fps. Full precision. Needs ~16GB VRAM. "
                        "Pulls the CogVideoX VAE + T5 encoder.",
@@ -660,6 +852,7 @@ VIDEO_MODEL_REGISTRY = {
         "default_steps": 50,
     },
     "cogvideox-vae": {
+        "license": COGVIDEOX_LICENSE,
         "name": "CogVideoX VAE (BF16)",
         "description": "Required by CogVideoX I2V — CogVideoXVAELoader reads it from vae/.",
         "hf_repo": "Kijai/CogVideoX-comfy",
@@ -678,6 +871,7 @@ VIDEO_MODEL_REGISTRY = {
     # quants — and they land where both the loader and the install-check look.
     # check_files is DERIVED from files[].dst (do not add it by hand).
     "wan22-14b": {
+        "license": _APACHE,
         "name": "Wan 2.2 14B MoE (GGUF Q5_K)",
         "description": "State-of-the-art video gen. Two-expert MoE architecture, best quality on 16GB GPU. Requires both HighNoise + LowNoise experts.",
         "hf_repo": "QuantStack/Wan2.2-T2V-A14B-GGUF",
@@ -724,6 +918,7 @@ VIDEO_MODEL_REGISTRY = {
         "attention": "pytorch",
     },
     "wan22-14b-i2v": {
+        "license": _APACHE,
         "name": "Wan 2.2 14B I2V MoE (GGUF Q5_K)",
         "description": "Top-tier image-to-video. Same MoE architecture as Wan 2.2 T2V — start frame conditions an 81-frame clip. Beats CogVideoX I2V on motion + cinematic feel.",
         "hf_repo": "QuantStack/Wan2.2-I2V-A14B-GGUF",
@@ -797,6 +992,7 @@ VIDEO_MODEL_REGISTRY = {
         "attention_verified": {"pytorch": ["*"], "ck": ["standard"]},
     },
     "wan22-5b": {
+        "license": _APACHE,
         "name": "Wan 2.2 TI2V-5B (fp16)",
         "description": "Single 5B text+image-to-video model. Native 1280x704 @ 24fps. Renders on cards from 6 GB up; holds whole on 12 GB and larger.",
         "hf_repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
@@ -849,6 +1045,7 @@ VIDEO_MODEL_REGISTRY = {
         "cfg_when_unset": 5.0,
     },
     "wan-vae": {
+        "license": _APACHE,
         "name": "Wan 2.1/2.2 VAE",
         "description": "Required by all Wan video models. Shared between versions.",
         "hf_repo": "QuantStack/Wan2.2-T2V-A14B-GGUF",
@@ -863,6 +1060,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "wan22-vae": {
+        "license": _APACHE,
         "name": "Wan 2.2 VAE",
         "description": "Required by Wan 2.2 TI2V-5B — 16x16x4 compression, NOT interchangeable with the 2.1 VAE.",
         "hf_repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
@@ -875,6 +1073,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "wan-umt5": {
+        "license": _APACHE,
         "name": "UMT5-XXL Text Encoder (FP8)",
         "description": "Required by Wan 2.1/2.2 models for text encoding.",
         "hf_repo": "Osrivers/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
@@ -887,6 +1086,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "t5-encoder": {
+        "license": _APACHE,
         "name": "T5-XXL Text Encoder (FP8)",
         "description": "Required by CogVideoX models for text encoding.",
         "hf_repo": "comfyanonymous/flux_text_encoders",
@@ -902,6 +1102,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "codeformer": {
+        "license": model_license.S_LAB_1,
         "name": "CodeFormer (Face Restore)",
         "description": "Post-processing weights for Fix Anatomy — restores faces and reduces anatomy "
                        "defects after video generation. Requires the facerestore_cf ComfyUI node "
@@ -925,6 +1126,10 @@ VIDEO_MODEL_REGISTRY = {
     # Same files from the same release URLs the node itself would fetch (the
     # face detection model the video workflow names, retinaface_resnet50).
     "facerestore-facedetection": {
+        # The parser file is fetched from the CodeFormer release (S-Lab, non-commercial).
+        # facexlib publishes a file of the same name and size under MIT; the two were
+        # not hash-compared, so the release it comes from decides.
+        "license": model_license.S_LAB_1,
         "name": "Face detector and parser (CodeFormer)",
         "description": "RetinaFace ResNet50 detector and ParseNet parser the CodeFormer face "
                        "restore node finds faces with. Lands in models/facedetection.",
@@ -946,6 +1151,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "realesrgan-x2": {
+        "license": model_license.BSD_3,
         "name": "Real-ESRGAN 2x Upscaler",
         "description": "Upscales video frames 2x. Applied as post-processing after generation.",
         "hf_repo": "ai-forever/Real-ESRGAN",
@@ -966,6 +1172,7 @@ VIDEO_MODEL_REGISTRY = {
     # in comfyui_image_generator.py (FLUX_UNET / FLUX_T5 / FLUX_CLIP / FLUX_VAE and
     # the FLUX_DEV_* set) or the keyframe workflow throws "Value not in list".
     "flux-schnell": {
+        "license": _APACHE,
         "name": "FLUX.1-schnell (keyframe / storyboard image model)",
         "description": "Default keyframe + storyboard image model (fast, ~8 steps, Apache-2.0). "
                        "Needed for cinematic keyframes and the video keyframe→I2V path. Pulls its "
@@ -981,6 +1188,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "flux",
     },
     "flux-dev": {
+        "license": model_license.FLUX_DEV_NON_COMMERCIAL,
         "name": "FLUX.1-dev (high-fidelity keyframe — GATED)",
         "description": "Higher-fidelity keyframe model for the strongest character identity lock. "
                        "GATED: the install needs a Hugging Face token that has accepted the FLUX.1-dev "
@@ -996,6 +1204,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "flux",
     },
     "flux-clip-l": {
+        "license": _MIT,
         "name": "FLUX CLIP-L Text Encoder",
         "description": "Required by every FLUX image model (schnell + dev). Loaded by DualCLIPLoader.",
         "hf_repo": "comfyanonymous/flux_text_encoders",
@@ -1008,6 +1217,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "flux-t5-fp8": {
+        "license": _APACHE,
         "name": "FLUX T5-XXL Text Encoder (FP8)",
         "description": "Required by FLUX.1-schnell. FP8 keeps it light for the 16GB card. "
                        "Installs to clip/t5/ to match the schnell workflow's loader path.",
@@ -1021,6 +1231,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "flux-t5-fp16": {
+        "license": _APACHE,
         "name": "FLUX T5-XXL Text Encoder (FP16)",
         "description": "Required by FLUX.1-dev (the dev branch loads the FP16 T5 directly from clip/).",
         "hf_repo": "comfyanonymous/flux_text_encoders",
@@ -1033,6 +1244,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "flux-vae-ae": {
+        "license": _APACHE,
         "name": "FLUX VAE (ae)",
         "description": "Shared autoencoder for all FLUX image models (schnell + dev). From the "
                        "ungated FLUX.1-schnell repo.",
@@ -1051,6 +1263,7 @@ VIDEO_MODEL_REGISTRY = {
     # NON-COMMERCIAL license. Companions (t5xxl_fp8, clip_l, ae.safetensors) are
     # already on disk from the FLUX stack and reused verbatim — NOT re-downloaded.
     "flux-kontext-dev": {
+        "license": model_license.FLUX_DEV_NON_COMMERCIAL,
         "name": "FLUX.1 Kontext [dev] (GGUF Q6_K)",
         "description": "Natural-language image editing — edits an uploaded image from a text "
                        "instruction. Non-commercial license. ~10GB; fits 16GB with the fp8 T5 "
@@ -1072,6 +1285,7 @@ VIDEO_MODEL_REGISTRY = {
     # bf16 blueprint wants ~40 GB and is not shipped. Sampler floor is Comfy's
     # own "Original" table (20 steps / CFG 2.5), not the 4-step Lightning LoRA.
     "qwen-image-vae": {
+        "license": _APACHE,
         "name": "Qwen-Image VAE",
         "description": "Shared VAE for Qwen-Image and Qwen-Image-Edit.",
         "hf_repo": "Comfy-Org/Qwen-Image_ComfyUI",
@@ -1084,6 +1298,10 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "qwen-image-clip": {
+        # The repo this is fetched from is tagged with the Tencent Hunyuan licence. The
+        # file is Qwen2.5-VL 7B (Apache 2.0) and is byte-identical (sha256 cb5636d8...c5c0b4,
+        # compared 2026-12-02) to the copy the Apache-2.0 Comfy-Org/Qwen-Image repo serves.
+        "license": _APACHE,
         "name": "Qwen2.5-VL 7B text encoder (FP8)",
         "description": "CLIPLoader type=qwen_image for Qwen-Image-Edit. Same file Comfy's "
                        "official edit blueprint loads.",
@@ -1100,6 +1318,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "qwen-image-edit": {
+        "license": _APACHE,
         "name": "Qwen-Image-Edit 2509 (FP8)",
         "description": "Instruction image editing with up to three reference images — "
                        "identity-preserving new scenes, relight, text-on-image. Apache-2.0. "
@@ -1136,6 +1355,7 @@ VIDEO_MODEL_REGISTRY = {
     # Licence: Qwen Research License, non-commercial research and evaluation
     # only (huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE).
     "qwen-image-21-vae": {
+        "license": QWEN_RESEARCH_LICENSE,
         "name": "Qwen-Image 2.1 VAE (bf16)",
         "description": "VAE for Qwen-Image 2.1 (Wan 2.2 layout, 16x, RGBA). Not the Qwen-Image 1.0 "
                        "or Qwen-Image-Edit VAE. Qwen Research License (non-commercial).",
@@ -1149,6 +1369,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "qwen-image-21-clip": {
+        "license": QWEN_RESEARCH_LICENSE,
         "name": "Qwen3-VL 8B text encoder (int8 convrot)",
         "description": "CLIPLoader type=qwen_image for Qwen-Image 2.1; the file the official "
                        "Comfy template loads. Qwen Research License (non-commercial).",
@@ -1165,6 +1386,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "qwen-image-21": {
+        "license": QWEN_RESEARCH_LICENSE,
         "name": "Qwen-Image 2.1 (int8 convrot)",
         "description": "Text-to-image with a Qwen3-VL prose encoder, native 2K output, optional "
                        "transparent (RGBA) renders. Qwen Research License: non-commercial "
@@ -1202,6 +1424,7 @@ VIDEO_MODEL_REGISTRY = {
     # `comfy_nodes` is checked against the running server before a render is
     # queued. Licence: Apache 2.0 (huggingface.co/OpenMOSS-Team/MOSS-Image-SFT).
     "moss-image-vae": {
+        "license": _APACHE,
         "name": "FLUX.2 small VAE (MOSS-Image)",
         "description": "The FLUX.2 small decoder MOSS-Image samples in. Apache 2.0.",
         "hf_repo": "Comfy-Org/MOSS-Image",
@@ -1214,6 +1437,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "moss-image-clip": {
+        "license": _APACHE,
         "name": "Qwen3.5 9B text encoder (w4a8 GPTQ, MOSS-Image)",
         "description": "CLIPLoader type=moss_image for MOSS-Image; the file the official "
                        "Comfy templates load. Apache 2.0.",
@@ -1230,6 +1454,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "moss-image": {
+        "license": _APACHE,
         "name": "MOSS-Image SFT (int8 convrot)",
         "description": "Text-to-image tuned for exact lettering in English and Chinese, posters "
                        "and layouts; reads long prose prompts. Apache 2.0. Needs ComfyUI 0.42 or newer.",
@@ -1270,6 +1495,7 @@ VIDEO_MODEL_REGISTRY = {
     # runs BFL's Qwen3.5 upsampler through TextGenerate. Licence: FLUX Kommunity
     # Licence v1.0, commercial use only under US$5M annual revenue.
     "flux3-klein-vae": {
+        "license": FLUX_KOMMUNITY_LICENSE,
         "name": "FLUX.2 VAE (FLUX 3 Klein)",
         "description": "The FLUX.2 autoencoder FLUX 3 Image Klein samples in.",
         "hf_repo": "black-forest-labs/flux-3-image-klein-comfy",
@@ -1280,6 +1506,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "flux3-klein-clip": {
+        "license": _APACHE,
         "name": "Qwen3-VL 4B text encoder (int8 convrot, FLUX 3 Klein)",
         "description": "CLIPLoader type=flux3 for FLUX 3 Image Klein; the file the official templates load.",
         "hf_repo": "black-forest-labs/flux-3-image-klein-comfy",
@@ -1291,6 +1518,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "flux3-klein-upsampler": {
+        "license": _APACHE,
         "name": "FLUX 3 prompt upsampler (Qwen3.5 9B w4a8)",
         "description": "Expands a short request into the full caption FLUX 3 Image Klein expects. Apache 2.0.",
         "hf_repo": "black-forest-labs/flux-3-image-klein-comfy",
@@ -1302,6 +1530,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "flux3-klein": {
+        "license": FLUX_KOMMUNITY_LICENSE,
         "name": "FLUX 3 Image Klein (distilled, int8 convrot)",
         "description": "BFL's FLUX 3 open-weights model, step-distilled: text, layouts and native 4K. "
                        "FLUX Kommunity Licence: commercial use only under US$5M annual revenue. "
@@ -1329,6 +1558,7 @@ VIDEO_MODEL_REGISTRY = {
     # the old and new words and dropped the footer, where Qwen-Image-Edit spelled
     # it exactly and kept the layout. 'auto' prefers Qwen-Image-Edit.
     "moss-image-edit": {
+        "license": _APACHE,
         "name": "MOSS-Image Edit LoRA (rank 64)",
         "description": "Instruction edits of one photo on MOSS-Image: change a garment, an object "
                        "or a colour and keep the rest. Apache 2.0. Needs ComfyUI 0.43 or newer.",
@@ -1348,6 +1578,7 @@ VIDEO_MODEL_REGISTRY = {
     },
     # ── PuLID-FLUX — one face photo → new prompt on flux-dev (no LoRA train) ──
     "pulid-antelopev2": {
+        "license": model_license.INSIGHTFACE_MODELS,
         "name": "InsightFace AntelopeV2 (PuLID)",
         "description": "Face analysis pack PuLID-FLUX needs. Small ONNX files.",
         "hf_repo": "DIAMONIK7777/antelopev2",
@@ -1364,6 +1595,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "pulid-flux": {
+        "license": _APACHE,
         "name": "PuLID-FLUX v0.9.1",
         "description": "Zero-shot face identity on FLUX.1-dev: attach a likeness, describe a "
                        "new scene. Needs flux-dev installed. Chat tool generate_identity. "
@@ -1397,6 +1629,7 @@ VIDEO_MODEL_REGISTRY = {
     # and facexlib's own weights folder. `dest` names that home; see
     # resolve_entry_dir().
     "eva02-clip": {
+        "license": _MIT,
         "name": "EVA02-CLIP-L/14 336 (PuLID)",
         "description": "Vision encoder PuLID-FLUX reads the face with. Lands in the "
                        "Hugging Face cache, where the PuLID node looks for it.",
@@ -1413,6 +1646,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "facexlib-face": {
+        "license": _MIT,
         "name": "facexlib face detector and parser (PuLID, face restoration)",
         "description": "RetinaFace ResNet50 detector and the ParseNet and BiSeNet parsers "
                        "PuLID crops the face with, also used by image face restoration "
@@ -1445,6 +1679,7 @@ VIDEO_MODEL_REGISTRY = {
     # backend/services/background_removal.py on the onnxruntime already shipped.
     # Sizes are the release assets' Content-Length, read 2026-09-15.
     "bgremove-birefnet": {
+        "license": _MIT,
         "name": "Background removal, BiRefNet general",
         "description": "Cuts the subject out of a photo with a clean alpha edge (hair, "
                        "thin parts). 1024 px matting; a few seconds on CPU. MIT.",
@@ -1461,6 +1696,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "editing",
     },
     "bgremove-u2net": {
+        "license": _APACHE,
         "name": "Background removal, u2net",
         "description": "The small cut-out model: 320 px matting, under a second on CPU, "
                        "softer edges than BiRefNet. Apache-2.0.",
@@ -1481,6 +1717,7 @@ VIDEO_MODEL_REGISTRY = {
     # diffusion_models/ (Kijai layout). Install click pulls Gemma + text projection
     # + video VAE so one Ready state is actually runnable.
     "ltx23-distilled-fp8": {
+        "license": LTX2_LICENSE,
         "name": "LTX-2.3 Distilled FP8 (16GB)",
         "description": "Lightricks LTX-2.3 distilled 22B — FP8 for RTX 40xx 16GB. "
                        "8 steps, CFG=1. Up to ~10s (161 frames @ 16fps). T2V + I2V. "
@@ -1511,6 +1748,7 @@ VIDEO_MODEL_REGISTRY = {
         "min_steps": 8,
     },
     "ltx-gemma-fp4": {
+        "license": LTX2_LICENSE,
         "name": "Gemma 3 12B IT (FP4) — LTX text encoder",
         "description": "Required by LTX-2.3 on 16/24GB. FP4 leaves headroom for the "
                        "transformer; BF16 Gemma will OOM beside it.",
@@ -1527,6 +1765,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "ltx-text-projection": {
+        "license": LTX2_LICENSE,
         "name": "LTX-2.3 Text Projection",
         "description": "Maps Gemma embeddings into LTX-2.3 transformer space. Required "
                        "companion for DualCLIPLoader / LTX text encode.",
@@ -1543,6 +1782,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "ltx-vae": {
+        "license": LTX2_LICENSE,
         "name": "LTX-2.3 Video VAE",
         "description": "Video VAE for LTX-2.3 decode. Required for transformer-only "
                        "checkpoints (VAE is not baked into the FP8 file).",
@@ -1559,6 +1799,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "ltx-audio-vae": {
+        "license": LTX2_LICENSE,
         "name": "LTX-2.3 Audio VAE",
         "description": "Required companion — LTX-2.3 is an AV model; empty audio latents "
                        "must be concatenated before sampling. also_link places it in "
@@ -1577,6 +1818,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "ltx-distilled-lora": {
+        "license": LTX2_LICENSE,
         "name": "LTX-2.3 Distilled LoRA v1.1",
         "description": "Optional — some native templates pair the LoRA with a dev "
                        "checkpoint. Not required for the distilled FP8 transformer path.",
@@ -1601,6 +1843,7 @@ VIDEO_MODEL_REGISTRY = {
     # on Hugging Face with the HF_TOKEN account before Install will succeed.
     # Gemma 4 ships with projections baked in — no DualCLIP / text_projection.
     "ltx25-distilled-int8": {
+        "license": LTX2X_LICENSE,
         "name": "LTX-2.5 Distilled Int8 (16GB)",
         "description": "Lightricks LTX-2.5 distilled 22B — Comfy int8+convrot for "
                        "RTX 40xx 16GB. 8 steps, CFG=1. Up to ~10s. T2V + I2V. "
@@ -1639,6 +1882,7 @@ VIDEO_MODEL_REGISTRY = {
         "min_steps": 8,
     },
     "ltx25-gemma4-int8": {
+        "license": LTX2X_LICENSE,
         "name": "Gemma 4 12B + proj (Int8) — LTX-2.5 text encoder",
         "description": "Required by LTX-2.5. Projections are baked in (CLIPLoader, "
                        "not DualCLIP). Int8 so it can sit on CPU beside the "
@@ -1656,6 +1900,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "ltx25-vae": {
+        "license": LTX2X_LICENSE,
         "name": "LTX-2.5 Video VAE (DiffVAE)",
         "description": "Diffusion video decoder for LTX-2.5. Official ComfyUI "
                        "templates use this, not the conv VAE.",
@@ -1672,6 +1917,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "ltx25-audio-vae": {
+        "license": LTX2X_LICENSE,
         "name": "LTX-2.5 Audio VAE",
         "description": "Required companion — LTX-2.5 is an AV model; empty audio "
                        "latents must be concatenated before sampling. also_link "
@@ -1692,6 +1938,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "ltx25-spatial-upscaler": {
+        "license": LTX2X_LICENSE,
         "name": "LTX-2.5 Spatial Upscaler x2",
         "description": "Latent x2 spatial upsampler for the official two-stage "
                        "distilled pipeline. Stage 1 runs at half res so 16GB "
@@ -1713,6 +1960,7 @@ VIDEO_MODEL_REGISTRY = {
     # ComfyUI-GGUF loader; the LLaVA-3 8B text encoder sits on CPU on ≤20GB
     # cards (same residency policy as Wan's UMT5).
     "hunyuan-t2v": {
+        "license": HUNYUAN_LICENSE,
         "name": "HunyuanVideo 13B T2V (GGUF Q5_K_M)",
         "description": "Tencent HunyuanVideo 720p text-to-video. Cinematic motion, "
                        "strong prompt adherence, no content filter. ~9.5GB UNet; "
@@ -1735,6 +1983,7 @@ VIDEO_MODEL_REGISTRY = {
         "min_steps": 20,
     },
     "hunyuan-i2v": {
+        "license": HUNYUAN_LICENSE,
         "name": "HunyuanVideo 13B I2V (GGUF Q5_K_M)",
         "description": "Tencent HunyuanVideo-I2V (v2 'replace' weights) — image-to-video "
                        "that follows the start frame closely. Same text encoder + VAE "
@@ -1756,6 +2005,7 @@ VIDEO_MODEL_REGISTRY = {
         "min_steps": 20,
     },
     "hunyuan-llava-te": {
+        "license": HUNYUAN_LICENSE,
         "name": "LLaVA-Llama-3 8B Text Encoder (FP8) — HunyuanVideo",
         "description": "Required by HunyuanVideo T2V/I2V. Loaded through DualCLIPLoader "
                        "together with clip_l; placed on CPU on 16GB cards.",
@@ -1770,6 +2020,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "hunyuan-clip-l": {
+        "license": HUNYUAN_LICENSE,
         "name": "CLIP-L Text Encoder — HunyuanVideo",
         "description": "Required by HunyuanVideo (second half of the DualCLIPLoader pair).",
         "hf_repo": "Comfy-Org/HunyuanVideo_repackaged",
@@ -1782,6 +2033,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "hunyuan-vae": {
+        "license": HUNYUAN_LICENSE,
         "name": "HunyuanVideo VAE (BF16)",
         "description": "Required by HunyuanVideo T2V/I2V. Decoded tiled (256px / 64 frames).",
         "hf_repo": "Comfy-Org/HunyuanVideo_repackaged",
@@ -1794,6 +2046,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "hunyuan-clip-vision": {
+        "license": HUNYUAN_LICENSE,
         "name": "LLaVA-Llama-3 Vision Tower — HunyuanVideo I2V",
         "description": "Required by HunyuanVideo I2V only: encodes the start frame for "
                        "TextEncodeHunyuanVideo_ImageToVideo.",
@@ -1807,6 +2060,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "clip_vision",
     },
     "wan22-t2v-lightx2v-high": {
+        "license": _APACHE,
         "name": "Wan 2.2 14B T2V Lightning LoRA (high noise)",
         "description": "Optional lightx2v 4-step distillation for the Wan 2.2 14B T2V "
                        "high-noise expert; paired with its low-noise sibling "
@@ -1822,6 +2076,7 @@ VIDEO_MODEL_REGISTRY = {
         "applies_to": ["wan22-14b"],
     },
     "wan22-t2v-lightx2v-low": {
+        "license": _APACHE,
         "name": "Wan 2.2 14B T2V Lightning LoRA (low noise)",
         "description": "Optional lightx2v 4-step distillation for the Wan 2.2 14B T2V "
                        "low-noise expert; paired with its high-noise sibling "
@@ -1837,6 +2092,7 @@ VIDEO_MODEL_REGISTRY = {
         "applies_to": ["wan22-14b"],
     },
     "wan22-i2v-lightx2v-high": {
+        "license": _APACHE,
         "name": "Wan 2.2 14B I2V Lightning LoRA (high noise)",
         "description": "Optional lightx2v 4-step distillation for the Wan 2.2 14B I2V "
                        "high-noise expert; paired with its low-noise sibling "
@@ -1852,6 +2108,7 @@ VIDEO_MODEL_REGISTRY = {
         "applies_to": ["wan22-14b-i2v"],
     },
     "wan22-i2v-lightx2v-low": {
+        "license": _APACHE,
         "name": "Wan 2.2 14B I2V Lightning LoRA (low noise)",
         "description": "Optional lightx2v 4-step distillation for the Wan 2.2 14B I2V "
                        "low-noise expert; paired with its high-noise sibling "
@@ -1893,15 +2150,10 @@ VIDEO_MODEL_REGISTRY = {
         "min_steps": 30,
         "default_steps": 30,
         "max_clip_s": 300.0,
-        "license": {
-            "name": "MiniMax Music 3 Community License",
-            "url": "https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE",
-            "attribution": "MiniMax-Music3",
-            "note": "Commercial products must display 'MiniMax-Music3'; revenue above 20M USD "
-                    "needs written authorization. No territory restriction.",
-        },
+        "license": MUSIC3_LICENSE,
     },
     "minimax-music3-text-encoder": {
+        "license": MUSIC3_LICENSE,
         "name": "MiniMax Music 3 text encoder (pruned Int8)",
         "description": "Required by MiniMax Music 3 (CLIPLoader, type 'minimax'): the 8B "
                        "language model that turns caption and lyrics into the song plan.",
@@ -1916,6 +2168,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "minimax-music3-dav": {
+        "license": MUSIC3_LICENSE,
         "name": "MiniMax Music 3 audio VAE",
         "description": "Required by MiniMax Music 3; plain VAELoader from vae/.",
         "hf_repo": "Comfy-Org/MiniMax-Music-3",
@@ -2110,6 +2363,7 @@ VIDEO_MODEL_REGISTRY = {
         },
     },
     "minimax-h3-qwen3vl-nvfp4": {
+        "license": H3_LICENSE,
         "name": "Qwen3-VL 32B (NVFP4 AWQ) — MiniMax H3 text encoder",
         "description": "Required by MiniMax H3 (CLIPLoader, type 'minimax'). NVFP4 is "
                        "the template default and the smallest cut (15.7GB); on "
@@ -2128,6 +2382,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "minimax-h3-qwen3vl-int8": {
+        "license": H3_LICENSE,
         "name": "Qwen3-VL 32B (Int8) — MiniMax H3 text encoder",
         "description": "Encoder for the unpruned int8 H3 build on 24GB-class cards; "
                        "no fp4 emulation.",
@@ -2144,6 +2399,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "minimax-h3-qwen3vl-bf16": {
+        "license": H3_LICENSE,
         "name": "Qwen3-VL 32B (BF16) — MiniMax H3 text encoder",
         "description": "Full-precision encoder for the bf16 H3 build.",
         "hf_repo": "Comfy-Org/MiniMax-H3",
@@ -2159,6 +2415,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "encoder",
     },
     "minimax-h3-vae": {
+        "license": H3_LICENSE,
         "name": "MiniMax H3 Video VAE (FP16)",
         "description": "Required by MiniMax H3. Loaded through the plain VAELoader from vae/.",
         "hf_repo": "Comfy-Org/MiniMax-H3",
@@ -2174,6 +2431,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "minimax-h3-audio-vae": {
+        "license": H3_LICENSE,
         "name": "MiniMax H3 Audio VAE (FP32)",
         "description": "Required by MiniMax H3 — the model samples a joint video+audio "
                        "latent, so the audio decoder is not optional. Plain VAELoader "
@@ -2191,6 +2449,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "minimax-h3-style-embeddings": {
+        "license": H3_LICENSE,
         "name": "MiniMax H3 style embeddings",
         "description": "Ten prompt embeddings shipped with H3 (bullet time, dark magic, "
                        "four seasons, ...). Tiny; pulled with every H3 build so the "
@@ -2208,6 +2467,7 @@ VIDEO_MODEL_REGISTRY = {
     # speed profile. Preflight names the missing file when a profile asks for
     # one that is not installed.
     "minimax-h3-fl2v-turbo-8step": {
+        "license": H3_LICENSE,
         "name": "MiniMax H3 Turbo LoRA (8-step)",
         "description": "Optional distilled LoRA for the fl2va builds: 8 sampling steps "
                        "instead of 20 at slightly lower audio and motion quality "
@@ -2226,6 +2486,7 @@ VIDEO_MODEL_REGISTRY = {
         "applies_to": ["minimax-h3-int8", "minimax-h3-int8-full", "minimax-h3-bf16"],
     },
     "minimax-h3-fl2v-turbo-4step-768p": {
+        "license": H3_LICENSE,
         "name": "MiniMax H3 Turbo LoRA (4-step, 768p)",
         "description": "Optional distilled LoRA for the fl2va builds tuned at the 768 px "
                        "canvas: 4 sampling steps. Selected via the Turbo 768p speed "
@@ -2244,6 +2505,7 @@ VIDEO_MODEL_REGISTRY = {
         "applies_to": ["minimax-h3-int8", "minimax-h3-int8-full", "minimax-h3-bf16"],
     },
     "minimax-h3-ref2v-turbo-4step": {
+        "license": H3_LICENSE,
         "name": "MiniMax H3 Reference Turbo LoRA (4-step, v0.1)",
         "description": "Optional distilled LoRA for the ref2va build: 4 sampling steps. "
                        "Vendor-labelled v0.1; the profile is marked experimental.",
@@ -2261,6 +2523,7 @@ VIDEO_MODEL_REGISTRY = {
         "applies_to": ["minimax-h3-ref2va-int8"],
     },
     "pan2-qwen35-encoder": {
+        "license": _APACHE,
         "name": "PAN 2 Text Encoder (Qwen3.5 9B, int8)",
         "description": "Required by PAN 2. Reads the structured caption PAN 2 is prompted with.",
         "hf_repo": "Comfy-Org/PAN2",
@@ -2532,6 +2795,10 @@ def preflight_video_model(model_id: str) -> tuple[bool, str]:
 
     name = entry.get("name") or model_id
     mtype = entry.get("type")
+
+    blocked = commercial_block_reason(model_id)
+    if blocked:
+        return False, model_license.render_failure(blocked)
 
     from backend.services.comfyui_version import refusal as _comfyui_too_old
     too_old = _comfyui_too_old(model_id, name)
@@ -2964,7 +3231,7 @@ def model_capabilities(model_id: str) -> dict:
         "ref_limits": entry.get("ref_limits"),
         "tier_defaults": dict(entry.get("tier_defaults") or {}),
         "min_vram_gb": entry.get("min_vram_gb"),
-        "license": entry.get("license"),
+        "license": license_notice(entry),
     }
     caps["supports_t2v"] = "t2v" in caps["modes"]
     caps["supports_i2v"] = "i2v" in caps["modes"] or "flf2v" in caps["modes"]
@@ -3107,6 +3374,9 @@ def _hardware_candidates(role: str, total_vram_mb) -> list:
         if not is_model_installed(mid):
             continue
         if not _fits_card(mid, total_vram_mb):
+            continue
+        # An automatic pick never lands on a model Commercial-safe models refuses.
+        if commercial_block_reason(mid):
             continue
         candidates.append(mid)
     order = list(VIDEO_MODEL_REGISTRY)
@@ -3674,7 +3944,7 @@ def _verify_capabilities(mid: str, entry: dict) -> list:
     """Contract checks for an entry that declares capabilities: every mode is
     in the vocabulary, every speed profile's LoRA exists and is a LoRA whose
     floor does not exceed its step count, every style token has a file in an
-    embedding companion, and a license names its attribution."""
+    embedding companion, and a license with a notice names its attribution."""
     problems = []
     for mode in entry.get("modes") or []:
         if mode not in CAPABILITY_MODES:
@@ -3702,8 +3972,8 @@ def _verify_capabilities(mid: str, entry: dict) -> list:
             and entry["default_steps"] < entry["min_steps"]:
         problems.append(f"{mid}: default_steps below min_steps")
     lic = entry.get("license")
-    if lic is not None and not (lic.get("name") and lic.get("attribution")):
-        problems.append(f"{mid}: license must carry name and attribution")
+    if isinstance(lic, dict) and lic.get("note") and not lic.get("attribution"):
+        problems.append(f"{mid}: a license with a note must name its attribution")
     for tier, defaults in (entry.get("tier_defaults") or {}).items():
         prof = defaults.get("speed_profile")
         if prof and prof not in (entry.get("speed_profiles") or {}):
@@ -3741,6 +4011,12 @@ def verify_registry() -> list:
                 problems.append(f"{mid}: min_comfyui '{entry['min_comfyui']}' is not a 'major.minor' version")
             if not entry.get("check_files"):
                 problems.append(f"{mid}: no check_files (and no files/hf_filename to derive from)")
+            lic = entry.get("license")
+            if not isinstance(lic, dict) or not lic.get("name") \
+                    or lic.get("commercial") not in model_license.COMMERCIAL_VALUES:
+                # A user-added entry carries its model card's tag, or nothing.
+                if not entry.get("user"):
+                    problems.append(f"{mid}: no license record with a name and a commercial value")
             for dep in entry.get("requires", []):
                 if dep not in VIDEO_MODEL_REGISTRY:
                     problems.append(f"{mid}: requires unknown model '{dep}'")

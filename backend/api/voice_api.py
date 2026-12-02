@@ -20,6 +20,7 @@ from pathlib import Path
 
 from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
+from backend.services import model_license
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.model_file_integrity import MISSING, file_complete, file_incomplete, file_problem
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
@@ -44,6 +45,14 @@ WHISPER_SERVER_URL = os.environ.get("GUAARDVARK_WHISPER_SERVER_URL", "http://127
 voice_bp = Blueprint("voice_api", __name__, url_prefix="/api/voice")
 
 logger = logging.getLogger(__name__)
+
+
+def _license_details(refusal):
+    """error.details for a Commercial-safe models refusal: the licence the
+    person can acknowledge to go ahead, when there is one."""
+    from backend.services.model_license import refusal_details
+    ack = refusal_details(refusal)
+    return {"license": ack} if ack else None
 
 # ── Voice Model Download Progress Tracking ───────────────────────────────
 _voice_download_lock = threading.Lock()
@@ -751,9 +760,12 @@ WHISPER_ENHANCED_PARAMS = {
     "word_thold": 0.01         # Word probability threshold
 }
 
+# ``license``: Whisper's weights, whisper.cpp's ggml conversions and the
+# faster-whisper conversions are all MIT (read 2026-12-02).
 # PERFORMANCE OPTIMIZATION: Multiple Whisper models for different use cases
 WHISPER_MODELS = {
     "tiny": {
+        "license": model_license.MIT,
         "path": "tools/voice/whisper.cpp/models/ggml-tiny.bin",
         "name": "Tiny (Fastest)",
         "description": "Fastest processing, good for real-time chat",
@@ -761,6 +773,7 @@ WHISPER_MODELS = {
         "avg_processing_ratio": 0.1  # 10% of audio length
     },
     "tiny.en": {
+        "license": model_license.MIT,
         "path": "tools/voice/whisper.cpp/models/ggml-tiny.en.bin", 
         "name": "Tiny English (Fastest)",
         "description": "Fastest English-only processing, optimal for voice chat",
@@ -768,6 +781,7 @@ WHISPER_MODELS = {
         "avg_processing_ratio": 0.08  # 8% of audio length
     },
     "base": {
+        "license": model_license.MIT,
         "path": "tools/voice/whisper.cpp/models/ggml-base.bin",
         "name": "Base (Balanced)",
         "description": "Good balance of speed and accuracy",
@@ -775,6 +789,7 @@ WHISPER_MODELS = {
         "avg_processing_ratio": 0.25  # 25% of audio length
     },
     "small": {
+        "license": model_license.MIT,
         "path": "tools/voice/whisper.cpp/models/ggml-small.bin",
         "name": "Small (Accurate)",
         "description": "More accurate, slower processing",
@@ -786,6 +801,7 @@ WHISPER_MODELS = {
     # repo as the others, so one id serves both engines. No avg_processing_ratio:
     # it has not been measured here.
     "large-v3-turbo": {
+        "license": model_license.MIT,
         "path": "tools/voice/whisper.cpp/models/ggml-large-v3-turbo.bin",
         "name": "Large v3 Turbo (Most accurate)",
         "description": "Most accurate, multilingual; the largest download",
@@ -856,38 +872,53 @@ WHISPER_ENHANCED_PARAMS = {
 }
 
 # Configuration for Piper TTS voices
+# ``license``: a Piper voice takes the licence of the recordings it was
+# trained on, named in its MODEL_CARD (rhasspy/piper-voices, read 2026-12-02).
+_LESSAC_LICENSE = {
+    "name": "Blizzard Challenge 2013 (Lessac) data licence",
+    "url": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html",
+    "commercial": "no",
+    "condition": "The recordings are licensed for research purposes only.",
+}
 PIPER_VOICES = {
     "kristin": {
+        "license": model_license.PUBLIC_DOMAIN,  # LibriVox recordings
         "model": "tools/voice/piper-models/en_US-kristin-medium.onnx",
         "name": "Kristin (English US)",
         "description": "Natural female American English voice"
     },
     "ryan": {
+        "license": model_license.CC_BY_NC_SA_4,  # RyanSpeech
         "model": "tools/voice/piper-models/en_US-ryan-high.onnx",
         "name": "Ryan (English US)",
         "description": "Natural male American English voice - High Quality"
     },
     "amy": {
+        "license": model_license.CC_BY_4,  # Hi-Fi TTS
         "model": "tools/voice/piper-models/en_US-amy-medium.onnx",
         "name": "Amy (English US)",
         "description": "Clear female American English voice"
     },
     "joe": {
+        "license": model_license.CC0_1,
         "model": "tools/voice/piper-models/en_US-joe-medium.onnx",
         "name": "Joe (English US)",
         "description": "Warm male American English voice"
     },
     "lessac": {
+        "license": _LESSAC_LICENSE,
         "model": "tools/voice/piper-models/en_US-lessac-high.onnx",
         "name": "Lessac (English US)",
         "description": "Clear American English voice - High Quality"
     },
     "libritts": {
+        "license": model_license.CC_BY_4,  # LibriTTS
         "model": "tools/voice/piper-models/en_US-libritts-high.onnx",
         "name": "LibriTTS (English US)",
         "description": "Natural expressive American English voice - High Quality"
     },
     "ljspeech": {
+        "license": model_license.PUBLIC_DOMAIN,  # LJ Speech
         "model": "tools/voice/piper-models/en_US-ljspeech-high.onnx",
         "name": "LJ Speech (English US)",
         "description": "Clear female American English voice - High Quality"
@@ -907,6 +938,31 @@ NO_VOICE_INSTALLED_MESSAGE = (
 )
 
 
+def piper_block_reason(voice_id: str) -> Optional[str]:
+    """Why Commercial-safe models refuses a Piper voice, or None (also for an id the table lacks)."""
+    config = PIPER_VOICES.get(voice_id)
+    if not config:
+        return None
+    return model_license.commercial_block_reason(config, f"The Piper voice {config['name']}")
+
+
+def piper_file_block_reason(filename: str) -> Optional[str]:
+    """piper_block_reason for a voice named by its .onnx file. A file the
+    table does not list has no licence on record here and is not refused."""
+    for voice_id, config in PIPER_VOICES.items():
+        if os.path.basename(config["model"]) == os.path.basename(filename):
+            return piper_block_reason(voice_id)
+    return None
+
+
+def whisper_block_reason(model_id: str) -> Optional[str]:
+    """Why Commercial-safe models refuses a Whisper model, or None."""
+    config = WHISPER_MODELS.get(model_id)
+    if not config:
+        return None
+    return model_license.commercial_block_reason(config, f"Whisper {config['name']}")
+
+
 def _installed_piper_voice(voice: str) -> Optional[str]:
     """The Piper voice to speak with: the one asked for when its model is
     installed, else the default, else any installed voice; None when no Piper
@@ -916,7 +972,9 @@ def _installed_piper_voice(voice: str) -> Optional[str]:
 
     def installed(voice_id):
         config = PIPER_VOICES.get(voice_id)
-        return bool(config) and file_complete(os.path.join(backend_path, config["model"]))
+        # A voice Commercial-safe models refuses is passed over like one that is not here.
+        return (bool(config) and not piper_block_reason(voice_id)
+                and file_complete(os.path.join(backend_path, config["model"])))
 
     for candidate in (voice, DEFAULT_VOICE, *PIPER_VOICES):
         if installed(candidate):
@@ -1428,6 +1486,10 @@ def text_to_speech():
 
         # The chosen voice may be a Kokoro id (Audio Foundry was running when
         # it was picked); Piper then speaks with its default or any installed voice.
+        blocked = piper_block_reason(voice)
+        if blocked:
+            return jsonify({"error": str(blocked), "code": "license_not_commercial",
+                            "license": model_license.refusal_details(blocked)}), 409
         piper_voice = _installed_piper_voice(voice)
         if piper_voice is None:
             return jsonify({
@@ -1843,6 +1905,10 @@ def narrate():
                 "error": f"Invalid voice. Must be one of: {list(PIPER_VOICES.keys())}"
             }), 400
 
+        blocked = piper_block_reason(voice)
+        if blocked:
+            return jsonify({"error": str(blocked), "code": "license_not_commercial",
+                            "license": model_license.refusal_details(blocked)}), 409
         piper_voice = _installed_piper_voice(voice)
         if piper_voice is None:
             return jsonify({"error": "No Piper voice is installed on this machine."}), 503
@@ -2065,12 +2131,15 @@ def _piper_reply_voices():
     backend_path = get_backend_path()
     voices = []
     for voice_id, voice_config in PIPER_VOICES.items():
+        blocked = piper_block_reason(voice_id)
         voices.append({
             "id": voice_id,
             "name": voice_config["name"],
             "description": voice_config["description"],
-            "available": file_complete(os.path.join(backend_path, voice_config["model"])),
+            # Not available while Commercial-safe models refuses the voice's licence.
+            "available": not blocked and file_complete(os.path.join(backend_path, voice_config["model"])),
             "engine": "piper-tts",
+            **model_license.block_fields(blocked),
         })
     default = next((v["id"] for v in voices if v["id"] == DEFAULT_VOICE and v["available"]), None)
     if not default:
@@ -2598,6 +2667,11 @@ def install_voice_model():
                 "available_voices": list(PIPER_VOICES.keys())
             }), 400
 
+        blocked = piper_block_reason(voice_id)
+        if blocked:
+            return jsonify({"success": False, "error": str(blocked),
+                            "license": model_license.refusal_details(blocked)}), 409
+
         voice_config = PIPER_VOICES[voice_id]
         model_rel_path = voice_config["model"]
         backend_path = get_backend_path()
@@ -2806,6 +2880,9 @@ def download_voice_model():
             return error_response(f"Unknown Piper voice: {model_id}", 400)
         if model_type == "whisper" and model_id not in WHISPER_MODELS:
             return error_response(f"Unknown Whisper model: {model_id}", 400)
+        blocked = piper_block_reason(model_id) if model_type == "piper" else whisper_block_reason(model_id)
+        if blocked:
+            return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
 
         whisper_missing = []
         if model_type == "whisper":
@@ -3042,6 +3119,9 @@ def _do_whisper_download(backend_path, model_id, model_config):
     """Install one Whisper STT model: whichever of its ggml file and its
     faster-whisper weights are missing. This is the only path that downloads
     Whisper weights, and only a person's Install click reaches it."""
+    blocked = whisper_block_reason(model_id)
+    if blocked:
+        raise RuntimeError(blocked)
     missing = _whisper_missing_parts(backend_path, model_id, model_config)
 
     if "ggml" in missing:
@@ -3086,6 +3166,7 @@ def list_all_voice_models():
                 "category": "Speech-to-Text",
                 "is_downloaded": is_installed,
                 "size_mb": round(size_mb, 1),
+                **model_license.license_fields(model_config, f"Whisper {model_config['name']}"),
             })
 
         # Piper TTS models
@@ -3103,6 +3184,7 @@ def list_all_voice_models():
                 "category": "Text-to-Speech",
                 "is_downloaded": is_installed,
                 "size_mb": round(size_mb, 1),
+                **model_license.license_fields(voice_config, f"The Piper voice {voice_config['name']}"),
             })
 
         return success_response({"models": models})

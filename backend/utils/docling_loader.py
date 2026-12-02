@@ -46,10 +46,14 @@ REPLACEMENT_CHAR = "�"
 # TableFormer in accurate mode), and the files it opens from each. Install
 # fetches exactly these files. If a Docling upgrade changes its defaults, the
 # PDF fails to load with the missing repo named, and the caller falls back.
+# ``license`` is each repo's licence tag, read 2026-12-02 (docling-models is
+# tagged both CDLA-Permissive-2.0 and Apache-2.0).
 PDF_MODELS = (
     {"repo_id": "docling-project/docling-layout-heron", "revision": "main",
+     "license": "Apache-2.0",
      "files": ("config.json", "preprocessor_config.json", "model.safetensors")},
     {"repo_id": "docling-project/docling-models", "revision": "v2.3.0",
+     "license": "CDLA-Permissive-2.0",
      "files": ("model_artifacts/tableformer/accurate/tm_config.json",
                "model_artifacts/tableformer/accurate/tableformer_accurate.safetensors")},
 )
@@ -186,9 +190,13 @@ def start_install() -> Dict[str, Any]:
         return install_status()
     start = False
     # install_status() takes the lock too, so it is called only once this block has released it.
+    from backend.services import model_license
+    blocked = model_license.first_block_reason((m, m["repo_id"]) for m in PDF_MODELS)
     with _install_lock:
         if _install["state"] != "running":
-            if _own_artifacts_path() is not None:
+            if blocked:
+                _install.update({"state": "failed", "progress": None, "error": blocked})
+            elif _own_artifacts_path() is not None:
                 _install.update({"state": "failed", "progress": None, "error": (
                     "DOCLING_ARTIFACTS_PATH is set, so the models are read from that folder "
                     "only. Put them there with Docling's own tools, or unset it and restart.")})

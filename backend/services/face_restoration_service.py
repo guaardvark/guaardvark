@@ -16,6 +16,15 @@ logger = logging.getLogger(__name__)
 FACE_HELPER_FILES = ("detection_Resnet50_Final.pth", "parsing_parsenet.pth")
 FACE_HELPER_ENTRY = "facexlib-face"
 ESRGAN_FILE = "RealESRGAN_x2plus.pth"
+# GFPGAN's licence (backend/services/model_license.py), read 2026-12-02: the
+# repository is Apache 2.0 "except for the third-party components" (StyleGAN2
+# code under NVIDIA's non-commercial licence, DFDNet under CC BY-NC-SA), and
+# nothing published says which terms cover the weights.
+GFPGAN_LICENSE = {
+    "name": "Apache License 2.0 with non-commercial third-party components",
+    "url": "https://github.com/TencentARC/GFPGAN/blob/master/LICENSE",
+    "commercial": "unknown",
+}
 
 _helper_swap_lock = threading.Lock()
 
@@ -153,6 +162,10 @@ class FaceRestorationService:
 
     def _weights_problem(self) -> Optional[str]:
         """What is missing for a load from this machine's files, or None."""
+        from backend.services import model_license
+        blocked = model_license.commercial_block_reason({"license": GFPGAN_LICENSE}, "GFPGAN")
+        if blocked:
+            return f"Face restoration skipped: {blocked}"
         problems = []
         local = [f"GFPGANv{self.gfpgan_model_version}.pth", ESRGAN_FILE]
         missing_local = [f for f in local if not _present(self.models_dir / f)]

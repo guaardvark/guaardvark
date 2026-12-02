@@ -1,6 +1,7 @@
 // frontend/src/pages/AudioFoundryPage.jsx
 import React, { useCallback, useEffect, useState, useRef, Suspense } from "react";
 import { formatUiError } from "../utils/uiError";
+import { CommercialAckAction, licenseAckFrom } from "../components/models/CommercialBlock";
 import { fileNameOf } from "../utils/displayPath";
 import {
   Box,
@@ -357,6 +358,8 @@ const AudioFoundryPage = () => {
   const [activeTab, setActiveTab] = useState([0, 1, 2].includes(opening.activeTab) ? opening.activeTab : 0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  // Set with an error that Commercial-safe models can lift once a licence is confirmed.
+  const [licenceAsk, setLicenceAsk] = useState(null);
   const [result, setResult] = useState(null);
   // Async-job state: a long transcript returns 202 + job_id and we poll.
   const [progress, setProgress] = useState(null);  // {current,total,status} while a job runs
@@ -910,10 +913,13 @@ const AudioFoundryPage = () => {
       finishWithResult(res.data);  // inline (short text) — unchanged behavior
     } catch (err) {
       console.error("Audio generation failed:", err);
-      setError(
+      const failure =
         formatUiError(err.response?.data?.detail || err.response?.data?.error) ||
-        t("audio.page.generationFailed"),
-      );
+        t("audio.page.generationFailed");
+      setError(failure);
+      // A licence the person can confirm: the alert offers it and sends this request again.
+      const ack = licenseAckFrom(err.response?.data);
+      setLicenceAsk(ack ? { ack, forError: failure, retry: () => generateAudio(type) } : null);
       setLoading(false);
     } finally {
       // Inline + error paths set loading=false above / in catch; the async path
@@ -2181,7 +2187,14 @@ const AudioFoundryPage = () => {
                   <Alert
                     severity="error"
                     sx={{ mt: 2, borderRadius: 2 }}
-                    action={pluginRunning ? undefined : startButton}
+                    action={
+                      licenceAsk && licenceAsk.forError === error ? (
+                        <CommercialAckAction
+                          ack={licenceAsk.ack}
+                          retry={() => { setError(null); setLicenceAsk(null); licenceAsk.retry(); }}
+                        />
+                      ) : pluginRunning ? undefined : startButton
+                    }
                   >
                     {error}
                   </Alert>

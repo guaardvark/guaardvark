@@ -365,11 +365,17 @@ const NewTrainingJobModal = ({
                 renderValue={(id) => baseModels.find((m) => m.id === id)?.name || id}
               >
                 {fittingModels.map((model) => (
-                  <MenuItem key={model.id} value={model.id} disabled={!model.installed || model.trainable === false}>
+                  <MenuItem
+                    key={model.id}
+                    value={model.id}
+                    disabled={!model.installed || model.trainable === false || Boolean(model.commercial_blocked)}
+                  >
                     <ListItemText
                       primary={model.name}
                       secondary={
-                        model.trainable === false
+                        model.commercial_blocked
+                          ? model.commercial_block_reason
+                          : model.trainable === false
                           ? t("dialogs.newTrainingJob.notMeasured")
                           : model.installed
                           ? t("dialogs.newTrainingJob.modelDetails", { license: model.license, tokens: model.max_seq_length })

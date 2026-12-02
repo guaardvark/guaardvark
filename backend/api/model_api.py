@@ -978,6 +978,14 @@ def _listed_chat_model(requested: str, available_models) -> "str | None":
     return installed_name_for(requested, entries)
 
 
+def _chat_model_block_reason(model_name: str) -> "str | None":
+    """Why Commercial-safe models refuses switching chat to ``model_name``, or
+    None. The licence is the chat model catalog's; a model outside it has none
+    on record."""
+    from backend.services import ollama_model_catalog
+    return ollama_model_catalog.commercial_block_reason(model_name)
+
+
 def switch_active_model(new_model_name: str):
     """Switch the active LLM model without using the HTTP API."""
     if not llama_index_available or not local_imports_ok:
@@ -1003,6 +1011,9 @@ def switch_active_model(new_model_name: str):
             f"Model '{new_model_name}' not found or available via Ollama API."
         )
     new_model_name = listed
+    blocked = _chat_model_block_reason(new_model_name)
+    if blocked:
+        raise ValueError(blocked)
 
     # Compute context window
     try:
@@ -1393,6 +1404,11 @@ def set_current_model():
     if not listed:
         return jsonify({"error": f"Model '{new_model_name}' not found in Ollama"}), 404
     new_model_name = listed
+    blocked = _chat_model_block_reason(new_model_name)
+    if blocked:
+        from backend.services.model_license import refusal_details
+        return jsonify({"error": str(blocked), "code": "license_not_commercial",
+                        "license": refusal_details(blocked)}), 409
 
     # Start background thread for model switching
     app = current_app._get_current_object()

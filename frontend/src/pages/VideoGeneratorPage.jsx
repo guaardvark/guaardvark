@@ -63,6 +63,7 @@ import {
   fitAreaToRatio,
 } from "../constants/videoGeneratorPresets";
 import { refusalText } from "../utils/renderFailure";
+import { CommercialAckAction, licenseAckFrom, useCommercialAckRefresh } from "../components/models/CommercialBlock";
 import { applicableAdapters as applicableAdapterModels } from "../utils/videoAdapters";
 import { stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
 import { promptControlsState } from "../utils/videoPromptControls";
@@ -438,6 +439,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState("");
+  // Set with an error that Commercial-safe models can lift once a licence is confirmed.
+  const [licenceAsk, setLicenceAsk] = useState(null);
   const [success, setSuccess] = useState("");
   // Confirmations go to the app's toast, so they do not push the cards down.
   const toast = useSnackbar();
@@ -561,6 +564,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
             capabilities: m.capabilities || null,
             tier_defaults: m.tier_defaults || null,
             license: m.license || null,
+            // Set while Commercial-safe models (Settings) refuses the licence.
+            commercial_blocked: Boolean(m.commercial_blocked),
+            commercial_block_reason: m.commercial_block_reason || null,
+            commercial_ack: m.commercial_ack || null,
           };
         });
         setModelMeta(meta);
@@ -575,6 +582,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       setModelsChecked(true);
     }
   }, []);
+  useCommercialAckRefresh(refreshModels);
   // A model download can finish after its dialog closed.
   useModelsChanged("video", () => {
     refreshModels();
@@ -658,6 +666,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           ...(MODEL_OPTIONS[id] || {}),
           label: modelMeta[id]?.name || MODEL_OPTIONS[id]?.label || id,
           type: modelMeta[id]?.type || MODEL_OPTIONS[id]?.type,
+          blocked: Boolean(modelMeta[id]?.commercial_blocked),
         },
       ]);
   }, [inputMode, apiModelIds, modelMeta, language]);
@@ -1679,7 +1688,11 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        setError(refusalText(errorData) || t("videoGenerator.errors.queueFailedHttp", { status: res.status }));
+        const refusal = refusalText(errorData) || t("videoGenerator.errors.queueFailedHttp", { status: res.status });
+        setError(refusal);
+        // A licence the person can confirm: the alert offers it and sends this request again.
+        const ack = licenseAckFrom(errorData);
+        setLicenceAsk(ack ? { ack, forError: refusal, retry: () => submitBatch(schedule) } : null);
         return;
       }
 
@@ -2097,7 +2110,17 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
       {/* Error/Success Messages */}
       {error && (
-        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
+        <Alert
+          severity="error"
+          sx={{ mb: 3 }}
+          onClose={() => { setError(''); setLicenceAsk(null); }}
+          action={licenceAsk && licenceAsk.forError === error ? (
+            <CommercialAckAction
+              ack={licenceAsk.ack}
+              retry={() => { setError(''); setLicenceAsk(null); licenceAsk.retry(); }}
+            />
+          ) : undefined}
+        >
           {formatUiError(error)}
         </Alert>
       )}

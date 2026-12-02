@@ -658,6 +658,8 @@ def register_entry(generator, model_id: str, entry: dict) -> None:
         "applies_to": list(entry.get("applies_to") or []),
         "strength": entry.get("strength"),
         "slot": entry.get("slot"),
+        # The model card's licence tag, kept when the entry was added.
+        "license": entry.get("license"),
     }
 
 
@@ -693,6 +695,7 @@ def load_user_catalog(generator) -> int:
 
 def add_user_model(generator, **kwargs) -> tuple[str, dict]:
     """Validate, persist and register. Returns (id, entry)."""
+    licence = kwargs.pop("license", None)
     with _CATALOG_LOCK:
         catalog = _read_catalog()
         dup = find_duplicate(
@@ -706,6 +709,8 @@ def add_user_model(generator, **kwargs) -> tuple[str, dict]:
             raise DuplicateUserModel(dup)
         taken = set(catalog["models"]) | set(getattr(generator, "available_models", {}) or {})
         mid, entry = build_user_entry(taken=taken, **kwargs)
+        # The model card's licence tag (inspect_hf_repo); None when the card has none.
+        entry["license"] = licence
         register_entry(generator, mid, entry)
         catalog["models"][mid] = entry
         _write_catalog(catalog)
@@ -1208,6 +1213,9 @@ def resolve_user_loras(generator, model: str, adapters: list) -> tuple[list, flo
         label = entry.get("name") or aid
         if entry.get("role") != "lora":
             return [], None, f"'{aid}' is not a LoRA you added."
+        blocked = generator.commercial_block_reason(aid)
+        if blocked:
+            return [], None, blocked
         applies = entry.get("applies_to") or []
         if fam and applies and fam not in applies:
             kind = GENERATION_FAMILIES.get(applies[0], {}).get("label", applies[0])
@@ -1308,6 +1316,7 @@ def catalog_rows(generator) -> list:
             "engine": entry.get("engine") or "offline",
             "is_downloaded": user_files_present(generator, user_sentinel(mid)),
             "user": True,
+            **generator.license_fields(mid),
         })
     return rows
 
@@ -1334,6 +1343,7 @@ def encoder_rows(generator) -> list:
             "engine": "comfy",
             "is_downloaded": user_files_present(generator, user_sentinel(mid)),
             "user": True,
+            **generator.license_fields(mid),
         })
     return rows
 
@@ -1367,6 +1377,9 @@ def resolve_user_encoders(generator, model: str, encoder_ids: list) -> tuple[dic
         label = entry.get("name") or eid
         if entry.get("role") != "encoder":
             return {}, f"'{eid}' is not a text encoder you added."
+        blocked = generator.commercial_block_reason(eid)
+        if blocked:
+            return {}, blocked
         if entry.get("family") != family:
             fam_label = GENERATION_FAMILIES.get(entry.get("family") or "", {}).get("label", entry.get("family"))
             return {}, f"{label} is a {fam_label} text encoder and does not apply to this model."
