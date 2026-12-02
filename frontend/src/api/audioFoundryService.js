@@ -106,3 +106,15 @@ export const speakLineInSavedVoice = async ({ text, voiceId, signal, intervalMs 
     if (state.status === "cancelled") throw coded("cancelled");
   }
 };
+
+/**
+ * Write a song's lyrics with the local chat model, or finish the ones given.
+ * `payload`: `{description, style, lyrics, mode: "write"|"rewrite", structure,
+ * instrumental, language, seed}`; `mode` "rewrite" keeps what `lyrics` says
+ * and completes it. Resolves with `{title, style, lyrics, language, seed,
+ * model, notes, fallback}`; `fallback` says the chat model was not used and why.
+ */
+export const writeSong = async (payload) => {
+  const response = await axios.post(`${API_BASE}/audio-foundry/write-song`, payload);
+  return response.data;
+};

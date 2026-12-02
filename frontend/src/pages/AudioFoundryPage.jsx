@@ -27,6 +27,8 @@ import {
   Switch,
   FormControlLabel,
   Collapse,
+  Autocomplete,
+  Tooltip,
 } from "@mui/material";
 import {
   RecordVoiceOver as VoiceIcon,
@@ -37,6 +39,7 @@ import {
   PlayArrow as PlayIcon,
   Close as CloseIcon,
   ExpandMore as ExpandMoreIcon,
+  EditNote as WriteIcon,
 } from "@mui/icons-material";
 import { useSearchParams } from "react-router-dom";
 import Ace15TextCounter from "../components/audio/Ace15TextCounter";
@@ -51,7 +54,8 @@ import AlertSnackbar from "../components/common/AlertSnackbar";
 import MyVoices from "../components/audio/MyVoices";
 import VoiceConsentDialog from "../components/audio/VoiceConsentDialog";
 import VoiceClipManager from "../components/audio/VoiceClipManager";
-import { confirmVoiceClipConsent, voiceClipAudioUrl } from "../api/audioFoundryService";
+import { confirmVoiceClipConsent, voiceClipAudioUrl, writeSong } from "../api/audioFoundryService";
+import { SONG_RECIPES } from "../config/songRecipes";
 import SettingsIcon from "@mui/icons-material/Settings";
 import lazyWithReload from "../utils/lazyWithReload";
 import { useUiTranslation, translate, Trans } from "../i18n";
@@ -321,6 +325,60 @@ const vocalLanguages = () => [
 
 const meterLabel = (value) => METERS.find((m) => m.value === String(value))?.label || value || "";
 
+// The section tags the Lyrics box offers as buttons. ACE-Step reads them in
+// English whatever the interface language. Verse is numbered when inserted.
+const SECTION_TAGS = ["Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Solo", "Instrumental", "Outro"];
+const SONG_MIN_SECONDS = 10;
+const SONG_MAX_SECONDS = 240;
+
+// Recipes in picker order: each group together, groups in the order the file first names them.
+const RECIPE_OPTIONS = (() => {
+  const groups = [];
+  SONG_RECIPES.forEach((r) => { if (!groups.includes(r.group)) groups.push(r.group); });
+  return [...SONG_RECIPES].sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group));
+})();
+const recipePlanFields = (r) => {
+  const fields = {};
+  if (r.bpm) fields.bpm = Number(r.bpm);
+  if (r.key) fields.keyscale = r.key;
+  if (r.meter) fields.timesignature = String(r.meter);
+  return fields;
+};
+const recipeGroupKey = (group) => String(group || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+// A recipe's structure as an empty lyric sheet: "[Verse 1]\n\n[Chorus]\n\n...".
+const lyricSkeleton = (structure) => (
+  (structure || []).length ? `${structure.map((section) => `[${section}]`).join("\n\n")}\n` : ""
+);
+
+// "[Verse 1]" on the first verse, then one more than the highest verse so far;
+// an unnumbered [Verse] counts as its place among the verses.
+const nextVerseTag = (lyrics) => {
+  const verses = [...String(lyrics || "").matchAll(/^[ \t]*\[\s*verse(?:\s+(\d+))?\s*\]/gim)];
+  const highest = verses.reduce((most, m, i) => Math.max(most, m[1] ? Number(m[1]) : i + 1), 0);
+  return `[Verse ${highest + 1}]`;
+};
+
+// `tag` on a line of its own at `caret` (the end when null): a caret inside a
+// line moves to that line's end, and a blank line separates it from the
+// section before. Returns the new text and where the caret goes, the start of
+// the line under the tag.
+const withSectionTag = (text, caret, tag) => {
+  let at = caret == null ? text.length : Math.min(Math.max(caret, 0), text.length);
+  if (at > 0 && text[at - 1] !== "\n") {
+    const lineEnd = text.indexOf("\n", at);
+    at = lineEnd === -1 ? text.length : lineEnd;
+  }
+  const before = text.slice(0, at);
+  const after = text.slice(at);
+  let lead = "\n\n";
+  if (!before || before.endsWith("\n\n")) lead = "";
+  else if (before.endsWith("\n")) lead = "\n";
+  const tail = after.startsWith("\n") ? "" : "\n";
+  const next = `${before}${lead}${tag}${tail}${after}`;
+  return { text: next, caret: before.length + lead.length + tag.length + 1 };
+};
+
 const languageLabel = (code) => {
   if (!code || code === "unknown") return "";
   const row = vocalLanguages().find(([value]) => value === code);
@@ -504,6 +562,24 @@ const AudioFoundryPage = () => {
   // The 1.5 polisher's answer: {lyrics, tagChanges, notes, fallback}.
   const [polished, setPolished] = useState(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  // The recipe picked (config/songRecipes.js), or null. It fills the form once;
+  // while it stays picked its structure goes to Write lyrics and, with
+  // Arrange on, its tempo, key and meter go to the planner.
+  const [recipe, setRecipe] = useState(null);
+  // The section outline a recipe put in an empty Lyrics box. The next recipe
+  // may replace it; words someone typed are never replaced.
+  const recipeSkeleton = useRef(null);
+  const lyricsInput = useRef(null);
+  // The song's name. Shown here and used for a scheduled song's name; the
+  // song request has no title, so the file keeps its own name.
+  const [songTitle, setSongTitle] = useState("");
+  const [writing, setWriting] = useState(false);
+  // The last Write lyrics: {mode, lyrics, style, title, skeleton, styleFilled}
+  // as they were before it, so Undo can put them back, plus `fallback` and
+  // `note`, its reason. Cleared once the lyrics are edited.
+  const [lastWrite, setLastWrite] = useState(null);
+  // The lyrics that write came back with, unedited: the button then offers to write again.
+  const [writtenLyrics, setWrittenLyrics] = useState(null);
   const instrumental = musicInstrumental
     || (!musicLyrics.trim() && !(musicModel === "ace-step-1.5" && musicArrange));
   const [voiceBackend, setVoiceBackend] = useState(["auto", "chatterbox", "kokoro"].includes(opening.voiceBackend) ? opening.voiceBackend : "auto");
@@ -595,6 +671,12 @@ const AudioFoundryPage = () => {
           setMusicMoods([]);
           setMusicInstruments([]);
           setMusicPreview(null);
+          // A song made before is not the recipe or the written lyrics still on the form.
+          setRecipe(null);
+          recipeSkeleton.current = null;
+          setSongTitle("");
+          setLastWrite(null);
+          setWrittenLyrics(null);
           setMusicInstrumental(!!meta.instrumental_only);
           if (seconds) setDuration(seconds);
           const lyrics = (meta.lyrics || planned.lyrics || "").trim();
@@ -1128,6 +1210,8 @@ const AudioFoundryPage = () => {
         instrumental_only: instrumental,
         duration_s: duration,
         model: "ace-step-1.5",
+        // A picked recipe's tempo, key and meter, sent as fields the planner keeps.
+        ...(recipe ? recipePlanFields(recipe) : {}),
       });
       const next = res.data?.arrangement;
       if (!next?.caption) {
@@ -1155,6 +1239,159 @@ const AudioFoundryPage = () => {
   const updateDirect = (patch) => {
     setDirectFields((prev) => ({ ...prev, ...patch }));
     setFieldOwner((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((k) => [k, "you"])) }));
+  };
+
+  // ----- Recipes, section tags and Write lyrics -------------------------------
+
+  const recipeName = (r) => t(`audio.music.recipeNames.${r.id}`, { defaultValue: r.name });
+  const recipeGroup = (group) => t(`audio.music.recipeGroups.${recipeGroupKey(group)}`, { defaultValue: group });
+  const recipeFacts = (r) => {
+    const parts = [];
+    if (r.bpm) parts.push(`${r.bpm} bpm`);
+    if (r.key) parts.push(r.key);
+    if (r.meter) parts.push(meterLabel(r.meter));
+    if (r.durationS) parts.push(`${Math.floor(r.durationS / 60)}:${String(r.durationS % 60).padStart(2, "0")}`);
+    if (r.instrumental) parts.push(t("audio.music.recipeInstrumental"));
+    return parts.join(" · ");
+  };
+
+  // A recipe fills the form as if the person had set each value: the polisher
+  // keeps them (they are "you" in fieldOwner), and so does the planner.
+  // Lyrics are filled only when the box is empty or still holds the outline
+  // the previous recipe put there.
+  const applyRecipe = (picked) => {
+    setRecipe(picked);
+    if (!picked) return;
+    if (ace15Ready) {
+      musicModelPicked.current = true;
+      setMusicModel("ace-step-1.5");
+    }
+    setMusicPreview(null);
+    setArrangement(null);
+    clearPolish();
+    setMusicExtra(picked.style || "");
+    updateDirect({
+      bpm: picked.bpm ? Number(picked.bpm) : null,
+      keyscale: picked.key || "",
+      timesignature: picked.meter ? String(picked.meter) : "",
+    });
+    const seconds = Math.round(Number(picked.durationS) || 0);
+    if (seconds) {
+      setDuration(Math.min(SONG_MAX_SECONDS, Math.max(SONG_MIN_SECONDS, seconds)));
+      setFieldOwner((prev) => ({ ...prev, duration_s: "you" }));
+    }
+    setMusicInstrumental(!!picked.instrumental);
+    if (!musicLyrics.trim() || musicLyrics === recipeSkeleton.current) {
+      const outline = picked.instrumental ? "" : lyricSkeleton(picked.structure);
+      setMusicLyrics(outline);
+      recipeSkeleton.current = outline || null;
+      setLastWrite(null);
+      setWrittenLyrics(null);
+    }
+  };
+
+  // Lyrics changed by hand (typing or a section tag): Undo would throw that away.
+  const editLyrics = (value) => {
+    setLastWrite(null);
+    handleMusicLyricsChange(value);
+  };
+
+  const insertSectionTag = (section) => {
+    const tag = section === "Verse" ? nextVerseTag(musicLyrics) : `[${section}]`;
+    const box = lyricsInput.current;
+    const caret = box && typeof box.selectionStart === "number" ? box.selectionStart : null;
+    const { text, caret: next } = withSectionTag(musicLyrics, caret, tag);
+    editLyrics(text);
+    requestAnimationFrame(() => {
+      const el = lyricsInput.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(next, next);
+    });
+  };
+
+  // Empty, the outline a recipe left, or the last written lyrics unedited: write new ones.
+  // Anything else is the person's own: finish it, keeping what is there.
+  const lyricsAreFresh = !musicLyrics.trim()
+    || musicLyrics === recipeSkeleton.current
+    || musicLyrics === writtenLyrics;
+  const writeLabel = writing
+    ? t("audio.music.writing")
+    : !lyricsAreFresh
+      ? t("audio.music.finishLyrics")
+      : musicLyrics.trim() && musicLyrics === writtenLyrics
+        ? t("audio.music.writeAgain")
+        : t("audio.music.writeLyrics");
+
+  const writeLyrics = async () => {
+    const description = composeAce15Query(musicGenres, musicMoods, musicInstruments, musicExtra);
+    if (!description) {
+      setError(t("audio.music.writeNeedsDescription"));
+      return;
+    }
+    const before = musicLyrics;
+    const mode = lyricsAreFresh ? "write" : "rewrite";
+    const card = direct ? directFields : (arrangement || directFields);
+    const language = card?.vocal_language && card.vocal_language !== "unknown" ? card.vocal_language : "";
+    setWriting(true);
+    setError(null);
+    try {
+      const data = await writeSong({
+        description,
+        style: musicExtra.trim(),
+        lyrics: mode === "rewrite" ? before : "",
+        mode,
+        structure: recipe?.structure || [],
+        instrumental: musicInstrumental,
+        language,
+        seed: null,
+      });
+      const words = String(data?.lyrics || "").trim();
+      if (!words) {
+        setError(t("audio.music.writeEmpty"));
+        return;
+      }
+      const style = String(data.style || "").trim();
+      const fillStyle = !musicExtra.trim() && style;
+      const notes = Array.isArray(data.notes) ? data.notes.filter((n) => typeof n === "string" && n) : [];
+      const note = !data.fallback ? "" : (typeof data.fallback === "string" ? data.fallback : notes.join(" "));
+      handleMusicLyricsChange(words);
+      if (fillStyle) handleMusicExtraChange(style);
+      if (data.title) setSongTitle(String(data.title));
+      setLastWrite({
+        mode,
+        lyrics: before,
+        style: musicExtra,
+        styleFilled: fillStyle ? style : null,
+        title: songTitle,
+        skeleton: recipeSkeleton.current,
+        fallback: !!data.fallback,
+        note,
+      });
+      setWrittenLyrics(words);
+      recipeSkeleton.current = null;
+    } catch (err) {
+      console.error("Writing lyrics failed:", err);
+      const detail = err.response?.data?.detail;
+      setError(
+        (typeof detail === "string" && detail) ||
+        formatUiError(err.response?.data?.error) ||
+        t("audio.music.writeFailed")
+      );
+    } finally {
+      setWriting(false);
+    }
+  };
+
+  const undoWrite = () => {
+    if (!lastWrite) return;
+    handleMusicLyricsChange(lastWrite.lyrics);
+    // The style goes back only if Write filled it and it has not been edited since.
+    if (lastWrite.styleFilled && musicExtra === lastWrite.styleFilled) handleMusicExtraChange(lastWrite.style);
+    setSongTitle(lastWrite.title);
+    recipeSkeleton.current = lastWrite.skeleton;
+    setLastWrite(null);
+    setWrittenLyrics(null);
   };
 
   // Final generation: send {style_prompt, negative_prompt, duration_s,
@@ -1248,7 +1485,7 @@ const AudioFoundryPage = () => {
     setError(null);
     return {
       type: "music",
-      name: t("audio.music.scheduledName", { style: String(payload.style_prompt || "").slice(0, 80) }),
+      name: t("audio.music.scheduledName", { style: (songTitle.trim() || String(payload.style_prompt || "")).slice(0, 80) }),
       request: payload,
     };
   };
@@ -1653,6 +1890,46 @@ const AudioFoundryPage = () => {
                   <Stack spacing={2.5}>
                     <Typography variant="h6" sx={{ fontWeight: "bold" }}>{t("audio.music.title")}</Typography>
 
+                    {/* Recipes: a style, tempo, key, meter, length and lyric outline in one pick. */}
+                    <Box>
+                      <Autocomplete
+                        size="small"
+                        options={RECIPE_OPTIONS}
+                        groupBy={(option) => recipeGroup(option.group)}
+                        getOptionLabel={(option) => recipeName(option)}
+                        isOptionEqualToValue={(option, value) => option.id === value.id}
+                        value={recipe}
+                        onChange={(event, picked) => applyRecipe(picked)}
+                        renderOption={(props, option) => {
+                          const { key, ...rest } = props;
+                          return (
+                            <li key={key} {...rest}>
+                              <Box>
+                                <Typography variant="body2">{recipeName(option)}</Typography>
+                                <Typography variant="caption" sx={{ color: "text.secondary" }}>{recipeFacts(option)}</Typography>
+                              </Box>
+                            </li>
+                          );
+                        }}
+                        renderInput={(params) => (
+                          <TextField
+                            {...params}
+                            label={t("audio.music.recipeLabel")}
+                            placeholder={t("audio.music.recipePlaceholder")}
+                          />
+                        )}
+                        fullWidth
+                      />
+                      <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.5 }}>
+                        {recipe ? recipeFacts(recipe) : t("audio.music.recipeHint")}
+                      </Typography>
+                      {recipe && !isAce15 && (
+                        <Typography variant="caption" sx={{ display: "block", color: "warning.main" }}>
+                          {t("audio.music.recipeNeedsAce15")}
+                        </Typography>
+                      )}
+                    </Box>
+
                     <TextField
                       select
                       size="small"
@@ -1714,18 +1991,81 @@ const AudioFoundryPage = () => {
                         {t("audio.music.englishByDefault", { language: languageLabel(uiVocalLanguage) })}
                       </Alert>
                     )}
-                    <TextField
-                      label={t("audio.music.lyricsLabel")}
-                      multiline
-                      minRows={3}
-                      maxRows={12}
-                      size="small"
-                      value={musicLyrics}
-                      onChange={(e) => handleMusicLyricsChange(e.target.value)}
-                      placeholder={t("audio.music.lyricsPlaceholder")}
-                      helperText={isAce15 && !direct ? t("audio.music.lyricsEmptyPlanner") : t("audio.music.lyricsEmptyInstrumental")}
-                      fullWidth
-                    />
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+                      <TextField
+                        label={t("audio.music.songTitle")}
+                        size="small"
+                        value={songTitle}
+                        onChange={(e) => setSongTitle(e.target.value)}
+                        placeholder={t("audio.music.songTitlePlaceholder")}
+                        helperText={t("audio.music.songTitleHelp")}
+                        sx={{ flex: 1 }}
+                      />
+                      <Tooltip title={musicInstrumental ? t("audio.music.writeInstrumentalOff") : t("audio.music.writeHelp")}>
+                        <span>
+                          <Button
+                            variant="outlined"
+                            startIcon={writing ? <CircularProgress size={16} color="inherit" /> : <WriteIcon />}
+                            disabled={writing || loading || musicInstrumental}
+                            onClick={writeLyrics}
+                            sx={{ height: 40, borderRadius: 2, textTransform: "none", whiteSpace: "nowrap" }}
+                          >
+                            {writeLabel}
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    </Stack>
+                    <Box>
+                      <TextField
+                        label={t("audio.music.lyricsLabel")}
+                        multiline
+                        minRows={3}
+                        maxRows={12}
+                        size="small"
+                        value={musicLyrics}
+                        inputRef={lyricsInput}
+                        onChange={(e) => editLyrics(e.target.value)}
+                        placeholder={t("audio.music.lyricsPlaceholder")}
+                        helperText={isAce15 && !direct ? t("audio.music.lyricsEmptyPlanner") : t("audio.music.lyricsEmptyInstrumental")}
+                        fullWidth
+                      />
+                      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, alignItems: "center", mt: 0.75 }}>
+                        <Typography variant="caption" sx={{ color: "text.secondary", mr: 0.5 }}>
+                          {t("audio.music.addSection")}
+                        </Typography>
+                        {SECTION_TAGS.map((section) => (
+                          <Chip
+                            key={section}
+                            label={`[${section}]`}
+                            size="small"
+                            variant="outlined"
+                            clickable
+                            // Keeps the caret in the Lyrics box, where the tag goes.
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => insertSectionTag(section)}
+                            sx={{ fontFamily: "monospace", fontSize: "0.72rem" }}
+                          />
+                        ))}
+                      </Box>
+                      {lastWrite && (
+                        <Alert
+                          severity={lastWrite.fallback ? "warning" : "success"}
+                          variant="outlined"
+                          sx={{ mt: 1, py: 0, borderRadius: 2 }}
+                          action={
+                            <Button color="inherit" size="small" onClick={undoWrite} sx={{ textTransform: "none" }}>
+                              {t("audio.music.undo")}
+                            </Button>
+                          }
+                        >
+                          {lastWrite.fallback
+                            ? (lastWrite.note
+                              ? t("audio.music.writeFallbackReason", { reason: lastWrite.note })
+                              : t("audio.music.writeFallback"))
+                            : t(lastWrite.mode === "rewrite" ? "audio.music.lyricsFinished" : "audio.music.lyricsWritten")}
+                        </Alert>
+                      )}
+                    </Box>
 
                     <Box>
                       <Button
