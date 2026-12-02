@@ -409,6 +409,35 @@ def polish_song_route():
     return jsonify({"success": True, **result}), 200
 
 
+@audio_foundry_bp.route("/write-song", methods=["POST"])
+def write_song_route():
+    """A title, style caption and lyrics from a plain-language description, written by
+    the local chat model (backend/services/song_writer.py). No audio.
+
+    Body: {"description": str, "style", "lyrics", "mode": "write"|"rewrite",
+           "structure": [str], "instrumental": bool, "language": str, "seed": int}
+    Returns 200 {"title", "style", "lyrics", "language", "seed", "model", "notes",
+    "fallback", "seconds"}, plus "reason" when the chat model did not answer
+    (fallback true); 400 when the description is empty.
+    """
+    from backend.services.song_writer import write_song
+    data = flask_request.get_json(silent=True) or {}
+    description = str(data.get("description") or "").strip()
+    if not description:
+        return jsonify({"error": "description is required"}), 400
+    result = write_song(
+        description,
+        style=str(data.get("style") or ""),
+        lyrics=str(data.get("lyrics") or ""),
+        mode=str(data.get("mode") or "write"),
+        structure=data.get("structure"),
+        instrumental=bool(data.get("instrumental")),
+        language=data.get("language") or None,
+        seed=data.get("seed"),
+    )
+    return jsonify(result), 200
+
+
 @audio_foundry_bp.route("/text-usage", methods=["POST"])
 def text_usage():
     """Tokens a song's caption and lyrics take of what ACE-Step 1.5 reads. No GPU."""
