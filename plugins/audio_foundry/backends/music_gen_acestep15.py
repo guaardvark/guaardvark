@@ -215,12 +215,15 @@ class ACEStep15Backend(ACEStepBackend):
         resolved, locks = resolve_plan_params(params)
         arrangement = self._request_plan(resolved)
         arrangement = _apply_locks(arrangement, resolved)
+        arrangement["duration_s"] = min(float(arrangement["duration_s"]), self._max_duration_s)
         arrangement["locks"] = locks
         arrangement["planner"] = self._planner
         return arrangement
 
     def _request_plan(self, params: dict[str, Any]) -> dict[str, Any]:
-        duration_s = min(float(params.get("duration_s", 60.0)), self._max_duration_s)
+        # No length given: the planner picks one that fits what it writes (#459).
+        duration_s = (min(float(params["duration_s"]), self._max_duration_s)
+                      if params.get("duration_s") else None)
         result = self._send(
             {
                 "op": "plan",

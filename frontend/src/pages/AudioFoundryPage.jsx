@@ -1116,17 +1116,22 @@ const AudioFoundryPage = () => {
     setArranging(true);
     setError(null);
     try {
+      // As in Polish: a length you have not set is the planner's to choose, so the
+      // lyrics it writes fit the render; a length you set is sent and kept (#459).
       const res = await axios.post(`${API_BASE}/audio-foundry/plan-music`, {
         style_prompt: query,
         lyrics: instrumental ? "" : musicLyrics.trim(),
         instrumental_only: instrumental,
-        duration_s: duration,
+        ...(fieldOwner.duration_s === "you" ? { duration_s: duration } : {}),
         model: "ace-step-1.5",
       });
       const next = res.data?.arrangement;
       if (!next?.caption) {
         setError(t("audio.page.noCaption"));
         return;
+      }
+      if (fieldOwner.duration_s !== "you" && next.duration_s) {
+        setDuration(Math.round(next.duration_s));
       }
       setArrangement(next);
     } catch (err) {

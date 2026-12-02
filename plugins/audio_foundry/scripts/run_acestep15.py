@@ -238,6 +238,18 @@ def _locked_metadata(params: dict[str, Any]) -> dict[str, str]:
     return locked
 
 
+def _with_length(query: str, locked: dict[str, str], instrumental: bool) -> str:
+    """The description, with the length a person set said in words when the planner
+    writes the lyrics. The locked duration alone does not size them: on 2026-12-01 a
+    60 s lock came back with three verses, three choruses and an outro at 143 BPM,
+    and the render ended before the outro (#459)."""
+    seconds = locked.get("duration")
+    if not seconds or instrumental:
+        return query
+    return (f"{query.rstrip().rstrip('.')}. The whole song is {seconds} seconds long; "
+            f"write only as many lyric lines as can be sung in {seconds} seconds.")
+
+
 def _whole_number(value: Any, low: int, high: int) -> int | None:
     try:
         number = int(str(value).strip())
@@ -281,7 +293,7 @@ def _arrangement_from_metadata(metadata: dict[str, Any], params: dict[str, Any])
         "keyscale": str(metadata.get("keyscale") or "").strip(),
         "timesignature": meter,
         "vocal_language": str(metadata.get("language") or metadata.get("vocal_language") or "").strip(),
-        "duration_s": float(params.get("duration_s") or metadata.get("duration") or 60),
+        "duration_s": float(params.get("duration_s") or _whole_number(metadata.get("duration"), 10, 600) or 60),
         "instrumental_only": instrumental,
         "genres": str(metadata.get("genres") or "").strip(),
         "query": (params.get("query") or params.get("style_prompt") or "").strip(),
@@ -345,7 +357,7 @@ def _do_plan(params: dict[str, Any]) -> dict[str, Any]:
             caption=query, lyrics=lyrics, user_metadata=locked or None,
         )
     else:
-        metadata, status = _expand_query(query, instrumental, locked)
+        metadata, status = _expand_query(_with_length(query, locked, instrumental), instrumental, locked)
     arrangement = _arrangement_from_metadata(metadata or {}, params)
     if not arrangement["caption"]:
         return {"ok": False, "error": status or "planner returned no caption"}
