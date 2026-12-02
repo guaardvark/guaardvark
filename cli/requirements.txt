@@ -2,7 +2,7 @@
 typer>=0.29.2
 rich>=15.0.0
 python-socketio>=5.17.0
-httpx>=0.28.1
+httpx>=0.29.0
 websocket-client>=1.9.2
 requests>=2.34.2
 prompt_toolkit>=3.0.53
