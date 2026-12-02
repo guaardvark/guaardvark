@@ -1050,7 +1050,10 @@ def _ensure_document_id_index(table: str) -> None:
             conn.close()
     except Exception as e:
         # Not fatal: without it re-indexing is slower, not wrong.
-        logger.warning("Could not ensure document_id index on data_%s: %s", table, e)
+        if "does not exist" in str(e):
+            logger.debug("data_%s is not created yet; its document_id index waits for the first document", table)
+        else:
+            logger.warning("Could not ensure document_id index on data_%s: %s", table, e)
 
 
 def _pg_connect():
@@ -2040,10 +2043,27 @@ def _initialize_index(storage_path: str):
             # or one of the state files is corrupted. Rather than leaving the index unusable
             # (which cascades into BrainState.is_ready=False and kills the Reflex tier),
             # rebuild an empty index in place so the system can still respond to chat.
-            logger.warning(
-                f"Load failed at {abs_storage_path}: {e}. "
-                f"Storage appears incomplete — rebuilding as an empty index so chat stays alive."
-            )
+            # A first run, or a deliberately cleared store, also fails to load.
+            # Only a store that is actually THERE is worth a warning, and only
+            # that one is guarded against being overwritten below.
+            def _has_content(name: str) -> bool:
+                # Existence first: getsize raises on a missing file, which is
+                # precisely the case this is here to recognise. ">2" treats an
+                # empty "{}" as absent, because that is what a cleared store
+                # looks like.
+                path = os.path.join(abs_storage_path, name)
+                try:
+                    return os.path.exists(path) and os.path.getsize(path) > 2
+                except OSError:
+                    return False
+
+            _existing = [f for f in ("docstore.json", "index_store.json")
+                         if _has_content(f)]
+            if _existing:
+                logger.warning(
+                    f"Load failed at {abs_storage_path}: {e}. "
+                    f"Storage appears incomplete — rebuilding as an empty index so chat stays alive."
+                )
             if not _validate_settings():
                 logger.error(
                     "Cannot rebuild index: LLM or Embed Model not properly configured in LlamaIndex global Settings."
@@ -2086,24 +2106,9 @@ def _initialize_index(storage_path: str):
                     index = index_instance
                     storage_context = storage_context_instance
 
-                    # Only guard against overwriting a store that is actually
-                    # THERE. A first run, or a deliberately cleared store, also
-                    # fails to load -- and treating that as corruption would
-                    # suppress every persist for the life of the process and log an
-                    # error about data loss that has not happened.
-                    def _has_content(name: str) -> bool:
-                        # Existence first: getsize raises on a missing file, which is
-                        # precisely the case this is here to recognise. ">2" treats an
-                        # empty "{}" as absent, because that is what a cleared store
-                        # looks like.
-                        path = os.path.join(abs_storage_path, name)
-                        try:
-                            return os.path.exists(path) and os.path.getsize(path) > 2
-                        except OSError:
-                            return False
-
-                    _existing = [f for f in ("docstore.json", "index_store.json")
-                                 if _has_content(f)]
+                    # Treating a first run as corruption would suppress every
+                    # persist for the life of the process and log an error about
+                    # data loss that has not happened.
                     globals()["_index_load_failed"] = bool(_existing)
                     if not _existing:
                         logger.info(

@@ -208,7 +208,7 @@ def check_gpu_stack():
     print("\n\033[1m[G] GPU stack\033[0m")
     smi = shutil.which("nvidia-smi")
     if smi is None:
-        print(f"  {PASS} No nvidia-smi — CPU/ARM box, torch not required")
+        print(f"  {PASS} No NVIDIA driver found (nvidia-smi is absent) — GPU torch not required")
         return True
     try:
         result = subprocess.run([smi], capture_output=True, timeout=10)

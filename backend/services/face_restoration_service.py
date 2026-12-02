@@ -40,7 +40,11 @@ try:
     except Exception as import_err:
         restoration_available = False
         gfpgan_import_error = str(import_err)
-        logger.warning(f"GFPGAN import failed: {import_err}")
+        if isinstance(import_err, ModuleNotFoundError):
+            # requirements-cv.txt is an optional extra; most installs lack it.
+            logger.info(f"Face restoration is not installed ({import_err})")
+        else:
+            logger.warning(f"GFPGAN import failed: {import_err}")
 except ImportError as e:
     restoration_available = False
     gfpgan_import_error = str(e)

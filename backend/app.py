@@ -1793,7 +1793,15 @@ def initialize_llm_and_index_async():
                     warmup_duration = time.time() - warmup_start
                     app.logger.info(f"[LLM-Init] Model warmup completed in {warmup_duration:.1f}s — ready for chat")
                 except Exception as e:
-                    app.logger.error(f"[LLM-Init] Model warmup FAILED: {e} — first chat will be slow", exc_info=True)
+                    if "timed out" in str(e).lower():
+                        # A slow disk or a CPU-only PC reaches the request
+                        # timeout while the model loads; nothing is broken.
+                        app.logger.warning(
+                            f"[LLM-Init] Model warmup did not finish in {time.time() - warmup_start:.0f}s "
+                            f"({model_name}); the first chat will be slow"
+                        )
+                    else:
+                        app.logger.error(f"[LLM-Init] Model warmup FAILED: {e} — first chat will be slow", exc_info=True)
             else:
                 app.logger.info(
                     "[LLM-Init] Step 5/6: Skipping model warmup — Ollama plugin is disabled in user prefs. "

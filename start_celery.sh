@@ -267,7 +267,7 @@ if [ $worker_count -eq 0 ]; then
   vader_detail "Check logs in $LOGS_DIR/celery_*.log"
   exit 1
 else
-  vader_success "$worker_count Celery workers running (concurrency=1 for race condition test)"
+  vader_success "$worker_count Celery workers running"
   
   vader_info "Worker processes:"
   own_started_worker_pids | while read pid; do

@@ -697,7 +697,10 @@ class GPUResourceCoordinator:
             return nv_result
         except Exception as e:
             if not getattr(GPUResourceCoordinator, '_pynvml_error_logged', False):
-                logger.warning(f"pynvml probe failed ({e}), trying nvidia-smi fallback")
+                if "Shared Library Not Found" in str(e):
+                    logger.info("No NVIDIA driver library (NVML) on this system; trying nvidia-smi")
+                else:
+                    logger.warning(f"pynvml probe failed ({e}), trying nvidia-smi fallback")
                 GPUResourceCoordinator._pynvml_error_logged = True
             nv_result = self._get_vram_via_nvidia_smi()
             if nv_result.get("success"):

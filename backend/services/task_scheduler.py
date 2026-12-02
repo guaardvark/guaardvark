@@ -8,6 +8,8 @@ import threading
 import time
 from typing import Optional
 
+from sqlalchemy.exc import OperationalError
+
 # Local imports
 try:
     from backend.models import Task, db
@@ -348,9 +350,19 @@ class TaskScheduler:
 
     def _run(self) -> None:
         """Main scheduler loop."""
+        db_down_logged_at = 0.0
         while not self._stop.is_set():
             try:
                 process_pending_tasks(self.app)
+                db_down_logged_at = 0.0
+            except OperationalError as exc:
+                # The database is stopping or unreachable (a shutdown stops it
+                # before this process). Say so once a minute, without the trace.
+                now = time.monotonic()
+                if not db_down_logged_at or now - db_down_logged_at >= 60:
+                    reason = (str(getattr(exc, "orig", exc)).strip().splitlines() or ["no detail"])[0]
+                    logger.warning("Scheduler cannot reach the database (%s); retrying", reason)
+                    db_down_logged_at = now
             except Exception as exc:
                 logger.error("Scheduler loop error: %s", exc, exc_info=True)
             time.sleep(1)  # Check every second

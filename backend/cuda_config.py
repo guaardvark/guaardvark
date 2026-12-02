@@ -62,31 +62,37 @@ def configure_cuda_optimizations(verbose=True):
     if verbose:
         print("cuDNN benchmark mode enabled")
 
+    # TF32 and bf16 exist from Ampere (compute capability 8.0) on. The flags
+    # are harmless on an older card; reporting them as applied there is not.
+    compute_cap = torch.cuda.get_device_capability(0)
+    has_tf32 = compute_cap[0] >= 8
+
     if hasattr(torch.backends.cuda.matmul, 'allow_tf32'):
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
-        config_status["optimizations_applied"].append("TF32 precision")
-        if verbose:
-            print("TF32 precision enabled for faster matrix operations")
+        if has_tf32:
+            config_status["optimizations_applied"].append("TF32 precision")
+            if verbose:
+                print("TF32 precision enabled for faster matrix operations")
 
     torch.set_float32_matmul_precision('high')
-    config_status["optimizations_applied"].append("float32 matmul precision: high")
-    if verbose:
-        print("float32 matmul precision set to 'high' (enables TF32 globally)")
+    if has_tf32:
+        config_status["optimizations_applied"].append("float32 matmul precision: high")
+        if verbose:
+            print("float32 matmul precision set to 'high' (enables TF32 globally)")
 
     torch.backends.cudnn.enabled = True
     config_status["optimizations_applied"].append("cuDNN enabled")
     if verbose:
         print("cuDNN enabled")
 
-    # Check bf16 support for Ada Lovelace / Ampere+ GPUs
-    compute_cap = torch.cuda.get_device_capability(0)
     if compute_cap[0] >= 8:
         config_status["optimizations_applied"].append(f"bf16 capable (SM {compute_cap[0]}.{compute_cap[1]})")
         if verbose:
             print(f"GPU supports bf16 (compute capability {compute_cap[0]}.{compute_cap[1]})")
-    if verbose:
-        print("channels_last (NHWC) recommended for conv-heavy models on Ada Lovelace")
+            print("channels_last (NHWC) recommended for conv-heavy models")
+    elif verbose:
+        print(f"Compute capability {compute_cap[0]}.{compute_cap[1]}: no TF32 or bf16 on this card (fp16/fp32 only)")
 
     gpu_info = {
         "name": torch.cuda.get_device_name(0),
