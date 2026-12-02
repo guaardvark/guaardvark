@@ -812,6 +812,31 @@ export const setConfineToolPaths = async (enabled) => {
   }
 };
 
+// "Save settings inside generated files" (backend/utils/embedded_recipe.py): on by default.
+export const getEmbedRecipe = async () => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/embed_recipe`);
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error getting the embedded settings switch:", err.message);
+    return { error: err.message };
+  }
+};
+
+export const setEmbedRecipe = async (enabled) => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/embed_recipe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ embed_recipe_in_files: !!enabled }),
+    });
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error setting the embedded settings switch:", err.message);
+    return { error: err.message };
+  }
+};
+
 // Job order (backend/services/job_arbiter.py): off keeps every queue's own order.
 export const getJobPriority = async () => {
   try {

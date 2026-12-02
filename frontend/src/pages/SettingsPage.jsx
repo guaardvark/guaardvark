@@ -421,6 +421,8 @@ const SettingsPage = () => {
   const [memoryCount, setMemoryCount] = useState(null);
   const [mcpStatus, setMcpStatus] = useState(null);
   const [confineToolPaths, setConfineToolPaths] = useState(false);
+  // "Save settings inside generated files": on unless the server says otherwise.
+  const [embedRecipe, setEmbedRecipe] = useState(true);
   const [musicDirectorySaved, setMusicDirectorySaved] = useState("");
   // "rules" clears rules marked LEARNED; "log" empties the behaviour log file.
   const [learningClear, setLearningClear] = useState(null);
@@ -2524,6 +2526,10 @@ const SettingsPage = () => {
       const on = result?.data?.confine_tool_paths ?? result?.confine_tool_paths;
       if (typeof on === "boolean") setConfineToolPaths(on);
     });
+    apiService.getEmbedRecipe().then((result) => {
+      const on = result?.data?.embed_recipe_in_files ?? result?.embed_recipe_in_files;
+      if (typeof on === "boolean") setEmbedRecipe(on);
+    });
     // Signing in (or creating a key) in the API key panel may unlock it.
     return onSessionChanged(fetchMcpStatus);
   }, [fetchMcpStatus]);
@@ -2544,6 +2550,26 @@ const SettingsPage = () => {
     }, 150);
     return () => window.clearTimeout(timer);
   }, [location.hash]);
+
+  const handleEmbedRecipeToggle = async (next) => {
+    const previous = embedRecipe;
+    setEmbedRecipe(next);
+    const result = await apiService.setEmbedRecipe(next);
+    const stored = result?.data?.embed_recipe_in_files ?? result?.embed_recipe_in_files;
+    if (result?.error || typeof stored !== "boolean") {
+      setEmbedRecipe(previous);
+      showMessage(
+        t("settings.toggles.saveFailed", { error: result?.error?.message || result?.error || t("settings.generationPanel.embedRecipeNotConfirmed") }),
+        "error",
+      );
+      return;
+    }
+    setEmbedRecipe(stored);
+    showMessage(
+      stored ? t("settings.generationPanel.embedRecipeOn") : t("settings.generationPanel.embedRecipeOff"),
+      "success",
+    );
+  };
 
   const handleConfineToolPathsToggle = async (next) => {
     const previous = confineToolPaths;
@@ -3329,6 +3355,20 @@ const SettingsPage = () => {
                 ? t("settings.generationPanel.verbatimForcedTooltip")
                 : t("settings.generationPanel.verbatimTooltip")
             }
+          />
+        </Line>
+      </Cluster>
+      <Cluster
+        label={t("settings.generationPanel.files")}
+        help={t("settings.generationPanel.filesHelp")}
+      >
+        <Line>
+          <SettingChip
+            label={t("settings.generationPanel.embedRecipe")}
+            on={embedRecipe}
+            onToggle={handleEmbedRecipeToggle}
+            tooltip={t("settings.generationPanel.embedRecipeTooltip")}
+            testId="setting-embed-recipe"
           />
         </Line>
       </Cluster>
