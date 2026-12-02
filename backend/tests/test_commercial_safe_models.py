@@ -1,13 +1,15 @@
 """Commercial-safe models: the licence records and the gates that read them.
 
-With the switch off nothing is refused; with it on only a licence recorded as
-a plain "yes" passes, and a refusal names the model and its licence. No
-network, GPU or database: the switch is set through model_license's own
-per-process cache.
+With the switch off nothing is refused. With it on a "yes" licence passes, a
+"no" licence is refused, and a "conditional" or "unknown" one is refused
+until that licence is acknowledged; a refusal names the model and its
+licence. No network, GPU or database: the switch and the acknowledgements
+are set through model_license's own per-process cache.
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import time
 from pathlib import Path
@@ -22,10 +24,40 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture
 def switch(monkeypatch):
     """Set the switch for this process without a database."""
-    def _set(on: bool) -> None:
-        monkeypatch.setattr(ml, "_seen", {"value": on, "at": time.monotonic() + 3600})
+    def _set(on: bool, acks: dict | None = None) -> None:
+        monkeypatch.setattr(ml, "_seen", {"value": on, "at": time.monotonic() + 3600,
+                                          "acks": dict(acks or {})})
     _set(False)
     return _set
+
+
+def _upscaler_licences() -> dict:
+    """{model name: licence record} read from the plugin's model table without
+    importing or running the module (it loads torch)."""
+    tree = ast.parse((ROOT / "plugins" / "upscaling" / "service" / "model_manager.py").read_text())
+    shared: dict = {}
+    registry = None
+    for node in tree.body:
+        targets = node.targets if isinstance(node, ast.Assign) else (
+            [node.target] if isinstance(node, ast.AnnAssign) else [])
+        for target in targets:
+            if not isinstance(target, ast.Name) or node.value is None:
+                continue
+            if target.id == "MODEL_REGISTRY":
+                registry = node.value
+            elif isinstance(node.value, ast.Dict):
+                try:
+                    shared[target.id] = ast.literal_eval(node.value)
+                except ValueError:
+                    pass
+    assert isinstance(registry, ast.List), "MODEL_REGISTRY is no longer a list literal"
+    licences = {}
+    for element in registry.elts:
+        fields = {ast.literal_eval(k): v for k, v in zip(element.keys, element.values)}
+        value = fields["license"]
+        licences[ast.literal_eval(fields["name"])] = (
+            shared[value.id] if isinstance(value, ast.Name) else ast.literal_eval(value))
+    return licences
 
 
 # ── the helper ────────────────────────────────────────────────────────────
@@ -82,7 +114,8 @@ def test_on_refuses_everything_but_yes_and_names_the_licence(switch):
     assert conditional.startswith("SDXL Turbo allows commercial use only under conditions "
                                   "(Stability AI Community License: ")
     assert "US$1,000,000" in conditional
-    assert conditional.endswith("; Commercial-safe models is on in Settings.")
+    assert conditional.endswith("; Commercial-safe models is on in Settings. "
+                                "Confirm you meet the conditions on the model's row to use it.")
 
     unknown = ml.commercial_block_reason({"license": None}, "my-upload")
     assert "no licence on record" in unknown
@@ -193,12 +226,8 @@ def test_every_ollama_catalog_entry_has_curated_terms():
 
 
 def test_the_upscaler_table_has_records():
-    source = (ROOT / "plugins" / "upscaling" / "service" / "model_manager.py").read_text()
-    start = source.index("_BSD_3 = {")
-    end = source.index("# The largest measured figure above")
-    namespace: dict = {}
-    exec("from typing import Any, Dict, List\n" + source[start:end], namespace)  # noqa: S102 - the table only
-    by_name = {e["name"]: e["license"] for e in namespace["MODEL_REGISTRY"]}
+    by_name = _upscaler_licences()
+    assert len(by_name) >= 9
     assert all(lic["commercial"] in ml.COMMERCIAL_VALUES for lic in by_name.values())
     assert by_name["4x_foolhardy_Remacri"]["commercial"] == "no"
     assert by_name["4x-UltraSharp"]["commercial"] == "no"
@@ -422,3 +451,106 @@ def test_image_generator_lookups(switch):
     assert refusal.kind == "license_not_commercial"
     assert gen.license_refusal("zimage-turbo") is None
     assert gen._catalog_key_for("stabilityai/sdxl-turbo") == "sdxl-turbo"
+
+
+# ── acknowledging a licence ───────────────────────────────────────────────
+
+def test_a_refusal_says_what_can_be_acknowledged(switch):
+    switch(True)
+    conditional = ml.commercial_block_reason({"license": ml.STABILITY_COMMUNITY}, "SDXL Turbo")
+    assert conditional.ack == {
+        "key": "stability-ai-community-license",
+        "kind": "conditional",
+        "name": "Stability AI Community License",
+        "condition": ml.STABILITY_COMMUNITY["condition"],
+        "url": ml.STABILITY_COMMUNITY["url"],
+    }
+    unknown = ml.commercial_block_reason({"license": None, "hf_repo": "Org/Repo"}, "Org/Repo")
+    assert unknown.ack["kind"] == "unknown" and unknown.ack["key"] == "unknown:org-repo"
+    assert "checked its licence" in unknown
+    # A non-commercial licence offers nothing to acknowledge.
+    no = ml.commercial_block_reason({"license": ml.FLUX_DEV_NON_COMMERCIAL}, "FLUX.1 [dev]")
+    assert no.ack is None
+    assert ml.license_fields({"license": ml.FLUX_DEV_NON_COMMERCIAL}, "F")["commercial_ack"] is None
+    assert ml.license_fields({"license": ml.APACHE_2}, "A")["commercial_ack"] is None
+
+
+def test_off_offers_nothing_to_acknowledge(switch):
+    switch(False)
+    fields = ml.license_fields({"license": ml.STABILITY_COMMUNITY}, "SDXL Turbo")
+    assert fields["commercial_blocked"] is False and fields["commercial_ack"] is None
+
+
+def test_one_acknowledgement_covers_every_model_under_the_licence(switch):
+    from backend.services import video_model_registry as vmr
+
+    h3 = [m for m, e in vmr.VIDEO_MODEL_REGISTRY.items() if e.get("license") is vmr.H3_LICENSE]
+    assert len(h3) > 5
+    switch(True)
+    key = vmr.license_fields("minimax-h3-int8")["commercial_ack"]["key"]
+    assert key == ml.license_key(ml.license_record(vmr.H3_LICENSE))
+    assert all(vmr.commercial_block_reason(m) for m in h3)
+
+    switch(True, {key: {"name": "MiniMax H3 Community License", "kind": "conditional"}})
+    assert not any(vmr.commercial_block_reason(m) for m in h3)
+    ready_reason = vmr.license_fields("minimax-h3-int8")
+    assert ready_reason["commercial_blocked"] is False and ready_reason["commercial_ack"] is None
+    graph = {"1": {"inputs": {"unet_name": vmr.VIDEO_MODEL_REGISTRY["minimax-h3-int8"]["check_files"][0]}}}
+    assert vmr.graph_block_reason(graph) is None
+    # Another licence, and a non-commercial one, are untouched.
+    assert vmr.commercial_block_reason("minimax-music3-int8")
+    assert vmr.commercial_block_reason("flux-dev")
+
+
+def test_an_acknowledgement_never_lifts_a_non_commercial_licence(switch):
+    key = ml.license_key(ml.FLUX_DEV_NON_COMMERCIAL)
+    switch(True, {key: {"name": "x", "kind": "conditional"}})
+    assert ml.commercial_block_reason({"license": ml.FLUX_DEV_NON_COMMERCIAL}, "FLUX.1 [dev]")
+
+
+def test_an_unknown_licence_is_acknowledged_per_model(switch):
+    switch(True, {"unknown:org-repo": {"name": "Org/Repo", "kind": "unknown"}})
+    assert ml.card_license_fields(None, "Org/Repo")["commercial_blocked"] is False
+    assert ml.card_license_fields(None, "Other/Repo")["commercial_blocked"] is True
+    assert ml.card_license_fields("other", "Org/Repo")["commercial_ack"]["key"] == "unknown:other:org-repo"
+    assert ml.card_license_fields("cc-by-nc-4.0", "Org/Repo")["commercial_ack"] is None
+
+
+def test_acknowledge_and_revoke_are_stored_with_the_setting(monkeypatch):
+    from backend import celery_beat_gates
+    from backend.utils import settings_utils
+
+    rows = {ml.SETTING_KEY: "true"}
+    monkeypatch.setattr(settings_utils, "save_setting", lambda key, value: rows.__setitem__(key, value))
+    monkeypatch.setattr(celery_beat_gates, "_read_setting",
+                        lambda key, default=None, table="settings": rows.get(key, default))
+    monkeypatch.setattr(ml, "_read_row", lambda key: rows.get(key))
+    monkeypatch.setattr(ml, "_seen", {"value": None, "at": 0.0, "acks": {}})
+
+    entry = {"license": ml.KREA2_COMMUNITY}
+    refusal = ml.commercial_block_reason(entry, "Krea 2 Turbo")
+    stored = ml.acknowledge(refusal.ack["key"], refusal.ack["name"], refusal.ack["kind"])
+    assert stored[refusal.ack["key"]]["name"] == "Krea 2 Community License v1"
+    assert json.loads(rows[ml.ACK_SETTING_KEY])[refusal.ack["key"]]["kind"] == "conditional"
+    # This process sees it at once; another one reads the row after its cache window.
+    assert ml.commercial_block_reason(entry, "Krea 2 Turbo") is None
+    ml.forget_cached_setting()
+    assert ml.commercial_block_reason(entry, "Krea 2 Raw") is None
+
+    assert ml.revoke(refusal.ack["key"]) == {}
+    assert ml.commercial_block_reason(entry, "Krea 2 Turbo") is not None
+    with pytest.raises(ValueError):
+        ml.acknowledge("")
+
+
+def test_a_failure_record_carries_the_licence_to_acknowledge(switch):
+    from backend.services import video_model_registry as vmr
+    from backend.services.job_types import describe_failure
+
+    switch(True)
+    _ready, err = vmr.preflight_video_model("ltx23-distilled-fp8")
+    record = describe_failure(err.kind, err)
+    assert record["kind"] == "license_not_commercial"
+    assert record["license"]["key"] == ml.license_key(ml.license_record(vmr.LTX2_LICENSE))
+    _ready, err = vmr.preflight_video_model("flux-dev")
+    assert "license" not in describe_failure(err.kind, err)
