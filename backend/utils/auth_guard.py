@@ -442,6 +442,9 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/settings/commercial_safe_models',
     # Switching the inbound guard off, or approving a change it held, lets code in.
     '/api/settings/inbound_guard',
+    # Checking for an update contacts GitHub; installing one replaces the code
+    # and restarts Guaardvark. Reading the update status stays open.
+    '/api/update/',
     # Stops every LLM process on the machine. Stopping an agent stays open
     # (/api/agent-control/kill): it must never be harder than starting one.
     '/api/voice/kill-all-processes',

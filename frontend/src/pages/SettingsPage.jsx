@@ -45,6 +45,7 @@ import TipsSetting from "../components/settings/TipsSetting";
 import LanguageSetting from "../components/settings/LanguageSetting";
 import JobOrderSetting from "../components/settings/JobOrderSetting";
 import CommercialSafeSetting from "../components/settings/CommercialSafeSetting";
+import UpdatesPanel from "../components/settings/UpdatesPanel";
 import { handleResponse } from "../api/apiClient";
 import { SUPPORT_LINKS } from "../config/constants";
 import { brand } from "../config/brand";
@@ -4149,11 +4150,12 @@ const SettingsPage = () => {
   );
 
   const apiKeyPanel = <ApiKeySection />;
+  const updatesPanel = <UpdatesPanel showMessage={showMessage} />;
 
   const columnSets =
     columns === 3
       ? [
-          [generalPanel, chatPanel, dataPanel, aboutPanel],
+          [generalPanel, chatPanel, dataPanel, updatesPanel, aboutPanel],
           [modelsPanel, knowledgePanel, apiKeyPanel, dangerPanel],
           [generationPanel, agentsPanel, syncPanel, developerPanel],
         ]
@@ -4173,6 +4175,7 @@ const SettingsPage = () => {
               apiKeyPanel,
               dataPanel,
               dangerPanel,
+              updatesPanel,
               aboutPanel,
             ],
           ]
@@ -4189,6 +4192,7 @@ const SettingsPage = () => {
               dataPanel,
               dangerPanel,
               developerPanel,
+              updatesPanel,
               aboutPanel,
             ],
           ];
