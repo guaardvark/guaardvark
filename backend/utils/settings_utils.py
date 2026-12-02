@@ -183,6 +183,8 @@ ENV_VAR_MAP = {
     "decision_modes": "GUAARDVARK_DECISION_MODES",
     # Job order (get_job_priority_enabled); off unless set.
     "job_priority_enabled": "GUAARDVARK_JOB_PRIORITY",
+    # Generated files carry their settings (get_embed_recipe_enabled); on unless set.
+    "embed_recipe_in_files": "GUAARDVARK_EMBED_RECIPE",
     # Commercial-safe models (services/model_license.py); off unless set.
     "commercial_safe_models": "GUAARDVARK_COMMERCIAL_SAFE_MODELS",
 }
@@ -381,3 +383,66 @@ def set_job_priority_enabled(enabled: bool) -> bool:
     stored = bool(get_setting("job_priority_enabled", default=False, cast=bool))
     _job_priority_seen.update(value=stored, at=time.monotonic())
     return stored
+
+
+# "Save settings inside generated files" (backend/utils/embedded_recipe.py).
+# On by default. Renders finish in worker threads and Celery tasks with no app
+# context, so the value is read through the gate reader there and kept for
+# EMBED_RECIPE_CACHE_S; a change in Settings reaches them within that time.
+EMBED_RECIPE_CACHE_S = 15.0
+_BOOL_FALSY = ("0", "false", "no", "off")
+_embed_recipe_seen: dict = {"value": None, "at": 0.0}
+
+
+def _read_embed_recipe() -> bool:
+    if db and has_app_context():
+        raw = get_setting("embed_recipe_in_files", default=None)
+    else:
+        from backend.celery_beat_gates import _read_setting
+
+        raw = _read_setting("embed_recipe_in_files", None)
+        if raw is None:
+            raw = os.environ.get(ENV_VAR_MAP["embed_recipe_in_files"])
+    return str(raw).strip().lower() not in _BOOL_FALSY if raw is not None else True
+
+
+def get_embed_recipe_enabled() -> bool:
+    """True when generated pictures and clips carry their settings inside the file."""
+    import time
+
+    now = time.monotonic()
+    seen = _embed_recipe_seen
+    if seen["value"] is not None and now - seen["at"] < EMBED_RECIPE_CACHE_S:
+        return seen["value"]
+    try:
+        value = _read_embed_recipe()
+    except Exception as e:  # an unreadable setting keeps the default
+        logger.warning("embed_recipe_in_files unreadable (%s); treating it as on", e)
+        value = True
+    seen.update(value=bool(value), at=now)
+    return seen["value"]
+
+
+def set_embed_recipe_enabled(enabled: bool) -> bool:
+    """Store the setting. Needs an app context (a route)."""
+    import time
+
+    save_setting("embed_recipe_in_files", "true" if enabled else "false")
+    _embed_recipe_seen.update(value=None, at=0.0)
+    stored = _read_embed_recipe()
+    _embed_recipe_seen.update(value=stored, at=time.monotonic())
+    return stored
+
+
+def embed_recipe(path, kind: str, **fields) -> bool:
+    """Write the recipe of a file just rendered into it, when the setting is
+    on. Never raises: a render is not failed over its label."""
+    try:
+        if not get_embed_recipe_enabled():
+            return False
+        from backend.utils import embedded_recipe
+
+        return embedded_recipe.embed(path, embedded_recipe.build(kind, **fields))
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Recipe not written into %s: %s", path, e)
+        return False
