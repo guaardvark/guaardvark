@@ -46,6 +46,7 @@ import LanguageSetting from "../components/settings/LanguageSetting";
 import JobOrderSetting from "../components/settings/JobOrderSetting";
 import CommercialSafeSetting from "../components/settings/CommercialSafeSetting";
 import UpdatesPanel from "../components/settings/UpdatesPanel";
+import ReportProblemSection from "../components/settings/ReportProblemSection";
 import { handleResponse } from "../api/apiClient";
 import { SUPPORT_LINKS } from "../config/constants";
 import { brand } from "../config/brand";
@@ -4146,6 +4147,7 @@ const SettingsPage = () => {
           </ActionButton>
         </Line>
       </Cluster>
+      <ReportProblemSection showMessage={showMessage} />
     </SettingsPanel>
   );
 
