@@ -93,6 +93,13 @@ jobs:
       - name: No machine-specific paths
         run: bash scripts/check_portable.sh
 
+      # docs/MODEL_LICENCES.md is generated from the licence records in the
+      # model tables; a table change without the regenerated page fails here.
+      - name: Model licences page matches the model tables
+        run: |
+          source backend/venv/bin/activate
+          python scripts/gen_model_licences.py --check
+
       - name: Check Python syntax
         run: |
           source backend/venv/bin/activate
