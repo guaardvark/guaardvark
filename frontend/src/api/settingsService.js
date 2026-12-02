@@ -837,6 +837,31 @@ export const setJobPriority = async (enabled) => {
   }
 };
 
+// Commercial-safe models (backend/services/model_license.py): off unless set.
+export const getCommercialSafeModels = async () => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/commercial_safe_models`);
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error getting commercial-safe models:", err.message);
+    return { error: err.message };
+  }
+};
+
+export const setCommercialSafeModels = async (enabled) => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/commercial_safe_models`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ commercial_safe_models: !!enabled }),
+    });
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error setting commercial-safe models:", err.message);
+    return { error: err.message };
+  }
+};
+
 export const getLlmDebug = async () => {
   try {
     const response = await fetch(`${BASE_URL}/settings/llm_debug`);

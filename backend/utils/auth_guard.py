@@ -438,6 +438,8 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/automation/mcp/reload-config',
     # Turning the project-folder limit off widens what tools may read.
     '/api/settings/confine_tool_paths',
+    # Turning Commercial-safe models off lets non-commercial weights install and run.
+    '/api/settings/commercial_safe_models',
     # Switching the inbound guard off, or approving a change it held, lets code in.
     '/api/settings/inbound_guard',
     # Stops every LLM process on the machine. Stopping an agent stays open

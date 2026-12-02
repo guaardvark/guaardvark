@@ -44,6 +44,7 @@ import ProfileSection from "../components/settings/ProfileSection";
 import TipsSetting from "../components/settings/TipsSetting";
 import LanguageSetting from "../components/settings/LanguageSetting";
 import JobOrderSetting from "../components/settings/JobOrderSetting";
+import CommercialSafeSetting from "../components/settings/CommercialSafeSetting";
 import { handleResponse } from "../api/apiClient";
 import { SUPPORT_LINKS } from "../config/constants";
 import { brand } from "../config/brand";
@@ -3530,6 +3531,7 @@ const SettingsPage = () => {
       >
         <IdentityCheckControl showMessage={showMessage} />
       </Cluster>
+      <CommercialSafeSetting showMessage={showMessage} />
       <Cluster
         label={t("settings.generationPanel.libraries")}
         help={t("settings.generationPanel.librariesHelp")}

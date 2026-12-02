@@ -453,6 +453,26 @@ def set_job_priority_route():
     return success_response({"job_priority_enabled": get_job_priority_enabled()})
 
 
+@settings_bp.route("/commercial_safe_models", methods=["GET"])
+def get_commercial_safe_models_route():
+    """Commercial-safe models: whether only commercially licensed models install and run
+    (services/model_license.py)."""
+    from backend.services.model_license import commercial_safe_enabled
+
+    return success_response({"commercial_safe_models": commercial_safe_enabled()})
+
+
+@settings_bp.route("/commercial_safe_models", methods=["POST"])
+def set_commercial_safe_models_route():
+    payload = request.get_json(silent=True) or {}
+    enabled = payload.get("commercial_safe_models")
+    if not isinstance(enabled, bool):
+        return error_response('Send {"commercial_safe_models": true} or false.', 400)
+    from backend.services.model_license import set_commercial_safe_enabled
+
+    return success_response({"commercial_safe_models": set_commercial_safe_enabled(enabled)})
+
+
 @settings_bp.route("/llm_debug", methods=["GET"])
 def get_llm_debug():
     enabled = False

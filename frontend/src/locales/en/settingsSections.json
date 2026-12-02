@@ -33,6 +33,15 @@
     "chip": "Prioritise interactive work",
     "chipTooltip": "Rank waiting jobs by class: interactive, then yours, then background"
   },
+  "commercialSafe": {
+    "notSaved": "Commercial-safe models was not saved",
+    "on": "Commercial-safe models on",
+    "off": "Commercial-safe models off: every model is available",
+    "label": "Commercial-safe models",
+    "help": "For a business that may only use models licensed for commercial work. Off: every model can be installed and used, as it always could. On: a model installs and runs only when its licence plainly allows commercial use. Models under a non-commercial licence, a licence with conditions (a revenue cap, a signed form, excluded countries, a required credit) or a licence nobody has confirmed stay in the lists, marked unavailable with the licence named; ones already installed stop generating until this is turned off. Models you add from Hugging Face are judged by the licence on their model card. Renders already running finish; other parts of the app pick the change up within a few seconds.",
+    "chip": "Commercial licences only",
+    "chipTooltip": "On: refuse to install or run a model whose licence does not plainly allow commercial use. Off: no licence check."
+  },
   "tips": {
     "label": "Tips",
     "help": "A short “Did you know” card at the bottom left, at most one per visit, about something the interface can do. Saved in this browser.",
