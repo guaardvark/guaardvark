@@ -1980,6 +1980,19 @@ class OfflineImageGenerator:
             return True, None
 
         except Exception as e:
+            if "cuda error" in str(e).lower():
+                # from_pretrained() fetches every file before it builds the
+                # pipeline, and only the build touches the card. Calling this a
+                # download failure sends people to their network connection.
+                first_line = str(e).strip().splitlines()[0]
+                logger.exception(f"{model_id} downloaded, but the GPU failed while it was loaded for saving: {first_line}")
+                if is_fatal_cuda_error(e):
+                    return False, self._mark_gpu_fault(e, "model install")
+                return False, (
+                    f"The model's files downloaded, but the graphics card reported an error while they "
+                    f"were being loaded ({first_line}). The files are kept, so installing again does not "
+                    f"download them twice. If it happens again, restart Guaardvark first."
+                )
             logger.exception(f"Failed to download model {model_id}: {e}")
             return False, str(e)
 
