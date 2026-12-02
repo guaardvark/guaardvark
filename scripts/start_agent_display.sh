@@ -1130,7 +1130,7 @@ case "${1:-start}" in
         MISSING_TOOLS="$(missing_display_tools)"
         if [ -n "$MISSING_TOOLS" ]; then
             echo "The agent desktop is not installed on this system (missing: $MISSING_TOOLS)." >&2
-            echo "Install it with: sudo apt install xvfb x11vnc xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings dbus-x11 xdotool scrot" >&2
+            echo "Install it with: sudo apt install xvfb x11vnc xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings thunar dbus-x11 xdotool scrot" >&2
             exit 3
         fi
         ;;

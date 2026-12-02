@@ -10,6 +10,7 @@ machine. Display starts on demand (not at boot) and shuts down after idle.
 
 import logging
 import os
+import socket
 import subprocess
 import threading
 import time
@@ -30,10 +31,30 @@ def _display_num() -> int:
     return int(AGENT_DISPLAY.lstrip(":") or "99")
 
 
+def _abstract_display_socket_answers(num: int) -> bool:
+    """True when an X server accepts connections on the abstract socket of display <n>."""
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        sock.settimeout(1.0)
+        sock.connect(f"\0/tmp/.X11-unix/X{num}")
+        return True
+    except OSError:
+        return False
+    finally:
+        sock.close()
+
+
 def probe_display_socket(display_num: Optional[int] = None) -> bool:
-    """True if /tmp/.X11-unix/X<n> exists — the cheap way to know Xvfb is up."""
+    """True if the X server of display <n> is up.
+
+    The socket file /tmp/.X11-unix/X<n> is the cheap check. Where that
+    directory is read-only (WSL mounts its own there) Xvfb cannot create the
+    file and serves the abstract socket only, so that is tried second.
+    """
     num = display_num if display_num is not None else _display_num()
-    return os.path.exists(f"/tmp/.X11-unix/X{num}")
+    if os.path.exists(f"/tmp/.X11-unix/X{num}"):
+        return True
+    return _abstract_display_socket_answers(num)
 
 
 def xvfb_process_pattern(display_num: Optional[str] = None) -> str:
