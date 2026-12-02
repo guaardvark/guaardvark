@@ -948,6 +948,30 @@ def _estimate_total_overhead_mb(
     return params_b * profile.fixed_mb_per_b + num_ctx * profile.mb_per_ctx_token(params_b)
 
 
+# The most a chat turn books for its model before Ollama loads it. Larger
+# models book this much and Ollama places the rest.
+CHAT_BOOKING_CEILING_MB = 8192
+
+
+def chat_booking_mb(model_name: str, num_ctx: int) -> int:
+    """VRAM (MB) to book for a chat model that is about to load: its weights
+    plus the overhead at ``num_ctx``, never above ``CHAT_BOOKING_CEILING_MB``.
+
+    The ceiling alone when Ollama cannot describe the model. A flat booking
+    larger than the card makes every load of a small model clear the card
+    and then be refused.
+    """
+    info = get_model_info(model_name)
+    weights_mb = float((info or {}).get("size_mb") or 0)
+    if weights_mb <= 0:
+        return CHAT_BOOKING_CEILING_MB
+    overhead_mb = _estimate_total_overhead_mb(
+        int(info.get("parameter_count") or 0), int(num_ctx or FALLBACK_NUM_CTX),
+        overhead_profile(model_name, info),
+    )
+    return int(min(CHAT_BOOKING_CEILING_MB, weights_mb + overhead_mb))
+
+
 def _fallback_num_ctx(model_name: str) -> int:
     """Placeholder num_ctx when Ollama cannot describe the model.
 

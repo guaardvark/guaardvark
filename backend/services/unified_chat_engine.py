@@ -5918,10 +5918,11 @@ class UnifiedChatEngine:
                 logger.debug(f"CPU placement release skipped: {_rerr}")
             try:
                 from backend.services.gpu_memory_orchestrator import get_orchestrator, ModelType
+                from backend.utils.ollama_resource_manager import chat_booking_mb
                 orch = get_orchestrator()
                 orch.request_model(
                     slot_id=f"ollama:{model_name}",
-                    vram_estimate_mb=8192,
+                    vram_estimate_mb=chat_booking_mb(model_name, self._chat_context_window()),
                     priority=90,
                     model_type=ModelType.OLLAMA_LLM,
                 )
