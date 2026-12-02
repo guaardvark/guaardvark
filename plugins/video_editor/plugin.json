@@ -15,6 +15,7 @@
     "default_auto_start": false,
     "service_url": "http://127.0.0.1:8207",
     "timeout": 300,
+    "start_timeout": 900,
     "fallback_enabled": true,
     "output_dir": "data/outputs/videos",
     "mlt_projects_dir": "data/outputs/videos/mlt-projects",

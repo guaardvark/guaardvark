@@ -79,10 +79,9 @@ gpu_footer() {
 
 # A plugin whose manifest declares requirements.gpu=false is a CPU pipeline by
 # design (e.g. video_editor: MLT/auto-editor, no torch import anywhere). Its venv
-# correctly carries the +cpu torch wheel, so torch.zeros(1).cuda() ALWAYS raises
-# "Torch not compiled with CUDA enabled". That is expected, not degraded — the
-# same false positive the darwin/MPS branch below already guards against.
-# Installing a CUDA wheel there costs ~2.5GB and buys nothing.
+# carries no torch, or the +cpu wheel on an older install, so the GPU probe
+# below would always fail. That is expected, not degraded — the same false
+# positive the darwin/MPS branch below already guards against.
 plugin_declares_no_gpu() {
     local py="$1" manifest
     command -v python3 >/dev/null 2>&1 || return 1   # no parser: check as before
