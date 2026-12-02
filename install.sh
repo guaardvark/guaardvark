@@ -74,6 +74,21 @@ version_newer() {
     [ "$a3" -gt "$b3" ]
 }
 
+# The release keys this script was published with, the same lines as
+# packaging/release-signers. A first install checks the release it clones
+# against these, so the key comes from where this script came from, not from
+# the tree being installed. Fingerprints are listed in the README.
+EMBEDDED_SIGNERS='guaardvark-release namespaces="git" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEBOSOTqNCqiJkLM/KdwOUSdE5v1WnOglApozLzomUN1AAAAFnNzaDpndWFhcmR2YXJrLXJlbGVhc2U= guaardvark-release A
+guaardvark-release namespaces="git" sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBLvIRMJTlpFRqT0au3yl0YvSWlu4C12KUrp396Mmhi+ISi53MXMHfE2wolr3mPoNiT0cJC3Xyprv1CI3HGr+UuIAAAAWc3NoOmd1YWFyZHZhcmstcmVsZWFzZQ== guaardvark-release B'
+
+# embedded_signers: a file holding EMBEDDED_SIGNERS, printed when it lists a key.
+embedded_signers() {
+    local f
+    f="$(mktemp)"
+    printf '%s\n' "$EMBEDDED_SIGNERS" > "$f"
+    if signers_list_a_key "$f"; then echo "$f"; else rm -f "$f"; return 1; fi
+}
+
 signers_list_a_key() {
     [ -f "$1" ] && grep -Eq "^${RELEASE_PRINCIPAL}[, ]" "$1"
 }
@@ -114,7 +129,7 @@ script_signers() {
 }
 
 install_release() {
-    local tag signers
+    local tag signers temp_signers=""
     tag="$(latest_release_tag || true)"
     [ -n "$tag" ] || fail "Could not read the list of releases from $REPO_URL. Check your network connection and re-run."
     info "Installing Guaardvark ${tag#v} into $DEST..."
@@ -122,10 +137,13 @@ install_release() {
     # working tree, not history.
     git -c advice.detachedHead=false clone --depth 1 --branch "$tag" "$REPO_URL" "$DEST" \
         || fail "git clone failed. Check your network connection and re-run — cloning resumes from scratch."
-    # A piped script has no signers file of its own, so the first install
-    # takes the one in the release it just cloned; from then on every update
-    # is checked against the installed copy.
+    # A piped script checks against the keys embedded above; from then on every
+    # update is checked against the installed copy.
     signers="$(script_signers || true)"
+    if [ -z "$signers" ]; then
+        signers="$(embedded_signers || true)"
+        temp_signers="$signers"
+    fi
     [ -n "$signers" ] || signers="$DEST/$SIGNERS_FILE"
     if signers_list_a_key "$signers"; then
         if verify_release "$DEST" "refs/tags/$tag" "$tag" "$signers"; then
@@ -138,10 +156,11 @@ install_release() {
     else
         warn "Release ${tag#v} carries no release key yet, so its signature was not checked."
     fi
+    [ -z "$temp_signers" ] || rm -f "$temp_signers"
 }
 
 update_release() {
-    local tag current signers kept commit shallow
+    local tag current signers kept commit shallow embedded
     current="$(cat "$DEST/VERSION" 2>/dev/null || true)"
     tag="$(latest_release_tag || true)"
     if [ -z "$tag" ]; then
@@ -171,9 +190,14 @@ update_release() {
     signers="$kept"
     if ! signers_list_a_key "$signers"; then
         # An install from before releases were signed has no key to check with:
-        # it takes the key list of the release it is moving to, once.
-        commit="$(git -C "$DEST" rev-parse "$CANDIDATE_REF^{commit}" 2>/dev/null || true)"
-        git -C "$DEST" show "$commit:$SIGNERS_FILE" > "$kept" 2>/dev/null || : > "$kept"
+        # it uses the keys embedded in this script.
+        embedded="$(embedded_signers || true)"
+        if [ -n "$embedded" ]; then
+            mv "$embedded" "$kept"
+        else
+            commit="$(git -C "$DEST" rev-parse "$CANDIDATE_REF^{commit}" 2>/dev/null || true)"
+            git -C "$DEST" show "$commit:$SIGNERS_FILE" > "$kept" 2>/dev/null || : > "$kept"
+        fi
     fi
     if signers_list_a_key "$signers"; then
         if ! verify_release "$DEST" "$CANDIDATE_REF" "$tag" "$signers"; then
