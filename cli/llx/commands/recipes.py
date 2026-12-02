@@ -166,8 +166,10 @@ def list_recipes(
     json_out: bool = typer.Option(False, "--json", "-j", help="Output structured JSON."),
 ):
     """List recipe names and one-line descriptions."""
+    # Only an asked-for --json puts errors on stdout; a plain pipe gets them on
+    # stderr and the data as JSON.
+    output.set_json_mode(json_out or get_global_json())
     json_out = json_out or get_global_json() or output.is_pipe()
-    output.set_json_mode(json_out)
     recipes = recipe_entries(_load_or_exit(_resolve_recipes_path(file)))
     rows = [
         {"name": name, "description": recipe.get("description", "")}
@@ -190,8 +192,10 @@ def show_recipe(
     json_out: bool = typer.Option(False, "--json", "-j", help="Output structured JSON."),
 ):
     """Show a recipe's triggers, steps, and success proof."""
+    # Only an asked-for --json puts errors on stdout; a plain pipe gets them on
+    # stderr and the data as JSON.
+    output.set_json_mode(json_out or get_global_json())
     json_out = json_out or get_global_json() or output.is_pipe()
-    output.set_json_mode(json_out)
     recipes = recipe_entries(_load_or_exit(_resolve_recipes_path(file)))
     recipe = recipes.get(name)
     if not isinstance(recipe, dict):
@@ -243,8 +247,10 @@ def validate_recipe_file(
     json_out: bool = typer.Option(False, "--json", "-j", help="Output structured JSON."),
 ):
     """Validate recipe JSON shape, required fields, and action names."""
+    # Only an asked-for --json puts errors on stdout; a plain pipe gets them on
+    # stderr and the data as JSON.
+    output.set_json_mode(json_out or get_global_json())
     json_out = json_out or get_global_json() or output.is_pipe()
-    output.set_json_mode(json_out)
     path = _resolve_recipes_path(file)
     payload = _load_or_exit(path)
     errors = validate_recipes(payload, strict=strict)
