@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import urlsplit
 
-from backend.utils import release_verify
+from backend.utils import changelog_section, release_verify
 from backend.utils.outbound_policy import OutboundDecision, check_outbound
 
 logger = logging.getLogger(__name__)
@@ -311,6 +311,35 @@ def _dependencies_change(root: Path, commit: str) -> bool:
     return classify_changed_paths(done.stdout.splitlines())["deps_changed"]
 
 
+# -- what's new ---------------------------------------------------------------------------------
+
+def release_notes(root: Path, commit: str, version: str) -> Optional[Dict[str, Any]]:
+    """The CHANGELOG.md section for ``version`` as the verified release
+    carries it: read from ``commit``, the commit the signature check
+    returned, never from GitHub's description of the release. None when the
+    release has no changelog or no section for its version."""
+    done = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "blob", f"{commit}:CHANGELOG.md"],
+        capture_output=True, timeout=_GIT_TIMEOUT_S, check=False,
+    )
+    if done.returncode != 0 or len(done.stdout) > changelog_section.MAX_CHANGELOG_BYTES:
+        return None
+    return changelog_section.section(done.stdout.decode("utf-8", errors="replace"), version)
+
+
+def installed_notes(root: Path, version: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """The CHANGELOG.md section for the version installed here, from the
+    file on disk. Reads no network."""
+    path = root / "CHANGELOG.md"
+    try:
+        if path.stat().st_size > changelog_section.MAX_CHANGELOG_BYTES:
+            return None
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return changelog_section.section(text, version or installed_version(root))
+
+
 # -- what is running ----------------------------------------------------------------------------
 
 def running_work() -> List[str]:
@@ -496,6 +525,10 @@ class UpdateService:
             payload["container_command"] = DOCKER_COMMAND
         return payload
 
+    def whats_new(self) -> Optional[Dict[str, Any]]:
+        """The installed version's changelog section, for "See what's new"."""
+        return installed_notes(self.root)
+
     def _check_alive(self, state: Dict[str, Any]) -> bool:
         """Whether the check the state names is still running, in this
         process or another worker of the same backend."""
@@ -622,6 +655,7 @@ class UpdateService:
                 "commit": release.commit,
                 "notes_url": RELEASE_PAGE.format(tag=release.tag),
                 "deps_changed": _dependencies_change(self.root, release.commit),
+                "whats_new": release_notes(self.root, release.commit, release.version),
             },
         }
 

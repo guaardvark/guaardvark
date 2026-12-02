@@ -16,3 +16,5 @@ const call = async (path, method = "GET") => {
 export const getUpdateStatus = () => call("status");
 export const checkForUpdates = () => call("check", "POST");
 export const applyUpdate = () => call("apply", "POST");
+// The installed version's CHANGELOG.md section, read from the file on disk.
+export const getWhatsNew = () => call("whats-new");

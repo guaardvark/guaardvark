@@ -10,6 +10,7 @@ from llx.global_opts import get_global_json, set_global_opts
 from llx.commands.system import health, status, doctor, start, stop, init as setup_wizard, models_app
 from llx.commands.chat import chat
 from llx.commands.update import update
+from llx.commands.report import report as report_command
 from llx.commands.search import search
 from llx.commands.dashboard import dashboard
 from llx.commands.files import files_app
@@ -171,6 +172,7 @@ app.command("doctor", rich_help_panel=_SYSTEM)(doctor)
 app.command("start", rich_help_panel=_SYSTEM)(start)
 app.command("stop", rich_help_panel=_SYSTEM)(stop)
 app.command("update", rich_help_panel=_SYSTEM)(update)
+app.command("report", rich_help_panel=_SYSTEM)(report_command)
 app.command("chat", rich_help_panel=_CHAT)(chat)
 app.command("search", rich_help_panel=_CHAT)(search)
 app.command("dashboard", rich_help_panel=_SYSTEM)(dashboard)

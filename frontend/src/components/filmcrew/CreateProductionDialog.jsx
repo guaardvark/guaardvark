@@ -13,11 +13,19 @@ import {
   InputLabel,
   Select,
   MenuItem,
+  Chip,
   Typography
 } from '@mui/material';
 import { getProjects } from '../../api/projectService';
 import ScheduleRequestButton from '../jobs/ScheduleRequestButton';
 import { useUiTranslation } from '../../i18n';
+import {
+  SCRIPT_TEMPLATES,
+  getTemplate,
+  renderTemplate,
+  suggestedName,
+  unfilledPlaceholders,
+} from './scriptTemplates';
 
 const API_BASE = '/api';
 
@@ -36,6 +44,39 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
   const [videoModel, setVideoModel] = useState('');
   // Frame shape for the storyboard stills and clips; empty sends nothing, so the backend default (16:9) applies.
   const [aspectRatio, setAspectRatio] = useState('');
+  // A starting script (scriptTemplates.js). While the script is the template's
+  // own text the fields write into it; a hand edit hands the script over.
+  const [templateId, setTemplateId] = useState('');
+  const [templateValues, setTemplateValues] = useState({});
+  const [scriptEdited, setScriptEdited] = useState(false);
+  const [nameEdited, setNameEdited] = useState(false);
+
+  const template = getTemplate(templateId);
+  const unfilled = template ? unfilledPlaceholders(t, templateId, scriptText) : [];
+
+  const chooseTemplate = (id) => {
+    // "Blank script" with no template chosen must not wipe a script typed by hand.
+    if (id === templateId && !scriptEdited) return;
+    if (!id && !templateId) return;
+    setTemplateId(id);
+    setTemplateValues({});
+    setScriptEdited(false);
+    setScriptText(id ? renderTemplate(t, id, {}) : '');
+  };
+
+  const setTemplateValue = (field, value) => {
+    const next = { ...templateValues, [field]: value };
+    setTemplateValues(next);
+    setScriptText(renderTemplate(t, templateId, next));
+    if (!nameEdited) setName(suggestedName(t, templateId, next));
+  };
+
+  const resetTemplate = () => {
+    setTemplateId('');
+    setTemplateValues({});
+    setScriptEdited(false);
+    setNameEdited(false);
+  };
 
   useEffect(() => {
     if (open) {
@@ -96,6 +137,7 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
       setProjectId(null);
       setVideoModel('');
       setAspectRatio('');
+      resetTemplate();
     } catch (err) {
       setError(err.message || t('filmCrew.create.failed'));
     } finally {
@@ -113,7 +155,10 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
             label={t('filmCrew.create.name')}
             fullWidth
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              setNameEdited(true);
+            }}
             required
           />
           <Autocomplete
@@ -162,13 +207,65 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
               <MenuItem value="1:1">{t('filmCrew.create.frameSquare')}</MenuItem>
             </Select>
           </FormControl>
+          <Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                {t('filmCrew.templates.startFrom')}
+              </Typography>
+              <Chip
+                label={t('filmCrew.templates.blank')}
+                size="small"
+                color={templateId ? 'default' : 'primary'}
+                variant={templateId ? 'outlined' : 'filled'}
+                onClick={() => chooseTemplate('')}
+              />
+              {SCRIPT_TEMPLATES.map((tpl) => (
+                <Chip
+                  key={tpl.id}
+                  label={t(`filmCrew.templates.${tpl.id}.label`)}
+                  size="small"
+                  color={templateId === tpl.id ? 'primary' : 'default'}
+                  variant={templateId === tpl.id ? 'filled' : 'outlined'}
+                  onClick={() => chooseTemplate(tpl.id)}
+                  data-testid={`script-template-${tpl.id}`}
+                />
+              ))}
+            </Box>
+            {template && (
+              <>
+                <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.75 }}>
+                  {t(`filmCrew.templates.${templateId}.help`)}
+                </Typography>
+                {scriptEdited ? (
+                  <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.75 }}>
+                    {t('filmCrew.templates.editedHint')}
+                  </Typography>
+                ) : (
+                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
+                    {template.fields.map((field) => (
+                      <TextField
+                        key={field}
+                        size="small"
+                        label={t(`filmCrew.templates.${templateId}.fields.${field}`)}
+                        value={templateValues[field] || ''}
+                        onChange={(e) => setTemplateValue(field, e.target.value)}
+                      />
+                    ))}
+                  </Box>
+                )}
+              </>
+            )}
+          </Box>
           <TextField
             label={t('filmCrew.create.script')}
             fullWidth
             multiline
             rows={10}
             value={scriptText}
-            onChange={(e) => setScriptText(e.target.value)}
+            onChange={(e) => {
+              setScriptText(e.target.value);
+              if (templateId) setScriptEdited(true);
+            }}
             required
             placeholder={t('filmCrew.create.scriptPlaceholder')}
             // The markup tokens go in as values: they are syntax the screenwriter
@@ -179,12 +276,17 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
               inline: '{{Name:prop}}',
             })}
           />
+          {unfilled.length > 0 && (
+            <Alert severity="info" data-testid="script-template-unfilled">
+              {t('filmCrew.templates.unfilled', { placeholders: unfilled.join(', ') })}
+            </Alert>
+          )}
         </Box>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={loading}>{t('filmCrew.create.cancel')}</Button>
         <ScheduleRequestButton
-          disabled={loading || !name || !scriptText}
+          disabled={loading || !name || !scriptText || unfilled.length > 0}
           tooltip={t('filmCrew.schedule.startHelp')}
           onScheduled={onClose}
           job={() => ({
@@ -197,7 +299,7 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
         <Button 
           onClick={handleSubmit} 
           variant="contained" 
-          disabled={loading || !name || !scriptText}
+          disabled={loading || !name || !scriptText || unfilled.length > 0}
         >
           {loading ? t('filmCrew.create.creating') : t('filmCrew.create.submit')}
         </Button>

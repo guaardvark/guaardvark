@@ -419,6 +419,32 @@
       "version_mismatch": "The release's version number doesn't match its name, so it wasn't installed. Nothing on this install was changed.",
       "not_newer": "The newest release isn't newer than the version installed here, so there is nothing to update to.",
       "interconnector_client": "This machine is an Interconnector client and gets its code from {{master}}. Update the master, then sync this machine from it. To update this machine on its own instead, set it to Master or turn the Interconnector off in Settings."
+    },
+    "notesInstalled": "What's new in this version",
+    "releasePage": "Release page on GitHub",
+    "whatsNew": {
+      "title": "What's new in {{version}}",
+      "titleInstalled": "What's new in {{version}}, the version installed here",
+      "none": "The changelog has no notes for {{version}}.",
+      "truncated": "The notes are longer than this. The rest is in CHANGELOG.md in the Guaardvark folder.",
+      "close": "Close"
+    },
+    "notice": {
+      "updated": "Updated to {{version}}.",
+      "open": "See what's new",
+      "dismiss": "Dismiss"
     }
+  },
+  "reportProblem": {
+    "label": "Report a problem",
+    "help": "Builds a zip to attach to a GitHub issue: the Guaardvark version, your operating system and graphics card, the names of the settings in .env, and the last 400 lines of each log. Keys, tokens, passwords, email addresses and your home folder are removed. The zip is saved to your downloads. Nothing is sent.",
+    "button": "Build report zip",
+    "saved": "Saved {{file}} to your downloads. To report the problem:",
+    "stepRead": "Open the zip and read the logs. They can name your files or quote part of a prompt; delete any line you would not post in public.",
+    "stepOpen": "Open a new issue on GitHub and say what you did and what happened.",
+    "openIssue": "Open the issue form",
+    "stepAttach": "Drag the zip into the issue to attach it.",
+    "nothingSent": "Guaardvark sent nothing. The link opens an empty form and carries nothing about this computer.",
+    "failed": "The report could not be built: {{error}}"
   }
 }

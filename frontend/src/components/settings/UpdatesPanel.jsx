@@ -1,7 +1,8 @@
 // frontend/src/components/settings/UpdatesPanel.jsx
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Box, LinearProgress, Typography } from "@mui/material";
-import { applyUpdate, checkForUpdates, getUpdateStatus } from "../../api/updateService";
+import { applyUpdate, checkForUpdates, getUpdateStatus, getWhatsNew } from "../../api/updateService";
+import WhatsNewDialog from "./WhatsNewDialog";
 import { ActionButton, Cluster, ConfirmActionDialog, Hint, Line, SettingsPanel, StatusPill } from "./ui";
 import { useUiTranslation } from "../../i18n";
 
@@ -15,6 +16,8 @@ const statusOf = (result) => result?.data ?? null;
  * Settings → Updates (backend/services/update_service.py). Nothing is asked
  * of GitHub until Check for updates is pressed. The backend offers a release
  * only after verifying its signature, and Update now installs that one.
+ * "What's new" shows the changelog section the backend read from that
+ * verified release, or from the installed files for the running version.
  */
 const UpdatesPanel = ({ showMessage }) => {
   const { t } = useUiTranslation();
@@ -22,6 +25,8 @@ const UpdatesPanel = ({ showMessage }) => {
   const [refusal, setRefusal] = useState(null);
   const [pending, setPending] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // { notes, installed } while the What's new dialog is open.
+  const [whatsNew, setWhatsNew] = useState(null);
   // During the restart the backend does not answer; the last status stays up.
   const [unreachable, setUnreachable] = useState(false);
   const alive = useRef(true);
@@ -64,6 +69,15 @@ const UpdatesPanel = ({ showMessage }) => {
     else if (result?.error) showMessage?.(result.error, "error");
   };
 
+  const showInstalledNotes = async () => {
+    const result = await getWhatsNew();
+    if (!alive.current) return;
+    setWhatsNew({
+      notes: result?.data || { version: status?.installed_version, markdown: "" },
+      installed: true,
+    });
+  };
+
   const refusalText = (r) =>
     t(`${K}.refusals.${r.code}`, {
       defaultValue: r.message,
@@ -103,6 +117,11 @@ const UpdatesPanel = ({ showMessage }) => {
               {phase === "checking" ? t(`${K}.checking`) : t(`${K}.check`)}
             </ActionButton>
           )}
+          {status?.installed_version && (
+            <ActionButton kind="link" onClick={showInstalledNotes} data-testid="updates-notes-installed">
+              {t(`${K}.notesInstalled`)}
+            </ActionButton>
+          )}
         </Line>
 
         {status && container && (
@@ -129,6 +148,14 @@ const UpdatesPanel = ({ showMessage }) => {
               <ActionButton kind="primary" onClick={() => setConfirmOpen(true)} disabled={pending} data-testid="updates-apply">
                 {t(`${K}.updateNow`)}
               </ActionButton>
+              {candidate.whats_new && (
+                <ActionButton
+                  onClick={() => setWhatsNew({ notes: candidate.whats_new, installed: false })}
+                  data-testid="updates-notes"
+                >
+                  {t(`${K}.notes`)}
+                </ActionButton>
+              )}
               <ActionButton
                 kind="link"
                 component="a"
@@ -136,7 +163,7 @@ const UpdatesPanel = ({ showMessage }) => {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {t(`${K}.notes`)}
+                {t(candidate.whats_new ? `${K}.releasePage` : `${K}.notes`)}
               </ActionButton>
             </Line>
           </>
@@ -188,6 +215,12 @@ const UpdatesPanel = ({ showMessage }) => {
         keeps={t(`${K}.confirmKeeps`)}
         confirmLabel={t(`${K}.updateNow`)}
         reversible
+      />
+      <WhatsNewDialog
+        open={Boolean(whatsNew)}
+        onClose={() => setWhatsNew(null)}
+        notes={whatsNew?.notes || null}
+        installed={Boolean(whatsNew?.installed)}
       />
     </SettingsPanel>
   );

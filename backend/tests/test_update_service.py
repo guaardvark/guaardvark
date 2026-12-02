@@ -116,6 +116,33 @@ def test_a_newer_signed_release_becomes_the_candidate(origin, tmp_path):
     assert state["candidate"]["commit"] == git(origin.repo, "rev-parse", "v3.9.0^{commit}")
 
 
+_NOTES = "# Changelog\n\n## 3.10.0 \u2014 Easy to share\n\n- **Presets.** Tall video.\n\n## 3.9.0 \u2014 Older\n\n- Old.\n"
+
+
+def test_the_candidate_carries_its_changelog_section_from_the_verified_commit(origin, tmp_path):
+    origin.release("3.10.0", files={"CHANGELOG.md": _NOTES})
+    checkout = origin.clone(tmp_path / "install")
+    # The install's own changelog says something else; it is not what is shown.
+    (checkout / "CHANGELOG.md").write_text("# Changelog\n\n## 3.10.0\n\n- Written on this machine.\n")
+    candidate = _service(origin, checkout, "v3.10.0").check_now()["candidate"]
+    assert candidate["whats_new"] == {
+        "version": "3.10.0", "title": "Easy to share", "markdown": "- **Presets.** Tall video.", "truncated": False,
+    }
+
+
+def test_a_release_without_a_changelog_section_has_no_notes(origin, tmp_path):
+    checkout = origin.clone(tmp_path / "install")
+    assert _service(origin, checkout, "v3.9.0").check_now()["candidate"]["whats_new"] is None
+
+
+def test_whats_new_for_the_installed_version_reads_the_file_on_disk(origin, tmp_path):
+    checkout = origin.clone(tmp_path / "install")
+    service = _service(origin, checkout, "v3.9.0")
+    assert service.whats_new() is None
+    (checkout / "CHANGELOG.md").write_text("# Changelog\n\n## 3.8.0 \u2014 Now\n\n- Here.\n\n## 3.7.0\n\n- Before.\n")
+    assert service.whats_new()["markdown"] == "- Here."
+
+
 def test_the_newest_release_already_installed_fetches_nothing(origin, tmp_path):
     checkout = origin.clone(tmp_path / "install")
     assert _service(origin, checkout, "v3.8.0").check_now()["phase"] == "up_to_date"
