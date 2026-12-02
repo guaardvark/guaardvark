@@ -238,8 +238,10 @@ IMAGE_MODEL_SIZES = {
     "krea2-raw": 33.2,
     "stabilityai/stable-diffusion-xl-base-1.0": 6.9,
     "stabilityai/sdxl-turbo": 6.9,
-    "SG161222/Realistic_Vision_V5.1_noVAE": 2.1,
-    "emilianJR/epiCRealism": 2.1,
+    # No fp16 variant in either repo, so Install fetches the fp32 UNet, VAE and
+    # text encoder (3.97 GiB, Hub file sizes read 2026-12-02).
+    "SG161222/Realistic_Vision_V5.1_noVAE": 4.0,
+    "emilianJR/epiCRealism": 4.0,
     "Efficient-Large-Model/Sana_Sprint_1.6B_1024px_diffusers": 9.1,
     "Efficient-Large-Model/Sana_Sprint_0.6B_1024px_diffusers": 7.2,
 }
