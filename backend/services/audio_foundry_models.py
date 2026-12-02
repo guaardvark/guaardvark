@@ -162,7 +162,7 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
             "Songs and instrumentals at 48 kHz from a 2B turbo model with a 1.7B planner. "
             "Optional, and the default once installed. Install downloads 9.4 GB of weights "
             "and builds its own Python environment (about 8 GB more, Linux x86_64 with an NVIDIA "
-            "GTX 16 or RTX 20 series card or newer)."
+            "GTX 16 or RTX 20 series card or newer, or an AMD card its ROCm build serves)."
         ),
         "group": "music",
         "license": "MIT",
@@ -695,8 +695,9 @@ _GPU_CAPS_TTL_S = 300.0
 _gpu_caps_cache: Dict[str, Any] = {}
 
 
-def _gpu_caps() -> List[tuple]:
-    """Compute capability of every NVIDIA card here, from nvidia-smi; [] when unknown."""
+def _gpu_caps() -> List[Any]:
+    """The cards a torch build has to serve: every NVIDIA card's compute capability from
+    nvidia-smi, else the gfx target of the AMD card models render on; [] when unknown."""
     now = time.monotonic()
     if _gpu_caps_cache and now - _gpu_caps_cache["at"] < _GPU_CAPS_TTL_S:
         return _gpu_caps_cache["caps"]
@@ -716,7 +717,7 @@ def _torch_catalog(entry: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 def card_refusal(entry: Dict[str, Any]) -> Optional[str]:
     """Why no torch build the entry's catalog lists can run on the cards in this machine,
-    or None (also when nvidia-smi reports no card). Install is refused with this reason
+    or None (also when no card is known). Install is refused with this reason
     before anything is fetched, and the model's row shows it."""
     cat = _torch_catalog(entry)
     if cat is None:
@@ -834,7 +835,7 @@ def environment_supported(entry: Dict[str, Any]) -> Optional[str]:
         return None
     import platform
     if platform.system() != "Linux" or platform.machine() != "x86_64":
-        return (f"{entry['name']} runs on Linux x86_64 with an NVIDIA GPU; "
+        return (f"{entry['name']} runs on Linux x86_64 with an NVIDIA or AMD GPU; "
                 f"this machine is {platform.system()} {platform.machine()}.")
     return card_refusal(entry)
 

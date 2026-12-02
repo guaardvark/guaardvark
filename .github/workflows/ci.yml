@@ -181,6 +181,7 @@ jobs:
             backend/tests/unit/test_platform.py \
             backend/tests/unit/test_ollama_lifecycle_sh.py \
             backend/tests/unit/test_env_values.py \
+            backend/tests/unit/test_gpu_visibility.py \
             backend/tests/test_media_import_no_cuda.py
 
       - name: start.sh parses and the preflight runs
@@ -389,6 +390,7 @@ jobs:
             backend/tests/test_sa3_torch_build.py \
             backend/tests/test_sa3_card_swap.py \
             backend/tests/test_acestep15_card_floor.py \
+            backend/tests/test_audio_foundry_rocm_builds.py \
             backend/tests/services/test_flux3_klein.py \
             backend/tests/test_social_outreach/test_reject_stops_post.py \
             backend/tests/test_social_outreach/test_posters_ask_before_submit.py \
