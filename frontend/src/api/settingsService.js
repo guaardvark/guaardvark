@@ -862,14 +862,15 @@ export const setCommercialSafeModels = async (enabled) => {
   }
 };
 
-// "I meet these conditions" for one licence, as a refusal or a model row names it
-// ({key, name, kind}); revoke withdraws it. Both answer with the switch and the list.
+// "I meet these conditions" for one licence, by the key a refusal or a model row
+// names it with; revoke withdraws it. The server describes the licence from its own
+// records. Both answer with the switch and the list.
 export const acknowledgeCommercialLicense = async (ack) => {
   try {
     const response = await fetch(`${BASE_URL}/settings/commercial_safe_models/acknowledge`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: ack?.key, name: ack?.name, kind: ack?.kind }),
+      body: JSON.stringify({ key: ack?.key }),
     });
     return await handleResponse(response);
   } catch (err) {

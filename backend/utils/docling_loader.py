@@ -184,6 +184,12 @@ def install_status() -> Dict[str, Any]:
     }
 
 
+def license_entries():
+    """``(entry, name)`` for the PDF models, as the gate hands them to model_license."""
+    for model in PDF_MODELS:
+        yield model, model["repo_id"]
+
+
 def start_install() -> Dict[str, Any]:
     """Download the PDF models in the background. The only path that fetches them."""
     if is_installed():
@@ -191,7 +197,7 @@ def start_install() -> Dict[str, Any]:
     start = False
     # install_status() takes the lock too, so it is called only once this block has released it.
     from backend.services import model_license
-    blocked = model_license.first_block_reason((m, m["repo_id"]) for m in PDF_MODELS)
+    blocked = model_license.first_block_reason(license_entries())
     with _install_lock:
         if _install["state"] != "running":
             if blocked:

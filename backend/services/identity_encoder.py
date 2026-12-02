@@ -138,6 +138,14 @@ def _job_snapshot() -> Dict[str, Any]:
         return {k: v for k, v in _job.items() if k != "epoch"}
 
 
+def license_entries():
+    """``(entry, name)`` for every identity image encoder, as the Commercial-safe models gates
+    hand them to model_license. model_license builds its index of licences
+    that can be acknowledged from this."""
+    for entry in IMAGE_ENCODERS.values():
+        yield entry, entry["name"]
+
+
 def _license_fields(entry: Dict[str, Any]) -> Dict[str, Any]:
     from backend.services import model_license
     return model_license.license_fields(entry, entry["name"])

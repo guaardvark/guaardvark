@@ -21,6 +21,34 @@ def _rows(models: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return {str(r.get("name")): r for r in rows if isinstance(r, dict) and r.get("name")}
 
 
+def _model_pair(models: Dict[str, Any], name: str):
+    row = _rows(models).get(name) or {}
+    return {"license": row.get("license")}, name
+
+
+def _face_enhance_pairs(models: Dict[str, Any]):
+    licences = (models.get("face_enhance") or {}).get("licenses")
+    if not isinstance(licences, list) or not licences:
+        licences = [None]
+    return [({"license": lic}, FACE_ENHANCE_LABEL) for lic in licences]
+
+
+def license_entries():
+    """``(entry, name)`` for every model the running upscaling plugin lists and
+    for Face Enhancement, as the gates hand them to model_license. Raises
+    while the plugin is stopped: its table is only readable through its model
+    list, and "not readable" must not read as "no such model"."""
+    from backend.services import upscale_supervisor
+
+    models = upscale_supervisor.get_supervisor()._models()
+    if not models:
+        raise RuntimeError("the upscaling plugin is not listing its models")
+    for name in _rows(models):
+        yield _model_pair(models, name)
+    if isinstance(models.get("face_enhance"), dict):
+        yield from _face_enhance_pairs(models)
+
+
 def model_block_reason(models: Dict[str, Any], name: str) -> Optional[str]:
     """Why Commercial-safe models refuses the upscaling model ``name``, or None.
 
@@ -28,17 +56,12 @@ def model_block_reason(models: Dict[str, Any], name: str) -> Optional[str]:
     models folder by hand, or a plugin that predates the records) is
     "unknown", like any other model without one.
     """
-    row = _rows(models).get(name) or {}
-    return model_license.commercial_block_reason({"license": row.get("license")}, name)
+    return model_license.commercial_block_reason(*_model_pair(models, name))
 
 
 def face_enhance_block_reason(models: Dict[str, Any]) -> Optional[str]:
     """Why Commercial-safe models refuses Face Enhancement, or None."""
-    licences = (models.get("face_enhance") or {}).get("licenses")
-    if not isinstance(licences, list) or not licences:
-        licences = [None]
-    return model_license.first_block_reason(
-        ({"license": lic}, FACE_ENHANCE_LABEL) for lic in licences)
+    return model_license.first_block_reason(_face_enhance_pairs(models))
 
 
 def install_block_reason(models: Dict[str, Any], name: str) -> Optional[str]:
@@ -95,7 +118,7 @@ def with_license_fields(models: Dict[str, Any]) -> Dict[str, Any]:
     out = dict(models)
     for key in ("downloaded", "available"):
         out[key] = [
-            {**row, **model_license.license_fields({"license": row.get("license")}, row.get("name"))}
+            {**row, **model_license.license_fields(*_model_pair(models, str(row.get("name"))))}
             if isinstance(row, dict) else row
             for row in models.get(key) or []
         ]

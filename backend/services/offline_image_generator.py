@@ -1019,6 +1019,24 @@ class OfflineImageGenerator:
             entry["hf_repo"] = user["hf_repo"]
         return entry
 
+    def license_entries(self):
+        """``(entry, name)`` for every catalog model this engine holds the licence
+        of (user-added models, LoRAs and encoders included), as the gates hand
+        them to model_license. ComfyUI models are video-registry entries and
+        are listed there."""
+        users = getattr(self, "user_entries", None) or {}
+        try:
+            from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY as in_video_registry
+        except Exception:  # noqa: BLE001 - then every key is this table's own
+            in_video_registry = {}
+        for model_key in list(self.available_models):
+            if model_key == "comfyui":
+                continue
+            if model_key not in users and model_key in in_video_registry:
+                continue
+            entry = self.license_entry(model_key)
+            yield entry, entry["name"]
+
     def commercial_block_reason(self, model_key: str) -> Optional[str]:
         """Why Commercial-safe models refuses ``model_key``, or None.
 
@@ -4804,6 +4822,11 @@ Negative Prompt: {negative_prompt}""",
 
 
 _generator_instance = None
+
+def license_entries():
+    """OfflineImageGenerator.license_entries for the process's generator."""
+    return get_image_generator().license_entries()
+
 
 def get_image_generator() -> OfflineImageGenerator:
     global _generator_instance

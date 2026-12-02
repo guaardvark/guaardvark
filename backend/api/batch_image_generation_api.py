@@ -1610,10 +1610,13 @@ def add_user_image_model():
     generator = get_batch_image_generator()
     if not generator.image_generator:
         return error_response("Image generator not initialized", 503)
+    # Commercial-safe models: a non-commercial repo is not added. One whose
+    # licence can be acknowledged is, so its row can offer that; its Install
+    # is refused until then.
     from backend.services.model_license import card_license_fields
-    blocked = card_license_fields((inspected or {}).get("license"), hf_repo)["commercial_block_reason"]
-    if blocked:
-        return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
+    card = card_license_fields((inspected or {}).get("license"), hf_repo)
+    if card["commercial_blocked"] and not card["commercial_ack"]:
+        return error_response(card["commercial_block_reason"], 409, "LICENSE_NOT_COMMERCIAL")
     try:
         mid, entry = add_user_model(
             generator.image_generator,

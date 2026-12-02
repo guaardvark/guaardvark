@@ -622,6 +622,21 @@ def subject_base_model_id(subject) -> str:
     return get_cast_train_base_setting()
 
 
+def _license_pairs(profile: dict[str, Any]) -> list:
+    """The profile's base model and, where it has one, its training adapter."""
+    pairs = [(profile, profile["name"])]
+    if profile.get("train_adapter"):
+        pairs.append((profile["train_adapter"], profile["train_adapter"].get("name")))
+    return pairs
+
+
+def license_entries():
+    """``(entry, name)`` for every stills / LoRA-base profile and training
+    adapter, as the gates hand them to model_license."""
+    for profile in MEDIA_MODEL_REGISTRY.values():
+        yield from _license_pairs(profile)
+
+
 def assert_train_ready(base_model_id: str) -> dict[str, Any]:
     """Return profile or raise ValueError if training cannot run."""
     p = get_profile(base_model_id)
@@ -631,9 +646,7 @@ def assert_train_ready(base_model_id: str) -> dict[str, Any]:
         raise ValueError(f"{p['id']} does not support LoRA training")
     # Commercial-safe models: the base a LoRA is trained on, and the training
     # adapter fused into it for the run.
-    blocked = model_license.first_block_reason(
-        [(p, p["name"])] + ([(p["train_adapter"], p["train_adapter"].get("name"))]
-                            if p.get("train_adapter") else []))
+    blocked = model_license.first_block_reason(_license_pairs(p))
     if blocked:
         raise ValueError(blocked)
     if not p.get("train_ready"):

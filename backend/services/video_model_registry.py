@@ -199,6 +199,14 @@ def license_notice(entry: dict) -> Optional[dict]:
     return lic if isinstance(lic, dict) and lic.get("attribution") else None
 
 
+def license_entries():
+    """``(entry, name)`` for every registry entry, user-added ones included, as the Commercial-safe models gates
+    hand them to model_license. model_license builds its index of licences
+    that can be acknowledged from this."""
+    for model_id, entry in list(VIDEO_MODEL_REGISTRY.items()):
+        yield entry, entry.get("name") or model_id
+
+
 def commercial_block_reason(model_id: str) -> Optional[str]:
     """Why Commercial-safe models refuses ``model_id``, or None.
 

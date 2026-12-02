@@ -714,6 +714,7 @@ def add_user_model(generator, **kwargs) -> tuple[str, dict]:
         register_entry(generator, mid, entry)
         catalog["models"][mid] = entry
         _write_catalog(catalog)
+        _forget_license_index()
     return mid, entry
 
 
@@ -730,6 +731,7 @@ def remove_user_model(generator, model_id: str, *, delete_files: bool = False) -
             raise KeyError(f"Unknown user model '{model_id}'")
         unregister_entry(generator, model_id)
         _write_catalog(catalog)
+        _forget_license_index()
     removed = []
     if delete_files and entry.get("role") == "lora" and not entry.get("shared_with"):
         # Links and renamed copies the ComfyUI Z-Image graph made for this LoRA
@@ -1399,3 +1401,9 @@ def resolve_user_encoders(generator, model: str, encoder_ids: list) -> tuple[dic
             return {}, f"{label} can't be used. {problem}"
         chosen[slot] = dst
     return chosen, None
+
+
+def _forget_license_index() -> None:
+    """The catalog changed: the licences that can be acknowledged are re-read."""
+    from backend.services import model_license
+    model_license.forget_license_index()

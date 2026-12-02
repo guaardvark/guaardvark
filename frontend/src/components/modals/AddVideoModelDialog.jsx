@@ -26,7 +26,6 @@ import { ActionButton, ChoiceChips, Hint } from "../settings/ui";
 import useHfModelLookup from "../../hooks/useHfModelLookup";
 import { formatWeightSize, selectedBytes } from "../../utils/hfUrl";
 import { translate, useUiTranslation } from "../../i18n";
-import { CommercialBlockChip } from "../models/CommercialBlock";
 
 const roleOptions = () => [
   { value: "lora", label: translate("models.addModel.roleLora") },
@@ -46,11 +45,9 @@ const AddVideoModelDialog = ({ open, onClose, models, showMessage, onAdded }) =>
     endpoint: "/api/batch-video/models/from-hf",
     open,
   });
-  // Commercial-safe models refuses the repo's licence until it is confirmed here.
-  const [clearedLicence, setClearedLicence] = useState(null);
-  const licenceBlocked = Boolean(
-    preview?.commercial_blocked && !(preview.commercial_ack && preview.commercial_ack.key === clearedLicence),
-  );
+  // Commercial-safe models: a non-commercial repo cannot be added. One whose
+  // licence can be confirmed is added, and its row asks before it installs.
+  const licenceBlocked = Boolean(preview?.commercial_blocked && !preview.commercial_ack);
   const [role, setRole] = useState("lora");
   const [like, setLike] = useState("");
   const [selected, setSelected] = useState([]);
@@ -249,13 +246,14 @@ const AddVideoModelDialog = ({ open, onClose, models, showMessage, onAdded }) =>
             {unwired.reason}
           </Typography>
         )}
-        {licenceBlocked && (
-          <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
-            <Typography variant="body2" color="error" data-testid="commercial-blocked-reason" sx={{ flex: 1 }}>
-              {preview.commercial_block_reason}
-            </Typography>
-            <CommercialBlockChip row={preview} onAcknowledged={(ack) => setClearedLicence(ack.key)} />
-          </Box>
+        {preview?.commercial_blocked && (
+          <Typography
+            variant="body2"
+            color={licenceBlocked ? "error" : "warning.main"}
+            data-testid="commercial-blocked-reason"
+          >
+            {preview.commercial_block_reason}
+          </Typography>
         )}
         {preview && !unwired && (
           <>

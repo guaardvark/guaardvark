@@ -335,12 +335,21 @@ def status() -> Dict[str, Any]:
     }
 
 
+def _license_pair(name: str):
+    return {"license": MODEL_LICENSES.get(name)}, name
+
+
+def license_entries():
+    """``(entry, name)`` for the reranker model this install is set to use, as
+    the gate hands it to model_license."""
+    yield _license_pair(model_name())
+
+
 def commercial_block_reason(name: Optional[str] = None) -> Optional[str]:
     """Why Commercial-safe models refuses to install the reranker model, or None."""
     from backend.services import model_license
 
-    name = name or model_name()
-    return model_license.commercial_block_reason({"license": MODEL_LICENSES.get(name)}, name)
+    return model_license.commercial_block_reason(*_license_pair(name or model_name()))
 
 
 def install_status() -> Dict[str, Any]:

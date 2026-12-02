@@ -286,11 +286,101 @@ def license_key(record: dict, subject: Any = None) -> str:
     return _slug(record.get("spdx") or record.get("name")) or "licence"
 
 
+# ── Which licences can be acknowledged ────────────────────────────────────
+# Every model table the gates read, each through the iterator its own gate
+# uses (``license_entries()``: the ``(entry, name)`` pairs handed to
+# commercial_block_reason), so the index cannot name a licence no gate asks
+# about or miss one a gate does.
+LICENSE_SOURCES = (
+    "backend.services.video_model_registry",
+    "backend.services.offline_image_generator",
+    "backend.services.media_model_registry",
+    "backend.services.audio_foundry_models",
+    "backend.api.voice_api",
+    "backend.services.upscaling_license",
+    "backend.services.training_base_models",
+    "backend.services.ollama_model_catalog",
+    "backend.services.identity_encoder",
+    "backend.services.face_restoration_service",
+    "backend.utils.reranker",
+    "backend.utils.docling_loader",
+)
+_index: dict = {"keys": None, "at": 0.0, "complete": False}
+
+
+def _source_entries(module_name: str):
+    import importlib
+
+    return importlib.import_module(module_name).license_entries()
+
+
+def _build_index() -> dict:
+    """{licence key: {name, kind, condition, url, models}} for every licence on
+    this install that a person may acknowledge ("conditional" or "unknown").
+
+    A table that cannot be read now (a stopped plugin, an engine this process
+    has not built) contributes nothing, so its licences cannot be
+    acknowledged until it can.
+    """
+    keys: dict = {}
+    _index["complete"] = True
+    for module_name in LICENSE_SOURCES:
+        try:
+            pairs = list(_source_entries(module_name))
+        except Exception as e:  # noqa: BLE001 - one unreadable table must not hide the rest
+            logger.debug("licence entries of %s not read: %s", module_name, e)
+            _index["complete"] = False
+            continue
+        for entry, name in pairs:
+            record = entry_license(entry)
+            kind = record["commercial"]
+            if kind not in ("conditional", "unknown"):
+                continue
+            label = str(name or (entry.get("name") if isinstance(entry, dict) else "") or "")
+            key = license_key(record, _subject(entry, name))
+            known = keys.setdefault(key, {
+                # An unknown licence has no name worth showing; the model has.
+                "name": label if kind == "unknown" else record.get("name"),
+                "kind": kind,
+                "condition": record.get("condition"),
+                "url": record.get("url"),
+                "models": [],
+            })
+            if label and label not in known["models"]:
+                known["models"].append(label)
+    return keys
+
+
+def acknowledgeable(fresh: bool = False) -> dict:
+    """_build_index(), kept for CACHE_S like the setting. ``fresh`` rebuilds it."""
+    now = time.monotonic()
+    if fresh or _index["keys"] is None or now - _index["at"] >= CACHE_S:
+        _index.update(keys=_build_index(), at=now)
+    return _index["keys"]
+
+
+def forget_license_index() -> None:
+    """Call when a model table changes (a model added from Hugging Face, or removed)."""
+    _index.update(keys=None, at=0.0)
+
+
 def acknowledged() -> dict:
-    """{licence key: {name, kind, at}} of the licences acknowledged so far."""
-    if not commercial_safe_enabled():
-        return _read_acks()
-    return dict(_seen.get("acks") or {})
+    """{licence key: {name, kind, condition, url, at}} of the acknowledgements
+    in force, described from this install's own licence records.
+
+    A stored key that no model here carries any more, or whose licence is no
+    longer one that can be acknowledged, is left out; the gates never look
+    such a key up, since they ask by the key of the record in front of them.
+    """
+    stored = _read_acks()
+    if not stored:
+        return {}
+    known = acknowledgeable()
+    return {
+        key: {**{f: known[key][f] for f in ("name", "kind", "condition", "url")},
+              "at": value.get("at")}
+        for key, value in stored.items() if key in known
+    }
 
 
 def is_acknowledged(key: str) -> bool:
@@ -307,26 +397,57 @@ def _store_acks(acks: dict) -> dict:
     return stored
 
 
-def acknowledge(key: str, name: Optional[str] = None, kind: Optional[str] = None) -> dict:
+class NotAcknowledgeable(ValueError):
+    """The key names no licence on this install that a person may acknowledge."""
+
+
+def _non_commercial_keys() -> set:
+    keys = set()
+    for module_name in LICENSE_SOURCES:
+        try:
+            for entry, name in _source_entries(module_name):
+                record = entry_license(entry)
+                if record["commercial"] == "no":
+                    keys.add(license_key(record, _subject(entry, name)))
+        except Exception:  # noqa: BLE001 - only the wording of a refusal depends on it
+            continue
+    return keys
+
+
+def acknowledge(key: Any) -> dict:
     """Record that the person meets (or has checked) the licence filed under
-    ``key``. Needs an app context (a route). Returns every acknowledgement."""
-    key = str(key or "").strip()
-    if not key or len(key) > 200:
-        raise ValueError("A licence key is required.")
+    ``key``. Needs an app context (a route). Returns acknowledged().
+
+    Only the key is taken from the caller, and only a key that a model on
+    this install carries with a "conditional" or "unknown" licence. What is
+    stored (name, kind, condition, url) is this install's own record.
+    """
+    key = key.strip() if isinstance(key, str) else ""
+    known = acknowledgeable(fresh=True).get(key) if key else None
+    if not known:
+        if key and key in _non_commercial_keys():
+            raise NotAcknowledgeable(
+                "That licence does not allow commercial use and cannot be acknowledged.")
+        raise NotAcknowledgeable("No model on this install carries that licence.")
     acks = _read_acks()
+    if _index.get("complete"):
+        # Every table was read, so a stored key none of them carries is stale.
+        # With a table unreadable (a stopped plugin) its keys are kept.
+        acks = {k: v for k, v in acks.items() if k in acknowledgeable()}
     acks[key] = {
-        "name": str(name or key)[:200],
-        "kind": kind if kind in ("conditional", "unknown") else "conditional",
+        **{f: known[f] for f in ("name", "kind", "condition", "url")},
         "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
-    return _store_acks(acks)
+    _store_acks(acks)
+    return acknowledged()
 
 
-def revoke(key: str) -> dict:
-    """Withdraw one acknowledgement. Needs an app context. Returns what is left."""
+def revoke(key: Any) -> dict:
+    """Withdraw one acknowledgement. Needs an app context. Returns acknowledged()."""
     acks = _read_acks()
-    acks.pop(str(key or "").strip(), None)
-    return _store_acks(acks)
+    acks.pop(key.strip() if isinstance(key, str) else "", None)
+    _store_acks(acks)
+    return acknowledged()
 
 
 # ── What every gate asks ──────────────────────────────────────────────────

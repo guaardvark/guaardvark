@@ -382,6 +382,7 @@ def add_user_model(**kwargs) -> tuple[str, dict, list]:
         problems = register_video_model(mid, entry, replace=is_user_model_id(mid) and mid in VIDEO_MODEL_REGISTRY)
         catalog["models"][mid] = entry
         _write_catalog(catalog)
+        _forget_license_index()
     return mid, entry, problems
 
 
@@ -398,6 +399,7 @@ def remove_user_model(model_id: str, *, delete_files: bool = False) -> dict:
             raise KeyError(f"Unknown user model '{model_id}'")
         VIDEO_MODEL_REGISTRY.pop(model_id, None)
         _write_catalog(catalog)
+        _forget_license_index()
     removed_files = []
     skipped_shared = []
     if delete_files and entry:
@@ -443,3 +445,9 @@ def load_user_catalog() -> list:
         except Exception as e:
             logger.error("user video model %s failed to register: %s", mid, e)
     return problems
+
+
+def _forget_license_index() -> None:
+    """The catalog changed: the licences that can be acknowledged are re-read."""
+    from backend.services import model_license
+    model_license.forget_license_index()
