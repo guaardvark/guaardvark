@@ -23,6 +23,7 @@ import CloudDownloadIcon from "@mui/icons-material/CloudDownload";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import axios from "axios";
 import { translate, useUiTranslation } from "../../i18n";
+import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked } from "../models/CommercialBlock";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
 
 const IDLE_DOWNLOAD = {
@@ -153,7 +154,12 @@ const VoiceModelsModal = ({ open, onClose, showMessage }) => {
               )}
             </Box>
           }
-          secondary={model.description}
+          secondary={
+            <>
+              {model.description}
+              <CommercialBlockNote row={model} sx={{ mt: 0 }} />
+            </>
+          }
         />
 
         <Box sx={{ ml: 2, minWidth: 120, textAlign: "right" }}>
@@ -175,13 +181,18 @@ const VoiceModelsModal = ({ open, onClose, showMessage }) => {
               </Typography>
             </Box>
           ) : model.is_downloaded ? (
-            <Chip
-              icon={<CheckCircleIcon />}
-              label={t("models.shared.installed")}
-              color="success"
-              size="small"
-              variant="outlined"
-            />
+            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.5 }}>
+              <Chip
+                icon={<CheckCircleIcon />}
+                label={t("models.shared.installed")}
+                color="success"
+                size="small"
+                variant="outlined"
+              />
+              <CommercialBlockChip row={model} />
+            </Box>
+          ) : isCommercialBlocked(model) ? (
+            <CommercialBlockChip row={model} />
           ) : (
             <Button
               variant="outlined"

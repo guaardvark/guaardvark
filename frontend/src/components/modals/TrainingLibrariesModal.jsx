@@ -44,6 +44,7 @@ import {
   removeTrainingLibraries,
 } from "../../api/trainingService";
 import { translate, useUiTranslation, Trans } from "../../i18n";
+import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked } from "../models/CommercialBlock";
 
 const sizeLabel = (mb) => {
   const n = Number(mb) || 0;
@@ -593,6 +594,7 @@ const TrainingLibrariesModal = ({
                             {t("dialogs.trainingLibraries.doesNotFitReason", { reason: model.fit_reason })}
                           </Typography>
                         )}
+                        <CommercialBlockNote row={model} sx={{ mt: 0 }} />
                         {active && (
                           <Box sx={{ mt: 1 }}>
                             <LinearProgress
@@ -614,6 +616,7 @@ const TrainingLibrariesModal = ({
                     {model.installed ? (
                       <Stack spacing={1} sx={{ alignItems: "flex-end" }}>
                         <Chip icon={<CheckCircleIcon />} label={t("dialogs.trainingLibraries.downloaded")} color="success" size="small" variant="outlined" />
+                        <CommercialBlockChip row={model} />
                         <ActionButton
                           kind="destructive"
                           onClick={() => setConfirmRemoveModel(model)}
@@ -622,6 +625,8 @@ const TrainingLibrariesModal = ({
                           {t("dialogs.shared.remove")}
                         </ActionButton>
                       </Stack>
+                    ) : isCommercialBlocked(model) ? (
+                      <CommercialBlockChip row={model} />
                     ) : model.fits ? (
                       <Button
                         variant="outlined"

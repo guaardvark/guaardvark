@@ -27,6 +27,7 @@ import { ActionButton, StatusPill } from "../settings/ui";
 import { enablePlugin, pluginGateRefusal, startPlugin } from "../../api/pluginsService";
 import { startPluginsForRoute } from "../../hooks/useGpuIntent";
 import { translate, useUiTranslation, Trans } from "../../i18n";
+import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked } from "../models/CommercialBlock";
 import {
   useDownloadStatus,
   useInstallAllPending,
@@ -157,7 +158,9 @@ const AudioFoundryModelsModal = ({
         showMessageRef.current?.(res.data?.error || t("models.shared.failedToStart"), "error");
       }
     } catch (err) {
-      if (err.response?.status === 409) {
+      if (err.response?.data?.error_kind === "license_not_commercial") {
+        showMessageRef.current?.(err.response.data.error, "warning");
+      } else if (err.response?.status === 409) {
         showMessageRef.current?.(t("models.shared.anotherDownloadRunning"), "warning");
       } else {
         const msg =
@@ -170,7 +173,7 @@ const AudioFoundryModelsModal = ({
   };
 
   // Optional models (e.g. ACE-Step 1.5) install only from their own row.
-  const missing = models.filter((m) => !m.installed && !m.optional);
+  const missing = models.filter((m) => !m.installed && !m.optional && !isCommercialBlocked(m));
   const missingTotalGb = missing.reduce((sum, m) => sum + (m.size_gb || 0), 0);
 
   // One after another, started by the store as each ends, dialog open or not.
@@ -271,6 +274,7 @@ const AudioFoundryModelsModal = ({
                   {m.environment_note}
                 </Typography>
               )}
+              <CommercialBlockNote row={m} sx={{ mt: 0.25 }} />
               {m.license_note && !m.installed && (
                 <Typography variant="caption" sx={{ display: "block", mt: 0.25 }}>
                   <Trans
@@ -320,13 +324,18 @@ const AudioFoundryModelsModal = ({
               </Typography>
             </Box>
           ) : m.installed ? (
-            <Chip
-              icon={<CheckCircleIcon />}
-              label={t("models.shared.installed")}
-              color="success"
-              size="small"
-              variant="outlined"
-            />
+            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.5 }}>
+              <Chip
+                icon={<CheckCircleIcon />}
+                label={t("models.shared.installed")}
+                color="success"
+                size="small"
+                variant="outlined"
+              />
+              <CommercialBlockChip row={m} />
+            </Box>
+          ) : isCommercialBlocked(m) ? (
+            <CommercialBlockChip row={m} />
           ) : (
             <Button
               variant="outlined"

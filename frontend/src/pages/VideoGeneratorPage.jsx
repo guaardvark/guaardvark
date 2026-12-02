@@ -561,6 +561,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
             capabilities: m.capabilities || null,
             tier_defaults: m.tier_defaults || null,
             license: m.license || null,
+            // Set while Commercial-safe models (Settings) refuses the licence.
+            commercial_blocked: Boolean(m.commercial_blocked),
+            commercial_block_reason: m.commercial_block_reason || null,
           };
         });
         setModelMeta(meta);
@@ -658,6 +661,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           ...(MODEL_OPTIONS[id] || {}),
           label: modelMeta[id]?.name || MODEL_OPTIONS[id]?.label || id,
           type: modelMeta[id]?.type || MODEL_OPTIONS[id]?.type,
+          blocked: Boolean(modelMeta[id]?.commercial_blocked),
         },
       ]);
   }, [inputMode, apiModelIds, modelMeta, language]);

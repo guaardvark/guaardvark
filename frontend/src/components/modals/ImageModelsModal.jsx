@@ -23,6 +23,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import axios from "axios";
 import { ActionButton, ConfirmActionDialog, SettingChip } from "../settings/ui";
 import AddImageModelDialog from "./AddImageModelDialog";
+import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked } from "../models/CommercialBlock";
 import { translate, useUiTranslation, Trans } from "../../i18n";
 import {
   useDownloadStatus,
@@ -108,7 +109,10 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
         setEditing(res.data.data.editing || []);
         setFamilies(res.data.data.families || []);
         setMachine(res.data.data.machine || null);
-        setUnavailable(check ? res.data.data.unavailable_models || [] : []);
+        // Rows Commercial-safe models refuses are always listed with their
+        // reason; the other reasons are only known after Check access.
+        const notOffered = res.data.data.unavailable_models || [];
+        setUnavailable(check ? notOffered : notOffered.filter(isCommercialBlocked));
         setChecked(check);
       } else {
         setError(translate("models.shared.failedToLoadModels"));
@@ -206,7 +210,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
   const familyName = familyNamer(families);
   const currentModel = downloadStatus.current_model;
 
-  const editingMissing = editing.filter((p) => !p.installed);
+  const editingMissing = editing.filter((p) => !p.installed && !isCommercialBlocked(p));
   const editingMissingGb = editingMissing.reduce((sum, p) => sum + (p.download_gb || 0), 0);
 
   // One pack after another: the downloader takes one plan at a time. The
@@ -252,7 +256,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.5 }}>
         {model.is_downloaded ? (
           <Chip icon={<CheckCircleIcon />} label={t("models.shared.installed")} color="success" size="small" variant="outlined" />
-        ) : (
+        ) : isCommercialBlocked(model) ? null : (
           <Button
             variant="outlined"
             size="small"
@@ -263,6 +267,8 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
             {t("dialogs.shared.install")}
           </Button>
         )}
+        <CommercialBlockChip row={model} />
+        <CommercialBlockNote row={model} sx={{ maxWidth: 240, textAlign: "right" }} />
         {incomplete.length > 0 && (
           <Typography
             variant="caption"

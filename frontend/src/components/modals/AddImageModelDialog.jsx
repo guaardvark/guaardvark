@@ -115,7 +115,7 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
 
   const familyOk = familyChoices.some((f) => f.id === family);
   const pending = Boolean(
-    preview && !unwired && familyOk && slotOk && !saving && (snapshot || selected.length === 1),
+    preview && !unwired && !preview.commercial_blocked && familyOk && slotOk && !saving && (snapshot || selected.length === 1),
   );
 
   // A refusal from Add arrives while the file list may be scrolled past the top,
@@ -217,6 +217,11 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
         {preview && unwired && (
           <Typography variant="body2" color="error">
             {unwired.reason}
+          </Typography>
+        )}
+        {preview?.commercial_blocked && (
+          <Typography variant="body2" color="error" data-testid="commercial-blocked-reason">
+            {preview.commercial_block_reason}
           </Typography>
         )}
         {preview && !unwired && (

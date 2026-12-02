@@ -34,6 +34,7 @@ import axios from "axios";
 
 import { ActionButton, ConfirmActionDialog } from "../settings/ui";
 import { translate, useUiTranslation } from "../../i18n";
+import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked } from "../models/CommercialBlock";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
 
 const IDLE_DOWNLOAD = {
@@ -168,7 +169,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
   };
 
   const requestInstall = (row, update = false) => {
-    if (row.needs_newer_ollama) return;
+    if (row.needs_newer_ollama || isCommercialBlocked(row)) return;
     if (!update && ASK_FIRST.has(row.fit)) {
       setFitTarget(row);
     } else {
@@ -330,6 +331,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
                   {newerOllamaText}
                 </Typography>
               )}
+              <CommercialBlockNote row={row} sx={{ mt: 0 }} />
             </>
           }
         />
@@ -353,7 +355,8 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
           ) : row.installed ? (
             <>
               <Chip icon={<CheckCircleIcon />} label={t("models.shared.installed")} color="success" size="small" variant="outlined" />
-              {row.update_available && (
+              <CommercialBlockChip row={row} />
+              {row.update_available && !isCommercialBlocked(row) && (
                 <ActionButton
                   onClick={() => requestInstall(row, true)}
                   disabled={isDownloading || !online || row.needs_newer_ollama}
@@ -367,6 +370,8 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
           ) : !online ? (
             // Without Ollama there is no telling which models are installed.
             <Chip label={t("models.ollamaModels.installStateUnknown")} size="small" variant="outlined" title={t("models.ollamaModels.offline")} />
+          ) : isCommercialBlocked(row) ? (
+            <CommercialBlockChip row={row} />
           ) : (
             <Tooltip title={newerOllamaText}>
               <span>

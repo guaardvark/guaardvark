@@ -29,7 +29,8 @@
     "couldNotRemove": "Could not remove",
     "addNewModel": "Add new model",
     "deleteDownloadedFiles": "Delete downloaded files",
-    "removeTitle": "Remove {{name}}?"
+    "removeTitle": "Remove {{name}}?",
+    "notCommercial": "Not available"
   },
   "addModel": {
     "couldNotAdd": "Could not add",

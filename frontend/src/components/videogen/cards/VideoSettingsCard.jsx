@@ -47,6 +47,7 @@ import SpeakLineDialog from "../SpeakLineDialog";
 import { Trans } from "../../../i18n";
 import { stripGlyph, composeCardSx } from "../videoGenPage";
 import { useUiTranslation } from "../../../i18n";
+import { CommercialBlockNote } from "../../models/CommercialBlock";
 
 // Low VRAM is kept per browser; where storage refuses the write it still
 // holds for this visit, and the rest of the toggle goes ahead.
@@ -396,8 +397,8 @@ function VideoSettingsCard({
             <InputLabel>{t("videoGenerator.clip.model")}</InputLabel>
             <Select value={model} onChange={(e) => setModel(e.target.value)} label={t("videoGenerator.clip.model")}>
               {availableModels.map(([key, opt]) => (
-                <MenuItem key={key} value={key}>
-                  {opt.label}
+                <MenuItem key={key} value={key} disabled={Boolean(opt.blocked)}>
+                  {opt.blocked ? `${opt.label} (${t("models.shared.notCommercial")})` : opt.label}
                 </MenuItem>
               ))}
             </Select>
@@ -418,6 +419,7 @@ function VideoSettingsCard({
             {license}
           </Typography>
         )}
+        <CommercialBlockNote row={meta} sx={{ mt: -0.5 }} />
         {anyModelReady === false && <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.clip.noModel")}</Hint>}
         {applicableAdapters.length > 0 && (
           <Line>

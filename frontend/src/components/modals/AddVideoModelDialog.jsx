@@ -113,6 +113,7 @@ const AddVideoModelDialog = ({ open, onClose, models, showMessage, onAdded }) =>
   const pending = Boolean(
     preview &&
       !unwired &&
+      !preview.commercial_blocked &&
       like &&
       likeChoices.some((m) => m.id === like) &&
       selected.length > 0 &&
@@ -240,6 +241,11 @@ const AddVideoModelDialog = ({ open, onClose, models, showMessage, onAdded }) =>
         {preview && unwired && (
           <Typography variant="body2" color="error">
             {unwired.reason}
+          </Typography>
+        )}
+        {preview?.commercial_blocked && (
+          <Typography variant="body2" color="error" data-testid="commercial-blocked-reason">
+            {preview.commercial_block_reason}
           </Typography>
         )}
         {preview && !unwired && (

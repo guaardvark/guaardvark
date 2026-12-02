@@ -194,7 +194,8 @@ class InfographicGenerator:
                 "gated": bool(info.get("gated")),
                 "size_gb": info.get("size_gb"),
                 "default": bool(entry.get("default")),
-                "license_note": entry.get("license_note"),
+                # While Commercial-safe models refuses the model, the note is that refusal.
+                "license_note": info.get("commercial_block_reason") or entry.get("license_note"),
                 "crowded_at": entry.get("crowded_at"),
                 "canvas": self._canvases(entry["id"]),
                 "license_info": info.get("license_info"),

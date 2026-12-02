@@ -144,7 +144,11 @@ const UpscalingPage = ({ embedded = false }) => {
   // Reset settings: back to a first visit's values; picked files stay.
   const resetSettings = () => {
     clearSavedSettings(SAVED_SETTINGS_PAGE);
-    setSelectedModel(models.request_default || models.downloaded?.[0]?.name || SETTING_DEFAULTS.selectedModel);
+    // A reset lands on a model Commercial-safe models allows when the default is not one.
+    const first = models.request_default || models.downloaded?.[0]?.name || SETTING_DEFAULTS.selectedModel;
+    const refused = (models.downloaded || []).find((m) => m.name === first)?.commercial_blocked;
+    const usable = (models.downloaded || []).find((m) => !m.commercial_blocked);
+    setSelectedModel(refused && usable ? usable.name : first);
     setImageScale(SETTING_DEFAULTS.imageScale);
     setTargetResolution(SETTING_DEFAULTS.targetResolution);
     setTwoPass(SETTING_DEFAULTS.twoPass);
@@ -989,8 +993,9 @@ const UpscalingPage = ({ embedded = false }) => {
                       onChange={(e) => setSelectedModel(e.target.value)}
                     >
                       {models.downloaded?.map((m) => (
-                        <MenuItem key={m.name} value={m.name}>
+                        <MenuItem key={m.name} value={m.name} disabled={Boolean(m.commercial_blocked)}>
                           {m.name} ({m.scale != null ? `${m.scale}x` : "?"})
+                          {m.commercial_blocked ? ` (${t("models.shared.notCommercial")})` : ""}
                         </MenuItem>
                       ))}
                     </Select>
