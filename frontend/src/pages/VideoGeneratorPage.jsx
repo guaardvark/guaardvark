@@ -102,6 +102,7 @@ import { useModelsChanged } from "../stores/useModelDownloadsStore";
 import { useUiTranslation, uiLocale, Trans } from "../i18n";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { clearSavedSettings, readSavedSettings, savedValue, writeSavedSettings } from "../utils/savedSettings";
+import { restoredImage } from "../components/videogen/restoredImage";
 
 // Lazy import for VideoModelsModal
 const VideoModelsModal = lazyWithReload(() => import("../components/modals/VideoModelsModal"));
@@ -1729,19 +1730,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
       const restoreImagesFromPaths = (paths) => {
         if (!Array.isArray(paths) || paths.length === 0) return;
-        const restored = paths.map((p, idx) => {
-          const parts = (p || "").replace(/\\/g, '/').split('/');
-          const filename = parts[parts.length - 1] || `image_${idx}.png`;
-          const match = (p || "").replace(/\\/g, '/').match(/\/image_batches\/([^/]+)\//);
-          const imgBatchId = match ? match[1] : batchId;
-          return {
-            id: `${imgBatchId}_${filename}`,
-            path: p,
-            thumbnailUrl: `${API_BASE}/batch-image/image/${imgBatchId}/${encodeURIComponent(filename)}?thumbnail=true`,
-            name: filename,
-            batchId: imgBatchId,
-          };
-        });
+        const restored = paths.map((p, idx) => restoredImage(p, idx, API_BASE));
         setSelectedImages(restored);
       };
 
