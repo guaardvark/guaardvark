@@ -89,6 +89,7 @@ import { HealthProvider } from "./contexts/HealthContext";
 import BackendOfflineBanner from "./components/common/BackendOfflineBanner";
 import UpdateAppliedBanner from "./components/common/UpdateAppliedBanner";
 import ApiKeyRefusalNotice from "./components/common/ApiKeyRefusalNotice";
+import UpdateNotice from "./components/common/UpdateNotice";
 import { SnackbarProvider } from "./components/common/SnackbarProvider";
 import { ErrorProvider } from "./components/common/ErrorProvider";
 import ErrorBoundary, { ErrorResetContext } from "./components/common/ErrorBoundary";
@@ -270,6 +271,7 @@ const AppContainer = () => {
                   <UncleNotificationListener />
                   <ModelDownloadTracker />
                   <ApiKeyRefusalNotice />
+                  <UpdateNotice />
                   <ErrorProvider>
                     <FirstRunProfileDialog />
                     <Suspense fallback={<Box sx={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", height: "100vh", gap: 2 }}><BrandLogo size={64} animate /><CircularProgress size={24} /></Box>}>

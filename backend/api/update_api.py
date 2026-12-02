@@ -3,6 +3,7 @@ release and install it (backend/services/update_service.py).
 
     GET  /api/update/status    what is installed, and the last check or update
     GET  /api/update/running   work a restart would end right now
+    GET  /api/update/whats-new the installed version's CHANGELOG.md section
     POST /api/update/check     ask GitHub for the newest release and verify it
     POST /api/update/apply     install the release the last check verified
 
@@ -41,6 +42,13 @@ def update_running():
     from backend.services.update_service import running_work
 
     return jsonify({"success": True, "data": {"running": running_work()}})
+
+
+@update_bp.route("/whats-new", methods=["GET"])
+def update_whats_new():
+    """What changed in the version installed here, read from the CHANGELOG.md
+    on disk. ``data`` is None when the file has no section for it."""
+    return jsonify({"success": True, "data": get_update_service().whats_new()})
 
 
 @update_bp.route("/check", methods=["POST"])

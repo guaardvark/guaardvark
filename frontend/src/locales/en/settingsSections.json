@@ -419,6 +419,20 @@
       "version_mismatch": "The release's version number doesn't match its name, so it wasn't installed. Nothing on this install was changed.",
       "not_newer": "The newest release isn't newer than the version installed here, so there is nothing to update to.",
       "interconnector_client": "This machine is an Interconnector client and gets its code from {{master}}. Update the master, then sync this machine from it. To update this machine on its own instead, set it to Master or turn the Interconnector off in Settings."
+    },
+    "notesInstalled": "What's new in this version",
+    "releasePage": "Release page on GitHub",
+    "whatsNew": {
+      "title": "What's new in {{version}}",
+      "titleInstalled": "What's new in {{version}}, the version installed here",
+      "none": "The changelog has no notes for {{version}}.",
+      "truncated": "The notes are longer than this. The rest is in CHANGELOG.md in the Guaardvark folder.",
+      "close": "Close"
+    },
+    "notice": {
+      "updated": "Updated to {{version}}.",
+      "open": "See what's new",
+      "dismiss": "Dismiss"
     }
   }
 }
