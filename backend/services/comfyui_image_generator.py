@@ -312,21 +312,52 @@ def _graph_tag(model: str | None) -> str | None:
     return next((tag for tag in _GRAPHS if tag in ml), None)
 
 
-def _flux3_upsampler_instructions() -> str | None:
+FLUX3_TEMPLATE = "image_flux3_klein_distilled_t2i.json"
+# Instructions found, per ComfyUI URL: a template does not change while ComfyUI runs.
+_FLUX3_INSTRUCTIONS: dict[str, str] = {}
+
+
+def _upsampler_text(template: dict) -> str | None:
+    """The upsampler's system prompt in the template: the multiline string
+    primitive inside a subgraph that names the prompt upsampler."""
+    for sg in (template.get("definitions") or {}).get("subgraphs") or []:
+        for node in sg.get("nodes") or []:
+            text = ((node.get("widgets_values") or [""])[0]) if node.get("type") == "PrimitiveStringMultiline" else ""
+            if isinstance(text, str) and "prompt upsampler" in text:
+                return text
+    return None
+
+
+def _flux3_upsampler_instructions(comfy_url: str | None = None) -> str | None:
     """BFL's system prompt for the FLUX 3 prompt upsampler, read from the
-    official ComfyUI template the comfyui-workflow-templates package installs
-    beside ComfyUI. None when the package or the node is not there."""
+    official template image_flux3_klein_distilled_t2i.
+
+    First from the comfyui-workflow-templates package in the backend's own
+    environment, as before. That package comes with ComfyUI, so with ComfyUI in
+    another container or on another host it is usually not there; ComfyUI
+    serves the same template at /templates/<name>, so the generator's ComfyUI
+    is asked next. None when neither has it."""
     try:
         from importlib import resources
-        tpl = resources.files("comfyui_workflow_templates_json") / "templates" / "image_flux3_klein_distilled_t2i.json"
-        data = json.loads(tpl.read_text(encoding="utf-8"))
-        for sg in (data.get("definitions") or {}).get("subgraphs") or []:
-            for node in sg.get("nodes") or []:
-                text = ((node.get("widgets_values") or [""])[0]) if node.get("type") == "PrimitiveStringMultiline" else ""
-                if isinstance(text, str) and "prompt upsampler" in text:
-                    return text
+        tpl = resources.files("comfyui_workflow_templates_json") / "templates" / FLUX3_TEMPLATE
+        text = _upsampler_text(json.loads(tpl.read_text(encoding="utf-8")))
+        if text:
+            return text
     except Exception as e:  # noqa: BLE001 — absent package or a changed template
-        logger.warning("FLUX 3 upsampler instructions unavailable: %s", e)
+        logger.info("FLUX 3 template not in the backend environment: %s", e)
+    url = (comfy_url or _COMFY_URL).rstrip("/")
+    if url in _FLUX3_INSTRUCTIONS:
+        return _FLUX3_INSTRUCTIONS[url]
+    try:
+        resp = requests.get(f"{url}/templates/{FLUX3_TEMPLATE}", timeout=10)
+        resp.raise_for_status()
+        text = _upsampler_text(resp.json())
+        if text:
+            _FLUX3_INSTRUCTIONS[url] = text
+            return text
+        logger.warning("ComfyUI's %s at %s has no prompt upsampler instructions", FLUX3_TEMPLATE, url)
+    except Exception as e:  # noqa: BLE001 — unreachable ComfyUI, no route, or not JSON
+        logger.warning("FLUX 3 template not served by ComfyUI at %s: %s", url, e)
     return None
 
 # A neutral SDXL negative — keeps anatomy/quality sane without fighting the LoRA.
@@ -1642,11 +1673,13 @@ class ComfyUIImageGenerator:
         result, EmptyFlux2LatentImage, KSampler er_sde/simple at cfg 1 (the
         checkpoint is distilled; a typed guidance has no use here). Steps default
         to the template's 15; sides snap to multiples of 16."""
-        instructions = _flux3_upsampler_instructions()
+        instructions = _flux3_upsampler_instructions(self.comfy_url)
         if not instructions:
             raise RuntimeError(
-                "FLUX 3 Image Klein needs its prompt upsampler instructions, which come with "
-                "ComfyUI's workflow templates. Update the ComfyUI plugin and try again."
+                "FLUX 3 Image Klein needs its prompt upsampler instructions from ComfyUI's "
+                f"workflow template {FLUX3_TEMPLATE}. Neither the backend's Python environment "
+                f"(package comfyui-workflow-templates) nor ComfyUI at {self.comfy_url} provided "
+                "it. Updating ComfyUI's workflow templates fixes this."
             )
         n = int(steps) if steps and int(steps) > 0 else FLUX3_DEFAULT_STEPS
         w = max(16, (int(width) // 16) * 16)
