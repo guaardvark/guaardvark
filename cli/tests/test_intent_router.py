@@ -282,11 +282,12 @@ class TestFreeTextCommandsNeedTheirSlash:
         assert resolve_repl_line(line, cwd=tmp_path) is None
 
     def test_bare_options_and_one_path_still_run(self, tmp_path):
-        (tmp_path / "site").mkdir()
+        # Not "site": "analyze site" reads as "analyze the site", the cwd.
+        (tmp_path / "web").mkdir()
         assert resolve_repl_line("init", cwd=tmp_path) == ("init", [])
         assert resolve_repl_line("init --force", cwd=tmp_path) == ("init", ["--force"])
         assert resolve_repl_line("diff", cwd=tmp_path) == ("diff", [])
-        assert resolve_repl_line("analyze site", cwd=tmp_path) == ("analyze", ["site"])
+        assert resolve_repl_line("analyze web", cwd=tmp_path) == ("analyze", ["web"])
         assert resolve_repl_line("analyze nothing-here", cwd=tmp_path) is None
 
     def test_an_apostrophe_survives_the_image_route(self):
