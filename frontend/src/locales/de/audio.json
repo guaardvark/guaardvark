@@ -212,7 +212,8 @@
     "writeFallbackReason": "Ohne das Chat-Modell geschrieben: {{reason}}",
     "lyricsWritten": "Lyrics geschrieben.",
     "lyricsFinished": "Deine Lyrics wurden vervollständigt.",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "writeChatModelDown": "Das lokale Chatmodell hat nicht geantwortet, daher wurde nichts geschrieben. Prüfen Sie, ob ein Chatmodell gewählt ist und Ollama läuft, und versuchen Sie es erneut."
   },
   "fx": {
     "title": "FX- & Foley-Generator",

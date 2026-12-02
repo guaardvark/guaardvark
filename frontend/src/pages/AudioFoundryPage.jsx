@@ -1347,6 +1347,11 @@ const AudioFoundryPage = () => {
         seed: null,
       });
       const words = String(data?.lyrics || "").trim();
+      if (data?.fallback && !words) {
+        // The backend answers 200 with `reason` when the local chat model is not there.
+        setError(t("audio.music.writeChatModelDown"));
+        return;
+      }
       if (!words) {
         setError(t("audio.music.writeEmpty"));
         return;
@@ -1354,7 +1359,7 @@ const AudioFoundryPage = () => {
       const style = String(data.style || "").trim();
       const fillStyle = !musicExtra.trim() && style;
       const notes = Array.isArray(data.notes) ? data.notes.filter((n) => typeof n === "string" && n) : [];
-      const note = !data.fallback ? "" : (typeof data.fallback === "string" ? data.fallback : notes.join(" "));
+      const note = !data.fallback ? "" : (typeof data.fallback === "string" ? data.fallback : (data.reason || notes.join(" ")));
       handleMusicLyricsChange(words);
       if (fillStyle) handleMusicExtraChange(style);
       if (data.title) setSongTitle(String(data.title));
