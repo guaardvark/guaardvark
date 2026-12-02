@@ -10,6 +10,10 @@ if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'process.versions.node.spli
 fi
 cd "$PLUGIN_ROOT"
 echo "Installing @zvec/zvec-grep (pinned by package-lock.json)..."
+# onnxruntime-node's postinstall fetches its CUDA provider from GitHub on every
+# Linux x64 install. zg embeds on the CPU here unless ZVEC_GREP_DEVICE says cuda,
+# so the provider is only wanted then, and a failed fetch no longer stops Install.
+[ "$ZVEC_GREP_DEVICE" = "cuda" ] || export ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 npm ci --no-audit --no-fund
 echo "Fetching the local embedding model $ZVEC_GREP_EMBEDDING into $ZVEC_GREP_MODEL_CACHE ..."
 SEED="$(mktemp -d)"; trap 'rm -rf "$SEED"' EXIT
