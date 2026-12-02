@@ -1,0 +1,14 @@
+# Guaardvark release signers (OpenSSH allowed-signers format).
+#
+# The updater and install.sh accept a release only when its tag carries an SSH
+# signature made by a key listed here. The updater reads this file from the
+# installed version, never from the release being fetched, so a release cannot
+# vouch for itself.
+#
+# One line per release key:
+#
+#   guaardvark-release namespaces="git" <key type> <public key> <label>
+#
+# A key is added, replaced or retired only by a release signed with a key that
+# is already listed. While no key is listed, the updater refuses every update.
+# Maintainers: the steps are in CONTRIBUTING.md, under "Releasing".

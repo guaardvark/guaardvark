@@ -384,11 +384,11 @@ apart silently, because nothing about a tag updates PyPI on its own.
 
 1. Bump `VERSION` — the package version follows automatically.
 2. Land everything on `main` and confirm CI is green.
-3. Tag it, signed: `git tag -s -m "v$(cat VERSION)" v$(cat VERSION) && git push origin v$(cat VERSION)`.
-   The `release` workflow builds the package and publishes it to PyPI. The tag is
-   signed with the maintainer's SSH signing key, so GitHub shows it as Verified;
-   the GitHub release is then created from that tag (`gh release create --verify-tag`)
-   rather than letting GitHub make an unsigned one.
+3. Tag it with the release key: `scripts/sign_release_tag.sh`, then `git push origin v$(cat VERSION)`.
+   The script signs `v$(cat VERSION)`, checks the tag with the same code the updater runs, and deletes
+   it again if it does not verify. The `release` workflow builds the package and publishes it to PyPI;
+   the GitHub release is then created from that tag (`gh release create --verify-tag`) rather than
+   letting GitHub make an unsigned one.
 4. Confirm what is actually live:
    `curl -s https://pypi.org/pypi/guaardvark/json | jq -r .info.version`
 5. Only then announce.
@@ -399,6 +399,27 @@ To publish by hand instead — or if the workflow is unavailable:
 python -m build cli/
 twine upload cli/dist/*
 ```
+
+### The release key
+
+Every install updates itself only to a tag signed by a key listed in `packaging/release-signers`
+(`backend/utils/release_verify.py`; `install.sh` applies the same rule). The file an install trusts is
+the one it already has, never the one inside the release it is fetching, so:
+
+- The release key is its own key, not the one that pushes commits. Keep it on a hardware security key
+  (`ssh-keygen -t ed25519-sk`), one key per device, and list two so that losing a device does not
+  strand every install. Name the key file for the script once:
+  `git config guaardvark.releaseKey ~/.ssh/<file>`.
+- A line in `packaging/release-signers` reads
+  `guaardvark-release namespaces="git" <key type> <public key> <label>`. Only real keys go in it: no
+  placeholders and no test keys, since any key listed there can sign an update.
+- Adding, replacing or retiring a key is a release: the change to `packaging/release-signers` ships in a
+  release signed by a key that is already listed, and installs trust the new list once they have
+  installed that release. A key added in release N can sign release N+1, not N.
+- Register the public half on GitHub as a *signing* key (Settings → SSH and GPG keys → New SSH key →
+  Key type: Signing Key) so the tag shows Verified. That badge is for people reading the repository;
+  the updater does not consult it.
+- Release tags are never moved, deleted or re-signed.
 
 A bad upload cannot be deleted and reused; the fix is `yank`, which leaves the
 version visible but stops `pip` installing it by default. Version numbers are never

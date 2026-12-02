@@ -1159,6 +1159,8 @@ def _initialize_app_components(app):
             app.logger.error("extension %s: no routes mounted under %s — check its api/ imports", _e.id, ", ".join(_missing))
     for _ext_id, _err in _ext.register_inbound_guard(_extensions).items():
         _ext.record(_ext_id, "inbound_guard", _err is None, _err)
+    for _ext_id, _err in _ext.register_outbound_policy(_extensions).items():
+        _ext.record(_ext_id, "outbound_policy", _err is None, _err)
 
     # Resume any in-flight video projects (productions + music videos, + future kinds)
     # after a crash. DB-driven — no in-memory state to lose. One registry-driven pass,

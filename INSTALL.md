@@ -10,7 +10,7 @@ curl -fsSL https://guaardvark.com/install.sh | bash
 
 (The domain 302-redirects to `raw.githubusercontent.com/guaardvark/guaardvark/main/install.sh`; use that URL directly if you prefer to pin the source.)
 
-Clones to `~/guaardvark` (override with `GUAARDVARK_HOME=/path`) and hands off to `./start.sh`. Re-running updates an existing install; `GUAARDVARK_NO_START=1` clones without launching.
+Installs the newest release to `~/guaardvark` (override with `GUAARDVARK_HOME=/path`) and hands off to `./start.sh`. Re-running moves an existing install to the newest release; `GUAARDVARK_NO_START=1` installs without launching. A release is a signed tag, and the installer checks the signature against the release keys in `packaging/release-signers` once a release carries them. To install the tip of `main` instead, for development, set `GUAARDVARK_BRANCH=main`; that copy is not a verified release.
 
 **Not sure what your machine can run?** See [docs/HARDWARE.md](docs/HARDWARE.md) — a tier-by-tier guide to what works CPU-only, on 8–12 GB cards, on the 16 GB design target, and beyond.
 
@@ -212,6 +212,25 @@ git pull
 **Passwords.** The first `./start-docker.sh` also writes random `GUAARDVARK_POSTGRES_PASSWORD` and `GUAARDVARK_REDIS_PASSWORD` into that `.env`; the backend reads them from there, and you need them only for `psql` or `redis-cli` on this machine. Running `docker compose up` yourself without them falls back to the stock password `guaardvark` for both. PostgreSQL reads its password only when it creates the database, so an install whose database volume is older than this keeps the stock one, and the start script says so. To change it: run `ALTER USER guaardvark PASSWORD '…';` in `psql` (use letters and digits so it fits in a URL), put the same value in `.env` as `GUAARDVARK_POSTGRES_PASSWORD=…`, and run `./start-docker.sh` again. Redis keeps nothing on disk, so editing `GUAARDVARK_REDIS_PASSWORD` and starting again is enough.
 
 Stop: `docker compose down`
+
+## Updating
+
+Guaardvark never looks for updates by itself. When you want to check:
+
+- **In the studio:** Settings → Updates → **Check for updates**. If a newer release exists, **Update now** backs up the
+  database, installs it and restarts. If the new version does not start, Guaardvark goes back to the one you had.
+- **In a terminal:** `guaardvark update` does the same (`guaardvark update --check` only looks).
+- **Or re-run the installer:** the one-liner above moves an existing install to the newest release.
+
+The check asks GitHub (`api.github.com`, then a `git fetch` from `github.com`) and nowhere else, and needs Web access
+turned on in Settings. An update is installed only when its tag is signed with a release key your install already
+carries in `packaging/release-signers`; anything else is refused and nothing changes. A checkout with commits of its
+own is left alone, and the page gives the `git` command to use instead. Edits to tracked files are set aside in a
+`git stash` and listed. The backup taken before each update is kept under `data/updater/backups/`.
+
+This covers installs made with `install.sh` or `git clone` on Linux, macOS and WSL, including the Guaardvark that the
+Windows desktop app runs. Docker installs update with the commands under [Docker](#alternative-docker-linux). To
+upgrade a `pip`-installed `guaardvark` command by itself: `pip install --upgrade guaardvark`.
 
 ## Custom plugin ports
 

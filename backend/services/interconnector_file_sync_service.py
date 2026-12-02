@@ -194,6 +194,8 @@ class InterconnectorFileSyncService:
             "frontend/package.json",
             "frontend/package-lock.json",
             "scripts/",
+            # The release keys updates are verified against (backend/utils/release_verify.py).
+            "packaging/release-signers",
             "start.sh",
             "stop.sh",
             "start_redis.sh",
