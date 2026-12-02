@@ -164,7 +164,10 @@ def test_comfyui_families_are_flat_everywhere(offline_gen):
 
 def test_the_load_mode_reads_the_same_threshold(offline_gen):
     from backend.services.offline_image_generator import OfflineImageGenerator
-    for family in ("zimage", "krea2"):
-        assert OfflineImageGenerator._sequential_at_or_below_gb(family) == (
-            IMAGE_FAMILY_SPECS[family]["sequential_at_or_below_vram_gb"])
+    assert OfflineImageGenerator._sequential_at_or_below_gb("krea2") == (
+        IMAGE_FAMILY_SPECS["krea2"]["sequential_at_or_below_vram_gb"])
+    assert OfflineImageGenerator._sequential_at_or_below_gb("zimage") == 0
+    assert OfflineImageGenerator._group_offload_at_or_below_gb("zimage") == (
+        IMAGE_FAMILY_SPECS["zimage"]["group_offload_at_or_below_vram_gb"])
+    assert OfflineImageGenerator._group_offload_at_or_below_gb("krea2") == 0
     assert OfflineImageGenerator._sequential_at_or_below_gb("sdxl") == 0

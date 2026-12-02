@@ -1226,6 +1226,39 @@ class OfflineImageGenerator:
         registry row); 0 for a family that never does."""
         return float(_image_limits_for(family).get("sequential_at_or_below_vram_gb") or 0)
 
+    @staticmethod
+    def _group_offload_at_or_below_gb(family: str) -> float:
+        """Card size up to which ``family`` loads with group offload (its registry
+        row); 0 for a family that never does."""
+        return float(_image_limits_for(family).get("group_offload_at_or_below_vram_gb") or 0)
+
+    # Room left above the render RAM stop after pinning, for the rest of the system.
+    _GROUP_PIN_HEADROOM_GB = 2.0
+
+    @staticmethod
+    def _group_offload_pins(family: str) -> bool:
+        """Whether group offload may keep its pinned host copy: growing this process
+        to the row's ``group_offload_pin_rss_gb`` must still leave the render RAM
+        stop free, or the watchdog would abort the first step."""
+        peak_gb = float(_image_limits_for(family).get("group_offload_pin_rss_gb") or 0)
+        if peak_gb <= 0:
+            return False
+        try:
+            import psutil
+            from backend.services.system_load_gate import render_ram_stop_gb
+            gib = 1024 ** 3
+            free_gb = psutil.virtual_memory().available / gib
+            growth_gb = max(0.0, peak_gb - psutil.Process().memory_info().rss / gib)
+            left_gb = free_gb - growth_gb
+            need_gb = render_ram_stop_gb() + OfflineImageGenerator._GROUP_PIN_HEADROOM_GB
+        except Exception:  # noqa: BLE001
+            return False
+        logger.info(
+            f"{family}: group offload pin check: {free_gb:.1f}GB free, {growth_gb:.1f}GB to grow, "
+            f"{left_gb:.1f}GB left vs {need_gb:.1f}GB needed"
+        )
+        return left_gb >= need_gb
+
     def _will_use_sequential_for_krea2(self) -> bool:
         """True when krea2 loads with sequential CPU offload (see its registry row)."""
         if self._force_sequential_offload:
@@ -2196,6 +2229,31 @@ class OfflineImageGenerator:
                     want_sequential
                     or (total_gb > 0 and total_gb <= self._sequential_at_or_below_gb(family))
                 )
+                use_group = (
+                    not use_sequential
+                    and total_gb > 0
+                    and total_gb <= self._group_offload_at_or_below_gb(family)
+                )
+                if use_group:
+                    pinned = self._group_offload_pins(family)
+                    try:
+                        self._pipeline.enable_group_offload(
+                            onload_device=torch.device(self._device),
+                            offload_type="leaf_level",
+                            use_stream=True,
+                            low_cpu_mem_usage=not pinned,
+                        )
+                        offload_mode = "group"
+                        logger.info(
+                            f"{family}: enabled group offload "
+                            f"({'pinned' if pinned else 'low-RAM'}, VRAM={total_gb:.1f}GB)"
+                        )
+                    except Exception as e:
+                        logger.warning(
+                            f"{family} group offload unavailable ({e}); "
+                            f"falling back to sequential offload"
+                        )
+                        use_sequential = True
                 if use_sequential:
                     try:
                         self._pipeline.enable_sequential_cpu_offload()
@@ -2210,7 +2268,7 @@ class OfflineImageGenerator:
                             f"trying model offload"
                         )
                         use_sequential = False
-                if offload_mode != "sequential":
+                if offload_mode not in ("sequential", "group"):
                     try:
                         self._pipeline.enable_model_cpu_offload()
                         offload_mode = "model"
@@ -3937,6 +3995,27 @@ Negative Prompt: {negative_prompt}""",
             self._loaded_lora_adapters = list(names)
             self._unload_loras()
         mode = getattr(self, "_pipeline_offload_mode", None)
+        if mode == "group":
+            # diffusers takes group offload off a component for the LoRA load and puts
+            # it back; a component left without it would render on the CPU, so drop
+            # the pipeline and let the next request load it again.
+            try:
+                import torch.nn as nn
+                from diffusers.hooks.group_offloading import _is_group_offload_enabled
+
+                modules = [c for c in (getattr(self._pipeline, "components", None) or {}).values()
+                           if isinstance(c, nn.Module)]
+                if all(_is_group_offload_enabled(c) for c in modules):
+                    return
+                logger.warning("Group offload missing after a failed LoRA load; unloading the pipeline")
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Could not check group offload after a failed LoRA load (%s); "
+                               "unloading the pipeline", e)
+            try:
+                self._unload_pipeline_unlocked()
+            except Exception as unload_err:  # noqa: BLE001
+                logger.warning("Pipeline unload after failed LoRA load failed: %s", unload_err)
+            return
         if mode not in ("model", "sequential"):
             return
         try:
@@ -4209,6 +4288,14 @@ Negative Prompt: {negative_prompt}""",
                 torch.cuda.synchronize()
                 if hasattr(torch.cuda, "ipc_collect"):
                     torch.cuda.ipc_collect()
+            except Exception:
+                pass
+            # Group offload's pinned host copies stay in PyTorch's pinned-memory cache
+            # after the tensors are freed (measured 2026-12-01: RSS 33.2 GB after the
+            # pipeline was deleted, 5.1 GB after this call).
+            try:
+                if hasattr(torch._C, "_host_emptyCache"):
+                    torch._C._host_emptyCache()
             except Exception:
                 pass
 

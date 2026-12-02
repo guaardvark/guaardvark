@@ -209,6 +209,14 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
 #                                         where the pipeline runs with model offload
 #   vram_mb_sequential,                   price with sequential offload, which the
 #   sequential_at_or_below_vram_gb        pipeline uses on cards up to the threshold
+#   group_offload_at_or_below_vram_gb     cards up to this size load with leaf-level
+#                                         group offload (CUDA streams) instead of
+#                                         sequential; the price stays the row's vram_mb
+#   group_offload_pin_rss_gb              peak process RAM with the pinned (fastest)
+#                                         variant; it is used only when the growth to
+#                                         that peak still leaves the render RAM stop
+#                                         (system_load_gate.render_ram_stop_gb) free,
+#                                         else the pipeline uses the low-RAM variant
 #                                         (image_render_limits.family_still_vram_mb
 #                                         reads all of these; nothing else prices a still)
 #   engine                                "offline" (Diffusers) or "comfy"
@@ -255,7 +263,16 @@ IMAGE_FAMILY_SPECS: dict[str, dict[str, Any]] = {
         "width": 1024, "height": 1024, "default_steps": 9, "min_steps": 2, "cfg_when_unset": 0.0,
         "prompt_style": "natural", "engine": "offline", "max_prompt_tokens": 1024,
         "vram_mb": 11000, "ram_gb": 21.0, "vram_slope_mb_per_mp": 500, "ram_slope_gb_per_mp": 1.0,
-        "sequential_at_or_below_vram_gb": 18.0,
+        # Group offload, measured 2026-12-01 on a 16 GB 4070 Ti SUPER (62 GB RAM),
+        # diffusers 0.43, bf16, cuDNN attention, VAE tiling, 9 steps, per image after
+        # the first: sequential 23.3 s at 1024² (card ~4 GB, RSS 20.8 GB); group
+        # pinned 9.8 s at 1024², 19.6 s at 1920x1088, 45.9 s at 2048² (card 8.2-9.8 GB
+        # including ~1.8 GB of other processes, RSS 33.2-33.4 GB); group low-RAM
+        # 16.8 s at 1024² (RSS 22.2 GB). Outputs pixel-identical to sequential (same
+        # seed, max difference 0). Free RAM right after loading is not a guide: the
+        # weights are memory-mapped and count as free until pinning copies them, and
+        # a check made that way let the 8 GB render RAM stop abort step 0 twice.
+        "group_offload_at_or_below_vram_gb": 18.0, "group_offload_pin_rss_gb": 33.5,
     },
     # Krea 2: native 2K, same canvas as Z-Image. The family row is Turbo
     # (8 steps, CFG-free); Raw overrides below. Model-offload peak ~14 GB on a
