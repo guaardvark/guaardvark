@@ -516,31 +516,151 @@ def test_an_unknown_licence_is_acknowledged_per_model(switch):
     assert ml.card_license_fields("cc-by-nc-4.0", "Org/Repo")["commercial_ack"] is None
 
 
-def test_acknowledge_and_revoke_are_stored_with_the_setting(monkeypatch):
+@pytest.fixture
+def install(monkeypatch):
+    """A settings store and one model table, standing in for the database and
+    for every registry model_license reads. Returns (rows, table)."""
     from backend import celery_beat_gates
     from backend.utils import settings_utils
 
     rows = {ml.SETTING_KEY: "true"}
+    table = [
+        ({"license": ml.KREA2_COMMUNITY}, "Krea 2 Turbo"),
+        ({"license": ml.KREA2_COMMUNITY}, "Krea 2 Raw"),
+        ({"license": ml.FLUX_DEV_NON_COMMERCIAL}, "FLUX.1 [dev]"),
+        ({"license": ml.APACHE_2}, "Z-Image Turbo"),
+        ({"license": None, "hf_repo": "Org/Repo"}, "My LoRA"),
+    ]
     monkeypatch.setattr(settings_utils, "save_setting", lambda key, value: rows.__setitem__(key, value))
     monkeypatch.setattr(celery_beat_gates, "_read_setting",
                         lambda key, default=None, table="settings": rows.get(key, default))
     monkeypatch.setattr(ml, "_read_row", lambda key: rows.get(key))
     monkeypatch.setattr(ml, "_seen", {"value": None, "at": 0.0, "acks": {}})
+    monkeypatch.setattr(ml, "_index", {"keys": None, "at": 0.0, "complete": False})
+    monkeypatch.setattr(ml, "LICENSE_SOURCES", ("the-only-table",))
+    monkeypatch.setattr(ml, "_source_entries", lambda module_name: iter(list(table)))
+    return rows, table
 
+
+KREA_KEY = "krea-2-community-license-v1"
+
+
+def test_the_index_lists_only_licences_that_can_be_acknowledged(install):
+    index = ml.acknowledgeable(fresh=True)
+    assert sorted(index) == [KREA_KEY, "unknown:org-repo"]
+    assert index[KREA_KEY]["models"] == ["Krea 2 Turbo", "Krea 2 Raw"]
+    assert index[KREA_KEY]["kind"] == "conditional"
+    # An unknown licence is shown by the model's name.
+    assert index["unknown:org-repo"]["name"] == "My LoRA"
+
+
+def test_the_index_reads_the_same_tables_the_gates_do():
+    """Every source module exists and offers license_entries()."""
+    import importlib.util
+
+    for module_name in ml.LICENSE_SOURCES:
+        path = ROOT / (module_name.replace(".", "/") + ".py")
+        assert path.is_file(), module_name
+        tree = ast.parse(path.read_text())
+        assert any(isinstance(n, ast.FunctionDef) and n.name == "license_entries" for n in tree.body), module_name
+    assert importlib.util.find_spec("backend.services.model_license") is not None
+
+
+def test_acknowledge_stores_the_installs_own_record(install):
+    rows, _table = install
     entry = {"license": ml.KREA2_COMMUNITY}
-    refusal = ml.commercial_block_reason(entry, "Krea 2 Turbo")
-    stored = ml.acknowledge(refusal.ack["key"], refusal.ack["name"], refusal.ack["kind"])
-    assert stored[refusal.ack["key"]]["name"] == "Krea 2 Community License v1"
-    assert json.loads(rows[ml.ACK_SETTING_KEY])[refusal.ack["key"]]["kind"] == "conditional"
+    assert ml.commercial_block_reason(entry, "Krea 2 Turbo").ack["key"] == KREA_KEY
+
+    listed = ml.acknowledge(KREA_KEY)
+    stored = json.loads(rows[ml.ACK_SETTING_KEY])[KREA_KEY]
+    assert stored["name"] == "Krea 2 Community License v1"
+    assert stored["kind"] == "conditional"
+    assert stored["condition"] == ml.KREA2_COMMUNITY["condition"]
+    assert stored["url"] == ml.KREA2_COMMUNITY["url"]
+    assert listed[KREA_KEY]["name"] == "Krea 2 Community License v1"
     # This process sees it at once; another one reads the row after its cache window.
     assert ml.commercial_block_reason(entry, "Krea 2 Turbo") is None
     ml.forget_cached_setting()
     assert ml.commercial_block_reason(entry, "Krea 2 Raw") is None
 
-    assert ml.revoke(refusal.ack["key"]) == {}
+    assert ml.revoke(KREA_KEY) == {}
     assert ml.commercial_block_reason(entry, "Krea 2 Turbo") is not None
-    with pytest.raises(ValueError):
-        ml.acknowledge("")
+
+
+def test_acknowledge_takes_nothing_but_the_key():
+    import inspect
+
+    assert list(inspect.signature(ml.acknowledge).parameters) == ["key"]
+
+
+@pytest.mark.parametrize("key", ["a-licence-nobody-wrote", "unknown:some-other-repo", "", None, 7, {"key": KREA_KEY}])
+def test_a_key_no_model_carries_is_rejected(install, key):
+    rows, _table = install
+    with pytest.raises(ml.NotAcknowledgeable, match="No model on this install carries that licence"):
+        ml.acknowledge(key)
+    assert ml.ACK_SETTING_KEY not in rows
+
+
+def test_a_non_commercial_licence_key_is_rejected(install):
+    rows, _table = install
+    key = ml.license_key(ml.FLUX_DEV_NON_COMMERCIAL)
+    with pytest.raises(ml.NotAcknowledgeable, match="does not allow commercial use"):
+        ml.acknowledge(key)
+    assert ml.ACK_SETTING_KEY not in rows
+    assert ml.commercial_block_reason({"license": ml.FLUX_DEV_NON_COMMERCIAL}, "FLUX.1 [dev]")
+
+
+def test_a_stale_stored_acknowledgement_is_dropped(install):
+    rows, table = install
+    flux_key = ml.license_key(ml.FLUX_DEV_NON_COMMERCIAL)
+    rows[ml.ACK_SETTING_KEY] = json.dumps({
+        KREA_KEY: {"name": "a name the server never wrote", "kind": "unknown", "at": "2026-12-01T00:00:00+00:00"},
+        flux_key: {"name": "FLUX.1 [dev]", "kind": "conditional"},
+        "unknown:a-model-since-removed": {"name": "Gone", "kind": "unknown"},
+        "not-an-object": "text",
+    })
+    listed = ml.acknowledged()
+    assert sorted(listed) == [KREA_KEY]
+    # What is shown is this install's record, not what the row says.
+    assert listed[KREA_KEY]["name"] == "Krea 2 Community License v1"
+    assert listed[KREA_KEY]["kind"] == "conditional"
+    assert listed[KREA_KEY]["at"] == "2026-12-01T00:00:00+00:00"
+    # The non-commercial model stays refused whatever the row holds.
+    assert ml.commercial_block_reason({"license": ml.FLUX_DEV_NON_COMMERCIAL}, "FLUX.1 [dev]")
+    # Every table was read, so the next write leaves the stale keys out.
+    ml.acknowledge("unknown:org-repo")
+    assert sorted(json.loads(rows[ml.ACK_SETTING_KEY])) == [KREA_KEY, "unknown:org-repo"]
+
+    # A licence reclassified as non-commercial takes its acknowledgement with it.
+    table[:2] = [({"license": {**ml.KREA2_COMMUNITY, "commercial": "no"}}, "Krea 2 Turbo")]
+    ml.forget_license_index()
+    assert sorted(ml.acknowledged()) == ["unknown:org-repo"]
+    assert ml.commercial_block_reason(table[0][0], "Krea 2 Turbo") is not None
+
+
+def test_keys_of_a_table_that_cannot_be_read_are_kept(install, monkeypatch):
+    rows, table = install
+    rows[ml.ACK_SETTING_KEY] = json.dumps({"unknown:an-upscaler": {"name": "an-upscaler", "kind": "unknown"}})
+    monkeypatch.setattr(ml, "LICENSE_SOURCES", ("the-only-table", "a-stopped-plugin"))
+
+    def _entries(module_name):
+        if module_name == "a-stopped-plugin":
+            raise RuntimeError("not listing its models")
+        return iter(list(table))
+
+    monkeypatch.setattr(ml, "_source_entries", _entries)
+    ml.acknowledge(KREA_KEY)
+    assert sorted(json.loads(rows[ml.ACK_SETTING_KEY])) == [KREA_KEY, "unknown:an-upscaler"]
+    # Not listed while its table is unreadable, and not lost.
+    assert sorted(ml.acknowledged()) == [KREA_KEY]
+
+
+def test_a_model_added_later_can_be_acknowledged(install):
+    _rows, table = install
+    ml.acknowledgeable(fresh=True)
+    table.append(({"license": "other", "hf_repo": "New/Thing"}, "New thing"))
+    ml.forget_license_index()
+    assert "unknown:other:new-thing" in ml.acknowledge("unknown:other:new-thing")
 
 
 def test_a_failure_record_carries_the_licence_to_acknowledge(switch):
