@@ -96,6 +96,7 @@ import { formatUiError } from "../utils/uiError";
 import { handleResponse } from "../api/apiClient";
 import TextInputDialog from "../components/common/TextInputDialog";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import VerticalIcon from "@mui/icons-material/StayCurrentPortrait";
 import lazyWithReload from "../utils/lazyWithReload";
 import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
 import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
@@ -107,6 +108,7 @@ import { clearSavedSettings, readSavedSettings, savedValue, writeSavedSettings }
 import { restoredImage } from "../components/videogen/restoredImage";
 import usePageFileDrop from "../hooks/usePageFileDrop";
 import RecipeDropOverlay from "../components/share/RecipeDropOverlay";
+import ShareExportDialog from "../components/share/ShareExportDialog";
 import { firstRecipeAmong, takeStashedRecipe } from "../api/embeddedRecipeService";
 import { nearestAspect, nearestDuration, nearestSize, splitLoras } from "../utils/embeddedRecipe";
 
@@ -456,6 +458,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   }, [success, toast]);
   const [videoPlayer, setVideoPlayer] = useState(null); // { url, title, batchId, results, currentIndex }
   const [renameDialog, setRenameDialog] = useState(null); // { batchId, videoPath, current }
+  const [shareSource, setShareSource] = useState(null); // { batchId, video } for the vertical export dialog
   const videoPlayerBoxRef = useRef(null);
   const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
 
@@ -2111,6 +2114,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     return [
       videoUrl && { label: t("videoGenerator.menu.play"), onClick: () => openResultPlayer(res, idx, videoUrl) },
       videoUrl && { label: t("videoGenerator.menu.openInNewTab"), onClick: () => window.open(videoUrl, "_blank") },
+      res.video_path && {
+        label: t("share.export.open"),
+        onClick: () => setShareSource({ batchId, video: PathFromUrl(res.video_path) }),
+      },
       res.metadata?.seed != null && {
         label: t("videoGenerator.menu.useSeed"),
         onClick: () => {
@@ -2689,6 +2696,12 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         />
       </React.Suspense>
 
+      <ShareExportDialog
+        open={Boolean(shareSource)}
+        source={shareSource}
+        onClose={() => setShareSource(null)}
+      />
+
       <TextInputDialog
         open={Boolean(renameDialog)}
         title={t("videoGenerator.rename.title")}
@@ -2806,6 +2819,18 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   }} startIcon={<DownloadIcon />}>
                     {t("videoGenerator.player.download")}
                   </Button>
+                  {results[currentIndex]?.video_path && (
+                    <Button
+                      size="small"
+                      onClick={() => setShareSource({
+                        batchId: videoPlayer.batchId,
+                        video: PathFromUrl(results[currentIndex].video_path),
+                      })}
+                      startIcon={<VerticalIcon />}
+                    >
+                      {t("share.export.openShort")}
+                    </Button>
+                  )}
                 </Stack>
               </DialogActions>
             </>

@@ -14,5 +14,45 @@
     "carriesSettings": "This file carries the settings it was made with: {{label}}",
     "openInImage": "Open in Image Gen",
     "openInVideo": "Open in Video Gen"
+  },
+  "export": {
+    "open": "Export for Shorts, TikTok, Reels",
+    "openShort": "Vertical export",
+    "title": "Export for Shorts, TikTok and Reels",
+    "loading": "Reading the video…",
+    "sourceLine": "Source: {{width}}×{{height}}, {{duration}}",
+    "format": "Format",
+    "presets": {
+      "vertical": "Vertical 9:16",
+      "verticalHint": "Shorts / TikTok / Reels",
+      "square": "Square 1:1",
+      "squareHint": "Feed posts"
+    },
+    "presetSpec": "{{width}}×{{height}}, {{fps}} fps, H.264 + AAC",
+    "reframe": "Fit",
+    "reframes": {
+      "blur": "Blurred background",
+      "blurHint": "The whole frame, over a blurred copy of itself. Nothing is cut off.",
+      "crop": "Centre crop",
+      "cropHint": "Fills the frame from the middle. The sides are cut off."
+    },
+    "sameShape": "This video already has this shape, so it is only resized.",
+    "endCard": "Add a \"Made locally with Guaardvark\" end card",
+    "endCardHint": "{{seconds}} seconds after the video, with the audio faded out.",
+    "tooLong": "This video runs {{duration}}. Shorts and Reels take up to {{limit}}; TikTok takes longer uploads.",
+    "caption": "Caption to copy",
+    "captionHint": "Nothing is posted for you. Copy it and paste it where you upload.",
+    "copy": "Copy caption",
+    "copied": "Caption copied.",
+    "copyFailed": "Could not copy. Select the text and copy it by hand.",
+    "start": "Export",
+    "working": "Exporting…",
+    "workingHint": "Encoding on this machine. Longer videos take longer.",
+    "done": "Saved to Videos / Social Exports: {{filename}}",
+    "resultLine": "{{width}}×{{height}}, {{duration}}, {{size}}",
+    "download": "Download",
+    "another": "Export another",
+    "close": "Close",
+    "failed": "The export did not finish: {{error}}"
   }
 }

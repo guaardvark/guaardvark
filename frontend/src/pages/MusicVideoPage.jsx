@@ -82,6 +82,7 @@ import { useUiTranslation, translate, uiLocale, Trans } from "../i18n";
 import { useOpeningSettings, useSaveSettings } from "../hooks/useSavedSettings";
 import { clearSavedSettings } from "../utils/savedSettings";
 import { CardWorkspace } from "../components/board";
+import ShareExportButton from "../components/share/ShareExportButton";
 
 const POLL_MS = 5000;
 const DEFAULT_KEYFRAME_MODEL = "flux-schnell";
@@ -2519,6 +2520,9 @@ const MusicVideoPage = () => {
                     style={{ width: "100%", borderRadius: 8, background: "#000" }}
                     src={documentDownloadUrl(detail.output_document_id)}
                   />
+                  <Box>
+                    <ShareExportButton source={{ documentId: detail.output_document_id }} variant="outlined" />
+                  </Box>
                 </Stack>
               )}
 
