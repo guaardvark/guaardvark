@@ -30,6 +30,7 @@ from typing import Any
 
 from backends import kokoro_voices
 from backends.base import AudioBackend, GenerationResult
+from backends.import_failure import import_failure
 from backends.hub_weights import (
     INSTALL_HINT,
     WeightsNotInstalled,
@@ -198,9 +199,7 @@ class KokoroBackend(AudioBackend):
         try:
             import kokoro  # noqa: F401
         except ImportError as e:
-            raise RuntimeError(
-                "kokoro package not installed. Run: pip install kokoro"
-            ) from e
+            raise import_failure("kokoro", "kokoro", e, "Run: pip install kokoro") from e
         import torch
 
         # Both checks raise before any model memory is allocated.

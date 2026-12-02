@@ -212,6 +212,28 @@ def _isolate_servo_archive(tmp_path_factory):
         archive._archive_dir, archive._archive_path = original
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _no_amd_gpu(tmp_path_factory):
+    """Keep the test session off this machine's AMD GPU.
+
+    plugins/audio_foundry/scripts/sa3_torch_build.py reads the ROCm driver's
+    topology (/sys/class/kfd) to pick a torch build for an AMD card; on a
+    machine with one, tests that fake nvidia-smi (or no GPU) would see it.
+    Point it at an empty folder; tests of the AMD path pass their own.
+    """
+    import os
+
+    original = os.environ.get("GUAARDVARK_KFD_NODES")
+    os.environ["GUAARDVARK_KFD_NODES"] = str(tmp_path_factory.mktemp("kfd_nodes"))
+    try:
+        yield
+    finally:
+        if original is None:
+            os.environ.pop("GUAARDVARK_KFD_NODES", None)
+        else:
+            os.environ["GUAARDVARK_KFD_NODES"] = original
+
+
 @pytest.fixture(autouse=True)
 def _job_order_off(monkeypatch):
     """Run every test with job order off, the default, unless it switches it on.

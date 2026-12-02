@@ -56,8 +56,9 @@ def _fake(path: Path, body: str) -> None:
 def test_the_catalog_lists_the_lock_builds_architectures_and_when_they_were_read():
     torch = CATALOG["torch"]
     assert re.fullmatch(r"\d+\.\d+\.\d+", torch["version"])
-    (build,) = torch["builds"]
+    build, *others = torch["builds"]
     assert build["source"] == "uv.lock" and "packages" not in build
+    assert all(b.get("platform") == "rocm" for b in others)
     assert build["arch_list"] and all(re.fullmatch(r"sm_\d+", a) for a in build["arch_list"])
     assert re.match(r"\d{4}-\d{2}-\d{2}", build["measured"])
     assert f"{torch['version']}+{build['channel']}" in build["measured"]

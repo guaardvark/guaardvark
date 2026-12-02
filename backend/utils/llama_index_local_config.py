@@ -99,17 +99,19 @@ def force_local_llama_index_config():
         # A value already set is the launcher's choice and is kept.
         if (os.environ.get('CELERY_WORKER_MODE', 'false').lower() != 'true'
                 and 'CUDA_VISIBLE_DEVICES' not in os.environ):
-            try:
-                import subprocess
-                if subprocess.run(['nvidia-smi'], capture_output=True, timeout=3).returncode == 0:
-                    os.environ['CUDA_VISIBLE_DEVICES'] = '0'
-                    logger.info("CUDA enabled for LlamaIndex - using GPU acceleration")
-                else:
-                    os.environ['CUDA_VISIBLE_DEVICES'] = ''
-                    logger.info("No NVIDIA GPU - LlamaIndex using CPU")
-            except Exception:
+            # An AMD GPU leaves the variable unset: ROCm reads it too, and '' would hide
+            # the card from this process and every process it starts
+            # (backend/utils/gpu_visibility.py).
+            from backend.utils.gpu_visibility import import_time_cuda_visible_devices
+            _visible = import_time_cuda_visible_devices()
+            if _visible == '0':
+                os.environ['CUDA_VISIBLE_DEVICES'] = '0'
+                logger.info("CUDA enabled for LlamaIndex - using GPU acceleration")
+            elif _visible is None:
+                logger.info("AMD GPU (ROCm) detected - LlamaIndex leaves it visible")
+            else:
                 os.environ['CUDA_VISIBLE_DEVICES'] = ''
-                logger.info("GPU probe failed - LlamaIndex using CPU")
+                logger.info("No NVIDIA or AMD GPU - LlamaIndex using CPU")
 
         os.environ['TOKENIZERS_PARALLELISM'] = 'false'  # Disable tokenizer parallelism
         # Import LlamaIndex core components

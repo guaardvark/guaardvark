@@ -16,6 +16,10 @@ os.environ.setdefault("AUDIO_FOUNDRY_DISABLE_BACKENDS", "all")
 # during tests. The dispatcher's load lifecycle stays the same shape; the
 # orchestrator calls just become no-ops.
 os.environ.setdefault("AUDIO_FOUNDRY_DISABLE_ORCHESTRATOR", "1")
+# scripts/sa3_torch_build.py reads the ROCm driver's topology to find an AMD card; on a
+# machine with one, tests that fake nvidia-smi (or no GPU) would see it. An empty path
+# hides it; tests of the AMD path pass their own.
+os.environ.setdefault("GUAARDVARK_KFD_NODES", os.devnull)
 
 
 import sys
