@@ -990,6 +990,14 @@ def license_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
     return {"name": entry.get("name") or entry.get("id"), "license": licence}
 
 
+def license_entries():
+    """``(entry, name)`` for every Audio Foundry model and language pack, as the Commercial-safe models gates
+    hand them to model_license. model_license builds its index of licences
+    that can be acknowledged from this."""
+    for entry in AUDIO_FOUNDRY_MODELS:
+        yield license_entry(entry), entry["name"]
+
+
 def commercial_block_reason(model_id: str) -> Optional[str]:
     """Why Commercial-safe models refuses ``model_id``, or None.
 

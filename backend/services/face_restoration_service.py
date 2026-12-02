@@ -26,6 +26,13 @@ GFPGAN_LICENSE = {
     "commercial": "unknown",
 }
 
+
+
+def license_entries():
+    """``(entry, name)`` for GFPGAN, as the gate hands it to model_license."""
+    yield {"license": GFPGAN_LICENSE}, "GFPGAN"
+
+
 _helper_swap_lock = threading.Lock()
 
 restoration_available = False
@@ -163,7 +170,7 @@ class FaceRestorationService:
     def _weights_problem(self) -> Optional[str]:
         """What is missing for a load from this machine's files, or None."""
         from backend.services import model_license
-        blocked = model_license.commercial_block_reason({"license": GFPGAN_LICENSE}, "GFPGAN")
+        blocked = model_license.commercial_block_reason(*next(license_entries()))
         if blocked:
             return f"Face restoration skipped: {blocked}"
         problems = []

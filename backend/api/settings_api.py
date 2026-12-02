@@ -484,13 +484,15 @@ def set_commercial_safe_models_route():
 @settings_bp.route("/commercial_safe_models/acknowledge", methods=["POST"])
 def acknowledge_commercial_license_route():
     """Record "I meet these conditions" (or "I've checked this licence") for one
-    licence key, as a refusal or a model row names it. Body: {key, name?, kind?}."""
+    licence. Body: {key}, as a refusal or a model row names it. The key must be
+    one a model on this install carries with a licence that can be acknowledged;
+    what is stored about it is the server's own licence record."""
     payload = request.get_json(silent=True) or {}
     from backend.services import model_license
 
     try:
-        model_license.acknowledge(payload.get("key"), payload.get("name"), payload.get("kind"))
-    except ValueError as e:
+        model_license.acknowledge(payload.get("key"))
+    except model_license.NotAcknowledgeable as e:
         return error_response(str(e), 400)
     return success_response(_commercial_safe_payload())
 

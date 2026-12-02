@@ -209,6 +209,22 @@ def license_entry(name: str) -> Dict[str, Any]:
     }
 
 
+def license_entries():
+    """``(entry, name)`` for every catalog model and every other model the
+    local Ollama has installed, as the gates hand them to model_license. A
+    name that is neither is not a model this install knows."""
+    names = [m["name"] for m in load_catalog()["models"]]
+    try:
+        names += [str(t.get("name")) for t in read_ollama()["tags"] if t.get("name")]
+    except Exception as e:  # noqa: BLE001 - a stopped Ollama lists nothing
+        logger.debug("installed Ollama models not listed: %s", e)
+    seen = set()
+    for name in names:
+        if name not in seen:
+            seen.add(name)
+            yield license_entry(name), name
+
+
 def commercial_block_reason(name: str) -> Optional[str]:
     """Why Commercial-safe models refuses ``name``; None when it may be pulled and used."""
     from backend.services import model_license

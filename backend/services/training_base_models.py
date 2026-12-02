@@ -309,6 +309,14 @@ def status(*, with_plan_token: bool = False) -> dict[str, Any]:
 
 # ---- jobs --------------------------------------------------------------------------
 
+def license_entries():
+    """``(entry, name)`` for every fine-tune base model, as the Commercial-safe models gates
+    hand them to model_license. model_license builds its index of licences
+    that can be acknowledged from this."""
+    for entry in BASE_MODELS:
+        yield entry, entry["name"]
+
+
 def refusal_for_job(model_id: Any, *, vision: bool = False) -> str | None:
     """Why a job cannot train on this base model here, or None."""
     names = ", ".join(e["id"] for e in BASE_MODELS)

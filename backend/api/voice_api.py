@@ -938,12 +938,30 @@ NO_VOICE_INSTALLED_MESSAGE = (
 )
 
 
+def _piper_label(config: dict) -> str:
+    return f"The Piper voice {config['name']}"
+
+
+def _whisper_label(config: dict) -> str:
+    return f"Whisper {config['name']}"
+
+
+def license_entries():
+    """``(entry, name)`` for every Piper voice and Whisper model, as the Commercial-safe models gates
+    hand them to model_license. model_license builds its index of licences
+    that can be acknowledged from this."""
+    for config in PIPER_VOICES.values():
+        yield config, _piper_label(config)
+    for config in WHISPER_MODELS.values():
+        yield config, _whisper_label(config)
+
+
 def piper_block_reason(voice_id: str) -> Optional[str]:
     """Why Commercial-safe models refuses a Piper voice, or None (also for an id the table lacks)."""
     config = PIPER_VOICES.get(voice_id)
     if not config:
         return None
-    return model_license.commercial_block_reason(config, f"The Piper voice {config['name']}")
+    return model_license.commercial_block_reason(config, _piper_label(config))
 
 
 def piper_file_block_reason(filename: str) -> Optional[str]:
@@ -960,7 +978,7 @@ def whisper_block_reason(model_id: str) -> Optional[str]:
     config = WHISPER_MODELS.get(model_id)
     if not config:
         return None
-    return model_license.commercial_block_reason(config, f"Whisper {config['name']}")
+    return model_license.commercial_block_reason(config, _whisper_label(config))
 
 
 def _installed_piper_voice(voice: str) -> Optional[str]:
@@ -3166,7 +3184,7 @@ def list_all_voice_models():
                 "category": "Speech-to-Text",
                 "is_downloaded": is_installed,
                 "size_mb": round(size_mb, 1),
-                **model_license.license_fields(model_config, f"Whisper {model_config['name']}"),
+                **model_license.license_fields(model_config, _whisper_label(model_config)),
             })
 
         # Piper TTS models
@@ -3184,7 +3202,7 @@ def list_all_voice_models():
                 "category": "Text-to-Speech",
                 "is_downloaded": is_installed,
                 "size_mb": round(size_mb, 1),
-                **model_license.license_fields(voice_config, f"The Piper voice {voice_config['name']}"),
+                **model_license.license_fields(voice_config, _piper_label(voice_config)),
             })
 
         return success_response({"models": models})

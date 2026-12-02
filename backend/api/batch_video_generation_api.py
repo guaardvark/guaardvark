@@ -1886,10 +1886,13 @@ def add_user_video_model():
             "Pick at least one weight file. Pasting a repo root does not snapshot the whole repo.",
             400,
         )
+    # Commercial-safe models: a non-commercial repo is not added. One whose
+    # licence can be acknowledged is, so its row can offer that; its Install
+    # is refused until then.
     from backend.services.model_license import card_license_fields
-    blocked = card_license_fields((inspected or {}).get("license"), hf_repo)["commercial_block_reason"]
-    if blocked:
-        return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
+    card = card_license_fields((inspected or {}).get("license"), hf_repo)
+    if card["commercial_blocked"] and not card["commercial_ack"]:
+        return error_response(card["commercial_block_reason"], 409, "LICENSE_NOT_COMMERCIAL")
     try:
         mid, entry, problems = add_user_model(
             license=(inspected or {}).get("license"),
