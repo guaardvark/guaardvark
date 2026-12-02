@@ -38,6 +38,8 @@ from backend.services.video_model_registry import (
     clip_defaults_for,
     LORA_STACK_TYPES,
     TEXT_ENCODER_SWAP_TYPES,
+    license_fields,
+    license_notice,
 )
 from backend.services.user_video_models import (
     preview_hf_url,
@@ -1512,7 +1514,8 @@ def list_video_models():
                 # so the page seeds its controls without knowing the tiers.
                 "capabilities": caps,
                 "tier_defaults": tier_defaults_for(model_id, total_vram_mb) if caps else {},
-                "license": info.get("license"),
+                "license": license_notice(info),
+                **license_fields(model_id),
                 # LoRA companions name the generation entries they apply to;
                 # adapter False marks one no picker may offer.
                 "applies_to": info.get("applies_to", []),

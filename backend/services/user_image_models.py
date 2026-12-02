@@ -658,6 +658,8 @@ def register_entry(generator, model_id: str, entry: dict) -> None:
         "applies_to": list(entry.get("applies_to") or []),
         "strength": entry.get("strength"),
         "slot": entry.get("slot"),
+        # The model card's licence tag, kept when the entry was added.
+        "license": entry.get("license"),
     }
 
 
@@ -693,6 +695,7 @@ def load_user_catalog(generator) -> int:
 
 def add_user_model(generator, **kwargs) -> tuple[str, dict]:
     """Validate, persist and register. Returns (id, entry)."""
+    licence = kwargs.pop("license", None)
     with _CATALOG_LOCK:
         catalog = _read_catalog()
         dup = find_duplicate(
@@ -706,6 +709,8 @@ def add_user_model(generator, **kwargs) -> tuple[str, dict]:
             raise DuplicateUserModel(dup)
         taken = set(catalog["models"]) | set(getattr(generator, "available_models", {}) or {})
         mid, entry = build_user_entry(taken=taken, **kwargs)
+        # The model card's licence tag (inspect_hf_repo); None when the card has none.
+        entry["license"] = licence
         register_entry(generator, mid, entry)
         catalog["models"][mid] = entry
         _write_catalog(catalog)

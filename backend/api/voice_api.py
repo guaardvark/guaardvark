@@ -20,6 +20,7 @@ from pathlib import Path
 
 from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
+from backend.services import model_license
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.model_file_integrity import MISSING, file_complete, file_incomplete, file_problem
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
@@ -751,9 +752,12 @@ WHISPER_ENHANCED_PARAMS = {
     "word_thold": 0.01         # Word probability threshold
 }
 
+# ``license``: Whisper's weights, whisper.cpp's ggml conversions and the
+# faster-whisper conversions are all MIT (read 2026-12-02).
 # PERFORMANCE OPTIMIZATION: Multiple Whisper models for different use cases
 WHISPER_MODELS = {
     "tiny": {
+        "license": model_license.MIT,
         "path": "tools/voice/whisper.cpp/models/ggml-tiny.bin",
         "name": "Tiny (Fastest)",
         "description": "Fastest processing, good for real-time chat",
@@ -761,6 +765,7 @@ WHISPER_MODELS = {
         "avg_processing_ratio": 0.1  # 10% of audio length
     },
     "tiny.en": {
+        "license": model_license.MIT,
         "path": "tools/voice/whisper.cpp/models/ggml-tiny.en.bin", 
         "name": "Tiny English (Fastest)",
         "description": "Fastest English-only processing, optimal for voice chat",
@@ -768,6 +773,7 @@ WHISPER_MODELS = {
         "avg_processing_ratio": 0.08  # 8% of audio length
     },
     "base": {
+        "license": model_license.MIT,
         "path": "tools/voice/whisper.cpp/models/ggml-base.bin",
         "name": "Base (Balanced)",
         "description": "Good balance of speed and accuracy",
@@ -775,6 +781,7 @@ WHISPER_MODELS = {
         "avg_processing_ratio": 0.25  # 25% of audio length
     },
     "small": {
+        "license": model_license.MIT,
         "path": "tools/voice/whisper.cpp/models/ggml-small.bin",
         "name": "Small (Accurate)",
         "description": "More accurate, slower processing",
@@ -786,6 +793,7 @@ WHISPER_MODELS = {
     # repo as the others, so one id serves both engines. No avg_processing_ratio:
     # it has not been measured here.
     "large-v3-turbo": {
+        "license": model_license.MIT,
         "path": "tools/voice/whisper.cpp/models/ggml-large-v3-turbo.bin",
         "name": "Large v3 Turbo (Most accurate)",
         "description": "Most accurate, multilingual; the largest download",
@@ -856,38 +864,53 @@ WHISPER_ENHANCED_PARAMS = {
 }
 
 # Configuration for Piper TTS voices
+# ``license``: a Piper voice takes the licence of the recordings it was
+# trained on, named in its MODEL_CARD (rhasspy/piper-voices, read 2026-12-02).
+_LESSAC_LICENSE = {
+    "name": "Blizzard Challenge 2013 (Lessac) data licence",
+    "url": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html",
+    "commercial": "no",
+    "condition": "The recordings are licensed for research purposes only.",
+}
 PIPER_VOICES = {
     "kristin": {
+        "license": model_license.PUBLIC_DOMAIN,  # LibriVox recordings
         "model": "tools/voice/piper-models/en_US-kristin-medium.onnx",
         "name": "Kristin (English US)",
         "description": "Natural female American English voice"
     },
     "ryan": {
+        "license": model_license.CC_BY_NC_SA_4,  # RyanSpeech
         "model": "tools/voice/piper-models/en_US-ryan-high.onnx",
         "name": "Ryan (English US)",
         "description": "Natural male American English voice - High Quality"
     },
     "amy": {
+        "license": model_license.CC_BY_4,  # Hi-Fi TTS
         "model": "tools/voice/piper-models/en_US-amy-medium.onnx",
         "name": "Amy (English US)",
         "description": "Clear female American English voice"
     },
     "joe": {
+        "license": model_license.CC0_1,
         "model": "tools/voice/piper-models/en_US-joe-medium.onnx",
         "name": "Joe (English US)",
         "description": "Warm male American English voice"
     },
     "lessac": {
+        "license": _LESSAC_LICENSE,
         "model": "tools/voice/piper-models/en_US-lessac-high.onnx",
         "name": "Lessac (English US)",
         "description": "Clear American English voice - High Quality"
     },
     "libritts": {
+        "license": model_license.CC_BY_4,  # LibriTTS
         "model": "tools/voice/piper-models/en_US-libritts-high.onnx",
         "name": "LibriTTS (English US)",
         "description": "Natural expressive American English voice - High Quality"
     },
     "ljspeech": {
+        "license": model_license.PUBLIC_DOMAIN,  # LJ Speech
         "model": "tools/voice/piper-models/en_US-ljspeech-high.onnx",
         "name": "LJ Speech (English US)",
         "description": "Clear female American English voice - High Quality"

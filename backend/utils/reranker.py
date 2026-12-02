@@ -65,6 +65,9 @@ def model_name() -> str:
 # Install takes the files CrossEncoder reads, not the repo's other formats.
 _INSTALL_PATTERNS = ["*.json", "*.safetensors", "*.model", "*.txt"]
 INSTALL_SIZE_GB = {"BAAI/bge-reranker-v2-m3": 2.3}
+# Licence of each model Install knows (backend/services/model_license.py), read
+# 2026-12-02. A model named in GUAARDVARK_RERANK_MODEL that is not here has none on record.
+MODEL_LICENSES = {"BAAI/bge-reranker-v2-m3": "Apache-2.0"}
 
 _install_lock = threading.Lock()
 _install: Dict[str, Any] = {"state": "idle", "model": None, "progress": None,

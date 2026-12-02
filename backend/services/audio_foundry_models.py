@@ -37,6 +37,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from backend.services import model_license
+
 logger = logging.getLogger(__name__)
 
 _DOWNLOAD_STALL_SECONDS = 180
@@ -69,6 +71,10 @@ def _plugin_catalog(relpath: str) -> Dict[str, Any]:
 # click here forwards to that downloader so Audio Studio is self-contained.
 MINIMAX_MUSIC3_ID = "minimax-music3-int8"
 
+# ``license``: the model's licence (backend/services/model_license.py), read
+# 2026-12-02. A plain id ("MIT") is also what the model list prints; a record
+# is for a licence with terms or one the list has never printed. An entry
+# without one takes the ``license`` block of its files catalog.
 # Sizes are the sum of the files Install fetches, from the Hugging Face file
 # listings read 2026-09-15. ``allow_patterns`` / ``ignore_patterns`` go to
 # snapshot_download: the Chatterbox repo is 13.9 GB of language variants of
@@ -82,6 +88,7 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "group": "voice",
         "hf_repo": "ResembleAI/chatterbox",
         "probe_file": "t3_cfg.safetensors",
+        "license": model_license.MIT,
         # What ChatterboxBackend.load() requires; the same five Install fetches.
         "required_files": [
             "ve.safetensors", "t3_cfg.safetensors", "s3gen.safetensors",
@@ -104,6 +111,7 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         ),
         "group": "voice",
         "hf_repo": "hexgrad/Kokoro-82M",
+        "license": model_license.APACHE_2,
         "probe_file": "config.json",
         # Required files and the spaCy model come from the plugin's voice list,
         # so a voice added there is part of "installed" and of the Install.
@@ -210,6 +218,7 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "description": "Sound effects, ambience and music beds up to 47 s. 5.3 GB. Gated on Hugging Face.",
         "group": "fx",
         "hf_repo": "stabilityai/stable-audio-open-1.0",
+        "license": model_license.STABILITY_COMMUNITY,
         "probe_file": "model_index.json",
         "ignore_patterns": ["model.ckpt", "model.safetensors", "vae_model.ckpt", "*.png"],
         "size_gb": 5.3,
@@ -292,6 +301,8 @@ def _language_pack_rows() -> List[Dict[str, Any]]:
                    if built else "")
             ),
             "group": "voice",
+            # The pip packages the pack installs, not model weights.
+            "license": pack.get("license"),
             "hf_repo": None,
             "probe_file": None,
             "language_pack": pack_id,
@@ -938,6 +949,7 @@ def _minimax_row() -> Dict[str, Any]:
         "installed": ready,
         "delegate": "video",
         "missing_files": missing,
+        **license_fields(MINIMAX_MUSIC3_ID),
     }
 
 
@@ -952,18 +964,65 @@ def max_duration_s(entry: Dict[str, Any]) -> Optional[float]:
     return None
 
 
-def license_info(entry: Dict[str, Any]) -> Dict[str, Optional[str]]:
-    """{name, url, note} of the model's licence: the entry's name, or its catalog's block."""
+def _catalog_license(entry: Dict[str, Any]) -> Dict[str, Any]:
     block = {}
     if entry.get("required_files_catalog"):
         block = load_voice_catalog(entry["required_files_catalog"]).get("license") or {}
-    if not isinstance(block, dict):
-        block = {}
+    return block if isinstance(block, dict) else {}
+
+
+def license_info(entry: Dict[str, Any]) -> Dict[str, Optional[str]]:
+    """{name, url, note} of the licence the model list prints: the entry's
+    plain name, or its catalog's block."""
+    block = _catalog_license(entry)
+    named = entry.get("license") if isinstance(entry.get("license"), str) else None
     return {
-        "name": entry.get("license") or block.get("name"),
+        "name": named or block.get("name"),
         "url": block.get("url"),
         "note": block.get("note"),
     }
+
+
+def license_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """``entry`` as model_license reads it: its name and its licence, the
+    entry's own or its files catalog's block."""
+    licence = entry.get("license") or _catalog_license(entry) or None
+    return {"name": entry.get("name") or entry.get("id"), "license": licence}
+
+
+def commercial_block_reason(model_id: str) -> Optional[str]:
+    """Why Commercial-safe models refuses ``model_id``, or None.
+
+    None whenever the setting is off and for an id this table does not hold.
+    MiniMax Music 3 is a video-registry entry and that record decides; a
+    model that runs on another's parts (``requires``) is as usable as those.
+    """
+    if not model_license.commercial_safe_enabled():
+        return None
+    if model_id == MINIMAX_MUSIC3_ID:
+        from backend.services import video_model_registry as vmr
+        return vmr.commercial_block_reason(model_id)
+    entry = next((e for e in AUDIO_FOUNDRY_MODELS if e["id"] == model_id), None)
+    if not entry:
+        return None
+    pairs = [(license_entry(entry), entry["name"])]
+    parent = next((e for e in AUDIO_FOUNDRY_MODELS if e["id"] == entry.get("requires")), None)
+    if parent:
+        pairs.append((license_entry(parent), parent["name"]))
+    return model_license.first_block_reason(pairs)
+
+
+def license_fields(model_id: str) -> Dict[str, Any]:
+    """model_license.license_fields for a model list row."""
+    if model_id == MINIMAX_MUSIC3_ID:
+        from backend.services import video_model_registry as vmr
+        return vmr.license_fields(model_id)
+    entry = next((e for e in AUDIO_FOUNDRY_MODELS if e["id"] == model_id), None) or {"id": model_id}
+    fields = model_license.license_fields(license_entry(entry), entry.get("name") or model_id)
+    reason = commercial_block_reason(model_id)
+    fields["commercial_blocked"] = bool(reason)
+    fields["commercial_block_reason"] = reason
+    return fields
 
 
 def vram_note(entry: Dict[str, Any]) -> Optional[str]:
@@ -999,6 +1058,7 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
         "license": licence["name"],
         "license_url": licence["url"],
         "license_note": licence["note"],
+        **license_fields(entry["id"]),
         "max_duration_s": max_duration_s(entry),
         "vram_note": vram_note(entry),
         "optional": bool(entry.get("optional")),

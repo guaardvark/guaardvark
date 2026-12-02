@@ -364,6 +364,7 @@ def add_user_model(**kwargs) -> tuple[str, dict, list]:
     """Validate, persist, and register. Returns (id, entry, verify problems)."""
     from backend.services.video_model_registry import register_video_model, VIDEO_MODEL_REGISTRY
 
+    licence = kwargs.pop("license", None)
     files = kwargs.get("files") or []
     hf_repo = kwargs.get("hf_repo") or ""
     revision = kwargs.get("revision") or "main"
@@ -373,6 +374,9 @@ def add_user_model(**kwargs) -> tuple[str, dict, list]:
         if dup:
             raise DuplicateUserModel(dup)
         mid, entry = build_user_entry(**kwargs)
+        # The model card's licence tag (inspect_hf_repo), None when the card
+        # has none; a clone of a shipped repo keeps that entry's record.
+        entry.setdefault("license", licence)
         if mid in VIDEO_MODEL_REGISTRY and not is_user_model_id(mid):
             raise ValueError(f"'{mid}' is a shipped model and cannot be replaced.")
         problems = register_video_model(mid, entry, replace=is_user_model_id(mid) and mid in VIDEO_MODEL_REGISTRY)
