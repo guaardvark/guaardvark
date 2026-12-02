@@ -51,15 +51,32 @@ def background_removal_dir() -> Path:
 
 
 def facexlib_weight_dirs() -> list:
-    """Every facexlib weights folder a loader on this machine reads, ComfyUI's first.
+    """Every facexlib weights folder a loader on this machine reads, the shared one first.
 
     facexlib loads from its own package folder and downloads into it when a file
     is missing there. ComfyUI's nodes (PuLID-FLUX) import the facexlib of the
     Python ComfyUI runs from, which is not the backend's once ComfyUI has its
     own environment (GUAARDVARK_COMFYUI_OWN_VENV); the backend's own copy
     serves face restoration and the identity face check.
+
+    The patched PuLID-FLUX node loads its detector and parser from
+    models/facedetection (model_rootpath), so that folder is always listed,
+    first. With an external ComfyUI the backend cannot see ComfyUI's package
+    folder, and the backend's face check and face restoration read the files
+    by path, so models/facedetection on the shared volume is the only folder
+    listed: the pack does not count as incomplete when a recreated backend
+    container comes back without a package-folder copy.
     """
-    dirs: list = []
+    try:
+        from backend.plugins.plugin_manager import comfyui_is_external
+        external = comfyui_is_external()
+    except Exception:  # noqa: BLE001 - treat as a managed ComfyUI
+        logger.debug("ComfyUI external switch not read", exc_info=True)
+        external = False
+    shared = comfyui_models_dir() / "facedetection"
+    if external:
+        return [shared]
+    dirs: list = [shared]
     try:
         from backend.services.comfyui_update_service import DEFAULT_PYTHON, comfyui_python
         python = comfyui_python()
@@ -74,8 +91,6 @@ def facexlib_weight_dirs() -> list:
         dirs.append(Path(facexlib.__file__).resolve().parent / "weights")
     except Exception:  # noqa: BLE001 - no facexlib in the backend
         pass
-    if not dirs:
-        dirs.append(comfyui_models_dir() / "facedetection")
     unique: list = []
     for folder in dirs:
         if folder not in unique:
@@ -196,6 +211,20 @@ def incomplete_plan_files(model_id: str) -> dict:
     return incomplete
 
 
+def _complete_copy_elsewhere(entry: dict, name: str, local_dir: Path) -> Optional[Path]:
+    """A whole copy of ``name`` in one of the entry's other check folders, or None."""
+    sizes = entry.get("file_bytes") or {}
+    for folder in _entry_check_dirs(entry):
+        if folder == local_dir:
+            continue
+        candidate = folder / name
+        if name in sizes:
+            expect_size(candidate, sizes[name])
+        if file_complete(candidate):
+            return candidate
+    return None
+
+
 def _discard_incomplete(path: Path) -> None:
     """Remove a file that is on disk but not whole, so a download replaces it
     instead of taking it for the finished file."""
@@ -245,11 +274,22 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
             dst = local_dir / spec["dst"]
             if not file_complete(dst):
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                # An interrupted fetch must not leave its front part under the
-                # final name: these formats carry no length to check it against.
-                part = dst.with_name(dst.name + ".part")
-                urllib.request.urlretrieve(spec["url"], str(part))
-                os.replace(str(part), str(dst))
+                # A whole copy in another folder this entry is checked in (an
+                # install from before models/facedetection came first keeps
+                # facexlib's files in its package folders) is reused, not fetched.
+                elsewhere = _complete_copy_elsewhere(entry, spec["dst"], local_dir)
+                if elsewhere is not None:
+                    _discard_incomplete(dst)
+                    try:
+                        os.link(str(elsewhere), str(dst))
+                    except OSError:
+                        shutil.copy2(str(elsewhere), str(dst))
+                else:
+                    # An interrupted fetch must not leave its front part under the
+                    # final name: these formats carry no length to check it against.
+                    part = dst.with_name(dst.name + ".part")
+                    urllib.request.urlretrieve(spec["url"], str(part))
+                    os.replace(str(part), str(dst))
             # One download serves every facexlib on the machine.
             for other in _entry_check_dirs(entry):
                 copy = other / spec["dst"]
