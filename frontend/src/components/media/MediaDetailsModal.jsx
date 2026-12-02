@@ -242,7 +242,14 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
                 )}
                 {recipe.lyrics && (
                   <Box>
-                    <Typography variant="overline" sx={{ color: "text.secondary" }}>{t('images.details.lyrics')}</Typography>
+                    <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+                      <Typography variant="overline" sx={{ color: "text.secondary" }}>{t('images.details.lyrics')}</Typography>
+                      <Tooltip title={t('images.details.copy')}>
+                        <IconButton size="small" onClick={() => copyText(recipe.lyrics)} aria-label={t('images.details.copyLyrics')}>
+                          <CopyIcon fontSize="inherit" />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
                     <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', maxHeight: 160, overflowY: 'auto', p: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
                       {recipe.lyrics}
                     </Typography>
