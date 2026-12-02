@@ -907,7 +907,8 @@ def train_adapter_install():
     from backend.services.media_model_registry import get_cast_train_base_setting
     body = request.get_json(silent=True) or {}
     base_id = body.get("base_model_id") or get_cast_train_base_setting()
-    return jsonify(cast_train_adapter.start_install(base_id)), 202
+    result = cast_train_adapter.start_install(base_id)
+    return jsonify(result), (409 if result.get("error") else 202)
 
 
 @bp.post("/subjects/<int:subject_id>/train")

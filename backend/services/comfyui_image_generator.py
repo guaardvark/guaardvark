@@ -1215,6 +1215,11 @@ class ComfyUIImageGenerator:
 
     # ── submission ────────────────────────────────────────────────────
     def _queue(self, workflow: dict, client_id: Optional[str] = None) -> Optional[str]:
+        # Commercial-safe models: the last check, on the files the finished graph loads.
+        from backend.services.video_model_registry import graph_block_reason
+        blocked = graph_block_reason(workflow)
+        if blocked:
+            raise RuntimeError(_failure(K.LICENSE_NOT_COMMERCIAL, blocked))
         body = {"prompt": workflow}
         if client_id:
             body["client_id"] = client_id
@@ -2113,6 +2118,12 @@ class ComfyUIImageGenerator:
             for path in person["paths"]:
                 if not os.path.exists(path):
                     raise RuntimeError(f"Source image not found: {path}")
+        # The identity path loads InsightFace weights no graph input names, so the
+        # queue check cannot see them; the pack's install plan can.
+        from backend.services.image_editing_packs import commercial_block_reason
+        blocked = commercial_block_reason("pulid-flux")
+        if blocked:
+            raise RuntimeError(_failure(K.LICENSE_NOT_COMMERCIAL, blocked))
         if not self.pulid_installed():
             from backend.services.image_editing_packs import missing_message
             raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("generate_identity")))

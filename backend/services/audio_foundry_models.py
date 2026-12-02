@@ -1088,6 +1088,9 @@ def list_models() -> Dict[str, Any]:
 def installed_default_music_model() -> str:
     """default_music_model() for this machine, checking no further than it has to."""
     def _installed(model_id: str) -> bool:
+        # A default never lands on a model Commercial-safe models refuses.
+        if commercial_block_reason(model_id):
+            return False
         if model_id != MINIMAX_MUSIC3_ID:
             return not missing_parts(model_id)
         try:
@@ -1101,7 +1104,32 @@ def installed_default_music_model() -> str:
 
 def installed_default_fx_model() -> str:
     """default_fx_model() for this machine, checking no further than it has to."""
-    return next((m for m in FX_DEFAULT_ORDER if not missing_parts(m)), FX_CATALOG_DEFAULT)
+    return next(
+        (m for m in FX_DEFAULT_ORDER if not commercial_block_reason(m) and not missing_parts(m)),
+        FX_CATALOG_DEFAULT,
+    )
+
+
+def generation_block_reason(kind: str, model: Optional[str] = None) -> Optional[str]:
+    """Why Commercial-safe models refuses a "music", "fx" or "voice" request, or None.
+
+    ``model`` is the one the request names. Without one, music and sound run
+    their catalog default in the sidecar, so that model is the one checked;
+    a voice request lets the sidecar choose among the installed engines and
+    is refused only when the setting leaves it none.
+    """
+    if not model_license.commercial_safe_enabled():
+        return None
+    if model:
+        return commercial_block_reason(model)
+    if kind == "music":
+        return commercial_block_reason(MUSIC_CATALOG_DEFAULT)
+    if kind == "fx":
+        return commercial_block_reason(FX_CATALOG_DEFAULT)
+    engines = [e for e in AUDIO_FOUNDRY_MODELS
+               if e.get("group") == "voice" and not e.get("language_pack")]
+    reasons = [commercial_block_reason(e["id"]) for e in engines]
+    return reasons[0] if reasons and all(reasons) else None
 
 
 def download_status() -> Dict[str, Any]:
@@ -1158,6 +1186,10 @@ def start_download(model_id: str) -> tuple:
     entry = get_entry(model_id)
     if not entry:
         return {"success": False, "error": f"unknown model id: {model_id}"}, 400
+
+    blocked = commercial_block_reason(model_id)
+    if blocked:
+        return {"success": False, "error": blocked, "error_kind": "license_not_commercial"}, 409
 
     with _download_lock:
         st = _download_state

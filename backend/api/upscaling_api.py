@@ -88,8 +88,23 @@ def _proxy_get(path: str, timeout: int = UPSCALING_TIMEOUT):
         return {"error": str(e)}, 500
 
 
+def _license_refusal(payload: dict) -> Optional[str]:
+    """Why Commercial-safe models refuses an upscale request, or None. May name
+    a usable installed model in ``payload`` when the request named none."""
+    from backend.services import model_license
+    if not model_license.commercial_safe_enabled():
+        return None
+    return upscale_supervisor.get_supervisor().license_refusal(payload)
+
+
 def _proxy_post(path: str, json_data: dict, timeout: int = UPSCALING_TIMEOUT):
     """Proxy a POST request to the upscaling service with auth."""
+    if path.startswith("/upscale/"):
+        # Every upscale this API sends directly passes here; queued ones are
+        # checked when the supervisor takes them.
+        blocked = _license_refusal(json_data)
+        if blocked:
+            return {"error": blocked}, 409
     try:
         resp = requests.post(
             f"{UPSCALING_URL}{path}",
@@ -166,7 +181,8 @@ def list_models():
     """List available upscaling models."""
     data, status = _proxy_get("/models")
     if status == 200:
-        return success_response(data=data, message="Models retrieved")
+        from backend.services.upscaling_license import with_license_fields
+        return success_response(data=with_license_fields(data), message="Models retrieved")
     return error_response(data.get("error", "Failed to list models"), status)
 
 
@@ -193,6 +209,15 @@ def download_model():
     model = body.get("model")
     if not model or not isinstance(model, str):
         return error_response("model is required", 400)
+
+    from backend.services import model_license, upscaling_license
+    if model_license.commercial_safe_enabled():
+        listing, listing_status = _proxy_get("/models")
+        if listing_status != 200 or not isinstance(listing, dict):
+            return error_response(_proxy_error(listing, "Failed to list models"), listing_status)
+        blocked = upscaling_license.install_block_reason(listing, model)
+        if blocked:
+            return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
 
     data, status = _proxy_post_download("/models/download", {"model": model})
     if status in (200, 202) and isinstance(data, dict):
@@ -371,6 +396,9 @@ def preview_upscale():
     down = _start_upscaling_for_job()
     if down:
         return down
+    blocked = _license_refusal(data)
+    if blocked:
+        return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
     try:
         with _gpu_turn(data.get("model")):
             resp = requests.post(

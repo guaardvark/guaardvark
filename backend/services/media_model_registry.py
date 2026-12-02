@@ -629,6 +629,13 @@ def assert_train_ready(base_model_id: str) -> dict[str, Any]:
         raise ValueError(f"Unknown train base: {base_model_id}")
     if "lora_train" not in (p.get("roles") or []):
         raise ValueError(f"{p['id']} does not support LoRA training")
+    # Commercial-safe models: the base a LoRA is trained on, and the training
+    # adapter fused into it for the run.
+    blocked = model_license.first_block_reason(
+        [(p, p["name"])] + ([(p["train_adapter"], p["train_adapter"].get("name"))]
+                            if p.get("train_adapter") else []))
+    if blocked:
+        raise ValueError(blocked)
     if not p.get("train_ready"):
         note = p.get("train_status_note") or "Trainer not ready for this base."
         raise ValueError(

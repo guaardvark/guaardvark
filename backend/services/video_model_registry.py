@@ -316,6 +316,13 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
     kept; a truncated one is fetched again.
     """
     import shutil
+
+    # The install routes refuse before a download starts; this stops any other
+    # caller that reaches the network with a blocked entry.
+    blocked = model_license.commercial_block_reason(entry)
+    if blocked:
+        raise model_license.CommercialLicenseBlocked(blocked)
+
     from huggingface_hub import hf_hub_download, snapshot_download
 
     def _check():
@@ -2750,6 +2757,10 @@ def preflight_video_model(model_id: str) -> tuple[bool, str]:
     name = entry.get("name") or model_id
     mtype = entry.get("type")
 
+    blocked = commercial_block_reason(model_id)
+    if blocked:
+        return False, RenderFailure(RenderErrorKind.LICENSE_NOT_COMMERCIAL, blocked)
+
     from backend.services.comfyui_version import refusal as _comfyui_too_old
     too_old = _comfyui_too_old(model_id, name)
     if too_old:
@@ -3324,6 +3335,9 @@ def _hardware_candidates(role: str, total_vram_mb) -> list:
         if not is_model_installed(mid):
             continue
         if not _fits_card(mid, total_vram_mb):
+            continue
+        # An automatic pick never lands on a model Commercial-safe models refuses.
+        if commercial_block_reason(mid):
             continue
         candidates.append(mid)
     order = list(VIDEO_MODEL_REGISTRY)
@@ -3918,8 +3932,8 @@ def _verify_capabilities(mid: str, entry: dict) -> list:
     if entry.get("min_steps") and entry.get("default_steps") \
             and entry["default_steps"] < entry["min_steps"]:
         problems.append(f"{mid}: default_steps below min_steps")
-    lic = entry.get("license") or {}
-    if lic.get("note") and not lic.get("attribution"):
+    lic = entry.get("license")
+    if isinstance(lic, dict) and lic.get("note") and not lic.get("attribution"):
         problems.append(f"{mid}: a license with a note must name its attribution")
     for tier, defaults in (entry.get("tier_defaults") or {}).items():
         prof = defaults.get("speed_profile")

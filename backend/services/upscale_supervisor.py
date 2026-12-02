@@ -147,6 +147,23 @@ class UpscaleSupervisor:
         data, status = _service_get("/models")
         return data if status == 200 and isinstance(data, dict) else {}
 
+    def license_refusal(self, payload: Dict[str, Any]) -> Optional[str]:
+        """Why Commercial-safe models refuses this request, or None
+        (upscaling_license.request_block_reason; it may name a usable model in
+        ``payload`` when the request named none)."""
+        from backend.services import model_license, upscaling_license
+
+        if not model_license.commercial_safe_enabled():
+            return None
+        try:
+            models = self._models()
+        except (requests.RequestException, ValueError):
+            models = {}
+        if not models:
+            return ("The upscaling service did not list its models, so their licences could "
+                    f"not be checked; {model_license.SETTING_LABEL} is on in Settings.")
+        return upscaling_license.request_block_reason(models, payload)
+
     def resolve(self, model: Optional[str]) -> tuple[Optional[str], int, Optional[str]]:
         """(model the service will use, VRAM to book, refusal) for a request.
 
@@ -182,6 +199,9 @@ class UpscaleSupervisor:
         down = _ensure_service()
         if down:
             return None, f"Upscaling is not available: {down}", 503
+        blocked = self.license_refusal(payload)
+        if blocked:
+            return None, blocked, 409
         model, vram_mb, refusal = self.resolve(payload.get("model"))
         if refusal:
             return None, refusal, 409

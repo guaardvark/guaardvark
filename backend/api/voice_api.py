@@ -930,6 +930,31 @@ NO_VOICE_INSTALLED_MESSAGE = (
 )
 
 
+def piper_block_reason(voice_id: str) -> Optional[str]:
+    """Why Commercial-safe models refuses a Piper voice, or None (also for an id the table lacks)."""
+    config = PIPER_VOICES.get(voice_id)
+    if not config:
+        return None
+    return model_license.commercial_block_reason(config, f"The Piper voice {config['name']}")
+
+
+def piper_file_block_reason(filename: str) -> Optional[str]:
+    """piper_block_reason for a voice named by its .onnx file. A file the
+    table does not list has no licence on record here and is not refused."""
+    for voice_id, config in PIPER_VOICES.items():
+        if os.path.basename(config["model"]) == os.path.basename(filename):
+            return piper_block_reason(voice_id)
+    return None
+
+
+def whisper_block_reason(model_id: str) -> Optional[str]:
+    """Why Commercial-safe models refuses a Whisper model, or None."""
+    config = WHISPER_MODELS.get(model_id)
+    if not config:
+        return None
+    return model_license.commercial_block_reason(config, f"Whisper {config['name']}")
+
+
 def _installed_piper_voice(voice: str) -> Optional[str]:
     """The Piper voice to speak with: the one asked for when its model is
     installed, else the default, else any installed voice; None when no Piper
@@ -939,7 +964,9 @@ def _installed_piper_voice(voice: str) -> Optional[str]:
 
     def installed(voice_id):
         config = PIPER_VOICES.get(voice_id)
-        return bool(config) and file_complete(os.path.join(backend_path, config["model"]))
+        # A voice Commercial-safe models refuses is passed over like one that is not here.
+        return (bool(config) and not piper_block_reason(voice_id)
+                and file_complete(os.path.join(backend_path, config["model"])))
 
     for candidate in (voice, DEFAULT_VOICE, *PIPER_VOICES):
         if installed(candidate):
@@ -1451,6 +1478,9 @@ def text_to_speech():
 
         # The chosen voice may be a Kokoro id (Audio Foundry was running when
         # it was picked); Piper then speaks with its default or any installed voice.
+        blocked = piper_block_reason(voice)
+        if blocked:
+            return jsonify({"error": blocked, "code": "license_not_commercial"}), 409
         piper_voice = _installed_piper_voice(voice)
         if piper_voice is None:
             return jsonify({
@@ -1866,6 +1896,9 @@ def narrate():
                 "error": f"Invalid voice. Must be one of: {list(PIPER_VOICES.keys())}"
             }), 400
 
+        blocked = piper_block_reason(voice)
+        if blocked:
+            return jsonify({"error": blocked, "code": "license_not_commercial"}), 409
         piper_voice = _installed_piper_voice(voice)
         if piper_voice is None:
             return jsonify({"error": "No Piper voice is installed on this machine."}), 503
@@ -2088,12 +2121,16 @@ def _piper_reply_voices():
     backend_path = get_backend_path()
     voices = []
     for voice_id, voice_config in PIPER_VOICES.items():
+        blocked = piper_block_reason(voice_id)
         voices.append({
             "id": voice_id,
             "name": voice_config["name"],
             "description": voice_config["description"],
-            "available": file_complete(os.path.join(backend_path, voice_config["model"])),
+            # Not available while Commercial-safe models refuses the voice's licence.
+            "available": not blocked and file_complete(os.path.join(backend_path, voice_config["model"])),
             "engine": "piper-tts",
+            "commercial_blocked": bool(blocked),
+            "commercial_block_reason": blocked,
         })
     default = next((v["id"] for v in voices if v["id"] == DEFAULT_VOICE and v["available"]), None)
     if not default:
@@ -2621,6 +2658,10 @@ def install_voice_model():
                 "available_voices": list(PIPER_VOICES.keys())
             }), 400
 
+        blocked = piper_block_reason(voice_id)
+        if blocked:
+            return jsonify({"success": False, "error": blocked}), 409
+
         voice_config = PIPER_VOICES[voice_id]
         model_rel_path = voice_config["model"]
         backend_path = get_backend_path()
@@ -2829,6 +2870,9 @@ def download_voice_model():
             return error_response(f"Unknown Piper voice: {model_id}", 400)
         if model_type == "whisper" and model_id not in WHISPER_MODELS:
             return error_response(f"Unknown Whisper model: {model_id}", 400)
+        blocked = piper_block_reason(model_id) if model_type == "piper" else whisper_block_reason(model_id)
+        if blocked:
+            return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
 
         whisper_missing = []
         if model_type == "whisper":
@@ -3065,6 +3109,9 @@ def _do_whisper_download(backend_path, model_id, model_config):
     """Install one Whisper STT model: whichever of its ggml file and its
     faster-whisper weights are missing. This is the only path that downloads
     Whisper weights, and only a person's Install click reaches it."""
+    blocked = whisper_block_reason(model_id)
+    if blocked:
+        raise RuntimeError(blocked)
     missing = _whisper_missing_parts(backend_path, model_id, model_config)
 
     if "ggml" in missing:
@@ -3109,6 +3156,7 @@ def list_all_voice_models():
                 "category": "Speech-to-Text",
                 "is_downloaded": is_installed,
                 "size_mb": round(size_mb, 1),
+                **model_license.license_fields(model_config, f"Whisper {model_config['name']}"),
             })
 
         # Piper TTS models
@@ -3126,6 +3174,7 @@ def list_all_voice_models():
                 "category": "Text-to-Speech",
                 "is_downloaded": is_installed,
                 "size_mb": round(size_mb, 1),
+                **model_license.license_fields(voice_config, f"The Piper voice {voice_config['name']}"),
             })
 
         return success_response({"models": models})

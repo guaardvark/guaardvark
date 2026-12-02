@@ -138,6 +138,11 @@ def _job_snapshot() -> Dict[str, Any]:
         return {k: v for k, v in _job.items() if k != "epoch"}
 
 
+def _license_fields(entry: Dict[str, Any]) -> Dict[str, Any]:
+    from backend.services import model_license
+    return model_license.license_fields(entry, entry["name"])
+
+
 def status() -> Dict[str, Any]:
     """What the Settings control shows: the entry, whether it is here, any install."""
     from backend.services.identity_method_data import proven_for_model
@@ -161,6 +166,7 @@ def status() -> Dict[str, Any]:
         "repo": repo,
         "name": entry["name"],
         "license": entry["license"],
+        **_license_fields(entry),
         "revision": entry["revision"],
         "size_bytes": entry["size_bytes"],
         "size_mb": round(entry["size_bytes"] / 1_000_000),
@@ -193,6 +199,10 @@ def start_install() -> Dict[str, Any]:
     """Fetch the encoder in a background thread. The only path that downloads it."""
     repo = encoder_repo()
     entry = encoder_entry(repo)
+    from backend.services import model_license
+    blocked = model_license.commercial_block_reason(entry, entry["name"])
+    if blocked:
+        raise Refused(blocked)
     if installed_path(repo) is not None:
         raise Refused(f"{entry['name']} is already installed.")
     with _lock:

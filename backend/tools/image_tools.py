@@ -2397,14 +2397,15 @@ class EditImageTool(BaseTool):
             return "img2img"
         try:
             from backend.services.comfyui_image_generator import ComfyUIImageGenerator
-            from backend.services.image_editing_packs import auto_pick
+            from backend.services.image_editing_packs import auto_pick, commercial_block_reason
             gen = ComfyUIImageGenerator()
             for pack_id, backend, installed in (
                 ("qwen-image-edit", "qwen", gen.qwen_edit_installed),
                 ("flux-kontext-dev", "kontext", gen._kontext_installed),
                 ("moss-image-edit", "moss", gen.moss_edit_installed),
             ):
-                if auto_pick(pack_id) and installed():
+                # 'auto' passes over a pack Commercial-safe models refuses.
+                if auto_pick(pack_id) and installed() and not commercial_block_reason(pack_id):
                     return backend
         except Exception:
             pass

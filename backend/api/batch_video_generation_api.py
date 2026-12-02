@@ -38,6 +38,7 @@ from backend.services.video_model_registry import (
     clip_defaults_for,
     LORA_STACK_TYPES,
     TEXT_ENCODER_SWAP_TYPES,
+    commercial_block_reason,
     license_fields,
     license_notice,
 )
@@ -1608,6 +1609,10 @@ def start_video_model_download(model_id):
         # models (a WAN unet needs its VAE + text encoder, etc.). Dedupe while
         # preserving order. Only entries that aren't already on disk get pulled.
         plan = _resolve_download_plan(model_id)
+        # Commercial-safe models: the model and every companion Install would fetch.
+        blocked = commercial_block_reason(model_id)
+        if blocked:
+            return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
         pending = [eid for eid in plan if not _check_model_downloaded(eid)]
         if not pending:
             return success_response({"message": f"{model_id} is already installed", "already_installed": True})
@@ -1828,6 +1833,8 @@ def preview_hf_video_model():
     try:
         repo_id = parse_hf_url(url)["hf_repo"]
         preview = preview_hf_url(url)
+        from backend.services.model_license import card_license_fields
+        preview.update(card_license_fields(preview.get("license"), preview["hf_repo"]))
         return success_response(preview)
     except ValueError as e:
         return error_response(str(e), 400)
@@ -1871,8 +1878,13 @@ def add_user_video_model():
             "Pick at least one weight file. Pasting a repo root does not snapshot the whole repo.",
             400,
         )
+    from backend.services.model_license import card_license_fields
+    blocked = card_license_fields((inspected or {}).get("license"), hf_repo)["commercial_block_reason"]
+    if blocked:
+        return error_response(blocked, 409, "LICENSE_NOT_COMMERCIAL")
     try:
         mid, entry, problems = add_user_model(
+            license=(inspected or {}).get("license"),
             role=(data.get("role") or "").strip(),
             like_id=(data.get("like") or "").strip(),
             hf_repo=hf_repo,

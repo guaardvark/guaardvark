@@ -14,6 +14,8 @@ import threading
 import time
 from typing import Any, Dict, Optional
 
+from backend.services import model_license
+
 logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
@@ -59,6 +61,7 @@ def status(base_model_id: str | None) -> dict[str, Any]:
         "size_mb": spec.get("size_mb"),
         "license": spec.get("license"),
         "install": job,
+        **model_license.license_fields(spec, spec.get("name")),
     }
 
 
@@ -67,6 +70,9 @@ def start_install(base_model_id: str | None) -> dict[str, Any]:
     spec = declared(base_model_id)
     if not spec or adapter_path(base_model_id):
         return status(base_model_id)
+    blocked = model_license.commercial_block_reason(spec, spec.get("name"))
+    if blocked:
+        return {**status(base_model_id), "error": blocked}
     repo = spec["hf_repo"]
     with _lock:
         running = (_installs.get(repo) or {}).get("state") == "running"

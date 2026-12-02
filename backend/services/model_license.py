@@ -302,5 +302,11 @@ def license_fields(entry: Any, name: Optional[str] = None) -> dict:
     }
 
 
+def card_license_fields(card_license: Any, repo: str) -> dict:
+    """license_fields for a Hugging Face repo about to be added, judged by the
+    ``license`` tag of its model card (None when the card has none)."""
+    return license_fields({"license": card_license}, repo)
+
+
 class CommercialLicenseBlocked(RuntimeError):
     """Raised by a loader that has no refusal value to return."""

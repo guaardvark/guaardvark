@@ -49,6 +49,10 @@ def pull():
     except omc.ModelRefError as exc:
         return _fail(str(exc), 400, "INVALID_MODEL")
 
+    blocked = omc.commercial_block_reason(name)
+    if blocked:
+        return _fail(blocked, 409, "LICENSE_NOT_COMMERCIAL")
+
     ollama = omc.read_ollama()
     if not ollama["online"]:
         return _fail("Ollama is not running. Start it on the Plugins page, then try again.", 503, "OLLAMA_OFFLINE")

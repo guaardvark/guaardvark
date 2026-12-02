@@ -60,7 +60,7 @@
         "name": "LFM Open License v1.0",
         "commercial": "conditional",
         "url": "https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE",
-        "condition": "Commercial use is licensed only while you or your legal entity stay under US$10,000,000 annual revenue (section 5); above that it is not licensed.",
+        "condition": "commercial use is licensed only while the organisation stays under US$10,000,000 annual revenue (section 5)",
         "checked": "2026-12-02"
       }
     },
@@ -180,7 +180,7 @@
         "name": "LFM Open License v1.0",
         "commercial": "conditional",
         "url": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B/blob/main/LICENSE",
-        "condition": "Commercial use is licensed only while you or your legal entity stay under US$10,000,000 annual revenue (section 5); above that it is not licensed.",
+        "condition": "commercial use is licensed only while the organisation stays under US$10,000,000 annual revenue (section 5)",
         "checked": "2026-12-02"
       }
     },
@@ -426,7 +426,7 @@
         "name": "LFM Open License v1.0",
         "commercial": "conditional",
         "url": "https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/LICENSE",
-        "condition": "Commercial use is licensed only while you or your legal entity stay under US$10,000,000 annual revenue (section 5); above that it is not licensed.",
+        "condition": "commercial use is licensed only while the organisation stays under US$10,000,000 annual revenue (section 5)",
         "checked": "2026-12-02"
       }
     },

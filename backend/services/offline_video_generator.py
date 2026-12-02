@@ -968,6 +968,16 @@ class OfflineVideoGenerator:
                 prompt_used=request.prompt,
                 error="Video generation service not available - missing dependencies",
             )
+        # Commercial-safe models: this engine's models are video-registry entries.
+        from backend.services.job_types import RenderErrorKind, RenderFailure
+        from backend.services.video_model_registry import commercial_block_reason
+        blocked = commercial_block_reason(request.model or "")
+        if blocked:
+            return VideoGenerationResult(
+                success=False,
+                prompt_used=request.prompt,
+                error=RenderFailure(RenderErrorKind.LICENSE_NOT_COMMERCIAL, blocked),
+            )
 
         # Date-stamped names beat raw uuid hex for anything the user might
         # see in DocumentsPage / CodeEditorPage. The Bates path picks a

@@ -946,6 +946,9 @@ class OfflineImageGenerator:
         fault = self.gpu_fault_message()
         if fault:
             return fault
+        refusal = self.license_refusal(model_key or self._catalog_key_for(model_id) or "")
+        if refusal:
+            return refusal
         if self.is_comfy_only_model(model_key or ""):
             return (
                 f"'{model_key}' runs through ComfyUI and its weights are not installed. "
@@ -1032,6 +1035,20 @@ class OfflineImageGenerator:
         entry = self.license_entry(model_key)
         return model_license.commercial_block_reason(entry, entry["name"])
 
+    def license_refusal(self, model_key: str):
+        """commercial_block_reason as the failure a generation path returns, or None."""
+        blocked = self.commercial_block_reason(model_key)
+        if not blocked:
+            return None
+        from backend.services.job_types import RenderErrorKind, RenderFailure
+        return RenderFailure(RenderErrorKind.LICENSE_NOT_COMMERCIAL, blocked)
+
+    def _catalog_key_for(self, model_id: str) -> Optional[str]:
+        """The catalog key whose weights are ``model_id`` (a repo id or a sentinel)."""
+        if model_id in self.available_models:
+            return model_id
+        return next((k for k, v in self.available_models.items() if v == model_id), None)
+
     def license_fields(self, model_key: str) -> Dict[str, Any]:
         """model_license.license_fields for a model row."""
         entry = self.license_entry(model_key)
@@ -1045,7 +1062,9 @@ class OfflineImageGenerator:
         return model_license.license_fields(entry, entry["name"])
 
     def missing_model_message(self, model_key: str) -> Optional[str]:
-        """The install hint when an offline model's weights are not on this machine, else None.
+        """Why ``model_key`` cannot render on this machine, else None: its licence
+        while Commercial-safe models is on, or the install hint when an offline
+        model's weights are not here.
 
         For every generation path, none of which downloads; checked before any
         GPU admission, which would evict the chat model for a request about to
@@ -1053,6 +1072,9 @@ class OfflineImageGenerator:
         """
         if not model_key or model_key == "auto":
             return None if self._auto_has_model() else self._no_model_failure()
+        refusal = self.license_refusal(model_key)
+        if refusal:
+            return refusal
         if self.is_comfy_only_model(model_key):
             return None
         model_id = self.available_models.get(model_key)
@@ -1713,16 +1735,27 @@ class OfflineImageGenerator:
         else:  # general / complex
             prefs = [lead, second, "sd-xl", "realistic-vision"]
 
+        # Installed models Commercial-safe models refuses: never picked while a
+        # usable one is installed. With none usable the first of these is
+        # returned, so the refusal names the licence instead of "no model".
+        blocked_installed = []
+
+        def _usable(key):
+            if self.commercial_block_reason(key):
+                blocked_installed.append(key)
+                return False
+            return True
+
         def _installed():
             for key in prefs:
                 model_id = self.available_models.get(key)
-                if model_id and self._is_model_downloaded(model_id):
+                if model_id and self._is_model_downloaded(model_id) and _usable(key):
                     yield key
             # Nothing preferred is downloaded — fall back to any downloaded model.
             for key, model_id in self.available_models.items():
                 if key in prefs or key in self.comfy_only_models:
                     continue  # comfy-only: sentinel id, nothing on disk to load
-                if self._is_model_downloaded(model_id):
+                if self._is_model_downloaded(model_id) and _usable(key):
                     yield key
 
         # An installed model whose RAM need this machine can never hold would be
@@ -1739,6 +1772,8 @@ class OfflineImageGenerator:
             logger.info("Auto: skipping %r, its RAM need does not fit this machine", key)
         if first_installed:
             return first_installed
+        if blocked_installed:
+            return blocked_installed[0]
         # Genuinely nothing on disk. Returning a model that isn't there would only
         # push the failure downstream, so let the caller report it honestly.
         return None
@@ -1761,7 +1796,7 @@ class OfflineImageGenerator:
             mid = self.available_models.get(key)
             if not mid or mid == failed_resolved or key == failed_key:
                 continue
-            if self._is_model_downloaded(mid):
+            if self._is_model_downloaded(mid) and not self.commercial_block_reason(key):
                 return key
         return None
 
@@ -1938,6 +1973,11 @@ class OfflineImageGenerator:
             msg = "Diffusion service not available for model download"
             logger.error(msg)
             return False, msg
+
+        blocked = self.commercial_block_reason(self._catalog_key_for(model_id) or "")
+        if blocked:
+            logger.warning("Not downloading %s: %s", model_id, blocked)
+            return False, blocked
 
         try:
             if stop is not None and stop.is_set():
@@ -2139,6 +2179,12 @@ class OfflineImageGenerator:
             logger.error(
                 "Refusing to load %s: %s", model_id, self.gpu_fault_message()
             )
+            return False
+
+        # The last stop for Commercial-safe models: every render loads here.
+        blocked = self.commercial_block_reason(self._catalog_key_for(model_id) or "")
+        if blocked:
+            logger.error("Refusing to load %s: %s", model_id, blocked)
             return False
 
         # Whatever happens next, the pipeline is no longer waiting idle.
@@ -3085,6 +3131,11 @@ Negative Prompt: {negative_prompt}""",
                 )
                 return result
             logger.info(f"Using model: {request.model} -> {model_id}")
+            refusal = self.license_refusal(request.model)
+            if refusal:
+                result.error = refusal
+                logger.warning(f"Model {request.model} ({model_id}) refused: {refusal}")
+                return result
             if not request.allow_model_download:
                 missing = self.missing_model_message(request.model)
                 if missing:
@@ -4412,6 +4463,10 @@ Negative Prompt: {negative_prompt}""",
                     # string into a Hugging Face repo download.
                     result.error = f"Unknown image model: {model}"
                     return result
+                refusal = self.license_refusal(model)
+                if refusal:
+                    result.error = refusal
+                    return result
                 model_id = self.available_models[model]
                 family = self._model_family(model_id)
 
@@ -4584,6 +4639,7 @@ Negative Prompt: {negative_prompt}""",
           ``unreachable``    not on disk and the repo could not be reached
           ``comfyui_down``   the ComfyUI router row: ComfyUI is not answering
           ``no_engine``      the ComfyUI router row: ComfyUI runs, with no image engine
+          ``license``        Commercial-safe models is on and the licence is not commercial
 
         A row's ``gated`` is true when a probe found the repo gated while a token is
         configured: still downloadable, with the terms checked at download time.
@@ -4652,7 +4708,12 @@ Negative Prompt: {negative_prompt}""",
                 access = self._probe_repo_access(model_id)
                 availability = "downloadable" if access in ("ok", "gated") else access
                 gated = access == "gated"
+            licence = self.license_fields(model_key) if model_key != "comfyui" else {}
+            if licence.get("commercial_blocked"):
+                # Listed, never selectable: the row says which licence and why.
+                availability = "license"
             models[model_key] = {
+                **licence,
                 "id": model_id,
                 "name": model_key,
                 "label": meta.get("label", model_key),

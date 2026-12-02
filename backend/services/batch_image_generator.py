@@ -909,7 +909,10 @@ class BatchImageGenerator:
         before the GPU session so nothing was evicted for it."""
         batch_status.status = "error"
         batch_status.error = reason
-        batch_status.error_kind = "model_not_installed"
+        from backend.services.job_types import RenderErrorKind, failure_kind
+        licence = failure_kind(reason) == RenderErrorKind.LICENSE_NOT_COMMERCIAL
+        batch_status.error_kind = (
+            RenderErrorKind.LICENSE_NOT_COMMERCIAL.value if licence else "model_not_installed")
         batch_status.failed_images = batch_status.total_images
         batch_status.end_time = datetime.now()
         batch_status.gpu_wait_reason = None
@@ -941,7 +944,14 @@ class BatchImageGenerator:
         """The install hint when this prompt would render offline with a model that
         is not installed, else None. Cast characters and ComfyUI routes have their
         own weights and are not refused here, except the SDXL LoRA graph, which
-        loads the SDXL Base the offline engine installs."""
+        loads the SDXL Base the offline engine installs. A model named by the
+        prompt that Commercial-safe models refuses is refused on every route."""
+        named = (prompt.model or "").strip().lower()
+        licence_gate = getattr(self.image_generator, "license_refusal", None)
+        if named and named != "auto" and licence_gate is not None:
+            refusal = licence_gate(named)
+            if refusal:
+                return refusal
         if getattr(prompt, "subject_ids", None) or getattr(prompt, "loras", None):
             return None
         if self._should_use_comfy_stills(prompt):

@@ -190,9 +190,13 @@ def start_install() -> Dict[str, Any]:
         return install_status()
     start = False
     # install_status() takes the lock too, so it is called only once this block has released it.
+    from backend.services import model_license
+    blocked = model_license.first_block_reason((m, m["repo_id"]) for m in PDF_MODELS)
     with _install_lock:
         if _install["state"] != "running":
-            if _own_artifacts_path() is not None:
+            if blocked:
+                _install.update({"state": "failed", "progress": None, "error": blocked})
+            elif _own_artifacts_path() is not None:
                 _install.update({"state": "failed", "progress": None, "error": (
                     "DOCLING_ARTIFACTS_PATH is set, so the models are read from that folder "
                     "only. Put them there with Docling's own tools, or unset it and restart.")})

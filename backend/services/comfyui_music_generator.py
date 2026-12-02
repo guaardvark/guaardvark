@@ -115,8 +115,10 @@ class ComfyUIMusicGenerator:
                          vram_estimate_mb=vram_mb_for_model(model_id), require_fit=True):
             prompt_id = self.vg._queue_prompt(workflow)
             if not prompt_id:
+                refused_for_licence = (getattr(self.vg, "_last_queue_error_kind", None)
+                                       == RenderErrorKind.LICENSE_NOT_COMMERCIAL)
                 return {"success": False, "error": RenderFailure(
-                    RenderErrorKind.NODE_ERROR,
+                    RenderErrorKind.LICENSE_NOT_COMMERCIAL if refused_for_licence else RenderErrorKind.NODE_ERROR,
                     getattr(self.vg, "_last_queue_error", None) or "ComfyUI refused the song")}
             # The plan stage is an 8B language model writing the whole song
             # before diffusion starts; budget on the song's length, not steps.
