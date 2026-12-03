@@ -1,6 +1,7 @@
 """REST API for Uncle Claude integration."""
 import logging
 from flask import Blueprint, request
+from backend.utils import network_access as na
 from backend.utils.response_utils import success_response, error_response
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ def test_connection():
     advisor = get_claude_advisor()
     if not advisor.is_available():
         return error_response("Claude API not configured. Set ANTHROPIC_API_KEY in .env", 400)
+    na.require(advisor.api_url(), "claude-advisor")
     result = advisor.escalate("Respond with 'Connection successful' and nothing else.", [])
     if result.get("available"):
         return success_response(data={"connected": True, "response": result["response"]})
@@ -45,6 +47,7 @@ def escalate():
         return error_response("message is required", 400)
 
     advisor = get_claude_advisor()
+    na.require(advisor.api_url(), "claude-advisor")
     result = advisor.escalate(
         message=data["message"],
         conversation_history=data.get("history", []),
@@ -61,6 +64,7 @@ def get_advice():
     from backend.services.claude_advisor_service import get_claude_advisor
     data = request.get_json() or {}
     advisor = get_claude_advisor()
+    na.require(advisor.api_url(), "claude-advisor")
 
     system_state = data.get("system_state", {})
     if not system_state:
