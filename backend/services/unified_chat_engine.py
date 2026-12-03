@@ -3581,6 +3581,11 @@ class UnifiedChatEngine:
         _rag_failed = self._rag_failure_note()
         if _rag_failed:
             context_parts.append(_rag_failed)
+        if not _skip_tools:
+            from backend.services.library_service import pre_turn_note
+            _library_note = pre_turn_note(message)
+            if _library_note:
+                context_parts.append(_library_note)
         # Vision pipeline context (if active). Ask the plugin manager first so
         # we skip a 2-second HTTP probe on every chat when the plugin is off.
         try:

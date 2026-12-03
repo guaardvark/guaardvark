@@ -479,7 +479,7 @@ def all_text_files(under: Optional[str] = None, name_glob: Optional[str] = None)
 
 
 def search_content(query: str, under: Optional[str] = None, name_glob: Optional[str] = None,
-                   limit: int = 20, budget_seconds: float = 15.0) -> Dict[str, Any]:
+                   limit: int = 20, budget_seconds: float = 15.0, likely_only: bool = False) -> Dict[str, Any]:
     """Text files in the library that contain `query` (exact words, any case),
     with the first matching lines of each.
 
@@ -497,7 +497,7 @@ def search_content(query: str, under: Optional[str] = None, name_glob: Optional[
     if likely:
         found = _grep_files(query, likely, workers)
         hits = [{"path": p, "lines": found[p]} for p in likely if p in found]
-    if hits:
+    if hits or likely_only:
         return {"hits": hits[:limit], "searched": len(likely), "candidates": None, "too_big": 0,
                 "scope": "likely", "complete": False, "seconds": round(time.monotonic() - started, 1)}
     paths, too_big = all_text_files(under, name_glob)
@@ -590,3 +590,58 @@ def prompt_map(max_chars: int = 1600) -> str:
         lines.append(head)
     text = "\n".join(lines)
     return text[:max_chars]
+
+
+_QUOTED = re.compile(r"[\"\u201c']([^\"\u201d']{3,80})[\"\u201d']")
+_TITLE_RUN = re.compile(r"\b[A-Z][\w'&-]*(?:\s+(?:of|the|and|for|de)?\s*[A-Z0-9][\w'&-]*){1,6}")
+_PATHLIKE = re.compile(r"(?<![\w@])[\w~/][\w/-]*[._-][\w./-]{2,}")
+
+
+def named_things(message: str, most: int = 3) -> List[str]:
+    """Names in a message worth looking up in the library: quoted text, runs of
+    capitalised words ("Music Monetization Project") and file- or site-like
+    tokens ("grunge-alternative.com", "plan_v2.md")."""
+    found: List[str] = []
+    for pattern in (_QUOTED, _TITLE_RUN, _PATHLIKE):
+        for m in pattern.finditer(message or ""):
+            text = (m.group(1) if pattern is _QUOTED else m.group(0)).strip(" .,;:!?")
+            if len(text) >= 4 and text.lower() not in {f.lower() for f in found}:
+                found.append(text)
+    return found[:most]
+
+
+def pre_turn_note(message: str) -> str:
+    """What the library folders hold under the names in a chat message, as text
+    for the model's context; empty when there are no library folders, no names
+    in the message, or nothing found. Costs a catalog lookup and a read of the
+    files in folders named like each name: tens of milliseconds.
+    """
+    try:
+        if not folder_roots():
+            return ""
+        home = os.path.expanduser("~")
+
+        def short(path: str) -> str:
+            return "~" + path[len(home):] if path.startswith(home + os.sep) else path
+
+        blocks = []
+        for name in named_things(message):
+            # Things named like it first (the folder itself), then files that say it.
+            named = find(name, "any", 3)["matches"]
+            lines = [f"  - {short(full)}{' (folder)' if is_dir else ''} (named like it)"
+                     for full, is_dir, _size, _mtime in named]
+            listed = {m[0] for m in named}
+            for hit in search_content(name, limit=4, likely_only=True)["hits"]:
+                if hit["path"] not in listed:
+                    first = hit["lines"][0][:140] if hit["lines"] else ""
+                    lines.append(f"  - {short(hit['path'])} (contains it: {first})")
+            if lines:
+                blocks.append(f"\"{name}\":\n" + "\n".join(lines[:6]))
+        if not blocks:
+            return ""
+        return ("Found in the person's library folders for the names in this message. These are their own "
+                "files: read the most relevant with read_file and answer from what it says, before "
+                "anything else you know or the knowledge base returns.\n" + "\n".join(blocks))
+    except Exception:
+        logger.debug("library pre-turn lookup skipped", exc_info=True)
+        return ""
