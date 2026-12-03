@@ -17,6 +17,7 @@ import threading
 from collections import defaultdict
 from pathlib import Path
 from flask import Blueprint, request, jsonify
+from backend.utils import network_access as na
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
 from backend.services.guarded_code_service import default_repo_root
 
@@ -650,6 +651,8 @@ def build_project():
         # Check for requirements.txt (Python project)
         elif os.path.exists(os.path.join(project_path, 'requirements.txt')):
             build_command = ['python', '-m', 'pip', 'install', '-r', 'requirements.txt']
+            # pip is its own process; the guard in this one cannot see it.
+            na.require_mode(na.INTERNET, "package-install")
 
         # Check for Makefile
         elif os.path.exists(os.path.join(project_path, 'Makefile')):
@@ -688,6 +691,8 @@ def build_project():
             "exitCode": result['exitCode']
         })
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error building project: {e}")
         return jsonify({"error": str(e)}), 500

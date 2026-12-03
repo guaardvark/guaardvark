@@ -11,6 +11,7 @@ import logging
 import threading
 from flask import Blueprint, jsonify, request
 
+from backend.utils import network_access as na
 from backend.utils.privileged_apt import (
     apt_install_script,
     desktop_session_available,
@@ -1908,6 +1909,8 @@ def install_display():
             mss_missing = True
 
         steps = []
+        if missing_apt or mss_missing:
+            na.require_mode(na.INTERNET, "package-install")
 
         # Only apt needs root; a pip-only gap installs unattended either way.
         if missing_apt:
@@ -2040,6 +2043,8 @@ def install_display():
             "steps": steps,
         })
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"install_display failed: {e}", exc_info=True)
         return jsonify({"success": False, "error": str(e)}), 500

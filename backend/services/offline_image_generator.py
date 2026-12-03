@@ -13,6 +13,7 @@ import tempfile
 import threading
 
 from backend.services import model_license
+from backend.utils import network_access as na
 
 # Prevent PyTorch VRAM heap fragmentation
 if "PYTORCH_CUDA_ALLOC_CONF" not in os.environ:
@@ -879,6 +880,9 @@ class OfflineImageGenerator:
             )
         else:
             probe_url = f"https://huggingface.co/{repo_id}/resolve/main/model_index.json"
+        # Not cached: the answer changes as soon as Network Access does.
+        if na.check(probe_url, "model-lookup") is not None:
+            return "network_off"
         try:
             import requests
             resp = requests.head(probe_url, timeout=6, allow_redirects=True)
@@ -971,6 +975,12 @@ class OfflineImageGenerator:
             )
         if not self._is_model_downloaded(model_id):
             access = self._probe_repo_access(model_id)
+            if access == "network_off":
+                blocked = na.check(na.hugging_face_url(), "model-install")
+                return (
+                    f"'{model_key}' is not downloaded ({model_id}). "
+                    + (blocked.message if blocked else "")
+                ).strip()
             if access == "gated":
                 return (
                     f"'{model_key}' is not downloaded: {model_id} is a gated repository. "
@@ -2000,6 +2010,11 @@ class OfflineImageGenerator:
         if blocked:
             logger.warning("Not downloading %s: %s", model_id, blocked)
             return False, blocked
+
+        refused = na.check(na.hugging_face_url(), "model-install")
+        if refused is not None:
+            logger.warning("Not downloading %s: %s", model_id, refused)
+            return False, refused.message
 
         try:
             if stop is not None and stop.is_set():
@@ -4728,7 +4743,8 @@ Negative Prompt: {negative_prompt}""",
                 availability = "downloadable"
             else:
                 access = self._probe_repo_access(model_id)
-                availability = "downloadable" if access in ("ok", "gated") else access
+                # network_off: not asked, so read as unprobed.
+                availability = "downloadable" if access in ("ok", "gated", "network_off") else access
                 gated = access == "gated"
             licence = self.license_fields(model_key) if model_key != "comfyui" else {}
             if licence.get("commercial_blocked"):

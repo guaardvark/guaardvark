@@ -37,6 +37,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from backend.utils import network_access as na
+
 from backend.services import model_license
 
 logger = logging.getLogger(__name__)
@@ -1241,6 +1243,10 @@ def start_download(model_id: str) -> tuple:
     if unsupported:
         return {"success": False, "error": unsupported}, 400
 
+    refused = install_network_refusal(hub_entry)
+    if refused is not None:
+        return refused.to_dict(), na.HTTP_STATUS
+
     with _download_lock:
         _download_epoch += 1
         epoch = _download_epoch
@@ -1267,11 +1273,27 @@ def start_download(model_id: str) -> tuple:
     return {"success": True, "status": "started", "id": model_id}, 200
 
 
+def install_network_refusal(entry: Dict[str, Any]) -> Optional[na.NetworkAccessBlocked]:
+    """Why Network Access stops ``entry``'s Install, or None. Weights come
+    from the Hub; a missing environment or package comes from PyPI and the
+    environment script's sources, which need the internet."""
+    if missing_environment(entry) or missing_venv_packages(entry):
+        try:
+            na.require_mode(na.INTERNET, "model-install")
+        except na.NetworkAccessBlocked as exc:
+            return exc
+    if missing_hub_files(entry):
+        return na.check(na.hugging_face_url(), "model-install")
+    return None
+
+
 def _start_minimax_download() -> tuple:
     from backend.api.batch_video_generation_api import start_video_model_download
 
     resp, status = start_video_model_download(MINIMAX_MUSIC3_ID)
     body = resp.get_json() if hasattr(resp, "get_json") else {}
+    if body.get("code") == na.CODE:
+        return body, status
     if status == 409:
         err = (body.get("error") or {}).get("message") or body.get("error") or "already downloading"
         return {"success": False, "error": err}, 409

@@ -21,6 +21,7 @@ import time
 import threading
 
 from backend.services.job_types import batch_failure, describe_failure
+from backend.utils import network_access as na
 
 logger = logging.getLogger(__name__)
 
@@ -1032,6 +1033,8 @@ def list_models():
         # is asked about models that are not on disk only when the person asks
         # (?check=1, Check access in Manage models), never on page load.
         check = request.args.get("check", "").lower() in ("1", "true", "yes")
+        if check:
+            na.require(na.hugging_face_url(), "model-lookup")
         meta = generator.image_generator.get_available_models(probe_remote=check)
         from backend.services.stills_defaults import prompt_style, prompt_style_for_family
         from backend.services.system_load_gate import (
@@ -1149,6 +1152,8 @@ def list_models():
             "editing": editing,
         })
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error listing models: {e}")
         return error_response(str(e), 500)
@@ -1222,6 +1227,8 @@ def _start_image_model_download(model_path: str):
                     "entry — no install path for it", 501
                 )
             return _video_api.start_video_model_download(catalog_key)
+
+        na.require(na.hugging_face_url(), "model-install")
 
         user_entry = (getattr(img, "user_entries", None) or {}).get(catalog_key) or {}
         file_bytes = sum(int(f.get("size") or 0) for f in (user_entry.get("files") or []))
@@ -1402,6 +1409,9 @@ def _start_image_model_download(model_path: str):
             "model_path": hf_model_id,
         })
 
+    except na.NetworkAccessBlocked as e:
+        # Returned, not raised: add_user_image_model reads this as a response.
+        return na.error_response(e)
     except Exception as e:
         logger.error(f"Error starting model download: {e}")
         return error_response(str(e), 500)
@@ -1513,6 +1523,7 @@ def preview_hf_image_model():
     url = (data.get("url") or "").strip()
     if not url:
         return error_response("Paste a Hugging Face URL or org/repo.", 400)
+    na.require(na.hugging_face_url(), "model-lookup")
     repo_id = None
     try:
         repo_id = parse_hf_url(url)["hf_repo"]
@@ -1549,6 +1560,7 @@ def add_user_image_model():
             src = files[0].get("src")
         url = hf_inspect_url(hf_repo, revision, src)
     if url:
+        na.require(na.hugging_face_url(), "model-lookup")
         try:
             inspected = preview_hf_url(url, read_headers=False)
         except ValueError as e:

@@ -15,6 +15,7 @@ import time
 from typing import Any, Dict, Optional
 
 from backend.services import model_license
+from backend.utils import network_access as na
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +74,7 @@ def start_install(base_model_id: str | None) -> dict[str, Any]:
     blocked = model_license.commercial_block_reason(spec, spec.get("name"))
     if blocked:
         return {**status(base_model_id), "error": blocked}
+    na.require(na.hugging_face_url(), "model-install")
     repo = spec["hf_repo"]
     with _lock:
         running = (_installs.get(repo) or {}).get("state") == "running"

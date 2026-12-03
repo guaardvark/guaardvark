@@ -34,6 +34,8 @@ from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
+from backend.utils import network_access as na
+
 logger = logging.getLogger(__name__)
 
 # Versions, requirements and wheel sizes read from PyPI on 2026-10-06 (CPython
@@ -427,6 +429,8 @@ def start_install(token: Any, *, anyway: bool = False) -> dict[str, Any]:
 
     token: the plan token the modal's status read returned. anyway: the person
     chose Install anyway on a machine the hardware policy calls not practical."""
+    # Before the token is spent, so the same click works once Network Access is on.
+    na.require_mode(na.INTERNET, "package-install")
     if not _take_token(token):
         raise Refused(NEEDS_CLICK, 403, "NEEDS_CLICK")
     fit = hardware_fit()
