@@ -91,6 +91,7 @@ import {
 } from "../components/settings/ui";
 import IndexProfileChips from "../components/settings/IndexProfileChips";
 import RerankerControl from "../components/settings/RerankerControl";
+import AgentBrowserControl from "../components/settings/AgentBrowserControl";
 import DoclingModelsControl from "../components/settings/DoclingModelsControl";
 import LibraryFoldersControl from "../components/settings/LibraryFoldersControl";
 import IdentityCheckControl from "../components/settings/IdentityCheckControl";
@@ -3186,6 +3187,12 @@ const SettingsPage = () => {
             tooltip={t("settings.chatPanel.voiceChatTooltip")}
           />
         </Line>
+      </Cluster>
+      <Cluster
+        label={t("settings.chatPanel.agentBrowser")}
+        help={t("settings.chatPanel.agentBrowserHelp")}
+      >
+        <AgentBrowserControl showMessage={showMessage} />
       </Cluster>
       <Cluster
         label={t("settings.chatPanel.retrieval")}

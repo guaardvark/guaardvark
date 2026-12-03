@@ -460,5 +460,18 @@
     "addFailed": "Could not add the folder: {{error}}",
     "removeFailed": "Could not remove the folder: {{error}}",
     "rescanFailed": "Could not list the folder again: {{error}}"
+  },
+  "agentBrowser": {
+    "installStartFailed": "Could not start the install: {{error}}",
+    "size": "{{size}} MB",
+    "installed": "Installed",
+    "installedTooltip": "{{browser}} for Playwright {{version}}",
+    "installingPercent": "Installing {{percent}}%",
+    "installing": "Installing",
+    "notInstalled": "Not installed",
+    "unavailable": "Unavailable",
+    "install": "Install ({{size}})",
+    "downloadTooltip": "Downloads {{browser}} for Playwright {{version}} ({{size}}) from {{host}}. Until then the browser tools cannot open pages; web search and page fetch still work.",
+    "installFailed": "Install failed: {{error}}"
   }
 }

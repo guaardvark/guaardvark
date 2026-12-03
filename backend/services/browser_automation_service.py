@@ -227,7 +227,13 @@ class BrowserAutomationService:
                 self._state.errors.append(error)
                 return False
             except Exception as e:
-                error = f"Failed to start Playwright browser: {e}"
+                from backend.services import browser_runtime
+                if browser_runtime.is_missing_browser_error(e):
+                    # The build this Playwright launches is not on the machine:
+                    # say where its Install is instead of printing the launch error.
+                    error = browser_runtime.not_installed_reason()
+                else:
+                    error = f"Failed to start Playwright browser: {e}"
                 logger.error(error)
                 self._state.errors.append(error)
                 return False

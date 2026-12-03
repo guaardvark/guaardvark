@@ -267,6 +267,18 @@ export const installDoclingModels = async () => {
   return await handleResponse(response);
 };
 
+/** The agent's browser build: installed or not, and any install in progress. */
+export const getAgentBrowserStatus = async () => {
+  const response = await fetch(`${BASE_URL}/agent-browser`);
+  return await handleResponse(response, { quiet: true });
+};
+
+/** Start downloading the agent's browser (the only path that fetches it). */
+export const installAgentBrowser = async () => {
+  const response = await fetch(`${BASE_URL}/agent-browser/install`, { method: "POST" });
+  return await handleResponse(response);
+};
+
 export const optimizeIndex = async () => {
   const endpoint = `${BASE_URL}/meta/optimize-index`;
   try {
