@@ -6,7 +6,7 @@
     "create": "Create",
     "createHelp": "Agents that write pages, code and data files.",
     "web": "Web",
-    "webHelp": "Agents that search, read and drive web pages. They need web access on in Settings.",
+    "webHelp": "Agents that search, read and drive web pages. They need Network Access set to Internet with Web search on, in Settings.",
     "computer": "This computer",
     "computerHelp": "Agents that act on this machine: the agent's own screen, the desktop and media playback.",
     "routing": "Routing",

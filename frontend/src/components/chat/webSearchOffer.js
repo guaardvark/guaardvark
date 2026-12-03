@@ -14,7 +14,9 @@ export const searchLabel = () => translate("chat.webSearchOffer.search");
 export const searchTooltip = () => translate("chat.webSearchOffer.searchTooltip");
 export const searchSentTooltip = () => translate("chat.webSearchOffer.searchSent");
 export const enableLabel = () => translate("chat.webSearchOffer.enable");
-export const enableHint = () => translate("chat.webSearchOffer.enableHint");
+export const enableTooltip = () => translate("chat.webSearchOffer.enableTooltip");
+export const enabledText = (sent) =>
+  translate(sent ? "chat.webSearchOffer.enabledSent" : "chat.webSearchOffer.enabled");
 
 /** The reply's offer as {action, query}, or null when it carries none. */
 export function webSearchOfferOf(message) {

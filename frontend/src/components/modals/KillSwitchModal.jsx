@@ -25,6 +25,7 @@ import {
   Speed as SpeedIcon
 } from '@mui/icons-material';
 import voiceService from '../../api/voiceService';
+import { notifyNetworkAccessChanged } from '../../api/networkAccess';
 import { ConfirmActionDialog } from '../settings/ui';
 import { useUiTranslation, Trans } from '../../i18n';
 
@@ -58,6 +59,8 @@ const KillSwitchModal = ({ open, onClose }) => {
       
       const response = await voiceService.killAllProcesses();
       setKillResult(response);
+      // The kill switch sets Network Access to Off; open pages show it.
+      if (response?.web_access) notifyNetworkAccessChanged();
       
       // Refresh system status after killing processes
       setTimeout(() => {
@@ -203,15 +206,21 @@ const KillSwitchModal = ({ open, onClose }) => {
                 : t('backups.killSwitch.killed', { count: killResult.total_killed })}
             </Alert>
 
-            {killResult.web_access && (
-              <Alert severity={killResult.web_access.allow_web_search === false ? "warning" : "error"} sx={{ mb: 2 }}>
-                {killResult.web_access.allow_web_search === false
-                  ? t('backups.killSwitch.webAccessOff')
-                  : t('backups.killSwitch.webAccessFailed', { error: killResult.web_access.error || t('backups.killSwitch.unknownError') })}
-                {killResult.web_access.agent_browser?.task_stopped && " " + t('backups.killSwitch.agentTaskStopped')}
-                {killResult.web_access.agent_browser?.browser_closed > 0 && " " + t('backups.killSwitch.agentBrowserClosed')}
-              </Alert>
-            )}
+            {killResult.web_access && (() => {
+              const cut = killResult.web_access;
+              const modeOff = cut.network_access_mode === 'off';
+              const webOff = cut.allow_web_search === false;
+              return (
+                <Alert severity={modeOff && webOff ? "warning" : "error"} sx={{ mb: 2 }}>
+                  {modeOff
+                    ? t('backups.killSwitch.networkAccessOff')
+                    : t('backups.killSwitch.networkAccessFailed', { error: cut.network_access_error || t('backups.killSwitch.unknownError') })}
+                  {!webOff && " " + t('backups.killSwitch.webSearchFailed', { error: cut.error || t('backups.killSwitch.unknownError') })}
+                  {cut.agent_browser?.task_stopped && " " + t('backups.killSwitch.agentTaskStopped')}
+                  {cut.agent_browser?.browser_closed > 0 && " " + t('backups.killSwitch.agentBrowserClosed')}
+                </Alert>
+              );
+            })()}
             
             {killResult.killed_processes.length > 0 && (
               <List dense>

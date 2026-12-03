@@ -398,7 +398,7 @@
       "failed": "Update not finished"
     },
     "refusals": {
-      "web_access_off": "Web access is off, so Guaardvark didn't contact GitHub. Turn on Web access in Settings, then check again.",
+      "web_access_off": "Guaardvark didn't contact GitHub: checking for updates needs Network Access set to Internet, with Web search on. Change them in Settings → Network Access, then check again.",
       "kill_switch_on": "The kill switch is on (Codebase locked), so nothing may change Guaardvark's code. Turn off Codebase locked in Settings, then check again.",
       "network_guard": "Your network guard blocked the connection to {{host}}{{reason}}. Allow {{host}} there, then check again.",
       "not_set_up": "Updates aren't set up on this install yet. This version doesn't carry a release key to check updates against; a newer version of Guaardvark will.",
