@@ -181,6 +181,9 @@ class Dispatcher:
                 snapshot[intent.value] = {
                     "backend": backend.name if backend else None,
                     "loaded": backend.is_loaded if backend else False,
+                    # The catalog ids of the models resident in this lane, when the
+                    # backend can tell (Manage models refuses to remove those).
+                    "loaded_models": getattr(backend, "loaded_models", None) if backend else [],
                     "available": available,
                     "unavailable_reason": reason,
                     "vram_mb_estimate": backend.vram_mb_estimate if backend else 0,
