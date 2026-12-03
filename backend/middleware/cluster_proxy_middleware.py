@@ -47,6 +47,8 @@ def cluster_proxy_before_request():
         local_id = local_node_id()
         model_hint = _extract_model_hint(request, workload)
 
+        from backend.utils import network_access as na
+
         forwarder = HttpProxyForwarder()
         last_error = None
         for target in ProxyTargetResolver().resolve(
@@ -56,6 +58,10 @@ def cluster_proxy_before_request():
                 log.info("[ROUTE] %s %s → local (exhausted, last_error=%s)",
                          workload, request.path, last_error)
                 return None
+            refused = na.check(target.base_url, "interconnector")
+            if refused is not None:
+                last_error = refused.message
+                continue
             try:
                 return forwarder.forward(target, workload, request)
             except Exception as e:

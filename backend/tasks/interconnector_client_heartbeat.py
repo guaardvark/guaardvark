@@ -187,6 +187,13 @@ def _do_client_heartbeat() -> dict:
     master_url = (config.get("master_url") or "").rstrip("/")
     if not master_url:
         return {"skipped": "no_master_url"}
+    from backend.utils import network_access as na
+
+    refused = na.check(master_url, "interconnector")
+    if refused is not None:
+        # Every minute: debug only, so a machine kept off its network stays quiet.
+        log.debug("[SYNC] client-heartbeat skipped: %s", refused.message)
+        return {"skipped": "network_access", "message": refused.message}
 
     from backend.utils import node_auth
     from backend.utils.node_identity import local_node_id
