@@ -21,7 +21,7 @@ curl -s -X POST $B/api/upscaling/upscale/image \
   -F file=@/abs/path/in.png -F model=4x_foolhardy_Remacri -F scale=4 -F sharpen=0.2 -F denoise_strength=0.1
 ```
 Returns the finished file (`output_path`, served under `GET $B/api/upscaling/output/image/<filename>`).
-Form options: `model`, `scale`, `sharpen`, `denoise_strength`.
+Form options: `model`, `scale` or `target_width`, `sharpen`, `denoise_strength`.
 
 ## Many images (queued)
 
@@ -34,10 +34,12 @@ Returns a job id; poll `GET $B/api/upscaling/jobs/<job_id>`; `GET $B/api/upscali
 
 ```bash
 curl -s -X POST $B/api/upscaling/upscale/video -H 'Content-Type: application/json' -d '{
-  "input_path": "/abs/path/clip.mp4", "model": "realesrgan-x2", "scale": 2, "two_pass": false, "suffix": "_4k"
+  "input_path": "/abs/path/clip.mp4", "model": "RealESRGAN_x2plus", "target_width": 3840, "suffix": "4k"
 }'
 ```
-`output_path` is optional. Same job polling. Video upscaling is slow: minutes per hundred frames
+`target_width` is the output's long edge in pixels (3840 for 4K, 7680 for 8K): the model runs at its
+own factor and the result is resized to exactly that, aspect kept. Without it, `scale` (or the
+model's native factor) sets the size. The image routes take `target_width` too. `output_path` is optional. Same job polling. Video upscaling is slow: minutes per hundred frames
 at 1080p on a 16 GB card. Say so before queuing.
 
 ## Rules
