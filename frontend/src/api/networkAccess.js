@@ -187,8 +187,15 @@ export function installNetworkAccessWatch({ axios, target = window, isBackendUrl
     };
     watchedFetch[INSTALLED] = true;
     // Keep marks other wrappers left on the fetch they wrapped.
+    // Defined, not assigned: some marks (Symbol.toStringTag) are read-only
+    // further up the prototype chain, and assigning those throws.
     Object.getOwnPropertySymbols(baseFetch).forEach((symbol) => {
-      if (symbol !== INSTALLED) watchedFetch[symbol] = baseFetch[symbol];
+      if (symbol === INSTALLED) return;
+      try {
+        Object.defineProperty(watchedFetch, symbol, Object.getOwnPropertyDescriptor(baseFetch, symbol));
+      } catch {
+        // A mark that cannot be copied is left behind; the wrapper works without it.
+      }
     });
     target.fetch = watchedFetch;
   }
