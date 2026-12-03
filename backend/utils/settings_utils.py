@@ -35,7 +35,22 @@ def get_active_video_model_overrides() -> dict:
 
 
 def get_web_access() -> bool:
-    """Return True if allow_web_search setting is enabled."""
+    """True when web search may run: the allow_web_search switch is on and
+    Network Access is set to Internet. The stored switch alone is
+    network_access.web_search_setting()."""
+    if not get_web_search_setting():
+        return False
+    try:
+        from backend.utils.network_access import INTERNET, get_mode
+
+        return get_mode() == INTERNET
+    except Exception as e:
+        logger.error(f"Failed to read Network Access: {e}")
+        return False
+
+
+def get_web_search_setting() -> bool:
+    """Return True if the allow_web_search setting is stored on."""
     if not db or not Setting:
         logger.warning("Database models unavailable for get_web_access")
         return False
@@ -72,7 +87,14 @@ def web_access_block_reason(action: str) -> Optional[str]:
     disabled = f"Web access is disabled. Enable it in Settings to {action}."
     try:
         if has_app_context():
-            return None if get_web_access() else disabled
+            if get_web_access():
+                return None
+            from backend.utils.network_access import INTERNET, blocked_message, get_mode
+
+            mode = get_mode()
+            if mode != INTERNET:
+                return blocked_message("", mode, INTERNET, action=action)
+            return disabled
     except Exception:
         pass
     from backend.utils.backend_http import BackendError, in_mcp_process, request_json
@@ -81,7 +103,14 @@ def web_access_block_reason(action: str) -> Optional[str]:
             data = request_json("GET", "/api/settings/web_access").data or {}
         except BackendError as e:
             return f"Could not check whether web access is enabled: {e}"
-        return None if data.get("allow_web_search") else disabled
+        if data.get("allow_web_search"):
+            return None
+        mode = data.get("network_access_mode")
+        if mode and mode != "internet":
+            from backend.utils.network_access import INTERNET, blocked_message
+
+            return blocked_message("", mode, INTERNET, action=action)
+        return disabled
     return disabled
 
 

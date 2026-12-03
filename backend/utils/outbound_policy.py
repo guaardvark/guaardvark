@@ -1,12 +1,13 @@
 """One question asked before Guaardvark opens a connection of its own accord:
 may this install reach that host for this purpose?
 
-Nothing answers by default, so the answer is yes. A network guard (a firewall
-front end, an egress allow-list, a site policy) plugs in by registering a
-policy: a callable that takes an :class:`OutboundRequest` and returns None to
-allow, or a sentence saying why not. Every registered policy must allow; the
-first refusal wins. A policy that raises refuses the connection, since a guard
-that cannot answer has not said yes.
+Network Access answers first (built in, :data:`BUILTIN_POLICY`): a host the
+current mode does not reach is refused with its plain sentence, code and the
+mode it needs. A network guard (a firewall front end, an egress allow-list, a
+site policy) adds to that by registering a policy: a callable that takes an
+:class:`OutboundRequest` and returns None to allow, or a sentence saying why
+not. Every policy must allow; the first refusal wins. A policy that raises
+refuses the connection, since a guard that cannot answer has not said yes.
 
 An extension registers from ``extensions/<id>/outbound_policy.py``::
 
@@ -43,6 +44,12 @@ class OutboundDecision:
     # The policy that refused, and its reason. Empty when allowed.
     policy: str = ""
     reason: str = ""
+    # Set by the Network Access policy: its error code and the mode the host needs.
+    code: str = ""
+    needed: str = ""
+
+
+BUILTIN_POLICY = "network-access"
 
 
 Policy = Callable[[OutboundRequest], Optional[str]]
@@ -64,13 +71,30 @@ def unregister_outbound_policy(name: str) -> bool:
 
 
 def registered_policies() -> List[str]:
+    """The policies extensions registered (the built-in one is not listed)."""
     with _lock:
         return sorted(_policies)
 
 
+def _network_access_decision(request: OutboundRequest) -> Optional[OutboundDecision]:
+    try:
+        from backend.utils.network_access import check
+
+        blocked = check(request.host, purpose=request.purpose)
+    except Exception as exc:  # noqa: BLE001 - a guard that fails has not allowed
+        logger.warning("network access policy failed for %s: %s", request.host, exc, exc_info=True)
+        return OutboundDecision(False, BUILTIN_POLICY, "Network Access could not be checked")
+    if blocked is None:
+        return None
+    return OutboundDecision(False, BUILTIN_POLICY, blocked.message, blocked.code, blocked.needed)
+
+
 def check_outbound(host: str, *, port: int = 443, scheme: str = "https", purpose: str = "") -> OutboundDecision:
-    """Ask every registered policy about one destination."""
+    """Ask Network Access, then every registered policy, about one destination."""
     request = OutboundRequest(host=host, port=port, scheme=scheme, purpose=purpose)
+    refused = _network_access_decision(request)
+    if refused is not None:
+        return refused
     with _lock:
         policies = sorted(_policies.items())
     for name, policy in policies:

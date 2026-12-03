@@ -249,6 +249,13 @@ if os.environ.get("GUAARDVARK_TEST_LIVE_SERVICES") != "1":
     LOCAL_SERVICE_PORTS.setdefault(9, "ComfyUI")
 
 
+# Network Access and Trust local network come from a live install's database
+# and .env; a run pins them so every test sees the same rules on every machine.
+# Tests of the switches set their own (backend/tests/test_network_access*.py).
+os.environ["GUAARDVARK_NETWORK_ACCESS_MODE"] = "internet"
+os.environ["GUAARDVARK_TRUST_LOCAL_NETWORK"] = ""
+
+
 class _ServiceGate:
     def __init__(self):
         self.allowed = os.environ.get("GUAARDVARK_TEST_LIVE_SERVICES") == "1"
