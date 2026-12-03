@@ -232,5 +232,20 @@
     "confirmUpdate": "Restarts the backend, the workers and ComfyUI so the update takes effect. Every generation, index job and chat reply in flight is lost, and this page will disconnect until the services are back.",
     "keeps": "documents, chats, media, rules and settings.",
     "restartNow": "Restart now"
+  },
+  "networkAccess": {
+    "modes": {
+      "off": "Off",
+      "local": "Local network",
+      "internet": "Internet"
+    },
+    "blocked": "Network Access doesn't allow this right now. Set it to {{mode}} to allow it.",
+    "turnOn": "Turn on Network Access",
+    "settingsLink": "Network Access settings",
+    "done": "Network Access is set to {{mode}} now. Try that again.",
+    "doneRetried": "Network Access is set to {{mode}} now, and it was tried again.",
+    "changeElsewhere": "Network Access can be turned on at {{machine}} itself, or from this device after signing in with the API key in Settings → Access.",
+    "failed": "Could not change Network Access.",
+    "failedWithError": "Could not change Network Access: {{error}}"
   }
 }
