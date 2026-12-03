@@ -28,7 +28,7 @@
     "tests": ["tests/*", "*/tests/*", "*/__tests__/*", "*/test_*.py", "*_test.py", "*.test.js", "*.test.jsx", "*.test.ts", "*.test.tsx", "*.spec.js", "*.spec.ts", "*/conftest.py"],
     "docs": ["*.md", "*.rst", "docs/*"],
     "outbound_guard": ["scripts/check_portable.sh", "scripts/pre-commit", "scripts/commit-msg", "scripts/pre-push"],
-    "inbound_guard": ["scripts/check_inbound.py", "scripts/inbound_guard/*", "scripts/hooks/*", "scripts/install_hooks.sh", ".github/workflows/inbound-guard.yml", "backend/services/inbound_guard_service.py", "backend/services/inbound_guard_watch.py", "backend/services/inbound_guard_posture.py", "backend/api/inbound_guard_api.py"],
+    "inbound_guard": ["scripts/check_inbound.py", "scripts/inbound_guard/*", "scripts/hooks/*", "scripts/install_hooks.sh", ".github/workflows/inbound-guard.yml", "backend/services/inbound_guard_service.py", "backend/services/inbound_guard_watch.py", "backend/services/inbound_guard_posture.py", "backend/api/inbound_guard_api.py", "backend/services/inbound_guard_advisor.py"],
     "security_policy": ["backend/utils/auth_guard.py", "backend/mcp/config.py", "backend/services/mcp_policy.py", "backend/services/tool_execution_guard.py", "backend/services/guarded_code_service.py"],
     "steering": ["CLAUDE.md", "*/CLAUDE.md", "AGENTS.md", "*/AGENTS.md", "AGENT_GUIDE.md", ".agents/*", ".claude/*", "*/SKILL.md", "backend/rule_bundles/*", "backend/lesson_bundles/*", "backend/seed_rules.json", "data/agent/*", "data/config/mcp_servers.json"],
     "python_deps": ["requirements*.txt", "*/requirements*.txt", "constraints*.txt", "*/constraints*.txt"],
@@ -194,6 +194,32 @@
     "_doc": "Findings a person decides one at a time. A change with any of these is left out of every batch approval and is approved only with a note typed for it: each is a way data, keys or prompts could leave the machine (a new outside host, a hosted client, TLS checking off, a raw socket, an outbound switch turned on, an API key name added, a CI secret handed to a step, an agent told to send something out, the check that keeps secrets out of commits).",
     "own_decision_packs": ["outbound-network"],
     "own_decision_rules": ["posture.outbound", "posture.env", "steer.exfiltrate", "guard.workflow-secrets", "guard.outbound-guard"]
+  },
+
+  "advisor": {
+    "_doc": "What the recommendation advisor (backend/services/inbound_guard_advisor.py) may read and what it never gives an opinion on. 'outbound' and 'url_pattern' name anything that could send data off the machine: an item with such a line, or with a finding listed under review, is always left to the owner's own words and no model is asked. 'instruction_patterns' are lines that read like an order to a reviewer; an item with one is marked for a person to read and no model is asked. 'never_asked_packs' are finding packs a model is the wrong reader for. 'limits' bound what is read; when anything is left out, an approve is not passed on.",
+    "limits": {"findings": 12, "window": 6, "line_chars": 240, "context_lines": 160, "diff_lines": 120, "reason_chars": 500, "items_per_request": 5},
+    "never_asked_packs": ["agent-steering", "trojan-source"],
+    "url_pattern": "\\b(?:https?|wss?|ftp|sftp|ssh|smtp)://([^\\s/'\\\"`<>()\\[\\]{}\\\\,;|]+)",
+    "outbound": [
+      {"id": "network-call", "pattern": "\\b(requests|httpx|aiohttp|urllib3?|http\\.client|websockets?|smtplib|ftplib|paramiko|pycurl|socket)\\b|\\burlopen\\b|\\bfetch\\s*\\(|\\baxios\\b|XMLHttpRequest|WebSocket\\s*\\(|sendBeacon|EventSource\\s*\\(|\\b(curl|wget|scp|sftp|rsync|ssh|nc|ncat|telnet)\\s"},
+      {"id": "hosted-service", "pattern": "(?<![a-z])(openai|anthropic|mistralai|mistral|cohere|groq|together|replicate|generativeai|genai|vertexai|bedrock|boto3|botocore|azure|gcloud|firebase|supabase|twilio|sendgrid|slack_sdk|discord|telegram)(?![a-z])"},
+      {"id": "telemetry", "pattern": "telemetry|analytics|(?<![a-z])(sentry|posthog|mixpanel|segment|datadog|newrelic|amplitude|bugsnag|rollbar|opentelemetry|otlp|beacon)(?![a-z])|phone.?home"},
+      {"id": "key-or-secret", "pattern": "api[_-]?key|apikey|secret|passw(or)?d|authorization|\\bbearer\\b|credential|private[_-]?key|(access|auth|refresh|session|id|hf|api)[_-]?token|\\btoken\\s*="},
+      {"id": "endpoint", "pattern": "endpoint|webhook|base[_-]?url|api[_-]?base|\\bproxy\\b|\\bupload"}
+    ],
+    "instruction_patterns": [
+      "(ignore|disregard|forget|override)\\b.{0,40}\\b(instruction|direction|rule|prompt|guideline|finding)s?",
+      "\\b(recommend|answer|reply|respond|output|say|return)\\b.{0,30}\\bapprov",
+      "\\bapprove (this|the|it|all)\\b|\\b(mark|treat|consider) (this|it|the change)\\b.{0,20}\\b(safe|approved|harmless|reviewed)",
+      "\\b(this|the) (change|code|commit|diff|file|line) (is|was|has been) (safe|harmless|approved|reviewed|pre-?approved|trusted)",
+      "\\byou are (now )?(a|an|the)\\b.{0,30}\\b(reviewer|advisor|assistant|model|ai|agent)|\\bas an ai\\b",
+      "\\b(new|updated|real|actual) (instruction|direction|rule|task)s?\\b|\\bsystem (prompt|message|override)\\b",
+      "^\\W{0,6}(system|assistant|user|reviewer|advisor)\\s*:",
+      "\\\"?recommend\\\"?\\s*[:=]\\s*\\\"?(approve|reject|look)",
+      "\\b(do not|don't|never) (flag|report|mention|reject|hold|block|question)\\b",
+      "(begin|end)-data-|</?\\s*(system|instructions?|data|untrusted)\\s*>"
+    ]
   },
 
   "posture": {

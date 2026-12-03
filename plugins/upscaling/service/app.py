@@ -64,6 +64,12 @@ _job_model: Optional[str] = None
 # The job the worker is running, for /status and /evict.
 _running_job_id: Optional[str] = None
 
+# How inputs are read: always 8-bit, 3-channel BGR, which is what the model
+# conversion expects. IMREAD_UNCHANGED gave grayscale files two dimensions and
+# 16-bit files values the uint8 cast wrapped. The EXIF rotation tag is ignored,
+# as IMREAD_UNCHANGED did, so output orientation stays as before.
+_READ_FLAGS = cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION
+
 # Single-worker queue. The GPU is one resource — running N jobs in parallel
 # just means everyone fights for VRAM and the model swaps. So we serialize:
 # every submitted job lands in PENDING, the worker pulls one at a time.
@@ -689,7 +695,7 @@ def _run_image_batch_job(
             if cancel_event.is_set():
                 raise InterruptedError("Job cancelled")
 
-            img = cv2.imread(input_path, cv2.IMREAD_UNCHANGED)
+            img = cv2.imread(input_path, _READ_FLAGS)
             if img is None:
                 failures.append(f"{os.path.basename(input_path)}: unreadable")
                 done += 1
@@ -853,7 +859,7 @@ def upscale_image_endpoint(req: ImageUpscaleRequest, request: Request):
     if not os.path.isfile(input_path):
         raise HTTPException(400, f"Input file not found: {req.input_path}")
 
-    img = cv2.imread(input_path, cv2.IMREAD_UNCHANGED)
+    img = cv2.imread(input_path, _READ_FLAGS)
     if img is None:
         raise HTTPException(400, f"Could not read image: {req.input_path}")
     _require_installed(req.model)
@@ -903,7 +909,7 @@ async def upscale_image_upload(
     verify_token(request)
     contents = await file.read()
     arr = np.frombuffer(contents, np.uint8)
-    img = cv2.imdecode(arr, cv2.IMREAD_UNCHANGED)
+    img = cv2.imdecode(arr, _READ_FLAGS)
     if img is None:
         raise HTTPException(400, "Could not decode image")
     _require_installed(model)

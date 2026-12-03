@@ -535,7 +535,7 @@ _POST_BOX_LABEL = re.compile(r"^(create a (public )?post|write something)", re.I
 # After Post: is the dialog gone, is a post holding the text in the group's
 # feed, and what do alerts say (a group whose admins approve posts says so).
 _GROUP_POSTED_JS = "(() => {" + _POST_DIALOG_JS + r"""
-  const STRIP = /[\p{Extended_Pictographic}‍️\s]/gu;
+  const STRIP = /[\p{Extended_Pictographic}\u200D\uFE0F\s]/gu;
   const want = __NEEDLE__.replace(STRIP, '');
   const feed = document.querySelector('[role="feed"]');
   const listed = !!want && !!feed && [...feed.children].slice(0, 6)

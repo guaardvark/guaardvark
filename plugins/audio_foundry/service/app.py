@@ -525,16 +525,19 @@ def generate_voice_stream(req: VoiceRequest) -> Any:
     with _http_errors(Intent.VOICE):
         # Force inline load for stream path (chat texts are short)
         with _dispatcher._intent_locks[Intent.VOICE]:
-            _dispatcher.wait_for_gpu(Intent.VOICE)
-            with _dispatcher._state_lock:
-                backend = _dispatcher._backends.get(Intent.VOICE)
-                if backend is None:
-                    raise NotWired("No voice backend registered")
-                select = getattr(backend, "select_for_request", None)
-                if select is not None:
-                    select(params)
-                if not backend.is_loaded:
-                    _dispatcher._load_with_orchestrator(Intent.VOICE, backend)
+            def _prepare():
+                with _dispatcher._state_lock:
+                    backend = _dispatcher._backends.get(Intent.VOICE)
+                    if backend is None:
+                        raise NotWired("No voice backend registered")
+                    select = getattr(backend, "select_for_request", None)
+                    if select is not None:
+                        select(params)
+                    if not backend.is_loaded:
+                        _dispatcher._load_with_orchestrator(Intent.VOICE, backend)
+                    return backend
+
+            _dispatcher.load_when_free(Intent.VOICE, _prepare)
         _dispatcher._last_used[Intent.VOICE] = __import__("time").monotonic()
         backend = _dispatcher._backends[Intent.VOICE]
         if hasattr(backend, "stream"):

@@ -70,6 +70,7 @@ def _make_orch_mock():
     # No other job holds the GPU unless a test says so.
     orch.gpu_holder.return_value = None
     orch.request_vram.return_value = True
+    orch.reserve_vram.return_value = ("granted", "")
     orch.mark_loaded.return_value = True
     orch.evict.return_value = True
     orch.release.return_value = True
@@ -83,7 +84,7 @@ def test_unwired_intent_raises_NotWired():
 
 
 def test_cold_load_calls_orchestrator_in_request_then_load_then_mark_order():
-    """Cold path: ask who holds the GPU, request_vram BEFORE load, mark_loaded AFTER,
+    """Cold path: ask who holds the GPU, reserve_vram BEFORE load, mark_loaded AFTER,
     release on success. evict NOT called."""
     orch = _make_orch_mock()
     backend = _StubBackend()
@@ -93,15 +94,15 @@ def test_cold_load_calls_orchestrator_in_request_then_load_then_mark_order():
     result = d.generate(Intent.FX, prompt="rain")
 
     assert result.meta["stub"] is True
-    # Order: gpu_holder, request_vram, mark_loaded, release (release resets the idle-evict timer)
+    # Order: gpu_holder, reserve_vram, mark_loaded, release (release resets the idle-evict timer)
     method_order = [c[0] for c in orch.method_calls]
-    assert method_order == ["gpu_holder", "request_vram", "mark_loaded", "release"]
+    assert method_order == ["gpu_holder", "reserve_vram", "mark_loaded", "release"]
     orch.evict.assert_not_called()
     # Backend was actually loaded once
     assert backend.load_calls == 1
     assert backend.is_loaded is True
-    # request_vram got the right slot id and vram estimate
-    rv_args = orch.request_vram.call_args
+    # reserve_vram got the right slot id and vram estimate
+    rv_args = orch.reserve_vram.call_args
     assert rv_args.args[0] == "audio_foundry:fx"
     assert rv_args.args[1] == 1234
 
@@ -118,6 +119,7 @@ def test_hot_backend_skips_orchestrator_entirely():
     d.generate(Intent.FX, prompt="x")
 
     orch.request_vram.assert_not_called()
+    orch.reserve_vram.assert_not_called()
     orch.mark_loaded.assert_not_called()
     orch.evict.assert_not_called()
     # And load() was not called a second time
@@ -134,7 +136,7 @@ def test_load_failure_calls_evict_and_reraises():
     with pytest.raises(RuntimeError, match="synthetic load failure"):
         d.generate(Intent.VOICE, text="hi")
 
-    orch.request_vram.assert_called_once()
+    orch.reserve_vram.assert_called_once()
     orch.evict.assert_called_once_with("audio_foundry:voice")
     orch.mark_loaded.assert_not_called()
 
@@ -165,6 +167,7 @@ def test_unavailable_backend_raises_BackendUnavailable_without_loading():
 
     assert backend.load_calls == 0
     orch.request_vram.assert_not_called()
+    orch.reserve_vram.assert_not_called()
 
 
 def test_check_available_passes_for_runnable_backend():
@@ -253,6 +256,7 @@ def test_a_gpu_held_past_the_limit_raises_gpubusy_naming_the_holder():
         d.generate(Intent.MUSIC, style_prompt="lofi")
     assert backend.load_calls == 0
     orch.request_vram.assert_not_called()
+    orch.reserve_vram.assert_not_called()
 
 
 def test_a_loaded_voice_keeps_answering_while_the_gpu_is_held():

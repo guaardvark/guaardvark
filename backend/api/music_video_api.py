@@ -26,7 +26,10 @@ from backend.services.music_video_service import (
     stills_keyframe_model,
 )
 from backend.services.pipeline_service import dispatch_report
-from backend.services.gpu_resource_policy import gpu_session, free_comfyui_vram
+from backend.services.gpu_resource_policy import gpu_session_when_free, free_comfyui_vram
+
+# Longest a single storyboard redraw (an open HTTP request) waits for the GPU.
+_REDRAW_GPU_WAIT_S = 60.0
 from backend.services.job_types import JobKind
 from backend.services.job_operation_gate import GpuBusyError
 from backend.services.plugin_bridge import ensure_plugin_running
@@ -930,7 +933,7 @@ def regen_mv_storyboard(mv_id, idx):
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     from backend.tasks.music_video_tasks import (
         _clip_dir, _keyframe_cast_context, _keyframe_lora_strength, _keyframe_vram_mb,
-        _render_stills_keyframe, _zimage_keyframes,
+        _render_stills_keyframe, _storyboard_gpu_wait_s, _zimage_keyframes,
     )
     import copy
 
@@ -969,9 +972,14 @@ def regen_mv_storyboard(mv_id, idx):
 
     still_path = str(out_dir / f"storyboard_{idx}.png")
     try:
-        with gpu_session(JobKind.VIDEO_RENDER, f"mv_storyboard_{mv_id}_{idx}", evict_ollama=True,
-                         free_comfyui=True, vram_estimate_mb=_keyframe_vram_mb(s, 11000),
-                         require_fit=True):
+        # A redraw answers an open request, so it waits for the GPU only briefly
+        # before the busy answer below.
+        with gpu_session_when_free(
+                JobKind.VIDEO_RENDER, f"mv_storyboard_{mv_id}_{idx}",
+                wait_s=min(_REDRAW_GPU_WAIT_S, _storyboard_gpu_wait_s()),
+                evict_ollama=True, free_comfyui=True,
+                vram_estimate_mb=_keyframe_vram_mb(s, 11000),
+                require_fit=True, cross_process=True):
             if kf_loras or _zimage_keyframes(s):
                 from backend.services.character_still_pipeline import render_character_still
                 still = render_character_still(
