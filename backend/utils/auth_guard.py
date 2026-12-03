@@ -180,7 +180,7 @@ SCREENSHOT_LINK_CODE = "screenshot_link_invalid"
 LOCAL_ONLY_MESSAGE = (
     "This action works only on {machine} itself: Trust local network is off "
     "and this install has no API key. To use it from another device, turn on "
-    "Settings → Access → Trust local network on {machine}, or create an API key "
+    "Settings → Network Access → Trust local network on {machine}, or create an API key "
     "there and enter it on that device; command-line and API clients send "
     "it in the X-API-Key header."
 )

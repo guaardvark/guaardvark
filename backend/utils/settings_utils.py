@@ -77,14 +77,15 @@ def get_web_search_setting() -> bool:
 
 
 def web_access_block_reason(action: str) -> Optional[str]:
-    """None when web access (Settings, allow_web_search; off by default) is on;
-    otherwise the error to report, naming ``action``.
+    """None when web search may run (Settings → Network Access set to Internet,
+    with its Web search option, allow_web_search, on); otherwise the error to
+    report, naming ``action``.
 
     Everything that reaches the internet on a person's or a model's behalf
     asks this: the web tools, research tasks, the outreach recon search. In
     the MCP server process, which has no Flask app, the backend is asked.
     """
-    disabled = f"Web access is disabled. Enable it in Settings to {action}."
+    disabled = f"Web search is off. Turn it on in Settings → Network Access to {action}."
     try:
         if has_app_context():
             if get_web_access():
@@ -102,7 +103,7 @@ def web_access_block_reason(action: str) -> Optional[str]:
         try:
             data = request_json("GET", "/api/settings/web_access").data or {}
         except BackendError as e:
-            return f"Could not check whether web access is enabled: {e}"
+            return f"Could not check whether Network Access allows web search: {e}"
         if data.get("allow_web_search"):
             return None
         mode = data.get("network_access_mode")

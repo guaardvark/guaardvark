@@ -4156,6 +4156,9 @@ class UnifiedChatEngine:
                 self_edit = _self_edit_summary(res)
                 if self_edit:
                     result_payload["self_edit"] = self_edit
+                refused_by = (res.metadata or {}).get("network_access") if not res.success else None
+                if refused_by:
+                    result_payload["network_access"] = refused_by
                 with _emit_lock:
                     if artifact:
                         artifacts_by_index[job_i] = artifact
@@ -5143,6 +5146,8 @@ class UnifiedChatEngine:
         if not result.success and (result.metadata or {}).get("needs_consent"):
             _direct_result["needs_consent"] = True
             _direct_result["reference_image"] = (result.metadata or {}).get("reference_image")
+        if not result.success and (result.metadata or {}).get("network_access"):
+            _direct_result["network_access"] = result.metadata["network_access"]
         _direct_artifact = _artifact_for_result(result) if result.success else None
         if _direct_artifact:
             _direct_result["artifact"] = _direct_artifact
