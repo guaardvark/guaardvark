@@ -227,6 +227,11 @@ def _ollama_full_name(model_name: str) -> str:
 # The Orchestrator
 # ---------------------------------------------------------------------------
 
+class GpuShortError(RuntimeError):
+    """request_model refused: free VRAM cannot fit the estimate after eviction.
+    No slot was registered."""
+
+
 class GPUMemoryOrchestrator:
     """
     Singleton orchestrator for all GPU model lifecycle management.
@@ -321,7 +326,7 @@ class GPUMemoryOrchestrator:
             The ModelSlot for the requested model.
 
         Raises:
-            RuntimeError: When hard_fit and free VRAM cannot fit the estimate.
+            GpuShortError: When hard_fit and free VRAM cannot fit the estimate.
         """
         if model_type is None:
             model_type = self._infer_model_type(slot_id)
@@ -431,7 +436,7 @@ class GPUMemoryOrchestrator:
                                 )
                             elif hard_fit:
                                 logger.error("%s — refusing admit", msg)
-                                raise RuntimeError(msg)
+                                raise GpuShortError(msg)
                             else:
                                 logger.warning("%s — admitting anyway (hard_fit=0)", msg)
 

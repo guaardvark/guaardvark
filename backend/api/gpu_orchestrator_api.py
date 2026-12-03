@@ -20,6 +20,8 @@ Note: /api/gpu is already used by gpu_api.py (coordinator), so this uses /api/gp
 import logging
 from flask import Blueprint, jsonify, request
 
+from backend.services.gpu_memory_orchestrator import GpuShortError
+
 logger = logging.getLogger(__name__)
 
 gpu_orchestrator_bp = Blueprint("gpu_orchestrator_bp", __name__, url_prefix="/api/gpu/memory")
@@ -162,16 +164,55 @@ def gpu_preload():
         if exclusive:
             _force_unload_ollama_models()
 
-        slot = _get_orch().request_model(
-            slot_id,
-            vram_estimate_mb=vram_mb,
-            priority=priority,
-            exclusive=exclusive,
-        )
+        def _request():
+            return _get_orch().request_model(
+                slot_id,
+                vram_estimate_mb=vram_mb,
+                priority=priority,
+                exclusive=exclusive,
+            )
+
+        try:
+            slot = _request()
+        except GpuShortError:
+            # The refusal is raised inside request_model, whose own reclaim does
+            # not reach the models ComfyUI kept from an earlier render. Free
+            # those when nothing is using them and ask once more.
+            if not (exclusive and _free_idle_comfyui_if_short(int(vram_mb))):
+                raise
+            slot = _request()
+        if exclusive:
+            _free_idle_comfyui_if_short(int(vram_mb))
         return jsonify({"success": True, "slot": slot.to_dict()}), 200
+    except GpuShortError as e:
+        # 409, not 500: the caller must not load. No slot was registered.
+        logger.info("GPU preload refused for %s: %s", slot_id, e)
+        return jsonify({"error": str(e), "refused": True}), 409
     except Exception as e:
         logger.error(f"GPU preload error: {e}")
         return jsonify({"error": str(e)}), 500
+
+
+def _free_idle_comfyui_if_short(vram_mb: int) -> bool:
+    """Unload ComfyUI's resident models when a whole-card request finds the card
+    short and no job is using them. Returns True when ComfyUI was asked.
+
+    An exclusive request evicts the registry and Ollama; models ComfyUI kept
+    from an earlier render are in neither. Never raises.
+    """
+    try:
+        from backend.services.gpu_resource_policy import free_comfyui_vram, gpu_holder_now
+        from backend.utils.gpu_check import comfyui_generating
+
+        vram = _get_orch()._get_vram_info()
+        if not vram.get("success") or vram.get("available_mb", 0) >= vram_mb:
+            return False
+        if gpu_holder_now() is not None or comfyui_generating():
+            return False
+        return free_comfyui_vram(timeout=3.0)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("idle ComfyUI free skipped: %s", e)
+        return False
 
 
 def _default_vram_mb(slot_id: str) -> int:

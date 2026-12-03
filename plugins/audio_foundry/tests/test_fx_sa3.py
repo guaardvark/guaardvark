@@ -64,6 +64,7 @@ def rig(monkeypatch):
     orch = MagicMock()
     orch.enabled = True
     orch.gpu_holder.return_value = None
+    orch.reserve_vram.return_value = ("granted", "")
     d = Dispatcher(orchestrator=orch)
     d.register(Intent.FX, FxBackend(sao, sa3))
     return d, sao, sa3, orch
@@ -74,7 +75,7 @@ def test_no_model_is_stable_audio_open(rig):
     d.generate(Intent.FX, prompt="rain")
     assert sao.calls[0] == "load" and sao.calls[1][0] == "generate"
     assert sa3.calls == []
-    orch.request_vram.assert_called_once_with("audio_foundry:fx", 6000, 70, exclusive=False)
+    orch.reserve_vram.assert_called_once_with("audio_foundry:fx", 6000, 70, exclusive=False)
 
 
 def test_sa3_takes_the_whole_card_before_it_loads(rig):
@@ -85,7 +86,7 @@ def test_sa3_takes_the_whole_card_before_it_loads(rig):
     assert "unload" in sao.calls
     assert sa3.calls[0] == "load"
     assert "model" not in sa3.calls[1][1]
-    orch.request_vram.assert_called_once_with("audio_foundry:fx", 9200, 70, exclusive=True)
+    orch.reserve_vram.assert_called_once_with("audio_foundry:fx", 9200, 70, exclusive=True)
     # The slot SAO held was given back when SA3 replaced it.
     orch.evict.assert_any_call("audio_foundry:fx")
 

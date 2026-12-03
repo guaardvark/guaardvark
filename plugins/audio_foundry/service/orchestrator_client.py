@@ -26,6 +26,11 @@ logger = logging.getLogger(__name__)
 # pytest conftest so test runs never accidentally talk to a real backend.
 _ENV_DISABLE = "AUDIO_FOUNDRY_DISABLE_ORCHESTRATOR"
 
+# Verdicts of reserve_vram().
+GRANTED = "granted"
+REFUSED = "refused"
+UNREACHABLE = "unreachable"
+
 
 class OrchestratorClient:
     """Thin HTTP wrapper around backend.api.gpu_orchestrator_api endpoints.
@@ -66,21 +71,52 @@ class OrchestratorClient:
         the GPU with anything heavy.
 
         Returns True on success, False if the orchestrator is unreachable or
-        rejected the request. Caller should still attempt load() in the False
-        case — best-effort degradation.
+        rejected the request. reserve_vram() tells those two apart.
+        """
+        return self.reserve_vram(slot_id, vram_mb, priority, exclusive)[0] == GRANTED
+
+    def reserve_vram(
+        self,
+        slot_id: str,
+        vram_mb: int,
+        priority: int = 70,
+        exclusive: bool = False,
+    ) -> tuple[str, str]:
+        """Reserve VRAM for slot_id and say how the orchestrator answered.
+
+        Returns (verdict, detail). GRANTED: the slot is registered. REFUSED:
+        the orchestrator answered 409, the card is short even after eviction
+        and no slot was registered; detail is its reason. UNREACHABLE: no
+        answer or an error, so the caller has no arbitration and decides alone.
+        A disabled client grants.
         """
         if not self._enabled:
-            return True
-        return self._post(
-            "/api/gpu/memory/preload",
-            {
-                "slot_id": slot_id,
-                "vram_mb": int(vram_mb),
-                "priority": int(priority),
-                "exclusive": bool(exclusive),
-            },
-            op="request_vram",
-        )
+            return GRANTED, ""
+        try:
+            key = backend_api_key(self._own_backend)
+            response = httpx.post(
+                f"{self._url}/api/gpu/memory/preload",
+                json={
+                    "slot_id": slot_id,
+                    "vram_mb": int(vram_mb),
+                    "priority": int(priority),
+                    "exclusive": bool(exclusive),
+                },
+                headers={API_KEY_HEADER: key} if key else None,
+                timeout=self._timeout,
+            )
+            if response.status_code == 409:
+                try:
+                    detail = str(response.json().get("error") or "")
+                except ValueError:
+                    detail = ""
+                logger.info("Orchestrator refused %s: %s", slot_id, detail)
+                return REFUSED, detail
+            response.raise_for_status()
+            return GRANTED, ""
+        except httpx.HTTPError as e:
+            logger.warning("Orchestrator request_vram failed (non-fatal): %s", e)
+            return UNREACHABLE, str(e)
 
     def mark_loaded(self, slot_id: str) -> bool:
         """Tell the orchestrator the model finished loading (LOADING -> LOADED)."""
