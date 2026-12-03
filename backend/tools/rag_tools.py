@@ -59,6 +59,18 @@ def _render(query: str, results: List[Dict[str, Any]], trace: Dict[str, Any]) ->
         head.append(f"!! DEGRADED — {trace.get('degraded_reason')}")
     if trace.get("error"):
         head.append(f"!! ERROR — {trace['error']}")
+    # Vector search always returns its nearest passages, so a question about
+    # something that is not indexed at all still gets a full list. Saying
+    # whether the words themselves occur anywhere is what tells the two apart.
+    exact = trace.get("exact_words")
+    if exact == 0 and results:
+        head.append(
+            f"!! NO EXACT MATCH — no indexed passage contains the words \"{query}\". The passages below "
+            "are only the nearest by meaning and may be about something else. If it names something "
+            "of the person's, look with find_files and search_files before answering."
+        )
+    elif exact:
+        head.append(f"exact words found in {exact if exact < 1000 else '1000+'} passage(s)")
 
     if not results:
         head.append("")
@@ -184,6 +196,11 @@ class KnowledgeSearchTool(BaseTool):
             )
             results = payload["results"]
             trace = payload["trace"]
+            try:
+                from backend.services.indexing_service import exact_words_count
+                trace["exact_words"] = exact_words_count(query, project_id)
+            except Exception:
+                trace["exact_words"] = None
 
             # An empty result set is a real answer, not a failure -- reporting it as
             # an error made "nothing indexed matches" indistinguishable from "the

@@ -439,6 +439,8 @@
     "pending": "Index pending",
     "reranker": "Search reranker",
     "rerankerHelp": "A second model that rereads the passages a search found and puts the most relevant first. Searches work without it.",
+    "libraryFolders": "Library folders",
+    "libraryFoldersHelp": "Folders on this computer that chat may read where they are, with everything inside them. Adding a folder is your permission for all of it. Nothing is copied, uploaded or indexed; chat finds files by name, searches inside them and reads them when you ask.",
     "doclingModels": "PDF layout models",
     "doclingModelsHelp": "Read a PDF's headings, reading order and tables so a passage can cite its section and page. Without them PDFs are indexed as plain text.",
     "autoresearch": "Autoresearch",

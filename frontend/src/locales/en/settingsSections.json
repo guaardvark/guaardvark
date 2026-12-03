@@ -446,5 +446,19 @@
     "stepAttach": "Drag the zip into the issue to attach it.",
     "nothingSent": "Guaardvark sent nothing. The link opens an empty form and carries nothing about this computer.",
     "failed": "The report could not be built: {{error}}"
+  },
+  "libraryFolders": {
+    "add": "Add folder",
+    "addTooltip": "Let Guaardvark read this folder and everything inside it. Files stay where they are; nothing is copied.",
+    "pathPlaceholder": "Path of a folder, e.g. ~/Documents",
+    "empty": "No folders yet. Add one and chat can find its files by name, search inside them and read them, without asking each time.",
+    "scanning": "Listing files…",
+    "scanFailed": "Could not be read",
+    "counts": "{{files}} files · {{size}}",
+    "rescanTooltip": "List this folder's files again now",
+    "removeTooltip": "Stop reading this folder. Its files are not touched.",
+    "addFailed": "Could not add the folder: {{error}}",
+    "removeFailed": "Could not remove the folder: {{error}}",
+    "rescanFailed": "Could not list the folder again: {{error}}"
   }
 }

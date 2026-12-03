@@ -2424,6 +2424,39 @@ def _stored_similarity(table: str, query: str, node_ids: List[str]) -> Dict[str,
         return {}
 
 
+def exact_words_count(query: str, project_id=None, cap: int = 1000) -> Optional[int]:
+    """How many indexed passages hold the query's words together, in order
+    (English stems, stop words aside), up to `cap`; None when that cannot be
+    told: not pgvector, no table, or a query that is a sentence rather than a
+    name or phrase (more than six content words), where a miss means nothing.
+    """
+    if _vector_backend() != "pgvector" or not (query or "").strip():
+        return None
+    table = _pg_table_name(_store_scope(project_id), None)
+    if not table:
+        return None
+    try:
+        from psycopg2 import sql as pgsql
+        conn = _pg_connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT numnode(phraseto_tsquery('english', %s))", (query,))
+                nodes = cur.fetchone()[0]
+                # numnode counts operators too: n words joined in a phrase make 2n-1 nodes.
+                if nodes == 0 or nodes > 11:
+                    return None
+                cur.execute(pgsql.SQL(
+                    "SELECT count(*) FROM (SELECT 1 FROM {} WHERE text_search_tsv @@ "
+                    "phraseto_tsquery('english', %s) LIMIT %s) s"
+                ).format(pgsql.Identifier(f"data_{table}")), (query, cap))
+                return int(cur.fetchone()[0])
+        finally:
+            conn.close()
+    except Exception as e:
+        logger.debug("Exact-words count unavailable (%s)", e)
+        return None
+
+
 def _passages_sharing_rare_words(table: str, query: str, node_ids: List[str]) -> Optional[set]:
     """The node ids among `node_ids` that contain a word of the query found in at
     most max(3, RARE_WORD_SHARE) of the table's passages, or None when that cannot

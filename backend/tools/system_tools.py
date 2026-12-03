@@ -351,15 +351,17 @@ class FindFilesTool(BaseTool):
     requires_approval = True
     observation_chars = 3000
     chat_summary = (
-        "Find files or folders on this computer whose name contains some text. Searches Guaardvark's "
-        "uploads and outputs unless path is given; path='~' searches the home folder (asks the user first)."
+        "Find files or folders on this computer whose name contains some text. Searches the person's "
+        "library folders and Guaardvark's uploads and outputs unless path is given; path='~' searches "
+        "the home folder (asks the user first)."
     )
     description = (
         "Find files and folders whose name contains some text, case-insensitive, with spaces, "
         "underscores, dashes and dots treated alike (so 'drug commercial' finds "
-        "Drug_Commercial_v2.mp4); * and ? work as wildcards. Searches Guaardvark's uploads and "
-        "outputs folders unless path names another folder ('~' is the home folder, a relative path "
-        "starts there). Searching outside Guaardvark's folders asks the user first. Skips hidden "
+        "Drug_Commercial_v2.mp4); * and ? work as wildcards. Searches the person's library folders "
+        "(Settings > Knowledge) and Guaardvark's uploads and outputs folders unless path names "
+        "another folder ('~' is the home folder, a relative path starts there). Searching outside "
+        "those folders asks the user first. Skips hidden "
         "folders, dependency and cache folders, and other drives mounted inside the path; stops "
         "after 8 seconds. Reports each match with its size and date. For Guaardvark's own projects, "
         "clients and documents use find_records."
@@ -404,7 +406,7 @@ class FindFilesTool(BaseTool):
 
         from backend.services.project_root import turn_project_root
 
-        own = self._own_roots()
+        own = self._own_roots() + _library_roots()
         turn_root = turn_project_root(self)
         if turn_root:
             own = own + [turn_root]
@@ -441,6 +443,15 @@ class FindFilesTool(BaseTool):
                     "GUAARDVARK_ALLOWED_PATHS (Settings → File access → Project folder only is on)."
                 ))
 
+        # Library folders are answered from their catalog: no walk, no time limit.
+        catalog = _catalog_find(needle, kind, limit, path, roots)
+        if catalog is not None and path:
+            return _render_catalog_hits(needle, catalog, limit)
+        catalog_hits = []
+        if catalog is not None:
+            roots = [r for r in roots if not is_within(r, catalog["folders"])]
+            catalog_hits = [(m[0], m[1]) for m in catalog["matches"] if not is_sensitive(m[0])]
+
         wildcard = any(c in needle for c in "*?")
         pattern = needle.lower()
         loose = _loose(needle)
@@ -451,8 +462,10 @@ class FindFilesTool(BaseTool):
             return loose in _loose(entry)
 
         started = time.monotonic()
-        found, folders_seen, timed_out = [], 0, False
+        found, folders_seen, timed_out = list(catalog_hits), 0, False
         for root in roots:
+            if len(found) >= limit:
+                break
             root_dev = os.stat(root).st_dev
             for current, dirs, files in os.walk(root):
                 folders_seen += 1
@@ -484,15 +497,18 @@ class FindFilesTool(BaseTool):
 
         elapsed = time.monotonic() - started
         where = ", ".join(_home_relative(r) for r in roots) or "(no folder to search)"
+        if catalog is not None and catalog["folders"]:
+            where = ", ".join(_home_relative(r) for r in catalog["folders"] + roots)
         if not found:
             note = " Stopped after 8 seconds; name a smaller folder with path." if timed_out else ""
             return ToolResult(success=True, output=(
                 f"No file or folder named like '{needle}' under {where} "
-                f"({folders_seen} folders searched in {elapsed:.1f}s).{note}"
+                f"({elapsed:.1f}s).{note} search_files looks for words inside files."
             ), metadata={"count": 0})
 
-        lines = [f"FILES named like '{needle}' under {where} — {len(found)} found"
-                 + (" (stopped at the limit)" if len(found) >= limit else "")
+        total = len(found) + (max(0, catalog["total"] - len(catalog_hits)) if catalog is not None else 0)
+        lines = [f"FILES named like '{needle}' under {where} — {total} found"
+                 + (f", first {limit} shown" if total > limit else "")
                  + (" (stopped after 8 seconds; more may exist)" if timed_out else "")]
         for full, is_dir in found[:limit]:
             try:
@@ -503,6 +519,246 @@ class FindFilesTool(BaseTool):
                 stamp, size = "", "folder" if is_dir else "?"
             lines.append(f"  - {_home_relative(full)} · {size}" + (f" · {stamp}" if stamp else ""))
         return ToolResult(success=True, output="\n".join(lines), metadata={"count": len(found[:limit])})
+
+
+def _library_roots() -> List[str]:
+    """The person's library folders: read without asking, because adding one is the consent."""
+    try:
+        from backend.services import library_service
+        return library_service.folder_roots()
+    except Exception:
+        return []
+
+
+def _catalog_find(needle: str, kind: str, limit: int, path: Optional[str], roots: List[str]) -> Optional[Dict[str, Any]]:
+    """Name matches from the library catalog, or None when it does not apply:
+    no library folders, or `path` points outside all of them."""
+    from backend.utils.path_safety import is_within
+    try:
+        from backend.services import library_service
+        folders = library_service.folder_roots()
+        if not folders:
+            return None
+        if path and not all(is_within(r, folders) for r in roots):
+            return None
+        library_service.refresh_stale()
+        return library_service.find(needle, kind, limit, under=roots[0] if path else None)
+    except Exception as e:
+        logger.debug("Library catalog lookup unavailable (%s)", e)
+        return None
+
+
+def _render_catalog_hits(needle: str, catalog: Dict[str, Any], limit: int) -> ToolResult:
+    from backend.utils.path_safety import is_sensitive
+    where = ", ".join(_home_relative(r) for r in catalog["folders"]) or "the library"
+    matches = [m for m in catalog["matches"] if not is_sensitive(m[0])]
+    if not matches:
+        return ToolResult(success=True, output=(
+            f"No file or folder named like '{needle}' under {where}. "
+            "search_files looks for words inside files."
+        ), metadata={"count": 0})
+    total = catalog["total"]
+    lines = [f"FILES named like '{needle}' under {where} — {total} found"
+             + (f", first {len(matches)} shown (folders first, shortest paths first)" if total > len(matches) else "")]
+    for full, is_dir, size, mtime in matches[:limit]:
+        stamp = time.strftime("%Y-%m-%d", time.localtime(mtime)) if mtime else ""
+        lines.append(f"  - {_home_relative(full)} · {'folder' if is_dir else _human_size(size)}"
+                     + (f" · {stamp}" if stamp else ""))
+    return ToolResult(success=True, output="\n".join(lines), metadata={"count": len(matches[:limit]), "total": total})
+
+
+class SearchFilesTool(BaseTool):
+    """Find files in the library folders by the words inside them."""
+
+    name = "search_files"
+    read_only = True
+    idempotent = True
+    observation_chars = 3000
+    chat_summary = (
+        "Find files in the person's library folders that contain some exact words, with the matching "
+        "lines. For 'which file mentions X' and for names find_files and the knowledge base did not find."
+    )
+    description = (
+        "Search inside the text files of the person's library folders (Settings > Knowledge) for exact "
+        "words, any case, and return the files that contain them with their first matching lines. "
+        "Reads the files where they are; nothing needs to be indexed. Looks first in folders whose "
+        "name shares a word with the query, then through every text file, newest first, for up to "
+        "15 seconds; the first line of the reply says how much was covered. Use short exact wording "
+        "(a name, a phrase), not a question. path narrows to one folder. Text formats only (notes, "
+        "Markdown, code, JSON, HTML, CSV); for PDFs and Office files use search_knowledge_base. "
+        "read_file opens a file it finds."
+    )
+    parameters = {
+        "query": ToolParameter(
+            name="query", type="string", required=True,
+            description="Exact words to look for, e.g. 'Music Monetization Project' or 'invoice 1042'.",
+        ),
+        "path": ToolParameter(
+            name="path", type="string", required=False,
+            description="A folder inside a library folder to search, e.g. '~/Documents/clients'. Default: all library folders.",
+        ),
+        "file_name": ToolParameter(
+            name="file_name", type="string", required=False,
+            description="Only files whose name matches, with * and ? wildcards, e.g. '*.md' or 'README*'.",
+        ),
+        "limit": ToolParameter(
+            name="limit", type="int", required=False, default=10, minimum=1, maximum=50,
+            description="Most files to report, 1-50 (default 10).",
+        ),
+    }
+
+    def execute(self, query: str = None, path: str = None, file_name: str = None, limit: int = None,
+                **_ignored) -> ToolResult:
+        from backend.services import library_service
+        from backend.utils.path_safety import is_within
+
+        words = (query or "").strip()
+        if len(words) < 3:
+            return ToolResult(success=False, error="query is required: the exact words to look for (3 characters or more).")
+        try:
+            limit = max(1, min(int(limit or 10), 50))
+        except (TypeError, ValueError):
+            limit = 10
+        folders = library_service.folder_roots()
+        if not folders:
+            return ToolResult(success=True, output=(
+                "There are no library folders yet, so there is nothing to search. The person adds the "
+                "folders Guaardvark may read in Settings > Knowledge > Library folders."
+            ), metadata={"count": 0})
+        under = None
+        if path and str(path).strip():
+            under = os.path.realpath(os.path.expanduser(str(path).strip()))
+            if not is_within(under, folders):
+                return ToolResult(success=False, error=(
+                    f"{_home_relative(under)} is not inside a library folder. Library folders: "
+                    + ", ".join(_home_relative(f) for f in folders) + "."
+                ))
+        library_service.refresh_stale()
+        res = library_service.search_content(words, under=under, name_glob=(file_name or "").strip() or None, limit=limit)
+        where = _home_relative(under) if under else ", ".join(_home_relative(f) for f in folders)
+        if res["scope"] == "likely":
+            cover = (f"looked in the {res['searched']:,} text files of folders named like the query; "
+                     "other folders were not read")
+        elif res["complete"]:
+            cover = f"every one of the {res['searched']:,} text files read"
+        else:
+            cover = (f"read {res['searched']:,} of {res['candidates']:,} text files, newest first, in "
+                     f"{res['seconds']:.0f}s; the rest were not read, so pass path to look in one folder")
+        if not res["hits"]:
+            return ToolResult(success=True, output=(
+                f"No text file under {where} contains '{words}' ({cover}). "
+                "Try fewer or different words, or find_files for a file or folder name."
+            ), metadata={"count": 0, "complete": res["complete"]})
+        lines = [f"FILES containing '{words}' under {where} — {len(res['hits'])} found ({cover})"]
+        for hit in res["hits"]:
+            lines.append(f"  - {_home_relative(hit['path'])}")
+            for line in hit["lines"][:2]:
+                lines.append(f"      {line[:200]}")
+        return ToolResult(success=True, output="\n".join(lines),
+                          metadata={"count": len(res["hits"]), "complete": res["complete"]})
+
+
+# The most text read_file returns in one call.
+_READ_FILE_CHARS = 8000
+
+
+class ReadFileTool(BaseTool):
+    """Read a text file from a library folder or Guaardvark's own folders."""
+
+    name = "read_file"
+    read_only = True
+    idempotent = True
+    # Reading outside the library and Guaardvark's folders asks first: see needs_approval.
+    requires_approval = True
+    observation_chars = _READ_FILE_CHARS + 400
+    chat_summary = (
+        "Read a text file where it is (notes, Markdown, code, JSON, HTML, CSV), from a path that "
+        "find_files or search_files returned. Files in the library folders are read without asking."
+    )
+    description = (
+        "Read a text file from disk, by the path find_files or search_files printed ('~' is the home "
+        "folder). Returns up to 8,000 characters starting at start_line, with line numbers, and says "
+        "when more remains. Files in the person's library folders and Guaardvark's uploads and outputs "
+        "are read without asking; anything else asks the user first. Not for PDFs, Office files or "
+        "pictures (process_file reads those), nor for Guaardvark's own source (read_code)."
+    )
+    parameters = {
+        "path": ToolParameter(
+            name="path", type="string", required=True,
+            description="The file to read, e.g. '~/Documents/plan/README.md'.",
+        ),
+        "start_line": ToolParameter(
+            name="start_line", type="int", required=False, default=1, minimum=1,
+            description="First line to return (default 1), to continue a long file.",
+        ),
+    }
+
+    @staticmethod
+    def _resolve(path: Optional[str]) -> str:
+        raw = os.path.expanduser(str(path or "").strip())
+        if raw and not os.path.isabs(raw):
+            raw = os.path.join(os.path.expanduser("~"), raw)
+        return os.path.realpath(raw) if raw else ""
+
+    def needs_approval(self, params: Dict[str, Any]) -> bool:
+        from backend.utils.path_safety import is_within
+        from backend.services.project_root import turn_project_root
+
+        own = FindFilesTool._own_roots() + _library_roots()
+        turn_root = turn_project_root(self)
+        if turn_root:
+            own.append(turn_root)
+        target = self._resolve(params.get("path"))
+        return not (target and is_within(target, own))
+
+    def execute(self, path: str = None, start_line: int = None, **_ignored) -> ToolResult:
+        from backend.utils.path_safety import is_sensitive
+
+        target = self._resolve(path)
+        if not target:
+            return ToolResult(success=False, error="path is required: the file to read.")
+        shown = _home_relative(target)
+        if is_sensitive(target):
+            return ToolResult(success=False, error=f"{shown} holds credentials and is not read.")
+        if os.path.isdir(target):
+            try:
+                names = sorted(n for n in os.listdir(target) if not n.startswith("."))
+            except OSError as e:
+                return ToolResult(success=False, error=f"Could not list {shown}: {e.strerror or e}.")
+            listing = "\n".join(
+                f"  - {n}{'/' if os.path.isdir(os.path.join(target, n)) else ''}" for n in names[:200])
+            more = f"\n  ... and {len(names) - 200} more" if len(names) > 200 else ""
+            return ToolResult(success=True, output=f"{shown} is a folder with {len(names)} entries:\n{listing}{more}",
+                              metadata={"kind": "folder", "count": len(names)})
+        if not os.path.isfile(target):
+            return ToolResult(success=False, error=f"No file at {shown}. find_files looks a name up.")
+        try:
+            with open(target, "rb") as fh:
+                head = fh.read(4096)
+            if b"\x00" in head:
+                return ToolResult(success=False, error=(
+                    f"{shown} is not a text file. process_file reads PDFs, Office files and pictures."))
+            start = max(1, int(start_line or 1))
+            out, used, last, more = [], 0, start - 1, False
+            with open(target, "r", encoding="utf-8", errors="replace") as fh:
+                for n, line in enumerate(fh, 1):
+                    if n < start:
+                        continue
+                    line = line.rstrip("\n")
+                    if used + len(line) > _READ_FILE_CHARS and out:
+                        more = True
+                        break
+                    out.append(f"{n}: {line[:_READ_FILE_CHARS]}")
+                    used += len(line) + 1
+                    last = n
+        except (OSError, ValueError) as e:
+            return ToolResult(success=False, error=f"Could not read {shown}: {e}.")
+        if not out:
+            return ToolResult(success=True, output=f"{shown} has no line {start}; it is shorter than that.",
+                              metadata={"lines": 0})
+        tail = f"\n[more follows: call read_file again with start_line={last + 1}]" if more else "\n[end of file]"
+        return ToolResult(success=True, output=f"{shown}, lines {start}-{last}:\n" + "\n".join(out) + tail,
+                          metadata={"lines": len(out), "more": more})
 
 
 def _human_size(n: int) -> str:

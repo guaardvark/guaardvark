@@ -90,6 +90,7 @@ import {
 import IndexProfileChips from "../components/settings/IndexProfileChips";
 import RerankerControl from "../components/settings/RerankerControl";
 import DoclingModelsControl from "../components/settings/DoclingModelsControl";
+import LibraryFoldersControl from "../components/settings/LibraryFoldersControl";
 import IdentityCheckControl from "../components/settings/IdentityCheckControl";
 import RebuildIndexDialog from "../components/settings/RebuildIndexDialog";
 import IndexProfileEditDialog from "../components/settings/IndexProfileEditDialog";
@@ -3727,6 +3728,12 @@ const SettingsPage = () => {
         help={t("settings.knowledgePanel.rerankerHelp")}
       >
         <RerankerControl showMessage={showMessage} />
+      </Cluster>
+      <Cluster
+        label={t("settings.knowledgePanel.libraryFolders")}
+        help={t("settings.knowledgePanel.libraryFoldersHelp")}
+      >
+        <LibraryFoldersControl showMessage={showMessage} />
       </Cluster>
       <Cluster
         label={t("settings.knowledgePanel.doclingModels")}
