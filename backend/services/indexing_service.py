@@ -269,6 +269,11 @@ def _safe_persist(ctx, persist_dir: str) -> bool:
     return True
 
 
+def _is_pgvector_store(vstore) -> bool:
+    """True for the pgvector store and anything derived from it."""
+    return any(cls.__name__ == "PGVectorStore" for cls in type(vstore).__mro__)
+
+
 def _needs_docstore_nodes(vstore) -> bool:
     """Whether the docstore must hold node copies for retrieval to work.
 
@@ -282,7 +287,7 @@ def _needs_docstore_nodes(vstore) -> bool:
     serialised again. Returning False here is what stops the per-document rewrite
     from growing with the corpus.
     """
-    return type(vstore).__name__ != "PGVectorStore"
+    return not _is_pgvector_store(vstore)
 
 
 class PostgresSparseRetriever:
@@ -1090,10 +1095,13 @@ def _pgvector_store_class():
     """PGVectorStore whose connections use iterative HNSW scans."""
     global _pgvector_store_cls
     if _pgvector_store_cls is None:
-        from llama_index.vector_stores.postgres import PGVectorStore
+        from llama_index.vector_stores.postgres import PGVectorStore as _LibraryStore
         from sqlalchemy import event
 
-        class IterativeScanPGVectorStore(PGVectorStore):
+        # Keeps the library's class name: _needs_docstore_nodes and
+        # unified_index_manager recognise the pgvector store by it, and under
+        # any other name every chunk is mirrored into docstore.json again.
+        class PGVectorStore(_LibraryStore):
             def _connect(self):
                 fresh = self._engine is None
                 super()._connect()
@@ -1101,7 +1109,7 @@ def _pgvector_store_class():
                     event.listen(self._engine, "connect", _set_iterative_scan)
                     event.listen(self._async_engine.sync_engine, "connect", _set_iterative_scan)
 
-        _pgvector_store_cls = IterativeScanPGVectorStore
+        _pgvector_store_cls = PGVectorStore
     return _pgvector_store_cls
 
 
