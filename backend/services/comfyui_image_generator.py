@@ -1275,6 +1275,8 @@ class ComfyUIImageGenerator:
         prompt, so in the other order a prompt that started between the two
         calls would render to the end.
         """
+        from backend.services import interrupt_requests
+        interrupt_requests.note(prompt_id, reason="image cancel")
         for route, body in (("queue", {"delete": [prompt_id]}), ("interrupt", {"prompt_id": prompt_id})):
             try:
                 requests.post(f"{self.comfy_url}/{route}", json=body, timeout=5)

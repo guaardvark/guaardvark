@@ -255,6 +255,7 @@ class RenderErrorKind(str, Enum):
     BLANK_OUTPUT = "blank_output"              # a black, blank or NaN-decoded video
     OUTPUT_MISSING = "output_missing"          # finished, but no video file came back
     CANCELLED = "cancelled"
+    INTERRUPTED = "interrupted"                # ComfyUI stopped the render and nothing here asked it to
     UNKNOWN = "unknown"
 
 
@@ -331,6 +332,11 @@ RENDER_ERROR_POLICY: dict[RenderErrorKind, dict[str, Any]] = {
         }},
     RenderErrorKind.CANCELLED: {
         "label": "Cancelled", "retryable": False, "retry_after_s": [], "action": ""},
+    # Not retried by the batch itself: the night shift decides (job_handoff),
+    # once, when its setting allows.
+    RenderErrorKind.INTERRUPTED: {
+        "label": "Stopped from outside", "retryable": False, "retry_after_s": [],
+        "action": "Another program or session told ComfyUI to stop. Run the job again."},
     RenderErrorKind.UNKNOWN: {
         "label": "Render failed", "retryable": False, "retry_after_s": [],
         "action": "logs/backend.log has the details.",

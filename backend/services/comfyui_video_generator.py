@@ -1672,6 +1672,21 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         return RenderFailure(RenderErrorKind.INVALID_REQUEST, f"Failed to upload the {what} to ComfyUI")
 
     @staticmethod
+    def _interrupt_origin(prompt_id: str, failure: Optional[RenderFailure]) -> Optional[RenderFailure]:
+        """A render ComfyUI reports as interrupted is a cancel only when this
+        install asked for it (backend.services.interrupt_requests); otherwise
+        something else stopped it, and the failure says so."""
+        if failure is None or failure.kind != RenderErrorKind.CANCELLED:
+            return failure
+        from backend.services import interrupt_requests
+        if interrupt_requests.requested(prompt_id):
+            return failure
+        return RenderFailure(
+            RenderErrorKind.INTERRUPTED,
+            "ComfyUI's render was stopped from outside this job; it was not cancelled here",
+        )
+
+    @staticmethod
     def _history_failure(entry: dict) -> Optional[RenderFailure]:
         """What a finished-with-errors history entry says, with its kind: an
         interrupt is a cancel, an out-of-memory exception is OOM, anything else
@@ -1837,8 +1852,9 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                     exec_err = self._history_execution_error(entry)
                     if exec_err:
                         logger.error("Generation failed for %s: %s", prompt_id, exec_err)
-                        self._last_wait_failure = self._history_failure(entry) or RenderFailure(
-                            RenderErrorKind.NODE_ERROR, exec_err)
+                        self._last_wait_failure = self._interrupt_origin(
+                            prompt_id, self._history_failure(entry)
+                        ) or RenderFailure(RenderErrorKind.NODE_ERROR, exec_err)
                         return None
                     outputs = entry.get("outputs") or {}
                     if outputs:

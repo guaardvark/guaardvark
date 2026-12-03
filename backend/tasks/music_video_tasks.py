@@ -905,7 +905,8 @@ def run_clip_generator(mv_id: int):
         from backend.services.job_types import RenderErrorKind
         # An interrupt arrives as a CANCELLED render failure; older ComfyUI
         # paths put the event name in the text.
-        if _render_kind(e) == RenderErrorKind.CANCELLED or "execution_interrupted" in err.lower():
+        if (_render_kind(e) in (RenderErrorKind.CANCELLED, RenderErrorKind.INTERRUPTED)
+                or "execution_interrupted" in err.lower()):
             # The cancel is committed by the web process while this clip renders.
             db.session.refresh(mv)
             if (mv.status or "").startswith("cancelled"):
