@@ -47,6 +47,7 @@ import JobOrderSetting from "../components/settings/JobOrderSetting";
 import CommercialSafeSetting from "../components/settings/CommercialSafeSetting";
 import UpdatesPanel from "../components/settings/UpdatesPanel";
 import NetworkAccessSection from "../components/settings/NetworkAccessSection";
+import { offerNetworkAccess } from "../api/networkAccess";
 import ReportProblemSection from "../components/settings/ReportProblemSection";
 import { handleResponse } from "../api/apiClient";
 import { SUPPORT_LINKS } from "../config/constants";
@@ -728,6 +729,7 @@ const SettingsPage = () => {
         voiceStatus?.speech_model_id || "tiny.en",
       );
     } catch (error) {
+      if (offerNetworkAccess(error, installWhisperSpeechModel)) return;
       // 409 means a voice model download is already running: show it.
       if (error.status !== 409) {
         console.error("Failed to start the speech model install:", error);

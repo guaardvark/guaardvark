@@ -27,6 +27,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import axios from "axios";
 import { translate, useUiTranslation } from "../../i18n";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
+import { offerNetworkAccess } from "../../api/networkAccess";
 
 const IDLE_DOWNLOAD = {
   is_downloading: false,
@@ -104,6 +105,7 @@ const InfographicModelsModal = ({ open, onClose, showMessage }) => {
         showMessage?.(res.data?.error || t("models.shared.failedToStart"), "error");
       }
     } catch (err) {
+      if (offerNetworkAccess(err, () => handleInstall(assetId))) return;
       if (err.response?.status === 409) {
         showMessage?.(t("models.shared.anotherDownloadRunning"), "warning");
       } else {

@@ -30,6 +30,7 @@ import {
   useCommercialAckRefresh,
 } from "../models/CommercialBlock";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
+import { offerNetworkAccess } from "../../api/networkAccess";
 
 const IDLE_DOWNLOAD = {
   is_downloading: false,
@@ -115,6 +116,7 @@ const VoiceModelsModal = ({ open, onClose, showMessage }) => {
         showMessage?.(res.data.error || t("models.shared.failedToStartDownload"), "error");
       }
     } catch (err) {
+      if (offerNetworkAccess(err, () => handleDownload(modelId, modelType))) return;
       if (err.response?.status === 409) {
         showMessage?.(t("models.shared.downloadInProgress"), "warning");
       } else {

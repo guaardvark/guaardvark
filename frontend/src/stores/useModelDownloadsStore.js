@@ -9,6 +9,7 @@ import axios from "axios";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { translate } from "../i18n";
+import { networkAccessBlockOf, offerNetworkAccess } from "../api/networkAccess";
 
 export const POLL_MS = 1000;
 
@@ -215,7 +216,16 @@ export const useModelDownloadsStore = create(
             startNext = true;
           }
         } catch (err) {
-          if (err?.response?.status === 409) {
+          if (networkAccessBlockOf(err)) {
+            // Network Access refused the download: the rest would be refused
+            // too. The button puts them all back and starts again.
+            const waiting = [item, ...(get().queues[kind] || [])];
+            set((s) => ({ queues: { ...s.queues, [kind]: [] } }));
+            offerNetworkAccess(err, () => {
+              set((s) => ({ queues: { ...s.queues, [kind]: [...waiting, ...(s.queues[kind] || [])] } }));
+              return get()._runQueue(kind);
+            });
+          } else if (err?.response?.status === 409) {
             // Something else holds the downloader; the rest would be refused too.
             set((s) => ({ queues: { ...s.queues, [kind]: [] } }));
             get().notify?.(translate("models.shared.downloadInProgress"), "warning");
