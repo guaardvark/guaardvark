@@ -62,6 +62,16 @@ PDF_MODELS = (
 INSTALL_BYTES = 384_428_156
 
 _converter = None
+# Worker-side GPU use. Measured 2026-12-02 on a 16 GB card: six PDFs (21 pages)
+# parsed in 21.6 s on the CPU and 5.8 s on the GPU, where the layout and table
+# models hold about 1.4 GB. The free-memory floor leaves room for the chat and
+# embedding models beside them.
+WORKER_GPU_MIN_FREE_MB = 4096
+WORKER_IDLE_UNLOAD_SECONDS = 60
+_converter_on_worker_gpu = False
+_convert_lock = threading.Lock()
+_idle_timer: Optional[threading.Timer] = None
+_last_used = 0.0
 _missing_logged = False
 
 _install_lock = threading.Lock()
@@ -273,6 +283,51 @@ def _run_install() -> None:
         stop.set()
 
 
+def _in_worker() -> bool:
+    return os.environ.get("CELERY_WORKER_MODE", "false").lower() == "true"
+
+
+def _worker_may_use_gpu() -> bool:
+    """True when a worker's converter should load on the GPU: there is one, it
+    has WORKER_GPU_MIN_FREE_MB free, and GUAARDVARK_DOCLING_WORKER_DEVICE is
+    not "cpu"."""
+    if os.environ.get("GUAARDVARK_DOCLING_WORKER_DEVICE", "").strip().lower() == "cpu":
+        return False
+    try:
+        from backend.services.gpu_resource_coordinator import get_available_vram, has_gpu
+        if not has_gpu():
+            return False
+        info = get_available_vram()
+        return bool(info.get("success")) and info.get("available_mb", 0) >= WORKER_GPU_MIN_FREE_MB
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _release_when_idle() -> None:
+    """After a conversion on a worker's GPU: unload the models once
+    WORKER_IDLE_UNLOAD_SECONDS pass with no further PDF."""
+    global _idle_timer, _last_used
+    _last_used = time.monotonic()
+    if not _converter_on_worker_gpu or (_idle_timer is not None and _idle_timer.is_alive()):
+        return
+
+    def check():
+        global _idle_timer
+        with _convert_lock:
+            idle = time.monotonic() - _last_used
+            if idle >= WORKER_IDLE_UNLOAD_SECONDS:
+                _idle_timer = None
+                unload()
+                return
+        _idle_timer = threading.Timer(WORKER_IDLE_UNLOAD_SECONDS - idle + 1, check)
+        _idle_timer.daemon = True
+        _idle_timer.start()
+
+    _idle_timer = threading.Timer(WORKER_IDLE_UNLOAD_SECONDS, check)
+    _idle_timer.daemon = True
+    _idle_timer.start()
+
+
 def _get_converter():
     global _converter
     if _converter is None:
@@ -282,13 +337,20 @@ def _get_converter():
 
         pdf_options = PdfPipelineOptions()
         pdf_options.do_ocr = False  # see module docstring
-        if os.environ.get("CELERY_WORKER_MODE", "false").lower() == "true":
+        global _converter_on_worker_gpu
+        _converter_on_worker_gpu = False
+        if _in_worker():
             # A GPU job running in another process can only reclaim models in its
             # own process, so layout models left on the card by a worker's indexing
             # task held ~1.4GB until the worker restarted and kept the next image
-            # batch from fitting. In a worker they run on the CPU.
-            from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
-            pdf_options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.CPU)
+            # batch from fitting. A worker therefore takes the card only when it
+            # has room, and gives the models back once no PDF has come for a
+            # while (_release_when_idle); otherwise they run on the CPU.
+            if _worker_may_use_gpu():
+                _converter_on_worker_gpu = True
+            else:
+                from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
+                pdf_options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.CPU)
         # Always set: with no artifacts path Docling resolves its models on
         # huggingface.co. A PDF converted before Install then fails to find
         # them locally instead of downloading them.
@@ -368,7 +430,11 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
         return _page_documents(pages, file_path, filename, LlamaDocument)
 
     try:
-        doc = _get_converter().convert(file_path).document
+        with _convert_lock:
+            try:
+                doc = _get_converter().convert(file_path).document
+            finally:
+                _release_when_idle()
     except Exception as e:
         logger.warning("Docling failed on %s (%s: %s) — falling back",
                        filename, e.__class__.__name__, str(e)[:160])
