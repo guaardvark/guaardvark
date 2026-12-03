@@ -12,6 +12,9 @@
 #                                  otherwise says why (stderr) and returns 1
 #   gv_network_offline_env [MODE]  export the variables that keep a program this script
 #                                  starts from downloading on its own (none for internet)
+#   gv_network_run CMD...          run CMD with those variables, leaving this shell's alone:
+#                                  a `pip install -r` then passes when everything is
+#                                  installed and fails at once when something is missing
 #
 # start.sh sets GV_START_CONTEXT=1 (and passes it to the scripts it runs), which
 # gives gv_may_download start.sh's rule, see gv_start_network. Everywhere else
@@ -158,4 +161,9 @@ gv_network_offline_env() {
     done
     export NO_PROXY="$no_proxy" no_proxy="$no_proxy"
     export PIP_NO_INDEX=1 npm_config_offline=true HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+}
+
+gv_network_run() {
+    _gv_network_load
+    ( gv_network_offline_env "$GV_NETWORK_MODE"; "$@" )
 }

@@ -62,6 +62,15 @@ if ! curl -sf "http://localhost:${FLASK_PORT}/api/health" >/dev/null 2>&1; then
     echo "Warning: Backend not reachable at localhost:${FLASK_PORT} (bot will start anyway)"
 fi
 
+# The bot is a session with Discord's servers: it needs Network Access set to
+# Internet. bot.py also stops itself when the mode drops while it runs.
+# shellcheck source=../../../scripts/lib/network_access.sh
+. "$PROJECT_ROOT/scripts/lib/network_access.sh"
+if ! gv_network_allows internet; then
+    echo "Error: $(gv_network_refusal "$GV_NETWORK_MODE" internet "connect to Discord")" >&2
+    exit 1
+fi
+
 # Setup venv if needed
 source "$PROJECT_ROOT/backend/venv/bin/activate"
 
