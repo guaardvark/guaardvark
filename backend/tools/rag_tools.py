@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
 from backend.services.indexing_service import search_with_llamaindex
 from backend.utils.backend_http import is_mcp_transport, run_tool_in_backend
+from backend.utils.page_ocr import OCR_NOTE
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +86,7 @@ def _render(query: str, results: List[Dict[str, Any]], trace: Dict[str, Any]) ->
         return "\n".join(head)
 
     body = []
+    any_ocr = False
     for i, r in enumerate(results, 1):
         meta = r.get("metadata") or {}
         src = meta.get("source_filename") or meta.get("file_path") or "unknown source"
@@ -104,8 +106,12 @@ def _render(query: str, results: List[Dict[str, Any]], trace: Dict[str, Any]) ->
         text = (r.get("text") or "").strip()
         if len(text) > _CHUNK_CHARS:
             text = text[:_CHUNK_CHARS].rstrip() + f"… [+{len(r['text']) - _CHUNK_CHARS} chars]"
-        body.append(f"\n[{i}] {src}{loc}{score_s}\n{text}")
+        ocr = " · OCR" if meta.get("text_quality") == "ocr" else ""
+        any_ocr = any_ocr or bool(ocr)
+        body.append(f"\n[{i}] {src}{loc}{ocr}{score_s}\n{text}")
 
+    if any_ocr:
+        head.append(OCR_NOTE)
     return "\n".join(head) + "\n" + "\n".join(body)
 
 

@@ -484,6 +484,7 @@ class ReadDocumentSectionTool(BaseTool):
         if not heading_path and not page_label:
             head += " · whole document"
         passages, used = [], 0
+        any_ocr = False
         for i, (text, meta) in enumerate(rows, 1):
             m = _meta(meta)
             # Chunks are stored with a contextual prefix for embedding; show the raw text.
@@ -491,6 +492,9 @@ class ReadDocumentSectionTool(BaseTool):
             if len(body) > _MAX_TEXT:
                 body = body[:_MAX_TEXT].rstrip() + "…"
             label = _section_label(m.get("heading_path"), m.get("page_label"))
+            if m.get("text_quality") == "ocr":
+                label += " · OCR"
+                any_ocr = True
             block = f"\n[{offset + i}] {label}\n{body}"
             if passages and used + len(block) > SECTION_PAGE_CHARS:
                 break
@@ -501,6 +505,9 @@ class ReadDocumentSectionTool(BaseTool):
         lines = [f"{head} — {span}"]
         if total is not None and shown_to < total:
             lines.append(f"(more: call again with offset={shown_to})")
+        if any_ocr:
+            from backend.utils.page_ocr import OCR_NOTE
+            lines.append(OCR_NOTE)
         lines.extend(passages)
         return ToolResult(success=True, output="\n".join(lines),
                           metadata={"passages": len(passages), "next_offset": shown_to

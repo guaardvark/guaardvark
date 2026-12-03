@@ -9,13 +9,12 @@ One LlamaDocument is emitted per page: fine enough to carry a page number and a
 heading breadcrumb, coarse enough that the chunker downstream still has material
 to work with.
 
-OCR is switched off explicitly. The `docling` package pulls RapidOCR through
-its standard extra, and Docling's pipeline defaults to running OCR on every PDF
-page when an engine is importable, which is a download of OCR artifacts and a
-GPU/CPU cost this stack never asked for. Born-digital PDFs are read from the
-text layer and need no OCR; scanned PDFs will produce little or no text here and
-are reported as such. Enabling OCR is a product decision with its own
-model-download review, not a flag flip.
+Docling's own OCR stage is switched off explicitly. Its pipeline defaults to
+running OCR on every PDF page when an engine is importable, which is a download
+of OCR artifacts and a cost on every born-digital page. Born-digital PDFs are
+read from the text layer. Pages that come back without text (scans, faxes) are
+read afterwards by backend/utils/page_ocr.py, on the CPU, from model files that
+ship inside the rapidocr wheel, and are marked as OCR in their metadata.
 
 The PDF pipeline needs two models, layout and table structure. Left to itself
 Docling fetches them from Hugging Face and asks huggingface.co for the
@@ -409,6 +408,40 @@ def _heading_level(item, fallback: int) -> int:
     return int(lvl) if isinstance(lvl, int) and lvl > 0 else fallback
 
 
+def _ocr_textless_pages(file_path: str, filename: str, doc, pages: Dict[int, Dict[str, Any]]) -> Dict[int, str]:
+    """OCR text for the PDF pages Docling found little or no text on.
+
+    Covers the scanned pages inside an otherwise born-digital PDF (a signed
+    page, an attached exhibit). A page keeps its Docling text when OCR reads
+    less than is already there. Never raises: on any failure the pages stay as
+    Docling left them.
+    """
+    if Path(file_path).suffix.lower() != ".pdf":
+        return {}
+    try:
+        from backend.utils import page_ocr
+        page_numbers = [int(n) for n in getattr(doc, "pages", {}) or {}]
+
+        def _chars(page_no: int) -> int:
+            lines = (pages.get(page_no) or {}).get("lines") or []
+            return len("".join("".join(lines).split()))
+
+        thin = [n for n in page_numbers if _chars(n) < page_ocr.MIN_TEXT_CHARS]
+        if not thin:
+            return {}
+        why = page_ocr.unavailable_reason()
+        if why:
+            logger.warning("%s: %d page(s) without a text layer were not read: %s",
+                           filename, len(thin), why)
+            return {}
+        texts = page_ocr.read_pdf_pages(file_path, thin)
+        return {n: t for n, t in texts.items() if len("".join(t.split())) > _chars(n)}
+    except Exception as e:  # noqa: BLE001
+        logger.warning("OCR of text-less pages failed on %s: %s: %s",
+                       filename, e.__class__.__name__, str(e)[:160])
+        return {}
+
+
 def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[List[Any]]:
     """Convert a document into one LlamaDocument per page.
 
@@ -476,14 +509,20 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
         logger.warning("Docling item walk failed on %s: %s — falling back", filename, e)
         return None
 
+    # Pages Docling found no text on are read by OCR once, here, and kept with
+    # the parse so a cached file is not read again.
+    for page_no, ocr_text in _ocr_textless_pages(file_path, filename, doc, pages).items():
+        pages.setdefault(page_no, {"lines": [], "headings": None, "boxes": 0})["ocr_text"] = ocr_text
+
     _write_parsed_cache(cache_file, pages)
     return _page_documents(pages, file_path, filename, LlamaDocument)
 
 
 def _parsed_cache_file(file_path: str) -> Optional[Path]:
     """Where the parsed pages of this exact file are kept: named by the file's
-    bytes and the Docling version, so an edited file or an upgraded parser is
-    parsed again and a copy, a rename or a re-index is not.
+    bytes, the Docling version and whether scanned pages can be read by OCR, so
+    an edited file, an upgraded parser or OCR coming on is parsed again and a
+    copy, a rename or a re-index is not.
 
     Parsing is the slow part of indexing a PDF: about a second a page with the
     layout models on the CPU, 142 s for one 152-page report, against one second
@@ -497,7 +536,9 @@ def _parsed_cache_file(file_path: str) -> Optional[Path]:
         with open(file_path, "rb") as fh:
             for block in iter(lambda: fh.read(1 << 20), b""):
                 digest.update(block)
-        digest.update(f"docling {version('docling')} ocr=off".encode())
+        from backend.utils import page_ocr
+        ocr = "off" if page_ocr.unavailable_reason() else "on"
+        digest.update(f"docling {version('docling')} ocr={ocr}".encode())
         return Path(CACHE_DIR) / "docling_parsed" / f"{digest.hexdigest()}.json.gz"
     except Exception as e:  # noqa: BLE001 - no cache is a slower parse, not a failure
         logger.debug("Docling cache unavailable for %s: %s", file_path, e)
@@ -535,8 +576,17 @@ def _write_parsed_cache(cache_file: Optional[Path], pages: Dict[int, Dict[str, A
 def _page_documents(pages: Dict[int, Dict[str, Any]], file_path: str, filename: str, LlamaDocument) -> List[Any]:
     """One LlamaDocument per parsed page."""
     documents = []
+    ocr_pages = 0
     for bucket_key in sorted(pages):
         bucket = pages[bucket_key]
+        if bucket.get("ocr_text"):
+            from backend.utils import page_ocr
+            meta = page_ocr.page_metadata(filename, file_path, bucket_key)
+            if bucket.get("headings"):
+                meta["heading_path"] = bucket["headings"]
+            documents.append(LlamaDocument(text=bucket["ocr_text"], metadata=meta))
+            ocr_pages += 1
+            continue
         text = "\n".join(bucket["lines"]).strip()
         if not text:
             continue
@@ -561,17 +611,15 @@ def _page_documents(pages: Dict[int, Dict[str, Any]], file_path: str, filename: 
         documents.append(LlamaDocument(text=text, metadata=meta))
 
     if not documents:
-        logger.warning(
-            "Docling extracted no text from %s — likely a scanned document (OCR is not installed)",
-            filename,
-        )
+        logger.warning("Docling extracted no text from %s", filename)
         return None
 
     degraded = sum(d.metadata.get("replacement_chars", 0) for d in documents)
     logger.info(
-        "Docling parsed %s: %d page(s), positions=%s%s",
+        "Docling parsed %s: %d page(s), positions=%s%s%s",
         filename, len(documents),
         any(d.metadata.get("has_positions") for d in documents),
         f", {degraded} undecodable char(s)" if degraded else "",
+        f", {ocr_pages} page(s) read by OCR" if ocr_pages else "",
     )
     return documents

@@ -160,11 +160,14 @@ converter never asks huggingface.co anything. Without them Docling skips a PDF w
 logged, and the next reader in the chain (the EnhancedFileProcessor adapter) indexes it as flat
 text, without sections or page numbers. DOCX and PPTX need no models.
 
-OCR is switched **off** in the Docling pipeline options: the `docling` package brings RapidOCR
-with it and would otherwise run OCR on every PDF page by default. Born-digital PDFs are read from
-the text layer and unaffected; a scanned PDF yields no text and says so rather than indexing an
-empty document. Turning OCR on is a separate decision that includes reviewing what the engine
-downloads.
+Docling's own OCR stage is switched **off** in the pipeline options: left on, it runs on every PDF
+page by default and resolves its own model files. Scanned pages are read by
+`backend/utils/page_ocr.py` instead: RapidOCR on ONNX Runtime, on the CPU, with the three model
+files that ship inside the `rapidocr` wheel passed by path, so nothing is downloaded. A PDF with no
+text layer on any page goes straight to OCR, whether or not the Docling models are installed; in a
+mixed PDF only the pages Docling found no text on are read. OCR pages carry
+`extraction_method: "ocr"` and `text_quality: "ocr"`, and the knowledge tools mark their passages
+`OCR` with a note to check figures against the original. `GUAARDVARK_PDF_OCR=false` turns it off.
 
 Chunks carry their source, section breadcrumb and page so a retrieved passage can cite itself, and
 `backend/utils/contextual_prepender.py` writes that context into the embedded text as well

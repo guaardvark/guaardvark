@@ -88,6 +88,10 @@ sentence-transformers>=6.0.1
 # upper bound, so install under backend/constraints.txt (PIP_CONSTRAINT) to keep
 # numpy<2.0. Verified at 2.150.1: numpy 1.26.4 and opencv-python 4.11.0.86 held.
 docling>=2.142.0  # first release whose parser and layout models accept Pillow 13
+# OCR for scanned PDF pages (backend/utils/page_ocr.py). Docling already brings
+# it; named here because the page reader needs the model files packaged in the
+# wheel, which 3.9.2 is verified to carry (PP-OCRv6 det/rec, v2.0 cls).
+rapidocr>=3.9.2,<4
 
 # Image Generation Dependencies (without torch)
 diffusers>=0.43.0

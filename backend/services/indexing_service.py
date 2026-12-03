@@ -3502,6 +3502,15 @@ def _docling_load(file_path: str, filename: str, doc_cls):
         return None
 
 
+def _ocr_scanned_pdf(file_path: str, filename: str, doc_cls):
+    try:
+        from backend.utils.page_ocr import load_scanned_pdf
+        return load_scanned_pdf(file_path, filename, doc_cls)
+    except Exception as e:
+        logger.warning("OCR unavailable for %s: %s", filename, e)
+        return None
+
+
 # Files the code loader branch below chunks as source (it maps each to a CodeSplitter language).
 _CODE_LOADER_EXTENSIONS = frozenset({'.py', '.js', '.jsx', '.ts', '.tsx', '.html', '.htm', '.css', '.php', '.java', '.c', '.cpp', '.h', '.hpp', '.go', '.rs', '.rb', '.sql', '.json', '.xml', '.yml', '.yaml'})
 
@@ -3578,6 +3587,17 @@ def get_documents_from_file(file_path: str, client: Optional[str] = None, upload
         if not path_obj.is_file():
             logger.error(f"Path is not a file: {file_path}")
             return []
+
+        # A PDF that is scanned images throughout has no text for any reader
+        # below, and nothing for the layout models to work on. It is read by
+        # OCR, whether or not the Docling models are installed.
+        if file_extension == ".pdf":
+            _ocr_docs = _ocr_scanned_pdf(str(path_obj), filename, LlamaDocument)
+            if _ocr_docs:
+                for _d in _ocr_docs:
+                    _d.metadata.setdefault("client", client)
+                    _d.metadata.setdefault("upload_date", upload_date)
+                return _ocr_docs
 
         # Docling runs ahead of EnhancedFileProcessor for the layout-bearing formats.
         # The adapter also claims .pdf/.docx, but it returns flat text; Docling returns
