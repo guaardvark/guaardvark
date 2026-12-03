@@ -5,7 +5,8 @@ backend/tests/conftest.py inserts the repo root on sys.path and sets the
 skip flags for its own tree; tests under extensions/<id>/tests/ are outside
 that tree and get the same here.
 
-A run does not reach the services of a local install (see
+Every run must name a test database (see _refuse_live_database). A run does
+not reach the services of a local install (see
 LOCAL_SERVICE_PORTS), the backend's plugin runner and the background loops
 named in GATED_LOOPS do not run under pytest (see _LOOP_GATE), and the agent
 display is never started or stopped (see _is_display_command).
@@ -13,6 +14,7 @@ display is never started or stopped (see _is_display_command).
 import errno
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -208,6 +210,93 @@ def _dotenv_settings():
             if sep and key.strip() not in values:
                 values[key.strip()] = value.strip().strip("'\"")
     return values
+
+
+# ---- The database a run may use ----
+#
+# backend/config.py takes DATABASE_URL from the environment, then .env, then a
+# built-in DSN naming the default local install, and the app reads and writes
+# it from the moment it is imported. Postgres is reached through libpq, which
+# the socket guard below cannot see. So a run goes ahead only when DATABASE_URL
+# is set in the environment and marked as a test database: port 1 (nothing
+# listens there), a host under .invalid, or a name containing "test" or
+# "scratch", and is not the database a .env names.
+
+_TEST_DB_NAME = re.compile(r"(^|[_\-.])(test|tests|scratch)([_\-.]|$)", re.IGNORECASE)
+_LOCAL_DB_NAMES = {"localhost", "127.0.0.1", "::1", ""}
+_DEAD_DSN_EXAMPLE = "postgresql://nobody@127.0.0.1:1/none"
+
+
+def _mask(url: str) -> str:
+    return re.sub(r"://([^:/@]+):[^@]*@", r"://\1:***@", url or "")
+
+
+def _dotenv_database_url(env_file: Path):
+    if not env_file.is_file():
+        return None
+    for line in env_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if line.startswith("export "):
+            line = line[len("export "):].lstrip()
+        if line.startswith("DATABASE_URL="):
+            return line.split("=", 1)[1].strip().strip("'\"") or None
+    return None
+
+
+def _db_identity(url: str):
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    try:
+        port = parts.port or 5432
+    except ValueError:
+        port = None
+    return ("local" if host in _LOCAL_DB_NAMES else host, port, parts.path.lstrip("/"))
+
+
+def _live_database_problem():
+    """Why the database this run would use is not a test database, or None.
+
+    Resolves DATABASE_URL the way backend/config.py does.
+    """
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        for env_file in _env_files():
+            dotenv_url = _dotenv_database_url(env_file)
+            if dotenv_url:
+                return (f"DATABASE_URL is not set, so the backend would read it from {env_file}: "
+                        f"this checkout's own database, {_mask(dotenv_url)}.")
+        return ("DATABASE_URL is not set, so the backend would use its built-in default, "
+                "the database of a default local install.")
+    if not url.startswith(("postgresql://", "postgres://")):
+        return (f"DATABASE_URL ({_mask(url)[:40]}) is not a Postgres URL, so the backend "
+                "would replace it with its built-in default, the database of a default local install.")
+    identity = _db_identity(url)
+    for env_file in _env_files():
+        dotenv_url = _dotenv_database_url(env_file)
+        if dotenv_url and _db_identity(dotenv_url) == identity:
+            return f"DATABASE_URL ({_mask(url)}) is this checkout's own database, named in {env_file}."
+    host, port, name = identity
+    if port == 1 or host.endswith(".invalid") or _TEST_DB_NAME.search(name):
+        return None
+    return f"DATABASE_URL ({_mask(url)}) is not marked as a test database."
+
+
+def _refuse_live_database():
+    problem = _live_database_problem()
+    if problem is None:
+        return
+    pytest.exit(
+        "Refusing to run tests against a database that is not a test database.\n"
+        f"{problem}\n"
+        "Tests that import the app read and write it. Point the run at a database\n"
+        "nothing lives in, for example:\n"
+        f"  export DATABASE_URL={_DEAD_DSN_EXAMPLE}\n"
+        "or at a scratch Postgres database whose name contains 'test' or 'scratch'.",
+        returncode=4,
+    )
+
+
+_refuse_live_database()
 
 
 def _local_service_ports(settings=None, plugins_dir=None):

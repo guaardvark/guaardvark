@@ -48,7 +48,7 @@ cd frontend && npm run test                        # vitest (jsdom)
 scripts/lint.sh                                    # flake8 (syntax-only: E9,E11,F63,F7,F82) + black --check
 ```
 
-`run_tests.py` forces `GUAARDVARK_MODE=test` and `DISABLE_CELERY=true`; replicate those env vars when running pytest directly. Backend tests are under `backend/tests/` (mirrors source: `api/`, `services/`, `models/`, `integration/`); shared fixtures in `conftest.py`.
+`run_tests.py` forces `GUAARDVARK_MODE=test` and `DISABLE_CELERY=true`; replicate those env vars when running pytest directly. Every run needs `DATABASE_URL` set to a test database (`postgresql://nobody@127.0.0.1:1/none`, or a name containing `test` or `scratch`); the root `conftest.py` refuses any other, and starts the backend's background loops with an empty body unless a test asks for the `background_loops` fixture. Backend tests are under `backend/tests/` (mirrors source: `api/`, `services/`, `models/`, `integration/`); shared fixtures in `conftest.py`.
 
 ## Architecture
 

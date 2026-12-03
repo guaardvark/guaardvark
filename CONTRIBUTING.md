@@ -131,8 +131,12 @@ See also [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for project orientation,
 ### Running Tests
 
 ```bash
-# All tests
-python3 run_tests.py
+# Tests run against a database nothing lives in; pytest refuses any other.
+# A scratch Postgres database whose name contains "test" or "scratch" works too.
+export DATABASE_URL=postgresql://nobody@127.0.0.1:1/none
+
+# All tests (GUAARDVARK_NO_LIVE_STATE=1 skips the schema check, which needs a real database)
+GUAARDVARK_NO_LIVE_STATE=1 python3 run_tests.py
 
 # Specific test file
 python3 -m pytest backend/tests/test_rules.py -vv

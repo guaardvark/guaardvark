@@ -22,6 +22,9 @@ jobs:
         run: pip install -e ./cli pytest
 
       - name: Run CLI test suite
+        env:
+          # The root conftest refuses a run that is not on a test database.
+          DATABASE_URL: postgresql://ci@127.0.0.1:1/none
         run: python -m pytest cli/tests -q
 
   # A separate job rather than a matrix: branch protection requires the check
@@ -41,6 +44,9 @@ jobs:
         run: pip install -e ./cli pytest
 
       - name: Run CLI test suite
+        env:
+          # The root conftest refuses a run that is not on a test database.
+          DATABASE_URL: postgresql://ci@127.0.0.1:1/none
         run: python -m pytest cli/tests -q
 
   frontend:
@@ -184,6 +190,9 @@ jobs:
           EOF
 
       - name: Platform tests
+        env:
+          # The root conftest refuses a run that is not on a test database.
+          DATABASE_URL: postgresql://ci@127.0.0.1:1/none
         run: |
           source backend/venv/bin/activate
           python -m pytest --timeout=600 -q \
@@ -338,6 +347,9 @@ jobs:
       # admission and unload paths, registries, plugin state, progress, and
       # the declared decision questions with their labelled sets.
       - name: Run smoke suites
+        env:
+          # The root conftest refuses a run that is not on a test database.
+          DATABASE_URL: postgresql://ci@127.0.0.1:1/none
         run: |
           source backend/venv/bin/activate
           python -m pytest --timeout=900 -q \

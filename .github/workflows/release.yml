@@ -86,6 +86,9 @@ jobs:
 
       # The suite CI runs on every push, run again on the exact commit being published.
       - name: CLI test suite
+        env:
+          # The root conftest refuses a run that is not on a test database.
+          DATABASE_URL: postgresql://ci@127.0.0.1:1/none
         run: |
           python -m pip install -e ./cli pytest
           python -m pytest cli/tests -q
