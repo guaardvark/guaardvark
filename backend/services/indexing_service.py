@@ -269,6 +269,11 @@ def _safe_persist(ctx, persist_dir: str) -> bool:
     return True
 
 
+def _is_pgvector_store(vstore) -> bool:
+    """True for the pgvector store and anything derived from it."""
+    return any(cls.__name__ == "PGVectorStore" for cls in type(vstore).__mro__)
+
+
 def _needs_docstore_nodes(vstore) -> bool:
     """Whether the docstore must hold node copies for retrieval to work.
 
@@ -282,7 +287,7 @@ def _needs_docstore_nodes(vstore) -> bool:
     serialised again. Returning False here is what stops the per-document rewrite
     from growing with the corpus.
     """
-    return type(vstore).__name__ != "PGVectorStore"
+    return not _is_pgvector_store(vstore)
 
 
 class PostgresSparseRetriever:
@@ -1090,10 +1095,13 @@ def _pgvector_store_class():
     """PGVectorStore whose connections use iterative HNSW scans."""
     global _pgvector_store_cls
     if _pgvector_store_cls is None:
-        from llama_index.vector_stores.postgres import PGVectorStore
+        from llama_index.vector_stores.postgres import PGVectorStore as _LibraryStore
         from sqlalchemy import event
 
-        class IterativeScanPGVectorStore(PGVectorStore):
+        # Keeps the library's class name: _needs_docstore_nodes and
+        # unified_index_manager recognise the pgvector store by it, and under
+        # any other name every chunk is mirrored into docstore.json again.
+        class PGVectorStore(_LibraryStore):
             def _connect(self):
                 fresh = self._engine is None
                 super()._connect()
@@ -1101,7 +1109,7 @@ def _pgvector_store_class():
                     event.listen(self._engine, "connect", _set_iterative_scan)
                     event.listen(self._async_engine.sync_engine, "connect", _set_iterative_scan)
 
-        _pgvector_store_cls = IterativeScanPGVectorStore
+        _pgvector_store_cls = PGVectorStore
     return _pgvector_store_cls
 
 
@@ -2422,6 +2430,54 @@ def _stored_similarity(table: str, query: str, node_ids: List[str]) -> Dict[str,
     except Exception as e:
         logger.debug("Stored similarity unavailable (%s)", e)
         return {}
+
+
+# No chunk of a document goes in larger than this, whichever chunker made it.
+# An embedding model reads the first couple of thousand tokens of what it is
+# given and drops the rest without a word, so the tail of a larger chunk is in
+# the table but not in its vector. Source code kept whole on purpose is exempt.
+MAX_NODE_CHARS = 8000
+
+
+def _split_oversized_nodes(nodes: list) -> list:
+    """Replace each node over MAX_NODE_CHARS with pieces at the data-chunk size,
+    same metadata and source, each carrying the node's contextual prefix."""
+    from backend.utils.enhanced_rag_chunking import DATA_CHUNK_CHARS, DATA_LANGUAGES, split_to_cap
+    out, split = [], 0
+    for node in nodes:
+        text = node.get_content() if hasattr(node, "get_content") else getattr(node, "text", "")
+        meta = getattr(node, "metadata", None) or {}
+        language = str(meta.get("programming_language") or meta.get("language") or "").lower()
+        source_code = meta.get("content_type") == "code" and language not in DATA_LANGUAGES and language not in ("", "text")
+        if len(text) <= MAX_NODE_CHARS or source_code:
+            out.append(node)
+            continue
+        try:
+            from llama_index.core.schema import TextNode
+            raw = meta.get("original_text")
+            prefix = text[:len(text) - len(raw)] if isinstance(raw, str) and raw and text.endswith(raw) else ""
+            base = getattr(node, "ref_doc_id", None) or getattr(node, "node_id", "node")
+            for piece in split_to_cap(raw if prefix else text, DATA_CHUNK_CHARS):
+                if not piece.strip():
+                    continue
+                piece_meta = dict(meta)
+                if "original_text" in piece_meta:
+                    piece_meta["original_text"] = piece
+                out.append(TextNode(
+                    text=prefix + piece,
+                    id_=f"{base}_{hashlib.md5(piece.encode('utf-8', 'replace')).hexdigest()[:8]}",
+                    metadata=piece_meta,
+                    relationships=dict(getattr(node, "relationships", {}) or {}),
+                    excluded_embed_metadata_keys=list(getattr(node, "excluded_embed_metadata_keys", []) or []),
+                    excluded_llm_metadata_keys=list(getattr(node, "excluded_llm_metadata_keys", []) or []),
+                ))
+            split += 1
+        except Exception as e:
+            logger.warning("Could not split an oversized chunk (%d chars): %s", len(text), e)
+            out.append(node)
+    if split:
+        logger.info("Split %d oversized chunk(s) into %d", split, len(out) - (len(nodes) - split))
+    return out
 
 
 def exact_words_count(query: str, project_id=None, cap: int = 1000) -> Optional[int]:
@@ -4079,6 +4135,8 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
                 # told from the new one afterwards: remove it first, as before.
                 purge_document_vectors(getattr(db_document, "id", None),
                                        getattr(db_document, "project_id", None))
+
+            nodes = _split_oversized_nodes(nodes)
 
             # Collapse duplicate node ids before inserting. Node ids are derived from
             # (document, section, chunk text), so a document that genuinely repeats

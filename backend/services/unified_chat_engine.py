@@ -629,6 +629,53 @@ def is_conversational(message: str) -> bool:
 
 
 # Tool categories for smart selection
+def _library_follow_up(params: dict, result) -> str:
+    """What the library folders hold under the words a knowledge search just
+    missed, as text for the model; empty when the search did find the words or
+    there are no library folders.
+
+    A knowledge search always returns its nearest passages, and a small model
+    answers from them even when told they may be about something else. Looking
+    in the person's folders in the same step puts the right files, or the fact
+    that there are none, next to those passages.
+    """
+    try:
+        if ((result.metadata or {}).get("retrieval") or {}).get("exact_words") != 0:
+            return ""
+        query = str((params or {}).get("query") or "").strip()
+        from backend.services import library_service
+        if len(query) < 3 or not library_service.folder_roots():
+            return ""
+        home = os.path.expanduser("~")
+
+        def short(path: str) -> str:
+            return "~" + path[len(home):] if path.startswith(home + os.sep) else path
+
+        named = library_service.find(query, "any", 5)
+        inside = library_service.search_content(query, limit=5, budget_seconds=3.0)
+        lines = []
+        if named["matches"]:
+            lines.append(f"Named like \"{query}\":")
+            lines += [f"  - {short(m[0])}{' (folder)' if m[1] else ''}" for m in named["matches"]]
+        if inside["hits"]:
+            lines.append(f"Containing the words \"{query}\":")
+            for hit in inside["hits"]:
+                lines.append(f"  - {short(hit['path'])}")
+                lines += [f"      {line[:160]}" for line in hit["lines"][:1]]
+        if lines:
+            return ("<library_folders>\nThe knowledge base has no passage with these words, but the "
+                    "person's library folders do. These files are what was asked about; read the most "
+                    "relevant with read_file and answer from it, not from the passages above.\n"
+                    + "\n".join(lines) + "\n</library_folders>\n")
+        return ("<library_folders>\nNothing in the person's library folders is named like "
+                f"\"{query}\", and no file read so far contains those words. Do not describe the "
+                "passages above as it. Say you found nothing under that name, and ask where it is "
+                "or what else it is called.\n</library_folders>\n")
+    except Exception:
+        logger.debug("library follow-up skipped", exc_info=True)
+        return ""
+
+
 # Tools the agent always has on its belt. Memory tools live here so long-term
 # recall is always one tool call away instead of quietly unreachable.
 CORE_TOOLS = [
@@ -3534,6 +3581,11 @@ class UnifiedChatEngine:
         _rag_failed = self._rag_failure_note()
         if _rag_failed:
             context_parts.append(_rag_failed)
+        if not _skip_tools:
+            from backend.services.library_service import pre_turn_note
+            _library_note = pre_turn_note(message)
+            if _library_note:
+                context_parts.append(_library_note)
         # Vision pipeline context (if active). Ask the plugin manager first so
         # we skip a 2-second HTTP probe on every chat when the plugin is off.
         try:
@@ -4389,6 +4441,8 @@ class UnifiedChatEngine:
                         f"Do NOT retry with the same parameters.{fallback_msg}]"
                     )
                 observation_text += formatted + "\n"
+                if tool_name == "search_knowledge_base" and result.success:
+                    observation_text += _library_follow_up(params, result)
 
             # Append any blocked-call observations
             if blocked_observations:

@@ -128,12 +128,12 @@ class UnifiedIndexManager:
         shadow the vectors on disk exactly the way the pgvector split did.
         """
         from backend.services.indexing_service import (
-            _make_vector_store, _vector_backend, vector_store_fallback_reason,
+            _is_pgvector_store, _make_vector_store, _vector_backend, vector_store_fallback_reason,
         )
         if _vector_backend() != "pgvector":
             return None
         store = _make_vector_store(project_id)
-        if type(store).__name__ != "PGVectorStore":
+        if not _is_pgvector_store(store):
             raise VectorStoreUnavailable(
                 "pgvector is configured but its store could not be built"
                 f" ({vector_store_fallback_reason() or 'unknown reason'});"
