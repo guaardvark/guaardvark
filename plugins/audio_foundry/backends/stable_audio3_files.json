@@ -10,7 +10,7 @@
   },
   "torch": {
     "version": "2.7.1",
-    "note": "Builds in order of preference; setup_sa3.sh takes the first whose arch_list serves every card (scripts/sa3_torch_build.py). arch_list is the sm_ entries of torch._C._cuda_getArchFlags() for that build. A build with packages installs exactly those wheels in place of the lock's torch, torchaudio and CUDA libraries; their versions are the Requires-Dist of torch 2.7.1+cu128, whose triton (3.3.1) is the lock's own.",
+    "note": "Builds in order of preference; setup_sa3.sh takes the first whose arch_list serves every card (scripts/sa3_torch_build.py). arch_list is the sm_ entries of torch._C._cuda_getArchFlags() for that build. A build with packages installs exactly those wheels in place of the lock's torch, torchaudio and CUDA libraries; their versions are the Requires-Dist of torch 2.7.1+cu128, whose triton (3.3.1) is the lock's own. For a ROCm build (\"platform\": \"rocm\") arch_list is torch.cuda.get_arch_list(), the gfx targets its kernels were compiled for; \"flash_attn\": false means setup_sa3.sh installs no flash-attention for it.",
     "builds": [
       {
         "channel": "cu126",
@@ -119,6 +119,61 @@
             "url": "https://files.pythonhosted.org/packages/e5/9c/1f3264d0a84c8a031487fb7f59780fc78fa6f1c97776233956780e3dc3ac/nvidia_cufile_cu12-1.13.0.11-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
             "sha256": "483f434c541806936b98366f6d33caef5440572de8ddf38d453213729da3e7d4"
           }
+        ]
+      },
+      {
+        "channel": "rocm6.3",
+        "platform": "rocm",
+        "source": "download.pytorch.org/whl/rocm6.3",
+        "arch_list": [
+          "gfx900",
+          "gfx906",
+          "gfx908",
+          "gfx90a",
+          "gfx942",
+          "gfx1030",
+          "gfx1100",
+          "gfx1101",
+          "gfx1102",
+          "gfx1200",
+          "gfx1201"
+        ],
+        "measured": "2026-12-03, torch 2.7.1+rocm6.3 from the ROCm 6.3 index, torch.cuda.get_arch_list() on an RX 7900 XTX (gfx1100); gfx1103 (Radeon 780M) is not among them",
+        "note": "AMD cards: torch and torchaudio 2.7.1 from the ROCm 6.3 index with the pytorch-triton-rocm their torch requires (sha256 from the index). No flash-attention: its ROCm Triton backend (v2.8.3, measured 2026-12-03 on gfx1100) returns full attention for any window_size, and SAME-L, Medium's autoencoder, uses sliding-window attention. Without flash_attn, stable-audio-3 takes its own flex_attention path, which matched masked SDPA on gfx1100 (fp16, bf16, fp32). The lock's CUDA triton and NVIDIA libraries are left out (skip).",
+        "flash_attn": false,
+        "packages": [
+          {
+            "name": "torch",
+            "url": "https://download-r2.pytorch.org/whl/rocm6.3/torch-2.7.1%2Brocm6.3-cp312-cp312-manylinux_2_28_x86_64.whl",
+            "sha256": "b0c10342f64a34998ae8d5084aa1beae7e11defa46a4e05fe9aa6f09ffb0db37"
+          },
+          {
+            "name": "torchaudio",
+            "url": "https://download-r2.pytorch.org/whl/rocm6.3/torchaudio-2.7.1%2Brocm6.3-cp312-cp312-manylinux_2_28_x86_64.whl",
+            "sha256": "dd485df55ab7b387594070d47dd8bdba81dc77de82e5ba38fc6784d053455272"
+          },
+          {
+            "name": "pytorch-triton-rocm",
+            "url": "https://download-r2.pytorch.org/whl/pytorch_triton_rocm-3.3.1-cp312-cp312-linux_x86_64.whl",
+            "sha256": "977423eee5c542a3f8aa4f527aec1688c4d485f207089cb595a8e638fcc3888a"
+          }
+        ],
+        "skip": [
+          "nvidia-cublas-cu12",
+          "nvidia-cuda-cupti-cu12",
+          "nvidia-cuda-nvrtc-cu12",
+          "nvidia-cuda-runtime-cu12",
+          "nvidia-cudnn-cu12",
+          "nvidia-cufft-cu12",
+          "nvidia-cufile-cu12",
+          "nvidia-curand-cu12",
+          "nvidia-cusolver-cu12",
+          "nvidia-cusparse-cu12",
+          "nvidia-cusparselt-cu12",
+          "nvidia-nccl-cu12",
+          "nvidia-nvjitlink-cu12",
+          "nvidia-nvtx-cu12",
+          "triton"
         ]
       }
     ]
