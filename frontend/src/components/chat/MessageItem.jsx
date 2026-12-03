@@ -787,6 +787,15 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }
           />
         )}
         {message.outreach && <OutreachDraftCards run={message.outreach} />}
+        {isUser && message.cameraSeenAt && (
+          <Typography
+            variant="caption"
+            data-testid="camera-seen-at"
+            sx={{ display: "block", mt: 0.25, opacity: 0.85 }}
+          >
+            {t("chat.camera.seenAt", { time: new Date(message.cameraSeenAt).toLocaleTimeString() })}
+          </Typography>
+        )}
         {isUser && message.agentNote && (
           <Typography
             variant="caption"
@@ -948,6 +957,7 @@ MessageItem.propTypes = {
     agentResult: PropTypes.object,
     imageUrl: PropTypes.string,
     imageUrls: PropTypes.arrayOf(PropTypes.string),
+    cameraSeenAt: PropTypes.number,
     relatedImageUrl: PropTypes.string,
     imageFileName: PropTypes.string,
     imageFileNames: PropTypes.arrayOf(PropTypes.string),

@@ -409,5 +409,26 @@
     "undo": "Undo",
     "undoAnyway": "Undo anyway",
     "keep": "Leave it"
+  },
+  "camera": {
+    "start": "Camera on: the assistant sees what you show it",
+    "stop": "Turn the camera off",
+    "on": "Camera on",
+    "device": "Camera",
+    "deviceN": "Camera {{n}}",
+    "useFrame": "Use this frame",
+    "frameAttached": "Frame attached to your next message.",
+    "noComposer": "Open the Chat page to attach a frame.",
+    "seenAt": "Seen at {{time}}",
+    "privacyNote": "Each message takes one frame. Frames stay in memory for seconds and are never saved; the reply is kept like any chat message.",
+    "errors": {
+      "blocked": "Camera access is blocked. Allow it for this site in the browser, then try again.",
+      "noCamera": "No camera was found.",
+      "busy": "The camera is in use by another application.",
+      "insecure": "The camera needs HTTPS or localhost.",
+      "unsupported": "This browser cannot open a camera.",
+      "startFailed": "The camera could not start: {{reason}}",
+      "ended": "The camera stopped (unplugged, or taken by another application)."
+    }
   }
 }

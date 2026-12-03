@@ -27,6 +27,8 @@ import React, {
 } from "react";
 
 import GlobalMicButton from "../voice/GlobalMicButton";
+import GlobalCameraButton from "../voice/GlobalCameraButton";
+import { registerChatAttachTarget } from "../../utils/chatAttachTarget";
 import ChatFeatureMenu from "./ChatFeatureMenu";
 import { useAppStore } from "../../stores/useAppStore";
 import { useVoiceSession, useVoiceSessionState } from "../../contexts/VoiceSessionContext";
@@ -600,6 +602,13 @@ Please try a different image or check if the vision model is properly loaded.`;
       };
     }, []);
 
+    // The camera's "Use this frame" attaches here like a pasted picture.
+    const addFilesRef = useRef(addFiles);
+    useEffect(() => {
+      addFilesRef.current = addFiles;
+    });
+    useEffect(() => registerChatAttachTarget((files) => addFilesRef.current(files)), []);
+
     // While the screen agent is working, the box stays open and what is
     // typed goes to the running task as a note instead of a new message.
     const noteMode = disabled && chimeIn && typeof onChimeIn === "function";
@@ -976,6 +985,7 @@ Please try a different image or check if the vision model is properly loaded.`;
           {/* The global mic: hold to talk, click per the activation mode. */}
           <Box sx={{ display: "flex", alignItems: "center", alignSelf: "center" }}>
             <GlobalMicButton variant="inline" label={t("common.voice")} showMenu={false} />
+            <GlobalCameraButton variant="inline" />
           </Box>
 
           {/* Slash command autocomplete popup */}

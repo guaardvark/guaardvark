@@ -144,6 +144,8 @@ export class VoiceSessionEngine {
 
     this.sinks = [];
     this.sinkSeq = 0;
+    this.speechListeners = new Set();
+    this.lastSpeechEndAt = 0;
     this.holders = new Set();
     this.opening = null;
     this.stream = null;
@@ -216,6 +218,29 @@ export class VoiceSessionEngine {
 
   activeSink() {
     return this.sinks[0] || null;
+  }
+
+  /**
+   * Hear when an utterance starts and ends (`{type: "start"|"end", at}`), for
+   * things that act on the moment of speech, like the camera taking the
+   * frame a question is about.
+   * @returns {() => void} unsubscribe
+   */
+  onSpeech(listener) {
+    this.speechListeners.add(listener);
+    return () => this.speechListeners.delete(listener);
+  }
+
+  _emitSpeech(type) {
+    const at = this.deps.now();
+    if (type === "end") this.lastSpeechEndAt = at;
+    this.speechListeners.forEach((listener) => {
+      try {
+        listener({ type, at });
+      } catch {
+        // A listener's failure must not stop listening.
+      }
+    });
   }
 
   // --------------------------------------------------------------- actions
@@ -324,6 +349,7 @@ export class VoiceSessionEngine {
     this._set({ capturing: false });
     this.pushStartedAt = this.deps.now();
     this._startRecorder();
+    this._emitSpeech("start");
     return true;
   }
 
@@ -333,6 +359,7 @@ export class VoiceSessionEngine {
     const token = this.pushToken;
     this.pushActive = false;
     this.pushToken = null;
+    this._emitSpeech("end");
     this._set({ push: false });
     if (!token || !this.stream || this.opening) return;
 
@@ -641,6 +668,7 @@ export class VoiceSessionEngine {
     if (event.type === "speech-start") {
       this._clearNoSpeechTimer();
       this._set({ capturing: true });
+      this._emitSpeech("start");
     } else if (event.type === "discard") {
       this._set({ capturing: false });
       this._discardEntry(this._takeRecorder());
@@ -648,6 +676,7 @@ export class VoiceSessionEngine {
       if (this.session === "utterance") this._armNoSpeechTimer();
     } else if (event.type === "speech-end") {
       this._set({ capturing: false });
+      this._emitSpeech("end");
       this._finishUtterance();
     }
   }
@@ -752,12 +781,13 @@ export class VoiceSessionEngine {
   _transcribeEntry(entry, { wake }) {
     if (!entry) return this.sttChain;
     const blobReady = this._stopEntry(entry);
+    const speechEndAt = this.lastSpeechEndAt || this.deps.now();
     this._set((s) => ({ pendingStt: s.pendingStt + 1 }));
     // One request at a time keeps turns in the order they were spoken.
     this.sttChain = this.sttChain
       .then(async () => {
         const blob = await blobReady;
-        await this._transcribeAndRoute(blob, { wake });
+        await this._transcribeAndRoute(blob, { wake, speechEndAt });
       })
       .catch(() => {})
       .finally(() => {
@@ -766,7 +796,7 @@ export class VoiceSessionEngine {
     return this.sttChain;
   }
 
-  async _transcribeAndRoute(blob, { wake }) {
+  async _transcribeAndRoute(blob, { wake, speechEndAt }) {
     if (!blob || blob.size < MIN_BLOB_BYTES || this.shutDown) return;
     const controller = new AbortController();
     this.sttControllers.add(controller);
@@ -781,7 +811,7 @@ export class VoiceSessionEngine {
     }
     if (this.shutDown) return;
     const text = String(result?.text || result?.transcribed_text || "").trim();
-    if (text) await this._route(text, { wake });
+    if (text) await this._route(text, { wake, speechEndAt });
   }
 
   _onSttError(err) {
@@ -809,7 +839,7 @@ export class VoiceSessionEngine {
     this._notice(translate("messages.voiceSession.transcribeFailed", { reason: message }));
   }
 
-  async _route(text, { wake }) {
+  async _route(text, { wake, speechEndAt }) {
     const at = this.deps.now();
     const usesWake = wake && this.settings.wakeWordEnabled;
     if (usesWake && this.store.getState().listenMode === "passive") {
@@ -823,21 +853,22 @@ export class VoiceSessionEngine {
         this._record({ text, at, outcome: "wake" });
         return;
       }
-      await this._deliver(wake.remainder, at, text);
+      await this._deliver(wake.remainder, at, text, speechEndAt);
       return;
     }
     if (usesWake) this._armWakeWindow();
-    await this._deliver(text, at, text);
+    await this._deliver(text, at, text, speechEndAt);
   }
 
-  async _deliver(message, at, heard) {
+  /** `at` is when the transcript came back; `speechEndAt` when the speaker stopped. */
+  async _deliver(message, at, heard, speechEndAt = at) {
     const sink = this.activeSink();
     if (!sink) {
       this._record({ text: heard, at, outcome: "unsent" });
       this._notice(translate("messages.voiceSession.noChatOpen"));
       return;
     }
-    const turn = { id: `voice_${at}_${++this.turnSeq}`, text: message, at };
+    const turn = { id: `voice_${at}_${++this.turnSeq}`, text: message, at, speechEndAt };
     this._set({ sending: true });
     try {
       await sink.deliver(turn);

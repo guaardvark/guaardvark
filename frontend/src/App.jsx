@@ -98,6 +98,7 @@ import { LayoutProvider } from "./contexts/LayoutContext";
 import { UnifiedProgressProvider } from './contexts/UnifiedProgressContext';
 import { VoiceProvider } from "./contexts/VoiceContext";
 import { VoiceSessionProvider } from "./contexts/VoiceSessionContext";
+import { CameraSessionProvider } from "./contexts/CameraSessionContext";
 import FloatingChatProvider from "./components/chat/FloatingChatProvider";
 import KeyboardShortcutsOverlay from "./components/common/KeyboardShortcutsOverlay";
 import DidYouKnowTip from "./components/common/DidYouKnowTip";
@@ -268,6 +269,7 @@ const AppContainer = () => {
             <LayoutProvider>
               <VoiceProvider>
               <VoiceSessionProvider>
+              <CameraSessionProvider>
                 <SnackbarProvider>
                   <UncleNotificationListener />
                   <ModelDownloadTracker />
@@ -824,6 +826,7 @@ const AppContainer = () => {
                     <AppOverlays />
                   </ErrorProvider>
                 </SnackbarProvider>
+              </CameraSessionProvider>
               </VoiceSessionProvider>
               </VoiceProvider>
             </LayoutProvider>

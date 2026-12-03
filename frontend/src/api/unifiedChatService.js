@@ -7,6 +7,8 @@ import { BASE_URL } from "./apiClient";
 import { useAppStore } from "../stores/useAppStore";
 import { debugLog } from "../utils/debugLog";
 import { translate } from "../i18n";
+import { getCameraSessionEngine } from "../contexts/cameraSessionEngine";
+import { markTurn, noteTurn } from "../utils/turnTimeline";
 
 const API_BASE = BASE_URL.replace(/\/api$/, "");
 
@@ -55,6 +57,11 @@ class UnifiedChatService {
     // global `chat_thinking_default` Setting.
     const thinkPref = store.getSessionThinking?.(sessionId);
     const imageModel = store.chatImageModel || "auto";
+    const pictures = Array.isArray(imageBase64) ? imageBase64.filter(Boolean) : (imageBase64 ? [imageBase64] : []);
+    // While the camera is on, the turn names the frame it is about; the
+    // server attaches it as camera context. An attached picture replaces it.
+    const camera = getCameraSessionEngine();
+    const cameraFrame = pictures.length ? null : await camera.frameForSend();
     const body = {
       session_id: sessionId,
       message,
@@ -67,6 +74,7 @@ class UnifiedChatService {
         agent_mode: inAgentMode,
         image_model: options.image_model || imageModel,
         ...(thinkPref !== undefined ? { think: thinkPref } : {}),
+        ...(cameraFrame ? { camera_frame_id: cameraFrame.frameId } : {}),
       },
       project_id: options.project_id,
       // Support project_root so backend auto-loads GUAARDVARK.md and rich project context.
@@ -78,13 +86,13 @@ class UnifiedChatService {
     // first), each sent once. The server reads ``images`` when present and
     // falls back to ``image`` (backend/socketio_instance.py, chat_attachments),
     // so a request never carries the first picture twice.
-    const pictures = Array.isArray(imageBase64) ? imageBase64.filter(Boolean) : (imageBase64 ? [imageBase64] : []);
     if (pictures.length > 1) {
       body.images = pictures;
     } else if (pictures.length === 1) {
       body.image = pictures[0];
     }
     debugLog('[UnifiedChatService] sendMessage POST /unified (agent_screen_active=', agentScreenActive, ', inAgentMode=', inAgentMode, ')');
+    markTurn("requestSent");
     const response = await fetch(`${API_BASE}/api/chat/unified`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -99,6 +107,12 @@ class UnifiedChatService {
 
     const json = await response.json();
     debugLog('[UnifiedChatService] sendMessage ACK received, response=', json);
+    markTurn("requestAcked");
+    if (cameraFrame) {
+      camera.markSeen(cameraFrame.capturedAt);
+      noteTurn("cameraFrame", true);
+      json.cameraSeenAt = cameraFrame.capturedAt;
+    }
     return json;
   }
 

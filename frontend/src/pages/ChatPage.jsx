@@ -62,6 +62,7 @@ import { mergeActivePlanIntoMessages, hydrateOrchestratorFields } from "../utils
 import { PlanActionsContext } from "../components/chat/planActions";
 import { applyMediaReady } from "../components/chat/pendingMedia";
 import { debugLog } from "../utils/debugLog";
+import { beginTurn, markTurn } from "../utils/turnTimeline";
 import { directToolOptions } from "../utils/slashCommandRegistry";
 import { useUiTranslation } from "../i18n";
 
@@ -1534,7 +1535,10 @@ const ChatPage = () => {
   // While this page is open, global-mic transcripts come here instead of the
   // floating chat. A turn spoken while a reply streams waits for it.
   const sendVoiceTurn = useCallback(
-    (text) => handleSendMessage(text, null, { isVoiceMessage: true }),
+    (text, turn) => {
+      beginTurn(turn?.id, { speechEnd: turn?.speechEndAt, sttDone: turn?.at });
+      return handleSendMessage(text, null, { isVoiceMessage: true });
+    },
     [handleSendMessage]
   );
   useVoiceSink({ id: "chat-page", priority: 10, busy: isSending, send: sendVoiceTurn });
@@ -2096,6 +2100,10 @@ const ChatPage = () => {
           }
           const _ackResult = await (serviceToUse || unifiedChatService).sendMessage(sessionId, modifiedInputText, sendOptions, imageBase64, isVoice);
           console.debug(`[SOCKET-CHAT] POST-SEND ack (normal) session=${sessionId}`);
+          // Shown on the bubble, not stored: the camera frame this turn carried.
+          if (_ackResult?.cameraSeenAt && userMessageTempId) {
+            updateMessageStatus(userMessageTempId, { cameraSeenAt: _ackResult.cameraSeenAt });
+          }
         } catch (unifiedError) {
           console.error("UNIFIED_CHAT: Failed to send:", unifiedError);
           setIsStreamingMessage(false);
@@ -2715,6 +2723,7 @@ const ChatPage = () => {
                 setMessages((prev) => [...prev, completedMessage]);
 
                 // TTS for voice-initiated messages — extract only the conversational part
+                markTurn("replyComplete");
                 if (pendingVoiceMessageRef.current && ttsEnabled && result.content.trim()) {
                   pendingVoiceMessageRef.current = false;
                   try {

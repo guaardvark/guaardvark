@@ -1,3 +1,4 @@
+import { markTurn } from "../utils/turnTimeline";
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import voiceService, {
   speechToText,
@@ -199,7 +200,10 @@ export const VoiceProvider = ({ children }) => {
 
       const result = await speakInChunks(chunks, {
         synthesize: (chunk) => synthesizeChunk(chunk, options),
-        play: playAudio,
+        play: (url, ...rest) => {
+          markTurn("firstAudio");
+          return playAudio(url, ...rest);
+        },
         isCancelled,
       });
       if (result.error) {
