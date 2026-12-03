@@ -1,4 +1,4 @@
-"""This install's API key and network access, for Settings → Access.
+"""This install's API key and Trust local network, for Settings → Access.
 
 GET /api/auth/status is open: it tells a browser whether the install has a key,
 whether the request came from the Guaardvark machine, whether it carried the
@@ -16,9 +16,11 @@ install has no key, and the current key or a signed-in browser once it has one.
 A new key is in the response body once, for copying to other devices, and the
 same response signs the calling browser in with it.
 
-POST /api/auth/network-access turns network access on or off (JSON
-{"enabled": bool}). It is protected like the key: this machine, the key, or,
-while network access is on, any device on the local network.
+POST /api/auth/trust-local-network turns Trust local network on or off (JSON
+{"enabled": bool}); /api/auth/network-access is its older path. It is
+protected like the key: this machine or the key, never a device Trust local
+network itself lets in (auth_guard.NETWORK_CONTROL_MUTATION_PREFIXES). Trust
+counts only while Network Access is set to Local network or Internet.
 """
 
 import hmac
@@ -27,7 +29,7 @@ import logging
 from flask import Blueprint, jsonify, request
 
 from backend.services import api_key_service as keys
-from backend.services import network_access_service as network
+from backend.services import trust_local_network_service as trust
 from backend.utils import api_session, auth_guard
 
 logger = logging.getLogger(__name__)
@@ -58,12 +60,19 @@ def _may_change_key() -> bool:
     return auth_guard.request_is_from_this_machine()
 
 
+def _may_change_network_control() -> bool:
+    """The guard's answer for the routes that change Network Access and Trust
+    local network, asked from another route: the same answer as the key routes."""
+    return _may_change_key()
+
+
 @auth_bp.route("/status", methods=["GET"])
 def auth_status():
     state = keys.key_state()
     session = api_session.session_state()
     may_run = auth_guard.caller_is_authorized()
-    access = network.network_access_state()
+    access = trust.trust_local_network_state()
+    trusted = auth_guard.trust_local_network_open()
     return _no_store(jsonify({
         "key_required": state.configured,
         "this_machine": auth_guard.request_is_from_this_machine(),
@@ -80,10 +89,18 @@ def auth_status():
         "tool_endpoints_protected": auth_guard.tool_endpoints_protected(),
         "protected": auth_guard.protected_summary(),
         "machine": auth_guard.machine_name(),
-        "network_access": access.enabled,
-        "can_manage_network_access": may_run and access.manageable,
+        # Trust local network: the stored switch, whether it counts now
+        # (Network Access is Local network or Internet), and who may change it.
+        "trust_local_network": access.enabled,
+        "trust_local_network_effective": trusted,
+        "can_manage_trust_local_network": _may_change_network_control() and access.manageable,
+        "trust_local_network_note": access.manage_note,
+        # The older names of the three fields above; network_access is the
+        # effective value.
+        "network_access": trusted,
+        "can_manage_network_access": _may_change_network_control() and access.manageable,
         "network_access_note": access.manage_note,
-        # Whether this device is one network access opens to.
+        # Whether this device is one Trust local network opens to.
         "on_local_network": auth_guard.request_is_from_local_network(),
     }))
 
@@ -182,8 +199,9 @@ def remove_key():
     return api_session.clear_session_cookie(response), status
 
 
+@auth_bp.route("/trust-local-network", methods=["POST"])
 @auth_bp.route("/network-access", methods=["POST"])
-def set_network_access():
+def set_trust_local_network():
     refused = _checked()
     if refused is not None:
         return refused
@@ -192,10 +210,13 @@ def set_network_access():
     if not isinstance(enabled, bool):
         return _error('Send {"enabled": true} or {"enabled": false}.', "enabled_missing", 400)
     try:
-        network.set_network_access(enabled)
-    except network.NetworkAccessRefused as e:
-        return _error(e.message, "network_access_not_manageable", 409)
+        trust.set_trust_local_network(enabled)
+    except trust.TrustLocalNetworkRefused as e:
+        return _error(e.message, "trust_local_network_not_manageable", 409)
     except OSError as e:
         return _error(f"Could not write .env: {e}", "env_write_failed", 500)
-    logger.info("[AUTH] Network access turned %s from %s", "on" if enabled else "off", auth_guard._effective_client_ip())
-    return _no_store(jsonify({"network_access": enabled}))
+    logger.info("[AUTH] Trust local network turned %s from %s", "on" if enabled else "off",
+                auth_guard._effective_client_ip())
+    effective = auth_guard.trust_local_network_open()
+    return _no_store(jsonify({"trust_local_network": enabled, "effective": effective,
+                              "network_access": effective}))
