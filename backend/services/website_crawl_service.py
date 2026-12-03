@@ -83,6 +83,13 @@ def crawl_website_sitemap(
     if site is None:
         return {"success": False, "error": "Website not found", "website_id": website_id}
 
+    from backend.utils import network_access as na
+
+    refused = na.check(site.url, "website-crawl")
+    if refused is not None:
+        return {"success": False, "error": refused.message, "website_id": website_id,
+                "network_access": refused.to_dict()}
+
     try:
         max_pages = max(1, int(max_pages))
     except (TypeError, ValueError):
