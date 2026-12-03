@@ -372,10 +372,15 @@ class MCPClientService:
         errlog = stack.enter_context(open(self._errlog_path(cfg.name), "a", encoding="utf-8"))
         errlog.write(f"\n--- {datetime.now().isoformat()} starting {cfg.name} ---\n")
         errlog.flush()
+        # A server is a process of its own. Below Internet its HTTP clients get
+        # child_network's closed proxy (loopback, and the LAN in Local, stay
+        # reachable); a mode change reaches it when it is next connected.
+        from backend.utils.child_network import offline_env
+
         params = StdioServerParameters(
             command=cfg.command,
             args=list(cfg.args),
-            env=build_child_env(cfg),
+            env={**build_child_env(cfg), **offline_env()},
             # Relative commands and paths in an entry mean "inside this
             # install", wherever the backend process was started from.
             cwd=cfg.cwd or str(app_config.GUAARDVARK_ROOT),

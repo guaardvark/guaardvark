@@ -110,6 +110,22 @@ def write_firefox_gate(allowed: bool, profile_dir: Optional[str] = None) -> str:
     return path
 
 
+def apply_before_launch(profile_dir: Optional[str] = None) -> bool:
+    """Write the block for the current setting, read in this process, before
+    a Firefox is started on the profile. For launches from inside the backend
+    that do not go through scripts/agent_firefox_launch.sh (which applies it
+    itself). A setting that cannot be read writes the blocked one."""
+    try:
+        from backend.utils import network_access as na
+
+        allowed = bool(na.web_search_allowed())
+    except Exception as e:
+        logger.warning(f"[WEB-GATE] could not read web access before a launch, blocking: {e}")
+        allowed = False
+    write_firefox_gate(allowed, profile_dir)
+    return allowed
+
+
 def gate_state(profile_dir: Optional[str] = None) -> Optional[bool]:
     """What the profile's user.js says: True open, False blocked, None no block."""
     path = os.path.join(profile_dir or default_profile_dir(), "user.js")
