@@ -361,6 +361,12 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
         _missing_logged = True
         log("Docling skipped %s: %s", filename, not_installed_reason())
         return None
+    cache_file = _parsed_cache_file(file_path)
+    pages = _read_parsed_cache(cache_file)
+    if pages is not None:
+        logger.info("Docling result for %s read from cache (%d page(s))", filename, len(pages))
+        return _page_documents(pages, file_path, filename, LlamaDocument)
+
     try:
         doc = _get_converter().convert(file_path).document
     except Exception as e:
@@ -404,6 +410,64 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
         logger.warning("Docling item walk failed on %s: %s — falling back", filename, e)
         return None
 
+    _write_parsed_cache(cache_file, pages)
+    return _page_documents(pages, file_path, filename, LlamaDocument)
+
+
+def _parsed_cache_file(file_path: str) -> Optional[Path]:
+    """Where the parsed pages of this exact file are kept: named by the file's
+    bytes and the Docling version, so an edited file or an upgraded parser is
+    parsed again and a copy, a rename or a re-index is not.
+
+    Parsing is the slow part of indexing a PDF: about a second a page with the
+    layout models on the CPU, 142 s for one 152-page report, against one second
+    to chunk and store it.
+    """
+    try:
+        import hashlib
+        from importlib.metadata import version
+        from backend.config import CACHE_DIR
+        digest = hashlib.sha256()
+        with open(file_path, "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                digest.update(block)
+        digest.update(f"docling {version('docling')} ocr=off".encode())
+        return Path(CACHE_DIR) / "docling_parsed" / f"{digest.hexdigest()}.json.gz"
+    except Exception as e:  # noqa: BLE001 - no cache is a slower parse, not a failure
+        logger.debug("Docling cache unavailable for %s: %s", file_path, e)
+        return None
+
+
+def _read_parsed_cache(cache_file: Optional[Path]) -> Optional[Dict[int, Dict[str, Any]]]:
+    if cache_file is None or not cache_file.is_file():
+        return None
+    try:
+        import gzip
+        import json
+        with gzip.open(cache_file, "rt", encoding="utf-8") as fh:
+            return {int(key): value for key, value in json.load(fh).items()}
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Docling cache entry %s unreadable: %s", cache_file.name, e)
+        return None
+
+
+def _write_parsed_cache(cache_file: Optional[Path], pages: Dict[int, Dict[str, Any]]) -> None:
+    if cache_file is None or not pages:
+        return
+    try:
+        import gzip
+        import json
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        partial = cache_file.with_suffix(f".{os.getpid()}.tmp")
+        with gzip.open(partial, "wt", encoding="utf-8") as fh:
+            json.dump(pages, fh)
+        os.replace(partial, cache_file)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Docling cache entry not written: %s", e)
+
+
+def _page_documents(pages: Dict[int, Dict[str, Any]], file_path: str, filename: str, LlamaDocument) -> List[Any]:
+    """One LlamaDocument per parsed page."""
     documents = []
     for bucket_key in sorted(pages):
         bucket = pages[bucket_key]
