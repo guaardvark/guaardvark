@@ -202,7 +202,6 @@ class InterconnectorFileSyncService:
             "start_celery.sh",
             "start_postgres.sh",
             "run_tests.py",
-            "CLAUDE.md",
             "cli/",
             "manager",
             "plugins/",
@@ -271,6 +270,10 @@ class InterconnectorFileSyncService:
             # Runtime caches (plugins/zvec_grep/cache/ holds its index and a
             # private request key); no source lives in a folder of this name.
             "cache/",
+            # Per-clone guard lists and agent instructions are git-ignored and
+            # describe this machine; they stay on it.
+            ".portable-local-",
+            "CLAUDE.md",
             "*.pth",
             "*.gguf",
             "*.onnx",
