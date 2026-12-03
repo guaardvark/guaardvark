@@ -701,6 +701,13 @@ class UpdateService:
                 running=running,
             )
 
+        if _dependencies_change(self.root, release.commit):
+            # start.sh installs the changed packages from PyPI and npm after the
+            # restart; refused now, before anything is merged or stopped.
+            from backend.utils import network_access as na
+
+            na.require_mode(na.INTERNET, "update-apply")
+
         head = _git(self.root, "rev-parse", "HEAD").stdout.strip()
         branch = _git(self.root, "symbolic-ref", "--quiet", "--short", "HEAD").stdout.strip()
         started = time.time()

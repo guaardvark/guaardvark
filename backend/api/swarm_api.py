@@ -493,6 +493,13 @@ def connectivity():
             data={"online": False, "flight_mode": True, "backends": []},
             message="Swarm service offline",
         )
+    if na.get_mode() != na.INTERNET and isinstance(data, dict):
+        # Launches go out in flight mode below Internet (prepare_launch), so
+        # hosted backends are not available whatever the sidecar's probe says.
+        data = {**data, "online": False, "flight_mode": True, "backends": [
+            {**b, "available": False} if b.get("requires_internet") else b
+            for b in data.get("backends") or [] if isinstance(b, dict)
+        ]}
     return success_response(data=data, message="Connectivity checked")
 
 
