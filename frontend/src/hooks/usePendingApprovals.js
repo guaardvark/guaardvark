@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { fetchPublishes } from "../api/connectionsService";
 import { inboundGuardService } from "../api/inboundGuardService";
 import { isActionable } from "../api/heldChanges";
@@ -11,8 +11,149 @@ import { translate } from "../i18n";
 // the inbound guard holds, outreach drafts waiting for approval and approved
 // Reddit/YouTube/Facebook drafts waiting for a person's "Post now" wait on the
 // same person, so they count here too.
+//
+// The sidebar, the top nav, the dashboard card and the Approvals page all show
+// these numbers, often at once. They share one poller: the first one mounted
+// starts it, the last one unmounted stops it, and each poll asks the backend
+// once whatever the number of readers.
 const POLL_MS = 30000;
 const LIMIT = 200;
+
+let state = {
+  pending: [],
+  held: [],
+  outreach: [],
+  outreachWaiting: [],
+  loading: true,
+  heldLoading: true,
+  outreachLoading: true,
+  error: null,
+};
+const listeners = new Set();
+let timer = null;
+let tickInFlight = null;
+// Readers that asked for desktop notifications (the Approvals page, when the
+// person turned them on). Notify on a rising edge only: a poll that finds the
+// same queue is not news.
+let notifyReaders = 0;
+let previousCount = null;
+let previousHeld = null;
+// A refresh after an action and a poll can overlap; the answer to the request
+// sent last wins, whichever arrives first.
+const sent = { publishes: 0, held: 0, outreach: 0 };
+
+const setState = (patch) => {
+  state = { ...state, ...patch };
+  listeners.forEach((listener) => listener());
+};
+
+const latest = (section, seq) => seq === sent[section];
+
+async function refreshHeld() {
+  const seq = ++sent.held;
+  try {
+    const res = await inboundGuardService.listScans("open", LIMIT, { git: false });
+    const rows = (res?.data?.scans || []).filter(isActionable);
+    if (latest("held", seq)) setState({ held: rows, heldLoading: false });
+    return rows;
+  } catch {
+    // The guard may be off or the route refused; publishes still count.
+    if (latest("held", seq)) setState({ heldLoading: false });
+    return null;
+  }
+}
+
+async function refreshOutreach() {
+  const seq = ++sent.outreach;
+  try {
+    const [rows, watched] = await Promise.all([
+      fetchOutreachQueue(),
+      fetchWatchedPost().catch(() => null),
+    ]);
+    if (latest("outreach", seq)) {
+      setState({
+        outreach: Array.isArray(rows) ? rows : [],
+        outreachWaiting: Array.isArray(watched?.waiting) ? watched.waiting : [],
+        outreachLoading: false,
+      });
+    }
+    return rows;
+  } catch {
+    // Outreach routes answer only this machine without an API key.
+    if (latest("outreach", seq)) setState({ outreachLoading: false });
+    return null;
+  }
+}
+
+async function refreshPublishes() {
+  const seq = ++sent.publishes;
+  try {
+    const rows = await fetchPublishes({
+      status: "awaiting_approval",
+      limit: LIMIT,
+    });
+    if (latest("publishes", seq)) setState({ pending: rows, error: null, loading: false });
+    return rows;
+  } catch (err) {
+    if (latest("publishes", seq)) {
+      setState({
+        error: err?.message || translate("messages.approvals.loadFailed"),
+        loading: false,
+      });
+    }
+    return null;
+  }
+}
+
+/** Ask again now, after an action changed what is waiting. Resolves to the publishes. */
+const refresh = async () =>
+  (await Promise.all([refreshPublishes(), refreshHeld(), refreshOutreach()]))[0];
+
+async function tick() {
+  const [rows, heldRows] = await Promise.all([refreshPublishes(), refreshHeld(), refreshOutreach()]);
+  if (rows !== null) {
+    const previous = previousCount;
+    previousCount = rows.length;
+    if (notifyReaders > 0 && previous !== null && rows.length > previous) {
+      raiseDesktopNotification(rows.length - previous, rows);
+    }
+  }
+  if (heldRows !== null) {
+    const previous = previousHeld;
+    previousHeld = heldRows.length;
+    if (notifyReaders > 0 && previous !== null && heldRows.length > previous) {
+      raiseHeldNotification(heldRows.length - previous, heldRows);
+    }
+  }
+}
+
+// A poll that is still out when the interval fires (a slow backend) is not
+// sent a second time.
+const pollOnce = () => {
+  if (!tickInFlight) {
+    tickInFlight = tick().finally(() => {
+      tickInFlight = null;
+    });
+  }
+  return tickInFlight;
+};
+
+function subscribe(listener) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    pollOnce();
+    timer = setInterval(pollOnce, POLL_MS);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+}
+
+const getSnapshot = () => state;
 
 /**
  * Track publishes awaiting approval and code changes the inbound guard holds.
@@ -24,109 +165,23 @@ const LIMIT = 200;
  *            error: string|null, refresh: function}}
  */
 export const usePendingApprovals = ({ notify = false } = {}) => {
-  const [pending, setPending] = useState([]);
-  const [held, setHeld] = useState([]);
-  const [outreach, setOutreach] = useState([]);
-  const [outreachWaiting, setOutreachWaiting] = useState([]);
-  const [outreachLoading, setOutreachLoading] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [heldLoading, setHeldLoading] = useState(true);
-  const [error, setError] = useState(null);
-  // Notify on a rising edge only — a poll that finds the same queue is not news.
-  const previousCount = useRef(null);
-  const previousHeld = useRef(null);
-
-  const refreshHeld = useCallback(async () => {
-    try {
-      const res = await inboundGuardService.listScans("open", LIMIT, { git: false });
-      const rows = (res?.data?.scans || []).filter(isActionable);
-      setHeld(rows);
-      return rows;
-    } catch {
-      // The guard may be off or the route refused; publishes still count.
-      return null;
-    } finally {
-      setHeldLoading(false);
-    }
-  }, []);
-
-  const refreshOutreach = useCallback(async () => {
-    try {
-      const [rows, watched] = await Promise.all([
-        fetchOutreachQueue(),
-        fetchWatchedPost().catch(() => null),
-      ]);
-      setOutreach(Array.isArray(rows) ? rows : []);
-      setOutreachWaiting(Array.isArray(watched?.waiting) ? watched.waiting : []);
-      return rows;
-    } catch {
-      // Outreach routes answer only this machine without an API key.
-      return null;
-    } finally {
-      setOutreachLoading(false);
-    }
-  }, []);
-
-  const refreshPublishes = useCallback(async () => {
-    try {
-      const rows = await fetchPublishes({
-        status: "awaiting_approval",
-        limit: LIMIT,
-      });
-      setPending(rows);
-      setError(null);
-      return rows;
-    } catch (err) {
-      setError(err?.message || translate("messages.approvals.loadFailed"));
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const refresh = useCallback(
-    async () => (await Promise.all([refreshPublishes(), refreshHeld(), refreshOutreach()]))[0],
-    [refreshPublishes, refreshHeld, refreshOutreach],
-  );
+  const current = useSyncExternalStore(subscribe, getSnapshot);
 
   useEffect(() => {
-    let active = true;
-    const tick = async () => {
-      const [rows, heldRows] = await Promise.all([refreshPublishes(), refreshHeld(), refreshOutreach()]);
-      if (!active) return;
-      if (rows !== null) {
-        const previous = previousCount.current;
-        previousCount.current = rows.length;
-        if (notify && previous !== null && rows.length > previous) {
-          raiseDesktopNotification(rows.length - previous, rows);
-        }
-      }
-      if (heldRows !== null) {
-        const previous = previousHeld.current;
-        previousHeld.current = heldRows.length;
-        if (notify && previous !== null && heldRows.length > previous) {
-          raiseHeldNotification(heldRows.length - previous, heldRows);
-        }
-      }
-    };
-    tick();
-    const timer = setInterval(tick, POLL_MS);
+    if (!notify) return undefined;
+    notifyReaders += 1;
     return () => {
-      active = false;
-      clearInterval(timer);
+      notifyReaders -= 1;
     };
-  }, [refreshPublishes, refreshHeld, refreshOutreach, notify]);
+  }, [notify]);
 
   return {
-    count: pending.length + held.length + outreach.length + outreachWaiting.length,
-    pending,
-    held,
-    outreach,
-    outreachWaiting,
-    loading,
-    heldLoading,
-    outreachLoading,
-    error,
+    count:
+      current.pending.length +
+      current.held.length +
+      current.outreach.length +
+      current.outreachWaiting.length,
+    ...current,
     refresh,
   };
 };
