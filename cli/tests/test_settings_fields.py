@@ -46,3 +46,20 @@ def test_a_switch_takes_on_or_off_only(monkeypatch):
 def test_get_reads_the_declared_field(monkeypatch):
     _client, result = _invoke(monkeypatch, "get", "web_access")
     assert json.loads(result.stdout)["data"] == {"web_access": True}
+
+
+def test_network_access_takes_one_of_its_three_modes(monkeypatch):
+    client, result = _invoke(monkeypatch, "set", "network_access", "Internet")
+    assert result.exit_code == 0, result.output
+    assert client.posts == [("/api/settings/network_access", {"mode": "internet"})]
+    assert json.loads(result.stdout)["data"] == {"network_access": "internet"}
+
+    client, result = _invoke(monkeypatch, "set", "network_access", "on")
+    assert result.exit_code == 2
+    assert client.posts == []
+
+
+def test_web_search_is_a_switch_under_network_access(monkeypatch):
+    client, result = _invoke(monkeypatch, "set", "web_search", "on")
+    assert result.exit_code == 0, result.output
+    assert client.posts == [("/api/settings/network_access", {"web_search": True})]

@@ -54,7 +54,7 @@
   "apiKey": {
     "theMachine": "de Guaardvark machine",
     "noKeyDocker": "Deze installatie heeft geen API-sleutel, dus beveiligde acties werken alleen op de Guaardvark machine, en een browser telt nooit als die machine onder Docker. Voer ./start-docker.sh uit op de Docker-host: dit maakt een sleutel aan, print deze en start opnieuw met die sleutel.",
-    "noKeyElsewhere": "Vertrouwen van lokaal netwerk is uit en deze installatie heeft geen API-sleutel, dus beveiligde acties werken alleen op {{machine}} zelf. Zet daar Vertrouwen van lokaal netwerk aan, of maak daar een sleutel aan en voer deze hier in.",
+    "noKeyElsewhere": "Lokaal netwerk vertrouwen staat uit en deze installatie heeft geen API-sleutel, dus beveiligde acties werken alleen op {{machine}} zelf. Zet daar Instellingen → Netwerktoegang → Lokaal netwerk vertrouwen aan, of maak daar een sleutel aan en voer die hier in.",
     "status": {
       "checking": "bezig met controleren",
       "networkAccess": "lokaal netwerk vertrouwd",
@@ -89,15 +89,15 @@
     "signedOut": "Uitgelogd in deze browser. De sleutel van de installatie is onveranderd.",
     "removedResult": "De installatie heeft nu geen API-sleutel. Beveiligde acties werken alleen op de Guaardvark-machine zelf.",
     "title": "Toegang",
-    "help": "Wat andere apparaten hier kunnen doen. Iedereen op het netwerk kan chatten en genereren. Beveiligde acties vereisen deze machine, de API-sleutel, of dat Vertrouwen van lokaal netwerk aan staat.",
+    "help": "Wat andere apparaten hier mogen doen zodra Netwerktoegang ze binnenlaat (Lokaal netwerk of Internet). Beveiligde acties vereisen deze machine, de API-sleutel, of dat Lokaal netwerk vertrouwen aan staat.",
     "protected": "Beveiligd: {{actions}}.",
     "network": "Netwerk",
-    "networkHelp": "Vertrouw lokaal netwerk aan: elk apparaat op het lokale netwerk van deze machine kan ook beveiligde acties uitvoeren zonder sleutel, en kan chat gebruiken, inclusief de tools waarvoor chat om toestemming vraagt, omdat het apparaat dat vraagt het apparaat is dat goedkeurt. De Run-functie van de Code-editor, het direct uitvoeren van tools, wijzigingen in de MCP-server, back-ups en de instellingen en vlootcontroles van de Interconnector vereisen altijd deze machine of de sleutel. Apparaten buiten het lokale netwerk hebben nog steeds de sleutel nodig. Voor een machine op een netwerk dat je vertrouwt.",
+    "networkHelp": "Lokaal netwerk vertrouwen, in te stellen onder Netwerktoegang: elk apparaat op het lokale netwerk van deze machine kan dan ook zonder sleutel beveiligde acties uitvoeren en chat gebruiken, inclusief de tools waarvoor chat om toestemming vraagt, want het apparaat dat het vraagt is ook het apparaat dat het goedkeurt. De Run-functie van de Code-editor, het direct uitvoeren van tools, wijzigingen aan de MCP-server, back-ups, de instellingen en vlootbediening van de Interconnector, en het wijzigen van Netwerktoegang vereisen altijd deze machine of de sleutel. Apparaten buiten het lokale netwerk hebben nog steeds de sleutel nodig. Bedoeld voor een machine op een netwerk dat je vertrouwt.",
     "networkNoteOpen": "open voor het lokale netwerk",
     "networkNoteClosed": "deze machine en de sleutel",
-    "networkAccess": "Vertrouwen van lokaal netwerk",
-    "networkTooltip": "Aan: elk apparaat op het lokale netwerk kan alles doen behalve de Run van de Code-editor, het direct uitvoeren van tools, wijzigingen in de MCP-server, back-ups en de instellingen en vlootcontroles van de Interconnector. Uit: beveiligde acties vereisen deze machine of de API-sleutel.",
-    "networkChangeElsewhere": "Wijzig het op {{machine}} zelf, of vanuit een browser die is ingelogd met de sleutel.",
+    "trustPillOn": "Lokaal netwerk vertrouwen aan",
+    "trustPillOff": "Lokaal netwerk vertrouwen uit",
+    "trustSetIn": "Wijzig dit in Netwerktoegang",
     "thisBrowser": "Deze browser",
     "thisBrowserHelp": "Log deze browser in met de sleutel van de installatie. De browser onthoudt de inloggegevens, niet de sleutel.",
     "keyLabel": "API-sleutel",
@@ -393,5 +393,43 @@
     "factTools": "Tools die het aanbiedt",
     "notConnected": "niet verbonden",
     "removeKeeps": "het serverprogramma zelf en alles wat het heeft geschreven"
+  },
+  "networkAccess": {
+    "title": "Netwerktoegang",
+    "help": "Wat deze Guaardvark mag bereiken en welke apparaten hem mogen gebruiken. Uit houdt alles op deze machine. Als iets meer nodig heeft, krijg je een knop die Netwerktoegang inschakelt.",
+    "loading": "Netwerktoegang lezen…",
+    "loadFailed": "Kon Netwerktoegang niet lezen.",
+    "modes": {
+      "off": {
+        "text": "alleen deze machine",
+        "tooltip": "Er gaat niets naar buiten en geen ander apparaat komt binnen. Modelinstallaties, updates, Uncle Claude, webzoeken, de Interconnector en Toegang op afstand wachten tot je dit wijzigt."
+      },
+      "local": {
+        "text": "apparaten thuis, geen internet",
+        "tooltip": "Apparaten op je thuisnetwerk kunnen deze Guaardvark gebruiken (een telefoon thuis, je andere machines via de Interconnector), en hij kan ze bereiken. Niets op het internet."
+      },
+      "internet": {
+        "text": "installaties, adviseur, Tailscale",
+        "tooltip": "Alles: modelinstallaties, updates, Uncle Claude, Tailscale en Toegang op afstand. Webzoeken voor de assistent is een aparte optie hieronder."
+      }
+    },
+    "modeSet": "Netwerktoegang ingesteld op {{mode}}.",
+    "pinned": "De omgeving van deze installatie legt Netwerktoegang vast (GUAARDVARK_NETWORK_ACCESS_MODE), dus je kunt het hier niet wijzigen.",
+    "webSearch": "Webzoeken",
+    "webSearchTooltip": "Laat de web-, browser- en adrestools van de assistent het internet bereiken. Code die de assistent uitvoert krijgt alleen internet als \"+ Code die het uitvoert\" ook aan staat.",
+    "webSearchNeedsInternet": "Werkt alleen als Netwerktoegang op Internet staat. De instelling blijft bewaard tot het zover is.",
+    "webSearchOn": "Webzoeken aan: tools kunnen pagina's ophalen en op het web zoeken, en de browser van de agent kan externe sites openen.",
+    "webSearchOff": "Webzoeken uit: webtools zijn geblokkeerd en de browser van de agent opent alleen lokale pagina's (een lopende agenttaak is gestopt).",
+    "modelCodeNetwork": "+ Code die het uitvoert",
+    "modelCodeNetworkTooltip": "Onderdeel van Webzoeken: laat Python- en JavaScript-code die de assistent schrijft en uitvoert ook het internet bereiken. Uit: die code draait zonder netwerk, dus kan niets buiten deze machine versturen. Als je Webzoeken uitzet, gaat dit ook uit.",
+    "modelCodeNetworkNeedsWeb": "Zet eerst Webzoeken aan. Met deze optie kan code die de assistent uitvoert ook het internet gebruiken; ze gaat uit zodra Webzoeken uitgaat.",
+    "modelCodeNetworkOn": "Code die de assistent uitvoert kan het internet gebruiken",
+    "modelCodeNetworkOff": "Code die de assistent uitvoert heeft geen internettoegang",
+    "trust": "Lokaal netwerk vertrouwen (geen API-sleutel)",
+    "trustTooltip": "Aan: elk apparaat op je lokale netwerk kan beveiligde acties uitvoeren zonder de API-sleutel, behalve de Run-functie van de Code-editor, het direct uitvoeren van tools, wijzigingen aan de MCP-server, back-ups, de instellingen en vlootbediening van de Interconnector, en het wijzigen van Netwerktoegang. Uit: beveiligde acties vereisen deze machine of de sleutel.",
+    "trustNeedsNetwork": "Werkt alleen als Netwerktoegang op Lokaal netwerk of Internet staat. De instelling blijft bewaard tot het zover is.",
+    "trustNotManageable": "Lokaal netwerk vertrouwen kan op deze installatie niet via Instellingen worden gewijzigd.",
+    "trustOn": "Lokaal netwerk vertrouwen aan: apparaten op je lokale netwerk kunnen beveiligde acties uitvoeren zonder de sleutel.",
+    "trustOff": "Lokaal netwerk vertrouwen uit: beveiligde acties vereisen deze machine of de API-sleutel."
   }
 }

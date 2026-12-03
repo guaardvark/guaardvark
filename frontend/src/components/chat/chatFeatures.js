@@ -7,7 +7,8 @@
 //   mode     switches a chat mode on or off (shown as a chip while on)
 // `needs` names chat tools (GET /api/tools) the tile cannot work without; a
 // tile whose tool this install lacks is left out. `webAccess` tiles are shown
-// but disabled while web access is off, since that is a setting to switch on.
+// but disabled while web search cannot run (Network Access not set to
+// Internet, or its Web search option off), since that is a setting to switch on.
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import BubbleChartIcon from "@mui/icons-material/BubbleChart";
 import ChecklistIcon from "@mui/icons-material/Checklist";

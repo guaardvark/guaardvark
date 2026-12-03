@@ -228,5 +228,20 @@
     "confirmUpdate": "重启后端、工作进程和 ComfyUI 以使更新生效。所有正在进行的生成、索引任务和对话回复将丢失，且此页面将在服务恢复前断开连接。",
     "keeps": "文档、对话、媒体、规则和设置。",
     "restartNow": "立即重启"
+  },
+  "networkAccess": {
+    "modes": {
+      "off": "关闭",
+      "local": "本地网络",
+      "internet": "互联网"
+    },
+    "blocked": "网络访问当前不允许此操作。请将其设为“{{mode}}”以允许。",
+    "turnOn": "开启网络访问",
+    "settingsLink": "网络访问设置",
+    "done": "网络访问已设为“{{mode}}”。请重试。",
+    "doneRetried": "网络访问已设为“{{mode}}”，并已重试。",
+    "changeElsewhere": "可以在 {{machine}} 本机上开启网络访问，也可以在本设备的“设置 → 访问”中输入 API 密钥登录后开启。",
+    "failed": "无法更改网络访问。",
+    "failedWithError": "无法更改网络访问：{{error}}"
   }
 }

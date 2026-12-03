@@ -232,5 +232,20 @@
     "confirmUpdate": "Redémarre le backend, les workers et ComfyUI pour que la mise à jour prenne effet. Chaque génération, tâche d'indexation et réponse de chat en cours est perdue, et cette page sera déconnectée jusqu'au retour des services.",
     "keeps": "documents, chats, médias, règles et paramètres.",
     "restartNow": "Redémarrer maintenant"
+  },
+  "networkAccess": {
+    "modes": {
+      "off": "Désactivé",
+      "local": "Réseau local",
+      "internet": "Internet"
+    },
+    "blocked": "L'Accès réseau ne le permet pas pour l'instant. Réglez-le sur {{mode}} pour l'autoriser.",
+    "turnOn": "Activer l'Accès réseau",
+    "settingsLink": "Paramètres de l'Accès réseau",
+    "done": "L'Accès réseau est maintenant réglé sur {{mode}}. Réessayez.",
+    "doneRetried": "L'Accès réseau est maintenant réglé sur {{mode}}, et l'action a été relancée.",
+    "changeElsewhere": "L'Accès réseau peut être activé directement sur {{machine}}, ou depuis cet appareil après connexion avec la clé API dans Paramètres → Accès.",
+    "failed": "Impossible de modifier l'Accès réseau.",
+    "failedWithError": "Impossible de modifier l'Accès réseau : {{error}}"
   }
 }

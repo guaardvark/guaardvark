@@ -28,6 +28,7 @@ import ThinkingCard from "./ThinkingCard";
 import AgentThinkingTrail, { withStepFollowup, withStepOutcome } from "./AgentThinkingTrail";
 import ImageLightbox from "../images/ImageLightbox";
 import { debugLog } from "../../utils/debugLog";
+import { offerNetworkAccess } from "../../api/networkAccess";
 import { useUiTranslation, uiLocale } from "../../i18n";
 
 const UPLOAD_BASE_URL = BASE_URL + "/uploads";
@@ -321,6 +322,9 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
       });
       // If we were waiting for approval and got a result, clear global pending state
       setPendingApproval(false);
+      // A tool Network Access refused: offer to turn it on. Repeating the
+      // turn is the person's call, so nothing runs again by itself.
+      if (data.result && data.result.success === false) offerNetworkAccess(data.result);
     });
 
     chatService.onToolOutputChunk((data) => {

@@ -14,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 import { UNCLE_GOLD } from "../../utils/familyColors";
 import { ActionButton, Cluster, Hint, Line, Sep, SettingChip, StatusPill } from "./ui";
 import { claudeAdvisorService } from "../../api/claudeAdvisorService";
+import { offerNetworkAccess } from "../../api/networkAccess";
 import { formatUiError } from "../../utils/uiError";
 import { uiLocale, useUiTranslation } from "../../i18n";
 
@@ -55,6 +56,7 @@ export default function UncleClaudeSection() {
       setTestResult({ success: true, message: res?.data?.response || t("settingsAccess.uncleClaude.connected") });
     } catch (err) {
       setTestResult({ success: false, message: err.message || t("settingsAccess.uncleClaude.connectionFailed") });
+      offerNetworkAccess(err, handleTestConnection);
     } finally {
       setTesting(false);
     }

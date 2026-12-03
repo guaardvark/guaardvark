@@ -15,9 +15,9 @@ its own, then hands over to ``scripts/apply_update.py``, a detached process
 that dumps the database, switches the checkout, restarts through start.sh and
 switches back if the new version does not come up.
 
-Both are refused while web access is off, while the kill switch has the
-codebase locked, or when a registered outbound policy
-(backend/utils/outbound_policy.py) refuses the host. The only hosts contacted
+Both are refused unless Network Access is set to Internet with Web search on,
+while the kill switch has the codebase locked, or when a registered outbound
+policy (backend/utils/outbound_policy.py) refuses the host. The only hosts contacted
 are ``api.github.com`` (the release lookup) and ``github.com`` (the git fetch).
 The requests carry a fixed user agent and nothing about this install.
 """
@@ -152,8 +152,9 @@ def outbound_refusal(
     if not web_access():
         return UpdateRefused(
             WEB_ACCESS_OFF,
-            "Web access is off, so Guaardvark didn't contact GitHub. "
-            "Turn on Web access in Settings, then check again.",
+            "Guaardvark didn't contact GitHub: checking for updates needs Network Access "
+            "set to Internet, with Web search on. Change them in Settings → Network Access, "
+            "then check again.",
         )
     if locked():
         return UpdateRefused(

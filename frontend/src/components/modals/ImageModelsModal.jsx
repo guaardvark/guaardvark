@@ -36,6 +36,7 @@ import {
   useModelDownloadsStore,
   useModelsChanged,
 } from "../../stores/useModelDownloadsStore";
+import { offerNetworkAccess } from "../../api/networkAccess";
 
 const IDLE_DOWNLOAD = {
   is_downloading: false,
@@ -162,6 +163,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
         showMessage?.(res.data.error || t("models.shared.failedToStartDownload"), "error");
       }
     } catch (err) {
+      if (offerNetworkAccess(err, () => handleDownload(model))) return;
       if (err.response?.status === 409) {
         showMessage?.(t("models.shared.downloadInProgress"), "warning");
       } else {

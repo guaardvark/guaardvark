@@ -27,8 +27,7 @@
       "out": "a8323a2a9b34"
     },
     "groups.webHelp": {
-      "en": "8bdc7e44876d",
-      "out": "156c2a924d72"
+      "en": "756b068c03ac"
     },
     "groups.computer": {
       "en": "4ccce6f413f6",
@@ -3153,14 +3152,6 @@
       "en": "987e054950ad",
       "out": "8ffe7fc12960"
     },
-    "killSwitch.webAccessOff": {
-      "en": "0c9a7ce33517",
-      "out": "41ad1bf5ab9f"
-    },
-    "killSwitch.webAccessFailed": {
-      "en": "d1751a003502",
-      "out": "44e9b810a61b"
-    },
     "killSwitch.unknownError": {
       "en": "af6321ca7a8b",
       "out": "d7cff8e730ea"
@@ -3206,8 +3197,7 @@
       "out": "66f83afc3f14"
     },
     "killSwitch.confirmDescription": {
-      "en": "698527850fc8",
-      "out": "b34b70170418"
+      "en": "5210e4f0b60e"
     },
     "killSwitch.confirmKeeps": {
       "en": "679d72130a5b",
@@ -3480,6 +3470,15 @@
     "restoreBackup.restore": {
       "en": "3cbe6d6b9a8d",
       "out": "f9cdc1b4a703"
+    },
+    "killSwitch.networkAccessOff": {
+      "en": "f98c1f42452e"
+    },
+    "killSwitch.networkAccessFailed": {
+      "en": "a57a8cb8131b"
+    },
+    "killSwitch.webSearchFailed": {
+      "en": "819f5b218d01"
     }
   },
   "cast": {
@@ -4871,12 +4870,7 @@
       "out": "4e7f28401a34"
     },
     "webSearchOffer.enable": {
-      "en": "a555856b4752",
-      "out": "ad73142b4b38"
-    },
-    "webSearchOffer.enableHint": {
-      "en": "e985f408736b",
-      "out": "f7a5d3255307"
+      "en": "50bd5e6a6418"
     },
     "agentNote.sending": {
       "en": "0928d30bff7b",
@@ -5562,8 +5556,7 @@
       "out": "b0d24e52fcb4"
     },
     "features.webSearch.off": {
-      "en": "edd9033b0790",
-      "out": "6e5147b1a7e8"
+      "en": "b1fdf0c990b8"
     },
     "features.code.label": {
       "en": "e4bf966af672",
@@ -5604,6 +5597,15 @@
     "features.plan.hint": {
       "en": "77306be0f072",
       "out": "e3252a4d3f84"
+    },
+    "webSearchOffer.enableTooltip": {
+      "en": "d34e645c1fd6"
+    },
+    "webSearchOffer.enabled": {
+      "en": "e4e4a7c4db50"
+    },
+    "webSearchOffer.enabledSent": {
+      "en": "ac8fd6899293"
     }
   },
   "chatPage": {
@@ -22659,6 +22661,39 @@
     "updateNotice.restartNow": {
       "en": "af2c3d8ef2fe",
       "out": "67c83f373619"
+    },
+    "networkAccess.modes.off": {
+      "en": "e3de5ab0ca4c"
+    },
+    "networkAccess.modes.local": {
+      "en": "0a1fc0d3e383"
+    },
+    "networkAccess.modes.internet": {
+      "en": "66c06c11d179"
+    },
+    "networkAccess.blocked": {
+      "en": "47ed554996c9"
+    },
+    "networkAccess.turnOn": {
+      "en": "7efb679898e2"
+    },
+    "networkAccess.settingsLink": {
+      "en": "ddbb45444743"
+    },
+    "networkAccess.done": {
+      "en": "7f577ba04682"
+    },
+    "networkAccess.doneRetried": {
+      "en": "018d15b2b422"
+    },
+    "networkAccess.changeElsewhere": {
+      "en": "b3204e035b2f"
+    },
+    "networkAccess.failed": {
+      "en": "ff0c9ad4886d"
+    },
+    "networkAccess.failedWithError": {
+      "en": "2cdae1734567"
     }
   },
   "library": {
@@ -22767,12 +22802,10 @@
       "out": "2775b256d47f"
     },
     "access.localOnlyKeyRemoved": {
-      "en": "91403a06bc3c",
-      "out": "857f1b8593ff"
+      "en": "d1faf0a248df"
     },
     "access.localOnly": {
-      "en": "ddd5acef0605",
-      "out": "c424e227f1cb"
+      "en": "50eafbfd3361"
     },
     "access.keyOutOfDate": {
       "en": "0bbac0c90226",
@@ -31378,22 +31411,6 @@
       "en": "44cbf84807c3",
       "out": "b918d4ee0f5e"
     },
-    "web.saveFailedWithError": {
-      "en": "8ee343d12f7b",
-      "out": "e82aec7ed210"
-    },
-    "web.saveFailed": {
-      "en": "339b886fdd28",
-      "out": "821404af3223"
-    },
-    "web.enabled": {
-      "en": "f4b84c71ef23",
-      "out": "b49a5a751196"
-    },
-    "web.disabled": {
-      "en": "b750d7fac013",
-      "out": "7b5fcfdddd39"
-    },
     "toggles.saveFailed": {
       "en": "cd4d05899c0a",
       "out": "1c114f4acddb"
@@ -31557,18 +31574,6 @@
     "chat.planModeFailed": {
       "en": "e0a94537c148",
       "out": "b1b0a7657bce"
-    },
-    "chat.modelCodeNetworkOn": {
-      "en": "5e011e6a810f",
-      "out": "d31a55c40b08"
-    },
-    "chat.modelCodeNetworkOff": {
-      "en": "be44d040006d",
-      "out": "f6a419065ef8"
-    },
-    "chat.modelCodeNetworkFailed": {
-      "en": "91fb8ccec638",
-      "out": "6fa4916742c8"
     },
     "embedding.notRebuilt": {
       "en": "498a6628123d",
@@ -32083,26 +32088,6 @@
     "chatPanel.planModeTooltip": {
       "en": "9ba091631614",
       "out": "08661aab5da9"
-    },
-    "chatPanel.modelCodeNetwork": {
-      "en": "f788cd41c340",
-      "out": "26f81c58751e"
-    },
-    "chatPanel.modelCodeNetworkTooltip": {
-      "en": "5c713f89e4f5",
-      "out": "9d0d47c02dc9"
-    },
-    "chatPanel.modelCodeNetworkNeedsWeb": {
-      "en": "3d3c04b71b27",
-      "out": "35e59da3c426"
-    },
-    "chatPanel.webAccess": {
-      "en": "a1fee2222a24",
-      "out": "a8b67f843ed0"
-    },
-    "chatPanel.webAccessTooltip": {
-      "en": "b17948127a97",
-      "out": "52277156996c"
     },
     "chatPanel.voiceChat": {
       "en": "906f81362ca7",
@@ -33275,8 +33260,7 @@
       "out": "8ef09c97d2e6"
     },
     "apiKey.noKeyElsewhere": {
-      "en": "325616f5c1ef",
-      "out": "5348129cfcd6"
+      "en": "bb2346eb575b"
     },
     "apiKey.status.checking": {
       "en": "28cfb479fbfa",
@@ -33399,8 +33383,7 @@
       "out": "3c0161d1ebd1"
     },
     "apiKey.help": {
-      "en": "5a6416cd7437",
-      "out": "0b99c363ce57"
+      "en": "68241b4d49a5"
     },
     "apiKey.protected": {
       "en": "84d15a1a6458",
@@ -33411,8 +33394,7 @@
       "out": "aa95a2d12ebc"
     },
     "apiKey.networkHelp": {
-      "en": "238959d8b5fa",
-      "out": "53906009cc14"
+      "en": "92c43799a5eb"
     },
     "apiKey.networkNoteOpen": {
       "en": "1e6badc32d21",
@@ -33421,17 +33403,6 @@
     "apiKey.networkNoteClosed": {
       "en": "8b9a852cbf4e",
       "out": "f55191dd160a"
-    },
-    "apiKey.networkAccess": {
-      "en": "7a5c2aa4ebbf",
-      "out": "860b38cd5d75"
-    },
-    "apiKey.networkTooltip": {
-      "en": "d4cd695c308f"
-    },
-    "apiKey.networkChangeElsewhere": {
-      "en": "d2654784306b",
-      "out": "a9b3644d6e7f"
     },
     "apiKey.thisBrowser": {
       "en": "345929da4348",
@@ -34444,6 +34415,99 @@
     "mcp.removeKeeps": {
       "en": "76db4546365d",
       "out": "d5f402ea9df0"
+    },
+    "apiKey.trustPillOn": {
+      "en": "d93d3f2071bf"
+    },
+    "apiKey.trustPillOff": {
+      "en": "3f61d96fd97c"
+    },
+    "apiKey.trustSetIn": {
+      "en": "fa5cf0a80e16"
+    },
+    "networkAccess.title": {
+      "en": "0f04ef9e75e0"
+    },
+    "networkAccess.help": {
+      "en": "e2d9686e6763"
+    },
+    "networkAccess.loading": {
+      "en": "57052a94b79d"
+    },
+    "networkAccess.loadFailed": {
+      "en": "756bd81a62f5"
+    },
+    "networkAccess.modes.off.text": {
+      "en": "4e0886bb79b4"
+    },
+    "networkAccess.modes.off.tooltip": {
+      "en": "3cd04f5c5764"
+    },
+    "networkAccess.modes.local.text": {
+      "en": "b946d898b149"
+    },
+    "networkAccess.modes.local.tooltip": {
+      "en": "e04498e1b749"
+    },
+    "networkAccess.modes.internet.text": {
+      "en": "39a92af01285"
+    },
+    "networkAccess.modes.internet.tooltip": {
+      "en": "e7adc24f4c24"
+    },
+    "networkAccess.modeSet": {
+      "en": "3923c5a1816e"
+    },
+    "networkAccess.pinned": {
+      "en": "3751fe62b437"
+    },
+    "networkAccess.webSearch": {
+      "en": "381ceddd75a8"
+    },
+    "networkAccess.webSearchTooltip": {
+      "en": "b4ebd89e01f3"
+    },
+    "networkAccess.webSearchNeedsInternet": {
+      "en": "3c1d2a201ad8"
+    },
+    "networkAccess.webSearchOn": {
+      "en": "d4b044db9e40"
+    },
+    "networkAccess.webSearchOff": {
+      "en": "810e83c0f541"
+    },
+    "networkAccess.modelCodeNetwork": {
+      "en": "f788cd41c340"
+    },
+    "networkAccess.modelCodeNetworkTooltip": {
+      "en": "7ef71c5e05d3"
+    },
+    "networkAccess.modelCodeNetworkNeedsWeb": {
+      "en": "94880ea329ee"
+    },
+    "networkAccess.modelCodeNetworkOn": {
+      "en": "5e011e6a810f"
+    },
+    "networkAccess.modelCodeNetworkOff": {
+      "en": "be44d040006d"
+    },
+    "networkAccess.trust": {
+      "en": "bc5c721fe158"
+    },
+    "networkAccess.trustTooltip": {
+      "en": "f2045e63b054"
+    },
+    "networkAccess.trustNeedsNetwork": {
+      "en": "e1d6a2e69188"
+    },
+    "networkAccess.trustNotManageable": {
+      "en": "92a44cd96fa2"
+    },
+    "networkAccess.trustOn": {
+      "en": "a1378b3d9da7"
+    },
+    "networkAccess.trustOff": {
+      "en": "a0c5da5f8227"
     }
   },
   "settingsInterconnector": {
@@ -37318,8 +37382,7 @@
       "out": "4967a015cc99"
     },
     "updates.refusals.web_access_off": {
-      "en": "078df5f08125",
-      "out": "27a626b4a712"
+      "en": "3e2120451512"
     },
     "updates.refusals.kill_switch_on": {
       "en": "2b32cce69ecc",

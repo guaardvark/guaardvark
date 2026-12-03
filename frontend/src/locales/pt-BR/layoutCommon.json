@@ -232,5 +232,20 @@
     "confirmUpdate": "Reinicia o backend, os workers e o ComfyUI para que a atualização entre em vigor. Cada geração, tarefa de indexação e resposta de chat em andamento será perdida, e esta página será desconectada até que os serviços retornem.",
     "keeps": "documentos, chats, Mídia, regras e Configurações.",
     "restartNow": "Reiniciar agora"
+  },
+  "networkAccess": {
+    "modes": {
+      "off": "Desligado",
+      "local": "Rede local",
+      "internet": "Internet"
+    },
+    "blocked": "O Acesso à rede não permite isso agora. Defina como {{mode}} para permitir.",
+    "turnOn": "Ativar o Acesso à rede",
+    "settingsLink": "Configurações do Acesso à rede",
+    "done": "O Acesso à rede agora está em {{mode}}. Tente de novo.",
+    "doneRetried": "O Acesso à rede agora está em {{mode}}, e a ação foi tentada de novo.",
+    "changeElsewhere": "O Acesso à rede pode ser ativado na própria {{machine}}, ou deste dispositivo depois de entrar com a chave de API em Configurações → Acesso.",
+    "failed": "Não foi possível alterar o Acesso à rede.",
+    "failedWithError": "Não foi possível alterar o Acesso à rede: {{error}}"
   }
 }

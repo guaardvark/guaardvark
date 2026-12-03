@@ -127,12 +127,6 @@
     "advancedEnableFailed": "Failed to enable Advanced RAG: {{error}}",
     "advancedDisableFailed": "Failed to disable Advanced RAG: {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "Could not save web access; the setting was not changed. {{error}}",
-    "saveFailed": "Could not save web access; the setting was not changed.",
-    "enabled": "Web access enabled: tools may fetch pages and search the web, and the agent's browser may open outside sites.",
-    "disabled": "Web access disabled: web tools are blocked and the agent's browser opens local pages only (any running agent task was stopped)."
-  },
   "toggles": {
     "saveFailed": "Could not save: {{error}}. The setting was not changed.",
     "verboseOn": "Verbose logging enabled.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "Failed to update Chat thinking setting",
     "planModeOn": "New chats start in plan mode",
     "planModeOff": "New chats start without plan mode",
-    "planModeFailed": "Could not save the plan mode setting",
-    "modelCodeNetworkOn": "Code the assistant runs can use the internet",
-    "modelCodeNetworkOff": "Code the assistant runs has no internet access",
-    "modelCodeNetworkFailed": "Could not save the setting for code the assistant runs"
+    "planModeFailed": "Could not save the plan mode setting"
   },
   "embedding": {
     "notRebuilt": "Not rebuilt automatically: {{items}}",
@@ -338,11 +329,6 @@
     "thinkingTooltip": "Default for thinking models. Per chat: /thinking on or off.",
     "planMode": "Plan mode",
     "planModeTooltip": "Start new chats in plan mode: look into each request first, and change nothing until you approve a plan. /plan switches it per chat.",
-    "modelCodeNetwork": "+ Code it runs",
-    "modelCodeNetworkTooltip": "Part of Web access: lets Python and JavaScript the assistant writes and runs reach the internet too. Off: that code runs with no network, so it cannot send anything off this machine. Turning Web access off turns this off as well.",
-    "modelCodeNetworkNeedsWeb": "Turn on Web access first. This option lets code the assistant runs use the internet as well, and goes off whenever Web access does.",
-    "webAccess": "Web access",
-    "webAccessTooltip": "Lets the web, browser and address tools reach the internet. Code the assistant runs gets the internet only with the option beside it on as well.",
     "voiceChat": "Voice chat",
     "voiceChatTooltip": "Speak to the assistant and hear replies. Stored in this browser.",
     "retrieval": "Retrieval",

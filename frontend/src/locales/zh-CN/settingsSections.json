@@ -396,7 +396,7 @@
       "failed": "更新未完成"
     },
     "refusals": {
-      "web_access_off": "网络访问已关闭，因此 Guaardvark 未能联系 GitHub。请在“设置”中开启网络访问，然后重试。",
+      "web_access_off": "Guaardvark 未连接 GitHub：检查更新需要将网络访问设为“互联网”并开启网络搜索。请在“设置 → 网络访问”中更改，然后再次检查。",
       "kill_switch_on": "终止开关已开启（代码库已锁定），因此任何更改都无法影响 Guaardvark 的代码。请在“设置”中关闭“代码库已锁定”，然后重试。",
       "network_guard": "您的网络守卫拦截了对 {{host}}{{reason}} 的连接。请允许 {{host}}，然后重试。",
       "not_set_up": "此安装尚未设置更新。此版本不包含用于检查更新的发布密钥；新版本的 Guaardvark 将包含该密钥。",

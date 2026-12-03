@@ -371,6 +371,7 @@ from rich.spinner import Spinner
 from rich.text import Text
 
 from llx import turn_status
+from llx.output import setting_hint
 from llx.theme import make_console
 from llx.working import (
     REFRESH_PER_SECOND,
@@ -392,16 +393,12 @@ _ICON_ASSISTANT = "❯"  # ❯  (brand mark — Unicode has no aardvark)
 _LIVE_TOOL_LINES = 6
 _LIVE_OUTPUT_LINES = 10
 
-_WEB_ACCESS_HINT = (
-    "Web access is disabled. Enable it in Settings (allow_web_search), then retry."
-)
-
-
-def _maybe_web_access_hint(message: str) -> str | None:
-    lowered = (message or "").lower()
-    if "web access is disabled" in lowered or "web search is disabled" in lowered:
-        return _WEB_ACCESS_HINT
-    return None
+def _setting_refusal(data: dict) -> dict | None:
+    """The refusal a chat:tool_result carries when a setting stopped the tool
+    (Network Access, or its Web search option), keyed by its code; else None."""
+    result = data.get("result") if isinstance(data, dict) else None
+    refusal = result.get("network_access") if isinstance(result, dict) else None
+    return refusal if isinstance(refusal, dict) and refusal.get("code") else None
 
 
 def _set_title(title: str):
@@ -463,10 +460,13 @@ class TurnCollector:
         self._state = turn_status.new_turn(time.monotonic())
         self._verbose = echo_status
         self._last_label = ""
+        # The last tool refusal by a setting this turn (_setting_refusal).
+        self.refusal: dict | None = None
 
     def start(self, label: str = turn_status.CONNECTING):
         with self._lock:
             self._state = turn_status.new_turn(time.monotonic(), label)
+            self.refusal = None
         self._last_label = label
         if self._verbose:
             write_status_to_stderr(label)
@@ -538,6 +538,10 @@ class TurnCollector:
         self._apply("chat:tool_call", data)
 
     def on_tool_result(self, data: dict):
+        refusal = _setting_refusal(data)
+        if refusal:
+            with self._lock:
+                self.refusal = refusal
         self._apply("chat:tool_result", data)
 
     def on_tool_output_chunk(self, data: dict):
@@ -605,6 +609,7 @@ class ChatRenderer(TurnCollector):
             full_text = state.full_text
             complete = state.complete
             error = state.error
+            refusal = self.refusal
         now = time.monotonic()
 
         self._print_thinking_trail(trail)
@@ -635,9 +640,6 @@ class ChatRenderer(TurnCollector):
             # The marker takes two columns of the first line; laid out at full
             # width, that line's last word broke mid-word at the window edge.
             self._console.print(Markdown(full_text), width=max(20, self._console.width - 2))
-            hint = _maybe_web_access_hint(full_text)
-            if hint:
-                self._console.print(f"[llx.dim]{hint}[/llx.dim]")
 
         # Pictures the turn made are drawn once the live display has stopped,
         # so its redraws cannot overwrite them.
@@ -653,9 +655,10 @@ class ChatRenderer(TurnCollector):
 
         if error:
             self._console.print(Text(error, style="llx.error"))
-            hint = _maybe_web_access_hint(error)
-            if hint:
-                self._console.print(f"[llx.dim]{hint}[/llx.dim]")
+
+        hint = setting_hint(refusal)
+        if hint:
+            self._console.print(Text(hint, style="llx.dim"))
 
         self._console.print()
 

@@ -39,6 +39,7 @@ import {
   useModelDownloadsStore,
   useModelsChanged,
 } from "../../stores/useModelDownloadsStore";
+import { offerNetworkAccess } from "../../api/networkAccess";
 
 const IDLE_DOWNLOAD = {
   is_downloading: false,
@@ -165,6 +166,7 @@ const AudioFoundryModelsModal = ({
         showMessageRef.current?.(res.data?.error || t("models.shared.failedToStart"), "error");
       }
     } catch (err) {
+      if (offerNetworkAccess(err, () => handleInstall(assetId))) return;
       if (err.response?.data?.error_kind === "license_not_commercial") {
         showMessageRef.current?.(err.response.data.error, "warning");
       } else if (err.response?.status === 409) {

@@ -4,7 +4,8 @@ import axios from "axios";
 // The interface language loads before anything renders a string.
 import "./i18n";
 import App from "./App.jsx";
-import { installBackendCredentials } from "./api/apiAuth";
+import { installBackendCredentials, isBackendUrl } from "./api/apiAuth";
+import { installNetworkAccessWatch } from "./api/networkAccess";
 import { installQueueMessages } from "./api/taskQueue";
 import { reloadOnce } from "./utils/lazyWithReload";
 // Every font is served from this origin — no request to Google Fonts on page
@@ -31,6 +32,9 @@ import "./index.css"; // Basic global styles
 installBackendCredentials({ axios });
 // A 503 for background work Redis did not take says so in the UI's words.
 installQueueMessages({ axios });
+// Network Access refusals from any request offer the button that turns it on
+// (components/common/NetworkAccessNotice.jsx).
+installNetworkAccessWatch({ axios, isBackendUrl });
 
 // A built bundle whose chunks were replaced since this tab loaded: reload once
 // instead of throwing; a repeat inside the guard window still throws.

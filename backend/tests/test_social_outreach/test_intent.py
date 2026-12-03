@@ -127,7 +127,7 @@ def test_youtube_scout_is_not_queued_while_web_access_is_off(app):
             classifier=clf,
         )
         assert result["ok"] is False
-        assert result["message"] == "Web access is disabled. Enable it in Settings to scout YouTube for outreach."
+        assert result["message"] == "Web search is off. Turn it on in Settings → Network Access to scout YouTube for outreach."
         assert result["task_ids"] == []
         assert Task.query.count() == 0
 

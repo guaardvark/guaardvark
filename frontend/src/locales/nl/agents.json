@@ -6,7 +6,7 @@
     "create": "Aanmaken",
     "createHelp": "Agents die pagina's, code en data Bestanden schrijven.",
     "web": "Web",
-    "webHelp": "Agents die webpagina's zoeken, lezen en aansturen. Ze hebben webtoegang nodig in Instellingen.",
+    "webHelp": "Agents die webpagina's doorzoeken, lezen en besturen. Hiervoor moet Netwerktoegang in Instellingen op Internet staan, met Webzoeken aan.",
     "computer": "Deze computer",
     "computerHelp": "Agents die acties uitvoeren op deze machine: het eigen scherm van de agent, het bureaublad en media-afspel.",
     "routing": "Routing",

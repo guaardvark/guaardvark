@@ -29,9 +29,14 @@ def _safe_to_retry(exc: BaseException) -> bool:
 
 
 class LlxError(Exception):
-    def __init__(self, message: str, status_code: int = 0):
+    """A failed request. ``code`` is the server's error code when it sent one
+    (``network_access_off``, ``api_key_required``, ...) and ``data`` its body."""
+
+    def __init__(self, message: str, status_code: int = 0, code: str | None = None, data: dict | None = None):
         self.message = message
         self.status_code = status_code
+        self.code = code
+        self.data = data or {}
         super().__init__(message)
 
 
@@ -63,12 +68,15 @@ class LlxClient:
             return {"raw": resp.text}
 
         if resp.status_code >= 400:
-            err = data.get("error")
+            err = data.get("error") if isinstance(data, dict) else None
+            code = data.get("code") if isinstance(data, dict) else None
             # Structured errors carry the readable text in error.message.
             if isinstance(err, dict):
+                code = code or err.get("code")
                 err = err.get("message") or err.get("code")
-            msg = err or data.get("message") or f"HTTP {resp.status_code}"
-            raise LlxError(str(msg), resp.status_code)
+            msg = err or (data.get("message") if isinstance(data, dict) else None) or f"HTTP {resp.status_code}"
+            raise LlxError(str(msg), resp.status_code, code=code if isinstance(code, str) else None,
+                           data=data if isinstance(data, dict) else None)
 
         return data
 

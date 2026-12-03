@@ -398,7 +398,7 @@
       "failed": "Aggiornamento non completato"
     },
     "refusals": {
-      "web_access_off": "L'accesso Web è disattivato, quindi Guaardvark non ha contattato GitHub. Attiva l'accesso Web nelle Impostazioni, poi ricontrolla.",
+      "web_access_off": "Guaardvark non ha contattato GitHub: la verifica degli aggiornamenti richiede l'Accesso alla rete impostato su Internet, con la Ricerca web attiva. Modificali in Impostazioni → Accesso alla rete, poi verifica di nuovo.",
       "kill_switch_on": "L'interruttore di emergenza è attivo (Codice bloccato), quindi nulla può modificare il Codice di Guaardvark. Disattiva Codice bloccato nelle Impostazioni, poi ricontrolla.",
       "network_guard": "Il tuo guardiano di rete ha bloccato la connessione a {{host}}{{reason}}. Consenti {{host}} lì, poi ricontrolla.",
       "not_set_up": "Gli aggiornamenti non sono ancora configurati in questa installazione. Questa versione non contiene una chiave di rilascio per controllare gli aggiornamenti; una versione più recente di Guaardvark la conterrà.",
