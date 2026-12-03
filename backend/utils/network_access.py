@@ -354,10 +354,6 @@ def _hosts_entries() -> Dict[str, str]:
 _LOOPBACK_NAMES = frozenset({"localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback"})
 _DOCKER_HOST_NAMES = frozenset({"host.docker.internal", "gateway.docker.internal"})
 _LOCAL_SUFFIXES = (".local", ".home.arpa", ".lan", ".internal")
-# Tailscale's MagicDNS suffix and its shared address range, spelled so the
-# portability guard's tailnet patterns (meant for real tailnet names) do not match.
-_INTERNET_SUFFIXES = (".ts" ".net",)
-_CGNAT = ipaddress.ip_network((0x64400000, 10))
 _LOCAL_NETS = tuple(ipaddress.ip_network(n) for n in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
     "fe80::/10", "fc00::/7",
@@ -411,8 +407,6 @@ def _needed_for_ip(ip: ipaddress._BaseAddress) -> str:
         ip = ip.ipv4_mapped
     if _is_this_machine_ip(ip):
         return OFF
-    if ip.version == 4 and ip in _CGNAT:
-        return INTERNET
     if any(ip.version == net.version and ip in net for net in _LOCAL_NETS):
         return LOCAL
     if ip.is_multicast:
@@ -445,8 +439,6 @@ def _needed_for_name(name: str) -> str:
     if in_docker() and ("." not in name or name in _DOCKER_HOST_NAMES):
         # Compose service names and Docker's names for the host.
         return OFF
-    if name.endswith(_INTERNET_SUFFIXES):
-        return INTERNET
     if name.endswith(_LOCAL_SUFFIXES):
         return LOCAL
     return INTERNET
