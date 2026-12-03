@@ -41,6 +41,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from backend.utils import network_access as na
+
 logger = logging.getLogger(__name__)
 
 PLUGIN_ID = "comfyui"
@@ -653,6 +655,8 @@ class ComfyUIUpdateService:
         if not check["available"] and not check["needs_repair"]:
             raise UpdateRefused(f"ComfyUI {check['installed']} is already at or past {rel['version']}.")
         self._refuse_if_blocked(check)
+        # git clone (GitHub) and pip (PyPI) run as their own processes.
+        na.require_mode(na.INTERNET, "package-install", action="update ComfyUI")
         set_aside = self._stale_next_holding_state()
         if set_aside:
             raise UpdateRefused(f"Not started: {set_aside}.")
@@ -681,6 +685,7 @@ class ComfyUIUpdateService:
                 f"restore it instead of installing over it."
             )
         self._refuse_if_blocked(check)
+        na.require_mode(na.INTERNET, "package-install", action="install ComfyUI")
         set_aside = self._stale_next_holding_state()
         if set_aside:
             raise UpdateRefused(f"Not started: {set_aside}.")

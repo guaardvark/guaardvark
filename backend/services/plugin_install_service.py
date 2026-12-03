@@ -20,6 +20,8 @@ import time
 from pathlib import Path
 from typing import Dict, Optional
 
+from backend.utils import network_access as na
+
 logger = logging.getLogger(__name__)
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -100,10 +102,14 @@ def status(plugin_id: str) -> Optional[dict]:
 
 
 def start(plugin_id: str) -> tuple[Optional[dict], Optional[str]]:
-    """Run the Install script in the background. Returns (status, None) or (None, refusal)."""
+    """Run the Install script in the background. Returns (status, None) or (None, refusal).
+
+    Raises NetworkAccessBlocked unless Network Access is Internet: the script
+    is a separate process that fetches what the plugin declares."""
     spec = install_spec(plugin_id)
     if spec is None:
         return None, "This plugin has no Install step"
+    na.require_mode(na.INTERNET, "plugin-install")
     with _lock:
         if (_runs.get(plugin_id) or {}).get("state") == "installing":
             return None, "Install is already running"
