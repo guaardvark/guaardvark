@@ -948,6 +948,7 @@ def _minimax_row() -> Dict[str, Any]:
         "terms_url": None,
         "installed": ready,
         "delegate": "video",
+        "removable": False,
         "missing_files": missing,
         **license_fields(MINIMAX_MUSIC3_ID),
     }
@@ -1071,6 +1072,8 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
         "optional": bool(entry.get("optional")),
         # A Kokoro language add-on rather than a model of its own.
         "language_pack": bool(entry.get("language_pack")),
+        # Manage models offers Remove (backend/services/audio_foundry_removal.py).
+        "removable": not entry.get("language_pack"),
         "installed": installed,
         "delegate": None,
         "missing_files": missing,
