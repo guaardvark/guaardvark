@@ -527,7 +527,12 @@ class SemanticChunker(BaseChunker):
     
     def chunk_document(self, document: LlamaDocument) -> List[BaseNode]:
         """Chunk document using semantic approach"""
-        if self.node_parser is None:
+        # The embedding-based splitter embeds every sentence to place its
+        # breaks. With GUAARDVARK_SEMANTIC_CHUNKING off, the hybrid strategy
+        # still reached it for oversized sections: 36,031 of the 93,969
+        # embedding calls of one 14,585-file indexing run. The structural
+        # split below needs no model.
+        if self.node_parser is None or not SEMANTIC_CHUNKING_ENABLED:
             return self._fallback_semantic_chunking(document)
         
         try:

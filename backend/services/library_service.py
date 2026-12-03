@@ -36,7 +36,7 @@ TEXT_EXTENSIONS = {
 # costs more to read than every note around it and is rarely what was asked for.
 CONTENT_MAX_BYTES = 2 * 1024 * 1024
 # Catalogue again when a lookup finds the last scan older than this.
-RESCAN_AFTER_SECONDS = 15 * 60
+RESCAN_AFTER_SECONDS = 60 * 60
 
 _SEPARATORS = re.compile(r"[\s_\-.]+")
 _schema_ready = False
