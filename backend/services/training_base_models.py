@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.services import model_license
+from backend.utils import network_access as na
 
 logger = logging.getLogger(__name__)
 
@@ -417,6 +418,8 @@ def start_install(token: Any, model_id: Any) -> dict[str, Any]:
     """Download one declared base model in a background thread."""
     from backend.services import training_libraries
 
+    # Before the token is spent, so the same click works once Network Access is on.
+    na.require(na.hugging_face_url(), "model-install")
     if not training_libraries.take_plan_token(token):
         raise Refused(NEEDS_CLICK, 403, "NEEDS_CLICK")
     entry = get(model_id)

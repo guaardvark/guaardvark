@@ -198,6 +198,10 @@ def start_install() -> Dict[str, Any]:
     # install_status() takes the lock too, so it is called only once this block has released it.
     from backend.services import model_license
     blocked = model_license.first_block_reason(license_entries())
+    if not blocked and _own_artifacts_path() is None:
+        from backend.utils import network_access as na
+
+        na.require(na.hugging_face_url(), "model-install")
     with _install_lock:
         if _install["state"] != "running":
             if blocked:

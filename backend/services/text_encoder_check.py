@@ -21,6 +21,8 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Optional
 
+from backend.utils import network_access as na
+
 logger = logging.getLogger(__name__)
 
 ARCH_LABELS = {
@@ -168,6 +170,8 @@ def hf_header(hf_repo: str, filename: str, revision: str = "main") -> Optional[t
         hit = _hf_headers.get(key)
         if hit and now - hit[0] < _HF_HEADER_TTL_S:
             return hit[1]
+    if na.check(na.hugging_face_url(), "model-lookup") is not None:
+        return None
     try:
         from huggingface_hub import HfApi
 

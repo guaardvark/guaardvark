@@ -1061,6 +1061,21 @@ class PluginManager:
             break
         return result
 
+    @staticmethod
+    def _network_refusal(metadata):
+        """The NetworkAccessBlocked a service declaring ``network_access`` in its
+        manifest meets at the current mode, or None."""
+        declared = getattr(metadata, 'network_access', None) or {}
+        needed = declared.get('needed')
+        if needed not in ('local', 'internet'):
+            return None
+        from backend.utils import network_access as na
+        try:
+            na.require_mode(needed, declared.get('purpose', ''))
+        except na.NetworkAccessBlocked as exc:
+            return exc
+        return None
+
     def start_plugin(self, plugin_id: str) -> Dict[str, Any]:
         """
         Start a plugin.
@@ -1142,6 +1157,11 @@ class PluginManager:
                 'error': external_down_message(plugin_id, self._service_url(metadata)),
                 'external': True,
             }
+
+        refused = self._network_refusal(metadata)
+        if refused is not None:
+            logger.info(f"Plugin '{plugin_id}' not started: {refused.message}")
+            return {'success': False, 'error': refused.message, 'network_access': refused.to_dict()}
 
         # ── Traffic light: rate-limit rapid clicks and enforce GPU exclusivity ──
         acquired, cooldown, reason = self._gate.try_acquire(plugin_id)

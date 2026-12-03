@@ -74,6 +74,7 @@ _HOST_FACTS_SECONDS = 30.0
 # Short phrases for the refusal sentence, keyed by the purpose a call site names.
 PURPOSE_ACTIONS: Dict[str, str] = {
     "model-install": "install this model",
+    "model-lookup": "look up this model",
     "package-install": "install packages",
     "plugin-install": "install this plugin",
     "update-check": "check for updates",
@@ -767,6 +768,12 @@ def require_mode(needed: str, purpose: str = "", action: Optional[str] = None, h
     if not allows(mode, needed):
         raise NetworkAccessBlocked(purpose, host, mode, needed,
                                    blocked_message(host, mode, needed, purpose, action))
+
+
+def hugging_face_url() -> str:
+    """Where huggingface_hub downloads from: ``HF_ENDPOINT`` (a mirror, which
+    may be on the local network) or huggingface.co. Gate Hub work on this."""
+    return (os.environ.get("HF_ENDPOINT") or "").strip() or "https://huggingface.co"
 
 
 def blocked_from(exc: BaseException) -> Optional[NetworkAccessBlocked]:

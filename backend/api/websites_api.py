@@ -735,6 +735,10 @@ def scrape_website_route(website_id):
     options = options or {}
     max_pages = options.get("max_pages")
     schedule_at = options.get("schedule_at")  # ISO datetime → schedule for later
+    if not schedule_at:
+        from backend.utils import network_access as na
+
+        na.require(website.url, "website-crawl")
 
     try:
         from backend.services.website_jobs.job_service import queue_crawl_run

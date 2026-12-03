@@ -227,6 +227,10 @@ def download_model():
         if blocked:
             return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
 
+    # The plugin's sidecar fetches from GitHub releases or the Hub, outside
+    # this process's guard, so Network Access is asked before handing it on.
+    from backend.utils import network_access as na
+    na.require_mode(na.INTERNET, "model-install")
     data, status = _proxy_post_download("/models/download", {"model": model})
     if status in (200, 202) and isinstance(data, dict):
         if data.get("already_installed"):

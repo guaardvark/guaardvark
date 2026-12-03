@@ -7,6 +7,7 @@ matching the convention used across ``backend/api``.
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import SQLAlchemyError
@@ -29,6 +30,17 @@ def _get_connection(cid: int):
     if connection is None:
         return None, _error("Connection not found", 404)
     return connection, None
+
+
+def _require_network_for(connection_ids) -> None:
+    """Raise NetworkAccessBlocked (409) for the first connection Network Access does not reach."""
+    from backend.models import Connection
+    from backend.services.connections import service
+
+    for cid in connection_ids:
+        connection = Connection.query.get(cid) if cid else None
+        if connection is not None:
+            service.require_network(connection)
 
 
 def _get_record(pid: int):
@@ -221,6 +233,7 @@ def oauth_complete(cid):
     if not code or not redirect_uri:
         return _error("Both code and redirect_uri are required.", 400)
 
+    service.require_network(connection)
     try:
         module = registry.get_provider(connection.provider)
         spec = registry.spec_for(connection.provider)
@@ -294,6 +307,8 @@ def publish_route():
     )
 
     payload = request.get_json(silent=True) or {}
+    if not payload.get("scheduled_at"):
+        _require_network_for(payload.get("connection_ids") or [])
     try:
         result = publish_service.queue_publish(
             connection_ids=payload.get("connection_ids") or [],
@@ -411,6 +426,8 @@ def approve_publish(pid):
     record, err = _get_record(pid)
     if err:
         return err
+    if record.scheduled_at is None or record.scheduled_at <= datetime.now():
+        _require_network_for([record.connection_id])
     payload = request.get_json(silent=True)
     try:
         result = publish_service.approve(
@@ -462,6 +479,7 @@ def delete_publish_remote(pid):
     record, err = _get_record(pid)
     if err:
         return err
+    _require_network_for([record.connection_id])
     try:
         message = publish_service.delete_remote(record)
     except ValueError as e:

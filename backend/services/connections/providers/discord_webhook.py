@@ -93,6 +93,11 @@ SPEC = ProviderSpec(
 )
 
 
+def network_target(ctx: ConnCtx) -> str:
+    """Where this connection's calls go, for Network Access."""
+    return _webhook_url(ctx)
+
+
 def _webhook_url(ctx: ConnCtx) -> str:
     url = (ctx.secrets.get("webhook_url") or "").strip()
     if not url:

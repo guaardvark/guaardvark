@@ -57,6 +57,14 @@ def indexing_drip_tick(self):
     enabled = (
         db.session.query(GoogleIndexingConfig).filter_by(enabled=True).all()
     )
+    if not enabled:
+        return {"enabled_sites": 0, "results": []}
+    from backend.utils import network_access as na
+
+    refused = na.check(gis.ENDPOINT, "indexing")
+    if refused is not None:
+        logger.info("Indexing drip skipped: %s", refused.message)
+        return {"enabled_sites": len(enabled), "skipped": refused.message, "results": []}
     results = []
     resync_cutoff = datetime.now() - timedelta(hours=RESYNC_AFTER_HOURS)
     for cfg in enabled:

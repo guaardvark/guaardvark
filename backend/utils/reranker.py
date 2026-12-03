@@ -378,6 +378,9 @@ def start_install() -> Dict[str, Any]:
             if _install["state"] != "running":
                 _install.update({"state": "failed", "model": name, "progress": None, "error": blocked})
         return install_status()
+    from backend.utils import network_access as na
+
+    na.require(na.hugging_face_url(), "model-install")
     with _install_lock:
         # install_status() takes _install_lock too, so it is called only
         # after the lock is released: a second Install used to hang here.

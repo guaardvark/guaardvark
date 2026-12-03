@@ -4634,7 +4634,11 @@ class UnifiedChatEngine:
             try:
                 from backend.services.claude_advisor_service import get_claude_advisor
                 advisor = get_claude_advisor()
-                if advisor.is_available():
+                refused = advisor.network_refusal() if advisor.is_available() else None
+                if refused is not None:
+                    # The local answer stands; Network Access keeps the turn on this machine.
+                    logger.info("[UNIFIED_ENGINE] Escalation mode=always skipped: %s", refused.message)
+                elif advisor.is_available():
                     claude_result = advisor.escalate(message, history)
                     if claude_result.get("available") and claude_result.get("response"):
                         accumulated_response = claude_result["response"]

@@ -105,6 +105,9 @@ class PluginMetadata:
     # Frontend routes whose pages need this sidecar running, added to
     # plugin_bridge.ROUTE_PLUGIN_MAP so an extension needs no core edit.
     routes: List[str] = field(default_factory=list)
+    # What the running service reaches, as {"needed": "local"|"internet",
+    # "purpose": <network_access purpose id>}. Start is refused below it.
+    network_access: Dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def from_json_file(cls, json_path: Path) -> 'PluginMetadata':
@@ -159,6 +162,7 @@ class PluginMetadata:
                 endpoints=data.get('endpoints', {}),
                 instance_check=data.get('instance_check') or {},
                 routes=[r for r in (data.get('routes') or []) if isinstance(r, str) and r.startswith('/')],
+                network_access=data.get('network_access') or {},
             )
         except Exception as e:
             logger.error(f"Failed to load plugin metadata from {json_path}: {e}")

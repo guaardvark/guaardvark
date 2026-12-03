@@ -185,6 +185,11 @@ SPEC = ProviderSpec(
 )
 
 
+def network_target(ctx: ConnCtx) -> str:
+    """Where this connection's calls go, for Network Access."""
+    return USERINFO_URL
+
+
 def _request(method: str, url: str, **kwargs):
     """One HTTPS call. The session never adds ~/.netrc logins, which requests
     would otherwise put in place of the bearer token."""

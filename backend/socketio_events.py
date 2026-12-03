@@ -706,11 +706,15 @@ def handle_chat_send(payload):
                     node = InterconnectorNode.query.filter_by(
                         node_id=route.primary).first()
                     if node is not None and node.online:
+                        from backend.utils import network_access as na
+
                         target = NodeTarget(node_id=node.node_id, host=node.host,
                                             port=node.port)
-                        bridge = SocketIOBridgeRegistry.get_or_create(_req.sid, target)
-                        bridge.forward_send(payload)
-                        return
+                        # A node Network Access does not reach: answered here.
+                        if na.check(target.base_url, "interconnector") is None:
+                            bridge = SocketIOBridgeRegistry.get_or_create(_req.sid, target)
+                            bridge.forward_send(payload)
+                            return
     except Exception as _e:
         logger.warning("[BRIDGE] cluster routing failed, handling locally: %s", _e)
     # Fall through to local handling

@@ -10,6 +10,8 @@ import requests
 from typing import Optional, Tuple
 from flask import current_app
 
+from backend.utils import network_access as na
+
 logger = logging.getLogger(__name__)
 
 # Suppress SSL warnings for self-signed certs
@@ -102,6 +104,10 @@ def forward_image_to_master(file_data: bytes, filename: str, endpoint: str = "/a
         if not master_url or not master_api_key:
             return False, None, "Master URL or API key not configured"
         
+        refused = na.check(master_url, "interconnector")
+        if refused is not None:
+            return False, None, refused.message
+
         # Forward file to master server
         url = f"{master_url}{endpoint}"
         files = {'file': (filename, file_data)}
@@ -158,6 +164,9 @@ def proxy_image_from_master(image_path: str) -> Tuple[bool, Optional[bytes], Opt
         master_url = get_master_image_url(image_path)
         if not master_url:
             return False, None, "Could not construct master URL"
+        refused = na.check(master_url, "interconnector")
+        if refused is not None:
+            return False, None, refused.message
         
         from backend.api.interconnector_api import _get_config
         

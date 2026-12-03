@@ -29,6 +29,7 @@ from typing import Optional
 
 from backend.services import model_license
 from backend.services.job_types import RenderErrorKind, RenderFailure
+from backend.utils import network_access as na
 from backend.utils.model_file_integrity import expect_size, file_complete, file_incomplete
 
 logger = logging.getLogger(__name__)
@@ -344,6 +345,16 @@ def is_plan_installed(model_id: str) -> bool:
     )
 
 
+def require_entry_network(entry: dict) -> None:
+    """Raise NetworkAccessBlocked unless Network Access reaches every host
+    ``entry``'s Install fetches from (the Hub, or its direct URLs)."""
+    if "direct_urls" in entry:
+        for spec in entry["direct_urls"]:
+            na.require(spec["url"], "model-install")
+    else:
+        na.require(na.hugging_face_url(), "model-install")
+
+
 def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
     """Fetch one registry entry's files into ``local_dir`` at their ``dst`` names.
 
@@ -358,6 +369,7 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
     blocked = model_license.commercial_block_reason(entry)
     if blocked:
         raise model_license.CommercialLicenseBlocked(blocked)
+    require_entry_network(entry)
 
     from huggingface_hub import hf_hub_download, snapshot_download
 

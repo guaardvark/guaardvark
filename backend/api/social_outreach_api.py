@@ -52,6 +52,7 @@ from backend.services.social_outreach import (
     post_guard,
     profile,
 )
+from backend.utils import network_access as na
 from backend.utils.hosts import host_matches
 
 logger = logging.getLogger(__name__)
@@ -920,6 +921,8 @@ def fetch_meta():
     host = parsed.hostname
     if not host:
         return jsonify({"error": "url has no hostname"}), 400
+    # Before the DNS lookup below, which itself leaves the machine.
+    na.require(url, "web-fetch")
     try:
         addr_infos = socket.getaddrinfo(host, None)
         for info in addr_infos:
@@ -1227,6 +1230,9 @@ def scout_url():
     refusal = platforms.refusal_for_url(url)
     if refusal:
         return jsonify({"error": refusal}), 400
+    # Every path below (Reddit JSON, the agent's Firefox, a page scrape) reaches
+    # a public site; the private addresses the scrape would refuse need no less.
+    na.require(url, "web-fetch")
 
     parsed_host = ""
     try:

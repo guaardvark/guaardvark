@@ -21,6 +21,7 @@ from pathlib import Path
 from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 from backend.services import model_license
+from backend.utils import network_access as na
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.model_file_integrity import MISSING, file_complete, file_incomplete, file_problem
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
@@ -2707,6 +2708,8 @@ def install_voice_model():
                 "already_installed": True
             })
 
+        na.require("https://huggingface.co", "model-install")
+
         # Extract voice name components from model path
         # Format: en_US-libritts-high.onnx
         model_filename = os.path.basename(model_rel_path)
@@ -2804,6 +2807,8 @@ def install_voice_model():
                     "error": "Download completed but model files not found"
                 }), 500
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Voice API: Failed to install voice model: {e}", exc_info=True)
         return jsonify({
@@ -2904,6 +2909,12 @@ def download_voice_model():
             whisper_missing = _whisper_missing_parts(
                 get_backend_path(), model_id, WHISPER_MODELS[model_id]
             )
+        # faster-whisper weights come through huggingface_hub (HF_ENDPOINT);
+        # Piper voices and whisper.cpp files from huggingface.co itself.
+        if "faster-whisper" in whisper_missing:
+            na.require(na.hugging_face_url(), "model-install")
+        if model_type == "piper" or "ggml" in whisper_missing:
+            na.require("https://huggingface.co", "model-install")
 
         with _voice_download_lock:
             if _voice_download_status["is_downloading"]:
@@ -3045,6 +3056,8 @@ def download_voice_model():
             "status": "downloading",
         })
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error starting voice model download: {e}")
         return error_response(str(e), 500)
@@ -3389,6 +3402,7 @@ def install_whisper():
 
         missing_apt = _missing_whisper_apt()
         if missing_apt:
+            na.require_mode(na.INTERNET, "package-install")
             logger.info("Voice API: Installing whisper.cpp build tools: %s", missing_apt)
             apt = run_privileged_apt(
                 missing_apt,
@@ -3421,6 +3435,7 @@ def install_whisper():
 
         # Clone whisper.cpp
         if not os.path.isdir(whisper_dir):
+            na.require("https://github.com", "package-install")
             logger.info("Voice API: Cloning whisper.cpp from GitHub...")
             clone_result = subprocess.run(
                 ["git", "clone", "--depth", "1", "https://github.com/ggerganov/whisper.cpp.git", whisper_dir],
@@ -3483,6 +3498,8 @@ def install_whisper():
             "has_models": len([f for f in os.listdir(os.path.join(whisper_dir, "models")) if f.endswith(".bin")]) > 0 if os.path.isdir(os.path.join(whisper_dir, "models")) else False
         })
 
+    except na.NetworkAccessBlocked:
+        raise
     except subprocess.TimeoutExpired:
         logger.error("Voice API: Whisper.cpp installation timed out")
         return jsonify({
@@ -3522,6 +3539,11 @@ def install_whisper_model():
         model_config = WHISPER_MODELS[model_id]
         backend_path = get_backend_path()
         model_path = os.path.join(backend_path, model_config["path"])
+        missing = _whisper_missing_parts(backend_path, model_id, model_config)
+        if "faster-whisper" in missing:
+            na.require(na.hugging_face_url(), "model-install")
+        if "ggml" in missing:
+            na.require("https://huggingface.co", "model-install")
         try:
             _do_whisper_download(backend_path, model_id, model_config)
         except (OSError, RuntimeError, ImportError) as e:
@@ -3540,6 +3562,8 @@ def install_whisper_model():
             "model_size_mb": round(model_size / 1024 / 1024, 1)
         })
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Voice API: Failed to install whisper model: {e}", exc_info=True)
         return jsonify({
