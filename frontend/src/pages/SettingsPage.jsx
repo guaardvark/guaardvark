@@ -411,7 +411,12 @@ const SettingsPage = () => {
   const theme = useTheme();
   const isXl = useMediaQuery(theme.breakpoints.up("xl"));
   const isMd = useMediaQuery(theme.breakpoints.up("md"));
-  const [indexProfiles, setIndexProfiles] = useState([]);
+  const [indexProfiles, setIndexProfilesState] = useState([]);
+  const [indexProfilesLoaded, setIndexProfilesLoaded] = useState(false);
+  const setIndexProfiles = useCallback((list) => {
+    setIndexProfilesState(list);
+    setIndexProfilesLoaded(true);
+  }, []);
   const [profilesReloadKey, setProfilesReloadKey] = useState(0);
   const [rebuildDialogOpen, setRebuildDialogOpen] = useState(false);
   const [clearChatOpen, setClearChatOpen] = useState(false);
@@ -2744,12 +2749,16 @@ const SettingsPage = () => {
         help={t("settings.strip.indexHelp")}
         tone={indexTotals.rows > 0 ? "ok" : "off"}
         value={
-          indexTotals.rows > 0
-            ? t("settings.strip.indexValue", { rows: indexTotals.rows.toLocaleString(uiLocale()), size: formatByteSize(indexTotals.bytes) })
-            : t("settings.strip.empty")
+          !indexProfilesLoaded
+            ? "…"
+            : indexTotals.rows > 0
+              ? t("settings.strip.indexValue", { rows: indexTotals.rows.toLocaleString(uiLocale()), size: formatByteSize(indexTotals.bytes) })
+              : t("settings.strip.empty")
         }
         sub={
-          t("settings.strip.profilesActive", { active: indexTotals.active, total: indexProfiles.length }) +
+          (indexProfilesLoaded
+            ? t("settings.strip.profilesActive", { active: indexTotals.active, total: indexProfiles.length })
+            : "") +
           (indexingPaused ? ` · ${t("settings.strip.paused")}` : "")
         }
         onClick={() =>

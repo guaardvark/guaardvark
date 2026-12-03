@@ -44,6 +44,7 @@ def pg(monkeypatch):
     monkeypatch.setattr(isvc, "_vector_backend", lambda: "pgvector")
     monkeypatch.setattr(isvc, "_pg_table_name", lambda project_id=None, profile=None: "t_768")
     monkeypatch.setattr(isvc, "_active_embed_dim", lambda: 768)
+    monkeypatch.setattr(isvc, "_stats_cache", {})
 
     def use(conn):
         monkeypatch.setattr(isvc, "_pg_connect", lambda: conn)
@@ -52,10 +53,13 @@ def pg(monkeypatch):
 
 
 def test_stats_separate_summaries_from_chunks(pg):
-    pg(_Conn(("public.data_t_768",), (12, 10, 2, 3), (4096,)))
+    conn = pg(_Conn(("public.data_t_768",), (12,), (2,), (3,), (4096,)))
     stats = isvc.vector_store_stats()
     assert (stats["rows"], stats["chunks"], stats["summaries"], stats["documents"]) == (12, 10, 2, 3)
     assert stats["size_bytes"] == 4096
+    # A second call inside the cache window does not go back to the database.
+    asked = len(conn.sql)
+    assert isvc.vector_store_stats() == stats and len(conn.sql) == asked
 
 
 def test_a_documents_chunks_are_counted_not_estimated(pg):

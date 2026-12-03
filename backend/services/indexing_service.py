@@ -10,7 +10,7 @@ import time
 import threading
 from contextlib import contextmanager
 from pathlib import Path
-from typing import List, NamedTuple, Optional, Dict, Any
+from typing import List, NamedTuple, Optional, Dict, Any, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -985,13 +985,12 @@ def _make_vector_store(project_id=None, profile: Optional[str] = None):
         )
 
     try:
-        from llama_index.vector_stores.postgres import PGVectorStore
         from backend.config import DATABASE_URL
         m = re.match(r"postgresql(?:\+\w+)?://([^:]+):([^@]+)@([^:/]+):(\d+)/(.+)", DATABASE_URL)
         if not m:
             raise ValueError("DATABASE_URL is not a parseable postgresql:// URL")
         user, password, host, port, database = m.groups()
-        store = PGVectorStore.from_params(
+        store = _pgvector_store_class().from_params(
             host=host, port=port, database=database, user=user, password=password,
             table_name=table,
             embed_dim=dim,
@@ -1012,6 +1011,7 @@ def _make_vector_store(project_id=None, profile: Optional[str] = None):
         )
         logger.info("Vector store: pgvector table data_%s (dim=%d)", table, dim)
         _ensure_document_id_index(table)
+        _ensure_lookup_indexes(table)
         _vector_store_fallback_reason = None
         return store
     except Exception as e:
@@ -1055,6 +1055,95 @@ def _ensure_document_id_index(table: str) -> None:
             logger.debug("data_%s is not created yet; its document_id index waits for the first document", table)
         else:
             logger.warning("Could not ensure document_id index on data_%s: %s", table, e)
+
+
+# pgvector 0.8.0 added iterative index scans. Without one an HNSW scan stops after
+# ef_search candidates and the filter runs on those, so a filtered search, or one
+# asking for more rows than ef_search, comes back short. Measured on 476k rows,
+# ef_search 40, content_type = 'table', LIMIT 20: 3 rows without it, 20 with it
+# in 30 ms. relaxed_order may return rows slightly out of distance order; the
+# reranker and the fusion step reorder them anyway.
+HNSW_ITERATIVE_SCAN = "relaxed_order"
+
+_pgvector_store_cls = None
+
+
+def _set_iterative_scan(dbapi_connection, _record=None) -> None:
+    """Turn iterative HNSW scans on for one new connection; a pgvector older
+    than 0.8.0 rejects the setting and is left as it was."""
+    try:
+        cur = dbapi_connection.cursor()
+        try:
+            cur.execute(f"SET hnsw.iterative_scan = '{HNSW_ITERATIVE_SCAN}'")
+        finally:
+            cur.close()
+        dbapi_connection.commit()
+    except Exception as e:
+        try:
+            dbapi_connection.rollback()
+        except Exception:
+            pass
+        logger.debug("hnsw.iterative_scan not set (%s)", str(e)[:120])
+
+
+def _pgvector_store_class():
+    """PGVectorStore whose connections use iterative HNSW scans."""
+    global _pgvector_store_cls
+    if _pgvector_store_cls is None:
+        from llama_index.vector_stores.postgres import PGVectorStore
+        from sqlalchemy import event
+
+        class IterativeScanPGVectorStore(PGVectorStore):
+            def _connect(self):
+                fresh = self._engine is None
+                super()._connect()
+                if fresh:
+                    event.listen(self._engine, "connect", _set_iterative_scan)
+                    event.listen(self._async_engine.sync_engine, "connect", _set_iterative_scan)
+
+        _pgvector_store_cls = IterativeScanPGVectorStore
+    return _pgvector_store_cls
+
+
+def _ensure_lookup_indexes(table: str) -> None:
+    """Index what the retrieval and stats paths look rows up by.
+
+    node_id: the keyword leg fetches stored vectors by node id; unindexed, each
+    lookup was a sequential scan (292 ms at 476k rows). The partial index holds
+    only corpus-summary rows, so counting them does not parse every row's
+    metadata. Built CONCURRENTLY so indexing can go on meanwhile.
+    """
+    from psycopg2 import sql as pgsql
+    tbl = pgsql.Identifier(f"data_{table}")
+    ddls = {
+        f"{table}_node_id": pgsql.SQL("CREATE INDEX CONCURRENTLY IF NOT EXISTS {} ON {} (node_id)"),
+        f"{table}_summaries": pgsql.SQL(
+            "CREATE INDEX CONCURRENTLY IF NOT EXISTS {} ON {} ((1)) "
+            "WHERE metadata_->>'content_type' = 'raptor_summary'"),
+    }
+    try:
+        conn = _pg_connect()
+        try:
+            conn.autocommit = True
+            with conn.cursor() as cur:
+                for name, ddl in ddls.items():
+                    # A concurrent build that was interrupted leaves an invalid
+                    # index behind, which IF NOT EXISTS would then keep.
+                    cur.execute(
+                        "SELECT i.indisvalid FROM pg_class c JOIN pg_index i ON i.indexrelid = c.oid "
+                        "WHERE c.relname = %s", (name,))
+                    row = cur.fetchone()
+                    if row is not None and not row[0]:
+                        cur.execute(pgsql.SQL("DROP INDEX CONCURRENTLY IF EXISTS {}").format(pgsql.Identifier(name)))
+                    if row is None or not row[0]:
+                        cur.execute(ddl.format(pgsql.Identifier(name), tbl))
+        finally:
+            conn.close()
+    except Exception as e:
+        if "does not exist" in str(e):
+            logger.debug("data_%s is not created yet; its lookup indexes wait for the first document", table)
+        else:
+            logger.warning("Could not ensure lookup indexes on data_%s: %s", table, e)
 
 
 def _pg_connect():
@@ -1572,15 +1661,33 @@ def find_orphaned_vectors(project_id=None, profile: Optional[str] = None,
     return {"backend": "pgvector", "table": f"data_{table}", "orphans": n, "removed": removed}
 
 
-# One pass over a vector table: all rows, chunks, RAPTOR summaries, and the
-# documents (doc_<id>_ sources) that have rows.
-_COUNT_SQL = (
-    "SELECT count(*), "
-    "count(*) FILTER (WHERE COALESCE(metadata_->>'content_type', '') <> 'raptor_summary'), "
-    "count(*) FILTER (WHERE metadata_->>'content_type' = 'raptor_summary'), "
-    "count(DISTINCT substring(metadata_->>'document_id' from '^doc_([0-9]+)_')) "
-    'FROM "{table}"'
+# Counting a vector table without parsing metadata_ on every row. A single pass
+# with JSON filters took 15.6 s at 476k rows (the JSON is TOASTed, so each row is
+# fetched and parsed); these three take about 1.2 s the first time and the result
+# is then served from _stats_cache.
+_ROWS_SQL = 'SELECT count(*) FROM "{table}"'
+# Served by the partial index _ensure_lookup_indexes builds.
+_SUMMARIES_SQL = 'SELECT count(*) FROM "{table}" WHERE metadata_->>\'content_type\' = \'raptor_summary\''
+# Distinct documents (doc_<id>_ sources) by hopping through the document_id
+# index one distinct value at a time, instead of reading every row.
+_DOCUMENTS_SQL = (
+    "WITH RECURSIVE ids AS ("
+    " (SELECT metadata_->>'document_id' AS d FROM \"{table}\""
+    "  ORDER BY (metadata_->>'document_id') USING ~<~ LIMIT 1)"
+    " UNION ALL"
+    " SELECT (SELECT metadata_->>'document_id' FROM \"{table}\""
+    "         WHERE (metadata_->>'document_id') ~>~ ids.d"
+    "         ORDER BY (metadata_->>'document_id') USING ~<~ LIMIT 1)"
+    " FROM ids WHERE ids.d IS NOT NULL) "
+    "SELECT count(DISTINCT substring(d from '^doc_([0-9]+)_')) FROM ids"
 )
+
+# How long a table's counts are served before they are counted again. The page
+# that shows them asks on every load, and two routes ask at once.
+STATS_CACHE_SECONDS = 30.0
+_stats_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_stats_locks: Dict[str, threading.Lock] = {}
+_stats_guard = threading.Lock()
 
 
 def document_vector_stats(document_id, project_id=None, profile: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -1611,15 +1718,7 @@ def document_vector_stats(document_id, project_id=None, profile: Optional[str] =
         return None
 
 
-def vector_store_stats(project_id=None, profile: Optional[str] = None) -> Dict[str, Any]:
-    """Row counts (all rows, chunks, RAPTOR summaries, documents) and on-disk size
-    of the backing vector store."""
-    if _vector_backend() != "pgvector":
-        return {"backend": "simple"}
-    table = _pg_table_name(project_id, profile)
-    if not table:
-        return {"backend": "pgvector", "error": "dimension unknown"}
-    full = f"data_{table}"
+def _count_vector_table(full: str) -> Dict[str, Any]:
     try:
         conn = _pg_connect()
         try:
@@ -1628,21 +1727,62 @@ def vector_store_stats(project_id=None, profile: Optional[str] = None) -> Dict[s
                 if cur.fetchone()[0] is None:
                     return {"backend": "pgvector", "table": full, "exists": False,
                             "rows": 0, "size_bytes": 0}
-                cur.execute(_COUNT_SQL.format(table=full))
-                rows, chunks, summaries, documents = cur.fetchone()
+                cur.execute(_ROWS_SQL.format(table=full))
+                rows = cur.fetchone()[0]
+                cur.execute(_SUMMARIES_SQL.format(table=full))
+                summaries = cur.fetchone()[0]
+                cur.execute(_DOCUMENTS_SQL.format(table=full))
+                documents = cur.fetchone()[0]
                 cur.execute("SELECT pg_total_relation_size(%s)", (f"public.{full}",))
                 size = cur.fetchone()[0]
             # rows: everything in the table; chunks: passages of documents and other
             # indexed text; summaries: RAPTOR corpus summaries, which are not
             # chunks of anything; documents: files with at least one chunk.
             return {"backend": "pgvector", "table": full, "exists": True,
-                    "rows": int(rows), "chunks": int(chunks), "summaries": int(summaries),
+                    "rows": int(rows), "chunks": int(rows) - int(summaries), "summaries": int(summaries),
                     "documents": int(documents), "size_bytes": int(size or 0),
                     "embed_dim": _active_embed_dim()}
         finally:
             conn.close()
     except Exception as e:
         return {"backend": "pgvector", "table": full, "error": str(e)[:200]}
+
+
+def vector_store_stats(project_id=None, profile: Optional[str] = None, fresh: bool = False) -> Dict[str, Any]:
+    """Row counts (all rows, chunks, RAPTOR summaries, documents) and on-disk size
+    of the backing vector store.
+
+    Counts are kept for STATS_CACHE_SECONDS; `fresh=True` counts now. Callers that
+    arrive while a count is running wait for it and share its answer.
+    """
+    if _vector_backend() != "pgvector":
+        return {"backend": "simple"}
+    table = _pg_table_name(project_id, profile)
+    if not table:
+        return {"backend": "pgvector", "error": "dimension unknown"}
+    full = f"data_{table}"
+
+    def cached():
+        hit = _stats_cache.get(full)
+        if hit and time.monotonic() - hit[0] <= STATS_CACHE_SECONDS:
+            return dict(hit[1])
+        return None
+
+    if not fresh:
+        hit = cached()
+        if hit:
+            return hit
+    with _stats_guard:
+        lock = _stats_locks.setdefault(full, threading.Lock())
+    with lock:
+        if not fresh:
+            hit = cached()
+            if hit:
+                return hit
+        stats = _count_vector_table(full)
+        if "error" not in stats:
+            _stats_cache[full] = (time.monotonic(), stats)
+        return dict(stats)
 
 
 def _index_embedding_meta_path(persist_dir: str) -> str:
