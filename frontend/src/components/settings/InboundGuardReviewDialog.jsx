@@ -281,6 +281,11 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
     }
   }, [open, load]);
 
+  // A note belongs to the item (or batch) it was typed for, never to the next one opened.
+  useEffect(() => {
+    setNote("");
+  }, [openKey, open]);
+
   const entries = useMemo(() => toEntries(data, { resolved }), [data, resolved]);
   const shown = useMemo(
     () =>
@@ -333,6 +338,7 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
     setSelected(new Set());
     setConfirm(null);
     setIncludeBlocks(false);
+    setNote("");
     await load();
     onChanged?.();
   };
