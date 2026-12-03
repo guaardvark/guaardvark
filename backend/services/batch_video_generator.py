@@ -490,7 +490,7 @@ class BatchVideoGenerator:
         else:
             logger.info("BatchVideoGenerator: restore-on-start skipped in this process")
 
-        logger.info(f"BatchVideoGenerator initialized - Service available: {self.service_available}")
+        logger.debug(f"BatchVideoGenerator initialized - Service available: {self.service_available}")
 
     @staticmethod
     def _restore_allowed() -> bool:
@@ -2404,7 +2404,8 @@ class BatchVideoGenerator:
         except Exception as e:
             logger.warning(f"cancel_all_active: gate release failed: {e}")
 
-        logger.info(f"cancel_all_active: cancelled {len(cancelled)} batch(es): {cancelled}")
+        if cancelled:
+            logger.info(f"cancel_all_active: cancelled {len(cancelled)} batch(es): {cancelled}")
         return cancelled
 
     def list_queue(self) -> List[Dict]:

@@ -3069,6 +3069,9 @@ vader_success "Post-bootstrap validation passed (core Python environment is usab
 if [ "$FAST_START" -eq 0 ]; then
     cd "$SCRIPT_DIR"
     _VADER_ACTIVITY="preflight check"
+    # One run per file: the failure summary below greps this log, and older
+    # runs would put their failures in this run's report.
+    : > "$GUAARDVARK_LOG_DIR/preflight.log"
     PYTHONPATH="$SCRIPT_DIR:$PYTHONPATH" _vader_run "$GUAARDVARK_LOG_DIR/preflight.log" -- python3 scripts/preflight_check.py --quick
     _pf_rc=$?
     if [ "$_pf_rc" -ne 0 ]; then
@@ -3347,7 +3350,7 @@ else
     # --concurrency=1 --pool=solo: prefork forks workers AFTER the parent may have initialized
     # CUDA, which is the documented leaked-semaphore death class (PIDs 3047360/3065470). solo +
     # single concurrency also upholds the single-GPU invariant (never two GPU tasks at once).
-    nohup celery -A backend.celery_app.celery worker --loglevel=info --concurrency=1 --pool=solo >> "$LOGS_DIR/celery.log" 2>&1 &
+    nohup celery -A backend.celery_app.celery worker --loglevel=info --concurrency=1 --pool=solo --without-gossip >> "$LOGS_DIR/celery.log" 2>&1 &
     CELERY_PID=$!
     echo "$CELERY_PID" > "$SCRIPT_DIR/pids/celery.pid"
     vader_success "Single Celery worker started (PID: $CELERY_PID)"

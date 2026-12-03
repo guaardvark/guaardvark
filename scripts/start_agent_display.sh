@@ -60,6 +60,11 @@ log_filter_xfce() {
         /Activating service name=.org\.freedesktop\.portal\.Desktop./ { next }
         /Activated service .org\.freedesktop\.portal\.Desktop. failed/ { next }
         /\(org\.gnome\.DejaDup:/             { next }
+        /A connection to the bus can.t be made/   { next }
+        /Failed to fetch _NET_CURRENT_DESKTOP/  { next }
+        /gpg-agent is already running/         { next }
+        /Successfully activated service .org\.xfce\.Xfconf./ { next }
+        /Activating service name=.org\.xfce\.Xfconf./ { next }
         { print strftime("[%Y-%m-%d %H:%M:%S]"), $0; fflush() }
     '
 }

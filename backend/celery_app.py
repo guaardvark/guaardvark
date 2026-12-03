@@ -402,7 +402,20 @@ def create_celery_app():
                 pass
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Could not register runtime-audit shutdown flush: {e}")
-    
+
+    # Beat logs every dispatch at INFO (one line a minute for the scheduler
+    # tick alone) and httpx logs every embedding request; both bury the lines
+    # that matter. Their warnings and errors still come through.
+    try:
+        from celery.signals import after_setup_logger
+
+        @after_setup_logger.connect(weak=False)
+        def _quiet_routine_loggers(**_ignored):
+            for name in ("celery.beat", "httpx"):
+                logging.getLogger(name).setLevel(logging.WARNING)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Could not register the routine-logger levels: {e}")
+
     try:
         from backend.celery_tasks_isolated import ping, index_document_task, generate_bulk_csv_v2_task, bulk_import_documents_task
 

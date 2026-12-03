@@ -514,7 +514,7 @@ class SemanticChunker(BaseChunker):
                     buffer_size=1,
                     breakpoint_percentile_threshold=95
                 )
-                logger.info("SemanticSplitterNodeParser configured with local embeddings")
+                logger.debug("SemanticSplitterNodeParser configured with local embeddings")
             else:
                 logger.warning("Local embedding model not available, using fallback")
                 self.node_parser = None
@@ -1695,7 +1695,7 @@ class EnhancedRAGChunker:
         # and never reduce to nothing.
         if not leaves or len(leaves) >= len(nodes):
             return nodes
-        logger.info(
+        logger.debug(
             "Hierarchical chunking: indexing %d leaf node(s), dropping %d parent copies",
             len(leaves), len(nodes) - len(leaves),
         )

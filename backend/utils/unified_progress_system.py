@@ -355,7 +355,7 @@ class UnifiedProgressSystem:
         initial_ttl = 10800.0 if process_type == ProcessType.VIDEO_RENDER else 2400.0
         self._schedule_timeout_timer(safe_process_id, initial_ttl)
 
-        logger.info(
+        logger.debug(
             f"Created progress process: {safe_process_id} ({process_type.value}) "
             f"with {int(initial_ttl // 60)}min timeout"
         )
@@ -822,7 +822,7 @@ class UnifiedProgressSystem:
                 self._active_processes.pop(process_id, None)
                 self._process_history.pop(process_id, None)
                 self._cancel_listeners.pop(process_id, None)
-                logger.info(f"Cleaned up process from memory: {process_id}")
+                logger.debug(f"Cleaned up process from memory: {process_id}")
         
         # Clean up this process's own timers: its exact keys, not a prefix match,
         # which would also cancel the timers of a process whose id starts with this one.
@@ -840,7 +840,9 @@ class UnifiedProgressSystem:
                 job_dir = contained(progress_dir, process_id)
                 if job_dir.exists():
                     shutil.rmtree(job_dir)
-                    logger.info(f"Cleaned up process files: {process_id}")
+                    logger.debug(f"Cleaned up process files: {process_id}")
+            except FileNotFoundError:
+                pass  # another sweep removed it between the check and the delete
             except Exception as e:
                 logger.error(f"Failed to clean up process files for {process_id}: {e}")
     

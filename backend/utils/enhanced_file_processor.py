@@ -550,7 +550,7 @@ class ImageProcessor(FileProcessor):
             from backend.services.image_content_service import image_extractor
             self.image_extractor = image_extractor
             self.service_available = True
-            logger.info("Image content service loaded successfully")
+            logger.debug("Image content service loaded successfully")
         except ImportError as e:
             logger.warning(f"Image content service not available: {e}")
             logger.info("Image files will be processed with basic descriptions only")
@@ -668,7 +668,7 @@ class ExcelProcessor(FileProcessor):
             from backend.services.excel_content_service import excel_extractor
             self.excel_extractor = excel_extractor
             self.service_available = True
-            logger.info("Excel content service loaded successfully")
+            logger.debug("Excel content service loaded successfully")
         except ImportError as e:
             logger.warning(f"Excel content service not available: {e}")
             logger.info("Excel files will be processed with basic descriptions only")

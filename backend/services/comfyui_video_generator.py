@@ -392,7 +392,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         self._project_root = project_root
 
         if self.service_available:
-            logger.info(f"ComfyUI video generator connected to {self.comfy_url}")
+            logger.debug(f"ComfyUI video generator connected to {self.comfy_url}")
         else:
             logger.warning(f"ComfyUI not available at {self.comfy_url}. Video generation will fail unless ComfyUI is started.")
 
@@ -1900,7 +1900,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                         )
                         return None
 
-            if now - last_log_time > 10:
+            if now - last_log_time > 60:
                 snap = self._gpu_activity_snapshot()
                 logger.info(
                     "Waiting for generation... (%ds elapsed, prompt_id=%s, "

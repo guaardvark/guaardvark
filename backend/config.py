@@ -94,6 +94,9 @@ GOOGLE_INDEXING_KEY_PATH = _resolve_path(
 GOOGLE_INDEXING_DAILY_CAP = int(os.environ.get("GOOGLE_INDEXING_DAILY_CAP", "190"))
 
 _config_logger = logging.getLogger(__name__)
+# The embedding model is looked up on every index and query; say which one
+# once, and again only when the selection changes.
+_last_logged_embedding_model = None
 _config_logger.info(f"Config initialized - GUAARDVARK_ROOT: {GUAARDVARK_ROOT}")
 _config_logger.info(f"Config initialized - STORAGE_DIR: {STORAGE_DIR}")
 
@@ -842,7 +845,10 @@ def get_active_embedding_model() -> str:
             if db and Setting:
                 setting = db.session.get(Setting, "active_embedding_model")
                 if setting and setting.value:
-                    _config_logger.info(f"Using user-selected embedding model: {setting.value}")
+                    global _last_logged_embedding_model
+                    if setting.value != _last_logged_embedding_model:
+                        _last_logged_embedding_model = setting.value
+                        _config_logger.info(f"Using user-selected embedding model: {setting.value}")
                     return setting.value
         except Exception as e:
             _config_logger.debug(f"DB not available for embedding model lookup: {e}")

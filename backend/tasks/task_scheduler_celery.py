@@ -239,7 +239,7 @@ def check_scheduled_tasks(self):
 
     Returns dict with stats about processed tasks.
     """
-    logger.info("Running scheduled task check...")
+    logger.debug("Running scheduled task check...")
 
     # Jobs a person scheduled (night shift, at a time) are held in 'waiting'
     # and released here; this pass makes its own idle test, so it runs first.

@@ -43,9 +43,22 @@ PLUGIN_LOG_CANDIDATES: dict[str, list[str]] = {
 }
 
 
+# A successful read in uvicorn's or http.server's access format:
+#   INFO:     127.0.0.1:52344 - "GET /health HTTP/1.1" 200 OK
+#   127.0.0.1 - - [03/Dec/2026 11:33:55] "GET /health HTTP/1.1" 200 -
+# Services are polled every few seconds, so in older logs and in plugins that
+# log every request these lines push out everything else. Writes and errors
+# are kept.
+_POLL_ACCESS_LINE = re.compile(
+    r'^(?:INFO:\s+\S+ - |\S+ - - \[[^\]]*\] )"(?:GET|HEAD) \S+ HTTP/[\d.]+" [23]\d\d\b'
+)
+
+
 def _tail_text_file(path: Path, lines: int) -> tuple[str, int]:
     with open(path, "r", errors="replace") as f:
-        tail = collections.deque(f, maxlen=lines)
+        tail = collections.deque(
+            (line for line in f if not _POLL_ACCESS_LINE.match(line)), maxlen=lines
+        )
     log_text = "".join(tail)
     return log_text, len(tail)
 

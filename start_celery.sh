@@ -62,6 +62,7 @@ start_worker() {
     --queues="$queues" \
     --concurrency="$concurrency" \
     --max-memory-per-child="$max_memory" \
+    --without-gossip \
     --loglevel=info \
     --logfile="$LOGS_DIR/celery_${worker_name}.log" \
     >> "$LOGS_DIR/celery_${worker_name}.log" 2>&1 &

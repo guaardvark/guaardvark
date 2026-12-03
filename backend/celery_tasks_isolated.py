@@ -406,7 +406,7 @@ def simple_index_document(file_path, document_id):
 
 def ping():
     """Simple ping task for health checking"""
-    logger.info("Ping task received")
+    logger.debug("Ping task received")
     return "pong"
 
 def index_one_document(document_id, update_progress=None) -> dict:
@@ -493,7 +493,7 @@ def index_document_task(document_id, process_id=None):
     from backend.services import job_arbiter
     job_arbiter.yield_point("indexing", document_id, label=f"Indexing document {document_id}")
 
-    logger.info(f"Starting isolated indexing task for document {document_id} with process ID: {process_id}")
+    logger.debug(f"Starting isolated indexing task for document {document_id} with process ID: {process_id}")
 
     # Get progress system for updates
     progress_system = None
@@ -523,7 +523,7 @@ def index_document_task(document_id, process_id=None):
                             {"document_id": document_id, "process_id": process_id},
                             process_id=process_id,
                         )
-                        logger.info(f"Successfully created process {process_id} in worker (created_id: {created_id})")
+                        logger.debug(f"Successfully created process {process_id} in worker (created_id: {created_id})")
                     except Exception as create_error:
                         logger.warning(f"Could not create process via API: {create_error}, will use updates directly")
                 else:

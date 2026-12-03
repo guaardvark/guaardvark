@@ -190,6 +190,11 @@ class OrchestratorClient:
                 return True
             response.raise_for_status()
             return True
+        except httpx.ConnectError as e:
+            # The backend is not listening yet (this service starts first on
+            # boot); the orchestrator has nothing to evict until it is.
+            logger.debug("Orchestrator %s skipped, backend not reachable: %s", op, e)
+            return False
         except httpx.HTTPError as e:
             logger.warning("Orchestrator %s failed (non-fatal): %s", op, e)
             return False

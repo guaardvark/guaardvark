@@ -138,6 +138,22 @@ def _load_guard():
     return module
 
 
+# The backend and the Studio poll /health and the status endpoints every few
+# seconds, which buried everything else in this service's log. Successful reads
+# are not logged; writes (the requests that did something) and every error are.
+class _QuietReadsFilter(logging.Filter):
+    def filter(self, record):
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 5:
+            try:
+                return not (args[1] in ("GET", "HEAD") and int(args[4]) < 400)
+            except (TypeError, ValueError):
+                return True
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_QuietReadsFilter())
+
 # No CORS middleware: browsers never call this service. The Studio goes
 # through the backend's /api/audio-foundry proxy, and every other caller is a
 # process on this machine (scripts/start.sh binds 127.0.0.1). A page whose

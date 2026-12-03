@@ -138,7 +138,7 @@ def _lazy_load_optional_components():
     try:
         from llama_index.readers.file import PDFReader
         PDFReaderClass = PDFReader
-        logger.info("Successfully imported PDFReader from llama_index.readers.file")
+        logger.debug("Successfully imported PDFReader from llama_index.readers.file")
     except ImportError:
         logger.warning("Could not import PDFReader. PDF parsing will use SimpleDirectoryReader if available.")
 
@@ -2557,7 +2557,7 @@ def _reuse_stored_embeddings(nodes: list, project_id=None) -> int:
         finally:
             conn.close()
         if filled:
-            logger.info("Reused stored vectors for %d of %d chunk(s)", filled, len(nodes))
+            logger.debug("Reused stored vectors for %d of %d chunk(s)", filled, len(nodes))
         return filled
     except Exception as e:
         logger.debug("Stored vectors not reused (%s)", e)
@@ -4273,13 +4273,13 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
                 try:
                     from backend.utils.contextual_prepender import prepend_context_to_document_nodes
                     _ctx_n = prepend_context_to_document_nodes(nodes)
-                    logger.info(f"Contextual prefix applied to {_ctx_n}/{len(nodes)} prose nodes")
+                    logger.debug(f"Contextual prefix applied to {_ctx_n}/{len(nodes)} prose nodes")
                 except Exception as e:
                     logger.warning(f"Document context prepending skipped: {e}")
 
                 try:
                     stats = rag_chunker.get_chunking_stats()
-                    logger.info(f"Chunking stats: {stats}")
+                    logger.debug(f"Chunking stats: {stats}")
                 except Exception:
                     pass
 
@@ -4318,7 +4318,7 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
                     _seen_ids.add(_nid)
                 _deduped.append(_n)
             if len(_deduped) != len(nodes):
-                logger.info("Collapsed %d duplicate node id(s) before insert",
+                logger.debug("Collapsed %d duplicate node id(s) before insert",
                             len(nodes) - len(_deduped))
                 nodes = _deduped
 
