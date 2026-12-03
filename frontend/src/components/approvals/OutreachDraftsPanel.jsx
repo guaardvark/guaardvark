@@ -4,7 +4,7 @@
 // for comments says plain "Post now" and needs no Agent Screen): that click starts that one
 // post, which the agent drives in its browser on the Agent Screen while the
 // person watches. Approved Discord drafts are sent by the Discord bot.
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -28,15 +28,18 @@ import {
   Visibility as VisibilityIcon,
 } from "@mui/icons-material";
 import { Link as RouterLink } from "react-router-dom";
-import { approveDraft, fetchWatchedPost, postNow, rejectDraft } from "../../api/outreachService";
+import { approveDraft, postNow, rejectDraft } from "../../api/outreachService";
+import { usePendingApprovals } from "../../hooks/usePendingApprovals";
 import OutreachDraftImage from "../outreach/OutreachDraftImage";
 import { useAppStore } from "../../stores/useAppStore";
 import { translate, uiLocale, useUiTranslation } from "../../i18n";
 import { draftWords, shareDraftText, shareParts } from "../../utils/outreachDraftText";
 
-// While this panel is open it follows the Agent Screen and a running post
-// closely enough for the button to follow the viewer being opened or closed.
-const WATCH_POLL_MS = 3000;
+// The backend counts the Agent Screen as open while it served the viewer a
+// frame within the last 10 s (agent_screen_presence.WATCH_WINDOW_S). Opening
+// it is announced on the first frame; closing it is the absence of frames,
+// so after the viewer closes here the state is read once, past that window.
+const VIEWER_GONE_AFTER_MS = 11000;
 
 const formatWhen = (iso) => {
   if (!iso) return "";
@@ -71,22 +74,21 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [watched, setWatched] = useState(null);
   const setAgentScreenOpen = useAppStore((s) => s.setAgentScreenOpen);
+  const agentScreenOpen = useAppStore((s) => s.agentScreenOpen);
+  // The post-now state lives in the shared approvals store, which fetches it
+  // again whenever the backend announces a post starting or ending, a draft
+  // changing or the Agent Screen opening. Until it answers, Post now stays off.
+  const { watched, refreshWatched } = usePendingApprovals();
 
-  const refreshWatched = useCallback(async () => {
-    try {
-      setWatched(await fetchWatchedPost());
-    } catch {
-      // The panel still lists drafts; Post now stays off until this answers.
-    }
-  }, []);
-
+  const viewerWasOpen = useRef(agentScreenOpen);
   useEffect(() => {
-    refreshWatched();
-    const timer = setInterval(refreshWatched, WATCH_POLL_MS);
-    return () => clearInterval(timer);
-  }, [refreshWatched]);
+    const closed = viewerWasOpen.current && !agentScreenOpen;
+    viewerWasOpen.current = agentScreenOpen;
+    if (!closed) return undefined;
+    const timer = setTimeout(refreshWatched, VIEWER_GONE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [agentScreenOpen, refreshWatched]);
 
   const waiting = watched?.waiting || waitingFromHook || [];
   const selected =

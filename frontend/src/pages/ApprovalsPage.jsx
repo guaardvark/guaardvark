@@ -41,6 +41,7 @@ import EditPublishDialog from "../components/connections/EditPublishDialog";
 import { draftedBy, editedFieldWords } from "../components/connections/publishEdit";
 import HeldChangesPanel from "../components/approvals/HeldChangesPanel";
 import OutreachDraftsPanel from "../components/approvals/OutreachDraftsPanel";
+import { onDataChanged } from "../api/liveChanges";
 import AlwaysApprovedToolsPanel from "../components/approvals/AlwaysApprovedToolsPanel";
 import { useSnackbar } from "../components/common/SnackbarProvider";
 import {
@@ -179,8 +180,9 @@ const ApprovalsPage = () => {
     }
   }, []);
 
-  const loadHistory = useCallback(async () => {
-    setHistoryLoading(true);
+  // quiet: a reload the person did not ask for keeps the list on screen.
+  const loadHistory = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) setHistoryLoading(true);
     try {
       const rows = await Promise.all(
         HISTORY_STATUSES.map((status) => fetchPublishes({ status, limit: 50 })),
@@ -204,6 +206,18 @@ const ApprovalsPage = () => {
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
+
+  // A publish queued, sent or decided anywhere moves between these lists; the
+  // backend announces it and they load again (the pending list is the shared
+  // store's, which listens for itself).
+  useEffect(
+    () =>
+      onDataChanged(["publishes"], () => {
+        loadSupporting();
+        loadHistory({ quiet: true });
+      }),
+    [loadSupporting, loadHistory],
+  );
 
   // A link that names a card (?tab=outreach) brings that card into view once the board has drawn.
   const linkedCard = searchParams.get("tab");

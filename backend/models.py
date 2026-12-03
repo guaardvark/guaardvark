@@ -4055,3 +4055,11 @@ class InboundBaseline(db.Model):
     accepted = db.Column(db.Text, nullable=False, default="[]")
     scan_id = db.Column(db.Integer)
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+
+
+# Pages that show these rows are told when they change (backend/utils/live_changes.py).
+from backend.utils import live_changes as _live_changes  # noqa: E402
+
+_live_changes.watch_model(SocialOutreachLog, "outreach")
+_live_changes.watch_model(PublishRecord, "publishes")
+_live_changes.watch_model(InboundScan, "inbound_scans")

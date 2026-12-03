@@ -890,7 +890,11 @@ def _initialize_app_components(app):
             relay_thread.start()
             preview_relay_thread = threading.Thread(target=relay_redis_preview, daemon=True)
             preview_relay_thread.start()
-            app.logger.info("Started Redis progress and preview relay threads")
+            from backend.utils import live_changes
+            threading.Thread(
+                target=live_changes.relay_forever, args=(socketio, app.logger), daemon=True
+            ).start()
+            app.logger.info("Started Redis progress, preview and change relay threads")
         else:
             app.logger.info("Redis progress relay thread already running, skipping")
 

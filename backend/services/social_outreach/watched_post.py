@@ -31,7 +31,7 @@ import time
 from typing import Any, Callable, NamedTuple, Optional
 
 from backend.services.social_outreach import kill_switch, platforms, post_guard, transitions
-from backend.utils import agent_screen_presence
+from backend.utils import agent_screen_presence, live_changes
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +59,11 @@ class StartOutcome(NamedTuple):
     message: str
     # The row's status, or None when there is no such row.
     status: Optional[str]
+
+
+# The running slot and the last outcome live in Redis, not in a watched table,
+# so changes to them are announced here (backend/utils/live_changes.py).
+CHANGE_TOPIC = "outreach_post"
 
 
 def _refusal(row, approved_only: bool = True, viewer_required: bool = True) -> Optional[str]:
@@ -134,6 +139,7 @@ def _take_slot(event_id: int) -> Optional[str]:
         return "Redis is unavailable, so the post cannot be started safely."
     value = json.dumps({"event_id": event_id, "since": time.time()})
     if r.set(RUNNING_KEY, value, nx=True, ex=RUNNING_TTL_S):
+        live_changes.announce(CHANGE_TOPIC)
         return None
     running = _running(r)
     which = f" (draft #{running['event_id']})" if running else ""
@@ -157,6 +163,7 @@ def release_slot(event_id: int) -> None:
         running = _running(r)
         if running and running.get("event_id") == event_id:
             r.delete(RUNNING_KEY)
+            live_changes.announce(CHANGE_TOPIC)
     except Exception as e:  # noqa: BLE001 - the slot also expires on its own
         logger.warning("watched post: could not free the running slot: %s", e)
 
@@ -168,6 +175,7 @@ def _remember(event_id: int, posted: bool, message: str) -> None:
             r.set(LAST_KEY, json.dumps({
                 "event_id": event_id, "posted": posted, "message": message, "at": time.time(),
             }), ex=LAST_TTL_S)
+            live_changes.announce(CHANGE_TOPIC)
     except Exception as e:  # noqa: BLE001 - the row's status is the record
         logger.warning("watched post: could not keep the outcome: %s", e)
 

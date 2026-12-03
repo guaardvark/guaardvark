@@ -365,6 +365,14 @@ def handle_subscribe_gpu():
         logger.debug(f"Could not send initial GPU status: {e}")
 
 
+@socketio.on("subscribe_changes")
+def handle_subscribe_changes():
+    """Join the room that hears "data:changed" (backend/utils/live_changes.py)."""
+    from backend.utils.live_changes import ROOM
+
+    join_room(ROOM)
+
+
 @socketio.on("subscribe_plugins")
 def handle_subscribe_plugins():
     """Subscribe to plugin list pushes (replaces HTTP polling on /plugins)."""

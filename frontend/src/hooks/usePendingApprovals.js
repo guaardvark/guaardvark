@@ -3,6 +3,7 @@ import { fetchPublishes } from "../api/connectionsService";
 import { inboundGuardService } from "../api/inboundGuardService";
 import { isActionable } from "../api/heldChanges";
 import { fetchQueue as fetchOutreachQueue, fetchWatchedPost } from "../api/outreachService";
+import { onDataChanged } from "../api/liveChanges";
 import { translate } from "../i18n";
 
 // A pending publish has no Task row until it is approved, so it is invisible to
@@ -13,34 +14,41 @@ import { translate } from "../i18n";
 // same person, so they count here too.
 //
 // The sidebar, the top nav, the dashboard card and the Approvals page all show
-// these numbers, often at once. They share one poller: the first one mounted
-// starts it, the last one unmounted stops it, and each poll asks the backend
-// once whatever the number of readers.
-const POLL_MS = 30000;
+// these numbers, often at once. They share one store: the first reader mounted
+// fetches and starts listening, the last one unmounted stops. Nothing is asked
+// on a timer: the backend announces a change to publishes, held code or
+// outreach (api/liveChanges.js) and only that part is fetched again.
 const LIMIT = 200;
+const TOPIC_SECTION = {
+  publishes: "publishes",
+  inbound_scans: "held",
+  outreach: "outreach",
+  outreach_post: "watched",
+  agent_screen: "watched",
+};
 
 let state = {
   pending: [],
   held: [],
   outreach: [],
   outreachWaiting: [],
+  watched: null,
   loading: true,
   heldLoading: true,
   outreachLoading: true,
   error: null,
 };
 const listeners = new Set();
-let timer = null;
-let tickInFlight = null;
+let stopListening = null;
 // Readers that asked for desktop notifications (the Approvals page, when the
-// person turned them on). Notify on a rising edge only: a poll that finds the
-// same queue is not news.
+// person turned them on). Notify on a rising edge only: a fetch that finds the
+// same queue is not news, and the first fetch only sets the baseline.
 let notifyReaders = 0;
 let previousCount = null;
 let previousHeld = null;
-// A refresh after an action and a poll can overlap; the answer to the request
-// sent last wins, whichever arrives first.
-const sent = { publishes: 0, held: 0, outreach: 0 };
+// A refresh after an action and one after an announcement can overlap; the
+// answer to the request sent last wins, whichever arrives first.
+const sent = { publishes: 0, held: 0, outreach: 0, watched: 0 };
 
 const setState = (patch) => {
   state = { ...state, ...patch };
@@ -54,7 +62,14 @@ async function refreshHeld() {
   try {
     const res = await inboundGuardService.listScans("open", LIMIT, { git: false });
     const rows = (res?.data?.scans || []).filter(isActionable);
-    if (latest("held", seq)) setState({ held: rows, heldLoading: false });
+    if (latest("held", seq)) {
+      setState({ held: rows, heldLoading: false });
+      const previous = previousHeld;
+      previousHeld = rows.length;
+      if (notifyReaders > 0 && previous !== null && rows.length > previous) {
+        raiseHeldNotification(rows.length - previous, rows);
+      }
+    }
     return rows;
   } catch {
     // The guard may be off or the route refused; publishes still count.
@@ -63,19 +78,12 @@ async function refreshHeld() {
   }
 }
 
-async function refreshOutreach() {
+async function refreshOutreachQueue() {
   const seq = ++sent.outreach;
   try {
-    const [rows, watched] = await Promise.all([
-      fetchOutreachQueue(),
-      fetchWatchedPost().catch(() => null),
-    ]);
+    const rows = await fetchOutreachQueue();
     if (latest("outreach", seq)) {
-      setState({
-        outreach: Array.isArray(rows) ? rows : [],
-        outreachWaiting: Array.isArray(watched?.waiting) ? watched.waiting : [],
-        outreachLoading: false,
-      });
+      setState({ outreach: Array.isArray(rows) ? rows : [], outreachLoading: false });
     }
     return rows;
   } catch {
@@ -85,6 +93,26 @@ async function refreshOutreach() {
   }
 }
 
+/**
+ * The "Post now, I'm watching" state: approved drafts waiting for a person,
+ * whether the Agent Screen is streaming, the post running now and how the
+ * last one ended.
+ */
+async function refreshWatched() {
+  const seq = ++sent.watched;
+  const watched = await fetchWatchedPost().catch(() => null);
+  if (latest("watched", seq)) {
+    setState({
+      watched,
+      outreachWaiting: Array.isArray(watched?.waiting) ? watched.waiting : [],
+    });
+  }
+  return watched;
+}
+
+const refreshOutreach = async () =>
+  (await Promise.all([refreshOutreachQueue(), refreshWatched()]))[0];
+
 async function refreshPublishes() {
   const seq = ++sent.publishes;
   try {
@@ -92,7 +120,14 @@ async function refreshPublishes() {
       status: "awaiting_approval",
       limit: LIMIT,
     });
-    if (latest("publishes", seq)) setState({ pending: rows, error: null, loading: false });
+    if (latest("publishes", seq)) {
+      setState({ pending: rows, error: null, loading: false });
+      const previous = previousCount;
+      previousCount = rows.length;
+      if (notifyReaders > 0 && previous !== null && rows.length > previous) {
+        raiseDesktopNotification(rows.length - previous, rows);
+      }
+    }
     return rows;
   } catch (err) {
     if (latest("publishes", seq)) {
@@ -109,46 +144,30 @@ async function refreshPublishes() {
 const refresh = async () =>
   (await Promise.all([refreshPublishes(), refreshHeld(), refreshOutreach()]))[0];
 
-async function tick() {
-  const [rows, heldRows] = await Promise.all([refreshPublishes(), refreshHeld(), refreshOutreach()]);
-  if (rows !== null) {
-    const previous = previousCount;
-    previousCount = rows.length;
-    if (notifyReaders > 0 && previous !== null && rows.length > previous) {
-      raiseDesktopNotification(rows.length - previous, rows);
-    }
-  }
-  if (heldRows !== null) {
-    const previous = previousHeld;
-    previousHeld = heldRows.length;
-    if (notifyReaders > 0 && previous !== null && heldRows.length > previous) {
-      raiseHeldNotification(heldRows.length - previous, heldRows);
-    }
-  }
-}
-
-// A poll that is still out when the interval fires (a slow backend) is not
-// sent a second time.
-const pollOnce = () => {
-  if (!tickInFlight) {
-    tickInFlight = tick().finally(() => {
-      tickInFlight = null;
-    });
-  }
-  return tickInFlight;
-};
-
 function subscribe(listener) {
   listeners.add(listener);
   if (listeners.size === 1) {
-    pollOnce();
-    timer = setInterval(pollOnce, POLL_MS);
+    refresh();
+    const sectionRefresh = {
+      publishes: refreshPublishes,
+      held: refreshHeld,
+      outreach: refreshOutreach,
+      watched: refreshWatched,
+    };
+    stopListening = onDataChanged(Object.keys(TOPIC_SECTION), (topics) => {
+      // null: the connection came back and anything may have changed.
+      if (topics === null) {
+        refresh();
+        return;
+      }
+      new Set(topics.map((t) => TOPIC_SECTION[t])).forEach((section) => sectionRefresh[section]());
+    });
   }
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && timer !== null) {
-      clearInterval(timer);
-      timer = null;
+    if (listeners.size === 0 && stopListening) {
+      stopListening();
+      stopListening = null;
     }
   };
 }
@@ -161,8 +180,9 @@ const getSnapshot = () => state;
  * @param {object}  options
  * @param {boolean} options.notify  raise a desktop notification when a count rises
  * @returns {{count: number, pending: object[], held: object[], outreach: object[],
- *            outreachWaiting: object[], loading: boolean, heldLoading: boolean,
- *            error: string|null, refresh: function}}
+ *            outreachWaiting: object[], watched: object|null, loading: boolean,
+ *            heldLoading: boolean, error: string|null, refresh: function,
+ *            refreshWatched: function}}
  */
 export const usePendingApprovals = ({ notify = false } = {}) => {
   const current = useSyncExternalStore(subscribe, getSnapshot);
@@ -183,6 +203,7 @@ export const usePendingApprovals = ({ notify = false } = {}) => {
       current.outreachWaiting.length,
     ...current,
     refresh,
+    refreshWatched,
   };
 };
 
