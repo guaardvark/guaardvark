@@ -1440,8 +1440,22 @@ def _set_storyboard_generating(mv_id: int, *, generating: bool, error: str | Non
     db.session.commit()
 
 
-def _set_storyboard_progress(mv_id: int, done: int, total: int) -> None:
-    """settings_json["storyboard_progress"] for the progress meter. Never raises."""
+STORYBOARD_GPU_WAIT_ENV = "GUAARDVARK_STORYBOARD_GPU_WAIT_S"
+# How long a storyboard run waits for the GPU before it reports busy: the same
+# ten minutes an infographic waits (infographic_generator.GPU_WAIT_S).
+STORYBOARD_GPU_WAIT_DEFAULT_S = 600.0
+
+
+def _storyboard_gpu_wait_s() -> float:
+    try:
+        return max(0.0, float(os.environ.get(STORYBOARD_GPU_WAIT_ENV, STORYBOARD_GPU_WAIT_DEFAULT_S)))
+    except ValueError:
+        return STORYBOARD_GPU_WAIT_DEFAULT_S
+
+
+def _set_storyboard_progress(mv_id: int, done: int, total: int, waiting: str | None = None) -> None:
+    """settings_json["storyboard_progress"] for the progress meter; ``waiting``
+    is why the run has not started yet (the GPU is held). Never raises."""
     try:
         db.session.commit()
         mv = db.session.get(MusicVideo, mv_id)
@@ -1450,6 +1464,8 @@ def _set_storyboard_progress(mv_id: int, done: int, total: int) -> None:
         db.session.refresh(mv, ["settings_json"])
         s = dict(mv.settings_json or {})
         s["storyboard_progress"] = {"done": int(done), "total": int(total)}
+        if waiting:
+            s["storyboard_progress"]["waiting"] = str(waiting)[:300]
         mv.settings_json = s
         db.session.commit()
     except Exception as e:  # noqa: BLE001
@@ -1476,7 +1492,7 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
     from backend.services.plugin_bridge import ensure_plugins_for_stage, prepare_plugins_for_route
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     from backend.services.comfyui_video_generator import get_video_generator
-    from backend.services.gpu_resource_policy import gpu_session, free_comfyui_vram
+    from backend.services.gpu_resource_policy import gpu_session_when_free, free_comfyui_vram
     from backend.services.job_types import JobKind
     from backend.services.job_operation_gate import GpuBusyError
     import copy
@@ -1510,9 +1526,16 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
     error_msg = None
     last_still_error = None
     try:
-        with gpu_session(JobKind.VIDEO_RENDER, f"mv_storyboards_{mv_id}", evict_ollama=True,
-                         free_comfyui=True, vram_estimate_mb=_keyframe_vram_mb(s, 10000),
-                         require_fit=True):
+        # Waits its turn (bounded) when another job or process holds the GPU,
+        # with the reason on the progress record the page polls.
+        with gpu_session_when_free(
+                JobKind.VIDEO_RENDER, f"mv_storyboards_{mv_id}",
+                wait_s=_storyboard_gpu_wait_s(),
+                on_wait=lambda reason: _set_storyboard_progress(mv_id, 0, len(todo), waiting=reason),
+                evict_ollama=True, free_comfyui=True,
+                vram_estimate_mb=_keyframe_vram_mb(s, 10000),
+                require_fit=True, cross_process=True):
+            _set_storyboard_progress(mv_id, 0, len(todo))
             for c in clips:
                 has_existing = bool(c.get("storyboard_path") and os.path.exists(c.get("storyboard_path")))
                 if has_existing and not force:
