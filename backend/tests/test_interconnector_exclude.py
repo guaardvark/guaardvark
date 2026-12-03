@@ -127,3 +127,21 @@ def test_every_backend_entry_is_synced(svc):
     assert not missing, (
         f"backend/ entries not in default_sync_paths (clients will never receive them): {missing}"
     )
+
+
+def test_vite_config_local_imports_are_synced(svc):
+    """vite.config.js is synced, so every file it imports from frontend/ must be too."""
+    import re
+
+    frontend = _BACKEND_DIR.parent / "frontend"
+    config = (frontend / "vite.config.js").read_text(encoding="utf-8")
+    imports = re.findall(r"""^\s*import\s[^;]*?from\s+["'](\.{1,2}/[^"']+)["']""", config, re.M)
+    listed = [p.rstrip("/") for p in svc.default_sync_paths]
+    missing = []
+    for spec in imports:
+        rel = (frontend / spec).resolve().relative_to(_BACKEND_DIR.parent).as_posix()
+        if not any(rel == p or rel.startswith(p + "/") for p in listed):
+            missing.append(rel)
+    assert not missing, (
+        f"files vite.config.js imports that default_sync_paths leaves out: {missing}"
+    )

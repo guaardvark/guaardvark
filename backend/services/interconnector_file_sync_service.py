@@ -207,6 +207,8 @@ class InterconnectorFileSyncService:
             "manager",
             "plugins/",
             "frontend/vite.config.js",
+            # Imported by vite.config.js; without it a client's dev server will not start.
+            "frontend/networkAccessGate.js",
             "frontend/index.html",
             # Static assets the bundle build copies as-is (icons, the voice-input
             # worklet); without them a client's rebuilt bundle serves stale or
