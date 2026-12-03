@@ -2424,6 +2424,54 @@ def _stored_similarity(table: str, query: str, node_ids: List[str]) -> Dict[str,
         return {}
 
 
+# No chunk of a document goes in larger than this, whichever chunker made it.
+# An embedding model reads the first couple of thousand tokens of what it is
+# given and drops the rest without a word, so the tail of a larger chunk is in
+# the table but not in its vector. Source code kept whole on purpose is exempt.
+MAX_NODE_CHARS = 8000
+
+
+def _split_oversized_nodes(nodes: list) -> list:
+    """Replace each node over MAX_NODE_CHARS with pieces at the data-chunk size,
+    same metadata and source, each carrying the node's contextual prefix."""
+    from backend.utils.enhanced_rag_chunking import DATA_CHUNK_CHARS, DATA_LANGUAGES, split_to_cap
+    out, split = [], 0
+    for node in nodes:
+        text = node.get_content() if hasattr(node, "get_content") else getattr(node, "text", "")
+        meta = getattr(node, "metadata", None) or {}
+        language = str(meta.get("programming_language") or meta.get("language") or "").lower()
+        source_code = meta.get("content_type") == "code" and language not in DATA_LANGUAGES and language not in ("", "text")
+        if len(text) <= MAX_NODE_CHARS or source_code:
+            out.append(node)
+            continue
+        try:
+            from llama_index.core.schema import TextNode
+            raw = meta.get("original_text")
+            prefix = text[:len(text) - len(raw)] if isinstance(raw, str) and raw and text.endswith(raw) else ""
+            base = getattr(node, "ref_doc_id", None) or getattr(node, "node_id", "node")
+            for piece in split_to_cap(raw if prefix else text, DATA_CHUNK_CHARS):
+                if not piece.strip():
+                    continue
+                piece_meta = dict(meta)
+                if "original_text" in piece_meta:
+                    piece_meta["original_text"] = piece
+                out.append(TextNode(
+                    text=prefix + piece,
+                    id_=f"{base}_{hashlib.md5(piece.encode('utf-8', 'replace')).hexdigest()[:8]}",
+                    metadata=piece_meta,
+                    relationships=dict(getattr(node, "relationships", {}) or {}),
+                    excluded_embed_metadata_keys=list(getattr(node, "excluded_embed_metadata_keys", []) or []),
+                    excluded_llm_metadata_keys=list(getattr(node, "excluded_llm_metadata_keys", []) or []),
+                ))
+            split += 1
+        except Exception as e:
+            logger.warning("Could not split an oversized chunk (%d chars): %s", len(text), e)
+            out.append(node)
+    if split:
+        logger.info("Split %d oversized chunk(s) into %d", split, len(out) - (len(nodes) - split))
+    return out
+
+
 def exact_words_count(query: str, project_id=None, cap: int = 1000) -> Optional[int]:
     """How many indexed passages hold the query's words together, in order
     (English stems, stop words aside), up to `cap`; None when that cannot be
@@ -4079,6 +4127,8 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
                 # told from the new one afterwards: remove it first, as before.
                 purge_document_vectors(getattr(db_document, "id", None),
                                        getattr(db_document, "project_id", None))
+
+            nodes = _split_oversized_nodes(nodes)
 
             # Collapse duplicate node ids before inserting. Node ids are derived from
             # (document, section, chunk text), so a document that genuinely repeats

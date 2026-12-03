@@ -875,6 +875,39 @@ class AdaptiveChunker(BaseChunker):
         
         return final_nodes
 
+# Markup and data files are documents, not source: nobody needs one returned
+# whole, and an embedding model reads only its first couple of thousand tokens.
+# Kept as single chunks they left most of their text out of the vectors: on one
+# 476k-chunk index, 8,095 chunks over 4,000 characters held 34% of all chunk
+# text, the largest a 2.88 MB JSON file. 4,000 characters of dense JSON is about
+# 1,600 tokens, inside a 2,048-token embedding window.
+DATA_LANGUAGES = frozenset({"json", "xml", "yaml", "html"})
+DATA_CHUNK_CHARS = 4000
+
+
+def split_to_cap(text: str, cap: int = DATA_CHUNK_CHARS) -> List[str]:
+    """`text` in pieces of at most `cap` characters, cut at line ends where
+    there are any and inside a line only when one line alone is longer."""
+    if len(text) <= cap:
+        return [text]
+    pieces, current, size = [], [], 0
+    for line in text.splitlines(keepends=True):
+        while len(line) > cap:
+            if current:
+                pieces.append("".join(current))
+                current, size = [], 0
+            pieces.append(line[:cap])
+            line = line[cap:]
+        if size + len(line) > cap and current:
+            pieces.append("".join(current))
+            current, size = [], 0
+        current.append(line)
+        size += len(line)
+    if current:
+        pieces.append("".join(current))
+    return pieces
+
+
 class CodeChunker(BaseChunker):
     """Specialized chunker for code files that preserves complete structure"""
 
@@ -958,8 +991,9 @@ class CodeChunker(BaseChunker):
         nodes = []
         file_size = len(content)
 
-        # For small to medium code files (< 50KB), keep them as single chunks
-        if file_size <= 50000:
+        # For small to medium code files (< 50KB), keep them as single chunks.
+        # Markup and data files over the cap are split instead (DATA_LANGUAGES).
+        if file_size <= 50000 and not (language in DATA_LANGUAGES and file_size > DATA_CHUNK_CHARS):
             chunk_metadata = ChunkMetadata(
                 chunk_id=self._generate_chunk_id(content, document.doc_id),
                 source_document=document.doc_id,
@@ -1019,6 +1053,9 @@ class CodeChunker(BaseChunker):
         else:
             # Generic splitting for other languages
             sections = self._split_generic_code_sections(content)
+
+        if language in DATA_LANGUAGES:
+            sections = [piece for section in sections for piece in split_to_cap(section)]
 
         # Create nodes for each section
         for i, section in enumerate(sections):
