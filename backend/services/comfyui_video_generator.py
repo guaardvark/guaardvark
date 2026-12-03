@@ -603,6 +603,8 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             return "minimax"
         if cls._registry_type(model) == "pan2":
             return "pan2"
+        if cls._registry_type(model) == "wan_s2v":
+            return "wan_s2v"
         if model in cls.HUNYUAN_MODELS or str(model).startswith("hunyuan"):
             return "hunyuan"
         if model in cls.LTX_MODELS or str(model).startswith("ltx"):
@@ -1038,6 +1040,55 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             "Using MiniMax H3 reference-to-video (%s, %d steps%s; %d image(s), %d clip(s), %d audio) via ComfyUI",
             model_key, steps, f", profile {profile['id']}" if profile else "",
             len(image_names), len(video_specs), len(audio_names),
+        )
+        return workflow, None
+
+    def _build_s2v_request(self, request: "VideoGenerationRequest", model_key: str, image_path: Optional[str],
+                           seed: int, interpolation: int, explicit_steps: bool, family: str) -> tuple:
+        """(workflow, None) for a singer render, or (None, why). A singer needs
+        one still (whose face sings) and exactly one audio guide (the voice);
+        the guide is cut to its window here, so its first sample is frame 0."""
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+        name = (VIDEO_MODEL_REGISTRY.get(model_key) or {}).get("name") or model_key
+        for node in ("UnetLoaderGGUF", "WanSoundImageToVideo", "AudioEncoderEncode"):
+            if not self.comfy_node_available(node):
+                return None, RenderFailure(RenderErrorKind.NODE_MISSING, f"{name} needs the ComfyUI node {node}, which the running ComfyUI does not have. "
+                              "Update ComfyUI from its plugin card (and run plugins/comfyui/scripts/install_deps.sh "
+                              "for ComfyUI-GGUF), then retry.")
+        if not image_path or not Path(image_path).exists():
+            return None, f"{name} needs a start image: the picture of the person who sings."
+        audio = [g for g in (request.guides or []) if (g or {}).get("kind") == "audio"]
+        if len(audio) != 1 or not audio[0].get("path") or not Path(audio[0]["path"]).exists():
+            return None, f"{name} needs exactly one voice track (an audio guide with a file on this machine)."
+        if any((g or {}).get("kind") != "audio" for g in request.guides or []):
+            return None, f"{name} takes only a voice track as a guide."
+        try:
+            voice = self._prepare_guide_audio(
+                audio[0]["path"], float(audio[0].get("seek_s") or 0), float(audio[0].get("duration_s") or 0))
+        except RuntimeError as e:
+            return None, str(e)
+        img_name = self._upload_image_to_comfyui(image_path)
+        if not img_name:
+            return None, self._upload_failure("image")
+        audio_name = self._upload_input_file(voice, "audio")
+        if not audio_name:
+            return None, self._upload_failure("voice track")
+        workflow = self._create_wan22_s2v_workflow(
+            prompt=request.prompt,
+            negative_prompt=request.negative_prompt,
+            image_filename=img_name,
+            audio_filename=audio_name,
+            model_key=model_key,
+            num_frames=request.duration_frames,
+            num_inference_steps=render_limits.resolve_steps(
+                model_key, request.num_inference_steps, explicit=explicit_steps, family=family),
+            guidance_scale=render_limits.resolve_cfg(
+                model_key, request.guidance_scale if request.cfg_explicit else None, family),
+            width=request.width,
+            height=request.height,
+            seed=seed,
+            fps=request.fps,
+            interpolation_multiplier=interpolation,
         )
         return workflow, None
 
@@ -2616,6 +2667,13 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                 if render_limits.limits_for(model_key, family).get("audio_out"):
                     result.has_audio = True
                     result.metadata["has_audio"] = "1"
+
+            elif self._registry_type(model) == "wan_s2v":
+                workflow, s2v_error = self._build_s2v_request(
+                    request, model, image_path, seed, interpolation, explicit_steps, family)
+                if s2v_error:
+                    return result.fail(RenderErrorKind.INVALID_REQUEST, s2v_error)
+                logger.info("Using Wan 2.2 S2V (%s) via ComfyUI GGUF", model)
 
             elif self._registry_type(model) == "pan2":
                 model_key = model
