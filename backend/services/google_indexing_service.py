@@ -30,6 +30,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from backend.utils import network_access as na
+
 logger = logging.getLogger(__name__)
 
 SCOPES = ["https://www.googleapis.com/auth/indexing"]
@@ -267,6 +269,10 @@ def sync_sitemap(website_id: int) -> dict:
     if not sitemap_url:
         return {"success": False, "error": "No sitemap URL for this website"}
 
+    refused = na.check(sitemap_url, "indexing", action="read that site's sitemap")
+    if refused is not None:
+        return {"success": False, "error": refused.message, "network_access": refused.to_dict()}
+
     try:
         pairs = collect_sitemap_urls(sitemap_url, newest_first=True)
     except Exception as e:
@@ -331,6 +337,12 @@ def process_site_batch(website_id: int, max_n: Optional[int] = None) -> dict:
             "reason": "daily quota reached",
             "quota_remaining": 0,
         }
+
+    # Before the session: it fetches a token from Google. Pending URLs stay pending.
+    refused = na.check(ENDPOINT, "indexing")
+    if refused is not None:
+        return {"success": False, "submitted": 0, "failed": 0, "error": refused.message,
+                "network_access": refused.to_dict()}
 
     session = get_session()
     if session is None:
