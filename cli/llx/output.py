@@ -151,6 +151,29 @@ EXIT_JOB_FAILED = 6
 EXIT_TIMEOUT = 7
 
 
+# Error codes the backend sends when a setting stands in the way
+# (backend/utils/network_access.py, backend/tools/web_tools.py).
+NETWORK_ACCESS_OFF = "network_access_off"
+WEB_SEARCH_OFF = "web_search_off"
+
+
+def setting_hint(refusal) -> str | None:
+    """The command that clears a refusal keyed by its code, or None.
+
+    ``refusal`` is the server's body: {"code": "network_access_off",
+    "needed": "local"|"internet", ...} or {"code": "web_search_off"}.
+    """
+    if not isinstance(refusal, dict):
+        return None
+    code = refusal.get("code")
+    if code == NETWORK_ACCESS_OFF:
+        needed = "local" if refusal.get("needed") == "local" else "internet"
+        return f"Turn Network Access on: guaardvark settings set network_access {needed}"
+    if code == WEB_SEARCH_OFF:
+        return "Turn web search on: guaardvark settings set web_search on"
+    return None
+
+
 def fail(exc: Exception) -> typer.Exit:
     """Print a client error and return the exit to raise for it.
 
@@ -161,6 +184,8 @@ def fail(exc: Exception) -> typer.Exit:
     status = getattr(exc, "status_code", 0)
     if isinstance(exc, LlxConnectionError):
         code, exit_code = "CONNECTION_ERROR", EXIT_UNREACHABLE
+    elif getattr(exc, "code", None) == NETWORK_ACCESS_OFF:
+        code, exit_code = "NETWORK_ACCESS_OFF", EXIT_DENIED
     elif status == 404:
         code, exit_code = "NOT_FOUND", EXIT_NOT_FOUND
     elif status in (401, 403):
@@ -170,6 +195,9 @@ def fail(exc: Exception) -> typer.Exit:
     else:
         code, exit_code = "API_ERROR", EXIT_ERROR
     print_error(str(exc), code=code)
+    hint = setting_hint(getattr(exc, "data", None) or {"code": getattr(exc, "code", None)})
+    if hint:
+        print_hint(hint)
     return typer.Exit(exit_code)
 
 

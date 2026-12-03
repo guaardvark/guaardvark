@@ -6,7 +6,8 @@ import pytest
 
 from llx.client import LlxClient, LlxError
 from llx.slash import SlashRouter
-from llx.streaming import ChatRenderer, LlxStreamer, _maybe_web_access_hint
+from llx.output import setting_hint
+from llx.streaming import ChatRenderer, LlxStreamer, _setting_refusal
 
 
 @pytest.fixture
@@ -159,19 +160,27 @@ def test_wait_returns_false_on_idle_silence():
     assert 0.12 <= elapsed < 1.0
 
 
-def test_web_access_hint_detection():
-    assert _maybe_web_access_hint("Web access is disabled") is not None
-    assert _maybe_web_access_hint("Web search is disabled by policy") is not None
-    assert _maybe_web_access_hint("network timeout") is None
+def _tool_result(refusal):
+    return {"tool": "web_search", "result": {"success": False, "error": "refused", "network_access": refusal}}
 
 
-def test_renderer_prints_web_access_hint():
+def test_setting_hint_is_keyed_by_the_refusal_code():
+    off = {"code": "network_access_off", "needed": "internet", "error": "Network Access is off, so ..."}
+    assert setting_hint(off).endswith("settings set network_access internet")
+    assert setting_hint({**off, "needed": "local"}).endswith("settings set network_access local")
+    assert setting_hint({"code": "web_search_off"}).endswith("settings set web_search on")
+    # The words of an error no longer matter, only its code.
+    assert setting_hint({"error": "Web access is disabled"}) is None
+    assert setting_hint(None) is None
+
+
+def test_renderer_keeps_the_refusal_a_tool_result_carries():
     renderer = ChatRenderer()
-    renderer.on_error("Tool failed: Web access is disabled")
-    # stop() prints error + hint; just ensure hint helper wired
-    hint = _maybe_web_access_hint(renderer._error)
-    assert hint is not None
-    assert "Settings" in hint
+    refusal = {"code": "network_access_off", "needed": "internet"}
+    assert _setting_refusal(_tool_result(refusal)) == refusal
+    assert _setting_refusal({"tool": "web_search", "result": {"success": False, "error": "x"}}) is None
+    renderer.on_tool_result(_tool_result(refusal))
+    assert renderer.refusal == refusal
 
 
 def test_409_retry_logic_on_client():
