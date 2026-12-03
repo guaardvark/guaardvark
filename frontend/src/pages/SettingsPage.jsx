@@ -46,6 +46,7 @@ import LanguageSetting from "../components/settings/LanguageSetting";
 import JobOrderSetting from "../components/settings/JobOrderSetting";
 import CommercialSafeSetting from "../components/settings/CommercialSafeSetting";
 import UpdatesPanel from "../components/settings/UpdatesPanel";
+import NetworkAccessSection from "../components/settings/NetworkAccessSection";
 import ReportProblemSection from "../components/settings/ReportProblemSection";
 import { handleResponse } from "../api/apiClient";
 import { SUPPORT_LINKS } from "../config/constants";
@@ -121,9 +122,6 @@ const debugLog = (...args) => {
     console.debug(...args);
   }
 };
-
-// localStorage keys for persisting settings
-const WEB_SEARCH_ENABLED_KEY = "guaardvark_webSearchEnabled";
 
 // model_api and system_api call success_response(message, data) with the
 // arguments reversed, so their payload arrives under "message". The service
@@ -221,18 +219,7 @@ const SettingsPage = () => {
   // Off = faster chat; per-chat /thinking on|off overrides. Backend authoritative.
   const [chatThinkingDefault, setChatThinkingDefaultState] = useState(false);
   const [planModeDefault, setPlanModeDefaultState] = useState(false);
-  const [modelCodeNetwork, setModelCodeNetworkState] = useState(false);
   const [appVersion, setAppVersion] = useState("");
-
-  function getInitialWebSearch() {
-    if (typeof window === "undefined") return false;
-    try {
-      const saved = localStorage.getItem(WEB_SEARCH_ENABLED_KEY);
-      return saved === "true";
-    } catch {
-      return false;
-    }
-  }
 
   function getInitialAdvancedDebug() {
     if (typeof window === "undefined") return false;
@@ -269,7 +256,6 @@ const SettingsPage = () => {
       return false;
     }
   }
-  const [webSearchEnabled, setWebSearchEnabled] = useState(getInitialWebSearch);
   // activeTab removed — all cards shown on single page
   const [musicDirectory, setMusicDirectory] = useState("");
 
@@ -1237,32 +1223,6 @@ const SettingsPage = () => {
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const saved = localStorage.getItem(WEB_SEARCH_ENABLED_KEY);
-      if (saved !== null) setWebSearchEnabled(saved === "true");
-    } catch (e) {
-      console.warn("Failed to load web search setting:", e);
-    }
-  }, []);
-
-  useEffect(() => {
-    const fetchWebAccess = async () => {
-      try {
-        const result = await apiService.getWebAccess();
-        const allowWeb =
-          result?.data?.allow_web_search ?? result?.allow_web_search;
-        if (typeof allowWeb === "boolean") {
-          setWebSearchEnabled(allowWeb);
-        }
-      } catch (err) {
-        console.warn("Failed to fetch web access setting from server:", err);
-      }
-    };
-    fetchWebAccess();
-  }, []);
-
-  useEffect(() => {
     const fetchAdvDebug = async () => {
       try {
         const result = await apiService.getAdvancedDebug();
@@ -1419,10 +1379,6 @@ const SettingsPage = () => {
       const enabled = result?.data?.plan_mode_default ?? result?.plan_mode_default;
       if (typeof enabled === "boolean") setPlanModeDefaultState(enabled);
     });
-    apiService.getModelCodeNetwork().then((result) => {
-      const enabled = result?.data?.model_code_network ?? result?.model_code_network;
-      if (typeof enabled === "boolean") setModelCodeNetworkState(enabled);
-    });
   }, []);
 
   useEffect(() => {
@@ -1446,15 +1402,6 @@ const SettingsPage = () => {
     };
     fetchRagFeatures();
   }, []);
-
-  // Persist web search toggle whenever it changes
-  useEffect(() => {
-    try {
-      localStorage.setItem(WEB_SEARCH_ENABLED_KEY, String(webSearchEnabled));
-    } catch (e) {
-      console.warn("Failed to persist web search setting:", e);
-    }
-  }, [webSearchEnabled]);
 
   useEffect(() => {
     try {
@@ -1883,52 +1830,6 @@ const SettingsPage = () => {
     }
   };
 
-  // Web access is a server-side gate: allow_web_search is read by the web,
-  // browser and address-lookup tools. The localStorage copy only seeds the
-  // first paint, so a failed save has to roll both back or they disagree.
-  const handleWebSearchToggle = async (nextValue) => {
-    const previous = webSearchEnabled;
-    const isEnabled =
-      typeof nextValue === "boolean" ? nextValue : !webSearchEnabled;
-
-    setWebSearchEnabled(isEnabled);
-    try {
-      localStorage.setItem(WEB_SEARCH_ENABLED_KEY, String(isEnabled));
-    } catch (e) {
-      console.warn("Failed to persist web search setting:", e);
-    }
-    try {
-      // setWebAccess reports a refused save as {error}, not a throw; read it,
-      // or the switch shows a state the server does not have.
-      const result = await apiService.setWebAccess(isEnabled);
-      if (result?.error) throw new Error(result.error);
-    } catch (err) {
-      console.warn("Failed to update web access setting:", err);
-      setWebSearchEnabled(previous);
-      try {
-        localStorage.setItem(WEB_SEARCH_ENABLED_KEY, String(previous));
-      } catch (e) {
-        console.warn("Failed to restore web search setting:", e);
-      }
-      showMessage(
-        err?.message?.trim()
-          ? t("settings.web.saveFailedWithError", { error: err.message.trim() })
-          : t("settings.web.saveFailed"),
-        "error",
-      );
-      return;
-    }
-    debugLog("Web Search toggled", { isEnabled });
-    // The server clears "code it runs" with Web access; mirror it.
-    if (!isEnabled) setModelCodeNetworkState(false);
-    showMessage(
-      isEnabled
-        ? t("settings.web.enabled")
-        : t("settings.web.disabled"),
-      "info",
-    );
-  };
-
   // A toggle that mirrors to localStorage for first paint and persists to the
   // server. On failure both roll back, so the chip never shows a state the
   // server does not have.
@@ -2278,18 +2179,6 @@ const SettingsPage = () => {
       return;
     }
     showMessage(next ? t("settings.chat.planModeOn") : t("settings.chat.planModeOff"), "info");
-  };
-
-  const handleModelCodeNetworkToggle = async (next) => {
-    setModelCodeNetworkState(next);
-    const result = await apiService.setModelCodeNetwork(next);
-    if (result?.error) {
-      setModelCodeNetworkState(!next);
-      const reason = typeof result.error === "string" ? result.error.trim() : "";
-      showMessage(reason || t("settings.chat.modelCodeNetworkFailed"), "error");
-      return;
-    }
-    showMessage(next ? t("settings.chat.modelCodeNetworkOn") : t("settings.chat.modelCodeNetworkOff"), "info");
   };
 
   // Asks first (ConfirmActionDialog below); switchEmbedding runs on confirm.
@@ -3287,26 +3176,6 @@ const SettingsPage = () => {
             onToggle={handlePlanModeDefaultToggle}
             tooltip={t("settings.chatPanel.planModeTooltip")}
           />
-          <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-            <SettingChip
-              label={t("settings.chatPanel.webAccess")}
-              on={webSearchEnabled}
-              onToggle={handleWebSearchToggle}
-              tooltip={t("settings.chatPanel.webAccessTooltip")}
-            />
-            <SettingChip
-              label={t("settings.chatPanel.modelCodeNetwork")}
-              on={webSearchEnabled && modelCodeNetwork}
-              onToggle={handleModelCodeNetworkToggle}
-              disabled={!webSearchEnabled}
-              tooltip={
-                webSearchEnabled
-                  ? t("settings.chatPanel.modelCodeNetworkTooltip")
-                  : t("settings.chatPanel.modelCodeNetworkNeedsWeb")
-              }
-              sx={{ height: 24, fontSize: "0.72rem", px: 1.25 }}
-            />
-          </Box>
           <SettingChip
             label={t("settings.chatPanel.voiceChat")}
             on={voiceChatEnabled}
@@ -4208,13 +4077,14 @@ const SettingsPage = () => {
   );
 
   const apiKeyPanel = <ApiKeySection />;
+  const networkAccessPanel = <NetworkAccessSection showMessage={showMessage} />;
   const updatesPanel = <UpdatesPanel showMessage={showMessage} />;
 
   const columnSets =
     columns === 3
       ? [
           [generalPanel, chatPanel, dataPanel, updatesPanel, aboutPanel],
-          [modelsPanel, knowledgePanel, apiKeyPanel, dangerPanel],
+          [modelsPanel, knowledgePanel, networkAccessPanel, apiKeyPanel, dangerPanel],
           [generationPanel, agentsPanel, syncPanel, developerPanel],
         ]
       : columns === 2
@@ -4230,6 +4100,7 @@ const SettingsPage = () => {
               modelsPanel,
               knowledgePanel,
               syncPanel,
+              networkAccessPanel,
               apiKeyPanel,
               dataPanel,
               dangerPanel,
@@ -4246,6 +4117,7 @@ const SettingsPage = () => {
               knowledgePanel,
               agentsPanel,
               syncPanel,
+              networkAccessPanel,
               apiKeyPanel,
               dataPanel,
               dangerPanel,
@@ -4659,17 +4531,7 @@ const SettingsPage = () => {
       />
       <KillSwitchModal
         open={killSwitchOpen}
-        onClose={() => {
-          setKillSwitchOpen(false);
-          // The kill switch turns web access off; show the switch as it is now.
-          apiService
-            .getWebAccess()
-            .then((result) => {
-              const allowWeb = result?.data?.allow_web_search ?? result?.allow_web_search;
-              if (typeof allowWeb === "boolean") setWebSearchEnabled(allowWeb);
-            })
-            .catch((err) => console.warn("Failed to refresh web access:", err));
-        }}
+        onClose={() => setKillSwitchOpen(false)}
       />
       <RebootProgressModal
         open={rebootProgressModalOpen}
