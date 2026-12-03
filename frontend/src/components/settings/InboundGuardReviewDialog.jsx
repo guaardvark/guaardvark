@@ -90,6 +90,12 @@ const OwnDecisionChip = ({ t }) => (
   </Tooltip>
 );
 
+const StaleChip = ({ t }) => (
+  <Tooltip title={t("inboundGuard.stale.chipTooltip")}>
+    <Chip size="small" variant="outlined" label={t("inboundGuard.stale.chip")} sx={{ height: 18 }} />
+  </Tooltip>
+);
+
 const Lines = ({ items }) => (
   <Stack component="span">
     {items.map((text) => (
@@ -194,7 +200,9 @@ const ItemDetail = ({ entry, resolved, t }) => {
  * the rows shown under the current tab and filters. Every batch decides its
  * items one at a time on the server, so each gets the record a single decision
  * writes. A row whose findings touch a way off the machine is never approved by
- * a batch: it is opened and approved on its own, with a typed note.
+ * a batch: it is opened and approved on its own, with a typed note. Approve all,
+ * and any batch that includes blocked items, needs a phrase typed to confirm.
+ * Clear stale closes source-watch holds a newer hold on the same file replaced.
  */
 export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
   const { t } = useUiTranslation();
@@ -215,6 +223,7 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
   const [confirm, setConfirm] = useState(null);
   const [includeBlocks, setIncludeBlocks] = useState(false);
   const [result, setResult] = useState(null);
+  const [staleIds, setStaleIds] = useState(() => new Set());
 
   const resolved = view === "resolved";
   const status = resolved ? "resolved" : "open";
@@ -225,6 +234,10 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
       const res = await inboundGuardService.listScans(status, PAGE, { git: true, gitLimit: PAGE });
       setData(res?.data || EMPTY);
       setError(null);
+      if (status === "open") {
+        const stale = await inboundGuardService.stale().catch(() => null);
+        setStaleIds(new Set(stale?.data?.ids || []));
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -335,6 +348,7 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
       .slice(0, 5)
       .map((r) => t("inboundGuard.result.reason", { item: r.kind === "git" ? r.digest : `#${r.id}`, reason: r.reason }));
     if (leftForYou) reasons.unshift(t("inboundGuard.result.leftForYou", { count: leftForYou }));
+    if (body.batch) reasons.push(t("inboundGuard.result.batch", { batch: body.batch }));
     return { text: parts.join(", "), reasons, severity: body.failed || leftForYou ? "warning" : "success" };
   };
 
@@ -364,6 +378,14 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
           note,
         });
         await finish(resultMessage(res?.data || {}, "rejected"));
+      } else if (confirm.action === "stale") {
+        const res = await inboundGuardService.clearStale(note);
+        const done = res?.data || {};
+        await finish({
+          text: t("inboundGuard.result.staleCleared", { count: done.cleared || 0 }),
+          reasons: done.batch ? [t("inboundGuard.result.batch", { batch: done.batch })] : [],
+          severity: "success",
+        });
       } else {
         const res = await inboundGuardService.clearHistory();
         const done = res?.data || {};
@@ -392,6 +414,16 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
     try {
       const res = await inboundGuardService.history();
       setConfirm({ action: "clear", history: res?.data || null });
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const askClearStale = async () => {
+    setError(null);
+    try {
+      const res = await inboundGuardService.stale();
+      setConfirm({ action: "stale", stale: res?.data || null });
     } catch (err) {
       setError(err.message);
     }
@@ -456,6 +488,20 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
         disabled: !history?.removes?.total,
       };
     }
+    if (confirm.action === "stale") {
+      const count = confirm.stale?.count ?? 0;
+      return {
+        title: t("inboundGuard.stale.title", { count }),
+        description: t("inboundGuard.stale.text"),
+        facts: [
+          { label: t("inboundGuard.stale.count"), value: count },
+          { label: t("inboundGuard.stale.why"), value: confirm.stale?.why || "" },
+        ],
+        keeps: t("inboundGuard.stale.keeps"),
+        confirmLabel: t("inboundGuard.stale.confirm", { count }),
+        disabled: count === 0,
+      };
+    }
     const scopeKeeps = t(confirm.scope === "all" ? "inboundGuard.confirm.keepsShown" : "inboundGuard.confirm.keepsSelected");
     if (confirm.action === "reject") {
       return {
@@ -516,6 +562,16 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
           />
         ) : null,
       keeps: scopeKeeps,
+      typedConfirm:
+        summary.count > 0 && (confirm.scope === "all" || includeBlocks)
+          ? {
+              phrase: t("inboundGuard.confirm.typePhrase", { count: summary.count }),
+              label: t("inboundGuard.confirm.typeLabel", {
+                phrase: t("inboundGuard.confirm.typePhrase", { count: summary.count }),
+              }),
+              helper: t("inboundGuard.confirm.typeHelp"),
+            }
+          : null,
       confirmLabel: t("inboundGuard.confirm.approveLabel", { count: summary.count }),
       disabled: summary.count === 0,
     };
@@ -549,6 +605,14 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
             onChange={setView}
             ariaLabel={t("inboundGuard.view.aria")}
           />
+          {!resolved && (
+            <>
+              <Box sx={{ flex: 1 }} />
+              <ActionButton disabled={busy || staleIds.size === 0} tooltip={t("inboundGuard.stale.clearTooltip")} onClick={askClearStale}>
+                {t("inboundGuard.stale.clear", { count: staleIds.size })}
+              </ActionButton>
+            </>
+          )}
           {resolved && (
             <>
               <Box sx={{ flex: 1 }} />
@@ -737,6 +801,7 @@ export default function InboundGuardReviewDialog({ open, onClose, onChanged }) {
                           {item.subject}
                         </Typography>
                         {!resolved && isOwnDecision(item) && <OwnDecisionChip t={t} />}
+                        {!resolved && entry.kind === "scan" && staleIds.has(item.id) && <StaleChip t={t} />}
                       </Stack>
                     </TableCell>
                     {resolved && (
