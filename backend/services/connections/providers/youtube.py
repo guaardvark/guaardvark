@@ -191,6 +191,11 @@ SPEC = ProviderSpec(
 )
 
 
+def network_target(ctx: ConnCtx) -> str:
+    """Where this connection's calls go, for Network Access."""
+    return API_URL
+
+
 def authorize_url(ctx: ConnCtx, redirect_uri: str, state: str) -> str:
     from urllib.parse import urlencode
 

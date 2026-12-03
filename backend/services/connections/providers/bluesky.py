@@ -106,6 +106,11 @@ SPEC = ProviderSpec(
 )
 
 
+def network_target(ctx: ConnCtx) -> str:
+    """Where this connection's calls go, for Network Access."""
+    return _pds(ctx)
+
+
 def _pds(ctx: ConnCtx) -> str:
     url = (ctx.config.get("pds_url") or DEFAULT_PDS).strip().rstrip("/")
     return url if url.startswith(("http://", "https://")) else f"https://{url}"

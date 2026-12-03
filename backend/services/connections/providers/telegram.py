@@ -93,6 +93,11 @@ SPEC = ProviderSpec(
 )
 
 
+def network_target(ctx: ConnCtx) -> str:
+    """Where this connection's calls go, for Network Access."""
+    return "https://api.telegram.org"
+
+
 def _api(ctx: ConnCtx, method: str) -> str:
     token = (ctx.secrets.get("bot_token") or "").strip()
     if not token:
