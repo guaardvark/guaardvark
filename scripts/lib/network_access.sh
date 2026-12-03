@@ -148,18 +148,19 @@ gv_may_download() {
 }
 
 gv_network_offline_env() {
-    local mode="${1:-}" no_proxy name
+    local mode="${1:-}" bypass name
     if [ -z "$mode" ]; then
         _gv_network_load
         mode="$GV_NETWORK_MODE"
     fi
     [ "$mode" = internet ] && return 0
-    no_proxy="$GV_NETWORK_LOOPBACK_NO_PROXY"
-    [ "$mode" = local ] && no_proxy="$no_proxy,$GV_NETWORK_LOCAL_NO_PROXY"
+    bypass="$GV_NETWORK_LOOPBACK_NO_PROXY"
+    [ "$mode" = local ] && bypass="$bypass,$GV_NETWORK_LOCAL_NO_PROXY"
     for name in HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy; do
         export "$name=$GV_NETWORK_CLOSED_PROXY"
     done
-    export NO_PROXY="$no_proxy" no_proxy="$no_proxy"
+    # Not a local named no_proxy: exporting a local leaves the child without it.
+    export NO_PROXY="$bypass" no_proxy="$bypass"
     export PIP_NO_INDEX=1 npm_config_offline=true HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 }
 

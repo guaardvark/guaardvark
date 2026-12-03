@@ -57,7 +57,7 @@ def _refusal(call):
 def test_web_access_off_refuses_before_anything_else():
     refusal = us.outbound_refusal(internet=lambda: False, locked=lambda: True)
     assert refusal.code == us.WEB_ACCESS_OFF
-    assert "Turn on Web access in Settings" in refusal.message
+    assert "Network Access set to Internet" in refusal.message
 
 
 def test_the_kill_switch_refuses():

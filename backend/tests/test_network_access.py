@@ -291,6 +291,9 @@ def test_web_search_counts_only_on_internet_and_off_clears_code_it_runs(store):
 
 def test_snapshot_reports_stored_and_effective(store, monkeypatch):
     monkeypatch.setattr(na, "trust_local_network_setting", lambda: True)
+    # Record the fresh install's mode first: a web search row written before
+    # that would make the store look like an existing install.
+    assert na.get_mode() == na.OFF
     na.set_web_search(True)
     snap = na.snapshot()
     assert snap["mode"] == "off" and snap["web_search"] is True and snap["trust_local_network"] is True
