@@ -33,6 +33,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import HistoryIcon from "@mui/icons-material/History";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
+import lazyWithReload from "../utils/lazyWithReload";
 
 import { uploadFile } from "../api/documentService";
 import {
@@ -116,6 +117,11 @@ const planFieldLabel = (key) => (key === "treatment"
 // Local presentational + interactive component for the cut plan + Director prompts.
 // Keeps the main page component from exploding in size.
 // onDirtyChange(bool) tells the page whether the plan has unsaved edits.
+const VideoModelsModal = lazyWithReload(() => import("../components/modals/VideoModelsModal"));
+
+// The model "Singer on camera" renders singing cuts with (video model registry).
+const SINGER_MODEL_ID = "wan22-s2v-14b";
+
 function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
   const { t } = useUiTranslation();
   const cutPlan = detail.cut_plan || [];
@@ -135,8 +141,13 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
       storyboard_path: clip.storyboard_path || null,
       locked: !!clip.locked,
       seed: Number.isInteger(clip.seed) ? clip.seed : null,
+      sings: clip.kind === "performance",
+      vocalCoverage: typeof clip.vocal_coverage === "number" ? clip.vocal_coverage : null,
     };
   });
+  // Singer on camera: cuts can be switched between singing and plain only
+  // when the video was analysed with it (the vocal stem exists).
+  const canSing = !!(detail.performance_enabled && detail.vocal_stem);
 
   const totalDuration = rows.length ? Math.max(...rows.map((r) => r.end || 0)) : 0;
   // Sections in song order (a label can come back, e.g. verse → drop → verse).
@@ -629,6 +640,26 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
                       {t("musicVideo.plan.energy", { energy: (row.energy || 0).toFixed(2) })}
                     </Typography>
                     <Box sx={{ flex: 1 }} />
+                    {canSing && (
+                      <Tooltip title={
+                        row.vocalCoverage === null
+                          ? t("musicVideo.plan.singsTooltip")
+                          : t("musicVideo.plan.singsCoverage", { pct: Math.round(row.vocalCoverage * 100) })
+                      }>
+                        <Chip
+                          size="small"
+                          label={t("musicVideo.plan.sings")}
+                          color={row.sings ? "secondary" : "default"}
+                          variant={row.sings ? "filled" : "outlined"}
+                          disabled={busy || !(onEditCut && isEditable)}
+                          onClick={onEditCut && isEditable
+                            ? () => onEditCut(row.index, { kind: row.sings ? "visual" : "performance" })
+                            : undefined}
+                          aria-pressed={row.sings}
+                          aria-label={t("musicVideo.plan.singsAria", { index: row.index })}
+                        />
+                      </Tooltip>
+                    )}
                     {onEditCut && isEditable && (
                       <>
                         <TextField
@@ -1312,6 +1343,27 @@ const MusicVideoPage = () => {
     },
   };
   const [i2vModelRows, setI2vModelRows] = useState(null);
+  // Singer on camera: off unless switched on; its model row decides whether
+  // the switch offers an Install first.
+  const [singerOn, setSingerOn] = useState(false);
+  const [singerModel, setSingerModel] = useState(null);
+  const [videoModelsOpen, setVideoModelsOpen] = useState(false);
+  const refreshSinger = useCallback(() => {
+    fetch("/api/batch-video/models")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const rows = (data?.data || data || {}).models || [];
+        const row = rows.find((m) => m.id === SINGER_MODEL_ID);
+        setSingerModel(row ? {
+          name: row.name,
+          ready: !!row.is_ready,
+          installGb: row.install_size_gb,
+          license: row.license_info?.spdx || row.license_info?.name || null,
+        } : null);
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(() => { refreshSinger(); }, [refreshSinger]);
   const i2vModelOptions = i2vModelRows
     ? Object.fromEntries(Object.entries(i2vModelRows).map(([id, m]) => [id, {
       label: m.ready ? m.name : t("musicVideo.create.notInstalledName", { name: m.name }),
@@ -1462,6 +1514,10 @@ const MusicVideoPage = () => {
         keyframe_model: keyframeModel,
         i2v_model: i2vModel,
       };
+      if (singerOn) {
+        if (!singerModel?.ready) throw new Error(t("musicVideo.create.singerNeedsInstall"));
+        settings.performance_enabled = true;
+      }
       if (useLoraConsistency && selectedSubjectIds.length > 0) {
         settings.subject_ids = selectedSubjectIds;
       }
@@ -1892,6 +1948,33 @@ const MusicVideoPage = () => {
                   <Typography variant="caption" sx={{ color: "text.secondary", pl: 2.5, display: "block" }}>
                     {t("musicVideo.create.loraHint")}
                   </Typography>
+
+                  {singerModel && (
+                    <>
+                      <Stack direction="row" spacing={1} sx={{ alignItems: "center", pl: 0.5, mt: 0.5 }}>
+                        <input
+                          type="checkbox"
+                          checked={singerOn}
+                          onChange={(e) => setSingerOn(e.target.checked)}
+                          id="singer-on-camera"
+                        />
+                        <label htmlFor="singer-on-camera" style={{ fontSize: "0.875rem", color: "rgba(255,255,255,0.7)" }}>
+                          {t("musicVideo.create.singer")}
+                        </label>
+                        {singerOn && !singerModel.ready && (
+                          <Button size="small" variant="outlined" onClick={() => setVideoModelsOpen(true)}>
+                            {t("musicVideo.create.singerInstall", {
+                              size: singerModel.installGb ?? "",
+                              license: singerModel.license || "",
+                            })}
+                          </Button>
+                        )}
+                      </Stack>
+                      <Typography variant="caption" sx={{ color: "text.secondary", pl: 2.5, display: "block" }}>
+                        {t("musicVideo.create.singerHint")}
+                      </Typography>
+                    </>
+                  )}
 
                   {useLoraConsistency && (
                     <TextField
@@ -2592,6 +2675,14 @@ const MusicVideoPage = () => {
           await refreshList();
         }}
       />
+      <React.Suspense fallback={null}>
+        <VideoModelsModal
+          open={videoModelsOpen}
+          onClose={() => { setVideoModelsOpen(false); refreshSinger(); }}
+          highlightModelId={SINGER_MODEL_ID}
+          showMessage={(msg, severity) => { if (severity === "error") setError(msg); }}
+        />
+      </React.Suspense>
     </Box>
   );
 };
