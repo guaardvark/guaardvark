@@ -8,3 +8,8 @@ numpy>=1.26
 auto-editor>=26.0.0
 httpx>=0.27
 PyYAML>=6
+# Transitive (requests, torch, librosa), named only to hold a security floor.
+urllib3>=2.8.0
+certifi>=2026.10.18
+fsspec>=2026.6.0
+msgpack>=1.2.3
