@@ -7,6 +7,10 @@
 #
 # Assumes the vader_* log helpers from start.sh are in scope.
 
+# A download start.sh makes on its own follows Network Access (gv_may_download,
+# scripts/lib/network_access.sh). Sourced without it, nothing is asked.
+_linux_may_download() { ! declare -F gv_may_download >/dev/null 2>&1 || gv_may_download "$1"; }
+
 _linux_os_release() {
     if [ -f /etc/os-release ]; then
         # shellcheck disable=SC1091
@@ -101,6 +105,7 @@ _linux_install_uv() {
     if command -v uv >/dev/null 2>&1; then
         return 0
     fi
+    _linux_may_download "uv, to install Python 3.12" || return 1
     vader_info "Installing uv (user-local Python manager)..."
     if ! curl -fsSL https://astral.sh/uv/install.sh | sh; then
         vader_error "Failed to install uv."
@@ -112,6 +117,7 @@ _linux_install_uv() {
 _linux_ensure_python_via_uv() {
     _linux_install_uv || return 1
     export PATH="$HOME/.local/bin:$PATH"
+    _linux_may_download "Python 3.12" || return 1
     vader_info "Installing Python 3.12 via uv (no sudo required)..."
     if ! uv python install 3.12; then
         vader_error "uv python install 3.12 failed."
@@ -135,6 +141,7 @@ _linux_apt_install_python312() {
     if ! _linux_sudo_available; then
         return 1
     fi
+    _linux_may_download "Python 3.12" || return 1
     vader_info "Installing Python 3.12 via apt..."
     sudo apt-get update -qq >/dev/null 2>&1 || true
     if sudo apt-get install -y python3.12 python3.12-venv python3.12-dev >/dev/null 2>&1; then
@@ -148,6 +155,7 @@ _linux_apt_install_python312() {
 }
 
 platform_install_system_deps() {
+    _linux_may_download "system packages (PostgreSQL, Redis, FFmpeg, Node.js, build tools)" || return 1
     vader_info "Installing system deps via apt (postgresql, redis, ffmpeg, node, build tools, zstd)..."
     local log="${SETUP_LOG:-${SCRIPT_DIR:-.}/logs/setup.log}"
     declare -F _vader_sudo_v >/dev/null 2>&1 && { _vader_sudo_v || true; }
@@ -230,6 +238,7 @@ _linux_ensure_node_via_binary() {
         export NPM_CMD
         return 0
     fi
+    _linux_may_download "Node.js" || return 1
     vader_info "Installing Node.js 26 LTS to ~/.local/node (no sudo required)..."
     local ver="v26.14.0"
     local arch="linux-x64"
@@ -306,6 +315,7 @@ ensure_node_npm() {
         return 1
     fi
 
+    _linux_may_download "Node.js and npm" || return 1
     sudo apt-get update -qq >/dev/null 2>&1 || true
     # Ubuntu 24.04 and older carry a Node below the floor; installing it would
     # only add packages that the ~/.local/node install then shadows.

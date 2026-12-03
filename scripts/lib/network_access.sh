@@ -102,15 +102,17 @@ _gv_network_say() {
 }
 
 # start.sh's rule for its automatic downloads, decided once per run into GV_START_NETWORK:
-#   allowed   ./start.sh --allow-downloads (GV_START_ALLOW_DOWNLOADS=1), no venv yet (this run
-#             is the installation), no mode recorded yet (the first start of a fresh install,
-#             or of this version on an older one, which becomes Internet), or the mode is Internet
+#   allowed   ./start.sh --allow-downloads (GV_START_ALLOW_DOWNLOADS=1); no venv yet, or one whose
+#             first bootstrap never finished (no .guaardvark_bootstrap_ts): this run is the
+#             installation; no mode recorded yet (the first start of a fresh install, or of this
+#             version on an older one, which becomes Internet); or the mode is Internet
 #   off|local the stored mode keeps the internet out
 #   unknown   the database could not be read (not cached: a later step may read it)
 gv_start_network() {
     [ -n "${GV_START_NETWORK:-}" ] && return 0
     local stored
-    if [ "${GV_START_ALLOW_DOWNLOADS:-0}" = 1 ] || [ ! -x "$GV_NETWORK_ROOT/backend/venv/bin/python" ]; then
+    if [ "${GV_START_ALLOW_DOWNLOADS:-0}" = 1 ] || [ ! -x "$GV_NETWORK_ROOT/backend/venv/bin/python" ] \
+       || [ ! -f "$GV_NETWORK_ROOT/backend/venv/.guaardvark_bootstrap_ts" ]; then
         GV_START_NETWORK=allowed
         return 0
     fi

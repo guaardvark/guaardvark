@@ -31,6 +31,10 @@ REQUESTED_PROFILE=""
 EXPECT_PROFILE=0
 VOICE_FLAG_GIVEN=0
 EXTERNAL_OLLAMA_FLAG=0
+# Set only by --allow-downloads, never inherited: a value left in the environment
+# would quietly let every start download past Network Access.
+GV_START_ALLOW_DOWNLOADS=0
+unset GV_START_NETWORK
 PROGRESS_FILE="${GUAARDVARK_PROGRESS_FILE:-}"
 EXPECT_PROGRESS_FILE=0
 for arg in "$@"; do
@@ -62,6 +66,9 @@ for arg in "$@"; do
       echo "  --dev-server       Serve the interface from source with the Vite dev server, so an"
       echo "                     edit to frontend/src shows in open pages at once (for working on"
       echo "                     the interface; GUAARDVARK_FRONTEND_SERVE=dev in .env keeps it on)"
+      echo "  --allow-downloads  Let this start download what it needs (packages, Ollama, the default"
+      echo "                     models) even when Network Access is not set to Internet. Changes"
+      echo "                     nothing in Settings"
       echo "  --skip-migrations  Skip database migration checks"
       echo "  --skip-postgres    Skip PostgreSQL setup (for external DB users)"
       echo "  --external-ollama  Use an Ollama you run yourself: never start it, never stop it"
@@ -94,6 +101,7 @@ for arg in "$@"; do
     --build-frontend) AUTO_BUILD_FRONTEND=1 ;;
     --no-auto-build) AUTO_BUILD_FRONTEND=0 ;;
     --dev-server) DEV_SERVER_FLAG=1 ;;
+    --allow-downloads) GV_START_ALLOW_DOWNLOADS=1 ;;
     --skip-migrations) export GUAARDVARK_SKIP_MIGRATIONS=1 ;;
     --skip-postgres) export GUAARDVARK_SKIP_POSTGRES=1 ;;
     --app-mode) LAUNCH_BROWSER=1 ;;
@@ -155,6 +163,13 @@ mkdir -p "$SCRIPT_DIR/.start_cache"
 . "$SCRIPT_DIR/scripts/lib/venv_pins.sh"
 . "$SCRIPT_DIR/scripts/lib/frontend_build_fp.sh"   # frontend_build_fp
 . "$SCRIPT_DIR/scripts/lib/apt_install.sh"   # gv_apt_install
+# Downloads start.sh makes on its own follow Network Access (gv_may_download):
+# the installation itself and ./start.sh --allow-downloads may download; an
+# ordinary start downloads only when the mode is Internet.
+# shellcheck source=scripts/lib/network_access.sh
+. "$SCRIPT_DIR/scripts/lib/network_access.sh"
+GV_START_CONTEXT=1
+export GV_START_ALLOW_DOWNLOADS
 # shellcheck source=scripts/lib/ollama_lifecycle.sh
 . "$SCRIPT_DIR/scripts/lib/ollama_lifecycle.sh"   # ollama_flag_on
 start_lock_acquire
@@ -257,8 +272,10 @@ if [ -f "$MANAGER_SCRIPT" ]; then
     if [ -x "$VENV_PY" ] && "$VENV_PY" -c "import numpy, flask, celery" >/dev/null 2>&1; then
         if ! "$MANAGER_SCRIPT" check "$SCRIPT_DIR"; then
             vader_warn "Environment issues detected by System Manager."
-            vader_info "Auto-repairing environment..."
-            "$MANAGER_SCRIPT" repair "$SCRIPT_DIR" || vader_warn "Auto-repair had issues, continuing with startup..."
+            if gv_may_download "the packages System Manager would reinstall"; then
+                vader_info "Auto-repairing environment..."
+                "$MANAGER_SCRIPT" repair "$SCRIPT_DIR" || vader_warn "Auto-repair had issues, continuing with startup..."
+            fi
         fi
     else
         # No usable venv: step 5 (ensure_python_env) creates it with the Python
@@ -476,13 +493,20 @@ fi
 
 # host_resolves NAME: does the system resolver answer for NAME? `getent` is glibc
 # only; macOS has none, so without the fallbacks every Mac start reported broken DNS.
-# True when package installs can reach their index. GUAARDVARK_OFFLINE=1 forces
-# "no" (Flight Mode, or a known outage). Behind a proxy, local DNS is the wrong
-# probe (see ensure_backend_python_environment), so a proxy counts as reachable.
+# install_network_up HOST WHAT: may this start download WHAT from HOST's index,
+# and can it? Network Access first (gv_may_download says why not); GUAARDVARK_OFFLINE=1
+# forces "no" (Flight Mode, or a known outage). Behind a proxy, local DNS is the
+# wrong probe (see ensure_backend_python_environment), so a proxy counts as reachable.
 install_network_up() {
-    [ "${GUAARDVARK_OFFLINE:-0}" = "1" ] && return 1
+    if [ "${GUAARDVARK_OFFLINE:-0}" = "1" ]; then
+        vader_warn "GUAARDVARK_OFFLINE=1 is set, so start.sh did not download ${2:-anything}."
+        return 1
+    fi
+    gv_may_download "${2:-packages from $1}" || return 1
     [ -n "${https_proxy:-${HTTPS_PROXY:-${http_proxy:-${HTTP_PROXY:-}}}}" ] && return 0
-    host_resolves "$1"
+    host_resolves "$1" && return 0
+    vader_warn "$1 is unreachable, so start.sh did not download ${2:-anything}."
+    return 1
 }
 
 # Fingerprint of the checkout: HEAD, uncommitted edits to tracked files, and the
@@ -1633,10 +1657,15 @@ ensure_backend_python_environment() {
 
     # A working venv whose requirements changed is updated when the network is
     # there; without it, start on what is installed rather than refuse to start.
-    if [ "$needed" -eq 1 ] && [ "${VENV_REQS_STALE:-0}" -eq 1 ] && ! install_network_up pypi.org; then
-        vader_warn "Requirements changed since the last install, but the package index is unreachable."
-        vader_info "Starting on the installed packages; the next ./start.sh with a network connection updates them."
+    if [ "$needed" -eq 1 ] && [ "${VENV_REQS_STALE:-0}" -eq 1 ] \
+       && ! install_network_up pypi.org "the Python packages that changed since the last install"; then
+        vader_info "Starting on the installed packages; the next ./start.sh that may download updates them."
         return 0
+    fi
+
+    if [ "$needed" -eq 1 ] && ! gv_may_download "the Python packages Guaardvark needs"; then
+        vader_error "The Python environment is incomplete and this start may not download its packages."
+        return 1
     fi
 
     if [ "$needed" -eq 1 ]; then
@@ -1857,9 +1886,13 @@ ensure_frontend_deps() {
         # npm ci deletes node_modules before downloading, so offline it would
         # leave the UI with nothing. Keep the installed tree until the registry
         # is reachable; the stamp stays old, so the next online start updates it.
-        if [ -d "$nm" ] && ! install_network_up registry.npmjs.org; then
-            vader_warn "Frontend lockfile changed, but the npm registry is unreachable — keeping the installed node_modules."
+        if [ -d "$nm" ] && ! install_network_up registry.npmjs.org "the interface's changed npm packages"; then
+            vader_info "Keeping the installed node_modules; the next ./start.sh that may download updates them."
             return 0
+        fi
+        if ! gv_may_download "the interface's npm packages"; then
+            vader_error "The interface's packages (frontend/node_modules) are missing and this start may not download them."
+            return 1
         fi
         vader_info "Ensuring frontend dependencies (using npm ci for lockfile safety)..."
         progress_info "Installing the interface's packages (npm ci)"
@@ -2002,7 +2035,8 @@ if ollama_flag_on "${GUAARDVARK_OLLAMA_EXTERNAL:-}" \
 fi
 if ! command_exists "ollama"; then
     vader_warn "ollama command line tool not found."
-    if command_exists apt-get && [ "$FAST_START" -ne 1 ] && [ "$OLLAMA_INSTALL_WANTED" -eq 1 ]; then
+    if command_exists apt-get && [ "$FAST_START" -ne 1 ] && [ "$OLLAMA_INSTALL_WANTED" -eq 1 ] \
+       && gv_may_download "Ollama (ollama.com/install.sh)"; then
         # Ollama installer's tarball is zstd-compressed — extraction silently fails on minimal images without it.
         progress_info "Installing Ollama"
         _vader_sudo_v "install Ollama" || true
@@ -2049,7 +2083,7 @@ _ffmpeg_libs_missing() {
     [ -x "$ldc" ] && ! "$ldc" -p 2>/dev/null | grep -q 'libavcodec\.so\.'
 }
 if ! command_exists ffmpeg || _ffmpeg_libs_missing; then
-    if command_exists apt-get && [ "$FAST_START" -ne 1 ]; then
+    if command_exists apt-get && [ "$FAST_START" -ne 1 ] && gv_may_download "FFmpeg"; then
         vader_info "Installing FFmpeg (voice features and audio file I/O need it)"
         progress_info "Installing FFmpeg"
         _vader_sudo_v "install ffmpeg" || true
@@ -2141,7 +2175,7 @@ vader_separator
 
 progress_step redis "Starting Redis" 10
 vader_step 3 "Ensuring Redis service is running..."
-_vader_run "$SETUP_LOG" -- "$(dirname "$0")/start_redis.sh" || { vader_error "Redis failed to start"; exit 1; }
+_vader_run "$SETUP_LOG" -- env GV_START_CONTEXT=1 "$(dirname "$0")/start_redis.sh" || { vader_error "Redis failed to start"; exit 1; }
 # start_redis.sh rewrites REDIS_URL when an alt port dies — pick it up immediately
 # so later Celery / backend exports match a live broker.
 if [ -f "$SCRIPT_DIR/.env" ]; then
@@ -2170,7 +2204,7 @@ vader_separator
 
 progress_step postgres "Starting the database" 14
 vader_step 4 "Ensuring PostgreSQL database is ready..."
-_vader_run "$SETUP_LOG" -- "$(dirname "$0")/start_postgres.sh" || { vader_error "PostgreSQL setup failed"; exit 1; }
+_vader_run "$SETUP_LOG" -- env GV_START_CONTEXT=1 "$(dirname "$0")/start_postgres.sh" || { vader_error "PostgreSQL setup failed"; exit 1; }
 if [ -f "$SCRIPT_DIR/.env" ]; then
   set -a
   . "$SCRIPT_DIR/.env"
@@ -2186,6 +2220,8 @@ if [ ! -d "$VENV_DIR" ]; then
     FIRST_SETUP_DONE=0
     vader_info "Creating Python venv at $VENV_DIR"
     $PYTHON_CMD -m venv "$VENV_DIR" || { vader_error "Failed to create venv"; exit 1; }
+    # No venv until now: this run installs Guaardvark, so its downloads go ahead.
+    GV_START_NETWORK=allowed
 fi
 
 if [ "$FIRST_SETUP_DONE" -eq 0 ]; then
@@ -2227,7 +2263,8 @@ CLI_DIR="$SCRIPT_DIR/cli"
 CLI_VENV_DIR="$VENV_DIR"
 if [ -d "$CLI_DIR" ] && [ -f "$CLI_DIR/setup.py" ]; then
     if [ -d "$CLI_VENV_DIR" ]; then
-        if [ ! -f "$CLI_VENV_DIR/bin/guaardvark" ] && [ -x "$CLI_VENV_DIR/bin/python" ]; then
+        if [ ! -f "$CLI_VENV_DIR/bin/guaardvark" ] && [ -x "$CLI_VENV_DIR/bin/python" ] \
+           && gv_may_download "the packages the guaardvark command needs"; then
             vader_info "CLI binary missing — installing editable cli package..."
             if _vader_run "$SETUP_LOG" -- "$CLI_VENV_DIR/bin/python" "$SCRIPT_DIR/scripts/dep_reconciler.py" --only cli_venv --force --repo-root "$SCRIPT_DIR"; then
                 vader_success "CLI tool installed"
@@ -2709,20 +2746,28 @@ except Exception:
     # reports for it (ollama_model_kinds). Detect absence of either class.
     BOOT_KINDS="$(printf '%s\n' "$BOOT_LIST" | ollama_model_kinds)"
     if ! printf '%s\n' "$BOOT_KINDS" | grep -q "	chat	"; then
-        vader_info "No chat model found — pulling $BOOT_CHAT_MODEL (one-time, ~minutes)..."
-        progress_info "Downloading the chat model $BOOT_CHAT_MODEL"
-        ollama_pull_retry "$BOOT_CHAT_MODEL" \
-            && vader_success "Chat model ready: $BOOT_CHAT_MODEL" \
-            || vader_warn "Failed to pull $BOOT_CHAT_MODEL after retries (non-critical; see logs/ollama_bootstrap.log). Pull manually: ollama pull $BOOT_CHAT_MODEL"
+        if gv_may_download "the chat model $BOOT_CHAT_MODEL"; then
+            vader_info "No chat model found — pulling $BOOT_CHAT_MODEL (one-time, ~minutes)..."
+            progress_info "Downloading the chat model $BOOT_CHAT_MODEL"
+            ollama_pull_retry "$BOOT_CHAT_MODEL" \
+                && vader_success "Chat model ready: $BOOT_CHAT_MODEL" \
+                || vader_warn "Failed to pull $BOOT_CHAT_MODEL after retries (non-critical; see logs/ollama_bootstrap.log). Pull manually: ollama pull $BOOT_CHAT_MODEL"
+        else
+            vader_warn "Chat has no model to answer with until $BOOT_CHAT_MODEL is installed."
+        fi
     else
         vader_success "Chat model already present"
     fi
     if ! printf '%s\n' "$BOOT_KINDS" | grep -q "	embedding	"; then
-        vader_info "No embedding model found — pulling $BOOT_EMBED_MODEL (one-time)..."
-        progress_info "Downloading the embedding model $BOOT_EMBED_MODEL"
-        ollama_pull_retry "$BOOT_EMBED_MODEL" \
-            && vader_success "Embedding model ready: $BOOT_EMBED_MODEL" \
-            || vader_warn "Failed to pull $BOOT_EMBED_MODEL after retries (non-critical; RAG stays disabled until present). Pull manually: ollama pull $BOOT_EMBED_MODEL"
+        if gv_may_download "the embedding model $BOOT_EMBED_MODEL"; then
+            vader_info "No embedding model found — pulling $BOOT_EMBED_MODEL (one-time)..."
+            progress_info "Downloading the embedding model $BOOT_EMBED_MODEL"
+            ollama_pull_retry "$BOOT_EMBED_MODEL" \
+                && vader_success "Embedding model ready: $BOOT_EMBED_MODEL" \
+                || vader_warn "Failed to pull $BOOT_EMBED_MODEL after retries (non-critical; RAG stays disabled until present). Pull manually: ollama pull $BOOT_EMBED_MODEL"
+        else
+            vader_warn "Document search stays off until $BOOT_EMBED_MODEL is installed."
+        fi
     else
         vader_success "Embedding model already present"
     fi
@@ -2789,7 +2834,7 @@ else
             if [ -f "$WHISPER_DIR/Makefile" ] || [ -f "$WHISPER_DIR/CMakeLists.txt" ]; then
                 vader_info "Whisper.cpp not built. Building from source..."
                 if ! command_exists cmake || ! command_exists make || ! command_exists gcc; then
-                    if command_exists apt-get; then
+                    if command_exists apt-get && gv_may_download "the build tools for Whisper.cpp (cmake, build-essential)"; then
                         sudo apt-get update && sudo apt-get install -y cmake build-essential 2>/dev/null || {
                             vader_warn "Cannot install build dependencies. Install via Settings > Voice later."
                             VOICE_AVAILABLE=0

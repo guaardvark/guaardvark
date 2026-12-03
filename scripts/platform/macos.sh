@@ -32,6 +32,10 @@ platform_install_system_deps() {
         brew list --versions "$formula" >/dev/null 2>&1 || missing+=("$formula")
     done
     if [ "${#missing[@]}" -gt 0 ]; then
+        # A download start.sh makes on its own follows Network Access (scripts/lib/network_access.sh).
+        if declare -F gv_may_download >/dev/null 2>&1 && ! gv_may_download "Homebrew packages (${missing[*]})"; then
+            return 1
+        fi
         vader_info "Installing system deps via Homebrew (${missing[*]})..."
         local log="${SETUP_LOG:-${SCRIPT_DIR:-.}/logs/setup.log}"
         if declare -F _vader_run >/dev/null 2>&1; then
@@ -50,6 +54,9 @@ platform_ensure_python() {
     # Homebrew's default `python3` is 3.13 now, so we ask for python@3.12 explicitly.
     if command -v python3.12 >/dev/null 2>&1; then
         PYTHON_CMD=python3.12; export PYTHON_CMD; return 0
+    fi
+    if declare -F gv_may_download >/dev/null 2>&1 && ! gv_may_download "Python 3.12"; then
+        return 1
     fi
     vader_info "Installing Python 3.12 via Homebrew..."
     local log="${SETUP_LOG:-${SCRIPT_DIR:-.}/logs/setup.log}"
