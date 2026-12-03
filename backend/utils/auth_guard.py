@@ -90,6 +90,9 @@ PROTECTED_PREFIXES = (
     # links point here, and those are local; the web UI loads outputs through
     # /api/outputs, which stays open to LAN browsers.
     '/outputs/',
+    # Frames from the browser camera for video chat (live_camera_store):
+    # what the chat model sees of the room, so not open to the LAN by default.
+    '/api/camera/',
 )
 
 # The Interconnector's operator routes: its settings and fleet key, the node

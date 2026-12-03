@@ -383,6 +383,18 @@ def test_camera_frame_is_not_sent_to_a_model_that_cannot_see(monkeypatch):
     assert all("images" not in m for m in e.calls["llm_messages"][0])
 
 
+def test_a_model_that_cannot_see_gets_the_camera_described(monkeypatch):
+    e = _camera_turn_engine(monkeypatch, sees_images=False)
+    e._analyze_pasted_image = lambda image, message: "A hand holds a red mug."
+
+    _camera_turn(e, "what am I holding?")
+
+    user_turn = next(m for m in reversed(e.calls["llm_messages"][0]) if m["role"] == "user")
+    assert "images" not in user_turn
+    assert "A hand holds a red mug." in user_turn["content"]
+    assert e.calls["direct"] == []
+
+
 def test_api_sends_the_camera_frame_as_context_not_as_the_image(monkeypatch):
     import threading
     import types
@@ -415,6 +427,7 @@ def test_api_sends_the_camera_frame_as_context_not_as_the_image(monkeypatch):
     monkeypatch.setattr(uce, "UnifiedChatEngine", _Engine)
     monkeypatch.setattr(vision_context_utils, "get_vision_context", lambda: {"is_active": True})
     monkeypatch.setattr(vision_context_utils, "get_latest_frame", lambda: CAMERA_FRAME)
+    monkeypatch.setattr(api, "_vision_plugin_running", lambda: True)
     monkeypatch.setattr(api, "_inflight", {})
     monkeypatch.setattr(api, "threading", types.SimpleNamespace(
         Thread=_Thread, get_ident=threading.get_ident,
@@ -438,6 +451,33 @@ def test_api_sends_the_camera_frame_as_context_not_as_the_image(monkeypatch):
     assert options["camera_frame"] == CAMERA_FRAME
     assert kwargs["image_data"] is None
     assert kwargs["image_url"] is None
+
+
+def test_camera_frame_options_resolve_a_browser_frame_id(monkeypatch):
+    import backend.api.unified_chat_api as api
+    from backend.services.live_camera_store import get_live_camera_store
+
+    monkeypatch.setattr(api, "_vision_plugin_running", lambda: (_ for _ in ()).throw(
+        AssertionError("the plugin is not asked when the browser named a frame")))
+    stored = get_live_camera_store().put("cam-test", b"\xff\xd8\xff\xe0frame", 123.0)
+
+    options = api._camera_frame_options(stored["frame_id"])
+
+    assert options["camera_frame"] == "/9j/4GZyYW1l"
+    assert options["camera_frame_age_s"] >= 0
+    assert api._camera_frame_options("not-a-frame") == {}
+    get_live_camera_store().clear("cam-test")
+
+
+def test_camera_frame_options_skip_the_plugin_probe_while_it_is_off(monkeypatch):
+    import backend.api.unified_chat_api as api
+    import backend.utils.vision_context_utils as vision_context_utils
+
+    monkeypatch.setattr(api, "_vision_plugin_running", lambda: False)
+    monkeypatch.setattr(vision_context_utils, "get_active_camera_frame", lambda: (_ for _ in ()).throw(
+        AssertionError("no probe while the plugin is off")))
+
+    assert api._camera_frame_options(None) == {}
 
 
 # ---- several pictures on one turn -------------------------------------------

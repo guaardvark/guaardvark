@@ -81,6 +81,19 @@ CAMERA_FRAME_NOTE = (
 )
 
 
+def camera_description_note(description: str | None) -> str | None:
+    """What a text-only chat model gets in place of the camera frame: a vision
+    model's description of it, framed as context like CAMERA_FRAME_NOTE."""
+    description = (description or "").strip()
+    if not description:
+        return None
+    return (
+        "[Live camera: a vision model describes the user's camera view right now: "
+        f"{description} The user did not send it as a picture; use it only when the "
+        "message is about what the camera shows.]"
+    )
+
+
 def get_active_camera_frame() -> str | None:
     """The latest frame while a camera stream is active, else None."""
     if not get_vision_context():

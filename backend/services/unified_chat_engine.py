@@ -3662,12 +3662,14 @@ class UnifiedChatEngine:
             )
         except Exception:
             _vp_running = False
+        _scene_text_added = False
         if _vp_running:
             try:
                 from backend.utils.vision_context_utils import get_vision_context, format_vision_context
                 vision_ctx = get_vision_context()
                 if vision_ctx:
                     context_parts.append(format_vision_context(vision_ctx))
+                    _scene_text_added = True
             except Exception:
                 pass  # Vision pipeline probe failed — no impact on chat
         # A current-information question is told, last and nearest the message,
@@ -3709,14 +3711,22 @@ class UnifiedChatEngine:
                     # Last-ditch: attach raw images (multimodal) if the guide dog failed.
                     user_msg["images"] = attached
         elif options.get("camera_frame"):
-            # The live camera frame is context for a model that can see. It is
-            # not self._image_data, so RAG still runs and no edit intercept
-            # takes it; a text-only model has the scene text added above.
+            # The live camera frame is context, not self._image_data, so RAG
+            # still runs and no edit intercept takes it. A model that can see
+            # gets the frame; a text-only one gets the plugin's scene text
+            # (added above) or, without it, a guide-dog description.
             from backend.utils.chat_utils import is_vision_model
+            from backend.utils.vision_context_utils import CAMERA_FRAME_NOTE, camera_description_note
             if is_vision_model(model_name):
-                from backend.utils.vision_context_utils import CAMERA_FRAME_NOTE
                 user_msg["content"] = f"{CAMERA_FRAME_NOTE}\n\n{user_msg['content']}"
                 user_msg["images"] = [options["camera_frame"]]
+            elif not _scene_text_added:
+                note = camera_description_note(
+                    self._analyze_pasted_image(options["camera_frame"], message))
+                if note:
+                    user_msg["content"] = f"{note}\n\n{user_msg['content']}"
+            if options.get("camera_frame_age_s") is not None:
+                self._prov["camera_frame_age_s"] = options["camera_frame_age_s"]
         ollama_messages.append(user_msg)
 
         # 5. Save user message to DB (with image metadata if present)
