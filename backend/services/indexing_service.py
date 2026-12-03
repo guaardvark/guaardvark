@@ -406,11 +406,14 @@ class PostgresSparseRetriever:
         from psycopg2 import sql as pgsql
         # The table name is the one non-parameter piece; it goes through
         # Identifier so it is quoted as an identifier, never spliced as text.
+        # One row per distinct text: copies of a file would otherwise fill the
+        # limit with the same passage.
         stmt = pgsql.SQL(
-            "SELECT node_id, text, metadata_, "
+            "SELECT node_id, text, metadata_, rank FROM ("
+            "SELECT DISTINCT ON (md5(text)) node_id, text, metadata_, "
             f"ts_rank_cd(text_search_tsv, {rank_fn}, 34) AS rank "
             "FROM {} WHERE " + " AND ".join(where) +
-            " ORDER BY rank DESC LIMIT %s"
+            " ORDER BY md5(text), rank DESC) AS matched ORDER BY rank DESC LIMIT %s"
         ).format(pgsql.Identifier(f"data_{self.table}"))
         conn = _pg_connect()
         try:
@@ -441,16 +444,48 @@ class PostgresSparseRetriever:
         rows = self._run("text_search_tsv @@ websearch_to_tsquery('english', %s)", query)
         if rows:
             return rows
+        named = self._named_rows(query)
         or_query = self._tsquery_or(query)
         if not or_query:
-            return rows
+            return named
         try:
             broadened = self._run("text_search_tsv @@ to_tsquery('english', %s)", or_query)
         except Exception as e:
             logger.debug("Sparse OR broadening failed (%s); keeping strict results", e)
-            return rows
-        # Prefer the broader set only if it genuinely found more.
-        return broadened if len(broadened) > len(rows) else rows
+            return named
+        if not named:
+            return broadened
+        # Passages holding a name from the question rank above the loose matches.
+        top = max((float(r[3] or 0.0) for r in broadened), default=0.0)
+        seen = {r[0] for r in named}
+        merged = [(nid, text, meta, top + float(rank or 0.0)) for nid, text, meta, rank in named]
+        merged += [r for r in broadened if r[0] not in seen]
+        return merged[:self.top_k]
+
+    def _named_rows(self, query: str):
+        """Passages that contain, word for word, a name the question uses: quoted
+        text, a run of capitalised words, a file- or site-like token. A question
+        is rarely matched whole ("What does AV Rule 189 restrict?"), while the
+        name inside it ("AV Rule 189") is exactly what the passage says."""
+        try:
+            from backend.services.library_service import named_things
+            names = named_things(query)
+        except Exception:
+            return []
+        found: Dict[str, list] = {}
+        for name in names:
+            try:
+                rows = self._run("text_search_tsv @@ phraseto_tsquery('english', %s)", name)
+            except Exception as e:
+                logger.debug("Name lookup failed for %r (%s)", name, e)
+                continue
+            for node_id, text, meta, rank in rows:
+                entry = found.setdefault(node_id, [node_id, text, meta, 0.0, 0])
+                entry[3] = max(entry[3], float(rank or 0.0))
+                entry[4] += 1
+        # A passage holding two of the names beats one holding either.
+        ordered = sorted(found.values(), key=lambda e: (e[4], e[3]), reverse=True)
+        return [(e[0], e[1], e[2], e[4] - 1 + e[3]) for e in ordered[:self.top_k]]
 
     def retrieve(self, query) -> List[Any]:
         from llama_index.core.schema import NodeWithScore, TextNode
@@ -2403,6 +2438,14 @@ def _expand_query(query: str) -> Optional[str]:
     return None
 
 
+# The second, deeper look of the vector leg when duplicates crowded the first:
+# this many times the candidate count, up to the cap. Measured 2026-12-03 on an
+# index holding five copies of a 971-file set: 12 to 20 candidates came back as
+# 3 to 10 distinct passages.
+WIDE_VECTOR_PASS_FACTOR = 5
+WIDE_VECTOR_PASS_MAX = 100
+
+
 class _VectorScores:
     """The vector leg, keeping each node's own similarity to the query.
 
@@ -3050,26 +3093,24 @@ def search_with_llamaindex(
             trace["filtered_out"] = _pre_filter - len(nodes)
             trace["filters_applied"] = True
 
-        results = []
-        for node_with_score in nodes:
+        def _as_result(node_with_score):
             node = node_with_score.node if hasattr(node_with_score, 'node') else node_with_score
             score = node_with_score.score if hasattr(node_with_score, 'score') else 0.0
-            
             result = {
                 'text': node.get_content(),
                 'score': score,
                 'metadata': node.metadata if hasattr(node, 'metadata') else {},
                 'node_id': node.node_id if hasattr(node, 'node_id') else None
             }
-            
             if 'source_filename' not in result['metadata']:
                 result['metadata']['source_filename'] = result['metadata'].get('filename', 'Unknown')
             if "vector" in trace["legs"]:
                 # None: only the keyword leg found it.
                 result["vector_score"] = vector_scores.scores.get(result["node_id"])
+            return result
 
-            results.append(result)
-            
+        results = [_as_result(n) for n in nodes]
+
         logger.info(
             f"search_with_llamaindex retrieved {len(results)} results "
             f"(query_len={len(query)}, project_id={project_id})"
@@ -3077,8 +3118,40 @@ def search_with_llamaindex(
 
         # Deduplicate near-identical chunks
         _pre_dedup = len(results)
+        _fetched = {r["node_id"] for r in results}
         results = deduplicate_chunks(results)
         trace["dedup_removed"] = _pre_dedup - len(results)
+
+        # Copies of the same files fill the candidate list with one passage many
+        # times over. When half or more were duplicates, the vector leg looks
+        # once more, further down, and what it adds is deduplicated again.
+        if ("vector" in trace["legs"] and _pre_dedup >= 4
+                and trace["dedup_removed"] * 2 >= _pre_dedup):
+            try:
+                _inner = vector_scores._retriever
+                _narrow = _inner.similarity_top_k
+                _inner.similarity_top_k = min(WIDE_VECTOR_PASS_MAX, candidate_top_k * WIDE_VECTOR_PASS_FACTOR)
+                try:
+                    _more = vector_scores.retrieve(query_bundle)
+                finally:
+                    _inner.similarity_top_k = _narrow
+                if _filter_pairs:
+                    _more = [n for n in _more if _passes(n)]
+                _floor = min((r["score"] or 0.0 for r in results), default=0.0)
+                _added = []
+                for n in _more:
+                    r = _as_result(n)
+                    if r["node_id"] not in _fetched:
+                        # Below the fused candidates: its score is a raw cosine,
+                        # not comparable with theirs.
+                        r["score"] = _floor
+                        _added.append(r)
+                if _added:
+                    _before = len(results)
+                    results = deduplicate_chunks(results + _added)
+                    trace["wide_vector_pass"] = {"fetched": len(_more), "added": len(results) - _before}
+            except Exception as e:
+                logger.debug("Wider vector pass skipped: %s", e)
 
         # Cross-encoder rerank: re-score query+passage together, which the bi-encoder
         # and BM25 legs cannot do. When it runs, its order is final. Never raises; if it
