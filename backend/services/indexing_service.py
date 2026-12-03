@@ -49,7 +49,9 @@ os.environ['MKL_NUM_THREADS'] = '2'
 os.environ['NUMEXPR_NUM_THREADS'] = '2'
 
 if os.environ.get('CELERY_WORKER_MODE', 'false').lower() != 'true':
-    os.environ['PYTORCH_CUDA_ALLOC_CONF'] = 'max_split_size_mb:512,expandable_segments:True,roundup_power2_divisions:16'
+    # expandable_segments only off ROCm, where it corrupts results (backend/utils/alloc_conf.py).
+    from backend.utils.alloc_conf import apply as _apply_alloc_conf
+    _apply_alloc_conf('max_split_size_mb:512,expandable_segments:True,roundup_power2_divisions:16', override=True)
     os.environ['CUDA_LAUNCH_BLOCKING'] = '0'
     logger.info("CUDA memory management optimized for GPU acceleration")
 
