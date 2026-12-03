@@ -1,0 +1,58 @@
+{
+  "recipe": {
+    "loaded": "Caricate le impostazioni con cui è stato creato questo file. Regola qualsiasi cosa, poi Genera.",
+    "modelUnknown": "È stato creato con \"{{model}}\", che questa installazione non elenca, quindi il modello è rimasto invariato.",
+    "lorasMissing": "LoRA non trovati qui: {{names}}.",
+    "needsStartImage": "È stato creato da un'immagine di partenza: aggiungine una per corrispondergli.",
+    "needsStartImageNamed": "È stato creato da un'immagine di partenza ({{name}}): aggiungila per corrispondergli.",
+    "noneInFile": "Quel file non contiene impostazioni di Guaardvark.",
+    "videoOnImagePage": "Quel file contiene impostazioni video. Trascinalo su Gen Video per caricarle.",
+    "dropImageLabel": "Trascina un'immagine creata qui per caricare le sue impostazioni",
+    "dropImageHint": "Il prompt, il modello, il seed e le impostazioni salvati all'interno del file torneranno nel modulo.",
+    "dropVideoLabel": "Trascina una clip creata qui per caricare le sue impostazioni",
+    "dropVideoHint": "Il prompt, il modello, il seed e le impostazioni salvati di una clip torneranno nel modulo. Un'immagine diventa un frame di partenza.",
+    "carriesSettings": "Questo file contiene le impostazioni con cui è stato creato: {{label}}",
+    "openInImage": "Apri in Gen Immagini",
+    "openInVideo": "Apri in Gen Video"
+  },
+  "export": {
+    "open": "Esporta per Shorts, TikTok, Reels",
+    "openShort": "Esportazione verticale",
+    "title": "Esporta per Shorts, TikTok e Reels",
+    "loading": "Lettura del video…",
+    "sourceLine": "Sorgente: {{width}}×{{height}}, {{duration}}",
+    "format": "Formato",
+    "presets": {
+      "vertical": "Verticale 9:16",
+      "verticalHint": "Shorts / TikTok / Reels",
+      "square": "Quadrato 1:1",
+      "squareHint": "Post per il feed"
+    },
+    "presetSpec": "{{width}}×{{height}}, {{fps}} fps, H.264 + AAC",
+    "reframe": "Adatta",
+    "reframes": {
+      "blur": "Sfondo sfocato",
+      "blurHint": "L'intero fotogramma, sopra una copia sfocata di se stesso. Nulla viene tagliato.",
+      "crop": "Ritaglio centrale",
+      "cropHint": "Riempie il fotogramma dal centro. I lati vengono tagliati."
+    },
+    "sameShape": "Questo video ha già questa forma, quindi viene solo ridimensionato.",
+    "endCard": "Aggiungi una card finale \"Creato localmente con Guaardvark\"",
+    "endCardHint": "{{seconds}} secondi dopo il video, con l'audio sfumato.",
+    "tooLong": "Questo video dura {{duration}}. Shorts e Reels durano fino a {{limit}}; TikTok accetta caricamenti più lunghi.",
+    "caption": "Didascalia da copiare",
+    "captionHint": "Nulla viene pubblicato per te. Copiala e incollala dove carichi il video.",
+    "copy": "Copia didascalia",
+    "copied": "Didascalia copiata.",
+    "copyFailed": "Impossibile copiare. Seleziona il testo e copialo manualmente.",
+    "start": "Esporta",
+    "working": "Esportazione in corso…",
+    "workingHint": "Codifica su questa macchina. I video più lunghi richiedono più tempo.",
+    "done": "Salvato in Video / Social Exports: {{filename}}",
+    "resultLine": "{{width}}×{{height}}, {{duration}}, {{size}}",
+    "download": "Scarica",
+    "another": "Esporta altro",
+    "close": "Chiudi",
+    "failed": "L'esportazione non è terminata: {{error}}"
+  }
+}

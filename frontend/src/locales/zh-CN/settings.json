@@ -402,7 +402,14 @@
     "voice": "语音",
     "audio": "音频",
     "trainingTooltip": "训练页面所需的可选 Python 库用于微调；仅在您点击安装时才会安装",
-    "training": "训练库"
+    "training": "训练库",
+    "files": "生成文件",
+    "filesHelp": "此处生成的图片或片段在文件中所包含的内容。",
+    "embedRecipe": "在生成文件中嵌入设置",
+    "embedRecipeTooltip": "开启：每张生成的图片 (PNG) 和片段 (MP4) 都会在文件内包含其提示词、模型、种子和设置，并附带 \"Made with Guaardvark\" 注记，因此将其拖回“图像生成”、“视频生成”或“对话”中即可重新加载。发送文件给任何人时，对方也可以读取这些信息。关闭：新文件将不包含这些信息。任何信息都不会被发送到任何地方。",
+    "embedRecipeOn": "新生成的图片和片段将包含其设置。",
+    "embedRecipeOff": "新生成的图片和片段将不包含其设置。",
+    "embedRecipeNotConfirmed": "服务器未确认该设置"
   },
   "knowledgePanel": {
     "title": "知识",
@@ -431,6 +438,8 @@
     "pending": "索引待处理",
     "reranker": "搜索重排序",
     "rerankerHelp": "第二个模型，用于重新读取搜索到的段落并将最相关的排在前面。没有它，搜索仍可正常工作。",
+    "libraryFolders": "库文件夹",
+    "libraryFoldersHelp": "此电脑上允许“对话”读取的文件夹及其内部的所有内容。添加文件夹即表示您授予了对其中所有内容的权限。任何内容都不会被复制、上传或索引；“对话”通过名称查找文件，并在您要求时搜索并读取其中的内容。",
     "doclingModels": "PDF 版面模型",
     "doclingModelsHelp": "读取 PDF 的标题、阅读顺序和表格，使段落可以引用其所在章节和页码。没有这些模型时，PDF 将作为纯文本编入索引。",
     "autoresearch": "自动研究",

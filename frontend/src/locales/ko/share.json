@@ -1,0 +1,58 @@
+{
+  "recipe": {
+    "loaded": "이 파일이 생성될 때 사용된 설정이 로드되었습니다. 필요한 내용을 조정한 후 생성하세요.",
+    "modelUnknown": "이 설치 버전에는 포함되지 않은 \"{{model}}\"로 제작되었습니다. 모델은 그대로 유지됩니다.",
+    "lorasMissing": "다음 LoRA를 찾을 수 없습니다: {{names}}.",
+    "needsStartImage": "시작 이미지를 사용하여 제작되었습니다: 일치하도록 이미지를 추가하세요.",
+    "needsStartImageNamed": "시작 이미지({{name}})를 사용하여 제작되었습니다: 일치하도록 추가하세요.",
+    "noneInFile": "해당 파일에는 Guaardvark 설정이 포함되어 있지 않습니다.",
+    "videoOnImagePage": "해당 파일에는 비디오 설정이 포함되어 있습니다. 비디오 생성에 드래그하여 로드하세요.",
+    "dropImageLabel": "여기에서 제작된 사진을 드래그하여 설정을 로드하세요",
+    "dropImageHint": "파일에 저장된 프롬프트, 모델, 시드 및 설정이 양식으로 다시 불러와집니다.",
+    "dropVideoLabel": "여기에서 제작된 클립을 드래그하여 설정을 로드하세요",
+    "dropVideoHint": "클립에 저장된 프롬프트, 모델, 시드 및 설정이 양식으로 다시 불러와집니다. 사진은 시작 프레임이 됩니다.",
+    "carriesSettings": "이 파일은 제작 시 사용된 설정을 포함하고 있습니다: {{label}}",
+    "openInImage": "이미지 생성에서 열기",
+    "openInVideo": "비디오 생성에서 열기"
+  },
+  "export": {
+    "open": "Shorts, TikTok, Reels용 내보내기",
+    "openShort": "세로형 내보내기",
+    "title": "Shorts, TikTok 및 Reels용 내보내기",
+    "loading": "비디오 읽는 중…",
+    "sourceLine": "소스: {{width}}×{{height}}, {{duration}}",
+    "format": "형식",
+    "presets": {
+      "vertical": "세로 9:16",
+      "verticalHint": "Shorts / TikTok / Reels",
+      "square": "정사각형 1:1",
+      "squareHint": "피드 게시물"
+    },
+    "presetSpec": "{{width}}×{{height}}, {{fps}} fps, H.264 + AAC",
+    "reframe": "맞춤",
+    "reframes": {
+      "blur": "배경 흐림",
+      "blurHint": "전체 프레임을 흐릿하게 복사된 배경 위에 배치합니다. 잘리는 부분 없이 전체가 보입니다.",
+      "crop": "중앙 크롭",
+      "cropHint": "중앙을 기준으로 프레임을 채웁니다. 양옆은 잘립니다."
+    },
+    "sameShape": "이 영상은 이미 해당 비율이므로 크기만 조정됩니다.",
+    "endCard": "\"Guaardvark로 로컬에서 제작됨\" 엔딩 카드 추가",
+    "endCardHint": "영상 종료 {{seconds}}초 후, 오디오 페이드 아웃과 함께 표시됩니다.",
+    "tooLong": "이 영상은 {{duration}}입니다. Shorts와 Reels는 최대 {{limit}}까지 가능하며, TikTok은 더 긴 업로드가 가능합니다.",
+    "caption": "복사할 캡션",
+    "captionHint": "자동으로 게시되지 않습니다. 복사하여 업로드 시 붙여넣으세요.",
+    "copy": "캡션 복사",
+    "copied": "캡션이 복사되었습니다.",
+    "copyFailed": "복사할 수 없습니다. 텍스트를 선택하고 수동으로 복사하세요.",
+    "start": "내보내기",
+    "working": "내보내는 중…",
+    "workingHint": "이 기기에서 인코딩 중입니다. 긴 영상은 시간이 더 걸립니다.",
+    "done": "Videos / Social Exports에 저장됨: {{filename}}",
+    "resultLine": "{{width}}×{{height}}, {{duration}}, {{size}}",
+    "download": "다운로드",
+    "another": "다른 항목 내보내기",
+    "close": "닫기",
+    "failed": "내보내기를 완료하지 못했습니다: {{error}}"
+  }
+}

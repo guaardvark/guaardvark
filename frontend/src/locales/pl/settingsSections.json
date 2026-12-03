@@ -34,6 +34,20 @@
     "chip": "Priorytetyzuj interaktywną pracę",
     "chipTooltip": "Ustawaj ranking czekających Zleceń według klasy: interaktywne, potem Twoje, potem w tle"
   },
+  "commercialSafe": {
+    "notSaved": "Modele bezpieczne komercyjnie nie zostały zapisane",
+    "on": "Modele bezpieczne komercyjnie włączone",
+    "off": "Modele bezpieczne komercyjnie wyłączone: wszystkie modele są dostępne",
+    "label": "Modele bezpieczne komercyjnie",
+    "help": "Dla firm, które mogą używać tylko modeli licencjonowanych na Praca komercyjną. Wyłączone: każdy model może być instalowany i używany, tak jak dotychczas, i nic nie pyta o licencje. Włączone: model, którego licencja wyraźnie zezwala na użytek komercyjny, działa jak dotąd. Model, którego licencja określa warunki (limit przychodów, podpisany formularz, wykluczone kraje, wymagane przypisanie) lub nie posiada zarejestrowanej licencji, wyświetla „Przejrzyj licencję”: przeczytaj warunki, potwierdź raz, że je spełniasz, a każdy model pod tą licencją będzie dostępny. Licencja niekomercyjna pozostaje niedostępna, gdy ta opcja jest włączona. Renderowania w trakcie działania zostaną ukończone; inne części aplikacji wykryją zmianę w ciągu kilku sekund.",
+    "chip": "Tylko licencje komercyjne",
+    "chipTooltip": "Włączone: model z licencją niekomercyjną jest odrzucany, a model z warunkami prosi o ich jednorazowe potwierdzenie. Wyłączone: brak sprawdzania licencji.",
+    "acknowledged": "Potwierdzone licencje",
+    "acknowledgedNone": "Brak. Model wymagający potwierdzenia wyświetla „Przejrzyj licencję”.",
+    "withdraw": "Wycofaj: modele pod tą licencją będą ponownie pytać",
+    "withdrawn": "Wycofano: {{name}}",
+    "checkedByYou": "{{name}} (sprawdzone przez Ciebie)"
+  },
   "tips": {
     "label": "Wskazówki",
     "help": "Krótka karta „Czy wiesz, że” w lewym dolnym rogu, maksymalnie jedna na wizytę, dotycząca funkcji interfejsu. Zapisane w tej przeglądarce.",
@@ -346,5 +360,107 @@
     "pipAutomatic_few": "Pakiety Python ({{packages}}) zostaną zainstalowane automatycznie – dla tej części nie jest wymagane sudo.",
     "pipAutomatic_many": "Pakiety Python ({{packages}}) zostaną zainstalowane automatycznie – dla tej części nie jest wymagane sudo.",
     "pipAutomatic_one": "Pakiet Python ({{packages}}) zostanie zainstalowany automatycznie – dla tej części nie jest wymagane sudo."
+  },
+  "updates": {
+    "title": "Aktualizacje",
+    "label": "Wersja Guaardvark",
+    "help": "Guaardvark nigdy nie szuka aktualizacji automatycznie. Przycisk „Sprawdź aktualizacje” pyta GitHub o najnowszą wersję i robi to tylko wtedy, gdy go naciśniesz. Nowa wersja jest oferowana tylko wtedy, gdy jej sygnatura zgadza się z kluczem wersji, który posiada ta instalacja. „Aktualizuj teraz” tworzy kopię zapasową bazy danych, instaluje tę wersję i restartuje aplikację; jeśli nowa wersja się nie uruchomi, Guaardvark wróci do wersji, którą miałeś wcześniej.",
+    "installed": "Wersja {{version}}",
+    "loading": "Odczytywanie wersji",
+    "check": "Sprawdź aktualizacje",
+    "checking": "Sprawdzanie",
+    "upToDate": "Masz najnowszą wersję.",
+    "available": "Wersja {{version}} jest gotowa do instalacji.",
+    "depsChanged": "Ta wersja wprowadza nowe pakiety, więc restart pobierze je i potrwa dłużej niż zwykle.",
+    "updateNow": "Aktualizuj teraz",
+    "notes": "Co nowego",
+    "applying": "Aktualizacja do wersji {{version}}. Trzymaj tę stronę otwartą; wróci ona automatycznie.",
+    "reload": "Przeładuj stronę",
+    "stashed": "Zmiany, które wprowadziłeś w tych Plikach, zostały odłożone: {{files}}. Uruchom git stash pop w folderze Guaardvark, aby je przywrócić.",
+    "backup": "Kopia zapasowa bazy danych sprzed aktualizacji: {{path}}",
+    "container": "Ten Guaardvark działa w kontenerze, który nie może zastąpić samego siebie. Zaktualizuj go z folderu, z którego został uruchomiony:",
+    "confirmTitle": "Aktualizacja do wersji {{version}}?",
+    "confirmDescription": "Guaardvark tworzy kopię zapasową bazy danych, instaluje wydanie i uruchamia się ponownie. To trwa kilka minut, a dłużej, gdy wydanie zawiera nowe pakiety.",
+    "confirmKeeps": "Twoje dokumenty, modele, wyniki i Ustawienia pozostaną bez zmian. Jeśli nowa wersja się nie uruchomi, Guaardvark powróci do tej wersji.",
+    "steps": {
+      "starting": "Przygotowanie",
+      "verify": "Ponowne sprawdzanie podpisu wydania",
+      "backup": "Tworzenie kopii zapasowej bazy danych",
+      "idle": "Upewnianie się, że nic nie jest uruchomione",
+      "stash": "Zabezpieczanie Twoich edycji plików",
+      "switch": "Instalowanie wydania",
+      "restart": "Restartowanie Guaardvark",
+      "health": "Oczekiwanie na odpowiedź nowej wersji",
+      "rollback": "Nowa wersja nie wystartowała. Powrót do poprzedniej",
+      "done": "Zakończanie"
+    },
+    "outcome": {
+      "updated": "Zaktualizowano do {{version}}",
+      "rolled_back": "Powrót do {{previous}}",
+      "failed": "Aktualizacja nie została ukończona"
+    },
+    "refusals": {
+      "web_access_off": "Dostęp do sieci jest wyłączony, więc Guaardvark nie skontaktował się z GitHub. Włącz dostęp do sieci w Ustawieniach, a następnie sprawdź ponownie.",
+      "kill_switch_on": "Kill switch jest włączony (Kod zablokowany), więc nic nie może zmienić kodu Guaardvark. Wyłącz Kod zablokowany w Ustawieniach, a następnie sprawdź ponownie.",
+      "network_guard": "Twoja ochrona sieci zablokowała połączenie do {{host}}{{reason}}. Zezwól na {{host}} w ochronie, a następnie sprawdź ponownie.",
+      "not_set_up": "Aktualizacje nie zostały jeszcze skonfigurowane w tej instalacji. Ta wersja nie posiada klucza wydania do sprawdzania aktualizacji; nowsza wersja Guaardvark będzie go posiadać.",
+      "not_a_checkout": "Ta instalacja nie jest wydaniem git, więc nie może się sama zaktualizować. Zainstaluj nową wersję w ten sam sposób, w jaki zainstalowano tę obecną.",
+      "busy": "Wciąż działa: {{running}}. Aktualizacja restartuje Guaardvark i przerwałaby jego działanie. Poczekaj na zakończenie lub anuluj proces, a następnie ponownie naciśnij „Aktualizuj teraz”.",
+      "local_commits": "To wydanie posiada własne commity ({{count}}), więc przycisk go nie dotyczy. Zaktualizuj je z terminala w folderze Guaardvark: {{command}} Następnie uruchom ./start.sh.",
+      "no_candidate": "Nie ma sprawdzonej aktualizacji do zainstalowania. Najpierw naciśnij „Sprawdź aktualizacje”.",
+      "already_running": "Sprawdzanie lub instalowanie aktualizacji jest już w toku.",
+      "network_error": "Nie można połączyć się z GitHub. Sprawdź połączenie internetowe i spróbuj ponownie. Nic nie zostało zmienione.",
+      "rate_limited": "GitHub ogranicza obecnie liczbę zapytań z tej sieci. Spróbuj ponownie za godzinę.",
+      "bad_answer": "Odpowiedź z GitHub nie była wydaniem, które ta instalacja rozumie. Nic nie zostało zmienione.",
+      "fetch_failed": "Nie można pobrać wydania z GitHub. Sprawdź połączenie internetowe i spróbuj ponownie. Nic nie zostało zmienione.",
+      "tool_missing": "Sprawdzanie aktualizacji wymaga git i ssh-keygen (OpenSSH 8.2 lub nowszy). Zainstaluj je, a następnie sprawdź ponownie.",
+      "not_a_release": "Najnowsza wersja na GitHub nie jest podpisanym tagiem wydania, więc nie została zainstalowana. Nic w tej instalacji nie zostało zmienione.",
+      "unsigned": "Wydanie nie posiada podpisu Guaardvark, więc nie zostało zainstalowane. Nic w tej instalacji nie zostało zmienione.",
+      "bad_signature": "Wydanie nie zostało podpisane kluczem wydania Guaardvark, więc nie zostało zainstalowane. Nic w tej instalacji nie zostało zmienione.",
+      "name_mismatch": "Pobrany plik to inne wydanie niż to, które GitHub nazwał, więc nie zostało zainstalowane. Nic w tej instalacji nie zostało zmienione.",
+      "version_mismatch": "Numer wersji wydania nie zgadza się z jego nazwą, więc nie zostało zainstalowane. Nic w tej instalacji nie zostało zmienione.",
+      "not_newer": "Najnowsze wydanie nie jest nowsze niż wersja zainstalowana tutaj, więc nie ma czego aktualizować.",
+      "interconnector_client": "Ta maszyna jest klientem Interconnector i pobiera swój Kod z {{master}}. Zaktualizuj master, a następnie zsynchronizuj tę maszynę z nim. Aby zaktualizować tę maszynę samodzielnie, ustaw ją na Master lub wyłącz Interconnector w Ustawieniach."
+    },
+    "notesInstalled": "Co nowego w tej wersji",
+    "releasePage": "Strona wydania na GitHub",
+    "whatsNew": {
+      "title": "Co nowego w {{version}}",
+      "titleInstalled": "Co nowego w {{version}}, wersji zainstalowanej tutaj",
+      "none": "Dziennik zmian nie zawiera notatek dla {{version}}.",
+      "truncated": "Notatki są dłuższe niż ten tekst. Reszta znajduje się w pliku CHANGELOG.md w folderze Guaardvark.",
+      "close": "Zamknij"
+    },
+    "notice": {
+      "updated": "Zaktualizowano do wersji {{version}}.",
+      "open": "Zobacz nowości",
+      "dismiss": "Zamknij"
+    }
+  },
+  "reportProblem": {
+    "label": "Zgłoś problem",
+    "help": "Tworzy plik zip do dołączenia do zgłoszenia na GitHub: wersja Guaardvark, Twój system operacyjny i karta graficzna, nazwy ustawień w .env oraz ostatnie 400 linii z każdego dziennika. Klucze, tokeny, hasła, adresy e-mail i Twój folder domowy są usuwane. Plik zip jest zapisywany w folderze pobierania. Nic nie jest wysyłane.",
+    "button": "Utwórz raport zip",
+    "saved": "Zapisano {{file}} w folderze pobierania. Aby zgłosić problem:",
+    "stepRead": "Otwórz plik zip i przeczytaj dzienniki. Mogą one zawierać nazwy Twoich plików lub fragmenty promptów; usuń każdą linię, której nie chciałbyś udostępnić publicznie.",
+    "stepOpen": "Otwórz nowe zgłoszenie na GitHub i opisz, co zrobiłeś i co się wydarzyło.",
+    "openIssue": "Otwórz formularz zgłoszenia",
+    "stepAttach": "Przeciągnij plik zip do zgłoszenia, aby go dołączyć.",
+    "nothingSent": "Guaardvark nie wysłało niczego. Link otwiera pusty formularz i nie zawiera żadnych danych o tym komputerze.",
+    "failed": "Nie udało się utworzyć raportu: {{error}}"
+  },
+  "libraryFolders": {
+    "add": "Dodaj folder",
+    "addTooltip": "Pozwól Guaardvark czytać ten folder i wszystko, co jest w nim zawarte. Pliki zostają na swoim miejscu; nic nie jest kopiowane.",
+    "pathPlaceholder": "Ścieżka folderu, np. ~/Documents",
+    "empty": "Brak folderów. Dodaj jeden, a Czat będzie mógł znajdować jego pliki po nazwie, przeszukiwać je i je czytać bez pytania za każdym razem.",
+    "scanning": "Listowanie plików…",
+    "scanFailed": "Nie można odczytać",
+    "counts": "{{files}} plików · {{size}}",
+    "rescanTooltip": "Ponownie wyświetl listę plików w tym folderze teraz",
+    "removeTooltip": "Przestań czytać ten folder. Jego pliki nie zostaną zmienione.",
+    "addFailed": "Nie można dodać folderu: {{error}}",
+    "removeFailed": "Nie można usunąć folderu: {{error}}",
+    "rescanFailed": "Nie można ponownie wyświetlić folderu: {{error}}"
   }
 }

@@ -32,6 +32,20 @@
     "chip": "优先处理交互式工作",
     "chipTooltip": "按类别对等待中的任务进行排序：交互式、您的任务、然后是后台任务"
   },
+  "commercialSafe": {
+    "notSaved": "未保存商业安全模型",
+    "on": "商业安全模型已开启",
+    "off": "商业安全模型已关闭：所有模型均可用",
+    "label": "商业安全模型",
+    "help": "适用于仅允许使用获得商业工作授权的模型的业务。关闭：所有模型均可安装和使用，且不会询问授权信息。开启：明确允许商业使用的模型将按原样运行。若模型的授权包含特定条件（收入上限、签署表格、排除国家、要求的致谢）或无记录授权，则显示“审查授权”：阅读条件，确认您符合条件一次即可，随后该授权下的所有模型均可用。在开启此项时，非商业授权模型将保持不可用。正在运行的渲染将完成；应用的其他部分将在几秒内生效。",
+    "chip": "仅限商业授权",
+    "chipTooltip": "开启：拒绝非商业授权模型，且带条件的模型要求您确认一次。关闭：不进行授权检查。",
+    "acknowledged": "已确认的授权",
+    "acknowledgedNone": "暂无。需要授权的模型将显示“审查授权”。",
+    "withdraw": "撤回：此授权下的模型将再次要求确认",
+    "withdrawn": "已撤回：{{name}}",
+    "checkedByYou": "{{name}}（由您确认）"
+  },
   "tips": {
     "label": "提示",
     "help": "位于左下角的一个简短“您知道吗”卡片，每次访问最多显示一个，介绍界面可执行的功能。保存在当前浏览器中。",
@@ -342,5 +356,107 @@
     "copyCommand": "复制命令",
     "copy": "复制",
     "pipAutomatic_other": "Python 包 ({{packages}}) 将自动安装 — 该部分不需要 sudo 权限。"
+  },
+  "updates": {
+    "title": "更新",
+    "label": "Guaardvark 版本",
+    "help": "Guaardvark 不会自动检查更新。“检查更新”仅在你按下按钮时才会向 GitHub 请求最新版本。只有在签名与当前安装的发布密钥匹配时，才会提供该版本。立即更新将备份数据库、安装该版本并重启；如果新版本无法启动，Guaardvark 将回退到你当前的旧版本。",
+    "installed": "版本 {{version}}",
+    "loading": "正在读取版本",
+    "check": "检查更新",
+    "checking": "正在检查",
+    "upToDate": "你已处于最新版本。",
+    "available": "版本 {{version}} 已准备好安装。",
+    "depsChanged": "此版本包含新软件包，因此重启时将下载这些文件，耗时可能比平时更长。",
+    "updateNow": "立即更新",
+    "notes": "更新日志",
+    "applying": "正在更新至 {{version}}。请保持此页面打开；它会自动返回。",
+    "reload": "重新加载页面",
+    "stashed": "你对这些文件的修改已被暂存：{{files}}。在 Guaardvark 文件夹中运行 git stash pop 以恢复它们。",
+    "backup": "更新前的数据库备份：{{path}}",
+    "container": "此 Guaardvark 运行在容器中，容器无法自我替换。请从启动所在的文件夹中更新它：",
+    "confirmTitle": "更新至 {{version}}？",
+    "confirmDescription": "Guaardvark 将备份数据库、安装发布版本并重启。这需要几分钟，如果新版本包含新软件包，耗时会更长。",
+    "confirmKeeps": "您的文档、模型、输出和设置将保持不变。如果新版本无法启动，Guaardvark 将回退到此版本。",
+    "steps": {
+      "starting": "准备中",
+      "verify": "再次验证发布签名",
+      "backup": "正在备份数据库",
+      "idle": "确保没有任何程序在运行",
+      "stash": "暂存您的文件编辑",
+      "switch": "正在安装发布版本",
+      "restart": "正在重启 Guaardvark",
+      "health": "等待新版本响应",
+      "rollback": "新版本未能启动。正在回退",
+      "done": "完成中"
+    },
+    "outcome": {
+      "updated": "已更新至 {{version}}",
+      "rolled_back": "已回退至 {{previous}}",
+      "failed": "更新未完成"
+    },
+    "refusals": {
+      "web_access_off": "网络访问已关闭，因此 Guaardvark 未能联系 GitHub。请在“设置”中开启网络访问，然后重试。",
+      "kill_switch_on": "终止开关已开启（代码库已锁定），因此任何更改都无法影响 Guaardvark 的代码。请在“设置”中关闭“代码库已锁定”，然后重试。",
+      "network_guard": "您的网络守卫拦截了对 {{host}}{{reason}} 的连接。请允许 {{host}}，然后重试。",
+      "not_set_up": "此安装尚未设置更新。此版本不包含用于检查更新的发布密钥；新版本的 Guaardvark 将包含该密钥。",
+      "not_a_checkout": "此安装不是 git checkout，因此无法自动更新。请按此版本安装的方式安装新版本。",
+      "busy": "仍在运行：{{running}}。更新将重启 Guaardvark 并导致其停止。请等待其完成或点击“取消”，然后再次点击“立即更新”。",
+      "local_commits": "此 checkout 包含本地提交 ({{count}})，因此按钮不会对其进行操作。请在 Guaardvark 文件夹的终端中更新：{{command}} 然后运行 ./start.sh。",
+      "no_candidate": "没有可安装的已检查更新。请先点击“检查更新”。",
+      "already_running": "更新检查或更新程序正在运行中。",
+      "network_error": "无法连接到 GitHub。请检查网络连接并重试。未进行任何更改。",
+      "rate_limited": "GitHub 目前正在限制此网络的请求。请一小时后再试。",
+      "bad_answer": "GitHub 返回的不是此安装可识别的发布版本。未进行任何更改。",
+      "fetch_failed": "无法从 GitHub 下载发布版本。请检查网络连接并重试。未进行任何更改。",
+      "tool_missing": "检查更新需要 git 和 ssh-keygen (OpenSSH 8.2 或更高版本)。请安装它们，然后再次检查。",
+      "not_a_release": "GitHub 上的最新发布不是签名的发布标签，因此未安装。本次安装未更改任何内容。",
+      "unsigned": "该发布未携带 Guaardvark 发布签名，因此未安装。本次安装未更改任何内容。",
+      "bad_signature": "该发布未使用 Guaardvark 发布密钥签名，因此未安装。本次安装未更改任何内容。",
+      "name_mismatch": "下载的内容与 GitHub 命名的发布版本不符，因此未安装。本次安装未更改任何内容。",
+      "version_mismatch": "发布版本号与其名称不匹配，因此未安装。本次安装未更改任何内容。",
+      "not_newer": "最新的发布版本不比当前安装的版本新，因此没有可更新的内容。",
+      "interconnector_client": "此机器是 Interconnector 客户端，其 代码 来自 {{master}}。请更新 master，然后从其同步此机器。如需独立更新此机器，请将其设置为 Master 或在 设置 中关闭 Interconnector。"
+    },
+    "notesInstalled": "此版本的新功能",
+    "releasePage": "GitHub 发布页面",
+    "whatsNew": {
+      "title": "{{version}} 的新功能",
+      "titleInstalled": "{{version}} 的新功能，当前已安装版本",
+      "none": "更新日志中没有 {{version}} 的笔记。",
+      "truncated": "笔记内容较长。其余内容可在 Guaardvark 文件夹中的 CHANGELOG.md 中查看。",
+      "close": "关闭"
+    },
+    "notice": {
+      "updated": "已更新至 {{version}}。",
+      "open": "查看新功能",
+      "dismiss": "忽略"
+    }
+  },
+  "reportProblem": {
+    "label": "报告问题",
+    "help": "生成一个用于提交到 GitHub issue 的 zip 文件：包含 Guaardvark 版本、您的操作系统和显卡、.env 中的设置名称，以及每份日志的最后 400 行。密钥、Token、密码、电子邮件地址和您的主页文件夹将被移除。zip 文件将保存到您的下载目录。不会发送任何内容。",
+    "button": "生成报告 zip",
+    "saved": "已将 {{file}} 保存到您的下载目录。如需报告问题：",
+    "stepRead": "打开 zip 并阅读日志。日志可能包含您的文件名或提示词片段；请删除任何您不想公开的内容。",
+    "stepOpen": "在 GitHub 上创建一个新 issue，说明您操作的内容以及发生的情况。",
+    "openIssue": "打开 issue 表单",
+    "stepAttach": "将 zip 文件拖入 issue 以进行附件上传。",
+    "nothingSent": "Guaardvark 未发送任何内容。该链接将打开一个空白表单，且不包含任何关于此电脑的信息。",
+    "failed": "无法生成报告：{{error}}"
+  },
+  "libraryFolders": {
+    "add": "添加文件夹",
+    "addTooltip": "允许 Guaardvark 读取此文件夹及其内部的所有内容。文件将保留在原位，不会被复制。",
+    "pathPlaceholder": "文件夹路径，例如：~/Documents",
+    "empty": "尚未添加文件夹。添加文件夹后，对话可以按名称查找其文件、在其中搜索并读取内容，无需每次都询问。",
+    "scanning": "正在列出文件…",
+    "scanFailed": "无法读取",
+    "counts": "{{files}} 个文件 · {{size}}",
+    "rescanTooltip": "立即重新列出此文件夹的文件",
+    "removeTooltip": "停止读取此文件夹。其文件不会受到影响。",
+    "addFailed": "无法添加文件夹：{{error}}",
+    "removeFailed": "无法移除文件夹：{{error}}",
+    "rescanFailed": "无法重新列出文件夹：{{error}}"
   }
 }

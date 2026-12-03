@@ -403,7 +403,14 @@
     "voice": "Voz",
     "audio": "Áudio",
     "trainingTooltip": "Bibliotecas Python opcionais que a página de Treinamento precisa para o ajuste fino; instaladas apenas quando você clica em Instalar",
-    "training": "Bibliotecas de Treinamento"
+    "training": "Bibliotecas de Treinamento",
+    "files": "Arquivos gerados",
+    "filesHelp": "O que uma imagem ou clipe feito aqui carrega dentro do arquivo.",
+    "embedRecipe": "Salvar configurações dentro dos arquivos gerados",
+    "embedRecipeTooltip": "Ligado: cada imagem (PNG) e clipe (MP4) gerado carrega seu prompt, modelo, seed e configurações dentro do arquivo, com uma nota \"Feito com Guaardvark\", para que arrastá-los de volta para Geração de Imagem, Geração de Vídeo ou o chat os carregue novamente. Qualquer pessoa para quem você enviar o arquivo pode lê-los. Desligado: novos arquivos são gravados sem eles. Nada é enviado para lugar nenhum de qualquer forma.",
+    "embedRecipeOn": "Novas imagens e clipes carregarão suas configurações dentro do arquivo.",
+    "embedRecipeOff": "Novas imagens e clipes serão gravados sem suas configurações.",
+    "embedRecipeNotConfirmed": "o servidor não confirmou a configuração"
   },
   "knowledgePanel": {
     "title": "Conhecimento",
@@ -432,6 +439,8 @@
     "pending": "Índice pendente",
     "reranker": "Reranker de busca",
     "rerankerHelp": "Um segundo modelo que relê as passagens que uma busca encontrou e coloca as mais relevantes primeiro. As buscas funcionam sem ele.",
+    "libraryFolders": "Pastas da Biblioteca",
+    "libraryFoldersHelp": "Pastas neste computador que o chat pode ler onde estiverem, com tudo o que estiver dentro delas. Adicionar uma pasta é a sua permissão para tudo nela. Nada é copiado, enviado ou indexado; o chat encontra arquivos pelo nome, pesquisa dentro deles e os lê quando você pede.",
     "doclingModels": "Modelos de layout de PDF",
     "doclingModelsHelp": "Leem os títulos, a ordem de leitura e as tabelas de um PDF para que um trecho possa citar sua seção e página. Sem eles, os PDFs são indexados como texto simples.",
     "autoresearch": "Pesquisa Automática",

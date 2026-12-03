@@ -404,7 +404,14 @@
     "voice": "Głos",
     "audio": "Audio",
     "trainingTooltip": "Opcjonalne biblioteki Python, których strona Trening potrzebuje do dostrajania; instalowane tylko po kliknięciu Instaluj",
-    "training": "Biblioteki treningowe"
+    "training": "Biblioteki treningowe",
+    "files": "Wygenerowane Pliki",
+    "filesHelp": "To, co obraz lub klip stworzony tutaj zawiera wewnątrz pliku.",
+    "embedRecipe": "Zapisuj ustawienia w wygenerowanych plikach",
+    "embedRecipeTooltip": "Włącz.: każdy wygenerowany obraz (PNG) i klip (MP4) zawiera swój prompt, model, seed i ustawienia wewnątrz pliku, wraz z notatką „Stworzone w Guaardvark”, dzięki czemu przeciągnięcie go z powrotem na Generowanie obrazów, Generowanie wideo lub Czat ponownie je ładuje. Każdy, komu wyślesz plik, może je odczytać. Wyłącz.: nowe pliki są zapisywane bez nich. Nic nie jest przesyłane w żadną stronę.",
+    "embedRecipeOn": "Nowe obrazy i klipy będą zawierać swoje ustawienia wewnątrz pliku.",
+    "embedRecipeOff": "Nowe obrazy i klipy będą zapisywane bez ich ustawień.",
+    "embedRecipeNotConfirmed": "serwer nie potwierdził ustawienia"
   },
   "knowledgePanel": {
     "title": "Wiedza",
@@ -433,6 +440,8 @@
     "pending": "Indeksuj oczekujące",
     "reranker": "Reranker wyszukiwania",
     "rerankerHelp": "Drugi model, który ponownie czyta fragmenty znalezione przez wyszukiwanie i ustawia te najbardziej istotne na początku. Wyszukiwanie działa bez niego.",
+    "libraryFolders": "Foldery Biblioteki",
+    "libraryFoldersHelp": "Foldery na tym komputerze, które Czat może czytać w miejscu, w którym się znajdują, wraz z całą ich zawartością. Dodanie folderu jest Twoją zgodą na całość. Nic nie jest kopiowane, przesyłane ani indeksowane; Czat znajduje pliki po nazwie, przeszukuje je wewnątrz i odczytuje, gdy o to prosisz.",
     "doclingModels": "Modele układu PDF",
     "doclingModelsHelp": "Odczytują nagłówki, kolejność czytania i tabele w pliku PDF, aby fragment mógł wskazać swoją sekcję i stronę. Bez nich pliki PDF są indeksowane jako zwykły tekst.",
     "autoresearch": "Autoresearch",

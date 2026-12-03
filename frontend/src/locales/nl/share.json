@@ -1,0 +1,58 @@
+{
+  "recipe": {
+    "loaded": "De instellingen waaruit dit bestand is gemaakt zijn geladen. Pas iets aan en klik dan op Gen.",
+    "modelUnknown": "Het is gemaakt met \"{{model}}\", wat niet in deze installatie staat, dus het model is ongewijzigd gelaten.",
+    "lorasMissing": "LoRA niet gevonden hier: {{names}}.",
+    "needsStartImage": "Het is gemaakt vanuit een startafbeelding: voeg een afbeelding toe om deze te matchen.",
+    "needsStartImageNamed": "Het is gemaakt vanuit een startafbeelding ({{name}}): voeg deze toe om te matchen.",
+    "noneInFile": "Dat bestand bevat geen Guaardvark-instellingen.",
+    "videoOnImagePage": "Dat bestand bevat video-instellingen. Sleep het naar Video Gen om ze te laden.",
+    "dropImageLabel": "Sleep een hier gemaakte afbeelding naar hier om de instellingen te laden",
+    "dropImageHint": "De prompt, model, seed en instellingen die in het bestand zijn opgeslagen, worden teruggezet in het formulier.",
+    "dropVideoLabel": "Sleep een hier gemaakte clip naar hier om de instellingen te laden",
+    "dropVideoHint": "De opgeslagen prompt, model, seed en instellingen van een clip worden teruggezet in het formulier. Een afbeelding wordt een startframe.",
+    "carriesSettings": "Dit bestand bevat de instellingen waarmee het is gemaakt: {{label}}",
+    "openInImage": "Openen in Afbeelding Gen",
+    "openInVideo": "Openen in Video Gen"
+  },
+  "export": {
+    "open": "Exporteren voor Shorts, TikTok, Reels",
+    "openShort": "Verticale export",
+    "title": "Exporteren voor Shorts, TikTok en Reels",
+    "loading": "Video wordt gelezen…",
+    "sourceLine": "Bron: {{width}}×{{height}}, {{duration}}",
+    "format": "Formaat",
+    "presets": {
+      "vertical": "Verticaal 9:16",
+      "verticalHint": "Shorts / TikTok / Reels",
+      "square": "Vierkant 1:1",
+      "squareHint": "Feed-berichten"
+    },
+    "presetSpec": "{{width}}×{{height}}, {{fps}} fps, H.264 + AAC",
+    "reframe": "Passend",
+    "reframes": {
+      "blur": "Vervaagde achtergrond",
+      "blurHint": "Het hele frame, over een vervaagde kopie van zichzelf. Niets wordt weggehakt.",
+      "crop": "Midden uitsnede",
+      "cropHint": "Vult het frame vanuit het midden. De zijkanten worden weggehakt."
+    },
+    "sameShape": "Deze video heeft al deze vorm, dus wordt deze alleen geschaald.",
+    "endCard": "Voeg een \"Lokaal gemaakt met Guaardvark\" eindkaart toe",
+    "endCardHint": "{{seconds}} seconden na de video, met de audio uitgefaded.",
+    "tooLong": "Deze video duurt {{duration}}. Shorts en Reels duren maximaal {{limit}}; TikTok staat langere uploads toe.",
+    "caption": "Bijschrift om te kopiëren",
+    "captionHint": "Er wordt niets voor je geplaatst. Kopieer het en plak het waar je het uploadt.",
+    "copy": "Bijschrift kopiëren",
+    "copied": "Bijschrift gekopieerd.",
+    "copyFailed": "Kopiëren mislukte. Selecteer de tekst en kopieer deze handmatig.",
+    "start": "Exporteren",
+    "working": "Exporteren…",
+    "workingHint": "Coderen op deze machine. Langere video's duren langer.",
+    "done": "Opgeslagen in Videos / Social Exports: {{filename}}",
+    "resultLine": "{{width}}×{{height}}, {{duration}}, {{size}}",
+    "download": "Downloaden",
+    "another": "Nog een exporteren",
+    "close": "Sluiten",
+    "failed": "De export is niet voltooid: {{error}}"
+  }
+}

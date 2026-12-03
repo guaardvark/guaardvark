@@ -33,6 +33,20 @@
     "chip": "Priorizar trabalho interativo",
     "chipTooltip": "Classificar Trabalhos em espera por classe: interativo, depois os seus, depois em segundo plano"
   },
+  "commercialSafe": {
+    "notSaved": "Modelos seguros para uso comercial não foram salvos",
+    "on": "Modelos seguros para uso comercial ativado",
+    "off": "Modelos seguros para uso comercial desativado: todos os modelos estão disponíveis",
+    "label": "Modelos seguros para uso comercial",
+    "help": "Para empresas que só podem usar modelos licenciados para Trabalho comercial. Desativado: todos os modelos podem ser instalados e usados, como sempre podiam, e nada pergunta sobre licenças. Ativado: um modelo cuja licença permite claramente o uso comercial funciona como antes. Aquele cuja licença estabelece condições (um limite de receita, um formulário assinado, países excluídos, um crédito obrigatório), ou não tem licença registrada, mostra Revisar licença: leia as condições, confirme que você as atende uma vez, e todos os modelos sob essa licença estarão disponíveis. Uma licença não comercial permanece indisponível enquanto isso estiver ativado. Renderizações já em execução terminam; outras partes do app aplicam a mudança em poucos segundos.",
+    "chip": "Apenas licenças comerciais",
+    "chipTooltip": "Ativado: um modelo com licença não comercial é recusado, e um com condições pede que você as confirme uma vez. Desativado: nenhuma verificação de licença.",
+    "acknowledged": "Licenças que você confirmou",
+    "acknowledgedNone": "Nenhuma ainda. Um modelo que precisa dela mostra Revisar licença.",
+    "withdraw": "Retirar: modelos sob esta licença perguntarão novamente",
+    "withdrawn": "Retirado: {{name}}",
+    "checkedByYou": "{{name}} (verificado por você)"
+  },
   "tips": {
     "label": "Dicas",
     "help": "Um pequeno cartão \"Você sabia\" no canto inferior esquerdo, no máximo um por visita, sobre algo que a interface pode fazer. Salvo neste navegador.",
@@ -344,5 +358,107 @@
     "copy": "Copiar",
     "pipAutomatic_one": "O pacote Python ({{packages}}) será instalado automaticamente — não é necessário sudo para essa parte.",
     "pipAutomatic_other": "Os pacotes Python ({{packages}}) serão instalados automaticamente — não é necessário sudo para essa parte."
+  },
+  "updates": {
+    "title": "Atualizações",
+    "label": "Versão do Guaardvark",
+    "help": "O Guaardvark nunca procura por atualizações sozinho. \"Verificar atualizações\" solicita ao GitHub o lançamento mais recente e apenas quando você pressiona o botão. Um lançamento é oferecido apenas após sua assinatura corresponder à chave de lançamento que esta instalação já possui. \"Atualizar agora\" faz o backup do banco de dados, instala esse lançamento e reinicia; se a nova versão não iniciar, o Guaardvark volta para a que você já tem.",
+    "installed": "Versão {{version}}",
+    "loading": "Lendo versão",
+    "check": "Verificar atualizações",
+    "checking": "Verificando",
+    "upToDate": "Você está no lançamento mais recente.",
+    "available": "A versão {{version}} está pronta para instalar.",
+    "depsChanged": "Este lançamento traz novos pacotes, então a reinicialização fará o download deles e levará mais tempo que o normal.",
+    "updateNow": "Atualizar agora",
+    "notes": "O que há de novo",
+    "applying": "Atualizando para {{version}}. Mantenha esta página aberta; ela voltará sozinha.",
+    "reload": "Recarregar a página",
+    "stashed": "As edições que você fez nestes Arquivos foram colocadas de lado: {{files}}. Execute git stash pop na pasta do Guaardvark para trazê-las de volta.",
+    "backup": "Backup do banco de dados antes da atualização: {{path}}",
+    "container": "Este Guaardvark está rodando em um container, que não pode se substituir. Atualize-o a partir da pasta onde ele foi iniciado:",
+    "confirmTitle": "Atualizar para {{version}}?",
+    "confirmDescription": "Guaardvark faz o backup do banco de dados, instala a versão e reinicia. Isso leva alguns minutos, mais tempo quando a versão traz novos pacotes.",
+    "confirmKeeps": "Seus documentos, modelos, saídas e Configurações permanecem como estão. Se a nova versão não iniciar, o Guaardvark voltará para esta.",
+    "steps": {
+      "starting": "Preparando",
+      "verify": "Verificando a assinatura da versão novamente",
+      "backup": "Fazendo backup do banco de dados",
+      "idle": "Garantindo que nada esteja rodando",
+      "stash": "Guardando suas edições de arquivos",
+      "switch": "Instalando a versão",
+      "restart": "Reiniciando o Guaardvark",
+      "health": "Aguardando a nova versão responder",
+      "rollback": "A nova versão não iniciou. Voltando",
+      "done": "Finalizando"
+    },
+    "outcome": {
+      "updated": "Atualizado para {{version}}",
+      "rolled_back": "Voltou para {{previous}}",
+      "failed": "Atualização não concluída"
+    },
+    "refusals": {
+      "web_access_off": "O acesso à web está desativado, então o Guaardvark não contatou o GitHub. Ative o acesso à web nas Configurações e verifique novamente.",
+      "kill_switch_on": "O kill switch está ativado (Código bloqueado), então nada pode alterar o Código do Guaardvark. Desative o Código bloqueado nas Configurações e verifique novamente.",
+      "network_guard": "Seu guardião de rede bloqueou a conexão para {{host}}{{reason}}. Permita {{host}} lá e verifique novamente.",
+      "not_set_up": "As atualizações ainda não foram configuradas nesta instalação. Esta versão não possui uma chave de lançamento para verificar atualizações; uma versão mais nova do Guaardvark terá.",
+      "not_a_checkout": "Esta instalação não é um git checkout, então ela não pode se atualizar sozinha. Instale a nova versão da mesma forma que esta foi instalada.",
+      "busy": "Ainda em execução: {{running}}. Atualizar reinicia o Guaardvark e interromperia o processo. Aguarde terminar ou cancele, depois pressione Atualizar agora novamente.",
+      "local_commits": "Este checkout possui commits próprios ({{count}}), então o botão não o altera. Atualize-o a partir de um terminal na pasta do Guaardvark: {{command}}  Depois execute ./start.sh.",
+      "no_candidate": "Não há nenhuma atualização verificada para instalar. Pressione Verificar atualizações primeiro.",
+      "already_running": "Uma verificação ou uma atualização já está em execução.",
+      "network_error": "Não foi possível alcançar o GitHub. Verifique a conexão de internet e tente novamente. Nada foi alterado.",
+      "rate_limited": "O GitHub está limitando as solicitações desta rede no momento. Tente novamente em uma hora.",
+      "bad_answer": "A resposta do GitHub não foi um lançamento que esta instalação entende. Nada foi alterado.",
+      "fetch_failed": "Não foi possível baixar o lançamento do GitHub. Verifique a conexão de internet e tente novamente. Nada foi alterado.",
+      "tool_missing": "Verificar uma atualização precisa do git e ssh-keygen (OpenSSH 8.2 ou mais recente). Instale-os e verifique novamente.",
+      "not_a_release": "O lançamento mais recente no GitHub não é uma tag de lançamento assinada, então não foi instalado. Nada nesta instalação foi alterado.",
+      "unsigned": "O lançamento não possui a assinatura de lançamento do Guaardvark, então não foi instalado. Nada nesta instalação foi alterado.",
+      "bad_signature": "O lançamento não foi assinado com a chave de lançamento do Guaardvark, então não foi instalado. Nada nesta instalação foi alterado.",
+      "name_mismatch": "O download foi um lançamento diferente do nome dado pelo GitHub, então não foi instalado. Nada nesta instalação foi alterado.",
+      "version_mismatch": "O número da versão do lançamento não corresponde ao seu nome, então não foi instalado. Nada nesta instalação foi alterado.",
+      "not_newer": "O lançamento mais recente não é mais novo que a versão instalada aqui, então não há nada para atualizar.",
+      "interconnector_client": "Esta máquina é um cliente Interconnector e obtém seu Código de {{master}}. Atualize o master e, em seguida, sincronize esta máquina a partir dele. Para atualizar esta máquina sozinha, defina-a como Master ou desligue o Interconnector nas Configurações."
+    },
+    "notesInstalled": "O que há de novo nesta versão",
+    "releasePage": "Página de lançamento no GitHub",
+    "whatsNew": {
+      "title": "O que há de novo em {{version}}",
+      "titleInstalled": "O que há de novo em {{version}}, a versão instalada aqui",
+      "none": "O changelog não tem Notas para {{version}}.",
+      "truncated": "As Notas são mais longas que isso. O restante está em CHANGELOG.md na pasta do Guaardvark.",
+      "close": "Fechar"
+    },
+    "notice": {
+      "updated": "Atualizado para {{version}}.",
+      "open": "Ver o que há de novo",
+      "dismiss": "Descartar"
+    }
+  },
+  "reportProblem": {
+    "label": "Relatar um problema",
+    "help": "Cria um arquivo zip para anexar a uma issue no GitHub: a versão do Guaardvark, seu sistema operacional e placa de vídeo, os nomes das Configurações no .env e as últimas 400 linhas de cada log. Chaves, tokens, senhas, endereços de e-mail e sua pasta Início são removidos. O zip é salvo em seus downloads. Nada é enviado.",
+    "button": "Gerar zip do relatório",
+    "saved": "Salvo {{file}} em seus downloads. Para relatar o problema:",
+    "stepRead": "Abra o zip e leia os logs. Eles podem conter nomes de seus Arquivos ou citar parte de um prompt; exclua qualquer linha que você não postaria publicamente.",
+    "stepOpen": "Abra uma nova issue no GitHub e diga o que você fez e o que aconteceu.",
+    "openIssue": "Abrir formulário de issue",
+    "stepAttach": "Arraste o zip para a issue para anexá-lo.",
+    "nothingSent": "O Guaardvark não enviou nada. O link abre um formulário vazio e não carrega nada sobre este computador.",
+    "failed": "O relatório não pôde ser gerado: {{error}}"
+  },
+  "libraryFolders": {
+    "add": "Adicionar pasta",
+    "addTooltip": "Permita que o Guaardvark leia esta pasta e tudo o que estiver dentro dela. Os Arquivos permanecem onde estão; nada é copiado.",
+    "pathPlaceholder": "Caminho de uma pasta, ex: ~/Documentos",
+    "empty": "Nenhuma pasta ainda. Adicione uma e o chat poderá encontrar seus Arquivos pelo nome, pesquisar dentro deles e lê-los, sem perguntar toda vez.",
+    "scanning": "Listando Arquivos…",
+    "scanFailed": "Não foi possível ler",
+    "counts": "{{files}} Arquivos · {{size}}",
+    "rescanTooltip": "Listar os Arquivos desta pasta novamente agora",
+    "removeTooltip": "Parar de ler esta pasta. Seus Arquivos não serão alterados.",
+    "addFailed": "Não foi possível adicionar a pasta: {{error}}",
+    "removeFailed": "Não foi possível remover a pasta: {{error}}",
+    "rescanFailed": "Não foi possível listar a pasta novamente: {{error}}"
   }
 }

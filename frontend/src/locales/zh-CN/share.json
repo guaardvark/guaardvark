@@ -1,0 +1,58 @@
+{
+  "recipe": {
+    "loaded": "已加载此文件制作时的设置。调整任何内容后点击“生成”。",
+    "modelUnknown": "该文件是使用 \"{{model}}\" 制作的，但当前安装中未列出此模型，因此模型保持不变。",
+    "lorasMissing": "未在此处找到 LoRA：{{names}}。",
+    "needsStartImage": "该文件是基于起始图像制作的：请添加一张图像以匹配。",
+    "needsStartImageNamed": "该文件是基于起始图像 ({{name}}) 制作的：请添加它以匹配。",
+    "noneInFile": "该文件不包含 Guaardvark 设置。",
+    "videoOnImagePage": "该文件包含视频设置。将其拖放到“视频生成”中以加载。",
+    "dropImageLabel": "拖入此处制作的图片以加载其设置",
+    "dropImageHint": "文件内保存的提示词、模型、种子和设置将重新填入表单。",
+    "dropVideoLabel": "拖入此处制作的片段以加载其设置",
+    "dropVideoHint": "片段中保存的提示词、模型、种子和设置将重新填入表单。图片将变为起始帧。",
+    "carriesSettings": "此文件包含其制作时的设置：{{label}}",
+    "openInImage": "在“图像生成”中打开",
+    "openInVideo": "在“视频生成”中打开"
+  },
+  "export": {
+    "open": "导出至 Shorts, TikTok, Reels",
+    "openShort": "垂直导出",
+    "title": "导出至 Shorts, TikTok 和 Reels",
+    "loading": "正在读取视频…",
+    "sourceLine": "源：{{width}}×{{height}}, {{duration}}",
+    "format": "格式",
+    "presets": {
+      "vertical": "竖屏 9:16",
+      "verticalHint": "Shorts / TikTok / Reels",
+      "square": "正方形 1:1",
+      "squareHint": "动态消息"
+    },
+    "presetSpec": "{{width}}×{{height}}, {{fps}} fps, H.264 + AAC",
+    "reframe": "适配",
+    "reframes": {
+      "blur": "模糊背景",
+      "blurHint": "在模糊的副本上覆盖全帧。不会裁剪任何内容。",
+      "crop": "中心裁剪",
+      "cropHint": "从中间填充全帧。两侧将被裁剪。"
+    },
+    "sameShape": "此视频已具备此比例，仅进行尺寸调整。",
+    "endCard": "添加“Made locally with Guaardvark”片尾卡",
+    "endCardHint": "在视频结束后 {{seconds}} 秒显示，音频淡出。",
+    "tooLong": "此视频时长为 {{duration}}。Shorts 和 Reels 最长为 {{limit}}；TikTok 支持更长的上传。",
+    "caption": "待复制说明",
+    "captionHint": "未为您发布任何内容。复制并粘贴到您的上传平台。",
+    "copy": "复制说明",
+    "copied": "说明已复制。",
+    "copyFailed": "复制失败。请手动选择并复制文本。",
+    "start": "导出",
+    "working": "正在导出…",
+    "workingHint": "正在本机编码。长视频耗时较长。",
+    "done": "已保存至 Videos / Social Exports: {{filename}}",
+    "resultLine": "{{width}}×{{height}}, {{duration}}, {{size}}",
+    "download": "下载",
+    "another": "导出另一个",
+    "close": "关闭",
+    "failed": "导出未完成：{{error}}"
+  }
+}

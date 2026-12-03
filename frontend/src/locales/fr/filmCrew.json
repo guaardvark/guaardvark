@@ -249,5 +249,33 @@
     "loading": "Calcul de ce qui sera rendu…",
     "problem": "Aucun modèle vidéo n'a pu être choisi pour le rendu : {{reason}}",
     "loadFailed": "Les paramètres de rendu n'ont pas pu être chargés. Le rendu utilise les paramètres propres à la production."
+  },
+  "templates": {
+    "startFrom": "Commencer à partir de",
+    "blank": "Script vierge",
+    "editedHint": "Vous avez modifié le script manuellement, les champs ci-dessus n'y écrivent plus. Choisissez à nouveau le modèle pour recommencer.",
+    "unfilled": "Encore à remplir avant que l'équipe ne puisse commencer : {{placeholders}}",
+    "trailer": {
+      "label": "Bande-annonce",
+      "help": "Une bande-annonce conceptuelle en six temps : ouverture à froid, carton de titre, cinq plans progressifs, une chute, la révélation du titre et un carton de sortie, le tout en environ une demi-minute. La ligne d'AMBIANCE de chaque scène définit la musique pour ce passage. Saisissez votre propre sujet ; chaque ligne peut être modifiée ensuite.",
+      "productionName": "Bande-annonce de {{title}}",
+      "fields": {
+        "title": "Titre",
+        "hero": "Votre héros",
+        "world": "Le monde",
+        "threat": "Ce qui se dresse sur le chemin",
+        "tagline": "Phrase sur le carton de titre",
+        "release": "Phrase sur le carton de sortie"
+      },
+      "placeholders": {
+        "title": "[VOTRE TITRE]",
+        "hero": "[votre héros]",
+        "world": "[le monde]",
+        "threat": "[ce qui se dresse sur le chemin]",
+        "tagline": "[UNE PHRASE POUR LE CARTON DE TITRE]",
+        "release": "[BIENTÔT, OU UNE DATE]"
+      },
+      "script": "BANDE-ANONCE POUR {{title}}\n\nSCÈNE 1. OUVERTURE À FROID. {{world}}, avant l'aube.\nAMBIANCE : un bourdonnement sourd, presque silencieux\nPlan 1 (4 secondes) : Large et fixe. {{world}} sans personne dans le cadre. Un petit détail est déplacé.\nPlan 2 (3 secondes) : {{hero}} vu de dos, se tournant vers la caméra.\n\nSCÈNE 2. CARTE DE TITRE. Écran noir.\nAMBIANCE : silence, puis un seul coup de tambour profond\nPlan 1 (2 secondes) : Un écran noir avec des lettres capitales blanches simples indiquant « {{tagline}} ».\n\nSCÈNE 3. L'ASCENSION. {{world}}, plein jour.\nAMBIANCE : une pulsation régulière avec des cordes qui montent en puissance, plus fort à chaque mesure\nPlan 1 (3 secondes) : {{hero}} sort dans la lumière. Plan moyen, la caméra le suit.\nPlan 2 (3 secondes) : {{threat}}, au loin, petite dans un plan large.\nPlan 3 (2 secondes) : Gros plan sur les mains de {{hero}}, se préparant.\nPlan 4 (2 secondes) : {{threat}}, plus proche maintenant, occupant la moitié du cadre.\nPlan 5 (2 secondes) : {{hero}} part en courant. Angle bas, rapide.\n\nSCÈNE 4. LE DROP. {{world}}, dans le chaos.\nAMBIANCE : la musique s'arrête pendant un temps, puis batterie et cuivres complets à double vitesse\nPlan 1 (1 seconde) : Un impact. Poussière et lumière crue.\nPlan 2 (1 seconde) : {{hero}} en plein saut.\nPlan 3 (1 seconde) : {{threat}} se tournant face à la caméra.\nPlan 4 (2 secondes) : {{hero}} et {{threat}} face à face, très gros plan.\n\nSCÈNE 5. RÉVÉLATION DU TITRE. Écran noir.\nAMBIANCE : une longue note tenue, résonnant\nPlan 1 (4 secondes) : Le titre « {{title}} » en grandes lettres métalliques, se déplaçant lentement vers la caméra.\n\nSCÈNE 6. CARTE DE SORTIE. Écran noir.\nAMBIANCE : silence, avec un léger écho du bourdonnement d'ouverture\nPlan 1 (3 secondes) : Petites lettres blanches indiquant « {{release}} »."
+    }
   }
 }

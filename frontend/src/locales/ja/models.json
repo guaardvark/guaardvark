@@ -28,7 +28,8 @@
     "couldNotRemove": "削除できませんでした",
     "addNewModel": "新しいモデルを追加",
     "deleteDownloadedFiles": "ダウンロード済みのファイルを削除",
-    "removeTitle": "{{name}} を削除しますか？"
+    "removeTitle": "{{name}} を削除しますか？",
+    "notCommercial": "利用不可"
   },
   "addModel": {
     "couldNotAdd": "追加できませんでした",
@@ -272,5 +273,18 @@
     "deleteDescription": "このマシンのOllamaからモデルを削除します。再度インストールすると、もう一度ダウンロードされます。",
     "deleteFrees": "解放される容量（最大）",
     "deleteKeeps": "チャット、ドキュメント、その他のモデル"
+  },
+  "commercialAck": {
+    "review": "ライセンスを確認",
+    "title": "{{name}}",
+    "titleUnknown": "記録されたライセンスなし",
+    "body": "このライセンスは、以下の条件で商用利用を許可します：",
+    "bodyUnknown": "このモデルには商用利用を許可するライセンスが記録されていません。入手元のライセンスを確認し、確認後にここで承認してください。",
+    "readLicence": "ライセンスを読む",
+    "scope": "この確認は、このライセンス下のすべてのモデルに適用されます。設定 > 生成 > 商用安全モデル から取り消すことができます。",
+    "scopeUnknown": "この確認は、このモデルのみに適用されます。設定 > 生成 > 商用安全モデル から取り消すことができます。",
+    "confirm": "条件に同意します",
+    "confirmUnknown": "このライセンスを確認しました",
+    "notSaved": "保存されませんでした。もう一度お試しください。"
   }
 }

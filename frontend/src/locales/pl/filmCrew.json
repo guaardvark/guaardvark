@@ -255,5 +255,33 @@
     "loading": "Ustalanie, co zostanie wyrenderowane…",
     "problem": "Nie udało się wybrać modelu wideo do renderu: {{reason}}",
     "loadFailed": "Nie udało się wczytać ustawień renderu. Render użyje własnych ustawień produkcji."
+  },
+  "templates": {
+    "startFrom": "Zacznij od",
+    "blank": "Pusty skrypt",
+    "editedHint": "Edytowałeś skrypt ręcznie, więc powyższe pola nie zapisują się już w nim. Wybierz szablon ponownie, aby zacząć od nowa.",
+    "unfilled": "Do uzupełnienia przed rozpoczęciem pracy przez ekipę: {{placeholders}}",
+    "trailer": {
+      "label": "Zwiastun",
+      "help": "Koncepcyjny zwiastun w sześciu uderzeniach: zimny wstęp, karta tytułowa, pięć ujęć budujących napięcie, drop, ujawnienie tytułu i karta premiery, łącznie około pół minuty. Linia MOOD każdej sceny ustala muzykę dla tego fragmentu. Wpisz własny temat; każdą linię można edytować później.",
+      "productionName": "Zwiastun {{title}}",
+      "fields": {
+        "title": "Tytuł",
+        "hero": "Twój bohater",
+        "world": "Świat",
+        "threat": "Co stoi na przeszkodzie",
+        "tagline": "Linia na karcie tytułowej",
+        "release": "Linia na karcie premiery"
+      },
+      "placeholders": {
+        "title": "[TWÓJ TYTUŁ]",
+        "hero": "[twój bohater]",
+        "world": "[świat]",
+        "threat": "[co stoi na przeszkodzie]",
+        "tagline": "[LINIA NA KARCIE TYTUŁOWEJ]",
+        "release": "[WKRÓTCE, LUB DATA]"
+      },
+      "script": "ZACZĘTE TRAILER DLA {{title}}\n\nSCENA 1. COLD OPEN. {{world}}, przed świtem.\nNASTRÓJ: jeden niski dron, niemal cichy\nUjęcie 1 (4 sekundy): Szerokie i statyczne. {{world}} bez nikogo w kadrze. Jedna mała rzecz jest nie na swoim miejscu.\nUjęcie 2 (3 sekundy): {{hero}} widziany od tyłu, odwracający się w stronę kamery.\n\nSCENA 2. KARTA TYTUŁOWA. Czarny ekran.\nNASTRÓJ: cisza, potem pojedyncze, głębokie uderzenie w bęben\nUjęcie 1 (2 sekundy): Czarny ekran z prostymi białymi literami wielkimi, które brzmią: \"{{tagline}}\".\n\nSCENA 3. ROZBUDZAJĄCE. {{world}}, światło dzienne.\nNASTRÓJ: stały puls z narastającymi smyczkami, głośniejszy w każdym takcie\nUjęcie 1 (3 sekundy): {{hero}} wychodzi na zewnątrz. Plan średni, kamera podąża za nim.\nUjęcie 2 (3 sekundy): {{threat}}, daleko, mały w szerokim kadrze.\nUjęcie 3 (2 sekundy): Zbliżenie na dłonie {{hero}}, przygotowujące się.\nUjęcie 4 (2 sekundy): {{threat}}, bliżej teraz, wypełniający połowę kadru.\nUjęcie 5 (2 sekundy): {{hero}} wybucha do biegu. Niski kąt, szybko.\n\nSCENA 4. BEAT DROP. {{world}}, w chaosie.\nNASTRÓJ: muzyka urywa się na jeden bit, potem pełne bębny i blacha w podwójnym tempie\nUjęcie 1 (1 sekunda): Uderzenie. Kurz i ostre światło.\nUjęcie 2 (1 sekunda): {{hero}} w połowie skoku.\nUjęcie 3 (1 sekunda): {{threat}} odwracający się w stronę kamery.\nUjęcie 4 (2 sekundy): {{hero}} i {{threat}} twarzą w twarz, ekstremalne zbliżenie.\n\nSCENA 5. REWELACJA TYTUŁU. Czarny ekran.\nNASTRÓJ: jeden długi, trzymany akord, wybrzmiewający\nUjęcie 1 (4 sekundy): Tytuł \"{{title}}\" w dużych metalowych literach, powoli poruszający się w stronę kamery.\n\nSCENA 6. KARTA PREMIEROWA. Czarny ekran.\nNASTRÓJ: cisza, z cichym echem otwierającego drona\nUjęcie 1 (3 sekundy): Małe białe litery, które brzmią: \"{{release}}\"."
+    }
   }
 }

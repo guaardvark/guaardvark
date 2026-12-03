@@ -403,7 +403,14 @@
     "voice": "Voce",
     "audio": "Audio",
     "trainingTooltip": "Librerie Python opzionali di cui la pagina Addestramento ha bisogno per il fine-tuning; installate solo quando clicchi su Installa",
-    "training": "Librerie di Addestramento"
+    "training": "Librerie di Addestramento",
+    "files": "File generati",
+    "filesHelp": "Cosa contiene un'immagine o un clip creato qui all'interno del file.",
+    "embedRecipe": "Salva le impostazioni all'interno dei file generati",
+    "embedRecipeTooltip": "Attivo: ogni immagine (PNG) e clip (MP4) generata contiene il prompt, il modello, il seed e le impostazioni all'interno del file, con una nota \"Creato con Guaardvark\", così trascinandola di nuovo su Gen Immagini, Gen Video o nella chat, verranno ricaricati. Chiunque riceva il file può leggerli. Disattivato: i nuovi file vengono scritti senza di essi. Nulla viene inviato in nessuna direzione.",
+    "embedRecipeOn": "Le nuove immagini e i clip porteranno le loro impostazioni all'interno del file.",
+    "embedRecipeOff": "Le nuove immagini e i clip verranno scritti senza le loro impostazioni.",
+    "embedRecipeNotConfirmed": "il server non ha confermato l'impostazione"
   },
   "knowledgePanel": {
     "title": "Conoscenza",
@@ -432,6 +439,8 @@
     "pending": "Indice in sospeso",
     "reranker": "Reranker di ricerca",
     "rerankerHelp": "Un secondo modello che rilegge i passaggi trovati da una ricerca e mette per primi quelli più rilevanti. Le ricerche funzionano anche senza di esso.",
+    "libraryFolders": "Cartelle della Libreria",
+    "libraryFoldersHelp": "Cartelle su questo computer che la chat può leggere dove si trovano, con tutto ciò che contengono. Aggiungere una cartella è la tua autorizzazione per tutto il contenuto. Nulla viene copiato, caricato o indicizzato; la chat trova i file per nome, li cerca all'interno e li legge quando lo chiedi.",
     "doclingModels": "Modelli di layout PDF",
     "doclingModelsHelp": "Leggono titoli, ordine di lettura e tabelle di un PDF, così un passaggio può citare la sua sezione e pagina. Senza di essi i PDF vengono indicizzati come testo semplice.",
     "autoresearch": "Ricerca Automatica",

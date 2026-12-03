@@ -29,7 +29,8 @@
     "couldNotRemove": "Kon niet verwijderen",
     "addNewModel": "Voeg nieuw model toe",
     "deleteDownloadedFiles": "Verwijder gedownde Bestanden",
-    "removeTitle": "Verwijder {{name}}?"
+    "removeTitle": "Verwijder {{name}}?",
+    "notCommercial": "Niet beschikbaar"
   },
   "addModel": {
     "couldNotAdd": "Kon niet toevoegen",
@@ -275,5 +276,18 @@
     "deleteDescription": "Verwijdert het model uit Ollama op deze machine. Opnieuw installeren betekent opnieuw downloaden.",
     "deleteFrees": "Maakt maximaal vrij",
     "deleteKeeps": "je chats, documenten en andere modellen"
+  },
+  "commercialAck": {
+    "review": "Licentie bekijken",
+    "title": "{{name}}",
+    "titleUnknown": "Geen licentie geregistreerd",
+    "body": "Deze licentie staat commercieel gebruik toe onder deze voorwaarden:",
+    "bodyUnknown": "Er is geen licentie geregistreerd voor dit model die commercieel gebruik toestaat. Lees de licentie waar je het model hebt verkregen en bevestig het hier zodra je dat gedaan hebt.",
+    "readLicence": "Lees de licentie",
+    "scope": "Bevestiging geldt voor elk model onder deze licentie. Je kunt dit intrekken in Instellingen > Generatie > Commercieel-veilige modellen.",
+    "scopeUnknown": "Bevestiging geldt alleen voor dit model. Je kunt dit intrekken in Instellingen > Generatie > Commercieel-veilige modellen.",
+    "confirm": "Ik voldoe aan deze voorwaarden",
+    "confirmUnknown": "Ik heb deze licentie gecontroleerd",
+    "notSaved": "Dit is niet opgeslagen. Probeer het opnieuw."
   }
 }
