@@ -30,10 +30,34 @@ import hmac
 import ipaddress
 import logging
 import socket
+import threading
+import time
 
 from flask import request, jsonify
 
 logger = logging.getLogger(__name__)
+
+# A signed-out browser tab polls the approvals badge every 30 seconds, and each
+# poll is refused. The first refusal per (path, address) is logged, then one
+# line per window with the number of refusals since.
+_REFUSAL_LOG_WINDOW_S = 900.0
+_refusal_log_lock = threading.Lock()
+_refusal_log_state: dict = {}
+
+
+def _log_key_refusal(path: str, addr) -> None:
+    now = time.monotonic()
+    key = (path, addr)
+    with _refusal_log_lock:
+        last, skipped = _refusal_log_state.get(key, (None, 0))
+        if last is not None and now - last < _REFUSAL_LOG_WINDOW_S:
+            _refusal_log_state[key] = (last, skipped + 1)
+            return
+        if len(_refusal_log_state) > 4096:
+            _refusal_log_state.clear()
+        _refusal_log_state[key] = (now, 0)
+    since = f" ({skipped} more since the last report)" if skipped else ""
+    logger.warning(f"[AUTH] Invalid/missing API key or sign-in for {path} from {addr}{since}")
 
 API_KEY_ENV = "GUAARDVARK_API_KEY"
 API_KEY_HEADER = "X-API-Key"
@@ -896,7 +920,5 @@ def check_endpoint_auth():
     if request_carries_valid_key() or request_has_valid_session():
         return None
 
-    logger.warning(
-        f"[AUTH] Invalid/missing API key or sign-in for {request.path} from {request.remote_addr}"
-    )
+    _log_key_refusal(request.path, request.remote_addr)
     return _refusal(API_KEY_MESSAGE, API_KEY_CODE, 401)
