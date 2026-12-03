@@ -11,6 +11,13 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/scripts/lib/proc_owner.sh"   # proc_alive
 # shellcheck source=scripts/lib/sudo_no_prompt.sh
 . "$SCRIPT_DIR/scripts/lib/sudo_no_prompt.sh"   # sudo never prompts under the desktop app
+# Started by start.sh (GV_START_CONTEXT=1), installs follow Network Access the way
+# start.sh's own do. Run by hand, this script installs what it needs.
+if [ "${GV_START_CONTEXT:-0}" = 1 ]; then
+  # shellcheck source=scripts/lib/network_access.sh
+  . "$SCRIPT_DIR/scripts/lib/network_access.sh"
+fi
+may_download() { ! declare -F gv_may_download >/dev/null 2>&1 || gv_may_download "$1"; }
 ENV_FILE="$SCRIPT_DIR/.env"
 # The packaged config is a dpkg conffile and is never rewritten here: a modified
 # conffile makes a later redis upgrade stop at dpkg's "modified configuration
@@ -230,7 +237,8 @@ stop-writes-on-bgsave-error no" ]; then
   ver=$(dpkg-query -W -f='${Version}' redis-server 2>/dev/null)
   tmp=$(mktemp -d 2>/dev/null) || return 1
   pristine=""
-  if [ -n "$ver" ] && (cd "$tmp" && apt-get download -q "redis-server=$ver" >/dev/null 2>&1); then
+  if [ -n "$ver" ] && may_download "the packaged redis.conf (redis-server $ver)" \
+     && (cd "$tmp" && apt-get download -q "redis-server=$ver" >/dev/null 2>&1); then
     dpkg-deb --fsys-tarfile "$tmp"/redis-server_*.deb 2>/dev/null | tar -xO ./etc/redis/redis.conf > "$tmp/redis.conf" 2>/dev/null \
       && [ -s "$tmp/redis.conf" ] && pristine="$tmp/redis.conf"
   fi
@@ -379,6 +387,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
     if ! command_exists redis-server; then
       if command_exists brew; then
         vader_info "Installing Redis via Homebrew..."
+        may_download "Redis" || exit 1
         brew install redis >/dev/null 2>&1 || { vader_error "brew install redis failed. Run: brew install redis"; exit 1; }
       else
         vader_error "Homebrew not found. Install from https://brew.sh, then: brew install redis"
@@ -524,6 +533,7 @@ fi
 
 if ! command_exists redis-server; then
   vader_info "redis-server not found. Installing Redis..."
+  may_download "Redis" || exit 1
   if command_exists apt-get; then
     sudo apt-get update -qq >/dev/null 2>&1
     if sudo apt-get install -y redis-server >/dev/null 2>&1; then

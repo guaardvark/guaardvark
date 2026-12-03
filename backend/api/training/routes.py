@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import or_
 
 from backend.models import db, TrainingJob, DeviceProfile, TrainingDataset
+from backend.utils import network_access as na
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.db_utils import ensure_db_session_cleanup
 from pathlib import Path
@@ -276,6 +277,8 @@ def install_training_libraries():
         return success_response(result, "Install started", status_code=202)
     except training_libraries.Refused as e:
         return error_response(str(e), e.status, e.code)
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error starting the training libraries install: {e}", exc_info=True)
         return error_response(str(e), 500)
@@ -333,6 +336,8 @@ def install_gguf_converter():
         return success_response(result, "Install started", status_code=202)
     except training_gguf_converter.Refused as e:
         return error_response(str(e), e.status, e.code)
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error starting the GGUF converter install: {e}", exc_info=True)
         return error_response(str(e), 500)
@@ -853,6 +858,8 @@ def install_base_model():
         return success_response(result, "Download started", status_code=202)
     except training_base_models.Refused as e:
         return error_response(str(e), e.status, e.code)
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error starting a base model download: {e}", exc_info=True)
         return error_response(str(e), 500)

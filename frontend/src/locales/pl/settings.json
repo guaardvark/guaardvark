@@ -127,12 +127,6 @@
     "advancedEnableFailed": "Nie udało się włączyć Zaawansowanego RAG: {{error}}",
     "advancedDisableFailed": "Nie udało się wyłączyć Zaawansowanego RAG: {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "Nie można zapisać dostępu do sieci; ustawienie nie zostało zmienione. {{error}}",
-    "saveFailed": "Nie można zapisać dostępu do sieci; ustawienie nie zostało zmienione.",
-    "enabled": "Dostęp do sieci włączony: narzędzia mogą pobierać strony i przeszukiwać sieć, a przeglądarka agenta może otwierać zewnętrzne strony.",
-    "disabled": "Dostęp do sieci wyłączony: narzędzia sieciowe są zablokowane, a przeglądarka agenta otwiera tylko lokalne strony (każde uruchomione zadanie agenta zostało zatrzymane)."
-  },
   "toggles": {
     "saveFailed": "Nie można zapisać: {{error}}. Ustawienie nie zostało zmienione.",
     "verboseOn": "Szczegółowe logowanie włączone.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "Nie udało się zaktualizować ustawienia myślenia w Czat",
     "planModeOn": "Nowe czaty zaczynają się w trybie planowania",
     "planModeOff": "Nowe czaty zaczynają się bez trybu planowania",
-    "planModeFailed": "Nie udało się zapisać ustawienia trybu planowania",
-    "modelCodeNetworkOn": "Kod, który uruchamia asystent, może korzystać z internetu",
-    "modelCodeNetworkOff": "Kod, który uruchamia asystent, nie ma dostępu do internetu",
-    "modelCodeNetworkFailed": "Nie udało się zapisać ustawienia dla kodu, który uruchamia asystent"
+    "planModeFailed": "Nie udało się zapisać ustawienia trybu planowania"
   },
   "embedding": {
     "notRebuilt": "Nie przebudowane automatycznie: {{items}}",
@@ -339,11 +330,6 @@
     "thinkingTooltip": "Domyślne dla modeli myślących. Dla każdego Czatu: /thinking włącz lub wyłącz.",
     "planMode": "Tryb planowania",
     "planModeTooltip": "Zaczynaj nowe czaty w trybie planowania: najpierw analizuj każde zapytanie i nie wprowadzaj zmian, dopóki nie zatwierdzisz planu. /plan przełącza to dla konkretnego czatu.",
-    "modelCodeNetwork": "+ Kod, na którym działa",
-    "modelCodeNetworkTooltip": "Część dostępu Web: pozwala kodom Python i JavaScript, które asystent pisze i uruchamia, na dostęp do internetu. Wyłączone: kod uruchamia się bez sieci, więc nie może wysyłać niczego poza tym urządzeniem. Wyłączenie dostępu Web wyłącza również tę opcję.",
-    "modelCodeNetworkNeedsWeb": "Najpierw włącz dostęp Web. Ta opcja pozwala kodom, które asystent uruchamia, korzystać również z internetu i wyłącza się, gdy wyłączony jest dostęp Web.",
-    "webAccess": "Dostęp do sieci",
-    "webAccessTooltip": "Umożliwia narzędziom sieciowym, przeglądarkowym i adresowym dostęp do internetu. Kod, który asystent uruchamia, uzyskuje dostęp do internetu tylko wtedy, gdy opcja obok jest włączona.",
     "voiceChat": "Czat głosowy",
     "voiceChatTooltip": "Mów do asystenta i słuchaj odpowiedzi. Przechowywane w tej przeglądarce.",
     "retrieval": "Pobieranie",

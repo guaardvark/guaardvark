@@ -38,6 +38,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from backend import config as app_config
 from backend.services import mcp_policy
+from backend.utils import network_access as na
 from backend.services.mcp_config import (
     MCPConfigError,
     MCPServerConfig,
@@ -372,10 +373,15 @@ class MCPClientService:
         errlog = stack.enter_context(open(self._errlog_path(cfg.name), "a", encoding="utf-8"))
         errlog.write(f"\n--- {datetime.now().isoformat()} starting {cfg.name} ---\n")
         errlog.flush()
+        # A server is a process of its own. Below Internet its HTTP clients get
+        # child_network's closed proxy (loopback, and the LAN in Local, stay
+        # reachable); a mode change reaches it when it is next connected.
+        from backend.utils.child_network import offline_env
+
         params = StdioServerParameters(
             command=cfg.command,
             args=list(cfg.args),
-            env=build_child_env(cfg),
+            env={**build_child_env(cfg), **offline_env()},
             # Relative commands and paths in an entry mean "inside this
             # install", wherever the backend process was started from.
             cwd=cfg.cwd or str(app_config.GUAARDVARK_ROOT),
@@ -571,6 +577,21 @@ class MCPClientService:
             self._connect_failures = {}
         return self._connect_failures
 
+    @staticmethod
+    def network_refusal(cfg) -> Optional[na.NetworkAccessBlocked]:
+        """Servers are local stdio programs and start in every mode, except
+        one whose launcher downloads its package first (npx -y and the like),
+        which needs the internet for the registry."""
+        from backend.services.mcp_config import launch_fetches_package
+
+        if not launch_fetches_package(cfg):
+            return None
+        try:
+            na.require_mode(na.INTERNET, "mcp-server", action=f"download the {cfg.name} MCP server")
+        except na.NetworkAccessBlocked as exc:
+            return exc
+        return None
+
     def connect(self, name: str) -> Dict[str, Any]:
         err = self._precheck(name)
         if err:
@@ -578,6 +599,10 @@ class MCPClientService:
         rt = self._runtimes[name]
         if rt.config.disabled:
             return {"success": False, "error": f"Server '{name}' is disabled in its configuration"}
+        refused = self.network_refusal(rt.config)
+        if refused is not None:
+            return {"success": False, "server": name, "error": refused.message,
+                    "network_access": refused.to_dict()}
         t0 = time.time()
         try:
             res = self._run(self._connect_async(name), timeout=app_config.MCP_CONNECT_TIMEOUT + 15)
@@ -630,6 +655,8 @@ class MCPClientService:
         if res.get("success"):
             self._connect_failed_at.pop(name, None)
             return None
+        if res.get("network_access"):
+            return res  # not a failed start: asked again once the mode allows it
         self._connect_failed_at[name] = time.time()
         return res
 
@@ -910,7 +937,9 @@ class MCPClientService:
             if rt.config.auto_connect and not rt.config.disabled and not rt.connected:
                 res = self.connect(name)
                 results[name] = res.get("success", False)
-                if not res.get("success"):
+                if res.get("network_access"):
+                    logger.info(f"MCP autoconnect '{name}' skipped: {res.get('error')}")
+                elif not res.get("success"):
                     logger.warning(f"MCP autoconnect '{name}' failed: {res.get('error')}")
         return {"success": True, "results": results}
 

@@ -398,7 +398,7 @@
       "failed": "Update nicht abgeschlossen"
     },
     "refusals": {
-      "web_access_off": "Der Web-Zugriff ist deaktiviert, daher hat Guaardvark GitHub nicht kontaktiert. Aktiviere den Web-Zugriff in den Einstellungen und prüfe erneut.",
+      "web_access_off": "Guaardvark hat GitHub nicht kontaktiert: Die Suche nach Updates braucht den Netzwerkzugriff auf Internet. Ändere ihn unter Einstellungen → Netzwerkzugriff und prüfe dann erneut.",
       "kill_switch_on": "Der Kill-Switch ist aktiv (Codebase gesperrt), daher darf sich der Code von Guaardvark nicht ändern. Deaktiviere „Codebase gesperrt“ in den Einstellungen und prüfe erneut.",
       "network_guard": "Dein Netzwerk-Guard hat die Verbindung zu {{host}}{{reason}} blockiert. Erlaube {{host}} dort und prüfe erneut.",
       "not_set_up": "Updates sind auf dieser Installation noch nicht eingerichtet. Diese Version besitzt keinen Release-Key zum Abgleich von Updates; eine neuere Version von Guaardvark wird einen haben.",

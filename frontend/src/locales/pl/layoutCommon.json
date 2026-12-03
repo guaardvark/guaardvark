@@ -236,5 +236,20 @@
     "confirmUpdate": "Restartuje backend, workerów i ComfyUI, aby aktualizacja weszła w życie. Każda trwająca generacja, praca indeksująca i odpowiedź w Czat będą utracone, a ta strona zostanie rozłączona, dopóki usługi nie wrócą.",
     "keeps": "dokumenty, czaty, multimedia, reguły i Ustawienia.",
     "restartNow": "Zrestartuj teraz"
+  },
+  "networkAccess": {
+    "modes": {
+      "off": "Wyłączony",
+      "local": "Sieć lokalna",
+      "internet": "Internet"
+    },
+    "blocked": "Dostęp sieciowy obecnie na to nie pozwala. Aby to umożliwić, ustaw go na: {{mode}}.",
+    "turnOn": "Włącz Dostęp sieciowy",
+    "settingsLink": "Ustawienia Dostępu sieciowego",
+    "done": "Dostęp sieciowy jest teraz ustawiony na: {{mode}}. Spróbuj ponownie.",
+    "doneRetried": "Dostęp sieciowy jest teraz ustawiony na: {{mode}}, a próba została ponowiona.",
+    "changeElsewhere": "Dostęp sieciowy można włączyć na samym {{machine}} albo z tego urządzenia po zalogowaniu się kluczem API w Ustawienia → Dostęp.",
+    "failed": "Nie udało się zmienić Dostępu sieciowego.",
+    "failedWithError": "Nie udało się zmienić Dostępu sieciowego: {{error}}"
   }
 }

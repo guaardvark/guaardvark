@@ -28,6 +28,25 @@ class GuaardvarkClient:
         if self.session and not self.session.closed:
             await self.session.close()
 
+    async def network_access_mode(self) -> Optional[str]:
+        """Network Access as the backend reports it: "off", "local" or "internet".
+
+        None when the backend cannot be read; "internet" when it has no such
+        setting (an older backend, where nothing restricted the bot).
+        """
+        try:
+            async with self.session.get(f"{self.base_url}/settings/network_access",
+                                        timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                if resp.status == 404:
+                    return "internet"
+                if resp.status != 200:
+                    return None
+                data = self._unwrap(await resp.json())
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            return None
+        mode = data.get("mode") if isinstance(data, dict) else None
+        return mode if mode in ("off", "local", "internet") else None
+
     def _unwrap(self, data: dict) -> Any:
         """Handle both envelope ({success, data}) and raw response formats."""
         if isinstance(data, dict) and "data" in data and "success" in data:

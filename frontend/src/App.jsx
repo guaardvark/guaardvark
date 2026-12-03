@@ -89,6 +89,7 @@ import { HealthProvider } from "./contexts/HealthContext";
 import BackendOfflineBanner from "./components/common/BackendOfflineBanner";
 import UpdateAppliedBanner from "./components/common/UpdateAppliedBanner";
 import ApiKeyRefusalNotice from "./components/common/ApiKeyRefusalNotice";
+import NetworkAccessNotice from "./components/common/NetworkAccessNotice";
 import UpdateNotice from "./components/common/UpdateNotice";
 import { SnackbarProvider } from "./components/common/SnackbarProvider";
 import { ErrorProvider } from "./components/common/ErrorProvider";
@@ -271,6 +272,7 @@ const AppContainer = () => {
                   <UncleNotificationListener />
                   <ModelDownloadTracker />
                   <ApiKeyRefusalNotice />
+                  <NetworkAccessNotice />
                   <UpdateNotice />
                   <ErrorProvider>
                     <FirstRunProfileDialog />

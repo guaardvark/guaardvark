@@ -943,6 +943,15 @@ def _initialize_app_components(app):
     from backend.utils.cross_site_guard import refuse_cross_site_request
     app.before_request(refuse_cross_site_request)
 
+    # Network Access: other devices are refused when the mode keeps them out
+    # (first of the before_request hooks), a NetworkAccessBlocked a route lets
+    # through answers 409, and this process's sockets follow the mode.
+    from backend.utils import network_access as _network_access
+    _network_access.init_app(app)
+    if config.GUAARDVARK_MODE != "test":
+        from backend.utils import network_access_guard
+        network_access_guard.install()
+
     # Protect sensitive endpoints (code execution, backup restore/delete)
     from backend.utils.auth_guard import check_endpoint_auth
     app.before_request(check_endpoint_auth)
@@ -1568,6 +1577,15 @@ try:
                     _ext.record(_ext_id, "migrations", True, _cols)
             except Exception as ext_err:
                 app.logger.error(f"Extension migrations failed: {ext_err}")
+
+            # Network Access is recorded before this start creates its default
+            # folders, which are how it tells an updated install from a new one.
+            if config.GUAARDVARK_MODE != "test":
+                try:
+                    from backend.utils.network_access import ensure_mode_recorded
+                    app.logger.info(f"Network Access: {ensure_mode_recorded(db.engine)}")
+                except Exception as na_err:
+                    app.logger.warning(f"Network Access could not be recorded yet: {na_err}")
 
             # Create default OS-style folders (Images/, Videos/, Code/) so
             # generated outputs land somewhere DocumentsPage can see them

@@ -1979,6 +1979,10 @@ class AgentControlService:
                                     if os.path.exists(launcher_script):
                                         cmd = [launcher_script]
                                     else:
+                                        # The launcher script writes the web access block itself; a bare
+                                        # Firefox gets it here (backend/utils/agent_web_gate.py).
+                                        from backend.utils.agent_web_gate import apply_before_launch
+                                        apply_before_launch(profile)
                                         cmd = ["firefox", "--no-remote", "--profile", profile]
                                     subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
                                     _time.sleep(4)  # allow map + paint

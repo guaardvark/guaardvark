@@ -13,6 +13,8 @@ import re
 from pathlib import Path
 from urllib.parse import unquote
 
+from backend.utils import network_access as na
+
 # Weight names the inspector will list. GGUF is a ComfyUI UNET, not a
 # diffusers snapshot, so it is in the union used for both domains.
 WEIGHT_SUFFIXES = (".safetensors", ".gguf", ".ckpt", ".pt", ".pth", ".bin")
@@ -768,6 +770,7 @@ def inspect_hf_repo(url: str) -> dict:
     from huggingface_hub import HfApi
 
     parsed = parse_hf_url(url)
+    na.require(na.hugging_face_url(), "model-lookup")
     repo, revision = parsed["hf_repo"], parsed.get("revision") or "main"
     files, gated, truncated = list_hf_weight_files(repo, revision)
     src = parsed.get("src")

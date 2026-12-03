@@ -125,6 +125,11 @@ SPEC = ProviderSpec(
 )
 
 
+def network_target(ctx: ConnCtx) -> str:
+    """Where this connection's calls go, for Network Access."""
+    return _base(ctx)
+
+
 def _base(ctx: ConnCtx) -> str:
     url = (ctx.config.get("instance_url") or "").strip().rstrip("/")
     if not url:

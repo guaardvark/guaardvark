@@ -54,7 +54,7 @@
   "apiKey": {
     "theMachine": "the Guaardvark machine",
     "noKeyDocker": "This install has no API key, so protected actions work only on the Guaardvark machine, and a browser never counts as that machine under Docker. Run ./start-docker.sh on the Docker host: it creates a key, prints it, and restarts with it.",
-    "noKeyElsewhere": "Trust local network is off and this install has no API key, so protected actions work only on {{machine}} itself. Turn on Trust local network there, or create a key there and enter it here.",
+    "noKeyElsewhere": "Trust local network is off and this install has no API key, so protected actions work only on {{machine}} itself. Turn on Settings → Network Access → Trust local network there, or create a key there and enter it here.",
     "status": {
       "checking": "checking",
       "networkAccess": "local network trusted",
@@ -89,15 +89,15 @@
     "signedOut": "Signed out in this browser. The install's key is unchanged.",
     "removedResult": "The install has no API key now. Protected actions work only on the Guaardvark machine itself.",
     "title": "Access",
-    "help": "What other devices may do here. Everyone on the network can chat and generate. Protected actions need this machine, the API key, or Trust local network on.",
+    "help": "What other devices may do here once Network Access lets them in (Local network or Internet). Protected actions need this machine, the API key, or Trust local network on.",
     "protected": "Protected: {{actions}}.",
     "network": "Network",
-    "networkHelp": "Trust local network on: every device on this machine's local network can run protected actions too, with no key, and can use chat, including the tools chat asks approval for, since the device that asks is the device that approves. The Code Editor's Run, running tools directly, MCP server changes, backups and the Interconnector's settings and fleet controls always need this machine or the key. Devices outside the local network still need the key. For a machine on a network you trust.",
+    "networkHelp": "Trust local network, set under Network Access: every device on this machine's local network can run protected actions too, with no key, and can use chat, including the tools chat asks approval for, since the device that asks is the device that approves. The Code Editor's Run, running tools directly, MCP server changes, backups, the Interconnector's settings and fleet controls, and changing Network Access always need this machine or the key. Devices outside the local network still need the key. For a machine on a network you trust.",
     "networkNoteOpen": "open to the local network",
     "networkNoteClosed": "this machine and the key",
-    "networkAccess": "Trust local network",
-    "networkTooltip": "On: any device on the local network can do everything but the Code Editor's Run, running tools directly, MCP server changes, backups and the Interconnector's settings and fleet controls. Off: protected actions need this machine or the API key.",
-    "networkChangeElsewhere": "Change it on {{machine}} itself, or from a browser signed in with the key.",
+    "trustPillOn": "Trust local network on",
+    "trustPillOff": "Trust local network off",
+    "trustSetIn": "Change it in Network Access",
     "thisBrowser": "This browser",
     "thisBrowserHelp": "Sign this browser in with the install's key. The browser keeps a sign-in, not the key.",
     "keyLabel": "API key",
@@ -393,5 +393,43 @@
     "factTools": "Tools it offers",
     "notConnected": "not connected",
     "removeKeeps": "the server program itself and anything it wrote"
+  },
+  "networkAccess": {
+    "title": "Network Access",
+    "help": "What this Guaardvark may reach, and which devices may use it. Off keeps everything on this machine. When something needs more, it offers a button that turns Network Access on.",
+    "loading": "Reading Network Access…",
+    "loadFailed": "Could not read Network Access.",
+    "modes": {
+      "off": {
+        "text": "this machine only",
+        "tooltip": "Nothing goes out and no other device gets in. Model installs, updates, Uncle Claude, web search, the Interconnector and Remote Access wait until you change it."
+      },
+      "local": {
+        "text": "home devices, no internet",
+        "tooltip": "Devices on your home network can use this Guaardvark (a phone at home, your other machines through the Interconnector), and it can reach them. Nothing on the internet."
+      },
+      "internet": {
+        "text": "installs, advisor, Tailscale",
+        "tooltip": "Everything: model installs, updates, Uncle Claude, Tailscale and Remote Access. Web search for the assistant is its own option below."
+      }
+    },
+    "modeSet": "Network Access set to {{mode}}.",
+    "pinned": "This install's environment fixes Network Access (GUAARDVARK_NETWORK_ACCESS_MODE), so it can't be changed here.",
+    "webSearch": "Web search",
+    "webSearchTooltip": "Lets the assistant's web, browser and address tools reach the internet. Code the assistant runs gets the internet only with \"+ Code it runs\" on as well.",
+    "webSearchNeedsInternet": "Works only with Network Access set to Internet. The setting is kept for when it is.",
+    "webSearchOn": "Web search on: tools may fetch pages and search the web, and the agent's browser may open outside sites.",
+    "webSearchOff": "Web search off: web tools are blocked and the agent's browser opens local pages only (any running agent task was stopped).",
+    "modelCodeNetwork": "+ Code it runs",
+    "modelCodeNetworkTooltip": "Part of Web search: lets Python and JavaScript the assistant writes and runs reach the internet too. Off: that code runs with no network, so it cannot send anything off this machine. Turning Web search off turns this off as well.",
+    "modelCodeNetworkNeedsWeb": "Turn on Web search first. This option lets code the assistant runs use the internet as well, and goes off whenever Web search does.",
+    "modelCodeNetworkOn": "Code the assistant runs can use the internet",
+    "modelCodeNetworkOff": "Code the assistant runs has no internet access",
+    "trust": "Trust local network (no API key)",
+    "trustTooltip": "On: any device on your local network can run protected actions without the API key, except the Code Editor's Run, running tools directly, MCP server changes, backups, the Interconnector's settings and fleet controls, and changing Network Access. Off: protected actions need this machine or the key.",
+    "trustNeedsNetwork": "Works only with Network Access set to Local network or Internet. The setting is kept for when it is.",
+    "trustNotManageable": "Trust local network can't be changed from Settings on this install.",
+    "trustOn": "Trust local network on: devices on your local network can run protected actions without the key.",
+    "trustOff": "Trust local network off: protected actions need this machine or the API key."
   }
 }

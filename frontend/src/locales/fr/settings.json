@@ -127,12 +127,6 @@
     "advancedEnableFailed": "Échec de l'activation du RAG avancé : {{error}}",
     "advancedDisableFailed": "Échec de la désactivation du RAG avancé : {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "Impossible d'enregistrer l'accès Web ; le paramètre n'a pas été modifié. {{error}}",
-    "saveFailed": "Impossible d'enregistrer l'accès Web ; le paramètre n'a pas été modifié.",
-    "enabled": "Accès Web activé : les outils peuvent récupérer des pages et effectuer des recherches sur le Web, et le navigateur de l'agent peut ouvrir des sites externes.",
-    "disabled": "Accès Web désactivé : les outils Web sont bloqués et le navigateur de l'agent n'ouvre que des pages locales (toute tâche d'agent en cours a été arrêtée)."
-  },
   "toggles": {
     "saveFailed": "Impossible d'enregistrer : {{error}}. Le paramètre n'a pas été modifié.",
     "verboseOn": "Journalisation détaillée activée.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "Échec de la mise à jour du paramètre de réflexion du Chat",
     "planModeOn": "Les nouveaux chats commencent en mode plan",
     "planModeOff": "Les nouveaux chats commencent sans mode plan",
-    "planModeFailed": "Impossible d'enregistrer le paramètre du mode plan",
-    "modelCodeNetworkOn": "Le code que l'assistant exécute peut accéder à Internet",
-    "modelCodeNetworkOff": "Le code que l'assistant exécute n'a pas d'accès à Internet",
-    "modelCodeNetworkFailed": "Impossible d'enregistrer le paramètre pour le code que l'assistant exécute"
+    "planModeFailed": "Impossible d'enregistrer le paramètre du mode plan"
   },
   "embedding": {
     "notRebuilt": "Non reconstruit automatiquement : {{items}}",
@@ -338,11 +329,6 @@
     "thinkingTooltip": "Par défaut pour les modèles de réflexion. Par chat : /thinking activé ou désactivé.",
     "planMode": "Mode plan",
     "planModeTooltip": "Démarrer les nouveaux chats en mode plan : analyser chaque requête d'abord, et ne rien changer avant d'approuver un plan. /plan permet de le basculer par chat.",
-    "modelCodeNetwork": "+ Code exécuté",
-    "modelCodeNetworkTooltip": "Fait partie de l'accès Web : permet au Python et au JavaScript que l'assistant écrit et exécute d'accéder à Internet. Désactivé : ce code s'exécute sans réseau, il ne peut donc rien envoyer hors de cette machine. Désactiver l'accès Web désactive également cette option.",
-    "modelCodeNetworkNeedsWeb": "Activez d'abord l'accès Web. Cette option permet au code que l'assistant exécute d'utiliser Internet, et se désactive dès que l'accès Web est coupé.",
-    "webAccess": "Accès Web",
-    "webAccessTooltip": "Permet aux outils web, navigateur et adresse d'accéder à Internet. Le code que l'assistant exécute n'accède à Internet que si l'option à côté est activée.",
     "voiceChat": "Chat vocal",
     "voiceChatTooltip": "Parlez à l'assistant et écoutez les réponses. Stocké dans ce navigateur.",
     "retrieval": "Récupération",

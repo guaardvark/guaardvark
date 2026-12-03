@@ -563,6 +563,13 @@ class DOMMetadataExtractor:
             "--remote-debugging-port", str(CDP_PORT),
             "--profile", profile_dir,
         ]
+        # Firefox is its own process: its user.js proxy block is what keeps it
+        # to local pages when web search or Network Access is off.
+        try:
+            from backend.utils.agent_web_gate import apply_before_launch
+            apply_before_launch(profile_dir)
+        except Exception as e:
+            return False, f"could not write the agent browser's web access block: {e}"
         try:
             subprocess.Popen(
                 cmd,

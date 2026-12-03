@@ -51,6 +51,8 @@ def sync_route(website_id):
         from backend.services import google_indexing_service as gis
 
         result = gis.sync_sitemap(website_id)
+        if result.get("network_access"):
+            return jsonify(result["network_access"]), 409
         return jsonify(result), (200 if result.get("success") else 400)
     except Exception as e:
         db.session.rollback()
@@ -69,6 +71,13 @@ def submit_route(website_id):
     sync_first = data.get("sync", True)
     max_n = data.get("max_n")  # None => up to remaining daily quota
     schedule_at = data.get("schedule_at")  # ISO datetime → schedule for later
+    if not schedule_at:
+        from backend.services import google_indexing_service as gis
+        from backend.utils import network_access as na
+
+        refused = na.check(gis.ENDPOINT, "indexing")
+        if refused is not None:
+            return na.error_response(refused)
 
     try:
         # Route through a first-class Task so the run is visible in Activity and

@@ -23,5 +23,9 @@
   },
   "endpoints": {
     "health": "/health"
+  },
+  "network_access": {
+    "needed": "internet",
+    "purpose": "discord"
   }
 }

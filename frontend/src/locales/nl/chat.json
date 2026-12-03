@@ -168,8 +168,10 @@
     "search": "Zoek op het web naar dit",
     "searchTooltip": "Verstuurt je vraag één keer naar de zoekmachine.",
     "searchSent": "Zoekopdracht verzonden.",
-    "enable": "Schakel webtoegang in om dit te zoeken",
-    "enableHint": "Webtoegang staat uit, dus er werd niets verzonden. Schakel het in via Instellingen > Chat > Webtoegang en stel de vraag opnieuw."
+    "enable": "Webzoeken inschakelen",
+    "enableTooltip": "Zet Netwerktoegang op Internet met Webzoeken aan en zoekt daarna één keer naar je vraag.",
+    "enabled": "Netwerktoegang staat op Internet met Webzoeken aan. Stel je vraag opnieuw om te zoeken.",
+    "enabledSent": "Netwerktoegang staat op Internet met Webzoeken aan. Zoekopdracht verzonden."
   },
   "agentNote": {
     "sending": "Opmerking voor de agent — verzenden…",
@@ -386,7 +388,7 @@
     "webSearch": {
       "label": "Webzoek",
       "hint": "Zoek op het web en beantwoord op basis van wat er gevonden wordt",
-      "off": "Webtoegang is uit. Zet het aan in Instellingen om op het web te zoeken"
+      "off": "Webzoeken staat uit. Zet in Instellingen Netwerktoegang op Internet met Webzoeken aan om op het web te zoeken"
     },
     "code": {
       "label": "Bekijk mijn code",

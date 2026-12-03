@@ -314,6 +314,8 @@ def _mcp():
 def _mcp_response(result, ok_status=200):
     if result.get("success"):
         return jsonify(result), ok_status
+    if result.get("network_access"):
+        return jsonify(result["network_access"]), 409
     error = (result.get("error") or "").lower()
     status = 404 if error.startswith("unknown server") or "unknown tool" in error else 400
     if "disabled" in error or "not installed" in error:

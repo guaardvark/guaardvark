@@ -55,13 +55,13 @@ def _refusal(call):
 # -- the three switches -------------------------------------------------------------------------
 
 def test_web_access_off_refuses_before_anything_else():
-    refusal = us.outbound_refusal(web_access=lambda: False, locked=lambda: True)
+    refusal = us.outbound_refusal(internet=lambda: False, locked=lambda: True)
     assert refusal.code == us.WEB_ACCESS_OFF
-    assert "Turn on Web access in Settings" in refusal.message
+    assert "Network Access set to Internet" in refusal.message
 
 
 def test_the_kill_switch_refuses():
-    refusal = us.outbound_refusal(web_access=lambda: True, locked=lambda: True)
+    refusal = us.outbound_refusal(internet=lambda: True, locked=lambda: True)
     assert refusal.code == us.KILL_SWITCH_ON
     assert "Turn off Codebase locked" in refusal.message
 
@@ -71,7 +71,7 @@ def test_an_outbound_policy_refusal_names_the_host_and_what_to_change():
         "guard", lambda request: "not on the allow list" if request.host == "github.com" else None
     )
     try:
-        refusal = us.outbound_refusal(web_access=lambda: True, locked=lambda: False)
+        refusal = us.outbound_refusal(internet=lambda: True, locked=lambda: False)
     finally:
         outbound_policy.unregister_outbound_policy("guard")
     assert refusal.code == us.NETWORK_GUARD
@@ -80,7 +80,7 @@ def test_an_outbound_policy_refusal_names_the_host_and_what_to_change():
 
 
 def test_with_everything_on_and_no_policy_the_check_may_run():
-    assert us.outbound_refusal(web_access=lambda: True, locked=lambda: False) is None
+    assert us.outbound_refusal(internet=lambda: True, locked=lambda: False) is None
 
 
 def test_only_the_two_github_hosts_are_asked_about():
@@ -90,7 +90,7 @@ def test_only_the_two_github_hosts_are_asked_about():
         asked.append((host, purpose))
         return outbound_policy.OutboundDecision(True)
 
-    us.outbound_refusal(web_access=lambda: True, locked=lambda: False, policy=policy)
+    us.outbound_refusal(internet=lambda: True, locked=lambda: False, policy=policy)
     assert asked == [("api.github.com", "update-check"), ("github.com", "update-check")]
 
 
@@ -196,7 +196,7 @@ def test_a_refused_switch_stops_the_check_before_github(origin, tmp_path):
     service = _service(
         origin, checkout, "v3.9.0",
         latest_tag=lambda: asked.append(1) or "v3.9.0",
-        refusal=lambda **_: us.outbound_refusal(web_access=lambda: False, locked=lambda: False),
+        refusal=lambda **_: us.outbound_refusal(internet=lambda: False, locked=lambda: False),
     )
     assert _refusal(service.start_check).code == us.WEB_ACCESS_OFF
     assert asked == []
@@ -296,7 +296,7 @@ def test_a_checkout_with_its_own_commits_gets_the_terminal_command(origin, tmp_p
 def test_apply_is_refused_again_by_a_switch_turned_since_the_check(origin, tmp_path):
     checkout = origin.clone(tmp_path / "install")
     service = _checked(origin, checkout)
-    service.c.refusal = lambda **_: us.outbound_refusal(web_access=lambda: True, locked=lambda: True)
+    service.c.refusal = lambda **_: us.outbound_refusal(internet=lambda: True, locked=lambda: True)
     assert _refusal(service.start_apply).code == us.KILL_SWITCH_ON
     assert service.spawned == []
 

@@ -33,6 +33,7 @@ from backend.models import (
     Client, Project, Rule, Website, Task, Document, LLMSession,
     InterconnectorLearning, Image
 )
+from backend.utils import network_access as na
 from backend.utils import node_auth
 from backend.services import interconnector_transition
 from backend.services.interconnector_sync_service import get_sync_service
@@ -1597,6 +1598,7 @@ def test_all_client_connections():
         if config.get("node_mode") != "master":
             logger.warning(f"[SYNC] Client connections test rejected: Not in master mode (mode={config.get('node_mode')})")
             return error_response("Client connections test is only available on master nodes", 400)
+        na.require_mode(na.LOCAL, "interconnector")
 
         # Get all active nodes
         nodes = db.session.query(InterconnectorNode).filter(
@@ -1646,6 +1648,14 @@ def test_all_client_connections():
                 client_url = client_host
                 if ':' not in client_host.split('://')[1]:
                     client_url = f"{client_url}:{client_port}"
+
+            refused = na.check(client_url, "interconnector")
+            if refused is not None:
+                node_result["connection_status"] = "network_access_off"
+                node_result["error"] = refused.message
+                summary["failed"] += 1
+                results.append(node_result)
+                continue
 
             try:
                 # Test connection and get sync history
@@ -1721,6 +1731,8 @@ def test_all_client_connections():
             f"Tested {len(nodes)} client nodes"
         )
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"[SYNC] Error testing all client connections: {e}", exc_info=True)
         return error_response(f"Failed to test client connections: {str(e)}", 500)
@@ -1760,6 +1772,7 @@ def test_client_connection(node_id):
         
         # Test connection by calling client's status endpoint
         test_url = f"{client_url}/api/interconnector/status"
+        na.require(client_url, "interconnector")
         
         logger.debug(
             f"[SYNC] Testing client status endpoint for "
@@ -1837,6 +1850,8 @@ def test_client_connection(node_id):
             logger.error(f"[SYNC] Error testing client connection: {e}", exc_info=True)
             return error_response(f"Connection test failed: {str(e)}", 500)
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"[SYNC] Error in client connection test: {e}", exc_info=True)
         return error_response(f"Connection test failed: {str(e)}", 500)
@@ -2373,6 +2388,13 @@ def broadcast_push_to_client(self, broadcast_id: str, node_id: str, payload: Dic
             return {"status": "error", "error": "Node or target not found"}
 
         client_url = f"{_build_client_url(node)}/api/interconnector/sync/manual"
+        refused = na.check(client_url, "interconnector")
+        if refused is not None:
+            # Not retried: the mode, not the client, is what stops it.
+            target.status = "failed"
+            target.error_message = refused.message
+            db.session.commit()
+            return {"status": "blocked", "node_id": node_id, "error": refused.message}
         target.status = "in_progress"
         target.started_at = datetime.now()
         db.session.commit()
@@ -2442,6 +2464,7 @@ def broadcast_push():
         config = _get_config()
         if not config.get("is_enabled") or config.get("node_mode") != "master":
             return error_response("Broadcast is only available in master mode with interconnector enabled", 400)
+        na.require_mode(na.LOCAL, "interconnector")
 
         data = request.get_json() or {}
         target_clients = data.get("target_clients")  # list or "all"
@@ -2520,6 +2543,8 @@ def broadcast_push():
             db.session.commit()
 
         return success_response({"broadcast_id": broadcast.id, "targets": [n.node_id for n in nodes]}, "Broadcast initiated")
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         db.session.rollback()
         logger.error(f"[BROADCAST] Error initiating broadcast: {e}", exc_info=True)
@@ -3060,6 +3085,7 @@ def trigger_manual_sync():
         master_url = master_url.rstrip('/')
         if not master_url.startswith(('http://', 'https://')):
             master_url = f"http://{master_url}"
+        na.require(master_url, "interconnector")
 
         logger.info(
             f"[SYNC] Starting sync to master {_redact_log_value(master_url)}, "
@@ -3710,6 +3736,8 @@ def trigger_manual_sync():
 
         return success_response(result, "Synchronization completed")
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         db.session.rollback()
         logger.error(f"Error during manual sync: {e}")
@@ -3765,6 +3793,9 @@ def test_connection():
         if not request.is_json:
             return error_response("Request must be JSON", 400)
 
+        if not _get_config().get("is_enabled"):
+            return error_response("Interconnector is not enabled", 400)
+
         data = request.get_json() or {}
         master_url = data.get("master_url")
         master_api_key = data.get("master_api_key")
@@ -3791,6 +3822,7 @@ def test_connection():
         scheme = "https" if str(master_url).strip().startswith("https://") else "http"
         netloc = f"[{host}]" if ":" in host else host
         master_url = f"{scheme}://{netloc}:{port}"
+        na.require(master_url, "interconnector")
 
         # Build headers - conditionally include API key
         test_headers = {}
@@ -3887,6 +3919,8 @@ def check_for_updates():
             return error_response("Master URL not configured", 400)
         
         logger.info(f"[UPDATES] Fetching manifest from master {_redact_log_value(master_url)}")
+
+        na.require(master_url, "interconnector")
 
         fleet_auth, refusal = _client_fleet_auth()
         if refusal:
@@ -3998,6 +4032,8 @@ def check_for_updates():
             "last_checked": datetime.now().isoformat()
         }, "Update check complete")
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error checking for updates: {e}", exc_info=True)
         return error_response(f"Update check failed: {str(e)}", 500)
@@ -4127,6 +4163,8 @@ def preview_updates():
         if not master_url:
             return error_response("Master URL not configured", 400)
 
+        na.require(master_url, "interconnector")
+
         fleet_auth, refusal = _client_fleet_auth()
         if refusal:
             return refusal
@@ -4210,6 +4248,8 @@ def preview_updates():
             "backup_note": "All existing files will be backed up before changes are applied."
         }, "Update preview generated")
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error previewing updates: {e}", exc_info=True)
         return error_response(f"Preview failed: {str(e)}", 500)
@@ -4248,6 +4288,8 @@ def apply_updates():
         
         if not master_url:
             return error_response("Master URL not configured", 400)
+
+        na.require(master_url, "interconnector")
 
         fleet_auth, refusal = _client_fleet_auth()
         if refusal:
@@ -4562,6 +4604,8 @@ def apply_updates():
            f"({summary['total_created']} new, {summary['total_updated']} modified, "
            f"{summary['total_skipped']} skipped)")
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error applying updates: {e}", exc_info=True)
         return error_response(f"Update failed: {str(e)}", 500)
@@ -4588,7 +4632,7 @@ def sync_status():
         master_url = config.get("master_url", "").rstrip("/")
         master_api_key = config.get("master_api_key", "")
         master_summary: Dict[str, Any] = {}
-        if master_url:
+        if master_url and na.check(master_url, "interconnector") is None:
             headers = {}
             if master_api_key:
                 headers["X-API-Key"] = master_api_key
@@ -4702,11 +4746,16 @@ def ask_family():
     data = request.get_json()
     if not data or "message" not in data:
         return error_response("message is required", 400)
+    if not _get_config().get("is_enabled"):
+        return error_response("Interconnector is not enabled", 400)
+    na.require_mode(na.LOCAL, "interconnector")
 
     nodes = db.session.query(InterconnectorNode).filter(InterconnectorNode.status == "active").all()
     for node in nodes:
+        api_url = f"http://{node.host}:{node.port}"
+        if na.check(api_url, "interconnector") is not None:
+            continue
         try:
-            api_url = f"http://{node.host}:{node.port}"
             resp = req.post(
                 f"{api_url}/api/chat/unified",
                 json={"message": data["message"], "session_id": data.get("session_id", "family_query")},

@@ -50,7 +50,15 @@ fi
 # the backend's pins. Same reason audio_foundry runs its own venv.
 PLUGIN_VENV="$PLUGIN_ROOT/venv"
 
-bash "$SCRIPT_DIR/setup_venv.sh" || { echo "Error: setup_venv.sh failed"; exit 1; }
+# Network Access (scripts/lib/network_access.sh): in Off or Local, setup_venv.sh's
+# pip uses only what is installed; a venv that needs downloads fails with the reason.
+# shellcheck source=../../../scripts/lib/network_access.sh
+. "$PROJECT_ROOT/scripts/lib/network_access.sh"
+if ! gv_network_run bash "$SCRIPT_DIR/setup_venv.sh"; then
+    gv_network_allows internet || echo "Error: $(gv_network_refusal "$GV_NETWORK_MODE" internet "install the Video Editor's packages")" >&2
+    echo "Error: setup_venv.sh failed" >&2
+    exit 1
+fi
 
 # Cache the resolved melt path with cross-platform support.
 # Priority: explicit env > snap wrapper (Linux) > PATH > platform candidates.

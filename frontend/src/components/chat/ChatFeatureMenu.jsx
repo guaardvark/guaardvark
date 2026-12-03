@@ -6,12 +6,15 @@ import { Box, ButtonBase, IconButton, Popover, Tooltip, Typography } from "@mui/
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { BASE_URL } from "../../api/apiClient";
+import { onNetworkAccessChanged } from "../../api/networkAccess";
 import { useUiTranslation } from "../../i18n";
 import { CHAT_FEATURES, CHAT_FEATURE_COLUMNS } from "./chatFeatures";
 
-// What this install can do: its chat tools and the web access setting. Read
-// once, and again when the grid opens a minute or more later. A failed read
-// leaves every tile shown rather than hiding ones that may work.
+// What this install can do: its chat tools and whether web search may run
+// (allow_web_search is the effective value: Network Access set to Internet
+// and its Web search option on). Read once, and again when the grid opens a
+// minute or more later or after Network Access changed. A failed read leaves
+// every tile shown rather than hiding ones that may work.
 const FRESH_MS = 60_000;
 let cached = { at: 0, tools: null, webAccess: null };
 let inflight = null;
@@ -54,8 +57,16 @@ export default function ChatFeatureMenu({
 
   useEffect(() => {
     let live = true;
-    readAvailability().then((a) => live && setAvail(a)).catch(() => {});
-    return () => { live = false; };
+    const read = () => readAvailability().then((a) => live && setAvail(a)).catch(() => {});
+    read();
+    const stop = onNetworkAccessChanged(() => {
+      cached = { ...cached, at: 0 };
+      read();
+    });
+    return () => {
+      live = false;
+      stop();
+    };
   }, []);
 
   const features = CHAT_FEATURES.filter(

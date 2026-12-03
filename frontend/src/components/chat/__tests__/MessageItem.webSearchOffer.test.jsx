@@ -1,10 +1,11 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import MessageItem from "../MessageItem";
+import { getNetworkAccess, updateNetworkAccess } from "../../../api/settingsService";
 import {
-  enableHint,
+  enabledText,
   enableLabel,
   searchLabel,
   webSearchOfferOf,
@@ -20,6 +21,12 @@ vi.mock("../../../stores/useAppStore", () => ({
 
 vi.mock("../../common/NarrateButton", () => ({
   default: () => null,
+}));
+
+vi.mock("../../../api/settingsService", async (importOriginal) => ({
+  ...(await importOriginal()),
+  getNetworkAccess: vi.fn(),
+  updateNetworkAccess: vi.fn(),
 }));
 
 const QUESTION = "who won the game last night?";
@@ -109,16 +116,34 @@ describe("MessageItem web search offer", () => {
     expect(screen.queryByTestId("web-search-offer")).not.toBeInTheDocument();
   });
 
-  it("with web access off says how to turn it on and sends nothing", () => {
+  it("with web search unavailable sends nothing until clicked, then turns it on and searches once", async () => {
+    getNetworkAccess.mockResolvedValue({ mode: "off", web_search: false });
+    updateNetworkAccess.mockResolvedValue({ mode: "internet", web_search: true });
     const onSearchWeb = vi.fn(() => true);
     renderMsg(assistant({ web_search_offer: enableOffer }), onSearchWeb);
 
     const button = screen.getByTestId("web-search-offer");
     expect(button).toHaveTextContent(enableLabel());
-    expect(screen.queryByTestId("web-search-offer-hint")).not.toBeInTheDocument();
+    expect(updateNetworkAccess).not.toHaveBeenCalled();
+    expect(onSearchWeb).not.toHaveBeenCalled();
 
     fireEvent.click(button);
-    expect(screen.getByTestId("web-search-offer-hint")).toHaveTextContent(enableHint());
+    await waitFor(() => expect(screen.getByTestId("web-search-offer-hint")).toHaveTextContent(enabledText(true)));
+    expect(updateNetworkAccess).toHaveBeenCalledWith({ web_search: true, mode: "internet" });
+    expect(onSearchWeb).toHaveBeenCalledTimes(1);
+    expect(onSearchWeb).toHaveBeenCalledWith(QUESTION);
+  });
+
+  it("leaves the mode alone when it is already Internet, and says so when the change is refused", async () => {
+    getNetworkAccess.mockResolvedValue({ mode: "internet", web_search: false });
+    const refused = Object.assign(new Error("refused"), { status: 403, data: { machine: "studio" } });
+    updateNetworkAccess.mockRejectedValue(refused);
+    const onSearchWeb = vi.fn(() => true);
+    renderMsg(assistant({ web_search_offer: enableOffer }), onSearchWeb);
+
+    fireEvent.click(screen.getByTestId("web-search-offer"));
+    await waitFor(() => expect(screen.getByTestId("web-search-offer-hint")).toHaveTextContent("studio"));
+    expect(updateNetworkAccess).toHaveBeenCalledWith({ web_search: true });
     expect(onSearchWeb).not.toHaveBeenCalled();
   });
 

@@ -102,6 +102,13 @@ DOTENV
     ) && eval "$_dotenv_exports"
 fi
 
+# Network Access: what this start may download, and the environment ComfyUI runs
+# in (scripts/lib/network_access.sh). Read once, here; a later change of mode
+# reaches ComfyUI at its next start.
+# shellcheck source=../../../scripts/lib/network_access.sh
+. "$PROJECT_ROOT/scripts/lib/network_access.sh"
+echo "Network Access: $(gv_network_mode)"
+
 # Install ComfyUI + custom-node deps into backend/venv (shared — no plugin venv)
 # shellcheck source=install_deps.sh
 source "$SCRIPT_DIR/install_deps.sh"
@@ -308,6 +315,11 @@ export TRANSFORMERS_OFFLINE=1
 export HF_HUB_DISABLE_TELEMETRY=1
 export DO_NOT_TRACK=1
 export ORT_DISABLE_TELEMETRY=1
+# Some nodes fetch weights with torch.hub, requests or a plain URL, which the Hub
+# setting above does not stop. When Network Access is not Internet, their HTTP
+# clients are pointed at a closed local port as well (backend/utils/child_network.py
+# holds the same values for the backend's own launch).
+gv_network_offline_env
 cd "$COMFYUI_DIR"
 # Under memory pressure the kernel must kill ComfyUI, never the desktop
 # (2026-08-04 client box lockups). Children inherit; unprivileged raises allowed.

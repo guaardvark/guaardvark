@@ -9,7 +9,8 @@ import subprocess
 from pathlib import Path
 
 import requests as http_requests
-from flask import Blueprint, request
+from flask import Blueprint, jsonify, request
+from backend.utils.network_access import NetworkAccessBlocked
 from backend.utils.display_paths import display_text
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.plugin_secrets import (
@@ -197,6 +198,8 @@ def start_plugin(plugin_id):
             )
         if result.get('gated'):
             return _gate_refusal(result)
+        if result.get('network_access'):
+            return jsonify(result['network_access']), 409
         return error_response(
             result.get('error', 'Failed to start plugin'),
             400,
@@ -570,6 +573,8 @@ def comfyui_update_start():
         return success_response(data=status, message="ComfyUI update started", status_code=202)
     except UpdateRefused as e:
         return error_response(str(e), 409, "COMFYUI_UPDATE_REFUSED")
+    except NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"ComfyUI update failed to start: {e}", exc_info=True)
         return error_response(str(e), 500, "COMFYUI_UPDATE_ERROR")
@@ -587,6 +592,8 @@ def comfyui_install_start():
         return success_response(data=status, message="ComfyUI install started", status_code=202)
     except UpdateRefused as e:
         return error_response(str(e), 409, "COMFYUI_INSTALL_REFUSED")
+    except NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"ComfyUI install failed to start: {e}", exc_info=True)
         return error_response(str(e), 500, "COMFYUI_INSTALL_ERROR")

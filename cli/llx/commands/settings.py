@@ -7,12 +7,16 @@ from llx import output
 
 settings_app = typer.Typer(help="Application settings", no_args_is_help=True)
 
-# name -> (field the server reads and returns for it, kind). Each setting has
-# its own route under /api/settings/<name>, and several name their field
-# differently from the route, so the field is declared here beside the name.
-SETTINGS: dict[str, tuple[str, str]] = {
-    "web_access": ("allow_web_search", "bool"),
-    "model_code_network": ("model_code_network", "bool"),
+# name -> (field the server reads and returns for it, kind[, route]). A setting
+# lives at /api/settings/<name> unless a route is named, and several name their
+# field differently from the route, so the field is declared beside the name.
+# Network Access and its sub-options share one route.
+NETWORK_ACCESS_ROUTE = "network_access"
+SETTINGS: dict[str, tuple[str, ...]] = {
+    "network_access": ("mode", "choice"),
+    "web_search": ("web_search", "bool", NETWORK_ACCESS_ROUTE),
+    "model_code_network": ("model_code_network", "bool", NETWORK_ACCESS_ROUTE),
+    "trust_local_network": ("trust_local_network", "bool", NETWORK_ACCESS_ROUTE),
     "chat_thinking_default": ("chat_thinking_default", "bool"),
     "plan_mode_default": ("plan_mode_default", "bool"),
     "rules_enabled": ("rules_enabled", "bool"),
@@ -24,15 +28,32 @@ SETTINGS: dict[str, tuple[str, str]] = {
     "music_directory": ("music_directory", "text"),
 }
 
+# Accepted by `settings get|set`, not listed: the older name of web search,
+# which reads whether web search may run now (Network Access set to Internet
+# and Web search on) and writes the Web search switch.
+ALIASES: dict[str, tuple[str, ...]] = {
+    "web_access": ("allow_web_search", "bool"),
+}
+
+CHOICES: dict[str, tuple[str, ...]] = {
+    "network_access": ("off", "local", "internet"),
+}
+
 _TRUE = {"true", "on", "yes", "1"}
 _FALSE = {"false", "off", "no", "0"}
 
 
+def _spec(key: str) -> tuple[str, str, str]:
+    """(field, kind, route) of a setting; an undeclared name is its own route and field."""
+    spec = SETTINGS.get(key) or ALIASES.get(key) or (key, "")
+    return spec[0], spec[1], spec[2] if len(spec) > 2 else key
+
+
 def _read(client, key: str):
     """One setting's value: the declared field, else a lone field unwrapped."""
-    data = client.get(f"/api/settings/{key}")
+    field, _kind, route = _spec(key)
+    data = client.get(f"/api/settings/{route}")
     val = data.get("data", data)
-    field = SETTINGS.get(key, (key, ""))[0]
     if isinstance(val, dict):
         if field in val:
             return val[field]
@@ -71,7 +92,8 @@ def settings_list(
             output.print_json({"status": "success", "data": {"settings": settings}})
         else:
             output.print_kv({k: _shown(v) for k, v in settings.items()}, title="Settings")
-            output.print_hint("Change one: guaardvark settings set <name> on|off")
+            output.print_hint("Change one: guaardvark settings set <name> on|off "
+                              "(network_access: off, local or internet)")
     except LlxError as e:
         raise output.fail(e)
 
@@ -108,9 +130,15 @@ def settings_set(
     server = server or get_global_server()
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
-    field, kind = SETTINGS.get(key, (key, ""))
+    field, kind, route = _spec(key)
     parsed: str | bool | int = value
-    if kind == "bool":
+    if kind == "choice":
+        allowed = CHOICES.get(key, ())
+        parsed = value.lower()
+        if parsed not in allowed:
+            output.print_error(f"{key} is one of {', '.join(allowed)}; '{value}' is not.", code="USAGE")
+            raise typer.Exit(output.EXIT_USAGE)
+    elif kind == "bool":
         if value.lower() in _TRUE:
             parsed = True
         elif value.lower() in _FALSE:
@@ -125,7 +153,7 @@ def settings_set(
             parsed = int(value)
     try:
         client = get_client(server)
-        data = client.post(f"/api/settings/{key}", json={field: parsed})
+        data = client.post(f"/api/settings/{route}", json={field: parsed})
         saved = data.get("data", data)
         # Report what the server stored, not what was asked for.
         if isinstance(saved, dict) and field in saved:

@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from backend.services.identity_method_data import IDENTITY_METHODS, IMAGE_ENCODERS
+from backend.utils import network_access as na
 
 logger = logging.getLogger(__name__)
 
@@ -213,6 +214,7 @@ def start_install() -> Dict[str, Any]:
         raise Refused(blocked)
     if installed_path(repo) is not None:
         raise Refused(f"{entry['name']} is already installed.")
+    na.require(na.hugging_face_url(), "model-install")
     with _lock:
         if _job["state"] == "running":
             raise Refused(f"{entry['name']} is already installing.")

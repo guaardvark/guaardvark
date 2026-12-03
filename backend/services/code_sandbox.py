@@ -39,10 +39,13 @@ def _on(key: str) -> bool:
 
 
 def network_allowed() -> bool:
-    """Whether model-run code may use the network: Web access and its
-    "code it runs" sub-option both on (both off by default)."""
+    """Whether model-run code may use the network: Network Access set to
+    Internet, and Web access and its "code it runs" sub-option both on (both
+    off by default)."""
     try:
-        return _on(WEB_ACCESS_KEY) and _on(SETTING_KEY)
+        from backend.utils.network_access import INTERNET, get_mode
+
+        return _on(WEB_ACCESS_KEY) and _on(SETTING_KEY) and get_mode() == INTERNET
     except Exception:
         return False
 

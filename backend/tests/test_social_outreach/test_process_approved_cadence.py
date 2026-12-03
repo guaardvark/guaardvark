@@ -155,7 +155,7 @@ def test_nothing_posts_with_web_access_off(app, monkeypatch, fake_redis, watchin
          patch("backend.services.social_outreach.youtube_outreach.post_youtube_comment_via_servo") as mock_post:
         out = post_watched_draft.run(rid, time.time())
     assert out["posted"] is False
-    assert "Web access is disabled" in out["message"]
+    assert "Web search is off" in out["message"]
     mock_post.assert_not_called()
     with app.app_context():
         assert SocialOutreachLog.query.one().status == "approved"

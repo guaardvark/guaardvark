@@ -70,6 +70,8 @@ services:
     # cache kept. One model's kernels take ~90 MB; the driver's default limit is smaller than a few.
     environment:
       CUDA_CACHE_MAXSIZE: "2147483648"
+      # No Ollama cloud models or Ollama web search: chat runs on this machine.
+      OLLAMA_NO_CLOUD: "${OLLAMA_NO_CLOUD:-1}"
     volumes:
       - ollama_models:/root/.ollama
       - ollama_cuda_cache:/root/.nv

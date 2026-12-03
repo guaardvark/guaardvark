@@ -40,8 +40,8 @@ def test_chat_website_analysis_reads_nothing_with_web_access_off(web_access, mon
 
     off = manager._handle_website_analysis_request("s1", "analyze https://example.com/pricing")
     assert off["success"] is False and searched == []
-    assert off["response"] == ("I can't read https://example.com/pricing: Web access is disabled. "
-                               "Enable it in Settings to analyze websites.")
+    assert off["response"] == ("I can't read https://example.com/pricing: Web search is off. "
+                               "Turn it on in Settings → Network Access to analyze websites.")
 
     web_access["on"] = True
     on = manager._handle_website_analysis_request("s1", "analyze https://10.0.0.1/")
@@ -193,6 +193,6 @@ def test_a_youtube_scout_is_not_queued_with_web_access_off(web_access, monkeypat
     from backend.services.social_outreach import job_service, kill_switch
 
     monkeypatch.setattr(kill_switch, "is_enabled", lambda: True)
-    expected = "Web access is disabled. Enable it in Settings to scout YouTube for outreach."
+    expected = "Web search is off. Turn it on in Settings → Network Access to scout YouTube for outreach."
     with pytest.raises(RuntimeError, match=f"^{re.escape(expected)}$"):
         job_service.queue_outreach_run("youtube", keyword_profiles=["ComfyUI"])

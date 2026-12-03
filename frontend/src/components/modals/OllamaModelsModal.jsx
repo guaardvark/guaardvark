@@ -41,6 +41,7 @@ import {
   useCommercialAckRefresh,
 } from "../models/CommercialBlock";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
+import { offerNetworkAccess } from "../../api/networkAccess";
 
 const IDLE_DOWNLOAD = {
   is_downloading: false,
@@ -166,6 +167,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
         showMessageRef.current?.(body.error?.message || t("models.shared.failedToStartDownload"), "error");
       }
     } catch (err) {
+      if (offerNetworkAccess(err, () => startPull(name, { update, sizeGb, label }))) return false;
       const status = err?.response?.status;
       showMessageRef.current?.(
         errorText(err, t("models.shared.errorStartingDownload")),

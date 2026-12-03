@@ -25,6 +25,8 @@ from urllib.parse import unquote, urlsplit
 
 import requests
 
+from backend.utils import network_access as na
+
 logger = logging.getLogger(__name__)
 
 CATALOG_PATH = Path(__file__).with_name("ollama_catalog.json")
@@ -526,9 +528,22 @@ def _set(**fields: Any) -> None:
         _state.update(fields, updated_at=time.time())
 
 
+def pull_registry(name: str) -> str:
+    """The registry Ollama downloads ``name`` from: the host a name such as
+    ``hf.co/org/repo`` starts with, else Ollama's own registry."""
+    first, sep, _ = name.partition("/")
+    if sep and ("." in first or ":" in first or first == "localhost"):
+        return first
+    return "registry.ollama.ai"
+
+
 def start_pull(name: str, size_hint_gb: float = 0.0) -> Dict[str, Any]:
-    """Start pulling an already-normalised name in the background."""
+    """Start pulling an already-normalised name in the background.
+
+    The download is the Ollama daemon's own, which the process guard cannot
+    see, so Network Access is asked here (NetworkAccessBlocked)."""
     global _worker
+    na.require(pull_registry(name), "model-install")
     with _state_lock:
         if _state.get("is_downloading"):
             raise PullBusyError(_state.get("current_model") or "")

@@ -168,8 +168,10 @@
     "search": "Cerca sul web per questo",
     "searchTooltip": "Invia la tua domanda al motore di ricerca, una sola volta.",
     "searchSent": "Ricerca inviata.",
-    "enable": "Attiva l'accesso al web per cercare questo",
-    "enableHint": "L'accesso al web è disattivato, quindi nulla è stato inviato. Attivalo in Impostazioni > Chat > Accesso web, quindi chiedi di nuovo."
+    "enable": "Attiva la ricerca web",
+    "enableTooltip": "Imposta l'Accesso alla rete su Internet con la Ricerca web attiva, poi cerca la tua domanda una volta.",
+    "enabled": "L'Accesso alla rete è impostato su Internet con la Ricerca web attiva. Chiedi di nuovo per cercare.",
+    "enabledSent": "L'Accesso alla rete è impostato su Internet con la Ricerca web attiva. Ricerca inviata."
   },
   "agentNote": {
     "sending": "Nota all'agente — invio in corso…",
@@ -386,7 +388,7 @@
     "webSearch": {
       "label": "Ricerca web",
       "hint": "Cerca sul web e rispondi in base a ciò che trova",
-      "off": "L'accesso al web è disattivato. Attivalo nelle Impostazioni per cercare sul web"
+      "off": "La ricerca web è disattivata. Per cercare sul web, imposta l'Accesso alla rete su Internet con la Ricerca web attiva, nelle Impostazioni"
     },
     "code": {
       "label": "Esamina il mio Codice",

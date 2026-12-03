@@ -105,6 +105,10 @@ class InterconnectorSyncService:
         if not node_auth.is_master():
             logger.info(f"Directive {directive} not broadcast: only the fleet's master sends directives")
             return
+        if not node_auth._interconnector_config().get("is_enabled"):
+            logger.info(f"Directive {directive} not broadcast: the Interconnector is off")
+            return
+        from backend.utils import network_access as na
 
         local_node_id = _local_node_id()
         # Skip self to prevent cascade loops
@@ -140,6 +144,12 @@ class InterconnectorSyncService:
             db.session.add(target)
 
             api_url = f"http://{node.host}:{node.port}"
+            refused = na.check(api_url, "interconnector")
+            if refused is not None:
+                target.status = "failed"
+                target.error_message = refused.message
+                target.completed_at = datetime.now()
+                continue
             try:
                 resp = requests.post(
                     f"{api_url}/api/interconnector/receive-directive",

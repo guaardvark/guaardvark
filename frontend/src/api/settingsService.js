@@ -427,6 +427,39 @@ export const getLatestDiagnosticRun = (kind) =>
 export const cancelDiagnosticRun = (runId) =>
   diagnosticsCall(`runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
 
+/**
+ * Network Access (backend/utils/network_access.py snapshot()):
+ * { mode: "off"|"local"|"internet", modes, web_search, model_code_network,
+ *   trust_local_network, effective: {outbound, inbound, web_search,
+ *   model_code_network, trust_local_network}, pinned, pinned_note,
+ *   trust_local_network_manageable, trust_local_network_note }
+ * The three switches are the stored values; `effective` is what applies under
+ * the current mode. Throws on failure (error.status, error.data).
+ */
+export const getNetworkAccess = async () => {
+  const response = await fetch(`${BASE_URL}/settings/network_access`, { cache: "no-store" });
+  const body = await handleResponse(response, { quiet: true });
+  return body?.data ?? body;
+};
+
+/**
+ * Change any of { mode, web_search, model_code_network, trust_local_network }
+ * and get the new snapshot back. Only this machine, or a browser signed in
+ * with the API key, may change it: another device gets 403
+ * (network_control_key_required, local_only or api_key_required). A pinned
+ * mode, Trust local network that cannot be managed here, or web search while
+ * the screen agent runs answer 409 with the reason as the message.
+ */
+export const updateNetworkAccess = async (changes) => {
+  const response = await fetch(`${BASE_URL}/settings/network_access`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(changes),
+  });
+  const body = await handleResponse(response, { quiet: true });
+  return body?.data ?? body;
+};
+
 export const getWebAccess = async () => {
   try {
     const response = await fetch(`${BASE_URL}/settings/web_access`);

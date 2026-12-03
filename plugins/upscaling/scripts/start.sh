@@ -63,7 +63,12 @@ FILTERED_REQS="$(mktemp)"
 grep -v -iE '^(torch|torchvision|torchaudio|xformers|flash|pynvml|nvidia-ml-py|numpy)([<>=!~]|[[:space:]]|$)' \
     "$PLUGIN_ROOT/requirements.txt" > "$FILTERED_REQS" 2>/dev/null \
     || cp "$PLUGIN_ROOT/requirements.txt" "$FILTERED_REQS"
-pip install -q -r "$FILTERED_REQS" 2>/dev/null || true
+# Network Access (scripts/lib/network_access.sh): in Off or Local, pip below uses
+# only what is installed, so a satisfied requirement passes and a missing one
+# fails at once, without reaching out.
+# shellcheck source=../../../scripts/lib/network_access.sh
+. "$PROJECT_ROOT/scripts/lib/network_access.sh"
+gv_network_run pip install -q -r "$FILTERED_REQS" 2>/dev/null || true
 rm -f "$FILTERED_REQS"
 
 # Log file

@@ -127,12 +127,6 @@
     "advancedEnableFailed": "Impossibile attivare il RAG avanzato: {{error}}",
     "advancedDisableFailed": "Impossibile disattivare il RAG avanzato: {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "Impossibile salvare l'accesso web; l'impostazione non è stata modificata. {{error}}",
-    "saveFailed": "Impossibile salvare l'accesso web; l'impostazione non è stata modificata.",
-    "enabled": "Accesso web attivato: gli strumenti possono recuperare pagine e cercare sul web, e il browser dell'agente può aprire siti esterni.",
-    "disabled": "Accesso web disattivato: gli strumenti web sono bloccati e il browser dell'agente apre solo pagine locali (qualsiasi attività dell'agente in corso è stata interrotta)."
-  },
   "toggles": {
     "saveFailed": "Impossibile salvare: {{error}}. L'impostazione non è stata modificata.",
     "verboseOn": "Logging dettagliato attivato.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "Impossibile aggiornare l'impostazione di pensiero della Chat",
     "planModeOn": "Le nuove chat iniziano in modalità piano",
     "planModeOff": "Le nuove chat iniziano senza modalità piano",
-    "planModeFailed": "Impostazione della modalità piano non salvata",
-    "modelCodeNetworkOn": "Il codice che l'assistente esegue può usare internet",
-    "modelCodeNetworkOff": "Il codice che l'assistente esegue non ha accesso a internet",
-    "modelCodeNetworkFailed": "Impossibile salvare l'impostazione per il codice che l'assistente esegue"
+    "planModeFailed": "Impostazione della modalità piano non salvata"
   },
   "embedding": {
     "notRebuilt": "Non ricostruito automaticamente: {{items}}",
@@ -338,11 +329,6 @@
     "thinkingTooltip": "Predefinito per i modelli di pensiero. Per ogni chat: /thinking on o off.",
     "planMode": "Modalità piano",
     "planModeTooltip": "Avvia nuove chat in modalità piano: analizza ogni richiesta prima di modificare qualcosa e non cambiare nulla finché non approvi un piano. /plan la attiva per ogni chat.",
-    "modelCodeNetwork": "+ Codice eseguito",
-    "modelCodeNetworkTooltip": "Parte dell'accesso Web: permette a Python e JavaScript scritti ed eseguiti dall'assistente di raggiungere internet. Spento: quel codice viene eseguito senza rete, quindi non può inviare nulla fuori da questa macchina. Disattivare l'accesso Web disattiva anche questa funzione.",
-    "modelCodeNetworkNeedsWeb": "Attiva prima l'accesso Web. Questa opzione permette al Codice dell'assistente di usare anche internet, e si disattiva quando l'accesso Web è spento.",
-    "webAccess": "Accesso web",
-    "webAccessTooltip": "Permette agli strumenti web, browser e indirizzi di raggiungere internet. Il Codice dell'assistente accede a internet solo se l'opzione accanto è attiva.",
     "voiceChat": "Chat vocale",
     "voiceChatTooltip": "Parla con l'assistente e ascolta le risposte. Salvato in questo browser.",
     "retrieval": "Recupero",

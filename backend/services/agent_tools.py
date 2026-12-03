@@ -802,6 +802,18 @@ class ToolRegistry:
                 return result_obj
 
         except Exception as e:
+            from backend.utils.network_access import blocked_from
+
+            blocked = blocked_from(e)
+            if blocked is not None:
+                # Network Access refused the connection: the sentence says what
+                # to change, and the payload lets the UI offer to change it.
+                logger.info(f"Tool {tool_name} refused by Network Access: {blocked.message}")
+                return ToolResult(
+                    success=False,
+                    error=blocked.message,
+                    metadata={"network_access": blocked.to_dict()},
+                )
             logger.error(f"Tool {tool_name} execution failed: {e}", exc_info=True)
             return ToolResult(
                 success=False,

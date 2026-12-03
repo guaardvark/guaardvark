@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 from flask import Blueprint, request, send_file
 
+from backend.utils import network_access as na
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.path_guard import PathEscapesRoot, contained
 from backend.services.batch_video_generator import VideoRenameError, _derive_display_name, get_batch_video_generator
@@ -1624,6 +1625,9 @@ def start_video_model_download(model_id):
         pending = [eid for eid in plan if not _check_model_downloaded(eid)]
         if not pending:
             return success_response({"message": f"{model_id} is already installed", "already_installed": True})
+        from backend.services.video_model_registry import require_entry_network
+        for eid in pending:
+            require_entry_network(VIDEO_MODEL_REGISTRY[eid])
 
         with _video_model_download_lock:
             now = time.time()
@@ -1825,6 +1829,9 @@ def start_video_model_download(model_id):
             "message": f"Started downloading {', '.join(pending)}",
             "status": "downloading",
         })
+    except na.NetworkAccessBlocked as e:
+        # Returned, not raised: the user-model and image routes read this as a response.
+        return na.error_response(e)
     except Exception as e:
         logger.error(f"Error starting video model download: {e}")
         return error_response(str(e), 500)
@@ -1837,6 +1844,7 @@ def preview_hf_video_model():
     url = (data.get("url") or "").strip()
     if not url:
         return error_response("Paste a Hugging Face URL or org/repo.", 400)
+    na.require(na.hugging_face_url(), "model-lookup")
     repo_id = None
     try:
         repo_id = parse_hf_url(url)["hf_repo"]
@@ -1866,6 +1874,7 @@ def add_user_video_model():
             src = files[0].get("src")
         url = hf_inspect_url(hf_repo, revision, src)
     if url:
+        na.require(na.hugging_face_url(), "model-lookup")
         try:
             inspected = preview_hf_url(url)
         except ValueError as e:

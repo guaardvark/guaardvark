@@ -168,8 +168,10 @@
     "search": "Search the web for this",
     "searchTooltip": "Sends your question to the search engine, once.",
     "searchSent": "Search sent.",
-    "enable": "Turn on web access to search this",
-    "enableHint": "Web access is off, so nothing was sent. Turn it on in Settings > Chat > Web access, then ask again."
+    "enable": "Turn on web search",
+    "enableTooltip": "Sets Network Access to Internet with Web search on, then searches for your question once.",
+    "enabled": "Network Access is set to Internet with Web search on. Ask again to search.",
+    "enabledSent": "Network Access is set to Internet with Web search on. Search sent."
   },
   "agentNote": {
     "sending": "Note to the agent — sending…",
@@ -386,7 +388,7 @@
     "webSearch": {
       "label": "Web search",
       "hint": "Search the web and answer from what it finds",
-      "off": "Web access is off. Turn it on in Settings to search the web"
+      "off": "Web search is off. Set Network Access to Internet with Web search on, in Settings, to search the web"
     },
     "code": {
       "label": "Look into my code",
