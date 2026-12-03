@@ -135,10 +135,11 @@ def test_a_stored_file_another_repo_links_to_stays(tree):
     sao_blob.parent.mkdir(parents=True)
     assert shared.try_link_from_shared_store(blob_path=str(sao_blob), xet_hash=xet_hash,
                                              cache_dir=tree.hub, expected_size=500)
-    link = sao / "snapshots" / REV1 / "model.bin"
+    # Its own revision: delete_revisions finds revisions by hash across all repos.
+    link = sao / "snapshots" / REV2 / "model.bin"
     link.parent.mkdir(parents=True)
     link.symlink_to(os.path.relpath(sao_blob, link.parent))
-    _write(sao / "refs" / "main").write_text(REV1)
+    _write(sao / "refs" / "main").write_text(REV2)
     tree.installed.update({"kokoro", "stable-audio-open"})
 
     # Kokoro's bytes are still linked from Stable Audio Open's folder: nothing is freed.
