@@ -1122,11 +1122,14 @@ VIDEO_MODEL_REGISTRY = {
         "files": [
             {"src": "Wan2.2-S2V-14B-Q5_K_M.gguf", "dst": "Wan2.2-S2V-14B-Q5_K_M.gguf"},
         ],
-        "requires": ["wav2vec2-large-english", "wan-vae", "wan-umt5"],
+        "requires": ["wav2vec2-large-english", "melband-roformer-vocals", "wan-vae", "wan-umt5"],
         "size_gb": 14.0,
         # Estimate until measured on the real path (the same working set as the
         # Wan 14B I2V experts, one model resident instead of two).
         "vram_mb": 11000,
+        # A 14B GGUF like the Wan 2.2 I2V experts, which crawl under the 5 GB
+        # reserve MiniMax H3 asks for (see wan22-14b-i2v); ask for 1 GB.
+        "comfyui_reserve_vram_gb": 1.0,
         "type": "wan_s2v",
         "modes": ["s2v"],
         "audio_in": True,
@@ -1164,6 +1167,25 @@ VIDEO_MODEL_REGISTRY = {
         "size_gb": 0.63,
         "vram_mb": 0,
         "type": "audio_encoder",
+    },
+    # The singer's mouth follows the lead vocal alone, so the song is split
+    # first. Weights: Kim's Mel-Band RoFormer vocal model, MIT per the
+    # KimberleyJSN/melbandroformer model card (read 2026-12-03); the network code
+    # is backend/services/vocal_separation (MIT, adapted from lucidrains/BS-RoFormer).
+    "melband-roformer-vocals": {
+        "license": _MIT,
+        "license_source": "huggingface.co/KimberleyJSN/melbandroformer model card, read 2026-12-03",
+        "name": "Mel-Band RoFormer vocal separator (fp16)",
+        "description": "Splits a song into its lead vocal and the band, so a singer's lips follow the voice "
+                       "and not the drums.",
+        "hf_repo": "Kijai/MelBandRoFormer_comfy",
+        "local_subdir": "diffusion_models",
+        "files": [
+            {"src": "MelBandRoformer_fp16.safetensors", "dst": "MelBandRoformer_fp16.safetensors"},
+        ],
+        "size_gb": 0.46,
+        "vram_mb": 0,
+        "type": "audio_separator",
     },
     "t5-encoder": {
         "license": _APACHE,
