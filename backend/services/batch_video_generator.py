@@ -533,6 +533,7 @@ class BatchVideoGenerator:
                     if batch_id in self.active_batches:
                         continue
 
+                self._stop_leftover_prompts(batch_id)
                 if not data.get("retry_data"):
                     logger.warning("Cannot restore batch %s: no retry_data", batch_id)
                     if status in ("running", "processing"):
@@ -555,6 +556,25 @@ class BatchVideoGenerator:
 
         if restored:
             logger.info("Restored %d pending video batch(es) from disk", restored)
+
+    def _stop_leftover_prompts(self, batch_id: str) -> None:
+        """Stop the prompts the previous process left in ComfyUI for this batch.
+
+        A backend restart leaves the clip it was rendering in ComfyUI with
+        nobody waiting for it: the restored batch would wait for the GPU its
+        own leftover prompt holds, show "queued" while ComfyUI renders, and
+        render the clip again once the unread one finishes. Only prompts tagged
+        with this batch's owner are stopped. Never raises.
+        """
+        try:
+            stopped = self.video_generator.interrupt(owner=job_owner("video_batch", batch_id))
+        except Exception as e:  # noqa: BLE001
+            logger.warning("Could not look for leftover ComfyUI prompts of %s: %s", batch_id, e)
+            return
+        if stopped:
+            logger.warning(
+                "Batch %s: stopped the ComfyUI prompt(s) the previous process left for it; "
+                "the clip is rendered again from the start", batch_id)
 
     def _enqueue_from_disk(self, batch_id: str, batch_dir: Path, data: Dict) -> bool:
         """Queue a batch again from its saved request, at the back of the line.
