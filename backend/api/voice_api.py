@@ -514,27 +514,24 @@ def get_system_status():
         }), 500
 
 def _kill_switch_web_access_off() -> dict:
-    """Turn web access and its "code it runs" sub-option off and make the
-    agent browser follow. Never raises: a failure here is reported, the rest
-    of the kill switch still runs."""
+    """Set Network Access to This machine only, turn web search and its "code
+    it runs" sub-option off, and make the agent browser follow. Never raises:
+    a failure here is reported, the rest of the kill switch still runs."""
     out = {"allow_web_search": None}
     try:
-        from backend.models import Setting, db
-        for key in ("allow_web_search", "model_code_network"):
-            setting = db.session.get(Setting, key)
-            if setting:
-                setting.value = "false"
-            else:
-                db.session.add(Setting(key=key, value="false"))
-        db.session.commit()
+        from backend.utils import network_access
+
+        out["network_access_mode"] = network_access.set_mode(network_access.OFF)
+    except Exception as e:
+        logger.error(f"Kill switch could not turn Network Access off: {e}")
+        out["network_access_error"] = f"could not turn Network Access off: {e}"
+    try:
+        from backend.utils import network_access
+
+        network_access.set_web_search(False)
         out["allow_web_search"] = False
         out["model_code_network"] = False
     except Exception as e:
-        try:
-            from backend.models import db
-            db.session.rollback()
-        except Exception:
-            pass
         logger.error(f"Kill switch could not turn web access off: {e}")
         out["error"] = f"could not turn web access off: {e}"
     try:
@@ -561,15 +558,15 @@ def kill_all_llm_processes():
         # Get system status after killing
         after_status = process_monitor.get_system_status()
 
-        # The kill switch also cuts outside access: web access and internet
-        # for code the assistant runs go off (they stay off until turned back
-        # on in Settings), the running screen
-        # task stops and the agent browser closes.
+        # The kill switch also cuts outside access: Network Access goes to
+        # This machine only, web access and internet for code the assistant
+        # runs go off (they stay off until turned back on in Settings), the
+        # running screen task stops and the agent browser closes.
         web_off = _kill_switch_web_access_off()
 
         return jsonify({
             "status": "success",
-            "message": "All LLM processes terminated; web access turned off",
+            "message": "All LLM processes terminated; Network Access set to This machine only",
             "web_access": web_off,
             "killed_processes": result["killed_processes"],
             "failed_processes": result["failed_processes"],
