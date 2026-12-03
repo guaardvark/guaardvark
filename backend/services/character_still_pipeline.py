@@ -16,6 +16,7 @@ this module produces, then animated.
 from __future__ import annotations
 
 import logging
+import random
 import shutil
 import tempfile
 import time
@@ -417,13 +418,16 @@ def render_character_still(
         if strict:
             w, h, _ = resolve_canvas(w, h, model_tag)
         gen = ComfyUIImageGenerator(lora_strength=strength)
+        if seed is None:
+            # A fixed fallback seed returned the same picture for every repeat of a prompt.
+            seed = random.randint(1, 2 ** 31 - 1)
         path = gen.generate_image(
             prompt=final_prompt,
             loras=list(paths) if paths else None,
             output_path=str(dest),
             width=w,
             height=h,
-            seed=seed if seed is not None else 42,
+            seed=seed,
             steps=st if st > 0 else (8 if family == "zimage" else (20 if family == "flux" else 30)),
             steps_explicit=steps_explicit,
             model=model_tag,
