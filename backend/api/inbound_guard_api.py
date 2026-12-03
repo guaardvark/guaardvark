@@ -8,6 +8,7 @@ import logging
 
 from flask import Blueprint, request
 
+from backend.services import inbound_guard_advisor as advisor
 from backend.services import inbound_guard_service as guard
 from backend.utils.response_utils import error_response, success_response
 
@@ -37,6 +38,7 @@ def get_state():
         "providers": guard.registered(),
         "git": guard.git_hooks_status(),
         "sweep": inbound_guard_watch.last_summary(),
+        "advisor": _advisor_state(),
     })
 
 
@@ -48,6 +50,24 @@ def set_state():
     except ValueError as exc:
         return error_response(str(exc), 400)
     return success_response({"mode": mode})
+
+
+def _advisor_state() -> dict:
+    try:
+        return advisor.state()
+    except Exception as exc:
+        logger.warning("inbound guard advisor: %s", exc)
+        return {"enabled": False, "error": str(exc)}
+
+
+@inbound_guard_bp.route("/advisor", methods=["POST"])
+def set_advisor():
+    """Turn the recommendation advisor on or off. Off is the default."""
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data.get("enabled"), bool):
+        return error_response("enabled must be true or false", 400)
+    advisor.set_enabled(data["enabled"])
+    return success_response(_advisor_state())
 
 
 MAX_PAGE = 500
@@ -94,6 +114,10 @@ def list_scans():
             include_approved=status == "all", only_approved=status == "resolved", hooks_mode=hooks_mode,
         )
         body.update(git=page, git_total=git_total, git_mode=hooks_mode)
+    body["advisor"] = _advisor_state()
+    if body["advisor"]["enabled"] and status == "open":
+        advisor.attach(body["scans"])
+        advisor.attach(body["git"])
     return success_response(body)
 
 
@@ -220,6 +244,34 @@ def _batch_counts(results):
         if item.get("left") == "own_decision":
             counts["left_for_you"] += 1
     return counts
+
+
+@inbound_guard_bp.route("/recommend", methods=["POST"])
+def recommend():
+    """Write a recommendation for a few open items. It decides nothing: no item is approved, rejected or changed."""
+    if not _advisor_state()["enabled"]:
+        return error_response("Recommendations are off. Turn them on in Settings first.", 409)
+    parsed, error = _batch_body()
+    if error:
+        return error
+    _data, ids, digests = parsed
+    most = advisor.limits()["items_per_request"]
+    if len(ids) + len(digests) > most:
+        return error_response(f"At most {most} items in one request", 400)
+    results = []
+    for kind, key, fn in [("scan", i, advisor.recommend_scan) for i in ids] + \
+                         [("git", d, advisor.recommend_git) for d in digests]:
+        entry = {"kind": kind, "id" if kind == "scan" else "digest": key}
+        try:
+            results.append({**entry, "recommendation": fn(key)})
+        except LookupError as exc:
+            results.append({**entry, "recommendation": None, "reason": str(exc)})
+        except advisor.AdvisorUnavailable as exc:
+            results.append({**entry, "recommendation": None, "reason": str(exc)})
+        except Exception as exc:
+            logger.exception("inbound guard advisor: %s %s failed", kind, key)
+            results.append({**entry, "recommendation": None, "reason": f"The advisor failed: {exc}"})
+    return success_response({"results": results})
 
 
 @inbound_guard_bp.route("/scans/approve-batch", methods=["POST"])
