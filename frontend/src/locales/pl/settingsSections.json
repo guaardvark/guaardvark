@@ -400,7 +400,7 @@
       "failed": "Aktualizacja nie została ukończona"
     },
     "refusals": {
-      "web_access_off": "Guaardvark nie łączył się z GitHub: sprawdzanie aktualizacji wymaga Dostępu sieciowego ustawionego na Internet z włączonym Wyszukiwaniem w sieci. Zmień to w Ustawienia → Dostęp sieciowy, a potem sprawdź ponownie.",
+      "web_access_off": "Guaardvark nie łączył się z GitHub: sprawdzanie aktualizacji wymaga Dostępu sieciowego ustawionego na Internet. Zmień to w Ustawienia → Dostęp sieciowy, a potem sprawdź ponownie.",
       "kill_switch_on": "Kill switch jest włączony (Kod zablokowany), więc nic nie może zmienić kodu Guaardvark. Wyłącz Kod zablokowany w Ustawieniach, a następnie sprawdź ponownie.",
       "network_guard": "Twoja ochrona sieci zablokowała połączenie do {{host}}{{reason}}. Zezwól na {{host}} w ochronie, a następnie sprawdź ponownie.",
       "not_set_up": "Aktualizacje nie zostały jeszcze skonfigurowane w tej instalacji. Ta wersja nie posiada klucza wydania do sprawdzania aktualizacji; nowsza wersja Guaardvark będzie go posiadać.",

@@ -398,7 +398,7 @@
       "failed": "Mise à jour non terminée"
     },
     "refusals": {
-      "web_access_off": "Guaardvark n'a pas contacté GitHub : la recherche de mises à jour nécessite l'Accès réseau réglé sur Internet, avec la Recherche Web activée. Modifiez-les dans Paramètres → Accès réseau, puis vérifiez à nouveau.",
+      "web_access_off": "Guaardvark n'a pas contacté GitHub : la recherche de mises à jour nécessite l'Accès réseau réglé sur Internet. Modifiez-le dans Paramètres → Accès réseau, puis vérifiez à nouveau.",
       "kill_switch_on": "L'interrupteur d'urgence est activé (Codebase verrouillé), aucun changement n'est possible sur le code de Guaardvark. Désactivez Codebase verrouillé dans les Paramètres, puis vérifiez à nouveau.",
       "network_guard": "Votre garde réseau a bloqué la connexion à {{host}}{{reason}}. Autorisez {{host}} et vérifiez à nouveau.",
       "not_set_up": "Les mises à jour ne sont pas encore configurées sur cette installation. Cette version ne possède pas de clé de version pour vérifier les mises à jour ; une version plus récente de Guaardvark en aura une.",

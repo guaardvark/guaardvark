@@ -15,7 +15,7 @@ its own, then hands over to ``scripts/apply_update.py``, a detached process
 that dumps the database, switches the checkout, restarts through start.sh and
 switches back if the new version does not come up.
 
-Both are refused unless Network Access is set to Internet with Web search on,
+Both are refused unless Network Access is set to Internet,
 while the kill switch has the codebase locked, or when a registered outbound
 policy (backend/utils/outbound_policy.py) refuses the host. The only hosts contacted
 are ``api.github.com`` (the release lookup) and ``github.com`` (the git fetch).
@@ -126,10 +126,10 @@ def installed_version(root: Path) -> Optional[str]:
 
 # -- the three switches -------------------------------------------------------------------------
 
-def _web_access_on() -> bool:
-    from backend.utils.settings_utils import get_web_access
+def _internet_on() -> bool:
+    from backend.utils import network_access as na
 
-    return get_web_access()
+    return na.get_mode() == na.INTERNET
 
 
 def _codebase_locked() -> bool:
@@ -141,20 +141,19 @@ def _codebase_locked() -> bool:
 def outbound_refusal(
     hosts=ALLOWED_HOSTS,
     *,
-    web_access: Callable[[], bool] = _web_access_on,
+    internet: Callable[[], bool] = _internet_on,
     locked: Callable[[], bool] = _codebase_locked,
     policy: Callable[..., OutboundDecision] = check_outbound,
 ) -> Optional[UpdateRefused]:
     """Why this install may not contact GitHub for an update now, or None.
 
-    Needs an app context: web access and the lock are settings.
+    Needs an app context: Network Access and the lock are settings.
     """
-    if not web_access():
+    if not internet():
         return UpdateRefused(
             WEB_ACCESS_OFF,
             "Guaardvark didn't contact GitHub: checking for updates needs Network Access "
-            "set to Internet, with Web search on. Change them in Settings → Network Access, "
-            "then check again.",
+            "set to Internet. Change it in Settings → Network Access, then check again.",
         )
     if locked():
         return UpdateRefused(

@@ -398,7 +398,7 @@
       "failed": "Update niet voltooid"
     },
     "refusals": {
-      "web_access_off": "Guaardvark heeft geen contact gemaakt met GitHub: zoeken naar updates vereist dat Netwerktoegang op Internet staat, met Webzoeken aan. Wijzig dit in Instellingen → Netwerktoegang en controleer daarna opnieuw.",
+      "web_access_off": "Guaardvark heeft geen contact gemaakt met GitHub: zoeken naar updates vereist dat Netwerktoegang op Internet staat. Wijzig dit in Instellingen → Netwerktoegang en controleer daarna opnieuw.",
       "kill_switch_on": "De kill switch staat aan (Codebase locked), dus niets mag de code van Guaardvark wijzigen. Zet Codebase locked uit in Instellingen en controleer het opnieuw.",
       "network_guard": "Je netwerkbeveiliging blokkeerde de verbinding naar {{host}}{{reason}}. Sta {{host}} daar toe en controleer het opnieuw.",
       "not_set_up": "Updates zijn nog niet ingesteld op deze installatie. Deze versie bevat geen release-sleutel om updates te controleren; een nieuwere versie van Guaardvark zal dat wel.",
