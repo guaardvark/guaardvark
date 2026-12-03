@@ -368,6 +368,23 @@ def create_celery_app():
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Could not register worker result-retry setup: {e}")
 
+    # Network Access: a worker's sockets follow the mode like the backend's
+    # (backend/utils/network_access_guard.py); the pool's children inherit it.
+    try:
+        from celery.signals import celeryd_init as _celeryd_init
+
+        @_celeryd_init.connect(weak=False)
+        def _network_access_guard(**_ignored):
+            try:
+                from backend.utils import network_access, network_access_guard
+
+                network_access_guard.install()
+                logger.info(f"Network Access: {network_access.ensure_mode_recorded()}")
+            except Exception as e:  # noqa: BLE001 - the mode is read again on first use
+                logger.warning(f"Network Access setup in the worker failed: {e}")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Could not register the Network Access guard: {e}")
+
     # Flush the runtime-liveness buffer when a worker child recycles
     # (max_tasks_per_child=50) or the worker shuts down, so a recycling child
     # doesn't drop its buffered hits. Solo/concurrency=1 means count-based
