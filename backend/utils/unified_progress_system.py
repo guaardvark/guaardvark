@@ -19,12 +19,17 @@ from backend.utils.path_guard import PathEscapesRoot, contained
 
 logger = logging.getLogger(__name__)
 
+# How long a job may wait in a queue before it is taken as lost (mark_queued).
+# A 14,600-file import on one worker took about four hours on a 4070 Ti SUPER
+# (2026-12-02); a day leaves room for far larger ones.
+QUEUED_CEILING_S = float(os.environ.get("GUAARDVARK_QUEUED_JOB_CEILING_S", str(24 * 3600)))
+
 
 def _duration_words(seconds: float) -> str:
     """A timer's length as a person says it: "40 minutes", "3 hours"."""
     minutes = max(1, round(seconds / 60))
-    if minutes >= 60 and minutes % 60 == 0:
-        hours = minutes // 60
+    if minutes >= 60 and (minutes % 60 == 0 or minutes >= 180):
+        hours = round(minutes / 60)
         return f"{hours} hour{'s' if hours != 1 else ''}"
     return f"{minutes} minute{'s' if minutes != 1 else ''}"
 
@@ -252,6 +257,9 @@ class UnifiedProgressSystem:
         self._file_based_enabled = True
         self._socketio_enabled = True
         self._timeout_timers: Dict[str, threading.Timer] = {}
+        # Jobs handed to a queue that no worker has reached yet, with the
+        # monotonic time they were queued; see mark_queued.
+        self._queued_since: Dict[str, float] = {}
         # Called once when a process is cancelled (Activity's Cancel), for an owner
         # that cannot poll often enough to see the record before it is cleaned up.
         self._cancel_listeners: Dict[str, Callable[[], None]] = {}
@@ -410,6 +418,7 @@ class UnifiedProgressSystem:
             
             self._active_processes[process_id] = event
             self._process_history[process_id].append(event)
+            self._queued_since.pop(process_id, None)
         
         # Emit the event through all channels
         self._emit_event(event)
@@ -465,6 +474,21 @@ class UnifiedProgressSystem:
                 logger.warning(f"Cancel listener for {process_id} failed: {e}")
         return cancelled
 
+    def mark_queued(self, process_id: str) -> None:
+        """Say that `process_id` now waits in a worker queue.
+
+        With one worker and a large import, a document can wait hours for its
+        turn. The stuck-job timeout measures time without progress, and a job
+        no worker has started has not stalled, so it is not timed out while it
+        waits; the first update from the worker (or from this process) ends
+        the wait and the usual timeout applies from there. A job still waiting
+        after QUEUED_CEILING_S is marked as an error, so a task the broker
+        lost does not stay open for ever.
+        """
+        with self._lock:
+            if process_id in self._active_processes:
+                self._queued_since[process_id] = time.monotonic()
+
     def on_cancel(self, process_id: str, callback: Callable[[], None]) -> None:
         """Call `callback` once if `process_id` is cancelled before it is cleaned up."""
         with self._lock:
@@ -504,6 +528,7 @@ class UnifiedProgressSystem:
             
             self._active_processes[process_id] = event
             self._process_history[process_id].append(event)
+            self._queued_since.pop(process_id, None)
         _note_closed(process_id)
         
         # Emit the event through all channels
@@ -576,6 +601,7 @@ class UnifiedProgressSystem:
             )
             self._active_processes[process_id] = event
             self._process_history.setdefault(process_id, []).append(event)
+            self._queued_since.pop(process_id, None)
             # Timers change under the same lock, so a request thread finishing
             # or updating the job cannot interleave with them.
             if terminal:
@@ -804,11 +830,22 @@ class UnifiedProgressSystem:
                 logger.debug(f"Process {process_id} already completed before timeout")
                 return
             
-            logger.warning(f"Process {process_id} timed out - marking as error")
-        
+            queued_at = self._queued_since.get(process_id)
+            if queued_at is not None:
+                waited_s = time.monotonic() - queued_at
+                if waited_s < QUEUED_CEILING_S:
+                    self._schedule_timeout_timer(process_id, timeout_seconds or 2400.0)
+                    return
+                self._queued_since.pop(process_id, None)
+                logger.warning(f"Process {process_id} never left the queue - marking as error")
+                message = f"Never started: still waiting in the queue after {_duration_words(waited_s)}"
+            else:
+                logger.warning(f"Process {process_id} timed out - marking as error")
+                waited = f" after {_duration_words(timeout_seconds)}" if timeout_seconds else ""
+                message = f"Process timed out{waited} without progress"
+
         # Call error_process outside the lock to avoid deadlock
-        waited = f" after {_duration_words(timeout_seconds)}" if timeout_seconds else ""
-        self.error_process(process_id, f"Process timed out{waited} without progress")
+        self.error_process(process_id, message)
     
     def _cleanup_process(self, process_id: str):
         """Clean up completed processes from memory and file system"""

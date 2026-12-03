@@ -185,6 +185,7 @@ def trigger_document_indexing(document_id):
         try:
             from backend.celery_tasks_isolated import index_document_task
             # Submit to Celery with explicit queue specification
+            progress_system.mark_queued(job_id)
             task = index_document_task.apply_async((document.id, job_id), queue='indexing')
             logger.info(f"Submitted indexing task to Celery queue 'indexing': {task.id}")
         except ImportError as e:
@@ -251,6 +252,7 @@ def _dispatch_document(progress_system, index_document_task, doc):
     )
     doc.indexing_job_id = job_id
     db.session.commit()
+    progress_system.mark_queued(job_id)
     try:
         index_document_task.apply_async((doc.id, job_id), queue='indexing')
     except TaskNotStarted as e:
