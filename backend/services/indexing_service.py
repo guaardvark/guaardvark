@@ -2572,8 +2572,10 @@ def _split_oversized_nodes(nodes: list) -> list:
 def exact_words_count(query: str, project_id=None, cap: int = 1000) -> Optional[int]:
     """How many indexed passages hold the query's words together, in order
     (English stems, stop words aside), up to `cap`; None when that cannot be
-    told: not pgvector, no table, or a query that is a sentence rather than a
-    name or phrase (more than six content words), where a miss means nothing.
+    told: not pgvector, no table, or a query that is a question rather than a
+    name or short phrase (more than four content words), where a miss means
+    nothing: "Apollo 13 oxygen tank failure cause" appears nowhere as a phrase
+    and its answer was still the first passage returned.
     """
     if _vector_backend() != "pgvector" or not (query or "").strip():
         return None
@@ -2588,7 +2590,7 @@ def exact_words_count(query: str, project_id=None, cap: int = 1000) -> Optional[
                 cur.execute("SELECT numnode(phraseto_tsquery('english', %s))", (query,))
                 nodes = cur.fetchone()[0]
                 # numnode counts operators too: n words joined in a phrase make 2n-1 nodes.
-                if nodes == 0 or nodes > 11:
+                if nodes == 0 or nodes > 7:
                     return None
                 cur.execute(pgsql.SQL(
                     "SELECT count(*) FROM (SELECT 1 FROM {} WHERE text_search_tsv @@ "
