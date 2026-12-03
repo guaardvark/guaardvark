@@ -1091,6 +1091,32 @@ def _set_iterative_scan(dbapi_connection, _record=None) -> None:
         logger.debug("hnsw.iterative_scan not set (%s)", str(e)[:120])
 
 
+_FILTER_KEY_RE = re.compile(r"[A-Za-z0-9_.\-]+")
+
+
+def _sql_safe_filter(filter_):
+    """A copy of a metadata filter that is safe to place in SQL text.
+
+    The library writes a filter's key and value straight into the statement
+    between quotes. A value arrives from a tool parameter (the content type a
+    model or an MCP client asks for), so a quote in it could close the string
+    and add SQL of its own. Quotes are doubled, colons are escaped so they are
+    not read as bind parameters, and a key that is not a plain name is refused.
+    """
+    key = str(filter_.key)
+    if not _FILTER_KEY_RE.fullmatch(key):
+        raise ValueError(f"Unsupported metadata filter key: {key!r}")
+
+    def clean(value):
+        if isinstance(value, str):
+            return value.replace("'", "''").replace(":", "\\:")
+        if isinstance(value, (list, tuple)):
+            return [clean(v) for v in value]
+        return value
+
+    return filter_.model_copy(update={"value": clean(filter_.value)})
+
+
 def _pgvector_store_class():
     """PGVectorStore whose connections use iterative HNSW scans."""
     global _pgvector_store_cls
@@ -1102,6 +1128,9 @@ def _pgvector_store_class():
         # unified_index_manager recognise the pgvector store by it, and under
         # any other name every chunk is mirrored into docstore.json again.
         class PGVectorStore(_LibraryStore):
+            def _build_filter_clause(self, filter_):
+                return super()._build_filter_clause(_sql_safe_filter(filter_))
+
             def _connect(self):
                 fresh = self._engine is None
                 super()._connect()
