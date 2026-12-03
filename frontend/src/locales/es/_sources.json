@@ -4858,21 +4858,6 @@
       "en": "b89da2f0f687",
       "out": "17e52da1b2d5"
     },
-    "webSearchOffer.search": {
-      "en": "a1189c58f165",
-      "out": "27e05ffcbfdb"
-    },
-    "webSearchOffer.searchTooltip": {
-      "en": "3cc248717b2d",
-      "out": "622750226f01"
-    },
-    "webSearchOffer.searchSent": {
-      "en": "fce6b50770ff",
-      "out": "d9aaa51e790e"
-    },
-    "webSearchOffer.enable": {
-      "en": "50bd5e6a6418"
-    },
     "agentNote.sending": {
       "en": "0928d30bff7b",
       "out": "3bfaa6d96c64"
@@ -5598,15 +5583,6 @@
     "features.plan.hint": {
       "en": "77306be0f072",
       "out": "ab4fc2f6be96"
-    },
-    "webSearchOffer.enableTooltip": {
-      "en": "d34e645c1fd6"
-    },
-    "webSearchOffer.enabled": {
-      "en": "e4e4a7c4db50"
-    },
-    "webSearchOffer.enabledSent": {
-      "en": "ac8fd6899293"
     }
   },
   "chatPage": {

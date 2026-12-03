@@ -164,15 +164,6 @@
     "label": "Samengesteld uit resultaten van tools",
     "tooltip": "Het model heeft zijn volledige toolbudget gebruikt en antwoordde op basis van wat het vond."
   },
-  "webSearchOffer": {
-    "search": "Zoek op het web naar dit",
-    "searchTooltip": "Verstuurt je vraag één keer naar de zoekmachine.",
-    "searchSent": "Zoekopdracht verzonden.",
-    "enable": "Webzoeken inschakelen",
-    "enableTooltip": "Zet Netwerktoegang op Internet met Webzoeken aan en zoekt daarna één keer naar je vraag.",
-    "enabled": "Netwerktoegang staat op Internet met Webzoeken aan. Stel je vraag opnieuw om te zoeken.",
-    "enabledSent": "Netwerktoegang staat op Internet met Webzoeken aan. Zoekopdracht verzonden."
-  },
   "agentNote": {
     "sending": "Opmerking voor de agent — verzenden…",
     "sent": "Opmerking voor de agent terwijl deze werkte",

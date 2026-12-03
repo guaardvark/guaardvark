@@ -171,15 +171,6 @@
     "label": "Złożone z wyników narzędzi",
     "tooltip": "Model wykorzystał cały limit narzędzi i odpowiedział na podstawie znalezionych informacji."
   },
-  "webSearchOffer": {
-    "search": "Szukaj w sieci",
-    "searchTooltip": "Przesyła Twoje pytanie do wyszukiwarki (jednorazowo).",
-    "searchSent": "Zapytanie wysłane.",
-    "enable": "Włącz wyszukiwanie w sieci",
-    "enableTooltip": "Ustawia Dostęp sieciowy na Internet z włączonym Wyszukiwaniem w sieci, a potem raz wyszukuje Twoje pytanie.",
-    "enabled": "Dostęp sieciowy ustawiono na Internet z włączonym Wyszukiwaniem w sieci. Zapytaj ponownie, aby wyszukać.",
-    "enabledSent": "Dostęp sieciowy ustawiono na Internet z włączonym Wyszukiwaniem w sieci. Zapytanie wysłane."
-  },
   "agentNote": {
     "sending": "Notatka do agenta — wysyłanie…",
     "sent": "Notatka do agenta podczas pracy",

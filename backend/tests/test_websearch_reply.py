@@ -1,4 +1,4 @@
-"""A direct web_search (/websearch, or the offer chip, which sends one) answers in
+"""A direct web_search (/websearch) answers in
 sentences with source links; the tool card keeps the raw results. Stub registry
 and stub model, nothing is searched."""
 

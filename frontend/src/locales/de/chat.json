@@ -164,15 +164,6 @@
     "label": "Aus Werkzeugergebnissen zusammengestellt",
     "tooltip": "Das Modell hat sein gesamtes Werkzeugbudget genutzt und basierend auf den Funden geantwortet."
   },
-  "webSearchOffer": {
-    "search": "Dafür im Web suchen",
-    "searchTooltip": "Sendet deine Frage einmal an die Suchmaschine.",
-    "searchSent": "Suche gesendet.",
-    "enable": "Websuche einschalten",
-    "enableTooltip": "Stellt den Netzwerkzugriff auf Internet mit eingeschalteter Websuche und sucht dann einmal nach deiner Frage.",
-    "enabled": "Der Netzwerkzugriff steht auf Internet, die Websuche ist an. Frag noch einmal, um zu suchen.",
-    "enabledSent": "Der Netzwerkzugriff steht auf Internet, die Websuche ist an. Suche gesendet."
-  },
   "agentNote": {
     "sending": "Notiz an den Agenten — wird gesendet…",
     "sent": "Notiz an den Agenten während der Ausführung",

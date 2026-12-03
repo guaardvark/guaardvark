@@ -157,6 +157,35 @@ _UNSEARCHED_GAP_NUDGE = (
     "it finds nothing say the documents do not cover it."
 )
 
+# A current-information question (see _wants_live_data). The default chat model
+# answered "What is the current temperature in Youngstown, Ohio?" from a
+# months-old document excerpt without calling web_search (gemma4:12b, chat
+# page, 2026-12-03), so the turn says which source is current before it answers.
+_LIVE_SEARCH_NOTE = (
+    "If this message asks for current information (weather, news, prices, scores, "
+    "anything that changes), call web_search before you answer. Passages from the "
+    "person's documents and what you remember are not current."
+)
+_LIVE_SEARCH_NUDGE = (
+    "This reply called no tool, and web search is available. If the user's message asks "
+    "for current information, call web_search now with a short query for what they asked; "
+    "do not answer that from documents or memory. If it asks for something else, give "
+    "your answer again."
+)
+# With web search unavailable the model says so itself; ``reason`` is
+# web_access_block_reason's sentence, which names the setting to change.
+_WEB_OFF_NOTE = (
+    "{reason} You cannot look anything up on the web in this reply, so do not call "
+    "web_search. If this message asks for current information, tell the person that in "
+    "one sentence, including where to turn it on, then give what you can and say it may "
+    "be out of date."
+)
+# A reply that already says web search is unavailable.
+_WEB_OFF_SAID_RE = re.compile(
+    r"\bnetwork access\b|\bweb (?:search|access)\b[^.!?\n]{0,40}\b(?:off|disabled|unavailable|turned off|not (?:on|enabled|available))\b",
+    re.IGNORECASE,
+)
+
 # A reply that opens with a tool signature the way the TOOLS prompt block prints
 # one: optional bracket or dash, a tool name, then "(param:type" ...
 _TOOL_SIGNATURE_RE = re.compile(r"^[\[\-\s]*([A-Za-z_]\w*)\(\s*[A-Za-z_]\w*\s*:\s*\w+\??")
@@ -704,9 +733,6 @@ DESKTOP_TOOLS = ["app_launch", "app_list", "app_focus", "gui_click", "gui_type",
                  "gui_hotkey", "gui_screenshot", "notification_send",
                  "clipboard_get", "clipboard_set", "gui_locate_image"]
 WEB_TOOLS = ["analyze_website", "fetch_url"]
-# A successful call to one of these means the reply already read the web, so it
-# carries no offer to search.
-_WEB_LOOKUP_TOOLS = frozenset({"web_search", *WEB_TOOLS})
 MEDIA_TOOLS = ["media_play", "media_control", "media_volume", "media_status"]
 # A question about the user's own player, as the whole message: "what's
 # playing?", "what's this song called", "now playing". "What's playing at the
@@ -1766,9 +1792,9 @@ _TOOL_PROSE_SYSTEM = (
     "identifiers or lists of records; the raw result is already shown to the user."
 )
 
-# A direct web_search (/websearch, and the offer chip, which sends one) answers
-# in sentences with the pages it used as links; the raw results stay on the
-# tool card. The results are text from web pages, so the prompt keeps them data.
+# A direct web_search (/websearch) answers in sentences with the pages it used
+# as links; the raw results stay on the tool card. The results are text from
+# web pages, so the prompt keeps them data.
 _WEB_SEARCH_PROSE_SYSTEM = (
     "You are Guaardvark's assistant. Answer the user's question in two to four plain "
     "sentences using only the web search results below. Then list the pages you used, "
@@ -3604,6 +3630,18 @@ class UnifiedChatEngine:
                     context_parts.append(format_vision_context(vision_ctx))
             except Exception:
                 pass  # Vision pipeline probe failed — no impact on chat
+        # A current-information question is told, last and nearest the message,
+        # whether the web can be searched: the model searches, or says it is off.
+        _live_question = (not _opts.get("skip_nudges") and not self._local_facts_this_turn
+                          and self._wants_live_data(message))
+        _live_turn = _live_question and not _skip_tools and "web_search" in (selected_tools or [])
+        _live_web_block = None
+        if _live_turn:
+            from backend.utils.settings_utils import web_access_block_reason
+            _live_web_block = web_access_block_reason("look up current information")
+            context_parts.append(
+                _WEB_OFF_NOTE.format(reason=_live_web_block) if _live_web_block else _LIVE_SEARCH_NOTE
+            )
         if context_parts:
             user_content = "\n\n".join(context_parts) + f"\n\nUser message: {message}"
 
@@ -3865,6 +3903,7 @@ class UnifiedChatEngine:
                                    and "search_knowledge_base" in (selected_tools or [])
                                    and bool(_UNSEARCHED_GAP_RE.search(final_text)))
                 _unread = not steps and not _skip_tools and bool(options.get("research_mode"))
+                _unsearched_live = not steps and _live_turn and not _live_web_block
                 _shallow = (not _unread and not depth_nudged and not _skip_tools
                             and not options.get("skip_nudges")
                             and options.get("research_mode") == "code" and not is_aborted(session_id))
@@ -3879,12 +3918,14 @@ class UnifiedChatEngine:
                         ollama_messages.append({"role": "assistant", "content": final_text[:800]})
                         ollama_messages.append({"role": "system", "content": _depth_nudge})
                         continue
-                if not options.get("skip_nudges") and (_claims or _unlooked or _unsearched_gap or _unread):
+                if not options.get("skip_nudges") and (
+                        _claims or _unlooked or _unsearched_gap or _unread or _unsearched_live):
                     if not claimed_search_retried and not _skip_tools and not is_aborted(session_id):
                         claimed_search_retried = True
                         from backend.services.research_mode import RESEARCH_NUDGE
                         reason, nudge = (
                             ("claimed search", _CLAIMED_SEARCH_NUDGE) if _claims
+                            else ("current-information question", _LIVE_SEARCH_NUDGE) if _unsearched_live
                             else ("lookup request", _LOOKUP_REQUEST_NUDGE) if _unlooked
                             else ("research question", RESEARCH_NUDGE) if _unread
                             else ("unsearched gap", _UNSEARCHED_GAP_NUDGE)
@@ -3909,19 +3950,18 @@ class UnifiedChatEngine:
                     "has_tools_called": tools_called,
                 })
 
-                # Anti-hallucination: for real-time queries, if web_search was never
-                # successfully called, prepend a disclaimer instead of letting the
-                # LLM answer from memory.
-                if (
-                    not options.get("skip_nudges")
-                    and self._wants_live_data(message)
-                    and not tools_called
-                    and not getattr(self, "_local_facts_this_turn", False)
-                ):
-                    final_text = (
-                        "Note: I was unable to verify this through a web search. "
-                        + final_text
-                    )
+                # A current-information answer no tool backed says so up front:
+                # that web search is off and where to turn it on, or that the
+                # answer was not checked against the web.
+                if _live_question and not tools_called:
+                    if _live_web_block:
+                        if not _WEB_OFF_SAID_RE.search(final_text):
+                            final_text = f"{_live_web_block}\n\n{final_text}"
+                    else:
+                        final_text = (
+                            "Note: I was unable to verify this through a web search. "
+                            + final_text
+                        )
 
                 # Ensure final_text is not empty
                 if not final_text:
@@ -4499,12 +4539,7 @@ class UnifiedChatEngine:
 
             # For real-time queries: force web_search if not yet called
             realtime_nudge = ""
-            if (
-                iteration == 1
-                and not options.get("skip_nudges")
-                and self._wants_live_data(message)
-                and not getattr(self, "_local_facts_this_turn", False)
-            ):
+            if iteration == 1 and _live_turn and not _live_web_block:
                 if not _web_search_succeeded(steps):
                     log_decision("unified_chat", "REALTIME_NUDGE", {
                         "iteration": iteration, "session_id": session_id,
@@ -4661,7 +4696,6 @@ class UnifiedChatEngine:
             except Exception:
                 logger.exception("[UNIFIED_ENGINE] finalize_fn failed; keeping the model's draft")
 
-        web_search_offer = self._web_search_offer(message, steps, session_id, reply=accumulated_response)
         # A host's additions to the reply (plan mode's plan card), filled in by
         # its finalize_fn; they ride on chat:complete and the saved row.
         complete_extra = options.get("complete_extra")
@@ -4693,7 +4727,6 @@ class UnifiedChatEngine:
             "thinking": final_thinking,
             "truncated": final_truncated,
             "synthesized": synthesized,
-            "web_search_offer": web_search_offer,
             **{k: v for k, v in complete_extra.items() if k in ("plan", "findings", "plan_kind", "self_analysis")},
         })
 
@@ -4713,8 +4746,6 @@ class UnifiedChatEngine:
                 extra_data["pendingMedia"] = pending_media
             if final_thinking:
                 extra_data["thinking"] = final_thinking
-            if web_search_offer:
-                extra_data["web_search_offer"] = web_search_offer
             extra_data.update(complete_extra)
             # Pull agent-loop thinking steps emitted during this turn so they
             # survive hard refresh. Empty list if no agent task ran. Drains the
@@ -4748,26 +4779,7 @@ class UnifiedChatEngine:
             "session_id": session_id,
             "token_usage": token_usage,
             "synthesized": synthesized,
-            "web_search_offer": web_search_offer,
         }
-
-    def _web_search_offer(self, message: str, steps: List[Dict[str, Any]],
-                          session_id: str, reply: Optional[str] = None) -> Optional[Dict[str, str]]:
-        """The reply's offer to search the web for ``message`` (offer_web_search),
-        or None. Nothing is offered once a web tool has answered this turn, for
-        facts a host supplied for the turn, or for a stopped turn."""
-        if is_aborted(session_id) or getattr(self, "_local_facts_this_turn", False):
-            return None
-        for step in steps:
-            for call in step.get("tool_calls") or []:
-                if call.get("tool_name") in _WEB_LOOKUP_TOOLS and call.get("success"):
-                    return None
-        try:
-            from backend.utils.intent_classifier import offer_web_search
-            return offer_web_search(message, reply=reply)
-        except Exception as e:
-            logger.debug(f"Web search offer skipped: {e}")
-            return None
 
     # ── Media command direct intercept ─────────────────────────────────────
     # Patterns and their media tool + param extraction. Bypasses the LLM loop.

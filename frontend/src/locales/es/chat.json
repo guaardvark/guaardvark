@@ -164,15 +164,6 @@
     "label": "Ensamblado desde resultados de herramientas",
     "tooltip": "El modelo usó todo su presupuesto de herramientas y respondió con lo que encontró."
   },
-  "webSearchOffer": {
-    "search": "Buscar en la web esto",
-    "searchTooltip": "Envía tu pregunta al motor de búsqueda, una vez.",
-    "searchSent": "Búsqueda enviada.",
-    "enable": "Activar la búsqueda web",
-    "enableTooltip": "Pone el Acceso a la red en Internet con Búsqueda web activada y luego busca tu pregunta una vez.",
-    "enabled": "El Acceso a la red está en Internet con Búsqueda web activada. Vuelve a preguntar para buscar.",
-    "enabledSent": "El Acceso a la red está en Internet con Búsqueda web activada. Búsqueda enviada."
-  },
   "agentNote": {
     "sending": "Nota al agente — enviando…",
     "sent": "Nota al agente mientras trabajaba",

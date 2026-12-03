@@ -164,15 +164,6 @@
     "label": "Assemblé à partir des résultats des outils",
     "tooltip": "Le modèle a utilisé tout son budget d'outils et a répondu en fonction de ce qu'il a trouvé."
   },
-  "webSearchOffer": {
-    "search": "Rechercher sur le web pour ceci",
-    "searchTooltip": "Envoie votre question au moteur de recherche, une seule fois.",
-    "searchSent": "Recherche envoyée.",
-    "enable": "Activer la recherche Web",
-    "enableTooltip": "Règle l'Accès réseau sur Internet avec la Recherche Web activée, puis lance une fois la recherche pour votre question.",
-    "enabled": "L'Accès réseau est réglé sur Internet avec la Recherche Web activée. Reposez la question pour lancer la recherche.",
-    "enabledSent": "L'Accès réseau est réglé sur Internet avec la Recherche Web activée. Recherche envoyée."
-  },
   "agentNote": {
     "sending": "Note à l'agent — envoi...",
     "sent": "Note à l'agent pendant son exécution",

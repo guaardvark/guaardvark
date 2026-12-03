@@ -131,9 +131,7 @@ class EnhancedChatService {
 
   /**
    * Send a message through enhanced chat with context management. The browser
-   * never searches the web by itself: a reply whose question looked like it
-   * needed current information carries the backend's web_search_offer, and
-   * the search runs only when the person clicks it.
+   * never searches the web by itself; the backend searches when the turn needs it.
    */
   async sendEnhancedMessage(sessionId, message, options = {}) {
     const {
@@ -209,7 +207,6 @@ class EnhancedChatService {
             content: data.data.response,
             userMessageId: data.data.user_message_id, // Pass through user message ID
             webSearchUsed: data.data.web_search_used === true,
-            webSearchOffer: data.data.web_search_offer || null,
             context_info: data.data.context_info,
             rag_info: data.data.rag_info,
             enhanced: true,

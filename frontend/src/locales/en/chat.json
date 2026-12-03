@@ -164,15 +164,6 @@
     "label": "Assembled from tool results",
     "tooltip": "The model used its full tool budget and answered from what it found."
   },
-  "webSearchOffer": {
-    "search": "Search the web for this",
-    "searchTooltip": "Sends your question to the search engine, once.",
-    "searchSent": "Search sent.",
-    "enable": "Turn on web search",
-    "enableTooltip": "Sets Network Access to Internet with Web search on, then searches for your question once.",
-    "enabled": "Network Access is set to Internet with Web search on. Ask again to search.",
-    "enabledSent": "Network Access is set to Internet with Web search on. Search sent."
-  },
   "agentNote": {
     "sending": "Note to the agent — sending…",
     "sent": "Note to the agent while it worked",

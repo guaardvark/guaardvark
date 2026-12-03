@@ -164,15 +164,6 @@
     "label": "Montado a partir dos resultados das ferramentas",
     "tooltip": "O modelo usou todo o seu orçamento de ferramentas e respondeu com base no que encontrou."
   },
-  "webSearchOffer": {
-    "search": "Pesquisar na web sobre isso",
-    "searchTooltip": "Envia sua pergunta ao mecanismo de busca, uma única vez.",
-    "searchSent": "Pesquisa enviada.",
-    "enable": "Ligar a busca na web",
-    "enableTooltip": "Define o Acesso à rede como Internet com a Busca na web ligada e então pesquisa sua pergunta uma vez.",
-    "enabled": "O Acesso à rede está em Internet com a Busca na web ligada. Pergunte de novo para pesquisar.",
-    "enabledSent": "O Acesso à rede está em Internet com a Busca na web ligada. Pesquisa enviada."
-  },
   "agentNote": {
     "sending": "Nota para o agente — enviando…",
     "sent": "Nota para o agente enquanto ele trabalhava",

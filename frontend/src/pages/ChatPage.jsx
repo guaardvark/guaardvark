@@ -52,7 +52,6 @@ import UnifiedChatService, { steerAgent } from "../api/unifiedChatService";
 import { stopChatTurn } from "../api/chatStopService";
 import { formatUiError } from "../utils/uiError";
 import StreamingMessage from "../components/chat/StreamingMessage";
-import { webSearchSend } from "../components/chat/webSearchOffer";
 import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
 import extractSpeakableText from "../utils/extractSpeakableText";
 import useVoiceSink from "../hooks/useVoiceSink";
@@ -1540,17 +1539,6 @@ const ChatPage = () => {
   );
   useVoiceSink({ id: "chat-page", priority: 10, busy: isSending, send: sendVoiceTurn });
 
-  // A reply's "Search the web for this" offer. Returns false while a turn is
-  // running (handleSendMessage would drop the send), so the offer stays open.
-  const searchWebRef = useRef(null);
-  searchWebRef.current = (query) => {
-    if (isSending) return false;
-    const { text, options } = webSearchSend(query);
-    handleSendMessage(text, null, options);
-    return true;
-  };
-  const handleSearchWeb = useCallback((query) => searchWebRef.current(query), []);
-
   const processMessage = useCallback(
     async (inputText, file, voiceOptions, chatMode, sessionId, projectId) => {
       let userMessageTempId = null;
@@ -2350,7 +2338,6 @@ const ChatPage = () => {
                   ...m,
                   content: result.content,
                   // The browser never searches by itself; the reply offers it.
-                  web_search_offer: result.webSearchOffer || null,
                   claudeFix: {
                     responseReceived: true,
                     enhanced: result.enhanced,
@@ -2655,7 +2642,6 @@ const ChatPage = () => {
           messages={messages}
           sessionId={sessionId}
           onOrchestratorUpdate={handleOrchestratorUpdate}
-          onSearchWeb={handleSearchWeb}
         />
       </PlanActionsContext.Provider>
 
@@ -2720,7 +2706,6 @@ const ChatPage = () => {
                   truncated: result.truncated === true,
                   synthesized: result.synthesized === true,
                   verified: result.verified ?? null,
-                  web_search_offer: result.webSearchOffer || null,
                   iterations: result.iterations || 0,
                   budget: result.budget || budgetTelemetry,  // Phase 2.1 surface budget telemetry
                   ...planFields(result),
@@ -2777,7 +2762,6 @@ const ChatPage = () => {
                           toolCalls: data.steps || [],
                           synthesized: data.synthesized === true
                             || (Array.isArray(data.steps) && data.steps.some((s) => s?.synthesized === true)),
-                          web_search_offer: data.web_search_offer || null,
                           timestamp: new Date().toISOString(),
                         },
                       ];
