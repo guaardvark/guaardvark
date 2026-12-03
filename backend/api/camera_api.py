@@ -8,11 +8,12 @@ seconds and are never written to disk or logged.
 POST   /api/camera/frames                 multipart: frame (image), camera_session, captured_at
 DELETE /api/camera/frames/<camera_session> forget a session's frames (camera stopped)
 GET    /api/camera/status                  counts only
+POST   /api/camera/warm                    load the chat model if the GPU is free
 """
 
 import logging
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
 from backend.services.live_camera_store import FrameRefused, get_live_camera_store
 
@@ -48,3 +49,11 @@ def clear_frames(camera_session):
 @camera_bp.route("/status", methods=["GET"])
 def camera_status():
     return jsonify({"success": True, **get_live_camera_store().status()})
+
+
+@camera_bp.route("/warm", methods=["POST"])
+def warm():
+    """Called when the camera opens: start loading the chat model if it is not
+    resident and the GPU is free. Never evicts anything."""
+    from backend.services.live_camera_store import warm_for_video_chat
+    return jsonify({"success": True, "state": warm_for_video_chat(current_app._get_current_object())})

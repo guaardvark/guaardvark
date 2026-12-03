@@ -144,3 +144,55 @@ _store = LiveCameraStore()
 
 def get_live_camera_store() -> LiveCameraStore:
     return _store
+
+
+_warm_lock = threading.Lock()
+_warm_thread: Optional[threading.Thread] = None
+
+
+def warm_for_video_chat(app=None) -> str:
+    """Load the chat model (and the speech model) when the camera opens, so the
+    first question does not wait for an 8 GB load. Returns what it did:
+    "loading", "loaded" (already resident), "busy" (the GPU is working; nothing
+    is pushed out) or "no-model". The load runs in the background."""
+    global _warm_thread
+    from backend.services import chat_keep_ready as K
+
+    from backend.services.ollama_chat_model import active_chat_model
+    try:
+        model = active_chat_model(app)
+    except Exception:
+        model = None
+    if not model:
+        return "no-model"
+    if K._gpu_busy_reason():
+        return "busy"
+    try:
+        if K._loaded_entry(model, timeout=2):
+            return "loaded"
+    except Exception:
+        return "busy"
+
+    def _load():
+        from backend.config import get_chat_keep_alive
+        body = {"model": model, "prompt": "", "keep_alive": get_chat_keep_alive()}
+        num_ctx = K._chat_num_ctx(model)
+        if num_ctx:
+            body["options"] = {"num_ctx": num_ctx}
+        started = time.monotonic()
+        try:
+            from backend.utils.ollama_resource_manager import load_in_flight
+            import requests
+            with load_in_flight(model, num_ctx):
+                requests.post(f"{K._ollama_url()}/api/generate", json=body, timeout=300).raise_for_status()
+            logger.info("Video chat: %s loaded at num_ctx %s in %.1f s", model, num_ctx, time.monotonic() - started)
+        except Exception as e:
+            logger.info("Video chat: warm load of %s skipped: %s", model, e)
+        K._warm_speech()
+
+    with _warm_lock:
+        if _warm_thread is not None and _warm_thread.is_alive():
+            return "loading"
+        _warm_thread = threading.Thread(target=_load, daemon=True, name="video-chat-warm")
+        _warm_thread.start()
+    return "loading"

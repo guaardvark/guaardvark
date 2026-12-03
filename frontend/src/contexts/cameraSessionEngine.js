@@ -187,6 +187,9 @@ export class CameraSessionEngine {
       deviceLabel: track?.label || "",
     });
     this.listDevices();
+    // Start loading the chat model now, so the first question does not wait
+    // for it. The backend skips this while the GPU is busy.
+    this.deps.fetch(`${BASE_URL}/camera/warm`, { method: "POST" }).catch(() => {});
     return true;
   }
 
