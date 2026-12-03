@@ -662,6 +662,36 @@ class SearchFilesTool(BaseTool):
 _READ_FILE_CHARS = 8000
 
 
+def _document_lines(path: str, head: bytes):
+    """The text of a PDF or Word file as lines, read page by page as they are
+    asked for; None for any other file. A PDF's pages are marked "[page N]". A
+    scanned PDF has no text layer and yields only the page marks."""
+    if head.startswith(b"%PDF-"):
+        def pdf_lines():
+            from pypdf import PdfReader
+            reader = PdfReader(path)
+            for number, page in enumerate(reader.pages, 1):
+                yield f"[page {number} of {len(reader.pages)}]"
+                yield from (page.extract_text() or "").splitlines()
+        return pdf_lines()
+    if path.lower().endswith(".docx") and head.startswith(b"PK"):
+        try:
+            import docx
+        except ImportError:
+            return None
+
+        def docx_lines():
+            document = docx.Document(path)
+            for paragraph in document.paragraphs:
+                if paragraph.text.strip():
+                    yield paragraph.text
+            for table in document.tables:
+                for row in table.rows:
+                    yield " | ".join(cell.text.strip() for cell in row.cells)
+        return docx_lines()
+    return None
+
+
 class ReadFileTool(BaseTool):
     """Read a text file from a library folder or Guaardvark's own folders."""
 
@@ -672,14 +702,14 @@ class ReadFileTool(BaseTool):
     requires_approval = True
     observation_chars = _READ_FILE_CHARS + 400
     chat_summary = (
-        "Read a text file where it is (notes, Markdown, code, JSON, HTML, CSV), from a path that "
+        "Read a file where it is (notes, Markdown, code, JSON, HTML, CSV, PDF, Word), from a path that "
         "find_files or search_files returned. Files in the library folders are read without asking."
     )
     description = (
-        "Read a text file from disk, by the path find_files or search_files printed ('~' is the home "
+        "Read a text, PDF or Word file from disk, by the path find_files or search_files printed ('~' is the home "
         "folder). Returns up to 8,000 characters starting at start_line, with line numbers, and says "
         "when more remains. Files in the person's library folders and Guaardvark's uploads and outputs "
-        "are read without asking; anything else asks the user first. Not for PDFs, Office files or "
+        "are read without asking; anything else asks the user first. Not for spreadsheets, slides or "
         "pictures (process_file reads those), nor for Guaardvark's own source (read_code)."
     )
     parameters = {
@@ -735,13 +765,17 @@ class ReadFileTool(BaseTool):
         try:
             with open(target, "rb") as fh:
                 head = fh.read(4096)
-            if b"\x00" in head:
+            lines = _document_lines(target, head)
+            if lines is None and b"\x00" in head:
                 return ToolResult(success=False, error=(
-                    f"{shown} is not a text file. process_file reads PDFs, Office files and pictures."))
+                    f"{shown} is not a text file. process_file reads Office files and pictures."))
             start = max(1, int(start_line or 1))
             out, used, last, more = [], 0, start - 1, False
-            with open(target, "r", encoding="utf-8", errors="replace") as fh:
-                for n, line in enumerate(fh, 1):
+            fh = None
+            if lines is None:
+                lines = fh = open(target, "r", encoding="utf-8", errors="replace")
+            try:
+                for n, line in enumerate(lines, 1):
                     if n < start:
                         continue
                     line = line.rstrip("\n")
@@ -751,7 +785,10 @@ class ReadFileTool(BaseTool):
                     out.append(f"{n}: {line[:_READ_FILE_CHARS]}")
                     used += len(line) + 1
                     last = n
-        except (OSError, ValueError) as e:
+            finally:
+                if fh is not None:
+                    fh.close()
+        except Exception as e:  # noqa: BLE001 - a PDF or Word reader raises its own error types
             return ToolResult(success=False, error=f"Could not read {shown}: {e}.")
         if not out:
             return ToolResult(success=True, output=f"{shown} has no line {start}; it is shorter than that.",
