@@ -403,7 +403,14 @@
     "voice": "Stem",
     "audio": "Audio",
     "trainingTooltip": "Optionele Python-bibliotheken die de Trainingspagina nodig heeft voor fine-tuning; alleen geïnstalleerd wanneer je op Install klikt",
-    "training": "Trainingsbibliotheken"
+    "training": "Trainingsbibliotheken",
+    "files": "Gegenereerde Bestanden",
+    "filesHelp": "Wat een afbeelding of clip gemaakt hier bevat in het bestand.",
+    "embedRecipe": "Instellingen opslaan in gegenereerde Bestanden",
+    "embedRecipeTooltip": "Aan: elke gegenereerde afbeelding (PNG) en clip (MP4) bevat zijn prompt, model, seed en instellingen in het bestand, met een \"Gemaakt met Guaardvark\" notitie, zodat het terugslepen naar Afbeelding Gen, Video Gen of de chat ze opnieuw laadt. Iedereen naar wie je het bestand stuurt kan ze lezen. Uit: nieuwe Bestanden worden zonder deze gegevens geschreven. Er wordt aan geen kant iets verzonden.",
+    "embedRecipeOn": "Nieuwe afbeeldingen en clips zullen hun instellingen in het bestand bevatten.",
+    "embedRecipeOff": "Nieuwe afbeeldingen en clips worden zonder hun instellingen geschreven.",
+    "embedRecipeNotConfirmed": "de server bevestigde de instelling niet"
   },
   "knowledgePanel": {
     "title": "Kennis",
@@ -432,6 +439,8 @@
     "pending": "Index openstaand",
     "reranker": "Zoek-reranker",
     "rerankerHelp": "Een tweede model dat de passages die een zoekopdracht heeft gevonden opnieuw leest en de meest relevante als eerste zet. Zoekopdrachten werken ook zonder dit.",
+    "libraryFolders": "Bibliotheekmappen",
+    "libraryFoldersHelp": "Mappen op deze computer die de chat kan lezen waar ze staan, inclusief alles wat erin zit. Het toevoegen van een map is je toestemming voor alles daarin. Niets wordt gekopieerd, geüpload of geïndexeerd; de chat vindt Bestanden op naam, zoekt erin en leest ze wanneer je daarom vraagt.",
     "doclingModels": "PDF-lay-outmodellen",
     "doclingModelsHelp": "Lezen de koppen, leesvolgorde en tabellen van een PDF, zodat een passage zijn sectie en pagina kan vermelden. Zonder deze modellen worden PDF's als platte tekst geïndexeerd.",
     "autoresearch": "Autoresearch",

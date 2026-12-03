@@ -1,0 +1,58 @@
+{
+  "recipe": {
+    "loaded": "Paramètres chargés pour ce fichier. Ajustez ce que vous voulez, puis Générez.",
+    "modelUnknown": "Il a été créé avec \"{{model}}\", qui n'est pas listé dans cette installation, le modèle a donc été laissé tel quel.",
+    "lorasMissing": "LoRA non trouvé ici : {{names}}.",
+    "needsStartImage": "Il a été créé à partir d'une image de départ : ajoutez-en une pour correspondre.",
+    "needsStartImageNamed": "Il a été créé à partir d'une image de départ ({{name}}) : ajoutez-la pour correspondre.",
+    "noneInFile": "Ce fichier ne contient pas de paramètres Guaardvark.",
+    "videoOnImagePage": "Ce fichier contient des paramètres vidéo. Déposez-le sur Gén. Vidéo pour les charger.",
+    "dropImageLabel": "Déposez une image créée ici pour charger ses paramètres",
+    "dropImageHint": "Le prompt, le modèle, la graine et les paramètres sauvegardés dans le fichier sont réintégrés dans le formulaire.",
+    "dropVideoLabel": "Déposez un clip créé ici pour charger ses paramètres",
+    "dropVideoHint": "Le prompt, le modèle, la graine et les paramètres sauvegardés du clip sont réintégrés dans le formulaire. Une image devient une image de départ.",
+    "carriesSettings": "Ce fichier contient les paramètres avec lesquels il a été créé : {{label}}",
+    "openInImage": "Ouvrir dans Gén. Image",
+    "openInVideo": "Ouvrir dans Gén. Vidéo"
+  },
+  "export": {
+    "open": "Exporter pour Shorts, TikTok, Reels",
+    "openShort": "Export vertical",
+    "title": "Export pour Shorts, TikTok et Reels",
+    "loading": "Lecture de la vidéo…",
+    "sourceLine": "Source : {{width}}×{{height}}, {{duration}}",
+    "format": "Format",
+    "presets": {
+      "vertical": "Vertical 9:16",
+      "verticalHint": "Shorts / TikTok / Reels",
+      "square": "Carré 1:1",
+      "squareHint": "Publications de flux"
+    },
+    "presetSpec": "{{width}}×{{height}}, {{fps}} fps, H.264 + AAC",
+    "reframe": "Adapter",
+    "reframes": {
+      "blur": "Arrière-plan flou",
+      "blurHint": "L'image entière, sur une copie floue d'elle-même. Rien n'est coupé.",
+      "crop": "Recadrage central",
+      "cropHint": "Remplit l'image depuis le centre. Les côtés sont coupés."
+    },
+    "sameShape": "Cette vidéo a déjà cette forme, elle est donc uniquement redimensionnée.",
+    "endCard": "Ajouter un écran de fin « Créé localement avec Guaardvark »",
+    "endCardHint": "{{seconds}} secondes après la vidéo, avec l'audio en fondu.",
+    "tooLong": "Cette vidéo dure {{duration}}. Les Shorts et Reels acceptent jusqu'à {{limit}} ; TikTok accepte des téléchargements plus longs.",
+    "caption": "Légende à copier",
+    "captionHint": "Rien n'est publié pour vous. Copiez-la et collez-la lors du téléchargement.",
+    "copy": "Copier la légende",
+    "copied": "Légende copiée.",
+    "copyFailed": "Impossible de copier. Sélectionnez le texte et copiez-le manuellement.",
+    "start": "Exporter",
+    "working": "Exportation…",
+    "workingHint": "Encodage sur cette machine. Les vidéos plus longues prennent plus de temps.",
+    "done": "Enregistré dans Vidéos / Exports Sociaux : {{filename}}",
+    "resultLine": "{{width}}×{{height}}, {{duration}}, {{size}}",
+    "download": "Télécharger",
+    "another": "Exporter un autre",
+    "close": "Fermer",
+    "failed": "L'exportation n'a pas été terminée : {{error}}"
+  }
+}

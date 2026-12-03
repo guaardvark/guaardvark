@@ -28,7 +28,8 @@
     "couldNotRemove": "无法移除",
     "addNewModel": "添加新模型",
     "deleteDownloadedFiles": "删除已下载的文件",
-    "removeTitle": "移除 {{name}}？"
+    "removeTitle": "移除 {{name}}？",
+    "notCommercial": "不可用"
   },
   "addModel": {
     "couldNotAdd": "无法添加",
@@ -272,5 +273,18 @@
     "deleteDescription": "从本机的 Ollama 中移除该模型。重新安装时需要再次下载。",
     "deleteFrees": "最多释放",
     "deleteKeeps": "您的对话、文档和其他模型"
+  },
+  "commercialAck": {
+    "review": "查看许可",
+    "title": "{{name}}",
+    "titleUnknown": "无记录的许可",
+    "body": "此许可允许在以下条件下进行商业用途：",
+    "bodyUnknown": "此模型没有记录允许商业使用的许可。请阅读您获取该模型时的许可，并在确认后在此处确认。",
+    "readLicence": "阅读许可",
+    "scope": "确认涵盖此许可下的所有模型。您可以在“设置 > 生成 > 商业安全模型”中撤销。",
+    "scopeUnknown": "确认仅涵盖此模型。您可以在“设置 > 生成 > 商业安全模型”中撤销。",
+    "confirm": "我符合这些条件",
+    "confirmUnknown": "我已检查此许可",
+    "notSaved": "未保存。请重试。"
   }
 }

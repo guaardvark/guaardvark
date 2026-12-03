@@ -643,6 +643,8 @@ CORE_TOOLS = [
     "list_documents",  # registered in tool_registry_init but unreachable: system-map finding a21f45035732cf31
     "find_records",  # projects, clients, documents and the other records the pages show
     "find_files",  # files on disk by name
+    "search_files",  # files in the library folders by the words inside them
+    "read_file",  # a text file where it is
 ]
 BROWSER_TOOLS = ["browser_navigate", "browser_click", "browser_fill", "browser_screenshot",
                  "browser_extract", "browser_wait", "browser_execute_js", "browser_get_html"]
@@ -2363,6 +2365,8 @@ class SemanticToolSelector:
         "agent_status",
         "find_records",
         "find_files",
+        "search_files",
+        "read_file",
     }
 
     # Embedding model used for semantic tool ranking. Override via env var for

@@ -403,7 +403,14 @@
     "voice": "Voz",
     "audio": "Audio",
     "trainingTooltip": "Bibliotecas de Python opcionales que la página de Entrenamiento necesita para el ajuste fino; se instalan solo cuando haces clic en Instalar",
-    "training": "Bibliotecas de entrenamiento"
+    "training": "Bibliotecas de entrenamiento",
+    "files": "Archivos generados",
+    "filesHelp": "Lo que una imagen o clip creado aquí contiene dentro del archivo.",
+    "embedRecipe": "Guardar ajustes dentro de los archivos generados",
+    "embedRecipeTooltip": "Activado: cada imagen (PNG) y clip (MP4) generado lleva su prompt, modelo, semilla y ajustes dentro del archivo, con una nota \"Creado con Guaardvark\", para que al arrastrarlo de nuevo a Gen. de imagen, Gen. de video o al chat, se carguen de nuevo. Cualquiera a quien envíes el archivo podrá leerlos. Desactivado: los nuevos archivos se escriben sin ellos. No se envía nada en ninguna dirección.",
+    "embedRecipeOn": "Las nuevas imágenes y clips llevarán sus ajustes dentro del archivo.",
+    "embedRecipeOff": "Las nuevas imágenes y clips se escribirán sin sus ajustes.",
+    "embedRecipeNotConfirmed": "el servidor no confirmó el ajuste"
   },
   "knowledgePanel": {
     "title": "Conocimiento",
@@ -432,6 +439,8 @@
     "pending": "Índice pendiente",
     "reranker": "Reordenador de búsqueda",
     "rerankerHelp": "Un segundo modelo que vuelve a leer los pasajes que encontró una búsqueda y pone los más relevantes primero. Las búsquedas funcionan sin él.",
+    "libraryFolders": "Carpetas de la Biblioteca",
+    "libraryFoldersHelp": "Carpetas en este ordenador que el chat puede leer donde están, con todo lo que hay dentro. Añadir una carpeta es tu permiso para todo su contenido. Nada se copia, se sube o se indexa; el chat encuentra los Archivos por nombre, busca dentro de ellos y los lee cuando se lo pides.",
     "doclingModels": "Modelos de diseño de PDF",
     "doclingModelsHelp": "Leen los encabezados, el orden de lectura y las tablas de un PDF para que un pasaje pueda citar su sección y su página. Sin ellos, los PDF se indexan como texto plano.",
     "autoresearch": "Auto-investigación",

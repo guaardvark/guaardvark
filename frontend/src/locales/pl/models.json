@@ -30,7 +30,8 @@
     "couldNotRemove": "Nie można usunąć",
     "addNewModel": "Dodaj nowy model",
     "deleteDownloadedFiles": "Usuń pobrane pliki",
-    "removeTitle": "Usuń {{name}}?"
+    "removeTitle": "Usuń {{name}}?",
+    "notCommercial": "Niedostępne"
   },
   "addModel": {
     "couldNotAdd": "Nie można dodać",
@@ -278,5 +279,18 @@
     "deleteDescription": "Usuwa model z Ollama na tym komputerze. Ponowna instalacja pobierze go od nowa.",
     "deleteFrees": "Zwalnia do",
     "deleteKeeps": "Twoje czaty, dokumenty i inne modele"
+  },
+  "commercialAck": {
+    "review": "Przejrzyj licencję",
+    "title": "{{name}}",
+    "titleUnknown": "Brak licencji w rejestrze",
+    "body": "Ta licencja zezwala na użytek komercyjny na następujących warunkach:",
+    "bodyUnknown": "Dla tego modelu nie zarejestrowano licencji zezwalającej na użytek komercyjny. Przeczytaj licencję w miejscu, z którego ją pobrałeś, i potwierdź to tutaj.",
+    "readLicence": "Przeczytaj licencję",
+    "scope": "Potwierdzenie obejmuje wszystkie modele objęte tą licencją. Możesz to cofnąć w Ustawienia > Generowanie > Modele bezpieczne komercyjnie.",
+    "scopeUnknown": "Potwierdzenie obejmuje tylko ten model. Możesz to cofnąć w Ustawienia > Generowanie > Modele bezpieczne komercyjnie.",
+    "confirm": "Spełniam te warunki",
+    "confirmUnknown": "Sprawdziłem tę licencję",
+    "notSaved": "Nie zapisano. Spróbuj ponownie."
   }
 }

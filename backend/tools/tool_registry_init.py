@@ -404,7 +404,7 @@ def register_system_tools() -> List[str]:
     category = "system"
 
     try:
-        from backend.tools.system_tools import FindFilesTool, SystemCommandTool
+        from backend.tools.system_tools import FindFilesTool, ReadFileTool, SearchFilesTool, SystemCommandTool
 
         register_tool(SystemCommandTool())
         registered.append("system_command")
@@ -415,6 +415,12 @@ def register_system_tools() -> List[str]:
         registered.append("find_files")
         _tool_categories["find_files"] = category
         logger.debug("Registered: FindFilesTool")
+
+        for tool in (SearchFilesTool(), ReadFileTool()):
+            register_tool(tool)
+            registered.append(tool.name)
+            _tool_categories[tool.name] = category
+            logger.debug("Registered: %s", type(tool).__name__)
 
     except ImportError as e:
         logger.error(f"Failed to import system tools: {e}")

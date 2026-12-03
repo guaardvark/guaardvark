@@ -76,6 +76,6 @@ def test_counts_separate_summaries_and_documents(table):
     insert, _ = table
     insert(("a1", {"document_id": "doc_42_aa", "content_type": "text"}), ("a2", {"document_id": "doc_42_bb"}),
            ("b1", {"document_id": "doc_420_cc"}), ("s", {"document_id": "None", "content_type": "raptor_summary"}))
-    stats = isvc.vector_store_stats()
+    stats = isvc.vector_store_stats(fresh=True)
     assert (stats["rows"], stats["chunks"], stats["summaries"], stats["documents"]) == (4, 3, 1, 2)
     assert isvc.document_vector_stats(42) == {"chunks": 2, "avg_chars": 2}

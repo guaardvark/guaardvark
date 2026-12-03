@@ -29,7 +29,8 @@
     "couldNotRemove": "Não foi possível remover",
     "addNewModel": "Adicionar novo modelo",
     "deleteDownloadedFiles": "Excluir arquivos baixados",
-    "removeTitle": "Remover {{name}}?"
+    "removeTitle": "Remover {{name}}?",
+    "notCommercial": "Não disponível"
   },
   "addModel": {
     "couldNotAdd": "Não foi possível adicionar",
@@ -275,5 +276,18 @@
     "deleteDescription": "Remove o modelo do Ollama nesta máquina. Instalá-lo de novo faz o download outra vez.",
     "deleteFrees": "Libera até",
     "deleteKeeps": "seus chats, documentos e outros modelos"
+  },
+  "commercialAck": {
+    "review": "Revisar licença",
+    "title": "{{name}}",
+    "titleUnknown": "Nenhuma licença registrada",
+    "body": "Esta licença permite o uso comercial sob estas condições:",
+    "bodyUnknown": "Nenhuma licença que permita o uso comercial está registrada para este modelo. Leia a licença onde você o obteve e confirme aqui depois.",
+    "readLicence": "Ler a licença",
+    "scope": "A confirmação abrange todos os modelos sob esta licença. Você pode revogá-la em Configurações > Geração > Modelos seguros para uso comercial.",
+    "scopeUnknown": "A confirmação abrange apenas este modelo. Você pode revogá-la em Configurações > Geração > Modelos seguros para uso comercial.",
+    "confirm": "Eu cumpro estas condições",
+    "confirmUnknown": "Eu verifiquei esta licença",
+    "notSaved": "Isso não foi salvo. Tente novamente."
   }
 }

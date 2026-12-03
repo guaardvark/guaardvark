@@ -33,6 +33,20 @@
     "chip": "Prioriteer interactief Werk",
     "chipTooltip": "Rangschik wachtende Taken op klasse: interactief, dan die van jou, dan achtergrond"
   },
+  "commercialSafe": {
+    "notSaved": "Commercieel veilige modellen zijn niet opgeslagen",
+    "on": "Commercieel veilige modellen aan",
+    "off": "Commercieel veilige modellen uit: elk model is beschikbaar",
+    "label": "Commercieel veilige modellen",
+    "help": "Voor een bedrijf dat alleen modellen mag gebruiken die gelicentieerd zijn voor commercieel Werk. Uit: elk model kan worden geïnstalleerd en gebruikt, zoals altijd, en er wordt niet gevraagd naar licenties. Aan: een model waarvan de licentie duidelijk commercieel gebruik toestaat, werkt zoals voorheen. Een model waarvan de licentie voorwaarden stelt (een omzetplafond, een ondertekend formulier, uitgesloten landen, een vereiste bronvermelding), of geen licentie op record heeft, toont 'Licentie controleren': lees de voorwaarden, bevestig één keer dat je eraan voldoet, en elk model onder die licentie is beschikbaar. Een niet-commerciële licentie blijft onbeschikbaar zolang dit aan staat. Reeds draaiende renders worden voltooid; andere delen van de app nemen de wijziging binnen enkele seconden over.",
+    "chip": "Alleen commerciële licenties",
+    "chipTooltip": "Aan: een model met een niet-commerciële licentie wordt geweigerd, en een model met voorwaarden vraagt je om deze één keer te bevestigen. Uit: geen licentiecontrole.",
+    "acknowledged": "Licenties die je hebt bevestigd",
+    "acknowledgedNone": "Nog geen. Een model dat dit nodig heeft, toont 'Licentie controleren'.",
+    "withdraw": "Intrekken: modellen onder deze licentie vragen opnieuw",
+    "withdrawn": "Introkken: {{name}}",
+    "checkedByYou": "{{name}} (gecontroleerd door jou)"
+  },
   "tips": {
     "label": "Tips",
     "help": "Een korte „Wist je dat”-kaart linksonder, maximaal één per bezoek, over iets wat de interface kan. Opgeslagen in deze browser.",
@@ -344,5 +358,107 @@
     "copy": "Kopiëren",
     "pipAutomatic_one": "Het Python-pakket ({{packages}}) wordt automatisch geïnstalleerd — geen sudo nodig voor dit deel.",
     "pipAutomatic_other": "De Python-pakketten ({{packages}}) worden automatisch geïnstalleerd — geen sudo nodig voor dit deel."
+  },
+  "updates": {
+    "title": "Updates",
+    "label": "Guaardvark-versie",
+    "help": "Guaardvark zoekt nooit zelfstandig naar updates. 'Check for updates' vraagt GitHub naar de nieuwste release, en alleen wanneer je erop drukt. Een release wordt alleen aangeboden nadat de handtekening overeenkomt met de release-sleutel die deze installatie al heeft. 'Update now' maakt een back-up van de database, installeert die release en start opnieuw; als de nieuwe versie niet start, gaat Guaardvark terug naar de versie die je al had.",
+    "installed": "Versie {{version}}",
+    "loading": "Versie lezen",
+    "check": "Check op updates",
+    "checking": "Controleren",
+    "upToDate": "Je hebt de nieuwste release.",
+    "available": "Versie {{version}} is klaar om te installeren.",
+    "depsChanged": "Deze release bevat nieuwe pakketten, dus de herstart downloadt deze en duurt langer dan normaal.",
+    "updateNow": "Nu updaten",
+    "notes": "Wat is er nieuw",
+    "applying": "Updaten naar {{version}}. Houd deze pagina open; hij keert vanzelf terug.",
+    "reload": "Pagina herladen",
+    "stashed": "De wijzigingen die je hebt aangebracht in deze Bestanden zijn opzij gezet: {{files}}. Voer 'git stash pop' uit in de Guaardvark-map om ze terug te halen.",
+    "backup": "Database-back-up van voor de update: {{path}}",
+    "container": "Deze Guaardvark draait in een container, die zichzelf niet kan vervangen. Update deze vanuit de map waar hij is gestart:",
+    "confirmTitle": "Updaten naar {{version}}?",
+    "confirmDescription": "Guaardvark maakt een back-up van de database, installeert de release en start opnieuw op. Dit duurt een paar minuten, langer wanneer de release nieuwe pakketten bevat.",
+    "confirmKeeps": "Je documenten, modellen, outputs en Instellingen blijven zoals ze zijn. Als de nieuwe versie niet start, gaat Guaardvark terug naar deze versie.",
+    "steps": {
+      "starting": "Voorbereiden",
+      "verify": "Release-handtekening opnieuw controleren",
+      "backup": "Database back-up maken",
+      "idle": "Controleren of er niets draait",
+      "stash": "Je eigen bewerkingen tijdelijk parkeren",
+      "switch": "Release installeren",
+      "restart": "Guaardvark herstarten",
+      "health": "Wachten tot de nieuwe versie reageert",
+      "rollback": "De nieuwe versie startte niet. Teruggaan",
+      "done": "Afronden"
+    },
+    "outcome": {
+      "updated": "Bijgewerkt naar {{version}}",
+      "rolled_back": "Teruggegaan naar {{previous}}",
+      "failed": "Update niet voltooid"
+    },
+    "refusals": {
+      "web_access_off": "Webtoegang staat uit, dus Guaardvark heeft geen contact opgenomen met GitHub. Zet Webtoegang aan in Instellingen en controleer het opnieuw.",
+      "kill_switch_on": "De kill switch staat aan (Codebase locked), dus niets mag de code van Guaardvark wijzigen. Zet Codebase locked uit in Instellingen en controleer het opnieuw.",
+      "network_guard": "Je netwerkbeveiliging blokkeerde de verbinding naar {{host}}{{reason}}. Sta {{host}} daar toe en controleer het opnieuw.",
+      "not_set_up": "Updates zijn nog niet ingesteld op deze installatie. Deze versie bevat geen release-sleutel om updates te controleren; een nieuwere versie van Guaardvark zal dat wel.",
+      "not_a_checkout": "Deze installatie is geen git checkout, dus hij kan zichzelf niet updaten. Installeer de nieuwe versie op dezelfde manier als deze.",
+      "busy": "Nog bezig: {{running}}. Updaten start Guaardvark opnieuw en zou het stopzetten. Wacht tot het klaar is of annuleer het, en druk dan opnieuw op Nu bijwerken.",
+      "local_commits": "Deze checkout heeft eigen commits ({{count}}), dus de knop laat deze met rust. Update het vanuit een terminal in de Guaardvark-map: {{command}}  Voer daarna ./start.sh uit.",
+      "no_candidate": "Er is geen geverifieerde update om te installeren. Druk eerst op Controleer op updates.",
+      "already_running": "Een updatecontrole of een update is al bezig.",
+      "network_error": "GitHub kon niet worden bereikt. Controleer de internetverbinding en probeer het opnieuw. Er is niets veranderd.",
+      "rate_limited": "GitHub beperkt momenteel verzoeken van dit netwerk. Probeer het over een uur opnieuw.",
+      "bad_answer": "Het antwoord van GitHub was geen release die deze installatie begrijpt. Er is niets veranderd.",
+      "fetch_failed": "De release kon niet van GitHub worden gedownload. Controleer de internetverbinding en probeer het opnieuw. Er is niets veranderd.",
+      "tool_missing": "Het controleren van een update vereist git en ssh-keygen (OpenSSH 8.2 of nieuwer). Installeer deze, en controleer dan opnieuw.",
+      "not_a_release": "De nieuwste release op GitHub is geen ondertekende release-tag, dus is deze niet geïnstalleerd. Er is niets aan deze installatie gewijzigd.",
+      "unsigned": "De release bevat geen Guaardvark-releasesignatuur, dus is deze niet geïnstalleerd. Er is niets aan deze installatie gewijzigd.",
+      "bad_signature": "De release is niet ondertekend met de Guaardvark-releasesleutel, dus is deze niet geïnstalleerd. Er is niets aan deze installatie gewijzigd.",
+      "name_mismatch": "De download was een andere release dan die door GitHub is benoemd, dus is deze niet geïnstalleerd. Er is niets aan deze installatie gewijzigd.",
+      "version_mismatch": "Het versienummer van de release komt niet overeen met de naam, dus is deze niet geïnstalleerd. Er is niets aan deze installatie gewijzigd.",
+      "not_newer": "De nieuwste release is niet nieuwer dan de versie die hier is geïnstalleerd, dus is er niets om bij te werken.",
+      "interconnector_client": "Deze machine is een Interconnector-client en haalt zijn code uit {{master}}. Update de master, en synchroniseer deze machine daarna ermee. Om deze machine onafhankelijk te updaten, kun je deze op Master zetten of de Interconnector uitzetten in Instellingen."
+    },
+    "notesInstalled": "Wat is er nieuw in deze versie",
+    "releasePage": "Releasepagina op GitHub",
+    "whatsNew": {
+      "title": "Wat is nieuw in {{version}}",
+      "titleInstalled": "Wat is er nieuw in {{version}}, de versie die hier is geïnstalleerd",
+      "none": "De changelog bevat geen Notities voor {{version}}.",
+      "truncated": "De Notities zijn langer dan dit. De rest staat in CHANGELOG.md in de Guaardvark-map.",
+      "close": "Sluiten"
+    },
+    "notice": {
+      "updated": "Bijgewerkt naar {{version}}.",
+      "open": "Bekijk wat er nieuw is",
+      "dismiss": "Sluiten"
+    }
+  },
+  "reportProblem": {
+    "label": "Een probleem rapporteren",
+    "help": "Maakt een zip-bestand om bij te voegen aan een GitHub-issue: de Guaardvark-versie, je besturingssysteem en videokaart, de namen van de Instellingen in .env, en de laatste 400 regels van elke log. Sleutels, tokens, wachtwoorden, e-mailadressen en je home-map worden verwijderd. De zip wordt opgeslagen in je downloads. Er wordt niets verzonden.",
+    "button": "Rapport-zip maken",
+    "saved": "{{file}} is opgeslagen in je downloads. Om het probleem te melden:",
+    "stepRead": "Open de zip en lees de logs. Ze kunnen de namen van je Bestanden bevatten of een deel van een prompt citeren; verwijder elke regel die je niet openbaar zou plaatsen.",
+    "stepOpen": "Open een nieuwe issue op GitHub en vertel wat je deed en wat er gebeurde.",
+    "openIssue": "Open het issue-formulier",
+    "stepAttach": "Sleep de zip naar de issue om deze bij te voegen.",
+    "nothingSent": "Guaardvark heeft niets verzonden. De link opent een leeg formulier en bevat niets over deze computer.",
+    "failed": "Het rapport kon niet worden opgebouwd: {{error}}"
+  },
+  "libraryFolders": {
+    "add": "Map toevoegen",
+    "addTooltip": "Laat Guaardvark deze map en alles daarin lezen. Bestanden blijven waar ze zijn; er wordt niets gekopieerd.",
+    "pathPlaceholder": "Pad van een map, bijv. ~/Documents",
+    "empty": "Nog geen mappen. Voeg er een toe en de chat kan de Bestanden op naam vinden, erin zoeken en ze lezen, zonder elke keer te vragen.",
+    "scanning": "Bestanden worden opgelijst…",
+    "scanFailed": "Kon niet worden gelezen",
+    "counts": "{{files}} Bestanden · {{size}}",
+    "rescanTooltip": "Lijst de Bestanden van deze map nu opnieuw op",
+    "removeTooltip": "Stop met het lezen van deze map. De Bestanden worden niet aangeraakt.",
+    "addFailed": "Kon de map niet toevoegen: {{error}}",
+    "removeFailed": "Kon de map niet verwijderen: {{error}}",
+    "rescanFailed": "Kon de map niet opnieuw oplijsten: {{error}}"
   }
 }

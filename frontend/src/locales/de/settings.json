@@ -403,7 +403,14 @@
     "voice": "Sprache",
     "audio": "Audio",
     "trainingTooltip": "Optionale Python-Bibliotheken für das Feintuning auf der Trainingsseite. Werden erst nach Klick auf Installieren installiert.",
-    "training": "Trainingsbibliotheken"
+    "training": "Trainingsbibliotheken",
+    "files": "Generierte Dateien",
+    "filesHelp": "Was ein hier erstelltes Bild oder Video in der Datei enthält.",
+    "embedRecipe": "Einstellungen in generierten Dateien speichern",
+    "embedRecipeTooltip": "An: Jedes generierte Bild (PNG) und Video (MP4) enthält seinen Prompt, das Modell, den Seed und die Einstellungen direkt in der Datei, inklusive eines „Made with Guaardvark“-Hinweises. Wenn du die Datei zurück auf Bildgenerierung, Videogenerierung oder in den Chat ziehst, werden diese Daten erneut geladen. Jeder, an den du die Datei sendest, kann diese Daten lesen. Aus: Neue Dateien werden ohne diese Informationen geschrieben. Es wird in keine Richtung etwas gesendet.",
+    "embedRecipeOn": "Neue Bilder und Videos enthalten ihre Einstellungen in der Datei.",
+    "embedRecipeOff": "Neue Bilder und Videos werden ohne ihre Einstellungen gespeichert.",
+    "embedRecipeNotConfirmed": "der Server hat die Einstellung nicht bestätigt"
   },
   "knowledgePanel": {
     "title": "Wissen",
@@ -432,6 +439,8 @@
     "pending": "Ausstehende indexieren",
     "reranker": "Such-Reranker",
     "rerankerHelp": "Ein zweites Modell liest gefundene Textstellen und sortiert die relevantesten nach oben. Die Suche funktioniert auch ohne es.",
+    "libraryFolders": "Bibliotheks-Ordner",
+    "libraryFoldersHelp": "Ordner auf diesem Computer, die der Chat an ihrem Standort lesen darf, inklusive aller darin enthaltenen Inhalte. Das Hinzufügen eines Ordners gilt als deine Erlaubnis für alles darin. Nichts wird kopiert, hochgeladen oder indexiert; der Chat findet Dateien anhand ihres Namens, durchsucht sie und liest sie, wenn du danach fragst.",
     "doclingModels": "PDF-Layoutmodelle",
     "doclingModelsHelp": "Lesen Überschriften, Lesereihenfolge und Tabellen eines PDFs, damit eine Textstelle ihren Abschnitt und ihre Seite angeben kann. Ohne sie werden PDFs als reiner Text indexiert.",
     "autoresearch": "Autoresearch",

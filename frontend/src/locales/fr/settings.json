@@ -403,7 +403,14 @@
     "voice": "Voix",
     "audio": "Audio",
     "trainingTooltip": "Bibliothèques Python optionnelles dont la page Entraînement a besoin pour le réglage fin ; installées uniquement lorsque vous cliquez sur Installer",
-    "training": "Bibliothèques d'entraînement"
+    "training": "Bibliothèques d'entraînement",
+    "files": "Fichiers générés",
+    "filesHelp": "Ce que contient le fichier d'une image ou d'un clip créé ici.",
+    "embedRecipe": "Enregistrer les paramètres dans les fichiers générés",
+    "embedRecipeTooltip": "Activé : chaque image (PNG) et clip (MP4) généré contient son prompt, modèle, seed et paramètres dans le fichier, avec une note « Créé avec Guaardvark », de sorte que le relâcher sur Gén. Image, Gén. Vidéo ou le chat les charge à nouveau. Toute personne à qui vous envoyez le fichier peut les lire. Désactivé : les nouveaux fichiers sont écrits sans ces informations. Rien n'est envoyé dans les deux sens.",
+    "embedRecipeOn": "Les nouvelles images et clips porteront leurs paramètres dans le fichier.",
+    "embedRecipeOff": "Les nouvelles images et clips seront écrites sans leurs paramètres.",
+    "embedRecipeNotConfirmed": "le serveur n'a pas confirmé le paramètre"
   },
   "knowledgePanel": {
     "title": "Connaissances",
@@ -432,6 +439,8 @@
     "pending": "Index en attente",
     "reranker": "Relanceur de recherche",
     "rerankerHelp": "Un second modèle qui relit les passages trouvés par une recherche et place les plus pertinents en premier. Les recherches fonctionnent sans lui.",
+    "libraryFolders": "Dossiers de la Bibliothèque",
+    "libraryFoldersHelp": "Dossiers sur cet ordinateur que le chat peut lire là où ils se trouvent, avec tout ce qu'ils contiennent. Ajouter un dossier est votre permission pour l'ensemble du contenu. Rien n'est copié, téléchargé ou indexé ; le chat trouve les Fichiers par nom, recherche à l'intérieur et les lit quand vous le demandez.",
     "doclingModels": "Modèles de mise en page PDF",
     "doclingModelsHelp": "Lisent les titres, l'ordre de lecture et les tableaux d'un PDF pour qu'un passage puisse citer sa section et sa page. Sans eux, les PDF sont indexés en texte brut.",
     "autoresearch": "Auto-recherche",
