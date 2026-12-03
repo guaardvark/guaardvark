@@ -168,8 +168,10 @@
     "search": "Buscar en la web esto",
     "searchTooltip": "Envía tu pregunta al motor de búsqueda, una vez.",
     "searchSent": "Búsqueda enviada.",
-    "enable": "Activar acceso web para buscar esto",
-    "enableHint": "El acceso web está desactivado, por lo que no se envió nada. Actívalo en Ajustes > Chat > Acceso web y vuelve a preguntar."
+    "enable": "Activar la búsqueda web",
+    "enableTooltip": "Pone el Acceso a la red en Internet con Búsqueda web activada y luego busca tu pregunta una vez.",
+    "enabled": "El Acceso a la red está en Internet con Búsqueda web activada. Vuelve a preguntar para buscar.",
+    "enabledSent": "El Acceso a la red está en Internet con Búsqueda web activada. Búsqueda enviada."
   },
   "agentNote": {
     "sending": "Nota al agente — enviando…",
@@ -386,7 +388,7 @@
     "webSearch": {
       "label": "Búsqueda web",
       "hint": "Busca en la web y responde basándote en lo que encuentre",
-      "off": "El acceso a la web está desactivado. Actívalo en Ajustes para buscar en la web"
+      "off": "La búsqueda web está desactivada. Para buscar en la web, pon el Acceso a la red en Internet con Búsqueda web activada, en Ajustes"
     },
     "code": {
       "label": "Explora mi Código",

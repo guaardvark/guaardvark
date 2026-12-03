@@ -6,7 +6,7 @@
     "create": "Erstellen",
     "createHelp": "Agenten, die Seiten, Code und Datendateien schreiben.",
     "web": "Web",
-    "webHelp": "Agenten, die Webseiten suchen, lesen und steuern. Sie benötigen in den Einstellungen Web-Zugriff.",
+    "webHelp": "Agenten, die Webseiten suchen, lesen und steuern. Sie brauchen in den Einstellungen den Netzwerkzugriff auf Internet mit eingeschalteter Websuche.",
     "computer": "Dieser Computer",
     "computerHelp": "Agenten, die auf dieser Maschine agieren: der eigene Bildschirm des Agenten, der Desktop und die Medienwiedergabe.",
     "routing": "Routing",

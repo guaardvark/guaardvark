@@ -54,7 +54,7 @@
   "apiKey": {
     "theMachine": "la macchina Guaardvark",
     "noKeyDocker": "Questa installazione non ha una chiave API, quindi le azioni protette funzionano solo sulla macchina Guaardvark, e un browser non è mai considerato tale macchina sotto Docker. Esegui ./start-docker.sh sull'host Docker: creerà una chiave, la stamperà e riavvierà con essa.",
-    "noKeyElsewhere": "La fiducia nella rete locale è disattivata e questa installazione non ha una chiave API, quindi le azioni protette funzionano solo su {{machine}} stessa. Attiva la fiducia nella rete locale lì, oppure crea una chiave lì e inseriscila qui.",
+    "noKeyElsewhere": "La Fiducia nella rete locale è disattivata e questa installazione non ha una chiave API, quindi le azioni protette funzionano solo direttamente su {{machine}}. Attiva lì Impostazioni → Accesso alla rete → Fiducia nella rete locale, oppure crea lì una chiave e inseriscila qui.",
     "status": {
       "checking": "controllo",
       "networkAccess": "rete locale di fiducia",
@@ -89,15 +89,15 @@
     "signedOut": "Disconnesso da questo browser. La chiave dell'installazione rimane invariata.",
     "removedResult": "L'installazione non ha più una API key. Le azioni protette funzionano solo sulla macchina Guaardvark stessa.",
     "title": "Accesso",
-    "help": "Cosa possono fare altri dispositivi qui. Chiunque sulla rete può chattare e generare. Le azioni protette richiedono questa macchina, la chiave API, o la fiducia nella rete locale attivata.",
+    "help": "Cosa possono fare qui gli altri dispositivi una volta che l'Accesso alla rete li fa entrare (Rete locale o Internet). Le azioni protette richiedono questa macchina, la chiave API o la Fiducia nella rete locale attiva.",
     "protected": "Protette: {{actions}}.",
     "network": "Rete",
-    "networkHelp": "Fiducia rete locale attiva: ogni dispositivo sulla rete locale di questa macchina può eseguire azioni protette anche senza chiave, e può usare la chat, inclusi gli strumenti per cui la chat richiede approvazione, poiché il dispositivo che richiede è il dispositivo che approva. L'esecuzione dell'Editor di Codice, l'esecuzione diretta degli strumenti, le modifiche del server MCP, i backup e le Impostazioni e i controlli della flotta di Interconnector richiedono sempre questa macchina o la chiave. I dispositivi fuori dalla rete locale richiedono ancora la chiave. Per una macchina su una rete di cui ti fidi.",
+    "networkHelp": "Fiducia nella rete locale, impostata in Accesso alla rete: anche ogni dispositivo nella rete locale di questa macchina può eseguire azioni protette, senza chiave, e usare la chat, compresi gli strumenti per cui la chat chiede approvazione, dato che il dispositivo che chiede è lo stesso che approva. L'esecuzione nell'Editor di codice, l'esecuzione diretta degli strumenti, le modifiche al server MCP, i backup, le impostazioni e i controlli della flotta dell'Interconnector e la modifica dell'Accesso alla rete richiedono sempre questa macchina o la chiave. I dispositivi fuori dalla rete locale hanno ancora bisogno della chiave. Per una macchina su una rete di cui ti fidi.",
     "networkNoteOpen": "aperto alla rete locale",
     "networkNoteClosed": "questa macchina e la chiave",
-    "networkAccess": "Fiducia nella rete locale",
-    "networkTooltip": "Attivo: qualsiasi dispositivo sulla rete locale può fare tutto tranne l'esecuzione dell'Editor di Codice, l'esecuzione diretta degli strumenti, le modifiche del server MCP, i backup e le impostazioni e i controlli della flotta di Interconnector. Disattivato: le azioni protette richiedono questa macchina o la API key.",
-    "networkChangeElsewhere": "Modificalo su {{machine}} stessa, oppure da un browser loggato con la chiave.",
+    "trustPillOn": "Fiducia nella rete locale attiva",
+    "trustPillOff": "Fiducia nella rete locale disattivata",
+    "trustSetIn": "Modificala in Accesso alla rete",
     "thisBrowser": "Questo browser",
     "thisBrowserHelp": "Registra questo browser con la chiave dell'installazione. Il browser mantiene la sessione, non la chiave.",
     "keyLabel": "API key",
@@ -393,5 +393,43 @@
     "factTools": "Strumenti che offre",
     "notConnected": "non connesso",
     "removeKeeps": "il programma del server stesso e tutto ciò che ha scritto"
+  },
+  "networkAccess": {
+    "title": "Accesso alla rete",
+    "help": "Cosa può raggiungere questo Guaardvark e quali dispositivi possono usarlo. Disattivato tiene tutto su questa macchina. Quando qualcosa richiede di più, offre un pulsante che attiva l'Accesso alla rete.",
+    "loading": "Lettura dell'Accesso alla rete…",
+    "loadFailed": "Impossibile leggere l'Accesso alla rete.",
+    "modes": {
+      "off": {
+        "text": "solo questa macchina",
+        "tooltip": "Non esce nulla e nessun altro dispositivo entra. Installazioni di modelli, aggiornamenti, Uncle Claude, ricerca web, l'Interconnector e l'Accesso remoto restano in attesa finché non lo cambi."
+      },
+      "local": {
+        "text": "dispositivi di casa, niente internet",
+        "tooltip": "I dispositivi della tua rete domestica possono usare questo Guaardvark (un telefono a casa, le tue altre macchine tramite l'Interconnector), e lui può raggiungerli. Niente su internet."
+      },
+      "internet": {
+        "text": "installazioni, consulente, Tailscale",
+        "tooltip": "Tutto: installazioni di modelli, aggiornamenti, Uncle Claude, Tailscale e Accesso remoto. La ricerca web per l'assistente è un'opzione a parte, qui sotto."
+      }
+    },
+    "modeSet": "Accesso alla rete impostato su {{mode}}.",
+    "pinned": "L'ambiente di questa installazione fissa l'Accesso alla rete (GUAARDVARK_NETWORK_ACCESS_MODE), quindi non si può cambiare qui.",
+    "webSearch": "Ricerca web",
+    "webSearchTooltip": "Permette agli strumenti web, browser e indirizzi dell'assistente di raggiungere internet. Il codice eseguito dall'assistente ha internet solo se è attivo anche «+ Codice eseguito».",
+    "webSearchNeedsInternet": "Funziona solo con l'Accesso alla rete impostato su Internet. L'impostazione viene conservata per quando lo sarà.",
+    "webSearchOn": "Ricerca web attiva: gli strumenti possono recuperare pagine e cercare sul web, e il browser dell'agente può aprire siti esterni.",
+    "webSearchOff": "Ricerca web disattivata: gli strumenti web sono bloccati e il browser dell'agente apre solo pagine locali (qualsiasi attività dell'agente in corso è stata interrotta).",
+    "modelCodeNetwork": "+ Codice eseguito",
+    "modelCodeNetworkTooltip": "Parte della Ricerca web: permette anche a Python e JavaScript scritti ed eseguiti dall'assistente di raggiungere internet. Disattivato: quel codice viene eseguito senza rete, quindi non può inviare nulla fuori da questa macchina. Disattivare la Ricerca web disattiva anche questa opzione.",
+    "modelCodeNetworkNeedsWeb": "Attiva prima la Ricerca web. Questa opzione permette anche al codice eseguito dall'assistente di usare internet, e si disattiva ogni volta che si disattiva la Ricerca web.",
+    "modelCodeNetworkOn": "Il codice eseguito dall'assistente può usare internet",
+    "modelCodeNetworkOff": "Il codice eseguito dall'assistente non ha accesso a internet",
+    "trust": "Fiducia nella rete locale (senza chiave API)",
+    "trustTooltip": "Attiva: qualsiasi dispositivo della tua rete locale può eseguire azioni protette senza la chiave API, tranne l'esecuzione nell'Editor di codice, l'esecuzione diretta degli strumenti, le modifiche al server MCP, i backup, le impostazioni e i controlli della flotta dell'Interconnector e la modifica dell'Accesso alla rete. Disattivata: le azioni protette richiedono questa macchina o la chiave.",
+    "trustNeedsNetwork": "Funziona solo con l'Accesso alla rete impostato su Rete locale o Internet. L'impostazione viene conservata per quando lo sarà.",
+    "trustNotManageable": "La Fiducia nella rete locale non si può modificare dalle Impostazioni su questa installazione.",
+    "trustOn": "Fiducia nella rete locale attiva: i dispositivi della tua rete locale possono eseguire azioni protette senza la chiave.",
+    "trustOff": "Fiducia nella rete locale disattivata: le azioni protette richiedono questa macchina o la chiave API."
   }
 }

@@ -6,7 +6,7 @@
     "create": "Crea",
     "createHelp": "Agenti che scrivono pagine, Codice e file di dati.",
     "web": "Web",
-    "webHelp": "Agenti che cercano, leggono e gestiscono pagine web. Devono avere l'accesso web attivo nelle Impostazioni.",
+    "webHelp": "Agenti che cercano, leggono e controllano pagine web. Richiedono l'Accesso alla rete impostato su Internet con la Ricerca web attiva, nelle Impostazioni.",
     "computer": "Questo computer",
     "computerHelp": "Agenti che agiscono su questa macchina: lo schermo dell'agente, il desktop e la riproduzione multimediale.",
     "routing": "Routing",

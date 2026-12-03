@@ -232,5 +232,20 @@
     "confirmUpdate": "Riavvia il backend, i worker e ComfyUI in modo che l'aggiornamento entri in vigore. Ogni generazione, operazione di indicizzazione e risposta alla chat in corso andrà persa, e questa pagina si disconnetterà finché i servizi non torneranno online.",
     "keeps": "documenti, chat, media, regole e Impostazioni.",
     "restartNow": "Riavvia ora"
+  },
+  "networkAccess": {
+    "modes": {
+      "off": "Disattivato",
+      "local": "Rete locale",
+      "internet": "Internet"
+    },
+    "blocked": "L'Accesso alla rete non lo consente in questo momento. Impostalo su {{mode}} per consentirlo.",
+    "turnOn": "Attiva l'Accesso alla rete",
+    "settingsLink": "Impostazioni dell'Accesso alla rete",
+    "done": "L'Accesso alla rete ora è impostato su {{mode}}. Riprova.",
+    "doneRetried": "L'Accesso alla rete ora è impostato su {{mode}}, e l'operazione è stata ritentata.",
+    "changeElsewhere": "L'Accesso alla rete si può attivare direttamente su {{machine}}, oppure da questo dispositivo dopo aver effettuato l'accesso con la chiave API in Impostazioni → Accesso.",
+    "failed": "Impossibile modificare l'Accesso alla rete.",
+    "failedWithError": "Impossibile modificare l'Accesso alla rete: {{error}}"
   }
 }

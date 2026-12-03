@@ -232,5 +232,20 @@
     "confirmUpdate": "Start het backend, de workers en ComfyUI opnieuw zodat de update van kracht wordt. Elke lopende generatie, indexaanvraag en chatreactie gaat verloren, en deze pagina verbreekt de verbinding totdat de diensten weer actief zijn.",
     "keeps": "documenten, chats, media, regels en Instellingen.",
     "restartNow": "Nu herstarten"
+  },
+  "networkAccess": {
+    "modes": {
+      "off": "Uit",
+      "local": "Lokaal netwerk",
+      "internet": "Internet"
+    },
+    "blocked": "Netwerktoegang staat dit nu niet toe. Zet het op {{mode}} om dit toe te staan.",
+    "turnOn": "Netwerktoegang inschakelen",
+    "settingsLink": "Instellingen voor Netwerktoegang",
+    "done": "Netwerktoegang staat nu op {{mode}}. Probeer het opnieuw.",
+    "doneRetried": "Netwerktoegang staat nu op {{mode}} en het is opnieuw geprobeerd.",
+    "changeElsewhere": "Netwerktoegang kan worden ingeschakeld op {{machine}} zelf, of vanaf dit apparaat nadat je bent ingelogd met de API-sleutel in Instellingen → Toegang.",
+    "failed": "Kon Netwerktoegang niet wijzigen.",
+    "failedWithError": "Kon Netwerktoegang niet wijzigen: {{error}}"
   }
 }

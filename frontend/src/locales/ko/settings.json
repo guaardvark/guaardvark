@@ -127,12 +127,6 @@
     "advancedEnableFailed": "고급 RAG 활성화 실패: {{error}}",
     "advancedDisableFailed": "고급 RAG 비활성화 실패: {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "웹 액세스 저장 실패; 설정이 변경되지 않았습니다. {{error}}",
-    "saveFailed": "웹 액세스 저장 실패; 설정이 변경되지 않았습니다.",
-    "enabled": "웹 액세스 활성화됨: 도구가 페이지를 가져오고 웹을 검색할 수 있으며, 에이전트의 브라우저가 외부 사이트를 열 수 있습니다.",
-    "disabled": "웹 액세스 비활성화됨: 웹 도구가 차단되었으며 에이전트의 브라우저가 로컬 페이지만 엽니다. (실행 중인 모든 에이전트 작업이 중단되었습니다.)"
-  },
   "toggles": {
     "saveFailed": "저장 실패: {{error}}. 설정이 변경되지 않았습니다.",
     "verboseOn": "상세 로깅 활성화됨.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "채팅 생각하기 설정 업데이트 실패",
     "planModeOn": "새 채팅을 계획 모드에서 시작",
     "planModeOff": "새 채팅을 계획 모드 없이 시작",
-    "planModeFailed": "계획 모드 설정을 저장할 수 없습니다",
-    "modelCodeNetworkOn": "어시스턴트가 실행하는 코드의 인터넷 연결 활성화",
-    "modelCodeNetworkOff": "어시스턴트가 실행하는 코드의 인터넷 연결 비활성화",
-    "modelCodeNetworkFailed": "어시스턴트 실행 코드에 대한 설정 저장 실패"
+    "planModeFailed": "계획 모드 설정을 저장할 수 없습니다"
   },
   "embedding": {
     "notRebuilt": "자동 재구축되지 않음: {{items}}",
@@ -337,11 +328,6 @@
     "thinkingTooltip": "사고 모델을 위한 기본 설정입니다. 채팅별 설정: /thinking 켜기 또는 끄기.",
     "planMode": "계획 모드",
     "planModeTooltip": "새 채팅을 계획 모드에서 시작: 각 요청을 먼저 검토하고, 계획을 승인하기 전까지는 아무것도 변경하지 않습니다. /plan 명령어로 채팅별 설정이 가능합니다.",
-    "modelCodeNetwork": "+ 실행되는 코드",
-    "modelCodeNetworkTooltip": "웹 액세스 기능의 일부: 비서가 작성하고 실행하는 Python 및 JavaScript가 인터넷에 접속할 수 있게 합니다. 꺼짐: 해당 코드가 네트워크 없이 실행되므로 이 기기 외부로 아무것도 전송할 수 없습니다. 웹 액세스를 끄면 이 기능도 함께 꺼집니다.",
-    "modelCodeNetworkNeedsWeb": "먼저 웹 액세스를 켜세요. 이 옵션은 비서가 실행하는 코드가 인터넷을 사용할 수 있게 하며, 웹 액세스가 꺼지면 이 옵션도 함께 꺼집니다.",
-    "webAccess": "웹 접속",
-    "webAccessTooltip": "웹, 브라우저 및 주소 도구가 인터넷에 접속할 수 있게 합니다. 비서가 실행하는 코드는 옆에 있는 옵션이 켜져 있을 때만 인터넷에 접속할 수 있습니다.",
     "voiceChat": "음성 채팅",
     "voiceChatTooltip": "어시스턴트와 대화하고 답변을 들을 수 있습니다. 이 브라우저에 저장됩니다.",
     "retrieval": "검색(Retrieval)",

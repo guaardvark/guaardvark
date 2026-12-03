@@ -127,12 +127,6 @@
     "advancedEnableFailed": "Fehler beim Aktivieren des fortgeschrittenen RAG: {{error}}",
     "advancedDisableFailed": "Fehler beim Deaktivieren des fortgeschrittenen RAG: {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "Webzugriff konnte nicht gespeichert; die Einstellung wurde nicht geändert. {{error}}",
-    "saveFailed": "Webzugriff konnte nicht gespeichert; die Einstellung wurde nicht geändert.",
-    "enabled": "Webzugriff aktiviert: Werkzeuge können Seiten abrufen und das Web durchsuchen, und der Browser des Agenten kann externe Seiten öffnen.",
-    "disabled": "Webzugriff deaktiviert: Web-Werkzeuge sind blockiert und der Browser des Agenten öffnet nur lokale Seiten (alle laufenden Agenten-Aufgaben wurden gestoppt)."
-  },
   "toggles": {
     "saveFailed": "Speichern fehlgeschlagen: {{error}}. Die Einstellung wurde nicht geändert.",
     "verboseOn": "Detaillierte Protokollierung aktiviert.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "Einstellung für Chat-Denkprozesse konnte nicht aktualisiert werden",
     "planModeOn": "Neue Chats starten im Planungsmodus",
     "planModeOff": "Neue Chats starten ohne Planungsmodus",
-    "planModeFailed": "Planungsmodus-Einstellung konnte nicht gespeichert werden",
-    "modelCodeNetworkOn": "Code, den der Assistent ausführt, kann das Internet nutzen",
-    "modelCodeNetworkOff": "Code, den der Assistent ausführt, hat keinen Internetzugriff",
-    "modelCodeNetworkFailed": "Einstellung für Code, den der Assistent ausführt, konnte nicht gespeichert werden"
+    "planModeFailed": "Planungsmodus-Einstellung konnte nicht gespeichert werden"
   },
   "embedding": {
     "notRebuilt": "Nicht automatisch neu erstellt: {{items}}",
@@ -338,11 +329,6 @@
     "thinkingTooltip": "Standard für Denkmodelle. Je Chat: /thinking on oder off.",
     "planMode": "Planungsmodus",
     "planModeTooltip": "Neue Chats im Planungsmodus starten: Analysiere jede Anfrage zuerst und ändere nichts, bis du einen Plan genehmigst. /plan schaltet dies pro Chat um.",
-    "modelCodeNetwork": "+ Code, den es ausführt",
-    "modelCodeNetworkTooltip": "Teil des Web-Zugriffs: Ermöglicht es Python und JavaScript, die der Assistent schreibt, ebenfalls das Internet zu erreichen. Aus: Dieser Code läuft ohne Netzwerk und kann somit nichts von dieser Maschine senden. Das Ausschalten des Web-Zugriffs deaktiviert auch diese Option.",
-    "modelCodeNetworkNeedsWeb": "Schalte zuerst den Web-Zugriff ein. Diese Option erlaubt es dem Code, den der Assistent ausführt, ebenfalls das Internet zu nutzen, und wird deaktiviert, sobald der Web-Zugriff ausgeschaltet wird.",
-    "webAccess": "Webzugriff",
-    "webAccessTooltip": "Ermöglicht dem Web-, Browser- und Adress-Tools den Internetzugriff. Der Code, auf dem der Assistent läuft, erhält erst dann Internetzugriff, wenn die Option daneben aktiviert ist.",
     "voiceChat": "Sprachchat",
     "voiceChatTooltip": "Mit dem Assistenten sprechen und Antworten hören. Wird in diesem Browser gespeichert.",
     "retrieval": "Dokumentensuche",

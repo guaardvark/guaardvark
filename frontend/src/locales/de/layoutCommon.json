@@ -232,5 +232,20 @@
     "confirmUpdate": "Startet das Backend, die Worker und ComfyUI neu, damit die Aktualisierung wirksam wird. Jede laufende Generierung, jeder Indexierungsauftrag und jede Chat-Antwort geht dabei verloren, und diese Seite wird getrennt, bis die Dienste wieder bereit sind.",
     "keeps": "Dokumente, Chats, Medien, Regeln und Einstellungen.",
     "restartNow": "Jetzt neu starten"
+  },
+  "networkAccess": {
+    "modes": {
+      "off": "Aus",
+      "local": "Lokales Netzwerk",
+      "internet": "Internet"
+    },
+    "blocked": "Der Netzwerkzugriff lässt das gerade nicht zu. Stelle ihn auf {{mode}}, um es zu erlauben.",
+    "turnOn": "Netzwerkzugriff einschalten",
+    "settingsLink": "Einstellungen zum Netzwerkzugriff",
+    "done": "Der Netzwerkzugriff steht jetzt auf {{mode}}. Versuche es noch einmal.",
+    "doneRetried": "Der Netzwerkzugriff steht jetzt auf {{mode}}, und es wurde erneut versucht.",
+    "changeElsewhere": "Der Netzwerkzugriff lässt sich direkt auf {{machine}} einschalten oder von diesem Gerät aus, nachdem du dich unter Einstellungen → Zugriff mit dem API-Schlüssel angemeldet hast.",
+    "failed": "Der Netzwerkzugriff konnte nicht geändert werden.",
+    "failedWithError": "Der Netzwerkzugriff konnte nicht geändert werden: {{error}}"
   }
 }

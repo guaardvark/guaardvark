@@ -398,7 +398,7 @@
       "failed": "Atualização não concluída"
     },
     "refusals": {
-      "web_access_off": "O acesso à web está desativado, então o Guaardvark não contatou o GitHub. Ative o acesso à web nas Configurações e verifique novamente.",
+      "web_access_off": "O Guaardvark não contatou o GitHub: verificar atualizações precisa do Acesso à rede em Internet, com a Busca na web ligada. Altere isso em Configurações → Acesso à rede e verifique de novo.",
       "kill_switch_on": "O kill switch está ativado (Código bloqueado), então nada pode alterar o Código do Guaardvark. Desative o Código bloqueado nas Configurações e verifique novamente.",
       "network_guard": "Seu guardião de rede bloqueou a conexão para {{host}}{{reason}}. Permita {{host}} lá e verifique novamente.",
       "not_set_up": "As atualizações ainda não foram configuradas nesta instalação. Esta versão não possui uma chave de lançamento para verificar atualizações; uma versão mais nova do Guaardvark terá.",

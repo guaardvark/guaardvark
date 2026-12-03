@@ -127,12 +127,6 @@
     "advancedEnableFailed": "高度なRAGの有効化に失敗しました: {{error}}",
     "advancedDisableFailed": "高度なRAGの無効化に失敗しました: {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "Webアクセスを保存できません。設定は変更されませんでした。 {{error}}",
-    "saveFailed": "Webアクセスを保存できません。設定は変更されませんでした。",
-    "enabled": "Webアクセスが有効です。ツールがページを取得したりWebを検索したりでき、エージェントのブラウザが外部サイトを開くことができます。",
-    "disabled": "Webアクセスが無効です。Webツールはブロックされ、エージェントのブラウザはローカルページのみを開きます（実行中のすべてのエージェントタスクは停止しました）。"
-  },
   "toggles": {
     "saveFailed": "保存できません: {{error}}。設定は変更されませんでした。",
     "verboseOn": "詳細なログ記録を有効にしました。",
@@ -182,10 +176,7 @@
     "thinkingFailed": "チャットの思考設定の更新に失敗しました",
     "planModeOn": "新しいチャットはプランモードで開始されます",
     "planModeOff": "新しいチャットはプランモードなしで開始されます",
-    "planModeFailed": "プランモードの設定を保存できませんでした",
-    "modelCodeNetworkOn": "アシスタントが実行するコードがインターネットに接続できます",
-    "modelCodeNetworkOff": "アシスタントが実行するコードはインターネットに接続できません",
-    "modelCodeNetworkFailed": "アシスタントが実行するコードの設定を保存できませんでした"
+    "planModeFailed": "プランモードの設定を保存できませんでした"
   },
   "embedding": {
     "notRebuilt": "自動で再構築されませんでした: {{items}}",
@@ -337,11 +328,6 @@
     "thinkingTooltip": "思考モデルのデフォルト設定。チャットごとに：/thinking でオン/オフを切り替えます。",
     "planMode": "プランモード",
     "planModeTooltip": "新しいチャットをプランモードで開始：各リクエストをまず確認し、プランを承認するまで何も変更しません。 /plan でチャットごとに切り替え。",
-    "modelCodeNetwork": "+ 実行中のコード",
-    "modelCodeNetworkTooltip": "Webアクセスの一部：アシスタントが記述し実行するPythonおよびJavaScriptがインターネットに接続できるようになります。オフの場合、そのコードはネットワークなしで実行されるため、このマシン外へ送信することはできません。Webアクセスをオフにすると、この機能もオフになります。",
-    "modelCodeNetworkNeedsWeb": "先にWebアクセスをオンにしてください。このオプションをオンにすると、アシスタントが実行するコードもインターネットを使用できるようになります。Webアクセスがオフになると、このオプションも自動的にオフになります。",
-    "webAccess": "Webアクセス",
-    "webAccessTooltip": "Web、ブラウザ、およびアドレスツールがインターネットに接続できるようになります。アシスタントが実行するコードは、隣のオプションもオンの場合にのみインターネットに接続します。",
     "voiceChat": "音声チャット",
     "voiceChatTooltip": "アシスタントに話しかけ、返答を聞くことができます。このブラウザ内に保存されます。",
     "retrieval": "検索（Retrieval）",
