@@ -138,7 +138,7 @@ class SwarmConfig:
                 configured = ", ".join(self.backends) or "none"
                 return None, f"unknown backend (configured: {configured})"
             if b.requires_internet and (self.flight_mode or not online):
-                return None, "it needs internet and the swarm is offline"
+                return None, "it needs internet, and Network Access is not set to Internet or the swarm is offline"
             reason = b.unavailable_reason()
             if reason:
                 return None, reason
@@ -302,14 +302,59 @@ def load_config(
     return config
 
 
-def check_internet(target: str = "", timeout: int = 2) -> bool:
-    """Quick connectivity check against a target the operator chose.
+# A Network Access reading is reused this long (the backend keeps its own for 3 s).
+NETWORK_ACCESS_CACHE_SECONDS = 3.0
+_network_access: dict = {"at": float("-inf"), "mode": None}
 
-    Returns False if the target can't be reached. With no target there is no
-    probe at all and the answer is True: nothing is contacted unless someone
-    set `offline_detection.target` in the swarm plugin config."""
+
+def network_access_mode() -> str:
+    """Guaardvark's Network Access: "off", "local" or "internet".
+
+    GUAARDVARK_NETWORK_ACCESS_MODE pins it, as in the backend. Otherwise it is
+    read from the backend on this machine; a backend without the setting (404)
+    is "internet", one that cannot be read is "off". The swarm's agents (the
+    claude CLI and its kin) are processes of their own that no switch inside
+    the backend can reach, so the swarm asks before it starts one.
+    """
+    import json
+    import time
+    import urllib.error
+    import urllib.request
+
+    from .backend_url import backend_api_url
+
+    pinned = (os.environ.get("GUAARDVARK_NETWORK_ACCESS_MODE") or "").strip().lower()
+    if pinned in ("off", "local", "internet"):
+        return pinned
+    now = time.monotonic()
+    if _network_access["mode"] and now - _network_access["at"] < NETWORK_ACCESS_CACHE_SECONDS:
+        return _network_access["mode"]
+    mode = "off"
+    try:
+        with urllib.request.urlopen(f"{backend_api_url()}/settings/network_access", timeout=3) as r:
+            body = json.loads(r.read().decode("utf-8"))
+        value = (body.get("data") or body).get("mode")
+        mode = value if value in ("off", "local", "internet") else "off"
+    except urllib.error.HTTPError as e:
+        mode = "internet" if e.code == 404 else "off"
+    except (OSError, ValueError, AttributeError):
+        mode = "off"
+    _network_access.update(at=now, mode=mode)
+    return mode
+
+
+def check_internet(target: str = "", timeout: int = 2) -> bool:
+    """May the swarm use a backend that needs the internet, and can it?
+
+    False unless Network Access is Internet. Then a quick connectivity check
+    against a target the operator chose: False if it can't be reached. With
+    no target there is no probe at all and the answer is True: nothing is
+    contacted unless someone set `offline_detection.target` in the swarm
+    plugin config."""
     import subprocess
 
+    if network_access_mode() != "internet":
+        return False
     if not target:
         return True
     try:

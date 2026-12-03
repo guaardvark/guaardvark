@@ -7,6 +7,8 @@ Image=docker.io/ollama/ollama:rocm
 Network=guaardvark.network
 NetworkAlias=ollama
 Volume=guaardvark-ollama:/root/.ollama
+# No Ollama cloud models or Ollama web search: chat runs on this machine.
+Environment=OLLAMA_NO_CLOUD=1
 # AMD GPU. Machines with an iGPU: add Environment=HIP_VISIBLE_DEVICES=0
 AddDevice=/dev/kfd
 AddDevice=/dev/dri

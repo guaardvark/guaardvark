@@ -93,6 +93,10 @@ COG_MODULES = [
 ]
 
 
+# How often the bot checks Guaardvark's Network Access (see _follow_network_access).
+NETWORK_ACCESS_POLL_SECONDS = 10
+
+
 class GuaardvarkBot(commands.Bot):
     def __init__(self, config: dict):
         intents = discord.Intents.default()
@@ -109,6 +113,7 @@ class GuaardvarkBot(commands.Bot):
 
     async def setup_hook(self):
         await self.api_client.setup()
+        asyncio.create_task(self._follow_network_access())
         try:
             await self.api_client.health_check()
             logger.info("Guaardvark backend is reachable at %s", self.config["api"]["base_url"])
@@ -248,6 +253,24 @@ class GuaardvarkBot(commands.Bot):
                 greeted_file.write_text(json.dumps({"greeted": list(greeted)}))
             except Exception as e:
                 logger.warning("Failed to save VIP greeted state: %s", e)
+
+    async def _follow_network_access(self):
+        """Stop the bot when Guaardvark's Network Access drops below Internet.
+
+        The bot is its own process with its own connection to Discord, so the
+        backend's switch cannot cut it; this checks the switch every
+        NETWORK_ACCESS_POLL_SECONDS and closes the bot (the process then exits).
+        A backend that cannot be read changes nothing.
+        """
+        while not self.is_closed():
+            mode = await self.api_client.network_access_mode()
+            if mode in ("off", "local"):
+                setting = "off" if mode == "off" else "set to Local network"
+                logger.warning("Network Access is %s, so the Discord bot is stopping. "
+                               "Set Network Access to Internet in Settings to use it.", setting)
+                await self.close()
+                return
+            await asyncio.sleep(NETWORK_ACCESS_POLL_SECONDS)
 
     async def _start_health_server(self):
         """Start a lightweight HTTP health server on port 8200.

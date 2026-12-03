@@ -583,6 +583,23 @@ def ensure_mode_recorded(engine=None) -> str:
     return _parse_mode(stored)
 
 
+def stored_mode() -> Optional[str]:
+    """The recorded mode, without recording one: the pin, else the stored
+    value, else None when this database has no mode yet (a fresh install
+    before its first backend start, or the first start of this version on an
+    older install). Raises when the database cannot be read."""
+    pinned = pinned_mode()
+    if pinned:
+        return pinned
+    from sqlalchemy import inspect
+
+    with _db_engine().connect() as conn:
+        if not inspect(conn).has_table("settings"):
+            return None
+        value = _select(conn, SETTING_KEY)
+    return None if value is None else _parse_mode(value)
+
+
 def invalidate_cache() -> None:
     _cache.update(mode=None, at=-1e9)
 
@@ -918,17 +935,28 @@ def init_app(app) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """``python -m backend.utils.network_access [mode|needs <host>]`` for scripts."""
+    """``python -m backend.utils.network_access [mode | stored | needs <host>]`` for scripts.
+
+    ``stored`` prints the recorded mode or ``none`` and records nothing; it
+    exits 1 when the database cannot be read (start.sh tells that apart from
+    ``off``, which ``mode`` falls back to)."""
     import sys
 
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] == "mode":
         print(get_mode())
         return 0
+    if args[0] == "stored":
+        try:
+            print(stored_mode() or "none")
+        except Exception as exc:
+            print(f"network access: could not read the stored mode: {exc}", file=sys.stderr)
+            return 1
+        return 0
     if args[0] == "needs" and len(args) == 2:
         print(needed_mode(args[1]))
         return 0
-    print("usage: python -m backend.utils.network_access [mode | needs <host-or-url>]")
+    print("usage: python -m backend.utils.network_access [mode | stored | needs <host-or-url>]")
     return 2
 
 

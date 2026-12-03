@@ -65,8 +65,14 @@ FILTERED_REQS="$(mktemp)"
 grep -v -iE '^(torch|torchvision|torchaudio|xformers|flash|pynvml|nvidia-ml-py|numpy)([<>=!~]|[[:space:]]|$)' \
     "$PLUGIN_ROOT/requirements.txt" > "$FILTERED_REQS" 2>/dev/null \
     || cp "$PLUGIN_ROOT/requirements.txt" "$FILTERED_REQS"
-if ! pip install -q -r "$FILTERED_REQS"; then
+# Network Access (scripts/lib/network_access.sh): in Off or Local, pip below uses
+# only what is installed, so a satisfied requirement passes and a missing one
+# fails at once, without reaching out.
+# shellcheck source=../../../scripts/lib/network_access.sh
+. "$PROJECT_ROOT/scripts/lib/network_access.sh"
+if ! gv_network_run pip install -q -r "$FILTERED_REQS"; then
     echo "Warning: pip could not install the Vision Pipeline requirements; checking what is already present"
+    gv_network_allows internet || echo "$(gv_network_refusal "$GV_NETWORK_MODE" internet "install missing packages")"
 fi
 rm -f "$FILTERED_REQS"
 # A missing module fails the start here, with its name, instead of a

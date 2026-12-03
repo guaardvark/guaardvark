@@ -11,8 +11,13 @@
 #   once per run (shared with child scripts through _GV_APT_REFRESHED) and try
 #   again. Returns apt-get's status. Output goes wherever the caller sends it.
 #   GV_APT_SUDO="sudo -n" makes a caller that must never prompt say so.
+#   A script that loaded scripts/lib/network_access.sh (start.sh and what it runs)
+#   installs only when gv_may_download allows it; run by hand, nothing is asked.
 gv_apt_install() {
     command -v apt-get >/dev/null 2>&1 || return 1
+    if declare -F gv_may_download >/dev/null 2>&1 && ! gv_may_download "system packages ($*)"; then
+        return 1
+    fi
     local as_root="${GV_APT_SUDO:-sudo}"
     $as_root apt-get install -y "$@" && return 0
     [ "${_GV_APT_REFRESHED:-0}" = 1 ] && return 1

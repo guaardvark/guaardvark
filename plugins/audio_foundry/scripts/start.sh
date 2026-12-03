@@ -61,6 +61,12 @@ if lsof -Pi :$SERVICE_PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
     exit 1
 fi
 
+# Network Access (scripts/lib/network_access.sh): building or updating the venvs
+# below downloads, so it happens only when the mode is Internet. Otherwise a
+# venv that exists is used as it is, and a missing one stops the start with the reason.
+# shellcheck source=../../../scripts/lib/network_access.sh
+. "$PROJECT_ROOT/scripts/lib/network_access.sh"
+
 # Audio Foundry has TWO sibling venvs because ACE-Step pins transformers
 # 4.50, which the voice backends cannot run, and neither set fits the main
 # backend/venv. Two-venv split keeps everyone honest:
@@ -121,6 +127,7 @@ print("ok")
             rm -rf "$venv_dir"
         fi
         echo "$label venv missing — bootstrapping at $venv_dir"
+        gv_may_download "the $label packages" || { echo "Error: the $label venv is missing and cannot be built now." >&2; exit 1; }
         python3 -m venv "$venv_dir" || { echo "Error: failed to create $label venv"; exit 1; }
         # shellcheck disable=SC1091
         source "$venv_dir/bin/activate"
@@ -133,9 +140,13 @@ print("ok")
         source "$venv_dir/bin/activate"
         local sentinel="$venv_dir/.deps_installed"
         if [ ! -f "$sentinel" ] || [ "$reqs_file" -nt "$sentinel" ]; then
-            echo "$label requirements changed — updating..."
-            pip install -r "$reqs_file" || { echo "Error: $label requirements update failed"; exit 1; }
-            touch "$sentinel"
+            if gv_may_download "the $label packages that changed"; then
+                echo "$label requirements changed — updating..."
+                pip install -r "$reqs_file" || { echo "Error: $label requirements update failed"; exit 1; }
+                touch "$sentinel"
+            else
+                echo "Starting $label on the installed packages."
+            fi
         fi
         deactivate
     fi
@@ -159,6 +170,10 @@ ensure_venv "$MUSIC_VENV"   "$PLUGIN_ROOT/requirements-music.txt"  "audio_foundr
 # shellcheck source=plugins/audio_foundry/scripts/venv_sync.sh
 . "$SCRIPT_DIR/venv_sync.sh"
 
+if [ ! -x "$PLUGIN_VENV/bin/python" ] && ! gv_may_download "Audio Foundry's packages"; then
+    echo "Error: the audio_foundry venv is missing and cannot be built now." >&2
+    exit 1
+fi
 ensure_venv_exists "$PLUGIN_VENV" "audio_foundry"
 
 torch_import_ok() {
@@ -181,6 +196,14 @@ if [ ! -f "$DEPS_SENTINEL" ] || [ ! -f "$TORCH_VERIFY_SENTINEL" ] \
 elif command -v nvidia-smi >/dev/null 2>&1 && ! torch_import_ok; then
     NEED_VENV_SYNC=1
 fi
+if [ "$NEED_VENV_SYNC" = "1" ] && ! gv_may_download "Audio Foundry's PyTorch and packages"; then
+    if [ ! -f "$DEPS_SENTINEL" ]; then
+        echo "Error: the audio_foundry venv was never filled and cannot be filled now." >&2
+        exit 1
+    fi
+    echo "Starting audio_foundry on the installed packages."
+    NEED_VENV_SYNC=0
+fi
 if [ "$NEED_VENV_SYNC" = "1" ]; then
     echo "Syncing audio_foundry venv: torch, requirements, chatterbox-tts..."
     af_sync_main_venv "$PLUGIN_VENV" "$PLUGIN_ROOT" "$PROJECT_ROOT" \
@@ -200,7 +223,8 @@ TORCH_CHANNEL="$("$BACKEND_PY" -m backend.services.hardware_policy torch_channel
 # Same repair for the ACE-Step sibling venv on GPU hosts.
 MUSIC_TORCH_SENTINEL="$MUSIC_VENV/.torch_import_verified"
 if command -v nvidia-smi >/dev/null 2>&1; then
-    if [ ! -f "$MUSIC_TORCH_SENTINEL" ] || ! "$MUSIC_VENV/bin/python" -c 'import torch; torch.zeros(1).cuda() if torch.cuda.is_available() else torch.zeros(1)' 2>/dev/null; then
+    if { [ ! -f "$MUSIC_TORCH_SENTINEL" ] || ! "$MUSIC_VENV/bin/python" -c 'import torch; torch.zeros(1).cuda() if torch.cuda.is_available() else torch.zeros(1)' 2>/dev/null; } \
+       && gv_may_download "PyTorch for the music venv"; then
         echo "Syncing audio_foundry-music venv torch..."
         if [ -x "$INSTALL_PYTORCH" ]; then
             TARGET_VENV="$MUSIC_VENV" GUAARDVARK_TORCH_CHANNEL="$TORCH_CHANNEL" \
@@ -242,6 +266,9 @@ export TRANSFORMERS_OFFLINE=1
 export HF_HUB_DISABLE_TELEMETRY=1
 export DO_NOT_TRACK=1
 export ORT_DISABLE_TELEMETRY=1
+# Backends that fetch without the Hub client (a plain URL, torch.hub) get a
+# closed proxy when Network Access is not Internet; until the next start after a change.
+gv_network_offline_env
 # The service has no auth and every caller (the backend proxy, generation
 # history, the GPU policy, the swarm Editor) is on this host, so it listens on
 # loopback only. GUAARDVARK_AUDIO_FOUNDRY_HOST=0.0.0.0 in .env opens it to the

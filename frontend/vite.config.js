@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLogger, defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
+import { networkAccessGatePlugin } from "./networkAccessGate.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -266,7 +267,8 @@ export default defineConfig(({ mode, command }) => {
 
   return {
   customLogger: viteLogger,
-  plugins: [react(), extensionsNodeModules(), pauseHmrDuringSync(), servedBuildAssets()],
+  // First, so a device Network Access keeps out is answered before anything is served.
+  plugins: [networkAccessGatePlugin(flaskPort), react(), extensionsNodeModules(), pauseHmrDuringSync(), servedBuildAssets()],
   resolve: {
     // `@` is core: extensions import it as `@/api/apiClient` instead of
     // counting `../` up to wherever core sits.
