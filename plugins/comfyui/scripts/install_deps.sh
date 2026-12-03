@@ -12,6 +12,12 @@
 # Resolve this library's directory once (works sourced or executed directly).
 _COMFYUI_SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Every download below follows Network Access when the caller loaded
+# scripts/lib/network_access.sh (ComfyUI's start.sh does). Run by hand, or from
+# scripts/heal_backend_venv.sh, nothing is asked. A refused step is skipped,
+# never fatal: ComfyUI starts on what is installed.
+_comfyui_may_download() { ! declare -F gv_may_download >/dev/null 2>&1 || gv_may_download "$1"; }
+
 # Force ComfyUI-Manager to network_mode=offline (OFFLINE-FIRST: Manager otherwise
 # fetches 5 cache JSONs from raw.githubusercontent.com + ComfyRegistry on every
 # ComfyUI start). Runs on every start so it covers fresh installs, restore_app.sh,
@@ -35,6 +41,10 @@ ensure_comfyui_manager_offline() {
             MODE=offline
             ;;
     esac
+    if [ "$MODE" != offline ] && declare -F gv_network_allows >/dev/null 2>&1 && ! gv_network_allows internet; then
+        echo "GUAARDVARK_COMFYUI_NETWORK_MODE=$MODE is ignored: Network Access is not set to Internet, so ComfyUI-Manager stays offline."
+        MODE=offline
+    fi
 
     PY="${VENV_PYTHON:-$PROJECT_ROOT/backend/venv/bin/python}"
     [ -x "$PY" ] || PY="$(command -v python3 || true)"
@@ -94,12 +104,16 @@ ensure_custom_nodes() {
     fi
     mkdir -p "$CN_DIR"
 
-    local name url sha dest
+    local name url sha dest asked=0
     while IFS='|' read -r name url sha; do
         case "$name" in ''|'#'*) continue ;; esac
         [ -n "$url" ] || continue
         dest="$CN_DIR/$name"
         [ -d "$dest" ] && continue
+        if [ "$asked" -eq 0 ]; then
+            asked=1
+            _comfyui_may_download "ComfyUI's missing custom nodes from GitHub" || break
+        fi
         echo "Custom node missing: $name — fetching pinned revision ${sha:0:12}..."
         if git init -q "$dest" 2>/dev/null \
            && git -C "$dest" remote add origin "$url" 2>/dev/null \
@@ -215,7 +229,7 @@ install_comfyui_python_deps() {
             rm -f "$REQS_STAMP"
             STAMP_HASH=""
         fi
-        if [ "$REQS_HASH" != "$STAMP_HASH" ]; then
+        if [ "$REQS_HASH" != "$STAMP_HASH" ] && _comfyui_may_download "ComfyUI's Python packages"; then
             echo "Installing ComfyUI requirements..."
             "$VENV_PYTHON" -m pip install -r "$COMFYUI_REQS" --quiet 2>&1 | tail -5
             echo "$REQS_HASH" > "$REQS_STAMP"
@@ -225,7 +239,7 @@ install_comfyui_python_deps() {
         PINNED_FE=$(grep -E '^comfyui-frontend-package==' "$COMFYUI_REQS" 2>/dev/null | head -1 | cut -d= -f3 || true)
         if [ -n "$PINNED_FE" ]; then
             INSTALLED_FE=$("$VENV_PYTHON" -c "import comfyui_frontend_package as f; print(getattr(f,'__version__',''))" 2>/dev/null || true)
-            if [ "$INSTALLED_FE" != "$PINNED_FE" ]; then
+            if [ "$INSTALLED_FE" != "$PINNED_FE" ] && _comfyui_may_download "the ComfyUI interface package $PINNED_FE"; then
                 echo "ComfyUI frontend drift ('$INSTALLED_FE' != '$PINNED_FE') — reinstalling..."
                 "$VENV_PYTHON" -m pip install --quiet "comfyui-frontend-package==$PINNED_FE" 2>&1 | tail -3
             fi
@@ -252,14 +266,14 @@ install_comfyui_python_deps() {
     # facerestore_cf node + weights (video face-restore path)
     local FACERESTORE_DIR FR_MODELS_DIR
     FACERESTORE_DIR="$CN_DIR/facerestore_cf"
-    if [ ! -f "$FACERESTORE_DIR/__init__.py" ]; then
+    if [ ! -f "$FACERESTORE_DIR/__init__.py" ] && _comfyui_may_download "the facerestore_cf custom node"; then
         echo "Installing facerestore_cf custom node (face restore / CodeFormer)..."
         rm -rf "$FACERESTORE_DIR"
         git clone --depth 1 https://github.com/mav-rik/facerestore_cf.git "$FACERESTORE_DIR" 2>&1 | tail -3
     fi
     FR_MODELS_DIR="$COMFYUI_DIR/models/facerestore_models"
     mkdir -p "$FR_MODELS_DIR"
-    if [ ! -f "$FR_MODELS_DIR/codeformer.pth" ]; then
+    if [ ! -f "$FR_MODELS_DIR/codeformer.pth" ] && _comfyui_may_download "codeformer.pth for face restore"; then
         echo "Downloading codeformer.pth for face restore..."
         curl -fsSL -o "$FR_MODELS_DIR/codeformer.pth" \
             "https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth" \
@@ -286,7 +300,7 @@ install_comfyui_python_deps() {
                 rm -f "$CN_STAMP"
                 CN_STAMP_HASH=""
             fi
-            if [ "$CN_HASH" != "$CN_STAMP_HASH" ]; then
+            if [ "$CN_HASH" != "$CN_STAMP_HASH" ] && _comfyui_may_download "the custom nodes' Python packages"; then
                 echo "Installing custom-node requirements..."
                 set +e
                 for req in $CN_REQ_FILES; do
@@ -309,7 +323,7 @@ install_comfyui_python_deps() {
         local TORCH_CUDA TA_VER CH TV_VER REPIN
         TORCH_CUDA=$("$VENV_PYTHON" -c 'import torch; print((torch.version.cuda or "").replace(".",""))' 2>/dev/null || true)
         TA_VER=$("$VENV_PYTHON" -c 'import importlib.metadata as m,re; print(re.sub(r"\+.*","",m.version("torchaudio")))' 2>/dev/null || true)
-        if [ -n "$TORCH_CUDA" ] && [ -n "$TA_VER" ]; then
+        if [ -n "$TORCH_CUDA" ] && [ -n "$TA_VER" ] && _comfyui_may_download "torchaudio and torchvision for CUDA"; then
             CH="cu${TORCH_CUDA}"
             TV_VER=$("$VENV_PYTHON" -c 'import importlib.metadata as m,re; print(re.sub(r"\+.*","",m.version("torchvision")))' 2>/dev/null || true)
             REPIN="torchaudio==${TA_VER}+${CH}"
@@ -328,7 +342,7 @@ install_comfyui_python_deps() {
     "$VENV_PYTHON" -c 'import cv2' >/dev/null 2>&1 || VIDEO_DEPS_MISSING+=('opencv-python')
     "$VENV_PYTHON" -c 'import gguf' >/dev/null 2>&1 || VIDEO_DEPS_MISSING+=('gguf>=0.13.0' 'sentencepiece' 'protobuf')
     "$VENV_PYTHON" -c 'import imageio_ffmpeg' >/dev/null 2>&1 || VIDEO_DEPS_MISSING+=('imageio-ffmpeg')
-    if [ ${#VIDEO_DEPS_MISSING[@]} -gt 0 ]; then
+    if [ ${#VIDEO_DEPS_MISSING[@]} -gt 0 ] && _comfyui_may_download "${VIDEO_DEPS_MISSING[*]}"; then
         echo "Installing video-critical ComfyUI deps: ${VIDEO_DEPS_MISSING[*]}"
         "$VENV_PYTHON" -m pip install "${VIDEO_DEPS_MISSING[@]}" --quiet 2>&1 | tail -5
     fi
@@ -341,13 +355,13 @@ install_comfyui_python_deps() {
         [ "$pkg" = "scikit-image" ] && mod="skimage"
         "$VENV_PYTHON" -c "import ${mod}" >/dev/null 2>&1 || OPTIONAL_MISSING+=("$pkg")
     done
-    if [ ${#OPTIONAL_MISSING[@]} -gt 0 ]; then
+    if [ ${#OPTIONAL_MISSING[@]} -gt 0 ] && _comfyui_may_download "${OPTIONAL_MISSING[*]}"; then
         echo "Installing common ComfyUI custom-node deps: ${OPTIONAL_MISSING[*]}"
         "$VENV_PYTHON" -m pip install "${OPTIONAL_MISSING[@]}" --quiet 2>&1 | tail -5
     fi
 
     # websocket-client — ComfyUI progress bridge + outreach scrapers (not always pulled by node reqs)
-    if ! "$VENV_PYTHON" -c 'import websocket' >/dev/null 2>&1; then
+    if ! "$VENV_PYTHON" -c 'import websocket' >/dev/null 2>&1 && _comfyui_may_download "websocket-client"; then
         echo "Installing websocket-client..."
         "$VENV_PYTHON" -m pip install 'websocket-client==1.8.0' --quiet 2>&1 | tail -2
     fi

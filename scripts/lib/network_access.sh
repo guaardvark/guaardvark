@@ -56,7 +56,8 @@ _gv_network_load() {
     case "$mode" in
         off|local|internet) GV_NETWORK_MODE="$mode"; return 0 ;;
     esac
-    mode="$(_gv_network_helper mode 2>/dev/null | tail -n 1)"
+    # `|| true`: under set -eo pipefail a failed read must fall back to off, not end the caller.
+    mode="$(_gv_network_helper mode 2>/dev/null | tail -n 1)" || true
     case "$mode" in
         off|local|internet) ;;
         *) mode=off ;;
