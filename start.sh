@@ -2448,6 +2448,11 @@ else
     vader_info "Ollama tuning disabled (GUAARDVARK_OLLAMA_TUNING=0)"
 fi
 
+# No Ollama cloud models or Ollama web search (remote inference on ollama.com):
+# chat runs on this machine. Outside the tuning switch on purpose. A value set
+# in .env or the environment wins. The systemd drop-in below carries the same.
+export OLLAMA_NO_CLOUD="${OLLAMA_NO_CLOUD:-1}"
+
 # ── Ollama systemd drop-in installer (P1-6 fix-b) ──
 # The preferred launch path below is `sudo systemctl start ollama`, which inherits
 # systemd's environment — NOT this shell's. So the exports above don't reach a
@@ -2476,6 +2481,7 @@ if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl; then
                 # "Assignment outside of section" and the tuning silently does nothing.
                 echo "[Service]"
                 cat "$OLLAMA_DROPIN_RENDERED"
+                echo "Environment=\"OLLAMA_NO_CLOUD=$OLLAMA_NO_CLOUD\""
             } > "$OLLAMA_DROPIN_RENDERED.tmp" && mv "$OLLAMA_DROPIN_RENDERED.tmp" "$OLLAMA_DROPIN_RENDERED"
             DROPIN_SRC="$OLLAMA_DROPIN_RENDERED"
         fi
