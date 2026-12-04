@@ -205,7 +205,16 @@
     "singer": "Singer on camera",
     "singerHint": "The cast character sings the song in some of the cuts, lips in time with the lead vocal. The vocal is separated from the song first; the finished video plays the full song.",
     "singerInstall": "Install ({{size}} GB, {{license}})",
-    "singerNeedsInstall": "Singer on camera needs its model. Use Install next to the switch, then create the video."
+    "singerNeedsInstall": "Singer on camera needs its model. Use Install next to the switch, then create the video.",
+    "addPhoto": "Add a photo of who is in the video (optional)",
+    "addAnotherPhoto": "Add another photo of the same person",
+    "photoHelp": "Every shot is made from the photo, so the person on screen is the person in your picture. One photo is enough.",
+    "photoAlt": "Photo of the person in the video",
+    "removePhoto": "Remove this photo",
+    "whoSings": "Who sings",
+    "whoSingsAuto": "Read from the photo",
+    "whoSingsWoman": "A woman",
+    "whoSingsMan": "A man"
   },
   "list": {
     "title": "Your music videos",

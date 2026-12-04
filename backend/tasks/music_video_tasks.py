@@ -38,6 +38,7 @@ from backend.services.music_video_service import (
     stills_keyframe_model,
 )
 from backend.services.music_video_performance import keyframe_prompt as perf_keyframe_prompt
+from backend.services import music_video_photos as mv_photos
 from backend.services.plugin_bridge import ensure_plugin_running, PluginUnavailable
 
 log = logging.getLogger(__name__)
@@ -296,7 +297,7 @@ def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> d
     return {
         "model": model,
         "speed_profile": profile,
-        "prompt": perf.performance_prompt(shot_prompt, words, fast=bool(profile)),
+        "prompt": perf.performance_prompt(shot_prompt, words, pronoun=perf.singer_pronoun(s), fast=bool(profile)),
         "negative_prompt": perf.PERFORMANCE_NEGATIVE,
         "duration_frames": frames,
         "fps": fps,
@@ -526,6 +527,8 @@ def _keyframe_vram_mb(s: dict, ceiling_mb: int) -> int:
     """VRAM a storyboard session books for the chosen keyframe model: its
     registry price on this card at the still canvas, at most ``ceiling_mb``
     (also what a model without a price is booked at)."""
+    if mv_photos.source_photos(s):
+        return mv_photos.vram_mb(s)
     from backend.services.image_render_limits import still_vram_mb
     price = still_vram_mb(
         s.get("keyframe_model"),
@@ -918,6 +921,16 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             slow_pace=True,
         )
 
+    # A video from a photo: have the vision model say who is in it, once, so
+    # the Director and the singer prompt name them correctly.
+    photo_record = None
+    if mv_photos.source_photos(s) and not s.get("photo_person"):
+        stage_job.step("audio", message="Looking at the photo")
+        photo_record = mv_photos.describe(mv_photos.source_photos(s)[0])
+        s["photo_person"] = photo_record["person"]
+        s["photo_description"] = photo_record["description"]
+        s.setdefault("singer_pronoun", photo_record["pronoun"])
+
     # Singer on camera: separate the lead vocal and mark the cuts it sings.
     perf_record = _mark_singing_cuts(mv, s, song, plan, stage_job, structure) if s.get("performance_enabled") else None
     if perf_record:
@@ -956,6 +969,9 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             _dir_guidance = f"{_dir_guidance}\n{_lyrics_note}" if _dir_guidance else _lyrics_note
         if perf_record and perf_record.get("note"):
             _dir_guidance = f"{_dir_guidance}\n{perf_record['note']}" if _dir_guidance else perf_record["note"]
+        _photo_note = mv_photos.director_note(s)
+        if _photo_note:
+            _dir_guidance = f"{_dir_guidance}\n{_photo_note}" if _dir_guidance else _photo_note
         _res = director_plan(DirectorBrief(
             mode=DirectorMode.SONG_CUTPLAN,
             style=mv.style_prompt,
@@ -1023,6 +1039,10 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         "sections": structure.get("sections") or [],
         "pacing": "bars" if music_pacing and structure.get("downbeat_times") else "energy_quarters",
     }
+    if photo_record:
+        stored["photo_person"] = photo_record["person"]
+        stored["photo_description"] = photo_record["description"]
+        stored.setdefault("singer_pronoun", photo_record["pronoun"])
     if perf_record:
         stored["vocal_stem"] = perf_record["stem"]
         stored["vocal_spans"] = perf_record["spans"]
@@ -1362,7 +1382,12 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                 kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, clip_prompt, cut=clip)
                 kf_prompt = perf_keyframe_prompt(kf_prompt, clip, s)
                 kf_lora_strength = _keyframe_lora_strength(s)
-                if kf_loras or _zimage_keyframes(s):
+                if mv_photos.source_photos(s):
+                    img = mv_photos.keyframe(
+                        s, clip, clip_prompt, still_path, seed=still_seed,
+                        width=s["still_width"], height=s["still_height"],
+                    )
+                elif kf_loras or _zimage_keyframes(s):
                     from backend.services.character_still_pipeline import render_character_still
                     still = render_character_still(
                         kf_prompt,
@@ -1806,7 +1831,12 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
                 try:
                     kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=c)
                     kf_prompt = perf_keyframe_prompt(kf_prompt, c, s)
-                    if kf_loras or _zimage_keyframes(s):
+                    if mv_photos.source_photos(s):
+                        mv_photos.keyframe(
+                            s, c, prompt, still_path, seed=2000 + idx,
+                            width=s.get("still_width", 1024), height=s.get("still_height", 576),
+                        )
+                    elif kf_loras or _zimage_keyframes(s):
                         from backend.services.character_still_pipeline import render_character_still
                         still = render_character_still(
                             kf_prompt,

@@ -574,6 +574,12 @@ def clip_input_hash(clip: dict, settings: dict | None, fallback_prompt: str | No
     # Only when set, so clips rendered before per-cut cast keep their digest.
     if "subject_ids" in clip:
         payload["subject_ids"] = clip.get("subject_ids")
+    # Only when the video stars a photo, so every other clip keeps its digest.
+    if s.get("source_photos"):
+        from backend.services.music_video_photos import photo_signature
+        payload["photos"] = photo_signature(s)
+        if clip.get("photo_as_is"):
+            payload["photo_as_is"] = True
     # A singing cut also renders from the vocal stem and the singer settings.
     # Only for those, so every other clip keeps the digest it had before.
     if clip.get("kind") == "performance":
@@ -581,6 +587,8 @@ def clip_input_hash(clip: dict, settings: dict | None, fallback_prompt: str | No
         payload["kind"] = "performance"
         payload["stem"] = (s.get("vocal_stem") or {}).get("song_signature")
         payload["perf"] = {k: s.get(k, PERFORMANCE_DEFAULTS[k]) for k in PERFORMANCE_RENDER_KEYS}
+        if s.get("singer_pronoun"):
+            payload["singer_pronoun"] = s.get("singer_pronoun")
     raw = _json.dumps(payload, sort_keys=True, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
