@@ -99,7 +99,7 @@ import RebuildIndexDialog from "../components/settings/RebuildIndexDialog";
 import IndexProfileEditDialog from "../components/settings/IndexProfileEditDialog";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { useTheme, useMediaQuery } from "@mui/material";
-import { useSnackbar } from "../components/common/SnackbarProvider";
+import { UPDATE_DONE_MESSAGE, useSnackbar } from "../components/common/SnackbarProvider";
 import { useModelsChanged } from "../stores/useModelDownloadsStore";
 import { formatUiError } from "../utils/uiError";
 import * as interconnectorApi from "../api/interconnectorService";
@@ -326,6 +326,7 @@ const SettingsPage = () => {
           showMessage?.(
             data.restart_required ? t("settings.interconnector.updatedRestart", counts) : t("settings.interconnector.updated", counts),
             "success",
+            UPDATE_DONE_MESSAGE,
           );
           // Clear the banner; a follow-up checkForUpdates will repopulate if more remain.
           setInterconnectorUpdateStatus((prev) =>

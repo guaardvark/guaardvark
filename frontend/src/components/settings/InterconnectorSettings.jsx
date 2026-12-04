@@ -47,7 +47,7 @@ import {
   Settings as SettingsIcon,
 } from "@mui/icons-material";
 import * as interconnectorApi from "../../api/interconnectorService";
-import { useSnackbar } from "../common/SnackbarProvider";
+import { UPDATE_DONE_MESSAGE, useSnackbar } from "../common/SnackbarProvider";
 import { useAppStore } from "../../stores/useAppStore";
 import ClientUpdatePanel from "./ClientUpdatePanel";
 import InterconnectorEnrolments from "./InterconnectorEnrolments";
@@ -732,7 +732,7 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
         fileBackedUp > 0 && t("settingsInterconnector.messages.filesBackedUp", { count: fileBackedUp }),
       ].filter(Boolean).join(", ");
 
-      showMessage(message, "success");
+      showMessage(message, "success", UPDATE_DONE_MESSAGE);
     } catch (error) {
       console.error("[INTERCONNECTOR] File sync error caught:", error);
       console.error("[INTERCONNECTOR] Error details:", {
@@ -824,6 +824,7 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
       showMessage(
         { approve: t("settingsInterconnector.messages.approvalDone.approve"), decline: t("settingsInterconnector.messages.approvalDone.decline") }[decision],
         "success",
+        decision === "approve" ? UPDATE_DONE_MESSAGE : undefined,
       );
       await loadApprovals();
     } catch (error) {

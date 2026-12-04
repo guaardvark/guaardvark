@@ -36,7 +36,7 @@ import {
   Info as InfoIcon,
 } from "@mui/icons-material";
 import * as interconnectorApi from "../../api/interconnectorService";
-import { useSnackbar } from "../common/SnackbarProvider";
+import { UPDATE_DONE_MESSAGE, useSnackbar } from "../common/SnackbarProvider";
 import { uiLocale, useUiTranslation } from "../../i18n";
 
 const debugLog = (...args) => {
@@ -219,7 +219,7 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
         const message = data.restart_required
           ? t("settingsInterconnector.clientUpdate.updatedRestart", counts)
           : t("settingsInterconnector.clientUpdate.updated", counts);
-        showMessage(message, "success");
+        showMessage(message, "success", UPDATE_DONE_MESSAGE);
         setLastUpdateResult({
           success: true,
           applied: data.applied,
