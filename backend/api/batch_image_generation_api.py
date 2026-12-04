@@ -2007,11 +2007,15 @@ def enhance_prompt():
 
 @batch_image_bp.route("/rewrite-prompt", methods=["POST"])
 def rewrite_prompt():
-    """The prompt wand: the chat-model rewrite a render would make, returned
-    for the prompt box instead of sent to the model (services/prompt_wand.py).
+    """The prompt wand: the chat-model rewrite of the prompts in the box for
+    this model's family, returned for the box, never sent to the model
+    (services/prompt_wand.py).
 
-    Body: {"prompts": [str], "model"?: str, "style"?: str, "director_guidance"?: str}
-    Returns {"prompts": [str], "changed": int, "status": str|null}.
+    Body: {"prompts": [str], "model"?: str, "style"?: str, "director_guidance"?: str,
+    "direction"?: str, "instruction"?: str}; direction is one of
+    prompt_wand.DIRECTIONS and instruction a typed change ("make it night time").
+    Returns {"prompts": [str], "changed": int, "status": str|null}, plus
+    "variations": [str] for direction "variations".
     """
     from backend.services.prompt_wand import WandRefused, rewrite_prompts
     data = request.get_json(silent=True) or {}
@@ -2025,6 +2029,8 @@ def rewrite_prompt():
             model=str(data.get("model") or "auto"),
             style=str(data.get("style") or ""),
             extra_guidance=(data.get("director_guidance") or None),
+            direction=(data.get("direction") or None),
+            instruction=(data.get("instruction") or None),
         ))
     except WandRefused as e:
         return error_response(str(e), 400)

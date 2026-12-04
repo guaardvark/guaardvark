@@ -793,12 +793,16 @@ def probe_reference():
 
 @batch_video_bp.route("/rewrite-prompt", methods=["POST"])
 def rewrite_prompt():
-    """The prompt wand: the Video Director rewrite a render in director mode
-    would make, returned for the prompt box (services/prompt_wand.py).
+    """The prompt wand: the Video Director's rewrite of the prompts in the box,
+    returned for the box, never sent to the model (services/prompt_wand.py).
 
-    Body: {"prompts": [str], "style"?: str, "director_guidance"?: str}; style is
-    the prompt style and look the director rewrite should honor.
-    Returns {"prompts": [str], "changed": int, "status": str|null}.
+    Body: {"prompts": [str], "style"?: str, "director_guidance"?: str,
+    "direction"?: str, "instruction"?: str, "motion"?: bool}. style is the prompt
+    style and look the rewrite should honor; direction is one of
+    prompt_wand.DIRECTIONS and instruction a typed change ("add rain");
+    motion rewrites an image-to-video motion prompt instead of a scene.
+    Returns {"prompts": [str], "changed": int, "status": str|null}, plus
+    "variations": [str] for direction "variations".
     """
     from backend.services.prompt_wand import WandRefused, rewrite_prompts
     data = request.get_json(silent=True) or {}
@@ -808,9 +812,11 @@ def rewrite_prompt():
     try:
         return success_response(rewrite_prompts(
             prompts,
-            medium="video",
+            medium="motion" if data.get("motion") is True else "video",
             style=str(data.get("style") or ""),
             extra_guidance=(data.get("director_guidance") or None),
+            direction=(data.get("direction") or None),
+            instruction=(data.get("instruction") or None),
         ))
     except WandRefused as e:
         return error_response(str(e), 400)

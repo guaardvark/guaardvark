@@ -301,6 +301,13 @@ const MAX_SEED = 4294967295;
 const DIRECT_DEFAULTS = { bpm: null, keyscale: "", timesignature: "", vocal_language: "en", seed: "", sketch: false };
 const DEFAULT_SONG_SECONDS = 60;
 const POLISH_CHOICE_KEY = "guaardvark.audio.musicPolish";
+// The wand on the v1 / Music 3 style box: tag rewrites have no camera.
+const MUSIC_WAND_DIRECTIONS = ["detail", "shorter", "variations"];
+const MUSIC_WAND_LABELS = {
+  rewrite: "layoutCommon.promptWand.rewriteMusic",
+  detailHelp: "layoutCommon.promptWand.detailMusicHelp",
+  shorterHelp: "layoutCommon.promptWand.shorterMusicHelp",
+};
 
 const METERS = [
   { value: "4", label: "4/4" },
@@ -444,13 +451,13 @@ const AudioFoundryPage = () => {
   const fxModelPicked = useRef(opening.restored);
   const defaultFxModel = useRef(SETTING_DEFAULTS.fxModel);
 
-  // Music tab — Suno-style chip composition + LLM polish.
+  // Music tab — Suno-style chip composition. The style box is sent as it
+  // reads; the prompt wand rewrites it into tags there when asked.
   // `musicGenres/Moods/Instruments` are arrays of selected chip labels.
   // `musicExtra` is the free-text "additional details" box.
   // `musicInstrumental` forces an instrumental; an empty Lyrics box is one too.
-  // `musicPolish` controls whether we route through the LLM rewriter before generating.
-  // `musicPreview` holds the rewriter's output (or null if not previewed yet).
-  // `musicPolishing` is a separate spinner state for the rewrite call so we
+  // `musicPolish` turns on the ACE-Step 1.5 polish step (tempo, key, meter...).
+  // `musicPolishing` is a separate spinner state for that call so we
   //   can show "Polishing..." distinct from the longer "Composing..." gen call.
   const [musicGenres, setMusicGenres] = useState([]);
   const [musicMoods, setMusicMoods] = useState([]);
@@ -554,7 +561,9 @@ const AudioFoundryPage = () => {
     setFxDuration((current) => Math.min(current, fxMaxSeconds));
   }, [fxMaxSeconds]);
   const [musicPolish, setMusicPolish] = useState(true);
-  const [musicPreview, setMusicPreview] = useState(null);
+  // The chips as they were before the wand folded them into the style box,
+  // with the box text they went with, so stepping back to it restores them.
+  const chipsBeforeWand = useRef(null);
   const [musicPolishing, setMusicPolishing] = useState(false);
   // ACE-Step 1.5 arrangement from the loaded planner. Editable, then composed.
   const [arrangement, setArrangement] = useState(null);
@@ -679,7 +688,7 @@ const AudioFoundryPage = () => {
           setMusicGenres([]);
           setMusicMoods([]);
           setMusicInstruments([]);
-          setMusicPreview(null);
+          chipsBeforeWand.current = null;
           // A song made before is not the recipe or the written lyrics still on the form.
           setRecipe(null);
           recipeSkeleton.current = null;
@@ -1043,7 +1052,7 @@ const AudioFoundryPage = () => {
   // it — letting it linger past an input change would let the user generate
   // music that doesn't match the chips visible on screen.
   const toggleMusicChip = (category, value) => {
-    setMusicPreview(null);
+    chipsBeforeWand.current = null;
     setArrangement(null);
     const setter = {
       genre: setMusicGenres,
@@ -1074,7 +1083,6 @@ const AudioFoundryPage = () => {
 
   // Same auto-invalidate logic for the free-text box.
   const handleMusicExtraChange = (value) => {
-    setMusicPreview(null);
     setArrangement(null);
     clearPolish();
     setMusicExtra(value);
@@ -1087,53 +1095,35 @@ const AudioFoundryPage = () => {
   };
 
   const handleMusicInstrumentalToggle = (value) => {
-    setMusicPreview(null);
     setArrangement(null);
     clearPolish();
     setMusicInstrumental(value);
   };
 
-  // Ask the backend to translate the chip+text composition into a clean
-  // ACE-Step tag prompt via the local LLM (negative_prompt comes back empty:
-  // ACE-Step v1 has no negative conditioning). On any failure
-  // (Ollama down, model refused, JSON gibberish), the endpoint returns a
-  // `fallback: true` payload with the user's raw text — we surface a one-line
-  // warning and let them continue with the un-polished prompt.
-  const polishMusicPrompt = async () => {
-    const intent = composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra);
-    if (!intent) {
-      setError(t("audio.page.needMusicInput"));
-      return;
+  // The prompt wand on the v1 / Music 3 style box: the chips and the box's
+  // text become tags in the box (music_prompt_rewriter), so the chips are
+  // cleared, being in the tags now. Stepping back to the text they went with
+  // puts them back.
+  const musicWandRewrite = (prompts, opts) =>
+    rewriteMusicPrompts(
+      [composeMusicIntent(musicGenres, musicMoods, musicInstruments, prompts[0] || "")],
+      { instrumental, ...opts },
+    );
+
+  const handleMusicWandChange = (next) => {
+    const kept = chipsBeforeWand.current;
+    if (kept && next === kept.text) {
+      setMusicGenres(kept.genres);
+      setMusicMoods(kept.moods);
+      setMusicInstruments(kept.instruments);
+      chipsBeforeWand.current = null;
+    } else if (musicGenres.length || musicMoods.length || musicInstruments.length) {
+      chipsBeforeWand.current = { text: musicExtra, genres: musicGenres, moods: musicMoods, instruments: musicInstruments };
+      setMusicGenres([]);
+      setMusicMoods([]);
+      setMusicInstruments([]);
     }
-    setMusicPolishing(true);
-    setError(null);
-    try {
-      const res = await axios.post(`${API_BASE}/audio-foundry/rewrite-music-prompt`, {
-        text: intent,
-        instrumental,
-      });
-      const { fallback, reason, style_prompt, negative_prompt, tags_used } = res.data || {};
-      setMusicPreview({
-        fallback: !!fallback,
-        reason: reason || "",
-        style_prompt: style_prompt || intent,
-        negative_prompt: negative_prompt || "",
-        tags_used: Array.isArray(tags_used) ? tags_used : [],
-      });
-    } catch (err) {
-      console.error("Music prompt polish failed:", err);
-      // Network-level failure — synthesize a fallback preview so the user can
-      // still generate without the LLM in the loop.
-      setMusicPreview({
-        fallback: true,
-        reason: formatUiError(err.response?.data?.error) || t("audio.page.polishUnreachable"),
-        style_prompt: intent,
-        negative_prompt: "",
-        tags_used: [],
-      });
-    } finally {
-      setMusicPolishing(false);
-    }
+    handleMusicExtraChange(next);
   };
 
   const isAce15 = musicModel === "ace-step-1.5";
@@ -1282,7 +1272,7 @@ const AudioFoundryPage = () => {
       musicModelPicked.current = true;
       setMusicModel("ace-step-1.5");
     }
-    setMusicPreview(null);
+    chipsBeforeWand.current = null;
     setArrangement(null);
     clearPolish();
     setMusicExtra(picked.style || "");
@@ -1415,9 +1405,8 @@ const AudioFoundryPage = () => {
     setWrittenLyrics(null);
   };
 
-  // Final generation: send {style_prompt, negative_prompt, duration_s,
-  // instrumental_only} to /generate/music. Resolves the prompt from the
-  // preview if one exists, otherwise from the raw chip+text composition.
+  // Final generation: send {style_prompt, duration_s, instrumental_only} to
+  // /generate/music. v1 and Music 3 send the chips and the style box as they read.
   // ACE-Step 1.5 sends the edited arrangement and does not plan a second time.
   // Direct sends the description box as typed; the chips are hidden in that mode.
   // The song request as the form stands, or null after saying what is
@@ -1429,7 +1418,7 @@ const AudioFoundryPage = () => {
       : isAce15
         ? composeAce15Query(musicGenres, musicMoods, musicInstruments, musicExtra)
         : composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra);
-    if (!intent && !musicPreview && !(arrangement && !direct)) {
+    if (!intent && !(arrangement && !direct)) {
       setError(t("audio.page.needMusicInput"));
       return null;
     }
@@ -1439,12 +1428,8 @@ const AudioFoundryPage = () => {
     }
 
     let stylePrompt = intent;
-    let negativePrompt = "";
     if (isAce15 && !direct) {
       stylePrompt = arrangement.caption.trim();
-    } else if (!isAce15 && musicPreview) {
-      stylePrompt = musicPreview.style_prompt || intent;
-      negativePrompt = musicPreview.negative_prompt || "";
     }
 
     if (!forLater && musicModel !== "minimax-music3-int8" && !pluginRunning) {
@@ -1474,7 +1459,6 @@ const AudioFoundryPage = () => {
       duration_s: duration,
       instrumental_only: instrumental,
     };
-    if (negativePrompt) payload.negative_prompt = negativePrompt;
     if (isAce15) {
       payload.model = "ace-step-1.5";
       if (direct) {
@@ -1970,7 +1954,6 @@ const AudioFoundryPage = () => {
                       onChange={(e) => {
                         musicModelPicked.current = true;
                         setMusicModel(e.target.value);
-                        setMusicPreview(null);
                         setArrangement(null);
                         clearPolish();
                       }}
@@ -2004,15 +1987,17 @@ const AudioFoundryPage = () => {
                       helperText={isAce15 ? (direct ? t("audio.music.directHint") : t("audio.music.describeHint")) : undefined}
                       sx={{ "& .MuiFilledInput-root": { borderRadius: 2 } }}
                       slotProps={isAce15 ? undefined : {
-                        // The tag rewriter the polish step uses, on this box's text
-                        // alone: the chips stay chips and join at polish or compose.
+                        // The ACE-Step v1 tag rewriter, on the chips and this box.
                         input: {
                           endAdornment: (
                             <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 1 }}>
                               <PromptWandButton
                                 value={musicExtra}
-                                onChange={handleMusicExtraChange}
-                                rewrite={(prompts) => rewriteMusicPrompts(prompts, { instrumental })}
+                                onChange={handleMusicWandChange}
+                                rewrite={musicWandRewrite}
+                                allowEmpty={musicGenres.length + musicMoods.length + musicInstruments.length > 0}
+                                directions={MUSIC_WAND_DIRECTIONS}
+                                labels={MUSIC_WAND_LABELS}
                               />
                             </InputAdornment>
                           ),
@@ -2126,7 +2111,7 @@ const AudioFoundryPage = () => {
                       <Collapse in={advancedOpen}>
                         <Paper variant="outlined" sx={{ p: 2, mt: 1, borderRadius: 2 }}>
                           <Stack spacing={1.75}>
-                            {!(isAce15 && musicArrange) && (
+                            {direct && (
                               <Box>
                                 <FormControlLabel
                                   control={
@@ -2134,7 +2119,6 @@ const AudioFoundryPage = () => {
                                       checked={musicPolish}
                                       onChange={(e) => {
                                         setMusicPolish(e.target.checked);
-                                        setMusicPreview(null);
                                         clearPolish();
                                         try {
                                           window.localStorage.setItem(POLISH_CHOICE_KEY, e.target.checked ? "1" : "0");
@@ -2150,7 +2134,7 @@ const AudioFoundryPage = () => {
                                   variant="caption"
                                   sx={{ display: "block", color: "text.secondary" }}
                                 >
-                                  {isAce15 ? t("audio.music.polishHelpAce15") : t("audio.music.polishHelpTags")}
+                                  {t("audio.music.polishHelpAce15")}
                                 </Typography>
                               </Box>
                             )}
@@ -2350,43 +2334,6 @@ const AudioFoundryPage = () => {
                       </Paper>
                     )}
 
-                    {/* v1 polish preview. 1.5 shows an editable arrangement from its planner. */}
-                    {!isAce15 && musicPolish && musicPreview && (
-                      <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: "action.hover" }}>
-                        <Stack spacing={1.25}>
-                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <Typography variant="caption" color="primary" sx={{ fontWeight: "bold" }}>
-                              {musicPreview.fallback ? t("audio.music.polishedFallback") : t("audio.music.polished")}
-                            </Typography>
-                            <Button
-                              size="small"
-                              onClick={() => setMusicPreview(null)}
-                              sx={{ minWidth: 0, textTransform: "none" }}
-                            >
-                              {t("audio.music.discard")}
-                            </Button>
-                          </Box>
-                          {musicPreview.fallback && musicPreview.reason && (
-                            <Alert severity="warning" variant="outlined" sx={{ py: 0 }}>
-                              {musicPreview.reason}
-                            </Alert>
-                          )}
-                          <Box>
-                            <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("audio.music.style")}</Typography>
-                            <Typography variant="body2">{musicPreview.style_prompt}</Typography>
-                          </Box>
-                          {musicPreview.negative_prompt && (
-                            <Box>
-                              <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("audio.music.avoid")}</Typography>
-                              <Typography variant="body2" sx={{ opacity: 0.75 }}>
-                                {musicPreview.negative_prompt}
-                              </Typography>
-                            </Box>
-                          )}
-                        </Stack>
-                      </Paper>
-                    )}
-
                     {isAce15 && !direct && arrangement && (
                       <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: "action.hover" }}>
                         <Stack spacing={1.25}>
@@ -2451,7 +2398,7 @@ const AudioFoundryPage = () => {
                     )}
 
                     {/* 1.5: the planner arranges, or the polisher sets values, before compose.
-                        v1 polishes into tags, or composes directly. */}
+                        v1 and Music 3 compose from the style box as it reads. */}
                     {isAce15 && !direct && !arrangement ? (
                       <Button
                         variant="contained"
@@ -2474,17 +2421,6 @@ const AudioFoundryPage = () => {
                       >
                         {musicPolishing ? t("audio.music.polishing") : t("audio.music.polishPreview")}
                       </Button>
-                    ) : !isAce15 && musicPolish && !musicPreview ? (
-                      <Button
-                        variant="contained"
-                        size="large"
-                        startIcon={musicPolishing ? <CircularProgress size={20} color="inherit" /> : <MagicIcon />}
-                        disabled={musicPolishing || loading}
-                        onClick={polishMusicPrompt}
-                        sx={{ py: 1.5, borderRadius: 2, backgroundColor: "#2196f3", "&:hover": { backgroundColor: "#1976d2" } }}
-                      >
-                        {musicPolishing ? t("audio.music.polishing") : t("audio.music.polishPreview")}
-                      </Button>
                     ) : (
                       <Button
                         variant="contained"
@@ -2496,7 +2432,7 @@ const AudioFoundryPage = () => {
                             ? !musicExtra.trim()
                             : isAce15
                               ? !arrangement?.caption?.trim()
-                              : (!composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra) && !musicPreview))
+                              : !composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra))
                         }
                         onClick={generateMusic}
                         sx={{ py: 1.5, borderRadius: 2, backgroundColor: "#2196f3", "&:hover": { backgroundColor: "#1976d2" } }}

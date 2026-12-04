@@ -167,8 +167,6 @@ const SETTING_DEFAULTS = {
   lookAndFeel: '',
   negativePrompt: '',
   quantity: 1,
-  directorEnabled: false,
-  directorGuidance: '',
   selectedPreset: 'auto',
   autoEnhance: true,
   enhanceAnatomy: true,
@@ -269,9 +267,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const [historyError, setHistoryError] = useState(null);
   const { gpuBusy, blockReason, blockDetail } = useJobsGate({ submitMode: 'queue' });
 
-  // Director intelligence (new) — expand high-level concept via media_director (same as MV)
-  const [directorEnabled, setDirectorEnabled] = useState(opening.directorEnabled);
-  const [directorGuidance, setDirectorGuidance] = useState(opening.directorGuidance);
+  // Expand into shots (/batch-image/expand-concept), run when the person asks.
   const [isExpanding, setIsExpanding] = useState(false);
 
   // Content type + quality enhancement state
@@ -660,7 +656,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           n: Math.max(1, Math.min(quantity || 4, 12)),
           look_and_feel: lookAndFeel,
           user_treatment: '',
-          director_guidance: directorGuidance || undefined,
         })
       });
       let j = null;
@@ -1127,10 +1122,10 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   useEffect(() => {
     if (!modelsChecked) return;
     writeSavedSettings(SAVED_SETTINGS_PAGE, {
-      lookAndFeel, negativePrompt, quantity, directorEnabled, directorGuidance, selectedPreset,
+      lookAndFeel, negativePrompt, quantity, selectedPreset,
       autoEnhance, enhanceAnatomy, enhanceFaces, enhanceHands, params, selectedAdapters, selectedEncoders,
     });
-  }, [modelsChecked, lookAndFeel, negativePrompt, quantity, directorEnabled, directorGuidance,
+  }, [modelsChecked, lookAndFeel, negativePrompt, quantity,
     selectedPreset, autoEnhance, enhanceAnatomy, enhanceFaces, enhanceHands, params,
     selectedAdapters, selectedEncoders]);
 
@@ -1141,8 +1136,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     setLookAndFeel(SETTING_DEFAULTS.lookAndFeel);
     setNegativePrompt(SETTING_DEFAULTS.negativePrompt);
     setQuantity(SETTING_DEFAULTS.quantity);
-    setDirectorEnabled(SETTING_DEFAULTS.directorEnabled);
-    setDirectorGuidance(SETTING_DEFAULTS.directorGuidance);
     setSelectedPreset(SETTING_DEFAULTS.selectedPreset);
     setAutoEnhance(SETTING_DEFAULTS.autoEnhance);
     setEnhanceAnatomy(SETTING_DEFAULTS.enhanceAnatomy);
@@ -1303,8 +1296,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           enhanceAnatomy,
           enhanceFaces,
           enhanceHands,
-          directorEnabled,
-          directorGuidance,
           seedText,
           // Every pick, kept so a reload restores picks for other families too.
           selectedAdapters,
@@ -1335,9 +1326,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           enhance_anatomy: enhanceAnatomy,
           enhance_faces: enhanceFaces,
           enhance_hands: enhanceHands,
-          // Director (shared intelligent pipeline with MusicVideo / chat)
-          director_mode: !!directorEnabled,
-          director_guidance: directorGuidance || undefined,
+          // No director_mode: a chat model rewrites a prompt only in the box,
+          // through the wand, where the person reads what is sent.
           ui_config: uiConfig,
         };
         if (schedule) {
@@ -1501,8 +1491,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         if (typeof cfg.enhanceAnatomy === 'boolean') setEnhanceAnatomy(cfg.enhanceAnatomy);
         if (typeof cfg.enhanceFaces === 'boolean') setEnhanceFaces(cfg.enhanceFaces);
         if (typeof cfg.enhanceHands === 'boolean') setEnhanceHands(cfg.enhanceHands);
-        if (typeof cfg.directorEnabled === 'boolean') setDirectorEnabled(cfg.directorEnabled);
-        if (typeof cfg.directorGuidance === 'string') setDirectorGuidance(cfg.directorGuidance);
         setSeedText(typeof cfg.seedText === 'string' ? cfg.seedText : '');
         if (Array.isArray(cfg.selectedAdapters)) setSelectedAdapters(cfg.selectedAdapters);
         setSelectedEncoders(
@@ -1944,7 +1932,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 cancelGeneration={actions.cancelGeneration}
                 castSubjectIds={castSubjectIds}
                 csvFile={csvFile}
-                directorGuidance={directorGuidance}
                 downloadTemplate={actions.downloadTemplate}
                 enhanceAnatomy={enhanceAnatomy}
                 family={family}
@@ -2003,7 +1990,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 castLockedNote={castLockedNote}
                 comfyStills={comfyStills}
                 dimensionPresets={dimensionPresets}
-                directorEnabled={directorEnabled}
                 effectiveWorkers={effectiveWorkers}
                 encoderSlots={encoderSlots}
                 family={controlsFamily}
@@ -2037,7 +2023,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 selectedAdapters={selectedAdapters}
                 selectedEncoders={selectedEncoders}
                 setAutoEnhance={setAutoEnhance}
-                setDirectorEnabled={setDirectorEnabled}
                 setParams={setParams}
                 setQuantity={setQuantity}
                 setSeedText={setSeedText}

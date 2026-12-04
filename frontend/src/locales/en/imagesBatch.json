@@ -269,12 +269,12 @@
     "lorasNotInstalled_other": "{{count}} LoRAs are added but not installed, so they are not listed."
   },
   "enhance": {
-    "label": "Enhance prompts automatically",
-    "off": "Off — prompts are sent as written.",
+    "label": "Add style and quality words",
+    "off": "Off: each prompt is sent exactly as written.",
     "prose": "Rewrites each prompt into a fuller description with the chat model before rendering. If no chat model answers, the prompt goes as typed. Steps and guidance are not changed.",
-    "proseStyle": "Rewrites each prompt into a fuller description with the chat model before rendering. If no chat model answers, the prompt goes as typed plus one sentence asking for the {{style}} look. Steps and guidance are not changed.",
-    "tagsNoNegative": "Adds the content type’s quality and anatomy phrasing to each prompt. This model ignores negative prompts. Steps and guidance are not changed.",
-    "tags": "Adds the content type’s quality and anatomy phrasing (and negatives) to each prompt. Steps and guidance are not changed.",
+    "proseStyle": "Adds one sentence asking for the {{style}} look after each prompt. Your words are sent as written; to rewrite them, use the wand by the prompt.",
+    "tagsNoNegative": "Adds the content type’s quality and anatomy words after each prompt. This model ignores negative prompts. Your words are sent as written; to rewrite them, use the wand by the prompt.",
+    "tags": "Adds the content type’s quality and anatomy words (and negatives) after each prompt. Your words are sent as written; to rewrite them, use the wand by the prompt.",
     "proseLoras": "A LoRA is on, so the chat model does not rewrite prompts: each goes to the model as typed, which keeps the LoRA’s trigger words.",
     "proseStyleLoras": "A LoRA is on, so the chat model does not rewrite prompts: each goes as typed plus one sentence asking for the {{style}} look, which keeps the LoRA’s trigger words.",
     "notWithLoras": "not with LoRAs"

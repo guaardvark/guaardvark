@@ -3,11 +3,14 @@
 Enhance ladder (single source of truth):
   * verbatim ON  → always ``none`` (exact user text after sanitize)
   * explicit enhance in {none, offline, director} → honor it
-  * director_mode / enhance=director → ``director``
+  * director_mode / enhance=director → ``director`` (chat-model rewrite, only
+    when a caller asks for it by name)
   * auto_enhance False → ``none``
-  * default (auto), tags family → ``offline`` (generator style/anatomy stuffing)
-  * default (auto), natural family (Z-Image) → ``director`` (LLM prose rewrite;
-    falls back to the exact prompt when no chat model answers — never stuffing)
+  * default (auto) → ``offline``: tag families get the generator's style and
+    anatomy phrasing; natural families (Z-Image) get the prompt as written plus
+    one style sentence for a non-photo style. No chat model rewrites a prompt
+    by default: the prompt wand (``prompt_wand``) does that on request, in the
+    prompt box, where the person sees what is sent.
 
 Which families are "natural" is declared in ``stills_defaults._FAMILY_DEFAULTS``.
 Chat and batch share this ladder.
@@ -37,8 +40,8 @@ def resolve_enhance_mode(
 ) -> EnhanceMode:
     """Return the effective enhance mode for one stills request.
 
-    ``model`` (catalog key / HF id / auto) picks the default rung: natural-language
-    families default to the director rewrite, tag families to offline stuffing.
+    The default rung is ``offline`` for every family; ``model`` is accepted so
+    callers keep one signature, and decides nothing here.
     """
     if verbatim is None:
         try:
@@ -61,9 +64,8 @@ def resolve_enhance_mode(
         return "director"
     if auto_enhance is False:
         return "none"
-    if model is not None and prompt_style_for_model(model) == "natural":
-        return "director"
-    # Default product ladder for tag families: offline stuffing so chat == batch.
+    # offline_image_generator.enhance_prompt_for_quality decides by family what
+    # "offline" adds (tags: style and anatomy phrasing; natural: one style sentence).
     return "offline"
 
 

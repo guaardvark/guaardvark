@@ -538,19 +538,21 @@ def music_job_status(job_id):
 
 @audio_foundry_bp.route("/rewrite-music-prompt", methods=["POST"])
 def rewrite_music_prompt():
-    """Translate natural-language music intent to ACE-Step-friendly tag prompts.
+    """Translate natural-language music intent to ACE-Step-friendly tag prompts
+    for the prompt wand, which writes them into the style box.
 
-    Runs on the main backend (where Ollama lives) BEFORE the frontend hits
-    /generate/music. Order matters: this call must complete while Ollama is
-    still in VRAM. The subsequent /generate/music call requests VRAM via the
-    orchestrator and will evict Ollama to make room for ACE-Step.
+    While a render holds the GPU the render-time model answers, on the CPU
+    unless it is already on the card (music_prompt_rewriter).
 
-    Body: {"text": str, "instrumental": bool}
+    Body: {"text": str, "instrumental": bool, "direction"?: str, "instruction"?: str};
+    direction is one of prompt_wand.directions_for("music") and instruction a
+    typed change ("add a saxophone").
     Returns:
-        200 {"style_prompt": str, "negative_prompt": "", "tags_used": [str]}
-            (negative_prompt stays empty: ACE-Step v1 has no negative conditioning)
+        200 {"style_prompt": str, "negative_prompt": "", "tags_used": [str], "status": str|null}
+            (negative_prompt stays empty: ACE-Step v1 has no negative conditioning),
+            plus "variations": [str] for direction "variations"
         200 {"fallback": true, "reason": str, "style_prompt": text} if rewrite failed
-        400 if text is empty
+        400 if text is empty or the direction is not offered
     """
     data = flask_request.get_json(silent=True) or {}
     text = (data.get("text") or "").strip()
@@ -558,6 +560,31 @@ def rewrite_music_prompt():
 
     if not text:
         return {"error": "text is required"}, 400
+
+    direction = data.get("direction") or None
+    instruction = data.get("instruction") or None
+    if direction or instruction:
+        from backend.services.prompt_wand import WandRefused, rewrite_prompts
+        try:
+            res = rewrite_prompts([text], medium="music", direction=direction,
+                                  instruction=instruction, instrumental=instrumental)
+        except WandRefused as e:
+            return {"error": str(e)}, 400
+        except Exception as e:
+            logger.exception("rewrite-music-prompt unexpected failure")
+            res = {"prompts": [text], "changed": 0, "status": None, "error": str(e)}
+        body = {
+            "fallback": not res.get("changed"),
+            "style_prompt": res["prompts"][0],
+            "negative_prompt": "",
+            "tags_used": [],
+            "status": res.get("status"),
+        }
+        if "variations" in res:
+            body["variations"] = res["variations"]
+        if not res.get("changed"):
+            body["reason"] = res.get("error") or "rewriter unavailable or refused; using raw prompt"
+        return body, 200
 
     # Local import — keeps cold-start light and lets the rest of the file load
     # even if backend.utils.music_prompt_rewriter has an issue at import time.
@@ -592,6 +619,7 @@ def rewrite_music_prompt():
         "style_prompt": result["style_prompt"],
         "negative_prompt": result["negative_prompt"],
         "tags_used": result["tags_used"],
+        "status": result.get("status"),
     }, 200
 
 

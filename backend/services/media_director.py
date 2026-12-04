@@ -85,6 +85,19 @@ Rules: objective and physical, no metaphors, no emotional language, no quality t
 STYLE (if given) describes the medium or look to honour; weave it in as a short clause, do not repeat it wholesale.
 Return STRICT JSON: {"prompts": ["description1", "description2", ...]} exactly one per input, same order."""
 
+# Motion prompt for image-to-video: the start frame already fixes the scene, so
+# the rewrite only says what moves and how the camera behaves. Describing the
+# picture again would ask the video model for a scene the frame does not hold.
+_SYSTEM_ENHANCE_MOTION = """You rewrite short motion ideas for an image-to-video model. The first frame of the clip is an existing picture; the model animates it.
+
+For every idea, write what happens over the next few seconds:
+- the subject's motion: what it does, in which direction, how fast;
+- secondary motion that follows from it (hair, cloth, water, smoke, leaves, reflections), only where the idea implies it;
+- the camera: static, or one simple move (slow push-in, pull-back, pan, tilt, orbit, handheld drift) and its pace.
+
+Rules: never describe how the scene looks (no colors, setting, lighting, style or composition), never add people, animals, objects or text that the idea does not mention, and never change what the idea says happens. Use the present tense, plain words, one to three sentences, 20 to 60 words.
+Return STRICT JSON: {"prompts": ["motion1", "motion2", ...]} exactly one per input, same order."""
+
 # Per-attempt time limits for the director's Ollama calls. The module-level
 # ``ollama.chat`` client has no timeout, so without one a hung model would hold
 # the stage, and the GPU work queued behind it, indefinitely. A non-streaming chat sends nothing
@@ -280,7 +293,9 @@ def enhance_prompts(
     Used by chat ImageGeneratorTool and batch pre-pass.
 
     ``prompt_style="natural"`` selects the prose contract for LLM-encoder models
-    (Z-Image); anything else keeps the comma-phrase contract for CLIP-era models.
+    (Z-Image), ``"motion"`` the image-to-video motion contract (what moves and
+    the camera, never the scene); anything else keeps the comma-phrase contract
+    for CLIP-era models.
     A prose batch larger than ``DIRECTOR_BATCH_SIZE`` is rewritten in chunks of
     that size; a chunk the director cannot rewrite keeps its originals, and a
     timeout keeps the originals for that chunk and every one after it.
@@ -299,6 +314,7 @@ def enhance_prompts(
     n = len(prompts)
     style = _style_for(list(prompts), style)
     prose = (prompt_style or "").lower() == "natural"
+    motion = (prompt_style or "").lower() == "motion"
     chunk_size = DIRECTOR_BATCH_SIZE if prose else n
     if chunk_size < n:
         log.info(
@@ -309,7 +325,7 @@ def enhance_prompts(
     for start in range(0, n, chunk_size):
         chunk = list(prompts[start:start + chunk_size])
         rewritten, timed_out = _enhance_chunk(
-            chunk, prose=prose, style=style, extra_guidance=extra_guidance,
+            chunk, prose=prose, motion=motion, style=style, extra_guidance=extra_guidance,
             model=model, cast_descriptors=cast_descriptors, sampling=sampling,
             models=models, keep_alive=keep_alive,
         )
@@ -326,6 +342,7 @@ def _enhance_chunk(
     prose: bool,
     style: str,
     extra_guidance: Optional[str],
+    motion: bool = False,
     model: Optional[str],
     cast_descriptors: Optional[List[str]],
     sampling: Optional[dict],
@@ -344,12 +361,20 @@ def _enhance_chunk(
     if cast_descriptors:
         cast = "\nConsistent visual character/subject descriptors to weave in naturally (visual only): " + "; ".join(cast_descriptors[:3])
 
-    user = (
-        f"STYLE: {style or '(none)'}\n"
-        f"INPUT IDEAS ({n}):\n" + "\n".join(f"{i+1}. {p}" for i,p in enumerate(prompts)) +
-        f"{style_c}{guidance}{cast}\n\n"
-        "TASK: Return ONLY JSON with 'prompts' array of exactly N enriched pure-visual prompts. Preserve order and core intent."
-    )
+    if motion:
+        # The look belongs to the start frame; a style here would be described as motion.
+        user = (
+            f"INPUT MOTION IDEAS ({n}):\n" + "\n".join(f"{i+1}. {p}" for i, p in enumerate(prompts)) +
+            f"{guidance}\n\n"
+            "TASK: Return ONLY JSON with 'prompts' array of exactly N motion descriptions. Preserve order and core intent."
+        )
+    else:
+        user = (
+            f"STYLE: {style or '(none)'}\n"
+            f"INPUT IDEAS ({n}):\n" + "\n".join(f"{i+1}. {p}" for i,p in enumerate(prompts)) +
+            f"{style_c}{guidance}{cast}\n\n"
+            "TASK: Return ONLY JSON with 'prompts' array of exactly N enriched pure-visual prompts. Preserve order and core intent."
+        )
     # NOTE: do NOT use the music-director's _director_chat here — its parser hunts for a
     # "shots" array, but this enrich contract returns {"prompts": [...]}. Mismatched parsing
     # silently returned [] → originals (the batch-director no-op bug, fixed 2026-06-23).
@@ -359,6 +384,8 @@ def _enhance_chunk(
         system = _SYSTEM_ENHANCE_IMAGE_NATURAL
         # Prose descriptions run ~150 words each; the phrase budget clips them.
         opts["num_predict"] = max(int(opts.get("num_predict", 0)), min(4096, 320 * n + 256))
+    elif motion:
+        system = _SYSTEM_ENHANCE_MOTION
     else:
         system = _SYSTEM_ENHANCE_IMAGE
     # The active chat model goes first; a model that errors or hands back the wrong
