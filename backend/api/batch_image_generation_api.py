@@ -3017,59 +3017,34 @@ def get_batch_preview(batch_id: str):
 
 @batch_image_bp.route("/delete/<batch_id>", methods=["DELETE"])
 def delete_batch(batch_id: str):
-    """Delete a batch and all its files."""
+    """Delete a batch from disk, wherever it sits in the Library, with its
+    Library rows and history. Refused while the batch is queued or rendering.
+    Answers with what was removed: images, files and bytes."""
+    from backend.services.generation_history_service import (
+        BatchBusy,
+        BatchNotFound,
+        BatchRefused,
+        delete_image_batch,
+    )
     try:
-        if not service_available:
-            return error_response("Batch image generation service not available", 503)
-
-        generator = get_batch_image_generator()
-        status = _load_batch_status(generator, batch_id)
-        if not status:
-            return error_response("Batch not found", 404)
-
-        # A batch that is running, or still waiting in the queue, must not lose
-        # its directory: the worker would pick it up and fail every prompt into
-        # a folder that no longer exists. Cancel it first.
-        if status.status in generator._ACTIVE_STATUSES:
-            return error_response(
-                "Batch is still queued or running — cancel it before deleting.", 409
-            )
-
-        # Delete the batch directory
-        if status.output_dir and os.path.exists(status.output_dir):
-            import shutil
-            try:
-                shutil.rmtree(status.output_dir)
-                logger.info(f"Deleted batch directory: {status.output_dir}")
-            except Exception as e:
-                logger.error(f"Error deleting batch directory: {e}")
-                return error_response(f"Failed to delete batch files: {str(e)}", 500)
-
-        generator.forget_batch(batch_id)
-
-        # The directory is gone, so the rows that pointed into it have to go
-        # too — otherwise the Documents tree keeps an empty folder and the
-        # Jobs page keeps history for a batch that no longer exists.
-        db_removed = {}
-        try:
-            from backend.services.generation_history_service import delete_batch_history_rows
-            db_removed = delete_batch_history_rows(
-                image_batch_ids=[batch_id],
-                batch_dirs=[status.output_dir] if status.output_dir else [],
-                triggered_by="batch_image_delete",
-            )
-        except Exception as e:
-            logger.error(f"Batch {batch_id} files deleted but its database rows remain: {e}")
-
-        return success_response({
-            "batch_id": batch_id,
-            "deleted": db_removed,
-            "message": "Batch deleted successfully"
-        })
-
+        result = delete_image_batch(batch_id, triggered_by="batch_image_delete")
+    except BatchNotFound:
+        return error_response("Batch not found", 404)
+    except BatchBusy:
+        return error_response(
+            "Batch is still queued or running — cancel it before deleting.", 409
+        )
+    except BatchRefused as e:
+        return error_response(f"Batch cannot be deleted: {e}", 400)
     except Exception as e:
-        logger.error(f"Error deleting batch: {e}")
-        return error_response(str(e), 500)
+        logger.error(f"Error deleting batch {batch_id}: {e}")
+        return error_response(f"Failed to delete batch files: {e}", 500)
+
+    logger.info(
+        f"Deleted batch {batch_id} ({result['path']}): "
+        f"{result['files']} files, {result['bytes']} bytes"
+    )
+    return success_response({**result, "message": "Batch deleted"})
 
 @batch_image_bp.route("/rename/<batch_id>", methods=["PUT"])
 def rename_batch(batch_id: str):

@@ -57,7 +57,7 @@ import re
 import shutil
 import threading
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Iterator, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -156,34 +156,41 @@ def _batch_kind(rel: str, name: str) -> str:
     return "images"
 
 
-def _discover_all_batches(upload: Path) -> list[dict[str, Any]]:
+def _iter_batch_dirs(upload: Path) -> Iterator[Path]:
     """Every batch folder under the uploads folder, at any depth.
 
     A batch dragged into another Library folder is still a batch. The walk
-    does not descend into a batch or into dot-folders.
+    does not descend into a batch or into dot-folders, and does not follow
+    symlinks.
     """
     import os
 
-    batches: list[dict[str, Any]] = []
     if not upload.is_dir():
-        return batches
+        return
     for root, dirs, files in os.walk(upload):
         d = Path(root)
         if BATCH_METADATA in files and d != upload:
             dirs[:] = []
-            status = None
-            try:
-                status = json.loads((d / BATCH_METADATA).read_text(encoding="utf-8")).get("status")
-            except Exception:
-                status = None  # unreadable metadata is still a batch; it just cannot be running
-            n, size = _tree_stats(d)
-            rel = d.relative_to(upload).as_posix()
-            batches.append({
-                "batch_id": d.name, "dir": d, "rel": rel, "kind": _batch_kind(rel, d.name),
-                "status": status, "files": n, "bytes": size,
-            })
+            yield d
             continue
         dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+
+
+def _discover_all_batches(upload: Path) -> list[dict[str, Any]]:
+    """Every batch folder under the uploads folder with its kind, status and size."""
+    batches: list[dict[str, Any]] = []
+    for d in _iter_batch_dirs(upload):
+        status = None
+        try:
+            status = json.loads((d / BATCH_METADATA).read_text(encoding="utf-8")).get("status")
+        except Exception:
+            status = None  # unreadable metadata is still a batch; it just cannot be running
+        n, size = _tree_stats(d)
+        rel = d.relative_to(upload).as_posix()
+        batches.append({
+            "batch_id": d.name, "dir": d, "rel": rel, "kind": _batch_kind(rel, d.name),
+            "status": status, "files": n, "bytes": size,
+        })
     return sorted(batches, key=lambda b: b["rel"])
 
 
@@ -526,6 +533,17 @@ def _batch_targets(
     paths = _batch_folder_paths(image_ids, video_ids) + list(extra_paths)
     if paths:
         folder_ids = [fid for (fid,) in db.session.query(Folder.id).filter(Folder.path.in_(paths))]
+        # Rows filed below the batch folder (its images/ subfolder, or a file
+        # whose row points at another folder) live inside the same directory.
+        for path in paths:
+            prefix = f"{path}/"
+            folder_ids.extend(
+                fid for (fid,) in db.session.query(Folder.id).filter(Folder.path.startswith(prefix, autoescape=True))
+            )
+            doc_ids.update(
+                did for (did,) in db.session.query(Document.id).filter(Document.path.startswith(prefix, autoescape=True))
+            )
+        folder_ids = sorted(set(folder_ids))
     if folder_ids:
         doc_ids.update(did for (did,) in db.session.query(Document.id).filter(Document.folder_id.in_(folder_ids)))
     return folder_ids, doc_ids
@@ -840,6 +858,7 @@ def delete_batch_history_rows(
     video_batch_ids: Iterable[str] = (),
     batch_dirs: Iterable[str | Path] = (),
     triggered_by: str = "batch_delete",
+    upload_dir: Optional[str | Path] = None,
 ) -> dict[str, int]:
     """Remove the database rows mirroring these batch directories.
 
@@ -851,7 +870,7 @@ def delete_batch_history_rows(
     """
     image_ids = [b for b in image_batch_ids if b]
     video_ids = [b for b in video_batch_ids if b]
-    upload = _upload_dir().resolve()
+    upload = _upload_dir(upload_dir).resolve()
     moved_paths = []
     for d in batch_dirs:
         try:
@@ -1287,4 +1306,147 @@ def delete_generation_history(
         "errors": errors,
         "sidecar_available": sidecar_available,
         "bytes_freed": bytes_freed,
+    }
+
+
+# ─── one batch ───────────────────────────────────────────────────────────────
+
+IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"})
+# Top-level folders of the uploads folder that are never a batch, whatever
+# a stray batch_metadata.json inside them says.
+RESERVED_TOP_LEVEL = frozenset({*MEDIA_ROOTS, "Audio"})
+
+
+class BatchNotFound(LookupError):
+    """No batch folder with this id under the uploads folder."""
+
+
+class BatchBusy(RuntimeError):
+    """The batch is queued or rendering in this process."""
+
+
+class BatchRefused(ValueError):
+    """The id or the folder it names is not a batch this route may remove."""
+
+
+def _plain_batch_id(batch_id: str) -> bool:
+    return bool(batch_id) and not batch_id.startswith(".") and "/" not in batch_id and "\\" not in batch_id
+
+
+def find_batch_folder(batch_id: str, upload_dir: Optional[str | Path] = None) -> Optional[Path]:
+    """The folder of one batch under the uploads folder, wherever it was moved
+    to in the Library, or None. Batch folders carry their batch id as name."""
+    if not _plain_batch_id(batch_id):
+        return None
+    upload = _upload_dir(upload_dir)
+    for media in MEDIA_ROOTS:
+        direct = upload / media / batch_id
+        if (direct / BATCH_METADATA).is_file():
+            return direct
+    for d in _iter_batch_dirs(upload):
+        if d.name == batch_id:
+            return d
+    return None
+
+
+def _contained_batch_dir(upload: Path, folder: Path) -> Path:
+    """``folder`` resolved, provided removing it can only remove one batch."""
+    root = upload.resolve()
+    if folder.is_symlink():
+        raise BatchRefused("the batch folder is a link")
+    real = folder.resolve()
+    if real == root or root not in real.parents:
+        raise BatchRefused("the batch folder is outside the uploads folder")
+    if real.parent == root and real.name in RESERVED_TOP_LEVEL:
+        raise BatchRefused(f"{real.name} is a Library root, not a batch")
+    if not (real / BATCH_METADATA).is_file():
+        raise BatchRefused("the folder holds no batch metadata")
+    return real
+
+
+def _image_count(folder: Path) -> int:
+    images = folder / "images"
+    if not images.is_dir():
+        return 0
+    return sum(1 for p in images.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES)
+
+
+def delete_image_batch(
+    batch_id: str,
+    *,
+    upload_dir: Optional[str | Path] = None,
+    triggered_by: str = "batch_image_delete",
+) -> dict[str, Any]:
+    """Delete one image or infographic batch: its folder, wherever it sits in
+    the Library, and the rows that mirror it.
+
+    Refused while the batch is queued or rendering in this process (its worker
+    would keep writing into the folder); a batch whose metadata still says
+    running but that no live generator owns was interrupted and is history,
+    as Delete History treats it. Raises ``BatchNotFound``, ``BatchBusy`` or
+    ``BatchRefused``; everything else is in the returned dict.
+    """
+    if not _plain_batch_id(batch_id):
+        raise BatchRefused("not a batch id")
+    upload = _upload_dir(upload_dir)
+    generator = _generator_instance("images")
+    if batch_id in _active_batch_ids(generator):
+        raise BatchBusy(batch_id)
+
+    folder = find_batch_folder(batch_id, upload)
+    if folder is None:
+        raise BatchNotFound(batch_id)
+    real = _contained_batch_dir(upload, folder)
+
+    display_name = None
+    try:
+        display_name = json.loads((real / BATCH_METADATA).read_text(encoding="utf-8")).get("display_name")
+    except Exception:
+        display_name = None
+    files, size = _tree_stats(real)
+    images = _image_count(real)
+    rel = real.relative_to(upload.resolve()).as_posix()
+
+    shutil.rmtree(real)
+    forget = getattr(generator, "forget_batch", None)
+    if callable(forget):
+        forget(batch_id)
+    else:
+        _forget_batches(generator, [batch_id])
+
+    errors: list[str] = []
+    rows: dict[str, int] = {}
+    try:
+        rows = delete_batch_history_rows(
+            image_batch_ids=[batch_id],
+            batch_dirs=[real],
+            triggered_by=triggered_by,
+            upload_dir=upload,
+        )
+    except Exception as e:
+        logger.error("Batch %s files deleted but its database rows remain: %s", batch_id, e)
+        errors.append(f"database: {e}")
+    try:
+        from backend.services.retention_audit_service import record_deletion
+        record_deletion(
+            actor="user",
+            kind="generation_history_images",
+            operation="manual_delete",
+            item_count=1,
+            bytes_freed=size,
+            parameters={"batch_ids": [batch_id], "files": files},
+            triggered_by=triggered_by,
+        )
+    except Exception as e:
+        errors.append(f"retention audit: {e}")
+
+    return {
+        "batch_id": batch_id,
+        "display_name": display_name or batch_id,
+        "path": rel,
+        "images": images,
+        "files": files,
+        "bytes": size,
+        "deleted": rows,
+        "errors": errors,
     }
