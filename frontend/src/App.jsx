@@ -518,6 +518,16 @@ const AppContainer = () => {
                         }
                       />
                       <Route
+                        path="/image-to-3d"
+                        element={
+                          <AppLayout>
+                            <ErrorBoundary>
+                              <ImagesPage />
+                            </ErrorBoundary>
+                          </AppLayout>
+                        }
+                      />
+                      <Route
                         path="/rules"
                         element={
                           <AppLayout>

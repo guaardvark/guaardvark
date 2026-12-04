@@ -107,7 +107,8 @@
     "imageEdit": "Image Edit",
     "infographic": "Infographic",
     "videoGen": "Video Gen",
-    "upscaling": "Upscaling"
+    "upscaling": "Upscaling",
+    "imageTo3d": "3D"
   },
   "videoPresets": {
     "quality": {

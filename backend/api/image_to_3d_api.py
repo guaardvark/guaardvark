@@ -29,6 +29,23 @@ def _pack_row():
     return None
 
 
+_PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+
+
+def _library_picture(document_id):
+    """The disk path of a Media Library picture, resolved on the server, or None."""
+    from backend.models import Document, db
+    from backend.services.document_path_resolver import resolve_document_path
+    try:
+        doc = db.session.get(Document, int(document_id))
+    except (TypeError, ValueError):
+        return None
+    path = resolve_document_path(doc) if doc is not None else None
+    if path is None or path.suffix.lower() not in _PICTURE_SUFFIXES or not path.is_file():
+        return None
+    return str(path)
+
+
 @image_to_3d_bp.route("/capabilities", methods=["GET"])
 def capabilities():
     """Whether a model can be made now, and what to install or start if not.
@@ -94,6 +111,11 @@ def run():
         except (TypeError, ValueError):
             return error_response("Name the Cast member and sample by their ids.", 400)
         params.update(cast_subject_id=subject_id, cast_sample_id=sample_id)
+    elif body.get("document_id") not in (None, ""):
+        source = _library_picture(body.get("document_id"))
+        if not source:
+            return error_response("That Media Library picture is no longer on this machine.", 400)
+        params["image"] = source
     else:
         from backend.api.image_edit_api import _resolve
         source = _resolve(body.get("image"))
