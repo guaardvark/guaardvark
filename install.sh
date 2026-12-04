@@ -54,6 +54,26 @@ ensure_git() {
     fi
 }
 
+# The Node.js build start.sh downloads needs libatomic.so.1, which stock Ubuntu
+# 24.04 (desktop, server, WSL and the Docker image) does not ship. Install it
+# up front on apt systems so the first start does not stop at the Node step.
+ensure_libatomic() {
+    command -v apt-get >/dev/null 2>&1 || return 0
+    if command -v ldconfig >/dev/null 2>&1; then
+        ldconfig -p 2>/dev/null | grep -q 'libatomic\.so\.1' && return 0
+    fi
+    dpkg -s libatomic1 >/dev/null 2>&1 && return 0
+    info "Installing libatomic1, a system library Node.js needs."
+    if ( : < /dev/tty ) 2>/dev/null; then
+        sudo apt-get install -y libatomic1 < /dev/tty \
+            || { sudo apt-get update -qq < /dev/tty && sudo apt-get install -y libatomic1 < /dev/tty; } \
+            || warn "Could not install libatomic1. If the Node.js step fails, run: sudo apt-get install -y libatomic1"
+    else
+        sudo -n apt-get install -y libatomic1 \
+            || warn "Could not install libatomic1 non-interactively. If the Node.js step fails, run: sudo apt-get install -y libatomic1"
+    fi
+}
+
 # The newest vX.Y.Z tag the repository lists, or nothing.
 latest_release_tag() {
     git ls-remote --tags --refs "$REPO_URL" 'v*' 2>/dev/null \
@@ -252,6 +272,7 @@ clone_or_update() {
 main() {
     [ "$(uname -s)" = "Linux" ] || warn "Guaardvark's installer targets Linux; other platforms are unsupported and may not work."
     ensure_git
+    ensure_libatomic
     clone_or_update
     chmod +x "$DEST/start.sh" "$DEST/stop.sh" 2>/dev/null || true
 
