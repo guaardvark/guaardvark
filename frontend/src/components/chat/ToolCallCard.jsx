@@ -27,6 +27,7 @@ import { ActionButton } from "../settings/ui";
 import { guardedMediaSrc } from "../../utils/assetGuard";
 import ArtifactCard, { CSVTable, artifactShape } from "./ArtifactCard";
 import SelfEditNotice from "./SelfEditNotice";
+import VarkVidPlanCard from "./VarkVidPlanCard";
 import AgentUndoNotice from "./AgentUndoNotice";
 import { consentImageSrc } from "./consentApproval";
 import { translate, useUiTranslation } from "../../i18n";
@@ -58,8 +59,9 @@ const ToolCallCard = ({
 }) => {
   const { t } = useUiTranslation();
   const artifact = result?.artifact || null;
-  // A card that produced a file opens by default so the file is visible in the thread.
-  const [expanded, setExpanded] = useState(Boolean(artifact));
+  const varkvid = result?.card?.kind === "varkvid" ? result.card : null;
+  // A card that produced a file, or has a plan to check, opens by default so it is visible in the thread.
+  const [expanded, setExpanded] = useState(Boolean(artifact || varkvid));
   const [feedback, setFeedback] = useState(null); // null | "up" | "down"
   const [taughtNote, setTaughtNote] = useState("");
   const [responded, setResponded] = useState(false);
@@ -70,6 +72,10 @@ const ToolCallCard = ({
   useEffect(() => {
     if (artifactKey) setExpanded(true);
   }, [artifactKey]);
+  const varkvidKey = varkvid?.job_id || null;
+  useEffect(() => {
+    if (varkvidKey) setExpanded(true);
+  }, [varkvidKey]);
 
   const showFeedback = FEEDBACK_TOOLS.has(toolName) && result && !isPending;
 
@@ -350,6 +356,8 @@ const ToolCallCard = ({
 
           {artifact && <ArtifactCard artifact={artifact} />}
 
+          {varkvid && <VarkVidPlanCard card={varkvid} />}
+
           {result?.self_edit && <SelfEditNotice edit={result.self_edit} />}
 
           {/* What was checked after the call, and the files it changed */}
@@ -424,6 +432,7 @@ ToolCallCard.propTypes = {
     artifact: artifactShape,
     verification: PropTypes.shape({ ok: PropTypes.bool, summary: PropTypes.string }),
     undo: PropTypes.object,
+    card: PropTypes.object,
   }),
   durationMs: PropTypes.number,
   isPending: PropTypes.bool,

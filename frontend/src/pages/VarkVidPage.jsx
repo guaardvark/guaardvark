@@ -7,7 +7,7 @@
 // does not stop them; the running job is kept in this browser to pick up again.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -40,6 +40,7 @@ import {
   addTrack,
   getJob,
   getProgress,
+  getRun,
   getStatus,
   listRuns,
   openInShotcut,
@@ -52,6 +53,7 @@ import PageLayout from "../components/layout/PageLayout";
 import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
 import { CardWorkspace } from "../components/board";
 import EmptyState from "../components/common/EmptyState";
+import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { ConfirmActionDialog } from "../components/settings/ui";
 import ShotCard from "../components/varkvid/ShotCard";
 import VideosCard from "../components/varkvid/VideosCard";
@@ -115,6 +117,9 @@ const primarySx = { textTransform: "none", borderRadius: 1, fontWeight: 600, whi
 export default function VarkVidPage() {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
+  // /varkvid?run=<id> opens that run's plan (chat's "Edit in VarkVid" links here).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const runParam = searchParams.get("run");
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState("");
   const [asked] = useState(() => readStored(BRIEF_KEY) || {});
@@ -282,26 +287,32 @@ export default function VarkVidPage() {
     }
   };
 
+  // What a render of the plan on the card sends, now or from the night shift.
+  const renderRequest = () => ({
+    plan,
+    shapes,
+    track,
+    voice: voiceId || null,
+    // "kokoro" is the Audio Foundry engine, which also speaks a saved voice.
+    engine: voiceId
+      ? (isSavedVoice(voiceId) || status?.voices?.kokoro?.includes(voiceId) ? "kokoro" : "piper")
+      : "auto",
+  });
+
+  // The shots that cannot render as they are; the first is opened for fixing.
+  const renderProblems = async () => {
+    const check = await reviewPlan(plan, shapes);
+    const found = check.data?.problems || [];
+    setProblems(found);
+    if (found.length) setOpenShot(found[0].shot);
+    return found;
+  };
+
   const beginRender = async () => {
     setError("");
     try {
-      const check = await reviewPlan(plan, shapes);
-      const found = check.data?.problems || [];
-      setProblems(found);
-      if (found.length) {
-        setOpenShot(found[0].shot);
-        return;
-      }
-      const res = await startRender({
-        plan,
-        shapes,
-        track,
-        voice: voiceId || null,
-        // "kokoro" is the Audio Foundry engine, which also speaks a saved voice.
-        engine: voiceId
-          ? (isSavedVoice(voiceId) || status?.voices?.kokoro?.includes(voiceId) ? "kokoro" : "piper")
-          : "auto",
-      });
+      if ((await renderProblems()).length) return;
+      const res = await startRender(renderRequest());
       writeStored(PENDING_KEY, { kind: "render", jobId: res.data.job_id, progressKey: res.data.progress_key });
       follow("render", res.data.job_id, res.data.progress_key);
     } catch (err) {
@@ -402,20 +413,53 @@ export default function VarkVidPage() {
   }, []);
 
   const openPlanOf = (run) => {
+    const asked = run.plan.asked || {};
     setPlan(run.plan);
     setPlanEdited(false);
     setProblems([]);
     setOpenShot(null);
     const fromMood = status?.mood_looks?.[run.plan.mood];
     setLook(run.plan.look && run.plan.look !== fromMood ? run.plan.look : "");
-    setShapes(["wide", "tall"].filter((name) => run.shapes[name]));
+    // A plan kept for review has no videos yet; it renders in the shapes it was asked for.
+    const rendered = ["wide", "tall"].filter((name) => run.shapes[name]);
+    const wanted = (asked.shapes || []).filter((name) => name === "wide" || name === "tall");
+    setShapes(rendered.length ? rendered : wanted.length ? wanted : ["wide"]);
     if ((status?.lengths || []).includes(run.plan.seconds)) setSeconds(run.plan.seconds);
-    if (run.plan.asked?.brief) {
-      setBrief(run.plan.asked.brief);
-      setFacts(run.plan.asked.facts || "");
-      setShowFacts(Boolean(run.plan.asked.facts));
+    if (asked.brief) {
+      setBrief(asked.brief);
+      setFacts(asked.facts || "");
+      setShowFacts(Boolean(asked.facts));
     }
+    if (asked.voice) setVoiceId(asked.voice);
+    if (asked.track) setTrack(asked.track);
   };
+
+  // Once /status has answered (openPlanOf reads its looks and lengths), the run in the
+  // address opens on the plan card, asking first when a plan changed by hand is there.
+  useEffect(() => {
+    if (!runParam || !status) return undefined;
+    let alive = true;
+    getRun(runParam)
+      .then((res) => {
+        if (!alive) return;
+        if (planEdited && plan?.shots) setConfirm({ kind: "open", run: res.data });
+        else openPlanOf(res.data);
+      })
+      .catch((err) => {
+        if (alive) setError(err.status === 404 ? t("varkvid.runMissing") : err.message);
+      })
+      .finally(() => {
+        if (!alive) return;
+        setSearchParams((params) => {
+          params.delete("run");
+          return params;
+        }, { replace: true });
+      });
+    return () => {
+      alive = false;
+    };
+    // Opened once per link: later edits to the plan on the card do not re-open it.
+  }, [runParam, status]);
 
   const onConfirm = () => {
     if (confirm?.kind === "open") openPlanOf(confirm.run);
@@ -488,13 +532,34 @@ export default function VarkVidPage() {
     );
   } else if (hasPlan) {
     primary = (
-      <Tooltip title={cannotRender}>
-        <span>
-          <Button variant="contained" size="small" startIcon={<PlayIcon />} disabled={Boolean(cannotRender)} onClick={beginRender} sx={primarySx}>
-            {t("varkvid.plan.approve")}
-          </Button>
-        </span>
-      </Tooltip>
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+        <Tooltip title={cannotRender}>
+          <span>
+            <Button variant="contained" size="small" startIcon={<PlayIcon />} disabled={Boolean(cannotRender)} onClick={beginRender} sx={primarySx}>
+              {t("varkvid.plan.approve")}
+            </Button>
+          </span>
+        </Tooltip>
+        <ScheduleRequestButton
+          disabled={Boolean(cannotRender)}
+          tooltip={cannotRender}
+          job={async () => {
+            if (!plan?.shots) return t("varkvid.schedule.noPlan");
+            try {
+              const found = await renderProblems();
+              if (found.length) return t("varkvid.plan.problems", { count: found.length });
+            } catch (err) {
+              return err.message;
+            }
+            return {
+              type: "varkvid",
+              variant: "render",
+              name: t("varkvid.schedule.name", { title: plan.title || brief.slice(0, 60) }),
+              request: renderRequest(),
+            };
+          }}
+        />
+      </Stack>
     );
   } else {
     primary = (

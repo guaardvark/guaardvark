@@ -27,6 +27,8 @@ SERVED_FILES = ("video.mp4", "captions.srt")
 _progress: Dict[str, Dict] = {}
 _progress_lock = threading.Lock()
 _stop_requests: set = set()
+# Each job's progress key, so a job can be stopped by its id (the Jobs page does).
+_job_progress: Dict[str, str] = {}
 # melt already uses most of the cores, so a second render would only slow both.
 _render_lock = threading.Lock()
 
@@ -329,9 +331,18 @@ _SLUG = re.compile(r"[^a-z0-9]+")
 
 
 def _run_folder(title: str) -> Path:
+    """A new, empty run folder named for the time and ``title``, made on disk so it is the caller's."""
     slug = _SLUG.sub("-", title.lower()).strip("-")[:40] or "video"
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    return outputs_root() / f"{stamp}-{slug}"
+    outputs_root().mkdir(parents=True, exist_ok=True)
+    for n in range(1, 100):
+        folder = outputs_root() / (f"{stamp}-{slug}" if n == 1 else f"{stamp}-{slug}-{n}")
+        try:
+            folder.mkdir()
+            return folder
+        except FileExistsError:
+            continue
+    raise RuntimeError("No free VarkVid run folder name")
 
 
 def _pick_track(choice: Optional[str], mood: str) -> Optional[music.Track]:
@@ -416,8 +427,55 @@ def poster(run_id: str, shape: str) -> Optional[Path]:
 
 
 def run_info(run_id: str) -> Optional[Dict]:
-    folder = outputs_root() / Path(run_id).name
-    return _describe(folder) if folder.is_dir() else None
+    """A run as the page lists it, a plan not yet rendered included (its ``shapes`` is empty)."""
+    folder = outputs_root() / Path(str(run_id)).name
+    return _describe(folder) if run_id and folder.is_dir() else None
+
+
+def _load_run(run_id: str) -> Tuple[Path, Dict]:
+    """A run's folder and plan. Raises LookupError when there is no such run."""
+    folder = outputs_root() / Path(str(run_id or "")).name
+    try:
+        planned = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise LookupError(f"No VarkVid run {run_id}. guaardvark varkvid list, or the VarkVid page, shows them.")
+    if not isinstance(planned, dict) or not isinstance(planned.get("shots"), list):
+        raise LookupError(f"VarkVid run {run_id} has no plan.")
+    return folder, planned
+
+
+def _rendered(folder: Path) -> bool:
+    return any((folder / shape / "video.mp4").exists() for shape in render.SHAPES)
+
+
+def save_plan(run_id: str, changed: Dict) -> Dict:
+    """Keep a person's edit of a plan that has not been rendered: its title, summary and shots.
+
+    Raises LookupError for no such run and ValueError for an edit that is not a plan.
+    Returns the run as run_info gives it.
+    """
+    folder, planned = _load_run(run_id)
+    if _rendered(folder):
+        raise ValueError("That run is already rendered; revise it to make a new plan.")
+    shots = changed.get("shots") if isinstance(changed, dict) else None
+    if not isinstance(shots, list) or not shots or not all(isinstance(s, dict) for s in shots):
+        raise ValueError("The plan needs a list of shots.")
+    planned = {**planned, "shots": shots[:plan_module.MAX_SHOTS],
+               "title": str(changed.get("title") or planned.get("title") or "")[:120],
+               "summary": str(changed.get("summary") or planned.get("summary") or "")}
+    planned["estimated_seconds"] = round(plan_module.estimated_seconds(planned["shots"]))
+    _keep_plan(folder, planned)
+    return _describe(folder) or {}
+
+
+def _keep_plan(folder: Path, planned: Dict) -> None:
+    (folder / "plan.json").write_text(json.dumps(planned, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def _discard(folder: Optional[Path]) -> None:
+    """Remove a run folder a failed plan left empty."""
+    if folder is not None and not (folder / "plan.json").exists():
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def list_runs(limit: int = 30) -> List[Dict]:
@@ -437,18 +495,20 @@ def start_render(planned: Dict, *, shapes: Sequence[str], voice_id: Optional[str
         return _render_when_free(planned, shapes, voice_id, engine, track, job_key, title)
 
     snapshot = tool_jobs.submit("varkvid_render", run, for_mcp=False, title=f"VarkVid: {title}", footer_type="production")
+    with _progress_lock:
+        _job_progress[snapshot["job_id"]] = job_key
     return {**snapshot, "progress_key": job_key}
 
 
 def _render_when_free(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], engine: str,
-                      track: Optional[str], job_key: str, title: str) -> ToolResult:
+                      track: Optional[str], job_key: str, title: str, folder: Optional[Path] = None) -> ToolResult:
     if _render_lock.locked():
         _set_progress(job_key, WAITING, 0.0)
     with _render_lock:
         # A stop pressed while this render waited for another one to finish.
         if _stop_asked(job_key):
             raise render.RenderStopped("Stopped")
-        return _render_all(planned, shapes, voice_id, engine, track, job_key, title)
+        return _render_all(planned, shapes, voice_id, engine, track, job_key, title, folder)
 
 
 def engine_for(voice_id: Optional[str]) -> str:
@@ -474,72 +534,269 @@ def _script(planned: Dict) -> str:
     return "\n".join(lines)
 
 
+def with_document(brief: str, facts: str, document: Optional[str]) -> Tuple[str, str, Optional[str], Optional[str]]:
+    """The brief and facts with a library document's text in place: ``(brief, facts, name, error)``.
+
+    With no brief the document is the brief (a script or notes to turn into a video);
+    with one, the document joins the facts the video may draw on.
+    """
+    if not str(document or "").strip():
+        return brief, facts, None, None
+    from backend.tools.knowledge_tools import document_text
+    text, name, error = document_text(document, max(writer.MAX_BRIEF_CHARS, writer.MAX_FACTS_CHARS))
+    if error:
+        return brief, facts, None, error
+    if not brief.strip():
+        return text, facts, name, None
+    return brief, (f"{facts.strip()}\n\n{text}" if facts.strip() else text), name, None
+
+
+def prepare(brief: str, *, facts: str = "", document: Optional[str] = None,
+            seconds: Any = None) -> Tuple[Optional[Dict], Optional[Tuple[str, str]]]:
+    """A make request read and checked the same way for every caller.
+
+    Returns ``({brief, facts, seconds, document, seconds_auto}, None)``, or
+    ``(None, (code, message))`` when it is refused. ``seconds`` of None or "auto"
+    is chosen from the brief by plan.auto_seconds.
+    """
+    brief, facts, name, error = with_document(str(brief or "").strip(), str(facts or ""), document)
+    if error:
+        return None, ("NO_DOCUMENT", error)
+    if name and len(brief) > writer.MAX_BRIEF_CHARS:
+        return None, ("BRIEF_TOO_LONG", f"{name} is {len(brief):,} characters, over the brief's "
+                                        f"{writer.MAX_BRIEF_CHARS:,}. Give a short brief and the document "
+                                        "becomes the facts, or use a shorter document.")
+    if name and len(facts) > writer.MAX_FACTS_CHARS:
+        return None, ("FACTS_TOO_LONG", f"{name} with the facts comes to {len(facts):,} characters, over "
+                                        f"{writer.MAX_FACTS_CHARS:,}. Use a shorter document.")
+    auto = seconds in (None, "", "auto")
+    if auto:
+        seconds = plan_module.auto_seconds(brief)
+    else:
+        try:
+            seconds = int(seconds)
+        except (TypeError, ValueError):
+            seconds = -1
+        if seconds not in plan_module.LENGTHS:
+            return None, ("BAD_LENGTH", f"seconds is auto or one of {', '.join(map(str, plan_module.LENGTHS))}.")
+    refused = check_request(brief, facts=facts, seconds=seconds)
+    if refused:
+        return None, refused
+    return {"brief": brief, "facts": facts, "seconds": seconds, "document": name, "seconds_auto": auto}, None
+
+
+def render_blocker(voice_id: Optional[str] = None, track: Optional[str] = None) -> Optional[str]:
+    """Why a render could not start here now, or None. Asked before a job that will render."""
+    if not render.resolve_melt():
+        return ("VarkVid renders with melt, which is not installed here. Install Shotcut or the melt "
+                "package, or ask for the plan only.")
+    if not any(voice.engines().values()):
+        return ("No voice is available to read the script. Start Audio Foundry on the Plugins page, "
+                "or install a Piper voice in Settings.")
+    if track and track not in ("auto", "none") and track not in {t.id or t.path for t in tracks()}:
+        return f"No music track {track}. Use auto, none, or a track id from GET /api/varkvid/status."
+    gone = missing_saved_voices({}, voice_id)
+    if gone:
+        return "A saved voice is no longer available: " + ", ".join(gone)
+    return None
+
+
+def stop_job(job_id: str) -> bool:
+    """Ask the render a job runs to stop. False when this process does not know the job."""
+    with _progress_lock:
+        key = _job_progress.get(job_id)
+    if key is None:
+        return False
+    request_stop(key)
+    return True
+
+
+def _submit(tool: str, title: str, run, job_key: str, folder: Path) -> Dict:
+    try:
+        snapshot = tool_jobs.submit(tool, run, for_mcp=False, title=title, footer_type="production")
+    except Exception:
+        _discard(folder)
+        raise
+    with _progress_lock:
+        _job_progress[snapshot["job_id"]] = job_key
+    return {**snapshot, "progress_key": job_key, "run_id": folder.name}
+
+
+def _review_text(run_id: str, planned: Dict) -> str:
+    return "\n".join([
+        f"Plan written for VarkVid run {run_id} ({len(planned['shots'])} shots, about "
+        f"{planned['estimated_seconds']} s). Nothing is rendered yet.",
+        _script(planned),
+        f"Render it with render_varkvid(run_id=\"{run_id}\"), change it with revise_varkvid, "
+        f"or edit it on the VarkVid page: /varkvid?run={run_id}",
+    ])
+
+
+def _plan_then(job_key: str, model: Optional[str], asked: Dict, folder: Path, *, review: bool,
+               notes: str = "", previous: Optional[Dict] = None) -> ToolResult:
+    """Write a plan into ``folder`` (kept on disk as the run), then render it unless it is for review."""
+    _set_progress(job_key, PLANNING, 0.0)
+    written = _write_plan(model, asked["brief"], seconds=asked["seconds"], shapes=asked["shapes"],
+                          look=asked.get("look"), facts=asked["facts"], notes=notes, previous=previous)
+    if not written.success:
+        _discard(folder)
+        return written
+    planned = {**written.output, "asked": asked}
+    meta: Dict[str, Any] = {"plan": planned, "progress_key": job_key, "run_id": folder.name,
+                            "studio_url": f"/varkvid?run={folder.name}"}
+    checks = [n for n in planned.get("notes") or [] if n.get("level") == "check"]
+    meta["checks"] = checks
+    if any(n.get("code") == "planner_fallback" for n in checks):
+        # A plan built from the brief's own sentences is a stand-in for the page to edit, not a video.
+        _discard(folder)
+        reason = planned.get("planner", {}).get("error") or "the reply was not a usable plan"
+        return ToolResult(False, error=f"The planner ({model}) did not write a plan: {reason}",
+                          metadata={k: v for k, v in meta.items() if k not in ("run_id", "studio_url")})
+    _keep_plan(folder, planned)
+    if review:
+        text = _review_text(folder.name, planned)
+        if checks:
+            text += f"\nFlagged for a check: {', '.join(sorted({str(n.get('code')) for n in checks}))}."
+        return ToolResult(True, output=text, metadata={**meta, "review": True})
+    return _render_kept(folder, planned, job_key, meta)
+
+
+def _render_kept(folder: Path, planned: Dict, job_key: str, meta: Dict, fresh: bool = False) -> ToolResult:
+    """Render a run's kept plan with the voice, music and shapes it was asked for.
+
+    ``fresh`` marks a folder made for this render alone (a rendered run rendered again):
+    a stopped render takes it away rather than leave a copy of the plan behind.
+    """
+    asked = planned.get("asked") or {}
+    shapes = [s for s in asked.get("shapes") or ["wide"] if s in render.SHAPES] or ["wide"]
+    voice_id = asked.get("voice") or None
+    problems = review(planned, shapes)
+    if problems:
+        return ToolResult(False, error=f"The plan has {len(problems)} shot(s) that cannot render as written; "
+                                       f"open /varkvid?run={folder.name} to fix them.",
+                          metadata={**meta, "problems": problems})
+    gone = missing_saved_voices(planned, voice_id)
+    if gone:
+        return ToolResult(False, error="A saved voice is no longer available: " + ", ".join(gone), metadata=meta)
+    title = str(planned.get("title") or "Video")[:60]
+    try:
+        rendered = _render_when_free(planned, shapes, voice_id, engine_for(voice_id), asked.get("track"), job_key,
+                                     title, folder)
+    except render.RenderStopped:
+        if fresh:
+            shutil.rmtree(folder, ignore_errors=True)
+        raise
+    if not rendered.success:
+        return ToolResult(False, error=rendered.error, metadata=meta)
+    info = rendered.output or {}
+    videos = {shape: entry["video"] for shape, entry in (info.get("shapes") or {}).items()}
+    lines = [f"VarkVid '{info.get('title') or title}' rendered (run {folder.name})."]
+    lines += [f"{shape}: {url}" for shape, url in videos.items()]
+    lines.append(_script(planned))
+    lines.append(f"It is on the VarkVid page (/varkvid?run={folder.name}), where its plan opens for changes.")
+    return ToolResult(True, output="\n".join(lines),
+                      metadata={**meta, **rendered.metadata, "plan": planned, "videos": videos,
+                                "video_url": next(iter(videos.values()), None)})
+
+
 def start_video(brief: str, *, seconds: int = 60, shapes: Sequence[str] = ("wide",), look: Optional[str] = None,
                 facts: str = "", voice_id: Optional[str] = None, track: Optional[str] = None,
-                render_video: bool = True, tool: str = "generate_varkvid") -> Dict:
-    """A brief to a finished video in one job: the planner writes the plan, which renders as written.
+                review: bool = False, document: Optional[str] = None, seconds_auto: bool = False,
+                tool: str = "generate_varkvid") -> Dict:
+    """A brief to a video in one job: the planner writes the plan, kept as a run, which then renders as written.
 
-    For callers with no plan card to approve on (chat, MCP, the CLI). The finished run is
-    listed on the VarkVid page like any other, where its plan opens for changes.
-    ``render_video=False`` stops after the plan. The snapshot carries ``progress_key``.
+    For callers with no plan card of their own (chat, MCP, the CLI, the night shift). With
+    ``review`` the job stops once the plan is kept; render_run renders it and start_revision
+    changes it. Every run is listed on the VarkVid page, where /varkvid?run=<id> opens its plan.
+    The snapshot carries ``progress_key`` and ``run_id``. Raises ValueError when it is to
+    render and cannot here (render_blocker).
     """
+    blocked = None if review else render_blocker(voice_id, track)
+    if blocked:
+        raise ValueError(blocked)
     model = planner_model()
     job_key = uuid.uuid4().hex[:12]
-    engine = engine_for(voice_id)
+    asked = {"brief": brief, "facts": facts, "seconds": seconds, "shapes": list(shapes), "look": look,
+             "voice": voice_id, "track": track, "document": document, "seconds_auto": seconds_auto}
+    folder = _run_folder(" ".join(brief.split()[:8]))
+    return _submit(tool, "VarkVid: planning" if review else "VarkVid: writing and rendering",
+                   lambda: _plan_then(job_key, model, asked, folder, review=review), job_key, folder)
 
-    def run() -> ToolResult:
-        _set_progress(job_key, PLANNING, 0.0)
-        written = _write_plan(model, brief, seconds=seconds, shapes=shapes, look=look, facts=facts)
-        if not written.success:
-            return written
-        planned = {**written.output, "asked": {"brief": brief, "facts": facts}}
-        meta: Dict[str, Any] = {"plan": planned, "progress_key": job_key, "studio_url": "/varkvid"}
-        checks = [n for n in planned.get("notes") or [] if n.get("level") == "check"]
-        meta["checks"] = checks
-        if any(n.get("code") == "planner_fallback" for n in checks):
-            # A plan built from the brief's own sentences is a stand-in for the page to edit, not a video.
-            reason = planned.get("planner", {}).get("error") or "the reply was not a usable plan"
-            return ToolResult(False, error=f"The planner ({model}) did not write a plan: {reason}", metadata=meta)
-        script = _script(planned)
-        if checks:
-            script += f"\nFlagged for a check: {', '.join(sorted({str(n.get('code')) for n in checks}))}."
-        if not render_video:
-            return ToolResult(True, output=f"Plan written ({len(planned['shots'])} shots, about "
-                                           f"{planned['estimated_seconds']} s). Nothing rendered.\n{script}",
-                              metadata=meta)
-        problems = review(planned, shapes)
-        if problems:
-            return ToolResult(False, error=f"The plan has {len(problems)} shot(s) that cannot render as written; "
-                                           "open VarkVid to fix them.", metadata={**meta, "problems": problems})
-        gone = missing_saved_voices(planned, voice_id)
-        if gone:
-            return ToolResult(False, error="A saved voice is no longer available: " + ", ".join(gone),
-                              metadata=meta)
-        title = str(planned.get("title") or "Video")[:60]
-        rendered = _render_when_free(planned, shapes, voice_id, engine, track, job_key, title)
-        if not rendered.success:
-            return ToolResult(False, error=rendered.error, metadata=meta)
-        info = rendered.output or {}
-        videos = {shape: entry["video"] for shape, entry in (info.get("shapes") or {}).items()}
-        first = next(iter(videos.values()), None)
-        lines = [f"VarkVid '{info.get('title') or title}' rendered (run {info.get('id')})."]
-        lines += [f"{shape}: {url}" for shape, url in videos.items()]
-        lines.append(script)
-        lines.append("The video is on the VarkVid page (/varkvid), where its plan opens for changes and a new render.")
-        return ToolResult(True, output="\n".join(lines),
-                          metadata={**meta, **rendered.metadata, "run_id": info.get("id"), "videos": videos,
-                                    "video_url": first})
 
-    snapshot = tool_jobs.submit(tool, run, for_mcp=False, title="VarkVid: writing and rendering" if render_video
-                                else "VarkVid: planning", footer_type="production")
-    return {**snapshot, "progress_key": job_key}
+def start_revision(run_id: str, instruction: str, *, review: bool = False, tool: str = "revise_varkvid") -> Dict:
+    """A run's plan changed by an instruction, as the page's change note does, kept as a new run.
+
+    Raises LookupError for no such run and ValueError when the change cannot be asked for.
+    """
+    instruction = str(instruction or "").strip()
+    if not instruction:
+        raise ValueError("Say what to change, e.g. \"make shot 2 shorter, warmer look\".")
+    source, planned = _load_run(run_id)
+    asked = dict(planned.get("asked") or {})
+    if not str(asked.get("brief") or "").strip():
+        raise ValueError(f"Run {run_id} does not keep the brief it was planned from. "
+                         f"Open it on the VarkVid page (/varkvid?run={run_id}) to change it there.")
+    asked.setdefault("facts", "")
+    asked.setdefault("shapes", [s for s in render.SHAPES if (source / s / "video.mp4").exists()] or ["wide"])
+    if asked.get("seconds") not in plan_module.LENGTHS:
+        asked["seconds"] = next((n for n in plan_module.LENGTHS if n >= (planned.get("seconds") or 0)),
+                                plan_module.DEFAULT_LENGTH)
+    refused = check_request(asked["brief"], facts=asked["facts"], notes=instruction, seconds=asked["seconds"],
+                            previous=planned)
+    if refused:
+        raise ValueError(refused[1])
+    blocked = None if review else render_blocker(asked.get("voice"), asked.get("track"))
+    if blocked:
+        raise ValueError(blocked)
+    model = planner_model()
+    job_key = uuid.uuid4().hex[:12]
+    folder = _run_folder(str(planned.get("title") or "video"))
+    return _submit(tool, "VarkVid: changing the plan" if review else "VarkVid: changing and rendering",
+                   lambda: _plan_then(job_key, model, asked, folder, review=review, notes=instruction,
+                                      previous=planned), job_key, folder)
+
+
+def start_run_render(run_id: str, *, voice_id: Optional[str] = None, track: Optional[str] = None,
+                     shapes: Optional[Sequence[str]] = None, tool: str = "render_varkvid") -> Dict:
+    """Render a run's kept plan; what is passed here replaces what the plan was asked with.
+
+    A run already rendered is rendered again as a new run, so the first video stays.
+    Raises LookupError for no such run and ValueError when it cannot render.
+    """
+    folder, planned = _load_run(run_id)
+    asked = dict(planned.get("asked") or {})
+    if voice_id is not None:
+        asked["voice"] = voice_id or None
+    if track is not None:
+        asked["track"] = track or None
+    if shapes:
+        asked["shapes"] = [s for s in dict.fromkeys(shapes) if s in render.SHAPES] or ["wide"]
+    asked.setdefault("shapes", ["wide"])
+    planned = {**planned, "asked": asked}
+    shown = [s for s in asked["shapes"] if s in render.SHAPES] or ["wide"]
+    problems = review(planned, shown)
+    if problems:
+        raise ValueError(f"The plan has {len(problems)} shot(s) that cannot render as written; "
+                         f"open /varkvid?run={folder.name} to fix them.")
+    blocked = render_blocker(asked.get("voice"), asked.get("track"))
+    if blocked:
+        raise ValueError(blocked)
+    fresh = _rendered(folder)
+    if fresh:
+        folder = _run_folder(str(planned.get("title") or "video"))
+    job_key = uuid.uuid4().hex[:12]
+    meta = {"progress_key": job_key, "run_id": folder.name, "studio_url": f"/varkvid?run={folder.name}"}
+    title = str(planned.get("title") or "Video")[:60]
+    return _submit(tool, f"VarkVid: {title}", lambda: _render_kept(folder, planned, job_key, meta, fresh),
+                   job_key, folder)
 
 
 def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], engine: str, track: Optional[str],
-                job_key: str, title: str) -> ToolResult:
-    folder = _run_folder(title)
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "plan.json").write_text(json.dumps(planned, indent=2, ensure_ascii=False), encoding="utf-8")
+                job_key: str, title: str, folder: Optional[Path] = None) -> ToolResult:
+    """Render every shape. ``folder`` is a run whose plan was kept for review; without one a new run is made."""
+    kept = folder is not None
+    folder = folder if kept else _run_folder(title)
+    _keep_plan(folder, planned)
     chosen = _pick_track(track, planned.get("music") or "")
     spoken = None
     timings: Dict[str, Dict] = {}
@@ -563,7 +820,12 @@ def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], e
                 _register(video, folder.name, title, done_shape)
             return ToolResult(False, error=str(e))
         except render.RenderStopped:
-            shutil.rmtree(folder, ignore_errors=True)
+            if kept:
+                # The reviewed plan stays, so it can still be rendered.
+                for done_shape in shapes:
+                    shutil.rmtree(folder / done_shape, ignore_errors=True)
+            else:
+                shutil.rmtree(folder, ignore_errors=True)
             raise
         if spoken is None:
             spoken = result.spoken

@@ -115,6 +115,8 @@ DIRECT_TOOL_SIDE_EFFECT: Dict[str, str] = {
     "generate_varkvid": "file_db_write",
     # ffmpeg on the CPU; leaves a GIF in Files.
     "make_gif": "file_db_write",
+    "render_varkvid": "file_db_write",
+    "revise_varkvid": "file_db_write",
     "remove_background": "gpu_job",
     "outpaint_image": "gpu_job",
     "inpaint_image": "gpu_job",

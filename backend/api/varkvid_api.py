@@ -71,30 +71,101 @@ def plan_route():
 
 @varkvid_bp.route("/make", methods=["POST"])
 def make_route():
-    """A brief to a finished video in one job, for callers without the plan card (the CLI).
+    """A brief to a video in one job, for callers without the plan card (the CLI, the night shift).
 
-    ``render: false`` stops after the plan. The job's result carries the plan in
-    ``metadata.plan`` and, once rendered, the video URLs in ``metadata.videos``.
+    ``document`` (a library document id or exact filename) is the brief when none is
+    given, else it joins the facts. ``seconds`` left out or "auto" follows the brief.
+    ``review: true`` (or the older ``render: false``) stops once the plan is kept as a
+    run; POST /runs/<run_id>/render renders it. The job's result carries the plan in
+    ``metadata.plan``, the run in ``metadata.run_id`` and, once rendered, the video URLs
+    in ``metadata.videos``.
     """
-    from backend.services.varkvid.plan import LENGTHS
     body = request.get_json(silent=True) or {}
-    brief = str(body.get("brief") or "").strip()
-    facts = str(body.get("facts") or "")
-    if body.get("seconds") is not None and body.get("seconds") not in LENGTHS:
-        return error_response(f"seconds is one of {', '.join(map(str, LENGTHS))}.", 400, "BAD_LENGTH")
-    seconds = _seconds(body)
     service = _service()
-    refused = service.check_request(brief, facts=facts, seconds=seconds)
+    asked, refused = service.prepare(str(body.get("brief") or ""), facts=str(body.get("facts") or ""),
+                                     document=body.get("document"), seconds=body.get("seconds"))
     if refused:
         return error_response(refused[1], 400, refused[0])
     voice_id = body.get("voice") if isinstance(body.get("voice"), str) and body.get("voice") else None
+    track = body.get("track") or None
+    review = body.get("review") is True or body.get("render") is False
     try:
-        job = service.start_video(brief, seconds=seconds, shapes=_shapes(body), look=body.get("look") or None,
-                                  facts=facts, voice_id=voice_id, track=body.get("track") or None,
-                                  render_video=body.get("render") is not False, tool="varkvid_make")
+        job = service.start_video(asked["brief"], seconds=asked["seconds"], shapes=_shapes(body),
+                                  look=body.get("look") or None, facts=asked["facts"], voice_id=voice_id,
+                                  track=track, review=review, document=asked["document"],
+                                  seconds_auto=asked["seconds_auto"], tool="varkvid_make")
+    except ValueError as e:
+        return error_response(str(e), 400, "CANNOT_RENDER")
     except tool_jobs.ToolJobsBusy as e:
         return error_response(str(e), 429, "BUSY")
-    return success_response(job, message="Making", status_code=202)
+    return success_response({**job, "seconds": asked["seconds"], "document": asked["document"]},
+                            message="Making", status_code=202)
+
+
+@varkvid_bp.route("/runs/<run_id>", methods=["GET"])
+def run_route(run_id: str):
+    """One run, a plan kept for review (no ``shapes`` yet) included."""
+    info = _service().run_info(run_id)
+    if info is None:
+        return error_response("No such run.", 404, "NOT_FOUND")
+    return success_response(info)
+
+
+@varkvid_bp.route("/runs/<run_id>/plan", methods=["PUT"])
+def run_plan_route(run_id: str):
+    """Keep an edit of a plan that has not been rendered (its title, summary and shots)."""
+    body = request.get_json(silent=True) or {}
+    try:
+        return success_response(_service().save_plan(run_id, body.get("plan")))
+    except LookupError as e:
+        return error_response(str(e), 404, "NOT_FOUND")
+    except ValueError as e:
+        return error_response(str(e), 400, "BAD_PLAN")
+
+
+@varkvid_bp.route("/runs/<run_id>/render", methods=["POST"])
+def run_render_route(run_id: str):
+    """Render a run's kept plan. ``voice``, ``track`` and ``shapes`` replace what it was asked with."""
+    body = request.get_json(silent=True) or {}
+    voice_id = body.get("voice") if isinstance(body.get("voice"), str) else None
+    track = body.get("track") if isinstance(body.get("track"), str) else None
+    try:
+        job = _service().start_run_render(run_id, voice_id=voice_id, track=track,
+                                          shapes=_shapes(body) if body.get("shapes") else None,
+                                          tool="varkvid_render")
+    except LookupError as e:
+        return error_response(str(e), 404, "NOT_FOUND")
+    except ValueError as e:
+        return error_response(str(e), 400, "CANNOT_RENDER")
+    except tool_jobs.ToolJobsBusy as e:
+        return error_response(str(e), 429, "BUSY")
+    return success_response(job, message="Rendering", status_code=202)
+
+
+@varkvid_bp.route("/runs/<run_id>/revise", methods=["POST"])
+def run_revise_route(run_id: str):
+    """Change a run's plan by an instruction, kept as a new run; ``review: true`` stops before rendering."""
+    body = request.get_json(silent=True) or {}
+    review = body.get("review") is True
+    service = _service()
+    try:
+        job = service.start_revision(run_id, str(body.get("instruction") or ""), review=review,
+                                     tool="varkvid_revise")
+    except LookupError as e:
+        return error_response(str(e), 404, "NOT_FOUND")
+    except ValueError as e:
+        return error_response(str(e), 400, "CANNOT_REVISE")
+    except tool_jobs.ToolJobsBusy as e:
+        return error_response(str(e), 429, "BUSY")
+    return success_response(job, message="Revising", status_code=202)
+
+
+@varkvid_bp.route("/jobs/<job_id>/stop", methods=["POST"])
+def job_stop_route(job_id: str):
+    """Stop a VarkVid job by its job id (the night shift's cancel), as /progress/<key>/stop does."""
+    if not _service().stop_job(job_id):
+        return error_response("No such VarkVid job running here.", 404, "NOT_FOUND")
+    return success_response({"stopping": True})
 
 
 @varkvid_bp.route("/review", methods=["POST"])

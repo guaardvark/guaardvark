@@ -247,6 +247,14 @@ HANDOFFS: dict[str, Handoff] = {
         id_keys=("id", "production_id"), id_from_path="prod_id", empty_body=True,
         status="/api/production/{id}", read=_read_film_crew,
     ),
+    # A brief planned and rendered in one job, or the VarkVid page's plan rendered as it is.
+    "varkvid": Handoff(
+        label="VarkVid", page="/varkvid",
+        starts={"make": "/api/varkvid/make", "render": "/api/varkvid/render"},
+        id_keys=("job_id",), always={"review": False},
+        status="/api/tools/jobs/{id}", cancel="/api/varkvid/jobs/{id}/stop",
+        read=_read_tool_job,
+    ),
     "swarm": Handoff(
         label="Coding swarm", page="/swarm",
         starts={"launch": "/api/swarm/launch"},

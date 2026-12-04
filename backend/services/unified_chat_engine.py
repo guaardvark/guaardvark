@@ -1081,7 +1081,7 @@ TOOL_CONTEXT_KEYWORDS = {
     "music_video": (["music video", "music-video"], ["generate_music_video"]),
     "film_crew": (["film crew", "film-crew", "film this script"], ["start_film_crew"]),
     "varkvid": (["varkvid", "explainer video", "narrated video", "script to video", "script-to-video"],
-                ["generate_varkvid"]),
+                ["generate_varkvid", "render_varkvid", "revise_varkvid"]),
     # Offered on any GIF mention; the model picks it or generate_animation from their descriptions.
     "gif": (["gif", "gifs", "video to gif"], ["make_gif"]),
     "agent_control": (["virtual screen", "virtual display", "virtual computer", "virtual browser",
@@ -1181,7 +1181,7 @@ def _wants_image_tools(message: str) -> bool:
 # Tools that create new media. A turn that turns them down, or asks for writing
 # without asking for a render, neither offers nor runs them.
 _MEDIA_CREATE_TOOLS = frozenset(IMAGE_TOOLS) | {"generate_music_video", "start_film_crew", "generate_varkvid",
-                                                 "make_gif"}
+                                                 "make_gif", "render_varkvid", "revise_varkvid"}
 # "Write a prompt for Z-Image and render it": the render is asked for without
 # an image noun. "Make it" is left out, as in "make it 300 words".
 _RENDER_IT_RE = re.compile(r"\b(?:generate|render)\s+(?:it|that|this|one|them)\b", re.IGNORECASE)
@@ -2930,6 +2930,17 @@ def _self_edit_summary(res) -> Optional[Dict[str, Any]]:
     }
 
 
+def _card_summary(res) -> Dict[str, Any]:
+    """``{"card": {...}}`` when a tool asks the chat to show a card of its own
+    for the call (``metadata.card``, with a ``kind`` the frontend knows, e.g. a
+    VarkVid plan to render), else {}. Kept on the saved step too, so the card
+    is there after a reload."""
+    card = (getattr(res, "metadata", None) or {}).get("card")
+    if not getattr(res, "success", False) or not isinstance(card, dict) or not card.get("kind"):
+        return {}
+    return {"card": card}
+
+
 def _safety_summary(res) -> Dict[str, Any]:
     """What the chat shows of a call's outcome check and its undo copy:
     ``verification`` (ok, summary) and ``undo`` (id, files, undoable, reason),
@@ -4263,6 +4274,7 @@ class UnifiedChatEngine:
                 if refused_by:
                     result_payload["network_access"] = refused_by
                 result_payload.update(_safety_summary(res))
+                result_payload.update(_card_summary(res))
                 with _emit_lock:
                     if artifact:
                         artifacts_by_index[job_i] = artifact
@@ -4521,6 +4533,7 @@ class UnifiedChatEngine:
                 if _self_edit_summary(result):
                     step_call["self_edit"] = _self_edit_summary(result)
                 step_call.update(_safety_summary(result))
+                step_call.update(_card_summary(result))
                 step_info["tool_calls"].append(step_call)
 
                 formatted = format_tool_result_for_llm(tool_name, result, format='xml')
@@ -5247,6 +5260,7 @@ class UnifiedChatEngine:
         if _direct_artifact:
             _direct_result["artifact"] = _direct_artifact
         _direct_result.update(_safety_summary(result))
+        _direct_result.update(_card_summary(result))
         emit_fn("chat:tool_result", {"tool": tool_name, "result": _direct_result})
 
         generated_images = []
@@ -5389,6 +5403,7 @@ class UnifiedChatEngine:
         if _direct_artifact:
             _direct_call["artifact"] = _direct_artifact
         _direct_call.update(_safety_summary(result))
+        _direct_call.update(_card_summary(result))
         _direct_step = {"iteration": 1, "thoughts": "", "tool_calls": [_direct_call]}
         if extra_data is None:
             extra_data = {}

@@ -679,6 +679,7 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }
                       self_edit: tc.self_edit || null,
                       verification: tc.verification || null,
                       undo: tc.undo || null,
+                      card: tc.card || null,
                     } : null}
                     durationMs={tc.duration_ms}
                     isPending={false}
