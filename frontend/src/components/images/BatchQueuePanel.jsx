@@ -35,8 +35,8 @@ const statusColor = (status) => {
  * @param {Object[]} props.queue - rows from useImageBatchQueue
  * @param {(batchId: string) => void} props.onCancel
  * @param {() => void} props.onClearCompleted
- * @param {boolean} [props.dense]  a plain section with a small heading and tight rows, for
- *   sitting at the top of another card instead of being a card of its own
+ * @param {boolean} [props.dense]  a plain section with a small heading and one line per
+ *   batch, for sitting at the top of another card instead of being a card of its own
  */
 const BatchQueuePanel = ({ queue, onCancel, onClearCompleted, dense = false }) => {
   const { t } = useUiTranslation();
@@ -77,12 +77,85 @@ const BatchQueuePanel = ({ queue, onCancel, onClearCompleted, dense = false }) =
             />
           </Stack>
         </Stack>
-        <Stack spacing={dense ? 0.75 : 1}>
+        <Stack
+          spacing={dense ? 0.5 : 1}
+          // About five lines, then it scrolls, so the queue never pushes the results down.
+          sx={dense ? { maxHeight: 172, overflowY: 'auto', pr: 0.25 } : undefined}
+        >
           {queue.map((q, idx) => {
             const total = q.total_images || 0;
             const done = (q.completed_images || 0) + (q.failed_images || 0);
             const pct = total > 0 ? Math.round((done / total) * 100) : 0;
             const cancellable = POLLABLE_STATUSES.has(q.status);
+            if (dense) {
+              const progress = q.failed_images > 0
+                ? t('imagesBatch.queue.progressFailed', { done, total, failed: q.failed_images })
+                : t('imagesBatch.queue.progress', { done, total });
+              return (
+                <Box
+                  key={q.batch_id}
+                  sx={{
+                    position: 'relative',
+                    overflow: 'hidden',
+                    px: 0.75,
+                    border: '1px solid',
+                    borderColor: q.is_running ? 'primary.main' : 'divider',
+                    borderRadius: 1,
+                    bgcolor: q.is_running ? 'action.hover' : 'transparent',
+                  }}
+                >
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minHeight: 28 }}>
+                    <Typography variant="caption" sx={{ fontFamily: 'monospace', color: 'text.secondary', minWidth: 22 }}>
+                      #{idx + 1}
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      noWrap
+                      title={q.kind === 'infographic' ? `${q.display_name || q.batch_id} · ${t('imagesBatch.queue.infographic')}` : (q.display_name || q.batch_id)}
+                      sx={{ flex: 1, minWidth: 0, fontSize: '0.8rem' }}
+                    >
+                      {q.display_name || q.batch_id}
+                    </Typography>
+                    <Typography variant="caption" noWrap sx={{ color: 'text.secondary' }}>
+                      {progress}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      noWrap
+                      sx={{
+                        fontWeight: 600,
+                        letterSpacing: 0.3,
+                        color: statusColor(q.status) === 'default' ? 'text.secondary' : `${statusColor(q.status)}.main`,
+                      }}
+                    >
+                      {(q.status || '').toUpperCase()}
+                    </Typography>
+                    {cancellable && (
+                      <Tooltip
+                        title={q.status === 'running' ? t('imagesBatch.queue.cancelRunning') : t('imagesBatch.queue.remove')}
+                        arrow
+                      >
+                        <IconButton
+                          size="small"
+                          onClick={() => onCancel(q.batch_id)}
+                          aria-label={t('imagesBatch.queue.cancelAria')}
+                          sx={{ p: 0.25 }}
+                        >
+                          <CloseIcon sx={{ fontSize: 16 }} />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </Stack>
+                  {q.status === 'running' && (
+                    <LinearProgress
+                      variant="determinate"
+                      value={pct}
+                      sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2 }}
+                    />
+                  )}
+                </Box>
+              );
+            }
             return (
               <Box
                 key={q.batch_id}
