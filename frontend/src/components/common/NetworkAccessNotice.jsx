@@ -241,7 +241,7 @@ export default function NetworkAccessNotice() {
       <Alert
         severity={done ? "success" : error ? "error" : "warning"}
         variant="filled"
-        sx={{ maxWidth: 560, "& .MuiAlert-message": { flex: 1 } }}
+        sx={{ maxWidth: 680, "& .MuiAlert-message": { flex: 1 } }}
         data-testid="network-access-notice"
         action={
           <IconButton
