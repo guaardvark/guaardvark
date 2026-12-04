@@ -173,7 +173,8 @@
       "music": "Music",
       "imageEditing": "Image editing",
       "imageGeneration": "Image generation",
-      "textEncoder": "Text encoder"
+      "textEncoder": "Text encoder",
+      "singer": "Singer"
     },
     "failedToLoad": "Failed to load video models",
     "errorFetching": "Error fetching video models",

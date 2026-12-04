@@ -50,6 +50,9 @@ ANALYZE_STEPS: list[tuple[str, str, float]] = [
     ("audio", "Reading the song", 10.0),
     ("beats", "Finding beats and sections", 30.0),
     ("cuts", "Planning cuts", 10.0),
+    # Only with Singer on camera; a few seconds, so it takes no share and the
+    # bar of a video without it moves exactly as before.
+    ("stems", "Separating the vocal", 0.0),
     ("director", "Director writing shots", 45.0),
     ("save", "Saving the plan", 5.0),
 ]

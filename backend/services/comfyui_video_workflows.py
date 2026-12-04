@@ -1116,6 +1116,71 @@ class ComfyUIVideoWorkflowMixin:
         self._pin_model_attention(workflow, model_key, speed_profile)
         return workflow
 
+    def _create_wan22_s2v_workflow(
+        self,
+        prompt: str,
+        negative_prompt: str,
+        image_filename: str,
+        audio_filename: str,
+        model_key: str = "wan22-s2v-14b",
+        num_frames: int = 77,
+        num_inference_steps: int = 20,
+        guidance_scale: float = 6.0,
+        width: int = 832,
+        height: int = 480,
+        seed: Optional[int] = None,
+        fps: int = 16,
+        interpolation_multiplier: int = 2,
+        shift: float = 8.0,
+        filename_prefix: str = "wan_s2v",
+    ) -> dict:
+        """Wan 2.2 S2V: a still sings the voice track. The graph the music-video
+        singing cuts were rendered and approved with: UnetLoaderGGUF ->
+        ModelSamplingSD3(8) ; umt5 + Wan 2.1 VAE ; wav2vec2 encoder on the voice
+        slice ; WanSoundImageToVideo(ref_image, audio) -> KSampler(uni_pc/simple)
+        -> VAEDecode -> RIFE -> VHS_VideoCombine. The voice slice is the whole
+        audio input, so its first sample is frame 0."""
+        if seed is None:
+            seed = int(time.time() * 1000) % (2**31)
+        from backend.services.video_model_registry import s2v_comfyui_map
+        files = s2v_comfyui_map().get(model_key) or {}
+        workflow = {
+            "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": files.get("unet")}},
+            "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": float(shift)}},
+            "3": {"class_type": "CLIPLoader", "inputs": {
+                "clip_name": files.get("clip"), "type": "wan", "device": "default"}},
+            "4": {"class_type": "VAELoader", "inputs": {"vae_name": files.get("vae")}},
+            "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": prompt}},
+            "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": negative_prompt}},
+            "7": {"class_type": "AudioEncoderLoader", "inputs": {"audio_encoder_name": files.get("audio_encoder")}},
+            "8": {"class_type": "LoadAudio", "inputs": {"audio": audio_filename}},
+            "9": {"class_type": "AudioEncoderEncode", "inputs": {"audio_encoder": ["7", 0], "audio": ["8", 0]}},
+            "10": {"class_type": "LoadImage", "inputs": {"image": image_filename}},
+            "11": {"class_type": "WanSoundImageToVideo", "inputs": {
+                "positive": ["5", 0], "negative": ["6", 0], "vae": ["4", 0], "width": width, "height": height,
+                "length": num_frames, "batch_size": 1, "audio_encoder_output": ["9", 0], "ref_image": ["10", 0]}},
+            "12": {"class_type": "KSampler", "inputs": {
+                "model": ["2", 0], "positive": ["11", 0], "negative": ["11", 1], "latent_image": ["11", 2],
+                "seed": seed, "steps": num_inference_steps, "cfg": guidance_scale,
+                "sampler_name": "uni_pc", "scheduler": "simple", "denoise": 1.0}},
+            # Plain VAEDecode, as rendered at 832x480 on a 16 GB card; the
+            # tiled decode _build_vae_decode_node picks from 720 px up was never
+            # run on this model.
+            "13": {"class_type": "VAEDecode", "inputs": {"samples": ["12", 0], "vae": ["4", 0]}},
+            "14": {"class_type": "VHS_VideoCombine", "inputs": {
+                "images": ["13", 0], "frame_rate": fps, "loop_count": 0, "filename_prefix": filename_prefix,
+                "format": "video/h264-mp4", "pix_fmt": "yuv420p", "crf": 17, "save_metadata": False,
+                "pingpong": False, "save_output": True}},
+        }
+        if interpolation_multiplier > 1:
+            self._add_rife_interpolation(
+                workflow, source_node_id="13", video_combine_node_id="14",
+                base_fps=fps, multiplier=interpolation_multiplier,
+            )
+        # ModelSamplingSD3 reads the loader directly, so a pin lands between them.
+        self._pin_model_attention(workflow, model_key, None)
+        return workflow
+
     def _create_ltx23_t2v_workflow(
         self,
         prompt: str,

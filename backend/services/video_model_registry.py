@@ -1105,6 +1105,91 @@ VIDEO_MODEL_REGISTRY = {
         "vram_mb": 0,
         "type": "encoder",
     },
+    # Wan 2.2 S2V: a singing (or speaking) performer from one still and a voice
+    # track. Its own family ("wan_s2v", not "wan") so no text- or
+    # image-to-video picker offers it; the Music Video Director calls it for
+    # the cuts it marks as singing. Licence: Apache-2.0 per the Wan-AI/Wan2.2-
+    # S2V-14B model card (re-read 2026-12-03), no territory or disclosure clause;
+    # the GGUF repack inherits it.
+    "wan22-s2v-14b": {
+        "license": _APACHE,
+        "license_source": "huggingface.co/Wan-AI/Wan2.2-S2V-14B model card, read 2026-12-03",
+        "name": "Wan 2.2 S2V 14B singer (GGUF Q5_K_M)",
+        "description": "Sings or speaks a voice track from one still: lips, jaw and head move with "
+                       "the words. Used by Music Video's Singer on camera.",
+        "hf_repo": "QuantStack/Wan2.2-S2V-14B-GGUF",
+        "local_subdir": "unet",
+        "files": [
+            {"src": "Wan2.2-S2V-14B-Q5_K_M.gguf", "dst": "Wan2.2-S2V-14B-Q5_K_M.gguf"},
+        ],
+        "requires": ["wav2vec2-large-english", "melband-roformer-vocals", "wan-vae", "wan-umt5"],
+        "size_gb": 14.0,
+        # Card peak 12,370 MiB with ~860 MiB held by other processes before the
+        # render (2026-12-03, 16 GB RTX 40-series, 832x480, 77 frames, 20 steps,
+        # PyTorch attention, ComfyUI 0.46.0, --reserve-vram 1.0).
+        "vram_mb": 11500,
+        # A 14B GGUF like the Wan 2.2 I2V experts, which crawl under the 5 GB
+        # reserve MiniMax H3 asks for (see wan22-14b-i2v); ask for 1 GB.
+        "comfyui_reserve_vram_gb": 1.0,
+        "type": "wan_s2v",
+        "modes": ["s2v"],
+        "audio_in": True,
+        "dimension_alignment": 16,
+        # 832x480 is the only size rendered here (21 music-video cuts,
+        # 2026-11-18/19, 16 GB card). Larger canvases are unmeasured, so the
+        # area is held to it until they are.
+        "max_pixel_area": 832 * 480,
+        "aspect_ratios": ["16:9"],
+        "min_steps": 20,
+        "default_steps": 20,
+        "native_fps": 16,
+        # One pass; 85 frames rendered once (705 s) but 81 is the tested ceiling.
+        "max_frames": 81,
+        # One cut through this graph: 904 s for the render with RIFE 2x, 77
+        # frames, 20 steps, 832x480, PyTorch attention (44 s per step), 16 GB
+        # RTX 40-series, ComfyUI 0.46.0 (2026-12-03). The same graph under ck
+        # attention took 625-656 s over 21 renders of music video 16
+        # (2026-11-18/19), with no black tiles reported, but ck was never
+        # checked for NaN on this model, so the PyTorch pin and figure stand.
+        "music_video_cut_s": {"seconds": 904, "steps": 20, "width": 832, "height": 480, "frames": 77,
+                              "card_vram_gb": 16},
+        "attention": "pytorch",
+        "attention_verified": {"pytorch": ["*"]},
+    },
+    "wav2vec2-large-english": {
+        "license": _APACHE,
+        "license_source": "huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-english model card, read 2026-12-03",
+        "name": "wav2vec2 large English audio encoder (fp16)",
+        "description": "Required by Wan 2.2 S2V: turns the voice track into the features the mouth follows.",
+        "hf_repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+        "local_subdir": "audio_encoders",
+        "files": [
+            {"src": "split_files/audio_encoders/wav2vec2_large_english_fp16.safetensors",
+             "dst": "wav2vec2_large_english_fp16.safetensors"},
+        ],
+        "size_gb": 0.63,
+        "vram_mb": 0,
+        "type": "audio_encoder",
+    },
+    # The singer's mouth follows the lead vocal alone, so the song is split
+    # first. Weights: Kim's Mel-Band RoFormer vocal model, MIT per the
+    # KimberleyJSN/melbandroformer model card (read 2026-12-03); the network code
+    # is backend/services/vocal_separation (MIT, adapted from lucidrains/BS-RoFormer).
+    "melband-roformer-vocals": {
+        "license": _MIT,
+        "license_source": "huggingface.co/KimberleyJSN/melbandroformer model card, read 2026-12-03",
+        "name": "Mel-Band RoFormer vocal separator (fp16)",
+        "description": "Splits a song into its lead vocal and the band, so a singer's lips follow the voice "
+                       "and not the drums.",
+        "hf_repo": "Kijai/MelBandRoFormer_comfy",
+        "local_subdir": "diffusion_models",
+        "files": [
+            {"src": "MelBandRoformer_fp16.safetensors", "dst": "MelBandRoformer_fp16.safetensors"},
+        ],
+        "size_gb": 0.46,
+        "vram_mb": 0,
+        "type": "audio_separator",
+    },
     "t5-encoder": {
         "license": _APACHE,
         "name": "T5-XXL Text Encoder (FP8)",
@@ -2973,6 +3058,25 @@ def preflight_video_model(model_id: str) -> tuple[bool, str]:
             ))
         return True, ""
 
+    if mtype in PERFORMER_TYPES:
+        if not is_model_installed(model_id):
+            return False, RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+                f"{name} is not installed. Open Manage Video Models and Install it "
+                f"(its audio encoder, Wan VAE and text encoder come with it)."
+            ))
+        for dep in entry.get("requires", []):
+            if not is_model_installed(dep):
+                dep_name = (VIDEO_MODEL_REGISTRY.get(dep) or {}).get("name") or dep
+                return False, RenderFailure(RenderErrorKind.COMPANION_MISSING, (
+                    f"{name} is missing companion '{dep_name}'. "
+                    f"Open Manage Video Models and Install again (companions auto-pull)."
+                ))
+        if not _comfyui_reachable():
+            return False, RenderFailure(RenderErrorKind.COMFYUI_DOWN, (
+                f"{name} needs the ComfyUI plugin. Start the ComfyUI plugin, then retry."
+            ))
+        return True, ""
+
     return True, ""
 
 
@@ -3089,6 +3193,13 @@ FAMILY_SPECS = {
                 "lora_slot": "model_only", "audio_out": True, "guidance": None,
                 "frame_snap": "up", "min_frames": 5, "frames_when_unset": 124, "negative_prompt": False,
                 "enforce_min_steps": True, "attention": "pytorch"},
+    # Wan 2.2 S2V, as the work-script graph that rendered music video 16 ran it:
+    # cfg 6, text encoder on the default device, plain VAEDecode.
+    "wan_s2v": {"dimension_alignment": 16, "max_pixel_area": 832 * 480, "min_vram_gb": 16, "frame_rule": "4n+1",
+                "lora_slot": None, "audio_out": False, "guidance": 6.0,
+                "frame_snap": "up", "min_frames": 5, "frames_when_unset": 77, "negative_prompt": True,
+                "enforce_min_steps": True, "cfg_when_unset": 6.0, "attention": "pytorch",
+                "vae_decode_whole_clip": True},
     "pan2": {"dimension_alignment": 32, "max_pixel_area": 1248 * 704, "min_vram_gb": 16, "frame_rule": "4n+1",
              "lora_slot": None, "audio_out": False, "guidance": 2.5,
              "frame_snap": "down", "min_frames": 25, "frames_when_unset": 121, "negative_prompt": True,
@@ -3178,8 +3289,11 @@ def register_video_model(model_id: str, entry: dict, *, replace: bool = False) -
 # Video Generator, MCP tools and batch generators read data instead of
 # testing `type == "minimax"`. Entries that predate the contract get family
 # defaults from model_capabilities(); nothing here is a second registry.
-CAPABILITY_MODES = ("t2v", "i2v", "l2v", "flf2v", "ref2v")
+CAPABILITY_MODES = ("t2v", "i2v", "l2v", "flf2v", "ref2v", "s2v")
 GENERATION_TYPES = ("wan", "cogvideox", "ltx", "hunyuan", "minimax", "pan2")
+# Voice-driven performers: rendered only by the callers that hand them a voice
+# track (Music Video's singing cuts), never offered as t2v/i2v.
+PERFORMER_TYPES = ("wan_s2v",)
 # Families whose ComfyUI graph stacks user LoRAs (LoraLoaderModelOnly after the
 # UNET) and takes a user-chosen text encoder in place of the shipped companion.
 # A family not listed refuses that role at add time rather than accepting a
@@ -3220,7 +3334,9 @@ def model_capabilities(model_id: str) -> dict:
     """The capability record for a generation entry (empty dict for companions
     and unknown ids). Declared keys win; the rest are family defaults."""
     entry = VIDEO_MODEL_REGISTRY.get(model_id or "") or {}
-    if entry.get("type") not in GENERATION_TYPES and entry.get("type") != "audio":
+    # Audio and singer entries describe their limits here too, but are not
+    # GENERATION_TYPES, so no text- or image-to-video picker offers them.
+    if entry.get("type") not in GENERATION_TYPES and entry.get("type") not in PERFORMER_TYPES + ("audio",):
         return {}
     caps = {
         "modes": entry.get("modes") or _derived_modes(model_id, entry),
@@ -3871,6 +3987,28 @@ def pan2_comfyui_map() -> dict:
     return out
 
 
+def s2v_comfyui_map() -> dict:
+    """ComfyUI loader map for singer entries: {model_id: {unet, audio_encoder, clip, vae}} (never raises)."""
+    out = {}
+    try:
+        for mid, entry in VIDEO_MODEL_REGISTRY.items():
+            if entry.get("type") not in PERFORMER_TYPES:
+                continue
+            dsts = [f["dst"] for f in entry.get("files", [])]
+            mapped = {"unet": dsts[0] if dsts else None, "audio_encoder": None, "clip": None, "vae": None}
+            for dep in entry.get("requires", []):
+                dep_entry = VIDEO_MODEL_REGISTRY.get(dep, {})
+                dep_files = dep_entry.get("files", [])
+                dep_dst = dep_files[0]["dst"] if dep_files else (dep_entry.get("check_files") or [None])[0]
+                key = {"encoder": "clip", "vae": "vae", "audio_encoder": "audio_encoder"}.get(dep_entry.get("type"))
+                if key:
+                    mapped[key] = dep_dst
+            out[mid] = mapped
+    except Exception as e:
+        logger.error("s2v_comfyui_map() build failed: %s", e, exc_info=True)
+    return out
+
+
 def music_comfyui_map() -> dict:
     """ComfyUI loader map for audio entries: {model_id: {unet, clip, vae}}."""
     out = {}
@@ -4071,6 +4209,12 @@ def verify_registry() -> list:
                 for k in ("unet", "clip", "vae"):
                     if not m.get(k):
                         problems.append(f"{mid}: PAN 2 ComfyUI map missing '{k}'")
+                problems.extend(_verify_capabilities(mid, entry))
+            if entry.get("type") in PERFORMER_TYPES:
+                m = s2v_comfyui_map().get(mid, {})
+                for k in ("unet", "audio_encoder", "clip", "vae"):
+                    if not m.get(k):
+                        problems.append(f"{mid}: singer ComfyUI map missing '{k}'")
                 problems.extend(_verify_capabilities(mid, entry))
             if entry.get("type") == "audio":
                 m = music_comfyui_map().get(mid, {})

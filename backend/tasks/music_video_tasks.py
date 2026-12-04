@@ -186,6 +186,10 @@ def _settings(mv: MusicVideo) -> dict:
     # Passed to ComfyUIImageGenerator so per-MV choice of GGUF/clip/vae files is possible.
     for k in ("flux_unet", "flux_t5", "flux_clip", "flux_vae"):
         s.setdefault(k, None)
+    # Singer on camera (music_video_performance): off unless the video asks.
+    from backend.services.music_video_performance import PERFORMANCE_DEFAULTS
+    for k, v in PERFORMANCE_DEFAULTS.items():
+        s.setdefault(k, v)
     return s
 
 
@@ -251,6 +255,40 @@ def _cut_length_bounds(s: dict) -> tuple[float, float]:
 from backend.config import COMFYUI_URL
 
 
+def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> dict:
+    """The request fields that make a cut sing: the S2V model, its voice slice
+    of the vocal stem, the singer prompt, and the pre-roll the conform cuts
+    away (``_trim_s``, not a request field)."""
+    from backend.services import music_video_performance as perf
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    model = s.get("performance_model") or perf.PERFORMANCE_MODEL
+    entry = VIDEO_MODEL_REGISTRY.get(model) or {}
+    fps = int(entry.get("native_fps") or 16)
+    a, b, frames, trim = perf.cut_audio_window(
+        float(clip["start"]), float(clip["end"]),
+        preroll_s=float(s.get("performance_preroll_s") or 0.5),
+        postroll_s=float(s.get("performance_postroll_s") or 0.3),
+        fps=fps, max_frames=int(entry.get("max_frames") or 81),
+    )
+    words = perf.lyric_words_for(float(clip["start"]), float(clip["end"]), s.get("vocal_spans") or [],
+                                 perf.lyric_lines(_song_lyrics(mv)))
+    return {
+        "model": model,
+        "prompt": perf.performance_prompt(shot_prompt, words),
+        "negative_prompt": perf.PERFORMANCE_NEGATIVE,
+        "duration_frames": frames,
+        "fps": fps,
+        "width": int(s.get("performance_width") or 832),
+        "height": int(s.get("performance_height") or 480),
+        "num_inference_steps": int(s.get("performance_steps") or 20),
+        "interpolation_multiplier": int(s.get("interpolation_multiplier") or 2),
+        "h3_intent": None,
+        "guides": [{"kind": "audio", "path": s["vocal_stem"]["path"], "frame_idx": 0,
+                    "seek_s": a, "duration_s": frames / float(fps) + 0.1}],
+        "_trim_s": trim,
+    }
+
+
 def _comfyui_free_vram():
     """Unload ComfyUI's resident models so the next step gets a clean GPU.
 
@@ -277,22 +315,27 @@ def _clip_dir(mv_id: int) -> Path:
     return d
 
 
-def _song_lyrics_guidance(mv: MusicVideo) -> str | None:
-    """The song's lyrics as thematic direction for the director, when the
-    song was generated here and its Document carries them (ACE-Step and
-    MiniMax Music 3 write the same keys). The shots must never quote them:
-    the model would render the words as text."""
+def _song_lyrics(mv: MusicVideo) -> str:
+    """The lyrics stored on the song's Document (ACE-Step and MiniMax Music 3
+    write them), line breaks kept; "" when there are none."""
     if not mv.song_document_id:
-        return None
+        return ""
     try:
         doc = db.session.get(Document, mv.song_document_id)
         meta = doc.file_metadata if doc else None
         if isinstance(meta, str):
             meta = json.loads(meta)
-        lyrics = (meta or {}).get("lyrics") or ""
+        return str((meta or {}).get("lyrics") or "")
     except Exception:  # noqa: BLE001 — lyrics are a bonus, never a blocker
-        return None
-    lyrics = " ".join(str(lyrics).split())
+        return ""
+
+
+def _song_lyrics_guidance(mv: MusicVideo) -> str | None:
+    """The song's lyrics as thematic direction for the director, when the
+    song was generated here and its Document carries them (ACE-Step and
+    MiniMax Music 3 write the same keys). The shots must never quote them:
+    the model would render the words as text."""
+    lyrics = " ".join(_song_lyrics(mv).split())
     if not lyrics:
         return None
     return (
@@ -644,6 +687,37 @@ def run_analyzer(mv_id: int):
         stage_job.done("Plan ready for your approval")
 
 
+def _mark_singing_cuts(mv: MusicVideo, s: dict, song: str, plan: list, stage_job) -> dict | None:
+    """Separate the vocal (cached per song file), find where it is sung and
+    mark that share of the cuts as singing cuts. None when the singer model is
+    not installed: the video then renders every cut as before, and says so."""
+    from backend.services import music_video_performance as perf
+    from backend.services.gpu_resource_policy import gpu_session
+    from backend.services.job_types import JobKind
+    from backend.services.video_model_registry import is_plan_installed
+
+    model = s.get("performance_model") or perf.PERFORMANCE_MODEL
+    if not is_plan_installed(model):
+        log.warning("music_video %s: Singer on camera is on but %s is not installed; "
+                    "rendering every cut as image-to-video", mv.id, model)
+        return None
+    stage_job.step("stems")
+    with gpu_session(JobKind.VIDEO_RENDER, f"mv_{mv.id}_stems", evict_ollama=True, free_comfyui=True,
+                     vram_estimate_mb=3000, cross_process=True, slot_id=f"video_render:mv_{mv.id}_stems",
+                     lease_seconds=900):
+        stem = perf.ensure_vocal_stem(mv.id, song, mv.settings_json or {})
+    spans = perf.vocal_activity(perf.read_mono(stem["path"]))
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    entry = VIDEO_MODEL_REGISTRY.get(model) or {}
+    longest = perf.max_slot_s(max_frames=int(entry.get("max_frames") or 81), fps=int(entry.get("native_fps") or 16),
+                              preroll_s=float(s.get("performance_preroll_s") or 0.5))
+    marked = perf.mark_performance_cuts(plan, spans, share=s.get("performance_share"), max_slot=longest)
+    indices = perf.performance_cut_indices(marked)
+    log.info("music_video %s: vocal separated in %ss, %d sung spans, singing cuts %s",
+             mv.id, stem.get("seconds"), len(spans), indices)
+    return {"plan": marked, "stem": stem, "spans": spans, "note": perf.director_note(indices)}
+
+
 def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
     """run_analyzer's body (inside the stage guard), reporting each step."""
     from backend.services.plugin_bridge import ensure_plugins_for_stage
@@ -703,6 +777,11 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             slow_pace=True,
         )
 
+    # Singer on camera: separate the lead vocal and mark the cuts it sings.
+    perf_record = _mark_singing_cuts(mv, s, song, plan, stage_job) if s.get("performance_enabled") else None
+    if perf_record:
+        plan = perf_record["plan"]
+
     # Director: now generates an actual VISUAL STORYLINE (narrative arc mapped to
     # the song sections + energy) first, then distinct per-cut prompts that advance
     # that storyline. This prevents the "every cut is just the global style repeated"
@@ -734,6 +813,8 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         _lyrics_note = _song_lyrics_guidance(mv)
         if _lyrics_note:
             _dir_guidance = f"{_dir_guidance}\n{_lyrics_note}" if _dir_guidance else _lyrics_note
+        if perf_record and perf_record.get("note"):
+            _dir_guidance = f"{_dir_guidance}\n{perf_record['note']}" if _dir_guidance else perf_record["note"]
         _res = director_plan(DirectorBrief(
             mode=DirectorMode.SONG_CUTPLAN,
             style=mv.style_prompt,
@@ -801,6 +882,9 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         "sections": structure.get("sections") or [],
         "pacing": "bars" if music_pacing and structure.get("downbeat_times") else "energy_quarters",
     }
+    if perf_record:
+        stored["vocal_stem"] = perf_record["stem"]
+        stored["vocal_spans"] = perf_record["spans"]
     mv.settings_json = stored
     mv.cut_plan = plan
     mv.clips = []
@@ -829,6 +913,10 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             "transition_to_next": sp.get("transition_to_next"),
             "filter_preset": sp.get("filter_preset"),
         }
+        if "vocal_coverage" in c:
+            clip["vocal_coverage"] = c["vocal_coverage"]
+        if c.get("kind"):
+            clip["kind"] = c["kind"]
         mv.clips.append(clip)
     db.session.commit()
     log.info("music_video %s analyzed: %d cuts over %.1fs (director=%s, has_treatment=%s)",
@@ -856,7 +944,11 @@ def run_clip_generator(mv_id: int):
     raw_settings = mv.settings_json or {}
     # A done clip whose prompt/seed/settings changed since it was rendered
     # (revise, restore, per-cut edit) is rendered again; the rest are kept.
-    target = next((c for c in clips if clip_needs_render(c, raw_settings, mv.style_prompt)), None)
+    pending = [c for c in clips if clip_needs_render(c, raw_settings, mv.style_prompt)]
+    # Singing cuts first, then the rest, so each 14B model family loads once
+    # per video rather than at every change of kind.
+    target = (next((c for c in pending if _is_singing_cut(c, raw_settings)), None)
+              or next(iter(pending), None))
 
     if target is None:
         # A cut a quality check held waits for a person: the video is not
@@ -925,6 +1017,11 @@ def run_clip_generator(mv_id: int):
     # the next clip doesn't immediately trip "GPU cooling down". Re-queues at the
     # back, so other work interleaves between clips rather than starving.
     celery.send_task("music_video.run_clip_generator", args=[mv_id], countdown=GPU_COOLDOWN_RETRY_S)
+
+
+def _is_singing_cut(clip: dict, settings: dict) -> bool:
+    """A cut marked to sing, in a video with Singer on camera on."""
+    return clip.get("kind") == "performance" and bool((settings or {}).get("performance_enabled"))
 
 
 def _update_clip(mv: MusicVideo, idx, **fields) -> None:
@@ -1066,6 +1163,9 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
     # Wan 2.2 I2V is preferred for quality when the user has the GPU budget.
     prof = _clip_profile(s)
     i2v_model = prof["model"]
+    singing = _is_singing_cut(clip, s) and bool((s.get("vocal_stem") or {}).get("path"))
+    if singing:
+        i2v_model = s.get("performance_model") or "wan22-s2v-14b"
     # The model's own rate: Wan 2.2 14B is a 16fps model, CogVideoX 7fps, a
     # registry model whatever it declares. Tagging frames at the wrong rate
     # played motion sped-up or slowed against the Video Generator page.
@@ -1216,11 +1316,13 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                         "kind": "audio", "path": song_path, "frame_idx": 0,
                         "seek_s": float(clip["start"]), "duration_s": base_slot_s,
                     }]
-            if s.get("i2v_steps"):
+            if singing:
+                req_kwargs.update(_singing_request(mv, s, clip, clip_prompt))
+            elif s.get("i2v_steps"):
                 req_kwargs["num_inference_steps"] = int(s["i2v_steps"])
             if chosen_seed is not None:
                 req_kwargs["seed"] = chosen_seed
-            req = VideoGenerationRequest(**req_kwargs)
+            req = VideoGenerationRequest(**{k: v for k, v in req_kwargs.items() if not k.startswith("_")})
             vg = get_video_generator()
             if not getattr(vg, "service_available", True):
                 try:
@@ -1245,11 +1347,20 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
     # method=forward keeps motion forward (no moonwalk); max_stretch caps slowdown.
     # fill_target_s (the full slot) guarantees the written clip_*.mp4 duration matches
     # the source_out + timeline slot the assembler will declare for the .mlt.
-        fill_clip_to_duration(
-            str(wan_abs), fill_target_s, final_path,
-            fps=out_fps, width=s["width"], height=s["height"],
-            method=s["fill_method"], max_stretch=float(s["max_stretch"]),
-        )
+        if singing:
+            # Lips follow the voice frame by frame: never slow a singing clip,
+            # and cut away the pre-roll so frame 0 is the cut's first sung frame.
+            fill_clip_to_duration(
+                str(wan_abs), fill_target_s, final_path,
+                fps=out_fps, width=s["width"], height=s["height"],
+                method="forward", max_stretch=1.0, trim_start_s=req_kwargs["_trim_s"],
+            )
+        else:
+            fill_clip_to_duration(
+                str(wan_abs), fill_target_s, final_path,
+                fps=out_fps, width=s["width"], height=s["height"],
+                method=s["fill_method"], max_stretch=float(s["max_stretch"]),
+            )
 
         _substage("quality")
         progress.update_process(process_id, 92, f"Clip {idx + 1}/{clip_count}: checking quality…")
@@ -1270,6 +1381,10 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                 c["review"] = review
                 c["input_hash"] = render_hash
                 c["elapsed_s"] = round(time.time() - clip_started, 1)
+                if singing:
+                    c["source"] = f"{i2v_model} (vocal stem)"
+                else:
+                    c.pop("source", None)
                 c.pop("deferred_since", None)
                 break
         mv.clips = clips

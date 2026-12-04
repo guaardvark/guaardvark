@@ -76,7 +76,11 @@
     "regenerate": "Regenerate",
     "tip": "Tip: Guidance shapes the VISUAL TREATMENT first (the creative story arc in your exact style), then the per-cut prompts are derived from it. Example: “a lone vampire gunslinger seeks revenge; the town awakens with undead in the drop; tragic quiet beauty in the outro”. The Director uses a dedicated small/fast model (gemma4:e4b by default, overridable via director_model in settings) — separate from your main chat/brain model — for reliable structured JSON output. Manual \"Regen this storyboard\" now adds a random variation to the seed so the same prompt usually produces a visibly different image.",
     "locked": "Plan is locked (generation started or complete). The prompts above are what the Director produced and what was used for the stills + motion.",
-    "unlabeled": "unlabeled"
+    "unlabeled": "unlabeled",
+    "sings": "Sings",
+    "singsTooltip": "Click to make this cut a singing shot, or a plain one",
+    "singsCoverage": "The vocal is heard through {{pct}}% of this cut. Click to switch between singing and plain.",
+    "singsAria": "Singing shot for cut {{index}}"
   },
   "versions": {
     "loadFailed": "Could not load versions",
@@ -197,7 +201,11 @@
     "keyframeModelHelp": "MOSS-Image renders the stills through ComfyUI at its Images page settings, Z-Image Turbo offline with the Images page's model; FLUX-schnell and SDXL render through ComfyUI.",
     "addToQueue": "Add another to queue",
     "submit": "Create & Analyze",
-    "queueHint": "A generation is in progress — additional creations will queue (GPU work serializes automatically)."
+    "queueHint": "A generation is in progress — additional creations will queue (GPU work serializes automatically).",
+    "singer": "Singer on camera",
+    "singerHint": "The cast character sings the song in some of the cuts, lips in time with the lead vocal. The vocal is separated from the song first; the finished video plays the full song.",
+    "singerInstall": "Install ({{size}} GB, {{license}})",
+    "singerNeedsInstall": "Singer on camera needs its model. Use Install next to the switch, then create the video."
   },
   "list": {
     "title": "Your music videos",
