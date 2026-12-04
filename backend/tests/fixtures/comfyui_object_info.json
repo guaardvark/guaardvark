@@ -4993,6 +4993,213 @@
     "latent"
    ],
    "python_module": "comfy_extras.nodes_wan"
+  },
+  "GuaardvarkWanKeyframesToVideo": {
+   "input": {
+    "required": {
+     "batch_size": [
+      "INT",
+      {
+       "default": 1,
+       "max": 4096,
+       "min": 1
+      }
+     ],
+     "frames": [
+      "STRING",
+      {
+       "default": "[]",
+       "multiline": true
+      }
+     ],
+     "height": [
+      "INT",
+      {
+       "default": 480,
+       "max": 16384,
+       "min": 16,
+       "step": 16
+      }
+     ],
+     "length": [
+      "INT",
+      {
+       "default": 81,
+       "max": 16384,
+       "min": 1,
+       "step": 4
+      }
+     ],
+     "negative": [
+      "CONDITIONING"
+     ],
+     "positive": [
+      "CONDITIONING"
+     ],
+     "vae": [
+      "VAE"
+     ],
+     "width": [
+      "INT",
+      {
+       "default": 832,
+       "max": 16384,
+       "min": 16,
+       "step": 16
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "positive",
+     "negative",
+     "vae",
+     "width",
+     "height",
+     "length",
+     "batch_size",
+     "frames"
+    ]
+   },
+   "output": [
+    "CONDITIONING",
+    "CONDITIONING",
+    "LATENT"
+   ],
+   "output_is_list": [
+    false,
+    false,
+    false
+   ],
+   "output_name": [
+    "positive",
+    "negative",
+    "latent"
+   ],
+   "python_module": "custom_nodes.guaardvark_wan_keyframes"
+  },
+  "WanContextWindowsManual": {
+   "input": {
+    "required": {
+     "closed_loop": [
+      "BOOLEAN",
+      {
+       "advanced": true,
+       "default": false,
+       "tooltip": "Whether to close the context window loop; only applicable to looped schedules."
+      }
+     ],
+     "context_length": [
+      "INT",
+      {
+       "default": 81,
+       "max": 16384,
+       "min": 1,
+       "step": 4,
+       "tooltip": "The length of the context window in real frames. Must be 4*n + 1."
+      }
+     ],
+     "context_overlap": [
+      "INT",
+      {
+       "default": 30,
+       "min": 0,
+       "tooltip": "The overlap of the context window in real frames."
+      }
+     ],
+     "context_schedule": [
+      "COMBO",
+      {
+       "default": "standard_uniform",
+       "multiselect": false,
+       "options": [
+        "standard_static",
+        "standard_uniform",
+        "looped_uniform",
+        "batched"
+       ],
+       "tooltip": "Step-dependent scheduling algorithm for context windows."
+      }
+     ],
+     "context_stride": [
+      "INT",
+      {
+       "advanced": true,
+       "default": 1,
+       "min": 1,
+       "tooltip": "The stride of the context window; only applicable to uniform schedules."
+      }
+     ],
+     "freenoise": [
+      "BOOLEAN",
+      {
+       "advanced": true,
+       "default": true,
+       "tooltip": "Whether to apply FreeNoise noise shuffling, improves window blending."
+      }
+     ],
+     "fuse_method": [
+      "COMBO",
+      {
+       "default": "pyramid",
+       "multiselect": false,
+       "options": [
+        "pyramid",
+        "relative",
+        "flat",
+        "overlap-linear"
+       ],
+       "tooltip": "The method to use to fuse the context windows."
+      }
+     ],
+     "model": [
+      "MODEL",
+      {
+       "tooltip": "The model to apply context windows to during sampling."
+      }
+     ],
+     "retain_first_frame": [
+      "BOOLEAN",
+      {
+       "default": false,
+       "tooltip": "Retain the first I2V frame in every context window (may help retain initial reference)."
+      }
+     ],
+     "split_conds_to_windows": [
+      "BOOLEAN",
+      {
+       "advanced": true,
+       "default": false,
+       "tooltip": "Whether to split multiple conditionings (created by ConditionCombine) to each window based on region index."
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "model",
+     "context_length",
+     "context_overlap",
+     "context_schedule",
+     "context_stride",
+     "closed_loop",
+     "fuse_method",
+     "freenoise",
+     "retain_first_frame",
+     "split_conds_to_windows"
+    ]
+   },
+   "output": [
+    "MODEL"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "MODEL"
+   ],
+   "python_module": "comfy_extras.nodes_context_windows"
   }
  }
 }
