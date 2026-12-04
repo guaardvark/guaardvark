@@ -55,7 +55,7 @@ _HELP_GROUPS: list[tuple[str, list[str]]] = [
     ("Local Coding (agentic)", ["ls", "cd", "pwd", "read", "grep", "edit", "run", "test", "todo", "diff", "apply", "undo"]),
     ("Backend Tools", ["tools", "tool"]),
     ("Context & State", ["context", "suggest", "analyze", "init", "load", "skills"]),
-    ("Multi-Modal Commands", ["imagine", "video", "music-video", "style", "film-crew", "varkvid", "voice", "ingest", "agent", "web"]),
+    ("Multi-Modal Commands", ["imagine", "video", "music-video", "style", "film-crew", "varkvid", "gif", "voice", "ingest", "agent", "web"]),
     ("Admin Commands", ["jobs", "outreach", "logs", "backup", "family", "recipes"]),
     ("Studio Commands", ["plugins", "gpu", "audio", "swarm", "lessons", "mcp"]),
     ("Config Commands", ["config", "settings", "theme", "quality"]),
@@ -221,6 +221,7 @@ class SlashRouter:
         from llx.commands.system import health, status, doctor, start, stop
         from llx.commands.search import search
         from llx.commands.dashboard import dashboard
+        from llx.commands.gif import gif
 
         simple_commands = {
             "health": health,
@@ -230,6 +231,7 @@ class SlashRouter:
             "stop": stop,
             "search": search,
             "dashboard": dashboard,
+            "gif": gif,
         }
         for name, func in simple_commands.items():
             self._register_simple(name, func)
@@ -316,6 +318,10 @@ class SlashRouter:
         )
 
         def handler(args: list[str]):
+            blocked = lite_mode_block_message(name)
+            if blocked:
+                self._console.print(f"[llx.error]{blocked}[/llx.error]")
+                return
             # Leading words are one argument ("/search wan sampler shift"); what
             # follows the first option is passed on as options.
             split_at = next((i for i, a in enumerate(args) if a.startswith("-")), len(args))

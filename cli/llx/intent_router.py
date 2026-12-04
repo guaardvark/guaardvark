@@ -228,6 +228,15 @@ _NL_INTENT_RULES: list[tuple[re.Pattern[str], str, list[str] | None]] = [
         None,
     ),
     (
+        re.compile(
+            r"^(?:make|create|turn|convert)\s+(?:an?\s+)?(?:animated\s+)?gif\s+(?:of|from)\s+"
+            r"(\S+\.(?:mp4|webm|mov|mkv|avi|m4v))\s*$",
+            re.I,
+        ),
+        "gif",
+        None,
+    ),
+    (
         re.compile(r"^(?:generate|create|make)\s+(?:an?\s+)?video\s+" + _NOT_SOFTWARE + r"(?:of\s+)?(.+)$", re.I),
         "video",
         None,
@@ -322,6 +331,8 @@ def resolve_repl_line(line: str, cwd: Path | None = None) -> tuple[str, list[str
             return cmd, _film_crew_args(tail)
         if cmd == "varkvid":
             return cmd, ["make", tail] if tail else ["make"]
+        if cmd == "gif":
+            return cmd, [tail]
         if cmd == "plugins":
             captured = (match.group(1) or "").strip() if match.lastindex else ""
             return cmd, ["start", captured] if captured else ["list"]

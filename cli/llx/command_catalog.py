@@ -81,6 +81,7 @@ COMMAND_TREE: dict[str, list[str]] = OrderedDict(
         ("style", ["analyze", "list", "status", "shots", "recipes", "save-recipe", "compare"]),
         ("film-crew", ["list", "create", "status", "delete"]),
         ("varkvid", ["make", "list", "status"]),
+        ("gif", []),
         ("remember", []),
         ("memory", ["list", "search", "delete", "clear"]),
         # Local agentic coding surface
@@ -165,6 +166,7 @@ COMMAND_META: dict[str, str] = {
     "style": "Measure a video's shooting and cutting style; save it as a recipe",
     "film-crew": "Five-role Film Crew production (plan; render in Studio)",
     "varkvid": "Narrated explainer video from a brief or script (plan, then render)",
+    "gif": "Animated GIF from a video in the library (settings suited to the video)",
     "remember": "Save to memory",
     "memory": "Manage saved memories",
     "ls": "List files in the working folder",
