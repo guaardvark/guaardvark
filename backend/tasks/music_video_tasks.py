@@ -289,8 +289,13 @@ def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> d
         float(clip["start"]), float(clip["end"]),
         preroll_s=float(s.get("performance_preroll_s") or 0.5),
         postroll_s=float(s.get("performance_postroll_s") or 0.3),
-        fps=fps, max_frames=int(entry.get("max_frames") or 81),
+        fps=fps, max_frames=_singer_max_frames(s, entry),
     )
+    # A continuous take reads the voice one whole pass at a time.
+    from backend.services.comfyui_video_workflows import S2V_PASS_AUDIO_FRAMES
+    voice_frames = frames
+    if frames > int(entry.get("max_frames") or 81):
+        voice_frames = -(-frames // S2V_PASS_AUDIO_FRAMES) * S2V_PASS_AUDIO_FRAMES
     heard = (s.get("sung_words") or {}).get("words")
     if heard:
         from backend.services.music_video_lyrics import words_between
@@ -312,7 +317,7 @@ def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> d
         "interpolation_multiplier": int(s.get("interpolation_multiplier") or 2),
         "h3_intent": None,
         "guides": [{"kind": "audio", "path": s["vocal_stem"]["path"], "frame_idx": 0,
-                    "seek_s": a, "duration_s": frames / float(fps) + 0.1}],
+                    "seek_s": a, "duration_s": voice_frames / float(fps) + 0.1}],
         "_trim_s": trim,
     }
 
@@ -722,8 +727,19 @@ def _singer_slot_s(s: dict) -> float:
     from backend.services import music_video_performance as perf
     from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
     entry = VIDEO_MODEL_REGISTRY.get(s.get("performance_model") or perf.PERFORMANCE_MODEL) or {}
-    return perf.max_slot_s(max_frames=int(entry.get("max_frames") or 81), fps=int(entry.get("native_fps") or 16),
+    return perf.max_slot_s(max_frames=_singer_max_frames(s, entry), fps=int(entry.get("native_fps") or 16),
                            preroll_s=float(s.get("performance_preroll_s") or 0.5))
+
+
+def _singer_max_frames(s: dict, entry: dict) -> int:
+    """Most frames one singing cut may ask for: one pass of the singer model,
+    or the continuous take its registry row declares when the video sings
+    long takes (``performance_long_takes``)."""
+    single = int(entry.get("max_frames") or 81)
+    spec = entry.get("long_take") or {}
+    if s.get("performance_long_takes") and spec.get("extend"):
+        return max(single, int(spec.get("max_frames") or single))
+    return single
 
 
 def _mark_singing_cuts(mv: MusicVideo, s: dict, song: str, plan: list, stage_job,

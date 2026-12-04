@@ -589,6 +589,8 @@ def clip_input_hash(clip: dict, settings: dict | None, fallback_prompt: str | No
         payload["perf"] = {k: s.get(k, PERFORMANCE_DEFAULTS[k]) for k in PERFORMANCE_RENDER_KEYS}
         if s.get("singer_pronoun"):
             payload["singer_pronoun"] = s.get("singer_pronoun")
+        if s.get("performance_long_takes"):
+            payload["long_takes"] = True
     raw = _json.dumps(payload, sort_keys=True, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
