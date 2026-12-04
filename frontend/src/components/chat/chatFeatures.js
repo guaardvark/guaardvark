@@ -17,6 +17,7 @@ import HiveIcon from "@mui/icons-material/Hive";
 import ImageIcon from "@mui/icons-material/Image";
 import LocalMoviesIcon from "@mui/icons-material/LocalMovies";
 import ManageSearchIcon from "@mui/icons-material/ManageSearch";
+import MovieCreationIcon from "@mui/icons-material/MovieCreation";
 import MusicVideoIcon from "@mui/icons-material/MusicVideo";
 import NoteAddIcon from "@mui/icons-material/NoteAdd";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
@@ -28,6 +29,7 @@ export const CHAT_FEATURES = [
   { id: "video", Icon: VideoCameraBackIcon, prefill: "/video ", needs: ["generate_video"] },
   { id: "musicVideo", Icon: MusicVideoIcon, prefill: "/music-video ", needs: ["generate_music_video"] },
   { id: "filmCrew", Icon: LocalMoviesIcon, prefill: "/film-crew ", needs: ["start_film_crew"] },
+  { id: "varkvid", Icon: MovieCreationIcon, prefill: "/varkvid ", needs: ["generate_varkvid"] },
   { id: "file", Icon: NoteAddIcon, starter: true, needs: ["generate_file"] },
   { id: "analyze", Icon: ManageSearchIcon, attach: true },
   { id: "webSearch", Icon: TravelExploreIcon, prefill: "/websearch ", needs: ["web_search"], webAccess: true },

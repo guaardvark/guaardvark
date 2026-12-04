@@ -126,7 +126,7 @@ Outreach never posts from an agent: drafts queue, the user approves in the Studi
 
 - **Queue, then poll.** Over MCP, `generate_image` and `generate_video` return a batch id in
   milliseconds; `generate_music_video` and `start_film_crew` return a project id and stop at
-  the first gate. Poll `get_generation_status(batch_id)` every few seconds; it returns
+  the first gate; `generate_varkvid` returns a `tooljob_` id and renders on the CPU without a gate. Poll `get_generation_status(batch_id)` every few seconds; it returns
   status, counts and file URLs. Pass `wait_for_result: true` only when the user wants you to
   block, and expect minutes.
 - **A failed call carries the reason.** Read it and act on it. 503 is a plugin that is off;
@@ -194,6 +194,7 @@ Declared next to the models in the registry; the skills repeat them. The ones th
 | a clip, image-to-video, a clip with sound, a batch | `video` | MCP `generate_video`; REST `/api/batch-video` |
 | a music video from a song | `music-video` | MCP `generate_music_video`; REST `/api/music-video` |
 | a short film from a script or logline | `film-crew` | MCP `start_film_crew`; REST `/api/production` |
+| a narrated explainer video from a brief or script | none | MCP `generate_varkvid`; REST `/api/varkvid` |
 | narration, a line, a cloned voice | `voice` | REST `/api/audio-foundry`, `/api/voice` |
 | a song, a beat, a sound effect | `music` | REST `/api/audio-foundry` |
 | a bigger or sharper image or video | `upscale` | REST `/api/upscaling` |

@@ -367,6 +367,10 @@
       "label": "Film Crew",
       "hint": "Turn an idea into a short film"
     },
+    "varkvid": {
+      "label": "VarkVid",
+      "hint": "Turn a brief or script into a narrated video"
+    },
     "file": {
       "label": "File",
       "hint": "Write a document, spreadsheet or code file",

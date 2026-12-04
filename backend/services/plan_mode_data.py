@@ -94,7 +94,8 @@ STEP_KINDS: Dict[str, Dict[str, Any]] = {
     "video": {
         "description": "Make a video.",
         "tools": {"generate_video": "a clip", "generate_animation": "a short loop",
-                  "generate_music_video": "a music video for a song", "start_film_crew": "a short film"},
+                  "generate_music_video": "a music video for a song", "start_film_crew": "a short film",
+                  "generate_varkvid": "a narrated explainer video from a brief"},
         "ability": "video",
         "routes": {"video", "music_video", "film_crew", "chat", "direct_tool"},
         "options": {},

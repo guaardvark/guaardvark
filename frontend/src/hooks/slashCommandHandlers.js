@@ -34,6 +34,7 @@ export async function executeBuiltinCommand(name, args, context) {
     "/schedule": handleSchedule,
     "/music-video": handleMusicVideo,
     "/film-crew": handleFilmCrew,
+    "/varkvid": handleVarkVid,
     "/websearch": handleWebSearch,
     "/gpu": handleGpu,
     "/logs": handleLogs,
@@ -584,6 +585,25 @@ async function handleFilmCrew(args, { addMessage, onSendMessage }) {
     direct_tool: "start_film_crew",
     direct_tool_params: { script_text: args.trim() },
     slash_command: "film-crew",
+    slash_args: args,
+  });
+  return { handled: true };
+}
+
+async function handleVarkVid(args, { addMessage, onSendMessage }) {
+  if (!args?.trim()) {
+    addMessage({
+      role: "system",
+      content: translate("messages.slash.usage.varkvid"),
+      tempId: `vv-${Date.now()}`,
+      type: "command",
+    });
+    return { handled: true };
+  }
+  onSendMessage(`/varkvid ${args}`, null, {
+    direct_tool: "generate_varkvid",
+    direct_tool_params: { brief: args.trim() },
+    slash_command: "varkvid",
     slash_args: args,
   });
   return { handled: true };

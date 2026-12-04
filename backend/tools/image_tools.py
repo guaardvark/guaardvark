@@ -717,6 +717,10 @@ _TOOL_JOB_KINDS = {
     "remove_background": "background removal",
     "generate_animation": "animation",
     "generate_3d_model": "3D model",
+    "generate_varkvid": "VarkVid",
+    "varkvid_make": "VarkVid",
+    "varkvid_plan": "VarkVid plan",
+    "varkvid_render": "VarkVid render",
 }
 
 # Sentence for the descriptions of the tools that run as tool jobs over MCP.
@@ -864,7 +868,7 @@ class GenerationStatusTool(BaseTool):
         "generate_image with wait_for_result=false or started in the Studio, a video batch "
         "from generate_video, a bulk CSV job (bulk_gen_...) from generate_bulk_csv, a song "
         "(a 32-character job id) from generate_music, or a tool job (tooljob_...) from edit_image, "
-        "outpaint_image, remove_background or generate_animation called over MCP, "
+        "outpaint_image, remove_background or generate_animation called over MCP, or from generate_varkvid, "
         "a style analysis (a 12-character job id) from analyze_video_style, "
         "a music video (music_video:<id>) from generate_music_video, or a Film Crew production "
         "(production:<id>) from start_film_crew. "

@@ -67,7 +67,10 @@ const BRIEF_KEY = "varkvid.brief.v1";
 const SOUND_KEY = "varkvid.sound.v1";
 // Whether the plan on the card has been changed by hand since the planner wrote it.
 const EDITED_KEY = "varkvid.planEdited.v1";
+// Until /status answers; its "limits" come from backend/services/varkvid/writer.py.
 const MIN_BRIEF_CHARS = 10;
+// A field shows how much of its limit is used once it passes this share.
+const COUNT_FROM = 0.8;
 const NO_NOTES = [];
 const CONFIRM_LABELS = { open: "varkvid.run.openPlan", clear: "varkvid.plan.clear", replan: "varkvid.confirm.replan" };
 
@@ -447,7 +450,16 @@ export default function VarkVidPage() {
   const noVoice = Boolean(status) && engines.length === 0;
   const noMelt = Boolean(status) && !status.melt;
   const noModel = Boolean(status) && !status.model;
-  const briefShort = brief.trim().length < MIN_BRIEF_CHARS;
+  const limits = status?.limits || {};
+  const briefShort = brief.trim().length < (limits.brief_min ?? MIN_BRIEF_CHARS);
+  // "1,234 of 20,000 characters" near a field's limit, else "".
+  const used = (text, limit) =>
+    limit && text.length >= limit * COUNT_FROM
+      ? t("varkvid.brief.count", { used: text.length.toLocaleString(), limit: limit.toLocaleString() })
+      : "";
+  const briefCount = used(brief, limits.brief);
+  const factsCount = used(facts, limits.facts);
+  const noteCount = used(redoNote, limits.notes);
   const hasPlan = Boolean(plan?.shots);
   const cannotPlan = noModel ? t("varkvid.why.noModel") : briefShort ? t("varkvid.why.brief") : "";
   const cannotRender = noMelt ? t("varkvid.why.noMelt") : noVoice ? t("varkvid.why.noVoice") : "";
@@ -505,8 +517,13 @@ export default function VarkVidPage() {
         placeholder={t("varkvid.brief.placeholder")}
         value={brief}
         onChange={(e) => setBrief(e.target.value)}
-        slotProps={{ inputLabel: { shrink: true } }}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: limits.brief } }}
       />
+      {briefCount && (
+        <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0, textAlign: "right", mt: -0.75 }}>
+          {briefCount}
+        </Typography>
+      )}
       <Box sx={{ flexShrink: 0 }}>
         <Button
           size="small"
@@ -525,9 +542,10 @@ export default function VarkVidPage() {
             size="small"
             sx={{ mt: 1 }}
             label={t("varkvid.brief.facts")}
-            helperText={t("varkvid.brief.factsHelp")}
+            helperText={factsCount ? `${t("varkvid.brief.factsHelp")} ${factsCount}` : t("varkvid.brief.factsHelp")}
             value={facts}
             onChange={(e) => setFacts(e.target.value)}
+            slotProps={{ htmlInput: { maxLength: limits.facts } }}
           />
         </Collapse>
       </Box>
@@ -724,6 +742,8 @@ export default function VarkVidPage() {
           label={t("varkvid.plan.redoNote")}
           value={redoNote}
           onChange={(e) => setRedoNote(e.target.value)}
+          helperText={noteCount || undefined}
+          slotProps={{ htmlInput: { maxLength: limits.notes } }}
         />
         <Tooltip title={cannotPlan}>
           <span>
