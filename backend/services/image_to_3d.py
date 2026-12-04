@@ -268,3 +268,52 @@ MIMETYPES = {".glb": "model/gltf-binary", ".png": "image/png", ".json": "applica
 
 def mimetype_for(name: str) -> Optional[str]:
     return MIMETYPES.get(Path(name).suffix.lower())
+
+
+# ── making one ───────────────────────────────────────────────────────────
+class CastSampleRefused(ValueError):
+    """A Cast sample that is missing, not this member's, not approved or has no picture."""
+
+
+def resolve_cast_sample(subject_id: int, sample_id: int) -> tuple[str, dict]:
+    """The picture of an approved Cast sample, resolved on the server, and a
+    record of where it came from. Raises CastSampleRefused otherwise."""
+    from backend.models import Subject, SubjectSample, db
+    from backend.api.cast_library_api import _resolve_ref_path
+    row = db.session.get(SubjectSample, int(sample_id))
+    if row is None or row.subject_id != int(subject_id):
+        raise CastSampleRefused("That Cast sample does not exist.")
+    if not row.approved:
+        raise CastSampleRefused("Only approved Cast samples can be made into 3D models; approve it first.")
+    path = _resolve_ref_path(row.image_path) if row.image_path else None
+    if not path:
+        raise CastSampleRefused("That Cast sample has no picture yet.")
+    subject = db.session.get(Subject, int(subject_id))
+    return path, {"subject_id": int(subject_id), "sample_id": int(sample_id),
+                  "name": getattr(subject, "name", None), "angle": row.angle}
+
+
+def make_model(src_path: str, *, seed: Optional[int] = None, source: Optional[dict] = None,
+               cast: Optional[dict] = None, gpu_wait: Optional[dict] = None,
+               should_stop=None) -> dict:
+    """Run TRELLIS.2 on one picture and record the result. Returns the
+    public record (URLs, counts, axes). Raises on any failure."""
+    import random
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator, _registry_vram
+    if seed in (None, ""):
+        seed = random.randint(0, 2 ** 31 - 1)
+    seed = int(seed)
+    root = output_dir()
+    root.mkdir(parents=True, exist_ok=True)
+    stem = new_stem()
+    started = time.monotonic()
+    ComfyUIImageGenerator().generate_3d_trellis2(
+        image_path=src_path, output_dir=root, stem=stem, seed=seed,
+        gpu_wait=gpu_wait, should_stop=should_stop,
+    )
+    sidecar = finish_result(
+        stem, source=source or {"kind": "file", "name": Path(src_path).name}, seed=seed,
+        seconds=time.monotonic() - started,
+        vram_booked_mb=_registry_vram("trellis2-int8", default=9500), cast=cast, root=root,
+    )
+    return public_record(sidecar)

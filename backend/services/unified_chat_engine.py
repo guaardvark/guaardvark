@@ -767,6 +767,9 @@ IMAGE_TOOLS = ["generate_image", "generate_animation", "generate_video"]
 _IMAGE_ATTACHMENT_TOOLS = (
     "edit_image", "remove_background", "inpaint_image", "outpaint_image", "generate_identity",
 )
+# Tools handed the attached picture when called without one. The 3D tool takes
+# it but is not pinned on every picture turn the way the photo tools are.
+_IMAGE_INPUT_TOOLS = _IMAGE_ATTACHMENT_TOOLS + ("generate_3d_model",)
 _IMAGE_RESULT_TOOLS = frozenset({
     "generate_image", "generate_animation", "edit_image",
     "remove_background", "inpaint_image", "outpaint_image", "generate_identity",
@@ -3178,7 +3181,7 @@ class UnifiedChatEngine:
         model sometimes names the attachment itself ("input_file_0.png"); a name that
         resolves to no file is replaced by the attachment, while a URL or path that
         does resolve (an earlier result) is kept."""
-        if tool_name not in _IMAGE_ATTACHMENT_TOOLS:
+        if tool_name not in _IMAGE_INPUT_TOOLS:
             return params
         given = params.get("image")
         if given and _image_ref_usable(given):
@@ -5123,7 +5126,7 @@ class UnifiedChatEngine:
         params = inject_chat_image_model(tool_name, params, options)
         params = self._inject_attached_image(tool_name, params)
         if (
-            tool_name in _IMAGE_ATTACHMENT_TOOLS
+            tool_name in _IMAGE_INPUT_TOOLS
             and not params.get("image")
         ):
             last = _SESSION_LAST_EDIT.get(session_id)

@@ -115,6 +115,7 @@ DIRECT_TOOL_SIDE_EFFECT: Dict[str, str] = {
     "outpaint_image": "gpu_job",
     "inpaint_image": "gpu_job",
     "generate_identity": "gpu_job",
+    "generate_3d_model": "gpu_job",
     "web_search": "web_egress",
     "save_memory": "file_db_write",
     "inspect_gpu": "none",

@@ -26,6 +26,7 @@ export async function executeBuiltinCommand(name, args, context) {
     "/imagemodel": handleImageModel,
     "/imagine": handleImagine,
     "/removebg": handleRemoveBg,
+    "/3d": handleModel3d,
     "/inpaint": handleInpaint,
     "/outpaint": handleOutpaint,
     "/identity": handleIdentity,
@@ -409,6 +410,16 @@ async function handleRemoveBg(args, { onSendMessage, chatState }) {
     direct_tool: "remove_background",
     direct_tool_params: {},
     slash_command: "removebg",
+  }));
+  return { handled: true };
+}
+
+async function handleModel3d(args, { onSendMessage, chatState }) {
+  const seed = /^\d+$/.test((args || "").trim()) ? Number(args.trim()) : undefined;
+  onSendMessage(args ? `/3d ${args}` : "/3d", null, withAttachedPictures(chatState, {
+    direct_tool: "generate_3d_model",
+    direct_tool_params: seed === undefined ? {} : { seed },
+    slash_command: "3d",
   }));
   return { handled: true };
 }

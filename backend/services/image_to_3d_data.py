@@ -83,17 +83,6 @@ NODE_CLASSES = (
     "BakeTextureFromVoxel", "ApplyTextureToMesh", "CreateCameraInfo", "RenderMesh",
 )
 
-# Footer stage text, in run order, keyed by the node that starts the stage.
-STAGES = (
-    ("bg_mask", "cut-out"),
-    ("ks_struct", "shape"),
-    ("ks_shape_hr", "detail"),
-    ("ks_tex", "texture"),
-    ("unwrap", "bake"),
-    ("save_tex", "save"),
-)
-
-
 def seeds_from(seed: int) -> tuple[int, int, int]:
     """Structure, shape and texture seeds from one seed (the test used three
     different seeds; one seed a person can repeat gives the same model)."""

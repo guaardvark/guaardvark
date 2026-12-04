@@ -384,6 +384,7 @@
   "slashCommands": {
     "imagine": "Generate an image from a text prompt",
     "removebg": "Remove the background from the attached photo (transparent PNG)",
+    "model3d": "Turn the attached picture into a 3D model (.glb)",
     "inpaint": "Change or remove something in the attached photo",
     "outpaint": "Extend the attached photo and fill the new canvas",
     "video": "Queue a video clip from a text prompt",

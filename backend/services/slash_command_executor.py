@@ -27,6 +27,7 @@ SLASH_COMMAND_TOOL_MAP: Dict[str, str] = {
     "outpaint": "outpaint_image",
     "identity": "generate_identity",
     "inpaint": "inpaint_image",
+    "3d": "generate_3d_model",
 }
 
 
@@ -134,6 +135,11 @@ def resolve_slash_direct_tool(
         return mapped, {"swarm_id": args} if args else {}
     if slash == "removebg":
         return mapped, dict(params)
+    if slash == "3d":
+        out = dict(params)
+        if args and args.strip().isdigit() and "seed" not in out:
+            out["seed"] = int(args.strip())
+        return mapped, out
     if slash == "outpaint":
         out = dict(params)
         if args and not out.get("instruction"):

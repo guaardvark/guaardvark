@@ -716,6 +716,7 @@ _TOOL_JOB_KINDS = {
     "outpaint_image": "outpaint",
     "remove_background": "background removal",
     "generate_animation": "animation",
+    "generate_3d_model": "3D model",
 }
 
 # Sentence for the descriptions of the tools that run as tool jobs over MCP.
@@ -2863,6 +2864,115 @@ class RemoveBackgroundTool(BaseTool):
         except Exception as e:
             logger.error("remove_background failed: %s", e, exc_info=True)
             return _failed("Background removal failed", e)
+
+
+class GenerateModel3DTool(BaseTool):
+    """Turn one picture into a textured 3D model (.glb) with TRELLIS.2."""
+
+    name = "generate_3d_model"
+    read_only = False
+    destructive = False
+    description = (
+        "Turn one picture into a textured 3D model (.glb) on this machine's GPU with TRELLIS.2: the "
+        "subject is cut out, given a full shape (the back is invented) and textured. Takes about "
+        "2-2.5 minutes and about 9.5 GB of GPU memory. Works best with one subject on a plain "
+        "background in even light, a full figure for characters; faces are approximate. Returns the "
+        "GLB link, a vertex-colour GLB and a front preview. In chat the attached image is used when "
+        "`image` is omitted; an MCP client passes `image`, or `cast_subject_id` and `cast_sample_id` "
+        "for an approved Cast Library sample." + _TOOL_JOB_NOTE
+    )
+    parameters = {
+        "image": ToolParameter(
+            name="image", type="string",
+            description=f"The picture. In chat, omit it to use the attached image; otherwise {_IMAGE_INPUT_FORMS}",
+            required=False, default="",
+        ),
+        "seed": ToolParameter(
+            name="seed", type="int", required=False, default=None,
+            description="Seed for a repeatable result; omit for a new take.",
+        ),
+        "cast_subject_id": ToolParameter(
+            name="cast_subject_id", type="int", required=False, default=None,
+            description="A Cast Library member's id, with cast_sample_id: use that approved sample as the picture.",
+        ),
+        "cast_sample_id": ToolParameter(
+            name="cast_sample_id", type="int", required=False, default=None,
+            description="The approved Cast sample to use, with cast_subject_id.",
+        ),
+        "wait_for_result": _wait_for_result_param(),
+    }
+
+    def execute(self, image: str = "", seed=None, cast_subject_id=None, cast_sample_id=None,
+                wait_for_result: bool = False, **kwargs) -> ToolResult:
+        if is_mcp_transport(self):
+            return _forward_tool_job(self, {
+                "image": image, "seed": seed, "cast_subject_id": cast_subject_id,
+                "cast_sample_id": cast_sample_id,
+            }, wait_for_result)
+        cast = None
+        if cast_subject_id not in (None, "") or cast_sample_id not in (None, ""):
+            from backend.services.image_to_3d import CastSampleRefused, resolve_cast_sample
+            try:
+                src, cast = resolve_cast_sample(int(cast_subject_id), int(cast_sample_id))
+            except (CastSampleRefused, TypeError, ValueError) as e:
+                return ToolResult(success=False, error=str(e) if isinstance(e, CastSampleRefused)
+                                  else "Give both cast_subject_id and cast_sample_id as numbers.")
+            source = {"kind": "cast", "name": os.path.basename(src)}
+        else:
+            found = _edit_tool_for(self)._resolve_image_ref(image)
+            if not found.path:
+                return ToolResult(success=False, error=found.error or "Attach the picture to turn into a 3D model.")
+            src, source = found.path, {"kind": "image", "name": os.path.basename(found.path)}
+        if seed not in (None, ""):
+            try:
+                seed = int(seed)
+            except (TypeError, ValueError):
+                return ToolResult(success=False, error="seed must be a whole number.")
+        return _run_or_queue(self, lambda: run_model_3d(src, seed=seed, source=source, cast=cast))
+
+
+def run_model_3d(src: str, *, seed=None, source: Optional[dict] = None,
+                 cast: Optional[dict] = None) -> ToolResult:
+    """Make one 3D model and describe it as a tool result (the tool, the
+    image-to-3D page's job and MCP all end here)."""
+    gpu_wait = None
+    try:
+        from backend.services.image_to_3d import make_model
+        gpu_wait = _chat_gpu_wait()
+        record = make_model(src, seed=seed, source=source, cast=cast, gpu_wait=gpu_wait,
+                            should_stop=(gpu_wait or {}).get("should_stop"))
+        urls = record.get("urls") or {}
+        lines = [
+            f"3D model ready ({record.get('triangles', 0):,} triangles, {record.get('seconds')} s, "
+            f"seed {record.get('seed')}).",
+            f"Model (.glb): {urls.get('glb')}",
+        ]
+        if urls.get("glb_vertexcolor"):
+            lines.append(f"Vertex-colour model (.glb): {urls['glb_vertexcolor']}")
+        if urls.get("preview_png"):
+            lines.append(f"Preview: {urls['preview_png']}")
+        lines.append("Open Studio > 3D to turn it around in the viewer.")
+        return ToolResult(
+            success=True,
+            output="\n".join(lines),
+            metadata={
+                "stem": record.get("stem"),
+                "glb_url": urls.get("glb"),
+                "glb_vertexcolor_url": urls.get("glb_vertexcolor"),
+                # The chat shows the front preview inline.
+                "image_url": urls.get("preview_png"),
+                "seed": record.get("seed"),
+                "triangles": record.get("triangles"),
+                "seconds": record.get("seconds"),
+                "cast": record.get("cast"),
+            },
+        )
+    except Exception as e:
+        refusal = _gpu_refusal(e, gpu_wait)
+        if refusal:
+            return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})
+        logger.error("generate_3d_model failed: %s", e, exc_info=True)
+        return _failed("3D model failed", e)
 
 
 class InpaintImageTool(BaseTool):

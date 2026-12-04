@@ -30,6 +30,17 @@ const BUILT_IN_COMMANDS = [
     ruleId: null,
   },
   {
+    name: "/3d",
+    get description() {
+      return translate("options.slashCommands.model3d");
+    },
+    usage: "/3d [seed]",
+    category: "generation",
+    args: "optional",
+    handler: "builtin",
+    ruleId: null,
+  },
+  {
     name: "/inpaint",
     get description() {
       return translate("options.slashCommands.inpaint");
