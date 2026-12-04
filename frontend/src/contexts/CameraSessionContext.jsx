@@ -25,6 +25,11 @@ export function CameraSessionProvider({ children }) {
     };
   }, [voice]);
 
+  const cameraOn = useCameraSessionStore((s) => s.active);
+  useEffect(() => {
+    voice.setVideoChat(cameraOn);
+  }, [voice, cameraOn]);
+
   return (
     <>
       {children}

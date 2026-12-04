@@ -180,4 +180,23 @@ export function vadConfigFrom(settings) {
   };
 }
 
+/**
+ * The pause that ends an utterance while the camera is on (video chat), used
+ * in place of silenceTimeout while that is still at its default; a value the
+ * person set themselves is kept. 1000 ms is the Settings slider's minimum.
+ * Measured 2026-12-03 on ten spoken camera questions (gemma4:12b, Piper voice):
+ * all ten arrived as whole sentences at 1000 ms, and every turn answers 500 ms
+ * sooner than at the 1500 ms default. Untested on speakers who pause mid-sentence.
+ */
+export const VIDEO_CHAT_SILENCE_MS = 1000;
+
+/** The VAD settings for a session, with the video-chat pause when the camera is on. */
+export function vadConfigForSession(settings, { videoChat = false } = {}) {
+  const base = vadConfigFrom(settings);
+  if (videoChat && base.silenceMs === VOICE_DEFAULTS.silenceTimeout) {
+    return { ...base, silenceMs: Math.min(base.silenceMs, VIDEO_CHAT_SILENCE_MS) };
+  }
+  return base;
+}
+
 export const isActivationMode = (mode) => ACTIVATION_MODES.includes(mode);

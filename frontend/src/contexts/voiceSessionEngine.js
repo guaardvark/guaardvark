@@ -20,6 +20,7 @@ import { createVadSegmenter } from "../utils/vadSegmenter";
 import {
   DEFAULT_ACTIVATION_MODE,
   normalizeVoiceSettings,
+  vadConfigForSession,
   vadConfigFrom,
 } from "../config/voiceDefaults";
 import { derivePhase } from "../stores/useVoiceSessionStore";
@@ -139,6 +140,7 @@ export class VoiceSessionEngine {
     this.settings = normalizeVoiceSettings({});
     this.activationMode = DEFAULT_ACTIVATION_MODE;
     this.systemName = "Guaardvark";
+    this.videoChat = false;
     this.vad = createVadSegmenter(vadConfigFrom(this.settings));
     this.bargeVad = createVadSegmenter(this._bargeConfig());
 
@@ -181,7 +183,7 @@ export class VoiceSessionEngine {
     if (settings) {
       const wakeWas = this.settings.wakeWordEnabled;
       this.settings = normalizeVoiceSettings(settings);
-      this.vad.setConfig(vadConfigFrom(this.settings));
+      this.vad.setConfig(vadConfigForSession(this.settings, { videoChat: this.videoChat }));
       this.bargeVad.setConfig(this._bargeConfig());
       const wakeNow = this.settings.wakeWordEnabled;
       if (!wakeNow && this.store.getState().listenMode !== "active") {
@@ -193,6 +195,12 @@ export class VoiceSessionEngine {
     }
     if (activationMode) this.activationMode = activationMode;
     if (systemName) this.systemName = systemName;
+  }
+
+  /** Camera on or off: video chat ends an utterance on a shorter pause. */
+  setVideoChat(on) {
+    this.videoChat = Boolean(on);
+    this.vad.setConfig(vadConfigForSession(this.settings, { videoChat: this.videoChat }));
   }
 
   _bargeConfig() {
