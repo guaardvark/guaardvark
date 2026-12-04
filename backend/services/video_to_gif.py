@@ -78,9 +78,10 @@ class GifLimits:
     # Sources at or under this rate keep it: animation, stop motion and Wan
     # renders (16 fps) lose visible motion when frames are dropped.
     suggest_keep_source_fps_up_to: int = 16
-    # Faster sources come down to at most this, then no lower than the floor.
+    # Faster sources come down to at most this. The budget lowers them only
+    # in whole fractions of the source rate (24 -> 12 -> 8), not below the floor.
     suggest_max_fps: int = 15
-    suggest_min_fps: int = 10
+    suggest_min_fps: int = 8
     suggest_min_duration_s: float = 2.0
     sample_s: float = 2.0
 
@@ -309,6 +310,23 @@ def suggested_fps(source_fps: float) -> int:
     return min(lim.suggest_max_fps, int(source_fps))
 
 
+def even_fps_steps(source_fps: float, start: int) -> list[int]:
+    """Rates from ``start`` down that drop the same frames every time: whole
+    fractions of the source rate (30 -> 15, 10), none under ``suggest_min_fps``.
+    Always holds ``start``."""
+    lim = GIF_LIMITS
+    steps = [start]
+    for step in range(1, 25):
+        exact = source_fps / step
+        rate = int(round(exact))
+        if rate < max(lim.min_fps, lim.suggest_min_fps):
+            break
+        # 60 / 7 = 8.6 is not a whole fraction once rounded; 29.97 / 2 is.
+        if abs(exact - rate) <= 0.1 and rate < steps[-1]:
+            steps.append(rate)
+    return steps
+
+
 def estimate_bytes(width: int, height: int, frames: int, bytes_per_pixel_frame: float) -> int:
     return int(bytes_per_pixel_frame * width * height * max(1, frames))
 
@@ -392,15 +410,19 @@ def suggest_gif(
       ``suggest_max_long_edge``, else scaled down to that, keeping the
       (cropped) shape. Never larger than the source.
     * Budget: the estimate (bytes per pixel per frame x pixels x frames)
-      should stay under ``suggest_target_bytes``. Values left free give way
-      in this order: size down to ``suggest_mid_long_edge``, frame rate down
-      to ``suggest_min_fps``, size down to ``suggest_min_long_edge``, then
-      length down to ``suggest_min_duration_s``. A GIF is seldom shown wider
-      than the middle size, so pixels above it go before smoothness; below
-      it, 10 fps still reads as motion while a smaller frame loses detail,
-      and a shorter clip loses the moment itself. The bytes-per-pixel figure
-      is measured on a ``sample_s`` sample of this source when ``path`` is
-      given.
+      should stay under ``suggest_target_bytes``. Frame rates only ever step
+      to whole fractions of the source rate, so motion stays even. Values
+      left free give way in this order:
+      - faster sources: size down to ``suggest_mid_long_edge``, frame rate
+        down the fractions to ``suggest_min_fps``, size down to
+        ``suggest_min_long_edge``, then length down to
+        ``suggest_min_duration_s``. A GIF is seldom shown wider than the
+        middle size, so pixels above it go before smoothness.
+      - sources at ``suggest_keep_source_fps_up_to`` or slower: size down to
+        ``suggest_min_long_edge``, then length, and only then half the rate,
+        since dropping frames from an already low rate is what shows most.
+      The bytes-per-pixel figure is measured on a ``sample_s`` sample of this
+      source when ``path`` is given.
 
     Returns start, duration, fps, width, height, aspect, crop size, frames,
     estimated_bytes, bytes_per_pixel_frame, ratio_measured and notes (short
@@ -457,7 +479,7 @@ def suggest_gif(
     width_v = min(width_v, crop_w)
     mid_width = min(width_v, _even(crop_w * lim.suggest_mid_long_edge / long_edge))
     floor_width = min(width_v, _even(crop_w * lim.suggest_min_long_edge / long_edge))
-    floor_fps = min(fps_v, lim.suggest_min_fps)
+    low_rate_source = 0 < facts.fps <= lim.suggest_keep_source_fps_up_to + 0.01
 
     def fit(ratio: float) -> tuple[float, int, int]:
         d, f, w = duration_v, fps_v, width_v
@@ -474,16 +496,29 @@ def suggest_gif(
                 out -= 2
             return out
 
+        def shorten() -> float:
+            per_second = ratio * w * output_height(crop_w, crop_h, w) * f
+            return max(min(d, lim.suggest_min_duration_s), math.floor(budget / per_second * 10) / 10)
+
+        if low_rate_source:
+            # Every frame of a low-rate source carries motion: size and length go first.
+            if width_free and size(d, f, w) > budget:
+                w = narrow(floor_width)
+            if duration_free and size(d, f, w) > budget:
+                d = shorten()
+            if fps_free and size(d, f, w) > budget and f // 2 >= lim.min_fps and f % 2 == 0:
+                f //= 2
+            return d, f, w
+
         if width_free and size(d, f, w) > budget:
             w = narrow(mid_width)
         if fps_free and size(d, f, w) > budget:
-            per_frame = ratio * w * output_height(crop_w, crop_h, w)
-            f = max(floor_fps, min(f, int(budget / (per_frame * d))))
+            steps = even_fps_steps(facts.fps or f, f)
+            f = next((step for step in steps if size(d, step, w) <= budget), steps[-1])
         if width_free and size(d, f, w) > budget:
             w = narrow(floor_width)
         if duration_free and size(d, f, w) > budget:
-            per_second = ratio * w * output_height(crop_w, crop_h, w) * f
-            d = max(min(duration_v, lim.suggest_min_duration_s), math.floor(budget / per_second * 10) / 10)
+            d = shorten()
         return d, f, w
 
     ratio, measured = lim.bytes_per_pixel_frame, False
