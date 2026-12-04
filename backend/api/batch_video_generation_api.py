@@ -791,6 +791,34 @@ def probe_reference():
         return error_response(str(e), 500)
 
 
+@batch_video_bp.route("/rewrite-prompt", methods=["POST"])
+def rewrite_prompt():
+    """The prompt wand: the Video Director rewrite a render in director mode
+    would make, returned for the prompt box (services/prompt_wand.py).
+
+    Body: {"prompts": [str], "style"?: str, "director_guidance"?: str}; style is
+    the prompt style and look the director rewrite should honor.
+    Returns {"prompts": [str], "changed": int, "status": str|null}.
+    """
+    from backend.services.prompt_wand import WandRefused, rewrite_prompts
+    data = request.get_json(silent=True) or {}
+    prompts = data.get("prompts")
+    if not isinstance(prompts, list):
+        return error_response("prompts must be a list of strings", 400)
+    try:
+        return success_response(rewrite_prompts(
+            prompts,
+            medium="video",
+            style=str(data.get("style") or ""),
+            extra_guidance=(data.get("director_guidance") or None),
+        ))
+    except WandRefused as e:
+        return error_response(str(e), 400)
+    except Exception as e:
+        logger.error(f"Prompt wand failed: {e}")
+        return error_response(str(e), 500)
+
+
 @batch_video_bp.route("/enhance-preview", methods=["POST"])
 def enhance_prompt_preview():
     """

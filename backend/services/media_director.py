@@ -271,6 +271,9 @@ def enhance_prompts(
     cast_descriptors: Optional[List[str]] = None,
     sampling: Optional[dict] = None,
     prompt_style: Optional[str] = None,
+    models: Optional[List[str]] = None,
+    keep_alive: Any = None,
+    honor_verbatim: bool = True,
 ) -> List[str]:
     """Enrich a list of user prompts into rich pure-visual shot-ready prompts via director LLM.
     Best-effort: on any failure returns originals (or lightly cued).
@@ -281,10 +284,16 @@ def enhance_prompts(
     A prose batch larger than ``DIRECTOR_BATCH_SIZE`` is rewritten in chunks of
     that size; a chunk the director cannot rewrite keeps its originals, and a
     timeout keeps the originals for that chunk and every one after it.
+
+    ``models`` replaces the director's model ladder with the given models, tried
+    in order; ``keep_alive`` is passed to Ollama with each call. The prompt wand
+    sets both to answer with the render-time model while a job holds the GPU.
+    ``honor_verbatim=False`` rewrites even with Verbatim Prompts on: the wand
+    rewrites text the person then sees and sends, which is not a hidden rewrite.
     """
     if not prompts:
         return []
-    if verbatim_prompts_enabled():
+    if honor_verbatim and verbatim_prompts_enabled():
         log.info("media_director: verbatim prompts ON — sending user prompts to the model as-is (no director rewrite)")
         return list(prompts)
     n = len(prompts)
@@ -302,6 +311,7 @@ def enhance_prompts(
         rewritten, timed_out = _enhance_chunk(
             chunk, prose=prose, style=style, extra_guidance=extra_guidance,
             model=model, cast_descriptors=cast_descriptors, sampling=sampling,
+            models=models, keep_alive=keep_alive,
         )
         if timed_out:
             out.extend(prompts[start:])
@@ -319,6 +329,8 @@ def _enhance_chunk(
     model: Optional[str],
     cast_descriptors: Optional[List[str]],
     sampling: Optional[dict],
+    models: Optional[List[str]] = None,
+    keep_alive: Any = None,
 ) -> tuple[List[str], bool]:
     """One director rewrite of ``prompts`` down the model ladder.
 
@@ -354,7 +366,9 @@ def _enhance_chunk(
     # A timeout ends the ladder: Ollama queues requests behind the stalled one, so
     # the next model would only wait out the same stall.
     timeout_s = _director_timeout_s(n)
-    for resolved in _director_candidates(model or DEFAULT_DIRECTOR_MODEL)[:3]:
+    ladder = list(models) if models else _director_candidates(model or DEFAULT_DIRECTOR_MODEL)[:3]
+    extra = {"keep_alive": keep_alive} if keep_alive is not None else {}
+    for resolved in ladder:
         try:
             from backend.utils.ollama_resource_manager import think_payload
             resp = _director_chat(
@@ -366,6 +380,7 @@ def _enhance_chunk(
                     {"role": "user", "content": user},
                 ],
                 options=opts,
+                **extra,
                 **think_payload(resolved),
             )
             out = _parse_image_prompts(resp["message"]["content"], n)

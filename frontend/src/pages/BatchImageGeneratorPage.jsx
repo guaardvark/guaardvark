@@ -1912,6 +1912,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 cancelGeneration={actions.cancelGeneration}
                 castSubjectIds={castSubjectIds}
                 csvFile={csvFile}
+                directorGuidance={directorGuidance}
                 downloadTemplate={actions.downloadTemplate}
                 enhanceAnatomy={enhanceAnatomy}
                 family={family}

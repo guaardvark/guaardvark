@@ -22,6 +22,8 @@ import { isMinimaxModel } from "../../../constants/videoGeneratorPresets";
 import { previewLabel } from "../../../utils/videoPreviewPrompts";
 import ReferenceBoard from "../ReferenceBoard";
 import FrameSlot from "../FrameSlot";
+import PromptWandButton from "../../common/PromptWandButton";
+import { rewriteVideoPrompts } from "../../../api/promptWandService";
 import {
   Close as CloseIcon,
   InfoOutlined,
@@ -46,6 +48,7 @@ const shrinkLabel = { inputLabel: { shrink: true } };
 function VideoPromptCard({
   applyPromptPreset,
   controlsDisabled,
+  directorGuidance,
   dragActive,
   endFrame,
   endFrameModes,
@@ -77,6 +80,7 @@ function VideoPromptCard({
   promptGallery,
   promptInputRef,
   promptPresets,
+  promptStyle,
   promptsText,
   refBoard,
   refFit,
@@ -338,6 +342,27 @@ function VideoPromptCard({
           onToggle={setEnhancePrompt}
         />
         <Box sx={{ flex: 1 }} />
+        {/* /batch-video/rewrite-prompt: the Video Director's rewrite, written
+            into the box to read, edit or undo. Text prompts only: a motion
+            prompt for a start frame or a reference board's tags would be
+            rewritten as a scene of its own. */}
+        {inputMode === "text" && (
+          <PromptWandButton
+            value={promptsText}
+            onChange={(next) => {
+              setPromptsText(next);
+              setPreviewEnhanced("");
+              setShowPreview(false);
+            }}
+            perLine={!storyboardMode}
+            rewrite={(prompts) => rewriteVideoPrompts(prompts, {
+              // The render appends the look to each line; the rewrite honors it
+              // as style so the box does not get it twice.
+              style: [promptStyle, lookAndFeel.trim()].filter(Boolean).join(", "),
+              guidance: directorGuidance,
+            })}
+          />
+        )}
         <Tooltip arrow title={t("videoGenerator.prompt.previewEnhanced")}>
           <span>
             <IconButton
