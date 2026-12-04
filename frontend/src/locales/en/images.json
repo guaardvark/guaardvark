@@ -126,7 +126,8 @@
     "edit": "Edit",
     "publish": "Share / Publish…",
     "details": "Details…",
-    "upscale": "Upscale"
+    "upscale": "Upscale",
+    "makeGif": "Make GIF"
   },
   "infographic": {
     "failed": "Generation failed",

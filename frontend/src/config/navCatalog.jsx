@@ -29,6 +29,7 @@ import RuleIcon from "@mui/icons-material/Rule";
 import HiveIcon from "@mui/icons-material/Hive";
 import CampaignIcon from "@mui/icons-material/Campaign";
 import TextFieldsIcon from "@mui/icons-material/TextFields";
+import GifBoxIcon from "@mui/icons-material/GifBox";
 import QueueIcon from "@mui/icons-material/Queue";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import MovieCreationIcon from "@mui/icons-material/MovieCreation";
@@ -228,6 +229,16 @@ export const CORE_NAV_CATALOG = Object.freeze([
     menu: "Studio",
     workspace: "studio",
     stripOrder: 70,
+  }),
+  page({
+    id: "video-gif",
+    path: "/video-to-gif",
+    label: "Video to GIF",
+    icon: <GifBoxIcon />,
+    sidebarGroup: "Studio",
+    menu: "Studio",
+    workspace: "studio",
+    stripOrder: 75,
   }),
   page({
     id: "audio",
