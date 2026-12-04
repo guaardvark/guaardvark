@@ -5,7 +5,7 @@
   "description": "Pinned zvec-grep install for the Guaardvark code-search plugin; scripts/setup.sh runs npm ci here.",
   "license": "MIT",
   "dependencies": {
-    "@zvec/zvec-grep": "0.2.2"
+    "@zvec/zvec-grep": "0.3.1"
   },
   "overrides": {
     "sharp": "^0.35.5",
