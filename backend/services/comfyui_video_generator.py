@@ -12,7 +12,7 @@ import urllib.parse
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 import uuid
 
 import requests
@@ -296,6 +296,12 @@ class VideoGenerationRequest:
     style_embedding: Optional[str] = None     # id from the model's style_embeddings
     first_frame_path: Optional[str] = None    # alias of metadata["image_path"]
     last_frame_path: Optional[str] = None     # l2v / flf2v on models with those modes
+    # Long takes, on models that declare ``long_take``: pictures pinned at any
+    # frames ([{"path": str, "frame": int}], frame 0 required) and the context
+    # windows for a take longer than one clip (True: the model's declared
+    # window; a dict overrides its keys). See backend/services/long_shot.py.
+    pinned_frames: List[Dict] = field(default_factory=list)
+    context_window: Optional[Any] = None
     # Anchors for models with audio_in: [{"kind": "audio"|"image", "path": str,
     # "frame_idx": int, "seek_s": float, "duration_s": float}]
     guides: List[Dict] = field(default_factory=list)
@@ -2110,6 +2116,50 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             loras=loras,
         )
 
+    @staticmethod
+    def _long_take_settings(model: str, request: VideoGenerationRequest) -> tuple:
+        """(settings, error) for a request with pinned frames or a context window.
+
+        settings: {"frames", "window" (None when the take fits one clip),
+        "pinned" ([{"path", "frame"}] with frames counted from the start),
+        "start" (the picture at frame 0)}. The take is snapped to the model's
+        frame rule and held to the long_take max_frames it declares."""
+        from backend.services.video_model_registry import model_capabilities, snap_frames
+        caps = model_capabilities(model)
+        spec = caps.get("long_take")
+        if not spec:
+            return None, f"{model} does not render long takes or pinned frames."
+        if request.pinned_frames and not spec.get("pin_frames"):
+            return None, f"{model} takes no pictures pinned inside the clip."
+        frames = snap_frames(model, int(request.duration_frames or 0))
+        frames = min(frames, snap_frames(model, int(spec.get("max_frames") or frames)))
+        window = None
+        clip_max = int(caps.get("max_frames") or frames)
+        if frames > clip_max or isinstance(request.context_window, dict):
+            window = dict(spec.get("window") or {})
+            if isinstance(request.context_window, dict):
+                window.update(request.context_window)
+        pinned = []
+        for pin in request.pinned_frames or []:
+            path, frame = pin.get("path"), int(pin.get("frame"))
+            if frame < 0:
+                frame += frames
+            if not 0 <= frame < frames:
+                return None, f"pinned frame {pin.get('frame')} is outside the {frames}-frame take."
+            if not path or not Path(path).exists():
+                return None, f"Picture for frame {frame} not found: {path}"
+            pinned.append({"path": str(path), "frame": frame})
+        if len({p["frame"] for p in pinned}) != len(pinned):
+            return None, "Two pictures are pinned to the same frame."
+        start = next((p["path"] for p in pinned if p["frame"] == 0), None)
+        start = start or request.first_frame_path or (request.metadata or {}).get("image_path")
+        if not start:
+            return None, "A long take starts on a picture: pin one at frame 0."
+        if not any(p["frame"] == 0 for p in pinned):
+            pinned.insert(0, {"path": str(start), "frame": 0})
+        return {"frames": frames, "window": window, "pinned": sorted(pinned, key=lambda p: p["frame"]),
+                "start": str(start)}, None
+
     def generate_video(self, request: VideoGenerationRequest) -> VideoGenerationResult:
         # Re-check live connection if the cached flag says unavailable.
         # ComfyUI may have been started on-demand by the router since init.
@@ -2267,7 +2317,17 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             request.width, request.height = render_limits.resolve_canvas(
                 model, request.width, request.height, request.duration_frames, family
             )
-            request.duration_frames = render_limits.resolve_frames(model, request.duration_frames, family)
+            long_take = None
+            if request.pinned_frames or request.context_window:
+                long_take, long_take_error = self._long_take_settings(model, request)
+                if long_take_error:
+                    return result.fail(RenderErrorKind.INVALID_REQUEST, long_take_error)
+                request.duration_frames = long_take["frames"]
+                image_path = long_take["start"]
+                result.metadata["long_take"] = {"frames": long_take["frames"], "window": long_take["window"],
+                                                "pinned": [p["frame"] for p in long_take["pinned"]]}
+            else:
+                request.duration_frames = render_limits.resolve_frames(model, request.duration_frames, family)
             request.fps = render_limits.resolve_fps(model, request.fps, family)
             if not request.cfg_explicit:
                 unset_cfg = render_limits.cfg_when_unset(model, family)
@@ -2363,7 +2423,16 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                     if not uploaded_image:
                         return result.fail(RenderErrorKind.INVALID_REQUEST, self._upload_failure("image"))
                     end_image = None
-                    if request.last_frame_path:
+                    pinned = None
+                    if long_take:
+                        pinned = []
+                        for pin in long_take["pinned"]:
+                            name = self._upload_image_to_comfyui(pin["path"])
+                            if not name:
+                                return result.fail(RenderErrorKind.INVALID_REQUEST,
+                                                   self._upload_failure(f"picture for frame {pin['frame']}"))
+                            pinned.append({"image": name, "frame": pin["frame"]})
+                    elif request.last_frame_path:
                         if "flf2v" not in (render_limits.limits_for(model_key, family).get("modes") or []):
                             return result.fail(RenderErrorKind.INVALID_REQUEST, f"{model_key} takes no end frame.")
                         if not Path(request.last_frame_path).exists():
@@ -2394,8 +2463,11 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                         extra_loras=extra_loras,
                         text_encoder=te_file,
                         end_image_filename=end_image,
+                        pinned_frames=pinned,
+                        context_window=long_take["window"] if long_take else None,
                     )
-                    logger.info(f"Using Wan 2.2 image-to-video ({model_key}{', first+last frame' if end_image else ''}) via ComfyUI GGUF")
+                    logger.info(f"Using Wan 2.2 image-to-video ({model_key}{', first+last frame' if end_image else ''}"
+                                f"{f', long take {request.duration_frames} frames, {len(pinned)} pinned' if pinned else ''}) via ComfyUI GGUF")
                 else:
                     workflow = self._create_wan22_t2v_workflow(
                         speed_profile=request.speed_profile,
@@ -2901,6 +2973,9 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             else:
                 gen_timeout = max(600, int(base * scale * 0.8))
             hard_ceiling = max(gen_timeout * 2, 10800)  # ≥3h for maxed Wan
+            if request.context_window:
+                # Overlapping windows sample most frames more than once.
+                hard_ceiling = max(hard_ceiling, 86400)
             logger.info(
                 f"Waiting for ComfyUI to complete generation (prompt_id: {prompt_id}, "
                 f"soft_timeout: {gen_timeout}s, hard_ceiling: {hard_ceiling}s, "

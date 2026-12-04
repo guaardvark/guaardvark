@@ -1019,6 +1019,18 @@ VIDEO_MODEL_REGISTRY = {
         # ComfyUI's WanFirstLastFrameToVideo, so a clip can be made to arrive at a
         # given picture.
         "modes": ["i2v", "flf2v"],
+        # Long takes (backend/services/long_shot.py): pictures pinned at any
+        # frames (plugins/comfyui/guaardvark_nodes/guaardvark_wan_keyframes.py),
+        # and a take longer than max_frames sampled as overlapping context
+        # windows. Window settings and max_frames are not yet measured on this
+        # model; the long-shot measurement records what they were set from.
+        "long_take": {
+            "pin_frames": True,
+            "max_frames": 961,
+            "window": {"length": 81, "overlap": 44, "schedule": "standard_static",
+                       "fuse": "pyramid", "freenoise": True},
+            "measured": None,
+        },
         # An 8 GB card runs these experts with the weights kept in system memory.
         # Measured 2026-11-23 on ComfyUI 0.46.0 with a second process holding the
         # rest of a 16 GB RTX 40-series card (8188 MB left for everything, about
@@ -3522,6 +3534,7 @@ def model_capabilities(model_id: str) -> dict:
         "ref_limits": entry.get("ref_limits"),
         "tier_defaults": dict(entry.get("tier_defaults") or {}),
         "min_vram_gb": entry.get("min_vram_gb"),
+        "long_take": dict(entry["long_take"]) if entry.get("long_take") else None,
         "license": license_notice(entry),
     }
     caps["supports_t2v"] = "t2v" in caps["modes"]

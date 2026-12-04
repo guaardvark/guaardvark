@@ -6,6 +6,7 @@ Methods are unchanged — ComfyUIVideoGenerator inherits ComfyUIVideoWorkflowMix
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import time
@@ -720,6 +721,38 @@ class ComfyUIVideoWorkflowMixin:
         return workflow
 
 
+    @staticmethod
+    def _pin_wan_frames(workflow: dict, pinned_frames: list) -> None:
+        """Swap the start/end-frame conditioning (node 7) for pictures pinned
+        at any frames: [{"image": <uploaded name>, "frame": <index>}].
+        plugins/comfyui/guaardvark_nodes/guaardvark_wan_keyframes.py."""
+        frames = [{"image": str(p["image"]), "frame": int(p["frame"])} for p in pinned_frames]
+        inputs = {k: v for k, v in workflow["7"]["inputs"].items() if k not in ("start_image", "end_image")}
+        inputs["frames"] = json.dumps(frames)
+        workflow["7"] = {"class_type": "GuaardvarkWanKeyframesToVideo", "inputs": inputs}
+        workflow.pop("14", None)
+        workflow.pop("15", None)
+
+    @staticmethod
+    def _wan_context_window_node(model_ref: list, window: dict) -> dict:
+        """ComfyUI's Wan context windows: a clip longer than the model's window
+        is sampled as overlapping windows fused at every step."""
+        return {
+            "class_type": "WanContextWindowsManual",
+            "inputs": {
+                "model": model_ref,
+                "context_length": int(window.get("length", 81)),
+                "context_overlap": int(window.get("overlap", 44)),
+                "context_schedule": str(window.get("schedule", "standard_static")),
+                "context_stride": int(window.get("stride", 1)),
+                "closed_loop": False,
+                "fuse_method": str(window.get("fuse", "pyramid")),
+                "freenoise": bool(window.get("freenoise", True)),
+                "retain_first_frame": False,
+                "split_conds_to_windows": False,
+            },
+        }
+
     def _create_wan22_i2v_workflow(
         self,
         image_filename: str,
@@ -743,6 +776,8 @@ class ComfyUIVideoWorkflowMixin:
         text_encoder: Optional[str] = None,
         speed_profile: Optional[str] = UNKNOWN_PROFILE,
         end_image_filename: Optional[str] = None,
+        pinned_frames: Optional[list] = None,
+        context_window: Optional[dict] = None,
     ) -> dict:
         # Same MoE two-pass dance as Wan T2V, but the empty latent gets swapped
         # for WanImageToVideo — that node bakes the start frame into the
@@ -901,6 +936,16 @@ class ComfyUIVideoWorkflowMixin:
         )
         workflow["8"]["inputs"]["model"] = high_ref
         workflow["9"]["inputs"]["model"] = low_ref
+
+        if pinned_frames:
+            self._pin_wan_frames(workflow, pinned_frames)
+        if context_window:
+            next_id = max(int(k) for k in workflow if k.isdigit()) + 1
+            for sampling_node in ("8", "9"):
+                workflow[str(next_id)] = self._wan_context_window_node(
+                    workflow[sampling_node]["inputs"]["model"], context_window)
+                workflow[sampling_node]["inputs"]["model"] = [str(next_id), 0]
+                next_id += 1
 
         if interpolation_multiplier > 1:
             self._add_rife_interpolation(
