@@ -2,8 +2,8 @@
 
 The commands hand out ids of different shapes: image batches (ImageBatch_…),
 video batches (VideoBatch_…), bulk CSV jobs (bulk_gen_…), Audio Foundry jobs
-(32 hex characters), task numbers, and the unified "kind:native_id" form of
-/api/jobs. Each is answered by its own status route; this module picks the
+(32 hex characters), backend tool jobs (tooljob_…, VarkVid's among them), task
+numbers, and the unified "kind:native_id" form of /api/jobs. Each is answered by its own status route; this module picks the
 route from the id and returns one shape for `jobs status` and `jobs watch`:
 
     {"id", "kind", "status", "percent", "message", "files", "raw"}
@@ -91,6 +91,18 @@ def _audio(client: LlxClient, job_id: str) -> dict:
             "files": [path] if path else [], "raw": d}
 
 
+def _tool_job(client: LlxClient, job_id: str) -> dict:
+    d = _unwrap(client.get(f"/api/tools/jobs/{job_id}"))
+    result = d.get("result") or {}
+    meta = result.get("metadata") or {}
+    status = _norm(d.get("status"))
+    files = list((meta.get("videos") or {}).values()) or [
+        meta[key] for key in ("video_url", "image_url", "gif_url") if meta.get(key)]
+    return {"kind": d.get("tool") or "tool job", "status": status,
+            "percent": 100.0 if status == "completed" else None,
+            "message": d.get("note") or "", "error": result.get("error"), "files": files, "raw": d}
+
+
 def _unified(client: LlxClient, job_id: str) -> dict:
     d = client.get(f"/api/jobs/{job_id}")
     return {"kind": d.get("kind", "job"), "status": _norm(d.get("status")), "percent": d.get("progress"),
@@ -119,6 +131,8 @@ def read_job(client: LlxClient, job_id: str) -> dict:
         readers = [_video]
     elif job_id.startswith("bulk_gen_"):
         readers = [_bulk]
+    elif job_id.startswith("tooljob_"):
+        readers = [_tool_job]
     elif ":" in job_id:
         readers = [_unified]
     elif job_id.isdigit():
