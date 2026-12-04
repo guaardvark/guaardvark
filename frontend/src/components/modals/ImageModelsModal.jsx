@@ -219,7 +219,11 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
   const familyName = familyNamer(families);
   const currentModel = downloadStatus.current_model;
 
-  const editingMissing = editing.filter((p) => !p.installed && !isCommercialBlocked(p));
+  // Image-to-3D packs list under their own heading and stay out of
+  // "Install all editing tools".
+  const editingPacks = editing.filter((p) => p.group !== "3d");
+  const packs3d = editing.filter((p) => p.group === "3d");
+  const editingMissing = editingPacks.filter((p) => !p.installed && !isCommercialBlocked(p));
   const editingMissingGb = editingMissing.reduce((sum, p) => sum + (p.download_gb || 0), 0);
 
   // One pack after another: the downloader takes one plan at a time. The
@@ -237,6 +241,65 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
       }),
     );
   };
+
+  // One row of the Image editing or 3D models section.
+  const renderPackRow = (pack) => (
+    <ListItem key={pack.id} divider sx={{ py: 1.5 }}>
+      <ListItemIcon>
+        <ImageIcon color={pack.installed ? "primary" : "action"} />
+      </ListItemIcon>
+      <ListItemText
+        primary={
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+            <Typography variant="body1" sx={{ fontWeight: 500 }}>
+              {pack.name}
+            </Typography>
+            {(pack.installed ? pack.size_gb : pack.download_gb) > 0 && (
+              <Chip
+                label={`${pack.installed ? pack.size_gb : pack.download_gb} GB`}
+                size="small"
+                variant="outlined"
+              />
+            )}
+          </Box>
+        }
+        secondary={
+          <>
+            <Typography
+              variant="body2"
+              component="span"
+              sx={{ color: "text.secondary", display: "block" }}
+            >
+              {pack.description}
+            </Typography>
+            <Typography
+              variant="caption"
+              component="span"
+              sx={{ color: "text.secondary", display: "block" }}
+            >
+              {t("models.imageModels.chatTools", { tools: (pack.tools || []).join(", ") })}
+            </Typography>
+            {(pack.notices || []).map((n) => (
+              <Typography
+                key={n.name}
+                variant="caption"
+                component="span"
+                sx={{ color: "text.secondary", display: "block", mt: 0.5 }}
+              >
+                {t("models.imageModels.licenceNotice", {
+                  model: n.model,
+                  licence: n.name,
+                  attribution: n.attribution || "",
+                  condition: n.condition || "",
+                })}
+              </Typography>
+            ))}
+          </>
+        }
+      />
+      <Box sx={{ ml: 2, minWidth: 120, textAlign: "right" }}>{renderInstallCell(pack)}</Box>
+    </ListItem>
+  );
 
   // Install / Installed / progress cell, shared by model rows and LoRA rows.
   const renderInstallCell = (model) => {
@@ -506,7 +569,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
                 <Box sx={{ ml: 2, minWidth: 120, textAlign: "right" }}>{renderInstallCell(e)}</Box>
               </ListItem>
             ))}
-            {editing.length > 0 && (
+            {editingPacks.length > 0 && (
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mt: 2 }}>
                 <Typography variant="overline" sx={{ color: "text.secondary" }}>
                   {t("models.imageModels.imageEditing")}
@@ -523,48 +586,13 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
                 )}
               </Box>
             )}
-            {editing.map((pack) => (
-              <ListItem key={pack.id} divider sx={{ py: 1.5 }}>
-                <ListItemIcon>
-                  <ImageIcon color={pack.installed ? "primary" : "action"} />
-                </ListItemIcon>
-                <ListItemText
-                  primary={
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-                      <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                        {pack.name}
-                      </Typography>
-                      {(pack.installed ? pack.size_gb : pack.download_gb) > 0 && (
-                        <Chip
-                          label={`${pack.installed ? pack.size_gb : pack.download_gb} GB`}
-                          size="small"
-                          variant="outlined"
-                        />
-                      )}
-                    </Box>
-                  }
-                  secondary={
-                    <>
-                      <Typography
-                        variant="body2"
-                        component="span"
-                        sx={{ color: "text.secondary", display: "block" }}
-                      >
-                        {pack.description}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        component="span"
-                        sx={{ color: "text.secondary", display: "block" }}
-                      >
-                        {t("models.imageModels.chatTools", { tools: (pack.tools || []).join(", ") })}
-                      </Typography>
-                    </>
-                  }
-                />
-                <Box sx={{ ml: 2, minWidth: 120, textAlign: "right" }}>{renderInstallCell(pack)}</Box>
-              </ListItem>
-            ))}
+            {editingPacks.map(renderPackRow)}
+            {packs3d.length > 0 && (
+              <Typography variant="overline" sx={{ color: "text.secondary", display: "block", mt: 2 }}>
+                {t("models.imageModels.models3d")}
+              </Typography>
+            )}
+            {packs3d.map(renderPackRow)}
             {models.length === 0 && !loading && (
               <Typography variant="body2" color="textSecondary" align="center" sx={{ py: 3 }}>
                 {t("models.imageModels.noModels")}
