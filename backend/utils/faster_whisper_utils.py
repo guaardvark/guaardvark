@@ -117,6 +117,17 @@ def pick_device() -> str:
             return "cpu"
     except ImportError:
         pass
+    # Not while a render or training job holds the card: the free memory read
+    # below is what that job has not taken yet. tiny.en on the CPU still answers
+    # a voice turn in well under a second.
+    try:
+        from backend.utils.gpu_check import gpu_reserved_reason
+        held = gpu_reserved_reason()
+    except Exception:  # noqa: BLE001
+        held = None
+    if held:
+        logger.info("faster-whisper: %s, loading on CPU", held)
+        return "cpu"
     # Chosen as a margin, not measured: the tiny.en weights are about 75 MB.
     floor_mb = int(os.environ.get("GUAARDVARK_WHISPER_MIN_VRAM_MB", "2000"))
     try:
@@ -151,6 +162,7 @@ def get_faster_whisper_model(
         raise ImportError("faster-whisper is not installed. Run: pip install faster-whisper")
 
     if _whisper_model is not None and _current_model_size == model_size:
+        _idle.touch()
         return _whisper_model
 
     if local_model_path(model_size) is None:
@@ -175,11 +187,32 @@ def get_faster_whisper_model(
     _whisper_model = model
     _current_model_size = model_size
     logger.info(f"Loaded faster-whisper '{model_size}' in {time.time() - start:.2f}s")
+    if device == "cuda":
+        _idle.arm()
     return model
 
 
 def is_loaded() -> bool:
     return _whisper_model is not None
+
+
+def _release_idle() -> Optional[bool]:
+    """For the idle timer. Keep ready holds the speech model on purpose and
+    would load it again within its next pass, so it stays while that is on."""
+    try:
+        from backend.services.chat_keep_ready import keep_ready_on
+        if keep_ready_on():
+            return None
+    except Exception:  # noqa: BLE001
+        pass
+    return True if unload() else None
+
+
+from backend.utils.idle_release import IdleRelease  # noqa: E402
+
+# A model on the GPU leaves after GUAARDVARK_GPU_IDLE_TIMEOUT (300 s) without a
+# transcription, whether or not this process runs the GPU orchestrator.
+_idle = IdleRelease("faster-whisper", _release_idle)
 
 
 def unload() -> bool:

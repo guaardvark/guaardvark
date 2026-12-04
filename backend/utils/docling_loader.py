@@ -67,7 +67,7 @@ _converter = None
 # embedding models beside them.
 WORKER_GPU_MIN_FREE_MB = 4096
 WORKER_IDLE_UNLOAD_SECONDS = 60
-_converter_on_worker_gpu = False
+_converter_on_gpu = False
 _convert_lock = threading.Lock()
 _idle_timer: Optional[threading.Timer] = None
 _last_used = 0.0
@@ -286,11 +286,22 @@ def _in_worker() -> bool:
     return os.environ.get("CELERY_WORKER_MODE", "false").lower() == "true"
 
 
+def _gpu_job_reason() -> Optional[str]:
+    """Why a render or training job owns the card now, or None. Never raises."""
+    try:
+        from backend.utils.gpu_check import gpu_reserved_reason
+        return gpu_reserved_reason()
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _worker_may_use_gpu() -> bool:
-    """True when a worker's converter should load on the GPU: there is one, it
-    has WORKER_GPU_MIN_FREE_MB free, and GUAARDVARK_DOCLING_WORKER_DEVICE is
-    not "cpu"."""
+    """True when a worker's converter should load on the GPU: there is one, no
+    GPU job holds it, it has WORKER_GPU_MIN_FREE_MB free, and
+    GUAARDVARK_DOCLING_WORKER_DEVICE is not "cpu"."""
     if os.environ.get("GUAARDVARK_DOCLING_WORKER_DEVICE", "").strip().lower() == "cpu":
+        return False
+    if _gpu_job_reason():
         return False
     try:
         from backend.services.gpu_resource_coordinator import get_available_vram, has_gpu
@@ -303,11 +314,12 @@ def _worker_may_use_gpu() -> bool:
 
 
 def _release_when_idle() -> None:
-    """After a conversion on a worker's GPU: unload the models once
-    WORKER_IDLE_UNLOAD_SECONDS pass with no further PDF."""
+    """After a conversion whose models may sit on the GPU, in a worker or the
+    backend: unload them once WORKER_IDLE_UNLOAD_SECONDS pass with no further
+    PDF."""
     global _idle_timer, _last_used
     _last_used = time.monotonic()
-    if not _converter_on_worker_gpu or (_idle_timer is not None and _idle_timer.is_alive()):
+    if not _converter_on_gpu or (_idle_timer is not None and _idle_timer.is_alive()):
         return
 
     def check():
@@ -327,6 +339,14 @@ def _release_when_idle() -> None:
     _idle_timer.start()
 
 
+def _nvidia_gpu_present() -> bool:
+    try:
+        from backend.services.gpu_resource_coordinator import has_gpu
+        return bool(has_gpu())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _get_converter():
     global _converter
     if _converter is None:
@@ -336,8 +356,8 @@ def _get_converter():
 
         pdf_options = PdfPipelineOptions()
         pdf_options.do_ocr = False  # see module docstring
-        global _converter_on_worker_gpu
-        _converter_on_worker_gpu = False
+        global _converter_on_gpu
+        _converter_on_gpu = False
         if _in_worker():
             # A GPU job running in another process can only reclaim models in its
             # own process, so layout models left on the card by a worker's indexing
@@ -346,10 +366,19 @@ def _get_converter():
             # has room, and gives the models back once no PDF has come for a
             # while (_release_when_idle); otherwise they run on the CPU.
             if _worker_may_use_gpu():
-                _converter_on_worker_gpu = True
+                _converter_on_gpu = True
             else:
                 from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
                 pdf_options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.CPU)
+        elif _gpu_job_reason():
+            # Outside a worker the device stays docling's "auto", except while
+            # a render or training job holds the card.
+            from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
+            pdf_options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.CPU)
+        else:
+            # "auto" resolves to CUDA on an NVIDIA card; nothing else released
+            # these models in the backend, so the idle release covers them here too.
+            _converter_on_gpu = _nvidia_gpu_present()
         # Always set: with no artifacts path Docling resolves its models on
         # huggingface.co. A PDF converted before Install then fails to find
         # them locally instead of downloading them.
