@@ -1,5 +1,48 @@
 # Changelog
 
+## 3.9.0 — Pictures into 3D models, a singer on camera, and video chat
+
+- **Before you update:**
+  - The install command now installs the newest signed release tag instead of the tip of `main`, and checks the
+    tag's signature before it runs anything. Running it again over a 3.8.0 install moves that install to 3.9.0 the
+    same way. From 3.9.0 on, Settings → Updates does it from inside the app.
+  - If you installed Chatterbox Multilingual, press Install on it again in Manage models: it moves to the v3
+    weights. Hebrew and Russian now each have a language pack, installed from the same row.
+  - Ollama starts with `OLLAMA_NO_CLOUD=1`, which turns off its `:cloud` models and its own web search. Set it to 0
+    in `.env` if you use them.
+  - A new install starts with Network Access off and asks before its first download; an updated install keeps
+    reaching the internet as before. start.sh installs Node 26 LTS when it finds no suitable Node.
+- **Image to 3D.** Install TRELLIS.2 from Manage Image Models, give the Studio's new 3D tab a picture, and get back
+  a textured GLB model in a viewer you can turn by hand or on a turntable. Chat takes `/3d`, coding agents get
+  `generate_3d_model` over MCP, and approved Cast samples gain Make 3D model.
+- **Singer on camera.** A music video can cut to your singer performing the song. Guaardvark pulls the lead vocal
+  out of the track and Wan 2.2 S2V lip-syncs a still of the singer to each line. One Install brings both models;
+  the switch is on the Music Video page and each cut in the plan shows whether it sings.
+- **Video chat.** The camera button beside the mic opens your webcam with a self-view. Every spoken or typed turn
+  hands the model one frame, so you can hold something up and ask about it, and Stop tells the server to forget
+  the frames.
+- **Drop a file back in to make it again.** Pictures and clips now carry their prompt, model, seed, size and LoRAs
+  inside the file. Drop one onto Image Gen or Video Gen and the form fills itself in. Settings → Generation turns
+  this off.
+- **Exports for Shorts, TikTok and Reels.** Vertical export turns any finished video into a 9:16 or square copy,
+  with a blurred fill or a centre crop and a caption to paste. It sits beside Download in Video Gen, the Video
+  Editor, Media, Music Video and Film Crew.
+- **Updates and problem reports from the app.** Settings → Updates and `guaardvark update` look for a newer release
+  only when asked, verify its signature, dump the database, install it and switch back if it does not start.
+  What's new opens once after an update. Report a problem saves a zip for a GitHub issue with keys, passwords,
+  email addresses and your account and machine names taken out; nothing is sent.
+- **Your folders, read where they are.** Add a folder in Settings → Knowledge and chat finds, searches and reads
+  the files in it without importing them. Scanned PDF pages are read by OCR on the CPU, and PDFs parse 3.7 times
+  faster on the GPU when it has room.
+- **The GPU shared better during renders.** The reranker, speech recogniser and PDF parser stay off a card a job is
+  using and let it go when idle, a job books its memory once, and Z-Image stills are booked at what they measured,
+  so the chat model is pushed off the card less often.
+- **Also:** Network Access in Settings decides in one place what this install reaches (nothing, the local network
+  or the internet), and offers a one-click way through when something asks; with web search on, chat searches in
+  the same turn; the Music tab has song recipes, section tags and Write lyrics; Film Crew can start from a Trailer
+  script; files an agent writes over, moves or deletes keep an undo copy; and a Commercial-safe models switch, off
+  by default, with a generated Model licences page, serves businesses that need one.
+
 ## 3.8.0 — VarkVid: narrated videos with no GPU, and chat that keeps answering during a render
 
 - **Before you update:**
