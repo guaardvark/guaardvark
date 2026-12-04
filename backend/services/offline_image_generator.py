@@ -1477,7 +1477,8 @@ class OfflineImageGenerator:
                     torch.cuda.empty_cache()
                 free_b, total_b = torch.cuda.mem_get_info()
                 free_mb, total_mb = free_b // (1024 * 1024), total_b // (1024 * 1024)
-                margin_mb = max(1024, int(total_mb * 0.10))
+                from backend.services.gpu_memory_orchestrator import admission_margin_mb
+                margin_mb = admission_margin_mb(total_mb)
                 if free_mb - margin_mb < estimate_mb:
                     from backend.services.gpu_resource_policy import evict_ollama_models
                     logger.info(
@@ -1513,7 +1514,8 @@ class OfflineImageGenerator:
             held_mb = torch.cuda.memory_allocated() // (1024 * 1024)
             free_b, total_b = torch.cuda.mem_get_info()
             free_mb, total_mb = free_b // (1024 * 1024), total_b // (1024 * 1024)
-            margin_mb = max(1024, int(total_mb * 0.10))
+            from backend.services.gpu_memory_orchestrator import admission_margin_mb
+            margin_mb = admission_margin_mb(total_mb)
             need_mb = max(0, estimate_mb - held_mb)
             if free_mb - margin_mb < need_mb:
                 from backend.services.gpu_resource_policy import evict_ollama_models

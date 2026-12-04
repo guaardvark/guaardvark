@@ -570,30 +570,35 @@ def _lighter_model_hint(total_mb: int) -> str:
     return f" (e.g. {name}, booked at ~{booked}MB on this card)"
 
 
-def fit_verdict(estimate_mb: int, *, reserve_mb: int = 0, margin_mb: int = 1024) -> Fit:
+def fit_verdict(estimate_mb: int, *, reserve_mb: int = 0, margin_mb: Optional[int] = None) -> Fit:
     """Decide whether ``estimate_mb`` fits the card right now — the one fit check.
 
     Probes physical free VRAM through the coordinator, which already counts
     ComfyUI and sidecar allocations the in-process registry cannot see. A
     failed or absent probe admits (advisory; never blocks). ``reserve_mb`` is
-    treated as not free. A mostly idle card (at least 85% free) admits an
+    treated as not free. ``margin_mb`` defaults to the orchestrator's
+    admission_margin_mb for this card, so a session that fits here is not
+    refused by a booking inside it. A mostly idle card (at least 85% free) admits an
     estimate that fits the card minus the reserve even when the margin alone
     spills past the total — near-full-card video models depend on this.
     """
+    from backend.services.gpu_memory_orchestrator import admission_margin_mb
+
     estimate_mb = int(estimate_mb)
-    margin_mb = int(margin_mb)
     reserve_mb = max(0, int(reserve_mb))
-    need = estimate_mb + margin_mb
     try:
         from backend.services.gpu_resource_coordinator import get_gpu_coordinator
         info = get_gpu_coordinator().get_available_vram()
     except Exception as e:  # noqa: BLE001
         log.warning("VRAM fit-check probe failed (%s); admitting (advisory)", e)
-        return Fit(ok=True, capacity=False, free_mb=0, total_mb=0, need_mb=need)
-    if not info.get("success"):
+        info = None
+    if not info or not info.get("success"):
+        need = estimate_mb + (int(margin_mb) if margin_mb is not None else admission_margin_mb(0))
         return Fit(ok=True, capacity=False, free_mb=0, total_mb=0, need_mb=need)
     free = int(info.get("available_mb") or 0)
     total = int(info.get("total_mb") or 0)
+    margin_mb = int(margin_mb) if margin_mb is not None else admission_margin_mb(total)
+    need = estimate_mb + margin_mb
     free_eff = max(0, free - reserve_mb)
     # mostly_free is judged on raw free: it detects an idle card, which the
     # reserve cannot change.
@@ -658,13 +663,18 @@ def _raise_unless_fits(fit: Fit, slot: str) -> None:
 
 
 def _ensure_fits_or_busy(
-    estimate_mb: int, slot: str, *, margin_mb: int = 1024, reserve_mb: int = 0
+    estimate_mb: int, slot: str, *, margin_mb: Optional[int] = None, reserve_mb: int = 0
 ) -> None:
     """Raise unless ``estimate_mb`` fits the card (``fit_verdict`` + ``_raise_unless_fits``)."""
     _raise_unless_fits(fit_verdict(estimate_mb, reserve_mb=reserve_mb, margin_mb=margin_mb), slot)
 
 
-def vram_probe_snapshot(*, margin_mb: int = 1024, reserve_mb: int = 0) -> dict:
+def _admission_margin(total_mb: int) -> int:
+    from backend.services.gpu_memory_orchestrator import admission_margin_mb
+    return admission_margin_mb(total_mb)
+
+
+def vram_probe_snapshot(*, margin_mb: Optional[int] = None, reserve_mb: int = 0) -> dict:
     """Best-effort free/need snapshot for UI gpu_wait messaging. Never raises."""
     out = {"free_mb": None, "total_mb": None, "util_pct": None, "success": False}
     try:
@@ -681,7 +691,7 @@ def vram_probe_snapshot(*, margin_mb: int = 1024, reserve_mb: int = 0) -> dict:
             "free_eff_mb": max(0, free - reserve_mb),
             "total_mb": total,
             "util_pct": float(info.get("utilization_percent") or 0),
-            "margin_mb": int(margin_mb),
+            "margin_mb": int(margin_mb) if margin_mb is not None else _admission_margin(total),
             "reserve_mb": reserve_mb,
         })
     except Exception as e:  # noqa: BLE001
@@ -700,6 +710,13 @@ import threading as _threading
 # gpu_session on the same thread becomes a pass-through instead of dead-locking on the
 # (process-wide) in-PID gate or double-acquiring the cross-process lease.
 _session_tls = _threading.local()
+
+
+def session_booking() -> Optional[tuple]:
+    """(slot_id, MB) the gpu_session held by this thread booked in the
+    orchestrator, or None. A booking made inside it for the same job is
+    covered by it (GPUMemoryOrchestrator.request_model)."""
+    return getattr(_session_tls, "booking", None)
 
 
 @contextlib.contextmanager
@@ -775,7 +792,7 @@ def _start_lease_heartbeat(slot: str, lease_seconds: int) -> "threading.Event":
     return stop
 
 
-def _reclaim_needed(estimate_mb: int, *, reserve_mb: int = 0, margin_mb: int = 1024) -> bool:
+def _reclaim_needed(estimate_mb: int, *, reserve_mb: int = 0, margin_mb: Optional[int] = None) -> bool:
     """Decide whether evicting residents can help before doing it.
 
     Returns False when the estimate already fits with headroom (nothing to
@@ -1007,6 +1024,7 @@ def gpu_session(
         #      its full term (3600s video, 14400s training), refusing every other
         #      process with "GPU is held by another process".
         nonlocal load_weight, heartbeat_stop, lease_held, booked
+        _session_tls.booking = None
         if heartbeat_stop is not None:
             heartbeat_stop.set()
             heartbeat_stop = None
@@ -1097,6 +1115,7 @@ def gpu_session(
                         _slot, vram_estimate_mb, vram_reserve_mb=vram_reserve_mb
                     )
                     booked = True
+                    _session_tls.booking = (_slot, int(vram_estimate_mb))
             except GpuBusyError:
                 _session_tls.held = False
                 _teardown()

@@ -135,8 +135,8 @@ def test_in_process_reclaim_is_best_effort():
 # gpu_session: reclaim reaches in-process memory BEFORE the fit check
 # --------------------------------------------------------------------------
 def test_session_reclaims_in_process_before_the_fit_check(fresh_gate, monkeypatch):
-    """The regression. 12694MB free - 800 reserve = 11894 against a need of 12024:
-    short 130MB, with a 1210MB cross-encoder resident. Reclaiming it must let the
+    """The regression. 12694MB free - 800 reserve = 11894 against a need of 12637:
+    short 743MB against the 10% margin, with a 1210MB cross-encoder resident. Reclaiming it must let the
     job in rather than refusing over memory we ourselves are holding."""
     state = {"free": 12694}
     import backend.services.gpu_resource_coordinator as coord
