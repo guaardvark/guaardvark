@@ -193,7 +193,9 @@ def _do_client_heartbeat() -> dict:
     if refused is not None:
         # Every minute: debug only, so a machine kept off its network stays quiet.
         log.debug("[SYNC] client-heartbeat skipped: %s", refused.message)
-        return {"skipped": "network_access", "message": refused.message}
+        # The refusal body lets Settings offer to turn Network Access on.
+        return {"skipped": "network_access", "message": refused.message,
+                "network_access": refused.to_dict()}
 
     from backend.utils import node_auth
     from backend.utils.node_identity import local_node_id

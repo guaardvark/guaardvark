@@ -38,7 +38,7 @@ import {
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import * as interconnectorApi from "../../api/interconnectorService";
-import { useSnackbar } from "../common/SnackbarProvider";
+import { UPDATE_DONE_MESSAGE, useSnackbar } from "../common/SnackbarProvider";
 import { uiLocale, useUiTranslation } from "../../i18n";
 import { NETWORK_ACCESS_SETTINGS_PATH, onNetworkAccessChanged } from "../../api/networkAccess";
 import { networkAccessModeName } from "../common/NetworkAccessNotice";
@@ -239,7 +239,7 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
         const message = data.restart_required
           ? t("settingsInterconnector.clientUpdate.updatedRestart", counts)
           : t("settingsInterconnector.clientUpdate.updated", counts);
-        showMessage(message, "success");
+        showMessage(message, "success", UPDATE_DONE_MESSAGE);
         setLastUpdateResult({
           success: true,
           applied: data.applied,
