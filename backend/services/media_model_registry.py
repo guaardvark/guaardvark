@@ -293,7 +293,11 @@ IMAGE_FAMILY_SPECS: dict[str, dict[str, Any]] = {
         # seed, max difference 0). Free RAM right after loading is not a guide: the
         # weights are memory-mapped and count as free until pinning copies them, and
         # a check made that way let the 8 GB render RAM stop abort step 0 twice.
-        "group_offload_at_or_below_vram_gb": 18.0, "group_offload_pin_rss_gb": 33.5,
+        # With a Cast LoRA applied the pinned peak is higher: music-video keyframes
+        # at 1344x768 with one LoRA peaked at RSS 36.5, 38.1 and 38.8 GB (2026-12-03),
+        # and 33.5 let the render RAM stop abort step 0 twice, so the row carries the
+        # LoRA peak plus a little room.
+        "group_offload_at_or_below_vram_gb": 18.0, "group_offload_pin_rss_gb": 39.5,
     },
     # Krea 2: native 2K, same canvas as Z-Image. The family row is Turbo
     # (8 steps, CFG-free); Raw overrides below. Model-offload peak ~14 GB on a
