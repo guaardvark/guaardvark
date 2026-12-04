@@ -64,6 +64,9 @@ FEATURES: dict[str, Feature] = {f.id: f for f in (
             words=("song", "songs", "music", "track", "beat", "jingle")),
     Feature("speech", "Narration", "/audio", "The words to speak",
             tool="generate_speech", param="text", words=("narration", "voiceover", "voice-over", "speech")),
+    Feature("varkvid", "VarkVid explainer", "/varkvid", "What the video explains, or its script",
+            kind="varkvid", body=lambda p: {"brief": p},
+            words=("varkvid", "explainer video", "narrated video")),
     Feature("film_crew", "Film Crew production", "/film-crew", "The screenplay or scene list",
             kind="film_crew",
             body=lambda p: {"name": (p.strip().splitlines() or ["Film"])[0][:80], "script_text": p},
@@ -95,6 +98,7 @@ FEATURES: dict[str, Feature] = {f.id: f for f in (
 # shell commands, posting) are not run unattended whatever asks for it.
 SCHEDULABLE_TOOLS = frozenset(f.tool for f in FEATURES.values() if f.tool) | {
     "generate_animation", "generate_music_video", "generate_bulk_csv", "index_document",
+    "generate_varkvid", "render_varkvid", "revise_varkvid",
     "analyze_website", "outreach_draft_post",
 }
 PERSON_ONLY_TOOLS = frozenset(f.tool for f in FEATURES.values() if f.tool and f.person_only)

@@ -377,6 +377,71 @@ class DocumentOutlineTool(BaseTool):
                           metadata={"sections": len(rows)})
 
 
+def _without_overlap(previous: str, text: str, longest: int = 600) -> str:
+    """``text`` less the start it repeats from the end of ``previous``: the
+    indexer overlaps neighboring passages so each embeds with some context."""
+    for size in range(min(longest, len(previous), len(text)), 19, -1):
+        if previous.endswith(text[:size]):
+            return text[size:]
+    return text
+
+
+def document_text(ref: Any, limit: int) -> Tuple[Optional[str], str, Optional[str]]:
+    """The stored text of one indexed document, as ``(text, name, error)``.
+
+    ``ref`` is the document_id list_documents prints or the exact filename.
+    The passages are joined in document order, as read_document_section reads
+    them, without the overlap between neighbors. Reading stops once the text
+    passes ``limit`` characters; a caller that refuses text that long can then
+    say so.
+    """
+    ref = str(ref or "").strip()
+    if not ref:
+        return None, "", "Name the document: the number list_documents prints, or its exact filename."
+    table, err = _table()
+    if err:
+        return None, ref, err
+    key, problem = _document_key(ref) if re.fullmatch(r"(?:doc_)?\d+(?:_\w*)?", ref) else (None, None)
+    if problem:
+        return None, ref, problem
+    if key is not None:
+        where, params = f"{_DOC_KEY} = %s", (key,)
+    else:
+        key, _shown, early = _choose_document(table, ref, None)
+        if early:
+            return None, ref, early.error or early.output
+        where, params = "metadata_->>'source_filename' = %s", (ref,)
+        if key is not None:
+            where += f" AND {_DOC_KEY} = %s"
+            params += (key,)
+    parts: List[str] = []
+    name, last = ref, ""
+    used, offset, page = 0, 0, 200
+    while used <= limit:
+        rows, qerr = _query(f'SELECT text, metadata_ FROM "{table}" WHERE {where} ORDER BY id LIMIT %s OFFSET %s',
+                            params + (page, offset))
+        if qerr:
+            return None, ref, f"Query failed: {qerr}"
+        for text, meta in rows or []:
+            m = _meta(meta)
+            name = m.get("source_filename") or name
+            raw = (m.get("original_text") or text or "").strip()
+            body = _without_overlap(last, raw).strip()
+            last = raw
+            if body:
+                parts.append(body)
+                used += len(body) + 1
+            if used > limit:
+                break
+        if not rows or len(rows) < page:
+            break
+        offset += page
+    if not parts:
+        return None, ref, (f"No indexed text for document {ref}. Index it first (index_document), or "
+                           "check the name with list_documents.")
+    return "\n".join(parts).strip(), name, None
+
+
 class ReadDocumentSectionTool(BaseTool):
     """Read the indexed passages of a specific section or page."""
 

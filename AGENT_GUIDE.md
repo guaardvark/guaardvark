@@ -126,7 +126,9 @@ Outreach never posts from an agent: drafts queue, the user approves in the Studi
 
 - **Queue, then poll.** Over MCP, `generate_image` and `generate_video` return a batch id in
   milliseconds; `generate_music_video` and `start_film_crew` return a project id and stop at
-  the first gate; `generate_varkvid` returns a `tooljob_` id and renders on the CPU without a gate. Poll `get_generation_status(batch_id)` every few seconds; it returns
+  the first gate; `generate_varkvid` returns a `tooljob_` id and a run id and renders on the CPU without a gate
+  (`review: true` stops at the plan; `render_varkvid(run_id)` renders it and
+  `revise_varkvid(run_id, instruction)` changes it). Poll `get_generation_status(batch_id)` every few seconds; it returns
   status, counts and file URLs. Pass `wait_for_result: true` only when the user wants you to
   block, and expect minutes.
 - **A failed call carries the reason.** Read it and act on it. 503 is a plugin that is off;

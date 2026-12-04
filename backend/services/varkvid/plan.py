@@ -26,6 +26,11 @@ MAX_WORDS_PER_SHOT = 42
 MIN_SHOTS = 3
 MAX_SHOTS = 16
 LENGTHS = (30, 60, 90, 120)
+# The length a brief gets when it says too little to size the video by.
+DEFAULT_LENGTH = 60
+# The hook and the close take about ten seconds between them (writer.shot_count).
+ENDS_SECONDS = 10.0
+_POINT = re.compile(r"^\s*(?:[-*•]|\d{1,2}[.)])\s+\S", re.MULTILINE)
 
 MOODS = {
     # mood -> (look, music mood)
@@ -120,6 +125,28 @@ def _spoken_words(shots: Sequence[Dict]) -> int:
 
 def estimated_seconds(shots: Sequence[Dict]) -> float:
     return _spoken_words(shots) / WORDS_PER_SECOND + len(shots) * 0.95
+
+
+def auto_seconds(brief: str) -> int:
+    """The length to ask for when the caller names none, read from the brief.
+
+    An outline (two or more lines opening with -, *, a bullet or "1.") gets a
+    shot per point, SECONDS_PER_SHOT each plus ENDS_SECONDS for the hook and
+    close. Anything else is taken as the script and gets its reading time at
+    WORDS_PER_SECOND, but never less than DEFAULT_LENGTH: a sentence or a
+    paragraph describing the video is not a 30-second script. An outline's
+    reading time is its floor too. The result is rounded up to the next of
+    LENGTHS and capped at the longest, so a long document is condensed rather
+    than refused.
+    """
+    text = brief or ""
+    reading = len(text.split()) / WORDS_PER_SECOND
+    points = len(_POINT.findall(text))
+    if points >= 2:
+        wanted = max(ENDS_SECONDS + points * SECONDS_PER_SHOT, reading)
+    else:
+        wanted = max(DEFAULT_LENGTH, reading)
+    return next((length for length in LENGTHS if length >= wanted), LENGTHS[-1])
 
 
 class _Report:
