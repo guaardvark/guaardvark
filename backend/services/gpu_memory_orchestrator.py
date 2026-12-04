@@ -924,8 +924,13 @@ class GPUMemoryOrchestrator:
                 if unload is None:
                     continue
                 result = unload()
-                # reranker reports {unloaded, freed_mb}; the others report a bool.
+                # reranker reports {unloaded, freed_mb, reason}; the others report a bool.
                 if isinstance(result, dict):
+                    if not result.get("unloaded"):
+                        logger.info("Reclaim: %s kept (%s)", label, result.get("reason"))
+                        continue
+                    if result.get("reason") == "not loaded":
+                        continue   # nothing of it in this process
                     mb = int(result.get("freed_mb") or 0)
                 elif result:
                     # No self-measurement available; count nothing rather than
@@ -971,6 +976,9 @@ class GPUMemoryOrchestrator:
     def _physical_reclaim_untracked(self, needed_mb: int, keep: Optional[List[str]] = None) -> int:
         """When registry eviction frees nothing, unload in-process image weights + Ollama.
 
+        In a worker it also asks the backend to unload its auxiliary models
+        (gpu_resource_policy.release_backend_auxiliary_models).
+
         ``keep``: Ollama models left loaded (the one being booked for).
         Must be called while holding ``self._lock`` (request_model path).
         """
@@ -980,6 +988,19 @@ class GPUMemoryOrchestrator:
             needed_mb, f" (keeping {', '.join(keep)})" if keep else "",
         )
         freed = self._reclaim_in_process_locked(needed_mb)
+        # The card's free memory counts this process's own allocator cache and
+        # the backend's auxiliary models, and neither is reached above: an unload
+        # empties the cache only when it had something to unload, and a worker's
+        # reranker is not the one chat loaded in the backend.
+        try:
+            from backend.services.gpu_resource_policy import (
+                empty_own_cuda_cache,
+                release_backend_auxiliary_models,
+            )
+            empty_own_cuda_cache()
+            freed += release_backend_auxiliary_models()
+        except Exception as e:  # noqa: BLE001
+            logger.warning("physical reclaim of other residents: %s", e)
         try:
             from backend.services.gpu_resource_policy import evict_ollama_models
             # Unlock briefly? Ollama is HTTP — ok under lock for short timeout

@@ -228,6 +228,89 @@ def reclaim_in_process_vram(needed_mb: int = 0) -> int:
         return 0
 
 
+def empty_own_cuda_cache() -> bool:
+    """Hand this process's cached but unused CUDA blocks back to the driver. Never raises.
+
+    Fit checks read free memory for the whole card, so blocks PyTorch's caching
+    allocator keeps for this process count as taken even though its own next
+    load would reuse them. Only a process that has already started CUDA is
+    touched; this never imports torch or creates a context. True when the cache
+    was emptied.
+    """
+    torch = sys.modules.get("torch")
+    if torch is None:
+        return False
+    try:
+        if not torch.cuda.is_initialized():
+            return False
+        import gc
+        gc.collect()
+        torch.cuda.empty_cache()
+        return True
+    except Exception as e:  # noqa: BLE001
+        log.debug("empty_cache failed (non-fatal): %s", e)
+        return False
+
+
+BACKEND_AUX_RELEASE_PATH = "/api/gpu/memory/release-auxiliary"
+
+
+def release_backend_auxiliary_models() -> int:
+    """Ask the backend to unload its auxiliary GPU models. Returns the MB it gave back. Never raises.
+
+    The retrieval cross-encoder, docling and faster-whisper load themselves in
+    whichever process uses them, and for chat and search that is the backend.
+    A worker's in-process reclaim reaches only its own copies, so without this a
+    cross-encoder a chat query put on the card (~1.3 GB in fp16) stays there
+    while a render in the worker is refused for want of a few hundred MB. Only
+    a Celery worker asks; the backend reclaims its own memory in-process.
+    """
+    if os.environ.get("CELERY_WORKER_MODE", "").strip().lower() != "true":
+        return 0
+    try:
+        from backend.utils.backend_http import request_json
+
+        resp = request_json(
+            "POST", BACKEND_AUX_RELEASE_PATH, payload={},
+            connect_timeout=2.0, read_timeout=30.0, own_backend=True,
+        )
+        data = resp.data if isinstance(resp.data, dict) else {}
+        freed = max(0, int(data.get("freed_mb") or 0))
+        log.info("Reclaim: backend gave back ~%sMB of auxiliary models and cache", freed)
+        return freed
+    except Exception as e:  # noqa: BLE001
+        log.warning("backend auxiliary-model release failed (non-fatal): %s", e)
+        return 0
+
+
+def release_auxiliary_models_here() -> int:
+    """Unload this process's auxiliary GPU models, empty its CUDA cache, and
+    return the MB it gave back. Never raises.
+
+    What the backend does when a worker asks (``release_backend_auxiliary_models``).
+    The figure is measured from this process's reserved CUDA memory before and
+    after when CUDA runs here, otherwise it is what the unloads reported. A
+    model in the middle of a call is left loaded by its own unload.
+    """
+    torch = sys.modules.get("torch")
+
+    def _reserved_mb() -> Optional[int]:
+        try:
+            if torch is not None and torch.cuda.is_initialized():
+                return int(torch.cuda.memory_reserved() // (1024 * 1024))
+        except Exception:  # noqa: BLE001
+            pass
+        return None
+
+    before = _reserved_mb()
+    reported = reclaim_in_process_vram()
+    empty_own_cuda_cache()
+    after = _reserved_mb()
+    if before is not None and after is not None:
+        return max(0, before - after)
+    return max(0, int(reported or 0))
+
+
 _RECLAIM_POLL_S = 0.5
 _RECLAIM_POLLS = 34  # with the 3 s settle: up to 20 s for a freed model to leave the card
 _REEVICT_EVERY = 4   # polls between checks for an Ollama model that loaded while a job waits
@@ -350,6 +433,7 @@ def reclaim_gpu(
         evict_audio_foundry_backends()
         evict_upscaler_model(keep=upscale_model)
         reclaim_in_process_vram(needed_mb)
+        release_backend_auxiliary_models()
 
 
 # --- Image pipeline kept loaded between batches ------------------------------

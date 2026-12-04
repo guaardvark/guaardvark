@@ -8,6 +8,7 @@ Provides:
     POST /api/gpu/memory/tier     — Set quality tier (speed/balanced/quality)
     POST /api/gpu/memory/evict    — Force-evict a specific model
     POST /api/gpu/memory/release-kept-image — Unload an image model kept after a batch
+    POST /api/gpu/memory/release-auxiliary — Unload reranker/docling/whisper for a worker's job
     POST /api/gpu/memory/preload  — Manually preload a model
     POST /api/gpu/memory/begin-use — Pin a registered slot while it is in use
     POST /api/gpu/memory/end-use  — Drop one pin taken with begin-use
@@ -134,6 +135,21 @@ def gpu_release_kept_image():
         # Nothing is kept here, so a marker left by an earlier backend is stale.
         kept_image_pipeline_marker().unlink(missing_ok=True)
     return jsonify({"success": True, "released": released}), 200
+
+
+@gpu_orchestrator_bp.route("/release-auxiliary", methods=["POST"])
+def gpu_release_auxiliary():
+    """Unload the reranker, docling and faster-whisper from this process and empty
+    its CUDA cache. GPU jobs in worker processes call this when a booking is
+    still short after their own reclaim (gpu_resource_policy). A model in use
+    stays. Answers with the MB this process gave back."""
+    from backend.services.gpu_resource_policy import release_auxiliary_models_here
+
+    freed_mb = release_auxiliary_models_here()
+    if freed_mb:
+        # WARNING so it reaches backend.log, which keeps WARNING and up.
+        logger.warning("Reclaim: gave back ~%sMB of GPU memory for a job in another process", freed_mb)
+    return jsonify({"success": True, "freed_mb": freed_mb}), 200
 
 
 @gpu_orchestrator_bp.route("/preload", methods=["POST"])
