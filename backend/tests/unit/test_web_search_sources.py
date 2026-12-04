@@ -27,6 +27,14 @@ WEATHER_JSON = json.dumps({"current_condition": [{
     "weatherDesc": [{"value": "Clear"}], "temp_C": "18", "temp_F": "64", "humidity": "50"}]}).encode()
 
 
+@pytest.fixture(autouse=True)
+def web_access_on(monkeypatch):
+    """Web search on and Network Access at Internet: the gate in front of the
+    search client lets every search here through. Its own answers are covered
+    in backend/tests/test_network_access_gates.py."""
+    monkeypatch.setattr(web_search_api, "search_refusal", lambda action="search the web": None)
+
+
 @pytest.fixture
 def engine(monkeypatch):
     """Replace the engine search with canned rows; record what was asked."""
@@ -113,6 +121,15 @@ def test_a_search_calls_the_engine_the_label_names_and_no_other_host(client, tra
     assert SEARCH_ENGINE == "Bing"
     assert result["source"] == SEARCH_ENGINE
     assert transport == []                      # nothing went anywhere but the engine
+
+
+def test_a_refused_search_never_reaches_the_engine(client, transport, monkeypatch):
+    called, _ = client
+    refusal = "Web access is disabled. Enable it in Settings to search the web."
+    monkeypatch.setattr(web_search_api, "search_refusal", lambda action="search the web": refusal)
+    result = web_search_api.perform_duckduckgo_search("probe query")
+    assert not result["success"] and result["error"] == refusal
+    assert called == [] and transport == []
 
 
 def test_search_results_are_labelled_with_the_engine(engine, transport):
