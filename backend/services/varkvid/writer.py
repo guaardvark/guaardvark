@@ -247,10 +247,15 @@ def build_messages(brief: str, seconds: int, facts: str, notes: str = "",
         {"role": "user", "content": user},
     ]
     if revising:
+        # A change that names a new length (plan.length_in) restates it here, so the
+        # length in the first turn is not the one the model keeps.
+        relength = seconds != (previous.get("asked") or {}).get("seconds")
         messages += [
             {"role": "assistant", "content": json.dumps(as_reply(previous), ensure_ascii=False)},
             {"role": "user", "content": f"Change that plan: {notes.strip()}\n"
-                                        "Keep every shot the change does not touch as it is."},
+                                        + (f"Length now: about {seconds} seconds, so {shots} middle shots.\n"
+                                           if relength else "")
+                                        + "Keep every shot the change does not touch as it is."},
         ]
     return messages
 

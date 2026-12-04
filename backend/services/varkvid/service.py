@@ -741,6 +741,10 @@ def start_revision(run_id: str, instruction: str, *, review: bool = False, tool:
     if asked.get("seconds") not in plan_module.LENGTHS:
         asked["seconds"] = next((n for n in plan_module.LENGTHS if n >= (planned.get("seconds") or 0)),
                                 plan_module.DEFAULT_LENGTH)
+    named = plan_module.length_in(instruction)
+    if named:
+        asked["seconds"] = named
+        asked["seconds_auto"] = False
     refused = check_request(asked["brief"], facts=asked["facts"], notes=instruction, seconds=asked["seconds"],
                             previous=planned)
     if refused:

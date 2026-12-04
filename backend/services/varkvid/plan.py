@@ -149,6 +149,27 @@ def auto_seconds(brief: str) -> int:
     return next((length for length in LENGTHS if length >= wanted), LENGTHS[-1])
 
 
+_LENGTH_SECONDS = re.compile(r"\b(\d{1,3})(?:\s*|-)(?:s|secs?|seconds?)\b", re.IGNORECASE)
+_LENGTH_MINUTES = re.compile(r"\b(\d)(?:\s*|-)(?:mins?|minutes?)\b", re.IGNORECASE)
+# A number under this in an instruction is about one shot ("make shot 2 3 seconds
+# longer"), not the length of the whole video.
+_MIN_NAMED_LENGTH = 20
+
+
+def length_in(instruction: str) -> Optional[int]:
+    """The video length a change instruction names ("about 30 seconds", "2 minutes"),
+    as the nearest of LENGTHS; None when it names none."""
+    text = instruction or ""
+    found = _LENGTH_SECONDS.search(text)
+    wanted = int(found.group(1)) if found else None
+    if wanted is None:
+        found = _LENGTH_MINUTES.search(text)
+        wanted = int(found.group(1)) * 60 if found else None
+    if wanted is None or wanted < _MIN_NAMED_LENGTH:
+        return None
+    return min(LENGTHS, key=lambda length: abs(length - wanted))
+
+
 class _Report:
     def __init__(self) -> None:
         self.notes: List[Dict] = []
