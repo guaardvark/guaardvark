@@ -2005,6 +2005,34 @@ def enhance_prompt():
         return error_response(str(e), 500)
 
 
+@batch_image_bp.route("/rewrite-prompt", methods=["POST"])
+def rewrite_prompt():
+    """The prompt wand: the chat-model rewrite a render would make, returned
+    for the prompt box instead of sent to the model (services/prompt_wand.py).
+
+    Body: {"prompts": [str], "model"?: str, "style"?: str, "director_guidance"?: str}
+    Returns {"prompts": [str], "changed": int, "status": str|null}.
+    """
+    from backend.services.prompt_wand import WandRefused, rewrite_prompts
+    data = request.get_json(silent=True) or {}
+    prompts = data.get("prompts")
+    if not isinstance(prompts, list):
+        return error_response("prompts must be a list of strings", 400)
+    try:
+        return success_response(rewrite_prompts(
+            prompts,
+            medium="image",
+            model=str(data.get("model") or "auto"),
+            style=str(data.get("style") or ""),
+            extra_guidance=(data.get("director_guidance") or None),
+        ))
+    except WandRefused as e:
+        return error_response(str(e), 400)
+    except Exception as e:
+        logger.error(f"Prompt wand failed: {e}")
+        return error_response(str(e), 500)
+
+
 @batch_image_bp.route("/expand-concept", methods=["POST"])
 def expand_concept():
     """Director-powered: turn high-level idea + N into a reviewable plan (treatment + per-shot prompts).
