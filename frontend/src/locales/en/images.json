@@ -2,11 +2,21 @@
   "batchCard": {
     "fallbackName": "Batch {{id}}",
     "previewAlt": "Preview",
-    "clearTooltip": "Clear batch from list",
+    "deleteTooltip": "Delete batch",
+    "deleteLive": "Still queued or rendering. Cancel it in the Batch Queue to delete it.",
+    "deleteMenu": "Delete batch…",
+    "deleteConfirm_one": "Delete “{{name}}”? Its image is removed from disk.",
+    "deleteConfirm_other": "Delete “{{name}}”? Its {{count}} images are removed from disk.",
+    "deleteConfirmEmpty": "Delete “{{name}}”? Its folder is removed from disk.",
+    "deleteConfirmAction": "Delete",
+    "deleted": "Deleted {{name}} · {{images}}",
+    "deleteBusy": "This batch is still queued or rendering. Cancel it in the Batch Queue first.",
+    "deleteMissing": "This batch is no longer on disk.",
+    "deleteFailed": "The batch could not be deleted: {{reason}}",
     "browse": "Browse",
     "adjustRetry": "Adjust & Retry",
     "loadBatch": "Load batch",
-    "clearFromList": "Clear from list"
+    "hideFromList": "Hide from list"
   },
   "shared": {
     "imageCount_one": "{{count}} image",

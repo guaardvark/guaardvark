@@ -108,7 +108,7 @@
   },
   "history": {
     "cleared": "Every batch is hidden from this list. Nothing was deleted.",
-    "clear": "Clear Batch List",
+    "clear": "Hide All from List",
     "hideAll": "Hide every batch from this list (nothing is deleted)",
     "viewRows": "Rows",
     "viewGrid": "Thumbnails",
@@ -311,7 +311,7 @@
   },
   "queue": {
     "title": "Batch Queue",
-    "clearCompleted": "Clear Completed",
+    "clearCompleted": "Hide Completed",
     "active": "{{count}} active",
     "progressFailed": "{{done}}/{{total}} images ({{failed}} failed)",
     "progress": "{{done}}/{{total}} images",
