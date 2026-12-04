@@ -86,16 +86,21 @@ _DIRECTION_GUIDANCE: Dict[str, Dict[str, str]] = {
         "motion": ("The input motion ideas are one idea given {n} times. Write {n} clearly different versions: each "
                    "keeps what the idea says moves, and changes the pace, the follow-through motion or the camera "
                    "move, so that no two read alike"),
-        "music": ("Write a different take: keep the genre and the mood, and choose other instruments, tempo feel "
-                  "or production texture than the most obvious ones"),
+        "music": ("Write a different take: keep the genre and the mood, and {axis}"),
     },
 }
 
 DIRECTIONS = tuple(_DIRECTION_GUIDANCE)
 
 # Sampling for each music variation: one call per take, warmer than the
-# rewriter's own 0.3 and on its own seed, so the takes differ.
+# rewriter's own 0.3 and on its own seed. Warmth alone gave takes one tag
+# apart, so each take also changes a different part of the sound.
 _MUSIC_VARIATION_TEMPERATURE = 0.9
+_MUSIC_VARIATION_AXES = (
+    "build it on different lead and supporting instruments than the obvious choice",
+    "give it a clearly different tempo feel and rhythm",
+    "give it a clearly different production texture and era of sound",
+)
 
 
 class WandRefused(ValueError):
@@ -135,7 +140,8 @@ def _guidance(medium: str, direction: Optional[str], instruction: Optional[str],
         text = _DIRECTION_GUIDANCE.get(direction, {}).get(medium)
         if text is None:
             raise WandRefused(f"The wand has no '{direction}' for {medium} prompts.")
-        parts.append(text.format(n=n))
+        # Music variations fill {axis} per take (_rewrite_music).
+        parts.append(text.format(n=n, axis="{axis}"))
     if instruction:
         parts.append(f'Apply this change the person asked for: "{instruction}". Change only what it asks and keep '
                      "everything else as it is")
@@ -247,15 +253,24 @@ def _distinct(takes: List[str], original: str) -> List[str]:
 
 def _rewrite_music(prompts: List[str], *, guidance: Optional[str], instrumental: bool,
                    variations: bool) -> Dict[str, Any]:
-    """The ACE-Step v1 tag rewrite, one call per prompt (one per take for variations)."""
+    """The ACE-Step v1 tag rewrite, one call per prompt (for variations, the plain
+    rewrite and then one call per take)."""
     from backend.utils.music_prompt_rewriter import rewrite_music_prompt
 
     status = None
     if variations:
         text = prompts[0]
+        # The plain rewrite is what each take must move away from; told only
+        # to differ, the model returned the same tags with one swapped.
+        base = rewrite_music_prompt(text, instrumental=instrumental)
+        avoid = (f" Start from this version: {base['style_prompt']}. Keep its genre tags, its mood tags and any "
+                 "instrument the person named, and replace at least three of its other tags"
+                 if base and base.get("style_prompt") else "")
         takes: List[str] = []
         for i in range(VARIATION_COUNT):
-            res = rewrite_music_prompt(text, instrumental=instrumental, guidance=guidance,
+            axis = _MUSIC_VARIATION_AXES[i % len(_MUSIC_VARIATION_AXES)]
+            res = rewrite_music_prompt(text, instrumental=instrumental,
+                                       guidance=(guidance or "").replace("{axis}", axis) + "." + avoid,
                                        temperature=_MUSIC_VARIATION_TEMPERATURE, seed=1000 + i)
             if res and res.get("style_prompt"):
                 takes.append(res["style_prompt"])
