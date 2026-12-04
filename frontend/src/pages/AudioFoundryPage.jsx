@@ -29,6 +29,7 @@ import {
   Collapse,
   Autocomplete,
   Tooltip,
+  InputAdornment,
 } from "@mui/material";
 import {
   RecordVoiceOver as VoiceIcon,
@@ -44,6 +45,8 @@ import {
 import { useSearchParams } from "react-router-dom";
 import Ace15TextCounter from "../components/audio/Ace15TextCounter";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
+import PromptWandButton from "../components/common/PromptWandButton";
+import { rewriteMusicPrompts } from "../api/promptWandService";
 import PageLayout from "../components/layout/PageLayout";
 import WaveformPlayer from "../components/audio/WaveformPlayer";
 import axios from "axios";
@@ -2000,6 +2003,21 @@ const AudioFoundryPage = () => {
                       onChange={(e) => handleMusicExtraChange(e.target.value)}
                       helperText={isAce15 ? (direct ? t("audio.music.directHint") : t("audio.music.describeHint")) : undefined}
                       sx={{ "& .MuiFilledInput-root": { borderRadius: 2 } }}
+                      slotProps={isAce15 ? undefined : {
+                        // The tag rewriter the polish step uses, on this box's text
+                        // alone: the chips stay chips and join at polish or compose.
+                        input: {
+                          endAdornment: (
+                            <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 1 }}>
+                              <PromptWandButton
+                                value={musicExtra}
+                                onChange={handleMusicExtraChange}
+                                rewrite={(prompts) => rewriteMusicPrompts(prompts, { instrumental })}
+                              />
+                            </InputAdornment>
+                          ),
+                        },
+                      }}
                     />
                     {direct && (
                       <Ace15TextCounter

@@ -2338,6 +2338,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                 <VideoPromptCard
                   applyPromptPreset={actions.applyPromptPreset}
                   controlsDisabled={controlsDisabled}
+                  directorGuidance={directorGuidance}
                   dragActive={dragActive}
                   endFrame={endFrame}
                   endFrameModes={endFrameModes}
@@ -2369,6 +2370,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   promptGallery={promptGallery}
                   promptInputRef={promptInputRef}
                   promptPresets={promptPresets}
+                  promptStyle={promptStyle}
                   promptsText={promptsText}
                   refBoard={refBoard}
                   refFit={refFit}

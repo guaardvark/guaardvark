@@ -32,6 +32,8 @@ import { POLLABLE_STATUSES } from '../../../hooks/useImageBatchQueue';
 import DeferredPromptField from '../DeferredPromptField';
 import PromptTokenCounter from '../PromptTokenCounter';
 import GpuGateBanner from '../../common/GpuGateBanner';
+import PromptWandButton from '../../common/PromptWandButton';
+import { rewriteImagePrompts } from '../../../api/promptWandService';
 import { Hint, SettingChip } from '../../settings/ui';
 import { useUiTranslation } from '../../../i18n';
 
@@ -81,6 +83,7 @@ function ImagePromptCard({
   cancelGeneration,
   castSubjectIds,
   csvFile,
+  directorGuidance,
   downloadTemplate,
   enhanceAnatomy,
   fileInputRef,
@@ -239,6 +242,19 @@ function ImagePromptCard({
                 </Button>
               </span>
             </Tooltip>
+            {/* /batch-image/rewrite-prompt: the chat-model rewrite this model's
+                render would make, written into the box to read, edit or undo. */}
+            <PromptWandButton
+              value={batchItems}
+              getValue={() => (promptFlushRef.current ? promptFlushRef.current() : batchItems)}
+              onChange={setBatchItems}
+              perLine={inputMode === 'bulk'}
+              rewrite={(prompts) => rewriteImagePrompts(prompts, {
+                model: params.model,
+                style: params.style,
+                guidance: directorGuidance,
+              })}
+            />
             <Tooltip arrow title={t('imagesBatch.look.preview')}>
               <IconButton size="small" onClick={() => setShowPromptPreview(true)} aria-label={t('imagesBatch.look.preview')}>
                 <PreviewIcon fontSize="small" />

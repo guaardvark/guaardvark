@@ -247,5 +247,12 @@
     "changeElsewhere": "Network Access can be turned on at {{machine}} itself, or from this device after signing in with the API key in Settings → Access.",
     "failed": "Could not change Network Access.",
     "failedWithError": "Could not change Network Access: {{error}}"
+  },
+  "promptWand": {
+    "rewrite": "Rewrite prompt",
+    "rewriting": "Rewriting with your chat model...",
+    "undo": "Undo rewrite",
+    "unchanged": "No chat model rewrote it. Check that Ollama is running with a chat model installed.",
+    "failed": "Rewrite failed: {{error}}"
   }
 }
