@@ -355,6 +355,27 @@ def require_entry_network(entry: dict) -> None:
         na.require(na.hugging_face_url(), "model-install")
 
 
+def _require_sha256(path: Path, expected: str) -> None:
+    """Remove ``path`` and raise when its sha256 is not ``expected``."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(8 * 1024 * 1024), b""):
+            digest.update(block)
+    got = digest.hexdigest()
+    if got != expected.lower():
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        raise RuntimeError(
+            f"{path.name} does not match its published checksum "
+            f"(sha256 {got[:12]}..., expected {expected[:12]}...); the copy was removed. "
+            "Try the Install again."
+        )
+
+
 def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
     """Fetch one registry entry's files into ``local_dir`` at their ``dst`` names.
 
@@ -427,11 +448,18 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 _discard_incomplete(dst)
                 _discard_incomplete(local_dir / spec["src"])
+                # A file spec may pin the repo revision and the file's sha256
+                # (the build a preset was measured against); without them the
+                # main branch is fetched as before.
+                pin = {"revision": spec["revision"]} if spec.get("revision") else {}
                 got = Path(hf_hub_download(
                     repo_id=entry["hf_repo"],
                     filename=spec["src"],
                     local_dir=str(local_dir),
+                    **pin,
                 ))
+                if spec.get("sha256"):
+                    _require_sha256(got, spec["sha256"])
                 if got.resolve() != dst.resolve():
                     shutil.move(str(got), str(dst))
             # Some ComfyUI loaders enumerate a different directory than where
@@ -1818,6 +1846,112 @@ VIDEO_MODEL_REGISTRY = {
             },
         ],
         "size_gb": 0.18,
+        "vram_mb": 0,
+        "type": "editing",
+    },
+    # ── TRELLIS.2 image-to-3D (ComfyUI built-in nodes) ───────────────────────
+    # One picture in, a textured GLB out. Files are pinned to the Comfy-Org
+    # revisions the measured run used, with their sha256, so an Install fetches
+    # exactly what was measured. Graph and preset: backend/services/image_to_3d_data.py.
+    "trellis2-int8": {
+        "license": _MIT,
+        "name": "TRELLIS.2 image-to-3D (int8)",
+        "description": "Turns one picture into a textured 3D model (.glb) on this GPU: cut-out, "
+                       "shape, texture, bake. Best with one subject on a plain background; "
+                       "faces are approximate. MIT; its DINOv3 image encoder is under the DINOv3 "
+                       "License (Built with DINOv3).",
+        "hf_repo": "Comfy-Org/TRELLIS.2",
+        "local_subdir": "diffusion_models",
+        "files": [
+            {
+                "src": "diffusion_models/trellis_2_int8_convrot.safetensors",
+                "dst": "trellis_2_int8_convrot.safetensors",
+                "revision": "430a9d09b2416687018c8fe8edced2ad4858a439",
+                "sha256": "d01952ad137213f6a868f86b6b877026276f84af5eec23069217475a0bad3a31",
+            },
+        ],
+        "requires": ["trellis2-dinov3", "trellis2-shape-vae", "trellis2-texture-vae", "comfy-birefnet"],
+        "size_gb": 5.25,
+        # Measured 2026-10-17 on a 16 GB card, ComfyUI 0.39, int8_convrot, the
+        # preset in image_to_3d_data.py: peak 9,346-9,448 MiB in ComfyUI
+        # (10.8-11.0 GB on the card with ~1.7 GB of other contexts), 121-139 s a model.
+        "vram_mb": 9500,
+        # The node files it uses (nodes_trellis2, nodes_save_3d, mesh post-process)
+        # first shipped in 0.39 and are unchanged in 0.43 and 0.46.
+        "min_comfyui": "0.39",
+        "type": "image-to-3d",
+    },
+    "trellis2-dinov3": {
+        "license": model_license.DINOV3_LICENSE,
+        "name": "DINOv3 ViT-L image encoder (TRELLIS.2)",
+        "description": "The image encoder TRELLIS.2 conditions on. Built with DINOv3; DINOv3 License.",
+        "hf_repo": "Comfy-Org/TRELLIS.2",
+        "local_subdir": "clip_vision",
+        "files": [
+            {
+                "src": "clip_vision/dino_v3_vit_l.safetensors",
+                "dst": "dino_v3_vit_l.safetensors",
+                "revision": "430a9d09b2416687018c8fe8edced2ad4858a439",
+                "sha256": "5cb785e458de7c460579082418af81f5c62380c181599344bdc60898c63468ee",
+            },
+        ],
+        "size_gb": 1.21,
+        "vram_mb": 0,
+        "type": "clip_vision",
+    },
+    "trellis2-shape-vae": {
+        "license": _MIT,
+        "name": "TRELLIS.2 shape VAE (bf16)",
+        "description": "Decodes TRELLIS.2 shape latents. MIT.",
+        "hf_repo": "Comfy-Org/TRELLIS.2",
+        "local_subdir": "vae",
+        "files": [
+            {
+                "src": "vae/trellis_2_shape_vae_bf16.safetensors",
+                "dst": "trellis_2_shape_vae_bf16.safetensors",
+                "revision": "430a9d09b2416687018c8fe8edced2ad4858a439",
+                "sha256": "de0cb4949a76c59ee5c091a995a69bcc8c51d5aeda939f0c641a50d2a72341f4",
+            },
+        ],
+        "size_gb": 1.1,
+        "vram_mb": 0,
+        "type": "vae",
+    },
+    "trellis2-texture-vae": {
+        "license": _MIT,
+        "name": "TRELLIS.2 texture VAE (bf16)",
+        "description": "Decodes TRELLIS.2 texture latents. MIT.",
+        "hf_repo": "Comfy-Org/TRELLIS.2",
+        "local_subdir": "vae",
+        "files": [
+            {
+                "src": "vae/trellis_2_texture_vae_bf16.safetensors",
+                "dst": "trellis_2_texture_vae_bf16.safetensors",
+                "revision": "430a9d09b2416687018c8fe8edced2ad4858a439",
+                "sha256": "714e5ebf094a610e12a8e3b5175c18a62f37f6ea4218acb6073644456b73ab0e",
+            },
+        ],
+        "size_gb": 0.95,
+        "vram_mb": 0,
+        "type": "vae",
+    },
+    # ComfyUI's own BiRefNet loader (LoadBackgroundRemovalModel); a different
+    # file from the ONNX one bgremove-birefnet installs for the backend.
+    "comfy-birefnet": {
+        "license": _MIT,
+        "name": "BiRefNet cut-out for ComfyUI",
+        "description": "Cuts the subject out before TRELLIS.2 builds the model. MIT.",
+        "hf_repo": "Comfy-Org/BiRefNet",
+        "local_subdir": "background_removal",
+        "files": [
+            {
+                "src": "background_removal/birefnet.safetensors",
+                "dst": "birefnet.safetensors",
+                "revision": "25511f8787e51912e1480706b4e47b8f467fbf72",
+                "sha256": "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154",
+            },
+        ],
+        "size_gb": 0.44,
         "vram_mb": 0,
         "type": "editing",
     },
