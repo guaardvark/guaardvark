@@ -3,6 +3,14 @@ from backend.services.batch_image_generator import BatchImageGenerator, BatchIma
 from backend.services.offline_image_generator import OfflineImageGenerator
 import backend.services.offline_image_generator as oig
 
+
+@pytest.fixture(autouse=True)
+def _unknown_card(monkeypatch):
+    """Price as for an unknown card (Z-Image's model-offload figure), whatever
+    card the machine running these has: the group-offload price on cards up to
+    18 GB is covered in test_storyboard_vram_booking."""
+    monkeypatch.setattr(OfflineImageGenerator, "_cuda_total_vram_gb", lambda self: 0.0)
+
 def test_batch_resource_estimates_non_resident():
     # Setup mock OfflineImageGenerator
     gen = OfflineImageGenerator()

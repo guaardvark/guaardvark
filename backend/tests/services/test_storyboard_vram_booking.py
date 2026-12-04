@@ -19,7 +19,6 @@ CARD_8, CARD_12, CARD_16 = 8188, 12282, 16376
 # ── still_vram_mb ────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("model, family", [
-    ("zimage-turbo", "zimage"),
     ("flux-schnell", "flux"),
     ("flux-dev-lora", "flux"),
     ("moss-image", "moss-image"),
@@ -29,6 +28,16 @@ CARD_8, CARD_12, CARD_16 = 8188, 12282, 16376
 def test_price_is_the_family_row_on_every_card(model, family):
     for card in (CARD_8, CARD_12, CARD_16):
         assert still_vram_mb(model, default=1, total_vram_mb=card) == IMAGE_FAMILY_SPECS[family]["vram_mb"]
+
+
+def test_zimage_is_priced_for_the_offload_mode_each_card_loads_it_in():
+    """Group offload up to 18 GB (measured 2026-12-01), model offload above it
+    and on an unknown card."""
+    row = IMAGE_FAMILY_SPECS["zimage"]
+    for card in (CARD_8, CARD_12, CARD_16):
+        assert still_vram_mb("zimage-turbo", default=1, total_vram_mb=card) == row["vram_mb_group"]
+    assert still_vram_mb("zimage-turbo", default=1, total_vram_mb=24564) == row["vram_mb"]
+    assert row["vram_mb_group"] < row["vram_mb"]
 
 
 def test_a_model_row_overrides_its_family_price():
@@ -55,7 +64,8 @@ def test_a_model_without_a_row_gets_the_default(model):
     assert still_vram_mb(model, default=10000, total_vram_mb=CARD_8) == 10000
 
 
-def test_canvas_above_one_megapixel_adds_the_family_slope():
+def test_canvas_above_one_megapixel_adds_the_family_slope(monkeypatch):
+    monkeypatch.setattr(vmr, "_probe_total_vram_mb", lambda: 0)   # not this machine's card
     row = IMAGE_FAMILY_SPECS["zimage"]
     assert still_vram_mb("zimage-turbo", default=1, width=1024, height=576) == row["vram_mb"]
     two_mp = still_vram_mb("zimage-turbo", default=1, width=2048, height=1024)
