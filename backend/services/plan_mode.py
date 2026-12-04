@@ -226,7 +226,7 @@ def _plan_slash_command(session_id, message, options, tool_name, params, emit_fn
 
     kind = {"generate_image": "image", "edit_image": "image", "remove_background": "image",
             "outpaint_image": "image", "inpaint_image": "image", "generate_video": "video",
-            "generate_music_video": "video", "start_film_crew": "video", "generate_varkvid": "video",
+            "generate_music_video": "video", "start_film_crew": "video", "generate_varkvid": "video", "make_gif": "video",
             "generate_music": "audio",
             "generate_speech": "audio", "save_memory": "memory"}.get(tool_name, "other")
     direct = {k: options[k] for k in ("direct_tool", "direct_tool_params", "slash_command", "slash_args",

@@ -195,6 +195,7 @@ Declared next to the models in the registry; the skills repeat them. The ones th
 | a music video from a song | `music-video` | MCP `generate_music_video`; REST `/api/music-video` |
 | a short film from a script or logline | `film-crew` | MCP `start_film_crew`; REST `/api/production` |
 | a narrated explainer video from a brief or script | none | MCP `generate_varkvid`; REST `/api/varkvid` |
+| an animated GIF from a video already made | none | MCP `make_gif`; REST `/api/video-gif` |
 | narration, a line, a cloned voice | `voice` | REST `/api/audio-foundry`, `/api/voice` |
 | a song, a beat, a sound effect | `music` | REST `/api/audio-foundry` |
 | a bigger or sharper image or video | `upscale` | REST `/api/upscaling` |

@@ -1082,6 +1082,8 @@ TOOL_CONTEXT_KEYWORDS = {
     "film_crew": (["film crew", "film-crew", "film this script"], ["start_film_crew"]),
     "varkvid": (["varkvid", "explainer video", "narrated video", "script to video", "script-to-video"],
                 ["generate_varkvid"]),
+    # Offered on any GIF mention; the model picks it or generate_animation from their descriptions.
+    "gif": (["gif", "gifs", "video to gif"], ["make_gif"]),
     "agent_control": (["virtual screen", "virtual display", "virtual computer", "virtual browser",
                        "virtual machine", "agent screen", "agent mode", "agent vision",
                        "on the virtual", "from the virtual", "using the virtual",
@@ -1138,12 +1140,16 @@ def _is_new_image_request(msg_lower: str, draw_anywhere: bool = False) -> bool:
 def _image_generation_gate(message: str, draw_anywhere: bool) -> bool:
     if not message or not message.strip():
         return False
+    from backend.tools.gif_tools import is_video_to_gif_request
     from backend.tools.video_pipeline_tools import is_music_video_request, is_film_crew_request
     if is_music_video_request(message) or is_film_crew_request(message):
         return False
     msg_lower = message.lower()
     if _SLASH_IMAGE_RE.match(msg_lower):
         return True
+    # "A GIF of this clip" converts a video that exists; the chat model gets make_gif.
+    if is_video_to_gif_request(message):
+        return False
     if _media_requires_explicit_command() or declines_media(message):
         return False
     if (not draw_anywhere and _VIDEO_INTENT_RE.search(msg_lower)
@@ -1174,7 +1180,8 @@ def _wants_image_tools(message: str) -> bool:
 
 # Tools that create new media. A turn that turns them down, or asks for writing
 # without asking for a render, neither offers nor runs them.
-_MEDIA_CREATE_TOOLS = frozenset(IMAGE_TOOLS) | {"generate_music_video", "start_film_crew", "generate_varkvid"}
+_MEDIA_CREATE_TOOLS = frozenset(IMAGE_TOOLS) | {"generate_music_video", "start_film_crew", "generate_varkvid",
+                                                 "make_gif"}
 # "Write a prompt for Z-Image and render it": the render is asked for without
 # an image noun. "Make it" is left out, as in "make it 300 words".
 _RENDER_IT_RE = re.compile(r"\b(?:generate|render)\s+(?:it|that|this|one|them)\b", re.IGNORECASE)

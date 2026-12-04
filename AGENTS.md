@@ -20,6 +20,7 @@ invent an endpoint.
 | a music video from a song | `music-video` | MCP `generate_music_video`; REST `/api/music-video` (approval gate) |
 | a short film from a script or logline | `film-crew` | MCP `start_film_crew`; REST `/api/production` (two gates) |
 | a narrated explainer video from a brief or script | none | MCP `generate_varkvid`; REST `/api/varkvid` |
+| an animated GIF from a video already made | none | MCP `make_gif`; REST `/api/video-gif` |
 | narration, a spoken line, a cloned voice | `voice` | REST `/api/audio-foundry`, `/api/voice` |
 | a song, a beat, a sound effect | `music` | REST `/api/audio-foundry` |
 | a bigger or sharper image or video | `upscale` | REST `/api/upscaling` |
