@@ -254,6 +254,10 @@ def delete_result(stem: str, root: Optional[Path] = None) -> list:
     if not valid_stem(stem):
         raise ValueError("invalid model name")
     root = Path(root) if root else output_dir()
+    # Only a result that has its sidecar is deleted, so "<stem>_vc" can never
+    # name another result's vertex-colour file.
+    if not (root / f"{stem}.json").is_file():
+        return []
     removed = []
     for suffix in SUFFIXES:
         path = root / f"{stem}{suffix}"

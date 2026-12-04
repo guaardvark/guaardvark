@@ -17,15 +17,28 @@ const TURNTABLE_FPS = 30;
 const TURNTABLE_DEG_PER_S = 30;
 const CLAY_COLOR = 0xb9b4ac;
 
+const disposeMaterial = (material) => {
+  Object.values(material).forEach((value) => {
+    if (value && value.isTexture) value.dispose();
+  });
+  material.dispose();
+};
+
+// While clay is on the meshes hold the clay material; their own materials wait
+// in `originals` and are freed here.
+const disposeOriginals = (originals) => {
+  originals.forEach((material) => {
+    (Array.isArray(material) ? material : [material]).filter(Boolean).forEach(disposeMaterial);
+  });
+  originals.clear();
+};
+
 const disposeObject = (root) => {
   root.traverse((node) => {
     if (node.geometry) node.geometry.dispose();
     const materials = Array.isArray(node.material) ? node.material : [node.material];
     materials.filter(Boolean).forEach((material) => {
-      Object.values(material).forEach((value) => {
-        if (value && value.isTexture) value.dispose();
-      });
-      material.dispose();
+      if (!material.userData?.shared) disposeMaterial(material);
     });
   });
 };
@@ -35,10 +48,11 @@ const disposeObject = (root) => {
  * @param {boolean} clay      draw every surface in one matte grey
  * @param {boolean} turntable spin the model about its vertical axis
  * @param {number} viewYaw    camera yaw in degrees (0 = the model's front, +Z);
- *                            a change moves the camera there
+ *                            a change moves the camera there and undoes any turntable spin
+ * @param {number} viewKey    bump to apply viewYaw again when it has not changed
  * @param {number|string} height CSS height of the canvas box
  */
-const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, height = 480, background = "#2b2b2b" }) => {
+const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, viewKey = 0, height = 480, background = "#2b2b2b" }) => {
   const mountRef = useRef(null);
   const stateRef = useRef(null);
   const [status, setStatus] = useState("loading");
@@ -87,6 +101,7 @@ const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, height =
       resize.disconnect();
       controls.dispose();
       if (state?.model) disposeObject(state.model);
+      if (state) disposeOriginals(state.originals);
       if (state?.clayMaterial) state.clayMaterial.dispose();
       environment.dispose();
       pmrem.dispose();
@@ -114,7 +129,7 @@ const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, height =
           state.scene.remove(state.model);
           disposeObject(state.model);
         }
-        state.originals = new Map();
+        disposeOriginals(state.originals);
         // Centred inside a pivot, so the turntable spins it in place.
         const model = new THREE.Group();
         model.add(gltf.scene);
@@ -149,13 +164,14 @@ const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, height =
     const fov = (state.camera.fov * Math.PI) / 180;
     const distance = (state.radius / Math.sin(fov / 2)) * 1.1;
     const yaw = (viewYaw * Math.PI) / 180;
+    state.model.rotation.y = 0;
     state.camera.position.set(Math.sin(yaw) * distance, state.radius * 0.15, Math.cos(yaw) * distance);
     state.camera.near = distance / 100;
     state.camera.far = distance * 20;
     state.camera.updateProjectionMatrix();
     state.controls.update();
     state.render();
-  }, [viewYaw, status]);
+  }, [viewYaw, viewKey, status]);
 
   // Clay: one matte material over every mesh; the originals come back after.
   useEffect(() => {
@@ -163,6 +179,7 @@ const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, height =
     if (!state?.model || status !== "ready") return;
     if (clay && !state.clayMaterial) {
       state.clayMaterial = new THREE.MeshStandardMaterial({ color: CLAY_COLOR, roughness: 0.85, metalness: 0 });
+      state.clayMaterial.userData.shared = true;
     }
     state.model.traverse((node) => {
       if (!node.isMesh) return;

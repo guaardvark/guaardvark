@@ -4616,6 +4616,15 @@ class UnifiedChatEngine:
                 and (tc.get("success") if isinstance(tc, dict) else True)
                 for s in steps[-1:] for tc in (s.get("tool_calls") or [])
             )
+            # A 3D model ends the turn the same way (its preview is shown inline);
+            # the reply is the tool's own lines, which carry the model's links.
+            _model_3d = next((
+                tc for s in steps[-1:] for tc in (s.get("tool_calls") or [])
+                if isinstance(tc, dict) and tc.get("tool_name") == "generate_3d_model" and tc.get("success")
+            ), None)
+            if _model_3d is not None:
+                accumulated_response = _model_3d.get("output_preview") or "Here's the 3D model."
+                break
             if last_tool_was_image_success:
                 # Use the tool output or simple message as final; image is displayed inline.
                 accumulated_response = "Here's the generated image."

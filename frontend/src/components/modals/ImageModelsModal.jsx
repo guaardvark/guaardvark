@@ -182,7 +182,9 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
   // already running shows its progress instead of being started twice.
   useEffect(() => {
     if (!open || !installModelId || loading || !statusRead || installStartedRef.current) return;
-    const target = models.find((m) => m.id === installModelId);
+    // A page may name an image model or a pack (Image editing, 3D models).
+    const target =
+      models.find((m) => m.id === installModelId) || editing.find((p) => p.id === installModelId);
     if (!target) return;
     installStartedRef.current = true;
     installRowRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -194,7 +196,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
       return;
     }
     requestInstall(target);
-  }, [open, installModelId, loading, statusRead, models, downloadStatus]);
+  }, [open, installModelId, loading, statusRead, models, editing, downloadStatus]);
 
   const handleRemove = async () => {
     if (!removeTarget) return;
@@ -244,7 +246,15 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
 
   // One row of the Image editing or 3D models section.
   const renderPackRow = (pack) => (
-    <ListItem key={pack.id} divider sx={{ py: 1.5 }}>
+    <ListItem
+      key={pack.id}
+      divider
+      ref={installModelId && pack.id === installModelId ? installRowRef : undefined}
+      sx={{
+        py: 1.5,
+        ...(installModelId && pack.id === installModelId && { border: 2, borderColor: "warning.main", borderRadius: 1 }),
+      }}
+    >
       <ListItemIcon>
         <ImageIcon color={pack.installed ? "primary" : "action"} />
       </ListItemIcon>

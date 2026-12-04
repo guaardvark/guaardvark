@@ -271,7 +271,8 @@ async function handleImageModel(args, { addMessage }) {
       ]);
       const data = await handleResponse(modelsRes);
       const models = data?.data?.models || data?.models || [];
-      const editBackends = data?.data?.editing || data?.editing || [];
+      // Image-to-3D packs ride in the same list but are not edit backends.
+      const editBackends = (data?.data?.editing || data?.editing || []).filter((p) => p.group !== "3d");
       const editLines = editBackends.length
         ? editBackends.map(formatEditBackendLine).join("\n")
         : translate("messages.slash.editBackendsFailed");

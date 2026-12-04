@@ -2943,9 +2943,8 @@ def run_model_3d(src: str, *, seed=None, source: Optional[dict] = None,
                             should_stop=(gpu_wait or {}).get("should_stop"))
         urls = record.get("urls") or {}
         lines = [
-            f"3D model ready ({record.get('triangles', 0):,} triangles, {record.get('seconds')} s, "
-            f"seed {record.get('seed')}).",
-            f"Model (.glb): {urls.get('glb')}",
+            f"3D model ready (.glb): {urls.get('glb')}",
+            f"{record.get('triangles', 0):,} triangles, {record.get('seconds')} s, seed {record.get('seed')}.",
         ]
         if urls.get("glb_vertexcolor"):
             lines.append(f"Vertex-colour model (.glb): {urls['glb_vertexcolor']}")

@@ -97,6 +97,8 @@ const ImageTo3DPage = () => {
   const [clay, setClay] = useState(false);
   const [turntable, setTurntable] = useState(false);
   const [viewYaw, setViewYaw] = useState(0);
+  // Bumped by a view button, so pressing Front again after the turntable faces the front.
+  const [viewKey, setViewKey] = useState(0);
   const [uploading, setUploading] = useState(false);
   const pollingRef = useRef(null);
   const fileRef = useRef(null);
@@ -147,16 +149,18 @@ const ImageTo3DPage = () => {
     }
   }, [loadModels, t]);
 
+  // Each poll loop owns a token; starting another (or leaving) ends the old one.
   const poll = useCallback(async (jobId) => {
-    pollingRef.current = jobId;
+    const token = {};
+    pollingRef.current = token;
     let failures = 0;
-    while (pollingRef.current === jobId) {
+    while (pollingRef.current === token) {
       let snapshot;
       try {
         snapshot = (await getJob(jobId, POLL_WAIT_S)).data;
         failures = 0;
       } catch (err) {
-        if (pollingRef.current !== jobId) return;
+        if (pollingRef.current !== token) return;
         failures += 1;
         if (err.status !== 404 && failures < 5) {
           await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -168,7 +172,7 @@ const ImageTo3DPage = () => {
         setError(t("imageTo3d.lost", { message: err.message }));
         return;
       }
-      if (pollingRef.current !== jobId) return;
+      if (pollingRef.current !== token) return;
       setJob(snapshot);
       if (snapshot.status === "done" || snapshot.status === "failed") {
         finish(snapshot);
@@ -379,10 +383,14 @@ const ImageTo3DPage = () => {
           {current ? (
             <>
               <React.Suspense fallback={<LinearProgress />}>
-                <GlbViewer url={current.urls?.glb} clay={clay} turntable={turntable} viewYaw={viewYaw} height={520} />
+                <GlbViewer url={current.urls?.glb} clay={clay} turntable={turntable} viewYaw={viewYaw} viewKey={viewKey} height={520} />
               </React.Suspense>
               <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                <ToggleButtonGroup size="small" exclusive value={viewYaw} onChange={(e, v) => v !== null && setViewYaw(v)}>
+                <ToggleButtonGroup size="small" exclusive value={viewYaw} onChange={(e, v) => {
+                    if (v !== null) setViewYaw(v);
+                    setTurntable(false);
+                    setViewKey((k) => k + 1);
+                  }}>
                   <ToggleButton value={0}>{t("imageTo3d.front")}</ToggleButton>
                   <ToggleButton value={90}>{t("imageTo3d.side")}</ToggleButton>
                   <ToggleButton value={180}>{t("imageTo3d.back")}</ToggleButton>
