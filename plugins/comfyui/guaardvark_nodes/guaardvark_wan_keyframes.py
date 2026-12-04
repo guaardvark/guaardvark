@@ -32,6 +32,10 @@ import folder_paths
 import node_helpers
 
 
+# Longer than one Wan clip: sampled in context windows, encoded in tiles.
+LONG_TAKE_FRAMES = 81
+
+
 def _load(name: str) -> torch.Tensor:
     path = folder_paths.get_annotated_filepath(name)
     img = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
@@ -97,7 +101,15 @@ class GuaardvarkWanKeyframesToVideo:
             pic = comfy.utils.common_upscale(_load(name).movedim(-1, 1), width, height, "bilinear", "center").movedim(1, -1)
             image[frame] = pic[0]
             mask[:, :, mask_slots(frame)] = 0.0
-        concat_latent_image = vae.encode(image[:, :, :, :3])
+        if length > LONG_TAKE_FRAMES:
+            # A whole take at once: the plain encode runs out of memory at HD,
+            # and its fallback left the card too full to load the experts
+            # (481 frames at 1280x736 on 16 GB, 2026-12-04). Spatial tiles
+            # only, so the causal VAE still reads the take as one sequence.
+            concat_latent_image = vae.encode_tiled(image[:, :, :, :3], tile_x=512, tile_y=512, overlap=64)
+            comfy.model_management.soft_empty_cache()
+        else:
+            concat_latent_image = vae.encode(image[:, :, :, :3])
         mask = mask.view(1, mask.shape[2] // 4, 4, mask.shape[3], mask.shape[4]).transpose(1, 2)
         values = {"concat_latent_image": concat_latent_image, "concat_mask": mask}
         positive = node_helpers.conditioning_set_values(positive, values)
