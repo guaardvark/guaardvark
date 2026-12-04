@@ -33,9 +33,11 @@ def test_prompt_style_is_declared_per_family():
     assert stills_defaults.prompt_style_for_family("") == "tags"
 
 
-def test_default_ladder_is_director_for_natural_and_offline_for_tags():
-    assert resolve_enhance_mode(model="zimage-turbo", verbatim=False) == "director"
+def test_default_ladder_is_offline_for_every_family():
+    # A chat-model rewrite runs only when asked for (the prompt wand, director=True).
+    assert resolve_enhance_mode(model="zimage-turbo", verbatim=False) == "offline"
     assert resolve_enhance_mode(model="sd-xl", verbatim=False) == "offline"
+    assert resolve_enhance_mode(model="zimage-turbo", director=True, verbatim=False) == "director"
     # no model → legacy default unchanged
     assert resolve_enhance_mode(verbatim=False) == "offline"
     # explicit choices still win

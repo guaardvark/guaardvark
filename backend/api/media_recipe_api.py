@@ -217,9 +217,9 @@ def image_regenerate_body(meta: Dict[str, Any], rd: Dict[str, Any], same_seed: b
                           ("enhance_faces", "enhanceFaces"), ("enhance_hands", "enhanceHands")):
             if isinstance(cfg.get(flag), bool):
                 body[key] = cfg[flag]
-        body["director_mode"] = bool(cfg.get("directorEnabled"))
-        if cfg.get("directorGuidance"):
-            body["director_guidance"] = cfg["directorGuidance"]
+        # The page's old "rewrite with the chat model" switch is not replayed:
+        # a regenerate sends the prompt the image was drawn from.
+        body["director_mode"] = False
         # "adapters" holds the LoRAs the request sent; "selectedAdapters" also
         # keeps picks for other model families, so it stands in only for
         # snapshots from before "adapters" was recorded.

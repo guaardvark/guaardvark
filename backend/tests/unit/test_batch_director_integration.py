@@ -196,11 +196,23 @@ def test_image_director_turns_enhancer_off_only_where_it_rewrote(monkeypatch):
     assert req.auto_enhance is False
 
 
+def test_image_director_does_not_run_unless_asked(monkeypatch):
+    # No family gets a chat-model rewrite by default; the prompt wand offers it.
+    calls = _image_director_stub(monkeypatch, lambda prompts: ["DIR:" + p for p in prompts])
+    req = _image_req(["a barista pouring latte art"], model="zimage-turbo")
+
+    BatchImageGenerator._apply_director(_image_self(), req)
+
+    assert calls == []
+    assert req.prompts[0].prompt == "a barista pouring latte art"
+    assert req.auto_enhance is True
+
+
 def test_image_director_natural_family_fallback_keeps_enhancer(monkeypatch):
-    # Natural families take the director by default; their enhancer only adds
-    # a style clause, so keeping it on after a fallback never stuffs tags.
+    # A natural family's enhancer only adds a style clause, so keeping it on
+    # after a fallback never stuffs tags.
     calls = _image_director_stub(monkeypatch, lambda prompts: prompts)
-    req = _image_req(["a red fox"], model="zimage-turbo")
+    req = _image_req(["a barista pouring latte art"], model="zimage-turbo", director_mode=True)
 
     BatchImageGenerator._apply_director(_image_self(), req)
 
