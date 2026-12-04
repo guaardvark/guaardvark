@@ -63,6 +63,7 @@ If the backend is not reachable, tell the user to start it from the Guaardvark c
 | Skill | Use for |
 |---|---|
 | image | one image, edits, cast characters, batch image runs |
+| 3d | one picture or Cast sample to a textured 3D model (.glb) |
 | video | one clip, image-to-video, first/last frame, batch video runs, MiniMax H3 with sound |
 | music-video | a song in, a beat-cut music video out, with the approval gate |
 | film-crew | screenplay to finished short: writer, casting, storyboards, render, edit |

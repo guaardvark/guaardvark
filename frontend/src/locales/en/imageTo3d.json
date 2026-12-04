@@ -34,5 +34,7 @@
   "empty": "Your 3D models show here.",
   "myModels": "My 3D models",
   "delete": "Delete",
-  "deleteConfirm": "Delete this 3D model and its files?"
+  "deleteConfirm": "Delete this 3D model and its files?",
+  "makeFromSample": "Make 3D model",
+  "castModels": "3D models"
 }
