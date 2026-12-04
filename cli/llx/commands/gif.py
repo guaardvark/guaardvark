@@ -41,7 +41,7 @@ def gif(
     start: float = typer.Option(None, "--start", help="Seconds into the video where the GIF starts"),
     length: float = typer.Option(None, "--length", "-l", help="Length in seconds (default: suited to the video)"),
     fps: int = typer.Option(None, "--fps", help="Frames per second (default: suited to the video)"),
-    width: int = typer.Option(None, "--width", "-w", help="Width in pixels; height follows the shape"),
+    width: int = typer.Option(None, "--width", help="Width in pixels; height follows the shape"),
     aspect: str = typer.Option(None, "--aspect", help="Center crop: original, 1:1, 4:5, 9:16 or 16:9"),
     once: bool = typer.Option(False, "--once", help="Play once instead of looping"),
     suggest: bool = typer.Option(False, "--suggest", help="Print the video's facts and the suggested settings; make nothing"),
