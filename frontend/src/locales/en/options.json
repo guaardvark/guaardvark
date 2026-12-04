@@ -391,6 +391,7 @@
     "video": "Queue a video clip from a text prompt",
     "musicVideo": "Start a music-video plan from a song (approve in Studio before clips render)",
     "filmCrew": "Start a Film Crew production from a screenplay (renders wait in Studio)",
+    "varkvid": "Make a narrated explainer video from a brief or script (VarkVid)",
     "imagemodel": "Switch chat image model (generation + editing) or show current",
     "model": "Switch LLM chat model or show current",
     "websearch": "Search the web, audit one page (site:<address>) or list a sitemap (sitemap:<url>)",

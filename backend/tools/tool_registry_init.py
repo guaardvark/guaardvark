@@ -676,6 +676,15 @@ def register_image_tools() -> List[str]:
         logger.warning(f"Failed to register film-crew tool: {e}")
 
     try:
+        from backend.tools.varkvid_tools import VarkVidTool
+        register_tool(VarkVidTool())
+        registered.append("generate_varkvid")
+        _tool_categories["generate_varkvid"] = "image"
+        logger.debug("Registered: VarkVidTool")
+    except Exception as e:
+        logger.warning(f"Failed to register VarkVid tool: {e}")
+
+    try:
         from backend.tools.image_tools import EditImageTool
         register_tool(EditImageTool())
         registered.append("edit_image")

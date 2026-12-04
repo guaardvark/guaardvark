@@ -107,6 +107,17 @@ const BUILT_IN_COMMANDS = [
     ruleId: null,
   },
   {
+    name: "/varkvid",
+    get description() {
+      return translate("options.slashCommands.varkvid");
+    },
+    usage: "/varkvid <what the video is about, or its script>",
+    category: "generation",
+    args: "required",
+    handler: "builtin",
+    ruleId: null,
+  },
+  {
     name: "/imagemodel",
     get description() {
       return translate("options.slashCommands.imagemodel");
