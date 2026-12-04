@@ -1,12 +1,16 @@
 // frontend/src/components/jobs/ScheduleButton.jsx
 //
 // "Add to night shift" with "At a time…" behind its arrow: the choice offered
-// next to a page's own start button. The page builds the job exactly as it
+// next to a page's own start button. A calendar icon shaped like the page's
+// start / "Add to queue" button (small, contained), with the words in the
+// tooltip so it sits beside that button without competing with it. The page builds the job exactly as it
 // would to start it now and hands it to onSchedule with { when, at }.
 import React, { useState } from "react";
 import PropTypes from "prop-types";
 import {
-  Box,
+  Button,
+  ButtonGroup,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -14,10 +18,11 @@ import {
   Menu,
   MenuItem,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import NightlightOutlinedIcon from "@mui/icons-material/NightlightOutlined";
+import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import ActionButton from "../settings/ui/ActionButton";
 import { WHEN } from "../../api/nightShiftService";
 import { useUiTranslation } from "../../i18n";
@@ -101,27 +106,36 @@ const ScheduleButton = ({ onSchedule, disabled = false, tooltip = "" }) => {
   };
 
   return (
-    <Box sx={{ display: "inline-flex", alignItems: "center", gap: "1px" }}>
-      <ActionButton
-        startIcon={<NightlightOutlinedIcon sx={{ fontSize: 15 }} />}
-        onClick={() => run({ when: WHEN.NIGHT_SHIFT })}
-        disabled={disabled}
-        loading={busy}
-        tooltip={tooltip || t("jobs.nightShift.addHelp")}
-        sx={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
-        data-testid="schedule-night-shift"
-      >
-        {t("jobs.nightShift.add")}
-      </ActionButton>
-      <ActionButton
-        onClick={(e) => setAnchor(e.currentTarget)}
-        disabled={disabled || busy}
-        aria-label={t("jobs.nightShift.moreWays")}
-        sx={{ px: 0, minWidth: 26, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}
-        data-testid="schedule-more"
-      >
-        <ArrowDropDownIcon sx={{ fontSize: 18 }} />
-      </ActionButton>
+    <>
+      <Tooltip title={tooltip || t("jobs.nightShift.addHelp")}>
+        <span style={{ display: "inline-flex" }}>
+          <ButtonGroup
+            variant="contained"
+            size="small"
+            disabled={disabled}
+            sx={{ borderRadius: 1, boxShadow: "none", "& .MuiButton-root": { minWidth: 0, borderRadius: 1 } }}
+          >
+            <Button
+              onClick={() => run({ when: WHEN.NIGHT_SHIFT })}
+              disabled={disabled || busy}
+              aria-label={t("jobs.nightShift.add")}
+              sx={{ px: 1 }}
+              data-testid="schedule-night-shift"
+            >
+              {busy ? <CircularProgress size={18} color="inherit" /> : <EventOutlinedIcon sx={{ fontSize: 20 }} />}
+            </Button>
+            <Button
+              onClick={(e) => setAnchor(e.currentTarget)}
+              disabled={disabled || busy}
+              aria-label={t("jobs.nightShift.moreWays")}
+              sx={{ px: 0 }}
+              data-testid="schedule-more"
+            >
+              <ArrowDropDownIcon sx={{ fontSize: 20 }} />
+            </Button>
+          </ButtonGroup>
+        </span>
+      </Tooltip>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
         <MenuItem
           onClick={() => {
@@ -141,7 +155,7 @@ const ScheduleButton = ({ onSchedule, disabled = false, tooltip = "" }) => {
           run({ when: WHEN.AT, at });
         }}
       />
-    </Box>
+    </>
   );
 };
 
