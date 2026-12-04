@@ -1189,6 +1189,10 @@ VIDEO_MODEL_REGISTRY = {
         "native_fps": 16,
         # One pass; 85 frames rendered once (705 s) but 81 is the tested ceiling.
         "max_frames": 81,
+        # A continuous sung take: further passes extend the first one, each
+        # conditioned on the frames before it (WanSoundImageToVideoExtend, as
+        # ComfyUI's video_wan2_2_14B_s2v template chains them).
+        "long_take": {"extend": True, "pass_frames": 77, "max_frames": 400, "measured": None},
         # One cut through this graph: 904 s for the render with RIFE 2x, 77
         # frames, 20 steps, 832x480, PyTorch attention (44 s per step), 16 GB
         # RTX 40-series, ComfyUI 0.46.0 (2026-12-03). The same graph under ck

@@ -1082,13 +1082,15 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         audio_name = self._upload_input_file(voice, "audio")
         if not audio_name:
             return None, self._upload_failure("voice track")
+        pass_frames, chunks = self._s2v_passes(model_key, int(request.duration_frames or 0))
         workflow = self._create_wan22_s2v_workflow(
             prompt=request.prompt,
             negative_prompt=request.negative_prompt,
             image_filename=img_name,
             audio_filename=audio_name,
             model_key=model_key,
-            num_frames=request.duration_frames,
+            num_frames=pass_frames,
+            chunks=chunks,
             num_inference_steps=render_limits.resolve_steps(
                 model_key, request.num_inference_steps, explicit=explicit_steps, profile=profile, family=family),
             guidance_scale=(float(profile["cfg"]) if profile and profile.get("cfg") is not None
@@ -1104,6 +1106,24 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             speed_profile=(profile or {}).get("id"),
         )
         return workflow, None
+
+    @staticmethod
+    def _s2v_passes(model_key: str, frames: int) -> tuple:
+        """(frames per pass, passes) for a singer request of ``frames``.
+
+        A request the model covers in one pass renders as it always has. A
+        longer one becomes a continuous take of as many passes as its length
+        needs, held to the ``long_take`` the registry row declares; a model
+        that declares none renders one pass."""
+        from backend.services.comfyui_video_workflows import S2V_PASS_AUDIO_FRAMES
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+        entry = VIDEO_MODEL_REGISTRY.get(model_key) or {}
+        spec = entry.get("long_take") or {}
+        single = int(entry.get("max_frames") or 81)
+        if frames <= single or not spec.get("extend"):
+            return frames, 1
+        frames = min(frames, int(spec.get("max_frames") or frames))
+        return int(spec.get("pass_frames") or 77), max(2, -(-frames // S2V_PASS_AUDIO_FRAMES))
 
     def _build_minimax_request(
         self, request: VideoGenerationRequest, model_key: str,

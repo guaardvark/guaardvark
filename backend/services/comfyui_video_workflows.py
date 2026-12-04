@@ -17,6 +17,17 @@ from backend.services.video_render_limits import UNKNOWN_PROFILE, vae_decode_who
 logger = logging.getLogger(__name__)
 
 
+# One Wan 2.2 S2V pass covers this many frames of the voice track, whatever
+# frame count it is asked for (four per latent frame).
+S2V_PASS_AUDIO_FRAMES = 80
+
+
+def s2v_take_frames(pass_frames: int, chunks: int) -> int:
+    """Frames a chained S2V take decodes to after its lead-in is dropped."""
+    latents = ((int(pass_frames) - 1) // 4 + 1) * int(chunks)
+    return latents * 4 - 2
+
+
 def _next_node_id(workflow: dict) -> int:
     """The id after the graph's highest numeric node id (1 for an empty graph).
     Non-numeric ids ("4v", "13b") never collide with it."""
@@ -1181,6 +1192,7 @@ class ComfyUIVideoWorkflowMixin:
         lora_file: Optional[str] = None,
         lora_strength: float = 1.0,
         speed_profile: Optional[str] = None,
+        chunks: int = 1,
     ) -> dict:
         """Wan 2.2 S2V: a still sings the voice track. The graph the music-video
         singing cuts were rendered and approved with: UnetLoaderGGUF ->
@@ -1188,7 +1200,13 @@ class ComfyUIVideoWorkflowMixin:
         slice ; WanSoundImageToVideo(ref_image, audio) -> KSampler(uni_pc/simple)
         -> VAEDecode -> RIFE -> VHS_VideoCombine. The voice slice is the whole
         audio input, so its first sample is frame 0. ``lora_file`` (a speed
-        profile's LoRA) sits between the loader and ModelSamplingSD3."""
+        profile's LoRA) sits between the loader and ModelSamplingSD3.
+
+        ``chunks`` above 1 renders one continuous take: each further pass is a
+        WanSoundImageToVideoExtend conditioned on the frames already made and
+        on the next stretch of the voice, as ComfyUI's video_wan2_2_14B_s2v
+        template chains them. ``num_frames`` is then the length of one pass and
+        the take is ``chunks`` passes long (see ``s2v_take_frames``)."""
         if seed is None:
             seed = int(time.time() * 1000) % (2**31)
         from backend.services.video_model_registry import s2v_comfyui_map
@@ -1225,9 +1243,39 @@ class ComfyUIVideoWorkflowMixin:
             model_ref, _ = self._chain_model_only_loras(
                 workflow, ["1", 0], [{"filename": lora_file, "strength": lora_strength}], _next_node_id(workflow))
             workflow["2"]["inputs"]["model"] = model_ref
+        frames_node = "13"
+        if chunks > 1:
+            take = ["12", 0]
+            for i in range(1, int(chunks)):
+                nid = _next_node_id(workflow)
+                ext, sampler, joined = str(nid), str(nid + 1), str(nid + 2)
+                workflow[ext] = {"class_type": "WanSoundImageToVideoExtend", "inputs": {
+                    "positive": ["5", 0], "negative": ["6", 0], "vae": ["4", 0], "length": num_frames,
+                    "video_latent": take, "audio_encoder_output": ["9", 0], "ref_image": ["10", 0]}}
+                workflow[sampler] = {"class_type": "KSampler", "inputs": {
+                    **workflow["12"]["inputs"], "positive": [ext, 0], "negative": [ext, 1],
+                    "latent_image": [ext, 2], "seed": seed + i}}
+                workflow[joined] = {"class_type": "LatentConcat", "inputs": {
+                    "samples1": take, "samples2": [sampler, 0], "dim": "t"}}
+                take = [joined, 0]
+            # The template's ending: the first latent is repeated ahead of the
+            # take and the three frames that adds are dropped after the decode,
+            # which keeps picture and voice in step from the first frame.
+            nid = _next_node_id(workflow)
+            first, lead, kept = str(nid), str(nid + 1), str(nid + 2)
+            workflow[first] = {"class_type": "LatentCut", "inputs": {
+                "samples": take, "dim": "t", "index": 0, "amount": 1}}
+            workflow[lead] = {"class_type": "LatentConcat", "inputs": {
+                "samples1": [first, 0], "samples2": take, "dim": "t"}}
+            workflow["13"] = self._build_vae_decode_node(
+                lead, "4", width, height, model_key=model_key, num_frames=s2v_take_frames(num_frames, chunks))
+            workflow[kept] = {"class_type": "ImageFromBatch", "inputs": {
+                "image": ["13", 0], "batch_index": 3, "length": 4096}}
+            workflow["14"]["inputs"]["images"] = [kept, 0]
+            frames_node = kept
         if interpolation_multiplier > 1:
             self._add_rife_interpolation(
-                workflow, source_node_id="13", video_combine_node_id="14",
+                workflow, source_node_id=frames_node, video_combine_node_id="14",
                 base_fps=fps, multiplier=interpolation_multiplier,
             )
         # ModelSamplingSD3 reads the loader (or its LoRA) directly, so a pin lands between them.

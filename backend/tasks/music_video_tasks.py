@@ -291,8 +291,13 @@ def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> d
         postroll_s=float(s.get("performance_postroll_s") or 0.3),
         fps=fps, max_frames=int(entry.get("max_frames") or 81),
     )
-    words = perf.lyric_words_for(float(clip["start"]), float(clip["end"]), s.get("vocal_spans") or [],
-                                 perf.lyric_lines(_song_lyrics(mv)))
+    heard = (s.get("sung_words") or {}).get("words")
+    if heard:
+        from backend.services.music_video_lyrics import words_between
+        words = words_between(heard, float(clip["start"]), float(clip["end"]))
+    else:
+        words = perf.lyric_words_for(float(clip["start"]), float(clip["end"]), s.get("vocal_spans") or [],
+                                     perf.lyric_lines(_song_lyrics(mv)))
     profile = _fast_profile(model, s)
     return {
         "model": model,
@@ -760,8 +765,21 @@ def _mark_singing_cuts(mv: MusicVideo, s: dict, song: str, plan: list, stage_job
     indices = perf.performance_cut_indices(marked)
     log.info("music_video %s: vocal separated in %ss, %d sung spans, singing cuts %s",
              mv.id, stem.get("seconds"), len(spans), indices)
-    return {"plan": marked, "stem": stem, "spans": spans,
-            "note": perf.director_note(indices, perf.voiced_visual_indices(marked))}
+    note = perf.director_note(indices, perf.voiced_visual_indices(marked))
+    # The words and when they are sung, so shots can follow the lyrics.
+    sung = None
+    try:
+        from backend.services import music_video_lyrics as mv_lyrics
+        stage_job.step("stems", message="Listening to the words")
+        sung = mv_lyrics.transcribe(stem["path"], spans)
+        if sung and sung["words"]:
+            marked = mv_lyrics.with_sung_words(marked, sung["words"])
+            note = f"{note}\n{mv_lyrics.NOTE}" if note else mv_lyrics.NOTE
+            log.info("music_video %s: %d sung words heard with %s", mv.id, len(sung["words"]), sung["model"])
+    except Exception:  # noqa: BLE001 - the words are a help; the video is made without them
+        log.warning("music_video %s: the sung words could not be transcribed", mv.id, exc_info=True)
+        sung = None
+    return {"plan": marked, "stem": stem, "spans": spans, "sung": sung, "note": note}
 
 
 def _song_grid(song: str) -> dict:
@@ -1046,6 +1064,8 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
     if perf_record:
         stored["vocal_stem"] = perf_record["stem"]
         stored["vocal_spans"] = perf_record["spans"]
+        if perf_record.get("sung"):
+            stored["sung_words"] = perf_record["sung"]
     mv.settings_json = stored
     mv.cut_plan = plan
     mv.clips = []
