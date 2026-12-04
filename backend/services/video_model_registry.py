@@ -1022,14 +1022,24 @@ VIDEO_MODEL_REGISTRY = {
         # Long takes (backend/services/long_shot.py): pictures pinned at any
         # frames (plugins/comfyui/guaardvark_nodes/guaardvark_wan_keyframes.py),
         # and a take longer than max_frames sampled as overlapping context
-        # windows. Window settings and max_frames are not yet measured on this
-        # model; the long-shot measurement records what they were set from.
+        # windows. The window was chosen against a 10 s take at 832x480 on
+        # Lightning (2026-12-04): beside chaining clips between keyframes (the
+        # push slowed from 0.6 to 0.2 %/frame after every keyframe) and handing
+        # the last 9 frames to the next clip (a frozen frame, then jitter and a
+        # colour shift), one pass kept the motion continuous; the shifting
+        # (uniform) schedule tripled the brightness snap of the static one.
+        # max_frames 961 has not been rendered; 481 has (below).
         "long_take": {
             "pin_frames": True,
             "max_frames": 961,
             "window": {"length": 81, "overlap": 44, "schedule": "standard_static",
                        "fuse": "pyramid", "freenoise": True},
-            "measured": None,
+            "measured": {
+                "date": "2026-12-04", "card_vram_gb": 16, "width": 1280, "height": 736,
+                "frames": 481, "pinned": 7, "speed_profile": "lightx2v-4", "seconds": 4074,
+                "note": "experts fully offloaded at this size; card at 11.3 GB while sampling; "
+                        "seams after tone correction 0.78-1.31x the motion around them",
+            },
         },
         # An 8 GB card runs these experts with the weights kept in system memory.
         # Measured 2026-11-23 on ComfyUI 0.46.0 with a second process holding the
