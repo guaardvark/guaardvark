@@ -46,6 +46,39 @@ PERFORMANCE_NEGATIVE = (
     "jpeg artifacts"
 )
 
+# Render speed for a whole music video. "fast" renders singing cuts with the
+# S2V Lightning profile and the visual cuts with the i2v model's Lightning
+# profile where it declares one; "standard" is the 20/25-step path the feature
+# shipped with. New videos start fast (music_video_service.create); a video
+# whose settings carry no render_speed was made before it existed and stays
+# standard, so its finished cuts are not rendered again.
+RENDER_SPEEDS = ("fast", "standard")
+NEW_VIDEO_RENDER_SPEED = "fast"
+FAST_PROFILE = "lightx2v-4"
+
+
+def render_speed(settings: dict) -> str:
+    return "fast" if (settings or {}).get("render_speed") == "fast" else "standard"
+
+
+# Fast singing cuts run at CFG 1, where the negative prompt ("closed mouth,
+# mouth not moving") does nothing. Measured 2026-12-04 on three seeds: this
+# sentence raised the mean mouth opening and its fit to the voice on each,
+# and a mid-note start still brought the widest openings up to the standard
+# profile's; without them Lightning stays half-open on held notes.
+FAST_SINGER_DIRECTION = ("{pronoun} belts the song with full voice, {possessive} mouth opens wide on the long notes, "
+                         "jaw dropping, teeth and tongue visible.")
+FAST_KEYFRAME_MOUTH = "singing a long note, mouth wide open"
+
+
+def keyframe_prompt(prompt: str, cut: dict, settings: dict) -> str:
+    """The keyframe prompt for ``cut``: a fast singing cut starts from a
+    mid-note still; every other cut keeps ``prompt``."""
+    if (cut or {}).get("kind") != PERFORMANCE_KIND or render_speed(settings) != "fast":
+        return prompt
+    return f"{(prompt or '').rstrip().rstrip('.')}, {FAST_KEYFRAME_MOUTH}"
+
+
 SINGER_FRAMING = (
     "one person, the cast character, medium close-up, face to the camera or three-quarter, mouth slightly open, "
     "no sunglasses over the eyes, no profile, nothing in front of the mouth"
@@ -392,12 +425,19 @@ def lyric_words_for(start: float, end: float, spans: list, lines: list) -> str:
     return " / ".join(lines[first:last + 1])
 
 
-def performance_prompt(shot_prompt: str, words: str = "", *, pronoun: str = "She") -> str:
-    """The singer prompt the proven cuts used, around the Director's shot."""
+def performance_prompt(shot_prompt: str, words: str = "", *, pronoun: str = "She", fast: bool = False) -> str:
+    """The singer prompt the proven cuts used, around the Director's shot;
+    ``fast`` adds FAST_SINGER_DIRECTION for the Lightning profile."""
     shot = (shot_prompt or "").strip().rstrip(".")
     sung = f', singing "{words}"' if words else ""
     possessive = {"She": "her", "He": "his", "They": "their"}.get(pronoun, "their")
     verb = "sings" if pronoun in ("She", "He") else "sing"
-    return (f"Live-action, cinematic. {shot}. {pronoun} {verb} this song live with feeling; {possessive} lips, "
-            f"jaw and throat form every sung word exactly in time with the voice{sung}. "
-            f"{pronoun} {'is' if verb == 'sings' else 'are'} the only person in the picture.")
+    prompt = (f"Live-action, cinematic. {shot}. {pronoun} {verb} this song live with feeling; {possessive} lips, "
+              f"jaw and throat form every sung word exactly in time with the voice{sung}. "
+              f"{pronoun} {'is' if verb == 'sings' else 'are'} the only person in the picture.")
+    if fast:
+        direction = FAST_SINGER_DIRECTION.format(pronoun=pronoun, possessive=possessive)
+        if pronoun not in ("She", "He"):
+            direction = direction.replace("belts", "belt").replace("mouth opens", "mouths open")
+        prompt = f"{prompt} {direction}"
+    return prompt

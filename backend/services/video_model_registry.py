@@ -1187,6 +1187,23 @@ VIDEO_MODEL_REGISTRY = {
                               "card_vram_gb": 16},
         "attention": "pytorch",
         "attention_verified": {"pytorch": ["*"]},
+        # Lightning: ComfyUI's own video_wan2_2_14B_s2v template runs this model
+        # with the T2V high-noise lightx2v LoRA at 4 steps, CFG 1 (its note:
+        # "many keys didn't match", output still usable). Measured 2026-12-04 on
+        # one music-video cut (832x480, 77 frames, RIFE 2x, PyTorch attention,
+        # 16 GB card) over three seeds: 104-116 s against 882-948 s at 20 steps,
+        # the same face and grain, lip motion within the spread seeds give the
+        # standard profile. Its widest mouth openings fall short of the standard
+        # unless the start still is already mid-note.
+        "speed_profiles": {
+            "standard": {"label": "Standard (20 steps)", "steps": 20, "min_steps": 20},
+            "lightx2v-4": {
+                "label": "Lightning (4 steps, lightx2v LoRA)",
+                "lora": "wan22-t2v-lightx2v-high",
+                "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0,
+                "experimental": True,
+            },
+        },
     },
     "wav2vec2-large-english": {
         "license": _APACHE,
@@ -2316,7 +2333,7 @@ VIDEO_MODEL_REGISTRY = {
         "size_gb": 1.14,
         "vram_mb": 0,
         "type": "lora",
-        "applies_to": ["wan22-14b"],
+        "applies_to": ["wan22-14b", "wan22-s2v-14b"],
     },
     "wan22-t2v-lightx2v-low": {
         "license": _APACHE,
@@ -4291,7 +4308,7 @@ def _verify_lora_scope(mid: str, entry: dict) -> list:
         target_entry = VIDEO_MODEL_REGISTRY.get(target)
         if not target_entry:
             problems.append(f"{mid}: applies_to names unknown model '{target}'")
-        elif target_entry.get("type") not in GENERATION_TYPES:
+        elif target_entry.get("type") not in GENERATION_TYPES + PERFORMER_TYPES:
             problems.append(f"{mid}: applies_to names '{target}', which is not a generation model")
     return problems
 

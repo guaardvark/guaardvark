@@ -1133,13 +1133,17 @@ class ComfyUIVideoWorkflowMixin:
         interpolation_multiplier: int = 2,
         shift: float = 8.0,
         filename_prefix: str = "wan_s2v",
+        lora_file: Optional[str] = None,
+        lora_strength: float = 1.0,
+        speed_profile: Optional[str] = None,
     ) -> dict:
         """Wan 2.2 S2V: a still sings the voice track. The graph the music-video
         singing cuts were rendered and approved with: UnetLoaderGGUF ->
         ModelSamplingSD3(8) ; umt5 + Wan 2.1 VAE ; wav2vec2 encoder on the voice
         slice ; WanSoundImageToVideo(ref_image, audio) -> KSampler(uni_pc/simple)
         -> VAEDecode -> RIFE -> VHS_VideoCombine. The voice slice is the whole
-        audio input, so its first sample is frame 0."""
+        audio input, so its first sample is frame 0. ``lora_file`` (a speed
+        profile's LoRA) sits between the loader and ModelSamplingSD3."""
         if seed is None:
             seed = int(time.time() * 1000) % (2**31)
         from backend.services.video_model_registry import s2v_comfyui_map
@@ -1172,13 +1176,17 @@ class ComfyUIVideoWorkflowMixin:
                 "format": "video/h264-mp4", "pix_fmt": "yuv420p", "crf": 17, "save_metadata": False,
                 "pingpong": False, "save_output": True}},
         }
+        if lora_file:
+            model_ref, _ = self._chain_model_only_loras(
+                workflow, ["1", 0], [{"filename": lora_file, "strength": lora_strength}], _next_node_id(workflow))
+            workflow["2"]["inputs"]["model"] = model_ref
         if interpolation_multiplier > 1:
             self._add_rife_interpolation(
                 workflow, source_node_id="13", video_combine_node_id="14",
                 base_fps=fps, multiplier=interpolation_multiplier,
             )
-        # ModelSamplingSD3 reads the loader directly, so a pin lands between them.
-        self._pin_model_attention(workflow, model_key, None)
+        # ModelSamplingSD3 reads the loader (or its LoRA) directly, so a pin lands between them.
+        self._pin_model_attention(workflow, model_key, speed_profile)
         return workflow
 
     def _create_ltx23_t2v_workflow(

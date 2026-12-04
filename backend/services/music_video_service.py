@@ -568,6 +568,9 @@ def clip_input_hash(clip: dict, settings: dict | None, fallback_prompt: str | No
         "rerenders": int(clip.get("rerenders") or 0),
         "settings": {k: s.get(k) for k in CLIP_RENDER_SETTING_KEYS},
     }
+    # Only when set, so clips rendered before render speeds keep their digest.
+    if s.get("render_speed"):
+        payload["render_speed"] = s.get("render_speed")
     # Only when set, so clips rendered before per-cut cast keep their digest.
     if "subject_ids" in clip:
         payload["subject_ids"] = clip.get("subject_ids")
@@ -779,6 +782,8 @@ class MusicVideoService(PipelineService):
             raise ValueError(lora_problem)
         if not settings.get("keyframe_model"):
             settings["keyframe_model"] = default_keyframe_model()
+        from backend.services.music_video_performance import NEW_VIDEO_RENDER_SPEED
+        settings.setdefault("render_speed", NEW_VIDEO_RENDER_SPEED)
         mv = MusicVideo(
             name=name,
             song_document_id=song_document_id,

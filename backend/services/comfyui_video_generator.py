@@ -1062,6 +1062,9 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             return None, f"{name} needs exactly one voice track (an audio guide with a file on this machine)."
         if any((g or {}).get("kind") != "audio" for g in request.guides or []):
             return None, f"{name} takes only a voice track as a guide."
+        profile, profile_err = self._resolve_wan_profile(request, model_key)
+        if profile_err:
+            return None, profile_err
         try:
             voice = self._prepare_guide_audio(
                 audio[0]["path"], float(audio[0].get("seek_s") or 0), float(audio[0].get("duration_s") or 0))
@@ -1081,14 +1084,18 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             model_key=model_key,
             num_frames=request.duration_frames,
             num_inference_steps=render_limits.resolve_steps(
-                model_key, request.num_inference_steps, explicit=explicit_steps, family=family),
-            guidance_scale=render_limits.resolve_cfg(
-                model_key, request.guidance_scale if request.cfg_explicit else None, family),
+                model_key, request.num_inference_steps, explicit=explicit_steps, profile=profile, family=family),
+            guidance_scale=(float(profile["cfg"]) if profile and profile.get("cfg") is not None
+                            else render_limits.resolve_cfg(
+                                model_key, request.guidance_scale if request.cfg_explicit else None, family)),
             width=request.width,
             height=request.height,
             seed=seed,
             fps=request.fps,
             interpolation_multiplier=interpolation,
+            lora_file=(profile or {}).get("lora_file"),
+            lora_strength=float((profile or {}).get("strength") or 1.0),
+            speed_profile=(profile or {}).get("id"),
         )
         return workflow, None
 

@@ -17,6 +17,7 @@ import os
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Optional
 
 import requests
 from celery import Celery
@@ -36,6 +37,7 @@ from backend.services.music_video_service import (
     probe_duration,
     stills_keyframe_model,
 )
+from backend.services.music_video_performance import keyframe_prompt as perf_keyframe_prompt
 from backend.services.plugin_bridge import ensure_plugin_running, PluginUnavailable
 
 log = logging.getLogger(__name__)
@@ -255,6 +257,24 @@ def _cut_length_bounds(s: dict) -> tuple[float, float]:
 from backend.config import COMFYUI_URL
 
 
+def _fast_profile(model: str, s: dict) -> Optional[str]:
+    """The Lightning speed profile for ``model`` when the video renders fast
+    and the profile's LoRAs are installed; None (the model's standard steps)
+    otherwise. A missing LoRA is logged, not fatal: the cut renders slower."""
+    from backend.services import music_video_performance as perf
+    if perf.render_speed(s) != "fast":
+        return None
+    from backend.services.video_model_registry import speed_profile_for
+    prof = speed_profile_for(model, perf.FAST_PROFILE)
+    if prof is None:
+        return None
+    if not prof.get("lora_installed"):
+        log.info("Music video: %s Lightning LoRA not installed; rendering at standard steps. "
+                    "Install it from Manage Video Models for fast renders.", model)
+        return None
+    return perf.FAST_PROFILE
+
+
 def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> dict:
     """The request fields that make a cut sing: the S2V model, its voice slice
     of the vocal stem, the singer prompt, and the pre-roll the conform cuts
@@ -272,9 +292,11 @@ def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> d
     )
     words = perf.lyric_words_for(float(clip["start"]), float(clip["end"]), s.get("vocal_spans") or [],
                                  perf.lyric_lines(_song_lyrics(mv)))
+    profile = _fast_profile(model, s)
     return {
         "model": model,
-        "prompt": perf.performance_prompt(shot_prompt, words),
+        "speed_profile": profile,
+        "prompt": perf.performance_prompt(shot_prompt, words, fast=bool(profile)),
         "negative_prompt": perf.PERFORMANCE_NEGATIVE,
         "duration_frames": frames,
         "fps": fps,
@@ -1338,6 +1360,7 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                 )
                 kf_steps = s.get("keyframe_steps") or 45
                 kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, clip_prompt, cut=clip)
+                kf_prompt = perf_keyframe_prompt(kf_prompt, clip, s)
                 kf_lora_strength = _keyframe_lora_strength(s)
                 if kf_loras or _zimage_keyframes(s):
                     from backend.services.character_still_pipeline import render_character_still
@@ -1437,8 +1460,10 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                     }]
             if singing:
                 req_kwargs.update(_singing_request(mv, s, clip, clip_prompt))
-            elif s.get("i2v_steps"):
-                req_kwargs["num_inference_steps"] = int(s["i2v_steps"])
+            else:
+                if s.get("i2v_steps"):
+                    req_kwargs["num_inference_steps"] = int(s["i2v_steps"])
+                req_kwargs["speed_profile"] = _fast_profile(i2v_model, s)
             if chosen_seed is not None:
                 req_kwargs["seed"] = chosen_seed
             req = VideoGenerationRequest(**{k: v for k, v in req_kwargs.items() if not k.startswith("_")})
@@ -1780,6 +1805,7 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
                 still_path = str(out_dir / f"storyboard_{idx}.png")
                 try:
                     kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=c)
+                    kf_prompt = perf_keyframe_prompt(kf_prompt, c, s)
                     if kf_loras or _zimage_keyframes(s):
                         from backend.services.character_still_pipeline import render_character_still
                         still = render_character_still(
