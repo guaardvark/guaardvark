@@ -68,6 +68,8 @@ class GifLimits:
     suggest_target_bytes: int = 10_000_000
     # A source longer than max_duration_s gets a slice of the old default length.
     suggest_slice_s: float = 10.0
+    # A clip at most this much over max_duration_s keeps all but its tail.
+    suggest_overrun_s: float = 1.0
     # Long edge of a suggestion before the size budget applies: a source
     # this size or smaller keeps its own size (500x500 stays 500x500).
     suggest_max_long_edge: int = 640
@@ -294,19 +296,32 @@ def suggested_fps(source_fps: float) -> int:
     Up to ``suggest_keep_source_fps_up_to`` the source rate is kept. Faster
     sources take the largest whole fraction of their rate (1/2, 1/3, ...) at
     or under ``suggest_max_fps``, so the same frames drop every time and
-    motion stays even: 24 -> 12, 30 -> 15, 60 -> 15, 25 -> 12.
+    motion stays even: 24 -> 12, 30 -> 15, 60 -> 15, 50 -> 10. A whole
+    fraction may reach the keep-source rate (32 and 48 -> 16, the rate a
+    16 fps source keeps). A rate with no whole fraction in range takes the
+    nearest one under the cap (25 -> 12).
     """
     lim = GIF_LIMITS
     if source_fps <= 0:
         return lim.default_fps
     if source_fps <= lim.suggest_keep_source_fps_up_to + 0.01:
         return max(lim.min_fps, min(lim.max_fps, int(round(source_fps))))
+    uneven = None
     for step in range(2, 13):
-        rate = source_fps / step
-        if rate <= lim.suggest_max_fps + 0.01:
-            if rate >= lim.suggest_min_fps:
-                return int(round(rate))
+        exact = source_fps / step
+        rate = int(round(exact))
+        whole = abs(exact - rate) <= 0.1
+        cap = lim.suggest_keep_source_fps_up_to if whole else lim.suggest_max_fps
+        if exact > cap + 0.01:
+            continue
+        if exact < lim.suggest_min_fps:
             break
+        if whole:
+            return rate
+        if uneven is None:
+            uneven = rate
+    if uneven is not None:
+        return uneven
     return min(lim.suggest_max_fps, int(source_fps))
 
 
@@ -404,7 +419,8 @@ def suggest_gif(
     Rules, in order (numbers in GifLimits):
 
     * Length: the whole clip (from ``start``) when it is within
-      ``max_duration_s``; a longer clip gets a ``suggest_slice_s`` slice.
+      ``max_duration_s``; up to ``suggest_overrun_s`` longer, its first
+      ``max_duration_s``; longer still, a ``suggest_slice_s`` slice.
     * Frame rate: see ``suggested_fps``; never above the source.
     * Size: the source's own size when its long edge is at most
       ``suggest_max_long_edge``, else scaled down to that, keeping the
@@ -450,6 +466,10 @@ def suggest_gif(
             duration_v = remaining
             notes.append(f"the whole clip ({_fmt_s(remaining)})" if start_v == 0
                          else f"the rest of the clip from {_fmt_s(start_v)} ({_fmt_s(remaining)})")
+        elif remaining <= lim.max_duration_s + lim.suggest_overrun_s:
+            # A 30.06 s render is a 30 s clip: cut the tail, not 20 s of it.
+            duration_v = lim.max_duration_s
+            notes.append(f"the first {lim.max_duration_s:g} s of the {_fmt_s(remaining)} clip")
         else:
             duration_v = lim.suggest_slice_s
             notes.append(f"a {lim.suggest_slice_s:g} s slice: the clip is {_fmt_s(total)} and a GIF "
@@ -496,18 +516,23 @@ def suggest_gif(
                 out -= 2
             return out
 
-        def shorten() -> float:
-            per_second = ratio * w * output_height(crop_w, crop_h, w) * f
-            return max(min(d, lim.suggest_min_duration_s), math.floor(budget / per_second * 10) / 10)
+        def shorten(longest: float) -> float:
+            """The longest length up to ``longest`` that fits, counted in whole frames
+            so a length rounded to 0.1 s never lands a frame over the budget."""
+            frames = math.floor(budget / (ratio * w * output_height(crop_w, crop_h, w)))
+            fitted = math.floor(frames / f * 10) / 10
+            return max(min(longest, lim.suggest_min_duration_s), min(longest, fitted))
 
         if low_rate_source:
             # Every frame of a low-rate source carries motion: size and length go first.
             if width_free and size(d, f, w) > budget:
                 w = narrow(floor_width)
             if duration_free and size(d, f, w) > budget:
-                d = shorten()
+                d = shorten(d)
             if fps_free and size(d, f, w) > budget and f // 2 >= lim.min_fps and f % 2 == 0:
                 f //= 2
+                if duration_free:
+                    d = shorten(duration_v)
             return d, f, w
 
         if width_free and size(d, f, w) > budget:
@@ -518,7 +543,7 @@ def suggest_gif(
         if width_free and size(d, f, w) > budget:
             w = narrow(floor_width)
         if duration_free and size(d, f, w) > budget:
-            d = shorten()
+            d = shorten(d)
         return d, f, w
 
     ratio, measured = lim.bytes_per_pixel_frame, False
