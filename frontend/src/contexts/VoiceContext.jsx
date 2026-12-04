@@ -1,4 +1,4 @@
-import { markTurn } from "../utils/turnTimeline";
+import { currentTurn, markTurn } from "../utils/turnTimeline";
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import voiceService, {
   speechToText,
@@ -184,6 +184,7 @@ export const VoiceProvider = ({ children }) => {
    */
   const speak = useCallback(async (text, options = {}) => {
     if (!text || !ttsEnabled) return { spoken: 0, total: 0, cancelled: false, error: null };
+    const turn = currentTurn();
     // A stopPlayback() while the audio is still being made cancels this one too.
     const epoch = voiceService.playbackEpoch;
     const isCancelled = () => voiceService.playbackEpoch !== epoch;
@@ -201,7 +202,7 @@ export const VoiceProvider = ({ children }) => {
       const result = await speakInChunks(chunks, {
         synthesize: (chunk) => synthesizeChunk(chunk, options),
         play: (url, ...rest) => {
-          markTurn("firstAudio");
+          markTurn("firstAudio", undefined, turn);
           return playAudio(url, ...rest);
         },
         isCancelled,

@@ -23,10 +23,15 @@ export function beginTurn(id, marks = {}) {
   return open;
 }
 
-/** Record when `stage` happened on the open turn (first time only). */
-export function markTurn(stage, at = now()) {
-  if (!open || open.marks[stage] !== undefined) return;
-  open.marks[stage] = at;
+/** The open turn's record, for marks that land after the next turn began (its reply audio). */
+export function currentTurn() {
+  return open;
+}
+
+/** Record when `stage` happened on `record` (the open turn by default), first time only. */
+export function markTurn(stage, at = now(), record = open) {
+  if (!record || record.marks[stage] !== undefined) return;
+  record.marks[stage] = at;
 }
 
 /** Attach a value (frame age, model, server timings) to the open turn. */
