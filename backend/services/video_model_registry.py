@@ -1124,10 +1124,14 @@ VIDEO_MODEL_REGISTRY = {
         ],
         "requires": ["wav2vec2-large-english", "melband-roformer-vocals", "wan-vae", "wan-umt5"],
         "size_gb": 14.0,
-        # Card peak 12,370 MiB with ~860 MiB held by other processes before the
-        # render (2026-12-03, 16 GB RTX 40-series, 832x480, 77 frames, 20 steps,
-        # PyTorch attention, ComfyUI 0.46.0, --reserve-vram 1.0).
-        "vram_mb": 11500,
+        # Booked like the Wan 2.2 I2V GGUF experts: ComfyUI's loader pages the
+        # 15 GB of weights through whatever the card has free, so the peak follows
+        # the free memory rather than a fixed need. One render peaked at
+        # 12,370 MiB on the card with ~860 MiB held by other processes
+        # (2026-12-03, 16 GB RTX 40-series, 832x480, 77 frames, 20 steps, PyTorch
+        # attention, ComfyUI 0.46.0, --reserve-vram 1.0); booking that 11.5 GB plus
+        # the fit margin turned a music-video cut away with 12.9 GB free.
+        "vram_mb": 11000,
         # A 14B GGUF like the Wan 2.2 I2V experts, which crawl under the 5 GB
         # reserve MiniMax H3 asks for (see wan22-14b-i2v); ask for 1 GB.
         "comfyui_reserve_vram_gb": 1.0,
