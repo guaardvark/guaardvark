@@ -151,7 +151,12 @@ if [ "$MODELS" = 1 ]; then
             -d "{\"model\":\"$m\",\"prompt\":\"Reply with one word: ready\",\"stream\":false,\"think\":false,\"options\":{\"num_predict\":20}}" \
             | python3 -c "import json,sys; d=json.load(sys.stdin); print(\"reply:\", repr(d.get(\"response\",\"\").strip()[:80]), \"| error:\", d.get(\"error\"))"
     ' 2>&1 | tee "$OUT/chat.txt"
+    # A first start that pulled no model, or a model that does not answer, fails the check.
+    grep -qE "^reply: '.+' \| error: None$" "$OUT/chat.txt" || CHAT_FAILED=1
 fi
+# What a fresh install records on its first start: mode off, origin fresh-install.
+as_user 'set -a; . ./.env; set +a; echo "network access after first start: $(backend/venv/bin/python -m backend.utils.network_access stored 2>&1 | tail -n 1)"' \
+    | tee -a "$OUT/firstboot.txt"
 
 as_user './stop.sh' > "$OUT/stop-1.log" 2>&1 || true
 timed_start second
@@ -166,4 +171,8 @@ timed_start after-reboot
 health after-reboot
 as_user 'echo "REDIS_URL after reboot: $(grep ^REDIS_URL= .env | sed -E "s#://:[^@]+@#://:<password>@#")"' | tee -a "$OUT/firstboot.txt"
 as_user './stop.sh' > "$OUT/stop-3.log" 2>&1 || true
+if [ "${CHAT_FAILED:-0}" = 1 ]; then
+    log "FAILED: no chat reply after the first start (see $OUT/chat.txt and $OUT/start-first.log)"
+    exit 1
+fi
 log "done: $OUT"
