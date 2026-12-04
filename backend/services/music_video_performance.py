@@ -156,8 +156,101 @@ def max_slot_s(*, max_frames: int = 81, fps: int = 16, preroll_s: float = 0.5, t
     return (max_frames - 1) / float(fps) - preroll_s - tail_s
 
 
-def mark_performance_cuts(plan: list, spans: list, *, share=0.35, min_coverage: float = 0.6,
-                          min_slot_s: float = 1.0, max_slot: Optional[float] = None) -> list:
+MIN_COVERAGE = 0.6   # share of a cut that must be sung for it to sing
+
+
+def _split_points(start: float, end: float, bars: list, beats: list, max_slot: float, min_cut_s: float) -> list:
+    """Times inside [start, end] that cut it into parts of at most ``max_slot``
+    and at least ``min_cut_s``: each part runs to the latest bar start that keeps
+    it within ``max_slot`` and leaves at least ``min_cut_s`` after it, else the
+    latest beat, else an even share of what is left."""
+    points, cur = [], start
+    while end - cur > max_slot + 1e-6:
+        lo, hi = cur + min_cut_s, min(cur + max_slot, end - min_cut_s)
+        pick = None
+        for grid in (bars, beats):
+            inside = [t for t in grid if lo - 1e-6 <= t <= hi + 1e-6]
+            if inside:
+                pick = inside[-1]
+                break
+        if pick is None:
+            left = end - cur
+            pick = cur + left / math.ceil(left / max_slot)
+        points.append(pick)
+        cur = pick
+    return points
+
+
+def split_sung_cuts(plan: list, spans: list, *, downbeat_times=None, beat_times=None,
+                    max_slot: Optional[float] = None, min_cut_s: float = 1.5,
+                    min_coverage: float = MIN_COVERAGE, skip=()) -> tuple:
+    """Split cuts too long to sing whole so their sung parts can sing.
+
+    A cut longer than ``max_slot`` is cut on the song's bar starts (beats where
+    no bar start fits) into parts of at most ``max_slot`` and at least
+    ``min_cut_s``. The split is kept only when one of the parts is at least
+    ``min_coverage`` sung; otherwise the cut stays whole. Every part keeps the
+    cut's other fields (energy, section). Indices in ``skip`` are never split.
+
+    Returns ``(new_plan, parents)``: the plan re-indexed from 0, and for each
+    new cut the index it had (or was cut from) in ``plan``. Nothing is split
+    when ``max_slot`` is shorter than two minimum cuts, and the plan comes back
+    unchanged (same dicts) when no cut is split."""
+    max_slot = max_slot_s() if max_slot is None else max_slot
+    bars = sorted(float(t) for t in (downbeat_times or []))
+    beats = sorted(float(t) for t in (beat_times or []))
+    parents = [c.get("index", i) for i, c in enumerate(plan)]
+    if max_slot < 2 * min_cut_s:
+        return plan, parents
+    out, parents, split_any = [], [], False
+    for i, c in enumerate(plan):
+        idx = c.get("index", i)
+        start, end = float(c["start_s"]), float(c["end_s"])
+        points = [] if idx in skip or end - start <= max_slot + 1e-6 else \
+            _split_points(start, end, bars, beats, max_slot, min_cut_s)
+        bounds = [start, *points, end]
+        parts = list(zip(bounds, bounds[1:]))
+        if len(parts) > 1 and any(coverage(a, b, spans) >= min_coverage for a, b in parts):
+            split_any = True
+            for a, b in parts:
+                out.append({**c, "start_s": a, "end_s": b})
+                parents.append(idx)
+        else:
+            out.append(c)
+            parents.append(idx)
+    if not split_any:
+        return plan, [c.get("index", i) for i, c in enumerate(plan)]
+    out = [{**c, "index": n} for n, c in enumerate(out)]
+    return out, parents
+
+
+def rejoin_unsung_parts(marked: list, parents: list, spans: list) -> tuple:
+    """Undo the parts of a split that bought no singing.
+
+    ``marked`` is a split plan after ``mark_performance_cuts``, ``parents``
+    from ``split_sung_cuts``. A cut none of whose parts sings is put back
+    whole; next to a singing part, neighbouring parts of the same cut that do
+    not sing are joined into one visual cut, as the planner had them. Returns
+    ``(plan, parents)`` re-indexed from 0; ``plan`` is ``marked`` itself when
+    nothing is joined."""
+    out, out_parents, joined = [], [], False
+    for c, p in zip(marked, parents):
+        prev_same = out and out_parents[-1] == p
+        if prev_same and c.get("kind") != PERFORMANCE_KIND and out[-1].get("kind") != PERFORMANCE_KIND:
+            a, b = float(out[-1]["start_s"]), float(c["end_s"])
+            out[-1] = {**out[-1], "end_s": c["end_s"], "vocal_coverage": round(coverage(a, b, spans), 3)}
+            joined = True
+            continue
+        out.append(dict(c))
+        out_parents.append(p)
+    if not joined:
+        return marked, list(parents)
+    return [{**c, "index": n} for n, c in enumerate(out)], out_parents
+
+
+def mark_performance_cuts(plan: list, spans: list, *, share=0.35, min_coverage: float = MIN_COVERAGE,
+                          min_slot_s: float = 1.0, max_slot: Optional[float] = None,
+                          keep: Optional[dict] = None) -> list:
     """Copy of ``plan`` with ``vocal_coverage`` on every cut and
     ``kind: "performance"`` on the chosen ones.
 
@@ -165,21 +258,29 @@ def mark_performance_cuts(plan: list, spans: list, *, share=0.35, min_coverage: 
     ``min_coverage`` of it sung. The count is ``share`` of all cuts (never more
     than are eligible). The pick is spread over the song: the eligible cuts, in
     time order, are split into that many runs and each run gives its
-    best-covered, loudest cut. Deterministic for the same input."""
+    best-covered, loudest cut. Deterministic for the same input.
+
+    ``keep`` ({position in plan: kind or None}) holds cuts as they are: they keep
+    that kind, are not picked again, and the singing ones among them count
+    towards the share. A re-plan uses it so rendered cuts do not change."""
     max_slot = max_slot_s() if max_slot is None else max_slot
+    keep = keep or {}
     out = []
-    for c in plan:
+    for i, c in enumerate(plan):
         c = dict(c)
         start, end = float(c.get("start_s", c.get("start", 0.0))), float(c.get("end_s", c.get("end", 0.0)))
         c["vocal_coverage"] = round(coverage(start, end, spans), 3)
         c.pop("kind", None)
+        if keep.get(i) == PERFORMANCE_KIND:
+            c["kind"] = PERFORMANCE_KIND
         out.append(c)
     eligible = []
     for i, c in enumerate(out):
         start, end = float(c.get("start_s", c.get("start", 0.0))), float(c.get("end_s", c.get("end", 0.0)))
-        if c["vocal_coverage"] >= min_coverage and min_slot_s <= end - start <= max_slot:
+        if i not in keep and c["vocal_coverage"] >= min_coverage and min_slot_s <= end - start <= max_slot:
             eligible.append(i)
-    want = min(len(eligible), int(round(share_fraction(share) * len(out))))
+    held = sum(1 for i in keep if keep[i] == PERFORMANCE_KIND)
+    want = min(len(eligible), int(round(share_fraction(share) * len(out))) - held)
     if want <= 0:
         return out
     for r in range(want):
@@ -193,13 +294,56 @@ def performance_cut_indices(plan: list) -> list:
     return [c.get("index") for c in plan if c.get("kind") == PERFORMANCE_KIND]
 
 
-def director_note(indices: list) -> Optional[str]:
-    """The sentence the Director gets about singing cuts, or None for none."""
+def director_note(indices: list, voiced_visual: Optional[list] = None) -> Optional[str]:
+    """What the Director is told about singing cuts, or None for none.
+
+    ``voiced_visual``: cuts the voice plays over that do not sing. A face to
+    camera with a closed mouth there reads as the singer not singing, so those
+    are asked for framings where the mouth is not the subject."""
     if not indices:
         return None
     names = ", ".join(str(i) for i in indices)
-    return (f"Cuts {names} are SINGING shots: the cast character sings the lead vocal on camera. Write each as "
+    note = (f"Cuts {names} are SINGING shots: the cast character sings the lead vocal on camera. Write each as "
             f"{SINGER_FRAMING}.")
+    if voiced_visual:
+        others = ", ".join(str(i) for i in voiced_visual)
+        note += (f" Cuts {others} play while the vocal is sung but are NOT singing shots: frame them so the "
+                 f"character's mouth is not the subject ({VOICED_VISUAL_FRAMING}).")
+    return note
+
+
+# A cut at least this much sung that does not sing is framed away from the mouth.
+VOICED_VISUAL_COVERAGE = 0.25
+VOICED_VISUAL_FRAMING = ("a wide or distant shot, from behind, a silhouette, hands, the setting or an object; "
+                         "never a face to camera")
+
+
+def voiced_visual_indices(plan: list, min_coverage: float = VOICED_VISUAL_COVERAGE) -> list:
+    """Cuts that carry the vocal but are not singing cuts."""
+    return [c.get("index") for c in plan
+            if c.get("kind") != PERFORMANCE_KIND and float(c.get("vocal_coverage") or 0.0) >= min_coverage]
+
+
+# Words a shot prompt opens with that only say how it is framed.
+_FRAMING_LEAD = re.compile(
+    r"^\s*(?:(?:extreme|very|tight|wide|medium|close|closeup|close-up|long|full|establishing|aerial|overhead|"
+    r"low|high|side|rear|front|top|dutch|handheld|tracking|static|slow|dolly|angle|shot|view|up|from|of|"
+    r"the|a|an)(?:[\s,\-]+|$))+",
+    re.I,
+)
+
+SINGER_SHOT = ("medium close-up, the singer sings to camera, face to the camera or three-quarter, mouth open, "
+               "nothing in front of the mouth, one person")
+
+
+def singing_prompt_from(shot_prompt: str) -> str:
+    """A singing shot in the setting of ``shot_prompt``: its opening framing
+    words are replaced by the singer's framing, the rest (setting, light,
+    style) is kept. For a part of a long cut that becomes a singing cut without
+    a new Director pass."""
+    shot = (shot_prompt or "").strip()
+    setting = _FRAMING_LEAD.sub("", shot).strip(" ,;")
+    return f"{SINGER_SHOT}; setting: {setting or shot}" if (setting or shot) else SINGER_SHOT
 
 
 def cut_audio_window(start: float, end: float, *, preroll_s: float = 0.5, postroll_s: float = 0.3,

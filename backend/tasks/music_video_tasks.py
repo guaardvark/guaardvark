@@ -687,10 +687,24 @@ def run_analyzer(mv_id: int):
         stage_job.done("Plan ready for your approval")
 
 
-def _mark_singing_cuts(mv: MusicVideo, s: dict, song: str, plan: list, stage_job) -> dict | None:
+def _singer_slot_s(s: dict) -> float:
+    """Longest cut the video's singer model covers in one pass."""
+    from backend.services import music_video_performance as perf
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    entry = VIDEO_MODEL_REGISTRY.get(s.get("performance_model") or perf.PERFORMANCE_MODEL) or {}
+    return perf.max_slot_s(max_frames=int(entry.get("max_frames") or 81), fps=int(entry.get("native_fps") or 16),
+                           preroll_s=float(s.get("performance_preroll_s") or 0.5))
+
+
+def _mark_singing_cuts(mv: MusicVideo, s: dict, song: str, plan: list, stage_job,
+                       structure: dict | None = None) -> dict | None:
     """Separate the vocal (cached per song file), find where it is sung and
     mark that share of the cuts as singing cuts. None when the singer model is
-    not installed: the video then renders every cut as before, and says so."""
+    not installed: the video then renders every cut as before, and says so.
+
+    A cut too long to sing whole is first split on the song's bar grid
+    (``structure``'s downbeats and beats) wherever a part of it is sung, so
+    slow intros with long cuts can sing too."""
     from backend.services import music_video_performance as perf
     from backend.services.gpu_resource_policy import gpu_session
     from backend.services.job_types import JobKind
@@ -707,15 +721,120 @@ def _mark_singing_cuts(mv: MusicVideo, s: dict, song: str, plan: list, stage_job
                      lease_seconds=900):
         stem = perf.ensure_vocal_stem(mv.id, song, mv.settings_json or {})
     spans = perf.vocal_activity(perf.read_mono(stem["path"]))
-    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
-    entry = VIDEO_MODEL_REGISTRY.get(model) or {}
-    longest = perf.max_slot_s(max_frames=int(entry.get("max_frames") or 81), fps=int(entry.get("native_fps") or 16),
-                              preroll_s=float(s.get("performance_preroll_s") or 0.5))
+    longest = _singer_slot_s(s)
+    from backend.services.music_video_service import MIN_BAR_CUT_S
+    structure = structure or {}
+    plan, parents = perf.split_sung_cuts(plan, spans, downbeat_times=structure.get("downbeat_times"),
+                                         beat_times=structure.get("beat_times"), max_slot=longest,
+                                         min_cut_s=MIN_BAR_CUT_S)
     marked = perf.mark_performance_cuts(plan, spans, share=s.get("performance_share"), max_slot=longest)
+    marked, parents = perf.rejoin_unsung_parts(marked, parents, spans)
+    if len(parents) != len(set(parents)):
+        log.info("music_video %s: split long sung cuts %s for the singer", mv.id,
+                 sorted({p for p in parents if parents.count(p) > 1}))
     indices = perf.performance_cut_indices(marked)
     log.info("music_video %s: vocal separated in %ss, %d sung spans, singing cuts %s",
              mv.id, stem.get("seconds"), len(spans), indices)
-    return {"plan": marked, "stem": stem, "spans": spans, "note": perf.director_note(indices)}
+    return {"plan": marked, "stem": stem, "spans": spans,
+            "note": perf.director_note(indices, perf.voiced_visual_indices(marked))}
+
+
+def _song_grid(song: str) -> dict:
+    """The song's beats and bar starts, read by the analyzer the planner uses."""
+    from backend.services.plugin_bridge import ensure_plugins_for_stage
+    ensure_plugins_for_stage("music-video", "analyzing")
+    resp = requests.post(
+        f"{PLUGIN_URL}/analyze",
+        json={"audio_path": song, "section_count": None if _music_pacing_enabled() else 4},
+        timeout=120,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+
+def split_sung_cuts_of(mv: MusicVideo, grid: dict | None = None, share=None) -> dict:
+    """Split a saved video's long sung cuts so their sung parts can sing.
+
+    For a video made with Singer on camera whose plan has cuts too long for
+    the singer. Each such cut that is partly sung becomes bar-aligned parts
+    (music_video_performance.split_sung_cuts); the parts take singing under the
+    video's share, the others stay visual with the cut's own prompt, and a
+    part that sings gets the singer's framing in the cut's setting. Every
+    other cut is kept as it is (prompt, kind, render, input hash), only
+    renumbered, so approving renders just the new parts. Locked cuts are not
+    split, nor are cuts a person already made to sing. ``share`` overrides the
+    video's singing share for this split. Changes ``mv.cut_plan`` and
+    ``mv.clips`` (not committed) and returns {"split": [old indices], "cuts":
+    [new indices], "singing": [new indices that sing]}."""
+    import copy
+    import shutil
+    from backend.services import music_video_performance as perf
+    from backend.services.music_video_service import MIN_BAR_CUT_S
+
+    s = _settings(mv)
+    spans = s.get("vocal_spans") or []
+    plan = copy.deepcopy(mv.cut_plan or [])
+    by_index = {c.get("index"): c for c in copy.deepcopy(mv.clips or [])}
+    if grid is None:
+        song = _resolve_song_path(mv)
+        if not song:
+            raise RuntimeError("song file not found on disk")
+        grid = _song_grid(song)
+    longest = _singer_slot_s(s)
+    # A cut a person locked or made to sing stays as they left it.
+    held = {i for i, c in by_index.items() if c.get("locked") or c.get("kind") == perf.PERFORMANCE_KIND}
+    new_plan, parents = perf.split_sung_cuts(
+        plan, spans, downbeat_times=grid.get("downbeat_times"), beat_times=grid.get("beat_times"),
+        max_slot=longest, min_cut_s=MIN_BAR_CUT_S, skip=held)
+    split = {p for p in parents if parents.count(p) > 1}
+    keep = {n: by_index.get(p, {}).get("kind") for n, p in enumerate(parents) if p not in split}
+    marked = perf.mark_performance_cuts(new_plan, spans, share=share or s.get("performance_share"),
+                                        max_slot=longest, keep=keep)
+    marked, parents = perf.rejoin_unsung_parts(marked, parents, spans)
+    split = sorted({p for p in parents if parents.count(p) > 1})
+    if not split:
+        return {"split": [], "cuts": [], "singing": []}
+    clips, new_cuts = [], []
+    for n, (cut, p) in enumerate(zip(marked, parents)):
+        old = by_index.get(p) or {}
+        if p not in split:
+            clip = copy.deepcopy(old)
+            clip["index"] = n
+            # A storyboard is written as storyboard_<index>.png, so a cut that
+            # moved would have its file overwritten by the cut now at its old
+            # number. A copy with the same size and time keeps its input hash.
+            sb = clip.get("storyboard_path")
+            if sb and n != p and os.path.basename(sb) == f"storyboard_{p}.png" and os.path.exists(sb):
+                moved = os.path.join(os.path.dirname(sb), f"storyboard_{p}_now_{n}.png")
+                shutil.copy2(sb, moved)
+                clip["storyboard_path"] = moved
+            clips.append(clip)
+            continue
+        new_cuts.append(n)
+        last_part = n + 1 == len(parents) or parents[n + 1] != p
+        prompt = old.get("prompt") or mv.style_prompt or ""
+        clip = {
+            "index": n,
+            "start": cut["start_s"],
+            "end": cut["end_s"],
+            "clip_path": None,
+            "status": "pending",
+            "prompt": perf.singing_prompt_from(prompt) if cut.get("kind") == perf.PERFORMANCE_KIND else prompt,
+            "duration_seconds": None,
+            "transition_to_next": old.get("transition_to_next") if last_part else "hard-cut",
+            "filter_preset": old.get("filter_preset"),
+            "vocal_coverage": cut["vocal_coverage"],
+        }
+        if cut.get("kind"):
+            clip["kind"] = cut["kind"]
+        if "subject_ids" in old:
+            clip["subject_ids"] = old["subject_ids"]
+        clips.append(clip)
+    mv.cut_plan = marked
+    mv.clips = clips
+    singing = [n for n in new_cuts if marked[n].get("kind") == perf.PERFORMANCE_KIND]
+    log.info("music_video %s: split sung cuts %s into %s (singing %s)", mv.id, split, new_cuts, singing)
+    return {"split": split, "cuts": new_cuts, "singing": singing}
 
 
 def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
@@ -778,7 +897,7 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         )
 
     # Singer on camera: separate the lead vocal and mark the cuts it sings.
-    perf_record = _mark_singing_cuts(mv, s, song, plan, stage_job) if s.get("performance_enabled") else None
+    perf_record = _mark_singing_cuts(mv, s, song, plan, stage_job, structure) if s.get("performance_enabled") else None
     if perf_record:
         plan = perf_record["plan"]
 

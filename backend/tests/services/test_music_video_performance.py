@@ -61,6 +61,94 @@ def test_cut_too_long_for_one_pass_does_not_sing():
     assert "kind" not in marked[0]
 
 
+# A 122 BPM bar grid (1.967 s bars) like the song the split was built for.
+BAR = 60.0 / 122.0 * 4
+BARS = [0.9 + i * BAR for i in range(20)]
+BEATS = [0.9 + i * BAR / 4 for i in range(80)]
+
+
+def test_long_sung_cut_splits_on_bars_within_the_singer_slot():
+    plan = [{"index": 0, "start_s": 0.0, "end_s": BARS[3], "energy": 0.4, "section_label": "intro"},
+            {"index": 1, "start_s": BARS[3], "end_s": BARS[4], "energy": 0.9, "section_label": "drop"}]
+    out, parents = perf.split_sung_cuts(plan, [(0.0, BARS[4])], downbeat_times=BARS, beat_times=BEATS,
+                                        max_slot=4.4, min_cut_s=1.5)
+    assert parents == [0, 0, 1]
+    assert [c["index"] for c in out] == [0, 1, 2]
+    assert out[0]["start_s"] == 0.0 and out[1]["end_s"] == BARS[3]
+    assert out[0]["end_s"] in BARS                          # cut on a bar start
+    assert all(1.5 <= c["end_s"] - c["start_s"] <= 4.4 for c in out[:2])
+    assert out[0]["section_label"] == "intro" and out[0]["energy"] == 0.4
+    assert out[2] == {**plan[1], "index": 2}
+
+
+def test_unsung_or_short_cuts_are_not_split():
+    plan = [{"index": 0, "start_s": 0.0, "end_s": 8.0}, {"index": 1, "start_s": 8.0, "end_s": 10.0}]
+    out, parents = perf.split_sung_cuts(plan, [(8.0, 10.0)], downbeat_times=BARS, max_slot=4.4, min_cut_s=1.5)
+    assert out is plan and parents == [0, 1]
+
+
+def test_split_falls_back_to_beats_then_even_parts():
+    plan = [{"index": 0, "start_s": 0.0, "end_s": 8.0}]
+    on_beats, _ = perf.split_sung_cuts(plan, [(0.0, 8.0)], downbeat_times=[], beat_times=BEATS,
+                                       max_slot=4.4, min_cut_s=1.5)
+    assert on_beats[0]["end_s"] in BEATS
+    even, _ = perf.split_sung_cuts(plan, [(0.0, 8.0)], max_slot=4.4, min_cut_s=1.5)
+    assert [round(c["end_s"] - c["start_s"], 3) for c in even] == [4.0, 4.0]
+
+
+def test_skipped_cuts_stay_whole():
+    plan = [{"index": 0, "start_s": 0.0, "end_s": 8.0}]
+    out, parents = perf.split_sung_cuts(plan, [(0.0, 8.0)], max_slot=4.4, min_cut_s=1.5, skip={0})
+    assert out is plan and parents == [0]
+
+
+def test_parts_that_do_not_sing_are_joined_back():
+    plan = [{"index": 0, "start_s": 0.0, "end_s": 12.0}, {"index": 1, "start_s": 12.0, "end_s": 24.0}]
+    spans = [(0.0, 4.0), (12.0, 24.0)]
+    out, parents = perf.split_sung_cuts(plan, spans, max_slot=4.4, min_cut_s=1.5)
+    assert parents == [0, 0, 0, 1, 1, 1]
+    marked = [dict(c) for c in out]
+    marked[0]["kind"] = perf.PERFORMANCE_KIND                # the sung opening of cut 0 sings
+    joined, jp = perf.rejoin_unsung_parts(marked, parents, spans)
+    # cut 0: its singing part, then its other two parts as one visual cut; cut 1 back whole
+    assert jp == [0, 0, 1]
+    assert [(c["start_s"], c["end_s"]) for c in joined] == [(0.0, 4.0), (4.0, 12.0), (12.0, 24.0)]
+    assert [c["index"] for c in joined] == [0, 1, 2]
+    assert joined[1]["vocal_coverage"] == 0.0 and joined[2]["vocal_coverage"] == 1.0
+
+
+def test_held_cuts_keep_their_kind_and_count_towards_the_share():
+    plan = _plan(10)
+    spans = [(0.0, 20.0)]
+    keep = {0: perf.PERFORMANCE_KIND, 1: None, 2: perf.PERFORMANCE_KIND}
+    marked = perf.mark_performance_cuts(plan, spans, share=0.5, keep=keep)
+    sung = perf.performance_cut_indices(marked)
+    assert 0 in sung and 2 in sung and 1 not in sung
+    assert len(sung) == 5                                    # 50% of 10, two of them held
+    assert perf.mark_performance_cuts(plan, spans, share=0.5) == \
+        perf.mark_performance_cuts(plan, spans, share=0.5, keep={})
+
+
+def test_singing_prompt_keeps_the_setting_and_drops_the_framing():
+    p = perf.singing_prompt_from("wide shot, red roadster cruising through the desert, dusk light")
+    assert p.startswith(perf.SINGER_SHOT)
+    assert p.endswith("setting: red roadster cruising through the desert, dusk light")
+    assert "wide shot" not in p
+    p = perf.singing_prompt_from("low angle side view of red roadster, wheels spinning")
+    assert p.endswith("setting: red roadster, wheels spinning")
+    assert perf.singing_prompt_from("lowrider on a street").endswith("setting: lowrider on a street")
+
+
+def test_director_note_names_voiced_cuts_that_do_not_sing():
+    plan = [{"index": 0, "vocal_coverage": 0.9, "kind": perf.PERFORMANCE_KIND},
+            {"index": 1, "vocal_coverage": 0.5}, {"index": 2, "vocal_coverage": 0.1}]
+    assert perf.voiced_visual_indices(plan) == [1]
+    note = perf.director_note([0], perf.voiced_visual_indices(plan))
+    assert note.startswith("Cuts 0 are SINGING shots") and "Cuts 1 play while the vocal is sung" in note
+    assert perf.director_note([0]) == perf.director_note([0], [])
+    assert perf.director_note([], [1]) is None
+
+
 def test_voice_window_matches_the_proven_cut():
     # Music video 16, cut 3: rendered from 8.407 s for 77 frames, 0.5 s cut away.
     a, b, frames, trim = perf.cut_audio_window(8.907, 12.896)

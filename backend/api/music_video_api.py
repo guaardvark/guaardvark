@@ -1432,6 +1432,47 @@ def revise_music_video(mv_id):
     return jsonify(_mv_dict(mv))
 
 
+@bp.post("/<int:mv_id>/split-sung-cuts")
+def split_sung_cuts(mv_id):
+    """Split cuts too long to sing whole, in a video with Singer on camera.
+
+    At the approval gate (revise a finished video first). Each long cut that is
+    partly sung becomes bar-aligned parts the singer can cover; the parts take
+    singing under the video's share and the rest stay visual. Every other cut
+    keeps its clip, so approving renders only the new parts. A version is
+    saved first. Body (optional): {"share": "few"|"some"|"most"}, stored as the
+    video's singing share and used for this split."""
+    from backend.services.music_video_performance import PERFORMANCE_SHARES
+    from backend.tasks.music_video_tasks import split_sung_cuts_of
+    mv = db.session.get(MusicVideo, mv_id)
+    if mv is None:
+        return jsonify({"error": "not_found"}), 404
+    if mv.current_stage != "awaiting_approval" or (mv.status or "").startswith(("failed", "cancelled")):
+        return jsonify({"error": f"music_video is at stage '{mv.current_stage}'; split sung cuts at the approval "
+                                 f"gate (use revise first)"}), 409
+    s = mv.settings_json or {}
+    if not s.get("performance_enabled") or not (s.get("vocal_stem") or {}).get("path") or not s.get("vocal_spans"):
+        return jsonify({"error": "this video was made without Singer on camera, so no cut can sing"}), 409
+    if _storyboards_rendering(mv):
+        return jsonify({"error": "storyboards are rendering; split the cuts when they are done"}), 409
+    share = (request.get_json(silent=True) or {}).get("share")
+    if share is not None and share not in PERFORMANCE_SHARES:
+        return jsonify({"error": f"share must be one of {', '.join(PERFORMANCE_SHARES)}"}), 400
+    _save_revision(mv, reason="manual", label="Before splitting sung cuts")
+    try:
+        result = split_sung_cuts_of(mv, share=share)
+    except Exception as e:  # noqa: BLE001
+        db.session.rollback()
+        return jsonify({"error": f"could not read the song's bars: {e}"}), 502
+    if share is not None:
+        s = dict(mv.settings_json or {})
+        s["performance_share"] = share
+        mv.settings_json = s
+    db.session.commit()
+    db.session.refresh(mv)
+    return jsonify({**_mv_dict(mv), "split_sung_cuts": result})
+
+
 @bp.post("/<int:mv_id>/cut/<int:idx>")
 def edit_cut(mv_id, idx):
     """Edit one cut: {prompt?, seed? (int|null), locked? (bool), subject_ids? (list|null),
