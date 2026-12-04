@@ -382,7 +382,7 @@
       "video": "Usage: `/video <prompt>`",
       "musicVideo": "Usage: `/music-video <song-path-or-id> <style>` — starts a plan; approve in Studio before clips render.",
       "filmCrew": "Usage: `/film-crew <screenplay>` — starts the screenwriter; renders wait in Studio.",
-      "varkvid": "Usage: `/varkvid <what the video is about, or its script>` — writes a plan and renders a narrated video. It shows on the VarkVid page.",
+      "varkvid": "Usage: `/varkvid <what the video is about, or its script>` — writes a plan and shows it here; Render makes the narrated video, Edit in VarkVid opens the plan on the VarkVid page.",
       "websearch": "Usage: `/websearch <query>`, `/websearch site:<address>` (audit one page) or `/websearch sitemap:<url>` (list a sitemap's pages)",
       "plan": "Usage: `/plan [on|off|<request>]`",
       "training": "Usage: `/training <task>` — e.g. `/training Work the Comments Trainer — follow the banner, click Start Over when done, don't stop.`",

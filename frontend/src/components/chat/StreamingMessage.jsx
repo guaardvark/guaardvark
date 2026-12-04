@@ -177,6 +177,7 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
               self_edit: tc.result?.self_edit || null,
               verification: tc.result?.verification || null,
               undo: tc.result?.undo || null,
+              card: tc.result?.card || null,
             })),
           }]
         : [];

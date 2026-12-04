@@ -26,6 +26,10 @@ export const stopRender = (key) => postJson(`/progress/${encodeURIComponent(key)
 export const startPlan = (payload) => postJson("/plan", payload);
 export const reviewPlan = (plan, shapes) => postJson("/review", { plan, shapes });
 export const startRender = (payload) => postJson("/render", payload);
+// One run, a plan kept for review included (its `shapes` is empty until it renders).
+export const getRun = (runId) => getJson(`/runs/${encodeURIComponent(runId)}`);
+// Render a kept plan; { voice, track, shapes } replace what it was asked with.
+export const renderRun = (runId, payload) => postJson(`/runs/${encodeURIComponent(runId)}/render`, payload);
 export const openInShotcut = (runId, shape) =>
   postJson(`/runs/${encodeURIComponent(runId)}/open/${encodeURIComponent(shape)}`);
 
