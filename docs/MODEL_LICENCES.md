@@ -4,8 +4,8 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's licence, and some of those rule out
-paid work. This page lists the 158 models and model files Guaardvark can
-install, the licence each one is under (30 licences in all) and whether
+paid work. This page lists the 164 models and model files Guaardvark can
+install, the licence each one is under (31 licences in all) and whether
 that licence allows commercial use.
 
 The rows are generated from the licence records in the code, the same records
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the licence tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 158 rows, 96 allow commercial use, 47 allow it with conditions, 13 do not, and 2 are not confirmed.
+Of the 164 rows, 101 allow commercial use, 47 allow it with conditions, 13 do not, and 3 are not confirmed.
 
 ## Video
 
@@ -129,6 +129,9 @@ Of the 158 rows, 96 allow commercial use, 47 allow it with conditions, 13 do not
 | Kokoro Japanese | MIT, BSD 3-Clause and Apache 2.0 (the packages it installs) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Kokoro Mandarin Chinese | MIT (the packages it installs) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Chatterbox Multilingual | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| Chatterbox Hebrew | CC BY 4.0 (model) | Not confirmed | The terms were not confirmed for commercial use; read the licence before any paid work. |
+| Chatterbox Russian | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| Chatterbox Chinese | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | ACE-Step v1 3.5B | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | ACE-Step 1.5 | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | ACE-Step 1.5 XL | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
@@ -210,6 +213,9 @@ Of the 158 rows, 96 allow commercial use, 47 allow it with conditions, 13 do not
 
 | Model | Licence | Commercial use | What that means |
 |---|---|---|---|
+| Wan 2.2 S2V 14B singer (GGUF Q5\_K\_M) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| wav2vec2 large English audio encoder (fp16) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| Mel-Band RoFormer vocal separator (fp16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | LTX-2.3 Distilled LoRA v1.1 | [LTX-2 Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2) | Yes, with conditions: free only for organisations under US$10,000,000 annual revenue; at or above that a paid licence from Lightricks is required. | Paid and client work is allowed only while you meet the condition shown. |
 | BAAI/bge-reranker-v2-m3 (search reranker) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | docling-project/docling-layout-heron (PDF reading) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
