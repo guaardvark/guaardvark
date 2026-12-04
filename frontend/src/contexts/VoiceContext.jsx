@@ -1,5 +1,5 @@
-import { currentTurn, markTurn } from "../utils/turnTimeline";
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
+import { currentTurn, markTurn } from "../utils/turnTimeline";
 import voiceService, {
   speechToText,
   textToSpeech,
@@ -9,7 +9,8 @@ import voiceService, {
 } from "../api/voiceService";
 import { BACKEND_URL, handleResponse } from "../api/apiClient";
 import { useHealth } from "./HealthContext";
-import { chunkForSpeech, describeSpeakError, speakInChunks } from "../utils/replySpeech";
+import { chunkForSpeech, createStreamingSpeech, describeSpeakError, speakInChunks } from "../utils/replySpeech";
+import extractSpeakableText from "../utils/extractSpeakableText";
 import {
   VOICE_SETTINGS_EVENT,
   VOICE_SETTINGS_KEY,
@@ -216,6 +217,39 @@ export const VoiceProvider = ({ children }) => {
       decrementActiveTTS();
     }
   }, [ttsEnabled, incrementActiveTTS, decrementActiveTTS, cleanTextForSpeech, synthesizeChunk]);
+
+  /**
+   * Speak a reply while it streams (createStreamingSpeech): feed it the text
+   * so far with update(), then finish() with the reply's speakable text.
+   * Returns null while spoken replies are off.
+   */
+  const startReplySpeech = useCallback((options = {}) => {
+    if (!ttsEnabled) return null;
+    const epoch = voiceService.playbackEpoch;
+    const turn = currentTurn();
+    if (isMountedRef.current) setSpeakError(null);
+    const speech = createStreamingSpeech({
+      synthesize: (chunk) => synthesizeChunk(chunk, options),
+      play: (url, ...rest) => {
+        markTurn("firstAudio", undefined, turn);
+        return playAudio(url, ...rest);
+      },
+      isCancelled: () => voiceService.playbackEpoch !== epoch,
+      prepare: (sentence) => {
+        const speakable = extractSpeakableText(sentence, []);
+        return speakable ? cleanTextForSpeech(speakable) : "";
+      },
+      onStart: incrementActiveTTS,
+      onEnd: decrementActiveTTS,
+    });
+    speech.done.then((result) => {
+      if (result.error) {
+        console.error("TTS failed:", result.error);
+        if (isMountedRef.current) setSpeakError(describeSpeakError(result.error, result));
+      }
+    });
+    return speech;
+  }, [ttsEnabled, synthesizeChunk, cleanTextForSpeech, incrementActiveTTS, decrementActiveTTS]);
 
   const clearSpeakError = useCallback(() => setSpeakError(null), []);
 
@@ -543,6 +577,7 @@ export const VoiceProvider = ({ children }) => {
     startRecording,
     stopRecording,
     speak,
+    startReplySpeech,
     clearSpeakError,
     refreshVoices,
     clearTranscription,

@@ -91,3 +91,171 @@ export function describeSpeakError(error, { spoken = 0, total = 0 } = {}) {
     ? translate("messages.replySpeech.failedReason", { reason })
     : translate("messages.replySpeech.failed");
 }
+
+// A finished sentence in streamed text: ends in . ! or ? (plus closing quotes)
+// followed by whitespace. The trailing fragment is not taken until it ends.
+const STREAM_SENTENCE = /[^.!?]*[.!?]+["'’”)\]]*(?=\s)/g;
+// Streamed text that looks like markup, code or a tool call is not spoken
+// while it streams; the whole reply is spoken when it completes.
+const NOT_PROSE = /```|^\s*[[{<]|<tool|\|\s*-{3}/;
+
+const normalize = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * Speak a reply while it streams: each sentence is spoken as soon as it is
+ * finished, so the first words play while the rest is still being written.
+ *
+ * `update(text)` takes the whole reply streamed so far; `reset()` says the
+ * streamed text was withdrawn (the engine re-asked the model), which stops
+ * what is playing and starts over; `finish(finalText)` takes the reply's
+ * speakable text and speaks what has not been spoken yet; `cancel()` stops.
+ * `prepare(sentence)` cleans one sentence for speech and returns "" to skip it.
+ * `onStart`/`onEnd` bracket the time audio may be playing (the mic is gated
+ * on them). `done` resolves to {spoken, cancelled, error}.
+ */
+export function createStreamingSpeech({ synthesize, play, isCancelled = () => false, prepare = (s) => s,
+  onStart = () => {}, onEnd = () => {}, idleTimeoutMs = 30000 }) {
+  let taken = 0; // sentences of the streamed text already queued
+  let queued = []; // prepared sentences queued so far, in order
+  let items = []; // waiting to be synthesized
+  let pumping = false;
+  let started = false;
+  let ended = false;
+  let finished = false;
+  let bailed = false;
+  let stopped = false;
+  let spoken = 0;
+  let error = null;
+  let idleTimer = null;
+  let resolveDone;
+  const done = new Promise((resolve) => {
+    resolveDone = resolve;
+  });
+
+  const cancelled = () => stopped || isCancelled();
+
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(idleTimer);
+    if (started) onEnd();
+    resolveDone({ spoken, cancelled: cancelled(), error });
+  };
+
+  const maybeEnd = () => {
+    if ((finished && !items.length && !pumping) || (cancelled() && !pumping)) {
+      end();
+      return;
+    }
+    // Spoken up to here and the reply has gone quiet (a failed stream never
+    // calls finish): stop holding the mic shut.
+    clearTimeout(idleTimer);
+    if (started && !pumping && !items.length) {
+      idleTimer = setTimeout(() => {
+        finished = true;
+        maybeEnd();
+      }, idleTimeoutMs);
+    }
+  };
+
+  const takeNext = () => {
+    const text = items.shift();
+    if (text === undefined) return null;
+    const p = Promise.resolve().then(() => synthesize(text));
+    p.catch(() => {});
+    return p;
+  };
+
+  const pump = async () => {
+    if (pumping || ended) return;
+    pumping = true;
+    try {
+      let next = takeNext();
+      while (next && !cancelled()) {
+        let audio = null;
+        try {
+          audio = await next;
+        } catch (e) {
+          error = e;
+          stopped = true;
+          break;
+        }
+        if (cancelled()) break;
+        const following = takeNext();
+        if (audio) {
+          try {
+            await play(audio);
+            spoken += 1;
+          } catch (e) {
+            error = e;
+            stopped = true;
+            break;
+          }
+        }
+        next = following || takeNext();
+      }
+    } finally {
+      pumping = false;
+      if (items.length && !cancelled()) pump();
+      else maybeEnd();
+    }
+  };
+
+  const enqueue = (sentences) => {
+    const ready = sentences.map((s) => prepare(s)).filter((s) => s && s.trim());
+    if (!ready.length || ended) return;
+    if (!started) {
+      started = true;
+      onStart();
+    }
+    queued.push(...ready);
+    items.push(...ready);
+    pump();
+  };
+
+  const sentencesOf = (text) => (String(text || "").match(STREAM_SENTENCE) || []).map((s) => s.trim()).filter(Boolean);
+
+  return {
+    done,
+    update(text) {
+      if (finished || bailed || ended) return;
+      if (NOT_PROSE.test(text || "")) {
+        bailed = true;
+        return;
+      }
+      const sentences = sentencesOf(text);
+      if (sentences.length > taken) {
+        const fresh = sentences.slice(taken);
+        taken = sentences.length;
+        enqueue(fresh);
+      }
+    },
+    reset() {
+      if (finished || ended) return;
+      // What was said cannot be unsaid; what is queued is dropped.
+      items = [];
+      taken = 0;
+    },
+    finish(finalText) {
+      if (finished || ended) return done;
+      finished = true;
+      const all = chunkForSpeech(String(finalText || ""), { maxSentences: 1, maxChars: 100000 });
+      // Skip the leading sentences already queued; speak the rest.
+      let k = 0;
+      while (k < all.length && k < queued.length && normalize(all[k]) === normalize(queued[k])) k += 1;
+      const rest = all.slice(k < queued.length ? queued.length : k);
+      if (rest.length) {
+        finished = false;
+        enqueue(chunkForSpeech(rest.join(" ")));
+        finished = true;
+      }
+      maybeEnd();
+      return done;
+    },
+    cancel() {
+      stopped = true;
+      items = [];
+      maybeEnd();
+    },
+  };
+}
