@@ -1124,9 +1124,10 @@ VIDEO_MODEL_REGISTRY = {
         ],
         "requires": ["wav2vec2-large-english", "melband-roformer-vocals", "wan-vae", "wan-umt5"],
         "size_gb": 14.0,
-        # Estimate until measured on the real path (the same working set as the
-        # Wan 14B I2V experts, one model resident instead of two).
-        "vram_mb": 11000,
+        # Card peak 12,370 MiB with ~860 MiB held by other processes before the
+        # render (2026-12-03, 16 GB RTX 40-series, 832x480, 77 frames, 20 steps,
+        # PyTorch attention, ComfyUI 0.46.0, --reserve-vram 1.0).
+        "vram_mb": 11500,
         # A 14B GGUF like the Wan 2.2 I2V experts, which crawl under the 5 GB
         # reserve MiniMax H3 asks for (see wan22-14b-i2v); ask for 1 GB.
         "comfyui_reserve_vram_gb": 1.0,
@@ -1144,12 +1145,14 @@ VIDEO_MODEL_REGISTRY = {
         "native_fps": 16,
         # One pass; 85 frames rendered once (705 s) but 81 is the tested ceiling.
         "max_frames": 81,
-        # Per singing cut with RIFE 2x and the trim: 625-656 s over 21 renders
-        # at 77 frames, 20 steps, 832x480 (2026-11-18/19, 16 GB RTX 40-series,
-        # ComfyUI 0.43/0.46, work-script graph identical to the product's).
-        "music_video_cut_s": {"seconds": 640, "steps": 20, "width": 832, "height": 480, "frames": 77,
+        # One cut through this graph: 904 s for the render with RIFE 2x, 77
+        # frames, 20 steps, 832x480, PyTorch attention (44 s per step), 16 GB
+        # RTX 40-series, ComfyUI 0.46.0 (2026-12-03). The same graph under ck
+        # attention took 625-656 s over 21 renders of music video 16
+        # (2026-11-18/19), with no black tiles reported, but ck was never
+        # checked for NaN on this model, so the PyTorch pin and figure stand.
+        "music_video_cut_s": {"seconds": 904, "steps": 20, "width": 832, "height": 480, "frames": 77,
                               "card_vram_gb": 16},
-        # Never rendered under ck attention on purpose; pinned to PyTorch until it is.
         "attention": "pytorch",
         "attention_verified": {"pytorch": ["*"]},
     },
