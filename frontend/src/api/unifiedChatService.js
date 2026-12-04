@@ -73,7 +73,9 @@ class UnifiedChatService {
         // does not reroute "draw ..." to image generation.
         agent_mode: inAgentMode,
         image_model: options.image_model || imageModel,
-        ...(thinkPref !== undefined ? { think: thinkPref } : {}),
+        // A spoken turn answers without thinking unless this chat's /thinking
+        // says otherwise: reasoning first delays the voice by seconds.
+        ...(thinkPref !== undefined ? { think: thinkPref } : isVoiceMessage ? { think: false } : {}),
         ...(cameraFrame ? { camera_frame_id: cameraFrame.frameId } : {}),
       },
       project_id: options.project_id,
