@@ -2087,6 +2087,242 @@ class ComfyUIImageGenerator:
         logger.info("MOSS-Image Edit complete: %s", result)
         return result
 
+    # ── image to 3D (TRELLIS.2) ───────────────────────────────────────
+    def trellis2_installed(self) -> bool:
+        """The whole pack: TRELLIS.2, its encoder, both VAEs and the cut-out model."""
+        try:
+            from backend.services.image_editing_packs import pack_by_id, pack_installed
+            pack = pack_by_id("trellis2-int8")
+            if pack is not None:
+                return pack_installed(pack)
+        except Exception:  # noqa: BLE001 - fall back to the registry entries
+            logger.debug("TRELLIS.2 pack check unavailable", exc_info=True)
+        from backend.services.video_model_registry import install_plan
+        return all(self._registry_installed(eid) for eid in install_plan("trellis2-int8"))
+
+    def _build_trellis2_workflow(self, *, src_name: str, prefix: str, seed: int) -> dict:
+        """The image-to-3D graph: cut-out, structure, shape, upsampled shape,
+        texture, remesh, a vertex-colour GLB, a UV-textured GLB, and a lit and
+        a clay front preview. Values come from image_to_3d_data.PRESET."""
+        from backend.services import image_to_3d_data as d
+        P, F, V = d.PRESET, d.FILES, d.PREVIEW
+        s_struct, s_shape, s_tex = d.seeds_from(seed)
+        st, sh, hr, tx, rm = P["structure"], P["shape"], P["shape_hr"], P["texture"], P["remesh"]
+        tex = P["texture_size"]
+
+        def ks(model, stage, seed_value, spec):
+            return {"class_type": "KSampler", "inputs": {
+                "model": [model, 0], "positive": [stage, 0], "negative": [stage, 1],
+                "latent_image": [stage, 2], "seed": seed_value, "steps": spec["steps"],
+                "cfg": spec["cfg"], "sampler_name": spec["sampler"],
+                "scheduler": spec["scheduler"], "denoise": 1.0}}
+
+        def camera(yaw):
+            return {"class_type": "CreateCameraInfo", "inputs": {
+                "mode": "orbit", "mode.yaw": yaw, "mode.pitch": 0.0, "mode.distance": V["distance"],
+                "target_x": 0.0, "target_y": 0.0, "target_z": 0.0, "roll": 0.0,
+                "fov": V["fov"], "zoom": 1.0, "camera_type": "perspective"}}
+
+        def render(mesh, mode):
+            return {"class_type": "RenderMesh", "inputs": {
+                "mesh": [mesh, 0], "mode": mode, "width": V["size"], "height": V["size"],
+                "background": V["background"], "camera_info": ["cam_front", 0]}}
+
+        g = {
+            "load_image": {"class_type": "LoadImage", "inputs": {"image": src_name}},
+            "bg_model": {"class_type": "LoadBackgroundRemovalModel",
+                         "inputs": {"bg_removal_name": F["cutout"]}},
+            "bg_mask": {"class_type": "RemoveBackground",
+                        "inputs": {"bg_removal_model": ["bg_model", 0], "image": ["load_image", 0]}},
+            "crop": {"class_type": "ImageCropToMask", "inputs": {
+                "images": ["load_image", 0], "masks": ["bg_mask", 0], "width": P["crop"],
+                "height": P["crop"], "pad_factor": 1.0, "grow_mask": 0, "background": "#000000"}},
+            "save_crop": {"class_type": "SaveImage",
+                          "inputs": {"images": ["crop", 0], "filename_prefix": f"{prefix}_cutout"}},
+
+            "unet": {"class_type": "UNETLoader",
+                     "inputs": {"unet_name": F["unet"], "weight_dtype": "default"}},
+            "model": {"class_type": "ModelAttentionBackend",
+                      "inputs": {"model": ["unet", 0], "attention": P["attention"]}},
+            "dino": {"class_type": "CLIPVisionLoader", "inputs": {"clip_name": F["image_encoder"]}},
+            "shape_vae": {"class_type": "VAELoader", "inputs": {"vae_name": F["shape_vae"]}},
+            "tex_vae": {"class_type": "VAELoader", "inputs": {"vae_name": F["texture_vae"]}},
+            "cond": {"class_type": "Trellis2Conditioning",
+                     "inputs": {"clip_vision_model": ["dino", 0], "image": ["crop", 0]}},
+
+            "cfg_struct": {"class_type": "CFGOverride", "inputs": {
+                "model": ["model", 0], "cfg": 1.0, "start_percent": st["cfg_override_start"],
+                "end_percent": 1.0}},
+            "rescale_struct": {"class_type": "RescaleCFG",
+                               "inputs": {"model": ["cfg_struct", 0], "multiplier": st["rescale"]}},
+            "shift_struct": {"class_type": "ModelSamplingSD3",
+                             "inputs": {"model": ["rescale_struct", 0], "shift": st["shift"]}},
+            "empty_struct": {"class_type": "EmptyTrellis2LatentStructure", "inputs": {"batch_size": 1}},
+            "ks_struct": {"class_type": "KSampler", "inputs": {
+                "model": ["shift_struct", 0], "positive": ["cond", 0], "negative": ["cond", 1],
+                "latent_image": ["empty_struct", 0], "seed": s_struct, "steps": st["steps"],
+                "cfg": st["cfg"], "sampler_name": st["sampler"], "scheduler": st["scheduler"],
+                "denoise": 1.0}},
+            "dec_struct": {"class_type": "VaeDecodeStructureTrellis2", "inputs": {
+                "samples": ["ks_struct", 0], "vae": ["shape_vae", 0], "resolution": st["resolution"]}},
+
+            "shape_stage": {"class_type": "Trellis2ShapeStage", "inputs": {
+                "positive": ["cond", 0], "negative": ["cond", 1], "voxel": ["dec_struct", 0]}},
+            "cfg_shape": {"class_type": "CFGOverride", "inputs": {
+                "model": ["model", 0], "cfg": 1.0, "start_percent": sh["cfg_override_start"],
+                "end_percent": 1.0}},
+            "rescale_shape": {"class_type": "RescaleCFG",
+                              "inputs": {"model": ["cfg_shape", 0], "multiplier": sh["rescale"]}},
+            "ks_shape512": ks("rescale_shape", "shape_stage", s_shape, sh),
+            "upsample": {"class_type": "Trellis2UpsampleStage", "inputs": {
+                "positive": ["shape_stage", 0], "negative": ["shape_stage", 1],
+                "shape_latent": ["ks_shape512", 0], "vae": ["shape_vae", 0],
+                "target_resolution": hr["resolution"]}},
+            "ks_shape_hr": ks("rescale_shape", "upsample", s_shape, hr),
+
+            "tex_stage": {"class_type": "Trellis2TextureStage", "inputs": {
+                "positive": ["upsample", 0], "negative": ["upsample", 1],
+                "shape_latent": ["ks_shape_hr", 0]}},
+            "ks_tex": ks("model", "tex_stage", s_tex, tx),
+
+            "dec_shape": {"class_type": "VaeDecodeShapeTrellis",
+                          "inputs": {"samples": ["ks_shape_hr", 0], "vae": ["shape_vae", 0]}},
+            "dec_tex": {"class_type": "VaeDecodeTextureTrellis", "inputs": {
+                "samples": ["ks_tex", 0], "vae": ["tex_vae", 0], "shape_subdivides": ["dec_shape", 1]}},
+
+            "mesh_info": {"class_type": "GetMeshInfo", "inputs": {"mesh": ["dec_shape", 0]}},
+            "remesh": {"class_type": "RemeshMesh", "inputs": {
+                "mesh": ["mesh_info", 0], "resolution": rm["resolution"], "sign_mode": rm["sign_mode"],
+                "sign_mode.qef": False, "sign_mode.drop_inverted_components": False,
+                "sign_mode.drop_enclosed_components": False, "band": 1.0, "project_back": 0.0,
+                "fix_poles": False, "smooth_iters": rm["smooth_iters"],
+                "drop_small_components": rm["drop_small_components"],
+                "precluster_max_verts": 20000000}},
+            "decimate": {"class_type": "DecimateMesh", "inputs": {
+                "mesh": ["remesh", 0], "target_face_count": P["target_faces"],
+                "placement_mode": "midpoint"}},
+            "smooth": {"class_type": "MeshSmoothNormals",
+                       "inputs": {"mesh": ["decimate", 0], "crease_angle": 180.0}},
+            "paint": {"class_type": "PaintMesh",
+                      "inputs": {"mesh": ["smooth", 0], "voxel_colors": ["dec_tex", 0]}},
+            "save_vc": {"class_type": "SaveGLB",
+                        "inputs": {"mesh": ["paint", 0], "filename_prefix": f"{prefix}_vc"}},
+
+            "unwrap": {"class_type": "UnwrapMesh", "inputs": {
+                "mesh": ["smooth", 0], "segmenter": "pec", "resolution": tex, "padding": 1,
+                "weld_distance": 0.0002}},
+            "bake": {"class_type": "BakeTextureFromVoxel", "inputs": {
+                "mesh": ["unwrap", 0], "voxel_colors": ["dec_tex", 0], "texture_size": tex,
+                "reference_mesh": ["dec_shape", 0]}},
+            "apply_tex": {"class_type": "ApplyTextureToMesh", "inputs": {
+                "mesh": ["unwrap", 0], "base_color": ["bake", 0], "metallic": ["bake", 1],
+                "roughness": ["bake", 2]}},
+            "smooth_tex": {"class_type": "MeshSmoothNormals",
+                           "inputs": {"mesh": ["apply_tex", 0], "crease_angle": 180.0}},
+            "save_tex": {"class_type": "SaveGLB",
+                         "inputs": {"mesh": ["smooth_tex", 0], "filename_prefix": prefix}},
+
+            "cam_front": camera(0.0),
+            "render_preview": render("smooth_tex", "auto"),
+            "save_preview": {"class_type": "SaveImage", "inputs": {
+                "images": ["render_preview", 0], "filename_prefix": f"{prefix}_preview"}},
+            "render_clay": render("smooth", "solid"),
+            "save_clay": {"class_type": "SaveImage", "inputs": {
+                "images": ["render_clay", 0], "filename_prefix": f"{prefix}_clay"}},
+        }
+        return g
+
+    # SaveGLB / SaveImage node -> the key its file is returned under.
+    _3D_OUTPUT_NODES = {
+        "save_tex": ("3d", "glb"),
+        "save_vc": ("3d", "glb_vertexcolor"),
+        "save_preview": ("images", "preview_png"),
+        "save_clay": ("images", "clay_png"),
+        "save_crop": ("images", "cutout_png"),
+    }
+    _3D_SUFFIX = {"glb": ".glb", "glb_vertexcolor": "_vc.glb", "preview_png": "_preview.png",
+                  "clay_png": "_clay.png", "cutout_png": "_cutout.png"}
+
+    def _fetch_3d_outputs(self, outputs: dict, dest_dir, stem: str) -> dict:
+        """Download the graph's files into ``dest_dir`` as ``<stem><suffix>``.
+        ComfyUI lists a SaveGLB file under "3d" and a SaveImage file under
+        "images"; each is taken from the node that saved it."""
+        from backend.services.comfyui_video_generator import download_comfyui_view
+        dest = Path(dest_dir)
+        dest.mkdir(parents=True, exist_ok=True)
+        got: dict = {}
+        for node_id, (key, name) in self._3D_OUTPUT_NODES.items():
+            for item in (outputs.get(node_id) or {}).get(key, []) or []:
+                filename = item.get("filename")
+                if not filename:
+                    continue
+                params = {"filename": filename, "type": item.get("type", "output")}
+                if item.get("subfolder"):
+                    params["subfolder"] = item["subfolder"]
+                path = dest / f"{stem}{self._3D_SUFFIX[name]}"
+                download_comfyui_view(f"{self.comfy_url}/view", params, path)
+                got[name] = str(path)
+                break
+        return got
+
+    def _run_3d_graph(self, workflow: dict, dest_dir, stem: str, *, gpu_wait: dict | None = None,
+                      should_stop=None, timeout: int = 900) -> dict:
+        import uuid as _uuid
+        from backend.services.gpu_resource_policy import raise_if_stopped
+        with self._edit_gpu_session(
+            f"image_to_3d_{_uuid.uuid4().hex[:8]}", gpu_wait,
+            evict_ollama=True, free_comfyui=True,
+            vram_estimate_mb=_registry_vram("trellis2-int8", default=9500),
+            require_fit=True, cross_process=True,
+        ):
+            raise_if_stopped(should_stop, "before ComfyUI was given the graph")
+            bridge = self._step_bridge(workflow)
+            try:
+                prompt_id = self._queue(workflow, client_id=bridge.client_id if bridge else None)
+                if not prompt_id:
+                    raise RuntimeError(_failure(K.NODE_ERROR, "ComfyUI did not accept the 3D workflow"))
+                outputs = self._wait(prompt_id, timeout=timeout, should_stop=should_stop)
+            finally:
+                if bridge is not None:
+                    bridge.stop(wait=True)
+            if outputs is None:
+                raise RuntimeError(_failure(K.RENDER_TIMEOUT, f"ComfyUI 3D job timed out (prompt {prompt_id})"))
+            files = self._fetch_3d_outputs(outputs, dest_dir, stem)
+            if "glb" not in files:
+                raise RuntimeError(_failure(K.OUTPUT_MISSING, f"ComfyUI produced no 3D model for prompt {prompt_id}"))
+        return files
+
+    def generate_3d_trellis2(
+        self, *, image_path: str, output_dir, stem: str, seed: int,
+        gpu_wait: dict | None = None, should_stop=None,
+    ) -> dict:
+        """One picture to a textured GLB with TRELLIS.2. Returns the paths of
+        the files written into ``output_dir`` (glb, glb_vertexcolor,
+        preview_png, clay_png, cutout_png), each named ``<stem><suffix>``."""
+        from backend.services import image_to_3d_data as d
+        if not self.trellis2_installed():
+            from backend.services.image_editing_packs import missing_message
+            raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("generate_3d_model")))
+        self._require_up(f"ComfyUI not reachable at {self.comfy_url} — cannot make a 3D model")
+        if not image_path or not os.path.exists(image_path):
+            raise RuntimeError(f"Source image not found: {image_path}")
+        missing = self.missing_node_classes(d.NODE_CLASSES)
+        if missing:
+            raise RuntimeError(_failure(
+                K.NODE_MISSING,
+                "TRELLIS.2 needs ComfyUI 0.39 or newer: the running ComfyUI has no "
+                f"{', '.join(missing)} node. Update the ComfyUI plugin and try again.",
+            ))
+        name = self._upload_image_to_comfyui(image_path)
+        if not name:
+            raise RuntimeError("Failed to upload the source image to ComfyUI")
+        workflow = self._build_trellis2_workflow(
+            src_name=name, prefix=f"guaardvark_3d/{stem}", seed=seed)
+        files = self._run_3d_graph(workflow, output_dir, stem, gpu_wait=gpu_wait, should_stop=should_stop)
+        self.last_workflow = workflow
+        logger.info("TRELLIS.2 model complete: %s", files.get("glb"))
+        return files
+
     def generate_with_identity(
         self, *, image_path: str, prompt: str, output_path: str,
         width: int = 768, height: int = 1024, steps: int = 20, seed: int = 42,

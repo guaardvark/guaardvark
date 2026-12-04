@@ -15,6 +15,8 @@ import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseIcon from '@mui/icons-material/Close';
+import ViewInArIcon from '@mui/icons-material/ViewInAr';
+import Cast3DModels from '../components/cast/Cast3DModels';
 import {
   getCastSubject, getCastSubjectDetail, updateCastSubject, planCharacter, rebuildBibleFromRefs,
   generateSamples, cancelGenerateSamples, listSamples, regenerateSample, approveSamples,
@@ -1302,6 +1304,14 @@ const CastMemberPage = () => {
                         </IconButton>
                       </Tooltip>
                       <Box>
+                        {s.approved && s.status === 'done' && (
+                          <Tooltip title={t('imageTo3d.makeFromSample')}>
+                            <IconButton size="small" onClick={() => navigate(`/image-to-3d?cast=${subjectId}:${s.id}`)}
+                                        aria-label={t('imageTo3d.makeFromSample')}>
+                              <ViewInArIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
                         <Tooltip title={t('cast.generate.regenerateTooltip')}>
                           <span>
                             <IconButton size="small" onClick={() => { setRegenTarget(s); setRegenPrompt(s.image_prompt || ''); }}
@@ -1324,6 +1334,7 @@ const CastMemberPage = () => {
             </Grid>
             </Box>
           )}
+          <Cast3DModels subjectId={subjectId} />
           <EntityContextMenu
             anchorPosition={sampleMenu.anchorPosition}
             onClose={sampleMenu.close}
@@ -1337,6 +1348,10 @@ const CastMemberPage = () => {
                     {
                       label: sampleMenu.payload.sample.approved ? t('cast.generate.unapprove') : t('cast.generate.approve'),
                       onClick: () => toggleApprove(sampleMenu.payload.sample),
+                    },
+                    sampleMenu.payload.sample.approved && sampleMenu.payload.sample.status === 'done' && {
+                      label: t('imageTo3d.makeFromSample'),
+                      onClick: () => navigate(`/image-to-3d?cast=${subjectId}:${sampleMenu.payload.sample.id}`),
                     },
                     {
                       label: t('cast.generate.regenerateMenu'),

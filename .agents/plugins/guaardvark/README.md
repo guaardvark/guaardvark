@@ -6,9 +6,10 @@ agent swarms, local knowledge, code intelligence and supervised outreach, on you
 
 ## What is Included
 
-- **16 Agent Skills**:
+- **17 Agent Skills**:
   - `guaardvark-setup`: Health, plugins, models, GPU inspection.
   - `guaardvark-image`: Text-to-image, instruction edits, background cut-out, inpaint/outpaint, consistent characters.
+  - `guaardvark-3d`: One picture or Cast sample to a textured 3D model (.glb), TRELLIS.2 on your GPU.
   - `guaardvark-video`: Text-to-video, image-to-video, camera motions, video batches.
   - `guaardvark-music-video`: Beat-synced music videos with Director storyboard and keyframes.
   - `guaardvark-film-crew`: Screenplay to finished short video with screenwriter, cast, cinematographer, keyframes, editor.

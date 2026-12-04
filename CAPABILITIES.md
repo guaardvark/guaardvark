@@ -323,6 +323,12 @@ Guaardvark speaks Model Context Protocol — both as a server (exposing its tool
 - **Remove background** — BiRefNet or u2net, with a transparent result
 - **Seeds** — photo edits take a seed, so a result can be repeated
 
+### Image to 3D
+- **One picture, one textured 3D model** — TRELLIS.2 cuts the subject out, builds its full shape and bakes a 4096 px PBR texture into a .glb, in about two minutes on a 16 GB card
+- **From an upload, the Media Library or a Cast sample** — approved Cast samples are picked on the member's page with Make 3D model
+- **Viewer** — orbit, zoom, front/side/back, clay and turntable in the Studio's 3D tab; downloads of the textured and vertex-colour GLBs
+- **Chat and MCP** — the `generate_3d_model` tool and `/3d` in chat
+
 ### Video Generation
 
 Full video generation pipeline running locally via ComfyUI with multiple model backends.

@@ -1,5 +1,5 @@
 // frontend/src/pages/ImagesPage.jsx
-// The media workspace: one page with six tabs, each its own route (see
+// The media workspace: one page with seven tabs, each its own route (see
 // constants/mediaTabs.js). The Media Library tab is the Files page's desktop
 // (components/documents/FileDesktop) on the whole library showing only
 // pictures, videos and sound: the same folders, windows, moves, menus and
@@ -16,6 +16,7 @@ import BatchImageGeneratorPage from './BatchImageGeneratorPage';
 import ImageEditPage from './ImageEditPage';
 import VideoGeneratorPage from './VideoGeneratorPage';
 import UpscalingPage from './UpscalingPage';
+import lazyWithReload from '../utils/lazyWithReload';
 import InfographicGenerator from '../components/images/InfographicGenerator';
 import FileDesktop, { FileDesktopActions, FILES_FEATURES } from '../components/documents/FileDesktop';
 import { MEDIA_VIEW_DEFAULTS, useDesktopView } from '../components/documents/desktopView';
@@ -25,6 +26,9 @@ import { MEDIA_TABS, MEDIA_LIBRARY_TAB, mediaTabIndexForPath } from '../constant
 import { useAppStore } from '../stores/useAppStore';
 import { NAV_CHROME } from '../config/navCatalog';
 import { useUiTranslation } from '../i18n';
+
+// Lazy, so three.js loads only when the 3D tab opens.
+const ImageTo3DPage = lazyWithReload(() => import('./ImageTo3DPage'));
 
 const WINDOWS_STATE_ENDPOINT = '/api/state/images-windows';
 const LIBRARY_REFRESH_EVENTS = ['images-updated'];
@@ -122,6 +126,14 @@ const ImagesPage = () => {
       {activeTabPath === '/upscaling' && (
         <Box sx={{ flexGrow: 1, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
           <UpscalingPage embedded />
+        </Box>
+      )}
+
+      {activeTabPath === '/image-to-3d' && (
+        <Box sx={{ flexGrow: 1, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
+          <React.Suspense fallback={null}>
+            <ImageTo3DPage />
+          </React.Suspense>
         </Box>
       )}
     </PageLayout>

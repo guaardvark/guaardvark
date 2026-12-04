@@ -164,6 +164,7 @@ TOOL_TITLES = {
     "outpaint_image": "Expand image",
     "remove_background": "Remove background",
     "generate_animation": "Animation",
+    "generate_3d_model": "3D model",
 }
 
 

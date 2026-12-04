@@ -103,6 +103,25 @@ S_LAB_1 = _record(
     "S-Lab License 1.0", None, "https://github.com/sczhou/CodeFormer/blob/master/LICENSE", "no",
     "Redistribution and use for non-commercial purposes only.")
 
+# Read 2026-12-03 (huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m LICENSE.md,
+# "DINOv3 License", last updated 19 August 2025). Section 1.a grants a worldwide,
+# royalty-free licence to use, copy, modify and distribute, with no
+# non-commercial clause; 1.b.i asks for a copy of the agreement with any
+# redistribution; 1.b.ii asks published research to acknowledge DINO; 1.b.v
+# excludes ITAR, trade-control, military, nuclear, espionage and weapons uses.
+# Recorded as "yes" with its terms shown; the product credits it as "Built with
+# DINOv3" wherever the encoder is installed.
+DINOV3_LICENSE = {
+    **_record(
+        "DINOv3 License", None,
+        "https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m/blob/main/LICENSE.md",
+        "yes",
+        "Commercial use is allowed. Redistributing the weights requires a copy of the DINOv3 "
+        "License; research publications must acknowledge DINO; uses under ITAR or trade "
+        "controls, and military, nuclear, espionage or weapons uses are excluded."),
+    "attribution": "Built with DINOv3",
+}
+
 UNKNOWN = _record("Licence not recorded", None, None, "unknown")
 
 # Short ids an entry (or a Hugging Face model card) may carry instead of a

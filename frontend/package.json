@@ -44,6 +44,7 @@
     "reactflow": "^11.11.4",
     "remark-gfm": "^4.0.1",
     "socket.io-client": "^4.8.4",
+    "three": "^0.187.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },

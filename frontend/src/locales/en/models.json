@@ -142,7 +142,9 @@
     "ramWarnNeedsValue": "{{need}} of RAM plus a {{floor}} floor",
     "ramWarnHas": "This system has",
     "ramWarnHasWsl": "Ubuntu sees",
-    "installAnyway": "Install anyway"
+    "installAnyway": "Install anyway",
+    "models3d": "3D models",
+    "licenceNotice": "{{model}} is under the {{licence}} ({{attribution}}). {{condition}}"
   },
   "infographicModels": {
     "title": "Infographic Models",

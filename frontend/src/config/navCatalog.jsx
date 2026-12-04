@@ -7,6 +7,7 @@ import React from "react";
 import { spacing } from "../theme/tokens";
 
 import DashboardIcon from "@mui/icons-material/Dashboard";
+import ViewInArIcon from "@mui/icons-material/ViewInAr";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import ArticleIcon from "@mui/icons-material/Article";
 import FolderIcon from "@mui/icons-material/Folder";
@@ -167,6 +168,16 @@ export const CORE_NAV_CATALOG = Object.freeze([
     menu: "Studio",
     workspace: "studio",
     stripOrder: 25,
+  }),
+  page({
+    id: "image-to-3d",
+    path: "/image-to-3d",
+    label: "3D",
+    icon: <ViewInArIcon />,
+    sidebarGroup: "Studio",
+    menu: "Studio",
+    workspace: "studio",
+    stripOrder: 45,
   }),
   page({
     id: "upscaling",

@@ -67,9 +67,9 @@ class Toolset(NamedTuple):
 # stays at or under MAX_TOOLSET_SIZE; a tool may sit in more than one.
 TOOLSETS: Dict[str, Toolset] = {
     "media": Toolset(
-        "images, video, songs, speech and Film Crew productions rendered on this machine",
+        "images, 3D models, video, songs, speech and Film Crew productions rendered on this machine",
         ("generate_image", "edit_image", "outpaint_image", "remove_background",
-         "generate_animation", "generate_video", "generate_music_video", "analyze_video_style",
+         "generate_3d_model", "generate_animation", "generate_video", "generate_music_video", "analyze_video_style",
          "start_film_crew", "generate_music", "generate_speech", "get_generation_status",
          "schedule_job", "scheduled_jobs"),
     ),
