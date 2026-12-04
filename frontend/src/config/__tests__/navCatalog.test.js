@@ -52,7 +52,7 @@ describe("catalogToNavGroups", () => {
       ["Work", "Social Posts", "/social/posts", null],
       ["Work", "Outreach", "/outreach", null],
       ["Work", "File Gen", "/file-generation", null],
-      ["Work", "CSV Gen", "/content-library", null],
+      ["Work", "Content Output", "/content-library", null],
       ["Work", "Jobs", "/tasks", null],
       ["Work", "Activity", "/activity", null],
       ["Code", "Code Editor", "/code-editor", null],

@@ -321,6 +321,7 @@ describe("InboundGuardReviewDialog", () => {
       fireEvent.change(screen.getByLabelText("Note (kept with your decision)"), { target: { value: "batch note" } });
       fireEvent.click(screen.getByRole("button", { name: "Approve all (2)" }));
       const confirm = await screen.findByRole("dialog", { name: /Approve 1 item\?/ });
+      typePhrase(confirm, "approve 1");
       fireEvent.click(within(confirm).getByRole("button", { name: "Approve 1" }));
       await waitFor(() => expect(approveBatch).toHaveBeenCalledWith({ ids: [1], gitDigests: [], note: "batch note", includeBlocks: false }));
       await waitFor(() => expect(screen.getByLabelText("Note (kept with your decision)")).toHaveValue(""));

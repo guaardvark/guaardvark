@@ -118,6 +118,7 @@ describe("DashboardPage right-click", () => {
     expect(labels).toEqual([
       "Cycle layout (next: Compact)",
       "Tile cards",
+      "Fit all cards on screen",
       "Reset layout…",
       "Show GPU Memory",
       "Show Tasks",
@@ -152,6 +153,7 @@ describe("DashboardPage right-click", () => {
     expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual([
       "Cycle layout (next: Compact)",
       "Tile cards",
+      "Fit all cards on screen",
       "Reset layout…",
       "Show GPU Memory",
       "Sticky Notes",

@@ -53,12 +53,13 @@ const renderAt = async (url) => {
 describe("Image Gen ?mode=", () => {
   it("opens bulk input for ?mode=bulk", async () => {
     await renderAt("/batch-images?mode=bulk");
-    expect(screen.getByRole("button", { name: "Bulk Input" })).toHaveClass("MuiButton-contained");
-    expect(screen.getByRole("button", { name: "Single Prompt" })).toHaveClass("MuiButton-outlined");
+    expect(screen.getByRole("button", { name: "Bulk Input" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Single Prompt" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("opens single prompt without the parameter", async () => {
     await renderAt("/batch-images");
-    expect(screen.getByRole("button", { name: "Single Prompt" })).toHaveClass("MuiButton-contained");
+    expect(screen.getByRole("button", { name: "Single Prompt" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Bulk Input" })).toHaveAttribute("aria-pressed", "false");
   });
 });

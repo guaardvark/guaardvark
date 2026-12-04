@@ -91,7 +91,8 @@ describe("Image Gen controls when Auto resolves to a tag-style model", () => {
   it("keeps Content Type and Enhance anatomy", async () => {
     mockModels("tags");
     await renderPage();
-    expect(screen.getByText("Content Type (for better quality)")).toBeInTheDocument();
+    // The select's label; its outline repeats the text in a hidden legend.
+    expect(screen.getByText("Content Type (for better quality)", { selector: "label" })).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Enhance anatomy" })).not.toBeDisabled();
   });
 });

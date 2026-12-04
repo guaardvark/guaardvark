@@ -13,10 +13,11 @@ vi.mock("../../contexts/UnifiedProgressContext", () => ({
 
 vi.mock("../../api/jobsService", () => ({
   JOB_STATUSES: ["pending", "running", "paused", "completed", "failed", "cancelled"],
-  listJobs: vi.fn(async () => ({
+  // The Active tab lists /api/jobs/active, so both rows are still running.
+  listActiveJobs: vi.fn(async () => ({
     jobs: [
       { id: "job-1", label: "Index docs", kind: "indexing", status: "running", cancellable: true },
-      { id: "job-2", label: "Render clip", kind: "video", status: "completed", cancellable: false },
+      { id: "job-2", label: "Render clip", kind: "video", status: "running", cancellable: false },
     ],
   })),
   listJobHistory: vi.fn(async () => ({ history: [] })),
