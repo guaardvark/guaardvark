@@ -160,12 +160,15 @@ def status() -> Dict:
         "lengths": list(plan_module.LENGTHS),
         "templates": list(FIELDS),
         "tracks": [{"id": t.id or t.path, "title": t.title or Path(t.path).stem, "mood": t.mood} for t in tracks()],
+        "limits": limits(),
     }
 
 
 WAITING = "Waiting for another video to finish"
+PLANNING = "Writing the plan"
 _STAGE_CODES = {text: code for code, text in render.STAGES.items()}
 _STAGE_CODES[WAITING] = "waiting"
+_STAGE_CODES[PLANNING] = "planning"
 
 
 def _set_progress(job_key: str, stage: str, share: float, **where: Any) -> None:
@@ -192,27 +195,61 @@ def _stop_asked(job_key: str) -> bool:
         return job_key in _stop_requests
 
 
+def check_request(brief: str, *, facts: str = "", notes: str = "", seconds: int = 60,
+                  previous: Optional[Dict] = None) -> Optional[Tuple[str, str]]:
+    """``(code, message)`` when a plan request is outside VarkVid's limits, else None.
+
+    Every way in (the page's API, the chat and MCP tool, the CLI) asks this before a job starts.
+    """
+    if len(brief) < writer.MIN_BRIEF_CHARS:
+        return "BRIEF_TOO_SHORT", "Say what the video is about, in a sentence or two."
+    if len(brief) > writer.MAX_BRIEF_CHARS:
+        return "BRIEF_TOO_LONG", f"Keep the brief under {writer.MAX_BRIEF_CHARS} characters."
+    if len(facts) > writer.MAX_FACTS_CHARS:
+        return "FACTS_TOO_LONG", f"Keep the facts under {writer.MAX_FACTS_CHARS} characters."
+    if len(notes) > writer.MAX_NOTES_CHARS:
+        return "NOTES_TOO_LONG", f"Keep the change note under {writer.MAX_NOTES_CHARS} characters."
+    if writer.window_for(writer.build_messages(brief, seconds, facts, notes, previous)) is None:
+        return "TOO_LONG_FOR_PLANNER", "The brief and facts are too long for the planner to read at once. Shorten them."
+    return None
+
+
+def limits() -> Dict[str, int]:
+    return {"brief_min": writer.MIN_BRIEF_CHARS, "brief": writer.MAX_BRIEF_CHARS,
+            "facts": writer.MAX_FACTS_CHARS, "notes": writer.MAX_NOTES_CHARS}
+
+
+def _write_plan(model: Optional[str], brief: str, *, seconds: int, shapes: Sequence[str], look: Optional[str],
+                facts: str, notes: str = "", previous: Optional[Dict] = None) -> ToolResult:
+    """One plan, on the planner model as it should run now. The ToolResult's output is the plan."""
+    if not model:
+        return ToolResult(False, error="No chat model is set. Pick one in Settings.")
+    # While a render or training job holds the GPU, plan the way chat
+    # answers then: with the render-time model, on the CPU unless it is
+    # already on the card.
+    from backend.services import render_time_chat
+    turn = render_time_chat.for_turn(model)
+    try:
+        planned = writer.write_plan(brief, model=turn.model if turn else model, seconds=seconds, shapes=shapes,
+                                    look=look, facts=facts, notes=notes, previous=previous,
+                                    cpu_only=_cpu_planner() or bool(turn and turn.on_cpu),
+                                    keep_alive=turn.keep_alive if turn else None)
+    except writer.BriefTooLong as e:
+        return ToolResult(False, error=str(e))
+    if planned.get("cast"):
+        planned["cast"] = _cast_voices(list(planned["cast"]), _cast(previous or {}))
+    planned["estimate"] = estimate(planned["estimated_seconds"], shapes)
+    return ToolResult(True, output=planned)
+
+
 def start_plan(brief: str, *, seconds: int, shapes: Sequence[str], look: Optional[str], facts: str,
                notes: str = "", previous: Optional[Dict] = None) -> Dict:
     """``previous`` is the plan a person is changing; the planner sees it with their ``notes``."""
     model = planner_model()
 
     def run() -> ToolResult:
-        if not model:
-            return ToolResult(False, error="No chat model is set. Pick one in Settings.")
-        # While a render or training job holds the GPU, plan the way chat
-        # answers then: with the render-time model, on the CPU unless it is
-        # already on the card.
-        from backend.services import render_time_chat
-        turn = render_time_chat.for_turn(model)
-        planned = writer.write_plan(brief, model=turn.model if turn else model, seconds=seconds, shapes=shapes,
-                                    look=look, facts=facts, notes=notes, previous=previous,
-                                    cpu_only=_cpu_planner() or bool(turn and turn.on_cpu),
-                                    keep_alive=turn.keep_alive if turn else None)
-        if planned.get("cast"):
-            planned["cast"] = _cast_voices(list(planned["cast"]), _cast(previous or {}))
-        planned["estimate"] = estimate(planned["estimated_seconds"], shapes)
-        return ToolResult(True, output=planned)
+        return _write_plan(model, brief, seconds=seconds, shapes=shapes, look=look, facts=facts,
+                           notes=notes, previous=previous)
 
     return tool_jobs.submit("varkvid_plan", run, for_mcp=False, title="VarkVid: planning", footer_type="production")
 
@@ -397,15 +434,104 @@ def start_render(planned: Dict, *, shapes: Sequence[str], voice_id: Optional[str
     title = str(planned.get("title") or "Video")[:60]
 
     def run() -> ToolResult:
-        if _render_lock.locked():
-            _set_progress(job_key, WAITING, 0.0)
-        with _render_lock:
-            # A stop pressed while this render waited for another one to finish.
-            if _stop_asked(job_key):
-                raise render.RenderStopped("Stopped")
-            return _render_all(planned, shapes, voice_id, engine, track, job_key, title)
+        return _render_when_free(planned, shapes, voice_id, engine, track, job_key, title)
 
     snapshot = tool_jobs.submit("varkvid_render", run, for_mcp=False, title=f"VarkVid: {title}", footer_type="production")
+    return {**snapshot, "progress_key": job_key}
+
+
+def _render_when_free(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], engine: str,
+                      track: Optional[str], job_key: str, title: str) -> ToolResult:
+    if _render_lock.locked():
+        _set_progress(job_key, WAITING, 0.0)
+    with _render_lock:
+        # A stop pressed while this render waited for another one to finish.
+        if _stop_asked(job_key):
+            raise render.RenderStopped("Stopped")
+        return _render_all(planned, shapes, voice_id, engine, track, job_key, title)
+
+
+def engine_for(voice_id: Optional[str]) -> str:
+    """The voice engine that speaks ``voice_id``, as the page picks it: Audio Foundry
+    for a Kokoro or saved voice, Piper for a Piper model, else automatic."""
+    if not voice_id:
+        return "auto"
+    if voice.is_saved_voice(voice_id):
+        return "kokoro"
+    if voice_id in {p.name.replace(".onnx", "") for p in voice.piper_models()}:
+        return "piper"
+    return "kokoro"
+
+
+def _script(planned: Dict) -> str:
+    """The plan as lines a person can read in a chat reply or a terminal."""
+    lines = [f"Title: {planned.get('title') or ''}"]
+    for number, shot in enumerate(planned.get("shots") or [], 1):
+        heading = str(shot.get("heading") or shot.get("label")
+                      or " or ".join(filter(None, (shot.get("left_title"), shot.get("right_title"))))).strip()
+        said = str(shot.get("narration") or "").strip()
+        lines.append(f"{number}. [{shot.get('template')}] {heading}".rstrip() + (f" - {said}" if said else ""))
+    return "\n".join(lines)
+
+
+def start_video(brief: str, *, seconds: int = 60, shapes: Sequence[str] = ("wide",), look: Optional[str] = None,
+                facts: str = "", voice_id: Optional[str] = None, track: Optional[str] = None,
+                render_video: bool = True, tool: str = "generate_varkvid") -> Dict:
+    """A brief to a finished video in one job: the planner writes the plan, which renders as written.
+
+    For callers with no plan card to approve on (chat, MCP, the CLI). The finished run is
+    listed on the VarkVid page like any other, where its plan opens for changes.
+    ``render_video=False`` stops after the plan. The snapshot carries ``progress_key``.
+    """
+    model = planner_model()
+    job_key = uuid.uuid4().hex[:12]
+    engine = engine_for(voice_id)
+
+    def run() -> ToolResult:
+        _set_progress(job_key, PLANNING, 0.0)
+        written = _write_plan(model, brief, seconds=seconds, shapes=shapes, look=look, facts=facts)
+        if not written.success:
+            return written
+        planned = {**written.output, "asked": {"brief": brief, "facts": facts}}
+        meta: Dict[str, Any] = {"plan": planned, "progress_key": job_key, "studio_url": "/varkvid"}
+        checks = [n for n in planned.get("notes") or [] if n.get("level") == "check"]
+        meta["checks"] = checks
+        if any(n.get("code") == "planner_fallback" for n in checks):
+            # A plan built from the brief's own sentences is a stand-in for the page to edit, not a video.
+            reason = planned.get("planner", {}).get("error") or "the reply was not a usable plan"
+            return ToolResult(False, error=f"The planner ({model}) did not write a plan: {reason}", metadata=meta)
+        script = _script(planned)
+        if checks:
+            script += f"\nFlagged for a check: {', '.join(sorted({str(n.get('code')) for n in checks}))}."
+        if not render_video:
+            return ToolResult(True, output=f"Plan written ({len(planned['shots'])} shots, about "
+                                           f"{planned['estimated_seconds']} s). Nothing rendered.\n{script}",
+                              metadata=meta)
+        problems = review(planned, shapes)
+        if problems:
+            return ToolResult(False, error=f"The plan has {len(problems)} shot(s) that cannot render as written; "
+                                           "open VarkVid to fix them.", metadata={**meta, "problems": problems})
+        gone = missing_saved_voices(planned, voice_id)
+        if gone:
+            return ToolResult(False, error="A saved voice is no longer available: " + ", ".join(gone),
+                              metadata=meta)
+        title = str(planned.get("title") or "Video")[:60]
+        rendered = _render_when_free(planned, shapes, voice_id, engine, track, job_key, title)
+        if not rendered.success:
+            return ToolResult(False, error=rendered.error, metadata=meta)
+        info = rendered.output or {}
+        videos = {shape: entry["video"] for shape, entry in (info.get("shapes") or {}).items()}
+        first = next(iter(videos.values()), None)
+        lines = [f"VarkVid '{info.get('title') or title}' rendered (run {info.get('id')})."]
+        lines += [f"{shape}: {url}" for shape, url in videos.items()]
+        lines.append(script)
+        lines.append("The video is on the VarkVid page (/varkvid), where its plan opens for changes and a new render.")
+        return ToolResult(True, output="\n".join(lines),
+                          metadata={**meta, **rendered.metadata, "run_id": info.get("id"), "videos": videos,
+                                    "video_url": first})
+
+    snapshot = tool_jobs.submit(tool, run, for_mcp=False, title="VarkVid: writing and rendering" if render_video
+                                else "VarkVid: planning", footer_type="production")
     return {**snapshot, "progress_key": job_key}
 
 

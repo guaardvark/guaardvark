@@ -17,8 +17,6 @@ logger = logging.getLogger(__name__)
 
 varkvid_bp = Blueprint("varkvid", __name__, url_prefix="/api/varkvid")
 
-MAX_BRIEF_CHARS = 2000
-MAX_FACTS_CHARS = 8000
 # "kokoro" is the Audio Foundry engine: Kokoro's voices, and a saved voice
 # (clone:<clip>), which the plugin speaks with Chatterbox.
 ENGINES = ("auto", "kokoro", "piper")
@@ -41,29 +39,62 @@ def status_route():
     return success_response(_service().status())
 
 
+def _seconds(body: Dict) -> int:
+    from backend.services.varkvid.plan import LENGTHS
+    seconds = body.get("seconds")
+    return seconds if seconds in LENGTHS else 60
+
+
 @varkvid_bp.route("/plan", methods=["POST"])
 def plan_route():
-    from backend.services.varkvid.plan import LENGTHS
     body = request.get_json(silent=True) or {}
     brief = str(body.get("brief") or "").strip()
-    if len(brief) < 10:
-        return error_response("Say what the video is about, in a sentence or two.", 400, "BRIEF_TOO_SHORT")
-    if len(brief) > MAX_BRIEF_CHARS:
-        return error_response(f"Keep the brief under {MAX_BRIEF_CHARS} characters.", 400, "BRIEF_TOO_LONG")
-    seconds = body.get("seconds")
-    seconds = seconds if seconds in LENGTHS else 60
+    facts = str(body.get("facts") or "")
+    notes = str(body.get("notes") or "")
+    seconds = _seconds(body)
     # The plan on the card, sent with a note so the planner changes it rather than starting over.
     previous = body.get("previous")
     if not isinstance(previous, dict) or not isinstance(previous.get("shots"), list):
         previous = None
+    service = _service()
+    refused = service.check_request(brief, facts=facts, notes=notes, seconds=seconds, previous=previous)
+    if refused:
+        return error_response(refused[1], 400, refused[0])
     try:
-        job = _service().start_plan(
+        job = service.start_plan(
             brief, seconds=seconds, shapes=_shapes(body), look=body.get("look") or None,
-            facts=str(body.get("facts") or "")[:MAX_FACTS_CHARS], notes=str(body.get("notes") or "")[:500],
-            previous=previous)
+            facts=facts, notes=notes, previous=previous)
     except tool_jobs.ToolJobsBusy as e:
         return error_response(str(e), 429, "BUSY")
     return success_response(job, message="Planning", status_code=202)
+
+
+@varkvid_bp.route("/make", methods=["POST"])
+def make_route():
+    """A brief to a finished video in one job, for callers without the plan card (the CLI).
+
+    ``render: false`` stops after the plan. The job's result carries the plan in
+    ``metadata.plan`` and, once rendered, the video URLs in ``metadata.videos``.
+    """
+    from backend.services.varkvid.plan import LENGTHS
+    body = request.get_json(silent=True) or {}
+    brief = str(body.get("brief") or "").strip()
+    facts = str(body.get("facts") or "")
+    if body.get("seconds") is not None and body.get("seconds") not in LENGTHS:
+        return error_response(f"seconds is one of {', '.join(map(str, LENGTHS))}.", 400, "BAD_LENGTH")
+    seconds = _seconds(body)
+    service = _service()
+    refused = service.check_request(brief, facts=facts, seconds=seconds)
+    if refused:
+        return error_response(refused[1], 400, refused[0])
+    voice_id = body.get("voice") if isinstance(body.get("voice"), str) and body.get("voice") else None
+    try:
+        job = service.start_video(brief, seconds=seconds, shapes=_shapes(body), look=body.get("look") or None,
+                                  facts=facts, voice_id=voice_id, track=body.get("track") or None,
+                                  render_video=body.get("render") is not False, tool="varkvid_make")
+    except tool_jobs.ToolJobsBusy as e:
+        return error_response(str(e), 429, "BUSY")
+    return success_response(job, message="Making", status_code=202)
 
 
 @varkvid_bp.route("/review", methods=["POST"])

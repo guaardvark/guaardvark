@@ -13,6 +13,7 @@
     "factsToggle": "Add facts or figures",
     "facts": "Facts the video may use",
     "factsHelp": "Paste notes or numbers. A number only appears in a stat or chart if it is here or in your brief.",
+    "count": "{{used}} of {{limit}} characters",
     "length": "Length",
     "shape": "Shape",
     "look": "Look",
