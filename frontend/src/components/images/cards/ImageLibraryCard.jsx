@@ -2,7 +2,7 @@
 // queue (only while it holds something), the open batch's images, and the
 // recent batches, as plain sections of the one card.
 
-import React, { memo, useState } from "react";
+import React, { memo, useMemo, useState } from "react";
 import {
   Box,
   Typography,
@@ -32,6 +32,7 @@ import BatchHistoryCard from '../BatchHistoryCard';
 import BatchHistoryRow from '../BatchHistoryRow';
 import BatchQueuePanel from '../BatchQueuePanel';
 import BatchSamplingNotice from '../BatchSamplingNotice';
+import { TERMINAL_BATCH_STATUSES } from '../../../hooks/useImageBatchQueue';
 import { useUiTranslation } from '../../../i18n';
 import { API_BASE, HISTORY_PAGE, encodeFilename } from "../imageGenPage";
 
@@ -52,6 +53,7 @@ function ImageLibraryCard({
   activeBatch,
   batchHistory,
   cancelQueued,
+  deleteBatch,
   downloadResults,
   formatImageDate,
   generatedImages,
@@ -83,12 +85,19 @@ function ImageLibraryCard({
     }
   };
   const shownBatches = liveBatchHistory.slice(0, historyShown);
+  // Batches the queue still holds unfinished cannot be deleted yet.
+  const queuedIds = useMemo(
+    () => new Set(queue.filter((q) => !TERMINAL_BATCH_STATUSES.has(q.status)).map((q) => q.batch_id)),
+    [queue],
+  );
   const batchProps = (batch) => ({
     batch,
     dateStr: formatImageDate(batch.created_at || batch.start_time || batch.end_time),
     onOpen: openHistoryBatchGallery,
     onLoad: loadBatchById,
     onHide: hideBatch,
+    onDelete: deleteBatch,
+    live: queuedIds.has(batch.batch_id),
     onDownload: downloadResults,
     onAdjustRetry: handleAdjustRetry,
   });

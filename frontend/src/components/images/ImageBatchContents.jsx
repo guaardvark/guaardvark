@@ -28,7 +28,7 @@ import {
 import {
   Image as ImageIcon,
   Visibility as ViewIcon,
-  Delete as DeleteIcon,
+  Close as CloseIcon,
   DriveFileRenameOutline as RenameIcon,
   MoreVert as MoreVertIcon,
   CheckBox as CheckBoxIcon,
@@ -292,7 +292,7 @@ const ImageBatchContents = ({ batch, onFeedback }) => {
         </Typography>
         <Box sx={{ flexGrow: 1 }} />
         {imageSelectMode && selectedImages.size > 0 && (
-          <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={bulkDelete} sx={{ textTransform: 'none', fontSize: '0.7rem' }}>
+          <Button size="small" color="error" startIcon={<CloseIcon />} onClick={bulkDelete} sx={{ textTransform: 'none', fontSize: '0.7rem' }}>
             {t('images.batchContents.deleteSelected', { count: selectedImages.size })}
           </Button>
         )}
@@ -422,7 +422,7 @@ const ImageBatchContents = ({ batch, onFeedback }) => {
           <ListItemText>{t('images.shared.rename')}</ListItemText>
         </MenuItem>
         <MenuItem onClick={() => handleMenuAction('delete')} sx={{ color: 'error.main' }}>
-          <ListItemIcon><DeleteIcon fontSize="small" color="error" /></ListItemIcon>
+          <ListItemIcon><CloseIcon fontSize="small" color="error" /></ListItemIcon>
           <ListItemText>{t('images.shared.delete')}</ListItemText>
         </MenuItem>
       </Menu>

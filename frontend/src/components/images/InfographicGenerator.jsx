@@ -48,6 +48,7 @@ import { useModelsChanged } from '../../stores/useModelDownloadsStore';
 import useImageBatchQueue, { POLLABLE_STATUSES } from '../../hooks/useImageBatchQueue';
 import { clampQuantity, parseImageSeed } from '../../utils/batchImageSettings';
 import { uiLocale, useUiTranslation } from '../../i18n';
+import { deleteImageBatch } from '../../api/imageBatchService';
 import ResetSettingsButton from '../layout/ResetSettingsButton';
 import { useOpeningSettings, useSaveSettings } from '../../hooks/useSavedSettings';
 import { clearSavedSettings } from '../../utils/savedSettings';
@@ -477,6 +478,33 @@ const InfographicGenerator = () => {
     setCurrentBatchId((open) => (open === batchId ? null : open));
   }, []);
 
+  // The row X: removes the batch from disk, then from the list. A batch that
+  // is already gone leaves the list too.
+  const deleteBatch = useCallback(async (batchId) => {
+    const leave = () => {
+      setHistory((prev) => prev.filter((b) => b.batch_id !== batchId));
+      setCurrentBatchId((open) => (open === batchId ? null : open));
+    };
+    let result;
+    try {
+      result = await deleteImageBatch(batchId);
+    } catch (err) {
+      if (err?.status !== 404) throw err;
+      leave();
+      toast?.showMessage(err.message, 'info');
+      return;
+    }
+    leave();
+    window.dispatchEvent(new Event('images-updated'));
+    toast?.showMessage(
+      t('images.batchCard.deleted', {
+        name: result.display_name || batchId,
+        images: t('images.shared.imageCount', { count: result.images ?? 0 }),
+      }),
+      'success',
+    );
+  }, [toast, t]);
+
   const downloadBatch = useCallback((batchId) => {
     saveFile(`${API_BASE}/batch-image/download/${batchId}`, `batch_${batchId}_results.zip`);
   }, []);
@@ -608,6 +636,7 @@ const InfographicGenerator = () => {
                 onCancel={handleCancel}
                 onClearCompleted={clearCompleted}
                 onCloseBatch={closeBatch}
+                onDeleteBatch={deleteBatch}
                 onDownloadBatch={downloadBatch}
                 onHideBatch={hideBatch}
                 onOpenBatch={openBatch}

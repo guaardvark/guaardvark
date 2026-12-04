@@ -127,23 +127,33 @@ def test_unknown_batch_removes_nothing(seeded):
     assert db.session.query(RetentionAudit).count() == 0
 
 
+def _image_generator(active=None):
+    """Stands in for the live BatchImageGenerator: what is in flight, and what it was told to forget."""
+    forgotten = []
+    return SimpleNamespace(
+        batch_lock=threading.Lock(),
+        active_batches=dict(active or {}),
+        forget_batch=forgotten.append,
+        forgotten=forgotten,
+    )
+
+
+def _make_batch(folder: Path, status: str = "completed") -> Path:
+    (folder / "images").mkdir(parents=True)
+    (folder / "images" / "a.png").write_bytes(b"\x89PNG")
+    (folder / "images" / "b.png").write_bytes(b"\x89PNG")
+    (folder / "batch_metadata.json").write_text(f'{{"status": "{status}", "display_name": "Night city"}}')
+    return folder
+
+
 def test_image_delete_route_clears_the_rows(seeded, tmp_path, monkeypatch):
+    from backend import config
     from backend.api import batch_image_generation_api as api
 
-    batch_dir = tmp_path / "Images" / "ImageBatch_x"
-    batch_dir.mkdir(parents=True)
-    (batch_dir / "batch_metadata.json").write_text("{}")
-    forgotten = []
-    generator = SimpleNamespace(
-        _ACTIVE_STATUSES=frozenset({"running", "queued"}),
-        forget_batch=forgotten.append,
-    )
-    monkeypatch.setattr(api, "service_available", True)
-    monkeypatch.setattr(api, "get_batch_image_generator", lambda: generator)
-    monkeypatch.setattr(
-        api, "_load_batch_status",
-        lambda gen, bid: SimpleNamespace(status="completed", output_dir=str(batch_dir)),
-    )
+    batch_dir = _make_batch(tmp_path / "Images" / "ImageBatch_x")
+    generator = _image_generator()
+    monkeypatch.setattr(config, "UPLOAD_DIR", str(tmp_path))
+    monkeypatch.setattr(svc, "_generator_instance", lambda kind: generator if kind == "images" else None)
 
     with seeded.test_request_context():
         response = api.delete_batch("ImageBatch_x")
@@ -151,9 +161,65 @@ def test_image_delete_route_clears_the_rows(seeded, tmp_path, monkeypatch):
 
     assert payload["success"] is True
     assert payload["data"]["deleted"] == {"documents": 2, "folders": 1, "job_history": 1}
-    assert forgotten == ["ImageBatch_x"]
+    assert payload["data"]["images"] == 2
+    assert payload["data"]["files"] == 3
+    assert payload["data"]["display_name"] == "Night city"
+    assert generator.forgotten == ["ImageBatch_x"]
     assert not batch_dir.exists()
     assert "Images/ImageBatch_x" not in _paths()
+    assert "Images/ImageBatch_z" in _paths()
+
+
+def test_delete_finds_a_batch_moved_into_a_library_folder(seeded, tmp_path, monkeypatch):
+    moved = Folder(name="ImageBatch_m", path="Projects/Spring/ImageBatch_m")
+    db.session.add(moved)
+    db.session.flush()
+    db.session.add(Document(filename="a.png", path="Projects/Spring/ImageBatch_m/images/a.png", folder_id=moved.id))
+    db.session.commit()
+    batch_dir = _make_batch(tmp_path / "Projects" / "Spring" / "ImageBatch_m")
+    monkeypatch.setattr(svc, "_generator_instance", lambda kind: None)
+
+    result = svc.delete_image_batch("ImageBatch_m", upload_dir=tmp_path)
+
+    assert result["path"] == "Projects/Spring/ImageBatch_m"
+    assert result["deleted"]["documents"] == 1
+    assert result["deleted"]["folders"] == 1
+    assert not batch_dir.exists()
+    assert (tmp_path / "Projects" / "Spring").is_dir()
+
+
+def test_delete_refuses_a_batch_in_flight_but_not_an_interrupted_one(seeded, tmp_path, monkeypatch):
+    live_dir = _make_batch(tmp_path / "Images" / "ImageBatch_live", status="running")
+    stale_dir = _make_batch(tmp_path / "Images" / "ImageBatch_stale", status="running")
+    generator = _image_generator({"ImageBatch_live": SimpleNamespace(status="running")})
+    monkeypatch.setattr(svc, "_generator_instance", lambda kind: generator if kind == "images" else None)
+
+    with pytest.raises(svc.BatchBusy):
+        svc.delete_image_batch("ImageBatch_live", upload_dir=tmp_path)
+    assert live_dir.exists()
+
+    svc.delete_image_batch("ImageBatch_stale", upload_dir=tmp_path)
+    assert not stale_dir.exists()
+
+
+def test_delete_stays_inside_the_uploads_folder(seeded, tmp_path, monkeypatch):
+    monkeypatch.setattr(svc, "_generator_instance", lambda kind: None)
+    upload = tmp_path / "uploads"
+    outside = _make_batch(tmp_path / "outside" / "ImageBatch_link")
+    (upload / "Images").mkdir(parents=True)
+    (upload / "Images" / "ImageBatch_link").symlink_to(outside)
+    (upload / "Images" / "batch_metadata.json").write_text("{}")
+
+    with pytest.raises(svc.BatchRefused):
+        svc.delete_image_batch("ImageBatch_link", upload_dir=upload)
+    with pytest.raises(svc.BatchRefused):
+        svc.delete_image_batch("Images", upload_dir=upload)
+    with pytest.raises(svc.BatchRefused):
+        svc.delete_image_batch("../outside", upload_dir=upload)
+    with pytest.raises(svc.BatchNotFound):
+        svc.delete_image_batch("ImageBatch_nope", upload_dir=upload)
+    assert outside.exists()
+    assert (upload / "Images").is_dir()
 
 
 def test_video_generator_delete_clears_the_rows(seeded, tmp_path):

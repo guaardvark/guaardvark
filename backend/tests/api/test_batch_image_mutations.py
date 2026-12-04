@@ -213,8 +213,18 @@ def test_download_zips_completed_batch_resolved_from_disk(batch):
     assert {"images/shot.png", "thumbnails/shot.jpg", "batch_metadata.json"} <= names
 
 
-def test_delete_batch_refuses_queued(batch):
+def _delete_sees(monkeypatch, batch_dir, gen):
+    """The delete route finds the folder under the uploads folder and asks the
+    live generator what is in flight."""
+    from backend import config
+    from backend.services import generation_history_service as history
+    monkeypatch.setattr(config, "UPLOAD_DIR", str(batch_dir.parent))
+    monkeypatch.setattr(history, "_generator_instance", lambda kind: gen if kind == "images" else None)
+
+
+def test_delete_batch_refuses_queued(batch, monkeypatch):
     c, batch_dir, gen = batch
+    _delete_sees(monkeypatch, batch_dir, gen)
     gen.status.status = "queued"
     resp = c.delete("/api/batch-image/delete/ImageBatch_01")
     assert resp.status_code == 409
@@ -222,10 +232,13 @@ def test_delete_batch_refuses_queued(batch):
     assert gen.forgotten == []
 
 
-def test_delete_batch_removes_dir_and_forgets(batch):
+def test_delete_batch_removes_dir_and_forgets(batch, monkeypatch):
     c, batch_dir, gen = batch
+    _delete_sees(monkeypatch, batch_dir, gen)
     resp = c.delete("/api/batch-image/delete/ImageBatch_01")
     assert resp.status_code == 200, resp.data
+    data = resp.get_json()["data"]
+    assert (data["images"], data["files"]) == (2, 5)
     assert not batch_dir.exists()
     assert gen.forgotten == ["ImageBatch_01"]
 

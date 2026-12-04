@@ -1,12 +1,12 @@
-import React from 'react';
-import { Box, Button, Chip, IconButton, Tooltip, Typography } from '@mui/material';
+import React, { useRef } from 'react';
+import { Box, Button, Chip, Typography } from '@mui/material';
 import {
-  Close as CloseIcon,
   Download,
   Image as ImageIcon,
   Settings as SettingsIcon,
   Visibility,
 } from '@mui/icons-material';
+import BatchDeleteButton from './BatchDeleteButton';
 import EntityContextMenu from '../common/EntityContextMenu';
 import useContextMenu from '../../hooks/useContextMenu';
 import { useUiTranslation } from '../../i18n';
@@ -28,6 +28,8 @@ const BatchHistoryCard = React.memo(function BatchHistoryCard({
   onOpen,
   onLoad,
   onHide,
+  onDelete,
+  live = false,
   onDownload,
   onAdjustRetry,
 }) {
@@ -37,6 +39,7 @@ const BatchHistoryCard = React.memo(function BatchHistoryCard({
   const label = rawName.length > 36 ? rawName.slice(0, 35).trimEnd() + '…' : rawName;
   const isCompleted = batch.status === 'completed';
   const menu = useContextMenu();
+  const deleteRef = useRef(null);
 
   return (
     <>
@@ -137,22 +140,25 @@ const BatchHistoryCard = React.memo(function BatchHistoryCard({
               }}
             />
           )}
-          <Tooltip title={t('images.batchCard.clearTooltip')}>
-            <IconButton
-              size="small"
-              className="batch-delete"
-              onClick={(e) => { e.stopPropagation(); onHide(batch.batch_id); }}
-              sx={{
-                position: 'absolute', top: 4, left: 4,
+          <Box
+            className="batch-delete"
+            sx={{ position: 'absolute', top: 4, left: 4, opacity: 0, transition: 'opacity 0.2s', '&:focus-within': { opacity: 1 } }}
+          >
+            <BatchDeleteButton
+              ref={deleteRef}
+              batchId={batch.batch_id}
+              name={rawName}
+              imageCount={imgCount}
+              live={live}
+              onDelete={onDelete}
+              buttonSx={{
                 width: 24, height: 24,
                 bgcolor: 'rgba(0,0,0,0.6)', color: 'white',
-                opacity: 0, transition: 'opacity 0.2s',
                 '&:hover': { bgcolor: 'error.main' },
               }}
-            >
-              <CloseIcon sx={{ fontSize: 16 }} />
-            </IconButton>
-          </Tooltip>
+              iconSx={{ fontSize: 16 }}
+            />
+          </Box>
         </Box>
       </Box>
 
@@ -214,11 +220,11 @@ const BatchHistoryCard = React.memo(function BatchHistoryCard({
               isCompleted && { label: t('images.shared.download'), onClick: () => onDownload(batch.batch_id) },
               !isCompleted && { label: t('images.batchCard.loadBatch'), onClick: () => onLoad(batch.batch_id) },
               { label: t('images.batchCard.adjustRetry'), onClick: () => onAdjustRetry(batch.batch_id) },
-              {
-                label: t('images.batchCard.clearFromList'),
-                onClick: () => onHide(batch.batch_id),
+              { label: t('images.batchCard.hideFromList'), onClick: () => onHide(batch.batch_id), dividerBefore: true },
+              !live && {
+                label: t('images.batchCard.deleteMenu'),
+                onClick: () => deleteRef.current?.open(),
                 color: 'error.main',
-                dividerBefore: true,
               },
             ]
           : []

@@ -38,6 +38,7 @@ import useJobsGate from '../hooks/useJobsGate';
 import { formatUiError } from '../utils/uiError';
 import { CommercialAckAction, licenseAckFrom, useCommercialAckRefresh } from '../components/models/CommercialBlock';
 import { handleResponse } from '../api/apiClient';
+import { deleteImageBatch } from '../api/imageBatchService';
 import {
   COMFY_STILLS_FAMILIES,
   DEFAULT_MAX_WORKERS,
@@ -811,6 +812,36 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     }
     setBatchHistory((prev) => prev.filter((b) => b.batch_id !== batchId));
   }, [clearedBatchIds]);
+
+  // The row X: removes the batch from disk, then from the list. A batch that
+  // is already gone leaves the list too.
+  const deleteBatch = useCallback(async (batchId) => {
+    const leave = () => {
+      setBatchHistory((prev) => prev.filter((b) => b.batch_id !== batchId));
+      if (activeBatch?.batch_id === batchId) {
+        setActiveBatch(null);
+        setGeneratedImages([]);
+      }
+    };
+    let result;
+    try {
+      result = await deleteImageBatch(batchId);
+    } catch (err) {
+      if (err?.status !== 404) throw err;
+      leave();
+      toast?.showMessage(err.message, 'info');
+      return;
+    }
+    leave();
+    window.dispatchEvent(new Event('images-updated'));
+    toast?.showMessage(
+      t('images.batchCard.deleted', {
+        name: result.display_name || batchId,
+        images: t('images.shared.imageCount', { count: result.images ?? 0 }),
+      }),
+      'success',
+    );
+  }, [activeBatch, toast]);
 
   const formatImageDate = useCallback((dStr) => {
     if (!dStr) return '';
@@ -1772,6 +1803,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const actions = useStableCallbacks({
     addTriggerWords,
     cancelGeneration,
+    deleteBatch,
     downloadResults,
     downloadTemplate,
     fetchQueue,
@@ -2027,6 +2059,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 activeBatch={activeBatch}
                 batchHistory={batchHistory}
                 cancelQueued={actions.cancelQueued}
+                deleteBatch={actions.deleteBatch}
                 downloadResults={actions.downloadResults}
                 formatImageDate={actions.formatImageDate}
                 generatedImages={generatedImages}
