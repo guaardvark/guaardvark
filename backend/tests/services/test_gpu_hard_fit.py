@@ -70,7 +70,7 @@ def test_request_model_reclaims_when_registry_eviction_frees_nothing_physical():
     def fake_vram():
         return {"success": True, "available_mb": card["free"], "total_mb": 16376}
 
-    def reclaim(needed):
+    def reclaim(needed, **_kwargs):
         card["free"] = 14000
         return 8000
 
