@@ -115,6 +115,7 @@ def create_celery_app():
             # tail-call dispatch can't fall to the unconsumed 'celery' queue.
             'music_video.*': {'queue': 'default'},
             'video_style.*': {'queue': 'default'},
+            'long_shot.*': {'queue': 'default'},
             # video_render_tasks.* were dispatched to an unconsumed 'renders' queue;
             # route explicitly so send_task(..., queue=...) overrides still land on main.
             'video_render_tasks.*': {'queue': 'default'},
@@ -484,6 +485,13 @@ def create_celery_app():
         logger.info("Music video tasks registered successfully")
     except ImportError as e:
         logger.warning(f"Could not import music video tasks: {e}")
+
+    try:
+        from backend.tasks.long_shot_tasks import create_long_shot_tasks
+        create_long_shot_tasks(celery_app)
+        logger.info("Long shot tasks registered successfully")
+    except ImportError as e:
+        logger.warning(f"Could not import long shot tasks: {e}")
 
     try:
         from backend.tasks.video_style_tasks import create_video_style_tasks
