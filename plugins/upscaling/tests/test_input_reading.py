@@ -1,4 +1,6 @@
 """Image inputs reach the upscaler as 8-bit, 3-channel BGR, orientation as stored."""
+from contextlib import contextmanager
+
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -16,6 +18,18 @@ from service.auth import auth_token
 AUTH_HEADER = {"Authorization": f"Bearer {auth_token()}"}
 
 
+class _StandInManager:
+    """Stands in for the model manager: no weights, scale 2."""
+    scale = 2
+    current_precision = "fp32"
+
+    def get_model(self):
+        return object()
+
+    def unload(self):
+        pass
+
+
 @pytest.fixture
 def seen(monkeypatch, tmp_path):
     """Stand in for the model so the test sees exactly what the endpoint read.
@@ -24,21 +38,23 @@ def seen(monkeypatch, tmp_path):
     monkeypatch.setenv("GUAARDVARK_OUTPUT_DIR", str(tmp_path))
     got = []
 
-    class _Manager:
-        scale = 2
-
-        def get_model(self):
-            return object()
-
     def fake_upscale(img, *args, **kwargs):
         got.append(img)
         return img
 
     monkeypatch.setattr(app_module, "_require_installed", lambda name: name or "stand-in")
     monkeypatch.setattr(app_module, "_sync_model", lambda name: name or "stand-in")
-    monkeypatch.setattr(app_module, "_model_manager", _Manager())
     monkeypatch.setattr(app_module, "upscale_image", fake_upscale)
     return got
+
+
+@contextmanager
+def _service(monkeypatch):
+    """The running service. Its start builds the real model manager, so the
+    stand-in goes in once it has started."""
+    with TestClient(app_module.app, base_url="http://127.0.0.1:8202") as client:
+        monkeypatch.setattr(app_module, "_model_manager", _StandInManager())
+        yield client
 
 
 def _inputs(tmp_path):
@@ -50,9 +66,9 @@ def _inputs(tmp_path):
     return {"gray8.png": (8, 8, 3), "rgb16.png": (8, 8, 3), "exif6.jpg": (20, 40, 3)}
 
 
-def test_upscale_image_reads_8bit_colour_as_stored(tmp_path, seen):
+def test_upscale_image_reads_8bit_colour_as_stored(tmp_path, seen, monkeypatch):
     expected = _inputs(tmp_path)
-    with TestClient(app_module.app, base_url="http://127.0.0.1:8202") as client:
+    with _service(monkeypatch) as client:
         for name, shape in expected.items():
             resp = client.post(
                 "/upscale/image",
@@ -65,9 +81,9 @@ def test_upscale_image_reads_8bit_colour_as_stored(tmp_path, seen):
     assert seen[1].flat[0] == 2
 
 
-def test_upload_decodes_8bit_colour_as_stored(tmp_path, seen):
+def test_upload_decodes_8bit_colour_as_stored(tmp_path, seen, monkeypatch):
     expected = _inputs(tmp_path)
-    with TestClient(app_module.app, base_url="http://127.0.0.1:8202") as client:
+    with _service(monkeypatch) as client:
         for name, shape in expected.items():
             resp = client.post(
                 "/upscale/image/upload",
