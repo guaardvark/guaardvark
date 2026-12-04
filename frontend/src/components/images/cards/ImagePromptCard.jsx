@@ -83,7 +83,6 @@ function ImagePromptCard({
   cancelGeneration,
   castSubjectIds,
   csvFile,
-  directorGuidance,
   downloadTemplate,
   enhanceAnatomy,
   fileInputRef,
@@ -242,17 +241,17 @@ function ImagePromptCard({
                 </Button>
               </span>
             </Tooltip>
-            {/* /batch-image/rewrite-prompt: the chat-model rewrite this model's
-                render would make, written into the box to read, edit or undo. */}
+            {/* /batch-image/rewrite-prompt: the chat-model rewrite for this
+                model's family, written into the box; the render sends the box as it is. */}
             <PromptWandButton
               value={batchItems}
               getValue={() => (promptFlushRef.current ? promptFlushRef.current() : batchItems)}
               onChange={setBatchItems}
               perLine={inputMode === 'bulk'}
-              rewrite={(prompts) => rewriteImagePrompts(prompts, {
+              rewrite={(prompts, opts) => rewriteImagePrompts(prompts, {
                 model: params.model,
                 style: params.style,
-                guidance: directorGuidance,
+                ...opts,
               })}
             />
             <Tooltip arrow title={t('imagesBatch.look.preview')}>

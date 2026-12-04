@@ -163,7 +163,6 @@ const SETTING_DEFAULTS = {
   promptStyle: "cinematic",
   enhancePrompt: true,
   fidelityMode: false,
-  directorMode: false,
   cinematicKeyframe: false,
   directorGuidance: "",
   storyboardMode: false,
@@ -265,7 +264,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const [enhancePrompt, setEnhancePrompt] = useState(opening.enhancePrompt);
   const [fidelityMode, setFidelityMode] = useState(opening.fidelityMode); // "Exact text mode" / preserve fidelity — light enhancement only
   // Quality pipeline (v2.6.2 — ported from the music-video generator). Opt-in.
-  const [directorMode, setDirectorMode] = useState(opening.directorMode);          // rewrite each prompt via the cinematic Director
   const [cinematicKeyframe, setCinematicKeyframe] = useState(opening.cinematicKeyframe); // FLUX still -> Wan2.2 I2V per clip (slower, sharper)
   const [directorGuidance, setDirectorGuidance] = useState(opening.directorGuidance);      // optional free-text steer for the Director
   const [storyboardMode, setStoryboardMode] = useState(opening.storyboardMode);       // one concept -> N director-written shots
@@ -381,7 +379,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // Apply one-click quality & consistency preset when the master switch is enabled.
   useEffect(() => {
     if (!highConsistencyMode) return;
-    setDirectorMode(true);
     setEnhancePrompt(true);
     setFidelityMode(false);
     setQualityTier("cinema");
@@ -1121,7 +1118,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       upscale: tier.upscale || postUpscale,
       prompt_style: promptStyle,
       enhance_prompt: enhancePrompt,
-      director_mode: directorMode,
+      // No director_mode: a chat model rewrites a prompt only in the box,
+      // through the wand, where the person reads what is sent.
       cinematic_keyframe: cinematicKeyframe || selectedSubjectIds.length > 0,
       director_guidance: directorGuidance.trim() || null,
       feta_weight: effectiveFeta ? fetaWeight : null,
@@ -1134,7 +1132,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           : {}),
       },
     };
-  }, [qualityPreset, durationPreset, motionPreset, model, advancedParams, videoDimensions, lowVramMode, qualityTier, promptStyle, enhancePrompt, directorMode, cinematicKeyframe, directorGuidance, fetaEnabled, fetaWeight, selectedSubjectIds, keyframeModel, postUpscale, highConsistencyMode, modelMeta, modelCaps, activeSpeedProfile, activeProfileSpec, stepsTyped, applicableAdapters, applicableEncoders]);
+  }, [qualityPreset, durationPreset, motionPreset, model, advancedParams, videoDimensions, lowVramMode, qualityTier, promptStyle, enhancePrompt, cinematicKeyframe, directorGuidance, fetaEnabled, fetaWeight, selectedSubjectIds, keyframeModel, postUpscale, highConsistencyMode, modelMeta, modelCaps, activeSpeedProfile, activeProfileSpec, stepsTyped, applicableAdapters, applicableEncoders]);
 
   // Low VRAM clamps frames, resolution and steps on CogVideoX and Wan only
   // (computedParams above); on other models the switch leaves the steps alone.
@@ -1171,13 +1169,13 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     writeSavedSettings(SAVED_SETTINGS_PAGE, {
       inputMode, model, qualityPreset, durationPreset, motionPreset, aspectRatio,
       videoSize: pickedVideoSize, qualityTier, promptStyle, enhancePrompt, fidelityMode,
-      directorMode, directorGuidance, storyboardMode, storyboardShots, highConsistencyMode,
+      directorGuidance, storyboardMode, storyboardShots, highConsistencyMode,
       postUpscale, lookAndFeel, negativePrompt, fetaEnabled, fetaWeight,
       ...keptKeyframe.current,
       advancedParams: keptAdvanced(advancedParams),
     });
   }, [settingsLive, inputMode, model, qualityPreset, durationPreset, motionPreset, aspectRatio,
-    pickedVideoSize, qualityTier, promptStyle, enhancePrompt, fidelityMode, directorMode,
+    pickedVideoSize, qualityTier, promptStyle, enhancePrompt, fidelityMode,
     cinematicKeyframe, directorGuidance, storyboardMode, storyboardShots, keyframeModel,
     highConsistencyMode, postUpscale, lookAndFeel, negativePrompt, fetaEnabled, fetaWeight,
     advancedParams, selectedSubjectIds.length]);
@@ -1207,7 +1205,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     setPromptStyle(SETTING_DEFAULTS.promptStyle);
     setEnhancePrompt(SETTING_DEFAULTS.enhancePrompt);
     setFidelityMode(SETTING_DEFAULTS.fidelityMode);
-    setDirectorMode(SETTING_DEFAULTS.directorMode);
     setDirectorGuidance(SETTING_DEFAULTS.directorGuidance);
     setStoryboardMode(SETTING_DEFAULTS.storyboardMode);
     setStoryboardShots(SETTING_DEFAULTS.storyboardShots);
@@ -1313,8 +1310,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
   // Which prompt controls the render reads right now (Motion chips, Prompt style).
   const promptControls = useMemo(
-    () => promptControlsState({ enhancePrompt, verbatimPrompts, inputMode, fidelityMode, directorMode, storyboardMode }),
-    [enhancePrompt, verbatimPrompts, inputMode, fidelityMode, directorMode, storyboardMode, language],
+    () => promptControlsState({ enhancePrompt, verbatimPrompts, inputMode, fidelityMode, storyboardMode }),
+    [enhancePrompt, verbatimPrompts, inputMode, fidelityMode, storyboardMode, language],
   );
 
   // End-frame modes the selected model declares (image mode): flf2v with a
@@ -2338,7 +2335,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                 <VideoPromptCard
                   applyPromptPreset={actions.applyPromptPreset}
                   controlsDisabled={controlsDisabled}
-                  directorGuidance={directorGuidance}
                   dragActive={dragActive}
                   endFrame={endFrame}
                   endFrameModes={endFrameModes}
@@ -2424,7 +2420,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   computedParams={computedParams}
                   controlsDisabled={controlsDisabled}
                   directorGuidance={directorGuidance}
-                  directorMode={directorMode}
                   durationPreset={durationPreset}
                   durationPresets={durationPresets}
                   faceRestoreAvailable={faceRestoreAvailable}
@@ -2462,7 +2457,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   setCastReload={setCastReload}
                   setCinematicKeyframe={setCinematicKeyframe}
                   setDirectorGuidance={setDirectorGuidance}
-                  setDirectorMode={setDirectorMode}
                   setDurationPreset={setDurationPreset}
                   setFetaEnabled={setFetaEnabled}
                   setFetaWeight={setFetaWeight}

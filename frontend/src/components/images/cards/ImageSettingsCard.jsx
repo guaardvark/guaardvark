@@ -82,7 +82,6 @@ function ImageSettingsCard({
   castLockedNote,
   comfyStills,
   dimensionPresets,
-  directorEnabled,
   effectiveWorkers,
   encoderSlots,
   family,
@@ -116,7 +115,6 @@ function ImageSettingsCard({
   selectedAdapters,
   selectedEncoders,
   setAutoEnhance,
-  setDirectorEnabled,
   setParams,
   setQuantity,
   setSeedText,
@@ -171,23 +169,16 @@ function ImageSettingsCard({
     params.generate_thumbnails === false;
   const seed = parseImageSeed(seedText);
   const seedTooLarge = seed == null && !!seedText.trim();
-  // A LoRA that reaches the render: the backend then sends prompts as typed
-  // and skips the chat-model rewrite (batch_image_generator director pass),
-  // so the chips must not read as if the rewrite still ran.
-  const lorasOn = !adaptersUnused && selectedAdapters.some((id) => applicableAdapters.some((a) => a.id === id));
-  // On a prose model the rewrite is all that Enhance does for the realistic
-  // style; other styles still get their one style sentence.
-  const enhanceIdle = lorasOn && prosePrompts && params.style === 'realistic';
+  // What the switch adds (offline_image_generator.enhance_prompt_for_quality):
+  // a prose model gets one sentence for a non-photo style and nothing for
+  // realistic, so the switch is not shown there; a tag model gets the content
+  // type's quality and anatomy words. No chat model rewrites the prompt here;
+  // that is the wand's job, in the box.
+  const enhanceIdle = prosePrompts && params.style === 'realistic';
   const enhanceHelp = !autoEnhance
     ? t('imagesBatch.enhance.off')
-    : lorasOn && prosePrompts
-      ? (params.style === 'realistic'
-        ? t('imagesBatch.enhance.proseLoras')
-        : t('imagesBatch.enhance.proseStyleLoras', { style: params.style }))
     : prosePrompts
-      ? (params.style === 'realistic'
-        ? t('imagesBatch.enhance.prose')
-        : t('imagesBatch.enhance.proseStyle', { style: params.style }))
+      ? t('imagesBatch.enhance.proseStyle', { style: params.style })
       : unusedNegAnat
         ? t('imagesBatch.enhance.tagsNoNegative')
         : t('imagesBatch.enhance.tags');
@@ -402,28 +393,17 @@ function ImageSettingsCard({
             sx={{ width: 150 }}
           />
         </Tooltip>
-        {/* auto_enhance picks the prompt-enhancement rung at render time
-            (stills_policy.resolve_enhance_mode): a chat-model prose rewrite
-            for a natural-language model, tag stuffing for a tag-style one.
-            It never touches steps, guidance or size. */}
-        <SettingChip
-          label={t('imagesBatch.enhance.label')}
-          on={autoEnhance && !enhanceIdle}
-          disabled={autoEnhance && enhanceIdle}
-          note={autoEnhance && enhanceIdle ? t('imagesBatch.enhance.notWithLoras') : undefined}
-          tooltip={enhanceHelp}
-          onToggle={setAutoEnhance}
-        />
-        {/* director_mode: stills_policy picks the chat-model rewrite for every
-            prompt, whatever the model's default enhancement would be. */}
-        <SettingChip
-          label={t('imagesBatch.director.rewrite')}
-          on={directorEnabled && !lorasOn}
-          disabled={directorEnabled && lorasOn}
-          note={directorEnabled && lorasOn ? t('imagesBatch.enhance.notWithLoras') : undefined}
-          tooltip={lorasOn ? t('imagesBatch.director.rewriteNotWithLoras') : t('imagesBatch.director.rewriteTooltip')}
-          onToggle={setDirectorEnabled}
-        />
+        {/* auto_enhance: the "offline" rung (stills_policy.resolve_enhance_mode),
+            fixed words added after the prompt. It never touches steps,
+            guidance or size. */}
+        {!enhanceIdle && (
+          <SettingChip
+            label={t('imagesBatch.enhance.label')}
+            on={autoEnhance}
+            tooltip={enhanceHelp}
+            onToggle={setAutoEnhance}
+          />
+        )}
       </Box>
       {seedTooLarge && (
         <Typography variant="caption" sx={{ color: 'error.main', mt: -1 }}>

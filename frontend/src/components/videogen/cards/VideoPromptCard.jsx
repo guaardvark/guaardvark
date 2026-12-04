@@ -45,10 +45,19 @@ const fillFieldSx = {
 
 const shrinkLabel = { inputLabel: { shrink: true } };
 
+// The wand's words for a motion prompt (layoutCommon.promptWand.*).
+const MOTION_WAND_LABELS = {
+  rewrite: "layoutCommon.promptWand.rewriteMotion",
+  detail: "layoutCommon.promptWand.detailMotion",
+  detailHelp: "layoutCommon.promptWand.detailMotionHelp",
+  shorterHelp: "layoutCommon.promptWand.shorterMotionHelp",
+  cinematic: "layoutCommon.promptWand.cinematicMotion",
+  cinematicHelp: "layoutCommon.promptWand.cinematicMotionHelp",
+};
+
 function VideoPromptCard({
   applyPromptPreset,
   controlsDisabled,
-  directorGuidance,
   dragActive,
   endFrame,
   endFrameModes,
@@ -125,6 +134,9 @@ function VideoPromptCard({
             : ""
         : "";
 
+  // Only an end frame, on a model that renders toward it: the prompt describes that picture.
+  const endFrameOnly = selectedImages.length === 0 && Boolean(endFrame) && endFrameModes.includes("l2v");
+
   const promptField =
     inputMode === "references" ? (
       <TextField
@@ -155,7 +167,7 @@ function VideoPromptCard({
       />
     ) : (
       <TextField
-        label={selectedImages.length === 0 && endFrame && endFrameModes.includes("l2v")
+        label={endFrameOnly
           ? t("videoGenerator.prompt.describeEndFrame")
           : t("videoGenerator.prompt.describeMotion")}
         multiline
@@ -343,10 +355,12 @@ function VideoPromptCard({
         />
         <Box sx={{ flex: 1 }} />
         {/* /batch-video/rewrite-prompt: the Video Director's rewrite, written
-            into the box to read, edit or undo. Text prompts only: a motion
-            prompt for a start frame or a reference board's tags would be
-            rewritten as a scene of its own. */}
-        {inputMode === "text" && (
+            into the box; the render sends the box as it is. Text mode rewrites
+            scenes. Image mode rewrites the motion only (what moves, the camera),
+            since the start frame already holds the scene; an end-frame-only
+            prompt describes a picture, so it gets no wand. References keep
+            their board tags as typed. */}
+        {(inputMode === "text" || (inputMode === "image" && !endFrameOnly)) && (
           <PromptWandButton
             value={promptsText}
             onChange={(next) => {
@@ -354,12 +368,14 @@ function VideoPromptCard({
               setPreviewEnhanced("");
               setShowPreview(false);
             }}
-            perLine={!storyboardMode}
-            rewrite={(prompts) => rewriteVideoPrompts(prompts, {
+            perLine={inputMode === "text" && !storyboardMode}
+            labels={inputMode === "image" ? MOTION_WAND_LABELS : undefined}
+            rewrite={(prompts, opts) => rewriteVideoPrompts(prompts, {
               // The render appends the look to each line; the rewrite honors it
               // as style so the box does not get it twice.
               style: [promptStyle, lookAndFeel.trim()].filter(Boolean).join(", "),
-              guidance: directorGuidance,
+              motion: inputMode === "image",
+              ...opts,
             })}
           />
         )}
