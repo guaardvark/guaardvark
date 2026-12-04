@@ -241,54 +241,55 @@ export default function NetworkAccessNotice() {
       <Alert
         severity={done ? "success" : error ? "error" : "warning"}
         variant="filled"
-        sx={{ maxWidth: 680, alignItems: "center" }}
+        sx={{ maxWidth: 560, "& .MuiAlert-message": { flex: 1 } }}
         data-testid="network-access-notice"
         action={
-          <>
-            {!done && !deviceRefused && (
-              <Button
-                color="inherit"
-                size="small"
-                variant="outlined"
-                disabled={busy}
-                startIcon={busy ? <CircularProgress size={14} color="inherit" /> : null}
-                sx={{ whiteSpace: "nowrap", mr: 0.5 }}
-                onClick={() => turnOn(block, notice?.retry)}
-                data-testid="network-access-turn-on"
-              >
-                {t(`${K}.turnOn`)}
-              </Button>
-            )}
-            {!deviceRefused && (
-              <Button
-                color="inherit"
-                size="small"
-                sx={{ whiteSpace: "nowrap" }}
-                disabled={busy}
-                onClick={() => {
-                  setNotice(null);
-                  navigate(NETWORK_ACCESS_SETTINGS_PATH);
-                }}
-              >
-                {t(`${K}.settingsLink`)}
-              </Button>
-            )}
-            <IconButton
-              color="inherit"
-              size="small"
-              aria-label={t("common.close")}
-              disabled={busy}
-              onClick={() => setNotice(null)}
-            >
-              <CloseIcon fontSize="small" />
-            </IconButton>
-          </>
+          <IconButton
+            color="inherit"
+            size="small"
+            aria-label={t("common.close")}
+            disabled={busy}
+            onClick={() => setNotice(null)}
+          >
+            <CloseIcon fontSize="small" />
+          </IconButton>
         }
       >
         {block && (done ? doneText(done, retried) : blockMessage(block))}
         {error && (
           <Box component="span" sx={{ display: "block", mt: 0.5 }}>
             {error}
+          </Box>
+        )}
+        {/* Under the sentence, so the sentence keeps the full width. */}
+        {!deviceRefused && (
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
+            {!done && (
+              <Button
+                color="inherit"
+                size="small"
+                variant="outlined"
+                disabled={busy}
+                startIcon={busy ? <CircularProgress size={14} color="inherit" /> : null}
+                sx={{ whiteSpace: "nowrap" }}
+                onClick={() => turnOn(block, notice?.retry)}
+                data-testid="network-access-turn-on"
+              >
+                {t(`${K}.turnOn`)}
+              </Button>
+            )}
+            <Button
+              color="inherit"
+              size="small"
+              sx={{ whiteSpace: "nowrap" }}
+              disabled={busy}
+              onClick={() => {
+                setNotice(null);
+                navigate(NETWORK_ACCESS_SETTINGS_PATH);
+              }}
+            >
+              {t(`${K}.settingsLink`)}
+            </Button>
           </Box>
         )}
       </Alert>

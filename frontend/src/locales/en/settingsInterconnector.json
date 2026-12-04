@@ -86,7 +86,8 @@
     "backupNote": "All existing files will be backed up before changes are applied.",
     "completed": "Update completed successfully",
     "applied": "Applied {{applied}} files ({{created}} new, {{updated}} modified)",
-    "backupsSaved": "Backups saved to: {{path}}"
+    "backupsSaved": "Backups saved to: {{path}}",
+    "networkPaused": "Network Access: {{mode}} · update checks paused"
   },
   "fleet": {
     "thisKey": "This machine's key: {{key}}",

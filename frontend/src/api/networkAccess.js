@@ -17,6 +17,11 @@
 // offerNetworkAccess(error, retry): the notice then runs `retry` once the mode
 // is changed. A page that shows the refusal where the action was uses
 // NetworkAccessAlert, and the notice stays quiet.
+//
+// Checks a page runs on its own (on mount, on a timer) are not something the
+// person asked for, so their refusals should not raise the notice. Such a
+// request passes `networkAccessQuiet: true` in its fetch init or axios config;
+// the refusal still reaches the caller, which can show it in place (a chip).
 /* eslint-env browser */
 
 export const NETWORK_ACCESS_OFF_CODE = "network_access_off";
@@ -31,6 +36,9 @@ export const NETWORK_ACCESS_SETTINGS_PATH = `/settings#${NETWORK_ACCESS_SECTION_
 
 export const NETWORK_ACCESS_BLOCKED_EVENT = "guaardvark:network-access-blocked";
 export const NETWORK_ACCESS_CHANGED_EVENT = "guaardvark:network-access-changed";
+
+// The fetch init / axios config key that keeps a refusal out of the notice.
+export const NETWORK_ACCESS_QUIET = "networkAccessQuiet";
 
 const INSTALLED = Symbol.for("guaardvark.networkAccessWatch");
 const OFFERED = Symbol.for("guaardvark.networkAccessOffered");
@@ -173,6 +181,7 @@ export function installNetworkAccessWatch({ axios, target = window, isBackendUrl
     const baseFetch = target.fetch;
     const watchedFetch = async (input, init) => {
       const response = await baseFetch.call(target, input, init);
+      if (init?.[NETWORK_ACCESS_QUIET]) return response;
       if ((response.status === 409 || response.status === 403) && ours(response.url || requestUrl(input))) {
         const type = response.headers?.get?.("content-type") || "";
         if (type.includes("application/json")) {
@@ -207,12 +216,13 @@ export function installNetworkAccessWatch({ axios, target = window, isBackendUrl
         const response = error?.response;
         if (response && (response.status === 409 || response.status === 403)) {
           const url = response.config?.url || error?.config?.url || "";
+          const quiet = Boolean(response.config?.[NETWORK_ACCESS_QUIET] || error?.config?.[NETWORK_ACCESS_QUIET]);
           if (ours(url)) {
             const block = networkAccessBlockOf(response.data);
             if (block) {
               error.networkAccess = block;
-              announceNetworkAccessBlocked(block);
-            } else {
+              if (!quiet) announceNetworkAccessBlocked(block);
+            } else if (!quiet) {
               announceBody(response.data);
             }
           }
