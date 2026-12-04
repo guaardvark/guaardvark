@@ -1,7 +1,7 @@
 // What a click and the file menu do with a picture, video or song on the
 // shared file desktop, the same on the Files page and the Media page: the
 // details window (how it was made, Regenerate, Adjust & Retry), the full-size
-// viewer and Publish. Other files are left to the desktop.
+// viewer, Upscale, Make GIF (videos) and Publish. Other files are left to the desktop.
 
 import React, { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -143,6 +143,9 @@ const useMediaActions = ({ onEdited } = {}) => {
         },
       },
       ...(isUpscalable(file) ? [{ label: t("images.contextMenu.upscale"), onClick: () => upscale(file) }] : []),
+      ...(isVideoFile(file.filename || file.name || "")
+        ? [{ label: t("images.contextMenu.makeGif"), onClick: () => navigate(`/video-to-gif?document=${file.id}`) }]
+        : []),
       { label: t("images.contextMenu.publish"), onClick: () => setPublishDocuments([file]) },
     ];
   }, [t, openDetails, showMessage, queuedMessage, navigate, upscale]);
