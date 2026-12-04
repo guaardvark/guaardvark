@@ -4,8 +4,8 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's licence, and some of those rule out
-paid work. This page lists the 164 models and model files Guaardvark can
-install, the licence each one is under (31 licences in all) and whether
+paid work. This page lists the 169 models and model files Guaardvark can
+install, the licence each one is under (32 licences in all) and whether
 that licence allows commercial use.
 
 The rows are generated from the licence records in the code, the same records
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the licence tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 164 rows, 101 allow commercial use, 47 allow it with conditions, 13 do not, and 3 are not confirmed.
+Of the 169 rows, 106 allow commercial use, 47 allow it with conditions, 13 do not, and 3 are not confirmed.
 
 ## Video
 
@@ -104,6 +104,7 @@ Of the 164 rows, 101 allow commercial use, 47 allow it with conditions, 13 do no
 | facexlib face detector and parser (PuLID, face restoration) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Background removal, BiRefNet general | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Background removal, u2net | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| BiRefNet cut-out for ComfyUI | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | MiniMax H3 Stills (Int8, 16GB) | [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) | Yes, with conditions: it grants no licence in the EU, the UK, South Korea or the USA without MiniMax's application form; elsewhere commercial products must show 'MiniMax H3' and need written authorization above US$20M yearly revenue. | Paid and client work is allowed only while you meet the condition shown. |
 | Z-Image Turbo (Best daily) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Krea 2 Turbo | [Krea 2 Community License v1](https://huggingface.co/krea/Krea-2-Turbo) | Yes, with conditions: commercial use only while company-wide revenue over the last twelve months is under US$1,000,000; above that an Enterprise licence is needed. | Paid and client work is allowed only while you meet the condition shown. |
@@ -216,6 +217,10 @@ Of the 164 rows, 101 allow commercial use, 47 allow it with conditions, 13 do no
 | Wan 2.2 S2V 14B singer (GGUF Q5\_K\_M) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | wav2vec2 large English audio encoder (fp16) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Mel-Band RoFormer vocal separator (fp16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| TRELLIS.2 image-to-3D (int8) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| DINOv3 ViT-L image encoder (TRELLIS.2) | [DINOv3 License](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m/blob/main/LICENSE.md) | Yes. Commercial use is allowed. Redistributing the weights requires a copy of the DINOv3 License; research publications must acknowledge DINO; uses under ITAR or trade controls, and military, nuclear, espionage or weapons uses are excluded. | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| TRELLIS.2 shape VAE (bf16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| TRELLIS.2 texture VAE (bf16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | LTX-2.3 Distilled LoRA v1.1 | [LTX-2 Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2) | Yes, with conditions: free only for organisations under US$10,000,000 annual revenue; at or above that a paid licence from Lightricks is required. | Paid and client work is allowed only while you meet the condition shown. |
 | BAAI/bge-reranker-v2-m3 (search reranker) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | docling-project/docling-layout-heron (PDF reading) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
