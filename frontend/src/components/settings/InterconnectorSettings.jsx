@@ -49,6 +49,8 @@ import {
 import * as interconnectorApi from "../../api/interconnectorService";
 import { UPDATE_DONE_MESSAGE, useSnackbar } from "../common/SnackbarProvider";
 import { useAppStore } from "../../stores/useAppStore";
+import { networkAccessBlockOf } from "../../api/networkAccess";
+import { NetworkAccessAlert } from "../common/NetworkAccessNotice";
 import ClientUpdatePanel from "./ClientUpdatePanel";
 import InterconnectorEnrolments from "./InterconnectorEnrolments";
 import { uiLocale, useUiTranslation } from "../../i18n";
@@ -338,9 +340,8 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
     return () => clearInterval(autoSyncInterval);
   }, [savedConfig, isSyncingData]);
 
-  // Opened from Sync's Connect: show a disabled config at the enable step
-  // (fields open, name filled in), as the Enable chip does. Nothing is saved
-  // until Save; Cancel returns to the saved config.
+  // Opened from Sync's Connect: the config at the enable step (fields open,
+  // name filled in), as the Enable chip does.
   const withConnectStep = (cfg) => {
     if (!startConnecting || cfg.is_enabled) return cfg;
     const nodeName = cfg.node_name?.trim() ? cfg.node_name : systemName;
@@ -360,10 +361,18 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
         showMessage(t("settingsInterconnector.messages.loadConfigFailed", { error: response.error }), "error");
       } else if (response.data?.config || response.config) {
         const loadedConfig = response.data?.config || response.config;
-        setConfig(withConnectStep(loadedConfig));
         // The registration effect registers a client node from this saved
         // config; nothing is sent from here.
         rememberSaved(loadedConfig);
+        const connecting = withConnectStep(loadedConfig);
+        if (connecting.is_enabled && !loadedConfig.is_enabled) {
+          // Connect means turn it on: saved now when the config is complete
+          // (a machine reconnecting after Disconnect), else the form names
+          // what is missing.
+          enableNow(connecting, { announce: false });
+        } else {
+          setConfig(connecting);
+        }
       }
     } catch (error) {
       // Silently handle if plugin is not enabled
@@ -471,7 +480,142 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
     }
   };
 
+  // One write of the config at a time: the Enable/Disable chip and Save
+  // Configuration all send the whole config, and a second write racing the
+  // first could land last with the older values.
+  const savingRef = useRef(false);
+  // A Network Access refusal of a save, or of the enrolment that follows it,
+  // shown by the status chip with the way through: { block, retry }.
+  const [networkBlock, setNetworkBlock] = useState(null);
+
+  // The fields the backend requires before it saves an enabled config
+  // (interconnector_api.update_config), named as the form labels them.
+  const missingForEnable = (cfg) => {
+    const missing = [];
+    if (!cfg.node_name?.trim()) missing.push(t("settingsInterconnector.ui.nodeName"));
+    if (cfg.node_mode === "client") {
+      if (!cfg.master_url?.trim()) missing.push(t("settingsInterconnector.ui.masterAddress"));
+      if (cfg.require_api_key !== false && !cfg.master_api_key) {
+        missing.push(t("settingsInterconnector.ui.masterApiKey"));
+      }
+    }
+    return missing;
+  };
+
+  const errorText = (error) =>
+    error.data?.error?.message || error.data?.message || error.message || t("settingsInterconnector.unknownError");
+
+  /**
+   * Save `cfg` (the form by default) and, for a client, enrol with the
+   * master. The Enable chip, Connect and Save Configuration all come here.
+   * Returns true when the config was saved.
+   */
+  const saveConfiguration = async (cfg = config, { successMessage } = {}) => {
+    if (savingRef.current) return false;
+    savingRef.current = true;
+    setIsSaving(true);
+    setNetworkBlock(null);
+    const retry = () => saveConfiguration(cfg, { successMessage });
+    try {
+      // Auto-format master URL if provided (add http:// and port if missing)
+      const configToSave = { ...cfg };
+      if (configToSave.master_url) {
+        configToSave.master_url = interconnectorApi.formatMasterUrl(configToSave.master_url);
+      }
+      setConfig({ ...configToSave });
+
+      const response = await interconnectorApi.updateInterconnectorConfig(configToSave);
+      if (response.error === 'Not Found') {
+        showMessage(t("settingsInterconnector.messages.pluginDisabled"), "warning");
+        return false;
+      }
+      if (response.error) {
+        throw new Error(response.error?.message || response.error || t("settingsInterconnector.unknownError"));
+      }
+
+      const saved = response.data?.config || response.config || configToSave;
+      setConfig(saved);
+
+      // Cancel reverts to this, and registration, heartbeat and auto-sync now
+      // run from it. A client node is registered below, by this handler, so it
+      // can report the result; claiming the registration first keeps the
+      // registration effect from sending the same one when it sees the save.
+      const registersNow = saved.is_enabled && saved.node_mode === "client"
+        && saved.master_url && saved.master_api_key && saved.node_name;
+      if (registersNow) lastRegistration.current = registrationKey(saved, nodeId);
+      rememberSaved(saved);
+
+      showMessage(successMessage || t("settingsInterconnector.messages.saved"), "success");
+
+      if (saved.is_enabled) {
+        await loadStatus();
+        if (saved.node_mode === "master") {
+          await loadNodes();
+        }
+      }
+
+      // If client mode, enrol with the master now (this machine's backend
+      // signs the request with its node key)
+      if (registersNow) {
+        const key = lastRegistration.current;
+        const enrolment = await interconnectorApi.enrolWithMaster();
+        const step = enrolment.data || {};
+        await refreshLocalIdentity();
+        // The backend skips the enrolment while Network Access keeps it from
+        // the master; that is a refusal to show, not a joined fleet.
+        const enrolBlock = networkAccessBlockOf(step);
+        if (enrolBlock || enrolment.error || step.error) {
+          if (lastRegistration.current === key) lastRegistration.current = null;
+          if (enrolBlock) setNetworkBlock({ block: enrolBlock, retry });
+          const reason = enrolBlock?.message || step.message || enrolment.error || step.error;
+          showMessage(t("settingsInterconnector.messages.savedNotEnrolled", { reason }), "warning");
+        } else {
+          if (step.node_id && step.node_id !== nodeId) {
+            lastRegistration.current = registrationKey(saved, step.node_id);
+            setNodeId(step.node_id);
+            localStorage.setItem('interconnector_node_id', step.node_id);
+          }
+          if (step.pending) {
+            showMessage(
+              t("settingsInterconnector.messages.savedPending", { fingerprint: step.fingerprint }),
+              "info"
+            );
+          } else {
+            showMessage(t("settingsInterconnector.messages.savedInFleet"), "success");
+          }
+        }
+      }
+      return true;
+    } catch (error) {
+      const block = networkAccessBlockOf(error);
+      if (block) setNetworkBlock({ block, retry });
+      showMessage(t("settingsInterconnector.messages.saveFailed", { error: block?.message || errorText(error) }), "error");
+      return false;
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+    }
+  };
+
+  // Enabling saves at once. When the backend still needs a field, the form
+  // opens enabled with the missing fields named, and Save finishes it.
+  const enableNow = (cfg, { announce = true } = {}) => {
+    const missing = missingForEnable(cfg);
+    if (missing.length) {
+      setConfig(cfg);
+      if (announce) {
+        showMessage(
+          t("settingsInterconnector.messages.enableNeedsFields", { fields: missing.join(", ") }),
+          "info",
+        );
+      }
+      return;
+    }
+    saveConfiguration(cfg, { successMessage: t("settingsInterconnector.messages.enabledSaved") });
+  };
+
   const handleToggleEnabled = () => {
+    if (savingRef.current) return;
     const newEnabledState = !config.is_enabled;
     // Auto-fill node name from system branding name if empty when enabling
     let updatedNodeName = config.node_name;
@@ -485,22 +629,22 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
     }
 
     if (!newEnabledState) {
-      // Disabling — save immediately (no validation issues when disabling)
       handleDisableInterconnector();
     } else {
-      // Enabling — just show the config fields so user can fill them in, then Save
-      setConfig(prev => ({ ...prev, is_enabled: true, node_name: updatedNodeName }));
+      enableNow({ ...config, is_enabled: true, node_name: updatedNodeName });
     }
   };
 
   const handleDisableInterconnector = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setIsSaving(true);
+    setNetworkBlock(null);
     try {
       const configToSave = { ...config, is_enabled: false };
       const response = await interconnectorApi.updateInterconnectorConfig(configToSave);
       if (response.error === 'Not Found') {
         showMessage(t("settingsInterconnector.messages.pluginDisabled"), "warning");
-        setIsSaving(false);
         return;
       }
       if (response.error) {
@@ -512,9 +656,9 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
       showMessage(t("settingsInterconnector.messages.disabled"), "success");
     } catch (error) {
       setConfig(prev => ({ ...prev, is_enabled: true }));
-      const errorMsg = error.data?.error?.message || error.data?.message || error.message || t("settingsInterconnector.unknownError");
-      showMessage(t("settingsInterconnector.messages.disableFailed", { error: errorMsg }), "error");
+      showMessage(t("settingsInterconnector.messages.disableFailed", { error: errorText(error) }), "error");
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -539,96 +683,8 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
     }
   };
 
-  const handleSaveConfiguration = async () => {
-    setIsSaving(true);
-    try {
-      // Auto-format master URL if provided (add http:// and port if missing)
-      const configToSave = { ...config };
-      if (configToSave.master_url) {
-        configToSave.master_url = interconnectorApi.formatMasterUrl(configToSave.master_url);
-        // Update local state with formatted URL
-        setConfig(prev => ({ ...prev, master_url: configToSave.master_url }));
-      }
-      
-      const response = await interconnectorApi.updateInterconnectorConfig(configToSave);
-      if (response.error === 'Not Found') {
-        showMessage(t("settingsInterconnector.messages.pluginDisabled"), "warning");
-        setIsSaving(false);
-        return;
-      }
-      if (response.error) {
-        throw new Error(response.error?.message || response.error || t("settingsInterconnector.unknownError"));
-      }
-      
-      // Update config with saved values if returned
-      if (response.data?.config) {
-        setConfig(response.data.config);
-      } else if (response.config) {
-        setConfig(response.config);
-      }
-      
-      // Cancel reverts to this, and registration, heartbeat and auto-sync now
-      // run from it. A client node is registered below, by this handler, so it
-      // can report the result; claiming the registration first keeps the
-      // registration effect from sending the same one when it sees the save.
-      const saved = response.data?.config || response.config || { ...config, ...configToSave };
-      const registersNow = saved.is_enabled && saved.node_mode === "client"
-        && saved.master_url && saved.master_api_key && saved.node_name;
-      if (registersNow) lastRegistration.current = registrationKey(saved, nodeId);
-      rememberSaved(saved);
 
-      showMessage(t("settingsInterconnector.messages.saved"), "success");
-
-      // Reload status after enabling
-      if (configToSave.is_enabled) {
-        await loadStatus();
-        if (configToSave.node_mode === "master") {
-          await loadNodes();
-        }
-      }
-
-      // If client mode, enrol with the master now (this machine's backend
-      // signs the request with its node key)
-      if (registersNow) {
-        const key = lastRegistration.current;
-        const enrolment = await interconnectorApi.enrolWithMaster();
-        const step = enrolment.data || {};
-        await refreshLocalIdentity();
-        if (enrolment.error || step.error) {
-          if (lastRegistration.current === key) lastRegistration.current = null;
-          const reason = step.message || enrolment.error || step.error;
-          showMessage(t("settingsInterconnector.messages.savedNotEnrolled", { reason }), "warning");
-        } else {
-          if (step.node_id && step.node_id !== nodeId) {
-            lastRegistration.current = registrationKey(saved, step.node_id);
-            setNodeId(step.node_id);
-            localStorage.setItem('interconnector_node_id', step.node_id);
-          }
-          if (step.pending) {
-            showMessage(
-              t("settingsInterconnector.messages.savedPending", { fingerprint: step.fingerprint }),
-              "info"
-            );
-          } else {
-            showMessage(t("settingsInterconnector.messages.savedInFleet"), "success");
-          }
-        }
-      }
-
-      // Reload status after saving
-      if (config.is_enabled) {
-        await loadStatus();
-        if (config.node_mode === "master") {
-          await loadNodes();
-        }
-      }
-    } catch (error) {
-      const errorMsg = error.data?.error?.message || error.data?.message || error.message || t("settingsInterconnector.unknownError");
-      showMessage(t("settingsInterconnector.messages.saveFailed", { error: errorMsg }), "error");
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const handleSaveConfiguration = () => saveConfiguration();
 
   const handleGenerateApiKey = async () => {
     try {
@@ -1038,6 +1094,10 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
     return <WarningIcon />;
   };
 
+  // On in the form but not in the saved config: Save has not gone through.
+  const enabledNotSaved = config.is_enabled && !savedConfig?.is_enabled;
+  const missingNow = enabledNotSaved ? missingForEnable(config) : [];
+
   if (isLoading) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", p: 4 }}>
@@ -1098,6 +1158,16 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
           {t("settingsInterconnector.ui.statusHelp")}
         </Typography>
+        {enabledNotSaved && !isSaving && (
+          <Alert severity="info" sx={{ mt: 1, py: 0.25 }}>
+            {missingNow.length
+              ? t("settingsInterconnector.ui.enabledNotSavedMissing", { fields: missingNow.join(", ") })
+              : t("settingsInterconnector.ui.enabledNotSaved")}
+          </Alert>
+        )}
+        {networkBlock && (
+          <NetworkAccessAlert block={networkBlock.block} retry={networkBlock.retry} sx={{ mt: 1, py: 0.25 }} />
+        )}
       </Paper>
 
       {config.is_enabled && (
