@@ -1142,6 +1142,23 @@ def run_clip_generator(mv_id: int):
     # A done clip whose prompt/seed/settings changed since it was rendered
     # (revise, restore, per-cut edit) is rendered again; the rest are kept.
     pending = [c for c in clips if clip_needs_render(c, raw_settings, mv.style_prompt)]
+    # A video from photos draws its missing keyframes first, a batch at a
+    # time, so the edit model loads once instead of before every clip.
+    if pending and mv_photos.source_photos(raw_settings):
+        from backend.celery_app import celery as _celery
+        from backend.services.job_operation_gate import GpuBusyError as _GpuBusy
+        try:
+            if _photo_keyframe_batch(mv, pending):
+                _celery.send_task("music_video.run_clip_generator", args=[mv_id], countdown=GPU_COOLDOWN_RETRY_S)
+                return
+        except (_GpuBusy, PluginUnavailable) as e:
+            log.info("music_video %s photo keyframes deferred (transient): %s", mv_id, e)
+            _celery.send_task("music_video.run_clip_generator", args=[mv_id], countdown=GPU_COOLDOWN_RETRY_S)
+            return
+        except Exception as e:  # noqa: BLE001
+            log.exception("music_video %s photo keyframes failed", mv_id)
+            MusicVideoService(db.session).fail_stage(mv_id, stage="generating", error=str(e), kind=_render_kind(e))
+            return
     # Singing cuts first, then the rest, so each 14B model family loads once
     # per video rather than at every change of kind.
     target = (next((c for c in pending if _is_singing_cut(c, raw_settings)), None)
@@ -1214,6 +1231,39 @@ def run_clip_generator(mv_id: int):
     # the next clip doesn't immediately trip "GPU cooling down". Re-queues at the
     # back, so other work interleaves between clips rather than starving.
     celery.send_task("music_video.run_clip_generator", args=[mv_id], countdown=GPU_COOLDOWN_RETRY_S)
+
+
+PHOTO_KEYFRAME_BATCH = 8
+
+
+def _photo_keyframe_batch(mv: MusicVideo, pending: list) -> int:
+    """Draw the keyframes of up to PHOTO_KEYFRAME_BATCH pending cuts that have
+    none, from the video's photos, in one GPU session; returns how many."""
+    from backend.services.gpu_resource_policy import gpu_session
+    from backend.services.job_types import JobKind
+    from backend.services.plugin_bridge import ensure_plugins_for_stage
+    todo = [c for c in pending
+            if not (c.get("storyboard_path") and os.path.exists(c["storyboard_path"]))][:PHOTO_KEYFRAME_BATCH]
+    if not todo:
+        return 0
+    ensure_plugins_for_stage("music-video", "generating")
+    s = _settings(mv)
+    out_dir = _clip_dir(mv.id)
+    with gpu_session(JobKind.VIDEO_RENDER, f"mv_{mv.id}_photo_keyframes", evict_ollama=True, free_comfyui=True,
+                     vram_estimate_mb=mv_photos.vram_mb(s), require_fit=True, cross_process=True,
+                     slot_id=f"video_render:mv_{mv.id}_photo_keyframes", lease_seconds=3600):
+        for n, c in enumerate(todo):
+            idx = c["index"]
+            _set_progress(mv.id, "generating", clip_index=idx, substage="keyframe", clip_started_at=time.time())
+            seed = int(c["seed"]) if isinstance(c.get("seed"), int) else 1000 + idx
+            path = mv_photos.keyframe(
+                s, c, c.get("prompt") or mv.style_prompt, str(out_dir / f"storyboard_{idx}.png"), seed=seed,
+                width=s["still_width"], height=s["still_height"],
+            )
+            _update_clip(mv, idx, storyboard_path=path, storyboard_variation=None)
+            log.info("music_video %s: keyframe %d/%d from the photo (cut %s)", mv.id, n + 1, len(todo), idx)
+        _comfyui_free_vram()
+    return len(todo)
 
 
 def _is_singing_cut(clip: dict, settings: dict) -> bool:
