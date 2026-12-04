@@ -70,8 +70,9 @@ export default function CameraSelfView() {
           data-testid="camera-self-view"
           sx={{
             position: "fixed",
+            // Top right, under the page header: clear of the composer and its send button.
             right: 16 - offset.x,
-            bottom: 96 - offset.y,
+            top: 164 + offset.y,
             width: WIDTH,
             zIndex: (theme) => theme.zIndex.modal - 1,
             bgcolor: "background.paper",
