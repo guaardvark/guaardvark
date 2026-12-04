@@ -34,6 +34,7 @@ from llx.commands.music_video import music_video_app
 from llx.commands.style import style_app
 from llx.commands.film_crew import film_crew_app
 from llx.commands.varkvid import varkvid_app
+from llx.commands.gif import gif
 from llx.commands.launch import launch
 from llx.commands.quality import quality_app
 from llx.commands.outreach import outreach_app
@@ -230,6 +231,7 @@ app.add_typer(music_video_app, name="music-video", rich_help_panel=_CREATE)
 app.add_typer(style_app, name="style", rich_help_panel=_CREATE)
 app.add_typer(film_crew_app, name="film-crew", rich_help_panel=_CREATE)
 app.add_typer(varkvid_app, name="varkvid", rich_help_panel=_CREATE)
+app.command("gif", rich_help_panel=_CREATE)(gif)
 app.add_typer(quality_app, name="quality", rich_help_panel=_SYSTEM)
 app.add_typer(outreach_app, name="outreach", rich_help_panel=_AGENTS)
 app.add_typer(recipes_app, name="recipes", rich_help_panel=_KNOWLEDGE)

@@ -685,6 +685,15 @@ def register_image_tools() -> List[str]:
         logger.warning(f"Failed to register VarkVid tool: {e}")
 
     try:
+        from backend.tools.gif_tools import MakeGifTool
+        register_tool(MakeGifTool())
+        registered.append("make_gif")
+        _tool_categories["make_gif"] = "image"
+        logger.debug("Registered: MakeGifTool")
+    except Exception as e:
+        logger.warning(f"Failed to register GIF tool: {e}")
+
+    try:
         from backend.tools.image_tools import EditImageTool
         register_tool(EditImageTool())
         registered.append("edit_image")
