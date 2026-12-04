@@ -1,6 +1,6 @@
 """Long shots: one continuous camera move built from first/last-frame clips.
 
-POST  /api/long-shot                      {brief, duration_s, style?, start_image?, settings?} -> plans it
+POST  /api/long-shot                      {brief, duration_s, style?, start_image?, end_image?, settings?} -> plans it
 GET   /api/long-shot                      recent long shots
 GET   /api/long-shot/<id>                 the project, with file URLs
 PATCH /api/long-shot/<id>/plan            edit camera, look, keyframes[], segments[]
@@ -62,6 +62,8 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     view = dict(p)
     view["final_url"] = _url(pid, p.get("final_path"))
     view["start_image_url"] = _url(pid, p.get("start_image"))
+    view["end_image_url"] = _url(pid, p.get("end_image"))
+    view["raw_url"] = _url(pid, p.get("raw_path"))
     plan = p.get("plan")
     if plan:
         plan = dict(plan)
@@ -104,11 +106,14 @@ def create():
     start, err = _resolve_image(body.get("start_image"))
     if err:
         return jsonify({"error": err}), 400
+    end, err = _resolve_image(body.get("end_image"))
+    if err:
+        return jsonify({"error": f"end image: {err}"}), 400
     try:
         duration = float(body.get("duration_s") or 30)
         p = long_shot.create(
             body.get("brief") or "", duration, style=body.get("style"),
-            start_image=start, settings=body.get("settings") if isinstance(body.get("settings"), dict) else None,
+            start_image=start, end_image=end, settings=body.get("settings") if isinstance(body.get("settings"), dict) else None,
         )
     except (long_shot.LongShotError, ValueError) as e:
         return _error(e)
