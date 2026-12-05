@@ -30,6 +30,9 @@ export const startRender = (payload) => postJson("/render", payload);
 export const getRun = (runId) => getJson(`/runs/${encodeURIComponent(runId)}`);
 // Render a kept plan; { voice, track, shapes } replace what it was asked with.
 export const renderRun = (runId, payload) => postJson(`/runs/${encodeURIComponent(runId)}/render`, payload);
+// Every planned shot of a run on one numbered picture (kind "plan"), or frames of its video ("video").
+export const sheetUrl = (runId, kind = "plan") =>
+  `${BASE_URL}/runs/${encodeURIComponent(runId)}/sheet?kind=${encodeURIComponent(kind)}`;
 export const openInShotcut = (runId, shape) =>
   postJson(`/runs/${encodeURIComponent(runId)}/open/${encodeURIComponent(shape)}`);
 

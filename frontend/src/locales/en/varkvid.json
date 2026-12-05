@@ -195,7 +195,8 @@
     "render": "Render",
     "edit": "Edit in VarkVid",
     "open": "Open in VarkVid",
-    "gone": "This VarkVid is no longer on this machine."
+    "gone": "This VarkVid is no longer on this machine.",
+    "sheetAlt": "The plan's {{count}} shots, numbered in order"
   },
   "schedule": {
     "name": "VarkVid: {{title}}",
