@@ -1192,7 +1192,13 @@ VIDEO_MODEL_REGISTRY = {
         # A continuous sung take: further passes extend the first one, each
         # conditioned on the frames before it (WanSoundImageToVideoExtend, as
         # ComfyUI's video_wan2_2_14B_s2v template chains them).
-        "long_take": {"extend": True, "pass_frames": 77, "max_frames": 400, "measured": None},
+        # Measured 2026-12-04, 16 GB card, Lightning, 832x480, RIFE 2x: a two-pass
+        # take (158 frames, 9.8 s) in 219 s against 135 s for one pass, card peak
+        # 12.8 GB, tiled decode, no visible join at the pass boundary, and lip
+        # sync r +0.46 against +0.30 and +0.44 for single passes of the same
+        # singer. Takes of three to five passes are not yet measured.
+        "long_take": {"extend": True, "pass_frames": 77, "max_frames": 400,
+                      "measured": {"passes": 2, "seconds": 219, "card_peak_mb": 12765}},
         # One cut through this graph: 904 s for the render with RIFE 2x, 77
         # frames, 20 steps, 832x480, PyTorch attention (44 s per step), 16 GB
         # RTX 40-series, ComfyUI 0.46.0 (2026-12-03). The same graph under ck
