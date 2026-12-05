@@ -398,6 +398,7 @@ jobs:
             backend/tests/test_mcp_generate_speech_voices.py \
             backend/tests/test_audit_batch2_security.py \
             backend/tests/utils/test_media_inputs.py \
+            backend/tests/utils/test_alloc_conf.py \
             backend/tests/test_mcp_media_tools.py \
             backend/tests/services/test_animation_model_choice.py \
             backend/tests/services/test_connections_safety.py \

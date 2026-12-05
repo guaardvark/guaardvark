@@ -15,9 +15,11 @@ import threading
 from backend.services import model_license
 from backend.utils import network_access as na
 
-# Prevent PyTorch VRAM heap fragmentation
-if "PYTORCH_CUDA_ALLOC_CONF" not in os.environ:
-    os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+# Prevent PyTorch VRAM heap fragmentation; off on ROCm, where it corrupts results
+# (backend/utils/alloc_conf.py).
+from backend.utils.alloc_conf import apply as _apply_alloc_conf  # noqa: E402
+
+_apply_alloc_conf("expandable_segments:True")
 
 logger = logging.getLogger(__name__)
 

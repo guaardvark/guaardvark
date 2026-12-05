@@ -12,9 +12,11 @@ logger = logging.getLogger(__name__)
 
 from backend.services.local_weights import from_pretrained_local, is_cached  # noqa: E402
 
-if "PYTORCH_CUDA_ALLOC_CONF" not in os.environ:
-    os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True,max_split_size_mb:512,garbage_collection_threshold:0.8"
-    logger.info("Set PYTORCH_CUDA_ALLOC_CONF (expandable_segments:True, gc_threshold:0.8)")
+# expandable_segments only off ROCm, where it corrupts results (backend/utils/alloc_conf.py).
+from backend.utils.alloc_conf import apply as _apply_alloc_conf  # noqa: E402
+
+logger.info("PYTORCH_CUDA_ALLOC_CONF=%s", _apply_alloc_conf(
+    "expandable_segments:True,max_split_size_mb:512,garbage_collection_threshold:0.8"))
 
 try:
     import imageio
