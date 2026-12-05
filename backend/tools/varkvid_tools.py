@@ -7,8 +7,9 @@ render_varkvid renders a kept plan and revise_varkvid changes one by an instruct
 as the routes under /api/varkvid/runs/<run_id> do. Every run is listed on the VarkVid
 page, where /varkvid?run=<run_id> opens its plan.
 
-In chat the plan is shown first by default, on a card with Render and Edit buttons
-(the tool result's ``card``); over MCP and on the night shift the video renders.
+In chat and over MCP the plan is shown first by default: in chat on a card with
+Render and Edit buttons (the tool result's ``card``), over MCP as a picture of every
+shot that get_generation_status returns with the plan. The night shift renders.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
 from backend.services.varkvid.design import LOOKS
 from backend.services.varkvid.plan import LENGTHS
 from backend.services.varkvid.writer import MAX_BRIEF_CHARS, MAX_FACTS_CHARS, MAX_NOTES_CHARS
-from backend.utils.backend_http import is_mcp_transport, run_tool_in_backend
+from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend, ui_url
 
 logger = logging.getLogger(__name__)
 
@@ -53,26 +54,41 @@ def _flag(value) -> Optional[bool]:
 
 
 def _review_default(tool: BaseTool, review) -> bool:
-    """Whether to stop at the plan: as asked, else in chat (the person is there to look) and not elsewhere."""
+    """Whether to stop at the plan: as asked, else where a person is there to look at it (chat, an
+    MCP client, which is shown the shots as a picture), and not on unattended runs."""
     asked = _flag(review)
     if asked is not None:
         return asked
-    return (getattr(tool, "_context", None) or {}).get("transport") == "chat"
+    return (getattr(tool, "_context", None) or {}).get("transport") == "chat" or is_mcp_transport(tool)
 
 
-def _started(job: dict, *, review: bool, what: str) -> ToolResult:
+def _page(tool: BaseTool, run_id: str) -> str:
+    """The run on the VarkVid page: a full link for an MCP client, the app's own path in chat."""
+    path = f"/varkvid?run={run_id}"
+    return ui_url(path) if is_mcp_caller(tool) else path
+
+
+def _started(tool: BaseTool, job: dict, *, review: bool, what: str) -> ToolResult:
     """The reply to a started VarkVid job; ``card`` is what the chat shows for it."""
     job_id, run_id = job["job_id"], job["run_id"]
-    next_line = (f"When the plan is written it is kept as run {run_id}: render it with "
-                 f"render_varkvid(run_id=\"{run_id}\") or change it with revise_varkvid."
-                 if review else f"The video renders next, on the CPU, as run {run_id}.")
+    if review:
+        # In chat the card shows the plan; an MCP client sees it through the status tool's picture.
+        shown = (" get_generation_status returns it with a picture of every shot; show that to the user."
+                 if is_mcp_caller(tool) else "")
+        next_line = (f"When the plan is written it is kept as run {run_id}.{shown} Render it with "
+                     f"render_varkvid(run_id=\"{run_id}\") or change it with revise_varkvid.")
+    else:
+        next_line = f"The video renders next, on the CPU, as run {run_id}." + (
+            " get_generation_status returns frames from it and the link to play it when it is done."
+            if is_mcp_caller(tool) else "")
     return ToolResult(
         success=True,
         output="\n".join([
             f"VarkVid started as job {job_id} ({what}).",
             next_line,
-            f"Follow it with get_generation_status(batch_id=\"{job_id}\").",
-            f"Open it: /varkvid?run={run_id}",
+            f"Follow it with get_generation_status(batch_id=\"{job_id}\""
+            + (", wait_seconds=50)." if is_mcp_caller(tool) else ")."),
+            f"Open it: {_page(tool, run_id)}",
         ]),
         metadata={
             "job_id": job_id,
@@ -103,10 +119,12 @@ class VarkVidTool(BaseTool):
         "VarkVid, or a video from their notes, script or a document in their library. Pass the user's "
         f"own words as the brief (up to {MAX_BRIEF_CHARS} characters: a sentence, an outline or a whole "
         "script) and any figures in facts; the video only shows numbers found in the brief or facts. "
-        "In chat the plan is shown to the user to check before it renders (review); pass review=false "
-        "only when they said to just make it. Over MCP it renders unless review=true. Returns a job id "
-        "and a run id at once; follow the job with get_generation_status. render_varkvid renders a "
-        "reviewed plan, revise_varkvid changes one. For a clip from a video model use generate_video; "
+        "The plan is shown to the user to check before it renders (review): get_generation_status "
+        "returns it with a picture of every shot, to show the user. Pass review=false only when they "
+        "said to just make it. Returns a job id and a run id at once; follow the job with "
+        "get_generation_status (wait_seconds lets it wait). render_varkvid renders a reviewed plan, "
+        "revise_varkvid changes one; a finished video comes back with frames from it and a link to "
+        "play it. For a clip from a video model use generate_video; "
         "for visuals cut to a song use generate_music_video."
     )
     chat_summary = (
@@ -159,9 +177,9 @@ class VarkVidTool(BaseTool):
         ),
         "review": ToolParameter(
             name="review", type="bool", required=False,
-            description=("true: write the plan and stop, keeping it as a run for the user to check "
-                         "(render_varkvid renders it). false: render straight away. Default: true in chat, "
-                         "where the plan shows with Render and Edit buttons; false over MCP."),
+            description=("true (default): write the plan and stop, keeping it as a run for the user to "
+                         "check (render_varkvid renders it); the shots come back as a picture. false: "
+                         "render straight away, only when the user said to just make it."),
         ),
     }
 
@@ -214,7 +232,7 @@ class VarkVidTool(BaseTool):
         what = f"{asked['seconds']} s{' (sized from the brief)' if asked['seconds_auto'] else ''}, " \
                f"{' and '.join(shapes)}" + (f", from {asked['document']}" if asked["document"] else "") + \
                ("; the plan is shown to check before anything renders" if review else "")
-        result = _started(job, review=review, what=what)
+        result = _started(self, job, review=review, what=what)
         result.metadata.update(shapes=shapes, seconds=asked["seconds"], document=asked["document"])
         return result
 
@@ -279,7 +297,7 @@ class RenderVarkVidTool(BaseTool):
             logger.exception("render_varkvid failed")
             return ToolResult(success=False, error=str(e))
         moved = "" if job["run_id"] == run_id else f"; run {run_id} already had a video, so this is a new run"
-        return _started(job, review=False, what=f"rendering run {run_id}{moved}")
+        return _started(self, job, review=False, what=f"rendering run {run_id}{moved}")
 
 
 class ReviseVarkVidTool(BaseTool):
@@ -292,8 +310,8 @@ class ReviseVarkVidTool(BaseTool):
     description = (
         "Change a VarkVid plan by an instruction (\"make shot 2 shorter, warmer look\", \"add a step about "
         "backups\"): the planner rewrites the run's plan, keeping the shots the change does not touch, as "
-        "a new run. The old run stays. In chat the new plan is shown to check first unless review=false; "
-        "over MCP it renders unless review=true. Returns a job id and the new run id."
+        "a new run. The old run stays. The new plan is shown to check first (get_generation_status "
+        "returns it with a picture of every shot) unless review=false. Returns a job id and the new run id."
     )
     chat_summary = "Change a VarkVid plan by an instruction, then show or render the new plan."
     parameters = {
@@ -307,7 +325,7 @@ class ReviseVarkVidTool(BaseTool):
         ),
         "review": ToolParameter(
             name="review", type="bool", required=False,
-            description="true: stop at the new plan. false: render it. Default: true in chat, false over MCP.",
+            description="true (default): stop at the new plan and show it. false: render it straight away.",
         ),
     }
 
@@ -327,4 +345,4 @@ class ReviseVarkVidTool(BaseTool):
             logger.exception("revise_varkvid failed")
             return ToolResult(success=False, error=str(e))
         what = f"changing run {run_id}" + ("; the new plan is shown to check before anything renders" if review else "")
-        return _started(job, review=review, what=what)
+        return _started(self, job, review=review, what=what)

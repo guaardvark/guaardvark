@@ -41,6 +41,42 @@ def _download_url(doc_id: int) -> str:
     return f"/api/files/document/{doc_id}/download"
 
 
+# Frames in the still an MCP client is shown of a finished GIF, and the strip's width.
+STRIP_FRAMES = 4
+STRIP_WIDTH = 1200
+
+
+def frame_strip(path: Path) -> Optional[bytes]:
+    """Frames from across a GIF, side by side in order, as one JPEG; None when it cannot be read.
+
+    An MCP tool result carries one still image, and a still of the first frame alone
+    does not show what the GIF does.
+    """
+    import io
+
+    from PIL import Image, ImageSequence
+
+    try:
+        with Image.open(path) as gif:
+            frames = [f.convert("RGB") for f in ImageSequence.Iterator(gif)]
+    except (OSError, ValueError):
+        return None
+    if not frames:
+        return None
+    count = min(STRIP_FRAMES, len(frames))
+    # The middle of each stretch, not the very first and last frames, which are often a fade.
+    picked = [frames[int((i + 0.5) * len(frames) / count)] for i in range(count)]
+    gap = 8
+    tile_w = (STRIP_WIDTH - gap * (count - 1)) // count
+    tile_h = max(1, round(tile_w * picked[0].height / picked[0].width))
+    strip = Image.new("RGB", (tile_w * count + gap * (count - 1), tile_h), (17, 19, 24))
+    for i, frame in enumerate(picked):
+        strip.paste(frame.resize((tile_w, tile_h), Image.LANCZOS), (i * (tile_w + gap), 0))
+    buffer = io.BytesIO()
+    strip.save(buffer, "JPEG", quality=85)
+    return buffer.getvalue()
+
+
 class MakeGifTool(BaseTool):
     """Convert a video in the library (or a stretch of it) into an animated GIF."""
 
@@ -186,10 +222,18 @@ class MakeGifTool(BaseTool):
         if made["suggestion"] and made["suggestion"].get("notes"):
             lines.append("Chosen for this video: " + "; ".join(made["suggestion"]["notes"]) + ".")
         lines += [f"Download: {url}", "Saved in Files under Videos / GIF. Open Video to GIF: /video-to-gif"]
+        still = {}
+        if is_mcp_caller(self):
+            import base64
+            strip = frame_strip(made["path"])
+            if strip:
+                still = {"image_base64": base64.b64encode(strip).decode("ascii"), "format": "jpeg"}
+                lines.append("Attached: frames from across the GIF, in order. Show it to the user.")
         return ToolResult(
             success=True,
             output="\n".join(lines),
             metadata={
+                **still,
                 "document_id": doc.id,
                 "filename": doc.filename,
                 "image_url": url,

@@ -16,7 +16,7 @@ from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
 from backend.utils.backend_http import BackendError
 from backend.utils.backend_http import backend_base_url as _backend_base_url
 from backend.utils.backend_http import http_json as _http_json
-from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend
+from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend, ui_url
 from backend.services.job_types import (
     RenderErrorKind, batch_failure, describe_failure, failure_kind, failure_text, record_text,
 )
@@ -888,7 +888,9 @@ class GenerationStatusTool(BaseTool):
         "generate_image with wait_for_result=false or started in the Studio, a video batch "
         "from generate_video, a bulk CSV job (bulk_gen_...) from generate_bulk_csv, a song "
         "(a 32-character job id) from generate_music, or a tool job (tooljob_...) from edit_image, "
-        "outpaint_image, remove_background or generate_animation called over MCP, or from generate_varkvid, render_varkvid or revise_varkvid, "
+        "outpaint_image, remove_background or generate_animation called over MCP, or from generate_varkvid, render_varkvid or revise_varkvid "
+        "(over MCP a finished VarkVid job carries a picture: every planned shot while the plan waits for review, "
+        "frames of the video once it is made), "
         "a style analysis (a 12-character job id) from analyze_video_style, "
         "a music video (music_video:<id>) from generate_music_video, or a Film Crew production "
         "(production:<id>) from start_film_crew. "
@@ -1305,7 +1307,7 @@ class GenerationStatusTool(BaseTool):
         if status == "failed":
             # Every tool job is an image render (an edit, a cut-out, animation frames).
             failure = describe_failure(meta.get("error_kind"), result.get("error"), "image")
-        return {
+        info = {
             "kind": _TOOL_JOB_KINDS.get(tool, tool), "noun": "job", "tool": tool,
             "batch_id": snapshot.get("job_id"), "status": status, "note": snapshot.get("note"),
             "elapsed_s": snapshot.get("elapsed_s"),
@@ -1314,6 +1316,27 @@ class GenerationStatusTool(BaseTool):
             "errors": [], "files": files, "studio_url": None,
             "failure": failure, "failures": [] if failure else None,
         }
+        if "varkvid" in tool and meta.get("run_id"):
+            # Which picture of the run to show: the plan while it waits for review, else the video.
+            info["varkvid"] = {"run_id": meta["run_id"], "review": bool(meta.get("review")),
+                               "rendered": bool(meta.get("videos"))}
+            info["studio_url"] = f"/varkvid?run={meta['run_id']}"
+        return info
+
+    @staticmethod
+    def _varkvid_sheet(info: dict) -> Optional[dict]:
+        """The finished VarkVid job's run as one picture, for an MCP client to show the person:
+        every planned shot while the plan waits for review, frames of the video once it is made.
+        Fetched from the backend (GET /api/varkvid/runs/<id>/sheet); None when it cannot be."""
+        run = info.get("varkvid") or {}
+        if info.get("status") != "done" or not (run.get("review") or run.get("rendered")):
+            return None
+        kind = "video" if run.get("rendered") else "plan"
+        try:
+            return _http_json("GET", f"/api/varkvid/runs/{run['run_id']}/sheet?kind={kind}&encoding=base64")
+        except Exception as e:  # noqa: BLE001 - the text answer stands without the picture
+            logger.info("VarkVid sheet for %s not fetched: %s", run.get("run_id"), e)
+            return None
 
     @classmethod
     def _tool_job_status(cls, job_id: str):
@@ -1515,7 +1538,17 @@ class GenerationStatusTool(BaseTool):
             lines.append(f"About {int(info['eta_seconds']) // 60} min {int(info['eta_seconds']) % 60} s left (estimate)")
         if info["status"] in ("queued", "pending", "running"):
             lines.append("Still running; poll again in a few seconds, or pass wait_seconds to wait here.")
-        if info.get("studio_url"):
+        if info.get("varkvid") and is_mcp_transport(self):
+            sheet = self._varkvid_sheet(info)
+            if sheet and sheet.get("image_base64"):
+                info["image_base64"], info["format"] = sheet["image_base64"], sheet.get("format") or "jpeg"
+                lines.append("Attached: a picture of every planned shot, numbered. Show it to the user and ask "
+                             "whether to render it." if sheet.get("kind") == "plan" else
+                             "Attached: frames from the finished video, with their times. Show it to the user "
+                             "with the link to play it.")
+            lines.append(f"Open in the browser to {'play' if info['varkvid']['rendered'] else 'edit'} it: "
+                         f"{ui_url(info['studio_url'])}")
+        elif info.get("studio_url"):
             lines.append(f"Open Studio: {info['studio_url']}")
         return ToolResult(success=True, output="\n".join(lines), metadata=info)
 
