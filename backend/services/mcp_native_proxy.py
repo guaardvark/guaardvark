@@ -59,11 +59,24 @@ def _make_proxy_class(server: str, mcp_tool: Dict[str, Any]) -> type:
         if not isinstance(pdef, dict):
             continue
         ptype = _JSON_TO_GVK_TYPE.get(pdef.get("type", "string"), "string")
+        items_def = pdef.get("items")
+        items_type = (
+            _JSON_TO_GVK_TYPE.get(items_def.get("type"), items_def.get("type"))
+            if isinstance(items_def, dict) and isinstance(items_def.get("type"), str)
+            else None
+        )
+        minimum = pdef.get("minimum")
+        maximum = pdef.get("maximum")
         parameters[pname] = ToolParameter(
             name=pname,
             type=ptype,
             required=pname in required,
             description=(pdef.get("description") or "")[:200],
+            default=pdef.get("default"),
+            enum=list(pdef["enum"]) if isinstance(pdef.get("enum"), list) else None,
+            minimum=minimum if isinstance(minimum, (int, float)) and not isinstance(minimum, bool) else None,
+            maximum=maximum if isinstance(maximum, (int, float)) and not isinstance(maximum, bool) else None,
+            items=items_type,
         )
 
     proxy_name = f"{server}_{mcp_name}"

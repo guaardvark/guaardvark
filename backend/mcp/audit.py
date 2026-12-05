@@ -101,9 +101,14 @@ def _arguments_text(arguments: Any) -> str | None:
     if arguments is None:
         return None
     try:
-        text = json.dumps(arguments, default=str, ensure_ascii=False)
+        from backend.utils.secret_redaction import redact_fields
+        safe_args = redact_fields(arguments)
+    except Exception:  # noqa: BLE001 - never let redaction break auditing
+        safe_args = arguments
+    try:
+        text = json.dumps(safe_args, default=str, ensure_ascii=False)
     except (TypeError, ValueError):
-        text = repr(arguments)
+        text = repr(safe_args)
     return text if len(text) <= MAX_ARGUMENT_CHARS else text[:MAX_ARGUMENT_CHARS] + "…"
 
 

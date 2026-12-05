@@ -125,3 +125,24 @@ def test_a_request_root_that_is_not_a_folder_falls_back_to_the_checkout(tool, tm
         res = tool.execute(query="q", _agent_context={"project_root": "/api/users/list"})
     assert res.success
     assert seen["root"] == str(tmp_path.resolve())
+
+
+def test_proxy_preserves_parameter_constraints():
+    cls = mcp_native_proxy._make_proxy_class("demo", {
+        "name": "search",
+        "description": "Search items",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["fast", "deep"], "default": "fast"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                "tags": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["mode"],
+        },
+    })
+    proxy = cls()
+    assert proxy.parameters["mode"].enum == ["fast", "deep"]
+    assert proxy.parameters["mode"].default == "fast"
+    assert (proxy.parameters["limit"].minimum, proxy.parameters["limit"].maximum) == (1, 50)
+    assert proxy.parameters["tags"].items == "string"

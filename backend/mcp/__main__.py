@@ -77,6 +77,7 @@ def _configure_logging(cmd: str | None, verbose: bool = False) -> None:
 
 
 def _build_parser() -> argparse.ArgumentParser:
+    from backend.mcp.cli import CLIENT_CHOICES
     from backend.mcp.installer import CLIENTS
 
     parser = argparse.ArgumentParser(prog="python -m backend.mcp")
@@ -93,7 +94,7 @@ def _build_parser() -> argparse.ArgumentParser:
     config_cmd.add_argument(
         "--client",
         required=True,
-        choices=("claude-desktop", "claude-code", "cursor", "zed"),
+        choices=CLIENT_CHOICES,
     )
     config_cmd.add_argument(
         "--json", action="store_true",

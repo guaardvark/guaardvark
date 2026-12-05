@@ -130,6 +130,8 @@ async def _stdio_roundtrip(timeout: float = 45.0) -> dict:
     env = dict(os.environ)
     env["PYTHONUNBUFFERED"] = "1"
     env.setdefault("GUAARDVARK_MCP_ENABLED", "true")
+    # Isolate the default-policy smoke test from local data/config/mcp.json overrides.
+    env["GUAARDVARK_MCP_CONFIG"] = "none"
 
     proc = await asyncio.create_subprocess_exec(
         sys.executable, "-m", "backend.mcp", "stdio",
@@ -225,24 +227,26 @@ async def test_stdio_initialize_and_list_tools():
 # ─────────────────────── tools/call dispatch ───────────────────────
 
 
-def _build_fake_tool_handlers(monkeypatch, execute, config=None):
+def _build_fake_tool_handlers(monkeypatch, execute, config=None, parameters=None):
     """Build mcp 2.x tool handlers exposing a single fake tool."""
     import mcp.types as mcp_types
     from backend.mcp import tools_adapter
     from backend.mcp.config import MCPConfig
-    from backend.services.agent_tools import BaseTool
+    from backend.services.agent_tools import BaseTool, tool_input_schema
+
+    params = dict(parameters or {})
 
     class _Fake(BaseTool):
         name = "fake_echo"
         description = "echo"
-        parameters = {}
+        parameters = params
 
         def execute(self, **kwargs):
             return execute(**kwargs)
 
     base = _Fake()
     pair = (base, mcp_types.Tool(name="fake_echo", description="echo",
-                                 input_schema={"type": "object", "properties": {}}))
+                                 input_schema=tool_input_schema(base)))
     monkeypatch.setattr(tools_adapter, "collect_exposed_tools", lambda cfg: [pair])
 
     on_list, on_call, count = tools_adapter.build_tool_handlers(config or MCPConfig())
@@ -298,7 +302,7 @@ async def test_tools_call_rejects_unexposed_tool(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_tools_call_applies_argument_defaults_when_key_omitted(monkeypatch):
-    from backend.services.agent_tools import ToolResult
+    from backend.services.agent_tools import ToolParameter, ToolResult
     from backend.mcp.config import MCPConfig
 
     seen = {}
@@ -309,7 +313,11 @@ async def test_tools_call_applies_argument_defaults_when_key_omitted(monkeypatch
 
     cfg = MCPConfig()
     cfg.tools.argument_defaults = {"fake_echo": {"wait_for_result": False}}
-    _on_list, on_call = _build_fake_tool_handlers(monkeypatch, _echo, config=cfg)
+    params = {
+        "prompt": ToolParameter(name="prompt", type="string", required=True),
+        "wait_for_result": ToolParameter(name="wait_for_result", type="bool", required=False, default=True),
+    }
+    _on_list, on_call = _build_fake_tool_handlers(monkeypatch, _echo, config=cfg, parameters=params)
     await on_call(None, _call_params("fake_echo", {"prompt": "x"}))
     assert seen == {"prompt": "x", "wait_for_result": False}
 
@@ -383,12 +391,12 @@ async def test_idempotent_tool_may_be_polled_with_identical_arguments(monkeypatc
     import mcp.types as mcp_types
     from backend.mcp import tools_adapter
     from backend.mcp.config import MCPConfig
-    from backend.services.agent_tools import BaseTool, ToolResult
+    from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult, tool_input_schema
 
     class _Status(BaseTool):
         name = "get_generation_status"
         description = "status"
-        parameters = {}
+        parameters = {"batch_id": ToolParameter(name="batch_id", type="string", required=True)}
         idempotent = True
 
         def execute(self, **kwargs):
@@ -396,7 +404,7 @@ async def test_idempotent_tool_may_be_polled_with_identical_arguments(monkeypatc
 
     base = _Status()
     pair = (base, mcp_types.Tool(name=base.name, description="status",
-                                 input_schema={"type": "object", "properties": {}}))
+                                 input_schema=tool_input_schema(base)))
     monkeypatch.setattr(tools_adapter, "collect_exposed_tools", lambda cfg: [pair])
     _on_list, on_call, _n = tools_adapter.build_tool_handlers(MCPConfig())
     for _ in range(3):

@@ -289,3 +289,23 @@ def test_a_tools_own_still_running_answer_reaches_the_client(monkeypatch):
     result = _call(monkeypatch, _Waits(), {"wait_for_result": True}, MCPConfig(timeout_seconds=0.05))
 
     assert not result.is_error and "b-123" in result.content[0].text
+
+
+def test_config_env_overrides_or_skips_file(mcp_json, tmp_path, monkeypatch):
+    mcp_json({"server": {"enabled": False}})
+    monkeypatch.setenv(mcp_config.CONFIG_ENV, "none")
+    assert mcp_config.load_config().enabled is True
+
+    custom = tmp_path / "custom.json"
+    custom.write_text(json.dumps({"server": {"timeout_seconds": 333}}))
+    monkeypatch.setenv(mcp_config.CONFIG_ENV, str(custom))
+    assert mcp_config.load_config().timeout_seconds == 333
+
+
+def test_allow_extra_keeps_default_allowed_tools(mcp_json, monkeypatch):
+    monkeypatch.delenv(mcp_config.CONFIG_ENV, raising=False)
+    mcp_json({"server": {"tools": {"allow_extra": ["gui_screenshot"]}}})
+    cfg = mcp_config.load_config()
+    assert "update_memory" in cfg.tools.allow
+    assert "delete_memory" in cfg.tools.allow
+    assert "gui_screenshot" in cfg.tools.allow
