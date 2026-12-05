@@ -736,6 +736,11 @@ def _parse_generation_params(data: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict
     # Quality enhancement parameters
     params['content_preset'] = data.get('content_preset') or None  # None = auto-detect
     params['auto_enhance'] = _as_bool(data.get('auto_enhance'), True)
+    # Words added after each prompt (stills_policy.resolve_enhance_mode): unset
+    # adds only the chosen Style's; "offline" also the content type's quality
+    # and anatomy words; "none" nothing.
+    enhance = str(data.get('enhance') or '').strip().lower()
+    params['enhance'] = enhance if enhance in ('none', 'picks', 'offline') else None
     params['enhance_anatomy'] = _as_bool(data.get('enhance_anatomy'), True)
     params['enhance_faces'] = _as_bool(data.get('enhance_faces'), True)
     params['enhance_hands'] = _as_bool(data.get('enhance_hands'), True)

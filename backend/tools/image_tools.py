@@ -371,7 +371,7 @@ class ImageGeneratorTool(BaseTool):
                 )
                 width, height = 1024, 1024
 
-        enhance = kwargs.get("enhance")  # none | offline | director | auto
+        enhance = kwargs.get("enhance")  # none | picks | offline | director | auto
         # The chat-model rewrite runs only when the caller asks for it.
         director = any(str(kwargs.get(k)).lower() in ("1", "true", "yes")
                        for k in ("rewrite_prompt", "director", "director_mode"))
@@ -396,7 +396,7 @@ class ImageGeneratorTool(BaseTool):
                 steps=kwargs.get("steps"),
                 guidance=kwargs.get("guidance") or kwargs.get("guidance_scale"),
                 via_http=remote, wait=wait_for_result and remote,
-                rewrite_prompt=director,
+                rewrite_prompt=director, enhance=enhance,
             )
 
         # Inside a chat turn, Stop ends this render: only the one this call
@@ -563,7 +563,7 @@ class ImageGeneratorTool(BaseTool):
     def _queue(self, prompt: str, *, style: str, width: int, height: int, model: str,
                subject_ids: list, negative_prompt: str, steps=None, guidance=None,
                via_http: bool = False, wait: bool = False,
-               rewrite_prompt: bool = False) -> ToolResult:
+               rewrite_prompt: bool = False, enhance: Optional[str] = None) -> ToolResult:
         """Enqueue one prompt on the batch image generator: in-process inside the
         backend, over HTTP from anywhere else. Returns at once unless ``wait``."""
         from backend.services.stills_defaults import resolve_stills_defaults
@@ -585,6 +585,9 @@ class ImageGeneratorTool(BaseTool):
             params["subject_ids"] = list(subject_ids)
         if rewrite_prompt:
             params["director_mode"] = True
+        # The rungs the batch route takes; director goes as director_mode above.
+        if str(enhance or "").strip().lower() in ("none", "picks", "offline"):
+            params["enhance"] = str(enhance).strip().lower()
         notes: list = []
         try:
             if via_http:

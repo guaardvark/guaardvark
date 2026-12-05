@@ -274,8 +274,11 @@ class VideoGenerationRequest:
     metadata: Dict[str, str] = field(default_factory=dict)
     interpolation_multiplier: int = 2  # 1 = no interpolation, 2 = double fps, 4 = quad fps
     prompt_style: str = "cinematic"   # Enhancement style: cinematic, realistic, artistic, anime, none
-    enhance_prompt: bool = True       # Whether to run prompt through the enhancer
-    fidelity_mode: bool = False       # Light enhancement only (Exact text / preserve fidelity mode)
+    enhance_prompt: bool = True       # False: the prompt is sent as typed
+    # prompt_enhancer.VIDEO_ENHANCE_LEVELS: "picks" adds the Prompt style and
+    # Motion words only; "full" also the fixed quality and motion terms.
+    enhance_level: str = "picks"
+    fidelity_mode: bool = False       # Exact text: leaves the style words out
     wan_sampler_profile: Optional[str] = None  # Wan 5B: "adaptive" | "official" (see WAN5B_SAMPLER_PROFILES)
     # Deprecated, ignored: FreeU patches UNet skip connections and every routed
     # model is a transformer. Kept so older callers passing freeu= still construct.
@@ -2222,6 +2225,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                     model_family=mf,
                     fidelity_mode=getattr(request, "fidelity_mode", False),
                     motion_strength=request.motion_strength,
+                    level=request.enhance_level,
                     # Context a family compiler needs (ignored by the suffix path).
                     duration_s=(request.duration_frames or 0) / float(request.fps or 24),
                     first_frame=bool(request.first_frame_path or (request.metadata or {}).get("image_path")),
@@ -2230,7 +2234,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                     h3_intent=request.h3_intent,
                 )
                 _enhanced = True
-                logger.info(f"Prompt enhanced (style={request.prompt_style}, family={mf}): {request.prompt[:120]}...")
+                logger.info(f"Prompt words added ({request.enhance_level}, style={request.prompt_style}, family={mf}): {request.prompt[:120]}...")
             except Exception as e:
                 logger.warning(f"Prompt enhancement failed, using original prompt: {e}")
         elif _verbatim_video:

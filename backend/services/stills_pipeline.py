@@ -221,11 +221,11 @@ def run_stills_pipeline(
             cleaned, enhance_mode="director", style=style, extra_guidance=extra_guidance,
             model=family_model,
         )
-        # A rewritten prompt is already a full visual prompt, so the offline
-        # enhancer stays off for it. One the director handed back unchanged keeps
-        # the enhancer, unless the caller turned it off.
+        # A rewritten prompt is already a full visual prompt, so no words are
+        # added to it. One the director handed back unchanged gets the person's
+        # picks, unless the caller turned them off.
         fallback_auto = auto_enhance is not False
-        fallback_mode = "offline" if fallback_auto else "none"
+        fallback_mode = "picks" if fallback_auto else "none"
         plan: list[tuple[str, str, bool]] = []
         for original, new in zip(cleaned, directed):
             new = (new or "").strip()
@@ -426,6 +426,7 @@ def _generate_one(
         model=model,
         content_preset=content_preset,
         auto_enhance=auto_enhance,
+        enhance_mode="offline" if enhance_mode == "offline" else "picks",
         enhance_anatomy=enhance_anatomy,
         enhance_faces=enhance_faces,
         enhance_hands=enhance_hands,

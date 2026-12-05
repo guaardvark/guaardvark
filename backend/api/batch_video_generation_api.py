@@ -22,6 +22,7 @@ from flask import Blueprint, request, send_file
 from backend.utils import network_access as na
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.path_guard import PathEscapesRoot, contained
+from backend.utils.prompt_enhancer import video_enhance_level
 from backend.services.batch_video_generator import VideoRenameError, _derive_display_name, get_batch_video_generator
 from backend.services.job_types import RenderErrorKind, batch_failure, describe_failure, failure_kind
 from backend.services.video_consistency_metrics import NEEDS_REVIEW
@@ -184,6 +185,15 @@ def _failure_response(message, default_kind=RenderErrorKind.INVALID_REQUEST, sta
     return error_response(str(message), status_code, details={"failure": describe_failure(kind, message)})
 
 
+def _enhance_prompt_on(data) -> bool:
+    """False when the request asks for the prompt as typed: enhance="none" or
+    enhance_prompt false. Otherwise words are added at the level
+    ``enhance`` names (prompt_enhancer.video_enhance_level; default picks)."""
+    if str(data.get("enhance") or "").strip().lower() == "none":
+        return False
+    return str(data.get("enhance_prompt", "true")).lower() != "false"
+
+
 def _withheld_style_error(params: dict):
     """400 when the request asks for a prompt style its model does not offer."""
     if not params.get("enhance_prompt"):
@@ -298,7 +308,8 @@ def _render_params(data, model_id: str) -> dict:
         "combine_frames": str(data.get("combine_frames", "false")).lower() == "true",
         "interpolation_multiplier": _int_field(data, "interpolation_multiplier", 2),
         "prompt_style": data.get("prompt_style", "cinematic"),
-        "enhance_prompt": str(data.get("enhance_prompt", "true")).lower() != "false",
+        "enhance_prompt": _enhance_prompt_on(data),
+        "enhance_level": video_enhance_level(data.get("enhance")),
         "fidelity_mode": str(data.get("fidelity_mode", data.get("preserve_text_fidelity", "false"))).lower() == "true",
         "wan_sampler_profile": (data.get("wan_sampler_profile") or None),
         "negative_prompt": data.get("negative_prompt", "") or "",
@@ -871,11 +882,12 @@ def enhance_prompt_preview():
         # the typed text (comfyui_video_generator); the reference compiler keeps
         # the board's roles and drops only the style opening (_reference_prompt).
         verbatim = bool(verbatim_prompts_enabled())
-        # With Enhance prompt off the render sends the typed prompt on every
-        # path (comfyui_video_generator gates on request.enhance_prompt; the
-        # references route only compiles the board when it is on). Parsed as
-        # _render_params parses it.
-        enhance = str(data.get("enhance_prompt", "true")).lower() != "false"
+        # With enhance="none" (or enhance_prompt false) the render sends the
+        # typed prompt on every path (comfyui_video_generator gates on
+        # request.enhance_prompt; the references route only compiles the board
+        # when it is on). Parsed as _render_params parses it.
+        enhance = _enhance_prompt_on(data)
+        level = video_enhance_level(data.get("enhance"))
 
         reference_prompt = None
         if enhance and isinstance(data.get("references"), dict) and model:
@@ -908,6 +920,7 @@ def enhance_prompt_preview():
                 fidelity_mode=fidelity,
                 model_family=model_family,
                 motion_strength=data.get("motion_strength"),
+                level=level,
             )
 
         # Default negative that the backend would inject if user left it blank
@@ -926,6 +939,7 @@ def enhance_prompt_preview():
             "fidelity_mode": fidelity,
             "verbatim": verbatim,
             "enhance_prompt": enhance,
+            "enhance_level": level,
             "has_text_intent": has_text_intent(prompt),
             "model_family": model_family,
             "style": style,

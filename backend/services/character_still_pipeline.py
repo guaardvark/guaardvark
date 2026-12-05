@@ -360,6 +360,7 @@ def render_character_still(
                 seed=seed,
                 model=route.get("offline_model_key") or "zimage-turbo",
                 auto_enhance=enhance not in (None, "none", False),
+                enhance_mode="offline" if enhance == "offline" else "picks",
                 restore_faces=False,
                 enhance_anatomy=False,
                 enhance_faces=False,

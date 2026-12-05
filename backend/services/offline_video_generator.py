@@ -1045,6 +1045,7 @@ class OfflineVideoGenerator:
                                 model_family=mf,
                                 fidelity_mode=getattr(request, "fidelity_mode", False),
                                 motion_strength=getattr(request, "motion_strength", None),
+                                level=getattr(request, "enhance_level", "picks"),
                             )
 
                         initial_image = None
