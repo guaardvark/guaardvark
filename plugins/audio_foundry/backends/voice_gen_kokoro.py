@@ -85,6 +85,24 @@ def fit_to_phoneme_limit(text: str, phoneme_count, limit: int, pack: int) -> lis
     return chunks
 
 
+def without_lstm_dropout(model: Any) -> Any:
+    """Set dropout to 0 on every LSTM in a model that only ever runs in eval mode.
+
+    Kokoro builds its single-layer LSTMs with dropout=0.1. In eval mode, and with
+    one layer, that dropout changes nothing. On ROCm, though, any LSTM with
+    dropout above 0 makes MIOpen compile its dropout kernel, and the torch ROCm
+    wheels ship without the rocrand header that kernel includes
+    (rocrand/rocrand_xorwow.h). So the first request after every start failed
+    with miopenStatusUnknownError and the second one worked.
+    """
+    import torch
+
+    for module in model.modules():
+        if isinstance(module, torch.nn.LSTM):
+            module.dropout = 0.0
+    return model
+
+
 class KokoroBackend(AudioBackend):
     """Kokoro-82M TTS — 24 kHz mono, built-in voices.
 
@@ -178,11 +196,12 @@ class KokoroBackend(AudioBackend):
         from kokoro import KModel
 
         paths = self._model_paths()
-        return KModel(
+        model = KModel(
             repo_id=kokoro_voices.hf_repo(),
             config=paths[kokoro_voices.config_file()],
             model=paths[kokoro_voices.weights_file()],
         ).to(device).eval()
+        return without_lstm_dropout(model)
 
     def _build_pipeline(self, lang_code: str, device: str) -> Any:
         from kokoro import KPipeline

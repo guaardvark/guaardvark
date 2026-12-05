@@ -207,3 +207,38 @@ def test_a_voice_whose_language_is_not_installed_is_refused_before_a_job(monkeyp
         "/generate/voice", json={"text": "こんにちは", "voice_id": "jf_alpha"})
     assert r.status_code == 409
     assert "Install Japanese first" in r.json()["detail"]
+
+
+def test_the_model_runs_its_lstms_without_dropout(kokoro, monkeypatch):
+    # On ROCm an LSTM with dropout > 0 makes MIOpen compile a kernel whose
+    # rocrand header the torch wheels lack: the first request after a start failed.
+    torch = pytest.importorskip("torch")
+    import types
+
+    class FakeKModel(torch.nn.Module):
+        def __init__(self, **_kwargs):
+            super().__init__()
+            self.text = torch.nn.LSTM(8, 4, 1, batch_first=True, bidirectional=True)
+            with pytest.warns(UserWarning):
+                self.duration = torch.nn.LSTM(8, 4, num_layers=1, batch_first=True,
+                                              bidirectional=True, dropout=0.1)
+
+    monkeypatch.setitem(sys.modules, "kokoro", types.SimpleNamespace(KModel=FakeKModel))
+    monkeypatch.setattr(kokoro, "_model_paths", lambda: {
+        kokoro_voices.config_file(): "config.json", kokoro_voices.weights_file(): "model.pth"})
+    model = kokoro._build_model("cpu")
+    assert not model.training
+    assert [m.dropout for m in model.modules() if isinstance(m, torch.nn.LSTM)] == [0.0, 0.0]
+
+
+def test_dropping_lstm_dropout_leaves_an_eval_model_s_output_unchanged():
+    torch = pytest.importorskip("torch")
+    torch.manual_seed(0)
+    with pytest.warns(UserWarning):
+        lstm = torch.nn.LSTM(8, 4, num_layers=1, batch_first=True, bidirectional=True, dropout=0.1)
+    model = torch.nn.Sequential(lstm).eval()
+    x = torch.randn(2, 5, 8)
+    with torch.no_grad():
+        before = lstm(x)[0]
+        after = vgk.without_lstm_dropout(model)[0](x)[0]
+    assert torch.equal(before, after)
