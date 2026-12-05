@@ -628,7 +628,9 @@ const ChatPage = () => {
     originalMessage: null,
   });
 
-  const { speak, ttsEnabled, isPlaying: isAISpeaking } = useVoice();
+  const { speak, startReplySpeech, ttsEnabled, isPlaying: isAISpeaking } = useVoice();
+  // The spoken reply to the current voice turn, started while it streams.
+  const replySpeechRef = useRef(null);
 
   // Track whether current in-flight message was voice-initiated (for TTS on streaming complete)
   const pendingVoiceMessageRef = useRef(false);
@@ -2098,6 +2100,25 @@ const ChatPage = () => {
           if (pathMatch && (modifiedInputText.toLowerCase().includes('analyze') || modifiedInputText.toLowerCase().includes('suggest') || modifiedInputText.toLowerCase().includes('review'))) {
             sendOptions.project_root = pathMatch[1];
           }
+          replySpeechRef.current?.cancel();
+          replySpeechRef.current = null;
+          if (isVoice && serviceToUse && startReplySpeech) {
+            // Speak each sentence as soon as it is written, not after the whole reply.
+            const speech = startReplySpeech();
+            if (speech) {
+              replySpeechRef.current = speech;
+              let streamed = "";
+              serviceToUse.onToken((data) => {
+                if (data.session_id !== sessionId || replySpeechRef.current !== speech) return;
+                if (data.reset) {
+                  streamed = "";
+                  speech.reset();
+                }
+                streamed += data.content || "";
+                speech.update(streamed);
+              });
+            }
+          }
           const _ackResult = await (serviceToUse || unifiedChatService).sendMessage(sessionId, modifiedInputText, sendOptions, imageBase64, isVoice);
           console.debug(`[SOCKET-CHAT] POST-SEND ack (normal) session=${sessionId}`);
           // Shown on the bubble, not stored: the camera frame this turn carried.
@@ -2728,13 +2749,19 @@ const ChatPage = () => {
                   pendingVoiceMessageRef.current = false;
                   try {
                     const ttsText = extractSpeakableText(result.content, result.generatedImages);
-                    speak(ttsText);
+                    const streaming = replySpeechRef.current;
+                    replySpeechRef.current = null;
+                    if (streaming) streaming.finish(ttsText);
+                    else speak(ttsText);
                   } catch (ttsError) {
                     console.warn("Voice TTS playback failed:", ttsError);
                   }
                 }
               }
               pendingVoiceMessageRef.current = false;
+              // A reply that is not spoken (empty, or spoken replies off) ends its speech here.
+              replySpeechRef.current?.finish("");
+              replySpeechRef.current = null;
 
               // Clean up old service listeners BEFORE creating new one.
               // Without this, old listeners stay registered on the shared socket,
