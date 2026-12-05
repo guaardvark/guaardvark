@@ -19,7 +19,9 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
-from backend.services.job_types import Job, JobKind, JobStatus, batch_failure, failure_text, map_status
+from backend.services.job_types import (
+    Job, JobKind, JobStatus, batch_failure, failure_text, map_status, wire_time,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +32,8 @@ def adapt_task(row, *, started_at: datetime | None = None) -> Job:
     """Task → Job. The Task row already exposes most fields directly."""
     progress = float(row.progress) if row.progress is not None else None
     status = map_status(JobKind.TASK, row.status)
-    start = started_at or row.created_at
-    finished = _task_finished_at(start, row.updated_at, status)
+    start = _local(started_at or row.created_at)
+    finished = _task_finished_at(row.created_at, row.updated_at, status)
 
     return Job(
         id=f"task:{row.id}",
@@ -51,7 +53,7 @@ def adapt_task(row, *, started_at: datetime | None = None) -> Job:
             "priority": row.priority,
             "task_handler": getattr(row, "task_handler", None),
             "schedule_type": getattr(row, "schedule_type", None),
-            "next_run_at": _iso(getattr(row, "next_run_at", None)),
+            "next_run_at": wire_time(_local(getattr(row, "next_run_at", None))),
             "celery_task_id": getattr(row, "job_id", None),  # Task.job_id is the Celery task UUID
             **_waiting_metadata(row),
             **_pause_metadata(row),
@@ -74,7 +76,7 @@ def _waiting_metadata(row) -> dict:
         return {}
     return {
         "waiting": True,
-        "due_date": _iso(getattr(row, "due_date", None)),
+        "due_date": wire_time(_utc(getattr(row, "due_date", None))),
         "queue_rank": getattr(row, "queue_rank", None),
     }
 
@@ -96,9 +98,10 @@ def adapt_publish_task(row) -> Job:
         status=status,
         label=row.name or f"Publish #{row.id}",
         progress=progress,
-        started_at=row.created_at,
+        started_at=_local(row.created_at),
         finished_at=_task_finished_at(row.created_at, row.updated_at, status),
-        duration_s=_compute_duration(row.created_at, _task_finished_at(row.created_at, row.updated_at, status)),
+        duration_s=_compute_duration(_local(row.created_at),
+                                     _task_finished_at(row.created_at, row.updated_at, status)),
         cancellable=status.is_active,
         error_message=getattr(row, "error_message", None),
         metadata={
@@ -123,9 +126,10 @@ def adapt_outreach_task(row) -> Job:
         status=status,
         label=row.name or f"Outreach task #{row.id}",
         progress=progress,
-        started_at=row.created_at,
+        started_at=_local(row.created_at),
         finished_at=_task_finished_at(row.created_at, row.updated_at, status),
-        duration_s=_compute_duration(row.created_at, _task_finished_at(row.created_at, row.updated_at, status)),
+        duration_s=_compute_duration(_local(row.created_at),
+                                     _task_finished_at(row.created_at, row.updated_at, status)),
         cancellable=status.is_active,
         parent_id=f"task:{row.parent_task_id}" if getattr(row, "parent_task_id", None) else None,
         error_message=getattr(row, "error_message", None),
@@ -151,9 +155,10 @@ def adapt_website_task(row) -> Job:
         status=status,
         label=row.name or f"Website task #{row.id}",
         progress=progress,
-        started_at=row.created_at,
+        started_at=_local(row.created_at),
         finished_at=_task_finished_at(row.created_at, row.updated_at, status),
-        duration_s=_compute_duration(row.created_at, _task_finished_at(row.created_at, row.updated_at, status)),
+        duration_s=_compute_duration(_local(row.created_at),
+                                     _task_finished_at(row.created_at, row.updated_at, status)),
         cancellable=status.is_active,
         parent_id=f"task:{row.parent_task_id}" if getattr(row, "parent_task_id", None) else None,
         error_message=getattr(row, "error_message", None),
@@ -180,6 +185,11 @@ def adapt_training_job(row) -> Job:
         label_parts.append(f"({row.pipeline_stage})")
     label = " ".join(label_parts)
 
+    # started_at and completed_at are written as naive UTC (training_tasks),
+    # created_at as local wall time.
+    start = _utc(row.started_at) or _local(row.created_at)
+    finished = _utc(row.completed_at) if status.is_terminal else None
+
     return Job(
         id=f"training:{row.id}",
         kind=JobKind.TRAINING,
@@ -187,10 +197,9 @@ def adapt_training_job(row) -> Job:
         status=status,
         label=label,
         progress=progress,
-        started_at=row.started_at or row.created_at,
-        finished_at=row.completed_at if status.is_terminal else None,
-        duration_s=_compute_duration(row.started_at or row.created_at,
-                                     row.completed_at if status.is_terminal else None),
+        started_at=start,
+        finished_at=finished,
+        duration_s=_compute_duration(start, finished),
         cancellable=status.is_active,
         error_message=row.error_message,
         metadata={
@@ -218,8 +227,8 @@ def adapt_self_improvement(row) -> Job:
         status=status,
         label=getattr(row, "name", None) or f"Self-improvement #{row.id}",
         progress=None,
-        started_at=getattr(row, "started_at", None) or getattr(row, "created_at", None),
-        finished_at=getattr(row, "completed_at", None) if status.is_terminal else None,
+        started_at=_local(getattr(row, "started_at", None) or getattr(row, "created_at", None)),
+        finished_at=_local(getattr(row, "completed_at", None)) if status.is_terminal else None,
         duration_s=getattr(row, "duration_s", None),
         cancellable=status.is_active,
         error_message=getattr(row, "error_message", None),
@@ -237,8 +246,9 @@ def adapt_experiment(row) -> Job:
         native_id=row.id,
         status=status,
         label=getattr(row, "name", None) or f"Experiment #{row.id}",
-        started_at=getattr(row, "started_at", None) or getattr(row, "created_at", None),
-        finished_at=getattr(row, "completed_at", None) if status.is_terminal else None,
+        # ExperimentRun stores naive UTC (clock.utcnow).
+        started_at=_utc(getattr(row, "started_at", None) or getattr(row, "created_at", None)),
+        finished_at=_utc(getattr(row, "completed_at", None)) if status.is_terminal else None,
         cancellable=status.is_active,
         error_message=getattr(row, "error_message", None),
         metadata={"experiment_type": getattr(row, "experiment_type", None)},
@@ -263,8 +273,8 @@ def adapt_demo_step(row) -> Job:
     status = map_status(JobKind.DEMO, native_status) if native_status else JobStatus.COMPLETED
 
     parent = getattr(row, "demonstration", None)
-    started_at = getattr(parent, "created_at", None)
-    finished_at = getattr(parent, "updated_at", None) if status.is_terminal else None
+    started_at = _local(getattr(parent, "created_at", None))
+    finished_at = _local(getattr(parent, "updated_at", None)) if status.is_terminal else None
 
     action = getattr(row, "action_type", None)
     target = (getattr(row, "target_description", None) or "").strip()
@@ -304,8 +314,25 @@ def adapt_demo_step(row) -> Job:
 # event dict is the producer's additional_data.
 _PROGRESS_EVENT_FIELDS = frozenset({
     "job_id", "process_id", "progress", "message", "status",
-    "process_type", "processType", "timestamp", "additional_data",
+    "process_type", "processType", "timestamp", "started_at", "additional_data",
 })
+
+
+def _event_additional(event: dict[str, Any]) -> dict[str, Any]:
+    additional = event.get("additional_data")
+    if isinstance(additional, dict):
+        return additional
+    # ProgressEvent.to_dict (the job_progress emit) spreads additional_data
+    # into the top level; gather it back so batch_id and wait reasons survive.
+    return {k: v for k, v in event.items() if k not in _PROGRESS_EVENT_FIELDS}
+
+
+def _event_times(event: dict[str, Any]) -> tuple[datetime | None, datetime | None]:
+    """(started, last update) of a ProgressEvent, aware. ProgressEvent stamps
+    aware UTC; a naive value is read as UTC as well."""
+    updated = _utc(_parse_ts(event.get("timestamp")))
+    started = _utc(_parse_ts(event.get("started_at"))) or updated
+    return started, updated
 
 
 def adapt_unified_progress(event: dict[str, Any]) -> Job:
@@ -334,11 +361,9 @@ def adapt_unified_progress(event: dict[str, Any]) -> Job:
         except (TypeError, ValueError):
             progress = None
 
-    additional = event.get("additional_data")
-    if not isinstance(additional, dict):
-        # ProgressEvent.to_dict (the job_progress emit) spreads additional_data
-        # into the top level; gather it back so batch_id and wait reasons survive.
-        additional = {k: v for k, v in event.items() if k not in _PROGRESS_EVENT_FIELDS}
+    additional = _event_additional(event)
+    started, updated = _event_times(event)
+    finished = updated if status.is_terminal else None
 
     return Job(
         id=f"{kind.value}:{native_id}",
@@ -347,12 +372,14 @@ def adapt_unified_progress(event: dict[str, Any]) -> Job:
         status=status,
         label=event.get("message") or process_type,
         progress=progress,
-        started_at=_parse_ts(event.get("timestamp")),
-        finished_at=_parse_ts(event.get("timestamp")) if status.is_terminal else None,
+        started_at=started,
+        finished_at=finished,
+        duration_s=_compute_duration(started, finished),
         cancellable=status.is_active,
         metadata={
             "process_type": process_type,
             "process_id": process_id,
+            "updated_at": wire_time(updated),
             "additional_data": additional,
         },
     )
@@ -403,11 +430,12 @@ def adapt_music_video(mv) -> Job:
         status=status,
         label=label,
         progress=progress,
-        started_at=getattr(mv, "created_at", None),
-        finished_at=getattr(mv, "updated_at", None) if status.is_terminal else None,
+        # Columns default to Postgres now(), local wall time in the server's zone.
+        started_at=_local(getattr(mv, "created_at", None)),
+        finished_at=_local(getattr(mv, "updated_at", None)) if status.is_terminal else None,
         duration_s=_compute_duration(
-            getattr(mv, "created_at", None),
-            getattr(mv, "updated_at", None) if status.is_terminal else None,
+            _local(getattr(mv, "created_at", None)),
+            _local(getattr(mv, "updated_at", None)) if status.is_terminal else None,
         ),
         cancellable=mv.current_stage in ("generating", "assembling", "awaiting_approval"),
         error_message=(mv.error_blob or {}).get("message") if isinstance(mv.error_blob, dict) else None,
@@ -443,8 +471,8 @@ def adapt_video_gen(status) -> Job:
         failed = int(status.get("failed_videos") or 0)
         metadata = status.get("metadata") or {}
         error = status.get("error")
-        start_time = _parse_ts(status.get("start_time"))
-        end_time = _parse_ts(status.get("end_time"))
+        start_time = _local(_parse_ts(status.get("start_time")))
+        end_time = _local(_parse_ts(status.get("end_time")))
         is_running = bool(status.get("is_running"))
     else:
         batch_id = status.batch_id
@@ -454,8 +482,8 @@ def adapt_video_gen(status) -> Job:
         failed = status.failed_videos
         metadata = status.metadata or {}
         error = status.error
-        start_time = status.start_time
-        end_time = status.end_time
+        start_time = _local(status.start_time)
+        end_time = _local(status.end_time)
         is_running = native_status == "running"
 
     status_enum = map_status(JobKind.VIDEO_GEN, native_status)
@@ -535,8 +563,8 @@ def _batch_counts(status):
             "failed": int(status.get("failed_images") or 0),
             "display": status.get("display_name") or status.get("batch_id") or "unknown",
             "error": status.get("error"),
-            "start": _parse_ts(status.get("start_time")),
-            "end": _parse_ts(status.get("end_time")),
+            "start": _local(_parse_ts(status.get("start_time"))),
+            "end": _local(_parse_ts(status.get("end_time"))),
             "batch_kind": status.get("kind") or "image",
         }
     return {
@@ -547,8 +575,8 @@ def _batch_counts(status):
         "failed": int(status.failed_images or 0),
         "display": status.display_name or status.batch_id,
         "error": status.error,
-        "start": status.start_time,
-        "end": status.end_time,
+        "start": _local(status.start_time),
+        "end": _local(status.end_time),
         "batch_kind": getattr(status, "kind", None) or "image",
     }
 
@@ -593,6 +621,8 @@ def adapt_video_render(event: dict[str, Any]) -> Job:
             progress = float(progress)
         except (TypeError, ValueError):
             progress = None
+    started, updated = _event_times(event)
+    finished = updated if status.is_terminal else None
     return Job(
         id=f"video_render:{process_id}",
         kind=JobKind.VIDEO_RENDER,
@@ -600,11 +630,13 @@ def adapt_video_render(event: dict[str, Any]) -> Job:
         status=status,
         label=event.get("message") or "Render",
         progress=progress,
-        started_at=_parse_ts(event.get("timestamp")),
+        started_at=started,
+        finished_at=finished,
+        duration_s=_compute_duration(started, finished),
         # The cancel transport does not stop the ffmpeg process.
         cancellable=False,
         error_message=event.get("error"),
-        metadata={"process_type": "video_render", "process_id": process_id},
+        metadata={"process_type": "video_render", "process_id": process_id, "updated_at": wire_time(updated)},
     )
 
 
@@ -740,10 +772,12 @@ def adapt_video_analysis(job: dict) -> Job:
 
 
 def _parse_iso(text):
+    """An ISO 8601 string as an aware time; one without an offset is read as UTC,
+    which is what video_style/jobs.py writes."""
     if not text:
         return None
     try:
-        return datetime.fromisoformat(str(text).replace("Z", "+00:00")).replace(tzinfo=None)
+        return _utc(datetime.fromisoformat(str(text).replace("Z", "+00:00")))
     except ValueError:
         return None
 
@@ -816,23 +850,37 @@ def _compute_duration(start: datetime | None, end: datetime | None) -> float | N
 
 
 def _task_finished_at(created_at: datetime | None, updated_at: datetime | None, status) -> datetime | None:
-    """A terminal Task row's finish time as local wall time, matching created_at.
+    """A terminal Task row's finish time, aware.
 
     tasks.created_at is local wall time and tasks.updated_at is naive UTC, so
     updated_at is converted before it is shown or subtracted. A row whose
     updated_at was stored as local time (the ORM default did that before it
     was made UTC) converts to a moment before its own start; that row's value
-    is already local and is used as stored.
+    is already local and is read as such.
     """
     if updated_at is None or not status.is_terminal:
         return None
     try:
         local = updated_at.replace(tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
     except Exception:
-        return updated_at
+        return _local(updated_at)
     if created_at is not None and local < created_at <= updated_at:
-        return updated_at
-    return local
+        return _local(updated_at)
+    return _local(local)
+
+
+def _local(dt: datetime | None) -> datetime | None:
+    """A time stored as naive local wall time (datetime.now(), Postgres now()), made aware."""
+    return dt.astimezone() if dt is not None else None
+
+
+def _utc(dt: datetime | None) -> datetime | None:
+    """A time stored as naive UTC (clock.utcnow), made aware in local time."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone()
 
 
 def _iso(dt: datetime | None) -> str | None:
@@ -846,7 +894,7 @@ def _parse_ts(value) -> datetime | None:
         return value
     if isinstance(value, (int, float)):
         try:
-            return datetime.fromtimestamp(value if value < 1e12 else value / 1000)
+            return datetime.fromtimestamp(value if value < 1e12 else value / 1000, tz=timezone.utc)
         except Exception:
             return None
     if isinstance(value, str):

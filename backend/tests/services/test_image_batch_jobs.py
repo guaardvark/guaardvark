@@ -42,7 +42,7 @@ def test_finished_infographic_batch_keeps_its_end_time_and_error():
     assert job.status == JobStatus.FAILED
     assert job.cancellable is False
     assert job.label == "Infographic: Posters"
-    assert job.finished_at == datetime(2026, 11, 20, 12, 5, 0)
+    assert job.finished_at == datetime(2026, 11, 20, 12, 5, 0).astimezone()
     assert job.error_message == "out of memory"
 
 

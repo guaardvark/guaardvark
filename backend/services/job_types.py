@@ -65,14 +65,27 @@ class JobStatus(str, Enum):
         return self in (JobStatus.PENDING, JobStatus.RUNNING, JobStatus.PAUSED)
 
 
+def wire_time(value: datetime | None) -> str | None:
+    """A time as ISO 8601 with this machine's UTC offset ("2026-12-04T22:05:24.197-05:00").
+
+    Clients read a time without an offset as UTC or as their own zone, so
+    every time /api/jobs and job:event carry has one. Adapters make each
+    time aware from what its source stores; a naive value that still gets
+    here is read as local wall time, what most native rows hold.
+    """
+    if value is None:
+        return None
+    return value.astimezone().isoformat(timespec="milliseconds")
+
+
 def _json_safe(value: Any) -> Any:
     """Recursively coerce values json.dumps can't encode (enums -> .value,
-    datetimes -> isoformat) inside free-form structures like Job.metadata.
+    datetimes -> wire_time) inside free-form structures like Job.metadata.
     Keeps one collector's stray enum from 500-ing the whole /api/jobs response."""
     if isinstance(value, Enum):
         return value.value
     if isinstance(value, datetime):
-        return value.isoformat()
+        return wire_time(value)
     if isinstance(value, dict):
         return {k: _json_safe(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
@@ -108,7 +121,8 @@ class Job:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        """Wire-format serialization. ISO datetimes; enum values, not enum repr.
+        """Wire-format serialization. ISO datetimes with a UTC offset
+        (wire_time); enum values, not enum repr.
 
         `metadata` is free-form, so defensively coerce any nested enum/datetime it
         carries — a single unserializable extra from one collector must not 500 the
@@ -117,10 +131,8 @@ class Job:
         d = _json_safe(asdict(self))
         d["kind"] = self.kind.value
         d["status"] = self.status.value
-        if self.started_at is not None:
-            d["started_at"] = self.started_at.isoformat()
-        if self.finished_at is not None:
-            d["finished_at"] = self.finished_at.isoformat()
+        d["started_at"] = wire_time(self.started_at)
+        d["finished_at"] = wire_time(self.finished_at)
         return d
 
 

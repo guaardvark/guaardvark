@@ -108,7 +108,8 @@ class ProgressEvent:
         message: str,
         status: ProcessStatus,
         process_type: ProcessType,
-        additional_data: Optional[Dict[str, Any]] = None
+        additional_data: Optional[Dict[str, Any]] = None,
+        started_at: Optional[datetime] = None,
     ):
         self.process_id = process_id
         self.progress = max(0, min(100, progress))
@@ -116,6 +117,8 @@ class ProgressEvent:
         self.status = status
         self.process_type = process_type
         self.timestamp = datetime.now(timezone.utc)
+        # Each update is a new event; started_at carries the first one's time.
+        self.started_at = started_at or self.timestamp
         self.additional_data = additional_data or {}
         
     def to_dict(self) -> Dict[str, Any]:
@@ -127,6 +130,7 @@ class ProgressEvent:
             "status": self.status.value,
             "process_type": self.process_type.value,
             "timestamp": self.timestamp.isoformat(),
+            "started_at": self.started_at.isoformat(),
             **self.additional_data
         }
 
@@ -413,7 +417,8 @@ class UnifiedProgressSystem:
                 message=message,
                 status=ProcessStatus.PROCESSING,
                 process_type=current_event.process_type,
-                additional_data=merged_additional_data
+                additional_data=merged_additional_data,
+                started_at=current_event.started_at,
             )
             
             self._active_processes[process_id] = event
@@ -523,7 +528,8 @@ class UnifiedProgressSystem:
                 message=message,
                 status=status,
                 process_type=current_event.process_type,
-                additional_data=merged_additional_data
+                additional_data=merged_additional_data,
+                started_at=current_event.started_at,
             )
             
             self._active_processes[process_id] = event
@@ -598,6 +604,7 @@ class UnifiedProgressSystem:
                 status=status,
                 process_type=current.process_type,
                 additional_data=current.additional_data,
+                started_at=current.started_at,
             )
             self._active_processes[process_id] = event
             self._process_history.setdefault(process_id, []).append(event)
@@ -745,13 +752,22 @@ class UnifiedProgressSystem:
             process_type = ProcessType(metadata["process_type"])
             status = ProcessStatus(metadata["status"])
             
+            started_at = None
+            try:
+                if metadata.get("start_time_utc"):
+                    started_at = datetime.fromisoformat(metadata["start_time_utc"])
+                    if started_at.tzinfo is None:
+                        started_at = started_at.replace(tzinfo=timezone.utc)
+            except ValueError:
+                started_at = None
             event = ProgressEvent(
                 process_id=process_id,
                 progress=metadata["progress"],
                 message=metadata["message"],
                 status=status,
                 process_type=process_type,
-                additional_data=metadata.get("additional_data", {})
+                additional_data=metadata.get("additional_data", {}),
+                started_at=started_at,
             )
             
             # Add to active processes in memory
