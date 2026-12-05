@@ -423,6 +423,11 @@ def create():
         photo_problem = mv_photos.install_problem(settings)
         if photo_problem:
             return jsonify({"error": photo_problem}), 400
+        if settings.get("performance_enabled"):
+            # The photo is of the singer: they sing most of the song, in takes as
+            # long as the phrases, unless the request says otherwise.
+            settings.setdefault("performance_share", "most")
+            settings.setdefault("performance_long_takes", True)
     if settings.get("singer_pronoun") not in (None, *SINGER_PRONOUNS):
         return jsonify({"error": f"singer_pronoun must be one of {', '.join(SINGER_PRONOUNS)}"}), 400
 
