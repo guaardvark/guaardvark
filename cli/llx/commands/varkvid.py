@@ -2,8 +2,10 @@
 
 `make` posts to /api/varkvid/make, the job the chat and MCP tool generate_varkvid
 start: the planner writes the plan, kept as a run, then it renders. In a terminal
-the plan is shown first and the command asks before rendering; --yes, a pipe or
---json renders straight away. `render` and `revise` act on a kept run through
+the plan is shown first, its shots drawn as one picture, and the command asks
+before rendering; --yes, a pipe or --json renders straight away. In a terminal the
+command waits for the video, draws frames from it and opens it in the system's
+player (--no-wait, --no-open). `render` and `revise` act on a kept run through
 /api/varkvid/runs/<run_id>. Every run shows on the VarkVid page.
 """
 
@@ -21,13 +23,18 @@ from rich.markup import escape
 
 from llx import output
 from llx.client import LlxError, get_client
+from llx.config import GUAARDVARK_DIR, get_frontend_url
 from llx.global_opts import get_global_json, get_global_server
+from llx.media_preview import can_draw, open_with_system, preview_image, wants_png
 from llx.theme import make_console
 
 console = make_console()
 varkvid_app = typer.Typer(help="VarkVid: narrated explainer videos from a brief", no_args_is_help=True)
 
 SHAPES = {"wide": ["wide"], "tall": ["tall"], "both": ["wide", "tall"]}
+# Where a sheet or video fetched from a server on another machine is kept, so the
+# system's viewer or player can open it.
+FETCHED = GUAARDVARK_DIR / "varkvid"
 
 
 def _client(server):
@@ -72,6 +79,79 @@ def _interactive(json_out: bool) -> bool:
     return not (json_out or output.is_pipe() or get_global_json()) and sys.stdin.isatty()
 
 
+def _page_url(client, run_id: str) -> str:
+    """The run on the VarkVid page, on the machine the server runs on."""
+    from urllib.parse import urlsplit
+
+    frontend = urlsplit(get_frontend_url())
+    host = urlsplit(client.server_url).hostname or "localhost"
+    if host in ("127.0.0.1", "::1"):
+        host = "localhost"
+    if frontend.hostname not in ("localhost", "127.0.0.1"):
+        return f"{get_frontend_url()}/varkvid?run={run_id}"
+    return f"{frontend.scheme}://{host}:{frontend.port or 5173}/varkvid?run={run_id}"
+
+
+def _sheet(client, run_id: str, kind: str) -> tuple[bytes, str] | None:
+    """A run's contact sheet from the server as (bytes, suffix); None when it has none."""
+    try:
+        resp = client.http.get(f"/api/varkvid/runs/{run_id}/sheet",
+                               params={"kind": kind, "format": "png" if wants_png() else "jpeg"})
+    except Exception:  # noqa: BLE001 - the text plan stands without the picture
+        return None
+    kind_of = resp.headers.get("content-type", "")
+    if resp.status_code != 200 or not kind_of.startswith("image/"):
+        return None
+    return resp.content, ".png" if kind_of.endswith("png") else ".jpg"
+
+
+def _show_sheet(client, run_id: str, kind: str, *, open_ok: bool) -> bool:
+    """Put a run's shots, or frames of its video, in front of the person: drawn in the
+    terminal when it can draw, else opened in the system's image viewer (unless
+    ``open_ok`` is false). Returns whether it was shown."""
+    fetched = _sheet(client, run_id, kind)
+    if fetched is None:
+        return False
+    data, suffix = fetched
+    if can_draw():
+        return preview_image(data, console=console) != "path"
+    if not open_ok:
+        return False
+    FETCHED.mkdir(parents=True, exist_ok=True)
+    path = FETCHED / f"{run_id}-{kind}{suffix}"
+    path.write_bytes(data)
+    if open_with_system(path):
+        console.print(f"[llx.dim]Opened the {'shots' if kind == 'plan' else 'frames'} in your image viewer: {path}[/llx.dim]")
+        return True
+    return False
+
+
+def _open_video(client, run_id: str, videos: dict, save: Path | None) -> None:
+    """Open the finished video in the system's player: the file itself when the server
+    runs on this machine, else the copy --save made or one fetched for it."""
+    if not videos:
+        return
+    shape, url = next(iter(videos.items()))
+    target: Path | None = save.expanduser() if save and save.expanduser().is_file() else None
+    if target is None:
+        try:
+            info = _unwrap(client.get(f"/api/varkvid/runs/{run_id}")) or {}
+            project = ((info.get("shapes") or {}).get(shape) or {}).get("project")
+            local = Path(project).with_name("video.mp4") if project else None
+            if local is not None and local.is_file():
+                target = local
+        except LlxError:
+            pass
+    if target is None:
+        target = FETCHED / f"{run_id}-{shape}.mp4"
+        if not target.is_file():
+            client.download(url, target, console=output.progress_console())
+    if open_with_system(target):
+        output.print_success(f"Playing it: {target}")
+    else:
+        console.print(f"[llx.dim]Video: {target}[/llx.dim]")
+
+
 def _fail_job(info: dict, json_out: bool):
     if json_out or output.is_pipe():
         from llx.commands.jobs import job_failure_json
@@ -81,8 +161,10 @@ def _fail_job(info: dict, json_out: bool):
     raise typer.Exit(output.EXIT_JOB_FAILED)
 
 
-def _finish(client, started: dict, *, wait: bool, save: Path | None, json_out: bool, label: str) -> None:
-    """Report a started job, or wait for it (and save the video) as asked."""
+def _finish(client, started: dict, *, wait: bool, save: Path | None, json_out: bool, label: str,
+            open_ok: bool = False) -> None:
+    """Report a started job, or wait for it (and save the video) as asked. Waited on in a
+    terminal, frames of the video are drawn and, with ``open_ok``, the video plays."""
     job_id = started.get("job_id", "")
     run_id = started.get("run_id", "")
     if not (wait or save) or not job_id:
@@ -90,24 +172,39 @@ def _finish(client, started: dict, *, wait: bool, save: Path | None, json_out: b
             output.print_json(started)
             return
         output.print_success(f"{label} (job {job_id}, run {run_id})")
-        console.print(f"[llx.dim]Follow it: guaardvark jobs watch {job_id}    Open: /varkvid?run={run_id}[/llx.dim]")
+        console.print(f"[llx.dim]Follow it: guaardvark jobs watch {job_id}    Open: {_page_url(client, run_id)}[/llx.dim]")
         return
     info = _watch(client, job_id, started.get("progress_key"))
     result = (info.get("raw") or {}).get("result") or {}
     if info["status"] != "completed":
         _fail_job(info, json_out)
-    if json_out or output.is_pipe():
-        data = {k: v for k, v in info.items() if k != "raw"}
-        data["output"] = result.get("output")
-        data["run_id"] = (result.get("metadata") or {}).get("run_id") or run_id
-        output.print_json({"status": "success", "data": data})
-    else:
+    meta = result.get("metadata") or {}
+    run_id = meta.get("run_id") or run_id
+    human = not (json_out or output.is_pipe())
+    if human:
         output.print_success("VarkVid ready")
         console.print(escape(str(result.get("output") or "")))
     if save and info.get("files"):
         client.download(info["files"][0], save.expanduser(), console=output.progress_console())
-        if not (json_out or output.is_pipe()):
+        if human:
             output.print_success(f"Saved {save}")
+    if not human:
+        data = {k: v for k, v in info.items() if k != "raw"}
+        data["output"] = result.get("output")
+        data["run_id"] = run_id
+        output.print_json({"status": "success", "data": data})
+        return
+    videos = meta.get("videos") or {}
+    if videos:
+        # Frames drawn here; an image viewer is not opened when the video itself is about to play.
+        if can_draw():
+            _show_sheet(client, run_id, "video", open_ok=False)
+        if open_ok:
+            try:
+                _open_video(client, run_id, videos, save)
+            except LlxError as e:
+                output.print_warning(f"Could not open the video: {e.message}")
+    console.print(f"[llx.dim]Open it in the browser: {_page_url(client, run_id)}[/llx.dim]")
 
 
 def _plan_of(client, started: dict) -> tuple[str, dict, str]:
@@ -158,11 +255,16 @@ def _edit(client, run_id: str, planned: dict) -> dict | None:
     return saved.get("plan") or None
 
 
-def _review_then_render(client, started: dict, render_body: dict, *, wait: bool, save: Path | None) -> None:
-    """Show the kept plan and ask before rendering it: Y renders, n keeps it, e edits it."""
+def _review_then_render(client, started: dict, render_body: dict, *, wait: bool, save: Path | None,
+                        open_ok: bool) -> None:
+    """Show the kept plan, its shots drawn, and ask before rendering it: Y renders, n keeps it, e edits it."""
     run_id, planned, _text = _plan_of(client, started)
+    drawn = False
     while True:
         console.print()
+        if not drawn:
+            _show_sheet(client, run_id, "plan", open_ok=open_ok)
+            drawn = True
         console.print(_shot_text(planned))
         problems = _unwrap(client.post("/api/varkvid/review", json={
             "plan": planned, "shapes": render_body.get("shapes") or ["wide"]})).get("problems") or []
@@ -174,15 +276,31 @@ def _review_then_render(client, started: dict, render_body: dict, *, wait: bool,
         except (KeyboardInterrupt, EOFError, typer.Abort):
             answer = "n"
         if answer in ("e", "edit"):
-            planned = _edit(client, run_id, planned) or planned
+            edited = _edit(client, run_id, planned)
+            if edited:
+                planned, drawn = edited, False
             continue
         if answer in ("", "y", "yes"):
             break
         console.print(f"[llx.dim]Kept as run {run_id}. Render it later: guaardvark varkvid render {run_id}    "
-                      f"Change it: guaardvark varkvid revise {run_id} \"...\"    Edit it: /varkvid?run={run_id}[/llx.dim]")
+                      f"Change it: guaardvark varkvid revise {run_id} \"...\"    "
+                      f"Edit it: {_page_url(client, run_id)}[/llx.dim]")
         return
     started = _unwrap(client.post(f"/api/varkvid/runs/{run_id}/render", json=render_body))
-    _finish(client, started, wait=wait, save=save, json_out=False, label="Rendering")
+    _finish(client, started, wait=wait, save=save, json_out=False, label="Rendering", open_ok=open_ok)
+
+
+def _show_plan_only(client, run_id: str, planned: dict, said: str, headline: str, *, json_out: bool,
+                    open_ok: bool) -> None:
+    if json_out or output.is_pipe():
+        output.print_json({"status": "success", "data": {
+            "run_id": run_id, "plan": planned, "output": said, "page_url": _page_url(client, run_id),
+            "sheet_url": f"{client.server_url}/api/varkvid/runs/{run_id}/sheet?kind=plan"}})
+        return
+    output.print_success(headline)
+    _show_sheet(client, run_id, "plan", open_ok=open_ok)
+    console.print(_shot_text(planned))
+    console.print(f"[llx.dim]Render it: guaardvark varkvid render {run_id}    Edit it: {_page_url(client, run_id)}[/llx.dim]")
 
 
 @varkvid_app.command("make")
@@ -199,8 +317,9 @@ def varkvid_make(
     voice: str = typer.Option(None, "--voice", help="Narrator voice id (default: best available)"),
     music: str = typer.Option("auto", "--music", help="auto, none, or a track id"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Render without showing the plan first"),
-    plan_only: bool = typer.Option(False, "--plan-only", help="Write the plan, keep it as a run and print it; render nothing"),
-    wait: bool = typer.Option(False, "--wait", "-w", help="Wait for the video and print where it is"),
+    plan_only: bool = typer.Option(False, "--plan-only", help="Write the plan, keep it as a run and show it; render nothing"),
+    wait: bool = typer.Option(None, "--wait/--no-wait", "-w", help="Wait for the video and show it (default in a terminal)"),
+    no_open: bool = typer.Option(False, "--no-open", help="Do not open the video, or the shots, in another program"),
     save: Path = typer.Option(None, "--save", help="With --wait: download the (first) video to this file"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
@@ -208,6 +327,8 @@ def varkvid_make(
     """Make a narrated explainer video from a brief. In a terminal the plan is shown before it renders."""
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
+    wait = _interactive(json_out) if wait is None else wait
+    open_ok = _interactive(json_out) and not no_open
     try:
         text = _text(brief, file, "brief").strip()
         if not text and not doc:
@@ -235,18 +356,14 @@ def varkvid_make(
             how = f"{started.get('seconds')} s" + (f", from {started['document']}" if started.get("document") else "")
             console.print(f"[llx.dim]Planning ({escape(how)}), run {started.get('run_id', '')}[/llx.dim]")
         if ask:
-            _review_then_render(client, started, {}, wait=wait, save=save)
+            _review_then_render(client, started, {}, wait=wait, save=save, open_ok=open_ok)
             return
         if plan_only:
             run_id, planned, said = _plan_of(client, started)
-            if json_out or output.is_pipe():
-                output.print_json({"status": "success", "data": {"run_id": run_id, "plan": planned, "output": said}})
-                return
-            output.print_success(f"Plan kept as run {run_id}")
-            console.print(_shot_text(planned))
-            console.print(f"[llx.dim]Render it: guaardvark varkvid render {run_id}[/llx.dim]")
+            _show_plan_only(client, run_id, planned, said, f"Plan kept as run {run_id}", json_out=json_out,
+                            open_ok=open_ok)
             return
-        _finish(client, started, wait=wait, save=save, json_out=json_out, label="VarkVid started")
+        _finish(client, started, wait=wait, save=save, json_out=json_out, label="VarkVid started", open_ok=open_ok)
     except LlxError as e:
         raise output.fail(e)
 
@@ -257,7 +374,8 @@ def varkvid_render(
     shape: str = typer.Option(None, "--shape", help="wide, tall or both (default: as the plan was asked)"),
     voice: str = typer.Option(None, "--voice", help="Narrator voice id (default: as the plan was asked)"),
     music: str = typer.Option(None, "--music", help="auto, none, or a track id (default: as the plan was asked)"),
-    wait: bool = typer.Option(False, "--wait", "-w", help="Wait for the video and print where it is"),
+    wait: bool = typer.Option(None, "--wait/--no-wait", "-w", help="Wait for the video and show it (default in a terminal)"),
+    no_open: bool = typer.Option(False, "--no-open", help="Do not open the video in the system's player"),
     save: Path = typer.Option(None, "--save", help="With --wait: download the (first) video to this file"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
@@ -265,6 +383,8 @@ def varkvid_render(
     """Render a kept plan. A run that already has a video renders again as a new run."""
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
+    wait = _interactive(json_out) if wait is None else wait
+    open_ok = _interactive(json_out) and not no_open
     try:
         if shape and shape not in SHAPES:
             raise LlxError(f"--shape must be one of {', '.join(SHAPES)}")
@@ -277,7 +397,7 @@ def varkvid_render(
             body["track"] = music
         client = _client(server)
         started = _unwrap(client.post(f"/api/varkvid/runs/{run_id}/render", json=body))
-        _finish(client, started, wait=wait, save=save, json_out=json_out, label="Rendering")
+        _finish(client, started, wait=wait, save=save, json_out=json_out, label="Rendering", open_ok=open_ok)
     except LlxError as e:
         raise output.fail(e)
 
@@ -287,8 +407,9 @@ def varkvid_revise(
     run_id: str = typer.Argument(..., help="The run whose plan to change"),
     instruction: str = typer.Argument(..., help='What to change, e.g. "make shot 2 shorter, warmer look"'),
     yes: bool = typer.Option(False, "--yes", "-y", help="Render the new plan without showing it first"),
-    plan_only: bool = typer.Option(False, "--plan-only", help="Write the new plan and print it; render nothing"),
-    wait: bool = typer.Option(False, "--wait", "-w", help="Wait for the video and print where it is"),
+    plan_only: bool = typer.Option(False, "--plan-only", help="Write the new plan and show it; render nothing"),
+    wait: bool = typer.Option(None, "--wait/--no-wait", "-w", help="Wait for the video and show it (default in a terminal)"),
+    no_open: bool = typer.Option(False, "--no-open", help="Do not open the video, or the shots, in another program"),
     save: Path = typer.Option(None, "--save", help="With --wait: download the (first) video to this file"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
@@ -296,23 +417,23 @@ def varkvid_revise(
     """Change a run's plan by an instruction. The new plan is a new run; the old one stays."""
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
+    wait = _interactive(json_out) if wait is None else wait
+    open_ok = _interactive(json_out) and not no_open
     try:
         ask = _interactive(json_out) and not yes and not plan_only
         client = _client(server)
         started = _unwrap(client.post(f"/api/varkvid/runs/{run_id}/revise",
                                       json={"instruction": instruction, "review": ask or plan_only}))
         if ask:
-            _review_then_render(client, started, {}, wait=wait, save=save)
+            _review_then_render(client, started, {}, wait=wait, save=save, open_ok=open_ok)
             return
         if plan_only:
             new_run, planned, said = _plan_of(client, started)
-            if json_out or output.is_pipe():
-                output.print_json({"status": "success", "data": {"run_id": new_run, "plan": planned, "output": said}})
-                return
-            output.print_success(f"New plan kept as run {new_run}")
-            console.print(_shot_text(planned))
+            _show_plan_only(client, new_run, planned, said, f"New plan kept as run {new_run}", json_out=json_out,
+                            open_ok=open_ok)
             return
-        _finish(client, started, wait=wait, save=save, json_out=json_out, label="Revising and rendering")
+        _finish(client, started, wait=wait, save=save, json_out=json_out, label="Revising and rendering",
+                open_ok=open_ok)
     except LlxError as e:
         raise output.fail(e)
 

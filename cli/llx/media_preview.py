@@ -56,10 +56,24 @@ def _chafa_preview(path: Path) -> bool:
     if not chafa:
         return False
     try:
-        subprocess.run([chafa, "--size=80x24", str(path)], check=False)
+        # An animated GIF would otherwise play until interrupted; its first frame is enough here.
+        subprocess.run([chafa, "--size=80x24", "--animate=off", str(path)], check=False)
         return True
     except OSError:
         return False
+
+
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def can_draw() -> bool:
+    """Whether preview_image can draw a picture in this terminal (not only name its file)."""
+    return detect().graphics in ("kitty", "iterm") or bool(shutil.which("chafa"))
+
+
+def wants_png() -> bool:
+    """The kitty protocol decodes PNG only; ask the server for PNG when drawing that way."""
+    return detect().graphics == "kitty"
 
 
 def preview_image(source: str | Path | bytes, console=None) -> str:
@@ -73,7 +87,7 @@ def preview_image(source: str | Path | bytes, console=None) -> str:
     else:
         data = source
 
-    if caps.graphics == "kitty":
+    if caps.graphics == "kitty" and data.startswith(_PNG_MAGIC):
         try:
             _kitty_preview(data)
             return "kitty"
@@ -87,6 +101,17 @@ def preview_image(source: str | Path | bytes, console=None) -> str:
             pass
     if path is not None and _chafa_preview(path):
         return "chafa"
+    if path is None and shutil.which("chafa"):
+        import tempfile
+
+        handle, name = tempfile.mkstemp(prefix="guaardvark-preview-")
+        try:
+            with os.fdopen(handle, "wb") as held:
+                held.write(data)
+            if _chafa_preview(Path(name)):
+                return "chafa"
+        finally:
+            Path(name).unlink(missing_ok=True)
 
     shown = str(path) if path is not None else "(in-memory image)"
     if console is not None:
@@ -154,6 +179,26 @@ def show_generated(items, server: str = "", console=None) -> int:
         if console is not None:
             console.print(f"[link={full}]{full}[/link]")
     return drawn
+
+
+def open_with_system(path: str | Path) -> bool:
+    """Open a file in the program the desktop uses for it (a video player, an image
+    viewer), without waiting for it. False when there is no way to here."""
+    target = str(Path(path))
+    if not Path(target).exists():
+        return False
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile(target)  # type: ignore[attr-defined]
+            return True
+        opener = "open" if sys.platform == "darwin" else "xdg-open"
+        if not shutil.which(opener):
+            return False
+        subprocess.Popen([opener, target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        return True
+    except OSError:
+        return False
 
 
 def play_audio(path: str | Path, *, no_play: bool = False) -> str | None:
