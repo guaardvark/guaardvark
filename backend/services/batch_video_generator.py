@@ -642,6 +642,7 @@ class BatchVideoGenerator:
                 self._save_metadata(status)
             finally:
                 self._running_batch_id = None
+                self._close_open_renders(status)
                 with self.batch_lock:
                     if batch_request.batch_id in self.queue_order:
                         # Keep completed batches in queue_order for /queue snapshot
@@ -2308,6 +2309,55 @@ class BatchVideoGenerator:
         except Exception as e:  # noqa: BLE001 - a listener must not fail the emit
             logger.debug(f"video_gen progress relay skipped: {e}")
 
+    def render_outcome(self, batch_id: str, item_id: str) -> Optional[str]:
+        """How this batch's render of clip ``item_id`` ended: "completed",
+        "failed" or "cancelled"; None while the batch may still be rendering
+        it, or when this process does not hold the batch."""
+        with self.batch_lock:
+            status = self.active_batches.get(batch_id)
+        if status is None:
+            return None
+        active = status.status in self._ACTIVE_STATUSES
+        if active and status.current_item == item_id:
+            return None
+        result = next((r for r in reversed(status.results or []) if r.item_id == item_id), None)
+        if result is not None:
+            return "completed" if result.success else "failed"
+        if active:
+            return None
+        return {"completed": "completed", "cancelled": "cancelled", "paused": "cancelled"}.get(
+            status.status, "failed")
+
+    def _close_open_renders(self, status: Optional[BatchVideoStatus]) -> None:
+        """Close the clip render entries of a batch the worker has left.
+
+        The ComfyUI step relay closes its entry when the render returns; one
+        it could not close (an exception in the wait, a relay event that came
+        late) would otherwise read as running until the progress map's
+        three-hour timeout.
+        """
+        if status is None:
+            return
+        try:
+            from backend.utils.unified_progress_system import ProcessStatus, get_unified_progress
+            progress = get_unified_progress()
+            open_statuses = (ProcessStatus.START, ProcessStatus.PROCESSING)
+            for process_id, event in progress.get_active_processes().items():
+                additional = getattr(event, "additional_data", None) or {}
+                if (getattr(getattr(event, "process_type", None), "value", None) != "video_render"
+                        or str(additional.get("batch_id") or "") != status.batch_id
+                        or getattr(event, "status", None) not in open_statuses):
+                    continue
+                outcome = self.render_outcome(status.batch_id, process_id) or "cancelled"
+                if outcome == "completed":
+                    progress.complete_process(process_id, "Render finished")
+                elif outcome == "failed":
+                    progress.error_process(process_id, "Render failed")
+                else:
+                    progress.cancel_process(process_id, "Render stopped")
+        except Exception as e:  # noqa: BLE001 - the batch has finished either way
+            logger.debug(f"Closing render entries for {status.batch_id} failed: {e}")
+
     def list_active_batches(self) -> List[BatchVideoStatus]:
         """In-memory and on-disk batches that are still queued or running."""
         seen: set[str] = set()
@@ -2969,5 +3019,10 @@ def get_batch_video_generator() -> BatchVideoGenerator:
     global _batch_video_generator_instance
     if _batch_video_generator_instance is None:
         _batch_video_generator_instance = BatchVideoGenerator()
+    return _batch_video_generator_instance
+
+
+def existing_batch_video_generator() -> Optional[BatchVideoGenerator]:
+    """The generator if this process has made one; never starts its worker."""
     return _batch_video_generator_instance
 

@@ -44,7 +44,7 @@ from backend.services.job_registry import (
     adapt_video_gen_live,
     adapt_music_video,
     adapt_image_batch,
-    adapt_video_render,
+    adapt_video_render_live,
     get_job,
     parse_job_id,
 )
@@ -235,7 +235,7 @@ def _collect_video_render(*, since, limit) -> Iterable[Job]:
             payload = {**payload, "process_id": process_id}
         if _event_process_type(payload) != "video_render":
             continue
-        yield adapt_video_render(payload)
+        yield adapt_video_render_live(payload)
         count += 1
 
 
@@ -711,6 +711,14 @@ def job_detail(job_id: str):
 
     job = get_job(kind, native_id)
     if job is None:
+        # A progress-map job is dropped a minute after it ends; its terminal
+        # record stays in job_history, under unified:<id> for a render.
+        if kind in (JobKind.VIDEO_RENDER, JobKind.UNIFIED_PROGRESS):
+            from backend.services.job_history_service import history_job
+            record = history_job(f"{JobKind.UNIFIED_PROGRESS.value}:{native_id}", as_kind=kind)
+            is_render = (record or {}).get("metadata", {}).get("process_type") == "video_render"
+            if record is not None and is_render == (kind == JobKind.VIDEO_RENDER):
+                return jsonify(record), 200
         return jsonify({"error": f"Job not found: {job_id}"}), 404
 
     return jsonify(job.to_dict()), 200

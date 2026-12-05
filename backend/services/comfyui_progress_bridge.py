@@ -297,6 +297,9 @@ class ComfyUIProgressBridge:
                     # never by the bridge (avoids a premature "100%" race).
                     pct = int(value / total * 100) if total else 0
                     pct = max(1, min(99, pct))
+                    # Once finish() has started, a step event would reopen the closed job.
+                    if self._stop.is_set():
+                        break
                     if pct != last_pct:
                         last_pct = pct
                         msg = f"{self._message_prefix}{stage} {value}/{total}"

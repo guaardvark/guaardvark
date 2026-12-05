@@ -662,18 +662,45 @@ def adapt_image_batch(status) -> Job:
     )
 
 
-def adapt_video_render(event: dict[str, Any]) -> Job:
-    """A live editor render from the progress map. Finished renders are not stored."""
+def adapt_video_render(event: dict[str, Any], *, outcome: str | None = None) -> Job:
+    """A live render from the progress map. Finished renders are not stored.
+
+    ``outcome`` ("completed", "failed" or "cancelled") is how the video batch
+    that owns the render says it ended, for an entry that was never closed
+    (render_outcome); it is ignored once the entry has closed itself.
+
+    ``metadata.fallback`` marks the entry a GPU claim opens so the work is never
+    invisible (footer_jobs.ensure). It reports no progress of its own and lasts
+    as long as the claim; the batch's own video_gen job is the one to follow.
+    """
     process_id = event.get("process_id") or event.get("job_id") or "unknown"
     status = map_status(JobKind.VIDEO_RENDER, event.get("status"))
+    reconciled = bool(outcome) and status.is_active
+    if reconciled:
+        status = JobStatus(outcome)
+    additional = _event_additional(event)
+    fallback = bool(additional.get("fallback"))
     progress = event.get("progress")
     if progress is not None:
         try:
             progress = float(progress)
         except (TypeError, ValueError):
             progress = None
+    if fallback and status.is_active:
+        progress = None
+    elif status == JobStatus.COMPLETED:
+        progress = 100.0
     started, updated = _event_times(event)
     finished = updated if status.is_terminal else None
+    metadata = {
+        "process_type": "video_render",
+        "process_id": process_id,
+        "updated_at": wire_time(updated),
+        "batch_id": additional.get("batch_id") or None,
+        "fallback": fallback,
+    }
+    if reconciled:
+        metadata["closed_by"] = f"video_gen:{additional.get('batch_id')}"
     return Job(
         id=f"video_render:{process_id}",
         kind=JobKind.VIDEO_RENDER,
@@ -687,8 +714,39 @@ def adapt_video_render(event: dict[str, Any]) -> Job:
         # The cancel transport does not stop the ffmpeg process.
         cancellable=False,
         error_message=event.get("error"),
-        metadata={"process_type": "video_render", "process_id": process_id, "updated_at": wire_time(updated)},
+        metadata=metadata,
     )
+
+
+def render_outcome(event: dict[str, Any]) -> str | None:
+    """How a batch clip's render ended, from the batch, for an entry still open.
+
+    The ComfyUI step relay opens one entry per clip, named for the clip and
+    tagged with its batch_id. The batch knows whether it is still on that clip
+    (BatchVideoGenerator.render_outcome); None when it is, when the entry is
+    not a batch clip's, or when this process does not hold the batch.
+    """
+    additional = _event_additional(event)
+    batch_id = additional.get("batch_id")
+    process_id = event.get("process_id") or event.get("job_id")
+    if not batch_id or not process_id or additional.get("fallback"):
+        return None
+    if map_status(JobKind.VIDEO_RENDER, event.get("status")).is_terminal:
+        return None
+    try:
+        from backend.services import batch_video_generator as bvg
+        generator = bvg.existing_batch_video_generator()
+        if generator is None:
+            return None
+        return generator.render_outcome(str(batch_id), str(process_id))
+    except Exception:  # noqa: BLE001 - a lookup must not break the jobs list
+        logger.debug("render_outcome: lookup failed for %s", process_id, exc_info=True)
+        return None
+
+
+def adapt_video_render_live(event: dict[str, Any]) -> Job:
+    """adapt_video_render, closed by its batch when the batch has moved on."""
+    return adapt_video_render(event, outcome=render_outcome(event))
 
 
 def adapt_batch_csv(row: dict[str, Any]) -> Job:
@@ -848,7 +906,7 @@ REGISTRY: dict[JobKind, tuple[LoaderFn, AdapterFn]] = {
     JobKind.UNIFIED_PROGRESS: (_load_unified_progress, adapt_unified_progress),
     JobKind.VIDEO_GEN: (_load_video_gen, adapt_video_gen_live),
     JobKind.MUSIC_VIDEO: (_load_music_video, adapt_music_video),
-    JobKind.VIDEO_RENDER: (_load_video_render, adapt_video_render),
+    JobKind.VIDEO_RENDER: (_load_video_render, adapt_video_render_live),
     JobKind.IMAGE_BATCH: (_load_image_batch, adapt_image_batch),
     JobKind.VIDEO_ANALYSIS: (_load_video_analysis, adapt_video_analysis),
 }

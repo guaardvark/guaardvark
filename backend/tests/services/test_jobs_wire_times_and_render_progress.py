@@ -1,5 +1,6 @@
 """Times in /api/jobs carry a UTC offset; a video batch's progress follows its
-clip's render."""
+clip's render; a batch clip's render entry closes with its batch."""
+import threading
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -82,8 +83,22 @@ def test_render_start_is_the_first_event_not_the_latest():
     from_attrs = jr.adapt_video_render(dict(event.__dict__))
     assert from_dict.id == from_attrs.id == "video_render:clip-1"
     assert from_dict.started_at == event.started_at
+    assert from_attrs.metadata["batch_id"] == "B"
 
 
+def test_gpu_claim_fallback_entry_reports_no_progress():
+    job = jr.adapt_video_render({"process_id": "video_render_abc", "status": "start", "progress": 0,
+                                 "additional_data": {"fallback": True}})
+    assert job.status == JobStatus.RUNNING
+    assert job.progress is None
+    assert job.metadata["fallback"] is True
+
+
+def test_batch_outcome_closes_an_entry_left_open():
+    job = jr.adapt_video_render({"process_id": "clip-1", "status": "processing", "progress": 99,
+                                 "additional_data": {"batch_id": "B"}}, outcome="completed")
+    assert job.status == JobStatus.COMPLETED and job.progress == 100.0
+    assert job.metadata["closed_by"] == "video_gen:B"
 
 
 # ── video_gen progress follows the clip render ───────────────────────────────
@@ -118,3 +133,18 @@ def test_post_stage_reads_as_the_clip_rendered():
     four = BatchVideoStatus(batch_id="B", status="running", total_videos=4, completed_videos=1,
                             stage="post", current_item="c")
     assert BatchVideoGenerator._compute_progress_pct(four) == 49
+
+
+def test_render_outcome_follows_the_batch():
+    from backend.services.batch_video_generator import BatchVideoGenerator, BatchVideoResult, BatchVideoStatus
+
+    batch = BatchVideoStatus(batch_id="B", status="running", total_videos=2, current_item="clip-2",
+                             results=[BatchVideoResult(item_id="clip-1", success=True)])
+    holder = SimpleNamespace(active_batches={"B": batch}, batch_lock=threading.Lock(),
+                             _ACTIVE_STATUSES=BatchVideoGenerator._ACTIVE_STATUSES)
+    outcome = lambda item: BatchVideoGenerator.render_outcome(holder, "B", item)  # noqa: E731
+    assert outcome("clip-2") is None
+    assert outcome("clip-1") == "completed"
+    batch.status = "cancelled"
+    assert outcome("clip-2") == "cancelled"
+    assert BatchVideoGenerator.render_outcome(holder, "missing", "clip-1") is None

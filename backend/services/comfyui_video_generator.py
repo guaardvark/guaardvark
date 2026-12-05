@@ -3009,6 +3009,9 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                 outputs = self._wait_for_completion(
                     prompt_id, timeout=gen_timeout, hard_ceiling_s=hard_ceiling
                 )
+            except BaseException:
+                progress_bridge.finish(False)
+                raise
             finally:
                 self._forget_prompt(prompt_id)
             # The /history poll decides the outcome; the bridge closes its job with it.
