@@ -325,7 +325,7 @@ class EnhancedBulkCSVGenerator(BulkCSVGenerator):
         context_vars = task.get_context_variables() if hasattr(task, 'get_context_variables') else {
             "client": getattr(task, 'client', 'Professional Services'),
             "project": getattr(task, 'project', 'Content Generation'),
-            "website": getattr(task, 'website', 'website.com'),
+            "website": getattr(task, 'website', 'example.com'),
             "topic": getattr(task, 'topic', 'content topic'),
             "word_count": getattr(task, 'target_word_count', self.target_word_count),
             "item_id": getattr(task, 'item_id', 'unknown')
@@ -1097,7 +1097,7 @@ def generate_bulk_csv_original():
         "output_filename": "my_content.csv",
         "client": "Professional Services",
         "project": "Legal Services Marketing", 
-        "website": "datacenterknowledge.com/business",
+        "website": "example.com",
         "topics": ["topic1", "topic2", ...] or "auto",
         "num_items": 100,
         "concurrent_workers": 10,
@@ -1196,7 +1196,7 @@ def generate_bulk_csv_original():
             logger.info("Using legacy parameter extraction")
             client = data.get("client", "Professional Services")  # Removed hardcoded "Professional Services"
             project = data.get("project", "Content Generation")
-            website = data.get("website", "professional-website.com")  # Removed hardcoded datacenter site
+            website = data.get("website", "example.com")
             topics_input = data.get("topics")
             num_items = data.get("num_items", 20)  # Reduced default from 100
             concurrent_workers = data.get("concurrent_workers", 10)
@@ -1722,7 +1722,7 @@ def retry_failed_rows():
                 topic=topic_data['topic'],
                 client=job_context.get('client', 'Professional Services'),
                 project=job_context.get('project', 'Content Generation'),
-                website=job_context.get('website', 'website.com'),
+                website=job_context.get('website', 'example.com'),
                 client_notes=job_context.get('client_notes', ''),
                 target_keywords=[],
                 phone=job_context.get('client_phone', ''),

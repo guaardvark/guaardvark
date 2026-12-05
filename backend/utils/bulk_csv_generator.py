@@ -2616,7 +2616,7 @@ Generate the CSV row now:"""
                 'model_name': getattr(self, 'model_name', None),
                 'client': tasks[0].client if tasks else 'Professional Services',
                 'project': tasks[0].project if tasks else 'Content Generation',
-                'website': tasks[0].website if tasks else 'website.com',
+                'website': tasks[0].website if tasks else 'example.com',
                 'client_notes': tasks[0].client_notes if tasks else '',
                 'target_word_count': self.target_word_count,
                 'concurrent_workers': self.concurrent_workers,
@@ -2942,7 +2942,7 @@ def create_demonstration_csv(output_dir: str,
         topics=topics,
         client="Professional Services",
         project="Legal Services Marketing",
-        website="datacenterknowledge.com/business"
+        website="example.com"
     )
     
     # Generate the CSV

@@ -235,7 +235,7 @@ class BulkCSVGeneratorTool(BaseTool):
             name="website",
             type="string",
             required=False,
-            description="The company's website, e.g. 'example.com' (default 'website.com'); given to the model and used in the row IDs.",
+            description="The company's website (default 'example.com'); given to the model and used in the row IDs.",
             default=""
         ),
         "project": ToolParameter(

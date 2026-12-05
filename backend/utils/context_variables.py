@@ -339,7 +339,7 @@ class ContextVariablesManager:
         placeholder_map = {
             '[CLIENT]': populated_vars.get('client', 'Professional Services'),
             '[PROJECT]': populated_vars.get('project', 'Marketing Campaign'),
-            '[WEBSITE]': populated_vars.get('website', 'professional-website.com'),
+            '[WEBSITE]': populated_vars.get('website', 'example.com'),
             '[INDUSTRY]': populated_vars.get('industry', 'professional services'),
             '[CONTENT_TYPE]': populated_vars.get('content_type', 'content'),
             '[PAGE_COUNT]': str(context.variables.get('quantity', 20)),

@@ -111,7 +111,7 @@ class UnifiedFileGenerationService:
             topics = spec.get('topics', [])
             client = request.context_variables.get('client', 'Client')
             project = request.context_variables.get('project', 'Content Generation')
-            website = request.context_variables.get('website', 'website.com')
+            website = request.context_variables.get('website', 'example.com')
             
             # Create generator
             output_dir = current_app.config.get("OUTPUT_DIR")
@@ -256,7 +256,7 @@ def generate_csv_bulk(topics: List[str], client: str, project: str,
         context_variables={
             'client': client,
             'project': project,
-            'website': kwargs.get('website', 'website.com')
+            'website': kwargs.get('website', 'example.com')
         }
     )
     return service.generate(request)
