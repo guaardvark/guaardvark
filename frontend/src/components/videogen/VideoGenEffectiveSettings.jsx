@@ -107,7 +107,7 @@ export default function VideoGenEffectiveSettings({
         {computedParams.upscale && (
           <Chip size="small" variant="outlined" color="secondary" label={t("video.effective.upscale")} />
         )}
-        {computedParams.enhance_prompt && computedParams.prompt_style !== "none" && (
+        {computedParams.prompt_style && computedParams.prompt_style !== "none" && (
           <Chip
             size="small"
             variant="outlined"

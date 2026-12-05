@@ -74,7 +74,6 @@ function ImageSettingsCard({
   adaptersUnused,
   addTriggerWords,
   applicableAdapters,
-  autoEnhance,
   autoControlsNote,
   autoModelLabel,
   batchItems,
@@ -114,7 +113,6 @@ function ImageSettingsCard({
   seedText,
   selectedAdapters,
   selectedEncoders,
-  setAutoEnhance,
   setParams,
   setQuantity,
   setSeedText,
@@ -123,7 +121,6 @@ function ImageSettingsCard({
   styleOptions,
   triggerTarget,
   unavailableModels,
-  unusedNegAnat,
 }) {
   const { t } = useUiTranslation();
   const [moreOpen, setMoreOpen] = useState(readMoreOpen);
@@ -169,19 +166,15 @@ function ImageSettingsCard({
     params.generate_thumbnails === false;
   const seed = parseImageSeed(seedText);
   const seedTooLarge = seed == null && !!seedText.trim();
-  // What the switch adds (offline_image_generator.enhance_prompt_for_quality):
-  // a prose model gets one sentence for a non-photo style and nothing for
-  // realistic, so the switch is not shown there; a tag model gets the content
-  // type's quality and anatomy words. No chat model rewrites the prompt here;
-  // that is the wand's job, in the box.
-  const enhanceIdle = prosePrompts && params.style === 'realistic';
-  const enhanceHelp = !autoEnhance
-    ? t('imagesBatch.enhance.off')
-    : prosePrompts
-      ? t('imagesBatch.enhance.proseStyle', { style: params.style })
-      : unusedNegAnat
-        ? t('imagesBatch.enhance.tagsNoNegative')
-        : t('imagesBatch.enhance.tags');
+  // What the Style adds after each prompt (offline_image_generator
+  // enhance_prompt_for_quality): a prose model gets one sentence, none for
+  // realistic; a tag model gets the style's words. Nothing else is added.
+  const styleLabel = styleOptions.find((option) => option.value === params.style)?.label || params.style;
+  const styleHelp = !prosePrompts
+    ? t('imagesBatch.styleWords.tags', { style: styleLabel })
+    : params.style === 'realistic'
+      ? t('imagesBatch.styleWords.proseRealistic')
+      : t('imagesBatch.styleWords.prose', { style: styleLabel });
 
   return (
     <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -280,20 +273,22 @@ function ImageSettingsCard({
 
       {/* Style, size and how many. */}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 1 }}>
-        <FormControl fullWidth size="small">
-          <InputLabel>{t('imagesBatch.advanced.style')}</InputLabel>
-          <Select
-            value={params.style}
-            label={t('imagesBatch.advanced.style')}
-            onChange={(e) => setParams({ ...params, style: e.target.value })}
-          >
-            {styleOptions.map(option => (
-              <MenuItem key={option.value} value={option.value}>
-                {option.label}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+        <Tooltip arrow placement="top" title={styleHelp}>
+          <FormControl fullWidth size="small">
+            <InputLabel>{t('imagesBatch.advanced.style')}</InputLabel>
+            <Select
+              value={params.style}
+              label={t('imagesBatch.advanced.style')}
+              onChange={(e) => setParams({ ...params, style: e.target.value })}
+            >
+              {styleOptions.map(option => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Tooltip>
         <FormControl fullWidth size="small">
           <InputLabel>{t('imagesBatch.dimensions.title')}</InputLabel>
           <Select
@@ -379,7 +374,7 @@ function ImageSettingsCard({
         />
       </Box>
 
-      {/* Seed and how the prompt is written before rendering. */}
+      {/* Seed. */}
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
         <Tooltip arrow title={seed != null ? t('imagesBatch.seed.fixed', { seed }) : t('imagesBatch.seed.blank')}>
           <TextField
@@ -393,17 +388,6 @@ function ImageSettingsCard({
             sx={{ width: 150 }}
           />
         </Tooltip>
-        {/* auto_enhance: the "offline" rung (stills_policy.resolve_enhance_mode),
-            fixed words added after the prompt. It never touches steps,
-            guidance or size. */}
-        {!enhanceIdle && (
-          <SettingChip
-            label={t('imagesBatch.enhance.label')}
-            on={autoEnhance}
-            tooltip={enhanceHelp}
-            onToggle={setAutoEnhance}
-          />
-        )}
       </Box>
       {seedTooLarge && (
         <Typography variant="caption" sx={{ color: 'error.main', mt: -1 }}>

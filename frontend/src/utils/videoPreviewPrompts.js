@@ -1,6 +1,6 @@
 // frontend/src/utils/videoPreviewPrompts.js
 //
-// The prompts "Preview enhanced" sends to /batch-video/enhance-preview: the
+// The prompts the prompt preview sends to /batch-video/enhance-preview: the
 // same strings Add to queue sends, one per clip, so the preview shows what
 // will be sent rather than the first line alone. Mirrors handleGenerate on
 // VideoGeneratorPage: Text input sends one prompt per line with Look & Feel

@@ -222,7 +222,8 @@
     "enhanceSkipped": "skipped: Verbatim prompts",
     "enhanceVerbatim": "Verbatim prompts is on in Settings: the prompt is sent as typed and this does nothing.",
     "enhanceTooltip": "Adds quality and motion descriptors. Motion chips and Prompt style do nothing when this is off.",
-    "previewEnhanced": "Preview enhanced"
+    "previewEnhanced": "Preview enhanced",
+    "exactTextSkipped": "skipped: Verbatim prompts"
   },
   "common": {
     "none": "None"

@@ -61,7 +61,6 @@ function VideoPromptCard({
   dragActive,
   endFrame,
   endFrameModes,
-  enhancePrompt,
   fetchPromptPreview,
   fidelityMode,
   fileInputRef,
@@ -82,7 +81,6 @@ function VideoPromptCard({
   openGallery,
   parsedPrompts,
   previewCounts,
-  previewEnhanceOff,
   previewEnhanced,
   previewLoading,
   previewVerbatim,
@@ -100,7 +98,6 @@ function VideoPromptCard({
   selectedImages,
   selectedPromptPreset,
   setEndFrame,
-  setEnhancePrompt,
   setError,
   setFidelityMode,
   setInputMode,
@@ -123,9 +120,7 @@ function VideoPromptCard({
   // The count or the rule for what was typed, on the line under the prompt.
   const promptNote =
     inputMode === "references"
-      ? enhancePrompt
-        ? t("videoGenerator.prompt.referencesHelp")
-        : t("videoGenerator.prompt.referencesHelpVerbatim")
+      ? t("videoGenerator.prompt.referencesHelp")
       : inputMode === "text"
         ? storyboardMode
           ? t("videoGenerator.prompt.storyboardHelp", { count: storyboardShots })
@@ -337,21 +332,13 @@ function VideoPromptCard({
         <SettingChip
           label={t("videoGenerator.prompt.exactText")}
           on={fidelityMode}
+          note={fidelityMode && verbatimPrompts ? t("videoGenerator.prompt.exactTextSkipped") : undefined}
           tooltip={t("videoGenerator.prompt.exactTextTooltip")}
           onToggle={(next) => {
             setFidelityMode(next);
             setPreviewEnhanced("");
             setShowPreview(false);
           }}
-        />
-        <SettingChip
-          label={t("videoGenerator.prompt.enhance")}
-          on={enhancePrompt}
-          note={enhancePrompt && verbatimPrompts && inputMode !== "references" ? t("videoGenerator.prompt.enhanceSkipped") : undefined}
-          tooltip={verbatimPrompts && inputMode !== "references"
-            ? t("videoGenerator.prompt.enhanceVerbatim")
-            : t("videoGenerator.prompt.enhanceTooltip")}
-          onToggle={setEnhancePrompt}
         />
         <Box sx={{ flex: 1 }} />
         {/* /batch-video/rewrite-prompt: the Video Director's rewrite, written
@@ -379,13 +366,13 @@ function VideoPromptCard({
             })}
           />
         )}
-        <Tooltip arrow title={t("videoGenerator.prompt.previewEnhanced")}>
+        <Tooltip arrow title={t("videoGenerator.prompt.previewSent")}>
           <span>
             <IconButton
               size="small"
               onClick={fetchPromptPreview}
               disabled={previewLoading || !(promptCount > 0)}
-              aria-label={t("videoGenerator.prompt.previewEnhanced")}
+              aria-label={t("videoGenerator.prompt.previewSent")}
             >
               {previewLoading ? <CircularProgress size={16} /> : <PreviewIcon fontSize="small" />}
             </IconButton>
@@ -433,7 +420,6 @@ function VideoPromptCard({
             shown: previewCounts.shown,
             total: previewCounts.total,
             verbatim: previewVerbatim,
-            enhanceOff: previewEnhanceOff,
             storyboard: previewCounts.storyboard,
           })}
           value={previewEnhanced}

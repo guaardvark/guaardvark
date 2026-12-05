@@ -1,18 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { promptControlsState } from "./videoPromptControls";
 
-const base = { enhancePrompt: true, verbatimPrompts: false, inputMode: "text" };
+const base = { verbatimPrompts: false, inputMode: "text" };
 
 describe("promptControlsState: Motion chips", () => {
-  it("reach the enhancer with Enhance on and Verbatim off", () => {
+  it("are added to the prompt with Verbatim off", () => {
     const { motion } = promptControlsState(base);
-    expect(motion).toEqual({ active: true, note: "via prompt enhancer" });
+    expect(motion).toEqual({ active: true, note: "added to the prompt" });
   });
 
-  it("do nothing with Enhance off, and say so", () => {
-    const { motion } = promptControlsState({ ...base, enhancePrompt: false });
-    expect(motion.active).toBe(false);
-    expect(motion.note).toMatch(/Enhance prompt is off/);
+  it("still apply under Exact text", () => {
+    expect(promptControlsState({ ...base, fidelityMode: true }).motion.active).toBe(true);
   });
 
   it("do nothing under Verbatim prompts on Text and Image input, naming Settings", () => {
@@ -30,7 +28,7 @@ describe("promptControlsState: Motion chips", () => {
 });
 
 describe("promptControlsState: Prompt style", () => {
-  it("is read by the enhancer in the plain case", () => {
+  it("is added to the prompt in the plain case", () => {
     expect(promptControlsState(base).style).toEqual({ active: true, note: "" });
   });
 
@@ -40,10 +38,12 @@ describe("promptControlsState: Prompt style", () => {
     expect(style.note).toMatch(/Verbatim prompts is on in Settings/);
   });
 
-  it("is dropped with Enhance off unless the Director or Storyboard reads it", () => {
-    expect(promptControlsState({ ...base, enhancePrompt: false }).style.active).toBe(false);
-    expect(promptControlsState({ ...base, enhancePrompt: false, directorMode: true }).style.active).toBe(true);
-    expect(promptControlsState({ ...base, enhancePrompt: false, storyboardMode: true }).style.active).toBe(true);
+  it("is dropped under Exact text unless the Director or Storyboard reads it", () => {
+    for (const inputMode of ["text", "image"]) {
+      expect(promptControlsState({ ...base, inputMode, fidelityMode: true }).style.active).toBe(false);
+    }
+    expect(promptControlsState({ ...base, fidelityMode: true, directorMode: true }).style.active).toBe(true);
+    expect(promptControlsState({ ...base, fidelityMode: true, storyboardMode: true }).style.active).toBe(true);
   });
 
   it("survives Verbatim only through Storyboard, which the worker keeps", () => {
