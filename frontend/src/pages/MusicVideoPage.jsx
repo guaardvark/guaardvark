@@ -26,6 +26,7 @@ import {
 } from "@mui/material";
 import MusicVideoIcon from "@mui/icons-material/MusicVideo";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
+import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import CloseIcon from "@mui/icons-material/Close";
 import LockIcon from "@mui/icons-material/Lock";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
@@ -40,6 +41,7 @@ import {
   listMusicVideos,
   getMusicVideo,
   createMusicVideo,
+  uploadMusicVideoPhoto,
   approveMusicVideo,
   deleteMusicVideo,
   clearMusicVideos,
@@ -121,6 +123,8 @@ const VideoModelsModal = lazyWithReload(() => import("../components/modals/Video
 
 // The model "Singer on camera" renders singing cuts with (video model registry).
 const SINGER_MODEL_ID = "wan22-s2v-14b";
+// Photos of one person a video can star (music_video_photos.MAX_PHOTOS).
+const MAX_PHOTOS = 3;
 
 function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
   const { t } = useUiTranslation();
@@ -1346,6 +1350,32 @@ const MusicVideoPage = () => {
   // Singer on camera: off unless switched on; its model row decides whether
   // the switch offers an Install first.
   const [singerOn, setSingerOn] = useState(false);
+  // Photos of the person the video stars: every keyframe is made from them.
+  const [photos, setPhotos] = useState([]);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [singerPronoun, setSingerPronoun] = useState("");
+  const photoInputRef = useRef(null);
+  const addPhotos = async (picked) => {
+    const room = MAX_PHOTOS - photos.length;
+    const chosen = Array.from(picked || []).slice(0, room);
+    if (!chosen.length) return;
+    setPhotoBusy(true);
+    setError(null);
+    try {
+      const added = [];
+      for (const one of chosen) {
+        added.push(await uploadMusicVideoPhoto(one));
+      }
+      setPhotos((prev) => [...prev, ...added].slice(0, MAX_PHOTOS));
+      // A photo of someone is there to see them sing, when the singer model is installed.
+      if (singerModel?.ready) setSingerOn(true);
+    } catch (e) {
+      setError(formatUiError(e?.response?.data?.error) || e.message);
+    } finally {
+      setPhotoBusy(false);
+      if (photoInputRef.current) photoInputRef.current.value = "";
+    }
+  };
   const [singerModel, setSingerModel] = useState(null);
   const [videoModelsOpen, setVideoModelsOpen] = useState(false);
   const refreshSinger = useCallback(() => {
@@ -1518,6 +1548,8 @@ const MusicVideoPage = () => {
         if (!singerModel?.ready) throw new Error(t("musicVideo.create.singerNeedsInstall"));
         settings.performance_enabled = true;
       }
+      if (photos.length) settings.source_photos = photos.map((ph) => ph.name);
+      if (singerPronoun) settings.singer_pronoun = singerPronoun;
       if (useLoraConsistency && selectedSubjectIds.length > 0) {
         settings.subject_ids = selectedSubjectIds;
       }
@@ -1535,6 +1567,8 @@ const MusicVideoPage = () => {
       setStylePrompt("");
       setUserTreatment("");
       setFile(null);
+      setPhotos([]);
+      setSingerPronoun("");
       // The cast belongs to that video; the other settings stay for the next one.
       setUseLoraConsistency(false);
       setSelectedSubjectIds([]);
@@ -1837,6 +1871,50 @@ const MusicVideoPage = () => {
                   onChange={(e) => setFile(e.target.files?.[0] || null)}
                 />
               </Button>
+              <Box>
+                <Button
+                  component="label" variant="outlined" startIcon={<AddPhotoAlternateIcon />}
+                  disabled={photoBusy || photos.length >= MAX_PHOTOS}
+                  sx={{ justifyContent: "flex-start", width: "100%" }}
+                >
+                  {photos.length ? t("musicVideo.create.addAnotherPhoto") : t("musicVideo.create.addPhoto")}
+                  <input
+                    ref={photoInputRef} type="file" hidden multiple accept="image/*"
+                    onChange={(e) => addPhotos(e.target.files)}
+                  />
+                </Button>
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+                  {t("musicVideo.create.photoHelp")}
+                </Typography>
+                {photos.length > 0 && (
+                  <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "flex-start" }}>
+                    {photos.map((ph) => (
+                      <Box key={ph.name} sx={{ position: "relative" }}>
+                        <Box
+                          component="img" src={ph.url} alt={t("musicVideo.create.photoAlt")}
+                          sx={{ height: 72, borderRadius: 1, display: "block" }}
+                        />
+                        <IconButton
+                          size="small" aria-label={t("musicVideo.create.removePhoto")}
+                          onClick={() => setPhotos((prev) => prev.filter((x) => x.name !== ph.name))}
+                          sx={{ position: "absolute", top: -8, right: -8, bgcolor: "background.paper" }}
+                        >
+                          <CloseIcon sx={{ fontSize: 14 }} />
+                        </IconButton>
+                      </Box>
+                    ))}
+                    <TextField
+                      select size="small" label={t("musicVideo.create.whoSings")}
+                      value={singerPronoun} onChange={(e) => setSingerPronoun(e.target.value)}
+                      sx={{ minWidth: 150 }}
+                    >
+                      <MenuItem value="">{t("musicVideo.create.whoSingsAuto")}</MenuItem>
+                      <MenuItem value="She">{t("musicVideo.create.whoSingsWoman")}</MenuItem>
+                      <MenuItem value="He">{t("musicVideo.create.whoSingsMan")}</MenuItem>
+                    </TextField>
+                  </Stack>
+                )}
+              </Box>
 
               <Link
                 component="button" type="button" variant="body2" underline="hover"

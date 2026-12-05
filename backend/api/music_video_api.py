@@ -25,6 +25,8 @@ from backend.services.music_video_service import (
     snapshot_of,
     stills_keyframe_model,
 )
+from backend.services import music_video_photos as mv_photos
+from backend.services.music_video_performance import SINGER_PRONOUNS
 from backend.services.pipeline_service import dispatch_report
 from backend.services.gpu_resource_policy import gpu_session_when_free, free_comfyui_vram
 
@@ -339,6 +341,11 @@ def _mv_dict(mv: MusicVideo) -> dict:
     # The UI (PlanViewer) can show a warning badge so the operator knows the arc is not fully active.
     if isinstance(s, dict) and s.get("director_diagnostics"):
         out["director_diagnostics"] = s.get("director_diagnostics")
+    if s.get("source_photos"):
+        out["source_photos"] = [n for n in s.get("source_photos") if mv_photos.resolve(n)]
+        out["photo_person"] = s.get("photo_person")
+        out["photo_description"] = s.get("photo_description")
+    out["singer_pronoun"] = s.get("singer_pronoun")
     if s.get("song_analysis"):
         out["song_analysis"] = s.get("song_analysis")
     out["notes"] = s.get("notes") or ""
@@ -350,6 +357,29 @@ def _mv_dict(mv: MusicVideo) -> dict:
         out["storyboard_error"] = s.get("storyboard_error")
     return out
 
+
+
+@bp.post("/photos")
+def upload_photo():
+    """Store one photo of the person a video will star; answers with the name
+    to send as ``settings.source_photos`` when the video is created."""
+    upload = request.files.get("file")
+    if upload is None:
+        return jsonify({"error": "Send the picture as a form file named 'file'."}), 400
+    try:
+        saved = mv_photos.save_upload(upload.stream)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({**saved, "url": f"/api/music-video/photos/{saved['name']}",
+                    "engine": mv_photos.installed_engine()}), 201
+
+
+@bp.get("/photos/<name>")
+def get_photo(name):
+    path = mv_photos.resolve(name)
+    if not path:
+        return jsonify({"error": "photo not found"}), 404
+    return send_file(path, mimetype="image/png")
 
 
 @bp.get("/keyframe-models")
@@ -384,6 +414,22 @@ def create():
     singer_problem = _singer_install_problem(settings)
     if singer_problem:
         return jsonify({"error": singer_problem}), 400
+    if "source_photos" in settings:
+        if not isinstance(settings["source_photos"], list):
+            return jsonify({"error": "source_photos must be a list of uploaded photo names"}), 400
+        settings["source_photos"] = mv_photos.clean_names(settings["source_photos"])
+        if not settings["source_photos"]:
+            return jsonify({"error": "The photos are no longer on this machine; add them again."}), 400
+        photo_problem = mv_photos.install_problem(settings)
+        if photo_problem:
+            return jsonify({"error": photo_problem}), 400
+        if settings.get("performance_enabled"):
+            # The photo is of the singer: they sing most of the song, in takes as
+            # long as the phrases, unless the request says otherwise.
+            settings.setdefault("performance_share", "most")
+            settings.setdefault("performance_long_takes", True)
+    if settings.get("singer_pronoun") not in (None, *SINGER_PRONOUNS):
+        return jsonify({"error": f"singer_pronoun must be one of {', '.join(SINGER_PRONOUNS)}"}), 400
 
     from backend.services.video_model_registry import resolve_active_video_model
     explicit_i2v = (settings.get("i2v_model") or "").strip() or None
@@ -1041,7 +1087,12 @@ def regen_mv_storyboard(mv_id, idx):
                 evict_ollama=True, free_comfyui=True,
                 vram_estimate_mb=_keyframe_vram_mb(s, 11000),
                 require_fit=True, cross_process=True):
-            if kf_loras or _zimage_keyframes(s):
+            if mv_photos.source_photos(s):
+                mv_photos.keyframe(
+                    s, target, prompt, still_path, seed=3000 + int(idx) + variation,
+                    width=s.get("still_width", 1024), height=s.get("still_height", 576),
+                )
+            elif kf_loras or _zimage_keyframes(s):
                 from backend.services.character_still_pipeline import render_character_still
                 still = render_character_still(
                     kf_prompt,

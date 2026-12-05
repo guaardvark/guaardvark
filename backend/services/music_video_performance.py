@@ -425,6 +425,17 @@ def lyric_words_for(start: float, end: float, spans: list, lines: list) -> str:
     return " / ".join(lines[first:last + 1])
 
 
+SINGER_PRONOUNS = ("She", "He", "They")
+
+
+def singer_pronoun(settings: dict) -> str:
+    """The pronoun singing prompts use: the video's ``singer_pronoun`` when it
+    is one of SINGER_PRONOUNS, else "She", which every video made before the
+    setting rendered with."""
+    chosen = (settings or {}).get("singer_pronoun")
+    return chosen if chosen in SINGER_PRONOUNS else "She"
+
+
 def performance_prompt(shot_prompt: str, words: str = "", *, pronoun: str = "She", fast: bool = False) -> str:
     """The singer prompt the proven cuts used, around the Director's shot;
     ``fast`` adds FAST_SINGER_DIRECTION for the Lightning profile."""

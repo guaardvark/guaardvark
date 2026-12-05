@@ -23,6 +23,14 @@ export const createMusicVideo = async (data) => {
   return response.data;
 };
 
+// One photo of the person a video stars; the name goes into settings.source_photos.
+export const uploadMusicVideoPhoto = async (file) => {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await axios.post(`${API_BASE}/music-video/photos`, form);
+  return response.data;
+};
+
 export const approveMusicVideo = async (id) => {
   const response = await axios.post(`${API_BASE}/music-video/${id}/approve`);
   return response.data;

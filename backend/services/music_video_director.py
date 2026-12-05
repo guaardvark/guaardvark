@@ -289,6 +289,8 @@ def _cut_brief(
             "section": c.get("section_label", ""),
             "energy": round(float(c.get("energy", 0.0)), 3),
         }
+        if c.get("sung"):
+            item["sung_here"] = c["sung"]
         if story_beats:
             item["story_beat"] = _beat_for_span(story_beats, float(c["start_s"]), float(c["end_s"]), song_s)
         if max_stretch is not None:

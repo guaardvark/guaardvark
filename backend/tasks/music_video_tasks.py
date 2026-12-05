@@ -38,6 +38,7 @@ from backend.services.music_video_service import (
     stills_keyframe_model,
 )
 from backend.services.music_video_performance import keyframe_prompt as perf_keyframe_prompt
+from backend.services import music_video_photos as mv_photos
 from backend.services.plugin_bridge import ensure_plugin_running, PluginUnavailable
 
 log = logging.getLogger(__name__)
@@ -288,15 +289,25 @@ def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> d
         float(clip["start"]), float(clip["end"]),
         preroll_s=float(s.get("performance_preroll_s") or 0.5),
         postroll_s=float(s.get("performance_postroll_s") or 0.3),
-        fps=fps, max_frames=int(entry.get("max_frames") or 81),
+        fps=fps, max_frames=_singer_max_frames(s, entry),
     )
-    words = perf.lyric_words_for(float(clip["start"]), float(clip["end"]), s.get("vocal_spans") or [],
-                                 perf.lyric_lines(_song_lyrics(mv)))
+    # A continuous take reads the voice one whole pass at a time.
+    from backend.services.comfyui_video_workflows import S2V_PASS_AUDIO_FRAMES
+    voice_frames = frames
+    if frames > int(entry.get("max_frames") or 81):
+        voice_frames = -(-frames // S2V_PASS_AUDIO_FRAMES) * S2V_PASS_AUDIO_FRAMES
+    heard = (s.get("sung_words") or {}).get("words")
+    if heard:
+        from backend.services.music_video_lyrics import words_between
+        words = words_between(heard, float(clip["start"]), float(clip["end"]))
+    else:
+        words = perf.lyric_words_for(float(clip["start"]), float(clip["end"]), s.get("vocal_spans") or [],
+                                     perf.lyric_lines(_song_lyrics(mv)))
     profile = _fast_profile(model, s)
     return {
         "model": model,
         "speed_profile": profile,
-        "prompt": perf.performance_prompt(shot_prompt, words, fast=bool(profile)),
+        "prompt": perf.performance_prompt(shot_prompt, words, pronoun=perf.singer_pronoun(s), fast=bool(profile)),
         "negative_prompt": perf.PERFORMANCE_NEGATIVE,
         "duration_frames": frames,
         "fps": fps,
@@ -306,7 +317,7 @@ def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> d
         "interpolation_multiplier": int(s.get("interpolation_multiplier") or 2),
         "h3_intent": None,
         "guides": [{"kind": "audio", "path": s["vocal_stem"]["path"], "frame_idx": 0,
-                    "seek_s": a, "duration_s": frames / float(fps) + 0.1}],
+                    "seek_s": a, "duration_s": voice_frames / float(fps) + 0.1}],
         "_trim_s": trim,
     }
 
@@ -526,6 +537,8 @@ def _keyframe_vram_mb(s: dict, ceiling_mb: int) -> int:
     """VRAM a storyboard session books for the chosen keyframe model: its
     registry price on this card at the still canvas, at most ``ceiling_mb``
     (also what a model without a price is booked at)."""
+    if mv_photos.source_photos(s):
+        return mv_photos.vram_mb(s)
     from backend.services.image_render_limits import still_vram_mb
     price = still_vram_mb(
         s.get("keyframe_model"),
@@ -714,8 +727,19 @@ def _singer_slot_s(s: dict) -> float:
     from backend.services import music_video_performance as perf
     from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
     entry = VIDEO_MODEL_REGISTRY.get(s.get("performance_model") or perf.PERFORMANCE_MODEL) or {}
-    return perf.max_slot_s(max_frames=int(entry.get("max_frames") or 81), fps=int(entry.get("native_fps") or 16),
+    return perf.max_slot_s(max_frames=_singer_max_frames(s, entry), fps=int(entry.get("native_fps") or 16),
                            preroll_s=float(s.get("performance_preroll_s") or 0.5))
+
+
+def _singer_max_frames(s: dict, entry: dict) -> int:
+    """Most frames one singing cut may ask for: one pass of the singer model,
+    or the continuous take its registry row declares when the video sings
+    long takes (``performance_long_takes``)."""
+    single = int(entry.get("max_frames") or 81)
+    spec = entry.get("long_take") or {}
+    if s.get("performance_long_takes") and spec.get("extend"):
+        return max(single, int(spec.get("max_frames") or single))
+    return single
 
 
 def _mark_singing_cuts(mv: MusicVideo, s: dict, song: str, plan: list, stage_job,
@@ -757,8 +781,21 @@ def _mark_singing_cuts(mv: MusicVideo, s: dict, song: str, plan: list, stage_job
     indices = perf.performance_cut_indices(marked)
     log.info("music_video %s: vocal separated in %ss, %d sung spans, singing cuts %s",
              mv.id, stem.get("seconds"), len(spans), indices)
-    return {"plan": marked, "stem": stem, "spans": spans,
-            "note": perf.director_note(indices, perf.voiced_visual_indices(marked))}
+    note = perf.director_note(indices, perf.voiced_visual_indices(marked))
+    # The words and when they are sung, so shots can follow the lyrics.
+    sung = None
+    try:
+        from backend.services import music_video_lyrics as mv_lyrics
+        stage_job.step("stems", message="Listening to the words")
+        sung = mv_lyrics.transcribe(stem["path"], spans)
+        if sung and sung["words"]:
+            marked = mv_lyrics.with_sung_words(marked, sung["words"])
+            note = f"{note}\n{mv_lyrics.NOTE}" if note else mv_lyrics.NOTE
+            log.info("music_video %s: %d sung words heard with %s", mv.id, len(sung["words"]), sung["model"])
+    except Exception:  # noqa: BLE001 - the words are a help; the video is made without them
+        log.warning("music_video %s: the sung words could not be transcribed", mv.id, exc_info=True)
+        sung = None
+    return {"plan": marked, "stem": stem, "spans": spans, "sung": sung, "note": note}
 
 
 def _song_grid(song: str) -> dict:
@@ -918,6 +955,16 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             slow_pace=True,
         )
 
+    # A video from a photo: have the vision model say who is in it, once, so
+    # the Director and the singer prompt name them correctly.
+    photo_record = None
+    if mv_photos.source_photos(s) and not s.get("photo_person"):
+        stage_job.step("audio", message="Looking at the photo")
+        photo_record = mv_photos.describe(mv_photos.source_photos(s)[0])
+        s["photo_person"] = photo_record["person"]
+        s["photo_description"] = photo_record["description"]
+        s.setdefault("singer_pronoun", photo_record["pronoun"])
+
     # Singer on camera: separate the lead vocal and mark the cuts it sings.
     perf_record = _mark_singing_cuts(mv, s, song, plan, stage_job, structure) if s.get("performance_enabled") else None
     if perf_record:
@@ -956,6 +1003,9 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             _dir_guidance = f"{_dir_guidance}\n{_lyrics_note}" if _dir_guidance else _lyrics_note
         if perf_record and perf_record.get("note"):
             _dir_guidance = f"{_dir_guidance}\n{perf_record['note']}" if _dir_guidance else perf_record["note"]
+        _photo_note = mv_photos.director_note(s)
+        if _photo_note:
+            _dir_guidance = f"{_dir_guidance}\n{_photo_note}" if _dir_guidance else _photo_note
         _res = director_plan(DirectorBrief(
             mode=DirectorMode.SONG_CUTPLAN,
             style=mv.style_prompt,
@@ -1023,9 +1073,15 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         "sections": structure.get("sections") or [],
         "pacing": "bars" if music_pacing and structure.get("downbeat_times") else "energy_quarters",
     }
+    if photo_record:
+        stored["photo_person"] = photo_record["person"]
+        stored["photo_description"] = photo_record["description"]
+        stored.setdefault("singer_pronoun", photo_record["pronoun"])
     if perf_record:
         stored["vocal_stem"] = perf_record["stem"]
         stored["vocal_spans"] = perf_record["spans"]
+        if perf_record.get("sung"):
+            stored["sung_words"] = perf_record["sung"]
     mv.settings_json = stored
     mv.cut_plan = plan
     mv.clips = []
@@ -1086,6 +1142,23 @@ def run_clip_generator(mv_id: int):
     # A done clip whose prompt/seed/settings changed since it was rendered
     # (revise, restore, per-cut edit) is rendered again; the rest are kept.
     pending = [c for c in clips if clip_needs_render(c, raw_settings, mv.style_prompt)]
+    # A video from photos draws its missing keyframes first, a batch at a
+    # time, so the edit model loads once instead of before every clip.
+    if pending and mv_photos.source_photos(raw_settings):
+        from backend.celery_app import celery as _celery
+        from backend.services.job_operation_gate import GpuBusyError as _GpuBusy
+        try:
+            if _photo_keyframe_batch(mv, pending):
+                _celery.send_task("music_video.run_clip_generator", args=[mv_id], countdown=GPU_COOLDOWN_RETRY_S)
+                return
+        except (_GpuBusy, PluginUnavailable) as e:
+            log.info("music_video %s photo keyframes deferred (transient): %s", mv_id, e)
+            _celery.send_task("music_video.run_clip_generator", args=[mv_id], countdown=GPU_COOLDOWN_RETRY_S)
+            return
+        except Exception as e:  # noqa: BLE001
+            log.exception("music_video %s photo keyframes failed", mv_id)
+            MusicVideoService(db.session).fail_stage(mv_id, stage="generating", error=str(e), kind=_render_kind(e))
+            return
     # Singing cuts first, then the rest, so each 14B model family loads once
     # per video rather than at every change of kind.
     target = (next((c for c in pending if _is_singing_cut(c, raw_settings)), None)
@@ -1158,6 +1231,39 @@ def run_clip_generator(mv_id: int):
     # the next clip doesn't immediately trip "GPU cooling down". Re-queues at the
     # back, so other work interleaves between clips rather than starving.
     celery.send_task("music_video.run_clip_generator", args=[mv_id], countdown=GPU_COOLDOWN_RETRY_S)
+
+
+PHOTO_KEYFRAME_BATCH = 8
+
+
+def _photo_keyframe_batch(mv: MusicVideo, pending: list) -> int:
+    """Draw the keyframes of up to PHOTO_KEYFRAME_BATCH pending cuts that have
+    none, from the video's photos, in one GPU session; returns how many."""
+    from backend.services.gpu_resource_policy import gpu_session
+    from backend.services.job_types import JobKind
+    from backend.services.plugin_bridge import ensure_plugins_for_stage
+    todo = [c for c in pending
+            if not (c.get("storyboard_path") and os.path.exists(c["storyboard_path"]))][:PHOTO_KEYFRAME_BATCH]
+    if not todo:
+        return 0
+    ensure_plugins_for_stage("music-video", "generating")
+    s = _settings(mv)
+    out_dir = _clip_dir(mv.id)
+    with gpu_session(JobKind.VIDEO_RENDER, f"mv_{mv.id}_photo_keyframes", evict_ollama=True, free_comfyui=True,
+                     vram_estimate_mb=mv_photos.vram_mb(s), require_fit=True, cross_process=True,
+                     slot_id=f"video_render:mv_{mv.id}_photo_keyframes", lease_seconds=3600):
+        for n, c in enumerate(todo):
+            idx = c["index"]
+            _set_progress(mv.id, "generating", clip_index=idx, substage="keyframe", clip_started_at=time.time())
+            seed = int(c["seed"]) if isinstance(c.get("seed"), int) else 1000 + idx
+            path = mv_photos.keyframe(
+                s, c, c.get("prompt") or mv.style_prompt, str(out_dir / f"storyboard_{idx}.png"), seed=seed,
+                width=s["still_width"], height=s["still_height"],
+            )
+            _update_clip(mv, idx, storyboard_path=path, storyboard_variation=None)
+            log.info("music_video %s: keyframe %d/%d from the photo (cut %s)", mv.id, n + 1, len(todo), idx)
+        _comfyui_free_vram()
+    return len(todo)
 
 
 def _is_singing_cut(clip: dict, settings: dict) -> bool:
@@ -1362,7 +1468,12 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                 kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, clip_prompt, cut=clip)
                 kf_prompt = perf_keyframe_prompt(kf_prompt, clip, s)
                 kf_lora_strength = _keyframe_lora_strength(s)
-                if kf_loras or _zimage_keyframes(s):
+                if mv_photos.source_photos(s):
+                    img = mv_photos.keyframe(
+                        s, clip, clip_prompt, still_path, seed=still_seed,
+                        width=s["still_width"], height=s["still_height"],
+                    )
+                elif kf_loras or _zimage_keyframes(s):
                     from backend.services.character_still_pipeline import render_character_still
                     still = render_character_still(
                         kf_prompt,
@@ -1806,7 +1917,12 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
                 try:
                     kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=c)
                     kf_prompt = perf_keyframe_prompt(kf_prompt, c, s)
-                    if kf_loras or _zimage_keyframes(s):
+                    if mv_photos.source_photos(s):
+                        mv_photos.keyframe(
+                            s, c, prompt, still_path, seed=2000 + idx,
+                            width=s.get("still_width", 1024), height=s.get("still_height", 576),
+                        )
+                    elif kf_loras or _zimage_keyframes(s):
                         from backend.services.character_still_pipeline import render_character_still
                         still = render_character_still(
                             kf_prompt,
