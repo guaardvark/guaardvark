@@ -360,5 +360,10 @@
   "more": {
     "title": "More options",
     "changed": "Something here is changed from its default and still applies."
+  },
+  "styleWords": {
+    "tags": "Adds the {{style}} style’s words after each prompt, and nothing else. To rewrite a prompt, use the wand by the prompt.",
+    "prose": "Adds one sentence asking for the {{style}} look after each prompt, and nothing else. To rewrite a prompt, use the wand by the prompt.",
+    "proseRealistic": "Realistic adds nothing on this model: each prompt is sent as written. To rewrite one, use the wand by the prompt."
   }
 }

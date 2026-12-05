@@ -167,11 +167,6 @@ const SETTING_DEFAULTS = {
   lookAndFeel: '',
   negativePrompt: '',
   quantity: 1,
-  selectedPreset: 'auto',
-  autoEnhance: true,
-  enhanceAnatomy: true,
-  enhanceFaces: true,
-  enhanceHands: true,
 };
 const PARAM_DEFAULTS = {
   model: 'auto',
@@ -270,12 +265,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // Expand into shots (/batch-image/expand-concept), run when the person asks.
   const [isExpanding, setIsExpanding] = useState(false);
 
-  // Content type + quality enhancement state
-  const [selectedPreset, setSelectedPreset] = useState(opening.selectedPreset); // 'auto' = auto-detect
-  const [autoEnhance, setAutoEnhance] = useState(opening.autoEnhance);
-  const [enhanceAnatomy, setEnhanceAnatomy] = useState(opening.enhanceAnatomy);
-  const [enhanceFaces, setEnhanceFaces] = useState(opening.enhanceFaces);
-  const [enhanceHands, setEnhanceHands] = useState(opening.enhanceHands);
   // Character casting: selected subject ids whose LoRA + trigger get applied.
   const [castSubjectIds, setCastSubjectIds] = useState([]);
 
@@ -487,9 +476,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const comfyStills = COMFY_STILLS_FAMILIES.has(controlsFamily);
   const isZimage = isZimageModel(controlsModel);
   const unusedNegAnat = ignoresNegativeAndAnatomy(controlsModel);
-  // A prose model (Z-Image, and Auto while it resolves to one) reads tag
-  // suffixes as scene content, so the backend never applies the content type
-  // to it (offline_image_generator.enhance_prompt_for_quality, natural branch).
+  // A prose model (Z-Image, and Auto while it resolves to one) gets the Style
+  // as one sentence, a tag model as the style's words
+  // (offline_image_generator.enhance_prompt_for_quality).
   const prosePrompts = promptStyleFor(params.model, modelOptions, autoPromptStyle) === 'natural';
   const modelLabel = modelOptions.find(m => m.value === params.model)?.label || params.model;
   const autoModelLabel = autoModel ? nameOfModel(autoModel) : null;
@@ -629,10 +618,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     [controlsModel, language],
   );
 
-  // Content detection runs server-side at render time (auto_enhance /
-  // content_preset are sent with the batch). The page no longer calls
-  // /analyze-prompt on every keystroke: the result was never rendered.
-
   // NEW: Director expand (uses /batch-image/expand-concept; populates batchItems with plan shots for review/launch)
   const handleDirectorExpand = async () => {
     let idea = '';
@@ -710,13 +695,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     } catch (err) {
       setError(t('imagesBatch.service.statusFailed'));
     }
-  }, []);
-
-  // Handle preset selection. Content presets shape the prompt (suffix + negatives)
-  // and nothing else — picking one no longer rewrites steps/guidance/size, which the
-  // model's own recipe owns. See the note on content_presets in offline_image_generator.
-  const handlePresetChange = useCallback((presetName) => {
-    setSelectedPreset(presetName);
   }, []);
 
   const loadBatchHistory = useCallback(async () => {
@@ -1122,11 +1100,10 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   useEffect(() => {
     if (!modelsChecked) return;
     writeSavedSettings(SAVED_SETTINGS_PAGE, {
-      lookAndFeel, negativePrompt, quantity, selectedPreset,
-      autoEnhance, enhanceAnatomy, enhanceFaces, enhanceHands, params, selectedAdapters, selectedEncoders,
+      lookAndFeel, negativePrompt, quantity, params, selectedAdapters, selectedEncoders,
     });
   }, [modelsChecked, lookAndFeel, negativePrompt, quantity,
-    selectedPreset, autoEnhance, enhanceAnatomy, enhanceFaces, enhanceHands, params,
+    params,
     selectedAdapters, selectedEncoders]);
 
   // Reset settings: back to a first visit's values. The prompt, any file and
@@ -1136,11 +1113,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     setLookAndFeel(SETTING_DEFAULTS.lookAndFeel);
     setNegativePrompt(SETTING_DEFAULTS.negativePrompt);
     setQuantity(SETTING_DEFAULTS.quantity);
-    setSelectedPreset(SETTING_DEFAULTS.selectedPreset);
-    setAutoEnhance(SETTING_DEFAULTS.autoEnhance);
-    setEnhanceAnatomy(SETTING_DEFAULTS.enhanceAnatomy);
-    setEnhanceFaces(SETTING_DEFAULTS.enhanceFaces);
-    setEnhanceHands(SETTING_DEFAULTS.enhanceHands);
     setParams({ ...PARAM_DEFAULTS });
     setSelectedAdapters([]);
     setSelectedEncoders({});
@@ -1291,11 +1263,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           quantity,
           params,
           castSubjectIds,
-          selectedPreset,
-          autoEnhance,
-          enhanceAnatomy,
-          enhanceFaces,
-          enhanceHands,
           seedText,
           // Every pick, kept so a reload restores picks for other families too.
           selectedAdapters,
@@ -1319,13 +1286,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           ...(sentAdapterIds.length ? { auto_cast: false } : {}),
           // Text encoders picked under the model select; none = shipped.
           ...(pickedEncoderIds.length ? { text_encoders: pickedEncoderIds } : {}),
-          // Quality enhancement parameters
-          content_preset: selectedPreset === 'auto' ? null : selectedPreset,
-          auto_enhance: autoEnhance,
+          // No enhance named: each prompt goes with the Style's words only
+          // (stills_policy.resolve_enhance_mode, "picks").
           negative_prompt: negativePrompt,
-          enhance_anatomy: enhanceAnatomy,
-          enhance_faces: enhanceFaces,
-          enhance_hands: enhanceHands,
           // No director_mode: a chat model rewrites a prompt only in the box,
           // through the wand, where the person reads what is sent.
           ui_config: uiConfig,
@@ -1486,11 +1449,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           setParams((prev) => ({ ...prev, sampling_model: null, ...cfg.params }));
         }
         if (Array.isArray(cfg.castSubjectIds)) setCastSubjectIds(cfg.castSubjectIds);
-        if (cfg.selectedPreset) setSelectedPreset(cfg.selectedPreset);
-        if (typeof cfg.autoEnhance === 'boolean') setAutoEnhance(cfg.autoEnhance);
-        if (typeof cfg.enhanceAnatomy === 'boolean') setEnhanceAnatomy(cfg.enhanceAnatomy);
-        if (typeof cfg.enhanceFaces === 'boolean') setEnhanceFaces(cfg.enhanceFaces);
-        if (typeof cfg.enhanceHands === 'boolean') setEnhanceHands(cfg.enhanceHands);
         setSeedText(typeof cfg.seedText === 'string' ? cfg.seedText : '');
         if (Array.isArray(cfg.selectedAdapters)) setSelectedAdapters(cfg.selectedAdapters);
         setSelectedEncoders(
@@ -1803,7 +1761,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     handleDirectorExpand,
     handleFileUpload,
     handleModelChange,
-    handlePresetChange,
     handleQualityPresetChange,
     hideBatch,
     loadBatchById,
@@ -1933,7 +1890,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 castSubjectIds={castSubjectIds}
                 csvFile={csvFile}
                 downloadTemplate={actions.downloadTemplate}
-                enhanceAnatomy={enhanceAnatomy}
                 family={family}
                 fileInputRef={fileInputRef}
                 finalPrompts={finalPrompts}
@@ -1941,7 +1897,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 handleBlueprintFileUpload={actions.handleBlueprintFileUpload}
                 handleDirectorExpand={actions.handleDirectorExpand}
                 handleFileUpload={actions.handleFileUpload}
-                handlePresetChange={actions.handlePresetChange}
                 inputMode={inputMode}
                 installBlocksStart={installBlocksStart}
                 installButton={installButton}
@@ -1954,12 +1909,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 negativePrompt={negativePrompt}
                 params={params}
                 promptFlushRef={promptFlushRef}
-                prosePrompts={prosePrompts}
                 queue={queue}
-                selectedPreset={selectedPreset}
                 setBatchItems={setBatchItems}
                 setCastSubjectIds={setCastSubjectIds}
-                setEnhanceAnatomy={setEnhanceAnatomy}
                 setInputMode={setInputMode}
                 setLookAndFeel={setLookAndFeel}
                 setNegativePrompt={setNegativePrompt}
@@ -1982,7 +1934,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 applicableAdapters={applicableAdapters}
                 notInstalledAdapterCount={notInstalledAdapterCount}
                 otherModelAdapterCount={userAdapters.length - applicableAdapters.length}
-                autoEnhance={autoEnhance}
                 autoControlsNote={autoControlsNote}
                 autoModelLabel={autoModelLabel}
                 batchItems={batchItems}
@@ -2022,7 +1973,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 seedText={seedText}
                 selectedAdapters={selectedAdapters}
                 selectedEncoders={selectedEncoders}
-                setAutoEnhance={setAutoEnhance}
                 setParams={setParams}
                 setQuantity={setQuantity}
                 setSeedText={setSeedText}

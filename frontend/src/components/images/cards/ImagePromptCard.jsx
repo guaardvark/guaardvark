@@ -10,10 +10,6 @@ import {
   Button,
   TextField,
   Alert,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
@@ -34,19 +30,8 @@ import PromptTokenCounter from '../PromptTokenCounter';
 import GpuGateBanner from '../../common/GpuGateBanner';
 import PromptWandButton from '../../common/PromptWandButton';
 import { rewriteImagePrompts } from '../../../api/promptWandService';
-import { Hint, SettingChip } from '../../settings/ui';
+import { Hint } from '../../settings/ui';
 import { useUiTranslation } from '../../../i18n';
-
-const CONTENT_TYPES = [
-  ['auto', 'auto'],
-  ['person_portrait', 'portrait'],
-  ['person_full_body', 'fullBody'],
-  ['person_working', 'working'],
-  ['product_photo', 'product'],
-  ['landscape', 'landscape'],
-  ['infographic_preset', 'infographic'],
-  ['general', 'general'],
-];
 
 const EXAMPLE_PROMPTS =
   'A majestic mountain landscape at sunset\n' +
@@ -84,14 +69,12 @@ function ImagePromptCard({
   castSubjectIds,
   csvFile,
   downloadTemplate,
-  enhanceAnatomy,
   fileInputRef,
   finalPrompts,
   gpuBusy,
   handleBlueprintFileUpload,
   handleDirectorExpand,
   handleFileUpload,
-  handlePresetChange,
   inputMode,
   installBlocksStart,
   installButton,
@@ -103,12 +86,9 @@ function ImagePromptCard({
   negativePrompt,
   params,
   promptFlushRef,
-  prosePrompts,
   queue,
-  selectedPreset,
   setBatchItems,
   setCastSubjectIds,
-  setEnhanceAnatomy,
   setInputMode,
   setLookAndFeel,
   setNegativePrompt,
@@ -160,33 +140,6 @@ function ImagePromptCard({
           label={t('imagesBatch.cast.title')}
           help={t('imagesBatch.cast.help')}
         />
-      )}
-
-      {/* Content type: only tag-style models take it. */}
-      {typed && !prosePrompts && (
-        <FormControl fullWidth size="small">
-          <InputLabel>{t('imagesBatch.contentType.title')}</InputLabel>
-          <Select
-            value={selectedPreset}
-            label={t('imagesBatch.contentType.title')}
-            onChange={(e) => handlePresetChange(e.target.value)}
-            renderValue={(v) => {
-              const match = CONTENT_TYPES.find(([value]) => value === v);
-              return match ? t(`imagesBatch.contentType.${match[1]}`) : v;
-            }}
-          >
-            {CONTENT_TYPES.map(([value, key]) => (
-              <MenuItem key={value} value={value}>
-                <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>{t(`imagesBatch.contentType.${key}`)}</Typography>
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    {t(`imagesBatch.contentType.${key}Help`)}
-                  </Typography>
-                </Box>
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
       )}
 
       {typed && (
@@ -288,19 +241,6 @@ function ImagePromptCard({
               onChange={(e) => setNegativePrompt(e.target.value)}
               slotProps={{ inputLabel: { shrink: true } }}
             />
-          )}
-          {/* The backend adds the anatomy phrasing only on the tag path
-              (offline_image_generator.enhance_prompt_for_quality), so the
-              switch appears only for tag-style models. */}
-          {!prosePrompts && (
-            <Box>
-              <SettingChip
-                label={t('imagesBatch.anatomy.label')}
-                on={enhanceAnatomy}
-                tooltip={t('imagesBatch.anatomy.tooltip')}
-                onToggle={setEnhanceAnatomy}
-              />
-            </Box>
           )}
         </>
       )}

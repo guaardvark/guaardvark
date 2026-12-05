@@ -161,7 +161,6 @@ const SETTING_DEFAULTS = {
   videoSize: null,
   qualityTier: "standard",
   promptStyle: "cinematic",
-  enhancePrompt: true,
   fidelityMode: false,
   cinematicKeyframe: false,
   directorGuidance: "",
@@ -261,7 +260,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const [pickedVideoSize, setVideoSize] = useState(opening.videoSize);
   const [qualityTier, setQualityTier] = useState(opening.qualityTier);
   const [promptStyle, setPromptStyle] = useState(opening.promptStyle);
-  const [enhancePrompt, setEnhancePrompt] = useState(opening.enhancePrompt);
   const [fidelityMode, setFidelityMode] = useState(opening.fidelityMode); // "Exact text mode" / preserve fidelity — light enhancement only
   // Quality pipeline (v2.6.2 — ported from the music-video generator). Opt-in.
   const [cinematicKeyframe, setCinematicKeyframe] = useState(opening.cinematicKeyframe); // FLUX still -> Wan2.2 I2V per clip (slower, sharper)
@@ -282,7 +280,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // Prompt preview state (calls /enhance-preview)
   const [previewEnhanced, setPreviewEnhanced] = useState("");
   const [previewVerbatim, setPreviewVerbatim] = useState(false);
-  const [previewEnhanceOff, setPreviewEnhanceOff] = useState(false);
   // How many clips the previewed batch sends, and how many were previewed.
   const [previewCounts, setPreviewCounts] = useState({ shown: 0, total: 0, storyboard: false });
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -379,7 +376,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // Apply one-click quality & consistency preset when the master switch is enabled.
   useEffect(() => {
     if (!highConsistencyMode) return;
-    setEnhancePrompt(true);
     setFidelityMode(false);
     setQualityTier("cinema");
     setPostUpscale(true);
@@ -1116,8 +1112,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       subject_ids: selectedSubjectIds,
       interpolation_multiplier: tier.interpolation,
       upscale: tier.upscale || postUpscale,
+      // No enhance named: the render adds the Prompt style's and the Motion
+      // chip's words only (prompt_enhancer, level "picks").
       prompt_style: promptStyle,
-      enhance_prompt: enhancePrompt,
       // No director_mode: a chat model rewrites a prompt only in the box,
       // through the wand, where the person reads what is sent.
       cinematic_keyframe: cinematicKeyframe || selectedSubjectIds.length > 0,
@@ -1132,7 +1129,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           : {}),
       },
     };
-  }, [qualityPreset, durationPreset, motionPreset, model, advancedParams, videoDimensions, lowVramMode, qualityTier, promptStyle, enhancePrompt, cinematicKeyframe, directorGuidance, fetaEnabled, fetaWeight, selectedSubjectIds, keyframeModel, postUpscale, highConsistencyMode, modelMeta, modelCaps, activeSpeedProfile, activeProfileSpec, stepsTyped, applicableAdapters, applicableEncoders]);
+  }, [qualityPreset, durationPreset, motionPreset, model, advancedParams, videoDimensions, lowVramMode, qualityTier, promptStyle, cinematicKeyframe, directorGuidance, fetaEnabled, fetaWeight, selectedSubjectIds, keyframeModel, postUpscale, highConsistencyMode, modelMeta, modelCaps, activeSpeedProfile, activeProfileSpec, stepsTyped, applicableAdapters, applicableEncoders]);
 
   // Low VRAM clamps frames, resolution and steps on CogVideoX and Wan only
   // (computedParams above); on other models the switch leaves the steps alone.
@@ -1168,14 +1165,14 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     if (selectedSubjectIds.length === 0) keptKeyframe.current = { cinematicKeyframe, keyframeModel };
     writeSavedSettings(SAVED_SETTINGS_PAGE, {
       inputMode, model, qualityPreset, durationPreset, motionPreset, aspectRatio,
-      videoSize: pickedVideoSize, qualityTier, promptStyle, enhancePrompt, fidelityMode,
+      videoSize: pickedVideoSize, qualityTier, promptStyle, fidelityMode,
       directorGuidance, storyboardMode, storyboardShots, highConsistencyMode,
       postUpscale, lookAndFeel, negativePrompt, fetaEnabled, fetaWeight,
       ...keptKeyframe.current,
       advancedParams: keptAdvanced(advancedParams),
     });
   }, [settingsLive, inputMode, model, qualityPreset, durationPreset, motionPreset, aspectRatio,
-    pickedVideoSize, qualityTier, promptStyle, enhancePrompt, fidelityMode,
+    pickedVideoSize, qualityTier, promptStyle, fidelityMode,
     cinematicKeyframe, directorGuidance, storyboardMode, storyboardShots, keyframeModel,
     highConsistencyMode, postUpscale, lookAndFeel, negativePrompt, fetaEnabled, fetaWeight,
     advancedParams, selectedSubjectIds.length]);
@@ -1203,7 +1200,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     setVideoSize(SETTING_DEFAULTS.videoSize);
     setQualityTier(SETTING_DEFAULTS.qualityTier);
     setPromptStyle(SETTING_DEFAULTS.promptStyle);
-    setEnhancePrompt(SETTING_DEFAULTS.enhancePrompt);
     setFidelityMode(SETTING_DEFAULTS.fidelityMode);
     setDirectorGuidance(SETTING_DEFAULTS.directorGuidance);
     setStoryboardMode(SETTING_DEFAULTS.storyboardMode);
@@ -1266,7 +1262,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           body: JSON.stringify({
             prompt,
             prompt_style: promptStyle,
-            enhance_prompt: enhancePrompt,
             fidelity_mode: fidelityMode,
             model,
             width: (computedParams && computedParams.width) || videoDimensions.width,
@@ -1290,7 +1285,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       const verbatim = results.some((r) => Boolean(r.verbatim));
       setPreviewVerbatim(verbatim);
       setVerbatimPrompts(verbatim);
-      setPreviewEnhanceOff(results.some((r) => r.enhance_prompt === false));
       setPreviewCounts({ shown: results.length, total, storyboard: storyboardMode && inputMode === "text" });
       setShowPreview(true);
     } catch (e) {
@@ -1310,8 +1304,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
   // Which prompt controls the render reads right now (Motion chips, Prompt style).
   const promptControls = useMemo(
-    () => promptControlsState({ enhancePrompt, verbatimPrompts, inputMode, fidelityMode, storyboardMode }),
-    [enhancePrompt, verbatimPrompts, inputMode, fidelityMode, storyboardMode, language],
+    () => promptControlsState({ verbatimPrompts, inputMode, fidelityMode, storyboardMode }),
+    [verbatimPrompts, inputMode, fidelityMode, storyboardMode, language],
   );
 
   // End-frame modes the selected model declares (image mode): flf2v with a
@@ -2338,7 +2332,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   dragActive={dragActive}
                   endFrame={endFrame}
                   endFrameModes={endFrameModes}
-                  enhancePrompt={enhancePrompt}
                   fetchPromptPreview={actions.fetchPromptPreview}
                   fidelityMode={fidelityMode}
                   fileInputRef={fileInputRef}
@@ -2359,7 +2352,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   openGallery={actions.openGallery}
                   parsedPrompts={parsedPrompts}
                   previewCounts={previewCounts}
-                  previewEnhanceOff={previewEnhanceOff}
                   previewEnhanced={previewEnhanced}
                   previewLoading={previewLoading}
                   previewVerbatim={previewVerbatim}
@@ -2377,7 +2369,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   selectedImages={selectedImages}
                   selectedPromptPreset={selectedPromptPreset}
                   setEndFrame={setEndFrame}
-                  setEnhancePrompt={setEnhancePrompt}
                   setError={setError}
                   setFidelityMode={setFidelityMode}
                   setInputMode={setInputMode}
