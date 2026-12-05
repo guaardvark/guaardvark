@@ -1,9 +1,8 @@
 """A music video that stars the person in a photo.
 
 The person adds one or more photos of the same person with the song. Every
-keyframe is then an instruction edit of the photo (Qwen-Image-Edit, or
-MOSS-Image Edit when that is the pack installed), so the face in each shot is
-the face in the photo, with no trained LoRA. Singing cuts animate those
+keyframe is then an instruction edit of the photo with Qwen-Image-Edit, so the
+face in each shot is the face in the photo, with no trained LoRA. Singing cuts animate those
 keyframes the way they animate any other.
 
 A photo is stored once, as a PNG no larger than ``MAX_EDGE``. The edit models
@@ -97,14 +96,18 @@ def photo_signature(settings: dict | None) -> Optional[list]:
 
 
 def installed_engine(preferred: str | None = None) -> Optional[str]:
-    """'qwen' or 'moss': the edit pack keyframes are made with, or None when
-    neither is installed. ``preferred`` wins when it is installed."""
+    """'qwen' or 'moss': the edit pack keyframes are made with, or None.
+
+    Qwen-Image-Edit is the one chosen on its own. Measured 2026-12-04 on one
+    portrait, four shots (a wide walking shot, a profile, a full-body seated
+    shot, a singing close-up), one seed each: Qwen-Image-Edit changed pose and
+    framing and kept the face in all four; MOSS-Image Edit drew a different,
+    older woman in three of the four. MOSS runs only when a video names it
+    (``photo_engine: "moss"``)."""
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     gen = ComfyUIImageGenerator()
     have = {"qwen": gen.qwen_edit_installed, "moss": gen.moss_edit_installed}
-    order = [preferred] if preferred in ENGINES else []
-    order += [e for e in ENGINES if e not in order]
-    for engine in order:
+    for engine in ([preferred] if preferred in ENGINES else []) + ["qwen"]:
         try:
             if have[engine]():
                 return engine
@@ -120,8 +123,8 @@ def install_problem(settings: dict | None) -> Optional[str]:
     if not source_photos(settings):
         return "The photos for this video are no longer on this machine; add them again."
     if installed_engine((settings or {}).get("photo_engine")) is None:
-        return ("A video from a photo needs an image editing model. Install Qwen-Image-Edit or MOSS-Image Edit "
-                "from Manage Image Models, Image editing.")
+        return ("A video from a photo needs Qwen-Image-Edit, which keeps the person's face in every shot. "
+                "Install it from Manage Image Models, Image editing.")
     return None
 
 
