@@ -327,6 +327,23 @@ def download_model():
     return jsonify(payload), status
 
 
+@audio_foundry_bp.route("/models/<model_id>/removal", methods=["GET"])
+def model_removal_plan(model_id):
+    """What Remove would delete for this model (paths and bytes), and whether it is busy.
+    ``?environment=1`` includes the model's own Python environment when it may go."""
+    from backend.services.audio_foundry_removal import removal_plan
+    payload, status = removal_plan(model_id, _truthy(flask_request.args.get("environment")))
+    return jsonify(payload), status
+
+
+@audio_foundry_bp.route("/models/<model_id>", methods=["DELETE"])
+def remove_model(model_id):
+    """Delete what GET /models/<id>/removal lists, with the same ``?environment=1``."""
+    from backend.services.audio_foundry_removal import remove_model as _remove
+    payload, status = _remove(model_id, _truthy(flask_request.args.get("environment")))
+    return jsonify(payload), status
+
+
 @audio_foundry_bp.route("/models/download-status", methods=["GET"])
 def download_status():
     from backend.services.audio_foundry_models import download_status as _status

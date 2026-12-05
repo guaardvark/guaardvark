@@ -108,7 +108,13 @@
     "pluginRunning": "Audio Foundry работает",
     "pluginStatus": "Audio Foundry {{status}}",
     "stopped": "остановлена",
-    "startPlugin": "Запустить плагин"
+    "startPlugin": "Запустить плагин",
+    "removed": "{{name}} удалена (освобождено {{size}}).",
+    "removeDescription": "Удаляет эти файлы с этого компьютера. Установка скачает их заново.",
+    "removeFrees": "Освободится",
+    "removeEnvironment": "Удалить и её окружение Python {{path}} ({{size}})",
+    "environmentShared": "Окружение Python {{path}} останется: его использует {{names}}.",
+    "removeKeeps": "созданное аудио, сохранённые голоса и другие модели"
   },
   "imageModels": {
     "removed": "Удалено {{name}}.",

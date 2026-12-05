@@ -55,6 +55,11 @@ class MusicGenBackend(AudioBackend):
     def is_loaded(self) -> bool:
         return self._engines[self._active].is_loaded
 
+    @property
+    def loaded_models(self) -> list[str]:
+        """The catalog ids of the engines that hold their model now."""
+        return [model for model, engine in self._engines.items() if engine.is_loaded]
+
     def select_for_request(self, params: dict[str, Any]) -> bool:
         """Make the engine ``params`` names the active one.
 

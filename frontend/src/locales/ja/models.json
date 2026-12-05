@@ -106,7 +106,13 @@
     "pluginRunning": "Audio Foundry実行中",
     "pluginStatus": "Audio Foundry {{status}}",
     "stopped": "停止済み",
-    "startPlugin": "プラグインを開始"
+    "startPlugin": "プラグインを開始",
+    "removed": "{{name}} を削除しました（{{size}} を解放）。",
+    "removeDescription": "このマシンからこれらのファイルを削除します。インストールすると再ダウンロードされます。",
+    "removeFrees": "解放される容量",
+    "removeEnvironment": "Python 環境 {{path}} も削除する（{{size}}）",
+    "environmentShared": "Python 環境 {{path}} は残ります：{{names}} が使用しています。",
+    "removeKeeps": "生成した音声、保存した声、その他のモデル"
   },
   "imageModels": {
     "removed": "{{name}}を削除しました。",

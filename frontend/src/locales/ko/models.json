@@ -106,7 +106,13 @@
     "pluginRunning": "Audio Foundry 실행 중",
     "pluginStatus": "Audio Foundry {{status}}",
     "stopped": "중지됨",
-    "startPlugin": "플러그인 시작"
+    "startPlugin": "플러그인 시작",
+    "removed": "{{name}}을(를) 제거했습니다 ({{size}} 확보).",
+    "removeDescription": "이 컴퓨터에서 이 파일들을 삭제합니다. 설치하면 다시 다운로드합니다.",
+    "removeFrees": "확보되는 용량",
+    "removeEnvironment": "Python 환경 {{path}}도 삭제 ({{size}})",
+    "environmentShared": "Python 환경 {{path}}은(는) 유지됩니다: {{names}}이(가) 사용합니다.",
+    "removeKeeps": "생성한 오디오, 저장한 음성, 다른 모델"
   },
   "imageModels": {
     "removed": "{{name}}이(가) 삭제되었습니다.",
