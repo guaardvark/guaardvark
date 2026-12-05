@@ -426,6 +426,73 @@ def poster(run_id: str, shape: str) -> Optional[Path]:
     return path
 
 
+SHEET_KINDS = ("plan", "video")
+
+
+def _plan_digest(planned: Dict) -> str:
+    """Changes whenever anything a plan sheet draws changes."""
+    import hashlib
+    from backend.services.varkvid.sheet import VERSION
+    drawn = {k: planned.get(k) for k in ("title", "look", "shots", "estimated_seconds")}
+    drawn["sheet_version"] = VERSION
+    return hashlib.sha1(json.dumps(drawn, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:12]
+
+
+def _write_atomic(path: Path, data: bytes) -> None:
+    temp = path.with_name(f".{path.name}.{uuid.uuid4().hex[:6]}")
+    temp.write_bytes(data)
+    os.replace(temp, path)
+
+
+def sheet(run_id: str, shape: Optional[str] = None, kind: Optional[str] = None) -> Optional[Tuple[Path, str, str]]:
+    """A run's contact sheet as ``(JPEG path, kind, shape)``, drawn once and kept in the run folder.
+
+    ``kind`` "plan" draws every planned shot; "video" samples the finished video of
+    ``shape``. Left out, it is the video when that shape is rendered, else the plan.
+    ``shape`` left out is the first rendered shape, else the first one asked for.
+    A plan sheet is named for its plan's digest, so an edited plan draws a new one;
+    a frame sheet older than its video is drawn again. None when there is no such
+    run, or a video sheet is asked of a shape with no video.
+    """
+    from backend.services.varkvid import sheet as sheets
+
+    try:
+        folder, planned = _load_run(run_id)
+    except LookupError:
+        return None
+    rendered = [s for s in render.SHAPES if (folder / s / "video.mp4").is_file()]
+    if shape not in render.SHAPES:
+        asked = [s for s in (planned.get("asked") or {}).get("shapes") or [] if s in render.SHAPES]
+        shape = (rendered or asked or ["wide"])[0]
+    if kind not in SHEET_KINDS:
+        kind = "video" if shape in rendered else "plan"
+    if kind == "video":
+        video = folder / shape / "video.mp4"
+        if not video.is_file():
+            return None
+        path = folder / shape / f"frames-v{sheets.VERSION}.jpg"
+        if path.is_file() and path.stat().st_mtime >= video.stat().st_mtime:
+            return path, kind, shape
+        picture = sheets.video_sheet(video, shape, str(planned.get("title") or ""), len(planned.get("shots") or []))
+        for old in (folder / shape).glob("frames-v*.jpg"):
+            old.unlink(missing_ok=True)
+        _write_atomic(path, sheets.encode(picture))
+        return path, kind, shape
+    path = folder / f"sheet-{shape}-{_plan_digest(planned)}.jpg"
+    if path.is_file():
+        return path, kind, shape
+    try:
+        drawn = _with_media(planned)
+    except (KeyError, TypeError):
+        # A hand-edited shot without a template; its tile says it cannot be drawn.
+        drawn = planned
+    picture = sheets.plan_sheet(drawn, shape)
+    for old in folder.glob(f"sheet-{shape}-*.jpg"):
+        old.unlink(missing_ok=True)
+    _write_atomic(path, sheets.encode(picture))
+    return path, kind, shape
+
+
 def run_info(run_id: str) -> Optional[Dict]:
     """A run as the page lists it, a plan not yet rendered included (its ``shapes`` is empty)."""
     folder = outputs_root() / Path(str(run_id)).name

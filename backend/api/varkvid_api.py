@@ -254,6 +254,45 @@ def poster_route(run_id: str, shape: str):
     return send_file(path, conditional=True)
 
 
+@varkvid_bp.route("/runs/<run_id>/sheet", methods=["GET"])
+def sheet_route(run_id: str):
+    """Every shot of a run on one numbered picture: the plan's shots, or frames of the finished video.
+
+    ``kind`` plan or video (default: the video once ``shape`` is rendered), ``shape``
+    wide or tall, ``format`` jpeg (default) or png (for terminals that draw only PNG).
+    ``encoding=base64`` answers JSON ``{image_base64, format, kind, shape, bytes}``,
+    for callers that read JSON only (the MCP server).
+    """
+    import base64
+    import io
+
+    from PIL import Image
+
+    try:
+        found = _service().sheet(run_id, request.args.get("shape"), request.args.get("kind"))
+    except Exception as e:  # noqa: BLE001 - a sheet that cannot be drawn is reported, not a 500 page
+        logger.warning("VarkVid sheet for %s failed: %s", run_id, e)
+        return error_response(f"The sheet could not be drawn: {e}", 500, "NO_SHEET")
+    if found is None:
+        return error_response("No such run, or that shape has no video yet.", 404, "NOT_FOUND")
+    path, kind, shape = found
+    fmt = "png" if request.args.get("format") == "png" else "jpeg"
+    if fmt == "png":
+        buffer = io.BytesIO()
+        Image.open(path).save(buffer, "PNG")
+        data = buffer.getvalue()
+    else:
+        data = path.read_bytes()
+    if request.args.get("encoding") == "base64":
+        return success_response({"image_base64": base64.b64encode(data).decode("ascii"), "format": fmt,
+                                 "kind": kind, "shape": shape, "bytes": len(data)})
+    # The URL stays the same when the plan is edited, so the browser asks again each time.
+    response = (send_file(path, mimetype="image/jpeg", conditional=True) if fmt == "jpeg"
+                else Response(data, mimetype="image/png"))
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 @varkvid_bp.route("/tracks", methods=["POST"])
 def tracks_route():
     upload = request.files.get("file")
