@@ -266,6 +266,7 @@
     "lyrics": "가사",
     "copy": "복사",
     "copyPrompt": "프롬프트 복사",
+    "copyLyrics": "가사 복사",
     "copySeed": "시드 복사",
     "noSettings": "이 파일에 기록된 생성 설정이 없습니다.",
     "noPreview": "이 파일의 미리보기가 없습니다.",

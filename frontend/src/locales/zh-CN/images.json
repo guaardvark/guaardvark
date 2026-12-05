@@ -266,6 +266,7 @@
     "lyrics": "歌词",
     "copy": "复制",
     "copyPrompt": "复制提示词",
+    "copyLyrics": "复制歌词",
     "copySeed": "复制种子",
     "noSettings": "此文件未记录生成设置。",
     "noPreview": "此文件无预览。",

@@ -277,6 +277,7 @@
     "lyrics": "Songtekst",
     "copy": "Kopiëren",
     "copyPrompt": "Prompt kopiëren",
+    "copyLyrics": "Songtekst kopiëren",
     "copySeed": "Seed kopiëren",
     "noSettings": "Er zijn geen generatie-instellingen geregistreerd voor dit bestand.",
     "noPreview": "Geen voorbeeld voor dit bestand.",
