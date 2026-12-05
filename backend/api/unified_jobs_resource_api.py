@@ -41,7 +41,7 @@ from backend.services.job_registry import (
     adapt_experiment,
     adapt_demo_step,
     adapt_unified_progress,
-    adapt_video_gen,
+    adapt_video_gen_live,
     adapt_music_video,
     adapt_image_batch,
     adapt_video_render,
@@ -306,7 +306,7 @@ def _collect_video_gen(*, since, limit) -> Iterable[Job]:
             break
         if since and _row_before(row, since):
             continue
-        yield adapt_video_gen(row)
+        yield adapt_video_gen_live(row)
         count += 1
 
 

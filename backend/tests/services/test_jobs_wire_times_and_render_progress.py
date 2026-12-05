@@ -1,4 +1,5 @@
-"""Times in /api/jobs and job:event carry a UTC offset."""
+"""Times in /api/jobs carry a UTC offset; a video batch's progress follows its
+clip's render."""
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -81,3 +82,39 @@ def test_render_start_is_the_first_event_not_the_latest():
     from_attrs = jr.adapt_video_render(dict(event.__dict__))
     assert from_dict.id == from_attrs.id == "video_render:clip-1"
     assert from_dict.started_at == event.started_at
+
+
+
+
+# ── video_gen progress follows the clip render ───────────────────────────────
+
+def test_running_batch_progress_includes_the_clip_render():
+    row = {"batch_id": "B", "status": "running", "stage": "generate", "progress_pct": 1,
+           "total_videos": 1, "completed_videos": 0, "current_item": "clip-1"}
+    assert jr.adapt_video_gen(row).progress == 1.0
+    assert jr.adapt_video_gen(row, render_step=43).progress == 43.0
+    four = dict(row, total_videos=4, completed_videos=2, progress_pct=51)
+    assert jr.adapt_video_gen(four, render_step=43).progress == 60.8
+    assert jr.adapt_video_gen(row, render_step=100).progress == 99.0
+
+
+def test_live_render_step_reads_the_current_clip(monkeypatch):
+    import backend.utils.unified_progress_system as ups
+
+    event = _render_event(progress=43, batch_id="B")
+    monkeypatch.setattr(ups, "get_unified_progress",
+                        lambda: SimpleNamespace(get_process=lambda pid: event if pid == "clip-1" else None))
+    row = {"batch_id": "B", "status": "running", "current_item": "clip-1"}
+    assert jr.live_render_step(row) == 43.0
+    assert jr.live_render_step(dict(row, batch_id="other")) is None
+    assert jr.live_render_step(dict(row, status="completed")) is None
+
+
+def test_post_stage_reads_as_the_clip_rendered():
+    from backend.services.batch_video_generator import BatchVideoGenerator, BatchVideoStatus
+
+    one = BatchVideoStatus(batch_id="B", status="running", total_videos=1, stage="post", current_item="c")
+    assert BatchVideoGenerator._compute_progress_pct(one) == 99
+    four = BatchVideoStatus(batch_id="B", status="running", total_videos=4, completed_videos=1,
+                            stage="post", current_item="c")
+    assert BatchVideoGenerator._compute_progress_pct(four) == 49

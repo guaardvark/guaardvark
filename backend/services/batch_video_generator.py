@@ -484,6 +484,13 @@ class BatchVideoGenerator:
         )
         self._worker_thread.start()
 
+        # A clip's render steps move the batch's own job (job:event video_gen).
+        try:
+            from backend.utils.unified_progress_system import get_unified_progress
+            get_unified_progress().add_listener(self._on_progress_event)
+        except Exception as e:  # noqa: BLE001 - the batch renders without it
+            logger.debug(f"BatchVideoGenerator: no progress listener: {e}")
+
         # Only the API process resumes on-disk batches. Celery, the MCP stdio
         # server and ad-hoc scripts construct this class too; if they restored,
         # every restart would render the same batch from two PIDs into one dir.
@@ -931,8 +938,11 @@ class BatchVideoGenerator:
             return max(pct, 5)
         if stage == "keyframe":
             return max(pct, min(95, pct + 5))
-        if stage in ("generate", "post"):
+        if stage == "generate":
             return max(pct, min(99, pct + 1))
+        if stage == "post":
+            # The clip in hand has rendered; only its checks remain.
+            return max(pct, min(99, int(round(100.0 * (done + 1) / total)) - 1))
         if stage == "register":
             return max(pct, 98)
         if stage == "done" or batch_status.status in ("completed", "error", "cancelled"):
@@ -2271,15 +2281,32 @@ class BatchVideoGenerator:
     def _emit_canonical_job_event(batch_status: BatchVideoStatus) -> None:
         """Push video_gen updates to the unified jobs:* socket channel."""
         try:
-            from backend.services.job_registry import adapt_video_gen
+            from backend.services.job_registry import adapt_video_gen_live
             from backend.socketio_instance import socketio
-            job_dict = adapt_video_gen(batch_status).to_dict()
+            job_dict = adapt_video_gen_live(batch_status).to_dict()
             socketio.emit("job:event", job_dict, to="jobs:all", namespace="/")
             socketio.emit("job:event", job_dict, to="jobs:video_gen", namespace="/")
         except Exception as e:
             logger.debug(f"Failed to emit canonical job event for {batch_status.batch_id}: {e}")
 
     _ACTIVE_STATUSES = frozenset({"queued", "pending", "running", "processing"})
+
+    def _on_progress_event(self, event) -> None:
+        """Unified progress listener: a step of the clip a running batch is on
+        re-sends that batch's job:event, so its progress moves with the render."""
+        try:
+            if getattr(getattr(event, "process_type", None), "value", None) != "video_render":
+                return
+            batch_id = (getattr(event, "additional_data", None) or {}).get("batch_id")
+            if not batch_id:
+                return
+            with self.batch_lock:
+                status = self.active_batches.get(str(batch_id))
+            if status is None or status.status != "running" or status.current_item != event.process_id:
+                return
+            self._emit_canonical_job_event(status)
+        except Exception as e:  # noqa: BLE001 - a listener must not fail the emit
+            logger.debug(f"video_gen progress relay skipped: {e}")
 
     def list_active_batches(self) -> List[BatchVideoStatus]:
         """In-memory and on-disk batches that are still queued or running."""

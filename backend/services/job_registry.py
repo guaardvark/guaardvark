@@ -461,8 +461,14 @@ def _as_status_object(data: dict):
                            error_kind=data.get("error_kind"), results=results)
 
 
-def adapt_video_gen(status) -> Job:
-    """BatchVideoStatus (or dict) → Job for the Jobs page."""
+def adapt_video_gen(status, *, render_step: float | None = None) -> Job:
+    """BatchVideoStatus (or dict) → Job for the Jobs page.
+
+    ``render_step`` is the current clip's render progress (0-100) from its
+    video_render entry (live_render_step). While the batch runs it counts as
+    that fraction of one clip: (finished clips + step / 100) / total * 100,
+    the figure the web footer shows for the same batch.
+    """
     if isinstance(status, dict):
         batch_id = status.get("batch_id") or status.get("id") or "unknown"
         native_status = status.get("status")
@@ -514,6 +520,11 @@ def adapt_video_gen(status) -> Job:
             progress = None
     if progress is None and total > 0:
         progress = round((completed + failed) / total * 100, 1)
+    if render_step is not None and status_enum == JobStatus.RUNNING and total > 0:
+        step = max(0.0, min(100.0, float(render_step)))
+        live = round((completed + failed + step / 100) / total * 100, 1)
+        # Never above 99 until the batch itself says it is done.
+        progress = min(99.0, max(progress or 0.0, live))
 
     return Job(
         id=f"video_gen:{batch_id}",
@@ -550,6 +561,46 @@ def adapt_video_gen(status) -> Job:
             "resumable": native_status == "paused" or bool(metadata.get("pause_requested")),
         },
     )
+
+
+def live_render_step(status) -> float | None:
+    """Render progress of the clip a running batch is on, from the progress map.
+
+    The ComfyUI step relay reports a clip under the clip's id with the batch's
+    batch_id (comfyui_progress_bridge); the batch names that clip in
+    current_item. A finished clip counts as 100 until the batch moves on.
+    """
+    if isinstance(status, dict):
+        batch_id = status.get("batch_id") or status.get("id")
+        native_status = status.get("status")
+        item_id = status.get("current_item")
+    else:
+        batch_id = getattr(status, "batch_id", None)
+        native_status = getattr(status, "status", None)
+        item_id = getattr(status, "current_item", None)
+    if native_status != "running" or not item_id:
+        return None
+    try:
+        from backend.utils.unified_progress_system import get_unified_progress
+        event = get_unified_progress().get_process(str(item_id))
+    except Exception:  # noqa: BLE001 - progress is decoration; the batch row still lists
+        return None
+    if event is None:
+        return None
+    additional = getattr(event, "additional_data", None) or {}
+    if additional.get("batch_id") and str(additional["batch_id"]) != str(batch_id):
+        return None
+    if getattr(getattr(event, "status", None), "value", None) == "complete":
+        return 100.0
+    try:
+        return float(event.progress)
+    except (TypeError, ValueError):
+        return None
+
+
+def adapt_video_gen_live(status) -> Job:
+    """adapt_video_gen with the current clip's render progress folded in."""
+    return adapt_video_gen(status, render_step=live_render_step(status))
 
 
 def _batch_counts(status):
@@ -795,7 +846,7 @@ REGISTRY: dict[JobKind, tuple[LoaderFn, AdapterFn]] = {
     JobKind.EXPERIMENT: (_load_experiment, adapt_experiment),
     JobKind.DEMO: (_load_demo_step, adapt_demo_step),
     JobKind.UNIFIED_PROGRESS: (_load_unified_progress, adapt_unified_progress),
-    JobKind.VIDEO_GEN: (_load_video_gen, adapt_video_gen),
+    JobKind.VIDEO_GEN: (_load_video_gen, adapt_video_gen_live),
     JobKind.MUSIC_VIDEO: (_load_music_video, adapt_music_video),
     JobKind.VIDEO_RENDER: (_load_video_render, adapt_video_render),
     JobKind.IMAGE_BATCH: (_load_image_batch, adapt_image_batch),
