@@ -65,8 +65,11 @@ CHAT_LIBRARY_HEADER = (
 # refused ordinary questions ("I don't have that in my knowledge base").
 CHAT_KB_CONTEXT_HEADER = (
     "Excerpts from the person's documents that may relate to this message. Use them "
-    "when they answer it and name the document you used. When they do not, answer "
-    "from your own knowledge as usual and do not mention them or the knowledge base."
+    "when they answer it and name the document you used. When an excerpt comes from "
+    "the document the message asks about but the answer is not in it, read more of "
+    "that document (search_knowledge_base with other words, or read_file) before any "
+    "web search. Otherwise answer from your own knowledge as usual and do not mention "
+    "them or the knowledge base."
 )
 
 # Each excerpt under that header is cut to this many characters. Passages run to
