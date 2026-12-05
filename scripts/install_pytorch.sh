@@ -251,6 +251,9 @@ _pt_pins() {  # usage: _pt_pins <channel>; prints the requirement specs to insta
         cu126) echo "torch==2.14.1 torchvision==0.29.1 torchaudio==2.11.0 torchcodec==0.17.0" ;;
         cu128) echo "torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 torchcodec==0.11.1" ;;
         cu118) echo "torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1 torchcodec==0.5" ;;
+        # The image's set (docker/Dockerfile.backend); TorchCodec comes from the CPU
+        # index (PT_ROCM_CODEC), the ROCm index carries none.
+        rocm7.2) echo "torch==2.14.1 torchvision==0.29.1 torchaudio==2.11.0" ;;
         *) echo "torch torchvision torchaudio" ;;
     esac
 }
@@ -302,7 +305,14 @@ fi
 # The ROCm wheel index version is overridable so a host on a newer/older ROCm
 # runtime can pin it without editing this script:
 #     GUAARDVARK_ROCM_WHL=rocm6.2 bash scripts/install_pytorch.sh
+# The -rocm image sets it to the channel the image was built with (rocm7.2), so
+# every plugin venv built inside the container gets the backend's torch (#460).
+# The CUDA images set it to their cu* channel; only a rocm* value counts here.
 ROCM_WHL="${GUAARDVARK_ROCM_WHL:-rocm6.3}"
+case "$ROCM_WHL" in
+    rocm*) ;;
+    *) ROCM_WHL="rocm6.3" ;;
+esac
 HARDWARE_JSON="${GUAARDVARK_HARDWARE_JSON:-$HOME/.guaardvark/hardware.json}"
 
 # --- helper: does hardware.json report an AMD GPU? -------------------------
@@ -385,18 +395,29 @@ if command -v rocm-smi &> /dev/null || _hardware_json_says_amd; then
     # previous build, then force-reinstall the ROCm variant (the +rocm local
     # tag collides with +cpu/+cuXXX in pip's resolver, same as the CUDA path).
     # torchaudio 2.9 reads and writes audio files through TorchCodec. The ROCm
-    # index carries none; the CPU build matching rocm6.3's torch 2.9 covers it.
+    # index carries none; the CPU build matching the channel's torch covers it.
     PT_ROCM_CODEC=""
-    [ "$ROCM_WHL" = "rocm6.3" ] && PT_ROCM_CODEC="torchcodec==0.9.1"
-    _pt_skip_if_current "$ROCM_WHL" cuda "$PT_ROCM_CODEC"
-    _pt_stage_wheels "https://download.pytorch.org/whl/${ROCM_WHL}" torch torchvision torchaudio || exit 1
+    case "$ROCM_WHL" in
+        rocm6.3) PT_ROCM_CODEC="torchcodec==0.9.1" ;;
+        rocm7.2) PT_ROCM_CODEC="torchcodec==0.17.0" ;;
+    esac
+    PT_ROCM_PINS="$(_pt_pins "$ROCM_WHL")"
+    # shellcheck disable=SC2086
+    _pt_skip_if_current "$ROCM_WHL" cuda "$PT_ROCM_PINS $PT_ROCM_CODEC"
+    # shellcheck disable=SC2086
+    _pt_stage_wheels "https://download.pytorch.org/whl/${ROCM_WHL}" $PT_ROCM_PINS || exit 1
     pip uninstall -y torch torchvision torchaudio torchcodec 2>/dev/null | tail -3 || true
     _pt_purge_cuda_libs
+    # Torch 2.10 and newer on ROCm require triton-rocm; older ones pytorch-triton-rocm.
+    # Both ship the `triton` module, and _pt_purge_cuda_libs only removes names that
+    # start with triton, so an old pytorch-triton-rocm stayed beside the new one.
+    pip uninstall -y pytorch-triton-rocm 2>/dev/null | tail -1 || true
     # Purge flash-attn/xformers/pynvml for the same reasons as CUDA/CPU paths (shared
     # backend/venv contract; custom nodes and some plugin reqs inject incompatible
     # versions leading to diffusers import crashes with aten schema errors).
     pip uninstall -y flash-attn flash_attn xformers pynvml nvidia-ml-py 2>/dev/null | tail -3 || true
-    _pt_install_staged "https://download.pytorch.org/whl/${ROCM_WHL}" torch torchvision torchaudio
+    # shellcheck disable=SC2086
+    _pt_install_staged "https://download.pytorch.org/whl/${ROCM_WHL}" $PT_ROCM_PINS
     if [ -n "$PT_ROCM_CODEC" ] \
        && ! pip install --no-deps --index-url https://download.pytorch.org/whl/cpu "$PT_ROCM_CODEC" >/dev/null 2>&1; then
         vader_warn "TorchCodec did not install; torchaudio cannot read or write audio files."

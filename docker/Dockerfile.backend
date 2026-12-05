@@ -54,6 +54,13 @@ RUN codec="" && case "$TORCH_CHANNEL" in \
     && if [ -n "$codec" ]; then pip install --no-cache-dir --no-deps --index-url https://download.pytorch.org/whl/cpu $codec; fi \
     && pip freeze | grep -E '^(torch|torchvision|torchaudio|torchcodec)==' > /tmp/torch-pins.txt
 
+# The channel this image was built with, for every venv built inside the container.
+# Plugin venvs (Audio Foundry, ACE-Step v1) get their torch from
+# scripts/install_pytorch.sh, which reads it as the ROCm wheel channel; without it
+# they fell back to rocm6.3, whose torch 2.9 is below Audio Foundry's torch floor,
+# and pip replaced it with the PyPI CUDA wheel (#460). A cu* value is ignored there.
+ENV GUAARDVARK_ROCM_WHL=${TORCH_CHANNEL}
+
 # ROCm builds only: rocm-smi is what the VRAM probe reads (load gate, hardware profile,
 # GPU coordinator). Without it the container sees no AMD card. NVIDIA and CPU builds
 # are unchanged.
