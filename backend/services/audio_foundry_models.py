@@ -241,8 +241,10 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "description": (
             "Instrumentals, stems, ambience and sound effects up to 5.5 minutes. "
             "Optional, and the sound and instrumental default once installed. Install downloads "
-            "10.4 GB of weights and builds its own Python environment (about 6 GB more, Linux "
-            "x86_64 with an RTX 30- or 40-series class NVIDIA GPU). Gated on Hugging Face."
+            "10.4 GB of weights and builds its own Python environment (about 6 GB more; on AMD, "
+            "whose ROCm torch is larger, 22 GB). Linux x86_64 with an RTX 30-series or newer "
+            "NVIDIA GPU, or an AMD GPU the ROCm build serves, such as the RX 7000 series. "
+            "Gated on Hugging Face."
         ),
         "group": "fx",
         "hf_repo": "stabilityai/stable-audio-3-medium",
