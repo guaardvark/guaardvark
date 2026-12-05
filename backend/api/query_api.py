@@ -979,10 +979,8 @@ def handle_batchcsv_command(args_string: str, session_id: str):
                 break
     
     # Determine website based on topic/client
-    if any(keyword in content_combined for keyword in ["data center", "datacenter", "imperial"]):
+    if any(keyword in content_combined for keyword in ["data center", "datacenter"]):
         detected_website = "datacenterknowledge.com/business"
-        if "imperial" not in detected_client.lower():
-            detected_client = "Professional Services"
     elif any(keyword in content_combined for keyword in ["tech", "software", "cloud", "computing"]):
         detected_website = f"{detected_client.lower().replace(' ', '')}.com"
     else:
