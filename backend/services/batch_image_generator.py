@@ -97,6 +97,9 @@ class BatchPrompt:
     text_encoders: Dict[str, str] = field(default_factory=dict)
     content_preset: Optional[str] = None
     auto_enhance: bool = True
+    # stills_policy enhance rung the caller named (none | picks | offline);
+    # None takes the default, picks. auto_enhance False still means none.
+    enhance: Optional[str] = None
     enhance_anatomy: bool = True
     enhance_faces: bool = True
     enhance_hands: bool = True
@@ -1356,7 +1359,7 @@ class BatchImageGenerator:
                 # Shared stills façade (same sanitize/defaults/enhance policy as chat).
                 # hold_gpu=False: batch-level gpu_session + adopt_gpu_session already held.
                 from backend.services.stills_pipeline import run_stills_pipeline
-                enhance = "offline" if prompt.auto_enhance else "none"
+                enhance = (prompt.enhance or None) if prompt.auto_enhance else "none"
                 stills = run_stills_pipeline(
                     [prompt.prompt],
                     model=prompt.model or "auto",
@@ -2991,7 +2994,7 @@ class BatchImageGenerator:
 
         prompt_params = ['model', 'style', 'width', 'height', 'steps', 'guidance',
                         'negative_prompt',
-                        'content_preset', 'auto_enhance', 'enhance_anatomy',
+                        'content_preset', 'auto_enhance', 'enhance', 'enhance_anatomy',
                         'enhance_faces', 'enhance_hands', 'loras', 'subject_ids',
                         'trigger_word', 'adapter_loras', 'adapter_scale', 'text_encoders']
 

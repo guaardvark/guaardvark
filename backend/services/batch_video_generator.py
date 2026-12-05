@@ -31,6 +31,7 @@ from backend.services.gpu_resource_coordinator import get_gpu_coordinator
 from backend.utils.path_guard import PathEscapesRoot, contained
 from backend.services.job_types import RenderErrorKind
 from backend.services.comfyui_prompt_owner import job_owner
+from backend.utils.prompt_enhancer import video_enhance_level
 
 try:
     from backend.config import UPLOAD_DIR
@@ -243,7 +244,8 @@ class BatchVideoRequest:
     interpolation_multiplier: int = 2
     prompt_style: str = "cinematic"
     enhance_prompt: bool = True
-    fidelity_mode: bool = False  # "Exact text / preserve fidelity" — light enhancement only
+    enhance_level: str = "picks"  # prompt_enhancer.VIDEO_ENHANCE_LEVELS
+    fidelity_mode: bool = False  # Exact text: the Prompt style's words are left out
     wan_sampler_profile: Optional[str] = None  # Wan 5B: "adaptive" | "official"
     negative_prompt: str = ""
     face_restore: bool = False
@@ -1649,6 +1651,7 @@ class BatchVideoGenerator:
                             interpolation_multiplier=batch_request.interpolation_multiplier,
                             prompt_style=batch_request.prompt_style,
                             enhance_prompt=batch_request.enhance_prompt,
+                            enhance_level=batch_request.enhance_level,
                             fidelity_mode=batch_request.fidelity_mode,
                             wan_sampler_profile=batch_request.wan_sampler_profile,
                             face_restore=batch_request.face_restore,
@@ -1953,6 +1956,7 @@ class BatchVideoGenerator:
             interpolation_multiplier=int(params.get("interpolation_multiplier", 2)),
             prompt_style=params.get("prompt_style", "cinematic"),
             enhance_prompt=bool(params.get("enhance_prompt", True)),
+            enhance_level=video_enhance_level(params.get("enhance_level")),
             fidelity_mode=bool(params.get("fidelity_mode", False)),
             wan_sampler_profile=params.get("wan_sampler_profile") or None,
             negative_prompt=params.get("negative_prompt", "") or "",
@@ -2006,6 +2010,7 @@ class BatchVideoGenerator:
                 "interpolation_multiplier": batch_request.interpolation_multiplier,
                 "prompt_style": batch_request.prompt_style,
                 "enhance_prompt": batch_request.enhance_prompt,
+                "enhance_level": batch_request.enhance_level,
                 "fidelity_mode": batch_request.fidelity_mode,
                 "wan_sampler_profile": batch_request.wan_sampler_profile,
                 # A profile carries its own step count; saving the steps without it

@@ -209,6 +209,11 @@ class ImageGenerationRequest:
     model: str = "auto"
     content_preset: Optional[str] = None
     auto_enhance: bool = True
+    # With auto_enhance on: "picks" adds only the chosen Style's words (the
+    # default); "offline" also adds the content type's quality words, anatomy
+    # phrasing and coherence guards (stills_policy.resolve_enhance_mode).
+    # Both build the same negative prompt.
+    enhance_mode: str = "picks"
     enhance_anatomy: bool = True
     enhance_faces: bool = True
     enhance_hands: bool = True
@@ -2734,7 +2739,14 @@ class OfflineImageGenerator:
                                    enhance_anatomy: bool = True,
                                    enhance_faces: bool = True,
                                    enhance_hands: bool = True,
-                                   family: str = "") -> Tuple[str, str, Dict[str, Any]]:
+                                   family: str = "",
+                                   style_only: bool = False) -> Tuple[str, str, Dict[str, Any]]:
+        """The prompt and negative a render sends.
+
+        ``style_only`` keeps the positive prompt to the person's words plus the
+        chosen style's words (tag families) or style sentence (natural
+        families); the negative is built the same either way.
+        """
         logger.debug(
             "Image prompt enhancement started "
             f"(prompt_len={len(prompt)}, auto_enhance={auto_enhance})"
@@ -2833,7 +2845,14 @@ class OfflineImageGenerator:
                 seen.add(e_clean.lower())
                 unique_enhancements.append(e_clean)
 
-        enhanced_prompt = f"{prompt}, {', '.join(unique_enhancements)}"
+        if style_only:
+            style_words = (style_config.get("positive_suffix", "") or "").strip()
+            enhancements = [(3, style_words)] if style_words else []
+            unique_enhancements = [style_words] if style_words else []
+
+        enhanced_prompt = (
+            f"{prompt}, {', '.join(unique_enhancements)}" if unique_enhancements else prompt
+        )
 
         # Long-context encoders (Krea2/Z-Image) encode a fixed number of tokens
         # and the tokenizer truncates SILENTLY — on long user prompts the tail
@@ -3360,7 +3379,9 @@ Negative Prompt: {negative_prompt}""",
                     )
                     style_negative = style_config.get("negative_prompt", "") or ""
                     enhanced_prompt = request.prompt
-                    if self._prompt_style(family) == "natural":
+                    if not request.auto_enhance:
+                        pass
+                    elif self._prompt_style(family) == "natural":
                         enhanced_prompt = self._natural_style_prompt(request.prompt, request.style)
                     elif request.style == "realistic":
                         light_real = "photorealistic, professional photography, natural lighting, sharp focus"
@@ -3380,9 +3401,14 @@ Negative Prompt: {negative_prompt}""",
                         enhance_anatomy=request.enhance_anatomy,
                         enhance_faces=request.enhance_faces,
                         enhance_hands=request.enhance_hands,
-                        family=family
+                        family=family,
+                        style_only=request.enhance_mode != "offline",
                     )
-                    logger.info(f"Content detection: {detection.get('recommended_preset')}, enhancements: {len(detection.get('enhancements_applied', []))}")
+                    logger.info(
+                        "Prompt words (%s): content type %s, %d phrase(s) added",
+                        request.enhance_mode, detection.get('recommended_preset'),
+                        len(detection.get('enhancements_applied', [])),
+                    )
                 else:
                     # auto_enhance=False: keep the user's positive prompt intact.
                     # Only attach style negatives (no positive suffix stuffing).

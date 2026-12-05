@@ -1,12 +1,15 @@
 """
-Prompt Enhancement Utility for Video Generation.
+Prompt words for video generation.
 
-Enriches user prompts with quality/style descriptors to improve
-output from Wan2.2, CogVideoX, and other video generation models.
-No LLM calls, no API calls — pure string concatenation.
+Two levels, both pure string work (no model is called):
 
-Supports "fidelity_mode" (light enhancement only) for "Exact text mode"
-/ preserve rendered lettering, plus model_family-aware motion hints.
+* ``picks`` (the default): the person's prompt plus what they picked in a
+  visible control: the Prompt style's words and the Motion chip's phrase.
+* ``full`` (asked for by name, e.g. the Video Director's fallback): also the
+  model family's motion terms, base quality terms and the portrait framing hint.
+
+"fidelity_mode" (the Exact text chip) and on-screen text in the prompt leave
+the style words out, so rendered lettering is not diluted.
 """
 
 import logging
@@ -236,6 +239,33 @@ def _family_compiler(model_family: Optional[str]):
     return getattr(importlib.import_module(module_name), func_name)
 
 
+# Levels enhance_video_prompt takes; see the module docstring.
+VIDEO_ENHANCE_LEVELS = ("picks", "full")
+
+
+def video_enhance_level(value) -> str:
+    """A request's level: "full" when it names full (or the stills word
+    "offline"), else "picks"."""
+    v = str(value or "").strip().lower()
+    return "full" if v in ("full", "offline") else "picks"
+
+
+def _picks_prompt(prompt: str, style: str, *, fidelity: bool,
+                  motion_strength: Optional[float]) -> str:
+    """The prompt plus the Prompt style's words and the Motion chip's phrase."""
+    parts = []
+    if not fidelity:
+        parts.append(STYLE_SUFFIXES.get(style) or "")
+    parts.append(motion_strength_hint(motion_strength) or "")
+    added = ", ".join(p for p in parts if p)
+    if not added:
+        return prompt
+    trimmed = prompt.rstrip()
+    if trimmed and trimmed[-1] not in ".!?":
+        trimmed += "."
+    return f"{trimmed} {added}"
+
+
 def enhance_video_prompt(
     prompt: str,
     style: str = "cinematic",
@@ -245,12 +275,20 @@ def enhance_video_prompt(
     fidelity_mode: bool = False,
     model_family: Optional[str] = None,
     motion_strength: Optional[float] = None,
+    level: str = "picks",
     **context,
 ) -> str:
-    """Enhance a user prompt with quality descriptors for better video generation.
+    """The prompt a video render sends.
 
-    Preserves the user's original intent and appends style-specific
-    quality descriptors.  The ``"none"`` style returns the prompt unchanged.
+    ``level="picks"`` (default) appends the Prompt style's words and the
+    Motion chip's phrase and nothing else; ``"none"`` as the style leaves out
+    the style words only. ``level="full"`` is the older fixed enhancement
+    described below, where the ``"none"`` style returns the prompt unchanged.
+    A family with a compiler (FAMILY_COMPILERS) gets its own prompt shape at
+    either level.
+
+    Full level: preserves the user's original intent and appends style-specific
+    quality descriptors.
 
     When portrait/vertical dimensions are detected (height > width), adds
     composition guidance so the model frames content for vertical viewing.
@@ -276,6 +314,7 @@ def enhance_video_prompt(
         model_family: Optional hint ("wan" | "cogvideox") for motion-term selection.
         motion_strength: Motion preset value (0.5–2.0); outside the neutral band
             a matching movement phrase is added ahead of the model motion terms.
+        level: "picks" or "full" (VIDEO_ENHANCE_LEVELS).
 
     Returns:
         The enhanced prompt string.
@@ -284,11 +323,12 @@ def enhance_video_prompt(
         return prompt
 
     style = (style or "cinematic").lower().strip()
-
-    if style == "none":
-        return prompt
+    full = video_enhance_level(level) == "full"
 
     compiler = _family_compiler(model_family)
+    if style == "none" and (full or compiler is not None):
+        return prompt
+
     if compiler is not None:
         try:
             return compiler(
@@ -297,6 +337,12 @@ def enhance_video_prompt(
             )
         except Exception as e:  # noqa: BLE001 — fall back to the generic path
             logger.warning("family prompt compiler failed for %s: %s", model_family, e)
+
+    if not full:
+        return _picks_prompt(
+            prompt, style, fidelity=fidelity_mode or has_text_intent(prompt),
+            motion_strength=motion_strength,
+        )
 
     suffix = STYLE_SUFFIXES.get(style)
     if not suffix:
