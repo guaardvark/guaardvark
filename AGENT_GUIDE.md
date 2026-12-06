@@ -175,9 +175,9 @@ Declared next to the models in the registry; the skills repeat them. The ones th
 - **Ports:** backend 5000 (macOS 5055), Studio 5173 in development, ComfyUI 8188, Swarm 8210,
   upscaling 8202. Override the backend with `GUAARDVARK_URL`.
 - **Skills** live in `.agents/skills/<name>/SKILL.md` (bare job names). In the Claude Code
-  plugin they load as `/guaardvark:<name>`; `python -m backend.mcp install --skills` links them
+  plugin they load as `/guaardvark:<name>`; `guaardvark mcp install --skills` links them
   as `guaardvark-<name>` for the personal folder; Cursor, Codex and OpenClaw read the folder.
-- **MCP tool ids** are `mcp__guaardvark__<tool>` after `python -m backend.mcp install`, or
+- **MCP tool ids** are `mcp__guaardvark__<tool>` after `guaardvark mcp install`, or
   `mcp__plugin_guaardvark_guaardvark__<tool>` after a marketplace install.
 
 ## 9. Communication protocol
