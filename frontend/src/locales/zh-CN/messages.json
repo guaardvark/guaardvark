@@ -560,7 +560,7 @@
     "enhanceOff": "当“增强提示词”关闭时，无效果",
     "verbatim": "当在“设置”中开启“Verbatim 提示词”时，此项无效",
     "viaReferenceCompiler": "通过引用编译器",
-    "viaPromptEnhancer": "通过提示词增强器",
+    "viaPromptEnhancer": "已添加到提示词",
     "styleVerbatim": "提示词样式：当在“设置”中开启“Verbatim 提示词”时，此项无效",
     "styleEnhanceOff": "提示词样式：当“增强提示词”关闭时，此项无效",
     "styleExactText": "提示词样式：当“精确文本”开启时，此项无效"
@@ -568,16 +568,16 @@
   "videoPreview": {
     "conceptVerbatim": "按输入内容显示（“设置”中开启了“Verbatim 提示词”）；Storyboard 步骤仍将生成镜头",
     "conceptEnhanceOff": "按输入内容显示（“增强提示词”已关闭）；Storyboard 步骤仍将生成镜头",
-    "conceptEnhanced": "增强后的概念；Storyboard 步骤将从中生成镜头，因此片段将获得不同的提示词",
+    "conceptEnhanced": "将发送的概念；Storyboard 步骤会据此编写镜头，因此各片段会得到不同的提示词",
     "promptVerbatim": "按输入内容显示（“设置”中开启了“Verbatim 提示词”）",
     "promptEnhanceOff": "按输入内容显示（“增强提示词”已关闭）",
-    "promptEnhanced": "增强后的提示词（将发送的内容）",
+    "promptEnhanced": "将发送的提示词",
     "promptsVerbatimFirst_other": "按输入内容显示（“设置”中开启了“Verbatim 提示词”）：{{count}} 个片段中的第 {{shown}} 个",
     "promptsVerbatimAll_other": "按输入内容显示（“设置”中开启了“Verbatim 提示词”）：{{count}} 个片段，每个对应一个",
     "promptsEnhanceOffFirst_other": "按输入内容显示（已关闭增强）：前 {{shown}} 个（共 {{count}} 个）片段",
     "promptsEnhanceOffAll_other": "按输入内容显示（已关闭增强）：{{count}} 个片段，各对应一个",
-    "promptsEnhancedFirst_other": "增强后的提示词（将发送的内容）：前 {{shown}} 个（共 {{count}} 个）片段",
-    "promptsEnhancedAll_other": "增强后的提示词（将发送的内容）：{{count}} 个片段，各对应一个"
+    "promptsEnhancedFirst_other": "将发送的提示词：{{count}} 个片段中的前 {{shown}} 个",
+    "promptsEnhancedAll_other": "将发送的提示词：{{count}} 个片段，每个一个"
   },
   "videoSteps": {
     "profileSteps": "{{label}}（{{steps}} 步）",

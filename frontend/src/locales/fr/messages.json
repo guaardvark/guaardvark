@@ -568,7 +568,7 @@
     "enhanceOff": "aucun effet quand l'amélioration du prompt est désactivée",
     "verbatim": "aucun effet quand les prompts verbatim sont activés dans les Paramètres",
     "viaReferenceCompiler": "via le compilateur de référence",
-    "viaPromptEnhancer": "via l'optimiseur de prompt",
+    "viaPromptEnhancer": "ajouté au prompt",
     "styleVerbatim": "Style du prompt : aucun effet quand les prompts verbatim sont activés dans les Paramètres",
     "styleEnhanceOff": "Style du prompt : aucun effet quand l'amélioration du prompt est désactivée",
     "styleExactText": "Style du prompt : aucun effet quand le texte exact est activé"
@@ -576,10 +576,10 @@
   "videoPreview": {
     "conceptVerbatim": "Concept tel que saisi (les prompts verbatim sont activés dans les Paramètres) ; l'étape Storyboard écrit toujours les plans",
     "conceptEnhanceOff": "Concept tel que saisi (l'amélioration du prompt est désactivée) ; l'étape Storyboard écrit toujours les plans",
-    "conceptEnhanced": "Concept amélioré ; l'étape Storyboard en tire les plans, les clips reçoivent ainsi des prompts différents",
+    "conceptEnhanced": "Concept tel qu'il sera envoyé ; l'étape Storyboard en tire les plans, les clips reçoivent ainsi des prompts différents",
     "promptVerbatim": "Prompt tel que saisi (Prompts verbatim activé dans les Paramètres)",
     "promptEnhanceOff": "Prompt tel que saisi (Amélioration de prompt désactivée)",
-    "promptEnhanced": "Prompt amélioré (ce qui sera envoyé)",
+    "promptEnhanced": "Prompt tel qu'il sera envoyé",
     "promptsVerbatimFirst_one": "Prompts tels que saisis (Prompts verbatim activé dans les Paramètres) : premier {{shown}} sur {{count}} clips",
     "promptsVerbatimFirst_other": "Prompts tels que saisis (Prompts verbatim activé dans les Paramètres) : premier {{shown}} sur {{count}} clips",
     "promptsVerbatimAll_one": "Prompts tels que saisis (Prompts verbatim activé dans les Paramètres) : {{count}} clips, un pour chaque",
@@ -588,10 +588,10 @@
     "promptsEnhanceOffFirst_other": "Prompts tels que saisis (Amélioration de prompt désactivée) : premier {{shown}} sur {{count}} clips",
     "promptsEnhanceOffAll_one": "Prompts tels que saisis (Amélioration de prompt désactivée) : {{count}} clips, un pour chaque",
     "promptsEnhanceOffAll_other": "Prompts tels que saisis (Amélioration de prompt désactivée) : {{count}} clips, un pour chaque",
-    "promptsEnhancedFirst_one": "Prompts améliorés (ce qui sera envoyé) : premier {{shown}} sur {{count}} clips",
-    "promptsEnhancedFirst_other": "Prompts améliorés (ce qui sera envoyé) : {{shown}} des {{count}} clips",
-    "promptsEnhancedAll_one": "Prompts améliorés (ce qui sera envoyé) : {{count}} clips, un par chacun",
-    "promptsEnhancedAll_other": "Prompts améliorés (ce qui sera envoyé) : {{count}} clips, un par chacun"
+    "promptsEnhancedFirst_one": "Prompts tels qu'ils seront envoyés : les {{shown}} premiers sur {{count}} clips",
+    "promptsEnhancedFirst_other": "Prompts tels qu'ils seront envoyés : les {{shown}} premiers sur {{count}} clips",
+    "promptsEnhancedAll_one": "Prompts tels qu'ils seront envoyés : {{count}} clips, un par clip",
+    "promptsEnhancedAll_other": "Prompts tels qu'ils seront envoyés : {{count}} clips, un par clip"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} étapes)",

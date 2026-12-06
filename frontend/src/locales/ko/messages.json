@@ -560,7 +560,7 @@
     "enhanceOff": "프롬프트 강화가 꺼져 있는 동안 효과 없음",
     "verbatim": "설정에서 Verbatim 프롬프트가 켜져 있는 동안에는 효과가 없습니다",
     "viaReferenceCompiler": "참조 컴파일러를 통해",
-    "viaPromptEnhancer": "프롬프트 강화기를 통해",
+    "viaPromptEnhancer": "프롬프트에 추가됨",
     "styleVerbatim": "프롬프트 스타일: 설정에서 Verbatim 프롬프트가 켜져 있는 동안에는 효과가 없습니다",
     "styleEnhanceOff": "프롬프트 스타일: 프롬프트 강화가 꺼져 있는 동안에는 효과가 없습니다",
     "styleExactText": "프롬프트 스타일: 정확한 텍스트가 켜져 있는 동안에는 효과가 없습니다"
@@ -568,16 +568,16 @@
   "videoPreview": {
     "conceptVerbatim": "입력한 대로의 컨셉 (설정에서 Verbatim 프롬프트가 켜져 있음); 스토리보드 단계에서 여전히 샷을 작성합니다",
     "conceptEnhanceOff": "입력한 대로의 컨셉 (프롬프트 강화가 꺼져 있음); 스토리보드 단계에서 여전히 샷을 작성합니다",
-    "conceptEnhanced": "강화된 컨셉; 스토리보드 단계에서 이를 바탕으로 샷을 작성하므로 클립마다 다른 프롬프트가 생성됩니다",
+    "conceptEnhanced": "전송되는 콘셉트: Storyboard 단계가 이를 바탕으로 샷을 작성하므로 클립마다 다른 프롬프트를 받습니다",
     "promptVerbatim": "입력한 그대로의 프롬프트 (설정에서 Verbatim 프롬프트가 켜져 있음)",
     "promptEnhanceOff": "입력한 그대로의 프롬프트 (프롬프트 강화가 꺼져 있음)",
-    "promptEnhanced": "강화된 프롬프트 (전송될 내용)",
+    "promptEnhanced": "전송되는 프롬프트",
     "promptsVerbatimFirst_other": "입력한 그대로의 프롬프트 (설정에서 Verbatim 프롬프트가 켜져 있음): {{count}}개 클립 중 첫 번째 {{shown}}",
     "promptsVerbatimAll_other": "입력한 그대로의 프롬프트 (설정에서 Verbatim 프롬프트가 켜져 있음): {{count}}개 클립, 각각 하나씩",
     "promptsEnhanceOffFirst_other": "입력한 프롬프트 (프롬프트 강화 비활성): {{count}}개 중 첫 {{shown}}개 클립",
     "promptsEnhanceOffAll_other": "입력한 프롬프트 (프롬프트 강화 비활성): {{count}}개 클립, 각각 하나씩",
-    "promptsEnhancedFirst_other": "강화된 프롬프트 (전송될 내용): {{count}}개 중 첫 {{shown}}개 클립",
-    "promptsEnhancedAll_other": "강화된 프롬프트 (전송될 내용): {{count}}개 클립, 각각 하나씩"
+    "promptsEnhancedFirst_other": "전송되는 프롬프트: {{count}}개 클립 중 처음 {{shown}}개",
+    "promptsEnhancedAll_other": "전송되는 프롬프트: {{count}}개 클립, 각각 하나씩"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} 단계)",

@@ -560,7 +560,7 @@
     "enhanceOff": "プロンプト拡張がオフの時は効果なし",
     "verbatim": "「設定」でVerbatimプロンプトがオンの時、効果はありません",
     "viaReferenceCompiler": "リファレンスコンパイラ経由",
-    "viaPromptEnhancer": "プロンプト拡張経由",
+    "viaPromptEnhancer": "プロンプトに追加",
     "styleVerbatim": "プロンプトスタイル： 「設定」でVerbatimプロンプトがオンの時、効果はありません",
     "styleEnhanceOff": "プロンプトスタイル：プロンプト拡張がオフの時、効果はありません",
     "styleExactText": "プロンプトスタイル：Exact textがオンの時、効果はありません"
@@ -568,16 +568,16 @@
   "videoPreview": {
     "conceptVerbatim": "入力通り（「設定」でVerbatimプロンプトがオン）：Storyboardステップでショットが書き込まれます",
     "conceptEnhanceOff": "入力通り（プロンプト拡張がオフ）：Storyboardステップでショットが書き込まれます",
-    "conceptEnhanced": "拡張されたコンセプト：Storyboardステップがこれからショットを書き出すため、各クリップに異なるプロンプトが割り当てられます",
+    "conceptEnhanced": "送信されるコンセプト：Storyboardステップがこれからショットを書き出すため、各クリップに異なるプロンプトが割り当てられます",
     "promptVerbatim": "入力通り（「設定」でVerbatimプロンプトがオン）",
     "promptEnhanceOff": "入力通り（プロンプト拡張がオフ）",
-    "promptEnhanced": "拡張されたプロンプト（送信される内容）",
+    "promptEnhanced": "送信されるプロンプト",
     "promptsVerbatimFirst_other": "入力通り（「設定」でVerbatimプロンプトがオン）：{{count}}個のクリップのうち最初の{{shown}}個",
     "promptsVerbatimAll_other": "入力通り（「設定」でVerbatimプロンプトがオン）：{{count}}個のクリップ、それぞれに一つずつ",
     "promptsEnhanceOffFirst_other": "入力されたプロンプト（プロンプト強化オフ）: {{count}}個のうち最初の{{shown}}個のクリップ",
     "promptsEnhanceOffAll_other": "入力通りのプロンプト（プロンプトの強化はオフ）: {{count}}個のクリップ、各1つ",
-    "promptsEnhancedFirst_other": "強化されたプロンプト（送信内容）: {{count}}個のうち最初の{{shown}}個のクリップ",
-    "promptsEnhancedAll_other": "強化されたプロンプト（送信される内容）: {{count}}個のクリップ、各1つ"
+    "promptsEnhancedFirst_other": "送信されるプロンプト：{{count}}個のクリップのうち最初の{{shown}}個",
+    "promptsEnhancedAll_other": "送信されるプロンプト：{{count}}個のクリップ、各1つ"
   },
   "videoSteps": {
     "profileSteps": "「{{label}}」（{{steps}}ステップ）",

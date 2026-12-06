@@ -568,7 +568,7 @@
     "enhanceOff": "nessun effetto quando Enhance prompt è disattivato",
     "verbatim": "nessun effetto quando Verbatim prompts è attivo nelle Impostazioni",
     "viaReferenceCompiler": "tramite il compilatore di riferimento",
-    "viaPromptEnhancer": "tramite prompt enhancer",
+    "viaPromptEnhancer": "aggiunto al prompt",
     "styleVerbatim": "Stile prompt: nessun effetto quando Verbatim prompts è attivo nelle Impostazioni",
     "styleEnhanceOff": "Stilo prompt: nessun effetto quando Enhance prompt è disattivato",
     "styleExactText": "Stilo prompt: nessun effetto quando Exact text è attivo"
@@ -576,10 +576,10 @@
   "videoPreview": {
     "conceptVerbatim": "Concetto come digitato (Verbatim prompts è attivo nelle Impostazioni); la fase Storyboard scrive comunque le inquadrature",
     "conceptEnhanceOff": "Concetto come digitato (Enhance prompt è disattivato); la fase Storyboard scrive comunque le inquadrature",
-    "conceptEnhanced": "Concetto potenziato; la fase Storyboard ne ricava le inquadrature, quindi le clip riceveranno prompt diversi",
+    "conceptEnhanced": "Concetto così come viene inviato; il passaggio Storyboard ne ricava le inquadrature, quindi le clip ricevono prompt diversi",
     "promptVerbatim": "Prompt come digitato (Prompts verbali è attivo nelle Impostazioni)",
     "promptEnhanceOff": "Prompt come digitato (Potenzia prompt è disattivato)",
-    "promptEnhanced": "Prompt potenziato (quello che verrà inviato)",
+    "promptEnhanced": "Prompt così come viene inviato",
     "promptsVerbatimFirst_one": "Prompt come digitati (Prompts verbali è attivo nelle Impostazioni): prima {{shown}} di {{count}} clip",
     "promptsVerbatimFirst_other": "Prompt come digitati (Prompts verbali è attivo nelle Impostazioni): prima {{shown}} di {{count}} clip",
     "promptsVerbatimAll_one": "Prompt come digitati (Prompts verbali è attivo nelle Impostazioni): {{count}} clip, una per ciascuna",
@@ -588,10 +588,10 @@
     "promptsEnhanceOffFirst_other": "Prompt come digitati (Potenzia prompt è disattivato): prima {{shown}} di {{count}} clip",
     "promptsEnhanceOffAll_one": "Prompt come digitati (Potenzia prompt è disattivato): {{count}} clip, una per ciascuna",
     "promptsEnhanceOffAll_other": "Prompt come digitati (Potenzia prompt è disattivato): {{count}} clip, una per ciascuna",
-    "promptsEnhancedFirst_one": "Prompt potenziati (quelli che verranno inviati): prima {{shown}} di {{count}} clip",
-    "promptsEnhancedFirst_other": "Prompt potenziati (quelli che verranno inviati): primo {{shown}} di {{count}} clip",
-    "promptsEnhancedAll_one": "Prompt potenziati (quelli che verranno inviati): {{count}} clip, una per ogni",
-    "promptsEnhancedAll_other": "Prompt potenziati (quelli che verranno inviati): {{count}} clip, una per ogni"
+    "promptsEnhancedFirst_one": "Prompt così come vengono inviati: i primi {{shown}} di {{count}} clip",
+    "promptsEnhancedFirst_other": "Prompt così come vengono inviati: i primi {{shown}} di {{count}} clip",
+    "promptsEnhancedAll_one": "Prompt così come vengono inviati: {{count}} clip, uno per clip",
+    "promptsEnhancedAll_other": "Prompt così come vengono inviati: {{count}} clip, uno per clip"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} passaggi)",

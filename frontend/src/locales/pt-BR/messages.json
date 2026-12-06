@@ -568,7 +568,7 @@
     "enhanceOff": "sem efeito enquanto o Enhance prompt está desligado",
     "verbatim": "sem efeito enquanto Verbatim prompts está ligado em Configurações",
     "viaReferenceCompiler": "via o compilador de referência",
-    "viaPromptEnhancer": "via prompt enhancer",
+    "viaPromptEnhancer": "adicionado ao prompt",
     "styleVerbatim": "Estilo do prompt: sem efeito enquanto Verbatim prompts está ligado em Configurações",
     "styleEnhanceOff": "Estilo do prompt: sem efeito enquanto o Enhance prompt está desligado",
     "styleExactText": "Estilo do prompt: sem efeito enquanto Exact text está ligado"
@@ -576,10 +576,10 @@
   "videoPreview": {
     "conceptVerbatim": "Conceito conforme digitado (Verbatim prompts está ligado em Configurações); a etapa Storyboard ainda escreve as cenas",
     "conceptEnhanceOff": "Conceito conforme digitado (Enhance prompt está desligado); a etapa Storyboard ainda escreve as cenas",
-    "conceptEnhanced": "Conceito aprimorado; a etapa Storyboard escreve as cenas a partir dele, então os clipes recebem prompts diferentes",
+    "conceptEnhanced": "Conceito como será enviado; a etapa Storyboard escreve as tomadas a partir dele, então os clipes recebem prompts diferentes",
     "promptVerbatim": "Prompt conforme digitado (Prompts literais está ativado em Configurações)",
     "promptEnhanceOff": "Prompt conforme digitado (Aprimorar prompt está desativado)",
-    "promptEnhanced": "Prompt aprimorado (o que será enviado)",
+    "promptEnhanced": "Prompt como será enviado",
     "promptsVerbatimFirst_one": "Prompts conforme digitados (Prompts literais está ativado em Configurações): primeiro {{shown}} de {{count}} clipes",
     "promptsVerbatimFirst_other": "Prompts conforme digitados (Prompts literais está ativado em Configurações): primeiro {{shown}} de {{count}} clipes",
     "promptsVerbatimAll_one": "Prompts conforme digitados (Prompts literais está ativado em Configurações): {{count}} clipes, um para cada",
@@ -588,10 +588,10 @@
     "promptsEnhanceOffFirst_other": "Prompts conforme digitados (Aprimorar prompt está desativado): primeiro {{shown}} de {{count}} clipes",
     "promptsEnhanceOffAll_one": "Prompts conforme digitados (Aprimorar prompt está desativado): {{count}} clipes, um para cada",
     "promptsEnhanceOffAll_other": "Prompts conforme digitados (Aprimorar prompt está desativado): {{count}} clipes, um para cada",
-    "promptsEnhancedFirst_one": "Prompts aprimorados (o que será enviado): primeiro {{shown}} de {{count}} clipes",
-    "promptsEnhancedFirst_other": "Prompts aprimorados (o que será enviado): primeiro {{shown}} de {{count}} clipes",
-    "promptsEnhancedAll_one": "Prompts aprimorados (o que será enviado): {{count}} clipes, um cada",
-    "promptsEnhancedAll_other": "Prompts aprimorados (o que será enviado): {{count}} clipes, um cada"
+    "promptsEnhancedFirst_one": "Prompts como serão enviados: os primeiros {{shown}} de {{count}} clipes",
+    "promptsEnhancedFirst_other": "Prompts como serão enviados: os primeiros {{shown}} de {{count}} clipes",
+    "promptsEnhancedAll_one": "Prompts como serão enviados: {{count}} clipes, um para cada",
+    "promptsEnhancedAll_other": "Prompts como serão enviados: {{count}} clipes, um para cada"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} etapas)",
