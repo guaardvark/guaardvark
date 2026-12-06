@@ -597,12 +597,39 @@ def test_user_add_encoder_is_listed_with_its_slot(client, monkeypatch):
         uim.remove_user_model(api.get_batch_image_generator().image_generator, mid)
 
 
+def test_comfy_model_install_reports_progress_under_its_row(client, monkeypatch):
+    # Qwen-Image 2.1 installs through the video downloader, which names each
+    # companion in turn; the modal must still see the run as its own row.
+    from backend.api import batch_video_generation_api as video_api
+
+    gen = api.get_batch_image_generator().image_generator
+    gen.commercial_block_reason = lambda _key: None
+    gen._is_model_downloaded = lambda _key: False
+    monkeypatch.setattr(api, "_resolve_catalog_model", lambda _ref: ("qwen-image-21", "comfy:qwen-image-21"))
+    monkeypatch.setattr(api, "model_download_status", api._idle_image_download_status())
+    monkeypatch.setattr(api, "_DELEGATED_MODEL", None)
+    monkeypatch.setattr(video_api, "start_video_model_download", lambda _key: ({"success": True}, 200))
+
+    assert client.post("/api/batch-image/models/download", json={"model_path": "comfy:qwen-image-21"}).status_code == 200
+    monkeypatch.setattr(video_api, "_video_model_download_status", {
+        "is_downloading": True,
+        "current_model": "qwen-image-21-clip",
+        "progress": 59,
+        "status": "downloading",
+        "updated_at": time.time(),
+    })
+    data = client.get("/api/batch-image/models/download-status").get_json()["data"]
+    assert data["current_model"] == "qwen-image-21"
+    assert data["progress"] == 59
+    assert data["delegated_to"] == "video"
+
+
 def test_status_of_a_pack_handed_to_the_video_downloader_says_so(client, monkeypatch):
     # The frontend reads both routes; the flag lets it count the run once.
     from backend.api import batch_video_generation_api as video_api
 
     monkeypatch.setattr(api, "model_download_status", api._idle_image_download_status())
-    monkeypatch.setattr(api, "_DELEGATED_PACK", "qwen-edit")
+    monkeypatch.setattr(api, "_DELEGATED_MODEL", "qwen-edit")
     monkeypatch.setattr(video_api, "_video_model_download_status", {
         "is_downloading": True,
         "current_model": "qwen-edit-vae",
@@ -615,7 +642,7 @@ def test_status_of_a_pack_handed_to_the_video_downloader_says_so(client, monkeyp
     assert data["delegated_to"] == "video"
 
     # The image downloader's own run carries no flag.
-    monkeypatch.setattr(api, "_DELEGATED_PACK", None)
+    monkeypatch.setattr(api, "_DELEGATED_MODEL", None)
     monkeypatch.setattr(video_api, "_video_model_download_status", {"is_downloading": False, "status": "idle", "updated_at": 0})
     data = client.get("/api/batch-image/models/download-status").get_json()["data"]
     assert "delegated_to" not in data
