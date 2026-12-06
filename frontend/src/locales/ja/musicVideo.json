@@ -143,7 +143,7 @@
     "keyframeFluxDefault": "FLUX.1-schnell (高速で美しい静止画) — デフォルト",
     "keyframeSdxlNoLora": "SDXL (LoRAなし)",
     "i2vWan5bLabel": "Wan 2.2 5B TI2V — デフォルト",
-    "i2vWan5bDescription": "テキスト + 画像から動画へ、約5秒、16GBに適合",
+    "i2vWan5bDescription": "テキスト + 画像から動画へ、約5秒、6GB以上で動作",
     "i2vWan14bDescription": "シネマティックな動き、約5秒のクリップ",
     "i2vCogDescription": "1360x768、16fpsで5秒のクリップ",
     "i2vHunyuanDescription": "キーフレームに忠実に従う、24fps、約3秒のクリップ",

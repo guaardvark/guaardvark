@@ -444,6 +444,13 @@ export UNSLOTH_DISABLE_STATISTICS="${UNSLOTH_DISABLE_STATISTICS:-1}"
 export PIP_DISABLE_PIP_VERSION_CHECK="${PIP_DISABLE_PIP_VERSION_CHECK:-1}"
 export NPM_CONFIG_UPDATE_NOTIFIER="${NPM_CONFIG_UPDATE_NOTIFIER:-false}"
 
+# Node uses its own CA list, not the system store, so behind a proxy that
+# re-signs HTTPS npm fails with SELF_SIGNED_CERT_IN_CHAIN while curl, apt and
+# pip work. Trust the system store as well (it adds to Node's list).
+if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -r /etc/ssl/certs/ca-certificates.crt ]; then
+    export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
+fi
+
 BACKEND_STARTUP_LOG_FILE="$LOGS_DIR/backend_startup.log"
 FRONTEND_LOG_FILE="$LOGS_DIR/frontend.log"
 
@@ -1860,6 +1867,25 @@ ensure_backend_python_environment() {
     return 0
 }
 
+# npm_failure_cause: one plain sentence for the last failed npm run, read from
+# npm's own debug log (npm itself often prints only "Exit handler never called!").
+npm_failure_cause() {
+    local logdir newest text
+    logdir="$(npm config get cache 2>/dev/null)/_logs"
+    newest=$(ls -t "$logdir"/*-debug-*.log 2>/dev/null | head -1)
+    text="$(tail -n 300 "$newest" 2>/dev/null; tail -n 200 "$SETUP_LOG" 2>/dev/null)"
+    case "$text" in
+        *SELF_SIGNED_CERT_IN_CHAIN*|*UNABLE_TO_GET_ISSUER_CERT*|*UNABLE_TO_VERIFY_LEAF_SIGNATURE*|*CERT_HAS_EXPIRED*)
+            echo "npm does not trust the HTTPS certificate on this network (a proxy that re-signs HTTPS?). Set NODE_EXTRA_CA_CERTS to that CA file and run ./start.sh again." ;;
+        *ENOSPC*)
+            echo "The disk is full. Free some space and run ./start.sh again." ;;
+        *ENOTFOUND*|*EAI_AGAIN*|*ETIMEDOUT*|*ECONNRESET*|*ECONNREFUSED*)
+            echo "npm could not reach registry.npmjs.org. Check the network connection and run ./start.sh again." ;;
+        *EACCES*|*EPERM*|*"error writing to the directory"*)
+            echo "npm cannot write to its cache ($(npm config get cache 2>/dev/null)). Fix its ownership, or set npm_config_cache to a folder you own, and run ./start.sh again." ;;
+    esac
+}
+
 ensure_frontend_deps() {
     local nm="$FRONTEND_DIR/node_modules"
     local lock="$FRONTEND_DIR/package-lock.json"
@@ -1907,6 +1933,9 @@ ensure_frontend_deps() {
                 GUAARDVARK_NODE_REPLACED=0
             else
                 vader_error "Frontend dependency installation failed. See $SETUP_LOG"
+                local _npm_cause
+                _npm_cause="$(npm_failure_cause)"
+                [ -n "$_npm_cause" ] && vader_error "Cause: $_npm_cause"
                 return 1
             fi
         fi
@@ -2504,7 +2533,8 @@ OLLAMA_DROPIN_TEMPLATE="$SCRIPT_DIR/scripts/ollama-systemd-dropin.conf"
 OLLAMA_DROPIN_RENDERED="$SCRIPT_DIR/data/ollama-dropin.rendered.conf"
 OLLAMA_DROPIN_DST="/etc/systemd/system/ollama.service.d/guaardvark-tuning.conf"
 
-if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl; then
+# The drop-in only matters to a systemd-managed Ollama; containers and WSL without systemd run it directly.
+if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl && [ -d /run/systemd/system ] && command_exists ollama; then
     DROPIN_SRC="$OLLAMA_DROPIN_TEMPLATE"
     if [ -x "$VENV_DIR/bin/python" ]; then
         # Try to render from policy (best: includes current NUM_PARALLEL + VULKAN etc.)
@@ -3268,7 +3298,8 @@ if [ "$BACKEND_ADOPTED" -eq 0 ]; then
     vader_info "Launching Flask backend in background..."
     export GUAARDVARK_ROOT="$SCRIPT_DIR"
 
-    ulimit -n 65535
+    # An unprivileged shell may not raise past its hard limit; take the hard limit then.
+    ulimit -n 65535 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
     vader_info "File descriptor limit set to: $(ulimit -n)"
 
     nohup env GUAARDVARK_ROOT="$SCRIPT_DIR" FLASK_PORT="$FLASK_PORT" VITE_PORT="$VITE_PORT" GUAARDVARK_MIGRATIONS_VERIFIED="${GUAARDVARK_MIGRATIONS_VERIFIED:-}" "$VENV_DIR/bin/python" -m backend.app >> "$BACKEND_STARTUP_LOG_FILE" 2>&1 &
@@ -3345,7 +3376,7 @@ else
     export GUAARDVARK_ENHANCED_MODE=true
     export GUAARDVARK_ROOT="$SCRIPT_DIR"
 
-    ulimit -n 65535
+    ulimit -n 65535 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
 
     # --concurrency=1 --pool=solo: prefork forks workers AFTER the parent may have initialized
     # CUDA, which is the documented leaked-semaphore death class (PIDs 3047360/3065470). solo +
@@ -3863,11 +3894,27 @@ if progress_on; then
     fi
 fi
 
+# Only list the studio URL when something of ours answers on it.
+READY_HEADLINE="studio is up"
+READY_STUDIO_URL="http://localhost:$VITE_PORT"
+STUDIO_UP=1
+if [ "$FRONTEND_CAN_SERVE" -ne 1 ] || ! check_frontend_health "$VITE_PORT" 2; then
+    STUDIO_UP=0
+    READY_HEADLINE="api is up, studio is not"
+    READY_STUDIO_URL=""
+    LAN_IPS_PRINTED=""
+fi
+
 vader_ready_card "$DURATION" \
-    "http://localhost:$VITE_PORT" \
+    "$READY_STUDIO_URL" \
     "http://localhost:$FLASK_PORT" \
     "$LAN_IPS_PRINTED" \
-    "$BACKEND_STARTUP_LOG_FILE"
+    "$BACKEND_STARTUP_LOG_FILE" \
+    "$READY_HEADLINE"
+
+if [ "$STUDIO_UP" -ne 1 ]; then
+    vader_error "The studio (web UI) is not running, so http://localhost:$VITE_PORT will not open. Cause: $FRONTEND_LOG_FILE (build) and $SETUP_LOG (npm install). Fix it, then run ./start.sh again."
+fi
 
 if [ "$WSL_NAT_LAN" = 1 ]; then
     wsl_network_note "$VITE_PORT"

@@ -1640,15 +1640,15 @@ _vader_kv() {
 }
 
 # Close the board and leave the ready card in the normal buffer.
-# vader_ready_card SECONDS STUDIO_URL API_URL LAN_URL LOGFILE
+# vader_ready_card SECONDS STUDIO_URL API_URL LAN_URL LOGFILE [HEADLINE]
 vader_ready_card() {
-    local dur="$1" studio="$2" api="$3" lan="$4" logfile="$5" clock
+    local dur="$1" studio="$2" api="$3" lan="$4" logfile="$5" headline="${6:-studio is up}" clock
     clock=$(_vader_clock "$dur")
     _vader_board_finish
     _vader_fx_stop
     echo ""
     if [ "$_VADER_COLOR" != 1 ]; then
-        echo "  ready    studio is up    ·    ${clock}"
+        echo "  ready    ${headline}    ·    ${clock}"
         echo ""
         [ -n "$studio" ] && printf '  %-8s  %s\n' "studio" "$studio"
         [ -n "$api" ] && printf '  %-8s  %s\n' "api" "$api"
@@ -1663,7 +1663,7 @@ vader_ready_card() {
         return 0
     fi
     printf '  %s' "$(_vader_gradient "ready" 186 178 255 80 220 176)"
-    printf '   %bstudio is up%b' "$VADER_INK" "$VADER_RESET"
+    printf '   %b%s%b' "$VADER_INK" "$headline" "$VADER_RESET"
     printf '   %b·%b   %b%s%b\n' "$VADER_DIM" "$VADER_RESET" "$VADER_BRIGHT" "$clock" "$VADER_RESET"
     echo ""
     _vader_rule "$(_vader_rule_width)"

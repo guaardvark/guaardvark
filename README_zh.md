@@ -155,12 +155,12 @@ Film Crew 运行在同一个编排器上（见[导演类功能](#directors-film-
 
 Guaardvark 双向支持 Model Context Protocol：它把自己的工具开放给任何 MCP 客户端，也可以调用其他 MCP 服务器上的工具。[第 21 集](https://www.youtube.com/watch?v=VScsEFn6ZoY)展示了五个编码智能体（运行本地模型的 opencode、Codex、Cursor、Grok 和 Antigravity）通过它生成图片、视频片段、歌曲和语音。
 
-- **一条命令完成配置。** `python -m backend.mcp install` 会找到你机器上的智能体客户端（Claude Code、Codex、Cursor、Grok、Antigravity、opencode、Claude Desktop、Zed、Gemini CLI），把 `guaardvark` 服务器条目写入它们的配置，写入前先备份现有文件，并且不改动其他条目。`python -m backend.mcp doctor` 通过服务器自检、一次真实的 stdio 握手以及对过期客户端配置的扫描，诊断出问题的配置。
+- **一条命令完成配置。** `guaardvark mcp install` 会找到你机器上的智能体客户端（Claude Code、Codex、Cursor、Grok、Antigravity、opencode、Claude Desktop、Zed、Gemini CLI），把 `guaardvark` 服务器条目写入它们的配置，写入前先备份现有文件，并且不改动其他条目。`guaardvark mcp doctor` 通过服务器自检、一次真实的 stdio 握手以及对过期客户端配置的扫描，诊断出问题的配置。
 - **Claude Code 插件。** 先 `/plugin marketplace add guaardvark/guaardvark`，再 `/plugin install guaardvark@guaardvark`。它会询问你的 Guaardvark 检出（checkout）目录路径，从那里启动 MCP 服务器，并把每个技能加载为 `/guaardvark:<skill>`。
-- **Grok Build 插件。** 先 `grok plugin marketplace add guaardvark/guaardvark`，再 `grok plugin install guaardvark --trust`。它会安装固定在某个提交上的插件仓库并加载所有技能；只要在你的检出目录中运行过 `python -m backend.mcp install`，服务器就能找到它。
+- **Grok Build 插件。** 先 `grok plugin marketplace add guaardvark/guaardvark`，再 `grok plugin install guaardvark --trust`。它会安装固定在某个提交上的插件仓库并加载所有技能；只要在你的检出目录中运行过 `guaardvark mcp install`，服务器就能找到它。
 - **Antigravity 插件。** 在检出目录中运行 `agy plugin install .agents/plugins/guaardvark`；在 Antigravity 中打开这个仓库也会加载它。它包含全部十六个技能、MCP 服务器和一份简短的操作指南。
-- **智能体技能。** [`.agents/skills/`](.agents/skills/README.md) 为每个流程提供一个技能（图像、视频、视频剪辑、音乐视频、Film Crew、语音、音乐、超分辨率、Cast 与 LoRA 训练、Hugging Face 模型接入、swarm、知识库、代码、外联推广、运维、安装配置），采用 [Agent Skills](https://agentskills.io) 格式，让 Claude Code、Cursor、Codex 和 OpenClaw 知道每项工作该调用哪个工具。`python -m backend.mcp install --skills` 会把它们链接到 `~/.claude/skills`，并为 Antigravity 安装插件，而不只是写入一个单纯的服务器条目。
-- **作为服务器：** `python -m backend.mcp`（stdio）或 `python -m backend.mcp http`（streamable HTTP，地址为 `127.0.0.1:8788/mcp`，默认仅限回环地址）。`python -m backend.mcp list-tools` 打印当前的工具列表。`--toolset media`（或 `knowledge`、`research`、`code`、`content`、`ops`、`desktop`）只提供一组最多 15 个工具的专用工具集，适合只应看到某一类工作的客户端；默认的 `all` 提供所有开放的工具，也可以通过 `GUAARDVARK_MCP_TOOLSET` 或 `data/config/mcp.json` 中的 `server.tools.toolset` 选择工具集。生成类工具默认进入队列，并返回一个批次 id 供 `get_generation_status` 查询；每次调用都在强制超时下运行。
+- **智能体技能。** [`.agents/skills/`](.agents/skills/README.md) 为每个流程提供一个技能（图像、视频、视频剪辑、音乐视频、Film Crew、语音、音乐、超分辨率、Cast 与 LoRA 训练、Hugging Face 模型接入、swarm、知识库、代码、外联推广、运维、安装配置），采用 [Agent Skills](https://agentskills.io) 格式，让 Claude Code、Cursor、Codex 和 OpenClaw 知道每项工作该调用哪个工具。`guaardvark mcp install --skills` 会把它们链接到 `~/.claude/skills`，并为 Antigravity 安装插件，而不只是写入一个单纯的服务器条目。
+- **作为服务器：** `guaardvark mcp serve`（stdio）或 `guaardvark mcp serve --http`（streamable HTTP，地址为 `127.0.0.1:8788/mcp`，默认仅限回环地址）。`guaardvark mcp list-tools` 打印当前的工具列表。`--toolset media`（或 `knowledge`、`research`、`code`、`content`、`ops`、`desktop`）只提供一组最多 15 个工具的专用工具集，适合只应看到某一类工作的客户端；默认的 `all` 提供所有开放的工具，也可以通过 `GUAARDVARK_MCP_TOOLSET` 或 `data/config/mcp.json` 中的 `server.tools.toolset` 选择工具集。生成类工具默认进入队列，并返回一个批次 id 供 `get_generation_status` 查询；每次调用都在强制超时下运行。
 - **默认拒绝策略**（[`backend/mcp/config.py`](backend/mcp/config.py)）：桌面控制、智能体控制、系统与 shell、浏览器自动化、测试执行和 MCP 元工具默认隐藏，需要审批的工具也一样，除非你把它们加入允许列表。默认开放 50 多个工具（RAG、文件、生成、记忆、代码搜索、网络），另加只读的 `guaardvark://outputs/` 资源。
 - **直接对它说话。** [Mr. McBeak](https://github.com/guaardvark/mr-mcbeak) 是面向 Claude Code、Codex、Grok、Antigravity、Cursor 以及 Guaardvark 本身的免手动语音前端，以扩展的形式接入：把它的 `guaardvark/` 文件夹链接到 `extensions/mcbeak` 并重启。插件页面上的 Mr. McBeak 卡片用于启动和停止监听，Voice Team 页面决定谁响应哪个名字。“Hey Guaardvark” 会把问题发送到本机安装的 `/api/enhanced-chat`。语音由 faster-whisper 在同一台机器上识别，并由 Kokoro 或 Piper 朗读；该插件监听 `127.0.0.1:8214`，在你开启之前保持关闭。
 - **作为客户端：** `mcp_connect` 和 `mcp_execute`，配合实时工具清单，让对话模型可以按名称找到并使用其他 MCP 服务器上的工具。内置审计日志、超时和熔断器。
@@ -590,7 +590,7 @@ PostgreSQL  Redis  Ollama  Agent Display (:99, on-demand)  ComfyUI / Audio Found
 支持 Apple Silicon，GPU 功能正通过 Metal 陆续提供；见 [INSTALL.md](INSTALL.md#install-macos-apple-silicon)。Windows 11 可以在 NVIDIA 显卡上通过两种方式运行，两者都基于 WSL2（Windows 11 自带的 Linux 系统）：在 Ubuntu 中使用一行安装脚本（[INSTALL.md](INSTALL.md#install-windows-11-through-wsl2)），或者用 Docker Desktop 运行 Docker Hub 上的镜像（[INSTALL.md](INSTALL.md#alternative-docker-linux)）。在配备 RTX 5060 Ti 16 GB 的 Windows 11 家庭版上，这两种方式都在显卡上跑通了 Gemma 4 对话、Z-Image Turbo 图片生成和 Wan 2.2 5B 视频。
 
 **能在 Claude Code、Cursor 或 Codex 中使用它吗？**
-可以。用[快速开始](#quick-start)中的两行命令安装 Claude Code 插件，或者运行 `python -m backend.mcp install`，把 MCP 服务器接入它找到的每个智能体客户端。见 [MCP 服务器、智能体技能与智能体插件](#mcp-server-agent-skills-and-agent-plugins)。
+可以。用[快速开始](#quick-start)中的两行命令安装 Claude Code 插件，或者运行 `guaardvark mcp install`，把 MCP 服务器接入它找到的每个智能体客户端。见 [MCP 服务器、智能体技能与智能体插件](#mcp-server-agent-skills-and-agent-plugins)。
 
 **它和 ComfyUI 或 Open WebUI 有什么不同？**
 它们各自在一个细分领域里非常出色。Guaardvark 把对话、RAG、智能体、编码集群和整条媒体流水线放进一次安装中，共享一张 GPU；当你想用节点图时，它可以一键切换到 ComfyUI。见 [Guaardvark 与同类工具的比较](#how-guaardvark-compares)。

@@ -31,6 +31,7 @@ import {
 } from '../api/productionService';
 import { useUiTranslation } from '../i18n';
 import { CardWorkspace } from '../components/board';
+import GpuGateBanner from '../components/common/GpuGateBanner';
 
 const FilmCrewPage = () => {
   const { t } = useUiTranslation();
@@ -240,6 +241,7 @@ const FilmCrewPage = () => {
           </Box>
         </Toolbar>
       </AppBar>
+      <GpuGateBanner needsGpu="filmCrew" />
 
       <Box sx={{ flexGrow: 1, display: 'flex', overflow: 'hidden' }}>
         {tab === 0 ? (

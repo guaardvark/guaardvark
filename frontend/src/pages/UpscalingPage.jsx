@@ -58,6 +58,7 @@ import { CardWorkspace } from "../components/board";
 import ScheduleButton from "../components/jobs/ScheduleButton";
 import { createScheduledBatch, WHEN } from "../api/nightShiftService";
 import { useModelDownloadsStore, useModelsChanged } from "../stores/useModelDownloadsStore";
+import GpuGateBanner from "../components/common/GpuGateBanner";
 
 const UpscalingModelsModal = lazyWithReload(() =>
   import("../components/modals/UpscalingModelsModal")
@@ -803,6 +804,7 @@ const UpscalingPage = ({ embedded = false }) => {
 
   return (
     <Wrapper {...wrapperProps}>
+      <GpuGateBanner needsGpu="upscaling" />
       {/* Service Status */}
       {serviceAvailable === false && (
         <Alert

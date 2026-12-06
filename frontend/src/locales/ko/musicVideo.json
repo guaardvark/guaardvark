@@ -143,7 +143,7 @@
     "keyframeFluxDefault": "FLUX.1-schnell (빠르고 아름다운 정지 화면) — 기본",
     "keyframeSdxlNoLora": "SDXL (LoRA 없음)",
     "i2vWan5bLabel": "Wan 2.2 5B TI2V — 기본",
-    "i2vWan5bDescription": "텍스트 + 이미지 기반 비디오, 약 5초, 16GB에 적합",
+    "i2vWan5bDescription": "텍스트 + 이미지 기반 비디오, 약 5초, 6GB 이상에서 실행",
     "i2vWan14bDescription": "시네마틱 모션, 약 5초 클립",
     "i2vCogDescription": "1360x768 해상도, 16fps의 5초 클립",
     "i2vHunyuanDescription": "키프레임을 밀접하게 따름, 24fps, 약 3초 분량의 클립",

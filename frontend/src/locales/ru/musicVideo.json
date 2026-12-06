@@ -143,7 +143,7 @@
     "keyframeFluxDefault": "FLUX.1-schnell (быстрые, красивые кадры) — по умолчанию",
     "keyframeSdxlNoLora": "SDXL (без LoRA)",
     "i2vWan5bLabel": "Wan 2.2 5B TI2V — по умолчанию",
-    "i2vWan5bDescription": "Текст + изображение в видео, ~5 сек, подходит для 16 ГБ",
+    "i2vWan5bDescription": "Текст + изображение в видео, ~5 сек, работает от 6 ГБ",
     "i2vWan14bDescription": "Кинематографичное движение, клипы по ~5 сек",
     "i2vCogDescription": "Клипы по 5 сек в разрешении 1360x768, 16 кадров/сек",
     "i2vHunyuanDescription": "Строгое следование ключевым кадрам, 24fps, клипы по ~3с",

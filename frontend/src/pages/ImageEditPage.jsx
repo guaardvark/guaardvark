@@ -84,6 +84,7 @@ import { clearSavedSettings } from "../utils/savedSettings";
 import { CardWorkspace } from "../components/board";
 import PageStatus, { StatusChip } from "../components/layout/PageStatus";
 import { useModelsChanged } from "../stores/useModelDownloadsStore";
+import GpuGateBanner from "../components/common/GpuGateBanner";
 
 const ImageModelsModal = lazyWithReload(() => import("../components/modals/ImageModelsModal"));
 
@@ -1058,6 +1059,7 @@ const ImageEditPage = () => {
   return (
     <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
       <ResetSettingsButton onReset={resetSettings} />
+      <GpuGateBanner needsGpu="imageEdit" />
       {capsError && <Alert severity="error">{t("imageEdit.capabilitiesFailed", { message: capsError })}</Alert>}
       {!caps && !capsError && <LinearProgress aria-label={t("imageEdit.loading")} />}
 

@@ -630,6 +630,17 @@ def register_image_tools() -> List[str]:
     except Exception as e:
         logger.warning(f"Failed to register generation status tool: {e}")
 
+    # MCP clients only: chat and the Studio cancel from the job's own card.
+    from backend.utils.backend_http import in_mcp_process
+    if in_mcp_process():
+        try:
+            from backend.tools.image_tools import CancelGenerationTool
+            register_tool(CancelGenerationTool())
+            registered.append("cancel_generation")
+            _tool_categories["cancel_generation"] = "image"
+        except Exception as e:
+            logger.warning(f"Failed to register cancel_generation: {e}")
+
     try:
         from backend.tools.image_tools import AnimationGeneratorTool
         register_tool(AnimationGeneratorTool())

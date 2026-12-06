@@ -143,7 +143,7 @@
     "keyframeFluxDefault": "FLUX.1-schnell (快速且精美的静态图) — 默认",
     "keyframeSdxlNoLora": "SDXL (无 LoRA)",
     "i2vWan5bLabel": "Wan 2.2 5B TI2V — 默认",
-    "i2vWan5bDescription": "文本 + 图像转视频，约 5 秒，适配 16GB 显存",
+    "i2vWan5bDescription": "文本 + 图像转视频，约 5 秒，6GB 显存起即可运行",
     "i2vWan14bDescription": "电影级动态，约 5 秒片段",
     "i2vCogDescription": "1360x768 分辨率，16fps，5 秒片段",
     "i2vHunyuanDescription": "紧跟关键帧，24fps，约3秒片段",

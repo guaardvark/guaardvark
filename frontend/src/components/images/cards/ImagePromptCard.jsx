@@ -304,7 +304,7 @@ function ImagePromptCard({
       )}
 
       {/* What stops a start, said where the prompt is. */}
-      <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode />
+      <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode needsGpu="images" />
       {installNeed && (
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
           <Hint>

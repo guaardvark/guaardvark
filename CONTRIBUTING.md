@@ -386,8 +386,7 @@ posting a version while PyPI still serves the previous one means every `pip inst
 gets stale software while the README badge advertises the new number. The two drift
 apart silently, because nothing about a tag updates PyPI on its own.
 
-1. Bump `VERSION` (the package version follows automatically) and write the `## X.Y.Z` section at the top
-   of `CHANGELOG.md`. Commit both on `main`.
+1. Bump `VERSION` (the package version follows automatically) and the same number in `server.json` (both `version` fields), `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `.agents/plugins/guaardvark/plugin.json`; a test keeps them in step. Write the `## X.Y.Z` section at the top of `CHANGELOG.md`. Commit them on `main`. Once the plugin repository is synced and pushed, `scripts/sync_claude_plugin.py --pin-grok` moves Grok's marketplace entry to that commit.
 2. Run `scripts/release.py`. With no arguments it is a dry run: it makes every check that only reads and
    prints each command the real run would use. `scripts/release.py --go` does the release, and
    `scripts/release.py --resume` carries on a run that stopped, for instance while PyPI was slow.

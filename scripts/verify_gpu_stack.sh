@@ -150,6 +150,40 @@ PY
     fi
 }
 
+# The GPU vendor from the hardware profile start.sh writes, else a live probe
+# with the same detector. Prints nvidia, amd, apple, intel or none.
+gpu_vendor() {
+    command -v python3 >/dev/null 2>&1 || { echo unknown; return; }
+    python3 - "$REPO_ROOT" <<'PYEOF' 2>/dev/null || echo unknown
+import importlib.util, json, os, sys
+path = os.environ.get("GUAARDVARK_HARDWARE_JSON",
+                      os.path.expanduser("~/.guaardvark/hardware.json"))
+try:
+    with open(path) as fh:
+        print(json.load(fh)["gpu"]["vendor"])
+    sys.exit(0)
+except Exception:
+    pass
+spec = importlib.util.spec_from_file_location(
+    "hardware_detector", os.path.join(sys.argv[1], "backend", "services", "hardware_detector.py"))
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+print(mod.HardwareDetector()._probe_gpu().get("vendor", "none"))
+PYEOF
+}
+
+# No GPU at all is a supported machine (docs/HARDWARE.md, Tier A), not a
+# degraded one: say what that means instead of reporting CUDA failures.
+if [ "$(gpu_vendor)" = none ]; then
+    mkdir -p "$REPO_ROOT/data"
+    printf '{"degraded": false, "cpu_only": true, "components": []}\n' > "$STATUS_FILE"
+    echo "No GPU found: this machine runs Guaardvark CPU-only."
+    echo "  Works: chat and document search (through Ollama), voice, the coding Swarm, the video editor, MCP."
+    echo "  Needs a GPU: image, video and music generation, upscaling, LoRA training; screen agents are too slow on CPU."
+    echo "  Details: docs/HARDWARE.md (Tier A)."
+    exit 0
+fi
+
 gpu_banner
 check_venv "backend"             "$REPO_ROOT/backend/venv/bin/python"
 check_venv "audio_foundry"       "$REPO_ROOT/plugins/audio_foundry/venv/bin/python"

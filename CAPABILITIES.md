@@ -288,9 +288,9 @@ A ReACT-loop agent that can autonomously work with code and the system.
 Guaardvark speaks Model Context Protocol — both as a server (exposing its tools to external clients) and as a client (calling tools from external MCP servers).
 
 ### MCP Server
-- **Stdio + streamable HTTP transports** — `python -m backend.mcp` (stdio, what clients spawn) or `python -m backend.mcp http` (loopback-only by default; no auth yet)
-- **One-command client setup** — `python -m backend.mcp install` writes the server entry into the configs of detected clients (Claude Code, Codex, Cursor, Grok, Antigravity, opencode, Claude Desktop, Zed, Gemini); any other client can launch `guaardvark mcp serve`; `python -m backend.mcp doctor` self-tests the server and flags stale client configs
-- **Native tools exposed under the default-deny policy** — RAG, code intelligence, file management, image/video/music-video generation, songs and speech (`generate_music`, `generate_speech`), memory, web; `python -m backend.mcp list-tools` prints the live list and how many of the registered tools it exposes
+- **Stdio + streamable HTTP transports** — `guaardvark mcp serve` (stdio, what clients spawn) or `guaardvark mcp serve --http` (loopback-only by default; no auth yet)
+- **One-command client setup** — `guaardvark mcp install` writes the server entry into the configs of detected clients (Claude Code, Codex, Cursor, Grok, Antigravity, opencode, Claude Desktop, Zed, Gemini); any other client can launch `guaardvark mcp serve`; `guaardvark mcp doctor` self-tests the server and flags stale client configs
+- **Native tools exposed under the default-deny policy** — RAG, code intelligence, file management, image/video/music-video generation, songs and speech (`generate_music`, `generate_speech`), memory, web; `guaardvark mcp list-tools` prints the live list and how many of the registered tools it exposes
 - **Read-only output resources** — generated media and documents under `data/outputs/` served as `guaardvark://outputs/...` (paged listing; chat exports, screenshots, consent records and training work are not served)
 - **API key** — for the backend of its own checkout the server sends the key in that checkout's `.env`, read on every call, so a key created or replaced in Settings → Access works without restarting the client; for a backend named by `GUAARDVARK_URL` it sends `GUAARDVARK_API_KEY` from its environment
 - **Verified end-to-end** — smoke tests drive a real initialize/tools-list handshake over stdio

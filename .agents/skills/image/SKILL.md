@@ -31,7 +31,8 @@ Read `setup` first if the backend or the `comfyui` plugin state is unknown.
   `get_generation_status(batch_id=...)` every few seconds until `completed`; it returns the
   file URL. Pass `wait_for_result: true` to block for the render instead (allowed up to 30
   minutes). A call that exceeds the server's timeout answers with an error that says the
-  render is still running; it is not lost.
+  render is still running; it is not lost. When the user wants it stopped,
+  `cancel_generation(batch_id=...)` cancels the batch; the image already rendering finishes.
 - A failed call carries the backend's reason (plugin off, out of memory, bad model). Read it
   and act on it; `inspect_gpu` and `GET /api/plugins/status` are the two checks that resolve most.
 

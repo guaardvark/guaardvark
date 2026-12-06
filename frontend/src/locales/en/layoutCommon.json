@@ -106,7 +106,16 @@
   "gpuGate": {
     "queued": "{{reason}}. New jobs wait in line and start on their own when the graphics card is free.",
     "blocked": "{{reason}}. Buttons unlock when the graphics card is free.",
-    "job": "Job: {{detail}}"
+    "job": "Job: {{detail}}",
+    "noGpu": {
+      "images": "This machine has no GPU, and image generation needs one: the image models are too large or too slow to run on the processor.",
+      "imageEdit": "This machine has no GPU, and photo editing needs one: the editing models run in ComfyUI on a graphics card.",
+      "video": "This machine has no GPU, and video generation needs one: the video models only run on a graphics card.",
+      "musicVideo": "This machine has no GPU, and music videos need one: every shot is rendered by an image and a video model.",
+      "filmCrew": "This machine has no GPU, and Film Crew needs one to render its storyboards and shots.",
+      "upscaling": "This machine has no GPU, and upscaling needs one: the upscaling service runs its models on a graphics card.",
+      "works": "Chat, document search, voice and the coding Swarm work without a GPU (docs/HARDWARE.md)."
+    }
   },
   "shortcuts": {
     "groups": {
