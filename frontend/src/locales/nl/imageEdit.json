@@ -9,7 +9,7 @@
     "identity": "Behoudt het gezicht uit je foto's en plaatst de persoon in een scène die je beschrijft.",
     "edit": "Verandert iets in de foto en behoudt de rest: dezelfde afbeelding, dezelfde houding.",
     "expand": "Breidt de afbeelding voorbij de randen uit en vult het nieuwe gebied aan.",
-    "background": "Snijdt het onderwerp uit en laat een transparante achtergrond over."
+    "background": "Snijdt het onderwerp uit, op een transparante achtergrond of op een kleur naar keuze."
   },
   "unavailable": "Niet geïnstalleerd",
   "install": "Installeren",
@@ -25,7 +25,7 @@
     "add": "Foto toevoegen",
     "addAnother": "Nog een toevoegen",
     "addReference": "Referentiefoto toevoegen",
-    "drop": "Sleep een foto hierheen of klik om er een te kiezen",
+    "drop": "Sleep een foto hierheen, plak een foto of klik om te kiezen",
     "uploading": "Uploaden…",
     "remove": "Foto verwijderen",
     "uploadFailed": "De foto kon niet worden toegevoegd: {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "Alle zijden",
     "presetWider": "Breder",
     "presetTaller": "Hoger",
-    "insideFrame": "Alleen FLUX.1 Kontext is geïnstalleerd, dus de afbeelding behoudt zijn formaat en wordt de weergave erin breder. Qwen-Image-Edit voegt een echt canvas toe."
+    "insideFrame": "Alleen FLUX.1 Kontext is geïnstalleerd, dus de afbeelding behoudt zijn formaat en wordt de weergave erin breder. Qwen-Image-Edit voegt een echt canvas toe.",
+    "takes": "Aantallen",
+    "takesHelp": "Hoeveel versies één run maakt. Elke take na de eerste krijgt een nieuwe seed.",
+    "takesTwoStep": "Met andere mensen maakt het één scène tegelijk."
   },
   "run": {
     "identity": "Genereer",
@@ -129,7 +132,8 @@
     "queued": "In wachtrij",
     "running": "Bezig... {{seconds}} s",
     "lost": "De backend is opnieuw opgestart, waardoor deze run verloren is gegaan. Start hem opnieuw.",
-    "pollFailed": "Verbinding met run verloren: {{message}}"
+    "pollFailed": "Verbinding met run verloren: {{message}}",
+    "take": "Take {{index}} van {{total}}"
   },
   "result": {
     "title": "Resultaat",
@@ -145,7 +149,8 @@
     "reuseSeed": "Seed {{seed}} behouden",
     "seed": "Seed {{seed}}",
     "history": "Recente resultaten",
-    "clearHistory": "Lijst wissen"
+    "clearHistory": "Lijst wissen",
+    "loras": "LoRAs: {{names}}"
   },
   "likeness": {
     "strong": "Gelijkenis {{score}}: sterk",
@@ -163,5 +168,25 @@
     "kontext": "Foto opnieuw in scène zetten (Kontext)",
     "pulidHelp": "Tekent een nieuwe afbeelding rond het gezicht. Het beste voor kostuums en personages.",
     "kontextHelp": "Verandert je foto in een nieuwe scène. Het beste om iemand ergens anders of naast andere mensen te plaatsen. Gebruikt de eerste foto; beschrijf iedereen anders in de scène."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Je {{family}} LoRAs. Elke LoRA staat uit tot je hem aanzet; de schuifregelaar bepaalt de sterkte.",
+    "none": "Er is geen {{family}} LoRA geïnstalleerd, en dat is het type dat dit bewerkingsmodel gebruikt.",
+    "add": "Voeg een LoRA toe",
+    "strengthOf": "Sterkte van {{name}}",
+    "max_one": "{{count}} LoRA is het maximum dat één bewerking kan stapelen.",
+    "max_other": "{{count}} LoRAs zijn het maximum dat één bewerking kan stapelen.",
+    "forOtherModels_one": "{{count}} extra LoRA is voor een ander model, niet voor {{family}}.",
+    "forOtherModels_other": "{{count}} extra LoRAs zijn voor andere modellen, niet voor {{family}}."
+  },
+  "backdrop": {
+    "title": "Achtergrond",
+    "transparent": "Transparant",
+    "white": "Wit",
+    "black": "Zwart",
+    "custom": "Kleur",
+    "pick": "Achtergrondkleur",
+    "help": "Transparant slaat een PNG op zonder achtergrond. Een kleur vult de ruimte achter het onderwerp."
   }
 }

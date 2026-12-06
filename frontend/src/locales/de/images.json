@@ -2,11 +2,21 @@
   "batchCard": {
     "fallbackName": "Batch {{id}}",
     "previewAlt": "Vorschau",
-    "clearTooltip": "Batch aus Liste entfernen",
+    "deleteTooltip": "Batch löschen",
+    "deleteLive": "Noch in der Warteschlange oder wird gerendert. Um es zu löschen, brich es in der Batch-Warteschlange ab.",
+    "deleteMenu": "Batch löschen…",
+    "deleteConfirm_one": "„{{name}}“ löschen? Das Bild wird von der Festplatte entfernt.",
+    "deleteConfirm_other": "„{{name}}“ löschen? Die {{count}} Bilder werden von der Festplatte entfernt.",
+    "deleteConfirmEmpty": "„{{name}}“ löschen? Der Ordner wird von der Festplatte entfernt.",
+    "deleteConfirmAction": "Löschen",
+    "deleted": "{{name}} gelöscht · {{images}}",
+    "deleteBusy": "Diese Batch befindet sich noch in der Warteschlange oder wird gerendert. Brich sie zuerst in der Batch-Warteschlange ab.",
+    "deleteMissing": "Diese Batch befindet sich nicht mehr auf der Festplatte.",
+    "deleteFailed": "Die Batch konnte nicht gelöscht werden: {{reason}}",
     "browse": "Durchsuchen",
     "adjustRetry": "Anpassen & wiederholen",
     "loadBatch": "Batch laden",
-    "clearFromList": "Aus Liste entfernen"
+    "hideFromList": "Aus Liste ausblenden"
   },
   "shared": {
     "imageCount_one": "{{count}} Bild",
@@ -90,6 +100,7 @@
   },
   "lightbox": {
     "edit": "Bild bearbeiten (E)",
+    "aiEdit": "In Bildbearbeitung öffnen",
     "publish": "Teilen / Veröffentlichen (S)",
     "useSeedTooltip": "Seed dieses Bildes verwenden ({{seed}})",
     "useSeed": "Seed {{seed}} verwenden"
@@ -126,7 +137,8 @@
     "edit": "Bearbeiten",
     "publish": "Teilen / Veröffentlichen…",
     "details": "Details…",
-    "upscale": "Hochskalieren"
+    "upscale": "Hochskalieren",
+    "makeGif": "GIF erstellen"
   },
   "infographic": {
     "failed": "Generierung fehlgeschlagen",

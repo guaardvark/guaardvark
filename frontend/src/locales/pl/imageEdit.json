@@ -9,7 +9,7 @@
     "identity": "Zachowuje twarz z Twoich zdjęć i umieszcza tę osobę w opisanej przez Ciebie scenie.",
     "edit": "Zmienia coś na zdjęciu, zachowując resztę: to samo zdjęcie, ta sama poza.",
     "expand": "Rozszerza zdjęcie poza jego krawędzie i wypełnia nowy obszar tak, aby pasował.",
-    "background": "Wycina obiekt i pozostawia przezroczyste tło."
+    "background": "Wytacza obiekt, na przezroczystym tle lub w wybranym kolorze."
   },
   "unavailable": "Nie zainstalowano",
   "install": "Zainstaluj",
@@ -25,7 +25,7 @@
     "add": "Dodaj zdjęcie",
     "addAnother": "Dodaj kolejne",
     "addReference": "Dodaj zdjęcie referencyjne",
-    "drop": "Upuść zdjęcie tutaj lub kliknij, aby wybrać",
+    "drop": "Upuść tutaj zdjęcie, wklej je lub kliknij, aby wybrać",
     "uploading": "Przesyłanie…",
     "remove": "Usuń zdjęcie",
     "uploadFailed": "Nie można dodać zdjęcia: {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "Wszystkie strony",
     "presetWider": "Szersze",
     "presetTaller": "Wyższe",
-    "insideFrame": "Zainstalowany jest tylko FLUX.1 Kontext, więc obraz zachowuje swój rozmiar, a widok rozszerza się wewnątrz niego. Qwen-Image-Edit dodaje realne płótno."
+    "insideFrame": "Zainstalowany jest tylko FLUX.1 Kontext, więc obraz zachowuje swój rozmiar, a widok rozszerza się wewnątrz niego. Qwen-Image-Edit dodaje realne płótno.",
+    "takes": "Ujęcia",
+    "takesHelp": "Ile wersji generuje jedno uruchomienie. Każde ujęcie po pierwszym otrzymuje nowe ziarno (seed).",
+    "takesTwoStep": "Przy innych osobach tworzy jedną scenę naraz."
   },
   "run": {
     "identity": "Generuj",
@@ -129,7 +132,8 @@
     "queued": "W kolejce",
     "running": "Praca... {{seconds}} s",
     "lost": "Backend został uruchomiony ponownie, więc ta Praca została utracona. Uruchom ją ponownie.",
-    "pollFailed": "Utracono śledzenie uruchomienia: {{message}}"
+    "pollFailed": "Utracono śledzenie uruchomienia: {{message}}",
+    "take": "Ujęcie {{index}} z {{total}}"
   },
   "result": {
     "title": "Wynik",
@@ -145,7 +149,8 @@
     "reuseSeed": "Zachowaj ziarno {{seed}}",
     "seed": "Ziarno {{seed}}",
     "history": "Ostatnie wyniki",
-    "clearHistory": "Wyczyść listę"
+    "clearHistory": "Wyczyść listę",
+    "loras": "LoRAs: {{names}}"
   },
   "likeness": {
     "strong": "Podobieństwo {{score}}: silne",
@@ -163,5 +168,27 @@
     "kontext": "Nowa scena ze zdjęcia (Kontext)",
     "pulidHelp": "Rysuje nowy obraz wokół twarzy. Najlepsze do kostiumów i postaci.",
     "kontextHelp": "Zamienia Twoje zdjęcie w nową scenę. Najlepsze do umieszczania osoby w nowym miejscu lub obok innych ludzi. Używa pierwszego zdjęcia; opisz każdą inną osobę w scenie."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Twoje LoRAs typu {{family}}. Każde jest wyłączone, dopóki go nie włączysz; suwak określa jego siłę.",
+    "none": "Nie zainstalowano żadnego LoRA typu {{family}}, a to jest ten rodzaj, który obsługuje ten model edycji.",
+    "add": "Dodaj LoRA",
+    "strengthOf": "Siła {{name}}",
+    "max_few": "Maksymalnie {{count}} LoRAs można nałożyć na jedną edycję.",
+    "max_many": "Maksymalnie {{count}} LoRAs można nałożyć na jedną edycję.",
+    "max_one": "Maksymalnie {{count}} LoRA można nałożyć na jedną edycję.",
+    "forOtherModels_few": "Pozostałe {{count}} LoRAs są dla innych modeli, nie dla {{family}}.",
+    "forOtherModels_many": "Pozostałe {{count}} LoRAs są dla innych modeli, nie dla {{family}}.",
+    "forOtherModels_one": "Pozostałe {{count}} LoRA jest dla innego modelu, nie dla {{family}}."
+  },
+  "backdrop": {
+    "title": "Tło",
+    "transparent": "Przezroczyste",
+    "white": "Białe",
+    "black": "Czarne",
+    "custom": "Kolor",
+    "pick": "Kolor tła",
+    "help": "Opcja „Transparent” zapisuje plik PNG bez tła. Kolor wypełnia przestrzeń za obiektem."
   }
 }

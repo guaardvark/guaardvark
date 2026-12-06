@@ -2,11 +2,21 @@
   "batchCard": {
     "fallbackName": "Lote {{id}}",
     "previewAlt": "Visualização",
-    "clearTooltip": "Limpar lote da lista",
+    "deleteTooltip": "Excluir lote",
+    "deleteLive": "Ainda na fila ou renderizando. Cancele na Fila de Lotes para excluí-lo.",
+    "deleteMenu": "Excluir lote…",
+    "deleteConfirm_one": "Excluir “{{name}}”? Sua imagem é removida do disco.",
+    "deleteConfirm_other": "Excluir “{{name}}”? Suas {{count}} imagens são removidas do disco.",
+    "deleteConfirmEmpty": "Excluir “{{name}}”? Sua pasta é removida do disco.",
+    "deleteConfirmAction": "Excluir",
+    "deleted": "Excluiu {{name}} · {{images}}",
+    "deleteBusy": "Este lote ainda está na fila ou renderizando. Cancele na Fila de Lotes primeiro.",
+    "deleteMissing": "Este lote não está mais no disco.",
+    "deleteFailed": "O lote não pôde ser excluído: {{reason}}",
     "browse": "Navegar",
     "adjustRetry": "Ajustar e Tentar novamente",
     "loadBatch": "Carregar lote",
-    "clearFromList": "Limpar da lista"
+    "hideFromList": "Ocultar da lista"
   },
   "shared": {
     "imageCount_one": "{{count}} imagem",
@@ -90,6 +100,7 @@
   },
   "lightbox": {
     "edit": "Editar imagem (E)",
+    "aiEdit": "Abrir em Edição de Imagem",
     "publish": "Compartilhar / Publicar (S)",
     "useSeedTooltip": "Usar seed desta imagem ({{seed}})",
     "useSeed": "Usar seed {{seed}}"
@@ -126,7 +137,8 @@
     "edit": "Editar",
     "publish": "Compartilhar / Publicar…",
     "details": "Detalhes…",
-    "upscale": "Aumentar Resolução"
+    "upscale": "Aumentar Resolução",
+    "makeGif": "Criar GIF"
   },
   "infographic": {
     "failed": "Falha na geração",

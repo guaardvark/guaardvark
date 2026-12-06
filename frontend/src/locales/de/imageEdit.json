@@ -9,7 +9,7 @@
     "identity": "Behält das Gesicht aus deinen Fotos bei und setzt die Person in eine von dir beschriebene Szene.",
     "edit": "Ändert etwas im Foto und behält den Rest bei: gleiches Bild, dieselbe Pose.",
     "expand": "Erweitert das Bild über seine Ränder hinaus und füllt den neuen Bereich passend aus.",
-    "background": "Schneidet das Motiv aus und hinterlässt einen transparenten Hintergrund."
+    "background": "Schneidet das Motiv aus, auf einem transparenten Hintergrund oder auf einer Farbe deiner Wahl."
   },
   "unavailable": "Nicht installiert",
   "install": "Installieren",
@@ -25,7 +25,7 @@
     "add": "Foto hinzufügen",
     "addAnother": "Weiteres hinzufügen",
     "addReference": "Referenzfoto hinzufügen",
-    "drop": "Ziehe ein Foto hierher oder klicke, um eines auszuwählen",
+    "drop": "Foto hier ablegen, einfügen oder klicken zum Auswählen",
     "uploading": "Hochladen…",
     "remove": "Foto entfernen",
     "uploadFailed": "Das Foto konnte nicht hinzugefügt werden: {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "Alle Seiten",
     "presetWider": "Breiter",
     "presetTaller": "Höher",
-    "insideFrame": "Nur FLUX.1 Kontext ist installiert, daher behält das Bild seine Größe und die Ansicht wird darin erweitert. Qwen-Image-Edit fügt eine echte Leinwand hinzu."
+    "insideFrame": "Nur FLUX.1 Kontext ist installiert, daher behält das Bild seine Größe und die Ansicht wird darin erweitert. Qwen-Image-Edit fügt eine echte Leinwand hinzu.",
+    "takes": "Takes",
+    "takesHelp": "Wie viele Versionen ein Durchlauf erstellt. Jeder Take nach dem ersten erhält einen neuen Seed.",
+    "takesTwoStep": "Erstellt bei anderen Personen eine Szene nach der anderen."
   },
   "run": {
     "identity": "Generieren",
@@ -129,7 +132,8 @@
     "queued": "In Warteschlange",
     "running": "Arbeit... {{seconds}} s",
     "lost": "Das Backend wurde neu gestartet, daher ging dieser Durchgang verloren. Starte ihn erneut.",
-    "pollFailed": "Verlust des Durchgangs: {{message}}"
+    "pollFailed": "Verlust des Durchgangs: {{message}}",
+    "take": "Take {{index}} von {{total}}"
   },
   "result": {
     "title": "Ergebnis",
@@ -145,7 +149,8 @@
     "reuseSeed": "Seed {{seed}} beibehalten",
     "seed": "Seed {{seed}}",
     "history": "Letzte Ergebnisse",
-    "clearHistory": "Liste leeren"
+    "clearHistory": "Liste leeren",
+    "loras": "LoRAs: {{names}}"
   },
   "likeness": {
     "strong": "Ähnlichkeit {{score}}: stark",
@@ -163,5 +168,25 @@
     "kontext": "Foto neu inszenieren (Kontext)",
     "pulidHelp": "Zeichnet ein neues Bild um das Gesicht. Ideal für Kostüme und Charaktere.",
     "kontextHelp": "Verwandelt dein Foto in eine neue Szene. Ideal, um die Person an einen neuen Ort oder neben andere Personen zu setzen. Nutzt das erste Foto; beschreibe alle anderen Personen in der Szene."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Deine {{family}} LoRAs. Jedes ist aus, bis du es einschaltest; der Schieberegler bestimmt die Stärke.",
+    "none": "Kein {{family}} LoRA ist installiert, und das ist die Art, die dieses Bearbeitungsmodell verwendet.",
+    "add": "LoRA hinzufügen",
+    "strengthOf": "Stärke von {{name}}",
+    "max_one": "Maximal {{count}} LoRA kann ein Edit stapeln.",
+    "max_other": "Maximal {{count}} LoRAs können ein Edit stapeln.",
+    "forOtherModels_one": "{{count}} weiteres LoRA ist für ein anderes Modell, nicht für {{family}}.",
+    "forOtherModels_other": "{{count}} weitere LoRAs sind für andere Modelle, nicht für {{family}}."
+  },
+  "backdrop": {
+    "title": "Hintergrund",
+    "transparent": "Transparent",
+    "white": "Weiß",
+    "black": "Schwarz",
+    "custom": "Farbe",
+    "pick": "Hintergrundfarbe",
+    "help": "Transparent speichert ein PNG ohne Hintergrund. Eine Farbe füllt den Bereich hinter dem Motiv aus."
   }
 }

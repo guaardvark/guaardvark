@@ -9,7 +9,7 @@
     "identity": "Mantiene il volto delle tue foto e inserisce la persona in una scena che descrivi.",
     "edit": "Modifica qualcosa nella foto mantenendo il resto: stessa immagine, stessa posa.",
     "expand": "Estende l'immagine oltre i bordi e riempie la nuova area per adattarla.",
-    "background": "Taglia il soggetto e lascia uno sfondo trasparente."
+    "background": "Rimuove il soggetto, su uno sfondo trasparente o su un colore scelto da te."
   },
   "unavailable": "Non installato",
   "install": "Installa",
@@ -25,7 +25,7 @@
     "add": "Aggiungi foto",
     "addAnother": "Aggiungi un'altra",
     "addReference": "Aggiungi una foto di riferimento",
-    "drop": "Trascina una foto qui o clicca per sceglierne una",
+    "drop": "Trascina una foto qui, incollane una o clicca per sceglierne una",
     "uploading": "Caricamento in corso...",
     "remove": "Rimuovi foto",
     "uploadFailed": "La foto non è stata aggiunta: {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "Tutti i lati",
     "presetWider": "Più largo",
     "presetTaller": "Più alto",
-    "insideFrame": "Solo FLUX.1 Kontext è installato, quindi l'immagine mantiene la sua dimensione e la visuale si allarga all'interno. Qwen-Image-Edit aggiunge una tela reale."
+    "insideFrame": "Solo FLUX.1 Kontext è installato, quindi l'immagine mantiene la sua dimensione e la visuale si allarga all'interno. Qwen-Image-Edit aggiunge una tela reale.",
+    "takes": "Versioni",
+    "takesHelp": "Quante versioni genera una singola esecuzione. Ogni versione dopo la prima riceve un nuovo seed.",
+    "takesTwoStep": "Con altre persone crea una scena alla volta."
   },
   "run": {
     "identity": "Genera",
@@ -129,7 +132,8 @@
     "queued": "In coda",
     "running": "Lavoro in corso… {{seconds}} s",
     "lost": "Il backend è stato riavviato, quindi questa esecuzione è andata persa. Avviala di nuovo.",
-    "pollFailed": "Perdita di tracciamento dell'esecuzione: {{message}}"
+    "pollFailed": "Perdita di tracciamento dell'esecuzione: {{message}}",
+    "take": "Versione {{index}} di {{total}}"
   },
   "result": {
     "title": "Risultato",
@@ -145,7 +149,8 @@
     "reuseSeed": "Mantieni seed {{seed}}",
     "seed": "Seed {{seed}}",
     "history": "Risultati recenti",
-    "clearHistory": "Cancella lista"
+    "clearHistory": "Cancella lista",
+    "loras": "LoRAs: {{names}}"
   },
   "likeness": {
     "strong": "Somiglianza {{score}}: forte",
@@ -163,5 +168,25 @@
     "kontext": "Rimettere in scena la foto (Kontext)",
     "pulidHelp": "Disegna una nuova immagine attorno al viso. Ideale per costumi e personaggi.",
     "kontextHelp": "Trasforma la tua foto nella nuova scena. Ideale per collocare la persona in un posto nuovo o accanto ad altre persone. Usa la prima foto; descrivi chiunque altro nella scena."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Le tue LoRAs {{family}}. Ognuna è spenta finché non la attivi; lo slider ne indica la forza.",
+    "none": "Nessuna LoRA {{family}} è installata, ed è il tipo che richiede questo modello di editing.",
+    "add": "Aggiungi una LoRA",
+    "strengthOf": "Forza di {{name}}",
+    "max_one": "Al massimo {{count}} LoRA per un singolo editing.",
+    "max_other": "Al massimo {{count}} LoRAs per un singolo editing.",
+    "forOtherModels_one": "Altre {{count}} LoRA sono per un altro modello, non {{family}}.",
+    "forOtherModels_other": "Altre {{count}} LoRAs sono per altri modelli, non {{family}}."
+  },
+  "backdrop": {
+    "title": "Sfondo",
+    "transparent": "Trasparente",
+    "white": "Bianco",
+    "black": "Nero",
+    "custom": "Colore",
+    "pick": "Colore dello sfondo",
+    "help": "Trasparente salva un PNG senza sfondo. Un colore riempie lo spazio dietro il soggetto."
   }
 }

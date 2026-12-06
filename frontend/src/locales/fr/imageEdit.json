@@ -9,7 +9,7 @@
     "identity": "Conserve le visage de vos photos et place la personne dans une scène que vous décrivez.",
     "edit": "Modifie un élément de la photo tout en gardant le reste : même image, même pose.",
     "expand": "Étend l'image au-delà de ses bords et remplit la nouvelle zone pour correspondre.",
-    "background": "Détoure le sujet et laisse un arrière-plan transparent."
+    "background": "Détoure le sujet sur un fond transparent ou sur une couleur de votre choix."
   },
   "unavailable": "Non installé",
   "install": "Installer",
@@ -25,7 +25,7 @@
     "add": "Ajouter une photo",
     "addAnother": "En ajouter une autre",
     "addReference": "Ajouter une photo de référence",
-    "drop": "Déposez une photo ici ou cliquez pour en choisir une",
+    "drop": "Déposez une photo ici, collez-en une ou cliquez pour en choisir",
     "uploading": "Téléchargement…",
     "remove": "Supprimer la photo",
     "uploadFailed": "La photo n'a pas pu être ajoutée : {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "Tous les côtés",
     "presetWider": "Plus large",
     "presetTaller": "Plus haut",
-    "insideFrame": "Seul FLUX.1 Kontext est installé, la photo garde sa taille et la vue s'élargit à l'intérieur. Qwen-Image-Edit ajoute une toile réelle."
+    "insideFrame": "Seul FLUX.1 Kontext est installé, la photo garde sa taille et la vue s'élargit à l'intérieur. Qwen-Image-Edit ajoute une toile réelle.",
+    "takes": "Prises",
+    "takesHelp": "Nombre de versions générées par exécution. Chaque prise après la première reçoit une nouvelle graine.",
+    "takesTwoStep": "Avec d'autres personnes, crée une scène à la fois."
   },
   "run": {
     "identity": "Générer",
@@ -129,7 +132,8 @@
     "queued": "En file d'attente",
     "running": "Travail en cours… {{seconds}} s",
     "lost": "Le backend a redémarré, cette exécution a été perdue. Relancez-la.",
-    "pollFailed": "Perte de suivi de l'exécution : {{message}}"
+    "pollFailed": "Perte de suivi de l'exécution : {{message}}",
+    "take": "Prise {{index}} sur {{total}}"
   },
   "result": {
     "title": "Résultat",
@@ -145,7 +149,8 @@
     "reuseSeed": "Conserver la graine {{seed}}",
     "seed": "Graine {{seed}}",
     "history": "Résultats récents",
-    "clearHistory": "Effacer la liste"
+    "clearHistory": "Effacer la liste",
+    "loras": "LoRAs : {{names}}"
   },
   "likeness": {
     "strong": "Ressemblance {{score}} : forte",
@@ -163,5 +168,25 @@
     "kontext": "Remettre en scène la photo (Kontext)",
     "pulidHelp": "Dessine une nouvelle image autour du visage. Idéal pour les costumes et les personnages.",
     "kontextHelp": "Transforme votre photo en une nouvelle scène. Idéal pour placer la personne ailleurs ou à côté d'autres personnes. Utilise la première photo ; décrivez toute autre personne dans la scène."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Vos LoRAs {{family}}. Chacun est désactivé jusqu'à ce que vous l'activiez ; le curseur en définit l'intensité.",
+    "none": "Aucun LoRA {{family}} n'est installé, et c'est le type que ce modèle d'édition utilise.",
+    "add": "Ajouter un LoRA",
+    "strengthOf": "Intensité de {{name}}",
+    "max_one": "Le maximum de LoRA qu'une édition peut empiler est {{count}}.",
+    "max_other": "Le maximum de LoRAs qu'une édition peut empiler est {{count}}.",
+    "forOtherModels_one": "{{count}} LoRA supplémentaire est pour un autre modèle, pas pour {{family}}.",
+    "forOtherModels_other": "{{count}} LoRAs supplémentaires sont pour d'autres modèles, pas pour {{family}}."
+  },
+  "backdrop": {
+    "title": "Arrière-plan",
+    "transparent": "Transparent",
+    "white": "Blanc",
+    "black": "Noir",
+    "custom": "Couleur",
+    "pick": "Couleur d'arrière-plan",
+    "help": "Transparent enregistre un PNG sans arrière-plan. Une couleur remplit l'espace derrière le sujet."
   }
 }

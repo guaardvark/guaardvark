@@ -2,11 +2,21 @@
   "batchCard": {
     "fallbackName": "Batch {{id}}",
     "previewAlt": "Anteprima",
-    "clearTooltip": "Cancella batch dalla lista",
+    "deleteTooltip": "Elimina batch",
+    "deleteLive": "Ancora in coda o in fase di rendering. Annullalo nella Coda Batch per eliminarlo.",
+    "deleteMenu": "Elimina batch…",
+    "deleteConfirm_one": "Elimina «{{name}}»? La sua immagine viene rimossa dal disco.",
+    "deleteConfirm_other": "Elimina «{{name}}»? Le sue {{count}} immagini vengono rimosse dal disco.",
+    "deleteConfirmEmpty": "Elimina «{{name}}»? La sua cartella viene rimossa dal disco.",
+    "deleteConfirmAction": "Elimina",
+    "deleted": "Eliminato {{name}} · {{images}}",
+    "deleteBusy": "Questo batch è ancora in coda o in fase di rendering. Annullalo prima nella Coda Batch.",
+    "deleteMissing": "Questo batch non è più sul disco.",
+    "deleteFailed": "Il batch non è stato eliminato: {{reason}}",
     "browse": "Sfoglia",
     "adjustRetry": "Modifica e Riprova",
     "loadBatch": "Carica batch",
-    "clearFromList": "Cancella dalla lista"
+    "hideFromList": "Nascondi dalla lista"
   },
   "shared": {
     "imageCount_one": "1 immagine",
@@ -90,6 +100,7 @@
   },
   "lightbox": {
     "edit": "Modifica immagine (E)",
+    "aiEdit": "Apri in Modifica immagine",
     "publish": "Condividi / Pubblica (S)",
     "useSeedTooltip": "Usa il seed di questa immagine ({{seed}})",
     "useSeed": "Usa seed {{seed}}"
@@ -126,7 +137,8 @@
     "edit": "Modifica",
     "publish": "Condividi / Pubblica…",
     "details": "Dettagli…",
-    "upscale": "Upscale"
+    "upscale": "Upscale",
+    "makeGif": "Crea GIF"
   },
   "infographic": {
     "failed": "Generazione fallita",

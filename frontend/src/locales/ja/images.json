@@ -2,11 +2,20 @@
   "batchCard": {
     "fallbackName": "バッチ {{id}}",
     "previewAlt": "プレビュー",
-    "clearTooltip": "リストからバッチを削除",
+    "deleteTooltip": "バッチを削除",
+    "deleteLive": "まだキューに入っているかレンダリング中です。削除するにはバッチキューでキャンセルしてください。",
+    "deleteMenu": "バッチを削除…",
+    "deleteConfirm_other": "「{{name}}」を削除しますか？ {{count}}枚の画像がディスクから削除されます。",
+    "deleteConfirmEmpty": "「{{name}}」を削除しますか？ フォルダがディスクから削除されます。",
+    "deleteConfirmAction": "削除",
+    "deleted": "{{name}} を削除しました · {{images}}",
+    "deleteBusy": "このバッチはまだキューに入っているかレンダリング中です。先にバッチキューでキャンセルしてください。",
+    "deleteMissing": "このバッチはディスク上に見つかりません。",
+    "deleteFailed": "バッチを削除できませんでした: {{reason}}",
     "browse": "参照",
     "adjustRetry": "調整して再試行",
     "loadBatch": "バッチを読み込む",
-    "clearFromList": "リストから削除"
+    "hideFromList": "リストから非表示"
   },
   "shared": {
     "imageCount_other": "{{count}} 枚の画像",
@@ -87,6 +96,7 @@
   },
   "lightbox": {
     "edit": "画像を編集 (E)",
+    "aiEdit": "画像編集で開く",
     "publish": "共有 / 公開 (S)",
     "useSeedTooltip": "この画像のシードを使用 ({{seed}})",
     "useSeed": "シード {{seed}} を使用"
@@ -123,7 +133,8 @@
     "edit": "編集",
     "publish": "共有 / 公開…",
     "details": "詳細…",
-    "upscale": "アップスケーリング"
+    "upscale": "アップスケーリング",
+    "makeGif": "GIFを作成"
   },
   "infographic": {
     "failed": "生成に失敗しました",

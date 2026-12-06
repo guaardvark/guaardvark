@@ -2,11 +2,21 @@
   "batchCard": {
     "fallbackName": "Lot {{id}}",
     "previewAlt": "Aperçu",
-    "clearTooltip": "Effacer le lot de la liste",
+    "deleteTooltip": "Supprimer le lot",
+    "deleteLive": "Toujours en file d'attente ou en cours de rendu. Annulez-le dans la file d'attente des lots pour le supprimer.",
+    "deleteMenu": "Supprimer le lot…",
+    "deleteConfirm_one": "Supprimer « {{name}} » ? Son image est supprimée du disque.",
+    "deleteConfirm_other": "Supprimer « {{name}} » ? Ses {{count}} images sont supprimées du disque.",
+    "deleteConfirmEmpty": "Supprimer « {{name}} » ? Son dossier est supprimé du disque.",
+    "deleteConfirmAction": "Supprimer",
+    "deleted": "{{name}} supprimé · {{images}}",
+    "deleteBusy": "Ce lot est encore en file d'attente ou en cours de rendu. Annulez-le d'abord dans la file d'attente des lots.",
+    "deleteMissing": "Ce lot n'est plus sur le disque.",
+    "deleteFailed": "Le lot n'a pas pu être supprimé : {{reason}}",
     "browse": "Parcourir",
     "adjustRetry": "Ajuster & Réessayer",
     "loadBatch": "Charger le lot",
-    "clearFromList": "Effacer de la liste"
+    "hideFromList": "Masquer de la liste"
   },
   "shared": {
     "imageCount_one": "{{count}} image",
@@ -90,6 +100,7 @@
   },
   "lightbox": {
     "edit": "Modifier l'image (E)",
+    "aiEdit": "Ouvrir dans Modification d'image",
     "publish": "Partager / Publier (S)",
     "useSeedTooltip": "Utiliser la graine de cette image ({{seed}})",
     "useSeed": "Utiliser la graine {{seed}}"
@@ -126,7 +137,8 @@
     "edit": "Modifier",
     "publish": "Partager / Publier…",
     "details": "Détails…",
-    "upscale": "Mise à l'échelle"
+    "upscale": "Mise à l'échelle",
+    "makeGif": "Créer un GIF"
   },
   "infographic": {
     "failed": "Échec de la génération",

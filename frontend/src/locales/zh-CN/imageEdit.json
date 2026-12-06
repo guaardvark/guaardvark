@@ -9,7 +9,7 @@
     "identity": "保留您照片中的面孔，并将此人置于您描述的场景中。",
     "edit": "修改照片中的某些内容并保留其余部分：相同的图片，相同的姿势。",
     "expand": "延伸图片边界并填充新区域以保持一致。",
-    "background": "抠出主体并留下透明背景。"
+    "background": "抠出主体，置于透明背景或您选定的颜色上。"
   },
   "unavailable": "未安装",
   "install": "安装",
@@ -25,7 +25,7 @@
     "add": "添加照片",
     "addAnother": "添加另一张",
     "addReference": "添加参考照片",
-    "drop": "将照片拖到此处或点击选择",
+    "drop": "在此拖入照片、粘贴照片或点击选择",
     "uploading": "上传中……",
     "remove": "移除照片",
     "uploadFailed": "无法添加照片：{{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "所有方向",
     "presetWider": "更宽",
     "presetTaller": "更高",
-    "insideFrame": "仅限安装了 FLUX.1 Kontext 时，图片保持原尺寸并在内部扩展视野。Qwen-Image-Edit 则会增加实际画布。"
+    "insideFrame": "仅限安装了 FLUX.1 Kontext 时，图片保持原尺寸并在内部扩展视野。Qwen-Image-Edit 则会增加实际画布。",
+    "takes": "生成数量",
+    "takesHelp": "单次运行生成的版本数量。除第一个版本外，后续每个版本都会获得新的种子。",
+    "takesTwoStep": "包含其他人物时，每次生成一个场景。"
   },
   "run": {
     "identity": "生成",
@@ -129,7 +132,8 @@
     "queued": "已排队",
     "running": "工作中… {{seconds}} 秒",
     "lost": "后端已重启，此项运行已丢失。请重新开始。",
-    "pollFailed": "丢失运行状态：{{message}}"
+    "pollFailed": "丢失运行状态：{{message}}",
+    "take": "第 {{index}} / {{total}} 个版本"
   },
   "result": {
     "title": "结果",
@@ -145,7 +149,8 @@
     "reuseSeed": "保留种子 {{seed}}",
     "seed": "种子 {{seed}}",
     "history": "近期结果",
-    "clearHistory": "清除列表"
+    "clearHistory": "清除列表",
+    "loras": "LoRAs: {{names}}"
   },
   "likeness": {
     "strong": "相似度 {{score}}：高",
@@ -163,5 +168,23 @@
     "kontext": "重新布置照片（Kontext）",
     "pulidHelp": "在面部周围绘制新图像。最适合服装和角色创作。",
     "kontextHelp": "将您的照片转换为新场景。最适合将人物置于新地点或与其他人的旁边。使用第一张照片；请描述场景中的其他人。"
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "您的 {{family}} LoRAs。默认均为关闭状态，滑动条用于调节强度。",
+    "none": "未安装 {{family}} LoRA，而这是此编辑模型所需的类型。",
+    "add": "添加 LoRA",
+    "strengthOf": "{{name}} 的强度",
+    "max_other": "单次编辑最多可叠加 {{count}} 个 LoRAs。",
+    "forOtherModels_other": "还有 {{count}} 个 LoRAs 用于其他模型，而非 {{family}}。"
+  },
+  "backdrop": {
+    "title": "背景",
+    "transparent": "透明",
+    "white": "白色",
+    "black": "黑色",
+    "custom": "颜色",
+    "pick": "背景颜色",
+    "help": "透明模式将保存无背景的 PNG。颜色模式将填充主体背后的空间。"
   }
 }

@@ -2,11 +2,21 @@
   "batchCard": {
     "fallbackName": "Batch {{id}}",
     "previewAlt": "Preview",
-    "clearTooltip": "Batch uit lijst verwijderen",
+    "deleteTooltip": "Batch verwijderen",
+    "deleteLive": "Nog in de wachtrij of aan het renderen. Annuleren in de Batch Queue om te verwijderen.",
+    "deleteMenu": "Batch verwijderen…",
+    "deleteConfirm_one": "“{{name}}” verwijderen? De afbeelding wordt van de schijf verwijderd.",
+    "deleteConfirm_other": "“{{name}}” verwijderen? De {{count}} afbeeldingen worden van de schijf verwijderd.",
+    "deleteConfirmEmpty": "“{{name}}” verwijderen? De map wordt van de schijf verwijderd.",
+    "deleteConfirmAction": "Verwijderen",
+    "deleted": "{{name}} verwijderd · {{images}}",
+    "deleteBusy": "Deze batch staat nog in de wachtrij of wordt gerenderd. Annuleren in de Batch Queue eerst.",
+    "deleteMissing": "Deze batch is niet meer op de schijf.",
+    "deleteFailed": "De batch kon niet worden verwijderd: {{reason}}",
     "browse": "Bladeren",
     "adjustRetry": "Aanpassen & Opnieuw proberen",
     "loadBatch": "Batch laden",
-    "clearFromList": "Uit lijst verwijderen"
+    "hideFromList": "Verbergen uit lijst"
   },
   "shared": {
     "imageCount_one": "{{count}} afbeelding",
@@ -90,6 +100,7 @@
   },
   "lightbox": {
     "edit": "Beeld bewerken (E)",
+    "aiEdit": "Openen in Afbeeldingsbewerking",
     "publish": "Delen / Publiceren (S)",
     "useSeedTooltip": "Gebruik seed van deze afbeelding ({{seed}})",
     "useSeed": "Gebruik seed {{seed}}"
@@ -126,7 +137,8 @@
     "edit": "Bewerken",
     "publish": "Delen / Publiceren…",
     "details": "Details…",
-    "upscale": "Upscalen"
+    "upscale": "Upscalen",
+    "makeGif": "GIF maken"
   },
   "infographic": {
     "failed": "Generatie mislukt",

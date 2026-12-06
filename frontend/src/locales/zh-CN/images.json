@@ -2,11 +2,20 @@
   "batchCard": {
     "fallbackName": "批量 {{id}}",
     "previewAlt": "预览",
-    "clearTooltip": "从列表中清除批次",
+    "deleteTooltip": "删除批次",
+    "deleteLive": "仍在排队或渲染中。请在批次队列中取消它以进行删除。",
+    "deleteMenu": "删除批次…",
+    "deleteConfirm_other": "删除“{{name}}”？其 {{count}} 张图像将从磁盘移除。",
+    "deleteConfirmEmpty": "删除“{{name}}”？其文件夹将从磁盘移除。",
+    "deleteConfirmAction": "删除",
+    "deleted": "已删除 {{name}} · {{images}}",
+    "deleteBusy": "此批次仍在排队或渲染中。请先在批次队列中取消。",
+    "deleteMissing": "此批次已不在磁盘上。",
+    "deleteFailed": "无法删除批次：{{reason}}",
     "browse": "浏览",
     "adjustRetry": "调整并重试",
     "loadBatch": "加载批次",
-    "clearFromList": "从列表中清除"
+    "hideFromList": "从列表中隐藏"
   },
   "shared": {
     "imageCount_other": "{{count}} 张图片",
@@ -87,6 +96,7 @@
   },
   "lightbox": {
     "edit": "编辑图像 (E)",
+    "aiEdit": "在图像编辑中打开",
     "publish": "分享 / 发布 (S)",
     "useSeedTooltip": "使用此图像的种子 ({{seed}})",
     "useSeed": "使用种子 {{seed}}"
@@ -123,7 +133,8 @@
     "edit": "编辑",
     "publish": "分享 / 发布…",
     "details": "详情…",
-    "upscale": "超分辨率"
+    "upscale": "超分辨率",
+    "makeGif": "制作 GIF"
   },
   "infographic": {
     "failed": "生成失败",

@@ -9,7 +9,7 @@
     "identity": "사진 속 얼굴을 유지한 채, 설명한 장면에 그 사람을 배치합니다.",
     "edit": "사진의 특정 부분만 변경하고 나머지는 유지합니다. 동일한 사진, 동일한 포즈.",
     "expand": "사진의 경계 너머를 확장하고 새로운 영역을 주변과 어울리게 채웁니다.",
-    "background": "피사체를 잘라내고 배경을 투명하게 만듭니다."
+    "background": "피사체를 잘라내어 투명 배경이나 선택한 색상 배경으로 설정합니다."
   },
   "unavailable": "설치되지 않음",
   "install": "설치",
@@ -25,7 +25,7 @@
     "add": "사진 추가",
     "addAnother": "다른 사진 추가",
     "addReference": "참조 사진 추가",
-    "drop": "여기에 사진을 드래그하거나 클릭하여 선택",
+    "drop": "사진을 여기에 드래그하거나, 붙여넣거나, 클릭하여 선택하세요",
     "uploading": "업로드 중…",
     "remove": "사진 제거",
     "uploadFailed": "사진을 추가할 수 없습니다: {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "모든 방향",
     "presetWider": "더 넓게",
     "presetTaller": "더 높게",
-    "insideFrame": "FLUX.1 Kontext만 설치된 경우, 이미지 크기는 유지되고 내부 뷰가 넓어집니다. Qwen-Image-Edit은 실제 캔버스를 추가합니다."
+    "insideFrame": "FLUX.1 Kontext만 설치된 경우, 이미지 크기는 유지되고 내부 뷰가 넓어집니다. Qwen-Image-Edit은 실제 캔버스를 추가합니다.",
+    "takes": "생성 횟수",
+    "takesHelp": "한 번 실행 시 생성되는 버전의 수입니다. 첫 번째 이후의 각 생성은 새로운 시드(seed)를 사용합니다.",
+    "takesTwoStep": "다른 인물이 포함된 경우 한 번에 한 장면씩 생성합니다."
   },
   "run": {
     "identity": "생성",
@@ -129,7 +132,8 @@
     "queued": "대기 중",
     "running": "작업 중… {{seconds}}초",
     "lost": "백엔드가 재시작되어 해당 실행이 소실되었습니다. 다시 시작하세요.",
-    "pollFailed": "실행 추적 실패: {{message}}"
+    "pollFailed": "실행 추적 실패: {{message}}",
+    "take": "{{index}} / {{total}} 생성 중"
   },
   "result": {
     "title": "결과",
@@ -145,7 +149,8 @@
     "reuseSeed": "시드 {{seed}} 유지",
     "seed": "시드 {{seed}}",
     "history": "최근 결과",
-    "clearHistory": "목록 삭제"
+    "clearHistory": "목록 삭제",
+    "loras": "LoRAs: {{names}}"
   },
   "likeness": {
     "strong": "닮은 정도 {{score}}: 높음",
@@ -163,5 +168,23 @@
     "kontext": "사진 다시 연출 (Kontext)",
     "pulidHelp": "얼굴 주변에 새로운 그림을 그립니다. 의상이나 캐릭터 표현에 가장 적합합니다.",
     "kontextHelp": "사진을 새로운 장면으로 변환합니다. 인물을 새로운 장소에 배치하거나 다른 사람 옆에 두는 데 가장 적합합니다. 첫 번째 사진을 사용하며, 장면 내 다른 인물은 설명해 주세요."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "사용자의 {{family}} LoRAs입니다. 각 LoRA는 켜기 전까지 비활성화되며, 슬라이더는 강도를 조절합니다.",
+    "none": "설치된 {{family}} LoRA가 없습니다. 이 편집 모델은 해당 유형의 LoRA를 사용합니다.",
+    "add": "LoRA 추가",
+    "strengthOf": "{{name}} 강도",
+    "max_other": "한 번의 편집에 최대 {{count}}개의 LoRA를 중첩할 수 있습니다.",
+    "forOtherModels_other": "{{count}}개의 LoRA는 {{family}}이 아닌 다른 모델용입니다."
+  },
+  "backdrop": {
+    "title": "배경",
+    "transparent": "투명",
+    "white": "흰색",
+    "black": "검은색",
+    "custom": "색상",
+    "pick": "배경 색상",
+    "help": "투명은 배경이 없는 PNG로 저장합니다. 색상을 선택하면 피사체 뒤의 공간이 해당 색으로 채워집니다."
   }
 }
