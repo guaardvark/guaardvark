@@ -545,7 +545,7 @@
     "database": "Datenbank",
     "databaseValue": "{{documents}} Dokumente · {{folders}} Ordner · {{jobs}} Zeilen der Auftragshistorie",
     "title": "Generierungsverlauf löschen",
-    "description": "Löscht dauerhaft jedes generierte Bild, Video, jede Infografik und jede Audiodatei, einschließlich der in andere Bibliothek-Ordner verschobenen Batches: die Dateien, ihre Einträge in der Bibliothek und der Job-Historie sowie die eigenen Output- und Input-Ordner von ComfyUI.",
+    "description": "Löscht dauerhaft jedes generierte Bild, Video, jede Infografik und jede Audiodatei, einschließlich der in andere Bibliothek-Ordner verschobenen Batches: die Dateien, ihre Einträge in der Bibliothek und der Job-Historie sowie die Renderings und Uploads, die die Generatoren in den Output- und Input-Ordnern von ComfyUI hinterlassen haben. Ordner, die Sie dort selbst angelegt haben, und Dateien im Output-Ordner, die kein Generator benannt hat, bleiben erhalten.",
     "runningSkipped": "Laufende Stapel werden übersprungen und bleiben erhalten.",
     "comfyRendering": "ComfyUI rendert noch; seine Ordner bleiben diesmal erhalten.",
     "upscaleRunning": "Eine Hochskalierung läuft noch; ihre Dateien bleiben diesmal unberührt.",

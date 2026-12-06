@@ -545,7 +545,7 @@
     "database": "Banco de dados",
     "databaseValue": "{{documents}} documentos · {{folders}} pastas · {{jobs}} linhas de histórico de Trabalhos",
     "title": "Excluir histórico de geração",
-    "description": "Exclui permanentemente cada imagem, vídeo, infográfico e arquivo de áudio gerado, incluindo lotes movidos para outras pastas da Biblioteca: os arquivos, suas entradas na Biblioteca e no Histórico de Tarefas, e as pastas de entrada e saída do próprio ComfyUI.",
+    "description": "Exclui permanentemente cada imagem, vídeo, infográfico e arquivo de áudio gerado, incluindo lotes movidos para outras pastas da Biblioteca: os arquivos, suas entradas na Biblioteca e no Histórico de Tarefas, e os renders e envios que os geradores deixaram nas pastas de saída e entrada do ComfyUI. Pastas que você criou dentro delas e arquivos de saída que nenhum gerador nomeou são mantidos.",
     "runningSkipped": "Lotes ainda em geração são pulados e mantidos no local.",
     "comfyRendering": "O ComfyUI ainda está renderizando; suas pastas não serão alteradas desta vez.",
     "upscaleRunning": "Um upscale ainda está em andamento; os arquivos dele ficam como estão desta vez.",

@@ -545,7 +545,7 @@
     "database": "Database",
     "databaseValue": "{{documents}} documenti · {{folders}} cartelle · {{jobs}} righe della cronologia lavori",
     "title": "Elimina cronologia generazione",
-    "description": "Elimina permanentemente ogni immagine, video, infografica e file audio generato, inclusi i batch spostati in altre cartelle della Libreria: i file, le loro voci nella Libreria e nella Cronologia Lavori, e le cartelle di output e input di ComfyUI.",
+    "description": "Elimina permanentemente ogni immagine, video, infografica e file audio generato, inclusi i batch spostati in altre cartelle della Libreria: i file, le loro voci nella Libreria e nella Cronologia Lavori, e i render e i file caricati che i generatori hanno lasciato nelle cartelle di output e input di ComfyUI. Le cartelle che hai creato al loro interno e i file di output che nessun generatore ha nominato restano.",
     "runningSkipped": "I batch ancora in fase di generazione vengono saltati e lasciati in posizione.",
     "comfyRendering": "ComfyUI sta ancora renderizzando; le sue cartelle non vengono toccate questa volta.",
     "upscaleRunning": "Un upscaling è ancora in corso; i suoi file per ora restano dove sono.",

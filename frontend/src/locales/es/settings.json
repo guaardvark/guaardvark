@@ -545,7 +545,7 @@
     "database": "Base de datos",
     "databaseValue": "{{documents}} documentos · {{folders}} carpetas · {{jobs}} filas de historial de tareas",
     "title": "Eliminar historial de generación",
-    "description": "Elimina permanentemente cada imagen, video, infografía y archivo de audio generado, incluyendo los lotes movidos a otras carpetas de la Biblioteca: los archivos, sus entradas en la Biblioteca e Historial de trabajos, y las carpetas de entrada y salida propias de ComfyUI.",
+    "description": "Elimina permanentemente cada imagen, video, infografía y archivo de audio generado, incluyendo los lotes movidos a otras carpetas de la Biblioteca: los archivos, sus entradas en la Biblioteca e Historial de trabajos, y los renders y archivos subidos que los generadores dejaron en las carpetas de salida y entrada de ComfyUI. Las carpetas que creaste dentro de ellas y los archivos de salida que ningún generador nombró se conservan.",
     "runningSkipped": "Los lotes que aún se están generando se omiten y se mantienen.",
     "comfyRendering": "ComfyUI aún está renderizando; sus carpetas no se tocarán esta vez.",
     "upscaleRunning": "Aún hay un escalado en curso; sus archivos no se tocan esta vez.",

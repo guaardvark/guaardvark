@@ -22,12 +22,20 @@ Scope is deliberately narrow and structural, not by folder prefix:
   audio_foundry backends name every generation ``uuid.uuid4().hex``) plus the
   sidecar's ``.jobs/*.json`` records. Hand-named files in the same folders are
   user assets and stay;
-- ComfyUI scratch = everything in ``COMFYUI_DIR/output`` and
+- ComfyUI scratch = what the generators left in ``COMFYUI_DIR/output`` and
   ``COMFYUI_DIR/input``. Every render is fetched over ``/view`` into a batch
   directory and every reference frame is pushed over ``/upload/image``, so
-  what those two folders hold is a second copy of history the batch
-  directories already own (no ``documents`` row points into them). The one
-  exception is ``input/example.png``, which ComfyUI's own checkout tracks.
+  that is a second copy of history the batch directories already own (no
+  ``documents`` row points into them). Nothing records those files by name,
+  so they are told by how they were written: in ``output``, files a save
+  node named (``<prefix>_<5-digit counter>``, see ``COMFYUI_SAVED_RE``) at
+  the top and inside the subfolders our workflows write into; in ``input``,
+  every file at the top (an upload keeps its source's name, whatever it is)
+  and ComfyUI's own upload subfolders (``COMFYUI_OWN_DIRS``). Any other
+  subfolder, or a linked one, was made by a person and is kept whole, as are
+  files in ``output`` no save node named, the model weights a training or
+  merge node saves, and ``input/example.png``, which ComfyUI's own checkout
+  tracks. What is kept is listed in the counts for the dialog.
   Both folders are left alone while ComfyUI has a prompt running or queued:
   it reads ``input/`` and writes ``output/`` on the fly. The same gate covers
   the reference clips staged for it under the cache folder and its in-memory
@@ -89,6 +97,22 @@ COMFYUI_SCRATCH_DIRS = ("output", "input")
 # Files ComfyUI's own checkout ships in these folders (its .gitignore exempts
 # them); removing them dirties the plugin tree and breaks the stock workflow.
 COMFYUI_KEEP = {"input": frozenset({"example.png"})}
+# How ComfyUI's save nodes name a file (folder_paths.get_save_image_path's
+# counter): ``<prefix>_<counter:05>_`` for SaveImage, SaveAudio, SaveGLB and
+# SaveLatent, no trailing underscore for VHS_VideoCombine, whose audio-muxed
+# twin adds ``-audio``. Every render Guaardvark makes leaves through one.
+COMFYUI_SAVED_RE = re.compile(r"^.+_\d{5}_?(-audio)?" + _COPY + r"\.[A-Za-z0-9]+$")
+# Save nodes also write model weights (LoRA training, merges, extraction);
+# those are a person's work, not render history, and stay.
+COMFYUI_WEIGHT_SUFFIXES = frozenset({".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf"})
+# Subfolders that are the generators' own: in output, the ones a workflow's
+# filename_prefix writes into (music3 ``audio/``, the frame export's
+# ``frames/``, image to 3D's ``guaardvark_3d/``); in input, the ones ComfyUI's
+# own uploads use. Any other subfolder was made by a person and is kept.
+COMFYUI_OWN_DIRS = {
+    "output": frozenset({"audio", "frames", "guaardvark_3d"}),
+    "input": frozenset({"3d", "clipspace", "pasted"}),
+}
 # Reference clips staged for a ComfyUI prompt, under the cache folder.
 COMFYUI_STAGING_DIRS = (("generated_videos", "h3_guides"), ("generated_videos", "h3_refs"))
 
@@ -340,25 +364,51 @@ def _comfyui_url() -> str:
     return COMFYUI_URL
 
 
-def _comfyui_scratch(comfy: Path, sub: str) -> list[dict[str, Any]]:
-    """Top-level entries of ``COMFYUI_DIR/<sub>`` a purge removes, with sizes.
+def _comfyui_saved(name: str) -> bool:
+    """A file name only a ComfyUI save node gives, and not model weights."""
+    return bool(COMFYUI_SAVED_RE.match(name)) and Path(name).suffix.lower() not in COMFYUI_WEIGHT_SUFFIXES
 
-    Subfolders (``3d``, ``clipspace``, SaveImage prefixes with a slash) go
-    whole; ComfyUI recreates them on demand.
+
+def _comfyui_scratch(comfy: Path, sub: str, kept: Optional[list[str]] = None) -> list[dict[str, Any]]:
+    """Entries of ``COMFYUI_DIR/<sub>`` a purge removes, with sizes.
+
+    In ``input`` a top-level file goes, and an own subfolder goes whole. In
+    ``output`` a file at the top or directly in an own subfolder goes when a
+    save node named it; an own subfolder left empty is removed after. A
+    linked file goes without its target. ``kept`` collects, relative to
+    ``sub``, what stays because no generator made it; folders carry a
+    trailing slash.
     """
     root = comfy / sub
     keep = COMFYUI_KEEP.get(sub, frozenset())
+    own_dirs = COMFYUI_OWN_DIRS.get(sub, frozenset())
+    by_name = sub == "output"
     entries: list[dict[str, Any]] = []
+
+    def _kept(rel: str) -> None:
+        if kept is not None:
+            kept.append(rel)
+
     if not root.is_dir():
         return entries
     for p in sorted(root.iterdir()):
         if p.name in keep:
             continue
         try:
+            if p.is_dir():
+                if p.is_symlink() or p.name not in own_dirs:
+                    _kept(p.name + "/")
+                elif by_name:
+                    entries.extend(_comfyui_saved_under(p, root, _kept))
+                else:
+                    files, size = _tree_stats(p)
+                    entries.append({"path": p, "files": files, "bytes": size})
+                continue
+            if by_name and not _comfyui_saved(p.name):
+                _kept(p.name)
+                continue
             if p.is_symlink():
                 files, size = 1, 0  # the link goes, its target stays
-            elif p.is_dir():
-                files, size = _tree_stats(p)
             elif p.is_file():
                 files, size = 1, p.stat().st_size
             else:
@@ -366,6 +416,29 @@ def _comfyui_scratch(comfy: Path, sub: str) -> list[dict[str, Any]]:
         except OSError:
             continue
         entries.append({"path": p, "files": files, "bytes": size})
+    return entries
+
+
+def _comfyui_saved_under(folder: Path, root: Path, kept) -> list[dict[str, Any]]:
+    """Files directly in an own ``output`` subfolder that a save node named.
+
+    Our workflows write flat into these; a folder inside one was made by a
+    person and is kept whole, like any file no save node named.
+    """
+    entries: list[dict[str, Any]] = []
+    for p in sorted(folder.iterdir()):
+        rel = p.relative_to(root).as_posix()
+        try:
+            if p.is_dir():
+                kept(rel + "/")
+            elif not _comfyui_saved(p.name):
+                kept(rel)
+            elif p.is_symlink():
+                entries.append({"path": p, "files": 1, "bytes": 0})
+            elif p.is_file():
+                entries.append({"path": p, "files": 1, "bytes": p.stat().st_size})
+        except OSError:
+            continue
     return entries
 
 
@@ -947,7 +1020,8 @@ def count_generation_history(
     audio_files = _audio_generated_files(audio_root)
     audio_jobs = _audio_job_files(audio_root)
     comfy = _comfyui_dir(comfyui_dir)
-    scratch = {sub: _comfyui_scratch(comfy, sub) for sub in COMFYUI_SCRATCH_DIRS}
+    comfy_kept: dict[str, list[str]] = {sub: [] for sub in COMFYUI_SCRATCH_DIRS}
+    scratch = {sub: _comfyui_scratch(comfy, sub, comfy_kept[sub]) for sub in COMFYUI_SCRATCH_DIRS}
     roots = _output_roots(output_dir)
     cache = _cache_dir(cache_dir)
     outputs = _output_history_files(roots)
@@ -1034,6 +1108,8 @@ def count_generation_history(
             "files": sum(c["files"] for c in comfy_counts.values()),
             "bytes": comfy_bytes,
             "running": running_comfy,
+            # Left in place because no generator made them, relative to COMFYUI_DIR.
+            "kept": [f"{sub}/{rel}" for sub in COMFYUI_SCRATCH_DIRS for rel in comfy_kept[sub]],
         },
         "db": db_counts,
         "total_bytes": total_bytes,
@@ -1051,7 +1127,8 @@ def delete_generation_history(
 ) -> dict[str, Any]:
     """Delete all batch-image, batch-video and audio generation history,
     single renders, infographics, tool outputs, narrations, upscales and
-    Library previews, plus ComfyUI's output/ and input/ scratch.
+    Library previews, plus what the generators left in ComfyUI's output/ and
+    input/ folders.
 
     Each stage is isolated: a failure is recorded in ``errors`` and the
     remaining stages still run, so a bad sidecar cannot leave batch
@@ -1153,6 +1230,13 @@ def delete_generation_history(
                     continue
                 deleted["comfyui"][sub]["files"] += entry["files"]
                 deleted["comfyui"][sub]["bytes"] += entry["bytes"]
+        for own in COMFYUI_OWN_DIRS["output"]:
+            folder = comfy / "output" / own
+            if folder.is_dir() and not folder.is_symlink():
+                try:
+                    folder.rmdir()
+                except OSError:
+                    pass  # something no generator made is still in it
         removed, freed = _unlink_all(_comfyui_staging_files(cache), "comfyui staging", errors)
         deleted["comfyui"]["staging"] = {"files": len(removed), "bytes": freed}
         try:

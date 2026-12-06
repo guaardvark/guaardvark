@@ -4199,6 +4199,22 @@ const SettingsPage = () => {
             size: formatByteSize(deleteHistoryCounts.comfyui?.bytes),
           }),
         },
+        ...(deleteHistoryCounts.comfyui?.kept?.length
+          ? [
+              {
+                label: t("settings.deleteHistory.comfyKept"),
+                value: t("settings.deleteHistory.comfyKeptValue", {
+                  names:
+                    deleteHistoryCounts.comfyui.kept.length > 6
+                      ? t("settings.deleteHistory.comfyKeptMore", {
+                          names: deleteHistoryCounts.comfyui.kept.slice(0, 6).join(", "),
+                          count: deleteHistoryCounts.comfyui.kept.length - 6,
+                        })
+                      : deleteHistoryCounts.comfyui.kept.join(", "),
+                }),
+              },
+            ]
+          : []),
         {
           label: t("settings.deleteHistory.database"),
           value: t("settings.deleteHistory.databaseValue", {
