@@ -64,6 +64,18 @@ def never_sync_reason(rel_path: str) -> Optional[str]:
     return None
 
 
+def private_reason(root: Path, rel_path: str) -> Optional[str]:
+    """Why the sync's leak guard keeps ``rel_path`` on this install, or None.
+
+    The same rule the real scan applies (private extension folders, paths whose
+    real location is outside the install), so the report never counts or
+    suggests committing a file no sync would send.
+    """
+    from backend.services.interconnector_file_sync_service import private_path_reason
+
+    return private_path_reason(root, rel_path)
+
+
 def _git_ls_files(root: Path, *args: str) -> Optional[List[str]]:
     # core.quotePath does not apply under -z, so names arrive as they are on disk.
     env = dict(os.environ, GIT_OPTIONAL_LOCKS="0")
@@ -182,6 +194,7 @@ def inventory_additions(
         if not _covered_by(p, sync_paths)
         and not service.should_exclude_file(p, exclude_patterns)
         and never_sync_reason(p) is None
+        and private_reason(root, p) is None
     ]
     return extra, listing["source"]
 
@@ -202,7 +215,7 @@ def allowlist_files(service, root: Path) -> Tuple[List[str], List[str]]:
     found, too_large = set(), set()
 
     def consider(full: Path, rel: str):
-        if service.should_exclude_file(rel):
+        if service.should_exclude_file(rel) or private_reason(root, rel):
             return
         try:
             size = full.stat().st_size
@@ -276,7 +289,7 @@ def build_report(
         if service.should_exclude_file(p):
             excluded.append(p)
             continue
-        reason = never_sync_reason(p)
+        reason = never_sync_reason(p) or private_reason(root, p)
         if reason:
             withheld.append({"path": p, "reason": reason})
             continue
@@ -289,6 +302,7 @@ def build_report(
     untracked_outside = [
         p for p in untracked
         if p not in allow_set and not service.should_exclude_file(p)
+        and private_reason(root, p) is None
     ]
     not_in_repo = [p for p in allow if p not in tracked_set]
     allow_untracked = [p for p in not_in_repo if p in untracked_set]
@@ -407,8 +421,11 @@ def preflight(
             reason = too_large
         if reason is None:
             never = never_sync_reason(p)
+            private = private_reason(root, p)
             if never:
                 reason = f"never-sync list: {never}"
+            elif private:
+                reason = f"kept on this install: {private}"
             elif _size(root, p) > MAX_FILE_SIZE_BYTES:
                 reason = too_large
             elif not inventory_on:
@@ -424,6 +441,7 @@ def preflight(
     uncommitted_not_sent = [
         p for p in untracked
         if p not in allow_set and service.exclusion_reason(p) is None
+        and private_reason(root, p) is None
     ]
     uncommitted_sent = [p for p in untracked if p in allow_set]
     ignored_sent = (
@@ -476,8 +494,9 @@ def preflight(
     held_back = len(not_sent) - len(outside) - len(big) - len(gone) - len(linked)
     if held_back:
         warn("kept_back_by_rule", held_back,
-             f"{held_back} tracked file(s) are kept back by an exclude rule or the "
-             f"never-sync list (data, secrets, repository housekeeping).", level="info")
+             f"{held_back} tracked file(s) are kept back by an exclude rule, the "
+             f"never-sync list or the private-folder guard (data, secrets, repository "
+             f"housekeeping, this install's own extensions).", level="info")
     if big_media:
         warn("too_large_media", len(big_media),
              f"{len(big_media)} tracked media file(s) stay behind: {too_large}.", level="info")
@@ -537,6 +556,9 @@ def explain_path(
     excluded = service.exclusion_reason(rel_path)
     if excluded:
         return answer(False, excluded)
+    private = private_reason(root, rel_path)
+    if private:
+        return answer(False, f"kept on this install: {private}")
     if _size(root, rel_path) > MAX_FILE_SIZE_BYTES:
         return answer(False, _too_large_reason(MAX_FILE_SIZE_BYTES))
     sync_paths, _ = complete_frontend_sync_paths(service.default_sync_paths)

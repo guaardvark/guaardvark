@@ -312,7 +312,7 @@
       "too_large": "{{n}} tracked file(s) stay behind because they are over the per-file size limit.",
       "missing_on_disk": "{{n}} tracked file(s) are missing from this disk, so the other machine keeps whatever copy it has.",
       "over_bulk_limit": "The sync set ({{n}} files) is over the single-request limit; a one-request file pull is cut short. Update Now is not affected.",
-      "kept_back_by_rule": "{{n}} tracked file(s) are kept back by an exclude rule or the never-sync list (data, secrets, repository housekeeping).",
+      "kept_back_by_rule": "{{n}} tracked file(s) are kept back by an exclude rule, the never-sync list or the private-folder guard (data, secrets, repository housekeeping, this install's own extensions).",
       "too_large_media": "{{n}} tracked media file(s) stay behind because they are over the per-file size limit.",
       "links": "{{n}} tracked symbolic link(s) to folders are not recreated on the other machine; the files they lead to are sent.",
       "modified_not_committed": "{{n}} tracked file(s) have changes that are not committed; the version on this disk is the one sent.",

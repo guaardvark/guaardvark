@@ -167,7 +167,7 @@ def main(argv=None):
         print("\nNo git checkout and no .sync-manifest here: the inventory has nothing to add.")
     _print_section("Outside the sync paths (tracked, allowed; sent only with the inventory on)", report["missed_today"], limit)
     _print_section("Outside the sync paths and over the per-file size cap (stay behind either way)", report["missed_too_large"], limit)
-    _print_section("Withheld by the inventory's never-sync list", report["withheld_by_never_sync"], limit)
+    _print_section("Withheld by the never-sync list or the private-folder guard", report["withheld_by_never_sync"], limit)
     _print_section("Tracked but stopped by the sync's exclude rules (stay behind either way)", report["tracked_but_excluded"], limit)
     _print_section("Untracked files outside the sync paths (not sent until committed)", report["untracked_outside_allowlist"], limit)
     _print_section("Inside the sync paths though untracked", report["synced_today_untracked"], limit)
