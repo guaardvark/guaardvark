@@ -53,6 +53,7 @@ import { networkAccessBlockOf } from "../../api/networkAccess";
 import { NetworkAccessAlert } from "../common/NetworkAccessNotice";
 import ClientUpdatePanel from "./ClientUpdatePanel";
 import InterconnectorEnrolments from "./InterconnectorEnrolments";
+import SyncPreflightNotice from "./SyncPreflightNotice";
 import { uiLocale, useUiTranslation } from "../../i18n";
 
 const debugLog = (...args) => {
@@ -1948,6 +1949,8 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
                   </IconButton>
                 </Box>
               </Box>
+
+              <SyncPreflightNotice refreshKey={broadcastResult} />
 
               {nodes.length === 0 ? (
                 <Alert severity="info">{t("settingsInterconnector.ui.noNodes")}</Alert>

@@ -33,7 +33,7 @@ OPERATOR = {
     ("POST", "/nodes/test-all"), ("GET", "/nodes"), ("DELETE", "/nodes/<node_id>"),
     ("POST", "/nodes/<node_id>/test"), ("GET", "/debug/nodes"), ("POST", "/test-connection"),
     ("POST", "/updates/apply"), ("POST", "/sync/preferences"), ("GET", "/sync/files/test"),
-    ("POST", "/sync/files/verify"), ("GET", "/backups"),
+    ("POST", "/sync/files/verify"), ("GET", "/sync/inventory"), ("GET", "/backups"),
     ("POST", "/enrol"), ("GET", "/enrolments"), ("POST", "/enrolments/<node_id>/approve"),
     ("POST", "/enrolments/<node_id>/revoke"), ("DELETE", "/enrolments/<node_id>"),
     ("POST", "/transition"),

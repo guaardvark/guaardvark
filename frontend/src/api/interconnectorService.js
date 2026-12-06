@@ -436,6 +436,19 @@ export const testFileScanning = async () => {
 };
 
 /**
+ * What a sync from this machine will and will not send (reads the local
+ * checkout on the server; nothing is sent).
+ */
+export const getSyncPreflight = async () => {
+  const response = await fetchWithTimeout(
+    `${BASE_URL}/interconnector/sync/inventory?view=preflight`,
+    { method: "GET" },
+    30000,
+  );
+  return handleResponse(response);
+};
+
+/**
  * Browse output files on the master (metadata only)
  */
 export const fetchOutputsIndex = async (limit = 200, path = null) => {

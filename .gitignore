@@ -72,6 +72,8 @@ data/interconnector/
 data/updater/
 # Half of an atomic synced-file write, left only if the process died mid-write
 *.sync-tmp
+# File list written at release time for installs without .git (scripts/build_sync_manifest.py)
+/.sync-manifest
 data/outreach/
 data/docstore.json
 data/index_store.json
