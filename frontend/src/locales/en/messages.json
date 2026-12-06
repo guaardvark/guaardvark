@@ -569,7 +569,7 @@
     "enhanceOff": "no effect while Enhance prompt is off",
     "verbatim": "no effect while Verbatim prompts is on in Settings",
     "viaReferenceCompiler": "via the reference compiler",
-    "viaPromptEnhancer": "via prompt enhancer",
+    "viaPromptEnhancer": "added to the prompt",
     "styleVerbatim": "Prompt style: no effect while Verbatim prompts is on in Settings",
     "styleEnhanceOff": "Prompt style: no effect while Enhance prompt is off",
     "styleExactText": "Prompt style: no effect while Exact text is on"
@@ -577,10 +577,10 @@
   "videoPreview": {
     "conceptVerbatim": "Concept as typed (Verbatim prompts is on in Settings); the Storyboard step still writes the shots",
     "conceptEnhanceOff": "Concept as typed (Enhance prompt is off); the Storyboard step still writes the shots",
-    "conceptEnhanced": "Enhanced concept; the Storyboard step writes the shots from it, so the clips get different prompts",
+    "conceptEnhanced": "Concept as sent; the Storyboard step writes the shots from it, so the clips get different prompts",
     "promptVerbatim": "Prompt as typed (Verbatim prompts is on in Settings)",
     "promptEnhanceOff": "Prompt as typed (Enhance prompt is off)",
-    "promptEnhanced": "Enhanced prompt (what will be sent)",
+    "promptEnhanced": "Prompt as sent, with your Prompt style and Motion",
     "promptsVerbatimFirst_one": "Prompts as typed (Verbatim prompts is on in Settings): first {{shown}} of {{count}} clips",
     "promptsVerbatimAll_one": "Prompts as typed (Verbatim prompts is on in Settings): {{count}} clips, one each",
     "promptsVerbatimFirst_other": "Prompts as typed (Verbatim prompts is on in Settings): first {{shown}} of {{count}} clips",
@@ -589,10 +589,10 @@
     "promptsEnhanceOffAll_one": "Prompts as typed (Enhance prompt is off): {{count}} clips, one each",
     "promptsEnhanceOffFirst_other": "Prompts as typed (Enhance prompt is off): first {{shown}} of {{count}} clips",
     "promptsEnhanceOffAll_other": "Prompts as typed (Enhance prompt is off): {{count}} clips, one each",
-    "promptsEnhancedFirst_one": "Enhanced prompts (what will be sent): first {{shown}} of {{count}} clips",
-    "promptsEnhancedAll_one": "Enhanced prompts (what will be sent): {{count}} clips, one each",
-    "promptsEnhancedFirst_other": "Enhanced prompts (what will be sent): first {{shown}} of {{count}} clips",
-    "promptsEnhancedAll_other": "Enhanced prompts (what will be sent): {{count}} clips, one each"
+    "promptsEnhancedFirst_one": "Prompts as sent: first {{shown}} of {{count}} clips",
+    "promptsEnhancedAll_one": "Prompts as sent: {{count}} clips, one each",
+    "promptsEnhancedFirst_other": "Prompts as sent: first {{shown}} of {{count}} clips",
+    "promptsEnhancedAll_other": "Prompts as sent: {{count}} clips, one each"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} steps)",

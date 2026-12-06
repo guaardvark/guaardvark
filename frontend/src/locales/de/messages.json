@@ -568,7 +568,7 @@
     "enhanceOff": "kein Effekt, wenn „Prompt verbessern“ deaktiviert ist",
     "verbatim": "kein Effekt, wenn „Wortwörtliche Prompts“ in den Einstellungen aktiviert ist",
     "viaReferenceCompiler": "über den Referenz-Compiler",
-    "viaPromptEnhancer": "über den Prompt-Enhancer",
+    "viaPromptEnhancer": "zum Prompt hinzugefügt",
     "styleVerbatim": "Prompt-Stil: kein Effekt, wenn „Wortwörtliche Prompts“ in den Einstellungen aktiviert ist",
     "styleEnhanceOff": "Prompt-Stil: kein Effekt, wenn „Prompt verbessern“ deaktiviert ist",
     "styleExactText": "Prompt-Stil: kein Effekt, wenn „Exakter Text“ aktiviert ist"
@@ -576,10 +576,10 @@
   "videoPreview": {
     "conceptVerbatim": "Konzept wie eingegeben („Wortwörtliche Prompts“ in den Einstellungen aktiv); der Storyboard-Schritt schreibt die Einstellungen dennoch",
     "conceptEnhanceOff": "Konzept wie eingegeben („Prompt verbessern“ deaktiviert); der Storyboard-Schritt schreibt die Einstellungen dennoch",
-    "conceptEnhanced": "Verbessertes Konzept; der Storyboard-Schritt schreibt die Einstellungen daraus, sodass die Clips unterschiedliche Prompts erhalten",
+    "conceptEnhanced": "Konzept, wie es gesendet wird; der Storyboard-Schritt schreibt daraus die Einstellungen, sodass die Clips unterschiedliche Prompts erhalten",
     "promptVerbatim": "Prompt wie eingegeben („Wortwörtliche Prompts“ in den Einstellungen aktiv)",
     "promptEnhanceOff": "Prompt wie eingegeben („Prompt verbessern“ deaktiviert)",
-    "promptEnhanced": "Verbesserter Prompt (was gesendet wird)",
+    "promptEnhanced": "Prompt, wie er gesendet wird",
     "promptsVerbatimFirst_one": "Eingetippte Prompts (Verbatim prompts ist in den Einstellungen aktiviert): erstes {{shown}} von {{count}} Clips",
     "promptsVerbatimFirst_other": "Eingetippte Prompts (Verbatim prompts ist in den Einstellungen aktiviert): erste {{shown}} von {{count}} Clips",
     "promptsVerbatimAll_one": "Eingetippte Prompts (Verbatim prompts ist in den Einstellungen aktiviert): {{count}} Clips, jeweils einer",
@@ -588,10 +588,10 @@
     "promptsEnhanceOffFirst_other": "Eingetippte Prompts (Enhance prompt ist deaktiviert): erste {{shown}} von {{count}} Clips",
     "promptsEnhanceOffAll_one": "Eingetippte Prompts (Enhance prompt ist deaktiviert): {{count}} Clips, jeweils einer",
     "promptsEnhanceOffAll_other": "Eingetippte Prompts (Enhance prompt ist deaktiviert): {{count}} Clips, jeweils einer",
-    "promptsEnhancedFirst_one": "Optimierte Prompts (was gesendet wird): erstes {{shown}} von {{count}} Clips",
-    "promptsEnhancedFirst_other": "Optimierte Prompts (was gesendet wird): erste {{shown}} von {{count}} Clips",
-    "promptsEnhancedAll_one": "Optimierte Prompts (was gesendet wird): {{count}} Clips, jeweils einer",
-    "promptsEnhancedAll_other": "Optimierte Prompts (was gesendet wird): {{count}} Clips, jeweils einer"
+    "promptsEnhancedFirst_one": "Prompts, wie sie gesendet werden: die ersten {{shown}} von {{count}} Clips",
+    "promptsEnhancedFirst_other": "Prompts, wie sie gesendet werden: die ersten {{shown}} von {{count}} Clips",
+    "promptsEnhancedAll_one": "Prompts, wie sie gesendet werden: {{count}} Clips, jeweils einer",
+    "promptsEnhancedAll_other": "Prompts, wie sie gesendet werden: {{count}} Clips, jeweils einer"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} Schritte)",
