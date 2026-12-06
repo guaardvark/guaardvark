@@ -102,6 +102,7 @@ Of the 170 rows, 107 allow commercial use, 47 allow it with conditions, 13 do no
 | PuLID-FLUX v0.9.1 | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | EVA02-CLIP-L/14 336 (PuLID) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | facexlib face detector and parser (PuLID, face restoration) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| GFPGAN v1.4 (image face restoration) | [Apache License 2.0 with non-commercial third-party components](https://github.com/TencentARC/GFPGAN/blob/master/LICENSE) | Not confirmed. The licence excepts third-party components that are non-commercial. | The terms were not confirmed for commercial use; read the licence before any paid work. |
 | Background removal, BiRefNet general | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Background removal, u2net | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | BiRefNet cut-out for ComfyUI | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
@@ -116,7 +117,6 @@ Of the 170 rows, 107 allow commercial use, 47 allow it with conditions, 13 do no
 | Sana Sprint 1.6B (Fast) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Sana Sprint 0.6B (Fastest) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | DINOv2 base | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
-| GFPGAN | [Apache License 2.0 with non-commercial third-party components](https://github.com/TencentARC/GFPGAN/blob/master/LICENSE) | Not confirmed | The terms were not confirmed for commercial use; read the licence before any paid work. |
 
 ## Audio and voice
 

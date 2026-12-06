@@ -52,6 +52,13 @@ def background_removal_dir() -> Path:
     return Path(root) / "data" / "models" / "background_removal"
 
 
+def face_restoration_dir() -> Path:
+    """Home of the image face restoration weights (dest "face_restoration"),
+    read by backend/services/face_restoration_service.py."""
+    root = os.environ.get("GUAARDVARK_ROOT") or str(Path(__file__).resolve().parents[2])
+    return Path(root) / "data" / "models" / "face_restoration"
+
+
 def facexlib_weight_dirs() -> list:
     """Every facexlib weights folder a loader on this machine reads, the shared one first.
 
@@ -140,7 +147,8 @@ def resolve_entry_dir(entry: dict) -> Path:
     when the code that reads the file is not ComfyUI: "facexlib" (facexlib
     downloads into its own package folder unless the file is already there;
     the first of facexlib_weight_dirs), "rife" (see rife_weight_dir), "bgremove"
-    (the backend's background-removal service), "hf_cache" (the Hugging Face cache, for nodes
+    (the backend's background-removal service), "face_restoration" (the
+    backend's image face restoration), "hf_cache" (the Hugging Face cache, for nodes
     that call hf_hub_download; the directory is only used for progress, the
     ready check goes through the cache probe).
     """
@@ -151,6 +159,8 @@ def resolve_entry_dir(entry: dict) -> Path:
         return rife_weight_dir()
     if dest == "bgremove":
         return background_removal_dir()
+    if dest == "face_restoration":
+        return face_restoration_dir()
     if dest == "hf_cache":
         from backend.services.local_weights import hf_repo_cache_dir
         return hf_repo_cache_dir(entry["hf_repo"])
@@ -1929,6 +1939,38 @@ VIDEO_MODEL_REGISTRY = {
         "size_gb": 0.25,
         "vram_mb": 0,
         "type": "encoder",
+    },
+    # Image face restoration (the restore_faces option of image generation,
+    # backend/services/face_restoration_service.py) runs GFPGAN with Real-ESRGAN
+    # x2plus as the background upscaler and reads both from
+    # data/models/face_restoration; it never fetches them itself. GFPGAN's licence
+    # is the least permissive of the two (Real-ESRGAN is BSD-3), so it is the one
+    # recorded.
+    "gfpgan-face-restore": {
+        "license": model_license.GFPGAN,
+        "name": "GFPGAN v1.4 (image face restoration)",
+        "description": "Restores faces in generated images when an image request asks for "
+                       "face restoration. GFPGAN v1.4 and the Real-ESRGAN 2x upscaler it "
+                       "pastes the faces back onto. Lands in data/models/face_restoration.",
+        "dest": "face_restoration",
+        "local_subdir": "face_restoration",
+        "direct_urls": [
+            {
+                "url": "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth",
+                "dst": "GFPGANv1.4.pth",
+            },
+            {
+                "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+                "dst": "RealESRGAN_x2plus.pth",
+            },
+        ],
+        "requires": ["facexlib-face"],
+        # Published sizes in bytes (the release assets' size, read 2026-12-06). The
+        # releases publish no checksum for either file.
+        "file_bytes": {"GFPGANv1.4.pth": 348632874, "RealESRGAN_x2plus.pth": 67061725},
+        "size_gb": 0.42,
+        "vram_mb": 0,
+        "type": "editing",
     },
     # ── Background removal (chat remove_background, Batch Image transparent
     # background). ONNX weights published by the rembg project; inference is
