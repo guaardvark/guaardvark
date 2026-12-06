@@ -36,6 +36,7 @@ import MovieCreationIcon from "@mui/icons-material/MovieCreation";
 import MovieFilterIcon from "@mui/icons-material/MovieFilter";
 import LocalMoviesIcon from "@mui/icons-material/LocalMovies";
 import MusicVideoIcon from "@mui/icons-material/MusicVideo";
+import LinearScaleIcon from "@mui/icons-material/LinearScale";
 import BubbleChartIcon from "@mui/icons-material/BubbleChart";
 import HealingIcon from "@mui/icons-material/Healing";
 import ScienceIcon from "@mui/icons-material/Science";
@@ -269,6 +270,16 @@ export const CORE_NAV_CATALOG = Object.freeze([
     menu: "Studio",
     workspace: "studio",
     stripOrder: 100,
+  }),
+  page({
+    id: "long-take",
+    path: "/long-take",
+    label: "Long Take",
+    icon: <LinearScaleIcon />,
+    sidebarGroup: "Studio",
+    menu: "Studio",
+    workspace: "studio",
+    stripOrder: 78,
   }),
   page({
     id: "film-crew",

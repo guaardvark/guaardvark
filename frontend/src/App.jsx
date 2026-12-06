@@ -79,6 +79,7 @@ const SystemMapPage = lazyWithReload(() => import("./pages/SystemMapPage"));
 const SelfImprovementPage = lazyWithReload(() => import("./pages/SelfImprovementPage"));
 const FilmCrewPage = lazyWithReload(() => import("./pages/FilmCrewPage"));
 const MusicVideoPage = lazyWithReload(() => import("./pages/MusicVideoPage"));
+const LongTakePage = lazyWithReload(() => import("./pages/LongTakePage"));
 const CastStudioPage = lazyWithReload(() => import("./pages/CastStudioPage"));
 const CastMemberPage = lazyWithReload(() => import("./pages/CastMemberPage"));
 import Sidebar from "./components/layout/Sidebar";
@@ -706,6 +707,16 @@ const AppContainer = () => {
                           <AppLayout>
                             <ErrorBoundary>
                               <FilmCrewPage />
+                            </ErrorBoundary>
+                          </AppLayout>
+                        }
+                      />
+                      <Route
+                        path="/long-take"
+                        element={
+                          <AppLayout>
+                            <ErrorBoundary>
+                              <LongTakePage />
                             </ErrorBoundary>
                           </AppLayout>
                         }
