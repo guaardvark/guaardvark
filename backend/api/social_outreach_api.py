@@ -9,6 +9,9 @@ POST /api/social-outreach/kill                — flip global off (hard stop)
 POST /api/social-outreach/stop-posting        — stop ALL public posting (outreach + Connections), hold what is queued
 POST /api/social-outreach/resume-posting      — lift that stop; held items still need their usual approval
 GET  /api/social-outreach/audit?limit=200     — recent log rows; hide_cleared=1 leaves out history Clear removed
+GET  /api/social-outreach/materials           — the materials bin with each item's use counts
+PUT  /api/social-outreach/materials           — replace the bin
+POST /api/social-outreach/materials/pick      — which item the picker would choose for a discussion (writes nothing)
 POST /api/social-outreach/reject-all          — reject every draft waiting on a person (scope: drafted | approved | all)
 POST /api/social-outreach/clear-history       — take finished rows off the history list; nothing is deleted
 GET  /api/social-outreach/queue               — drafts waiting for a person's approval
@@ -817,10 +820,26 @@ def draft_comment():
         )
         return jsonify({"error": guarded.message, "abort_reason": guarded.reason, "audit_id": audit_id}), 409
 
+    # What to share comes from the materials bin, chosen for the discussion;
+    # a link the caller names is used as given.
+    from backend.services.social_outreach import materials
+
+    choice = None
+    link_args = {}
     if mode == "share":
+        share_link = (body.get("share_link") or "").strip()
+        share_context = (body.get("share_context") or "").strip()
+        if not share_link and share_context:
+            choice = materials.pick(share_context, action="share", platform=platform, target_url=target_url)
+            if not choice["item"]:
+                # Nothing in the bin fits what this community is discussing:
+                # no draft is written and no row is kept.
+                return jsonify({"audit_id": None, "draft": "", "grade": 0.0,
+                                "reason": choice["why"], "no_material": True})
+            share_link = choice["item"]["url"]
         context = {
             "target": body.get("share_target") or "(unspecified)",
-            "link_url": body.get("share_link") or profile.site_url(),
+            "link_url": share_link or profile.site_url(),
         }
     else:
         thread_context = body.get("thread_context", "")
@@ -830,13 +849,17 @@ def draft_comment():
             "thread_context": thread_context,
             "url": target_url,
         }
+        choice = materials.pick(thread_context, action="comment", platform=platform, target_url=target_url)
+        if choice["item"]:
+            link_args = {"include_link": True, "link_url": choice["item"]["url"]}
 
     result = persona.draft_outreach_text(
         platform=platform,
         context=context,
         tone=body.get("tone"),
         mode=mode,
-        requested_feature=body.get("feature_hint"),
+        requested_feature=body.get("feature_hint") or materials.feature_note(choice),
+        **link_args,
     )
     
     draft_text = result.get("draft", "")
@@ -900,11 +923,15 @@ def draft_comment():
         },
     )
 
+    if choice and choice["item"] and audit_id:
+        materials.record_use(audit_id, choice)
+
     return jsonify({
         "audit_id": audit_id,
         "draft": draft_text,
         "grade": grade,
         "reason": reason,
+        "material": {**choice["item"], "why": choice["why"]} if choice and choice["item"] else None,
         "would_post": would_post,
         # Set when the draft was kept as rejected instead of queued.
         "rejected_reason": link_refusal,
@@ -940,6 +967,49 @@ def get_snippets():
         "feature_blurbs": current.feature_blurbs(),
         "tones": list(persona.TONE_GUIDES.keys()),
     })
+
+
+# --- Materials bin ----------------------------------------------------------
+
+@social_outreach_bp.get("/materials")
+def get_materials():
+    """The materials bin: every link and video outreach may share, each with
+    how often and where drafts have used it."""
+    from backend.services.social_outreach import materials
+
+    used = materials.usage()
+    return jsonify({"items": [
+        {**item, "usage": used.get(item["id"]) or {"total": 0, "last_24h": 0, "last_used": None, "communities": []}}
+        for item in materials.items()
+    ], "daily_cap": materials.DAILY_ITEM_CAP})
+
+
+@social_outreach_bp.put("/materials")
+def put_materials():
+    """Replace the bin. Body: {"items": [{id?, kind, url, title, description,
+    topics, use, enabled}]}. The profile's own links keep their link and
+    title; only their notes are stored. 400 with a plain message otherwise."""
+    from backend.services.social_outreach import materials
+
+    try:
+        saved = materials.save(request.get_json(silent=True))
+    except materials.MaterialsError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"items": saved})
+
+
+@social_outreach_bp.post("/materials/pick")
+def pick_material():
+    """Which bin item the picker would choose for a discussion, and why.
+    Body: {"text", "action": "comment"|"share", "platform", "target_url"}.
+    Writes nothing."""
+    from backend.services.social_outreach import materials
+
+    body = request.get_json(silent=True) or {}
+    action = body.get("action") if body.get("action") in materials.USES else "comment"
+    choice = materials.pick(str(body.get("text") or ""), action=action,
+                            platform=body.get("platform"), target_url=body.get("target_url"))
+    return jsonify(choice)
 
 
 # --- "What you promote" profile --------------------------------------------

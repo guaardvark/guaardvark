@@ -314,6 +314,16 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
             </Link>
           </Typography>
         )}
+        {selected.source?.material && (
+          <Alert severity="info" icon={false} sx={{ py: 0.25, mb: 2 }}>
+            <Typography variant="caption" sx={{ display: "block", fontWeight: 600 }}>
+              {t("outreach.materials.picked", { title: selected.source.material.title })}
+            </Typography>
+            {selected.source.material.why && (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>{selected.source.material.why}</Typography>
+            )}
+          </Alert>
+        )}
         <OutreachDraftImage draft={selected} sx={{ mb: 2 }} />
         {isWaiting ? (
           renderPostNow()

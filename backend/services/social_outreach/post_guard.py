@@ -29,7 +29,8 @@ alike, in the scouts, the drafters and at post time.
 
 Links. Every link in a draft must be one the install already calls its own
 (``own_links``: the profile's site, repo and videos, the links in the pitch
-sheet, the share links and monitored videos in the targets file) or the
+sheet, the share links and monitored videos in the targets file, and the
+materials bin) or the
 thread it is posted in, and no word may be a near miss of the product's name
 (``link_problems``). An install with no links of its own has nothing to
 compare against, so only the name is checked.
@@ -490,9 +491,12 @@ def own_links(current=None) -> list[str]:
     from backend.services.social_outreach import profile
 
     current = current or profile.load()
+    from backend.services.social_outreach import materials
+
     links = [item.get("url") or "" for item in current.videos]
     links += _pitch_links()
     links += _targets_links()
+    links += materials.urls()
     return [link for link in links if link]
 
 

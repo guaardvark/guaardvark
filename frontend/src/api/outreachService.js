@@ -58,6 +58,15 @@ export function saveProfile(profile) {
   });
 }
 
+// The materials bin: the links and videos outreach may share, with use counts.
+export function fetchMaterials() {
+  return request("/materials");
+}
+
+export function saveMaterials(items) {
+  return request("/materials", { method: "PUT", body: JSON.stringify({ items }) });
+}
+
 export function enableOutreach() {
   return request("/enable", { method: "POST" });
 }
