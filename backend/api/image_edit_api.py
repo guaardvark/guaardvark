@@ -76,6 +76,17 @@ IDENTITY_SIZES = {
     "vertical": (1088, 1920),
 }
 EXPAND_MAX_PX = 1024
+# The family of user LoRA (user_model_families) each engine's graph stacks.
+# PuLID renders on FLUX.1 dev and Kontext is a FLUX.1 dev model, so both take
+# FLUX.1 LoRAs; MOSS-Image Edit is MOSS-Image with its edit LoRA.
+ENGINE_LORA_FAMILY = {
+    "qwen-image-edit": "qwen-image-edit",
+    "flux-kontext-dev": "flux",
+    "moss-image-edit": "moss-image",
+}
+IDENTITY_LORA_FAMILY = "flux"
+MAX_LORAS = 4
+LORA_STRENGTH_RANGE = (0.0, 2.0)
 # "New scene, same face" can restage the photo with FLUX.1 Kontext instead of
 # drawing a new picture with PuLID. Measured 2026-10-31 on three made-up faces,
 # three seeds each, scored with likeness_score: put in a new place (full body on
@@ -141,6 +152,92 @@ def _picture_row(path: str, folder: str, *, check_faces: bool) -> Dict[str, Any]
     return row
 
 
+def _user_models():
+    """The generator that holds the person's own models and LoRAs, or None."""
+    try:
+        from backend.services.batch_image_generator import get_batch_image_generator
+        return get_batch_image_generator().image_generator
+    except Exception:  # noqa: BLE001 - the page works without LoRAs
+        logger.warning("image edit: the user model catalog could not be read", exc_info=True)
+        return None
+
+
+def _lora_rows() -> List[Dict[str, Any]]:
+    """The LoRAs added in Manage Image Models, as the page lists them."""
+    gen = _user_models()
+    if gen is None:
+        return []
+    from backend.services.user_image_models import catalog_rows
+    keep = ("id", "name", "family", "applies_to", "strength", "trigger_words",
+            "is_downloaded", "commercial_blocked")
+    return [{k: row.get(k) for k in keep} for row in catalog_rows(gen)]
+
+
+def _lora_family_labels() -> Dict[str, str]:
+    """The display name of each LoRA family an engine here stacks."""
+    from backend.services.user_image_models import GENERATION_FAMILIES
+    families = {*ENGINE_LORA_FAMILY.values(), IDENTITY_LORA_FAMILY}
+    return {f: (GENERATION_FAMILIES.get(f) or {}).get("label", f) for f in sorted(families)}
+
+
+def _run_lora_family(mode: str, body: Dict[str, Any]) -> Optional[str]:
+    """The LoRA family the graph of this run stacks, or None when it takes none."""
+    if _restage(mode, body):
+        return ENGINE_LORA_FAMILY[RESTAGE_ENGINE]
+    if mode == "identity":
+        return IDENTITY_LORA_FAMILY
+    if mode == "edit":
+        engine = str((body.get("settings") or {}).get("engine") or "auto")
+        if engine == "auto":
+            from backend.tools.image_tools import EditImageTool
+            backend = EditImageTool._pick_edit_backend("auto")
+            engine = {"qwen": "qwen-image-edit", "kontext": "flux-kontext-dev",
+                      "moss": "moss-image-edit"}.get(backend, "")
+        return ENGINE_LORA_FAMILY.get(engine)
+    if mode == "expand":
+        return _expand_lora_family()
+    return None
+
+
+def _expand_lora_family() -> Optional[str]:
+    """Expand renders on Qwen-Image-Edit when installed, else on Kontext."""
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+    gen = ComfyUIImageGenerator()
+    if gen.qwen_edit_installed():
+        return ENGINE_LORA_FAMILY["qwen-image-edit"]
+    if gen._kontext_installed():
+        return ENGINE_LORA_FAMILY["flux-kontext-dev"]
+    return None
+
+
+def _resolve_loras(mode: str, body: Dict[str, Any]):
+    """(LoRAs as ``{"path", "strength"}``, None) for the run's picks, or (None, (message, status))."""
+    picks = body.get("adapters") if isinstance(body.get("adapters"), list) else []
+    picks = [p for p in picks if (p.get("id") if isinstance(p, dict) else p)]
+    if not picks:
+        return [], None
+    if len(picks) > MAX_LORAS:
+        return None, (f"At most {MAX_LORAS} LoRAs stack on one edit.", 400)
+    family = _run_lora_family(mode, body)
+    if not family:
+        return None, ("This edit does not take LoRAs. Switch them off and run it again.", 400)
+    gen = _user_models()
+    if gen is None:
+        return None, ("Your LoRAs could not be read on this install.", 503)
+    from backend.services.user_image_models import lora_strength, resolve_user_loras
+    paths, _scale, problem = resolve_user_loras(gen, "", picks, family=family)
+    if problem:
+        return None, (problem, 400)
+    entries = getattr(gen, "user_entries", {}) or {}
+    low, high = LORA_STRENGTH_RANGE
+    loras = []
+    for pick, path in zip(picks, paths):
+        lora_id = (pick.get("id") if isinstance(pick, dict) else pick).strip()
+        strength = float(lora_strength(entries.get(lora_id), pick))
+        loras.append({"path": path, "strength": min(high, max(low, strength))})
+    return loras, None
+
+
 def _pack_state(pack_id: str) -> Dict[str, Any]:
     from backend.services.image_editing_packs import pack_by_id, pack_installed
     pack = pack_by_id(pack_id)
@@ -160,7 +257,8 @@ def capabilities():
 
         pulid = _pack_state("pulid-flux")
         engines = [dict(_pack_state(pack_id), model=model) for pack_id, model in EDIT_ENGINES]
-        engines = [dict(e, auto=auto_pick(e["id"])) for e in engines if e.get("enabled")]
+        engines = [dict(e, auto=auto_pick(e["id"]), lora_family=ENGINE_LORA_FAMILY.get(e["id"]))
+                   for e in engines if e.get("enabled")]
         restage = next((e for e in engines if e["model"] == RESTAGE_ENGINE), {"installed": False})
         qwen = next((e for e in engines if e["id"] == "qwen-image-edit"), {"installed": False})
         any_engine = any(e["installed"] for e in engines)
@@ -171,13 +269,20 @@ def capabilities():
         expand_ready = qwen["installed"] or any(
             e["installed"] for e in engines if e["id"] == "flux-kontext-dev")
 
+        expand_family = (ENGINE_LORA_FAMILY["qwen-image-edit"] if qwen["installed"]
+                         else ENGINE_LORA_FAMILY["flux-kontext-dev"] if expand_ready else None)
         data = {
+            "loras": _lora_rows(),
+            "lora_families": _lora_family_labels(),
+            "max_loras": MAX_LORAS,
+            "lora_strength": {"min": LORA_STRENGTH_RANGE[0], "max": LORA_STRENGTH_RANGE[1]},
             "modes": {
                 "identity": {
                     "available": pulid["installed"] or restage["installed"],
                     "reason": None if pulid["installed"] or restage["installed"]
                     else missing_message("generate_identity"),
                     "engines": {"pulid": pulid["installed"], "kontext": restage["installed"]},
+                    "lora_family": IDENTITY_LORA_FAMILY,
                     "install": "pulid-flux",
                     "max_references": MAX_REFERENCES,
                     "face_check": detector_path() is not None,
@@ -205,6 +310,7 @@ def capabilities():
                     "reason": None if expand_ready else missing_message("outpaint_image"),
                     "install": "qwen-image-edit",
                     "adds_canvas": bool(qwen["installed"]),
+                    "lora_family": expand_family,
                     "max_px": EXPAND_MAX_PX,
                 },
                 "background": {
@@ -378,10 +484,47 @@ def _params_for(mode: str, body: Dict[str, Any], source: str, refs: List[str]):
         pad = {side: _int(settings.get(side), 0, low=0, high=EXPAND_MAX_PX) for side in ("left", "right", "top", "bottom")}
         if not any(pad.values()):
             return None, ("Choose how far to extend at least one side.", 400)
-        return {"image": source, "instruction": text, **{k: v - v % 8 for k, v in pad.items()}}, None
+        params = {"image": source, "instruction": text, **{k: v - v % 8 for k, v in pad.items()}}
+        steps = _int(settings.get("steps"))
+        if steps:
+            params["steps"] = steps
+        seed = _int(settings.get("seed"), low=0, high=2**32 - 1)
+        if seed is not None:
+            params["seed"] = seed
+        return params, None
     if mode == "background":
+        if _backdrop(settings) is False:
+            return None, ("The background color must look like #1a2b3c.", 400)
         return {"image": source}, None
     return None, (f"Unknown mode '{mode}'.", 400)
+
+
+def _backdrop(settings: Dict[str, Any]):
+    """The color to put behind a cut-out: (r, g, b), None for transparent, False when unreadable."""
+    raw = str(settings.get("background") or "").strip().lower()
+    if raw in ("", "transparent"):
+        return None
+    if len(raw) == 7 and raw.startswith("#"):
+        try:
+            return tuple(int(raw[i:i + 2], 16) for i in (1, 3, 5))
+        except ValueError:
+            return False
+    return False
+
+
+def _fill_backdrop(result, color) -> None:
+    """Put ``color`` behind the cut-out a remove_background run saved."""
+    meta = getattr(result, "metadata", None) or {}
+    if not getattr(result, "success", False) or not meta.get("filename"):
+        return
+    from PIL import Image
+    path = os.path.join(_outputs_dir(), RESULT_DIR_NAME, meta["filename"])
+    with Image.open(path) as cut:
+        cut = cut.convert("RGBA")
+        filled = Image.new("RGBA", cut.size, (*color, 255))
+        filled.alpha_composite(cut)
+    filled.convert("RGB").save(path)
+    result.metadata = {**meta, "background": "#%02x%02x%02x" % color}
 
 
 def _restage(mode: str, body: Dict[str, Any]) -> bool:
@@ -439,6 +582,16 @@ def run():
     if refusal:
         message, status = refusal
         return error_response(message, status)
+    try:
+        loras, refusal = _resolve_loras(mode, body)
+    except (TypeError, ValueError) as e:
+        return error_response(f"A LoRA strength is not a number: {e}", 400)
+    if refusal:
+        message, status = refusal
+        return error_response(message, status)
+    if loras:
+        params["_loras"] = loras
+    backdrop = _backdrop(body.get("settings") or {}) if mode == "background" else None
 
     registry = getattr(current_app, "tool_registry", None)
     if registry is None:
@@ -456,6 +609,8 @@ def run():
             result = registry.execute_tool(tool_name, **params)
         if restage:
             _score_restage(result, [source])
+        if backdrop:
+            _fill_backdrop(result, backdrop)
         return result
 
     try:

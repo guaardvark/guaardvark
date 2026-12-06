@@ -215,13 +215,15 @@ IMAGE_FAMILIES = (
         "label": "Qwen-Image-Edit",
         "engine": "comfy",
         "like": "qwen-image-edit",
-        "roles": ("generation",),
+        # LoRAs stack on the Image Edit page's Qwen-Image-Edit graph (edit and
+        # expand); the family has no text-to-image graph for them to stack on.
+        "roles": ("generation", "lora"),
         "layout": "comfy_files",
         "single_file": True,
-        "lora_engine": None,
+        "lora_engine": "comfy",
         "local_subdir": "diffusion_models",
         "refused_name_tokens": _MLX_REFUSAL,
-        "tokens": ("qwen-image-edit", "qwenimage-edit", "qwen_image_edit"),
+        "tokens": ("qwen-image-edit", "qwenimage-edit", "qwen_image_edit", "qwen-edit", "qwen_edit"),
         "pipeline_tags": ("qwen-image-edit",),
         "index_classes": ("QwenImageEditPipeline", "QwenImageEditPlusPipeline"),
     },

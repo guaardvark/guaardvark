@@ -1355,11 +1355,49 @@ class ComfyUIImageGenerator:
             logger.debug("PuLID pack check unavailable", exc_info=True)
         return self._registry_installed("pulid-flux") and self._registry_installed("flux-dev")
 
+    def _edit_lora_stack(self, loras) -> list:
+        """(ComfyUI load name, strength) for each LoRA an edit stacks.
+
+        ``loras`` is a list of ``{"path", "strength"}``. A file outside the LoRA
+        library, or one that is not on disk, is refused before anything is queued:
+        an edit that dropped it would hand back a picture without the style that
+        was asked for, reported as a success.
+        """
+        picked = [(l.get("path"), l.get("strength")) for l in (loras or []) if l and l.get("path")]
+        if not picked:
+            return []
+        from backend.services.lora_library_paths import LoraOutsideLibrary, require_library_loras
+        loras_dir = _comfyui_loras_dir()
+        paths = [p for p, _ in picked]
+        try:
+            require_library_loras(paths, loras_dir)
+        except LoraOutsideLibrary as e:
+            raise RuntimeError(_failure(K.INVALID_REQUEST, str(e))) from None
+        self._preflight_loras(paths)
+        return [(comfy_lora_load_name(p, loras_dir), float(s) if s is not None else 1.0) for p, s in picked]
+
+    @staticmethod
+    def _chain_loras(model_ref: list, stack) -> tuple:
+        """Model-only LoRA loaders chained after ``model_ref``: (nodes, the last
+        node's MODEL output). Each LoRA keeps its own strength."""
+        nodes: dict = {}
+        for i, (name, strength) in enumerate(stack or []):
+            nid = f"user_lora_{i}"
+            nodes[nid] = {
+                "class_type": "LoraLoaderModelOnly",
+                "inputs": {"model": model_ref, "lora_name": name, "strength_model": float(strength)},
+            }
+            model_ref = [nid, 0]
+        return nodes, model_ref
+
     def _build_qwen_edit_workflow(
         self, *, src_names: list[str], instruction: str, steps: int,
-        cfg: float, seed: int, pad: dict | None = None,
+        cfg: float, seed: int, pad: dict | None = None, lora_stack: list | None = None,
     ) -> dict:
         """Official Comfy Qwen-Image-Edit 2509 graph (FP8, AuraFlow shift 3, CFGNorm).
+
+        ``lora_stack`` (``_edit_lora_stack``) chains model-only between the UNET
+        and CFGNorm.
 
         Sampler floor is the Comfy Original table: 20 steps / CFG 2.5. The 4-step
         Lightning LoRA is not in this graph — it is a different quality contract.
@@ -1377,11 +1415,13 @@ class ComfyUIImageGenerator:
         names = [s for s in (src_names or []) if s][:3]
         if not names:
             raise RuntimeError("Qwen-Image-Edit needs at least one source image")
+        lora_nodes, model_ref = self._chain_loras(["unet", 0], lora_stack)
         wf: dict = {
             "unet": {
                 "class_type": "UNETLoader",
                 "inputs": {"unet_name": QWEN_EDIT_UNET, "weight_dtype": "default"},
             },
+            **lora_nodes,
             "clip": {
                 "class_type": "CLIPLoader",
                 "inputs": {"clip_name": QWEN_EDIT_CLIP, "type": "qwen_image"},
@@ -1389,7 +1429,7 @@ class ComfyUIImageGenerator:
             "vae_loader": {"class_type": "VAELoader", "inputs": {"vae_name": QWEN_EDIT_VAE}},
             "cfg_norm": {
                 "class_type": "CFGNorm",
-                "inputs": {"model": ["unet", 0], "strength": 1.0},
+                "inputs": {"model": model_ref, "strength": 1.0},
             },
             "shift": {
                 "class_type": "ModelSamplingAuraFlow",
@@ -1717,13 +1757,16 @@ class ComfyUIImageGenerator:
 
     def _build_moss_edit_workflow(
         self, *, src_name: str, instruction: str, steps: int, cfg: float, seed: int,
+        lora_stack: list | None = None,
     ) -> dict:
         """The official Comfy-Org MOSS-Image edit graph (image_moss_image_edit):
         the photo scaled to ~1 MP on a 16 px grid, MOSS-Image SFT with the edit
         LoRA at 1.0 and skip-layer guidance on block 22, TextEncodeMOSSImageEdit
         for both conditionings (the photo and the VAE as reference), a FLUX.2
         latent the scaled photo's size, KSampler euler/normal. The decoded
-        result is resized to the photo's own width and height."""
+        result is resized to the photo's own width and height. ``lora_stack``
+        (MOSS-Image LoRAs, ``_edit_lora_stack``) chains after the edit LoRA."""
+        lora_nodes, model_ref = self._chain_loras(["edit_lora", 0], lora_stack)
         edit_inputs = {"clip": ["clip", 0], "edit_format": "Moss-Image-Edit", "image_strength": 1.0,
                        "images.image_0": ["scaled", 0], "vae": ["vae_loader", 0]}
         return {
@@ -1736,8 +1779,9 @@ class ComfyUIImageGenerator:
             "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": self.moss_unet, "weight_dtype": "default"}},
             "edit_lora": {"class_type": "LoraLoaderModelOnly", "inputs": {
                 "model": ["unet", 0], "lora_name": MOSS_EDIT_LORA, "strength_model": 1.0}},
+            **lora_nodes,
             "slg": {"class_type": "SkipLayerGuidanceDiTSimple", "inputs": {
-                "model": ["edit_lora", 0], "double_layers": "", "single_layers": "22",
+                "model": model_ref, "double_layers": "", "single_layers": "22",
                 "start_percent": 0.0, "end_percent": 1.0}},
             "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": MOSS_CLIP, "type": "moss_image"}},
             "vae_loader": {"class_type": "VAELoader", "inputs": {"vae_name": MOSS_VAE}},
@@ -1855,7 +1899,7 @@ class ComfyUIImageGenerator:
         steps: int, seed: int, weight: float | None = None, start_at: float | None = None,
         end_at: float | None = None, unet_dtype: str | None = None,
         node_variant: str | None = "pulid_flux", src_image_names: list[str] | None = None,
-        people: list[dict] | None = None,
+        people: list[dict] | None = None, lora_stack: list | None = None,
     ) -> dict:
         """The PuLID-FLUX graph. Defaults are the product's; the keyword
         overrides are the likeness experiment's switches (see
@@ -1869,7 +1913,10 @@ class ComfyUIImageGenerator:
         picture: each ``{"names": [...], "weight": w, "mask": name}`` gets its
         own apply node, chained, and its identity only where its mask (an
         uploaded grayscale picture, white = this face) is. The first person
-        keeps the single-person node names."""
+        keeps the single-person node names.
+
+        ``lora_stack`` (FLUX.1 LoRAs, ``_edit_lora_stack``) chains model-only on
+        the UNET, before the identity is applied."""
         if people is None:
             names = list(src_image_names or ([src_image_name] if src_image_name else []))
             people = [{"names": names, "weight": weight, "mask": None}]
@@ -1885,8 +1932,7 @@ class ComfyUIImageGenerator:
         if not (0.0 <= start_at <= 1.0 and 0.0 <= end_at <= 1.0 and start_at <= end_at):
             raise ValueError(f"start_at/end_at must satisfy 0 <= start_at <= end_at <= 1, got {start_at}/{end_at}")
 
-        nodes: dict = {}
-        model_ref = ["unet", 0]
+        nodes, model_ref = self._chain_loras(["unet", 0], lora_stack)
         for k, person in enumerate(people):
             tag = "" if k == 0 else f"p{k + 1}_"
             names = list(person["names"])
@@ -2023,14 +2069,16 @@ class ComfyUIImageGenerator:
     def edit_image_qwen(
         self, *, image_paths: list[str], instruction: str, output_path: str,
         steps: int | None = None, cfg: float = 2.5, seed: int = 42, pad: dict | None = None,
-        gpu_wait: dict | None = None,
+        gpu_wait: dict | None = None, loras: list | None = None,
     ) -> str:
         """Instruction edit on Qwen-Image-Edit. ``steps`` below the registry floor is
-        raised to it; ``last_steps`` and ``last_steps_notice`` say what was rendered."""
+        raised to it; ``last_steps`` and ``last_steps_notice`` say what was rendered.
+        ``loras`` (``{"path", "strength"}`` each) stack on the model."""
         if not self.qwen_edit_installed():
             from backend.services.image_editing_packs import missing_message
             raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("edit_image")))
         self._require_up(f"ComfyUI not reachable at {self.comfy_url} — cannot edit image")
+        lora_stack = self._edit_lora_stack(loras)
         names = []
         for p in image_paths:
             if not p or not os.path.exists(p):
@@ -2043,7 +2091,7 @@ class ComfyUIImageGenerator:
             steps, floor=QWEN_EDIT_MIN_STEPS, default=QWEN_EDIT_MIN_STEPS, label="Qwen-Image-Edit")
         workflow = self._build_qwen_edit_workflow(
             src_names=names, instruction=instruction,
-            steps=self.last_steps, cfg=cfg, seed=seed, pad=pad,
+            steps=self.last_steps, cfg=cfg, seed=seed, pad=pad, lora_stack=lora_stack,
         )
         result = self._run_edit_graph(
             workflow, output_path, job="chat_qwen_edit",
@@ -2055,10 +2103,11 @@ class ComfyUIImageGenerator:
     def edit_image_moss(
         self, *, image_path: str, instruction: str, output_path: str,
         steps: int | None = None, cfg: float | None = None, seed: int = 42,
-        gpu_wait: dict | None = None,
+        gpu_wait: dict | None = None, loras: list | None = None,
     ) -> str:
         """Instruction edit of one photo on MOSS-Image with its edit LoRA. No step
-        count renders the template's 30; a given one is used as given."""
+        count renders the template's 30; a given one is used as given. ``loras``
+        (``{"path", "strength"}`` each, MOSS-Image LoRAs) stack after the edit LoRA."""
         if not self.moss_edit_installed():
             from backend.services.image_editing_packs import missing_message
             raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("edit_image")))
@@ -2071,6 +2120,7 @@ class ComfyUIImageGenerator:
                 "MOSS-Image Edit needs ComfyUI 0.43 or newer: the running ComfyUI has no "
                 f"{', '.join(missing)} node. Update the ComfyUI plugin and try again."
             )
+        lora_stack = self._edit_lora_stack(loras)
         name = self._upload_image_to_comfyui(image_path)
         if not name:
             raise RuntimeError("Failed to upload the source image to ComfyUI")
@@ -2078,7 +2128,7 @@ class ComfyUIImageGenerator:
             steps, floor=0, default=MOSS_EDIT_DEFAULT_STEPS, label="MOSS-Image Edit")
         workflow = self._build_moss_edit_workflow(
             src_name=name, instruction=instruction, steps=self.last_steps,
-            cfg=float(cfg) if cfg else MOSS_EDIT_DEFAULT_CFG, seed=seed,
+            cfg=float(cfg) if cfg else MOSS_EDIT_DEFAULT_CFG, seed=seed, lora_stack=lora_stack,
         )
         result = self._run_edit_graph(
             workflow, output_path, job="chat_moss_edit",
@@ -2330,6 +2380,7 @@ class ComfyUIImageGenerator:
         unet_dtype: str | None = None, node_variant: str | None = "pulid_flux",
         gpu_wait: dict | None = None, extra_image_paths: list[str] | None = None,
         face_box: list | None = None, second_person: dict | None = None, scene_only: bool = False,
+        loras: list | None = None,
     ) -> str:
         """A new picture keeping the face of ``image_path`` (and of
         ``extra_image_paths``, averaged with it). A reference the node's face
@@ -2343,7 +2394,10 @@ class ComfyUIImageGenerator:
         chosen for this person as ``face_box`` (render pixels), and optionally
         ``second_person`` ``{"paths": [...], "face_box": [...]}``; each identity
         is then masked to its face. PuLID starts at start_at (0.2), after the
-        composition is set, so the second render keeps the first one's layout."""
+        composition is set, so the second render keeps the first one's layout.
+
+        ``loras`` (``{"path", "strength"}`` each, FLUX.1 LoRAs) stack on the
+        UNET; both renders of a scene must be given the same ones."""
         start_at = _identity_default('start_at', start_at)
         end_at = _identity_default('end_at', end_at)
         persons = [{"paths": [image_path, *(p for p in (extra_image_paths or []) if p)],
@@ -2367,6 +2421,7 @@ class ComfyUIImageGenerator:
             from backend.services.image_editing_packs import missing_message
             raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("generate_identity")))
         self._require_up(f"ComfyUI not reachable at {self.comfy_url}")
+        lora_stack = self._edit_lora_stack(loras)
         from backend.config import OUTPUT_DIR
         from backend.services.face_reference import (
             FaceCheckUnavailable, batch_references, crop_to_face, face_mask, find_faces,
@@ -2414,6 +2469,7 @@ class ComfyUIImageGenerator:
         workflow = self._build_pulid_workflow(
             people=people, prompt=prompt, width=width, height=height, steps=steps, seed=seed,
             start_at=start_at, end_at=end_at, unet_dtype=unet_dtype, node_variant=node_variant,
+            lora_stack=lora_stack,
         )
         result = self._run_edit_graph(
             workflow, output_path, job="chat_pulid",
@@ -2423,13 +2479,17 @@ class ComfyUIImageGenerator:
         return result
 
     def _build_kontext_workflow(self, *, src_image_name: str, instruction: str,
-                                steps: int, guidance: float, seed: int) -> dict:
+                                steps: int, guidance: float, seed: int,
+                                lora_stack: list | None = None) -> dict:
         # Native ComfyUI Kontext graph (nodes verified present in this fork:
         # comfy_extras/nodes_flux.py + nodes_edit_model.py). We use CLIPTextEncode +
         # FluxGuidance + ReferenceLatent — NOT CLIPTextEncodeFlux, which bakes its own
-        # guidance and would double-apply it alongside FluxGuidance.
+        # guidance and would double-apply it alongside FluxGuidance. FLUX.1 LoRAs
+        # (lora_stack, _edit_lora_stack) chain model-only on the UNET.
+        lora_nodes, model_ref = self._chain_loras(["unet", 0], lora_stack)
         return {
             "unet": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": KONTEXT_UNET}},
+            **lora_nodes,
             "clip": {"class_type": "DualCLIPLoader",
                      "inputs": {"clip_name1": self.flux_t5, "clip_name2": self.flux_clip, "type": "flux"}},
             "vae_loader": {"class_type": "VAELoader", "inputs": {"vae_name": self.flux_vae}},
@@ -2443,7 +2503,7 @@ class ComfyUIImageGenerator:
             "sampler": {"class_type": "KSampler",
                         "inputs": {"seed": seed, "steps": steps, "cfg": 1.0,
                                    "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
-                                   "model": ["unet", 0], "positive": ["guid", 0],
+                                   "model": model_ref, "positive": ["guid", 0],
                                    "negative": ["neg", 0], "latent_image": ["encode", 0]}},
             "vae": {"class_type": "VAEDecode", "inputs": {"samples": ["sampler", 0], "vae": ["vae_loader", 0]}},
             "save": {"class_type": "SaveImage", "inputs": {"filename_prefix": "edit-kontext", "images": ["vae", 0]}},
@@ -2451,7 +2511,7 @@ class ComfyUIImageGenerator:
 
     def edit_image(self, *, image_path: str, instruction: str, output_path: str,
                    steps: int | None = None, guidance: float = 2.5, seed: int = 42,
-                   gpu_wait: dict | None = None) -> str:
+                   gpu_wait: dict | None = None, loras: list | None = None) -> str:
         """Instruction-guided edit of an existing image via FLUX.1 Kontext [dev].
         Honest failure if ComfyUI is down or the Kontext model isn't installed —
         never returns a fake/unedited image. No step count renders the registry entry's
@@ -2472,6 +2532,7 @@ class ComfyUIImageGenerator:
             )
         self._require_up(f"ComfyUI not reachable at {self.comfy_url} — cannot edit image")
         self.last_steps, self.last_steps_notice = edit_steps(steps, default=KONTEXT_DEFAULT_STEPS)
+        lora_stack = self._edit_lora_stack(loras)
         import uuid as _uuid
         with self._edit_gpu_session(f"chat_edit_{_uuid.uuid4().hex[:8]}", gpu_wait,
                                     evict_ollama=True, free_comfyui=True,
@@ -2481,7 +2542,7 @@ class ComfyUIImageGenerator:
                 raise RuntimeError("Failed to upload the source image to ComfyUI")
             workflow = self._build_kontext_workflow(
                 src_image_name=src_name, instruction=instruction,
-                steps=self.last_steps, guidance=guidance, seed=seed,
+                steps=self.last_steps, guidance=guidance, seed=seed, lora_stack=lora_stack,
             )
             prompt_id = self._queue(workflow)
             if not prompt_id:

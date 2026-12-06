@@ -11,10 +11,37 @@ import {
   Edit as EditIcon,
   IosShare as ShareIcon,
   Casino as SeedIcon,
+  AutoFixHigh as AiEditIcon,
 } from '@mui/icons-material';
+import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import ImageEditor from './ImageEditor';
-import { guardedMediaSrc } from '../../utils/assetGuard';
+import { guardedMediaSrc, isLocalAssetUrl } from '../../utils/assetGuard';
 import { useUiTranslation } from '../../i18n';
+
+const IMAGE_EDIT_PATH = '/image-edit';
+
+/** Opens the picture on the Image Edit page, which copies it in as its photo. */
+const AiEditButton = ({ imageUrl, onClose, label }) => {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // The Image Edit page has its own "Edit this result".
+  if (pathname === IMAGE_EDIT_PATH) return null;
+  return (
+    <Tooltip title={label}>
+      <IconButton
+        onClick={() => {
+          onClose?.();
+          navigate(`${IMAGE_EDIT_PATH}?image=${encodeURIComponent(imageUrl)}`);
+        }}
+        sx={{ color: 'white' }}
+        size="small"
+        aria-label={label}
+      >
+        <AiEditIcon />
+      </IconButton>
+    </Tooltip>
+  );
+};
 
 const ImageLightbox = ({
   imageUrl,
@@ -36,6 +63,7 @@ const ImageLightbox = ({
   initialEditMode = false,
 }) => {
   const { t } = useUiTranslation();
+  const inRouter = useInRouterContext();
   const [editMode, setEditMode] = useState(initialEditMode);
 
   const handleKeyDown = useCallback((e) => {
@@ -129,6 +157,9 @@ const ImageLightbox = ({
                 <EditIcon />
               </IconButton>
             </Tooltip>
+          )}
+          {inRouter && isLocalAssetUrl(imageUrl) && !imageUrl.startsWith('data:') && (
+            <AiEditButton imageUrl={imageUrl} onClose={onClose} label={t('images.lightbox.aiEdit')} />
           )}
           {onPublish && (
             <Tooltip title={t('images.lightbox.publish')}>

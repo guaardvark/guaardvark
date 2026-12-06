@@ -100,6 +100,7 @@
   },
   "lightbox": {
     "edit": "Edit image (E)",
+    "aiEdit": "Open in Image Edit",
     "publish": "Share / Publish (S)",
     "useSeedTooltip": "Use this image's seed ({{seed}})",
     "useSeed": "Use seed {{seed}}"

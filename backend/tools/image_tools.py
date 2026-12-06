@@ -2633,8 +2633,10 @@ class EditImageTool(BaseTool):
         backend = self._edit_backend(self._effective_model(model), len(extra))
         if isinstance(backend, ToolResult):
             return backend
+        # The Image Edit page's LoRA picks, already resolved to library files.
+        loras = kwargs.get("_loras") or None
         return _run_or_queue(self, lambda: self._edit(
-            src, extra, instruction=instruction, steps=steps, model=model, seed=seed,
+            src, extra, instruction=instruction, steps=steps, model=model, seed=seed, loras=loras,
         ))
 
     def _edit_inputs(self, image: str, reference_image_2: str = "", reference_image_3: str = ""):
@@ -2656,7 +2658,8 @@ class EditImageTool(BaseTool):
             extra.append(ref.path)
         return found.path, extra
 
-    def _edit(self, src: str, extra: list, *, instruction: str, steps, model: str, seed=None) -> ToolResult:
+    def _edit(self, src: str, extra: list, *, instruction: str, steps, model: str, seed=None,
+              loras: list | None = None) -> ToolResult:
         gpu_wait = None
         try:
             from backend.config import OUTPUT_DIR
@@ -2679,20 +2682,25 @@ class EditImageTool(BaseTool):
             # is used as given unless the model's registry entry declares a floor.
             # No seed keeps each model's fixed default.
             seeded = {} if seed in (None, "") else {"seed": int(seed)}
+            if loras and backend == "img2img":
+                return ToolResult(success=False, error=(
+                    "LoRAs stack on the editing packs (Qwen-Image-Edit, FLUX.1 Kontext, MOSS-Image Edit), "
+                    "not on an img2img pass. Name one of those, or take the LoRAs off."))
+            stacked = {"loras": loras} if loras else {}
             if backend == "qwen":
                 gen.edit_image_qwen(
                     image_paths=[src, *extra], instruction=instruction,
-                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded,
+                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded, **stacked,
                 )
             elif backend == "kontext":
                 gen.edit_image(
                     image_path=src, instruction=instruction,
-                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded,
+                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded, **stacked,
                 )
             elif backend == "moss":
                 gen.edit_image_moss(
                     image_path=src, instruction=instruction,
-                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded,
+                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded, **stacked,
                 )
             else:
                 img2img_result = self._edit_via_img2img(
@@ -2723,6 +2731,7 @@ class EditImageTool(BaseTool):
                     "model": effective_model,
                     "backend": backend,
                     "seed": seeded.get("seed"),
+                    "loras": len(loras or []),
                     **_steps_metadata(gen),
                 },
             )
@@ -3123,16 +3132,20 @@ class OutpaintImageTool(BaseTool):
             description=("Diffusion steps. Omit to render at the editing model's own count. Outpainting "
                          f"raises a lower value to at least {_KONTEXT_OUTPAINT_MIN_STEPS}."),
         ),
+        "seed": ToolParameter(
+            name="seed", type="int", required=False, default=None,
+            description="Seed for the fill. Omit for the model's fixed default (42); another seed gives another take.",
+        ),
         "wait_for_result": _wait_for_result_param(),
     }
 
     def execute(self, image: str = "", instruction: str = "", left: int = 0, right: int = 0,
                 top: int = 0, bottom: int = 0, steps=None, wait_for_result: bool = False,
-                **kwargs) -> ToolResult:
+                seed=None, **kwargs) -> ToolResult:
         if is_mcp_transport(self):
             return _forward_tool_job(self, {
                 "image": image, "instruction": instruction, "left": left, "right": right,
-                "top": top, "bottom": bottom, "steps": steps,
+                "top": top, "bottom": bottom, "steps": steps, "seed": seed,
             }, wait_for_result)
         found = _edit_tool_for(self)._resolve_image_ref(image)
         if not found.path:
@@ -3154,20 +3167,26 @@ class OutpaintImageTool(BaseTool):
             "Show the same scene in a wider shot, continuing it past the edges with matching "
             "lighting, perspective and style. Keep everything already in the picture unchanged."
         )
-        return _run_or_queue(self, lambda: self._outpaint(src, pad, fill, steps))
+        # The Image Edit page's LoRA picks, already resolved to library files.
+        loras = kwargs.get("_loras") or None
+        return _run_or_queue(self, lambda: self._outpaint(src, pad, fill, steps, seed=seed, loras=loras))
 
     @staticmethod
-    def _outpaint(src: str, pad: dict, fill: str, steps) -> ToolResult:
+    def _outpaint(src: str, pad: dict, fill: str, steps, seed=None, loras: list | None = None) -> ToolResult:
         gpu_wait = None
         try:
             from backend.services.comfyui_image_generator import ComfyUIImageGenerator
             gen = ComfyUIImageGenerator()
             output_path, filename = _chat_png_path("outpaint")
             gpu_wait = _chat_gpu_wait()
+            # No seed keeps each model's fixed default.
+            extras = {} if seed in (None, "") else {"seed": int(seed)}
+            if loras:
+                extras["loras"] = loras
             if gen.qwen_edit_installed():
                 gen.edit_image_qwen(
                     image_paths=[src], instruction=fill, output_path=output_path,
-                    steps=steps, pad=pad, gpu_wait=gpu_wait,
+                    steps=steps, pad=pad, gpu_wait=gpu_wait, **extras,
                 )
                 backend = "qwen"
             elif gen._kontext_installed():
@@ -3178,7 +3197,7 @@ class OutpaintImageTool(BaseTool):
                     instruction=f"Outpaint: {fill}",
                     output_path=output_path,
                     steps=max(int(steps), _KONTEXT_OUTPAINT_MIN_STEPS) if steps else None,
-                    gpu_wait=gpu_wait,
+                    gpu_wait=gpu_wait, **extras,
                 )
                 backend = "kontext"
             else:
@@ -3193,7 +3212,8 @@ class OutpaintImageTool(BaseTool):
                 success=True,
                 output="\n".join([done, f"Image URL: {image_url}", *_steps_lines(gen)]),
                 metadata={"image_url": image_url, "filename": filename, "backend": backend,
-                          "pad": pad if backend == "qwen" else None, **_steps_metadata(gen)},
+                          "pad": pad if backend == "qwen" else None, "seed": extras.get("seed"),
+                          "loras": len(loras or []), **_steps_metadata(gen)},
             )
         except Exception as e:
             refusal = _gpu_refusal(e, gpu_wait)
@@ -3439,6 +3459,9 @@ class GenerateIdentityTool(BaseTool):
             if record is not None and record.get("weight") is not None and "weight" not in overrides:
                 overrides["weight"] = record["weight"]
             seed = 42 if seed in (None, "") else int(seed)
+            # The Image Edit page's LoRA picks, already resolved to library files.
+            if kwargs.get("_loras"):
+                overrides["loras"] = kwargs["_loras"]
             gpu_wait = _chat_gpu_wait()
             ComfyUIImageGenerator().generate_with_identity(
                 image_path=src, prompt=prompt, output_path=output_path,

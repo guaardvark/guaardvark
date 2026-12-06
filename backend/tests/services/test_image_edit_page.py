@@ -213,3 +213,67 @@ def test_a_restage_runs_kontext_with_the_keep_sentence(monkeypatch):
     assert refusal is None
     assert params == {"instruction": "a man on a pier at dawn. " + api.RESTAGE_KEEP, "image": "/x/a.png",
                       "model": "flux-kontext-dev", "seed": 7}
+
+
+STACK = [("style.safetensors", 0.6), ("user/second/look.safetensors", 1.2)]
+
+
+def _lora_nodes(wf):
+    return {k: n["inputs"] for k, n in wf.items() if n["class_type"] == "LoraLoaderModelOnly" and k.startswith("user_lora_")}
+
+
+def test_loras_chain_between_the_qwen_unet_and_its_sampling_nodes():
+    wf = ComfyUIImageGenerator()._build_qwen_edit_workflow(
+        src_names=["a.png"], instruction="make it night", steps=20, cfg=2.5, seed=1, lora_stack=STACK,
+    )
+    loras = _lora_nodes(wf)
+    assert loras["user_lora_0"] == {"model": ["unet", 0], "lora_name": "style.safetensors", "strength_model": 0.6}
+    assert loras["user_lora_1"] == {
+        "model": ["user_lora_0", 0], "lora_name": "user/second/look.safetensors", "strength_model": 1.2}
+    assert wf["cfg_norm"]["inputs"]["model"] == ["user_lora_1", 0]
+
+
+def test_an_edit_without_loras_keeps_its_graph():
+    gen = ComfyUIImageGenerator()
+    wf = gen._build_qwen_edit_workflow(src_names=["a.png"], instruction="x", steps=20, cfg=2.5, seed=1)
+    assert not _lora_nodes(wf) and wf["cfg_norm"]["inputs"]["model"] == ["unet", 0]
+    moss = gen._build_moss_edit_workflow(src_name="a.png", instruction="x", steps=30, cfg=4.0, seed=1)
+    assert not _lora_nodes(moss) and moss["slg"]["inputs"]["model"] == ["edit_lora", 0]
+
+
+def test_moss_loras_stack_after_the_edit_lora():
+    wf = ComfyUIImageGenerator()._build_moss_edit_workflow(
+        src_name="a.png", instruction="paint it", steps=30, cfg=4.0, seed=1, lora_stack=STACK[:1],
+    )
+    assert wf["user_lora_0"]["inputs"]["model"] == ["edit_lora", 0]
+    assert wf["slg"]["inputs"]["model"] == ["user_lora_0", 0]
+
+
+def test_flux_loras_sit_under_the_identity_and_the_kontext_sampler():
+    gen = ComfyUIImageGenerator()
+    pulid = gen._build_pulid_workflow(
+        src_image_names=["a.png"], prompt="a man in a diner", width=768, height=1024, steps=20, seed=1,
+        lora_stack=STACK,
+    )
+    assert pulid["user_lora_0"]["inputs"]["model"] == ["unet", 0]
+    assert pulid["apply"]["inputs"]["model"] == ["user_lora_1", 0]
+    assert pulid["sampler"]["inputs"]["model"] == ["apply", 0]
+    kontext = gen._build_kontext_workflow(
+        src_image_name="a.png", instruction="add a hat", steps=28, guidance=2.5, seed=1, lora_stack=STACK[:1],
+    )
+    assert kontext["sampler"]["inputs"]["model"] == ["user_lora_0", 0]
+
+
+def test_a_cut_out_backdrop_is_a_hex_color_or_transparent():
+    from backend.api import image_edit_api as api
+    assert api._backdrop({}) is None and api._backdrop({"background": "transparent"}) is None
+    assert api._backdrop({"background": "#1F6f78"}) == (31, 111, 120)
+    assert api._backdrop({"background": "teal"}) is False and api._backdrop({"background": "#12345g"}) is False
+
+
+def test_every_engine_names_a_lora_family_that_takes_loras():
+    from backend.api import image_edit_api as api
+    from backend.services.user_model_families import image_lora_families
+    families = {*api.ENGINE_LORA_FAMILY.values(), api.IDENTITY_LORA_FAMILY}
+    assert families <= set(image_lora_families())
+    assert {model for _pack, model in api.EDIT_ENGINES} == set(api.ENGINE_LORA_FAMILY)
