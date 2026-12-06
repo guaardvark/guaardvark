@@ -112,7 +112,7 @@
     "presetTaller": "Taller",
     "insideFrame": "Only FLUX.1 Kontext is installed, so the picture keeps its size and the view widens inside it. Qwen-Image-Edit adds real canvas.",
     "takes": "Takes",
-    "takesHelp": "How many versions one run makes. Each take after the first gets a new seed.",
+    "takesHelp": "How many versions one run queues. Each take after the first gets a new seed.",
     "takesTwoStep": "With other people makes one scene at a time."
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "Make the scene"
   },
   "job": {
-    "queued": "Queued",
-    "running": "Working… {{seconds}} s",
-    "lost": "The backend restarted, so this run was lost. Start it again.",
-    "pollFailed": "Lost track of the run: {{message}}",
-    "take": "Take {{index}} of {{total}}"
+    "running": "Working… {{seconds}} s"
   },
   "result": {
     "title": "Result",
@@ -148,8 +144,6 @@
     "again": "Run again",
     "reuseSeed": "Keep seed {{seed}}",
     "seed": "Seed {{seed}}",
-    "history": "Recent results",
-    "clearHistory": "Clear list",
     "loras": "LoRAs: {{names}}",
     "masked": "painted area only"
   },
@@ -208,5 +202,32 @@
     "done": "Use this area",
     "canvas": "The photo, to paint on",
     "failed": "The painted area could not be saved: {{message}}"
+  },
+  "queue": {
+    "title": "Queue",
+    "active_one": "{{count}} active",
+    "active_other": "{{count}} active",
+    "waiting": "Waiting, number {{position}} in line",
+    "stopping": "Stopping…",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "retry": "Retry",
+    "cancel": "Take out of the queue",
+    "stop": "Stop this edit",
+    "dismiss": "Remove from the list",
+    "clear": "Clear failed and cancelled",
+    "listFailed": "The list of edits could not be read: {{message}}",
+    "cancelFailed": "Could not cancel: {{message}}"
+  },
+  "history": {
+    "title": "Previous edits",
+    "help": "Click one to see it. Adjust & retry puts its photos, words and settings back in the form.",
+    "adjust": "Adjust & retry",
+    "delete": "Delete this edit",
+    "deleteConfirm": "Delete this edit? Its picture is removed from disk.",
+    "deleteAction": "Delete",
+    "scene": "Scene",
+    "loaded": "That edit's photos, words and settings are back in the form. Change what you like, then run it.",
+    "loadFailed": "That edit could not be loaded: {{message}}"
   }
 }

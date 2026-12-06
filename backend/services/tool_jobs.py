@@ -77,6 +77,8 @@ class _Job:
     finished_mono: Optional[float] = None
     gpu_wait_note: Optional[str] = None
     gpu_wait_mono: Optional[float] = None
+    # Set by request_stop; the job's own work reads it through stop_requested.
+    stop: bool = False
     # ToolResult.to_dict() of the finished run.
     result: Optional[Dict[str, Any]] = None
     done: threading.Event = field(default_factory=threading.Event, repr=False)
@@ -120,6 +122,24 @@ def wait_seconds() -> float:
 def in_job() -> bool:
     """True on a job's own thread."""
     return getattr(_current, "job", None) is not None
+
+
+def stop_requested() -> bool:
+    """On a job's own thread: whether the job was asked to stop. A render hands
+    this to its should_stop, so a stop cancels the work instead of abandoning it."""
+    job = getattr(_current, "job", None)
+    return bool(job is not None and job.stop)
+
+
+def request_stop(job_id: str) -> bool:
+    """Ask an unfinished job to stop; False when it is unknown or already finished."""
+    with _lock:
+        job = _jobs.get(job_id)
+        if job is None or job.finished_mono is not None:
+            return False
+        job.stop = True
+    logger.info("tool job %s asked to stop", job_id)
+    return True
 
 
 def note_gpu_wait(reason: str) -> None:

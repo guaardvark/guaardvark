@@ -1,10 +1,11 @@
 """The Image Edit page: photo uploads, face checks, likeness consent, and runs.
 
 Every run is one of the photo tools chat and MCP use (generate_identity,
-edit_image, outpaint_image, remove_background) with the page's typed settings,
-started as a tool job (backend/services/tool_jobs.py) and polled over
-GET /api/tools/jobs/<id>. The page chooses the mode; nothing here guesses it
-from wording.
+edit_image, outpaint_image, remove_background) with the page's typed settings.
+Runs wait in line and render one at a time, and each is kept with what was
+asked and what came out (backend/services/image_edit_runs.py), so the page can
+list them, cancel them, run one again or load it back into the form. The page
+chooses the mode; nothing here guesses it from wording.
 
 Pictures are named, not pathed: a photo uploaded here lives in
 outputs/edit_inputs and a result in outputs/generated_images, and the page
@@ -91,6 +92,7 @@ MASK_PREFIX = "page_mask_"
 # A painted area is read as painted where the stroke is at least this opaque.
 MASK_THRESHOLD = 32
 MAX_LORAS = 4
+MAX_TAKES = 4
 LORA_STRENGTH_RANGE = (0.0, 2.0)
 # "New scene, same face" can restage the photo with FLUX.1 Kontext instead of
 # drawing a new picture with PuLID. Measured 2026-10-31 on three made-up faces,
@@ -452,13 +454,15 @@ def mask():
 
 @image_edit_bp.route("/faces", methods=["POST"])
 def faces():
-    """Run the face check on a picture already on the page."""
+    """A picture already on the page as the page lists it, with the face check
+    unless ``check_faces`` is false."""
     body = request.get_json(silent=True) or {}
     path = _resolve(body.get("image"))
     if not path:
         return error_response("That picture is not one this page uploaded or made.", 404)
     folder = os.path.basename(os.path.dirname(path))
-    return success_response(data=_picture_row(path, folder, check_faces=True), message="Face check")
+    check = body.get("check_faces") is not False
+    return success_response(data=_picture_row(path, folder, check_faces=check), message="Picture")
 
 
 @image_edit_bp.route("/consent", methods=["POST"])
@@ -645,49 +649,56 @@ def _score_restage(result, photos: List[str]) -> None:
         result.output = f"{result.output or ''}\n{line}"
 
 
-@image_edit_bp.route("/run", methods=["POST"])
-def run():
-    """Start one edit as a tool job; answer with the job to poll."""
-    body = request.get_json(silent=True) or {}
+class _Refused(Exception):
+    """A run the page asked for is turned away: ``message`` and the HTTP ``status``."""
+
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.message, self.status = message, status
+
+
+def _checked(found):
+    """The value of a (value, refusal) pair, or the refusal raised."""
+    value, refusal = found
+    if refusal:
+        raise _Refused(*refusal)
+    return value
+
+
+def _enqueue(body: Dict[str, Any], takes: int = 1) -> List[Dict[str, Any]]:
+    """Check one request and put it in line, once per take. Raises _Refused."""
+    import random
+
     mode = str(body.get("mode") or "")
     tool_name = MODE_TOOLS.get(mode)
     if tool_name is None:
-        return error_response(f"Unknown mode '{mode}'.", 400)
+        raise _Refused(f"Unknown mode '{mode}'.")
     restage = _restage(mode, body)
     if restage:
         tool_name = MODE_TOOLS["edit"]
     source = _resolve(body.get("image"))
     if not source:
-        return error_response("Add a photo first.", 400)
+        raise _Refused("Add a photo first.")
     refs = []
     for ref in (body.get("references") or [])[:2]:
         path = _resolve(ref)
         if not path:
-            return error_response("A reference photo is no longer on this machine; add it again.", 400)
+            raise _Refused("A reference photo is no longer on this machine; add it again.")
         refs.append(path)
     try:
-        params, refusal = _params_for(mode, body, source, refs)
+        params = _checked(_params_for(mode, body, source, refs))
     except (TypeError, ValueError) as e:
-        return error_response(f"A setting is not a number: {e}", 400)
-    if refusal:
-        message, status = refusal
-        return error_response(message, status)
+        raise _Refused(f"A setting is not a number: {e}") from None
     try:
-        loras, refusal = _resolve_loras(mode, body)
+        loras = _checked(_resolve_loras(mode, body))
     except (TypeError, ValueError) as e:
-        return error_response(f"A LoRA strength is not a number: {e}", 400)
-    if refusal:
-        message, status = refusal
-        return error_response(message, status)
+        raise _Refused(f"A LoRA strength is not a number: {e}") from None
     if loras:
         params["_loras"] = loras
     try:
-        masks, refusal = _resolve_mask(mode, body, source)
+        masks = _checked(_resolve_mask(mode, body, source))
     except OSError as e:
-        return error_response(f"The painted area could not be read: {e}", 400)
-    if refusal:
-        message, status = refusal
-        return error_response(message, status)
+        raise _Refused(f"The painted area could not be read: {e}") from None
     if masks:
         params["_mask"] = masks
     backdrop = _backdrop(body.get("settings") or {}) if mode == "background" else None
@@ -697,31 +708,158 @@ def run():
         from backend.tools import initialize_all_tools
         registry = initialize_all_tools()
     if registry is None or not registry.get_tool(tool_name):
-        return error_response(f"The {tool_name} tool is not available on this install.", 503)
+        raise _Refused(f"The {tool_name} tool is not available on this install.", 503)
 
-    from backend.services import tool_jobs
+    from backend.services import image_edit_runs
     from backend.services.tool_confirmation import trusted_caller
 
-    def _run():
-        # The person pressed the button on this page; that is the approval.
-        with trusted_caller("rest:image_edit"):
-            result = registry.execute_tool(tool_name, **params)
-        if restage:
-            _score_restage(result, [source])
-        if backdrop:
-            _fill_backdrop(result, backdrop)
-        return result
+    def work_for(run_params):
+        def _run():
+            # The person pressed the button on this page; that is the approval.
+            with trusted_caller("rest:image_edit"):
+                result = registry.execute_tool(tool_name, **run_params)
+            if restage:
+                _score_restage(result, [source])
+            if backdrop:
+                _fill_backdrop(result, backdrop)
+            return result
+        return _run
 
+    title = MODE_TITLES[mode]
+    if restage:
+        title = "Image Edit: restage the photo (Kontext)"
+    elif mode == "identity" and params.get("others"):
+        title = "Image Edit: scene for the faces"
+    elif mode == "identity" and params.get("scene"):
+        title = "Image Edit: putting the faces on"
+    # One scene at a time: its second step is chosen by hand. A cut-out has no seed to vary.
+    if "seed" not in params or params.get("others") or params.get("scene"):
+        takes = 1
+    kept = {k: body[k] for k in ("mode", "image", "references", "person2", "prompt", "settings",
+                                 "adapters", "loraNames", "mask", "scene") if body.get(k) not in (None, "", [])}
+    sources = [u for u in (body.get("image"), *(body.get("references") or [])[:2], *(body.get("person2") or [])[:2]) if u]
+    records = []
+    for take in range(max(1, takes)):
+        run_params, asked = dict(params), dict(kept)
+        if take:
+            # Every take after the first is the same request on a seed of its own.
+            run_params["seed"] = random.randrange(2**32)
+            asked["settings"] = {**(kept.get("settings") or {}), "seed": run_params["seed"]}
+        try:
+            records.append(image_edit_runs.create(
+                mode=mode, request=asked, sources=sources, title=title, tool=tool_name, work=work_for(run_params)))
+        except image_edit_runs.RunsBusy as e:
+            if records:
+                break
+            raise _Refused(str(e), 429) from None
+    logger.info("Image Edit page: %d %s run(s) queued", len(records), tool_name)
+    return records
+
+
+@image_edit_bp.route("/run", methods=["POST"])
+def run():
+    """Put one edit in line (``takes`` of it, each on its own seed); answer with the runs."""
+    body = request.get_json(silent=True) or {}
     try:
-        title = MODE_TITLES[mode]
-        if restage:
-            title = "Image Edit: restage the photo (Kontext)"
-        elif mode == "identity" and params.get("others"):
-            title = "Image Edit: scene for the faces"
-        elif mode == "identity" and params.get("scene"):
-            title = "Image Edit: putting the faces on"
-        snapshot = tool_jobs.submit(tool_name, _run, for_mcp=False, title=title)
-    except tool_jobs.ToolJobsBusy as e:
-        return error_response(str(e), 429)
-    logger.info("Image Edit page: %s started as %s", tool_name, snapshot["job_id"])
-    return success_response(data={**snapshot, "mode": mode}, message="Started", status_code=202)
+        takes = _int(body.get("takes"), 1, low=1, high=MAX_TAKES)
+        records = _enqueue(body, takes)
+    except _Refused as e:
+        return error_response(e.message, e.status)
+    except (TypeError, ValueError):
+        return error_response("Takes must be a number.", 400)
+    return success_response(data={"runs": records}, message="Queued", status_code=202)
+
+
+@image_edit_bp.route("/runs", methods=["GET"])
+def runs():
+    """The page's runs, newest first: those waiting or rendering, and the earlier ones."""
+    from backend.services import image_edit_runs
+    try:
+        limit = _int(request.args.get("limit"), 200, low=1, high=1000)
+    except (TypeError, ValueError):
+        limit = 200
+    return success_response(data={"runs": image_edit_runs.list_runs(limit)}, message="Image Edit runs")
+
+
+@image_edit_bp.route("/runs/<run_id>/cancel", methods=["POST"])
+def cancel_run(run_id: str):
+    """Take a waiting run out of line, or stop the one rendering."""
+    from backend.services import image_edit_runs
+    record = image_edit_runs.cancel(run_id)
+    if record is None:
+        return error_response("That edit is not in the list any more.", 404)
+    return success_response(data=record, message="Cancelled" if record["status"] == "cancelled" else "Stopping")
+
+
+@image_edit_bp.route("/runs/<run_id>/retry", methods=["POST"])
+def retry_run(run_id: str):
+    """Put an earlier run in line again, exactly as it was asked."""
+    from backend.services import image_edit_runs
+    record = image_edit_runs.get(run_id)
+    if record is None:
+        return error_response("That edit is not in the list any more.", 404)
+    try:
+        records = _enqueue(dict(record.get("request") or {}))
+    except _Refused as e:
+        return error_response(e.message, e.status)
+    return success_response(data={"runs": records}, message="Queued", status_code=202)
+
+
+def _remove_result(record: Dict[str, Any]) -> None:
+    """Delete the picture a run made (and nothing else: its photos may be in other runs)."""
+    path = _resolve((record.get("result") or {}).get("image_url"))
+    if path and os.path.basename(os.path.dirname(path)) == RESULT_DIR_NAME:
+        os.remove(path)
+
+
+@image_edit_bp.route("/runs/<run_id>", methods=["DELETE"])
+def delete_run(run_id: str):
+    """Delete a finished run: its record and the picture it made."""
+    from backend.services import image_edit_runs
+    try:
+        problem = image_edit_runs.delete(run_id, _remove_result)
+    except OSError as e:
+        return error_response(f"The picture could not be deleted: {e}", 500)
+    if problem == "unknown":
+        return error_response("That edit is not in the list any more.", 404)
+    if problem == "active":
+        return error_response("Cancel this edit before deleting it.", 409)
+    return success_response(data={"id": run_id}, message="Deleted")
+
+
+@image_edit_bp.route("/runs/clear", methods=["POST"])
+def clear_runs():
+    """Forget the failed and cancelled runs. None of them made a picture."""
+    from backend.services import image_edit_runs
+    return success_response(data={"cleared": image_edit_runs.clear_unfinished()}, message="Cleared")
+
+
+@image_edit_bp.route("/runs/import", methods=["POST"])
+def import_runs():
+    """Take in the results the page used to list in the browser, so they are kept with the rest."""
+    from backend.services import image_edit_runs
+    body = request.get_json(silent=True) or {}
+    known = {(r.get("result") or {}).get("image_url") for r in image_edit_runs.list_runs(1000)}
+    added = 0
+    for entry in (body.get("entries") or [])[:100]:
+        if not isinstance(entry, dict) or entry.get("mode") not in MODE_TOOLS:
+            continue
+        url = entry.get("url")
+        if url in known or not _resolve(url):
+            continue
+        sources = [u for u in (entry.get("sources") or []) if isinstance(u, str)][:5]
+        asked = {"mode": entry["mode"], "prompt": str(entry.get("prompt") or ""),
+                 "image": sources[0] if sources else None, "references": sources[1:3],
+                 "settings": {k: v for k, v in (("seed", entry.get("seed")), ("engine", entry.get("engine")))
+                              if v is not None}}
+        try:
+            created = float(entry.get("created") or 0) / 1000.0
+        except (TypeError, ValueError):
+            created = 0.0
+        image_edit_runs.add_finished(
+            mode=entry["mode"], request=asked, sources=sources,
+            result={"image_url": url, "seed": entry.get("seed"), "likeness": entry.get("likeness")},
+            created=created or os.path.getmtime(_resolve(url)))
+        known.add(url)
+        added += 1
+    return success_response(data={"added": added}, message="Imported")

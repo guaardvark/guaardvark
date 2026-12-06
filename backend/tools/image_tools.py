@@ -2744,6 +2744,9 @@ class EditImageTool(BaseTool):
                 },
             )
         except Exception as e:
+            stopped = _stopped_result(e)
+            if stopped:
+                return stopped
             refusal = _gpu_refusal(e, gpu_wait)
             if refusal:
                 return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})
@@ -2781,7 +2784,7 @@ def _job_gpu_wait() -> dict | None:
     if not _tool_jobs.in_job():
         return None
     return {"wait_s": _image_vram_wait_s(), "on_wait": _tool_jobs.note_gpu_wait,
-            "should_stop": None, "still_busy": _JOB_GPU_STILL_BUSY}
+            "should_stop": _tool_jobs.stop_requested, "still_busy": _JOB_GPU_STILL_BUSY}
 
 
 _RENDER_STOPPED = (
@@ -2817,6 +2820,14 @@ def _chat_gpu_wait() -> dict | None:
             emit("chat:thinking", {"status": _GPU_WAIT_STATUS})
 
     return {"wait_s": wait_s, "on_wait": on_wait, "should_stop": stop}
+
+
+def _stopped_result(e: Exception) -> ToolResult | None:
+    """The result of a render the person stopped, or None when ``e`` is not a stop."""
+    from backend.services.gpu_resource_policy import GpuWaitStopped, RenderStopped
+    if isinstance(e, (RenderStopped, GpuWaitStopped)):
+        return ToolResult(success=False, error=_RENDER_STOPPED, metadata={"stopped": True})
+    return None
 
 
 def _gpu_refusal(e: Exception, gpu_wait: dict | None) -> str | None:
@@ -3224,6 +3235,9 @@ class OutpaintImageTool(BaseTool):
                           "loras": len(loras or []), **_steps_metadata(gen)},
             )
         except Exception as e:
+            stopped = _stopped_result(e)
+            if stopped:
+                return stopped
             refusal = _gpu_refusal(e, gpu_wait)
             if refusal:
                 return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})
@@ -3515,6 +3529,9 @@ class GenerateIdentityTool(BaseTool):
                 },
             )
         except Exception as e:
+            stopped = _stopped_result(e)
+            if stopped:
+                return stopped
             refusal = _gpu_refusal(e, gpu_wait)
             if refusal:
                 return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})

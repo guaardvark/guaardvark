@@ -2062,7 +2062,11 @@ class ComfyUIImageGenerator:
     def _run_edit_graph(self, workflow: dict, output_path: str, *, job: str, vram_mb: int, timeout: int,
                         gpu_wait: dict | None = None, should_stop=None) -> str:
         import uuid as _uuid
+        from backend.services import tool_jobs
         from backend.services.gpu_resource_policy import raise_if_stopped
+        if should_stop is None and tool_jobs.in_job():
+            # A tool job that was asked to stop cancels its prompt.
+            should_stop = tool_jobs.stop_requested
         with self._edit_gpu_session(
             f"{job}_{_uuid.uuid4().hex[:8]}", gpu_wait,
             evict_ollama=True, free_comfyui=True,
@@ -2575,7 +2579,8 @@ class ComfyUIImageGenerator:
             prompt_id = self._queue(workflow)
             if not prompt_id:
                 raise RuntimeError(_failure(K.NODE_ERROR, "ComfyUI did not accept the Kontext edit workflow"))
-            outputs = self._wait(prompt_id)
+            from backend.services import tool_jobs
+            outputs = self._wait(prompt_id, should_stop=tool_jobs.stop_requested if tool_jobs.in_job() else None)
             if outputs is None:
                 raise RuntimeError(_failure(K.RENDER_TIMEOUT, f"ComfyUI image edit timed out (prompt {prompt_id})"))
             result = self._fetch_first_image(outputs, output_path)
