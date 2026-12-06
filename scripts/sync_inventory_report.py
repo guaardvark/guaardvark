@@ -12,6 +12,7 @@ committed. No backend, no database, no network; nothing is written unless
     python3 scripts/sync_inventory_report.py --check         # exit 1 on a warning
     python3 scripts/sync_inventory_report.py --path cli/llx/banner_art.py
     python3 scripts/sync_inventory_report.py --compare       # sync paths against the repository
+    python3 scripts/sync_inventory_report.py --inventory     # as if sync_inventory_from_repo were on
     python3 scripts/sync_inventory_report.py --simulate-to /some/empty/folder
 """
 import argparse
@@ -62,7 +63,7 @@ def _print_preflight(check, limit):
     _print_section("Ignored by git, inside the sync paths (sent from this disk)", check["ignored_sent_from_disk"], limit)
 
 
-def _simulate(service, root, target, batch=200):
+def _simulate(service, root, target, inventory_on, batch=200):
     """Run a sync from ``root`` into the folder ``target`` on this machine.
 
     The sending side lists and reads files the way a master answers Update Now
@@ -70,7 +71,7 @@ def _simulate(service, root, target, batch=200):
     apply a client runs. Returns the paths written.
     """
     os.environ["GUAARDVARK_ROOT"] = str(root)
-    manifest = service.scan_files(include_content=False)
+    manifest = service.scan_files(include_content=False, use_inventory=inventory_on)
     paths = [f["path"] for f in manifest]
     written = []
     for start in range(0, len(paths), batch):
@@ -95,8 +96,10 @@ def main(argv=None):
                         help="say whether this file is sent and which rule decides (repeatable)")
     parser.add_argument("--compare", action="store_true",
                         help="compare the hand-kept sync paths with the repository")
+    parser.add_argument("--inventory", action="store_true",
+                        help="answer as if the repository inventory (sync_inventory_from_repo) were on")
     parser.add_argument("--no-inventory", action="store_true",
-                        help="answer as if the repository inventory were switched off")
+                        help="answer as if the repository inventory were off (the default here)")
     parser.add_argument("--simulate-to", metavar="DIR",
                         help="sync into this empty local folder and report what arrived")
     args = parser.parse_args(argv)
@@ -109,11 +112,16 @@ def main(argv=None):
     os.environ["GUAARDVARK_ROOT"] = str(root)
     logging.disable(logging.CRITICAL)
     sys.path.insert(0, str(REPO_ROOT))
-    from backend.services.interconnector_file_sync_service import InterconnectorFileSyncService
+    from backend.services.interconnector_file_sync_service import (
+        INVENTORY_DEFAULT_ON,
+        InterconnectorFileSyncService,
+    )
     from backend.services import interconnector_sync_inventory as inventory
 
     service = InterconnectorFileSyncService()
-    inventory_on = not args.no_inventory
+    # No database here, so the operator's stored switch is not read: the
+    # shipped default applies unless a flag says otherwise.
+    inventory_on = (INVENTORY_DEFAULT_ON or args.inventory) and not args.no_inventory
     limit = 10 ** 9 if args.full else 40
 
     if args.path:
@@ -132,7 +140,7 @@ def main(argv=None):
         target.mkdir(parents=True, exist_ok=True)
         if any(target.iterdir()):
             parser.error(f"not empty: {target}")
-        paths, written = _simulate(service, root, target)
+        paths, written = _simulate(service, root, target, inventory_on)
         arrived = [p for p in paths if (target / p).is_file()]
         print(f"Sync set: {len(paths)} files. Written to {target}: {len(written)}. Present there: {len(arrived)}.")
         lost = sorted(set(paths) - set(arrived))
