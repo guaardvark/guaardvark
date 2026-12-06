@@ -149,6 +149,30 @@ def test_our_own_post_and_our_own_author_are_refused(app):
     assert post_guard.record_refusal("reddit", "comment", THREAD, "abc", author="someone") is None
 
 
+@pytest.mark.parametrize("action", ["comment", "share", "post"])
+@pytest.mark.parametrize("url", [
+    "https://www.reddit.com/r/ExampleApp",
+    "https://old.reddit.com/r/exampleapp/comments/abc/t/",
+    "https://www.reddit.com/r/example/comments/abc/t/",
+])
+def test_nothing_is_drafted_for_the_projects_own_community(app, action, url):
+    refusal = post_guard.record_refusal("reddit", action, url, "abc", author="someone")
+    assert refusal.code == post_guard.OWN_COMMUNITY
+
+
+def test_another_community_is_not_the_projects_own(app):
+    assert post_guard.community_refusal("reddit", "https://www.reddit.com/r/examples/comments/abc/t/") is None
+    assert post_guard.community_refusal("reddit", "https://example.com/r/ExampleApp") is None
+    assert post_guard.community_refusal("youtube", "https://www.reddit.com/r/ExampleApp") is None
+
+
+def test_an_approved_share_to_the_own_community_is_closed_not_posted(app):
+    row = add(action="share", url="https://www.reddit.com/r/ExampleApp", thread=None,
+              text=json.dumps({"title": "hello", "link_url": "https://example.com"}))
+    assert "own community" in post_guard.turn_away(row)
+    assert fresh(row.id).status == "aborted"
+
+
 def test_a_share_or_post_of_our_own_answers_nothing(app):
     add(status="posted", action="share", url="https://www.reddit.com/r/x", thread=None)
     assert post_guard.record_refusal("reddit", "share", "https://www.reddit.com/r/x", None) is None

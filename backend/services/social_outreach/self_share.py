@@ -458,6 +458,11 @@ class SelfShareLoop:
         if not subreddit or not link_url:
             report["reason"] = "missing_args"
             return report
+        from backend.services.social_outreach import post_guard
+
+        if post_guard.is_own_community("reddit", subreddit):
+            report["reason"] = post_guard.OWN_COMMUNITY
+            return report
 
         if not kill_switch.is_enabled():
             report["reason"] = "kill_switch_off"
