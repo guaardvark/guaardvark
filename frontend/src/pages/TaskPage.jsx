@@ -63,6 +63,7 @@ import { jobKind, jobSummary, kindLabel } from "../components/jobs/jobSummary";
 import { scheduleJob, WHEN } from "../api/nightShiftService";
 import useNightShift, { scheduledCount } from "../hooks/useNightShift";
 import { useUiTranslation } from "../i18n";
+import { parseServerTime } from "../utils/serverTime";
 
 // The status filter chips; the ids stay the ones filtered on.
 // The statuses each filter chip and dashboard tile counts.
@@ -710,15 +711,15 @@ const TaskPage = () => {
   const runningMediaCount = mediaJobs.filter((job) =>
     job.status === "running" && !followedBatches.has(String(job.native_id))).length;
   const runningCount = countIn("active") - queuedCount + runningMediaCount;
-  // tasks.updated_at is UTC without a zone.
+  // tasks.updated_at is UTC; the backend sends it with its offset.
   const dayStart = new Date().setHours(0, 0, 0, 0);
   const endedToday = (group) => tasks.filter((task) =>
     STATUS_GROUPS[group].includes(statusOf(task))
-    && task.updated_at && new Date(`${String(task.updated_at).replace(/Z$/, "")}Z`).getTime() >= dayStart).length;
+    && parseServerTime(task.updated_at, "utc")?.getTime() >= dayStart).length;
   const doneToday = endedToday("completed");
   const failedToday = tasks.filter((task) =>
     ["failed", "error"].includes(statusOf(task))
-    && task.updated_at && new Date(`${String(task.updated_at).replace(/Z$/, "")}Z`).getTime() >= dayStart).length;
+    && parseServerTime(task.updated_at, "utc")?.getTime() >= dayStart).length;
   const scheduledTotal = scheduledCount(nightShift.status);
   const statusOptions = ["history", "scheduled", "active", "completed", "failed"].map((value) => ({
     value,

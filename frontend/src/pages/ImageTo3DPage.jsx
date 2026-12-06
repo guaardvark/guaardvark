@@ -42,6 +42,7 @@ import {
 import { loadRecentMedia, thumbnailUrl } from "../components/dashboard/recentMedia";
 import lazyWithReload from "../utils/lazyWithReload";
 import { useUiTranslation } from "../i18n";
+import { fullDateTime } from "../utils/relativeAge";
 
 const GlbViewer = lazyWithReload(() => import("../components/viewer/GlbViewer"));
 const ImageModelsModal = lazyWithReload(() => import("../components/modals/ImageModelsModal"));
@@ -445,7 +446,7 @@ const ImageTo3DPage = () => {
                 <CardActionArea onClick={() => { setCurrent(row); setViewYaw(0); }}>
                   <CardMedia component="img" image={row.urls?.preview_png || row.urls?.clay_png} alt={row.stem} sx={{ aspectRatio: "1", objectFit: "cover" }} />
                   <Typography variant="caption" sx={{ px: 1, display: "block" }} noWrap>
-                    {row.cast?.name || row.created_at?.replace("T", " ")}
+                    {row.cast?.name || fullDateTime(row.created_at) || row.created_at}
                   </Typography>
                 </CardActionArea>
                 <IconButton size="small" aria-label={t("imageTo3d.delete")} onClick={() => remove(row)} sx={{ position: "absolute", top: 2, right: 2, bgcolor: "background.paper" }}>

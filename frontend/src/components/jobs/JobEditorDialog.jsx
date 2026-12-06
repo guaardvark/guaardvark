@@ -24,6 +24,7 @@ import {
 } from "../../api/nightShiftService";
 import { outputThumb } from "./jobSummary";
 import { uiLocale, useUiTranslation } from "../../i18n";
+import { parseServerTime } from "../../utils/serverTime";
 
 // "pending" is on its way to the queue: the scheduler takes it within seconds.
 const STARTED = new Set(["pending", "queued", "in-progress", "running", "processing", "paused"]);
@@ -41,12 +42,11 @@ const toneOf = (status) =>
         : status === "cancelled" || status === "canceled" ? "warn"
           : "neutral";
 
-// tasks.due_date is naive UTC.
+// tasks.due_date is UTC; the backend sends it with its offset.
 const savedChoice = (task) => {
   if (task?.schedule_type === WHEN.NIGHT_SHIFT) return { when: WHEN.NIGHT_SHIFT };
-  if (task?.schedule_type === WHEN.AT && task.due_date) {
-    return { when: WHEN.AT, at: new Date(`${String(task.due_date).replace(/Z$/, "")}Z`).toISOString() };
-  }
+  const at = task?.schedule_type === WHEN.AT ? parseServerTime(task.due_date, "utc") : null;
+  if (at) return { when: WHEN.AT, at: at.toISOString() };
   return { when: WHEN.HOLD };
 };
 
