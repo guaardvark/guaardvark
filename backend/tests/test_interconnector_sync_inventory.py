@@ -186,13 +186,43 @@ def test_preflight_names_every_tracked_file_left_behind(checkout, svc):
     assert check["will_send"]["count"] == len(sent)
 
 
-def test_preflight_with_inventory_off_says_so(checkout, svc):
+def test_preflight_with_inventory_off_notes_it_quietly(checkout, svc):
     check = inventory.preflight(svc, checkout, inventory_on=False, full=True)
     reasons = _reasons(check)
     assert reasons["newpkg/__init__.py"] == inventory.REASON_OUTSIDE_PATHS
     assert reasons["docker/entrypoint.sh"] == inventory.REASON_OUTSIDE_PATHS
+    # Nothing the other machine loads at start is among them: a note, not a warning.
+    assert check["ok"] is True
+    codes = {w["code"]: w for w in check["warnings"]}
+    assert codes["inventory_off"]["level"] == "info"
+    assert "startup_files_left_out" not in codes
+
+
+def test_preflight_warns_about_a_backend_package_outside_the_paths(checkout, svc):
+    _write(checkout, "backend/newpkg/__init__.py")
+    _write(checkout, "backend/newpkg/core.py")
+    subprocess.run(["git", "-C", str(checkout), "add", "--", "backend/newpkg"], check=True)
+    check = inventory.preflight(svc, checkout, inventory_on=False, full=True)
     assert check["ok"] is False
-    assert "inventory_off" in {w["code"] for w in check["warnings"]}
+    codes = {w["code"]: w for w in check["warnings"]}
+    assert codes["startup_files_left_out"]["level"] == "warning"
+    assert codes["startup_files_left_out"]["names"] == ["backend/newpkg/"]
+    assert "backend/newpkg/" in codes["startup_files_left_out"]["message"]
+    # With the inventory on the package is sent, so nothing is missing.
+    check = inventory.preflight(svc, checkout, inventory_on=True, full=True)
+    assert "startup_files_left_out" not in {w["code"] for w in check["warnings"]}
+
+
+def test_preflight_warns_about_a_vite_config_import_outside_the_paths(checkout, svc):
+    _write(checkout, "frontend/vite.config.js", 'import gate from "./someGate.js";\n')
+    _write(checkout, "frontend/someGate.js")
+    subprocess.run(
+        ["git", "-C", str(checkout), "add", "--", "frontend/vite.config.js", "frontend/someGate.js"],
+        check=True,
+    )
+    check = inventory.preflight(svc, checkout, inventory_on=False, full=True)
+    codes = {w["code"]: w for w in check["warnings"]}
+    assert codes["startup_files_left_out"]["names"] == ["frontend/someGate.js"]
 
 
 def test_preflight_warns_about_files_that_are_not_committed(checkout, svc):
@@ -200,13 +230,20 @@ def test_preflight_warns_about_files_that_are_not_committed(checkout, svc):
     _write(checkout, "brandnew/__init__.py")         # a new top-level package
     _write(checkout, "ignored/more_scratch.py")      # git ignores it
     check = inventory.preflight(svc, checkout, inventory_on=True, full=True)
-    assert check["ok"] is False
+    assert check["ok"] is True
     assert check["uncommitted_not_sent"]["files"] == ["brandnew/__init__.py", "loose_note.txt"]
     assert check["uncommitted_sent_from_disk"]["files"] == ["cli/llx/new_command.py"]
     codes = {w["code"]: w for w in check["warnings"]}
-    assert codes["uncommitted_not_sent"]["level"] == "warning"
+    assert codes["uncommitted_not_sent"]["level"] == "info"
     assert codes["uncommitted_not_sent"]["count"] == 2
     assert codes["uncommitted_sent_from_disk"]["count"] == 1
+    # An uncommitted backend package outside the paths is the one that breaks a box.
+    _write(checkout, "backend/brandnew/__init__.py")
+    check = inventory.preflight(svc, checkout, inventory_on=True, full=True)
+    assert check["ok"] is False
+    codes = {w["code"]: w for w in check["warnings"]}
+    assert codes["startup_files_left_out"]["names"] == ["backend/brandnew/"]
+    assert codes["uncommitted_not_sent"]["count"] == 2
     # The scan agrees: the file inside the paths travels, the new package does not.
     sent = {f["path"] for f in svc.scan_files(include_content=False, use_inventory=True)}
     assert "cli/llx/new_command.py" in sent
@@ -244,22 +281,28 @@ def test_preflight_reports_changed_deleted_oversized_and_linked(checkout, svc, m
     assert reasons["docker/big.bin"].startswith("larger than")
     assert check["modified_not_committed"]["files"] == ["backend/app.py"]
     codes = {w["code"]: w["level"] for w in check["warnings"]}
-    assert codes["too_large"] == "warning"
-    assert codes["missing_on_disk"] == "warning"
+    assert codes["too_large"] == "info"
+    assert codes["missing_on_disk"] == "info"
     assert codes["too_large_media"] == "info"
     assert codes["links"] == "info"
     assert codes["modified_not_committed"] == "info"
 
 
-def test_preflight_without_a_repository_warns(tmp_path, monkeypatch, svc):
+def test_preflight_without_a_repository_checks_backend_on_disk(tmp_path, monkeypatch, svc):
     root = tmp_path / "bare"
     root.mkdir()
     monkeypatch.setenv("GUAARDVARK_ROOT", str(root))
     _write(root, "backend/app.py")
     check = inventory.preflight(svc, root, inventory_on=True)
     assert check["source"] == inventory.SOURCE_NONE
-    assert "no_repository" in {w["code"] for w in check["warnings"]}
+    codes = {w["code"]: w for w in check["warnings"]}
+    assert codes["no_repository"]["level"] == "info"
+    assert check["ok"] is True
     assert check["will_send"]["count"] == 1
+    _write(root, "backend/newpkg/__init__.py")
+    check = inventory.preflight(svc, root, inventory_on=True)
+    codes = {w["code"]: w for w in check["warnings"]}
+    assert codes["startup_files_left_out"]["names"] == ["backend/newpkg/"]
 
 
 @pytest.mark.parametrize("path, sent, reason", [

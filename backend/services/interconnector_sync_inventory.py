@@ -16,6 +16,7 @@ Everything here reads the local disk only. Nothing is hashed, sent or written.
 import fnmatch
 import logging
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
@@ -360,6 +361,68 @@ REASON_LINK = "symbolic link to a folder (the sync carries regular files)"
 _MEDIA_SUFFIXES = (".mp4", ".mov", ".webm", ".mkv", ".gif", ".wav", ".mp3", ".flac")
 
 
+# What a receiving machine loads at start from the synced code: everything under
+# backend/ (app.py, config.py and celery_app.py import its packages) and the
+# local files frontend/vite.config.js imports. The same two rules are asserted
+# for the shipped path list in test_interconnector_exclude.py. Only a file here
+# that a sync leaves out is a warning; the rest of the tree is optional there.
+_VITE_CONFIG = "frontend/vite.config.js"
+_VITE_LOCAL_IMPORT = re.compile(r"""^\s*import\s[^;]*?from\s+["'](\.{1,2}/[^"']+)["']""", re.M)
+_NAMES_SHOWN = 8
+
+
+def vite_local_imports(root: Path) -> List[str]:
+    """Files under the install that vite.config.js imports by relative path."""
+    root = Path(root)
+    try:
+        text = (root / _VITE_CONFIG).read_text(encoding="utf-8")
+    except OSError:
+        return []
+    found = []
+    for spec in _VITE_LOCAL_IMPORT.findall(text):
+        rel = os.path.normpath(os.path.join(os.path.dirname(_VITE_CONFIG), spec)).replace(os.sep, "/")
+        if _stays_inside(rel):
+            found.append(rel)
+    return sorted(set(found))
+
+
+def _startup_name(rel_path: str) -> str:
+    """The package or file to name in a warning: backend/<pkg>/ or the file itself."""
+    parts = rel_path.split("/")
+    if parts[0] == "backend" and len(parts) > 2:
+        return f"backend/{parts[1]}/"
+    return rel_path
+
+
+def _named(paths: Iterable[str]) -> List[str]:
+    return sorted({_startup_name(p) for p in paths})
+
+
+def _names_text(names: List[str]) -> str:
+    shown = ", ".join(names[:_NAMES_SHOWN])
+    if len(names) > _NAMES_SHOWN:
+        shown += f" and {len(names) - _NAMES_SHOWN} more"
+    return shown
+
+
+def _backend_entries_outside(service, root: Path, sync_paths: List[str]) -> List[str]:
+    """Top-level backend/ entries on disk that no sync path covers (no repository listing)."""
+    backend = Path(root) / "backend"
+    if not backend.is_dir():
+        return []
+    missing = []
+    for entry in sorted(backend.iterdir()):
+        if entry.name.startswith("."):
+            continue
+        rel = f"backend/{entry.name}"
+        probe = f"{rel}/probe.py" if entry.is_dir() else rel
+        if service.should_exclude_file(probe) or private_reason(root, rel):
+            continue
+        if not _covered_by(probe, sync_paths):
+            missing.append(f"{rel}/" if entry.is_dir() else rel)
+    return missing
+
+
 def _too_large_reason(limit: int) -> str:
     return f"larger than the {limit // (1024 * 1024)} MB per-file limit"
 
@@ -397,7 +460,7 @@ def preflight(
     short form of the same, ``ok`` is true when it holds no warning.
     """
     from backend.services.interconnector_file_sync_service import (
-        MAX_FILE_COUNT, MAX_FILE_SIZE_BYTES, MAX_TOTAL_BYTES,
+        MAX_FILE_COUNT, MAX_FILE_SIZE_BYTES, MAX_TOTAL_BYTES, complete_frontend_sync_paths,
     )
 
     root = Path(root)
@@ -451,45 +514,74 @@ def preflight(
     modified = [p for p in listing["modified"] if p in sent]
     total_bytes = sum(_size(root, p) for p in sent)
 
-    warnings: List[Dict[str, object]] = []
+    vite_imports = set(vite_local_imports(root))
 
-    def warn(code: str, count: int, message: str, level: str = "warning"):
-        warnings.append({"level": level, "code": code, "count": count, "message": message})
+    def at_start(p: str) -> bool:
+        return p.startswith("backend/") or p in vite_imports
 
-    if source == SOURCE_NONE:
-        warn("no_repository", 0,
-             "This install has no git checkout and no .sync-manifest, so only the "
-             "folders named in the sync paths are sent. A new top-level file or "
-             "package will not travel.")
     outside = [i for i in not_sent if i["reason"] == REASON_OUTSIDE_PATHS]
-    if outside:
-        warn("inventory_off", len(outside),
-             f"{len(outside)} tracked file(s) lie outside the sync paths and are not "
-             f"sent because the repository inventory is switched off.")
-    if uncommitted_not_sent:
-        warn("uncommitted_not_sent", len(uncommitted_not_sent),
-             f"{len(uncommitted_not_sent)} file(s) are not committed and lie outside "
-             f"the sync paths: they will NOT be sent. Commit them first.")
-    if uncommitted_sent:
-        warn("uncommitted_sent_from_disk", len(uncommitted_sent),
-             f"{len(uncommitted_sent)} file(s) are not committed. They are sent from "
-             f"this disk, but the repository does not have them.")
+    outside_other = [i for i in outside if not at_start(i["path"])]
+    uncommitted_other = [p for p in uncommitted_not_sent if not at_start(p)]
     big = [i for i in not_sent if i["reason"] == too_large]
     big_media = [i for i in big if i["path"].lower().endswith(_MEDIA_SUFFIXES)]
-    if len(big) > len(big_media):
-        warn("too_large", len(big) - len(big_media),
-             f"{len(big) - len(big_media)} tracked file(s) stay behind: {too_large}.")
+    big_other = [i for i in big if i not in big_media and not at_start(i["path"])]
     gone = [i for i in not_sent if i["reason"] == REASON_MISSING]
-    if gone:
-        warn("missing_on_disk", len(gone),
-             f"{len(gone)} tracked file(s) are missing from this disk, so the other "
-             f"machine keeps whatever copy it has.")
+
+    # Files the other machine needs at start and will not get: tracked or
+    # uncommitted, outside the sync paths, or over the size limit.
+    needed = [i["path"] for i in outside if at_start(i["path"])]
+    needed += [p for p in uncommitted_not_sent if at_start(p)]
+    needed += [i["path"] for i in big if i not in big_media and at_start(i["path"])]
+    needed_names = _named(needed)
+    if source == SOURCE_NONE:
+        sync_paths, _ = complete_frontend_sync_paths(service.default_sync_paths)
+        needed_names = sorted(
+            set(needed_names) | set(_backend_entries_outside(service, root, sync_paths))
+            | {p for p in vite_imports if not _covered_by(p, sync_paths)}
+        )
+
+    warnings: List[Dict[str, object]] = []
+
+    def warn(code: str, count: int, message: str, level: str = "warning", **extra):
+        warnings.append({"level": level, "code": code, "count": count, "message": message, **extra})
+
+    if needed_names:
+        warn("startup_files_left_out", len(needed_names),
+             f"The other machine will not get {len(needed_names)} package(s) or file(s) "
+             f"its backend or dev server loads at start: {_names_text(needed_names)}. "
+             f"Add them to default_sync_paths, or it fails at its next start.",
+             names=needed_names)
     if len(sent) > MAX_FILE_COUNT or total_bytes > MAX_TOTAL_BYTES:
         warn("over_bulk_limit", len(sent),
              f"The sync set ({len(sent)} files, {total_bytes // (1024 * 1024)} MB) is over "
              f"the single-request limit ({MAX_FILE_COUNT} files, "
              f"{MAX_TOTAL_BYTES // (1024 * 1024)} MB): a one-request file pull is cut "
              f"short. Update Now fetches by path and is not affected.")
+    if source == SOURCE_NONE:
+        warn("no_repository", 0,
+             "This install has no git checkout and no .sync-manifest, so only the "
+             "folders named in the sync paths are sent.", level="info")
+    if outside_other:
+        warn("inventory_off", len(outside_other),
+             f"{len(outside_other)} tracked file(s) outside the sync paths are not sent "
+             f"(documents, packaging, container and desktop files). A stock sync leaves "
+             f"them out on purpose; the other machine does not load them.", level="info")
+    if uncommitted_other:
+        warn("uncommitted_not_sent", len(uncommitted_other),
+             f"{len(uncommitted_other)} file(s) are not committed and lie outside the "
+             f"sync paths, so they are not sent; the other machine does not load them.",
+             level="info")
+    if uncommitted_sent:
+        warn("uncommitted_sent_from_disk", len(uncommitted_sent),
+             f"{len(uncommitted_sent)} file(s) are not committed. They are sent from "
+             f"this disk, but the repository does not have them.", level="info")
+    if big_other:
+        warn("too_large", len(big_other),
+             f"{len(big_other)} tracked file(s) stay behind: {too_large}.", level="info")
+    if gone:
+        warn("missing_on_disk", len(gone),
+             f"{len(gone)} tracked file(s) are missing from this disk, so the other "
+             f"machine keeps whatever copy it has.", level="info")
     linked = [i for i in not_sent if i["reason"] == REASON_LINK]
     held_back = len(not_sent) - len(outside) - len(big) - len(gone) - len(linked)
     if held_back:

@@ -57,7 +57,7 @@ def _print_preflight(check, limit):
         print(f"  {item['path']}    ({item['reason']})")
     if not_sent["count"] > limit:
         print(f"  ... {not_sent['count'] - limit} more (--full)")
-    _print_section("Not committed and outside the sync paths (NOT sent)", check["uncommitted_not_sent"], limit)
+    _print_section("Not committed and outside the sync paths (not sent)", check["uncommitted_not_sent"], limit)
     _print_section("Not committed, sent from this disk only", check["uncommitted_sent_from_disk"], limit)
     _print_section("Tracked with changes that are not committed (disk version is sent)", check["modified_not_committed"], limit)
     _print_section("Ignored by git, inside the sync paths (sent from this disk)", check["ignored_sent_from_disk"], limit)

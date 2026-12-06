@@ -88,11 +88,15 @@ const SyncPreflightNotice = ({ refreshKey }) => {
   const warnings = (check.warnings || []).filter((w) => w.level === "warning");
   const notes = (check.warnings || []).filter((w) => w.level !== "warning");
   const line = (w) =>
-    t(`settingsInterconnector.preflight.codes.${w.code}`, { n: w.count, defaultValue: w.message });
+    t(`settingsInterconnector.preflight.codes.${w.code}`, {
+      n: w.count,
+      names: (w.names || []).slice(0, 8).join(", ") + ((w.names || []).length > 8 ? ` +${w.names.length - 8}` : ""),
+      defaultValue: w.message,
+    });
 
   return (
     <Alert
-      severity={check.ok ? "success" : "warning"}
+      severity={check.ok ? "info" : "warning"}
       sx={{ mb: 2 }}
       action={
         <Box display="flex" alignItems="center">

@@ -253,7 +253,7 @@ def family_inventory(
         _print_preflight(check)
 
         sections = [
-            (check, "uncommitted_not_sent", "Not committed and outside the sync paths (NOT sent)"),
+            (check, "uncommitted_not_sent", "Not committed and outside the sync paths (not sent)"),
             (check, "uncommitted_sent_from_disk", "Not committed, sent from this disk only"),
             (check, "tracked_not_sent", "Tracked files a sync will not send"),
             (report, "missed_today", "Outside the sync paths (sent only with the repository inventory on)"),
