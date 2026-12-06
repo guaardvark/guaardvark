@@ -49,6 +49,7 @@ import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import * as outreachApi from "../api/outreachService";
 import TypingRhythmCard from "../components/outreach/TypingRhythmCard";
 import InfographicKeepersCard from "../components/outreach/InfographicKeepersCard";
+import MaterialsCard from "../components/outreach/MaterialsCard";
 import OutreachDraftImage from "../components/outreach/OutreachDraftImage";
 import { CardWorkspace, groupCards } from "../components/board";
 import ChoiceChips from "../components/settings/ui/ChoiceChips";
@@ -793,7 +794,7 @@ const OutreachPage = () => {
       id: "tools",
       title: t("outreach.cards.tools"),
       layout: { x: 130, y: 0, w: 45, h: 100 },
-      tabs: ["find", "profile", "infographics", "typing"],
+      tabs: ["find", "materials", "profile", "infographics", "typing"],
     },
   ];
 
@@ -1077,6 +1078,16 @@ const OutreachPage = () => {
                       </Typography>
                     )}
                   </Box>
+                )}
+                {source?.material && (
+                  <Alert severity="info" icon={false} sx={{ py: 0.25 }}>
+                    <Typography variant="caption" sx={{ display: "block", fontWeight: 600 }}>
+                      {t("outreach.materials.picked", { title: source.material.title })}
+                    </Typography>
+                    {source.material.why && (
+                      <Typography variant="caption" sx={{ color: "text.secondary" }}>{source.material.why}</Typography>
+                    )}
+                  </Alert>
                 )}
                 <OutreachDraftImage draft={selected} />
                 {selected.abort_reason && selected.status !== "drafted" && (
@@ -1413,6 +1424,11 @@ const OutreachPage = () => {
             </Paper>
               </Box>
             ),
+          },
+          {
+            id: "materials",
+            title: t("outreach.materials.tab"),
+            body: <MaterialsCard />,
           },
           {
             id: "profile",

@@ -226,11 +226,11 @@ def tick_recon_youtube_replies(self) -> dict:
 
 @shared_task(name="social_outreach.tick_self_share", bind=True)
 def tick_self_share(self) -> dict:
-    """Beat tick — pick next share sub + URL, draft a supervised link post.
+    """Beat tick — take the next share sub and draft a link post for it.
 
-    Rotates `reddit.share_urls` via Redis round-robin so successive ticks
-    market different assets. Falls back to `reddit.default_share_url`, then
-    the profile's site; with none of those the tick is skipped.
+    The link is not chosen here: the pass reads what the community is
+    discussing and picks an item from the materials bin that fits, or drafts
+    nothing when none does (social_outreach/materials.py).
     """
     skipped = _skip_if_kill_switch_off()
     if skipped:
@@ -241,19 +241,8 @@ def tick_self_share(self) -> dict:
     sub = _next_target("reddit_share", subs)
     if not sub:
         return {"skipped": True, "reason": "no_targets"}
-    from backend.services.social_outreach import profile
-    share_urls = [
-        u.strip() for u in (reddit.get("share_urls") or [])
-        if isinstance(u, str) and u.strip()
-    ]
-    if share_urls:
-        link_url = _next_target("reddit_share_url", share_urls) or share_urls[0]
-    else:
-        link_url = (reddit.get("default_share_url") or "").strip() or profile.site_url()
-    if not link_url:
-        return {"skipped": True, "reason": profile.no_link_reason()}
     from backend.services.social_outreach.self_share import SelfShareLoop
-    return _with_app_context(SelfShareLoop().run_one_pass, sub, link_url)
+    return _with_app_context(SelfShareLoop().run_one_pass, sub, "")
 
 
 @shared_task(name="social_outreach.tick_process_approved_drafts", bind=True)

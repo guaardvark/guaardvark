@@ -368,5 +368,33 @@
   },
   "find": {
     "help": "Look for posts worth answering. Drafts land in Waiting when a pass is done."
+  },
+  "materials": {
+    "tab": "Materials",
+    "help": "The links and videos a draft may share. For each discussion the one that fits is picked, or none. Say what each item shows: that is what the pick is made from.",
+    "add": "Add",
+    "url": "Link",
+    "fill": "Fill in",
+    "fillTooltip": "Read the page's title and description from the link",
+    "title": "Title",
+    "description": "What it shows",
+    "topics": "Topics it fits",
+    "topicsHelp": "Comma-separated, for example: video generation, ComfyUI",
+    "empty": "Nothing to share yet. Add a link, or fill in your site, repo and videos under What you promote.",
+    "noDescription": "no description",
+    "needsDescription": "Without a description of what it shows, this item is rarely picked",
+    "enabled": "Use {{title}}",
+    "used_one": "In {{count}} draft, last {{when}}",
+    "used_other": "In {{count}} drafts, last {{when}}",
+    "neverUsed": "Not used in a draft yet",
+    "restingToday": "resting until tomorrow",
+    "useIn": "Use in",
+    "uses": {
+      "comment": "comments",
+      "share": "link posts"
+    },
+    "fromProfile": "From What you promote",
+    "remove": "Remove from the bin",
+    "picked": "Shares: {{title}}"
   }
 }

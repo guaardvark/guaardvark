@@ -627,20 +627,14 @@ def execute_unified_task(self, task_id: int):
                 elif task_type == 'social_outreach_share':
                     subreddit = (wf.get('subreddit') or '').strip()
                     link_url = (wf.get('link_url') or '').strip()
-                    from backend.services.social_outreach import profile
-                    if not subreddit or not link_url:
+                    if not subreddit:
                         from backend.tasks.social_outreach_tasks import _load_targets, _next_target
-                        targets = _load_targets()
-                        reddit_targets = targets.get("reddit") or {}
-                        if not subreddit:
-                            subs = reddit_targets.get("share_subs") or []
-                            subreddit = _next_target("reddit_share", subs) or ''
-                        if not link_url:
-                            link_url = reddit_targets.get("default_share_url") or profile.site_url()
+                        subs = ((_load_targets().get("reddit") or {}).get("share_subs")) or []
+                        subreddit = _next_target("reddit_share", subs) or ''
+                    # Without a link the pass picks one from the materials
+                    # bin for what the community is discussing.
                     if not subreddit:
                         output = {"skipped": True, "reason": "no_targets"}
-                    elif not link_url:
-                        output = {"skipped": True, "reason": profile.no_link_reason()}
                     else:
                         update_progress(35, f"Running Outreach self-share for r/{subreddit}")
                         from backend.services.social_outreach.self_share import SelfShareLoop
