@@ -48,7 +48,6 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import * as outreachApi from "../api/outreachService";
 import TypingRhythmCard from "../components/outreach/TypingRhythmCard";
-import InfographicKeepersCard from "../components/outreach/InfographicKeepersCard";
 import MaterialsCard from "../components/outreach/MaterialsCard";
 import OutreachDraftImage from "../components/outreach/OutreachDraftImage";
 import { CardWorkspace, groupCards } from "../components/board";
@@ -57,7 +56,7 @@ import ConfirmActionDialog from "../components/settings/ui/ConfirmActionDialog";
 import { AtTimeDialog } from "../components/jobs/ScheduleButton";
 import { NIGHT_SHIFT_CHANGED_EVENT, WHEN } from "../api/nightShiftService";
 import { translate, uiLocale, useUiTranslation, Trans } from "../i18n";
-import { draftWords, shareDraftText, shareParts } from "../utils/outreachDraftText";
+import { draftWords, linkedItem, shareDraftText, shareParts, swapLink } from "../utils/outreachDraftText";
 import { fullDateTime, relativeAge } from "../utils/relativeAge";
 
 // Per-platform character soft-caps used by the pre-flight panel.
@@ -194,6 +193,10 @@ const OutreachPage = () => {
   // Which drafts the list shows: "waiting" (for approval), "queue" (approved,
   // posting on their own) or "history".
   const [view, setView] = useState("waiting");
+  // The materials bin, and the item this draft shares when a person changed
+  // the picker's choice: undefined = as picked, null = no link, else the item.
+  const [bin, setBin] = useState([]);
+  const [materialChoice, setMaterialChoice] = useState(undefined);
   const [insertAnchor, setInsertAnchor] = useState(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [tone, setTone] = useState("default");
@@ -261,6 +264,16 @@ const OutreachPage = () => {
     }
   }, []);
 
+  const fetchBin = useCallback(async () => {
+    try {
+      const out = await outreachApi.fetchMaterials();
+      setBin(out?.items || []);
+    } catch {
+      // An older backend has no bin; drafts then show no item to change.
+      setBin([]);
+    }
+  }, []);
+
   const fetchApproved = useCallback(async () => {
     try {
       const rows = await outreachApi.fetchApproved();
@@ -320,6 +333,7 @@ const OutreachPage = () => {
     fetchSnippets();
     fetchProfile();
     fetchHistory();
+    fetchBin();
     const t = setInterval(() => {
       fetchStatus();
       fetchQueue();
@@ -327,7 +341,7 @@ const OutreachPage = () => {
       fetchHistory();
     }, 15000);
     return () => clearInterval(t);
-  }, [fetchStatus, fetchQueue, fetchApproved, fetchSnippets, fetchProfile, fetchHistory]);
+  }, [fetchStatus, fetchQueue, fetchApproved, fetchSnippets, fetchProfile, fetchHistory, fetchBin]);
 
   const profileConfigured = Boolean(profile?.name && profile?.pitch);
 
@@ -379,6 +393,7 @@ const OutreachPage = () => {
     setSelected(row);
     setDraftTitle(parts ? parts.title : "");
     setDraft(parts ? parts.body : draftWords(row));
+    setMaterialChoice(undefined);
     setMoreOpen(false);
     if (row.platform) setPlatform(row.platform);
     setError(null);
@@ -386,13 +401,33 @@ const OutreachPage = () => {
   };
 
   const share = shareParts(selected);
+  // The item the draft shares: the picker's, unless a person changed it here.
+  // A draft written before the bin existed records none; the bin item whose
+  // link is in its words then stands for it.
+  const pickedMaterial =
+    selected?.source?.material || (selected && !share ? linkedItem(draftWords(selected), bin) : null);
+  const material = materialChoice === undefined ? pickedMaterial : materialChoice;
+  const shareLink = share ? (materialChoice ? materialChoice.url : share.link) : "";
   // The draft_text that stores what is on screen.
-  const composedDraft = () => (share ? shareDraftText(share, { title: draftTitle, body: draft }) : draft);
+  const composedDraft = () =>
+    share
+      ? JSON.stringify({ ...JSON.parse(shareDraftText(share, { title: draftTitle, body: draft })), link_url: shareLink })
+      : draft;
+  // What a save sends besides the text: the item, when a person changed it.
+  const materialPatch = () => (materialChoice === undefined ? {} : { material_id: materialChoice?.id || "" });
+
+  // Put another bin item's link in the draft in place of the current one. A
+  // link post keeps its link beside the text; a comment has it in the words.
+  const changeMaterial = (next) => {
+    setMaterialChoice(next);
+    if (share) return;
+    setDraft((prev) => swapLink(prev, material?.url, next?.url));
+  };
   const titleOk = share ? draftTitle.trim().length > 0 && draftTitle.length <= platformLimits().reddit_share.max : null;
   const limit = platformLimits()[platform] || { max: 0, label: platform };
   const charCount = draft.length;
   const wordCount = countWords(draft);
-  const urls = useMemo(() => extractUrls(`${draft}\n${share?.link || ""}`), [draft, share?.link]);
+  const urls = useMemo(() => extractUrls(`${draft}\n${shareLink}`), [draft, shareLink]);
 
   // Pre-flight gates
   const lengthOk = limit.max === 0 ? null : charCount > 0 && charCount <= limit.max;
@@ -407,7 +442,11 @@ const OutreachPage = () => {
     setBusy(true);
     setError(null); setInfo(null);
     try {
-      const row = await outreachApi.approveDraft(selected.id, composedDraft());
+      // A changed item is recorded with the text before the approval.
+      if (materialChoice !== undefined) {
+        await outreachApi.patchDraft(selected.id, { draft_text: composedDraft(), platform, ...materialPatch() });
+      }
+      const row = await outreachApi.approveDraft(selected.id, materialChoice !== undefined ? null : composedDraft());
       setInfo(`${t("outreach.info.approved", { id: selected.id })} ${row?.next || ""}`.trim());
       setSelected(null);
       setDraft("");
@@ -517,7 +556,7 @@ const OutreachPage = () => {
     setBusy(true);
     setError(null); setInfo(null);
     try {
-      const updated = await outreachApi.patchDraft(selected.id, { draft_text: composedDraft(), platform });
+      const updated = await outreachApi.patchDraft(selected.id, { draft_text: composedDraft(), platform, ...materialPatch() });
       setSelected(updated);
       setInfo(t("outreach.info.saved", { id: selected.id }));
       await fetchQueue();
@@ -794,7 +833,7 @@ const OutreachPage = () => {
       id: "tools",
       title: t("outreach.cards.tools"),
       layout: { x: 130, y: 0, w: 45, h: 100 },
-      tabs: ["find", "materials", "profile", "infographics", "typing"],
+      tabs: ["find", "materials", "profile", "typing"],
     },
   ];
 
@@ -1079,15 +1118,37 @@ const OutreachPage = () => {
                     )}
                   </Box>
                 )}
-                {source?.material && (
-                  <Alert severity="info" icon={false} sx={{ py: 0.25 }}>
-                    <Typography variant="caption" sx={{ display: "block", fontWeight: 600 }}>
-                      {t("outreach.materials.picked", { title: source.material.title })}
-                    </Typography>
-                    {source.material.why && (
-                      <Typography variant="caption" sx={{ color: "text.secondary" }}>{source.material.why}</Typography>
+                {(material || (editable && bin.length > 0)) && (
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center", border: 1, borderColor: "divider", borderRadius: 1, px: 1, py: 0.5 }}>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="caption" sx={{ display: "block", fontWeight: 600 }}>
+                        {material ? t("outreach.materials.picked", { title: material.title }) : t("outreach.materials.sharesNothing")}
+                      </Typography>
+                      {material && materialChoice === undefined && material.why && (
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>{material.why}</Typography>
+                      )}
+                      {materialChoice !== undefined && (
+                        <Typography variant="caption" sx={{ color: "warning.main" }}>{t("outreach.materials.changedUnsaved")}</Typography>
+                      )}
+                    </Box>
+                    {editable && bin.length > 0 && (
+                      <FormControl size="small" sx={{ minWidth: 190, flexShrink: 0 }}>
+                        <InputLabel>{t("outreach.materials.change")}</InputLabel>
+                        <Select
+                          value={material?.id || ""}
+                          label={t("outreach.materials.change")}
+                          onChange={(e) => changeMaterial(bin.find((item) => item.id === e.target.value) || null)}
+                        >
+                          {!share && <MenuItem value="">{t("outreach.materials.noLink")}</MenuItem>}
+                          {bin
+                            .filter((item) => item.enabled && item.use.includes(share ? "share" : "comment"))
+                            .map((item) => (
+                              <MenuItem key={item.id} value={item.id}>{item.title}</MenuItem>
+                            ))}
+                        </Select>
+                      </FormControl>
                     )}
-                  </Alert>
+                  </Stack>
                 )}
                 <OutreachDraftImage draft={selected} />
                 {selected.abort_reason && selected.status !== "drafted" && (
@@ -1118,9 +1179,9 @@ const OutreachPage = () => {
                       placeholder={t("outreach.drafting.placeholder")}
                       sx={{ "& .MuiInputBase-input": { fontSize: "0.95rem" } }}
                     />
-                    {share?.link && (
+                    {shareLink && (
                       <Typography variant="caption" sx={{ color: "text.secondary", wordBreak: "break-all" }}>
-                        {t("social.postFields.link")}: {share.link}
+                        {t("social.postFields.link")}: {shareLink}
                       </Typography>
                     )}
                     <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
@@ -1428,7 +1489,7 @@ const OutreachPage = () => {
           {
             id: "materials",
             title: t("outreach.materials.tab"),
-            body: <MaterialsCard />,
+            body: <MaterialsCard onChanged={fetchBin} />,
           },
           {
             id: "profile",
@@ -1502,15 +1563,6 @@ const OutreachPage = () => {
                 {t("outreach.profile.empty")}
               </Typography>
             )}
-              </Box>
-            ),
-          },
-          {
-            id: "infographics",
-            title: t("outreach.infographics.title"),
-            body: (
-              <Box sx={{ p: 0.5, "& > .MuiPaper-root": { mt: 0, boxShadow: "none", backgroundColor: "transparent", backgroundImage: "none" } }}>
-                <InfographicKeepersCard />
               </Box>
             ),
           },

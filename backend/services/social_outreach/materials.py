@@ -298,6 +298,27 @@ def record_use(audit_id: int, choice: Optional[dict]) -> bool:
     return True
 
 
+def set_choice(audit_id: int, item_id: str) -> bool:
+    """Record the item a person chose for a draft in place of the picker's;
+    "" removes the record. False when the draft or the item does not exist."""
+    from backend.models import SocialOutreachLog, db
+
+    if item_id:
+        item = next((i for i in items() if i["id"] == item_id), None)
+        return record_use(audit_id, {"item": item, "why": "Chosen by a person."}) if item else False
+    row = db.session.get(SocialOutreachLog, audit_id)
+    if row is None:
+        return False
+    try:
+        source = json.loads(row.source_json) if row.source_json else {}
+    except ValueError:
+        source = {}
+    if isinstance(source, dict) and source.pop(MATERIAL_KEY, None) is not None:
+        row.source_json = json.dumps(source, ensure_ascii=False) if source else None
+        db.session.commit()
+    return True
+
+
 # --- the picker ------------------------------------------------------------
 
 _PICK_SYSTEM = """\

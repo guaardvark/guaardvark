@@ -20,13 +20,14 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import CloseIcon from "@mui/icons-material/Close";
 import { fetchMaterials, fetchMeta, saveMaterials } from "../../api/outreachService";
+import InfographicKeepersCard from "./InfographicKeepersCard";
 import { useUiTranslation } from "../../i18n";
 import { relativeAge } from "../../utils/relativeAge";
 
 const USES = ["comment", "share"];
 const EMPTY = { url: "", title: "", description: "", topics: "" };
 
-const MaterialsCard = () => {
+const MaterialsCard = ({ onChanged }) => {
   const { t } = useUiTranslation();
   const [items, setItems] = useState(null);
   const [dailyCap, setDailyCap] = useState(null);
@@ -58,6 +59,7 @@ const MaterialsCard = () => {
     try {
       await saveMaterials(next.map(({ usage: _usage, ...item }) => item));
       setError(null);
+      onChanged?.();
     } catch (e) {
       setError(e.message);
       await load();
@@ -99,6 +101,7 @@ const MaterialsCard = () => {
 
   return (
     <Box sx={{ p: 1.5 }}>
+      <Typography variant="subtitle2" sx={{ mb: 0.5 }}>{t("outreach.materials.linksHeading")}</Typography>
       <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
         <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
           {t("outreach.materials.help")}
@@ -224,6 +227,14 @@ const MaterialsCard = () => {
           </Box>
         );
       })}
+
+      <Typography variant="subtitle2" sx={{ mt: 2, mb: 0.5 }}>{t("outreach.materials.imagesHeading")}</Typography>
+      <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 0.5 }}>
+        {t("outreach.materials.imagesHelp")}
+      </Typography>
+      <Box sx={{ mx: -1, "& > .MuiPaper-root": { mt: 0, boxShadow: "none", backgroundColor: "transparent", backgroundImage: "none" } }}>
+        <InfographicKeepersCard />
+      </Box>
     </Box>
   );
 };

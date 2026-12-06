@@ -395,6 +395,13 @@
     },
     "fromProfile": "From What you promote",
     "remove": "Remove from the bin",
-    "picked": "Shares: {{title}}"
+    "picked": "Shares: {{title}}",
+    "linksHeading": "Links and videos",
+    "imagesHeading": "Images",
+    "imagesHelp": "Infographics kept for outreach's own posts. The picker does not choose these for comments yet.",
+    "sharesNothing": "Shares nothing from the bin",
+    "change": "Change",
+    "noLink": "No link",
+    "changedUnsaved": "Changed. Save edits or approve to keep it."
   }
 }

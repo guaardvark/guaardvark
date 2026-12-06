@@ -251,8 +251,11 @@ def create_draft():
 def update_draft(event_id: int):
     """Save edits to a draft without approving it. Only valid while status='drafted'.
 
-    Body: {draft_text?, target_url?, target_thread_id?, platform?, action?, follow_up?}
+    Body: {draft_text?, target_url?, target_thread_id?, platform?, action?, follow_up?, material_id?}
     Approved/posted/rejected rows are immutable — edit before you ship.
+    ``material_id`` records the materials bin item a person chose for the
+    draft in place of the picker's ("" for none); the link itself is part of
+    ``draft_text``.
     An edit whose links fail post_guard.link_problems is refused (409) and
     nothing is saved. ``follow_up: true`` marks the draft as a second comment
     a person asked for in a thread the account already commented in.
@@ -292,6 +295,10 @@ def update_draft(event_id: int):
     db.session.commit()
     if body.get("follow_up") is True:
         post_guard.allow_follow_up(event_id)
+    if "material_id" in body:
+        from backend.services.social_outreach import materials
+
+        materials.set_choice(event_id, str(body.get("material_id") or ""))
     return jsonify(row.to_dict())
 
 
