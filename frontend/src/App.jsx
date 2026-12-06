@@ -67,6 +67,7 @@ const WordPressPagesPage = lazyWithReload(() => import("./pages/WordPressPagesPa
 const StickyNotesPage = lazyWithReload(() => import("./pages/StickyNotesPage"));
 const DevToolsPage = lazyWithReload(() => import("./pages/DevToolsPage"));
 const PluginsPage = lazyWithReload(() => import("./pages/PluginsPage"));
+const RemoteAccessPage = lazyWithReload(() => import("./pages/RemoteAccessPage"));
 const ConnectionsPage = lazyWithReload(() => import("./pages/ConnectionsPage"));
 const SocialAccountsPage = lazyWithReload(() => import("./pages/SocialAccountsPage"));
 const SocialPostsPage = lazyWithReload(() => import("./pages/SocialPostsPage"));
@@ -637,6 +638,16 @@ const AppContainer = () => {
                           <AppLayout>
                             <ErrorBoundary>
                               <PluginsPage />
+                            </ErrorBoundary>
+                          </AppLayout>
+                        }
+                      />
+                      <Route
+                        path="/remote-access"
+                        element={
+                          <AppLayout>
+                            <ErrorBoundary>
+                              <RemoteAccessPage />
                             </ErrorBoundary>
                           </AppLayout>
                         }

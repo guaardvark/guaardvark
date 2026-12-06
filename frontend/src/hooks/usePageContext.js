@@ -28,6 +28,7 @@ const CORE_ROUTE_MAP = {
   "/progress-test":       { page: "Progress Test", entityType: null },
   "/dev-tools":           { page: "System Dashboard", entityType: null },
   "/plugins":             { page: "Plugins", entityType: "plugin" },
+  "/remote-access":       { page: "Remote Access", entityType: null },
   "/code-editor":         { page: "Code Editor", entityType: "code" },
   "/swarm":               { page: "Swarm", entityType: null },
   "/system-map":          { page: "System Map", entityType: null },

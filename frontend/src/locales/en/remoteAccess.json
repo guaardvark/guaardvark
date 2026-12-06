@@ -1,0 +1,34 @@
+{
+  "title": "Remote Access",
+  "settings": {
+    "help": "Lets the Guaardvark app on your phone use this machine, at home and away. Off, nothing runs and nothing listens. On, a service starts on this machine: phones on your home network reach it on port 8211 with a key they get by scanning a QR code here. Away from home goes through Tailscale, which is downloaded only when you press Install on the Remote Access page. Network Access decides where phones may connect from.",
+    "switch": "Remote access",
+    "switchTooltip": "Starts or stops the Remote Access service on this machine. Phones you have paired stay paired while it is off.",
+    "reading": "Reading Remote Access…",
+    "off": "Off. Nothing runs or listens for phones.",
+    "on": "On. The service is answering on this machine.",
+    "turningOn": "Turning on…",
+    "turningOff": "Turning off…",
+    "pair": "Pair a phone",
+    "atMachineOnly": "Remote Access is turned on and phones are paired at the machine itself. Open Settings in a browser on {{machine}}.",
+    "atMachineOnlyUnnamed": "Remote Access is turned on and phones are paired at the machine itself. Open Settings in a browser on that machine.",
+    "turnedOn": "Remote Access is on.",
+    "turnedOff": "Remote Access is off."
+  },
+  "page": {
+    "notAtMachine": "Phones are paired at the machine itself. Open this page in a browser on {{machine}} to show the pairing QR code and manage paired phones.",
+    "notAtMachineUnnamed": "Phones are paired at the machine itself. Open this page in a browser on that machine to show the pairing QR code and manage paired phones.",
+    "off": "Remote Access is off. Turn it on to pair the Guaardvark app on your phone with this machine.",
+    "turnOn": "Turn on Remote Access",
+    "tryAgain": "Try again",
+    "turningOn": "Turning on…",
+    "frameTitle": "Remote Access"
+  },
+  "errors": {
+    "noAnswer": "Guaardvark did not answer. Check that it is running, then try again.",
+    "didNotTurnOn": "Remote Access did not turn on: {{reason}}",
+    "didNotTurnOff": "Remote Access did not turn off: {{reason}}",
+    "startRefused": "The service did not start.",
+    "startTimedOut": "Remote Access was started but did not answer within 20 seconds. Its log is logs/remote_access.log in the Guaardvark folder."
+  }
+}
