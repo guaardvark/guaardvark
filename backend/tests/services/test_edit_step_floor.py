@@ -30,7 +30,7 @@ def comfy(monkeypatch, tmp_path):
                         staticmethod(lambda op_id, gpu_wait, **kw: contextlib.nullcontext()))
     monkeypatch.setattr(gen, "_upload_image_to_comfyui", lambda self, path: "src.png")
     monkeypatch.setattr(gen, "_queue", lambda self, workflow: queued.append(workflow) or "prompt-1")
-    monkeypatch.setattr(gen, "_wait", lambda self, prompt_id, timeout=None: {})
+    monkeypatch.setattr(gen, "_wait", lambda self, prompt_id, timeout=None, should_stop=None: {})
     monkeypatch.setattr(gen, "_fetch_first_image", lambda self, outputs, output_path: output_path)
     monkeypatch.setattr(gen, "_run_edit_graph",
                         lambda self, workflow, output_path, **kw: queued.append(workflow) or output_path)
