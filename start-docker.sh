@@ -237,6 +237,34 @@ if ! "${COMPOSE[@]}" "${COMPOSE_FILES[@]}" exec -T -u postgres postgres sh -c '
     echo "Warning: could not rebuild the database indexes; they are tried again on the next start." >&2
 fi
 
+# ── Time zone ──────────────────────────────────────────────────────────────
+# A container runs in UTC unless told otherwise, so the backend is given this
+# machine's zone (under WSL that follows the Windows zone) and its schedules
+# and times match the clock here. A TZ set in this shell or in .env wins.
+host_time_zone() {
+    local tz=""
+    if command -v timedatectl >/dev/null 2>&1; then
+        tz="$(timedatectl show -p Timezone --value 2>/dev/null || true)"
+    fi
+    if [ -z "$tz" ] && [ -r /etc/timezone ]; then
+        tz="$(head -n 1 /etc/timezone | tr -d ' \r' || true)"
+    fi
+    if [ -z "$tz" ] && [ -L /etc/localtime ]; then
+        tz="$(readlink /etc/localtime 2>/dev/null || true)"
+        case "$tz" in
+            *zoneinfo/*) tz="${tz##*zoneinfo/}" ;;
+            *) tz="" ;;
+        esac
+    fi
+    printf '%s' "$tz"
+}
+if [ -z "${TZ:-}" ] && [ -z "$(env_file_value TZ)" ]; then
+    HOST_TZ="$(host_time_zone)"
+    if [ -n "$HOST_TZ" ]; then
+        export TZ="$HOST_TZ"
+    fi
+fi
+
 UP_ARGS=(up --build)
 if [ "$USE_PUBLISHED" -eq 1 ]; then
     COMPOSE_FILES+=(-f docker-compose.images.yml)

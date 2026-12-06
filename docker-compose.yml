@@ -108,6 +108,9 @@ services:
       GUAARDVARK_API_KEY: ${GUAARDVARK_API_KEY:-}
       # Tells Settings → API key that the key is managed in that .env.
       GUAARDVARK_DOCKER: "1"
+      # This machine's time zone (start-docker.sh passes it; TZ in that .env
+      # wins). Without it the container runs in UTC.
+      TZ: ${TZ:-}
       # Ollama is the ollama service above, so the backend never starts or
       # stops it (the Ollama card's "I run Ollama myself" switch).
       GUAARDVARK_OLLAMA_EXTERNAL: "1"
