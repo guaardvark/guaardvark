@@ -1,9 +1,12 @@
 """Long shots: one continuous camera move built from first/last-frame clips.
 
 POST  /api/long-shot                      {brief, duration_s, style?, start_image?, end_image?, settings?} -> plans it
-GET   /api/long-shot                      recent long shots
+GET   /api/long-shot                      recent long shots, the length limits, whether the Lightning LoRAs are installed
 GET   /api/long-shot/<id>                 the project, with file URLs
-PATCH /api/long-shot/<id>/plan            edit camera, look, keyframes[], segments[]
+PATCH /api/long-shot/<id>/plan            edit camera, look, keyframes[], segments[], settings.speed_profile
+POST  /api/long-shot/<id>/keyframes/reorder   {order: [i]} current indices in their new order
+POST  /api/long-shot/<id>/keyframes/insert    {at, frame?, image?} a new keyframe in slot at
+DELETE /api/long-shot/<id>/keyframes/<i>  remove a keyframe and its picture file
 POST  /api/long-shot/<id>/replan          ask the choreographer again
 POST  /api/long-shot/<id>/keyframes       {only?: [i]} make keyframes (GPU)
 POST  /api/long-shot/<id>/segments        {only?: [i], join?: true} render segments (GPU), then join
@@ -67,10 +70,30 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     plan = p.get("plan")
     if plan:
         plan = dict(plan)
-        plan["keyframes"] = [{**k, "url": _url(pid, k.get("path"))} for k in plan["keyframes"]]
+        plan["keyframes"] = [
+            {**k, "url": _url(pid, k.get("path")), "can_nest": long_shot._nest_neighbour(p["plan"], i) is not None}
+            for i, k in enumerate(plan["keyframes"])
+        ]
         plan["segments"] = [{**s, "url": _url(pid, s.get("path"))} for s in plan["segments"]]
         view["plan"] = plan
+    view["lightning_installed"] = _lightning_installed((p.get("settings") or {}).get("segment_model"))
     return view
+
+
+def _lightning_installed(model: Optional[str] = None) -> bool:
+    """Whether the Lightning profile's LoRAs are on disk; without them a take
+    asked for at Lightning speed renders at standard steps."""
+    from backend.services.video_model_registry import speed_profile_for
+    prof = speed_profile_for(model or long_shot.SEGMENT_MODEL, long_shot.default_settings()["speed_profile"])
+    return bool(prof and prof.get("lora_installed", True))
+
+
+def _edit_keyframes(pid: str, **change):
+    try:
+        return jsonify(_view(long_shot.edit_keyframes(pid, **change)))
+    except long_shot.LongShotError as e:
+        text = str(e)
+        return _error(e, 409 if "running" in text else 404 if text == "unknown long shot" else 400)
 
 
 def _error(e: Exception, status: int = 400):
@@ -122,7 +145,10 @@ def create():
 
 @bp.get("")
 def list_all():
-    return jsonify({"long_shots": long_shot.list_projects()})
+    limits = {"min_s": long_shot.MIN_DURATION_S, "max_s": long_shot.MAX_DURATION_S,
+              "segment_s": long_shot.segment_layout(long_shot.MIN_DURATION_S)["segment_s"]}
+    return jsonify({"long_shots": long_shot.list_projects(), "limits": limits,
+                    "lightning_installed": _lightning_installed()})
 
 
 @bp.get("/<pid>")
@@ -152,6 +178,33 @@ def patch_plan(pid):
         return jsonify(_view(long_shot.update_plan(pid, body)))
     except long_shot.LongShotError as e:
         return _error(e, 409 if "running" in str(e) else 400)
+
+
+@bp.post("/<pid>/keyframes/reorder")
+def reorder_keyframes(pid):
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body.get("order"), list):
+        return jsonify({"error": "order must be a list of keyframe indices"}), 400
+    return _edit_keyframes(pid, order=body["order"])
+
+
+@bp.post("/<pid>/keyframes/insert")
+def insert_keyframe(pid):
+    body = request.get_json(silent=True) or {}
+    row = {"frame": body.get("frame")}
+    if body.get("at") is not None:
+        row["at"] = body["at"]
+    if body.get("image"):
+        path, err = _resolve_image(body["image"])
+        if err:
+            return jsonify({"error": err}), 400
+        row["path"] = path
+    return _edit_keyframes(pid, insert=row)
+
+
+@bp.delete("/<pid>/keyframes/<int:index>")
+def delete_keyframe(pid, index):
+    return _edit_keyframes(pid, delete=index)
 
 
 @bp.post("/<pid>/replan")
