@@ -277,3 +277,45 @@ def test_every_engine_names_a_lora_family_that_takes_loras():
     families = {*api.ENGINE_LORA_FAMILY.values(), api.IDENTITY_LORA_FAMILY}
     assert families <= set(image_lora_families())
     assert {model for _pack, model in api.EDIT_ENGINES} == set(api.ENGINE_LORA_FAMILY)
+
+
+def test_a_painted_area_is_the_only_part_sampled_and_the_rest_is_the_photo():
+    wf = ComfyUIImageGenerator()._build_qwen_edit_workflow(
+        src_names=["a.png"], instruction="red cap", steps=20, cfg=2.5, seed=1,
+        mask={"noise": "n.png", "blend": "b.png"},
+    )
+    assert wf["mask_noise"]["inputs"]["image"] == "n.png"
+    assert wf["masked"]["inputs"] == {"samples": ["encode", 0], "mask": ["mask_noise", 0]}
+    assert wf["sampler"]["inputs"]["latent_image"] == ["masked", 0]
+    composite = wf["composite"]["inputs"]
+    assert (composite["destination"], composite["source"], composite["mask"]) == (
+        ["load1", 0], ["out_scale", 0], ["mask_blend", 0])
+    assert wf["save"]["inputs"]["images"] == ["composite", 0]
+
+
+def test_an_outpaint_ignores_a_painted_area():
+    wf = ComfyUIImageGenerator()._build_qwen_edit_workflow(
+        src_names=["a.png"], instruction="wider", steps=20, cfg=2.5, seed=1,
+        pad={"left": 64, "right": 64}, mask={"noise": "n.png", "blend": "b.png"},
+    )
+    assert "composite" not in wf and "masked" not in wf
+    assert wf["save"]["inputs"]["images"] == ["out_scale", 0]
+
+
+def test_area_masks_match_the_photo_and_grow_past_the_strokes(tmp_path, monkeypatch):
+    from PIL import ImageDraw
+    from backend.api import image_edit_api as api
+    monkeypatch.setattr(api, "_outputs_dir", lambda: str(tmp_path))
+    os.makedirs(tmp_path / api.UPLOAD_DIR_NAME)
+    photo = tmp_path / "photo.png"
+    Image.new("RGB", (800, 400), "gray").save(photo)
+    painted = Image.new("L", (400, 200), 0)
+    ImageDraw.Draw(painted).rectangle((180, 80, 220, 120), fill=255)
+    painted.save(tmp_path / "strokes.png")
+    masks = api.edit_area_masks(str(tmp_path / "strokes.png"), str(photo))
+    noise, blend = (Image.open(masks[k]).convert("L") for k in ("noise", "blend"))
+    assert noise.size == blend.size == (800, 400)
+    # Strokes at 360..440 x 160..240 in the photo, grown by 12 px (1.5% of 800).
+    assert noise.getpixel((400, 200)) == 255 and noise.getpixel((350, 200)) == 255
+    assert noise.getpixel((330, 200)) == 0 and blend.getpixel((100, 100)) == 0
+    assert 0 < blend.getpixel((347, 200)) < 255

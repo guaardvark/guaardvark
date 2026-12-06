@@ -85,6 +85,11 @@ ENGINE_LORA_FAMILY = {
     "moss-image-edit": "moss-image",
 }
 IDENTITY_LORA_FAMILY = "flux"
+# Editing models whose graph can keep an edit to a painted area.
+MASK_ENGINES = ("qwen-image-edit",)
+MASK_PREFIX = "page_mask_"
+# A painted area is read as painted where the stroke is at least this opaque.
+MASK_THRESHOLD = 32
 MAX_LORAS = 4
 LORA_STRENGTH_RANGE = (0.0, 2.0)
 # "New scene, same face" can restage the photo with FLUX.1 Kontext instead of
@@ -187,13 +192,7 @@ def _run_lora_family(mode: str, body: Dict[str, Any]) -> Optional[str]:
     if mode == "identity":
         return IDENTITY_LORA_FAMILY
     if mode == "edit":
-        engine = str((body.get("settings") or {}).get("engine") or "auto")
-        if engine == "auto":
-            from backend.tools.image_tools import EditImageTool
-            backend = EditImageTool._pick_edit_backend("auto")
-            engine = {"qwen": "qwen-image-edit", "kontext": "flux-kontext-dev",
-                      "moss": "moss-image-edit"}.get(backend, "")
-        return ENGINE_LORA_FAMILY.get(engine)
+        return ENGINE_LORA_FAMILY.get(_edit_engine(body))
     if mode == "expand":
         return _expand_lora_family()
     return None
@@ -238,6 +237,57 @@ def _resolve_loras(mode: str, body: Dict[str, Any]):
     return loras, None
 
 
+def _edit_engine(body: Dict[str, Any]) -> str:
+    """The editing model an edit run uses: the one named, or the one Automatic picks."""
+    engine = str((body.get("settings") or {}).get("engine") or "auto")
+    if engine != "auto":
+        return engine
+    from backend.tools.image_tools import EditImageTool
+    backend = EditImageTool._pick_edit_backend("auto")
+    return {"qwen": "qwen-image-edit", "kontext": "flux-kontext-dev", "moss": "moss-image-edit"}.get(backend, "")
+
+
+def edit_area_masks(mask_path: str, source: str) -> Dict[str, str]:
+    """The two masks a painted-area edit reads, at the photo's size.
+
+    ``noise`` is the painted area grown a little, so the model has room to
+    join its work to the picture; ``blend`` is that area with a soft edge, used
+    to lay the result over the photo. Grow and feather scale with the picture
+    (1.5% of its longer side, at least 8 px).
+    """
+    from PIL import Image, ImageFilter
+    with Image.open(source) as photo:
+        size = photo.size
+    with Image.open(mask_path) as painted:
+        area = painted.convert("L").resize(size, Image.BILINEAR).point(lambda v: 255 if v >= 128 else 0)
+    grow = max(8, round(max(size) * 0.015))
+    noise = area.filter(ImageFilter.MaxFilter(2 * grow + 1))
+    blend = noise.filter(ImageFilter.GaussianBlur(radius=grow / 2))
+    folder = os.path.join(_outputs_dir(), UPLOAD_DIR_NAME)
+    stem = uuid.uuid4().hex[:12]
+    paths = {}
+    for key, picture in (("noise", noise), ("blend", blend)):
+        paths[key] = os.path.join(folder, f"edit_mask_{key}_{stem}.png")
+        picture.convert("RGB").save(paths[key])
+    return paths
+
+
+def _resolve_mask(mode: str, body: Dict[str, Any], source: str):
+    """(mask files, None) for the run's painted area, (None, None) without one, or (None, (message, status))."""
+    ref = body.get("mask")
+    if not ref:
+        return None, None
+    if mode != "edit":
+        return None, ("A painted area is used by Edit the photo only.", 400)
+    path = _resolve(ref)
+    if not path or not os.path.basename(path).startswith(MASK_PREFIX):
+        return None, ("The painted area is no longer on this machine; paint it again.", 400)
+    if _edit_engine(body) not in MASK_ENGINES:
+        return None, ("Changing only a painted area runs on Qwen-Image-Edit. Pick it as the editing "
+                      "model, or clear the painted area to edit the whole picture.", 400)
+    return edit_area_masks(path, source), None
+
+
 def _pack_state(pack_id: str) -> Dict[str, Any]:
     from backend.services.image_editing_packs import pack_by_id, pack_installed
     pack = pack_by_id(pack_id)
@@ -257,7 +307,8 @@ def capabilities():
 
         pulid = _pack_state("pulid-flux")
         engines = [dict(_pack_state(pack_id), model=model) for pack_id, model in EDIT_ENGINES]
-        engines = [dict(e, auto=auto_pick(e["id"]), lora_family=ENGINE_LORA_FAMILY.get(e["id"]))
+        engines = [dict(e, auto=auto_pick(e["id"]), lora_family=ENGINE_LORA_FAMILY.get(e["id"]),
+                        mask=e["id"] in MASK_ENGINES)
                    for e in engines if e.get("enabled")]
         restage = next((e for e in engines if e["model"] == RESTAGE_ENGINE), {"installed": False})
         qwen = next((e for e in engines if e["id"] == "qwen-image-edit"), {"installed": False})
@@ -358,6 +409,45 @@ def upload():
     check = str(request.form.get("check_faces", "")).lower() in ("1", "true", "yes")
     return success_response(data=_picture_row(path, UPLOAD_DIR_NAME, check_faces=check),
                             message="Photo stored", status_code=201)
+
+
+@image_edit_bp.route("/masks", methods=["POST"])
+def mask():
+    """Store the area painted over a photo: the strokes' picture, white where the edit goes.
+
+    The strokes arrive on a transparent canvas of any size; their opacity is
+    the mask, stretched to the photo's size.
+    """
+    from PIL import Image, UnidentifiedImageError
+    import io
+
+    photo = _resolve(request.form.get("image"))
+    if not photo:
+        return error_response("That picture is not one this page uploaded or made.", 404)
+    file = request.files.get("file")
+    if file is None:
+        return error_response("Send the painted area as the 'file' field.", 400)
+    raw = file.read(UPLOAD_MAX_BYTES + 1)
+    if len(raw) > UPLOAD_MAX_BYTES:
+        return error_response("The painted area is too large a file.", 413)
+    try:
+        with Image.open(io.BytesIO(raw)) as opened:
+            strokes = opened.convert("RGBA").getchannel("A") if "A" in opened.getbands() else opened.convert("L")
+            strokes.load()
+        with Image.open(photo) as picture:
+            size = picture.size
+    except (UnidentifiedImageError, OSError) as e:
+        return error_response(f"The painted area could not be read: {e}", 400)
+    area = strokes.resize(size, Image.BILINEAR).point(lambda v: 255 if v >= MASK_THRESHOLD else 0)
+    covered = area.histogram()[255] / float(size[0] * size[1])
+    if covered <= 0:
+        return error_response("Nothing is painted yet. Brush over the part to change.", 400)
+    folder = os.path.join(_outputs_dir(), UPLOAD_DIR_NAME)
+    os.makedirs(folder, exist_ok=True)
+    name = f"{MASK_PREFIX}{uuid.uuid4().hex[:12]}.png"
+    area.save(os.path.join(folder, name))
+    return success_response(data={"url": _served_url(UPLOAD_DIR_NAME, name), "coverage": round(covered, 4)},
+                            message="Painted area stored", status_code=201)
 
 
 @image_edit_bp.route("/faces", methods=["POST"])
@@ -591,6 +681,15 @@ def run():
         return error_response(message, status)
     if loras:
         params["_loras"] = loras
+    try:
+        masks, refusal = _resolve_mask(mode, body, source)
+    except OSError as e:
+        return error_response(f"The painted area could not be read: {e}", 400)
+    if refusal:
+        message, status = refusal
+        return error_response(message, status)
+    if masks:
+        params["_mask"] = masks
     backdrop = _backdrop(body.get("settings") or {}) if mode == "background" else None
 
     registry = getattr(current_app, "tool_registry", None)

@@ -1393,11 +1393,18 @@ class ComfyUIImageGenerator:
     def _build_qwen_edit_workflow(
         self, *, src_names: list[str], instruction: str, steps: int,
         cfg: float, seed: int, pad: dict | None = None, lora_stack: list | None = None,
+        mask: dict | None = None,
     ) -> dict:
         """Official Comfy Qwen-Image-Edit 2509 graph (FP8, AuraFlow shift 3, CFGNorm).
 
         ``lora_stack`` (``_edit_lora_stack``) chains model-only between the UNET
         and CFGNorm.
+
+        ``mask`` confines an edit to a painted area: ``{"noise", "blend"}`` name
+        two uploaded pictures the photo's size, white where the edit goes. Only
+        the ``noise`` area is sampled, and the result is laid over the photo
+        through ``blend`` (the same area with a soft edge), so everything
+        outside it is the photo's own pixels. Not used with ``pad``.
 
         Sampler floor is the Comfy Original table: 20 steps / CFG 2.5. The 4-step
         Lightning LoRA is not in this graph — it is a different quality contract.
@@ -1511,6 +1518,11 @@ class ComfyUIImageGenerator:
             wf["outpaint_mask"] = {"class_type": "SetLatentNoiseMask",
                                    "inputs": {"samples": ["encode", 0], "mask": ["pad", 1]}}
             latent = ["outpaint_mask", 0]
+        elif mask:
+            wf["mask_noise"] = {"class_type": "LoadImageMask", "inputs": {"image": mask["noise"], "channel": "red"}}
+            wf["masked"] = {"class_type": "SetLatentNoiseMask",
+                            "inputs": {"samples": ["encode", 0], "mask": ["mask_noise", 0]}}
+            latent = ["masked", 0]
         wf["sampler"] = {
             "class_type": "KSampler",
             "inputs": {
@@ -1522,7 +1534,14 @@ class ComfyUIImageGenerator:
         }
         wf["vae"] = {"class_type": "VAEDecode", "inputs": {"samples": ["sampler", 0], "vae": ["vae_loader", 0]}}
         wf.update(restore_size_nodes(["vae", 0], canvas_ref, cover="pad" in wf))
-        wf["save"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "edit-qwen", "images": ["out_scale", 0]}}
+        result = ["out_scale", 0]
+        if mask and "pad" not in wf:
+            wf["mask_blend"] = {"class_type": "LoadImageMask", "inputs": {"image": mask["blend"], "channel": "red"}}
+            wf["composite"] = {"class_type": "ImageCompositeMasked", "inputs": {
+                "destination": ["load1", 0], "source": ["out_scale", 0], "x": 0, "y": 0,
+                "resize_source": False, "mask": ["mask_blend", 0]}}
+            result = ["composite", 0]
+        wf["save"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "edit-qwen", "images": result}}
         return wf
 
     def _build_qwen21_workflow(
@@ -2069,11 +2088,13 @@ class ComfyUIImageGenerator:
     def edit_image_qwen(
         self, *, image_paths: list[str], instruction: str, output_path: str,
         steps: int | None = None, cfg: float = 2.5, seed: int = 42, pad: dict | None = None,
-        gpu_wait: dict | None = None, loras: list | None = None,
+        gpu_wait: dict | None = None, loras: list | None = None, mask: dict | None = None,
     ) -> str:
         """Instruction edit on Qwen-Image-Edit. ``steps`` below the registry floor is
         raised to it; ``last_steps`` and ``last_steps_notice`` say what was rendered.
-        ``loras`` (``{"path", "strength"}`` each) stack on the model."""
+        ``loras`` (``{"path", "strength"}`` each) stack on the model. ``mask``
+        (``{"noise", "blend"}`` file paths, edit_area_masks) keeps the edit to
+        a painted area of the first picture."""
         if not self.qwen_edit_installed():
             from backend.services.image_editing_packs import missing_message
             raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("edit_image")))
@@ -2087,11 +2108,18 @@ class ComfyUIImageGenerator:
             if not name:
                 raise RuntimeError("Failed to upload the source image to ComfyUI")
             names.append(name)
+        mask_names = None
+        if mask and not pad:
+            mask_names = {}
+            for key in ("noise", "blend"):
+                mask_names[key] = self._upload_image_to_comfyui(mask[key])
+                if not mask_names[key]:
+                    raise RuntimeError("Failed to upload the painted area to ComfyUI")
         self.last_steps, self.last_steps_notice = edit_steps(
             steps, floor=QWEN_EDIT_MIN_STEPS, default=QWEN_EDIT_MIN_STEPS, label="Qwen-Image-Edit")
         workflow = self._build_qwen_edit_workflow(
             src_names=names, instruction=instruction,
-            steps=self.last_steps, cfg=cfg, seed=seed, pad=pad, lora_stack=lora_stack,
+            steps=self.last_steps, cfg=cfg, seed=seed, pad=pad, lora_stack=lora_stack, mask=mask_names,
         )
         result = self._run_edit_graph(
             workflow, output_path, job="chat_qwen_edit",

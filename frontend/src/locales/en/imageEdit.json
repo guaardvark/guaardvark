@@ -150,7 +150,8 @@
     "seed": "Seed {{seed}}",
     "history": "Recent results",
     "clearHistory": "Clear list",
-    "loras": "LoRAs: {{names}}"
+    "loras": "LoRAs: {{names}}",
+    "masked": "painted area only"
   },
   "likeness": {
     "strong": "Likeness {{score}}: strong",
@@ -188,5 +189,24 @@
     "custom": "Color",
     "pick": "Background color",
     "help": "Transparent saves a PNG with no background. A color fills the space behind the subject."
+  },
+  "area": {
+    "paint": "Paint the area to change",
+    "change": "Repaint the area",
+    "remove": "Clear the area",
+    "off": "Without a painted area the edit may change anything in the photo.",
+    "on": "Only the painted area changes. The rest of the photo is kept exactly as it is.",
+    "notThisModel": "The painted area is not used by this editing model, so the whole photo is edited. Qwen-Image-Edit uses it.",
+    "title": "Paint the area to change",
+    "help": "Brush over the part the edit may change, a little past its edges. Say what to change in the box as usual.",
+    "brush": "Brush",
+    "eraser": "Eraser",
+    "size": "Brush size",
+    "undo": "Undo",
+    "clear": "Clear",
+    "cancel": "Cancel",
+    "done": "Use this area",
+    "canvas": "The photo, to paint on",
+    "failed": "The painted area could not be saved: {{message}}"
   }
 }

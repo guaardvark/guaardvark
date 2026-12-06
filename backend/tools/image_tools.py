@@ -2635,8 +2635,10 @@ class EditImageTool(BaseTool):
             return backend
         # The Image Edit page's LoRA picks, already resolved to library files.
         loras = kwargs.get("_loras") or None
+        # The area painted on that page, as the two mask files the graph reads.
+        mask = kwargs.get("_mask") or None
         return _run_or_queue(self, lambda: self._edit(
-            src, extra, instruction=instruction, steps=steps, model=model, seed=seed, loras=loras,
+            src, extra, instruction=instruction, steps=steps, model=model, seed=seed, loras=loras, mask=mask,
         ))
 
     def _edit_inputs(self, image: str, reference_image_2: str = "", reference_image_3: str = ""):
@@ -2659,7 +2661,7 @@ class EditImageTool(BaseTool):
         return found.path, extra
 
     def _edit(self, src: str, extra: list, *, instruction: str, steps, model: str, seed=None,
-              loras: list | None = None) -> ToolResult:
+              loras: list | None = None, mask: dict | None = None) -> ToolResult:
         gpu_wait = None
         try:
             from backend.config import OUTPUT_DIR
@@ -2686,11 +2688,16 @@ class EditImageTool(BaseTool):
                 return ToolResult(success=False, error=(
                     "LoRAs stack on the editing packs (Qwen-Image-Edit, FLUX.1 Kontext, MOSS-Image Edit), "
                     "not on an img2img pass. Name one of those, or take the LoRAs off."))
+            if mask and backend != "qwen":
+                return ToolResult(success=False, error=(
+                    "Changing only a painted area runs on Qwen-Image-Edit. Pick it as the editing model, "
+                    "or clear the painted area to edit the whole picture."))
             stacked = {"loras": loras} if loras else {}
             if backend == "qwen":
                 gen.edit_image_qwen(
                     image_paths=[src, *extra], instruction=instruction,
                     output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded, **stacked,
+                    **({"mask": mask} if mask else {}),
                 )
             elif backend == "kontext":
                 gen.edit_image(
@@ -2732,6 +2739,7 @@ class EditImageTool(BaseTool):
                     "backend": backend,
                     "seed": seeded.get("seed"),
                     "loras": len(loras or []),
+                    "masked": bool(mask),
                     **_steps_metadata(gen),
                 },
             )

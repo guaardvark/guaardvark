@@ -7,6 +7,8 @@
 //   Remove background    -> remove_background
 // LoRAs added in Manage Image Models stack on the first three, for the family
 // the editing model in use takes (capabilities name it per engine).
+// An edit can be kept to an area brushed over the photo, on the editing models
+// whose capabilities say they take one; the rest of the picture is not redrawn.
 // Photos are uploaded to outputs/edit_inputs; a face photo is checked with the
 // detector PuLID crops with, and the person says once that they may use it (the
 // same consent record chat reads). An identity result comes back with its
@@ -43,6 +45,7 @@ import {
   AddPhotoAlternate as AddPhotoIcon,
   Close as CloseIcon,
   Download as DownloadIcon,
+  Brush as BrushIcon,
   Edit as EditIcon,
   Face as FaceIcon,
   OpenInFull as OpenIcon,
@@ -51,6 +54,7 @@ import {
 import { useSearchParams } from "react-router-dom";
 import ImageLightbox from "../components/images/ImageLightbox";
 import EditLoraPicker from "../components/images/EditLoraPicker";
+import MaskPainter from "../components/images/MaskPainter";
 import { withTriggerWords } from "../utils/loraTriggerWords";
 import lazyWithReload from "../utils/lazyWithReload";
 import { guardedMediaSrc, isLocalAssetUrl } from "../utils/assetGuard";
@@ -60,6 +64,7 @@ import {
   getJob,
   recordConsent,
   startRun,
+  uploadMask,
   uploadPhoto,
 } from "../api/imageEditService";
 import { useUiTranslation } from "../i18n";
@@ -246,6 +251,8 @@ const SceneChooser = ({ scene, assign, onPick, t }) => (
 /** One photo, or the tile that adds one. */
 const PhotoSlot = ({
   photo, label, uploading, onFile, onRemove, faceCheck, needConsent, onConfirm, confirming, t,
+  // The strokes of a painted area (a transparent PNG), tinted over the photo.
+  overlay = null,
 }) => {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -320,6 +327,10 @@ const PhotoSlot = ({
           sx={{ width: "100%", height: "100%", objectFit: "contain", display: "block", borderRadius: 1 }}
         />
         {faceCheck && <FaceBox photo={photo} />}
+        {overlay && (
+          <Box component="img" src={overlay} alt="" sx={{ position: "absolute", inset: 0, width: "100%",
+            height: "100%", objectFit: "contain", opacity: 0.55, pointerEvents: "none" }} />
+        )}
         <IconButton
           size="small"
           onClick={onRemove}
@@ -419,6 +430,10 @@ const ImageEditPage = () => {
   const startNextTakeRef = useRef(null);
   const [takeInfo, setTakeInfo] = useState(null);
   const addPhotoRef = useRef(null);
+  // The area painted over the photo to edit: { photo, url, strokes }, for that photo only.
+  const [area, setArea] = useState(null);
+  const [painting, setPainting] = useState(false);
+  const [savingArea, setSavingArea] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const openedLinkRef = useRef(false);
   const pollingRef = useRef(null);
@@ -517,6 +532,24 @@ const ImageEditPage = () => {
       && (l.applies_to || []).includes(loraFamily) && selectedLoras.includes(l.id)).slice(0, maxLoras)
     : [];
   const adapters = sentLoras.map((l) => ({ id: l.id, strength: Number(loraStrengths[l.id] ?? l.strength ?? 0.8) }));
+  // A painted area belongs to the photo it was painted on and reaches an edit
+  // only on a model that takes one.
+  const takesArea = mode === "edit"
+    && Boolean(engineRow(engine === "auto" ? editCaps.auto_engine : engine)?.mask);
+  const paintedArea = area && primary && area.photo === primary.url ? area : null;
+  const sentArea = takesArea ? paintedArea : null;
+  const saveArea = async (blob, strokes) => {
+    setSavingArea(true);
+    try {
+      const res = await uploadMask(primary.url, blob);
+      setArea({ photo: primary.url, url: res.data.url, strokes });
+      setPainting(false);
+    } catch (err) {
+      setError(t("imageEdit.area.failed", { message: err.message }));
+    } finally {
+      setSavingArea(false);
+    }
+  };
   const toggleLora = (id) => setSelectedLoras((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const addTriggerWords = (words) => setPrompts((cur) => ({
     ...cur, [mode]: withTriggerWords(cur[mode] || "", words, "single"),
@@ -692,6 +725,7 @@ const ImageEditPage = () => {
         seed: meta.seed ?? request.settings?.seed ?? null,
         engine: request.settings?.engine || null,
         loras: request.loraNames || [],
+        masked: Boolean(request.mask),
         background: meta.background || null,
         sources: request.sources || [],
         output: outcome.output || "",
@@ -821,6 +855,7 @@ const ImageEditPage = () => {
       prompt: mode === "background" ? "" : prompts[mode] || "",
       settings,
       ...(adapters.length ? { adapters, loraNames: sentLoras.map((l) => l.name) } : {}),
+      ...(sentArea ? { mask: sentArea.url } : {}),
     };
     if (others) {
       setScene(null);
@@ -899,6 +934,7 @@ const ImageEditPage = () => {
         needConsent={faceMode}
         onConfirm={() => confirmLikeness(primary)}
         confirming={confirming === primary?.url}
+        overlay={mode === "edit" && sentArea ? sentArea.strokes : null}
         t={t}
       />,
     ];
@@ -1009,6 +1045,25 @@ const ImageEditPage = () => {
                   <Grid key={slot.key} size={{ xs: 12, sm: photos.length > 0 ? 6 : 12 }}>{slot}</Grid>
                 ))}
               </Grid>
+              {mode === "edit" && primary && takesArea && (
+                <Box>
+                  <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                    <Button size="small" variant="outlined" startIcon={<BrushIcon />} disabled={running}
+                      onClick={() => setPainting(true)}>
+                      {paintedArea ? t("imageEdit.area.change") : t("imageEdit.area.paint")}
+                    </Button>
+                    {paintedArea && (
+                      <Button size="small" onClick={() => setArea(null)}>{t("imageEdit.area.remove")}</Button>
+                    )}
+                  </Stack>
+                  <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
+                    {paintedArea ? t("imageEdit.area.on") : t("imageEdit.area.off")}
+                  </Typography>
+                </Box>
+              )}
+              {mode === "edit" && primary && !takesArea && paintedArea && (
+                <Typography variant="caption" sx={{ color: "warning.main" }}>{t("imageEdit.area.notThisModel")}</Typography>
+              )}
               {mode === "edit" && maxExtras > 0 && primary && (
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
                   {t("imageEdit.photos.references")}: {t("imageEdit.photos.referencesHelp")}
@@ -1426,11 +1481,12 @@ const ImageEditPage = () => {
                 {restageMissed && (
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.likeness.retryPulidHelp")}</Typography>
                 )}
-                {(result.seed != null || result.loras?.length > 0) && (
+                {(result.seed != null || result.loras?.length > 0 || result.masked) && (
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>
                     {[
                       result.seed != null && t("imageEdit.result.seed", { seed: result.seed }),
                       result.loras?.length > 0 && t("imageEdit.result.loras", { names: result.loras.join(", ") }),
+                      result.masked && t("imageEdit.result.masked"),
                     ].filter(Boolean).join(" · ")}
                   </Typography>
                 )}
@@ -1508,6 +1564,16 @@ const ImageEditPage = () => {
           onClose={() => setLightbox(null)}
         />
       )}
+
+      <MaskPainter
+        open={painting && Boolean(primary)}
+        photo={primary}
+        strokes={paintedArea?.strokes || null}
+        saving={savingArea}
+        onDone={saveArea}
+        onClose={() => setPainting(false)}
+        t={t}
+      />
 
       <React.Suspense fallback={null}>
         {(installId || modelsOpen) && (

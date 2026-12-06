@@ -29,6 +29,15 @@ export const uploadPhoto = async (file, { checkFaces = false } = {}) => {
   return handleResponse(response);
 };
 
+// The strokes painted over a photo (a PNG, opaque where the edit may go) -> { url, coverage }
+export const uploadMask = async (imageUrl, strokes) => {
+  const formData = new FormData();
+  formData.append("image", imageUrl);
+  formData.append("file", strokes, "area.png");
+  const response = await fetch(`${BASE_URL}/masks`, { method: "POST", body: formData });
+  return handleResponse(response);
+};
+
 export const checkFaces = (imageUrl) => postJson("/faces", { image: imageUrl });
 
 export const recordConsent = (imageUrl) => postJson("/consent", { image: imageUrl, confirmed: true });
