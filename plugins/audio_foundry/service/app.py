@@ -584,6 +584,10 @@ def plan_music(req: MusicRequest) -> Any:
     drop = ("async_mode", "output_format", "negative_prompt", "seed", "arrangement_accepted", "direct", "audio_sketch")
     for key in drop:
         params.pop(key, None)
+    # A length the request did not name is the planner's to choose; the model's
+    # 60 s default only applies to a render (issue #459).
+    if "duration_s" not in req.model_fields_set:
+        params.pop("duration_s", None)
     if params.get("model") not in (None, "ace-step-1.5"):
         raise HTTPException(status_code=400, detail="Arrange is for ACE-Step 1.5")
     params["model"] = "ace-step-1.5"
