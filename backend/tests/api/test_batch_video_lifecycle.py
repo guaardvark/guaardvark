@@ -142,7 +142,7 @@ def fake_gen(monkeypatch):
     )
     monkeypatch.setattr(
         "backend.api.batch_video_generation_api.prepare_video_model",
-        lambda model_id: (True, ""),
+        lambda model_id, **_kw: (True, ""),
     )
     monkeypatch.setattr(
         "backend.services.video_model_registry.preflight_video_model",
@@ -284,7 +284,7 @@ def test_retry_creates_new_batch(client, fake_gen):
 def test_preflight_failure_blocks_enqueue(client, monkeypatch, fake_gen):
     monkeypatch.setattr(
         "backend.api.batch_video_generation_api.prepare_video_model",
-        lambda model_id: (False, "Wan requires ComfyUI. Start the ComfyUI plugin, then retry."),
+        lambda model_id, **_kw: (False, "Wan requires ComfyUI. Start the ComfyUI plugin, then retry."),
     )
     resp = client.post(
         "/api/batch-video/generate/text",

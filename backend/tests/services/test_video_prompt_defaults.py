@@ -251,7 +251,7 @@ def api(monkeypatch):
             return SimpleNamespace(batch_id="b1", status="queued", stage="queued")
 
     monkeypatch.setattr(bva, "get_batch_video_generator", lambda: _Batches())
-    monkeypatch.setattr(bva, "prepare_video_model", lambda model_id: (True, ""))
+    monkeypatch.setattr(bva, "prepare_video_model", lambda model_id, **_kw: (True, ""))
     monkeypatch.setattr("backend.services.video_model_registry.preflight_video_model", lambda model_id: (True, ""))
     monkeypatch.setattr(bva, "_gpu_queue_hint", lambda: {})
     app = Flask(__name__)
