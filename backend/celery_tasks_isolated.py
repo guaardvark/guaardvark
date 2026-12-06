@@ -797,7 +797,7 @@ def bulk_import_documents_task(job_id, source_path, target_folder, project_id=No
                 "message": message,
                 "progress": progress if progress is not None else 0,
                 "stats": stats or {},
-                "updated_at": datetime.datetime.now().isoformat()
+                "updated_at": datetime.datetime.now().astimezone().isoformat()
             }
             redis_client.setex(f"bulk_import_job:{job_id}", 3600, json.dumps(job_data))
         except Exception as e:

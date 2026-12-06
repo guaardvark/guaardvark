@@ -34,6 +34,7 @@ from backend.models import (
     InterconnectorLearning, Image
 )
 from backend.utils import network_access as na
+from backend.utils.clock import iso_local, now_iso
 from backend.utils import node_auth
 from backend.services import interconnector_transition
 from backend.services.interconnector_sync_service import get_sync_service
@@ -787,14 +788,14 @@ def get_status():
                 InterconnectorSyncHistory.sync_timestamp.desc()
             ).first()
             if last_sync:
-                last_sync_time = last_sync.sync_timestamp.isoformat()
+                last_sync_time = iso_local(last_sync.sync_timestamp)
         else:
             # For master, get most recent sync from any node
             last_sync = db.session.query(InterconnectorSyncHistory).order_by(
                 InterconnectorSyncHistory.sync_timestamp.desc()
             ).first()
             if last_sync:
-                last_sync_time = last_sync.sync_timestamp.isoformat()
+                last_sync_time = iso_local(last_sync.sync_timestamp)
 
         # Determine connection status
         connection_status = "idle"
@@ -934,8 +935,8 @@ def debug_nodes():
                 "port": node.port,
                 "status": node.status,
                 "node_mode": node.node_mode,
-                "last_heartbeat": node.last_heartbeat.isoformat() if node.last_heartbeat else None,
-                "registered_at": node.registered_at.isoformat() if node.registered_at else None,
+                "last_heartbeat": iso_local(node.last_heartbeat),
+                "registered_at": iso_local(node.registered_at),
                 "time_since_heartbeat": None,
             }
             
@@ -1734,7 +1735,7 @@ def test_all_client_connections():
                 "nodes_tested": len(nodes),
                 "results": results,
                 "summary": summary,
-                "timestamp": datetime.now().isoformat(),
+                "timestamp": now_iso(),
             },
             f"Tested {len(nodes)} client nodes"
         )
@@ -3789,7 +3790,7 @@ def trigger_manual_sync():
             "summary": summary,
             "details": details,
             "sync_duration_ms": sync_duration_ms,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": now_iso(),
         }
 
         # Client-side: after applying the sync, re-detect hardware. If it changed
@@ -4103,7 +4104,7 @@ def check_for_updates():
             "summary": summary,
             "master_version": master_timestamp,
             "local_version": local_version,
-            "last_checked": datetime.now().isoformat()
+            "last_checked": now_iso()
         }, "Update check complete")
         
     except na.NetworkAccessBlocked:

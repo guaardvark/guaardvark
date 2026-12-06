@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Optional
 
 from flask import Blueprint, current_app, jsonify
-from backend.utils.clock import utcnow
+from backend.utils.clock import iso_utc, utcnow
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
 
 try:
@@ -255,8 +255,8 @@ def get_active_jobs_route():
                             "process_type": "training",
                             "status": tj.status.upper(),
                             "progress": tj.progress or 0,
-                            "last_update": tj.started_at.isoformat() if tj.started_at else None,
-                            "last_update_utc": tj.started_at.isoformat() if tj.started_at else None,
+                            "last_update": iso_utc(tj.started_at),
+                            "last_update_utc": iso_utc(tj.started_at),
                             "is_complete": False,
                             "message": f"{tj.pipeline_stage or 'training'}: {tj.name or tj.job_id}",
                             "description": f"{tj.pipeline_stage or 'training'}: {tj.name or tj.job_id}",
@@ -342,7 +342,7 @@ def cleanup_stuck_jobs_route():
                     if not any(j.get('job_id') == tj.job_id for j in active_jobs):
                         training_jobs_in_progress.append({
                             "job_id": tj.job_id,
-                            "last_update_utc": tj.started_at.isoformat() if tj.started_at else None,
+                            "last_update_utc": iso_utc(tj.started_at),
                             "is_complete": False,
                             "additional_data": {"training_job_id": tj.id}
                         })

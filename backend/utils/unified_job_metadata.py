@@ -7,9 +7,9 @@ from datetime import datetime
 from typing import Dict, List, Optional, Any
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.utils.clock import utcnow
+from backend.utils.clock import iso_local, utcnow
 from backend.utils.db_utils import DatabaseConnectionManager
-from backend.models import db, Task, Document, Client, Project
+from backend.models import db, Task, Document, Client, Project, iso_task_updated_at
 from backend.utils.unified_progress_system import get_unified_progress
 
 logger = logging.getLogger(__name__)
@@ -131,8 +131,8 @@ class UnifiedJobMetadata:
                         'type': task.type,
                         'status': task.status,
                         'priority': task.priority,
-                        'created_at': task.created_at.isoformat() if task.created_at else None,
-                        'updated_at': task.updated_at.isoformat() if task.updated_at else None,
+                        'created_at': iso_local(task.created_at),
+                        'updated_at': iso_task_updated_at(task.updated_at, task.created_at),
                         'output_filename': task.output_filename,
                         'model_name': task.model_name,
                     },

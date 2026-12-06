@@ -14,6 +14,7 @@ import re
 from backend.services.agent_tools import ToolRegistry, ToolResult, tool_needs_approval_card
 from backend.services import run_taint
 from backend.services.step_budget import StepBudget
+from backend.utils.clock import now_iso
 from backend.utils.agent_output_parser import (
     parse_tool_calls_structured,
     format_tool_result_for_llm,
@@ -670,8 +671,6 @@ class AgentExecutor:
 
     def _execute_iteration(self, prompt: str, system_prompt: str, iteration: int, process_id: Optional[str]) -> Dict[str, Any]:
         """Execute a single iteration of the agent loop"""
-        from datetime import datetime
-        
         # Get LLM response
         from backend.utils.llm_service import ChatMessage, MessageRole
         
@@ -717,7 +716,7 @@ class AgentExecutor:
                         thoughts=tool_call_response.thoughts,
                         tool_calls=[],
                         observations=[],
-                        timestamp=datetime.now().isoformat()
+                        timestamp=now_iso()
                     )
                 }
             # No tool calls and no final answer — LLM is thinking but not acting.
@@ -745,7 +744,7 @@ What tool do you need to call next?"""
                     thoughts=tool_call_response.thoughts or response_text,
                     tool_calls=[],
                     observations=[],
-                    timestamp=datetime.now().isoformat()
+                    timestamp=now_iso()
                 ),
                 'next_prompt': nudge_prompt
             }
@@ -903,7 +902,7 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
                 thoughts=tool_call_response.thoughts,
                 tool_calls=[tc.dict() for tc in tool_call_response.tool_calls],
                 observations=observations,
-                timestamp=datetime.now().isoformat()
+                timestamp=now_iso()
             ),
             'next_prompt': next_prompt
         }
@@ -1021,7 +1020,6 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
         tools via the Ollama API's tools parameter and returns structured
         ToolCallBlock objects.
         """
-        from datetime import datetime
         from backend.utils.llm_service import ChatMessage, MessageRole
 
         messages = [
@@ -1072,7 +1070,7 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
                         thoughts=response_text,
                         tool_calls=[],
                         observations=[],
-                        timestamp=datetime.now().isoformat()
+                        timestamp=now_iso()
                     ),
                     'next_prompt': (
                         f"You described using {described} but did not call it. "
@@ -1094,7 +1092,7 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
                         thoughts=response_text,
                         tool_calls=[],
                         observations=[],
-                        timestamp=datetime.now().isoformat()
+                        timestamp=now_iso()
                     )
                 }
             # Empty response, nudge
@@ -1106,7 +1104,7 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
                     thoughts="(no response)",
                     tool_calls=[],
                     observations=[],
-                    timestamp=datetime.now().isoformat()
+                    timestamp=now_iso()
                 ),
                 'next_prompt': (
                     f"You didn't call any tools or provide an answer.\n"
@@ -1229,7 +1227,7 @@ Based on the tool results, either call another tool or provide your final answer
                 thoughts=response_text,
                 tool_calls=[{'tool_name': s.tool_name, 'parameters': s.tool_kwargs} for s in tool_selections],
                 observations=observations,
-                timestamp=datetime.now().isoformat()
+                timestamp=now_iso()
             ),
             'next_prompt': next_prompt,
         }

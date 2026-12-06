@@ -69,7 +69,7 @@ def freshness(fix) -> Dict[str, Any]:
         return _state(OUT_OF_DATE, "file_missing", "The file this fix changes no longer exists.")
     except (OSError, UnicodeDecodeError) as exc:
         return _state(OUT_OF_DATE, "file_missing", f"The file this fix changes could not be read: {exc}")
-    modified_iso = datetime.fromtimestamp(modified).isoformat(timespec="seconds")
+    modified_iso = datetime.fromtimestamp(modified).astimezone().isoformat(timespec="seconds")
     old, new = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
     # A fix that adds to the text it replaces still finds that text once it
     # has landed, so the whole new text is the test for "already there".

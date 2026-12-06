@@ -13,6 +13,7 @@ from sqlalchemy.orm import defer, joinedload, selectinload
 
 # --- Database Models ---
 from backend.models import Client, Document, Project, Website, WebsitePage, db
+from backend.utils.clock import iso_local
 
 # --- End Database Models ---
 
@@ -103,13 +104,9 @@ def website_to_dict(website):
         "document_count": doc_count,  # Add document count
         # Add other fields from your model as needed
         "status": getattr(website, "status", "pending"),
-        "last_crawled": (
-            getattr(website, "last_crawled", None).isoformat()
-            if getattr(website, "last_crawled", None)
-            else None
-        ),
-        "created_at": website.created_at.isoformat() if website.created_at else None,
-        "updated_at": website.updated_at.isoformat() if website.updated_at else None,
+        "last_crawled": iso_local(getattr(website, "last_crawled", None)),
+        "created_at": iso_local(website.created_at),
+        "updated_at": iso_local(website.updated_at),
     }
 
 

@@ -6,6 +6,7 @@ import RebootProgressModal from "../modals/RebootProgressModal";
 import { ConfirmActionDialog } from "../settings/ui";
 import { useAppStore } from "../../stores/useAppStore";
 import { translate, useUiTranslation } from "../../i18n";
+import { parseServerTime } from "../../utils/serverTime";
 
 const DISMISSED_KEY = "guaardvark:update-banner-dismissed";
 
@@ -46,7 +47,10 @@ export function describeUpdate(health, baseline) {
 
   if (health.gpu_fault) {
     const at = String(health.gpu_fault.at || "");
-    const time = at.includes("T") ? at.split("T")[1].slice(0, 5) : "";
+    const when = at.includes("T") ? parseServerTime(at) : null;
+    const time = when
+      ? `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`
+      : "";
     return {
       kind: "restart",
       reason: "gpu_fault",

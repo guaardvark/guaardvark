@@ -12,6 +12,8 @@ from datetime import datetime
 from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.utils.clock import iso_local
+
 logger = logging.getLogger(__name__)
 
 connections_bp = Blueprint("connections_api", __name__, url_prefix="/api/connections")
@@ -527,7 +529,7 @@ def connection_usage():
             last_posted = last.get(connection.id)
             usage[str(connection.id)] = {
                 "posts": counts.get(connection.id, 0),
-                "last_posted_at": last_posted.isoformat() if last_posted else None,
+                "last_posted_at": iso_local(last_posted),
                 "scheduled": scheduled.get(connection.id, 0),
                 "rate_limits": rate_limits.usage(connection.id, limits),
             }

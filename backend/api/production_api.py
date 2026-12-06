@@ -5,6 +5,7 @@ from pathlib import Path
 from flask import Blueprint, request, jsonify, send_file
 
 from backend.models import db, Production, Project
+from backend.utils.clock import iso_any, iso_db, iso_local
 from backend.services.pipeline_service import dispatch_report
 from backend.services.production_service import ProductionService
 from backend.services.swarm.script_markup import effective_cast_required
@@ -142,7 +143,7 @@ def list_productions():
             {
                 "id": p.id, "name": p.name, "status": p.status,
                 "current_stage": p.current_stage, "project_id": p.project_id,
-                "created_at": p.created_at.isoformat() if p.created_at else None,
+                "created_at": iso_db(p.created_at),
                 "gpu_wait": _gpu_wait(p),
             }
             for p in productions
@@ -189,8 +190,8 @@ def get_production(prod_id):
         "id": p.id, "name": p.name,
         "status": p.status, "current_stage": p.current_stage,
         "project_id": p.project_id,
-        "created_at": p.created_at.isoformat() if p.created_at else None,
-        "updated_at": p.updated_at.isoformat() if p.updated_at else None,
+        "created_at": iso_db(p.created_at),
+        "updated_at": iso_db(p.updated_at),
         "script_text": p.script_text,
         "settings_json": p.settings_json,
         "error_blob": p.error_blob,
@@ -203,7 +204,11 @@ def get_production(prod_id):
 def _gpu_wait(p):
     """{"stage", "reason", "since"} while the production's stage waits for the GPU, else None."""
     from backend.services.production_service import gpu_wait_of
-    return gpu_wait_of(p)
+    note = gpu_wait_of(p)
+    if note and note.get("since"):
+        # Stored as local wall time.
+        note = {**note, "since": iso_any(note["since"])}
+    return note
 
 
 @bp.get("/<int:prod_id>/render-plan")
@@ -232,7 +237,7 @@ def _final_video(p):
         "filename": doc.filename,
         "path": doc.path,
         "url": f"/api/files/document/{doc.id}/download",
-        "created_at": doc.uploaded_at.isoformat() if doc.uploaded_at else None,
+        "created_at": iso_local(doc.uploaded_at),
     }
 
 

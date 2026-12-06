@@ -626,8 +626,8 @@ def save_code_editor_session():
             {"timestamp": "now"}, default=str
         ).replace('"now"', f'"{logger.handlers[0].formatter.formatTime(logger.makeRecord("", 0, "", 0, "", (), None)) if logger.handlers else "unknown"}"')
 
-        import datetime
-        session_data["lastSaved"] = datetime.datetime.now().isoformat()
+        from backend.utils.clock import now_iso
+        session_data["lastSaved"] = now_iso()
 
         with open(CODE_EDITOR_SESSION_FILE, "w", encoding="utf-8") as f:
             json.dump(session_data, f, indent=2, ensure_ascii=False)

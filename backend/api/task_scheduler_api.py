@@ -8,7 +8,8 @@ from typing import Dict, Any, Optional, List
 
 from flask import Blueprint, request, jsonify
 from backend.utils.response_utils import success_response, error_response
-from backend.models import Task, db
+from backend.models import Task, iso_task_updated_at, db
+from backend.utils.clock import iso_local, now_iso
 from backend.services.task_handlers import get_handler_registry, register_all_handlers
 from backend.services.cron_schedule import CronUnavailable, next_cron_run as _next_cron_run
 
@@ -75,7 +76,7 @@ def get_queue_summary():
             next_scheduled_info = {
                 "id": next_scheduled.id,
                 "handler": next_scheduled.task_handler,
-                "next_run_at": next_scheduled.next_run_at.isoformat() if next_scheduled.next_run_at else None
+                "next_run_at": iso_local(next_scheduled.next_run_at)
             }
 
         # Get currently running tasks with details
@@ -94,7 +95,7 @@ def get_queue_summary():
                 "status": task.status,
                 "progress": task.progress or 0,
                 "message": task.description or "Processing...",
-                "started_at": task.created_at.isoformat() if task.created_at else None
+                "started_at": iso_local(task.created_at)
             })
 
         return success_response({
@@ -109,7 +110,7 @@ def get_queue_summary():
             "next_scheduled": next_scheduled_info,
             "running_tasks": running_task_details,
             "available_handlers": list(registry._handlers.keys()),
-            "timestamp": datetime.now().isoformat()
+            "timestamp": now_iso()
         })
 
     except Exception as e:
@@ -183,13 +184,13 @@ def list_tasks():
                 "description": task.description,
                 "schedule_type": task.schedule_type,
                 "cron_expression": task.cron_expression,
-                "next_run_at": task.next_run_at.isoformat() if task.next_run_at else None,
-                "last_run_at": task.last_run_at.isoformat() if task.last_run_at else None,
+                "next_run_at": iso_local(task.next_run_at),
+                "last_run_at": iso_local(task.last_run_at),
                 "retry_count": task.retry_count or 0,
                 "max_retries": task.max_retries or 3,
                 "error_message": task.error_message,
-                "created_at": task.created_at.isoformat() if task.created_at else None,
-                "updated_at": task.updated_at.isoformat() if task.updated_at else None
+                "created_at": iso_local(task.created_at),
+                "updated_at": iso_task_updated_at(task.updated_at, task.created_at)
             })
 
         return success_response({
@@ -274,7 +275,7 @@ def create_task():
                 "handler": task.task_handler,
                 "status": task.status,
                 "schedule_type": task.schedule_type,
-                "created_at": task.created_at.isoformat() if task.created_at else None
+                "created_at": iso_local(task.created_at)
             },
             "message": "Task created successfully"
         })
@@ -308,15 +309,15 @@ def get_task(task_id):
                 "description": task.description,
                 "schedule_type": task.schedule_type,
                 "cron_expression": task.cron_expression,
-                "next_run_at": task.next_run_at.isoformat() if task.next_run_at else None,
-                "last_run_at": task.last_run_at.isoformat() if task.last_run_at else None,
+                "next_run_at": iso_local(task.next_run_at),
+                "last_run_at": iso_local(task.last_run_at),
                 "retry_count": task.retry_count or 0,
                 "max_retries": task.max_retries or 3,
                 "retry_delay": task.retry_delay or 60,
                 "error_message": task.error_message,
                 "parent_task_id": task.parent_task_id,
-                "created_at": task.created_at.isoformat() if task.created_at else None,
-                "updated_at": task.updated_at.isoformat() if task.updated_at else None
+                "created_at": iso_local(task.created_at),
+                "updated_at": iso_task_updated_at(task.updated_at, task.created_at)
             }
         })
 

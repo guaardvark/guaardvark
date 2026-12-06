@@ -5,6 +5,7 @@ import os
 from flask import Blueprint, request
 from backend.services.pending_fix_review import WAITING_STATUSES
 from backend.utils.response_utils import success_response, error_response
+from backend.utils.clock import iso_any
 
 logger = logging.getLogger(__name__)
 
@@ -403,7 +404,7 @@ def apply_fix(fix_id):
                 review.note_own_write(str(target), mtime_before)
                 return error_response(
                     f"The fix was applied, failed its checks and was undone: {record.get('error')} ({checks})",
-                    409, error_code="FIX_FAILED_CHECKS", data={"self_edit": record})
+                    409, error_code="FIX_FAILED_CHECKS", data={"self_edit": {**record, "created_at": iso_any(record.get("created_at"))}})
             applied = {"relative_path": record["files"][0]["path"], "self_edit_id": record["id"],
                        "restart_needed": record.get("restart_needed", False),
                        "reload_needed": record.get("reload_needed", False), "checks": record["checks"]}

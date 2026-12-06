@@ -915,7 +915,7 @@ class OfflineImageGenerator:
             self._gpu_fault = {
                 "error": first_line,
                 "where": where,
-                "at": datetime.now().isoformat(timespec="seconds"),
+                "at": datetime.now().astimezone().isoformat(timespec="seconds"),
             }
             logger.critical(
                 "GPU FAULT during %s: %s — the CUDA context in this process is dead. "

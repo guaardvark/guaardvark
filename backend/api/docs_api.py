@@ -11,6 +11,7 @@ from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
 from werkzeug.utils import secure_filename
+from backend.utils.clock import iso_local
 from backend.utils.db_utils import ensure_db_session_cleanup
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.path_safety import is_within
@@ -319,7 +320,7 @@ def get_document_usage(doc_id):
 
         # Get last indexed time as last retrieved time
         if document.indexed_at:
-            retrieval_stats["last_retrieved"] = document.indexed_at.isoformat()
+            retrieval_stats["last_retrieved"] = iso_local(document.indexed_at)
 
         # Estimate context hits based on document size and type
         if file_size > 0:
@@ -331,8 +332,8 @@ def get_document_usage(doc_id):
             "index_status": document.index_status,
             "retrieval_stats": retrieval_stats,
             "storage_size": file_size,
-            "uploaded_at": document.uploaded_at.isoformat() if document.uploaded_at else None,
-            "indexed_at": document.indexed_at.isoformat() if document.indexed_at else None,
+            "uploaded_at": iso_local(document.uploaded_at),
+            "indexed_at": iso_local(document.indexed_at),
         }
 
         return jsonify(usage_data), 200

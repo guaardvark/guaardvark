@@ -25,6 +25,8 @@ import time
 from pathlib import Path
 from typing import Iterable, Optional
 
+from backend.utils.clock import iso_any
+
 logger = logging.getLogger(__name__)
 
 _REPO_ROOT = Path(os.environ.get("GUAARDVARK_ROOT") or Path(__file__).resolve().parents[3])
@@ -151,7 +153,7 @@ def summary() -> dict:
     letters = profile["quantiles"]["letter"]
     return {
         "recorded": profile.get("source") == "recorded",
-        "recorded_at": profile.get("recorded_at"),
+        "recorded_at": iso_any(profile.get("recorded_at")),
         "keys": profile.get("keys"),
         "median_letter_ms": letters[len(letters) // 2],
         "min_keys": MIN_KEYS,

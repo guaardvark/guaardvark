@@ -14,6 +14,7 @@ import { useUnifiedProgress } from "../../contexts/UnifiedProgressContext";
 import StatusPill from "../settings/ui/StatusPill";
 import { jobSummary, kindLabel } from "../jobs/jobSummary";
 import { uiLocale, useUiTranslation } from "../../i18n";
+import { parseServerTime } from "../../utils/serverTime";
 
 const statusTone = (status) => {
   switch (status) {
@@ -45,9 +46,9 @@ const shortTime = (date) =>
     ? date.toLocaleString(uiLocale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
     : "";
 
-// tasks.due_date and updated_at hold UTC without a zone; created_at and last_run_at are this machine's time.
-const utc = (value) => (value ? new Date(`${String(value).replace(/Z$/, "")}Z`) : null);
-const local = (value) => (value ? new Date(value) : null);
+// The backend sends these with an offset; without one, tasks.due_date and updated_at are UTC.
+const utc = (value) => parseServerTime(value, "utc");
+const local = (value) => parseServerTime(value);
 
 const TaskCard = ({ task, onEdit, onStartJob, onStopJob }) => {
   const { t } = useUiTranslation();

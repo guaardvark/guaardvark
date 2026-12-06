@@ -22,6 +22,7 @@ import threading
 
 from backend.services.job_types import batch_failure, describe_failure
 from backend.utils import network_access as na
+from backend.utils.clock import iso_local
 
 logger = logging.getLogger(__name__)
 
@@ -2379,8 +2380,8 @@ def get_batch_generation_status(batch_id: str):
             "total_images": status.total_images,
             "completed_images": status.completed_images,
             "failed_images": status.failed_images,
-            "start_time": status.start_time.isoformat() if status.start_time else None,
-            "end_time": status.end_time.isoformat() if status.end_time else None,
+            "start_time": iso_local(status.start_time),
+            "end_time": iso_local(status.end_time),
             "output_dir": status.output_dir,
             "estimated_time_remaining": status.estimated_time_remaining,
             "error": status.error,
@@ -2497,8 +2498,8 @@ def list_batch_generations():
                     "total_images": batch.total_images,
                     "completed_images": batch.completed_images,
                     "failed_images": batch.failed_images,
-                    "start_time": batch.start_time.isoformat() if batch.start_time else None,
-                    "end_time": batch.end_time.isoformat() if batch.end_time else None,
+                    "start_time": iso_local(batch.start_time),
+                    "end_time": iso_local(batch.end_time),
                     "retry_data": getattr(batch, "retry_data", None),
                     "can_retry": bool(getattr(batch, "retry_data", None)),
                     "progress_percentage": _progress_percentage(batch),

@@ -10,6 +10,8 @@ from typing import Dict, List, Optional, Any, Tuple
 from flask import Blueprint, current_app, request, jsonify
 from datetime import datetime
 
+from backend.utils.clock import now_iso
+
 logger = logging.getLogger(__name__)
 
 # Simple response utilities - no external dependencies
@@ -847,7 +849,7 @@ def health_check():
             "active_model": active_model,
             "llm_available": llm_available,
             "chat_available": chat_available,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": now_iso(),
             # Declared surface area (routes that exist), NOT a runtime health claim.
             # Field names kept as `endpoints`/`capabilities` for the existing
             # frontend consumer (codeIntelligenceService.checkCodeIntelligenceHealth).

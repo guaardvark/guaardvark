@@ -21,6 +21,7 @@ from backend.models import MusicVideo, Production
 from backend.services.music_video_service import MusicVideoService
 from backend.services.pipeline_service import PipelineService
 from backend.services.production_service import ProductionService
+from backend.utils.clock import iso_db
 
 log = logging.getLogger(__name__)
 
@@ -70,8 +71,8 @@ def _spine_dict(row, kind: str) -> dict:
         "status": row.status,
         "current_stage": row.current_stage,
         "project_id": getattr(row, "project_id", None),
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "created_at": iso_db(row.created_at),
+        "updated_at": iso_db(row.updated_at),
     }
 
 

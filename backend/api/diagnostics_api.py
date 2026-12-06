@@ -17,6 +17,8 @@ import requests
 from flask import Blueprint, current_app, jsonify, request, send_file
 from sqlalchemy import desc
 
+from backend.utils.clock import now_iso
+
 try:
     import psutil
 except Exception:
@@ -823,7 +825,7 @@ def _selftest_results(test_mode: str, test_category: Optional[str], include_lega
     overall_status = _determine_overall_status(results)
     results["overall_status"] = overall_status
     results["test_mode"] = test_mode
-    results["timestamp"] = datetime.now().isoformat()
+    results["timestamp"] = now_iso()
 
     logger.info("Self-test results summary: %s", {
         "mode": test_mode,

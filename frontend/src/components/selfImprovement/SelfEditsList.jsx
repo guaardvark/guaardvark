@@ -7,6 +7,7 @@ import { Box, Typography } from "@mui/material";
 import SelfEditNotice from "../chat/SelfEditNotice";
 import { listSelfEdits } from "../../api/selfEditService";
 import { useUiTranslation } from "../../i18n";
+import { fullDateTime } from "../../utils/relativeAge";
 
 const SelfEditsList = () => {
   const { t } = useUiTranslation();
@@ -34,7 +35,7 @@ const SelfEditsList = () => {
       {edits.map((edit) => (
         <Box key={edit.id}>
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {t("selfImprovement.selfEdits.when", { when: (edit.created_at || "").replace("T", " "), id: edit.id })}
+            {t("selfImprovement.selfEdits.when", { when: fullDateTime(edit.created_at) || edit.created_at || "", id: edit.id })}
           </Typography>
           <SelfEditNotice
             edit={{ ...edit, files: (edit.files || []).map((f) => f.path) }}

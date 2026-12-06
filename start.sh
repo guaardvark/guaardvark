@@ -3125,7 +3125,7 @@ export GUAARDVARK_CONTEXT_PERSISTENCE=true
 export GUAARDVARK_RAG_DEBUG=true
 export GUAARDVARK_UNIFIED_INDEX=true
 export GUAARDVARK_ROOT="$SCRIPT_DIR"
-export TZ="America/New_York"
+# TZ is left alone: the machine's own zone applies unless TZ is set in the environment or .env.
 export CUDA_DEVICE_ORDER="PCI_BUS_ID"
 export TORCH_CUDNN_V8_API_ENABLED=1
 export OLLAMA_NUM_CTX=8192

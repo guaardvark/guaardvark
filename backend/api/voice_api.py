@@ -13,6 +13,7 @@ import threading
 import re
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Set
+from backend.utils.clock import now_iso
 import json
 import psutil
 import requests
@@ -490,7 +491,7 @@ def test_voice_api():
     return jsonify({
         "status": "success",
         "message": "Voice API is accessible",
-        "timestamp": datetime.now().isoformat()
+        "timestamp": now_iso()
     })
 
 # =============================================================================
@@ -505,7 +506,7 @@ def get_system_status():
         return jsonify({
             "status": "success",
             "system_status": status,
-            "timestamp": datetime.now().isoformat()
+            "timestamp": now_iso()
         })
     except (psutil.Error, OSError) as e:
         logger.error(f"Failed to get system status: {e}")
@@ -575,7 +576,7 @@ def kill_all_llm_processes():
             "total_failed": result["total_failed"],
             "before_status": before_status,
             "after_status": after_status,
-            "timestamp": datetime.now().isoformat()
+            "timestamp": now_iso()
         })
     except (psutil.Error, OSError) as e:
         logger.error(f"Failed to kill processes: {e}")
@@ -592,7 +593,7 @@ def cleanup_dead_processes():
         return jsonify({
             "status": "success",
             "message": "Dead processes cleaned up",
-            "timestamp": datetime.now().isoformat()
+            "timestamp": now_iso()
         })
     except (psutil.Error, OSError) as e:
         logger.error(f"Failed to cleanup processes: {e}")

@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
 from backend.utils.backend_http import BackendError, is_mcp_transport, request_json
+from backend.utils.clock import iso_local
 
 logger = logging.getLogger(__name__)
 
@@ -946,7 +947,7 @@ class SelfImprovementStatusTool(BaseTool):
                         "id": r.id,
                         "trigger": r.trigger,
                         "status": r.status,
-                        "created_at": r.timestamp.isoformat() if getattr(r, "timestamp", None) else None,
+                        "created_at": iso_local(getattr(r, "timestamp", None)),
                     }
                     for r in runs
                 ]

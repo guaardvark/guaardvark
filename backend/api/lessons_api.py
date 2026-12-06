@@ -22,6 +22,8 @@ from datetime import datetime
 
 from flask import Blueprint, jsonify, request
 
+from backend.utils.clock import iso_any
+
 logger = logging.getLogger(__name__)
 
 lessons_bp = Blueprint("lessons", __name__, url_prefix="/api/lessons")
@@ -478,4 +480,4 @@ def get_active_for_session():
 
     if not rec:
         return jsonify({"success": True, "active": False, "lesson_id": None})
-    return jsonify({"success": True, "active": True, **rec})
+    return jsonify({"success": True, "active": True, **rec, "started_at": iso_any(rec.get("started_at"))})

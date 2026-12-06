@@ -7,14 +7,25 @@ stays open.
 
 from flask import Blueprint, jsonify, request
 
+from backend.utils.clock import iso_any
+
 self_edit_bp = Blueprint("self_edits", __name__, url_prefix="/api/self-edits")
+
+# The records keep the machine's wall time; sent out with its offset.
+_TIMES = ("created_at", "reverted_at", "live_at")
+
+
+def _shown(record):
+    if not isinstance(record, dict):
+        return record
+    return {**record, **{k: iso_any(record[k]) for k in _TIMES if record.get(k)}}
 
 
 @self_edit_bp.route("", methods=["GET"])
 def list_self_edits():
     from backend.services.self_edit import list_edits
     limit = max(1, min(int(request.args.get("limit", 50)), 500))
-    return jsonify({"success": True, "edits": list_edits(limit=limit)})
+    return jsonify({"success": True, "edits": [_shown(r) for r in list_edits(limit=limit)]})
 
 
 @self_edit_bp.route("/<edit_id>", methods=["GET"])
@@ -23,7 +34,7 @@ def get_self_edit(edit_id):
     record = load(edit_id)
     if record is None:
         return jsonify({"success": False, "error": "No such change."}), 404
-    return jsonify({"success": True, "edit": record})
+    return jsonify({"success": True, "edit": _shown(record)})
 
 
 @self_edit_bp.route("/<edit_or_group>/revert", methods=["POST"])

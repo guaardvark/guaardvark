@@ -59,6 +59,9 @@ def _fired_within(last_fired_at, now: datetime, window_days: int) -> bool:
             last_fired_at = datetime.fromisoformat(last_fired_at)
         except ValueError:
             return False
+    if last_fired_at.tzinfo is not None and now.tzinfo is None:
+        # SymbolHit.to_dict sends the time with its offset; compare as local wall time.
+        last_fired_at = last_fired_at.astimezone().replace(tzinfo=None)
     return last_fired_at >= (now - timedelta(days=window_days))
 
 

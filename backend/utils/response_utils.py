@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from typing import Any, Optional, Dict, Union
-from datetime import datetime
 from flask import jsonify
+
+from backend.utils.clock import now_iso
 
 def make_response(
     success: bool, 
@@ -27,7 +28,7 @@ def make_response(
     """
     payload = {
         "success": success,
-        "timestamp": datetime.now().isoformat(),
+        "timestamp": now_iso(),
         "status_code": status_code
     }
     
