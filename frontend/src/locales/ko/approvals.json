@@ -61,7 +61,9 @@
     "reject": "거부",
     "cancel": "취소",
     "goingOutNext": "승인됨 — 다음 순번에 나감 ({{count}})",
-    "savedWaiting": "저장됨. 여전히 승인을 기다리는 중입니다."
+    "savedWaiting": "저장됨. 여전히 승인을 기다리는 중입니다.",
+    "clearHistory": "지우기",
+    "clearHistoryTooltip": "이 브라우저에 표시된 모든 항목을 숨깁니다. 데이터는 삭제되지 않습니다."
   },
   "chatTools": {
     "loadFailed": "목록을 불러올 수 없습니다",

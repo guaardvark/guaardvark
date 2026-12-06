@@ -61,7 +61,9 @@
     "reject": "拒绝",
     "cancel": "取消",
     "goingOutNext": "已批准 — 下次发布 ({{count}})",
-    "savedWaiting": "已保存。仍等待您的批准。"
+    "savedWaiting": "已保存。仍等待您的批准。",
+    "clearHistory": "清除",
+    "clearHistoryTooltip": "隐藏此浏览器中列出的所有内容。不会删除任何数据。"
   },
   "chatTools": {
     "loadFailed": "无法加载列表",

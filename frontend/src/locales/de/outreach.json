@@ -342,5 +342,31 @@
     "description": "Jeder gepostete, abgebrochene, abgelehnte und nicht unterstützte Punkt wird von dieser Karte ausgeblendet. Neue erscheinen hier, sobald sie abgeschlossen sind.",
     "keeps": "die Beiträge selbst und deren Protokoll: nichts wird gelöscht, die Posting-Limits zählen sie weiterhin mit, und die Kontaktaufnahme weiß noch, welche Threads sie beantwortet hat",
     "confirm": "Löschen"
+  },
+  "cards": {
+    "drafts": "Entwürfe",
+    "draft": "Entwurf",
+    "tools": "Beiträge finden & Setup"
+  },
+  "tabs": {
+    "find": "Beiträge finden"
+  },
+  "views": {
+    "waiting": "Warten ({{count}})",
+    "queue": "Posting-Warteschlange ({{count}})",
+    "history": "Verlauf",
+    "waitingHelp": "Warten auf deine Genehmigung.",
+    "queueHelp": "Genehmigt. Diese werden automatisch gepostet, der älteste zuerst.",
+    "queueEmpty": "Die Posting-Warteschlange ist leer.",
+    "historyEmpty": "Hier ist noch nichts."
+  },
+  "draft": {
+    "empty": "Wähle einen Entwurf links aus, um ihn zu lesen, zu bearbeiten und zu genehmigen oder abzulehnen. Nichts wird gepostet, bis du es genehmigst; genehmigte Reddit-, YouTube- und Facebook-Entwürfe werden dann automatisch nacheinander gepostet, und der Discord-Bot sendet die Discord-Entwürfe.",
+    "draftedAgo": "Entwurf vor {{age}}",
+    "insert": "Einfügen…",
+    "rewrite": "Umschreiben…"
+  },
+  "find": {
+    "help": "Suche nach Beiträgen, die eine Antwort verdienen. Entwürfe landen in „Warten“, wenn ein Durchgang abgeschlossen ist."
   }
 }

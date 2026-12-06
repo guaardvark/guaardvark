@@ -61,7 +61,9 @@
     "reject": "Rechazar",
     "cancel": "Cancelar",
     "goingOutNext": "Aprobado — se enviará a continuación ({{count}})",
-    "savedWaiting": "Guardado. Aún espera tu aprobación."
+    "savedWaiting": "Guardado. Aún espera tu aprobación.",
+    "clearHistory": "Limpiar",
+    "clearHistoryTooltip": "Oculta todo lo listado aquí en este navegador. No se borra nada."
   },
   "chatTools": {
     "loadFailed": "No se pudo cargar la lista",

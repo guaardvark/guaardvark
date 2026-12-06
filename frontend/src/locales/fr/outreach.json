@@ -342,5 +342,31 @@
     "description": "Chaque élément publié, interrompu, rejeté et non pris en charge est masqué de cette carte. Les nouveaux s'y affichent à leur achèvement.",
     "keeps": "les publications elles-mêmes et leur historique : rien n'est supprimé, les limites de publication les comptent toujours, et la Prospection sait toujours quels fils elle a répondus",
     "confirm": "Effacer"
+  },
+  "cards": {
+    "drafts": "Brouillons",
+    "draft": "Brouillon",
+    "tools": "Trouver et configurer"
+  },
+  "tabs": {
+    "find": "Trouver des posts"
+  },
+  "views": {
+    "waiting": "En attente ({{count}})",
+    "queue": "File d'attente ({{count}})",
+    "history": "Historique",
+    "waitingHelp": "En attente de votre approbation.",
+    "queueHelp": "Approuvés. Ces posts sont publiés automatiquement, du plus ancien au plus récent.",
+    "queueEmpty": "Rien n'est dans la file d'attente.",
+    "historyEmpty": "Rien ici pour le moment."
+  },
+  "draft": {
+    "empty": "Choisissez un brouillon à gauche pour le lire, le modifier, ou l'approuver/rejeter. Rien n'est publié avant votre approbation ; les brouillons Reddit, YouTube et Facebook approuvés sont ensuite publiés automatiquement, un par un, et le bot Discord envoie les brouillons Discord.",
+    "draftedAgo": "Brouillon il y a {{age}}",
+    "insert": "Insérer…",
+    "rewrite": "Réécrire…"
+  },
+  "find": {
+    "help": "Cherchez des posts qui méritent une réponse. Les brouillons arrivent dans « En attente » lorsqu'un passage est terminé."
   }
 }

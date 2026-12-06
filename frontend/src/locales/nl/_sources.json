@@ -1147,6 +1147,14 @@
       "en": "237ad3c816f9",
       "out": "2b3608e6a0d3"
     },
+    "publishes.clearHistory": {
+      "en": "719ea396ad92",
+      "out": "0b7011077b55"
+    },
+    "publishes.clearHistoryTooltip": {
+      "en": "2f27a2a05b24",
+      "out": "8f1be1d0da3b"
+    },
     "chatTools.loadFailed": {
       "en": "56e9cd968734",
       "out": "6d392d8a7b59"
@@ -29621,6 +29629,70 @@
     "clearHistoryDialog.confirm": {
       "en": "719ea396ad92",
       "out": "0b7011077b55"
+    },
+    "cards.drafts": {
+      "en": "22a31d86e018",
+      "out": "e63ca043a932"
+    },
+    "cards.draft": {
+      "en": "23d33e22acfc",
+      "out": "c05bafdb5603"
+    },
+    "cards.tools": {
+      "en": "898abc9d8b0c",
+      "out": "a87d42a5d66c"
+    },
+    "tabs.find": {
+      "en": "00e35fa3afc8",
+      "out": "15215936f862"
+    },
+    "views.waiting": {
+      "en": "8f67fcb01580",
+      "out": "54e352f35eb7"
+    },
+    "views.queue": {
+      "en": "ef78c2da7524",
+      "out": "798986b8dd9a"
+    },
+    "views.history": {
+      "en": "90ccd6497400",
+      "out": "cd15e2affae4"
+    },
+    "views.waitingHelp": {
+      "en": "cf4346533d04",
+      "out": "e0518758784d"
+    },
+    "views.queueHelp": {
+      "en": "424c80849acf",
+      "out": "be43896abf72"
+    },
+    "views.queueEmpty": {
+      "en": "85ed0679ef08",
+      "out": "9fc2797fe206"
+    },
+    "views.historyEmpty": {
+      "en": "ede1ba2f3e54",
+      "out": "69adc8918227"
+    },
+    "draft.empty": {
+      "en": "7752f149837e",
+      "out": "50bdef6cb0e2"
+    },
+    "draft.draftedAgo": {
+      "en": "eefbcf6f73cb",
+      "out": "755e05dceae7"
+    },
+    "draft.insert": {
+      "en": "44b12ffa8303",
+      "out": "cce0d847a788"
+    },
+    "draft.rewrite": {
+      "en": "c2b8fe069af7",
+      "out": "c0cad7b6b617"
+    },
+    "find.help": {
+      "en": "629c1870edab",
+      "out": "e1982fb13fc5"
     }
   },
   "plugins": {

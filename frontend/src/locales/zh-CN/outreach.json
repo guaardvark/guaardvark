@@ -336,5 +336,31 @@
     "description": "所有已发布、已中止、已拒绝和不支持的项目都将从此卡片中隐藏。新项目将在完成后显示在此。",
     "keeps": "帖子本身及其记录：不会被删除，发布限制仍会计算它们，且外联仍知道它回答了哪些线程",
     "confirm": "清除"
+  },
+  "cards": {
+    "drafts": "草稿",
+    "draft": "草稿",
+    "tools": "查找帖子与设置"
+  },
+  "tabs": {
+    "find": "查找帖子"
+  },
+  "views": {
+    "waiting": "等待中 ({{count}})",
+    "queue": "发布队列 ({{count}})",
+    "history": "历史记录",
+    "waitingHelp": "等待您的批准。",
+    "queueHelp": "已批准。这些帖子将自动发布，按最早时间排序。",
+    "queueEmpty": "发布队列中没有任何内容。",
+    "historyEmpty": "目前还没有内容。"
+  },
+  "draft": {
+    "empty": "在左侧选择一个草稿进行阅读、编辑，并批准或拒绝。在您批准之前，任何内容都不会发布；批准后的 Reddit、YouTube 和 Facebook 草稿将自动逐一发布，Discord 机器人将发送 Discord 草稿。",
+    "draftedAgo": "创建于 {{age}}",
+    "insert": "插入…",
+    "rewrite": "重写…"
+  },
+  "find": {
+    "help": "寻找值得回答的帖子。完成审核后，草稿将进入“等待中”。"
   }
 }

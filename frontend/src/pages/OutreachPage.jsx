@@ -22,6 +22,7 @@ import {
   ListItemText,
   MenuItem,
   Paper,
+  Popover,
   Select,
   Stack,
   TextField,
@@ -37,7 +38,6 @@ import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
 import StopCircleIcon from "@mui/icons-material/StopCircle";
-import VisibilityIcon from "@mui/icons-material/Visibility";
 import AddCommentIcon from "@mui/icons-material/AddComment";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
@@ -56,7 +56,8 @@ import ConfirmActionDialog from "../components/settings/ui/ConfirmActionDialog";
 import { AtTimeDialog } from "../components/jobs/ScheduleButton";
 import { NIGHT_SHIFT_CHANGED_EVENT, WHEN } from "../api/nightShiftService";
 import { translate, uiLocale, useUiTranslation, Trans } from "../i18n";
-import { draftWords } from "../utils/outreachDraftText";
+import { draftWords, shareDraftText, shareParts } from "../utils/outreachDraftText";
+import { fullDateTime, relativeAge } from "../utils/relativeAge";
 
 // Per-platform character soft-caps used by the pre-flight panel.
 // Sources: reddit (10000 comment), youtube (~10000), discord (2000),
@@ -95,6 +96,8 @@ const platformOptions = () => [
 
 // Terminal statuses the History panel lists ("all" shows these together).
 const HISTORY_STATUSES = ["posted", "aborted", "rejected", "unsupported"];
+
+const STATUS_COLORS = { posted: "success", approved: "success", aborted: "error", unsupported: "warning" };
 
 // "last 5 minutes ago", "last 3 hours ago", "last 52 days ago".
 const lastPostAgo = (t, seconds) => {
@@ -183,7 +186,15 @@ const OutreachPage = () => {
   const [approved, setApproved] = useState([]);
   const [selected, setSelected] = useState(null);
   const [modalError, setModalError] = useState(null);
+  // The words being edited. A link post (share) is edited as its title and
+  // its text and stored back as one document; `draft` is then the text.
   const [draft, setDraft] = useState("");
+  const [draftTitle, setDraftTitle] = useState("");
+  // Which drafts the list shows: "waiting" (for approval), "queue" (approved,
+  // posting on their own) or "history".
+  const [view, setView] = useState("waiting");
+  const [insertAnchor, setInsertAnchor] = useState(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [tone, setTone] = useState("default");
   const [platform, setPlatform] = useState("reddit");
   const [snippets, setSnippets] = useState(null);
@@ -238,10 +249,9 @@ const OutreachPage = () => {
       const list = Array.isArray(rows) ? rows : [];
       setQueue(list);
       setSelected((prev) => {
-        if (!prev) return prev;
-        const still = list.find((r) => r.id === prev.id);
-        if (still) return still;
-        return null;
+        // A draft picked from the posting queue or the history stays on show.
+        if (!prev || prev.status !== "drafted") return prev;
+        return list.find((r) => r.id === prev.id) || null;
       });
     } catch (e) {
       setError(t("outreach.errors.queueFetch", { error: e.message }));
@@ -364,32 +374,39 @@ const OutreachPage = () => {
   };
 
   const selectQueueItem = (row) => {
+    const parts = shareParts(row);
     setSelected(row);
-    setDraft(row.draft_text || "");
+    setDraftTitle(parts ? parts.title : "");
+    setDraft(parts ? parts.body : draftWords(row));
+    setMoreOpen(false);
     if (row.platform) setPlatform(row.platform);
     setError(null);
     setInfo(null);
   };
 
+  const share = shareParts(selected);
+  // The draft_text that stores what is on screen.
+  const composedDraft = () => (share ? shareDraftText(share, { title: draftTitle, body: draft }) : draft);
+  const titleOk = share ? draftTitle.trim().length > 0 && draftTitle.length <= platformLimits().reddit_share.max : null;
   const limit = platformLimits()[platform] || { max: 0, label: platform };
   const charCount = draft.length;
   const wordCount = countWords(draft);
-  const urls = useMemo(() => extractUrls(draft), [draft]);
+  const urls = useMemo(() => extractUrls(`${draft}\n${share?.link || ""}`), [draft, share?.link]);
 
   // Pre-flight gates
   const lengthOk = limit.max === 0 ? null : charCount > 0 && charCount <= limit.max;
   const linkOk = urls.length === 0 ? null : urls.every(u => /^https?:\/\/[^\s]+$/.test(u));
-  const draftPresent = draft.trim().length > 0;
+  const draftPresent = (share ? draftTitle : draft).trim().length > 0;
   const gradeOk = selected && selected.grade_score != null ? selected.grade_score >= 0.7 : null;
 
-  const preflightBlocksApprove = lengthOk === false || gradeOk === false || !draftPresent;
+  const preflightBlocksApprove = lengthOk === false || titleOk === false || gradeOk === false || !draftPresent;
 
   const handleApprove = async () => {
     if (!selected || preflightBlocksApprove) return;
     setBusy(true);
     setError(null); setInfo(null);
     try {
-      const row = await outreachApi.approveDraft(selected.id, draft);
+      const row = await outreachApi.approveDraft(selected.id, composedDraft());
       setInfo(`${t("outreach.info.approved", { id: selected.id })} ${row?.next || ""}`.trim());
       setSelected(null);
       setDraft("");
@@ -411,7 +428,7 @@ const OutreachPage = () => {
       setInfo(t("outreach.info.rejected", { id: selected.id }));
       setSelected(null);
       setDraft("");
-      await fetchQueue();
+      await Promise.all([fetchQueue(), fetchApproved(), fetchHistory()]);
     } catch (e) {
       setError(t("outreach.errors.reject", { error: e.message }));
     } finally {
@@ -466,8 +483,8 @@ const OutreachPage = () => {
     try {
       const out = await outreachApi.draftComment({
         platform,
-        thread_context: selected.draft_text
-          ? `(prior draft was: "${selected.draft_text}") — redraft with a different angle.`
+        thread_context: draftWords(selected)
+          ? `(prior draft was: "${draftWords(selected)}") — redraft with a different angle.`
           : "",
         target_url: selected.target_url,
         target_thread_id: selected.target_thread_id,
@@ -499,7 +516,7 @@ const OutreachPage = () => {
     setBusy(true);
     setError(null); setInfo(null);
     try {
-      const updated = await outreachApi.patchDraft(selected.id, { draft_text: draft, platform });
+      const updated = await outreachApi.patchDraft(selected.id, { draft_text: composedDraft(), platform });
       setSelected(updated);
       setInfo(t("outreach.info.saved", { id: selected.id }));
       await fetchQueue();
@@ -767,32 +784,82 @@ const OutreachPage = () => {
   // ─────────────────────────────────────────────────────────────────────────
   // Render
   // ─────────────────────────────────────────────────────────────────────────
-  // Eleven panels do not fit a screen as cards of their own: the queue, the
-  // draft and its checks stay cards, and the rest share three behind tabs.
+  // The page is three cards: the drafts, the draft picked from them, and the
+  // tools that find posts and hold the setup.
   const cardGroups = [
-    { id: "queue", layout: { x: 0, y: 0, w: 50, h: 58 } },
-    { id: "draft", layout: { x: 50, y: 0, w: 75, h: 58 } },
-    { id: "preflight", layout: { x: 125, y: 0, w: 50, h: 22 } },
-    { id: "action", layout: { x: 125, y: 22, w: 50, h: 36 } },
+    { id: "drafts", layout: { x: 0, y: 0, w: 52, h: 100 } },
+    { id: "draft", layout: { x: 52, y: 0, w: 78, h: 100 } },
     {
-      id: "reference",
-      title: t("outreach.groups.reference"),
-      layout: { x: 0, y: 58, w: 55, h: 42 },
-      tabs: ["source", "snippets", "citation"],
-    },
-    {
-      id: "records",
-      title: t("outreach.groups.records"),
-      layout: { x: 55, y: 58, w: 70, h: 42 },
-      tabs: ["history", "infographics"],
-    },
-    {
-      id: "setup",
-      title: t("outreach.groups.setup"),
-      layout: { x: 125, y: 58, w: 50, h: 42 },
-      tabs: ["profile", "typing"],
+      id: "tools",
+      title: t("outreach.cards.tools"),
+      layout: { x: 130, y: 0, w: 45, h: 100 },
+      tabs: ["find", "profile", "infographics", "typing"],
     },
   ];
+
+  const historyRows = history.filter((r) =>
+    historyFilter === "all" ? HISTORY_STATUSES.includes(r.status) : r.status === historyFilter);
+  const listRows = view === "waiting" ? queue : view === "queue" ? approved : historyRows;
+  const editable = selected?.status === "drafted";
+  const source = selected?.source || null;
+  const cadenceLine = status?.cadence
+    ? Object.entries(status.cadence)
+        .map(([name, c]) =>
+          c.redis === "unavailable"
+            ? t("outreach.header.redisOffline", { platform: name })
+            : t("outreach.header.cadence", { platform: name, posts: c.posts_in_24h ?? 0, cap: c.daily_cap ?? 0 }) +
+              (c.last_post_seconds_ago != null ? ` · ${lastPostAgo(t, c.last_post_seconds_ago)}` : ""))
+        .join("   ·   ")
+    : "";
+
+  const renderRow = (row) => (
+    <ListItemButton
+      key={row.id}
+      selected={selected?.id === row.id}
+      onClick={() => selectQueueItem(row)}
+      sx={{ borderRadius: 1, mb: 0.5, alignItems: "flex-start" }}
+    >
+      <ListItemText
+        disableTypography
+        primary={
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", minWidth: 0 }}>
+            <Chip size="small" label={row.platform} sx={{ height: 18, fontSize: "0.65rem" }} />
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>{row.action}</Typography>
+            {view === "history" && (
+              <Chip
+                size="small"
+                label={statusLabels()[row.status] || row.status}
+                color={STATUS_COLORS[row.status] || "default"}
+                sx={{ height: 18, fontSize: "0.65rem" }}
+              />
+            )}
+            {view !== "history" && row.grade_score != null && (
+              <Chip
+                size="small"
+                label={t("outreach.queue.grade", { grade: row.grade_score.toFixed(2) })}
+                color={row.grade_score >= 0.7 ? "success" : "warning"}
+                sx={{ height: 18, fontSize: "0.65rem" }}
+              />
+            )}
+            <Box sx={{ flex: 1 }} />
+            <Tooltip title={fullDateTime(row.created_at)}>
+              <Typography variant="caption" noWrap sx={{ fontWeight: 600, flexShrink: 0 }}>
+                {relativeAge(row.created_at)}
+              </Typography>
+            </Tooltip>
+          </Stack>
+        }
+        secondary={
+          <Typography
+            variant="caption"
+            sx={{ color: "text.secondary", mt: 0.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+          >
+            {(row.status === "posted" && row.posted_text) || draftWords(row) || t("outreach.queue.emptyDraft")}
+          </Typography>
+        }
+      />
+    </ListItemButton>
+  );
 
   return (
     // Bounded scroll container. The previous `minHeight: calc(100vh - 64px)`
@@ -803,52 +870,36 @@ const OutreachPage = () => {
     // pushed the whole page up; with overflow:auto here, scroll position is
     // preserved across renders.
     <Box sx={{ p: 2, height: "100%", overflowY: "auto" }}>
-      {/* Top status bar */}
-      <Paper sx={{ p: 1.5, mb: 2 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-          <Typography variant="h6" sx={{ mr: 2 }}>{t("outreach.header.title")}</Typography>
+      {/* Status bar: the two switches, and how much has gone out. */}
+      <Paper sx={{ px: 1.5, py: 1, mb: 1.5 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+          <Typography variant="h6">{t("outreach.header.title")}</Typography>
           {status ? (
-            <>
-              <Chip
-                size="small"
-                icon={<PowerSettingsNewIcon />}
-                color={status.enabled ? "success" : "default"}
-                label={status.enabled ? t("outreach.header.enabled") : t("outreach.header.disabled")}
-                onClick={handleEnableToggle}
-                variant="filled"
-              />
-              <Chip
-                size="small"
-                icon={<VisibilityIcon />}
-                color="warning"
-                label={t("outreach.header.approvalChip")}
-                variant="outlined"
-              />
-              {status.cadence && Object.entries(status.cadence).map(([p, c]) => (
-                <Chip
-                  key={p}
-                  size="small"
-                  variant="outlined"
-                  color={c.redis === "unavailable" ? "warning" : "default"}
-                  label={
-                    c.redis === "unavailable"
-                      ? t("outreach.header.redisOffline", { platform: p })
-                      : t("outreach.header.cadence", {
-                          platform: p,
-                          posts: c.posts_in_24h ?? 0,
-                          cap: c.daily_cap ?? 0,
-                        }) +
-                        (c.last_post_seconds_ago != null
-                          ? ` · ${lastPostAgo(t, c.last_post_seconds_ago)}`
-                          : "")
-                  }
-                />
-              ))}
-            </>
+            <Chip
+              size="small"
+              icon={<PowerSettingsNewIcon />}
+              color={status.enabled ? "success" : "default"}
+              label={status.enabled ? t("outreach.header.enabled") : t("outreach.header.disabled")}
+              onClick={handleEnableToggle}
+              variant="filled"
+            />
           ) : (
             <CircularProgress size={16} />
           )}
-          <Box sx={{ flex: 1 }} />
+          <Tooltip title={t("outreach.header.howItWorks")}>
+            <Typography variant="caption" noWrap sx={{ color: "text.secondary", flex: 1, minWidth: 0 }}>
+              {cadenceLine}
+            </Typography>
+          </Tooltip>
+          {lastTaskId != null && (
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              <Trans
+                i18nKey="outreach.header.lastPass"
+                values={{ id: lastTaskId }}
+                components={{ jobLink: <Link component={RouterLink} to="/tasks" underline="hover" /> }}
+              />
+            </Typography>
+          )}
           {status && (
             <Button
               size="small"
@@ -860,15 +911,6 @@ const OutreachPage = () => {
             >
               {status.posting_stopped ? t("outreach.header.resumePosting") : t("outreach.header.stopPosting")}
             </Button>
-          )}
-          {lastTaskId != null && (
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              <Trans
-                i18nKey="outreach.header.lastPass"
-                values={{ id: lastTaskId }}
-                components={{ jobLink: <Link component={RouterLink} to="/tasks" underline="hover" /> }}
-              />
-            </Typography>
           )}
           <Tooltip title={t("outreach.header.refresh")}>
             <IconButton
@@ -884,14 +926,6 @@ const OutreachPage = () => {
             {t("outreach.header.postingStoppedAlert")}
           </Alert>
         )}
-        {status && (
-          <Typography
-            variant="caption"
-            sx={{ color: "text.secondary", display: "block", mt: 1, fontSize: "0.7rem" }}
-          >
-            {t("outreach.header.howItWorks")}
-          </Typography>
-        )}
       </Paper>
 
       {error && (
@@ -903,120 +937,375 @@ const OutreachPage = () => {
 
       {busy && <LinearProgress sx={{ mb: 1 }} />}
 
-      {/* Each panel is a card on the shared board. */}
       <CardWorkspace
         boardKey="outreach"
-        version={2}
+        version={3}
         cards={groupCards([
           {
-            id: "profile",
-            title: t("outreach.profile.title"),
+            id: "drafts",
+            title: t("outreach.cards.drafts"),
             body: (
-              <Box sx={{ p: 1.5 }}>
-            <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
-              <Box sx={{ flex: 1 }} />
-              {profile && (
-                <Button
-                  size="small"
-                  variant={profileConfigured ? "text" : "outlined"}
-                  startIcon={profileConfigured ? <EditIcon /> : <AddIcon />}
-                  onClick={openProfileDialog}
-                  sx={{ textTransform: "none", py: 0.25 }}
-                >
-                  {profileConfigured ? t("outreach.profile.edit") : t("outreach.profile.setUp")}
-                </Button>
-              )}
-            </Stack>
-            {!profile ? (
-              <CircularProgress size={20} />
-            ) : profileConfigured ? (
-              <Stack spacing={0.5}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>{profile.name}</Typography>
-                <Typography
-                  variant="caption"
-                  sx={{ color: "text.secondary", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}
-                >
-                  {profile.pitch}
-                </Typography>
-                <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>
-                  {profile.site_url && (
+              <Box sx={{ p: 1.5, display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+                <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap", rowGap: 0.5 }}>
+                  {[
+                    ["waiting", t("outreach.views.waiting", { count: queue.length })],
+                    ["queue", t("outreach.views.queue", { count: approved.length })],
+                    ["history", t("outreach.views.history")],
+                  ].map(([id, label]) => (
                     <Chip
+                      key={id}
                       size="small"
-                      variant="outlined"
-                      label={t("outreach.profile.site")}
-                      sx={{ height: 18, fontSize: "0.65rem" }}
+                      label={label}
+                      variant={view === id ? "filled" : "outlined"}
+                      color={view === id ? "primary" : "default"}
+                      onClick={() => setView(id)}
                     />
-                  )}
-                  {profile.repo_url && (
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      label={t("outreach.profile.repo")}
-                      sx={{ height: 18, fontSize: "0.65rem" }}
-                    />
-                  )}
-                  {profile.account_handle && <Chip size="small" variant="outlined" label={`@${profile.account_handle}`} sx={{ height: 18, fontSize: "0.65rem" }} />}
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    label={t("outreach.profile.videoCount", { count: profile.videos?.length || 0 })}
-                    sx={{ height: 18, fontSize: "0.65rem" }}
-                  />
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    label={t("outreach.profile.featureCount", { count: profile.features?.length || 0 })}
-                    sx={{ height: 18, fontSize: "0.65rem" }}
-                  />
+                  ))}
+                  <Box sx={{ flex: 1 }} />
+                  <Tooltip title={t("outreach.queue.newTooltip")}>
+                    <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={openNewDraft} sx={{ textTransform: "none", py: 0.25 }}>
+                      {t("outreach.queue.new")}
+                    </Button>
+                  </Tooltip>
                 </Stack>
-                {!profile.site_url && (
-                  <Typography variant="caption" sx={{ color: "warning.main" }}>
-                    {t("outreach.profile.noSiteUrl")}
-                  </Typography>
+                {view === "history" ? (
+                  <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap", rowGap: 0.5 }}>
+                    {[...HISTORY_STATUSES, "all"].map((f) => (
+                      <Chip
+                        key={f}
+                        size="small"
+                        label={statusLabels()[f] || f}
+                        variant={historyFilter === f ? "filled" : "outlined"}
+                        onClick={() => setHistoryFilter(f)}
+                        sx={{ textTransform: "capitalize", height: 20, fontSize: "0.7rem" }}
+                      />
+                    ))}
+                    <Box sx={{ flex: 1 }} />
+                    {history.some((r) => HISTORY_STATUSES.includes(r.status)) && (
+                      <Tooltip title={t("outreach.history.clearTooltip")}>
+                        <span>
+                          <Button size="small" disabled={busy} onClick={() => setConfirmBulk("clearHistory")} sx={{ textTransform: "none", py: 0 }}>
+                            {t("outreach.history.clear")}
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    )}
+                  </Stack>
+                ) : (
+                  <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
+                    <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
+                      {view === "waiting" ? t("outreach.views.waitingHelp") : t("outreach.views.queueHelp")}
+                    </Typography>
+                    {queue.length + approved.length > 0 && (
+                      <Tooltip title={t("outreach.queue.rejectAllTooltip")}>
+                        <span>
+                          <Button size="small" color="error" disabled={busy} onClick={() => setConfirmBulk("rejectAll")} sx={{ textTransform: "none", py: 0, flexShrink: 0 }}>
+                            {t("outreach.queue.rejectAll", { count: queue.length + approved.length })}
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    )}
+                  </Stack>
                 )}
-              </Stack>
-            ) : (
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {t("outreach.profile.empty")}
-              </Typography>
-            )}
+                <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+                  {(view === "history" ? loadingHistory && history.length === 0 : loadingQueue && queue.length === 0) ? (
+                    <CircularProgress size={20} />
+                  ) : listRows.length === 0 ? (
+                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                      {view === "waiting"
+                        ? t("outreach.queue.empty")
+                        : view === "queue"
+                          ? t("outreach.views.queueEmpty")
+                          : t("outreach.views.historyEmpty")}
+                    </Typography>
+                  ) : (
+                    <List dense disablePadding>{listRows.map(renderRow)}</List>
+                  )}
+                </Box>
               </Box>
             ),
           },
           {
-            id: "queue",
-            title: t("outreach.queue.title", { count: queue.length }),
+            id: "draft",
+            title: t("outreach.cards.draft"),
+            body: !selected ? (
+              <Box sx={{ p: 3 }}>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  {t("outreach.draft.empty")}
+                </Typography>
+              </Box>
+            ) : (
+              <Box sx={{ p: 1.5, display: "flex", flexDirection: "column", gap: 1.25, height: "100%", minHeight: 0, overflowY: "auto" }}>
+                <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, textTransform: "capitalize" }}>{selected.platform}</Typography>
+                  <Chip size="small" variant="outlined" label={selected.action} />
+                  <Chip size="small" label={statusLabels()[selected.status] || selected.status} color={STATUS_COLORS[selected.status] || "default"} />
+                  {selected.grade_score != null && (
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      color={selected.grade_score >= 0.7 ? "success" : "warning"}
+                      label={t("outreach.queue.grade", { grade: selected.grade_score.toFixed(2) })}
+                    />
+                  )}
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>#{selected.id}</Typography>
+                  <Box sx={{ flex: 1 }} />
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {t("outreach.draft.draftedAgo", { age: relativeAge(selected.created_at) })}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {fullDateTime(selected.created_at)}
+                  </Typography>
+                </Stack>
+                {selected.target_url && (
+                  <Link href={selected.target_url} target="_blank" rel="noopener" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontSize: "0.85rem", wordBreak: "break-all" }}>
+                    {selected.target_url} <OpenInNewIcon fontSize="inherit" />
+                  </Link>
+                )}
+                {source && (source.title || source.text) && (
+                  <Box sx={{ borderLeft: 3, borderColor: "divider", pl: 1 }}>
+                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                      {source.author
+                        ? t("approvals.outreach.chat.answeringAuthor", { author: source.author })
+                        : t("approvals.outreach.chat.answering")}
+                      {source.community ? ` ${t("approvals.outreach.chat.answeringIn", { community: source.community })}` : ""}
+                    </Typography>
+                    {source.title && <Typography variant="subtitle2">{source.title}</Typography>}
+                    {source.text && (
+                      <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", maxHeight: 120, overflowY: "auto", color: "text.secondary" }}>
+                        {source.text}
+                      </Typography>
+                    )}
+                  </Box>
+                )}
+                <OutreachDraftImage draft={selected} />
+                {selected.abort_reason && selected.status !== "drafted" && (
+                  <Alert severity="warning" sx={{ py: 0.5 }}>{selected.abort_reason}</Alert>
+                )}
+
+                {editable ? (
+                  <>
+                    {share && (
+                      <TextField
+                        size="small"
+                        fullWidth
+                        label={t("social.postFields.title")}
+                        value={draftTitle}
+                        onChange={(e) => setDraftTitle(e.target.value)}
+                        helperText={`${draftTitle.length} / ${platformLimits().reddit_share.max}`}
+                        error={titleOk === false}
+                      />
+                    )}
+                    <TextField
+                      fullWidth
+                      multiline
+                      minRows={share ? 6 : 9}
+                      maxRows={22}
+                      label={share ? t("social.postFields.text") : t("approvals.outreach.textLabel")}
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      placeholder={t("outreach.drafting.placeholder")}
+                      sx={{ "& .MuiInputBase-input": { fontSize: "0.95rem" } }}
+                    />
+                    {share?.link && (
+                      <Typography variant="caption" sx={{ color: "text.secondary", wordBreak: "break-all" }}>
+                        {t("social.postFields.link")}: {share.link}
+                      </Typography>
+                    )}
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
+                      {[
+                        [lengthOk, `${t("outreach.drafting.chars", { count: charCount })}${limit.max > 0 ? ` / ${limit.max}` : ""}`],
+                        [linkOk, t("outreach.drafting.linkCount", { count: urls.length })],
+                        [gradeOk, t("outreach.preflight.gradeOk")],
+                      ].map(([passed, label]) => (
+                        <Stack key={label} direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+                          {formatGate(passed)}
+                          <Typography variant="caption" sx={{ color: passed === false ? "warning.main" : "text.secondary" }}>{label}</Typography>
+                        </Stack>
+                      ))}
+                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                        {t("outreach.drafting.words", { count: wordCount })}
+                      </Typography>
+                    </Stack>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
+                      <Button variant="contained" startIcon={<SendIcon />} disabled={preflightBlocksApprove || busy} onClick={handleApprove}>
+                        {t("outreach.action.approve")}
+                      </Button>
+                      <Button variant="outlined" startIcon={<SaveIcon />} disabled={!draftPresent || busy} onClick={handleSaveEdit}>
+                        {t("outreach.action.saveEdits")}
+                      </Button>
+                      <Button color="error" startIcon={<CloseIcon />} disabled={busy} onClick={handleReject}>
+                        {t("outreach.action.reject")}
+                      </Button>
+                      <Box sx={{ flex: 1 }} />
+                      <Button size="small" onClick={(e) => setInsertAnchor(e.currentTarget)} sx={{ textTransform: "none" }}>
+                        {t("outreach.draft.insert")}
+                      </Button>
+                      <Button size="small" onClick={() => setMoreOpen((open) => !open)} sx={{ textTransform: "none" }}>
+                        {t("outreach.draft.rewrite")}
+                      </Button>
+                    </Stack>
+                    {preflightBlocksApprove && (
+                      <Typography variant="caption" sx={{ color: "warning.main" }}>
+                        {t("outreach.action.fixWarnings")}
+                      </Typography>
+                    )}
+                    {moreOpen && (
+                      <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
+                        <FormControl size="small" sx={{ minWidth: 180 }}>
+                          <InputLabel>{t("outreach.drafting.platform")}</InputLabel>
+                          <Select value={platform} label={t("outreach.drafting.platform")} onChange={(e) => setPlatform(e.target.value)}>
+                            {platformOptions().map((p) => (<MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>))}
+                          </Select>
+                        </FormControl>
+                        <FormControl size="small" sx={{ minWidth: 220 }}>
+                          <InputLabel>{t("outreach.drafting.tone")}</InputLabel>
+                          <Select value={tone} label={t("outreach.drafting.tone")} onChange={(e) => setTone(e.target.value)}>
+                            {toneOptions().map((option) => (
+                              <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                            ))}
+                          </Select>
+                        </FormControl>
+                        <Tooltip title={t("outreach.drafting.redraftTooltip")}>
+                          <span>
+                            <Button size="small" variant="outlined" startIcon={<AddCommentIcon />} onClick={handleRedraft} disabled={busy}>
+                              {t("outreach.drafting.redraft")}
+                            </Button>
+                          </span>
+                        </Tooltip>
+                      </Stack>
+                    )}
+                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                      {t("outreach.action.note")}
+                    </Typography>
+                    <Popover
+                      open={Boolean(insertAnchor)}
+                      anchorEl={insertAnchor}
+                      onClose={() => setInsertAnchor(null)}
+                      anchorOrigin={{ vertical: "top", horizontal: "right" }}
+                      transformOrigin={{ vertical: "bottom", horizontal: "right" }}
+                    >
+                      <Box sx={{ p: 1.5, width: 340, maxHeight: 420, overflowY: "auto" }}>
+                        <Typography variant="subtitle2" sx={{ mb: 1 }}>{t("outreach.snippets.title")}</Typography>
+            {loadingSnippets ? (
+              <CircularProgress size={20} />
+            ) : snippets && (snippets.pitch || snippets.site_url || snippets.repo_url || snippets.videos?.length || Object.keys(snippets.feature_blurbs || {}).length) ? (
+              <Stack spacing={0.5}>
+                {snippets.pitch && (
+                  <Button size="small" variant="outlined" onClick={() => insertSnippet(snippets.pitch)}>
+                    {t("outreach.snippets.insertPitch")}
+                  </Button>
+                )}
+                {snippets.site_url && (
+                  <Button size="small" variant="outlined" onClick={() => insertSnippet(snippets.site_url)}>
+                    {t("outreach.snippets.insertSiteUrl")}
+                  </Button>
+                )}
+                {snippets.repo_url && (
+                  <Button size="small" variant="outlined" onClick={() => insertSnippet(snippets.repo_url)}>
+                    {t("outreach.snippets.insertRepoUrl")}
+                  </Button>
+                )}
+                {(snippets.videos || []).map((v, i) => (
+                  <Button key={`${v.url}-${i}`} size="small" variant="outlined" onClick={() => insertSnippet(v.url)}>
+                    {t("outreach.snippets.insertVideo", {
+                      label: v.label || t("outreach.snippets.videoNumber", { number: i + 1 }),
+                    })}
+                  </Button>
+                ))}
+                {Object.keys(snippets.feature_blurbs || {}).length > 0 && (
+                  <>
+                    <Divider sx={{ my: 1 }} />
+                    <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("outreach.snippets.featureBlurbs")}</Typography>
+                    {Object.entries(snippets.feature_blurbs).map(([k, v]) => (
+                      <Tooltip key={k} title={v} placement="left">
+                        <Button size="small" sx={{ justifyContent: "flex-start", textTransform: "none" }} onClick={() => insertSnippet(v)}>
+                          {k}
+                        </Button>
+                      </Tooltip>
+                    ))}
+                  </>
+                )}
+              </Stack>
+            ) : snippets ? (
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                {t("outreach.snippets.fillProfile")}
+              </Typography>
+            ) : (
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>{t("outreach.snippets.unavailable")}</Typography>
+            )}
+                        <Divider sx={{ my: 1.5 }} />
+                        <Typography variant="subtitle2" sx={{ mb: 1 }}>{t("outreach.citation.title")}</Typography>
+            <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+              <TextField
+                size="small"
+                fullWidth
+                placeholder={t("outreach.citation.placeholder")}
+                value={citationUrl}
+                onChange={(e) => setCitationUrl(e.target.value)}
+              />
+              <Button
+                size="small"
+                variant="contained"
+                onClick={handleFetchMeta}
+                disabled={!citationUrl.trim() || citationLoading}
+              >
+                {citationLoading ? <CircularProgress size={16} /> : t("outreach.citation.fetch")}
+              </Button>
+            </Stack>
+            {citationMeta && (
+              <Stack spacing={0.5}>
+                <Typography variant="body2"><strong>{citationMeta.title || t("outreach.citation.noTitle")}</strong></Typography>
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>{citationMeta.hostname}</Typography>
+                {citationMeta.description && (
+                  <Typography variant="caption" sx={{ fontStyle: "italic" }}>{citationMeta.description}</Typography>
+                )}
+                <Box>
+                  <Button size="small" onClick={insertCitation}>{t("outreach.citation.insert")}</Button>
+                </Box>
+              </Stack>
+            )}
+                      </Box>
+                    </Popover>
+                  </>
+                ) : (
+                  <>
+                    <Paper variant="outlined" sx={{ p: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                      <Typography variant="body2">
+                        {(selected.status === "posted" && selected.posted_text) || draftWords(selected) || t("outreach.queue.emptyDraft")}
+                      </Typography>
+                      {share?.link && (
+                        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1, wordBreak: "break-all" }}>
+                          {t("social.postFields.link")}: {share.link}
+                        </Typography>
+                      )}
+                    </Paper>
+                    {selected.status === "approved" && (
+                      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                        <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
+                          <Trans
+                            i18nKey="outreach.queue.approvedNote"
+                            components={{ approvalsLink: <Link component={RouterLink} to="/approvals" underline="hover" /> }}
+                          />
+                        </Typography>
+                        <Button color="error" startIcon={<CloseIcon />} disabled={busy} onClick={handleReject}>
+                          {t("outreach.action.reject")}
+                        </Button>
+                      </Stack>
+                    )}
+                  </>
+                )}
+              </Box>
+            ),
+          },
+          {
+            id: "find",
+            title: t("outreach.tabs.find"),
             body: (
               <Box sx={{ p: 1.5 }}>
-            <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 1 }}>
-              <Box sx={{ flex: 1 }} />
-              {queue.length + approved.length > 0 && (
-                <Tooltip title={t("outreach.queue.rejectAllTooltip")}>
-                  <span>
-                    <Button
-                      size="small"
-                      color="error"
-                      disabled={busy}
-                      onClick={() => setConfirmBulk("rejectAll")}
-                      sx={{ textTransform: "none", py: 0.25 }}
-                    >
-                      {t("outreach.queue.rejectAll", { count: queue.length + approved.length })}
-                    </Button>
-                  </span>
-                </Tooltip>
-              )}
-              <Tooltip title={t("outreach.queue.newTooltip")}>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<AddIcon />}
-                  onClick={openNewDraft}
-                  sx={{ textTransform: "none", py: 0.25 }}
-                >
-                  {t("outreach.queue.new")}
-                </Button>
-              </Tooltip>
-            </Stack>
+                <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1 }}>
+                  {t("outreach.find.help")}
+                </Typography>
             <Stack direction="row" spacing={0.5} sx={{ mb: 1, flexWrap: "wrap" }}>
               <Tooltip title={t("outreach.queue.redditPassTooltip")}>
                 <span style={{ flex: 1, minWidth: "30%" }}>
@@ -1106,51 +1395,6 @@ const OutreachPage = () => {
             >
               {t("outreach.queue.youtubePassNote")}
             </Typography>
-            {approved.length > 0 && (
-              <Paper variant="outlined" sx={{ mb: 1, p: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 600, display: "block", mb: 0.5 }}>
-                  {t("outreach.queue.approvedWaiting", { count: approved.length })}
-                </Typography>
-                <Typography
-                  variant="caption"
-                  sx={{ color: "text.secondary", display: "block", mb: 0.5, fontSize: "0.65rem" }}
-                >
-                  <Trans
-                    i18nKey="outreach.queue.approvedNote"
-                    components={{ approvalsLink: <Link component={RouterLink} to="/approvals" underline="hover" /> }}
-                  />
-                </Typography>
-                <List dense disablePadding sx={{ maxHeight: 140, overflowY: "auto" }}>
-                  {approved.map((r) => (
-                    <ListItemButton key={r.id} sx={{ py: 0.25, borderRadius: 1 }} disabled>
-                      <ListItemText
-                        primary={
-                          <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                            <Chip size="small" label={`#${r.id}`} sx={{ height: 16, fontSize: "0.6rem" }} />
-                            <Chip size="small" label={r.platform} sx={{ height: 16, fontSize: "0.6rem" }} />
-                            <Typography
-                              variant="caption"
-                              noWrap
-                              sx={{ color: "text.secondary", maxWidth: 140 }}
-                            >
-                              {r.target_url || r.target_thread_id || "—"}
-                            </Typography>
-                          </Stack>
-                        }
-                        secondary={
-                          r.created_at
-                            ? new Date(r.created_at).toLocaleString(uiLocale())
-                            : undefined
-                        }
-                        slotProps={{
-                          secondary: { variant: "caption", sx: { fontSize: "0.6rem" } }
-                        }}
-                      />
-                    </ListItemButton>
-                  ))}
-                </List>
-              </Paper>
-            )}
             <Paper variant="outlined" sx={{ mb: 1, p: 1 }}>
               <Typography variant="caption" sx={{ fontWeight: 600, display: "block", mb: 0.5 }}>
                 {t("outreach.queue.askInChat")}
@@ -1167,360 +1411,81 @@ const OutreachPage = () => {
                 ))}
               </Stack>
             </Paper>
-            {loadingQueue ? (
-              <CircularProgress size={20} />
-            ) : queue.length === 0 ? (
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {t("outreach.queue.empty")}
-              </Typography>
-            ) : (
-              <List dense disablePadding sx={{ maxHeight: 360, overflowY: "auto" }}>
-                {queue.map((row) => (
-                  <ListItemButton
-                    key={row.id}
-                    selected={selected?.id === row.id}
-                    onClick={() => selectQueueItem(row)}
-                    sx={{ borderRadius: 1, mb: 0.5 }}
-                  >
-                    <ListItemText
-                      primary={
-                        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                          <Chip size="small" label={row.platform} sx={{ height: 18, fontSize: "0.65rem" }} />
-                          {row.grade_score != null && (
-                            <Chip
-                              size="small"
-                              label={t("outreach.queue.grade", { grade: row.grade_score.toFixed(2) })}
-                              color={row.grade_score >= 0.7 ? "success" : "warning"}
-                              sx={{ height: 18, fontSize: "0.65rem" }}
-                            />
-                          )}
-                          {row.image_url && (
-                            <Chip
-                              size="small"
-                              variant="outlined"
-                              label={t("outreach.draftImage.chip")}
-                              sx={{ height: 18, fontSize: "0.65rem" }}
-                            />
-                          )}
-                        </Stack>
-                      }
-                      secondary={
-                        <Typography variant="caption" sx={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                          {draftWords(row) || t("outreach.queue.emptyDraft")}
-                        </Typography>
-                      }
-                    />
-                  </ListItemButton>
-                ))}
-              </List>
-            )}
               </Box>
             ),
           },
           {
-            id: "source",
-            title: t("outreach.source.title"),
+            id: "profile",
+            title: t("outreach.profile.title"),
             body: (
               <Box sx={{ p: 1.5 }}>
-            {selected ? (
-              <Stack spacing={1}>
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  {t("outreach.source.drafted", { date: new Date(selected.created_at).toLocaleString(uiLocale()) })}
-                </Typography>
-                {selected.target_url && (
-                  <Link href={selected.target_url} target="_blank" rel="noopener" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontSize: "0.85rem" }}>
-                    {selected.target_url} <OpenInNewIcon fontSize="inherit" />
-                  </Link>
-                )}
-                {selected.target_thread_id && (
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    {t("outreach.source.threadId", { id: selected.target_thread_id })}
-                  </Typography>
-                )}
-                <OutreachDraftImage draft={selected} />
-                {selected.abort_reason && (
-                  <Alert severity="warning" sx={{ py: 0.5 }}>{selected.abort_reason}</Alert>
-                )}
-              </Stack>
-            ) : (
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {t("outreach.source.empty")}
-              </Typography>
-            )}
-              </Box>
-            ),
-          },
-          {
-            id: "snippets",
-            title: t("outreach.snippets.title"),
-            body: (
-              <Box sx={{ p: 1.5 }}>
-            {loadingSnippets ? (
-              <CircularProgress size={20} />
-            ) : snippets && (snippets.pitch || snippets.site_url || snippets.repo_url || snippets.videos?.length || Object.keys(snippets.feature_blurbs || {}).length) ? (
-              <Stack spacing={0.5}>
-                {snippets.pitch && (
-                  <Button size="small" variant="outlined" onClick={() => insertSnippet(snippets.pitch)}>
-                    {t("outreach.snippets.insertPitch")}
-                  </Button>
-                )}
-                {snippets.site_url && (
-                  <Button size="small" variant="outlined" onClick={() => insertSnippet(snippets.site_url)}>
-                    {t("outreach.snippets.insertSiteUrl")}
-                  </Button>
-                )}
-                {snippets.repo_url && (
-                  <Button size="small" variant="outlined" onClick={() => insertSnippet(snippets.repo_url)}>
-                    {t("outreach.snippets.insertRepoUrl")}
-                  </Button>
-                )}
-                {(snippets.videos || []).map((v, i) => (
-                  <Button key={`${v.url}-${i}`} size="small" variant="outlined" onClick={() => insertSnippet(v.url)}>
-                    {t("outreach.snippets.insertVideo", {
-                      label: v.label || t("outreach.snippets.videoNumber", { number: i + 1 }),
-                    })}
-                  </Button>
-                ))}
-                {Object.keys(snippets.feature_blurbs || {}).length > 0 && (
-                  <>
-                    <Divider sx={{ my: 1 }} />
-                    <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("outreach.snippets.featureBlurbs")}</Typography>
-                    {Object.entries(snippets.feature_blurbs).map(([k, v]) => (
-                      <Tooltip key={k} title={v} placement="left">
-                        <Button size="small" sx={{ justifyContent: "flex-start", textTransform: "none" }} onClick={() => insertSnippet(v)}>
-                          {k}
-                        </Button>
-                      </Tooltip>
-                    ))}
-                  </>
-                )}
-              </Stack>
-            ) : snippets ? (
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {t("outreach.snippets.fillProfile")}
-              </Typography>
-            ) : (
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>{t("outreach.snippets.unavailable")}</Typography>
-            )}
-              </Box>
-            ),
-          },
-          {
-            id: "draft",
-            title: t("outreach.newDraft.body"),
-            body: (
-              <Box sx={{ p: 1.5 }}>
-            <Stack direction="row" spacing={2} sx={{ mb: 1.5 }}>
-              <FormControl size="small" sx={{ minWidth: 220 }}>
-                <InputLabel>{t("outreach.drafting.platform")}</InputLabel>
-                <Select value={platform} label={t("outreach.drafting.platform")} onChange={(e) => setPlatform(e.target.value)}>
-                  {platformOptions().map(p => (<MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>))}
-                </Select>
-              </FormControl>
-              <FormControl size="small" sx={{ minWidth: 240 }}>
-                <InputLabel>{t("outreach.drafting.tone")}</InputLabel>
-                <Select value={tone} label={t("outreach.drafting.tone")} onChange={(e) => setTone(e.target.value)}>
-                  {toneOptions().map((option) => (
-                    <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+            <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
               <Box sx={{ flex: 1 }} />
-              <Tooltip title={t("outreach.drafting.redraftTooltip")}>
-                <span>
-                  <Button
+              {profile && (
+                <Button
+                  size="small"
+                  variant={profileConfigured ? "text" : "outlined"}
+                  startIcon={profileConfigured ? <EditIcon /> : <AddIcon />}
+                  onClick={openProfileDialog}
+                  sx={{ textTransform: "none", py: 0.25 }}
+                >
+                  {profileConfigured ? t("outreach.profile.edit") : t("outreach.profile.setUp")}
+                </Button>
+              )}
+            </Stack>
+            {!profile ? (
+              <CircularProgress size={20} />
+            ) : profileConfigured ? (
+              <Stack spacing={0.5}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>{profile.name}</Typography>
+                <Typography
+                  variant="caption"
+                  sx={{ color: "text.secondary", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+                >
+                  {profile.pitch}
+                </Typography>
+                <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>
+                  {profile.site_url && (
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      label={t("outreach.profile.site")}
+                      sx={{ height: 18, fontSize: "0.65rem" }}
+                    />
+                  )}
+                  {profile.repo_url && (
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      label={t("outreach.profile.repo")}
+                      sx={{ height: 18, fontSize: "0.65rem" }}
+                    />
+                  )}
+                  {profile.account_handle && <Chip size="small" variant="outlined" label={`@${profile.account_handle}`} sx={{ height: 18, fontSize: "0.65rem" }} />}
+                  <Chip
                     size="small"
                     variant="outlined"
-                    startIcon={<AddCommentIcon />}
-                    onClick={handleRedraft}
-                    disabled={!selected || busy}
-                  >
-                    {t("outreach.drafting.redraft")}
-                  </Button>
-                </span>
-              </Tooltip>
-            </Stack>
-            <TextField
-              fullWidth
-              multiline
-              minRows={14}
-              maxRows={30}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={t("outreach.drafting.placeholder")}
-              sx={{ "& .MuiInputBase-input": { fontFamily: '"Inter","Roboto",sans-serif', fontSize: "0.95rem" } }}
-            />
-            <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t("outreach.drafting.words", { count: wordCount })}
-              </Typography>
-              <Typography variant="caption" sx={{ color: lengthOk === false ? "warning.main" : "text.secondary" }}>
-                {t("outreach.drafting.chars", { count: charCount })}
-                {limit.max > 0 ? ` / ${limit.max}` : ""}
-              </Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t("outreach.drafting.linkCount", { count: urls.length })}
-              </Typography>
-            </Stack>
-              </Box>
-            ),
-          },
-          {
-            id: "citation",
-            title: t("outreach.citation.title"),
-            body: (
-              <Box sx={{ p: 1.5 }}>
-            <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
-              <TextField
-                size="small"
-                fullWidth
-                placeholder={t("outreach.citation.placeholder")}
-                value={citationUrl}
-                onChange={(e) => setCitationUrl(e.target.value)}
-              />
-              <Button
-                size="small"
-                variant="contained"
-                onClick={handleFetchMeta}
-                disabled={!citationUrl.trim() || citationLoading}
-              >
-                {citationLoading ? <CircularProgress size={16} /> : t("outreach.citation.fetch")}
-              </Button>
-            </Stack>
-            {citationMeta && (
-              <Stack spacing={0.5}>
-                <Typography variant="body2"><strong>{citationMeta.title || t("outreach.citation.noTitle")}</strong></Typography>
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>{citationMeta.hostname}</Typography>
-                {citationMeta.description && (
-                  <Typography variant="caption" sx={{ fontStyle: "italic" }}>{citationMeta.description}</Typography>
-                )}
-                <Box>
-                  <Button size="small" onClick={insertCitation}>{t("outreach.citation.insert")}</Button>
-                </Box>
-              </Stack>
-            )}
-              </Box>
-            ),
-          },
-          {
-            id: "preflight",
-            title: t("outreach.preflight.title"),
-            body: (
-              <Box sx={{ p: 1.5 }}>
-            <Stack spacing={0.75}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                {formatGate(draftPresent)}
-                <Typography variant="body2">{t("outreach.preflight.draftPresent")}</Typography>
-              </Stack>
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                {formatGate(lengthOk)}
-                <Typography variant="body2">
-                  {t("outreach.preflight.lengthOk")}{" "}
-                  {limit.max > 0
-                    ? t("outreach.preflight.lengthDetail", { count: charCount, max: limit.max, label: limit.label })
-                    : t("outreach.preflight.noCap")}
-                </Typography>
-              </Stack>
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                {formatGate(linkOk)}
-                <Typography variant="body2">
-                  {t("outreach.preflight.linksOk")}{" "}
-                  {urls.length === 0 ? t("outreach.preflight.none") : `(${urls.length})`}
-                </Typography>
-              </Stack>
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                {formatGate(gradeOk)}
-                <Typography variant="body2">
-                  {t("outreach.preflight.gradeOk")}{" "}
-                  {selected?.grade_score != null
-                    ? `(${selected.grade_score.toFixed(2)})`
-                    : t("outreach.preflight.noDraftSelected")}
-                </Typography>
-              </Stack>
-            </Stack>
-              </Box>
-            ),
-          },
-          {
-            id: "action",
-            title: t("outreach.action.title"),
-            body: (
-              <Box sx={{ p: 1.5 }}>
-            <Stack spacing={1}>
-              <Button
-                fullWidth
-                variant="contained"
-                color="primary"
-                startIcon={<SendIcon />}
-                disabled={!selected || preflightBlocksApprove || busy}
-                onClick={handleApprove}
-              >
-                {t("outreach.action.approve")}
-              </Button>
-              {preflightBlocksApprove && selected && (
-                <Typography variant="caption" sx={{ color: "warning.main" }}>
-                  {t("outreach.action.fixWarnings")}
-                </Typography>
-              )}
-              <Button
-                fullWidth
-                variant="outlined"
-                startIcon={<SaveIcon />}
-                disabled={!selected || selected.status !== "drafted" || !draftPresent || busy}
-                onClick={handleSaveEdit}
-              >
-                {t("outreach.action.saveEdits")}
-              </Button>
-              <Button
-                fullWidth
-                variant="outlined"
-                startIcon={<CloseIcon />}
-                disabled={!selected || busy}
-                onClick={handleReject}
-              >
-                {t("outreach.action.reject")}
-              </Button>
-              <Typography variant="caption" sx={{ color: "text.secondary", mt: 1 }}>
-                {t("outreach.action.note")}
-              </Typography>
-            </Stack>
-
-          {selected && (
-            <Box sx={{ mt: 2 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1 }}>{t("outreach.selected.title")}</Typography>
-              <Stack spacing={0.5}>
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  <Trans
-                    i18nKey="outreach.selected.idStatus"
-                    values={{ id: selected.id }}
-                    components={{
-                      statusChip: (
-                        <Chip
-                          size="small"
-                          label={statusLabels()[selected.status] || selected.status}
-                          sx={{ height: 18, fontSize: "0.65rem" }}
-                        />
-                      ),
-                    }}
+                    label={t("outreach.profile.videoCount", { count: profile.videos?.length || 0 })}
+                    sx={{ height: 18, fontSize: "0.65rem" }}
                   />
-                </Typography>
-                {selected.task_id && (
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    {t("outreach.selected.taskId", { id: selected.task_id })}
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={t("outreach.profile.featureCount", { count: profile.features?.length || 0 })}
+                    sx={{ height: 18, fontSize: "0.65rem" }}
+                  />
+                </Stack>
+                {!profile.site_url && (
+                  <Typography variant="caption" sx={{ color: "warning.main" }}>
+                    {t("outreach.profile.noSiteUrl")}
                   </Typography>
                 )}
               </Stack>
-            </Box>
-          )}
-              </Box>
-            ),
-          },
-          {
-            id: "typing",
-            title: t("outreach.typing.title"),
-            body: (
-              <Box sx={{ p: 0.5, "& > .MuiPaper-root": { mt: 0, boxShadow: "none", backgroundColor: "transparent", backgroundImage: "none" } }}>
-                <TypingRhythmCard />
+            ) : (
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                {t("outreach.profile.empty")}
+              </Typography>
+            )}
               </Box>
             ),
           },
@@ -1534,143 +1499,11 @@ const OutreachPage = () => {
             ),
           },
           {
-            id: "history",
-            title: t("outreach.history.title"),
+            id: "typing",
+            title: t("outreach.typing.title"),
             body: (
-              <Box sx={{ p: 1.5 }}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1.5 }}>
-          <Box sx={{ flex: 1 }} />
-          {[...HISTORY_STATUSES, "all"].map((f) => (
-            <Chip
-              key={f}
-              size="small"
-              label={statusLabels()[f] || f}
-              variant={historyFilter === f ? "filled" : "outlined"}
-              color={historyFilter === f ? "primary" : "default"}
-              onClick={() => setHistoryFilter(f)}
-              sx={{ textTransform: "capitalize" }}
-            />
-          ))}
-          <Tooltip title={t("outreach.history.refresh")}>
-            <span>
-              <IconButton size="small" onClick={fetchHistory} disabled={loadingHistory}>
-                <RefreshIcon fontSize="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
-          {history.some((r) => HISTORY_STATUSES.includes(r.status)) && (
-            <Tooltip title={t("outreach.history.clearTooltip")}>
-              <span>
-                <Button
-                  size="small"
-                  disabled={busy}
-                  onClick={() => setConfirmBulk("clearHistory")}
-                  sx={{ textTransform: "none", py: 0.25 }}
-                >
-                  {t("outreach.history.clear")}
-                </Button>
-              </span>
-            </Tooltip>
-          )}
-        </Stack>
-        {loadingHistory && history.length === 0 ? (
-          <CircularProgress size={20} />
-        ) : (() => {
-          const filtered = historyFilter === "all"
-            ? history.filter((r) => HISTORY_STATUSES.includes(r.status))
-            : history.filter((r) => r.status === historyFilter);
-          if (filtered.length === 0) {
-            return (
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {t("outreach.history.empty")}
-              </Typography>
-            );
-          }
-          return (
-            <Box sx={{ maxHeight: 480, overflowY: "auto" }}>
-              <List dense disablePadding>
-                {filtered.map((row) => {
-                  const ts = row.created_at ? new Date(row.created_at) : null;
-                  const text = (row.posted_text || row.draft_text || "").trim();
-                  const statusColor = row.status === "posted" ? "success"
-                                    : row.status === "aborted" ? "error"
-                                    : row.status === "unsupported" ? "warning"
-                                    : "default";
-                  return (
-                    <Box
-                      key={row.id}
-                      sx={{
-                        py: 0.75, px: 1, mb: 0.5,
-                        borderRadius: 1,
-                        bgcolor: "background.default",
-                        borderLeft: 3,
-                        borderColor: row.status === "posted" ? "success.main"
-                                   : row.status === "aborted" ? "error.main"
-                                   : row.status === "unsupported" ? "warning.main"
-                                   : "divider",
-                      }}
-                    >
-                      <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-                        <Tooltip title={ts ? ts.toString() : ""}>
-                          <Typography variant="caption" sx={{ color: "text.secondary", minWidth: 130 }}>
-                            {ts ? ts.toLocaleString(uiLocale()) : "—"}
-                          </Typography>
-                        </Tooltip>
-                        <Chip size="small" label={row.platform} sx={{ height: 18, fontSize: "0.65rem" }} />
-                        <Chip
-                          size="small"
-                          label={statusLabels()[row.status] || row.status}
-                          color={statusColor}
-                          sx={{ height: 18, fontSize: "0.65rem" }}
-                        />
-                        {row.target_url ? (
-                          <Link
-                            href={row.target_url}
-                            target="_blank"
-                            rel="noopener"
-                            sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontSize: "0.8rem", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                          >
-                            {row.target_url} <OpenInNewIcon fontSize="inherit" />
-                          </Link>
-                        ) : (
-                          <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
-                            {t("outreach.history.noTarget")}
-                          </Typography>
-                        )}
-                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                          #{row.id}
-                        </Typography>
-                      </Stack>
-                      {text && (
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: "text.secondary",
-                            mt: 0.5,
-                            display: "-webkit-box",
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: "vertical",
-                            overflow: "hidden"
-                          }}
-                        >
-                          {text}
-                        </Typography>
-                      )}
-                      {row.abort_reason && (
-                        <Typography
-                          variant="caption"
-                          sx={{ color: "error.main", display: "block", mt: 0.25 }}
-                        >
-                          {row.abort_reason}
-                        </Typography>
-                      )}
-                    </Box>
-                  );
-                })}
-              </List>
-            </Box>
-          );
-        })()}
+              <Box sx={{ p: 0.5, "& > .MuiPaper-root": { mt: 0, boxShadow: "none", backgroundColor: "transparent", backgroundImage: "none" } }}>
+                <TypingRhythmCard />
               </Box>
             ),
           },

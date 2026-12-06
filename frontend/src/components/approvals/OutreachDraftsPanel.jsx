@@ -19,6 +19,7 @@ import {
   Paper,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import {
@@ -27,24 +28,14 @@ import {
   DesktopWindows as DesktopWindowsIcon,
 } from "@mui/icons-material";
 import { Link as RouterLink } from "react-router-dom";
-import { approveDraft, postNow, rejectDraft } from "../../api/outreachService";
+import { approveDraft, postNow, rejectAllDrafts, rejectDraft } from "../../api/outreachService";
+import ConfirmActionDialog from "../settings/ui/ConfirmActionDialog";
+import { fullDateTime, relativeAge } from "../../utils/relativeAge";
 import { usePendingApprovals } from "../../hooks/usePendingApprovals";
 import OutreachDraftImage from "../outreach/OutreachDraftImage";
 import { useAppStore } from "../../stores/useAppStore";
-import { translate, uiLocale, useUiTranslation } from "../../i18n";
+import { translate, useUiTranslation } from "../../i18n";
 import { draftWords, shareDraftText, shareParts } from "../../utils/outreachDraftText";
-
-const formatWhen = (iso) => {
-  if (!iso) return "";
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return "";
-  const mins = Math.round((Date.now() - then) / 60000);
-  if (mins < 1) return translate("approvals.when.justNow");
-  if (mins < 60) return translate("approvals.when.minutesAgo", { minutes: mins });
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return translate("approvals.when.hoursAgo", { hours });
-  return new Date(iso).toLocaleDateString(uiLocale());
-};
 
 // A draft's status as shown; the value from the API stays the one compared.
 const draftStatusLabel = (status) =>
@@ -67,6 +58,7 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [confirmRejectAll, setConfirmRejectAll] = useState(false);
   const setAgentScreenOpen = useAppStore((s) => s.setAgentScreenOpen);
   // The queue's state lives in the shared approvals store, which fetches it
   // again whenever the backend announces a post starting or ending or a draft
@@ -116,6 +108,26 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
     }
   };
 
+  const rejectAll = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const out = await rejectAllDrafts("all");
+      showMessage?.(
+        out?.left
+          ? t("outreach.rejectAllDialog.doneLeft", { count: out.rejected, left: out.left })
+          : t("outreach.rejectAllDialog.done", { count: out?.rejected ?? 0 }),
+      );
+      setSelectedId(null);
+    } catch (err) {
+      showMessage?.(t("outreach.rejectAllDialog.failed", { error: err.message }), "error");
+    } finally {
+      setConfirmRejectAll(false);
+      await Promise.all([onChanged?.(), refreshWatched()]);
+      setBusy(false);
+    }
+  };
+
   const startPost = async () => {
     setBusy(true);
     setError(null);
@@ -140,6 +152,12 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
               {d.action}
             </Typography>
             {watched?.running?.event_id === d.id && <Chip label={t("approvals.outreach.postingChip")} size="small" color="info" />}
+            <Box sx={{ flex: 1 }} />
+            <Tooltip title={fullDateTime(d.created_at)}>
+              <Typography variant="caption" noWrap sx={{ fontWeight: 600, flexShrink: 0 }}>
+                {relativeAge(d.created_at)}
+              </Typography>
+            </Tooltip>
           </Stack>
         }
         secondary={
@@ -147,7 +165,7 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
             variant="caption"
             sx={{ color: "text.secondary", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
           >
-            {draftWords(d) || t("approvals.noText")} · {formatWhen(d.created_at)}
+            {draftWords(d) || t("approvals.noText")}
           </Typography>
         }
       />
@@ -171,6 +189,15 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
     }
     return (
       <List dense disablePadding sx={{ maxHeight: 520, overflowY: "auto" }}>
+        <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 0.5 }}>
+          <Tooltip title={t("outreach.queue.rejectAllTooltip")}>
+            <span>
+              <Button size="small" color="error" disabled={busy} onClick={() => setConfirmRejectAll(true)} sx={{ textTransform: "none" }}>
+                {t("outreach.queue.rejectAll", { count: (drafts?.length || 0) + waiting.length })}
+              </Button>
+            </span>
+          </Tooltip>
+        </Box>
         {waiting.length > 0 && (
           <>
             <ListSubheader disableSticky>{t("approvals.outreach.queueHeading", { count: waiting.length })}</ListSubheader>
@@ -272,6 +299,13 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
           {selected.grade_score != null && (
             <Chip label={t("approvals.outreach.grade", { score: Number(selected.grade_score).toFixed(2) })} size="small" variant="outlined" />
           )}
+          <Box sx={{ flex: 1 }} />
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {t("outreach.draft.draftedAgo", { age: relativeAge(selected.created_at) })}
+          </Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {fullDateTime(selected.created_at)}
+          </Typography>
         </Stack>
         {selected.target_url && (
           <Typography variant="body2" sx={{ mb: 2, wordBreak: "break-all" }}>
@@ -337,6 +371,20 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
     <Box sx={{ display: "flex", minHeight: 360 }}>
       <Box sx={{ width: 340, borderRight: 1, borderColor: "divider" }}>{renderList()}</Box>
       <Box sx={{ flex: 1, overflowY: "auto" }}>{renderDetail()}</Box>
+      <ConfirmActionDialog
+        open={confirmRejectAll}
+        title={t("outreach.rejectAllDialog.title", { count: (drafts?.length || 0) + waiting.length })}
+        description={t("outreach.rejectAllDialog.description")}
+        facts={[
+          { label: t("outreach.rejectAllDialog.waiting"), value: drafts?.length || 0 },
+          { label: t("outreach.rejectAllDialog.approved"), value: waiting.length },
+        ]}
+        keeps={t("outreach.rejectAllDialog.keeps")}
+        confirmLabel={t("outreach.rejectAllDialog.confirm")}
+        busy={busy}
+        onConfirm={rejectAll}
+        onClose={() => setConfirmRejectAll(false)}
+      />
     </Box>
   );
 };

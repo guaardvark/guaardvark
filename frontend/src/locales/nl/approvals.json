@@ -61,7 +61,9 @@
     "reject": "Weigeren",
     "cancel": "Annuleren",
     "goingOutNext": "Goedgekeurd — gaat er volgende uit ({{count}})",
-    "savedWaiting": "Opgeslagen. Het wacht nog op jouw goedkeuring."
+    "savedWaiting": "Opgeslagen. Het wacht nog op jouw goedkeuring.",
+    "clearHistory": "Wissen",
+    "clearHistoryTooltip": "Verberg alles wat hier staat in deze browser. Niets wordt verwijderd."
   },
   "chatTools": {
     "loadFailed": "Lijst kon niet worden geladen",

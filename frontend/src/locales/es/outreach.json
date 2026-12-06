@@ -342,5 +342,31 @@
     "description": "Cada elemento publicado, abortado, rechazado y no compatible se ocultará de esta tarjeta. Los nuevos aparecerán aquí a medida que terminen.",
     "keeps": "las publicaciones en sí y el registro de las mismas: nada se elimina, los límites de publicación siguen contándolas, y la Difusión sigue sabiendo a qué hilos respondió",
     "confirm": "Limpiar"
+  },
+  "cards": {
+    "drafts": "Borradores",
+    "draft": "Borrador",
+    "tools": "Buscar publicaciones y configuración"
+  },
+  "tabs": {
+    "find": "Buscar publicaciones"
+  },
+  "views": {
+    "waiting": "Esperando ({{count}})",
+    "queue": "Cola de publicación ({{count}})",
+    "history": "Historial",
+    "waitingHelp": "Esperando tu aprobación.",
+    "queueHelp": "Aprobado. Estas se publican solas, de la más antigua a la más reciente.",
+    "queueEmpty": "No hay nada en la cola de publicación.",
+    "historyEmpty": "Aún no hay nada aquí."
+  },
+  "draft": {
+    "empty": "Selecciona un borrador a la izquierda para leerlo, editarlo y aprobarlo o rechazarlo. Nada se publica hasta que lo apruebes; los borradores de Reddit, YouTube y Facebook aprobados se publican solos, uno a la vez, y el bot de Discord envía los borradores de Discord.",
+    "draftedAgo": "Borrador de {{age}}",
+    "insert": "Insertar…",
+    "rewrite": "Reescribir…"
+  },
+  "find": {
+    "help": "Busca publicaciones que valga la pena responder. Los borradores pasan a Esperando cuando se completa una pasada."
   }
 }

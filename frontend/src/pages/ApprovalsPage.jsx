@@ -59,6 +59,7 @@ import {
 } from "../hooks/usePendingApprovals";
 import { CardWorkspace } from "../components/board";
 import { translate, uiLocale, useUiTranslation } from "../i18n";
+import { fullDateTime, relativeAge } from "../utils/relativeAge";
 
 // status → chip colour, so a publish reads the same wherever it appears.
 const STATUS_COLOR = {
@@ -132,6 +133,17 @@ const editedLine = (record) => {
   return translate("approvals.publishes.edited", { when });
 };
 
+// Clear on the History card hides what is listed now. The mark is the time of
+// the click, kept in this browser; nothing on the server changes.
+const HISTORY_CLEARED_KEY = "guaardvark-approvals-history-cleared-at";
+const readHistoryCleared = () => {
+  try {
+    return Number(window.localStorage.getItem(HISTORY_CLEARED_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+
 // Cards a link may bring into view (?tab=outreach).
 const CARDS = ["pending", "outreach", "code", "chat_tools", "history"];
 
@@ -143,6 +155,16 @@ const ApprovalsPage = () => {
   const [queued, setQueued] = useState([]);
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyClearedAt, setHistoryClearedAt] = useState(readHistoryCleared);
+  const clearHistory = useCallback(() => {
+    const mark = Date.now();
+    try {
+      window.localStorage.setItem(HISTORY_CLEARED_KEY, String(mark));
+    } catch {
+      // Without storage the list is hidden until the page is reloaded.
+    }
+    setHistoryClearedAt(mark);
+  }, []);
   // The waiting publishes and the history are separate cards, each with its own selection.
   const [selectedIds, setSelectedIds] = useState({ pending: null, history: null });
   const select = (kind, id) => setSelectedIds((current) => ({ ...current, [kind]: id }));
@@ -229,7 +251,11 @@ const ApprovalsPage = () => {
     return () => clearTimeout(timer);
   }, [linkedCard]);
 
-  const rowsOf = useMemo(() => ({ pending, history }), [pending, history]);
+  const shownHistory = useMemo(
+    () => (historyClearedAt ? history.filter((r) => new Date(r.created_at).getTime() > historyClearedAt) : history),
+    [history, historyClearedAt],
+  );
+  const rowsOf = useMemo(() => ({ pending, history: shownHistory }), [pending, shownHistory]);
 
   const runAction = async (record, action, verb) => {
     setBusyId(record.id);
@@ -295,6 +321,15 @@ const ApprovalsPage = () => {
     }
     return (
       <List dense disablePadding sx={{ maxHeight: 520, overflowY: "auto" }}>
+        {kind === "history" && (
+          <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 0.5 }}>
+            <Tooltip title={t("approvals.publishes.clearHistoryTooltip")}>
+              <Button size="small" onClick={clearHistory} sx={{ textTransform: "none" }}>
+                {t("approvals.publishes.clearHistory")}
+              </Button>
+            </Tooltip>
+          </Box>
+        )}
         {rows.map((record) => (
           <ListItemButton
             key={record.id}
@@ -311,6 +346,12 @@ const ApprovalsPage = () => {
                     <Chip label={record.requested_by} size="small" variant="outlined" />
                   )}
                   {record.edited_at && <Chip label={t("approvals.publishes.editedChip")} size="small" variant="outlined" />}
+                  <Box sx={{ flex: 1 }} />
+                  <Tooltip title={fullDateTime(record.created_at)}>
+                    <Typography variant="caption" noWrap sx={{ fontWeight: 600, flexShrink: 0 }}>
+                      {relativeAge(record.created_at)}
+                    </Typography>
+                  </Tooltip>
                 </Stack>
               }
               secondary={
@@ -324,7 +365,7 @@ const ApprovalsPage = () => {
                     overflow: "hidden"
                   }}
                 >
-                  {record.title || record.body || t("approvals.noText")} · {formatWhen(record.created_at)}
+                  {record.title || record.body || t("approvals.noText")}
                 </Typography>
               }
             />
