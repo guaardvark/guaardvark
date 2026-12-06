@@ -47,6 +47,7 @@ import JobOrderSetting from "../components/settings/JobOrderSetting";
 import CommercialSafeSetting from "../components/settings/CommercialSafeSetting";
 import UpdatesPanel from "../components/settings/UpdatesPanel";
 import NetworkAccessSection from "../components/settings/NetworkAccessSection";
+import RemoteAccessSection from "../components/settings/RemoteAccessSection";
 import { offerNetworkAccess } from "../api/networkAccess";
 import ReportProblemSection from "../components/settings/ReportProblemSection";
 import { handleResponse } from "../api/apiClient";
@@ -4088,13 +4089,14 @@ const SettingsPage = () => {
 
   const apiKeyPanel = <ApiKeySection />;
   const networkAccessPanel = <NetworkAccessSection showMessage={showMessage} />;
+  const remoteAccessPanel = <RemoteAccessSection showMessage={showMessage} />;
   const updatesPanel = <UpdatesPanel showMessage={showMessage} />;
 
   const columnSets =
     columns === 3
       ? [
           [generalPanel, chatPanel, dataPanel, updatesPanel, aboutPanel],
-          [modelsPanel, knowledgePanel, networkAccessPanel, apiKeyPanel, dangerPanel],
+          [modelsPanel, knowledgePanel, networkAccessPanel, remoteAccessPanel, apiKeyPanel, dangerPanel],
           [generationPanel, agentsPanel, syncPanel, developerPanel],
         ]
       : columns === 2
@@ -4111,6 +4113,7 @@ const SettingsPage = () => {
               knowledgePanel,
               syncPanel,
               networkAccessPanel,
+              remoteAccessPanel,
               apiKeyPanel,
               dataPanel,
               dangerPanel,
@@ -4128,6 +4131,7 @@ const SettingsPage = () => {
               agentsPanel,
               syncPanel,
               networkAccessPanel,
+              remoteAccessPanel,
               apiKeyPanel,
               dataPanel,
               dangerPanel,
