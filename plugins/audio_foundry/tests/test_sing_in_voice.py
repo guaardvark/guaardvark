@@ -310,6 +310,7 @@ def _orch():
     orch = MagicMock()
     orch.enabled = True
     orch.gpu_holder.return_value = None
+    orch.reserve_vram.return_value = ("granted", "")
     return orch
 
 
@@ -318,14 +319,14 @@ def test_a_transient_task_reserves_its_slot_and_drops_it_afterwards(monkeypatch)
     orch = _orch()
     d = Dispatcher(orchestrator=orch)
     order = []
-    orch.request_vram.side_effect = lambda *a, **kw: order.append("request")
+    orch.reserve_vram.side_effect = lambda *a, **kw: order.append("request") or ("granted", "")
     orch.mark_loaded.side_effect = lambda *a, **kw: order.append("mark_loaded")
     orch.evict.side_effect = lambda *a, **kw: order.append("evict")
 
     assert d.run_transient("sing", 2900, lambda: order.append("work") or "sung") == "sung"
 
     assert order == ["request", "mark_loaded", "work", "evict"]
-    orch.request_vram.assert_called_once_with("audio_foundry:sing", 2900, 70, exclusive=False)
+    orch.reserve_vram.assert_called_once_with("audio_foundry:sing", 2900, 70, exclusive=False)
     orch.evict.assert_called_once_with("audio_foundry:sing")
     orch.release.assert_not_called()
 
@@ -363,7 +364,32 @@ def test_a_transient_task_waits_for_a_render_only_while_the_card_is_short(monkey
     with pytest.raises(GpuBusy, match="video_render:batch_1"):
         d.run_transient("sing", 2900, lambda: ran.append(1))
     assert ran == []
-    orch.request_vram.assert_not_called()
+    orch.reserve_vram.assert_not_called()
+
+
+def test_a_refused_transient_task_runs_only_when_the_card_has_room(monkeypatch):
+    monkeypatch.setattr(dispatcher_module, "_GPU_WAIT_POLL_S", 0)
+
+    # Refused, but the card has room: it runs, with no slot to mark or drop.
+    monkeypatch.setattr(dispatcher_module, "_free_vram_mb", lambda: 2900 + dispatcher_module._HEADROOM_MB)
+    orch = _orch()
+    orch.reserve_vram.return_value = ("refused", "card is short")
+    assert Dispatcher(orchestrator=orch).run_transient("sing", 2900, lambda: "sung") == "sung"
+    orch.mark_loaded.assert_not_called()
+    orch.evict.assert_not_called()
+
+    # Refused and short past the wait limit: it never runs.
+    monkeypatch.setattr(dispatcher_module, "_free_vram_mb", lambda: 1000)
+    orch = _orch()
+    orch.reserve_vram.return_value = ("refused", "card is short")
+    d = Dispatcher(orchestrator=orch)
+    d.gpu_wait_s = 0
+    ran = []
+    with pytest.raises(GpuBusy, match="card is short"):
+        d.run_transient("sing", 2900, lambda: ran.append(1))
+    assert ran == []
+    orch.mark_loaded.assert_not_called()
+    orch.evict.assert_not_called()
 
 
 def test_without_cuda_the_work_runs_with_no_reservation(monkeypatch):
