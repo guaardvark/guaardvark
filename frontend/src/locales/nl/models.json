@@ -107,7 +107,13 @@
     "pluginRunning": "Audio Foundry draait",
     "pluginStatus": "Audio Foundry {{status}}",
     "stopped": "gestopt",
-    "startPlugin": "Plugin starten"
+    "startPlugin": "Plugin starten",
+    "removed": "{{name}} verwijderd ({{size}} vrijgemaakt).",
+    "removeDescription": "Verwijdert deze bestanden van deze computer. Installeren downloadt ze opnieuw.",
+    "removeFrees": "Maakt vrij",
+    "removeEnvironment": "Ook de Python-omgeving {{path}} verwijderen ({{size}})",
+    "environmentShared": "De Python-omgeving {{path}} blijft: {{names}} gebruikt hem.",
+    "removeKeeps": "je gemaakte audio, opgeslagen stemmen en de andere modellen"
   },
   "imageModels": {
     "removed": "{{name}} verwijderd.",

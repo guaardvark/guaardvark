@@ -106,6 +106,14 @@ class VoiceGenBackend(AudioBackend):
     def is_loaded(self) -> bool:
         return self._chatterbox.is_loaded or self._chatterbox_mtl.is_loaded or self._kokoro.is_loaded
 
+    @property
+    def loaded_models(self) -> list[str]:
+        """The catalog ids (backend/services/audio_foundry_models.py) of the
+        engines that hold their model now."""
+        engines = (("chatterbox", self._chatterbox), ("chatterbox-multilingual", self._chatterbox_mtl),
+                   ("kokoro", self._kokoro))
+        return [model for model, engine in engines if engine.is_loaded]
+
     def select_for_request(self, params: dict[str, Any]) -> bool:
         """Note the engine this request speaks with, for load().
 

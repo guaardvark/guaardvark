@@ -107,7 +107,13 @@
     "pluginRunning": "Audio Foundry em execução",
     "pluginStatus": "Audio Foundry {{status}}",
     "stopped": "parado",
-    "startPlugin": "Iniciar plugin"
+    "startPlugin": "Iniciar plugin",
+    "removed": "{{name}} removido ({{size}} liberados).",
+    "removeDescription": "Apaga estes arquivos desta máquina. Instalar baixa tudo de novo.",
+    "removeFrees": "Libera",
+    "removeEnvironment": "Apagar também o ambiente Python {{path}} ({{size}})",
+    "environmentShared": "O ambiente Python {{path}} fica: {{names}} usa ele.",
+    "removeKeeps": "seu áudio gerado, as vozes salvas e os outros modelos"
   },
   "imageModels": {
     "removed": "Removido {{name}}.",
