@@ -403,7 +403,7 @@ class LocalScreenBackend(ScreenInterface):
             if len(text) >= self._PASTE_THRESHOLD and shutil.which("xclip"):
                 return self._paste_text(text)
 
-            wid = self._get_window_id()
+            self._focus_browser_for_keys()
             delay_ms = str(int(interval * 1000))
             chunks = self._chunk_for_typing(text, self._TYPE_CHUNK_SIZE)
 
@@ -421,8 +421,6 @@ class LocalScreenBackend(ScreenInterface):
                         r = self._xdotool("key", "--clearmodifiers", "Return")
                     # `--` ends xdotool's option parsing so pieces starting with `-`
                     # (markdown bullets, hyphenated leads) don't get eaten as flags.
-                    elif wid:
-                        r = self._xdotool("type", "--window", wid, "--clearmodifiers", "--delay", delay_ms, "--", piece)
                     else:
                         r = self._xdotool("type", "--clearmodifiers", "--delay", delay_ms, "--", piece)
                     if r.returncode != 0:
@@ -437,16 +435,31 @@ class LocalScreenBackend(ScreenInterface):
             logger.error(f"Type failed: {e}")
             return {"success": False, "error": str(e)}
 
+    def _focus_browser_for_keys(self) -> None:
+        """Give the browser window keyboard focus before keys are typed.
+
+        Keys go to whichever window has focus, as a person's do (XTEST).
+        They are not addressed to a window with ``xdotool type --window``:
+        that sends synthetic events, which Firefox 162 ignores (measured
+        2026-12-06 in Reddit's comment box: three keys sent that way left it
+        empty, the same keys sent to the focused window arrived).
+        """
+        wid = self._get_window_id()
+        if not wid:
+            return
+        active = self._xdotool("getactivewindow")
+        if active.returncode == 0 and active.stdout.strip() == wid:
+            return
+        self._xdotool("windowactivate", "--sync", wid)
+
     def _type_keys(self, text: str, key_delays: List[float]) -> Dict[str, Any]:
         """Type ``text`` one key at a time, waiting ``key_delays[i]`` before key i."""
-        wid = self._get_window_id()
+        self._focus_browser_for_keys()
         for typed, (char, wait) in enumerate(zip(text, key_delays)):
             if wait > 0:
                 time.sleep(wait)
             if char == "\n":
                 r = self._xdotool("key", "--clearmodifiers", "Return")
-            elif wid:
-                r = self._xdotool("type", "--window", wid, "--clearmodifiers", "--delay", "0", "--", char)
             else:
                 r = self._xdotool("type", "--clearmodifiers", "--delay", "0", "--", char)
             if r.returncode != 0:
