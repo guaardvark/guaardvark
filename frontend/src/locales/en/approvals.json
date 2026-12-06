@@ -164,6 +164,12 @@
       "reviewNothing": "No drafts are waiting for approval.",
       "reviewNeedsChat": "A review needs a chat session; send a message first, then try again.",
       "reviewFailed": "The review could not be reached: {{reason}}"
-    }
+    },
+    "queueHeading": "Posting queue ({{count}})",
+    "queueNote": "In the posting queue. Approved drafts post on their own, oldest first and one at a time, as the posting limits allow: the agent opens the page above in its browser, types this text and submits it. Nothing to press and nothing to watch.",
+    "queueApiNote": "In the posting queue. Approved drafts post on their own, oldest first, as the posting limits allow. This one goes through YouTube's official API as your connected channel; YouTube may hold it for review.",
+    "queueHeld": "Not posting yet: {{reason}}",
+    "postingInQueue": "Posting now. The Agent Screen shows it.",
+    "approveQueueNote": "An approved Reddit, YouTube or Facebook draft joins the posting queue and posts on its own; the Discord bot sends a Discord draft."
   }
 }

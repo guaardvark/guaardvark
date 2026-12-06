@@ -4063,3 +4063,4 @@ from backend.utils import live_changes as _live_changes  # noqa: E402
 _live_changes.watch_model(SocialOutreachLog, "outreach")
 _live_changes.watch_model(PublishRecord, "publishes")
 _live_changes.watch_model(InboundScan, "inbound_scans")
+_live_changes.watch_model(PendingFix, "pending_fixes")

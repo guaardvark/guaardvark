@@ -101,7 +101,8 @@
       "outreach": "Borradores de Difusión",
       "ready": "Aprobados, listos para publicar",
       "publishes": "Publicaciones",
-      "code": "Cambios de Código retenidos"
+      "code": "Cambios de Código retenidos",
+      "postingQueue": "Cola de publicación"
     }
   },
   "media": {

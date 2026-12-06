@@ -103,7 +103,23 @@
     "planMade": "Piano creato",
     "complete": "Esecuzione completata ({{iterations}} iterazioni)",
     "failed": "Esecuzione fallita",
-    "run": "Esegui"
+    "run": "Esegui",
+    "readyTests": "Test pronti",
+    "readyTestsHelp": "Ogni test invia a questo agente una richiesta reale per cui è stato creato e verifica che abbia utilizzato lo strumento corretto.",
+    "runTest": "Esegui",
+    "runAll": "Esegui tutti",
+    "notRun": "non eseguito",
+    "running": "in esecuzione…",
+    "passed": "superato",
+    "failedChip": "fallito",
+    "passedDetail": "Superato: l'agente ha chiamato {{tools}}.",
+    "passedPlan": "Superato: l'orchestratore ha creato un piano.",
+    "failedExpected": "Fallito: era prevista una chiamata a {{expected}}; l'agente ha chiamato {{called}}.",
+    "failedNoTools": "Fallito: era prevista una chiamata a {{expected}}; l'agente non ha chiamato alcuno strumento.",
+    "answer": "Risposta dell'agente",
+    "details": "Dettagli completi dell'esecuzione",
+    "ownMessage": "Il tuo messaggio",
+    "ownMessageHelp": "Invia a questo agente qualsiasi cosa desideri invece di un test pronto."
   },
   "screen": {
     "chipTooltip": "Schermata virtuale dell'agente",
@@ -220,5 +236,75 @@
     "heading_other": "Piano di orchestrazione — {{count}} passaggi",
     "executing": "Esecuzione in corso...",
     "execute": "Esegui Piano"
+  },
+  "tests": {
+    "content_creator": {
+      "onePage": {
+        "title": "Scrivi una pagina web",
+        "message": "Scrivi una pagina WordPress su come scegliere una scrivania regolabile per un ufficio in casa e consegnala come riga di Importa."
+      }
+    },
+    "code_assistant": {
+      "listRepositories": {
+        "title": "Elenca i repository indicizzati",
+        "message": "Elenca i repository di Codice indicizzati qui e indica quanti File ha ognuno."
+      },
+      "findInCode": {
+        "title": "Trova qualcosa nel Codice",
+        "message": "Cerca nel Codice dove viene letto il numero di versione dell'applicazione e indica il nome del file e della funzione. Non modificare nulla."
+      }
+    },
+    "data_analyst": {
+      "writeCsv": {
+        "title": "Scrivi un piccolo file CSV",
+        "message": "Scrivi un file CSV chiamato agent-test-inventory.csv con le colonne item, quantity e unit_price e cinque righe di articoli di un negozio di ferramenta."
+      }
+    },
+    "research_agent": {
+      "webAnswer": {
+        "title": "Risposta dal web",
+        "message": "Qual è l'ultima versione stabile di Python? Cerca sul web e cita la pagina da cui l'hai presa."
+      }
+    },
+    "browser_automation": {
+      "readPage": {
+        "title": "Apri una pagina e leggila",
+        "message": "Apri https://example.com e dimmi il titolo Principale sulla pagina."
+      }
+    },
+    "agent_vision_control": {
+      "screenStatus": {
+        "title": "Segnala la Schermata Agente",
+        "message": "Segnala lo stato della Schermata Agente e di' cosa c'è sopra in questo momento. Non cliccare né digitare nulla."
+      }
+    },
+    "desktop_automation": {
+      "openApps": {
+        "title": "Elenca le applicazioni aperte",
+        "message": "Elenca le applicazioni che sono aperte su questo computer. Non aprire, Chiudi né modificare nulla."
+      }
+    },
+    "media_control": {
+      "playbackStatus": {
+        "title": "Segnala la riproduzione",
+        "message": "Cosa sta riproducendo in questo momento e qual è il volume? Non modificare nulla."
+      }
+    },
+    "general_assistant": {
+      "searchMemory": {
+        "title": "Cerca i ricordi",
+        "message": "Cerca nei miei ricordi salvati come preferisco che vengano scritte le risposte e dimmi cosa trovi."
+      },
+      "searchDocuments": {
+        "title": "Cerca i documenti",
+        "message": "Cerca nei miei documenti la parola \"fattura\" e elenca i documenti che la menzionano."
+      }
+    },
+    "orchestrator_agent": {
+      "planSteps": {
+        "title": "Pianifica una richiesta in due fasi",
+        "message": "Trova i tre framework web Python più usati sul web, poi scrivi un file CSV che li confronti."
+      }
+    }
   }
 }

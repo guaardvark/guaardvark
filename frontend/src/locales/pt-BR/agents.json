@@ -103,7 +103,23 @@
     "planMade": "Plano feito",
     "complete": "Execução concluída ({{iterations}} iterações)",
     "failed": "Falha na execução",
-    "run": "Executar"
+    "run": "Executar",
+    "readyTests": "Testes prontos",
+    "readyTestsHelp": "Cada teste envia a este agente uma solicitação real para a qual foi feito e verifica se ele acessou a ferramenta correta.",
+    "runTest": "Executar",
+    "runAll": "Executar todos",
+    "notRun": "não executado",
+    "running": "executando…",
+    "passed": "passou",
+    "failedChip": "falhou",
+    "passedDetail": "Passou: o agente chamou {{tools}}.",
+    "passedPlan": "Passou: o orquestrador criou um plano.",
+    "failedExpected": "Falhou: esperava uma chamada para {{expected}}; o agente chamou {{called}}.",
+    "failedNoTools": "Falhou: esperava uma chamada para {{expected}}; o agente não chamou nenhuma ferramenta.",
+    "answer": "Resposta do agente",
+    "details": "Detalhes completos da execução",
+    "ownMessage": "Sua própria mensagem",
+    "ownMessageHelp": "Envie a este agente qualquer coisa que desejar em vez de um teste pronto."
   },
   "screen": {
     "chipTooltip": "Tela virtual do agente",
@@ -220,5 +236,75 @@
     "heading_other": "Plano de orquestração — {{count}} etapas",
     "executing": "Executando...",
     "execute": "Executar Plano"
+  },
+  "tests": {
+    "content_creator": {
+      "onePage": {
+        "title": "Escrever uma página web",
+        "message": "Escreva uma página WordPress sobre como escolher uma mesa de pé para um home office e entregue-a como uma linha de importação."
+      }
+    },
+    "code_assistant": {
+      "listRepositories": {
+        "title": "Listar os repositórios indexados",
+        "message": "Liste os repositórios de Código que estão indexados aqui e diga quantos Arquivos cada um possui."
+      },
+      "findInCode": {
+        "title": "Encontrar algo no Código",
+        "message": "Pesquise no Código onde o número da versão do aplicativo é lido, e nomeie o arquivo e a função. Não altere nada."
+      }
+    },
+    "data_analyst": {
+      "writeCsv": {
+        "title": "Escrever um pequeno arquivo CSV",
+        "message": "Escreva um arquivo CSV chamado agent-test-inventory.csv com as colunas item, quantity e unit_price e cinco linhas de itens de loja de ferragens."
+      }
+    },
+    "research_agent": {
+      "webAnswer": {
+        "title": "Responder da web",
+        "message": "Qual é a versão estável mais recente do Python? Pesquise na web e cite a página de onde você a retirou."
+      }
+    },
+    "browser_automation": {
+      "readPage": {
+        "title": "Abrir uma página e lê-la",
+        "message": "Abra https://example.com e me diga o título Principal na página."
+      }
+    },
+    "agent_vision_control": {
+      "screenStatus": {
+        "title": "Relatar a Tela do Agente",
+        "message": "Relate o status da Tela do Agente e diga o que há nela agora. Não clique nem digite nada."
+      }
+    },
+    "desktop_automation": {
+      "openApps": {
+        "title": "Listar os aplicativos abertos",
+        "message": "Liste os aplicativos que estão abertos neste computador. Não abra, feche ou altere nada."
+      }
+    },
+    "media_control": {
+      "playbackStatus": {
+        "title": "Relatar reprodução",
+        "message": "O que está sendo reproduzido agora e qual é o volume? Não altere nada."
+      }
+    },
+    "general_assistant": {
+      "searchMemory": {
+        "title": "Pesquisar memórias",
+        "message": "Pesquise minhas memórias salvas sobre como gosto que as respostas sejam escritas e me diga o que encontrar."
+      },
+      "searchDocuments": {
+        "title": "Pesquisar documentos",
+        "message": "Pesquise meus documentos pela palavra \"invoice\" e liste os documentos que a mencionam."
+      }
+    },
+    "orchestrator_agent": {
+      "planSteps": {
+        "title": "Planejar uma solicitação de duas etapas",
+        "message": "Encontre os três frameworks web em Python mais usados na web e, em seguida, escreva um arquivo CSV que os compare."
+      }
+    }
   }
 }

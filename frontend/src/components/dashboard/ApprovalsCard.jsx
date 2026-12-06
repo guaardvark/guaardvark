@@ -1,7 +1,7 @@
 // Waiting for You Dashboard Card - what the Approvals page holds, at a glance.
-// Outreach drafts are approved or rejected here, as on that page. Publishes,
-// held code changes and approved drafts waiting for "Post now" need what that
-// page shows (the revision, the diff, the Agent Screen), so they open it.
+// Outreach drafts are approved or rejected here, as on that page. Publishes
+// and held code changes need what that page shows (the revision, the diff),
+// so they open it, as do the approved drafts in the posting queue.
 
 import React, { useState } from "react";
 import { Alert, Box, Button, Chip, CircularProgress, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
@@ -189,7 +189,7 @@ const ApprovalsCard = React.forwardRef(
         )}
 
         {count === 0 && stillLoading && <CircularProgress size={22} sx={{ display: "block", mx: "auto", my: 2 }} />}
-        {count === 0 && !stillLoading && !error && (
+        {count === 0 && outreachWaiting.length === 0 && !stillLoading && !error && (
           <Typography variant="body2" sx={{ color: "text.secondary", mt: 2, textAlign: "center" }}>
             {t("dashboard.approvals.empty")}
           </Typography>
@@ -303,7 +303,7 @@ const ApprovalsCard = React.forwardRef(
 
         {outreachWaiting.length > 0 && (
           <>
-            <SectionHeading label={t("dashboard.approvals.sections.ready")} count={outreachWaiting.length} />
+            <SectionHeading label={t("dashboard.approvals.sections.postingQueue")} count={outreachWaiting.length} />
             {outreachWaiting.slice(0, SECTION_LIMIT).map((draft) => (
               <ReviewRow
                 key={draft.id}

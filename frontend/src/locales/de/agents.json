@@ -103,7 +103,23 @@
     "planMade": "Plan erstellt",
     "complete": "Ausführung abgeschlossen ({{iterations}} Iterationen)",
     "failed": "Ausführung fehlgeschlagen",
-    "run": "Ausführen"
+    "run": "Ausführen",
+    "readyTests": "Bereit-Tests",
+    "readyTestsHelp": "Jeder Test sendet diesem Agenten eine echte Anfrage, für die er erstellt wurde, und prüft, ob er das richtige Tool aufgerufen hat.",
+    "runTest": "Ausführen",
+    "runAll": "Alle ausführen",
+    "notRun": "nicht ausgeführt",
+    "running": "wird ausgeführt…",
+    "passed": "bestanden",
+    "failedChip": "fehlgeschlagen",
+    "passedDetail": "Bestanden: Der Agent hat {{tools}} aufgerufen.",
+    "passedPlan": "Bestanden: Der Orchestrator hat einen Plan erstellt.",
+    "failedExpected": "Fehlgeschlagen: Erwartet ein Aufrufen von {{expected}}; der Agent hat {{called}} aufgerufen.",
+    "failedNoTools": "Fehlgeschlagen: Erwartet ein Aufrufen von {{expected}}; der Agent hat kein Tool aufgerufen.",
+    "answer": "Antwort des Agenten",
+    "details": "Vollständige Ausführungsdetails",
+    "ownMessage": "Deine eigene Nachricht",
+    "ownMessageHelp": "Sende diesem Agenten etwas, das du möchtest, anstelle eines Bereit-Tests."
   },
   "screen": {
     "chipTooltip": "Virtueller Agentenbildschirm",
@@ -220,5 +236,75 @@
     "heading_other": "Orchestrierungsplan — {{count}} Schritte",
     "executing": "Wird ausgeführt...",
     "execute": "Plan ausführen"
+  },
+  "tests": {
+    "content_creator": {
+      "onePage": {
+        "title": "Eine Webseite schreiben",
+        "message": "Schreibe eine WordPress-Seite darüber, wie man einen Stehschreibtisch für ein Homeoffice auswählt, und liefere sie als Import-Zeile."
+      }
+    },
+    "code_assistant": {
+      "listRepositories": {
+        "title": "Indizierte Repositories auflisten",
+        "message": "Liste die hier indizierten Code-Repositories auf und sage, wie viele Dateien jedes davon hat."
+      },
+      "findInCode": {
+        "title": "Etwas im Code finden",
+        "message": "Suche im Code nach der Stelle, an der die Versionsnummer der Anwendung gelesen wird, und nenne die Datei und die Funktion. Ändere nichts."
+      }
+    },
+    "data_analyst": {
+      "writeCsv": {
+        "title": "Schreibe eine kleine CSV-Datei",
+        "message": "Schreibe eine CSV-Datei namens agent-test-inventory.csv mit den Spalten item, quantity und unit_price und fünf Zeilen mit Hardware-Laden-Artikeln."
+      }
+    },
+    "research_agent": {
+      "webAnswer": {
+        "title": "Antwort aus dem Web",
+        "message": "Was ist die neueste stabile Version von Python? Suche im Web und zitiere die Seite, von der du sie hast."
+      }
+    },
+    "browser_automation": {
+      "readPage": {
+        "title": "Öffne eine Seite und lies sie",
+        "message": "Öffne https://example.com und nenne mir die Hauptüberschrift auf der Seite."
+      }
+    },
+    "agent_vision_control": {
+      "screenStatus": {
+        "title": "Berichte über den Agentenbildschirm",
+        "message": "Berichte über den Status des Agentenbildschirms und sage, was gerade darauf zu sehen ist. Klicke oder tippe nichts."
+      }
+    },
+    "desktop_automation": {
+      "openApps": {
+        "title": "Liste die geöffneten Anwendungen auf",
+        "message": "Liste die Anwendungen auf, die auf diesem Computer geöffnet sind. Öffne, schließe oder ändere nichts."
+      }
+    },
+    "media_control": {
+      "playbackStatus": {
+        "title": "Berichte über die Wiedergabe",
+        "message": "Was wird gerade abgespielt und wie hoch ist die Lautstärke? Ändere nichts."
+      }
+    },
+    "general_assistant": {
+      "searchMemory": {
+        "title": "Erinnerungen durchsuchen",
+        "message": "Suche in meinen gespeicherten Erinnerungen nach Informationen darüber, wie ich Antworten gerne geschrieben habe, und sag mir, was du findest."
+      },
+      "searchDocuments": {
+        "title": "Dokumente durchsuchen",
+        "message": "Suche in meinen Dokumenten nach dem Wort „Rechnung“ und liste die Dokumente auf, in denen es vorkommt."
+      }
+    },
+    "orchestrator_agent": {
+      "planSteps": {
+        "title": "Einen zweistufigen Auftrag planen",
+        "message": "Finde die drei am häufigsten verwendeten Python-Webframeworks im Internet und erstelle dann eine CSV-Datei, die sie vergleicht."
+      }
+    }
   }
 }

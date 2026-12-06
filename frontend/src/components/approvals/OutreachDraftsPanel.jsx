@@ -1,10 +1,10 @@
 // Outreach drafts waiting for a person. Every draft waits here until someone
-// approves it; approving posts nothing. An approved Reddit, YouTube or Facebook
-// draft then waits for "Post now, I'm watching" (a YouTube account connected
-// for comments says plain "Post now" and needs no Agent Screen): that click starts that one
-// post, which the agent drives in its browser on the Agent Screen while the
-// person watches. Approved Discord drafts are sent by the Discord bot.
-import React, { useEffect, useRef, useState } from "react";
+// approves it. An approved Reddit, YouTube or Facebook draft joins the posting
+// queue and posts on its own, one at a time, as the posting limits allow; the
+// agent drives its browser for it, which the Agent Screen shows. "Post now"
+// sends one ahead of the queue. Approved Discord drafts are sent by the
+// Discord bot.
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Box,
@@ -25,7 +25,6 @@ import {
   Cancel as CancelIcon,
   CheckCircle as CheckCircleIcon,
   DesktopWindows as DesktopWindowsIcon,
-  Visibility as VisibilityIcon,
 } from "@mui/icons-material";
 import { Link as RouterLink } from "react-router-dom";
 import { approveDraft, postNow, rejectDraft } from "../../api/outreachService";
@@ -34,12 +33,6 @@ import OutreachDraftImage from "../outreach/OutreachDraftImage";
 import { useAppStore } from "../../stores/useAppStore";
 import { translate, uiLocale, useUiTranslation } from "../../i18n";
 import { draftWords, shareDraftText, shareParts } from "../../utils/outreachDraftText";
-
-// The backend counts the Agent Screen as open while it served the viewer a
-// frame within the last 10 s (agent_screen_presence.WATCH_WINDOW_S). Opening
-// it is announced on the first frame; closing it is the absence of frames,
-// so after the viewer closes here the state is read once, past that window.
-const VIEWER_GONE_AFTER_MS = 11000;
 
 const formatWhen = (iso) => {
   if (!iso) return "";
@@ -75,20 +68,10 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const setAgentScreenOpen = useAppStore((s) => s.setAgentScreenOpen);
-  const agentScreenOpen = useAppStore((s) => s.agentScreenOpen);
-  // The post-now state lives in the shared approvals store, which fetches it
-  // again whenever the backend announces a post starting or ending, a draft
-  // changing or the Agent Screen opening. Until it answers, Post now stays off.
+  // The queue's state lives in the shared approvals store, which fetches it
+  // again whenever the backend announces a post starting or ending or a draft
+  // changing.
   const { watched, refreshWatched } = usePendingApprovals();
-
-  const viewerWasOpen = useRef(agentScreenOpen);
-  useEffect(() => {
-    const closed = viewerWasOpen.current && !agentScreenOpen;
-    viewerWasOpen.current = agentScreenOpen;
-    if (!closed) return undefined;
-    const timer = setTimeout(refreshWatched, VIEWER_GONE_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [agentScreenOpen, refreshWatched]);
 
   const waiting = watched?.waiting || waitingFromHook || [];
   const selected =
@@ -138,7 +121,7 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
     setError(null);
     try {
       const out = await postNow(selected.id);
-      showMessage?.(out?.message || t("approvals.outreach.postingStarted"));
+      showMessage?.(out?.message || t("approvals.outreach.postingInQueue"));
       await refreshWatched();
     } catch (err) {
       setError(err.message);
@@ -190,7 +173,7 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
       <List dense disablePadding sx={{ maxHeight: 520, overflowY: "auto" }}>
         {waiting.length > 0 && (
           <>
-            <ListSubheader disableSticky>{t("approvals.outreach.readyHeading", { count: waiting.length })}</ListSubheader>
+            <ListSubheader disableSticky>{t("approvals.outreach.queueHeading", { count: waiting.length })}</ListSubheader>
             {waiting.map(renderItem)}
           </>
         )}
@@ -209,7 +192,8 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
     const runningThis = running?.event_id === selected.id;
     const last = watched?.last?.event_id === selected.id ? watched.last : null;
     const byApi = (watched?.api_platforms || []).includes((selected.platform || "").toLowerCase());
-    const watching = Boolean(watched?.watching) || byApi;
+    // Why the queue is not posting this draft yet: a limit, a switch, a guard.
+    const holdReason = selected.post_wait || selected.post_refusal;
     return (
       <>
         <Paper variant="outlined" sx={{ p: 2, mt: 2, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
@@ -221,24 +205,26 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
           )}
         </Paper>
         <Alert severity="info" icon={<DesktopWindowsIcon />} sx={{ mt: 2 }}>
-          {byApi ? t("approvals.outreach.postNowApiNote") : t("approvals.outreach.postNowNote")}
+          {byApi ? t("approvals.outreach.queueApiNote") : t("approvals.outreach.queueNote")}
         </Alert>
-        {!watching && (
-          <Alert
-            severity="warning"
-            sx={{ mt: 1 }}
-            action={
-              <Button color="inherit" size="small" onClick={() => setAgentScreenOpen(true)}>
-                {t("approvals.outreach.openAgentScreen")}
-              </Button>
-            }
-          >
-            {watched?.watching_reason || t("approvals.outreach.screenClosed")}
+        {holdReason && !runningThis && (
+          <Alert severity="warning" sx={{ mt: 1 }}>
+            {t("approvals.outreach.queueHeld", { reason: holdReason })}
           </Alert>
         )}
         {runningThis && (
-          <Alert severity="info" sx={{ mt: 1 }}>
-            {t("approvals.outreach.postingNow")}
+          <Alert
+            severity="info"
+            sx={{ mt: 1 }}
+            action={
+              byApi ? undefined : (
+                <Button color="inherit" size="small" onClick={() => setAgentScreenOpen(true)}>
+                  {t("approvals.outreach.openAgentScreen")}
+                </Button>
+              )
+            }
+          >
+            {t("approvals.outreach.postingInQueue")}
           </Alert>
         )}
         {last && !runningThis && (
@@ -252,15 +238,8 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
           </Alert>
         )}
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: 2 }}>
-          <Button
-            variant="contained"
-            startIcon={byApi ? undefined : <VisibilityIcon />}
-            disabled={busy || !watching || Boolean(running)}
-            onClick={startPost}
-          >
-            {busy
-              ? t("approvals.outreach.starting")
-              : t(byApi ? "approvals.outreach.postNowApi" : "approvals.outreach.postNow")}
+          <Button variant="outlined" disabled={busy || Boolean(running)} onClick={startPost}>
+            {busy ? t("approvals.outreach.starting") : t("approvals.outreach.postNowApi")}
           </Button>
           <Button color="error" startIcon={<CancelIcon />} disabled={busy || runningThis} onClick={() => act(false)}>
             {t("approvals.outreach.reject")}
@@ -346,7 +325,7 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
               </Link>
             </Stack>
             <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
-              {t("approvals.outreach.approveNote")}
+              {t("approvals.outreach.approveQueueNote")}
             </Typography>
           </>
         )}

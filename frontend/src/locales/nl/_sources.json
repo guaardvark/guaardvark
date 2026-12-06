@@ -361,6 +361,70 @@
       "en": "b1b392607dea",
       "out": "e7b915e55c03"
     },
+    "test.readyTests": {
+      "en": "bd01962f4ef1",
+      "out": "1d1b72d8ac1f"
+    },
+    "test.readyTestsHelp": {
+      "en": "503b80a92bec",
+      "out": "738bc03e76aa"
+    },
+    "test.runTest": {
+      "en": "b1b392607dea",
+      "out": "e7b915e55c03"
+    },
+    "test.runAll": {
+      "en": "6b9099906c90",
+      "out": "a5af2f113da4"
+    },
+    "test.notRun": {
+      "en": "fd55e96d737d",
+      "out": "2036d3e0c9f2"
+    },
+    "test.running": {
+      "en": "c85296cf8611",
+      "out": "9e52e44c9f94"
+    },
+    "test.passed": {
+      "en": "6a9f6c3fff95",
+      "out": "edad3efa0582"
+    },
+    "test.failedChip": {
+      "en": "5f5f8758f5f2",
+      "out": "9e2b0c4c46e7"
+    },
+    "test.passedDetail": {
+      "en": "9a5f50c6cb5b",
+      "out": "6c1d54f336e9"
+    },
+    "test.passedPlan": {
+      "en": "317dfc3bbbb3",
+      "out": "1254b3a653f4"
+    },
+    "test.failedExpected": {
+      "en": "5ca951099269",
+      "out": "b19ba0b4bb65"
+    },
+    "test.failedNoTools": {
+      "en": "d6b9ad983b40",
+      "out": "7e169649a7d1"
+    },
+    "test.answer": {
+      "en": "72d2e2c358c5",
+      "out": "c05d520cc9da"
+    },
+    "test.details": {
+      "en": "6108aaae6b65",
+      "out": "2fb8df2f1be1"
+    },
+    "test.ownMessage": {
+      "en": "0d3949a451e2",
+      "out": "e83c6180ee4c"
+    },
+    "test.ownMessageHelp": {
+      "en": "e266554e07d0",
+      "out": "9b4c45e79ec7"
+    },
     "screen.chipTooltip": {
       "en": "25db5c88ed91",
       "out": "032167971268"
@@ -760,6 +824,102 @@
     "plan.execute": {
       "en": "c7da60192bfc",
       "out": "939b3ee5b3d1"
+    },
+    "tests.content_creator.onePage.title": {
+      "en": "4a69821d5566",
+      "out": "0802cec863fc"
+    },
+    "tests.content_creator.onePage.message": {
+      "en": "095ad5dd8335",
+      "out": "1b8813c43984"
+    },
+    "tests.code_assistant.listRepositories.title": {
+      "en": "da2efee4cf17",
+      "out": "d69aa188e828"
+    },
+    "tests.code_assistant.listRepositories.message": {
+      "en": "b4c69c15906a",
+      "out": "a6aa7713bb82"
+    },
+    "tests.code_assistant.findInCode.title": {
+      "en": "693e9d333fa4",
+      "out": "acc0f02efa57"
+    },
+    "tests.code_assistant.findInCode.message": {
+      "en": "14debc5d3f26",
+      "out": "7445f2d52da3"
+    },
+    "tests.data_analyst.writeCsv.title": {
+      "en": "7ef546a161e7",
+      "out": "2c91fddc660a"
+    },
+    "tests.data_analyst.writeCsv.message": {
+      "en": "c52b4b4128dd",
+      "out": "c775b6dba876"
+    },
+    "tests.research_agent.webAnswer.title": {
+      "en": "ca2c48be59ce",
+      "out": "51a6e477fc92"
+    },
+    "tests.research_agent.webAnswer.message": {
+      "en": "41b2102bd3a2",
+      "out": "3df8252bb462"
+    },
+    "tests.browser_automation.readPage.title": {
+      "en": "c1d01c38746f",
+      "out": "0d0f53f1b2e4"
+    },
+    "tests.browser_automation.readPage.message": {
+      "en": "ab108d9e80d8",
+      "out": "aa181a100247"
+    },
+    "tests.agent_vision_control.screenStatus.title": {
+      "en": "df8977be25d4",
+      "out": "8ba217585220"
+    },
+    "tests.agent_vision_control.screenStatus.message": {
+      "en": "c763593fadf4",
+      "out": "f4f1a8764909"
+    },
+    "tests.desktop_automation.openApps.title": {
+      "en": "57085ea98f18",
+      "out": "fa70963ad641"
+    },
+    "tests.desktop_automation.openApps.message": {
+      "en": "e67d53ed38f9",
+      "out": "911e0587d99d"
+    },
+    "tests.media_control.playbackStatus.title": {
+      "en": "68de4e8db76f",
+      "out": "0c9437ca4f90"
+    },
+    "tests.media_control.playbackStatus.message": {
+      "en": "9a15a4114349",
+      "out": "34203ca849c4"
+    },
+    "tests.general_assistant.searchMemory.title": {
+      "en": "bf763240599b",
+      "out": "f058a3c7deac"
+    },
+    "tests.general_assistant.searchMemory.message": {
+      "en": "91f15c0b30d4",
+      "out": "262e1b9a0655"
+    },
+    "tests.general_assistant.searchDocuments.title": {
+      "en": "3177deb81eb8",
+      "out": "e5523227e41c"
+    },
+    "tests.general_assistant.searchDocuments.message": {
+      "en": "2f5aae60696c",
+      "out": "a0431c2a36e3"
+    },
+    "tests.orchestrator_agent.planSteps.title": {
+      "en": "c8b86325d11a",
+      "out": "3bc5789b485e"
+    },
+    "tests.orchestrator_agent.planSteps.message": {
+      "en": "c9ff554c716d",
+      "out": "c35f3dcf6c0f"
     }
   },
   "approvals": {
@@ -1010,6 +1170,22 @@
     "chatTools.askAgain": {
       "en": "3f094ed67ae0",
       "out": "951accb85327"
+    },
+    "chatTools.taintLabel": {
+      "en": "25aa28c6ac37",
+      "out": "4e66573515a7"
+    },
+    "chatTools.taintHelp": {
+      "en": "d7ad6ed78fa8",
+      "out": "35aa70fe399e"
+    },
+    "chatTools.taintOn": {
+      "en": "652a46e7ea72",
+      "out": "cd7a578eb8df"
+    },
+    "chatTools.taintOff": {
+      "en": "227acbf5ca89",
+      "out": "0f9cde0f9618"
     },
     "held.kindEdit": {
       "en": "9ead47a82a0d",
@@ -1334,6 +1510,30 @@
     "outreach.chat.reviewFailed": {
       "en": "1a76d58a2da1",
       "out": "d1a2c3ae9900"
+    },
+    "outreach.queueHeading": {
+      "en": "ef78c2da7524",
+      "out": "1a66b09ca278"
+    },
+    "outreach.queueNote": {
+      "en": "bf3d4595b963",
+      "out": "04f0291c9f6b"
+    },
+    "outreach.queueApiNote": {
+      "en": "2883307fea40",
+      "out": "69f75d7262cd"
+    },
+    "outreach.queueHeld": {
+      "en": "d1137aa736d2",
+      "out": "d76b611e6929"
+    },
+    "outreach.postingInQueue": {
+      "en": "b71a2071d7b8",
+      "out": "41b6c267041b"
+    },
+    "outreach.approveQueueNote": {
+      "en": "10db9e78a63c",
+      "out": "a70e3bfec31a"
     }
   },
   "audio": {
@@ -8244,6 +8444,10 @@
     "approvals.sections.code": {
       "en": "fdd1e17acbb7",
       "out": "26c0221a1c2d"
+    },
+    "approvals.sections.postingQueue": {
+      "en": "391c343f0c16",
+      "out": "d71c351667d4"
     },
     "media.open": {
       "en": "49e4948d460c",
@@ -28567,8 +28771,8 @@
       "out": "1904fab72416"
     },
     "header.howItWorks": {
-      "en": "2f618c4048e0",
-      "out": "32df4bd98d6d"
+      "en": "d0930289a082",
+      "out": "029f82af8ca0"
     },
     "profile.title": {
       "en": "352a5e8ed570",
@@ -28671,12 +28875,12 @@
       "out": "89d07fa6ff51"
     },
     "queue.approvedWaiting": {
-      "en": "bed232244e0f",
-      "out": "939a4fdbbfa7"
+      "en": "ef78c2da7524",
+      "out": "1a66b09ca278"
     },
     "queue.approvedNote": {
-      "en": "8773f65f4abb",
-      "out": "b22ff1cb0fd0"
+      "en": "a87fe3444674",
+      "out": "c0d9b64377cb"
     },
     "queue.askInChat": {
       "en": "841c04188c09",
@@ -28693,6 +28897,14 @@
     "queue.emptyDraft": {
       "en": "1ac6cd6a470f",
       "out": "65e6dde68879"
+    },
+    "queue.rejectAll": {
+      "en": "d69f5a9b0288",
+      "out": "2eb89b52ba99"
+    },
+    "queue.rejectAllTooltip": {
+      "en": "559a055003ff",
+      "out": "2024976a795d"
     },
     "source.title": {
       "en": "6da13addb000",
@@ -28859,8 +29071,8 @@
       "out": "6b74af3ff0a3"
     },
     "action.note": {
-      "en": "dacf6836c40b",
-      "out": "00378146e7c9"
+      "en": "8c634f2a18a3",
+      "out": "417c88daee9e"
     },
     "selected.title": {
       "en": "d8059f9397a7",
@@ -28889,6 +29101,22 @@
     "history.noTarget": {
       "en": "f0251c15cab4",
       "out": "6122e5e932d8"
+    },
+    "history.clear": {
+      "en": "719ea396ad92",
+      "out": "0b7011077b55"
+    },
+    "history.clearTooltip": {
+      "en": "34dffc57048b",
+      "out": "59c98aa8f050"
+    },
+    "history.cleared": {
+      "en": "7f9ce10e31fe",
+      "out": "1cbf2e081bea"
+    },
+    "history.clearFailed": {
+      "en": "9dffb07b9cee",
+      "out": "1bb701b64f62"
     },
     "newDraft.title": {
       "en": "3d0448ba8bbc",
@@ -29107,8 +29335,8 @@
       "out": "b2ef3833fd7b"
     },
     "postingDialog.resumeBody": {
-      "en": "314235e1bf97",
-      "out": "ef2777505a6f"
+      "en": "6c9c3f478fc5",
+      "out": "8d80ce13c21d"
     },
     "postingDialog.stopBody": {
       "en": "a96221eb563b",
@@ -29139,8 +29367,8 @@
       "out": "94674f4e6005"
     },
     "enableDialog.enableBody": {
-      "en": "0e916e8d35c7",
-      "out": "cbbdc9f22186"
+      "en": "f68e2a5e3f0b",
+      "out": "a7876a5cb09e"
     },
     "enableDialog.cancel": {
       "en": "77dfd2135f4d",
@@ -29159,8 +29387,8 @@
       "out": "e4222d0c6179"
     },
     "typing.explain": {
-      "en": "7ecf025cd08d",
-      "out": "d54e2a4f0fd9"
+      "en": "2e8b73c814dd",
+      "out": "72ee5038cf12"
     },
     "typing.recorded": {
       "en": "12e849b3b4fd",
@@ -29341,6 +29569,58 @@
     "groups.setup": {
       "en": "cdd7bb2816b7",
       "out": "fd08ea9c59c5"
+    },
+    "rejectAllDialog.title": {
+      "en": "182dcdfc0b6e",
+      "out": "6903868f4600"
+    },
+    "rejectAllDialog.description": {
+      "en": "903f2ec5bedf",
+      "out": "2f0cf546277d"
+    },
+    "rejectAllDialog.waiting": {
+      "en": "0a1ea5282f05",
+      "out": "91c61cd479c5"
+    },
+    "rejectAllDialog.approved": {
+      "en": "a6d7efa54d09",
+      "out": "a4d58ed12d6b"
+    },
+    "rejectAllDialog.keeps": {
+      "en": "e0d2e9ccc763",
+      "out": "0b5e8be2c9f7"
+    },
+    "rejectAllDialog.confirm": {
+      "en": "35c291a4ab2f",
+      "out": "063dd0d197e3"
+    },
+    "rejectAllDialog.done": {
+      "en": "035a3a616b3c",
+      "out": "8632510bf68c"
+    },
+    "rejectAllDialog.doneLeft": {
+      "en": "add3ea341ead",
+      "out": "5d51e92bf415"
+    },
+    "rejectAllDialog.failed": {
+      "en": "f3acfc1d833f",
+      "out": "0c1e860722b7"
+    },
+    "clearHistoryDialog.title": {
+      "en": "e16f97dcfd29",
+      "out": "47cf65a7588e"
+    },
+    "clearHistoryDialog.description": {
+      "en": "91d989aadd72",
+      "out": "199942ef0339"
+    },
+    "clearHistoryDialog.keeps": {
+      "en": "a707a06c78d6",
+      "out": "c2eef5992736"
+    },
+    "clearHistoryDialog.confirm": {
+      "en": "719ea396ad92",
+      "out": "0b7011077b55"
     }
   },
   "plugins": {

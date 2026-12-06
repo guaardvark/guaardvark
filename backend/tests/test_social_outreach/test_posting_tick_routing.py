@@ -86,19 +86,10 @@ def _row(row_id):
     return db.session.get(SocialOutreachLog, row_id)
 
 
-# ---- the tick posts nothing ------------------------------------------------------------
+# ---- the tick works the queue ------------------------------------------------------------
 
-def test_the_tick_never_posts_an_approved_browser_draft(app, tick, monkeypatch):
-    def poster(*args, **kwargs):
-        raise AssertionError("the tick must not post")
-
-    for target in (
-        "backend.services.social_outreach.reddit_outreach.post_comment_via_servo",
-        "backend.services.social_outreach.youtube_outreach.post_youtube_comment_via_servo",
-        "backend.services.social_outreach.facebook_outreach.post_comment_via_bidi",
-        "backend.services.social_outreach.general_poster.post_via_agent_loop",
-    ):
-        monkeypatch.setattr(target, poster)
+def test_the_tick_posts_one_approved_browser_draft_at_a_time(app, post, tick):
+    _run, calls = post
     ids = [
         _approved("reddit", "comment"),
         _approved("youtube", "comment", url="https://www.youtube.com/watch?v=abcdefghijk"),
@@ -107,8 +98,10 @@ def test_the_tick_never_posts_an_approved_browser_draft(app, tick, monkeypatch):
 
     result = tick()
 
-    assert result == {"unsupported": 0, "waiting_for_watched_post": 3}
-    assert [_row(i).status for i in ids] == ["approved", "approved", "approved"]
+    assert (result["unsupported"], result["waiting"]) == (0, 3)
+    assert (result["post"]["event_id"], result["post"]["posted"]) == (ids[0], True)
+    assert [name for name, _, _ in calls if name != "record_post"] == ["reddit_comment"]
+    assert [_row(i).status for i in ids[1:]] == ["approved", "approved"]
 
 
 @pytest.mark.parametrize("platform", ["x", "twitter", "X", "linkedin"])

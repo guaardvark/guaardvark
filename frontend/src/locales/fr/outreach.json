@@ -87,7 +87,7 @@
     "lastPass": "Dernier passage : <jobLink>Tâche n°{{id}}</jobLink>",
     "refresh": "Actualiser",
     "postingStoppedAlert": "Toute publication publique est arrêtée : la prospection et les Connexions ne publient rien tant que vous ne reprenez pas. Les brouillons de prospection approuvés restent approuvés ; les publications de Connexions en file d'attente attendent sur la page Approbations.",
-    "howItWorks": "Scout/draft exécute la file de commentaires ici et rien n'est publié tant que vous ne l'approuvez pas. Les brouillons approuvés sur Reddit, YouTube et Facebook sont publiés un par un depuis la page Approbations, avec Publier maintenant, pendant que vous surveillez l'Écran Agent ; le bot Discord envoie les brouillons Discord."
+    "howItWorks": "Scout/draft runs queue les commentaires ici et rien n'est publié tant que vous ne l'approuvez pas. Les brouillons Reddit, YouTube et Facebook approuvés sont ensuite publiés automatiquement, un par un, selon les limites de publication ; le bot Discord envoie les brouillons Discord."
   },
   "profile": {
     "title": "Ce que vous promouvez",
@@ -117,12 +117,14 @@
     "passTopicsHelp": "Séparés par des virgules. Utilisés par l'exploration de mots-clés YouTube et le filtre de fil Reddit.",
     "passTopicsLabel": "Sujets de passage",
     "youtubePassNote": "Le passage YouTube explore les mots-clés de votre profil puis crée des brouillons de commentaires avec votre lien de dépôt pour votre approbation.",
-    "approvedWaiting": "Approuvé — en attente ({{count}})",
-    "approvedNote": "Lancez les publications Reddit, YouTube et Facebook depuis la page <approvalsLink>Approbations</approvalsLink> avec Publier maintenant ; le bot Discord envoie les brouillons Discord.",
+    "approvedWaiting": "File d'attente de publication ({{count}})",
+    "approvedNote": "Les brouillons Reddit, YouTube et Facebook sont publiés automatiquement, du plus ancien au plus récent et un par un, selon les limites de publication. La page <approvalsLink>Approbations</approvalsLink> affiche la file d'attente ; le bot Discord envoie les brouillons Discord.",
     "askInChat": "Demander dans le chat",
     "empty": "Aucun brouillon en attente. Ajoutez un passage de Prospection à la file d'attente des Tâches, ou attendez les cycles programmés, puis actualisez pour voir les nouvelles entrées.",
     "grade": "note {{grade}}",
-    "emptyDraft": "(brouillon vide)"
+    "emptyDraft": "(brouillon vide)",
+    "rejectAll": "Tout rejeter ({{count}})",
+    "rejectAllTooltip": "Rejeter tous les brouillons ici, en attente ou approuvés, pour qu'aucun d'entre eux ne soit publié"
   },
   "source": {
     "title": "Source",
@@ -176,7 +178,7 @@
     "fixWarnings": "Corriger les avertissements de pré-vol (longueur / note / brouillon vide) avant d'approuver.",
     "saveEdits": "Enregistrer les modifications",
     "reject": "Rejeter",
-    "note": "Approuver ne publie rien. Un brouillon Reddit, YouTube ou Facebook approuvé est publié depuis la page Approbations via Post now pendant que vous surveillez l'Écran Agent ; le bot Discord envoie les brouillons Discord. Rejeter le retire de la file."
+    "note": "Un brouillon Reddit, YouTube ou Facebook approuvé rejoint la file d'attente de publication et se publie automatiquement ; le bot Discord envoie les brouillons Discord. Rejeter le retire de la file d'attente."
   },
   "selected": {
     "title": "Brouillon sélectionné",
@@ -187,7 +189,11 @@
     "title": "Historique",
     "refresh": "Actualiser maintenant",
     "empty": "Rien dans cette vue pour le moment. Les brouillons approuvés et publiés avec succès apparaîtront sous « publiés » ; les échecs de servo seront sous « abandonnés » ; ceux que vous rejetez dans la file apparaîtront sous « rejetés » ; les brouillons approuvés que rien ici ne peut publier sur leur plateforme (une réponse hors YouTube, par exemple) apparaîtront sous « non supportés ».",
-    "noTarget": "(aucune URL cible)"
+    "noTarget": "(aucune URL cible)",
+    "clear": "Effacer",
+    "clearTooltip": "Masquer tout dans l'Historique pour que la carte soit vide. Rien n'est supprimé.",
+    "cleared": "{{count}} élément(s) effacé(s) de l'Historique.",
+    "clearFailed": "Échec de l'effacement : {{error}}"
   },
   "newDraft": {
     "title": "Nouveau brouillon de prospection",
@@ -248,7 +254,7 @@
   "postingDialog": {
     "resumeTitle": "Reprendre la publication publique ?",
     "stopTitle": "Arrêter toute publication publique ?",
-    "resumeBody": "Les posts peuvent à nouveau être publiés. Les publications de Connexions retenues restent sur la page des Approbations jusqu'à ce que quelqu'un les approuve ; les brouillons de Prospection approuvés peuvent être publiés à nouveau tant que la prospection est activée (Reddit, YouTube et Facebook avec Post sur la page des Approbations).",
+    "resumeBody": "Les publications peuvent repartir. Les publications de Connexions retenues restent sur la page Approbations jusqu'à ce que quelqu'un les approuve ; les brouillons de Prospection approuvés sont à nouveau publiés depuis la file d'attente tant que la Prospection est activée.",
     "stopBody": "Rien n'est publié publiquement depuis cette installation jusqu'à ce que vous repreniez : pas de réponses ou partages de Prospection, et pas de publications de Connexions, y compris programmées, de chat et de requêtes MCP. Les publications de Connexions en attente sont retenues sur la page des Approbations et doivent être approuvées à nouveau ; les brouillons de Prospection approuvés restent approuvés. Un post déjà en cours d'envoi peut tout de même être publié. Ceci est distinct de l'interrupteur d'activation de la Prospection.",
     "cancel": "Annuler",
     "resume": "Reprendre la publication",
@@ -258,14 +264,14 @@
     "disableTitle": "Désactiver la prospection ?",
     "enableTitle": "Activer la prospection ?",
     "disableBody": "Cela désactive l'interrupteur : les cycles programmés et les nouveaux passages s'arrêtent. Les brouillons approuvés ne seront pas publiés tant que vous ne l'aurez pas réactivé.",
-    "enableBody": "Cela active la prospection. Chaque brouillon attend toujours votre approbation, et les publications Reddit, YouTube et Facebook ne commencent qu'avec « Publier maintenant » sur la page des Approbations.",
+    "enableBody": "Ceci active la Prospection. Chaque brouillon attend toujours votre approbation. Les brouillons Reddit, YouTube et Facebook approuvés, y compris ceux approuvés précédemment, sont ensuite publiés un par un, selon les limites de publication.",
     "cancel": "Annuler",
     "disable": "Désactiver",
     "enable": "Activer"
   },
   "typing": {
     "title": "Rythme de frappe",
-    "explain": "Les publications passant par le navigateur surveillé sont saisies une touche à la fois. Tapez quelques phrases ici normalement et elles seront saisies selon votre rythme. Seul le temps entre les touches est conservé, pas le contenu de ce que vous tapez.",
+    "explain": "Les publications passant par le navigateur de l'agent sont saisies une touche à la fois. Tapez quelques phrases ici normalement et elles seront saisies à votre rythme. Seul le temps entre les touches est conservé, pas ce que vous tapez.",
     "recorded": "Utilisation de votre rythme : appris à partir de {{keys}} touches, environ {{ms}} ms entre les lettres.",
     "notRecorded": "Utilisation du rythme intégré (environ {{ms}} ms entre les lettres). C'est une estimation, pas la frappe réelle de quelqu'un.",
     "boxLabel": "Tapez ici",
@@ -319,5 +325,22 @@
     "reference": "Référence",
     "records": "Historique et infographies",
     "setup": "Configuration"
+  },
+  "rejectAllDialog": {
+    "title": "Rejeter tous les {{count}} brouillons",
+    "description": "Chaque brouillon en attente d'approbation et chaque brouillon approuvé encore dans la file d'attente de publication est rejeté. Aucun d'entre eux ne sera publié.",
+    "waiting": "En attente d'approbation",
+    "approved": "Approuvé, dans la file d'attente de publication",
+    "keeps": "ce qui a déjà été publié, une publication en cours de soumission, ainsi que votre profil et vos extraits",
+    "confirm": "Tout rejeter",
+    "done": "{{count}} brouillon(s) rejeté(s). Aucun d'entre eux ne sera publié.",
+    "doneLeft": "{{count}} brouillon(s) rejeté(s) ; {{left}} n'a pas pu être rejeté car il était déjà en cours de soumission.",
+    "failed": "Échec du rejet de tous : {{error}}"
+  },
+  "clearHistoryDialog": {
+    "title": "Effacer l'historique",
+    "description": "Chaque élément publié, interrompu, rejeté et non pris en charge est masqué de cette carte. Les nouveaux s'y affichent à leur achèvement.",
+    "keeps": "les publications elles-mêmes et leur historique : rien n'est supprimé, les limites de publication les comptent toujours, et la Prospection sait toujours quels fils elle a répondus",
+    "confirm": "Effacer"
   }
 }

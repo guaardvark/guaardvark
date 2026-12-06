@@ -1,11 +1,10 @@
-"""One YouTube comment through the official API, started by a person.
+"""One YouTube comment through the official API.
 
 A connected YouTube account with Outreach comments switched on takes approved
-YouTube drafts from the agent browser. The person still approves the draft and
-presses Post now, one click for one comment, and the cadence limits and the public
-posting stop still apply. No browser is driven, so the Agent Screen need not be open,
-and the Outreach switch is not needed either: that switch runs the scheduled passes,
-and nothing here is scheduled.
+YouTube drafts from the agent browser. The person still approves the draft; it
+then posts from the posting queue (watched_post.post_next) while outreach is
+switched on, or at once with Post now, and the cadence limits and the public
+posting stop still apply. No browser is driven.
 
 Without such an account nothing changes: the draft goes to the browser (watched_post).
 """

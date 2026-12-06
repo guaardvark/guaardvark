@@ -9,9 +9,9 @@ import { translate } from "../i18n";
 // A pending publish has no Task row until it is approved, so it is invisible to
 // the jobs API. The queue and the sidebar badge both read the publish records
 // directly, and share this hook so they cannot disagree about the count. Code
-// the inbound guard holds, outreach drafts waiting for approval and approved
-// Reddit/YouTube/Facebook drafts waiting for a person's "Post now" wait on the
-// same person, so they count here too.
+// the inbound guard holds and outreach drafts waiting for approval wait on the
+// same person, so they count here too. Approved outreach drafts post from the
+// queue on their own and are not counted: nothing about them waits on anyone.
 //
 // The sidebar, the top nav, the dashboard card and the Approvals page all show
 // these numbers, often at once. They share one store: the first reader mounted
@@ -94,9 +94,8 @@ async function refreshOutreachQueue() {
 }
 
 /**
- * The "Post now, I'm watching" state: approved drafts waiting for a person,
- * whether the Agent Screen is streaming, the post running now and how the
- * last one ended.
+ * The posting queue: approved drafts in line, the post running now, how the
+ * last one ended and whether the Agent Screen is streaming.
  */
 async function refreshWatched() {
   const seq = ++sent.watched;
@@ -196,11 +195,7 @@ export const usePendingApprovals = ({ notify = false } = {}) => {
   }, [notify]);
 
   return {
-    count:
-      current.pending.length +
-      current.held.length +
-      current.outreach.length +
-      current.outreachWaiting.length,
+    count: current.pending.length + current.held.length + current.outreach.length,
     ...current,
     refresh,
     refreshWatched,

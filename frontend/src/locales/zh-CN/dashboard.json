@@ -100,7 +100,8 @@
       "outreach": "外联草稿",
       "ready": "已审批，准备发布",
       "publishes": "已发布",
-      "code": "暂存的代码变更"
+      "code": "暂存的代码变更",
+      "postingQueue": "发布队列"
     }
   },
   "media": {

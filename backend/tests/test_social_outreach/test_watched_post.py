@@ -1,9 +1,10 @@
-"""A browser post happens only as one watched post a person started.
+"""Approved browser drafts post from a queue, one at a time.
 
-Reddit, YouTube and Facebook drafts post through the agent browser, so each
-one needs the person's approval, then a "Post now, I'm watching" click with
-the Agent Screen open; one click starts one post. X and LinkedIn are refused
-everywhere a draft could enter or leave the queue.
+Reddit, YouTube and Facebook drafts post through the agent browser. Each one
+needs the person's approval; the queue (watched_post.post_next) then posts
+the oldest one the limits allow, and "Post now" posts one ahead of it. The
+Agent Screen need not be open. X and LinkedIn are refused everywhere a draft
+could enter or leave the queue.
 
 The real routes and the real watched_post run against the in-memory
 database. Redis is a FakeRedis, the Agent Screen's presence is a stand-in
@@ -104,16 +105,96 @@ def test_a_second_post_is_refused_while_one_runs(outreach):
     assert len(outreach.dispatched) == 1
 
 
-def test_nothing_starts_without_the_agent_screen_open(outreach):
+def test_post_now_starts_with_the_agent_screen_closed(outreach):
     row_id = outreach.add()
     outreach.watching["watching"] = False
 
     resp = outreach.client.post(f"/api/social-outreach/post-now/{row_id}")
 
-    assert resp.status_code == 409
-    assert resp.get_json()["error"] == agent_screen_presence.NOT_WATCHING
-    assert outreach.dispatched == []
+    assert resp.status_code == 202
+    assert [event_id for event_id, _ in outreach.dispatched] == [row_id]
+
+
+# ---- the queue ---------------------------------------------------------------------------
+
+def test_the_queue_posts_the_oldest_approved_draft_with_nobody_watching(outreach):
+    first, second = outreach.add(), outreach.add()
+    outreach.watching["watching"] = False
+
+    result = watched_post.post_next()
+
+    assert (result["event_id"], result["posted"]) == (first, True)
+    assert outreach.row(first).status == "posted"
+    assert outreach.row(second).status == "approved"
     assert outreach.redis.get(watched_post.RUNNING_KEY) is None
+
+
+def test_the_queue_waits_while_the_posting_limit_says_no(outreach, monkeypatch):
+    row_id = outreach.add()
+    monkeypatch.setattr(kill_switch, "cadence_allows_post", lambda platform: (False, "too soon"))
+
+    result = watched_post.post_next()
+
+    assert result["event_id"] is None
+    assert outreach.published == []
+    assert outreach.row(row_id).status == "approved"
+    waiting = outreach.client.get("/api/social-outreach/post-now").get_json()["waiting"]
+    assert "too soon" in waiting[0]["post_wait"]
+
+
+def test_the_queue_posts_nothing_while_a_post_runs(outreach):
+    first, second = outreach.add(), outreach.add()
+    assert outreach.client.post(f"/api/social-outreach/post-now/{second}").status_code == 202
+
+    result = watched_post.post_next()
+
+    assert result["event_id"] is None
+    assert outreach.published == []
+    assert outreach.row(first).status == "approved"
+
+
+def test_the_queue_skips_a_draft_that_is_rejected(outreach):
+    first, second = outreach.add(), outreach.add()
+    assert outreach.client.post(f"/api/social-outreach/reject/{first}").status_code == 200
+
+    result = watched_post.post_next()
+
+    assert (result["event_id"], result["posted"]) == (second, True)
+    assert outreach.row(first).status == "rejected"
+
+
+# ---- reject all, clear history -----------------------------------------------------------
+
+def test_reject_all_rejects_waiting_and_approved_drafts(outreach):
+    drafted, approved, posted = outreach.add(status="drafted"), outreach.add(), outreach.add(status="posted")
+
+    out = outreach.client.post("/api/social-outreach/reject-all", json={"scope": "all"}).get_json()
+
+    assert (out["rejected"], out["left"]) == (2, 0)
+    assert [outreach.row(i).status for i in (drafted, approved, posted)] == ["rejected", "rejected", "posted"]
+    assert watched_post.post_next()["event_id"] is None
+
+
+def test_reject_all_defaults_to_drafts_waiting_for_approval(outreach):
+    drafted, approved = outreach.add(status="drafted"), outreach.add()
+
+    out = outreach.client.post("/api/social-outreach/reject-all").get_json()
+
+    assert out["rejected"] == 1
+    assert [outreach.row(i).status for i in (drafted, approved)] == ["rejected", "approved"]
+
+
+def test_clear_history_hides_finished_rows_and_deletes_nothing(outreach):
+    old_posted, old_rejected, waiting = outreach.add(status="posted"), outreach.add(status="rejected"), outreach.add(status="drafted")
+
+    assert outreach.client.post("/api/social-outreach/clear-history").get_json() == {"cleared": 2}
+    new_posted = outreach.add(status="posted")
+
+    shown = {r["id"] for r in outreach.client.get("/api/social-outreach/audit?hide_cleared=1").get_json()}
+    everything = {r["id"] for r in outreach.client.get("/api/social-outreach/audit").get_json()}
+    assert shown == {waiting, new_posted}
+    assert everything == {old_posted, old_rejected, waiting, new_posted}
+    assert outreach.client.post("/api/social-outreach/clear-history").get_json() == {"cleared": 1}
 
 
 @pytest.mark.parametrize("status", ["drafted", "posted", "rejected"])
@@ -215,7 +296,7 @@ def test_a_post_that_starts_too_late_is_not_started(outreach):
     assert outreach.redis.get(watched_post.RUNNING_KEY) is None
 
 
-def test_closing_the_agent_screen_before_submit_posts_nothing(outreach, monkeypatch):
+def test_closing_the_agent_screen_before_submit_still_posts(outreach, monkeypatch):
     row_id = outreach.add()
 
     def closes_the_screen_then_posts(*args, before_submit=None, **kwargs):
@@ -230,25 +311,9 @@ def test_closing_the_agent_screen_before_submit_posts_nothing(outreach, monkeypa
 
     result = tasks.post_watched_draft.run(row_id, time.time())
 
-    assert result["posted"] is False
-    assert "Agent Screen was closed" in result["message"]
-    assert outreach.published == []
-    row = outreach.row(row_id)
-    assert (row.status, row.abort_reason) == ("approved", None)  # waits for another click
-
-
-def test_the_worker_rechecks_the_screen_before_driving_the_browser(outreach, monkeypatch):
-    opened = []
-    monkeypatch.setattr("backend.utils.agent_browser_control.agent_browser_control",
-                        lambda: opened.append(1))
-    row_id = outreach.add()
-    outreach.watching["watching"] = False
-
-    result = tasks.post_watched_draft.run(row_id, time.time())
-
-    assert result["posted"] is False
-    assert opened == []
-    assert outreach.row(row_id).status == "approved"
+    assert result["posted"] is True
+    assert len(outreach.published) == 1
+    assert outreach.row(row_id).status == "posted"
 
 
 def test_the_slot_is_freed_even_when_the_task_cannot_start(outreach, monkeypatch):
@@ -268,7 +333,7 @@ def test_the_slot_is_freed_even_when_the_task_cannot_start(outreach, monkeypatch
 # ---- nobody but the Discord bot claims from outside -----------------------------------
 
 @pytest.mark.parametrize("platform, needle", [
-    ("reddit", "Post now"), ("youtube", "Post now"), ("facebook", "Post now"),
+    ("reddit", "posting queue"), ("youtube", "posting queue"), ("facebook", "posting queue"),
     ("x", "does not post to X"),
 ])
 def test_claim_and_submit_routes_refuse_everything_but_discord(outreach, platform, needle):

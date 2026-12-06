@@ -43,6 +43,8 @@ import GlobalMicButton from "../voice/GlobalMicButton";
 
 const COLLAPSED_WIDTH = spacing.sidebarCollapsed;
 const EXPANDED_WIDTH = spacing.sidebarExpanded;
+// How far outside a collapsed rail icon a click still counts as on the icon.
+const ICON_REACH_PX = 8;
 
 const Sidebar = () => {
   const { t } = useUiTranslation();
@@ -84,6 +86,31 @@ const Sidebar = () => {
   }, [isBelowMd, isExpanded, setSidebarExpanded]);
 
   const drawerWidth = isExpanded ? EXPANDED_WIDTH : COLLAPSED_WIDTH;
+
+  // A click on the rail that is not on an icon or a menu item expands or
+  // collapses it. Collapsed, a row is only its icon, so a click in the row
+  // beside the icon (within ICON_REACH_PX of it still counts as the icon)
+  // toggles the rail instead of following the link. Below md the rail stays
+  // collapsed.
+  const handleRailClickCapture = (event) => {
+    if (isBelowMd) return;
+    const control = event.target.closest("a, button, input, [role='button']");
+    if (control) {
+      if (isExpanded) return;
+      const icon = control.querySelector("svg, img");
+      if (!icon) return;
+      const box = icon.getBoundingClientRect();
+      const onIcon =
+        event.clientX >= box.left - ICON_REACH_PX &&
+        event.clientX <= box.right + ICON_REACH_PX &&
+        event.clientY >= box.top - ICON_REACH_PX &&
+        event.clientY <= box.bottom + ICON_REACH_PX;
+      if (onIcon) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    toggleSidebar();
+  };
 
   useEffect(() => {
     activateResourceManager();
@@ -144,6 +171,7 @@ const Sidebar = () => {
         }}
       >
         <Box
+          onClickCapture={handleRailClickCapture}
           sx={{
             display: "flex",
             flexDirection: "column",

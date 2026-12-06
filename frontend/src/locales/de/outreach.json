@@ -87,7 +87,7 @@
     "lastPass": "Letzter Durchgang: <jobLink>Auftrag #{{id}}</jobLink>",
     "refresh": "Aktualisieren",
     "postingStoppedAlert": "Das gesamte öffentliche Posten ist gestoppt: Die Kontaktaufnahme und Verbindungen veröffentlichen nichts, bis du das Posten fortsetzt. Freigegebene Entwürfe der Kontaktaufnahme bleiben freigegeben; anstehende Veröffentlichungen von Verbindungen warten auf der Freigaben-Seite.",
-    "howItWorks": "Scout/Draft führt die Kommentarwarteschlange hier aus und nichts wird gepostet, bis du es freigibst. Freigegebene Entwürfe für Reddit, YouTube und Facebook werden nacheinander von der Freigaben-Seite mit „Jetzt posten“ veröffentlicht, während du den Agentenbildschirm beobachtest; der Discord-Bot versendet die Discord-Entwürfe."
+    "howItWorks": "Scout/draft runs stellen Kommentare hier in die Warteschlange und nichts wird gepostet, bis du es freigibst. Freigebene Reddit-, YouTube- und Facebook-Entwürfe werden dann von selbst, nacheinander, je nach Posting-Limits veröffentlicht; der Discord-Bot sendet Discord-Entwürfe."
   },
   "profile": {
     "title": "Was du bewirbst",
@@ -117,12 +117,14 @@
     "passTopicsHelp": "Kommagetrennt. Wird vom YouTube-Keyword-Scout und dem Reddit-Thread-Filter verwendet.",
     "passTopicsLabel": "Pass-Themen",
     "youtubePassNote": "Der YouTube-Pass scannt die Feature-Keywords deines Profils und erstellt dann Entwürfe mit deinem Repo-Link zur Freigabe.",
-    "approvedWaiting": "Freigegeben – wartend ({{count}})",
-    "approvedNote": "Starte Reddit-, YouTube- und Facebook-Beiträge auf der <approvalsLink>Freigaben-Seite</approvalsLink> mit „Jetzt posten“; der Discord-Bot sendet die Discord-Entwürfe.",
+    "approvedWaiting": "Posting-Warteschlange ({{count}})",
+    "approvedNote": "Reddit-, YouTube- und Facebook-Entwürfe werden von selbst veröffentlicht, der älteste zuerst und nacheinander, je nach Posting-Limits. Die <approvalsLink>Freigaben-Seite</approvalsLink> zeigt die Warteschlange; der Discord-Bot sendet Discord-Entwürfe.",
     "askInChat": "Im Chat fragen",
     "empty": "Keine Entwürfe ausstehend. Füge einen Outreach-Durchgang zur Auftragsliste hinzu oder warte auf die geplanten Ticks, dann aktualisiere die Seite, um neue Einträge zu sehen.",
     "grade": "Stufe {{grade}}",
-    "emptyDraft": "(leerer Entwurf)"
+    "emptyDraft": "(leerer Entwurf)",
+    "rejectAll": "Alle ablehnen ({{count}})",
+    "rejectAllTooltip": "Lehne jeden Entwurf hier ab, egal ob wartend oder freigegeben, damit keiner davon gepostet wird"
   },
   "source": {
     "title": "Quelle",
@@ -176,7 +178,7 @@
     "fixWarnings": "Prüfungs-Warnungen beheben (Länge / Bewertung / leerer Entwurf), bevor du freigibst.",
     "saveEdits": "Änderungen speichern",
     "reject": "Ablehnen",
-    "note": "Freigabe bedeutet nicht sofortiges Posten. Ein freigegebener Reddit-, YouTube- oder Facebook-Entwurf wird von der Seite Freigaben mit „Jetzt posten“ veröffentlicht, während du den Agentenbildschirm beobachtest; der Discord-Bot versendet Discord-Entwürfe. Ablehnen entfernt ihn aus der Warteschlange."
+    "note": "Ein freigegebener Reddit-, YouTube- oder Facebook-Entwurf wird der Posting-Warteschlange hinzugefügt und wird von selbst veröffentlicht; der Discord-Bot sendet Discord-Entwürfe. Ablehnen entfernt ihn aus der Warteschlange."
   },
   "selected": {
     "title": "Ausgewählter Entwurf",
@@ -187,7 +189,11 @@
     "title": "Verlauf",
     "refresh": "Jetzt aktualisieren",
     "empty": "In dieser Ansicht noch nichts. Entwürfe, die freigegeben und erfolgreich gepostet wurden, erscheinen unter „gepostet“; Servo-Fehler landen unter „abgebrochen“; Entwürfe, die du in der Warteschlange ablehnst, landen unter „abgelehnt“; freigegebene Entwürfe, die auf ihrer Plattform nicht gepostet werden können (z. B. eine Antwort außerhalb von YouTube), landen unter „nicht unterstützt“.",
-    "noTarget": "(keine Ziel-URL)"
+    "noTarget": "(keine Ziel-URL)",
+    "clear": "Löschen",
+    "clearTooltip": "Verstecke alles in der Historie, damit die Karte leer ist. Nichts wird gelöscht.",
+    "cleared": "{{count}} Element(e) aus der Historie gelöscht.",
+    "clearFailed": "Löschen fehlgeschlagen: {{error}}"
   },
   "newDraft": {
     "title": "Neuer Outreach-Entwurf",
@@ -248,7 +254,7 @@
   "postingDialog": {
     "resumeTitle": "Öffentliches Posten fortsetzen?",
     "stopTitle": "Öffentliches Posten stoppen?",
-    "resumeBody": "Beiträge können wieder veröffentlicht werden. Zurückgehaltene Verbindungen werden erst auf der Freigaben-Seite veröffentlicht, bis sie von jemandem genehmigt werden; genehmigte Entwürfe der Kontaktaufnahme können wieder gepostet werden, während die Kontaktaufnahme aktiviert ist (Reddit, YouTube und Facebook mit „Jetzt posten“ auf der Freigaben-Seite).",
+    "resumeBody": "Posts können wieder veröffentlicht werden. Zurückgehaltene Verbindungen bleiben auf der Freigaben-Seite, bis sie von jemandem freigegeben werden; freigebene Kontaktaufnahme-Entwürfe werden wieder aus der Warteschlange gepostet, solange die Kontaktaufnahme aktiviert ist.",
     "stopBody": "Nichts wird von dieser Installation öffentlich gepostet, bis du die Funktion wieder aktivierst: keine Antworten oder Shares der Kontaktaufnahme und keine Veröffentlichungen der Verbindungen, einschließlich geplanter, Chat- und MCP-Anfragen. Wartende Veröffentlichungen der Verbindungen werden auf der Freigaben-Seite zurückgehalten und müssen erneut genehmigt werden; genehmigte Entwürfe der Kontaktaufnahme bleiben genehmigt. Ein Beitrag, der bereits gesendet wird, kann dennoch noch veröffentlicht werden. Dies ist unabhängig vom Schalter für die Aktivierung der Kontaktaufnahme.",
     "cancel": "Abbrechen",
     "resume": "Posten fortsetzen",
@@ -258,14 +264,14 @@
     "disableTitle": "Kontaktaufnahme deaktivieren?",
     "enableTitle": "Kontaktaufnahme aktivieren?",
     "disableBody": "Dies schaltet den Kill-Switch aus: geplante Ticks und neue Durchläufe werden gestoppt. Genehmigte Entwürfe werden nicht gepostet, bis du die Funktion erneut aktivierst.",
-    "enableBody": "Dies schaltet die Kontaktaufnung ein. Jeder Entwurf wartet weiterhin auf deine Freigabe, und Reddit-, YouTube- und Facebook-Beiträge starten erst über „Jetzt posten“ auf der Freigaben-Seite.",
+    "enableBody": "Dies schaltet die Kontaktaufnahme ein. Jeder Entwurf wartet weiterhin auf deine Genehmigung. Genehmigte Reddit-, YouTube- und Facebook-Entwürfe, einschließlich der bereits früher genehmigten, werden dann von selbst nacheinander gepostet, sofern die Posting-Limits dies zulassen.",
     "cancel": "Abbrechen",
     "disable": "Deaktivieren",
     "enable": "Aktivieren"
   },
   "typing": {
     "title": "Tipprhythmus",
-    "explain": "Beiträge, die über den beobachteten Browser laufen, werden Taste für Taste eingegeben. Tippe hier ein paar Sätze ganz normal ein und sie werden in deinem Rhythmus übertragen. Es wird nur die Zeit zwischen den Tasten gespeichert, nicht das, was du tippst.",
+    "explain": "Beiträge, die über den Browser des Agenten laufen, werden Taste für Taste eingegeben. Tippe hier ein paar Sätze ganz normal ein und sie werden in deinem Rhythmus eingegeben. Nur die Zeit zwischen den Tasten wird gespeichert, nicht das, was du tippst.",
     "recorded": "Dein Rhythmus wird verwendet: gelernt aus {{keys}} Tasten, ca. {{ms}} ms zwischen den Buchstaben.",
     "notRecorded": "Der Standard-Rhythmus wird verwendet (ca. {{ms}} ms zwischen den Buchstaben). Dies ist ein Schätzwert, kein echter Tipprhythmus.",
     "boxLabel": "Hier tippen",
@@ -319,5 +325,22 @@
     "reference": "Referenz",
     "records": "Historie und Infografiken",
     "setup": "Setup"
+  },
+  "rejectAllDialog": {
+    "title": "Alle {{count}} Entwürfe ablehnen",
+    "description": "Jeder Entwurf, der auf eine Genehmigung wartet, und jeder genehmigte Entwurf, der sich noch in der Posting-Warteschlange befindet, wird abgelehnt. Keiner davon wird gepostet.",
+    "waiting": "Wartet auf Genehmigung",
+    "approved": "Genehmigt, in der Posting-Warteschlange",
+    "keeps": "das, was bereits gepostet wurde, einen Beitrag, der gerade übermittelt wird, sowie dein Profil und die Snippets",
+    "confirm": "Alle ablehnen",
+    "done": "{{count}} Entwurf(e) abgelehnt. Keiner davon wird gepostet.",
+    "doneLeft": "{{count}} Entwurf(e) abgelehnt; {{left}} konnte nicht abgelehnt werden, da er bereits übermittelt wurde.",
+    "failed": "Alle Ablehnungen fehlgeschlagen: {{error}}"
+  },
+  "clearHistoryDialog": {
+    "title": "Verlauf löschen",
+    "description": "Jeder gepostete, abgebrochene, abgelehnte und nicht unterstützte Punkt wird von dieser Karte ausgeblendet. Neue erscheinen hier, sobald sie abgeschlossen sind.",
+    "keeps": "die Beiträge selbst und deren Protokoll: nichts wird gelöscht, die Posting-Limits zählen sie weiterhin mit, und die Kontaktaufnahme weiß noch, welche Threads sie beantwortet hat",
+    "confirm": "Löschen"
   }
 }

@@ -8,7 +8,9 @@ POST /api/social-outreach/enable              — flip global on
 POST /api/social-outreach/kill                — flip global off (hard stop)
 POST /api/social-outreach/stop-posting        — stop ALL public posting (outreach + Connections), hold what is queued
 POST /api/social-outreach/resume-posting      — lift that stop; held items still need their usual approval
-GET  /api/social-outreach/audit?limit=200     — recent log rows
+GET  /api/social-outreach/audit?limit=200     — recent log rows; hide_cleared=1 leaves out history Clear removed
+POST /api/social-outreach/reject-all          — reject every draft waiting on a person (scope: drafted | approved | all)
+POST /api/social-outreach/clear-history       — take finished rows off the history list; nothing is deleted
 GET  /api/social-outreach/queue               — drafts waiting for a person's approval
 POST /api/social-outreach/drafts              — create a draft manually from the UI
 PATCH /api/social-outreach/drafts/<id>        — save edits to a draft (status='drafted' only)
@@ -16,8 +18,8 @@ GET  /api/social-outreach/drafts?ids=1,2      — those rows as a person reads t
 GET  /api/social-outreach/run-result          — where a run started by /intent stands: tasks, plain notes, its drafts
 POST /api/social-outreach/approve/<id>        — approve a queued draft (409 with the reason for X and LinkedIn)
 POST /api/social-outreach/reject/<id>         — reject and mark won't-post (409 once the post is being submitted)
-GET  /api/social-outreach/post-now            — Agent Screen presence, the watched post running, approved drafts waiting for one
-POST /api/social-outreach/post-now/<id>       — "Post now, I'm watching": start the one browser post for an approved draft
+GET  /api/social-outreach/post-now            — the posting queue: the post running, the last outcome, approved drafts in line
+POST /api/social-outreach/post-now/<id>       — "Post now": post one approved draft ahead of the queue
 POST /api/social-outreach/claim/<id>          — the Discord bot takes an approved Discord draft (approved → processing)
 POST /api/social-outreach/submit/<id>         — the Discord bot is about to send (processing → submitting); 409 means do not send
 POST /api/social-outreach/thread-fit          — internal: ask the thread-fit judge whether a message is worth a reply
@@ -52,6 +54,7 @@ from backend.services.social_outreach import (
     post_guard,
     profile,
 )
+from backend.utils import live_changes
 from backend.utils import network_access as na
 from backend.utils.hosts import host_matches
 
@@ -97,12 +100,36 @@ def resume_posting():
 
 # --- Audit / queue / approve ---------------------------------------------
 
+# Finished rows the Outreach page lists as history.
+HISTORY_STATUSES = ("posted", "aborted", "rejected", "unsupported")
+# SystemSetting holding the highest row id Clear took off the history list.
+HISTORY_CLEARED_SETTING = "outreach_history_cleared_through"
+
+
+def _history_cleared_through() -> int:
+    from backend.models import SystemSetting, db
+
+    row = db.session.get(SystemSetting, HISTORY_CLEARED_SETTING)
+    try:
+        return int(row.value) if row is not None and row.value else 0
+    except (TypeError, ValueError):
+        return 0
+
+
 @social_outreach_bp.get("/audit")
 def get_audit():
+    """Recent log rows, newest first. With ``hide_cleared=1`` the finished
+    rows Clear took off the history list are left out."""
     limit = min(int(request.args.get("limit", 200)), 1000)
     from backend.models import SocialOutreachLog
+    query = SocialOutreachLog.query
+    if request.args.get("hide_cleared", "").lower() in ("1", "true"):
+        through = _history_cleared_through()
+        if through:
+            query = query.filter(
+                (SocialOutreachLog.id > through) | SocialOutreachLog.status.notin_(HISTORY_STATUSES))
     rows = (
-        SocialOutreachLog.query
+        query
         .order_by(SocialOutreachLog.created_at.desc())
         .limit(limit)
         .all()
@@ -131,7 +158,7 @@ def get_queue():
 @social_outreach_bp.get("/approved")
 def get_approved():
     """Approved drafts not posted yet: Discord ones wait for the Discord bot,
-    Reddit, YouTube and Facebook ones for a person's "Post now" (/post-now)."""
+    Reddit, YouTube and Facebook ones for their turn in the posting queue."""
     from backend.models import SocialOutreachLog
     rows = (
         SocialOutreachLog.query
@@ -472,7 +499,7 @@ def approve(event_id: int):
             return jsonify({"error": "not found"}), 404
         return jsonify({"error": transitions.approval_refusal(event_id), "status": status}), 409
     row = SocialOutreachLog.query.get(event_id)
-    # "next" tells the person what happens now; approving posts nothing.
+    # "next" tells the person what happens now.
     return jsonify({**row.to_dict(), "next": platforms.after_approval(row.platform)})
 
 
@@ -500,15 +527,64 @@ def reject(event_id: int):
     return jsonify({**row.to_dict(), "rejected_from": outcome.status})
 
 
+@social_outreach_bp.post("/reject-all")
+def reject_all():
+    """Reject every draft waiting on a person so none of them posts.
+
+    Body (optional): ``scope`` = "drafted" (the default: drafts waiting for
+    approval), "approved" (approved drafts not posted yet) or "all" (both).
+    A draft whose publishing step has started is left as it is.
+    """
+    from backend.models import SocialOutreachLog
+    from backend.services.social_outreach import transitions
+
+    scope = (request.get_json(silent=True) or {}).get("scope") or "drafted"
+    statuses = {"drafted": ("drafted",), "approved": ("approved",), "all": ("drafted", "approved")}.get(scope)
+    if statuses is None:
+        return jsonify({"error": "scope must be 'drafted', 'approved' or 'all'"}), 400
+    ids = [row.id for row in SocialOutreachLog.query.with_entities(SocialOutreachLog.id).filter(
+        SocialOutreachLog.status.in_(statuses)).order_by(SocialOutreachLog.id)]
+    rejected = [i for i in ids if transitions.reject(i).rejected]
+    return jsonify({"rejected": len(rejected), "ids": rejected, "left": len(ids) - len(rejected)})
+
+
+@social_outreach_bp.post("/clear-history")
+def clear_history():
+    """Take every finished row (posted, aborted, rejected, unsupported) off
+    the Outreach page's history list. No row is deleted: the full log still
+    answers /audit, and a posted comment still counts for the posting limits
+    and for not answering a thread twice."""
+    from sqlalchemy import func
+
+    from backend.models import SocialOutreachLog, SystemSetting, db
+
+    through = _history_cleared_through()
+    finished = SocialOutreachLog.query.filter(SocialOutreachLog.status.in_(HISTORY_STATUSES))
+    newest = finished.with_entities(func.max(SocialOutreachLog.id)).scalar() or 0
+    if newest <= through:
+        return jsonify({"cleared": 0})
+    cleared = finished.filter(SocialOutreachLog.id > through).count()
+    row = db.session.get(SystemSetting, HISTORY_CLEARED_SETTING)
+    if row is None:
+        db.session.add(SystemSetting(key=HISTORY_CLEARED_SETTING, value=str(newest)))
+    else:
+        row.value = str(newest)
+    db.session.commit()
+    live_changes.announce("outreach")
+    return jsonify({"cleared": cleared})
+
+
 # --- Watched posts: Reddit, YouTube, Facebook --------------------------------
 
 @social_outreach_bp.get("/post-now")
 def watched_post_status():
-    """What the Approvals page needs to offer "Post now, I'm watching".
+    """The posting queue as the Approvals page shows it.
 
     {watching, watching_reason, running, last, waiting}: whether the Agent
     Screen viewer is streaming, the post running now, how the last one ended,
-    and the approved drafts that wait for a person to start them.
+    and the approved drafts in the queue, oldest first. Each carries
+    ``post_wait``: why it is not posting yet (a posting limit, a switch), or
+    None when it is next.
     """
     from sqlalchemy import func
 
@@ -534,18 +610,19 @@ def watched_post_status():
         # it answers the account's own content, or its links fail.
         guarded = post_guard.queue_refusal(r)
         shown["post_refusal"] = guarded.message if guarded else None
+        shown["post_wait"] = watched_post.wait_reason(r)
         waiting.append(shown)
     return jsonify({**watched_post.status(), "waiting": waiting, "api_platforms": api_post.ready_platforms()})
 
 
 @social_outreach_bp.post("/post-now/<int:event_id>")
 def post_now(event_id: int):
-    """Start the one post for an approved draft ("Post now, I'm watching").
+    """Post one approved draft now, ahead of the queue ("Post now").
 
-    202 when it is queued; the agent then drives its browser on the Agent
-    Screen. A YouTube account connected for comments has already posted by
-    then, through the official API. 409 with the reason when it may not start
-    (the Agent Screen is not open, another post is running, a limit or switch
+    202 when it is started; the agent then drives its browser, which the Agent
+    Screen shows. A YouTube account connected for comments has already posted
+    by then, through the official API. 409 with the reason when it may not
+    start (another post is running, a limit or switch
     says no, or post_guard refuses the draft: it answers the account's own
     content, its links fail, or the account already commented in the thread).
     Body ``{"follow_up": true}`` is a person asking for that second comment.
@@ -584,10 +661,7 @@ def _bot_only_refusal(event_id: int) -> Optional[str]:
     if policy.mode == platforms.REFUSED:
         return policy.refusal
     if policy.mode == platforms.WATCHED:
-        return (
-            f"{policy.label} drafts post only from the Approvals page, one at a time, when a "
-            "person presses Post now with the Agent Screen open"
-        )
+        return f"{policy.label} drafts post from the posting queue, one at a time"
     return None
 
 

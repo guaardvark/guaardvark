@@ -101,7 +101,8 @@
       "outreach": "Bozze di Outreach",
       "ready": "Approvati, pronti per la pubblicazione",
       "publishes": "Pubblicazioni",
-      "code": "Modifiche al Codice in sospeso"
+      "code": "Modifiche al Codice in sospeso",
+      "postingQueue": "Coda di pubblicazione"
     }
   },
   "media": {
