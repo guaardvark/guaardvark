@@ -16,6 +16,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import VoiceListeningSettings from "../voice/VoiceListeningSettings";
 import SpeechModelSelect from "../voice/SpeechModelSelect";
 import SystemVoiceRow from "./SystemVoiceRow";
+import SingInVoiceSetting from "./SingInVoiceSetting";
 import { useUiTranslation, Trans } from "../../i18n";
 import {
   groupReplyVoices,
@@ -326,6 +327,7 @@ const VoiceSettingsContent = ({
                 />
               </Box>
               <SystemVoiceRow replyVoice={chosenVoice} />
+              <SingInVoiceSetting />
               <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 <Trans
                   i18nKey="settingsSections.voice.audioStudioHint"

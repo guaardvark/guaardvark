@@ -335,5 +335,38 @@
       "no-microphone": "No microphone was found.",
       "failed": "The microphone could not be started."
     }
+  },
+  "sing": {
+    "button": "Sing it in my voice",
+    "buttonRunning": "Singing in your voice…",
+    "buttonTooltip": "Experimental: re-sing a song's vocal in one of your saved voices.",
+    "title": "Sing it in my voice",
+    "experimental": "Experimental. The song's vocal is separated, re-sung in your saved voice and put back over the music. How close it gets depends on the song and on the voice clip. A three-minute song takes a minute or two.",
+    "song": "Song: {{name}}",
+    "songJustMade": "the song just made",
+    "noSong": "No song chosen yet.",
+    "choose": "Choose a song",
+    "chooseAnother": "Choose another",
+    "pickerTitle": "Choose the song to re-sing",
+    "voice": "Voice",
+    "noVoices": "You have no saved voice yet. Record or import one on the Voice tab, then come back.",
+    "keepMelody": "Keep the original melody",
+    "keepMelodyHelp": "On, the new voice sings the song's own notes. Off, it keeps the words and timing but not the tune, and finishes sooner.",
+    "start": "Start",
+    "again": "Sing it again",
+    "cancel": "Cancel",
+    "close": "Close",
+    "failed": "The song could not be re-sung.",
+    "resultPlayer": "The song in your voice",
+    "saved": "Saved to Files, in the Audio folder.",
+    "stages": {
+      "queued": "Waiting to start",
+      "waiting_for_gpu": "Waiting for another job to finish with the graphics card",
+      "separate": "Separating the vocal from the music",
+      "convert": "Changing the voice",
+      "melody": "Putting the melody back. This is the longest step and shows no percentage.",
+      "done": "Finishing",
+      "working": "Working"
+    }
   }
 }

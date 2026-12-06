@@ -55,6 +55,7 @@ import { startPluginsForRoute } from "../hooks/useGpuIntent";
 import { ActionButton, DashboardStrip, DashboardTile } from "../components/settings/ui";
 import AlertSnackbar from "../components/common/AlertSnackbar";
 import MyVoices from "../components/audio/MyVoices";
+import SingInMyVoice from "../components/audio/SingInMyVoice";
 import VoiceConsentDialog from "../components/audio/VoiceConsentDialog";
 import VoiceClipManager from "../components/audio/VoiceClipManager";
 import { confirmVoiceClipConsent, voiceClipAudioUrl, writeSong } from "../api/audioFoundryService";
@@ -2448,6 +2449,12 @@ const AudioFoundryPage = () => {
                     <Box>
                       <ScheduleRequestButton job={scheduledSong} disabled={loading} />
                     </Box>
+                    {/* Experimental; renders nothing unless its switch in Settings is on. */}
+                    <SingInMyVoice
+                      clips={voiceClipLibrary}
+                      madeSong={result?.document_id ? { id: result.document_id } : null}
+                      onOpenModels={openModels}
+                    />
                   </Stack>
                 )}
                 {activeTab === 2 && (

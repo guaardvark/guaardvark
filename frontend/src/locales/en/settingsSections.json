@@ -305,7 +305,10 @@
     "systemVoiceHelp": "What tools, the Discord bot, the command line and scheduled narration speak with when no voice is named.",
     "systemVoiceUse": "Use {{name}}",
     "systemVoiceClear": "Clear",
-    "systemVoiceSaveFailed": "The system voice was not changed: {{error}}"
+    "systemVoiceSaveFailed": "The system voice was not changed: {{error}}",
+    "singChip": "Sing it in my voice (experimental)",
+    "singHelp": "Experimental. Adds \"Sing it in my voice\" to the Music tab of the Audio Studio: a song's vocal re-sung in one of your saved voices. It needs the Hybrid Demucs model, a 335 MB install from the Audio Studio's Manage models.",
+    "singNotSaved": "The switch was not saved."
   },
   "agentDisplay": {
     "components": {

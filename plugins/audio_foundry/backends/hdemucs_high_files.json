@@ -1,0 +1,39 @@
+{
+  "local_dir": "data/models/hdemucs-high",
+  "loader": "torchaudio.models.hdemucs_high(sources=[drums, bass, other, vocals]) with this file as its state dict (backends/voice_sing.py load_separator). It is the weights file of torchaudio's HDEMUCS_HIGH_MUSDB_PLUS bundle, read from this folder instead of through the bundle's get_model(), which downloads.",
+  "source": {
+    "base_url": "https://download.pytorch.org/torchaudio/models/",
+    "note": "The address torchaudio itself fetches the bundle from (torchaudio/utils/download.py: https://download.pytorch.org/torchaudio/<key>, key models/hdemucs_high_trained.pt)."
+  },
+  "license": {
+    "name": "MIT (model code)",
+    "url": "https://github.com/facebookresearch/demucs/",
+    "note": "torchaudio ships the Hybrid Demucs model code under the MIT licence (Facebook, Inc. and its affiliates; the header of torchaudio/models/_hdemucs.py). Its documentation names no separate licence for the trained weights. It says they were trained in the original Demucs repository on the training and test sets of MUSDB-HQ and 150 extra songs from an internal database produced for Meta."
+  },
+  "license_source": "Read 2026-11-30 from the installed torchaudio 2.11.1 package: models/_hdemucs.py and the HDEMUCS_HIGH_MUSDB_PLUS docstring in pipelines/_source_separation_pipeline.py.",
+  "sample_rate": 44100,
+  "vram": {
+    "reserve_mb": 2900,
+    "exclusive": false,
+    "measured": "2026-11-30",
+    "card": "16 GB card",
+    "method": "nvidia-smi peak of the Audio Foundry process over a 180 s song (POST /generate/sing), read about twice a second: 2,666 MiB on each of two whole jobs and 2,672 MiB (2,802 MB) on one cancelled during conversion, CUDA context included; 288 MiB stayed after each, with no model left loaded. The two GPU steps of backends/voice_sing.py run one after the other and each frees its model before the next. The steps were also measured on their own the same day (it was not recorded whether these include the CUDA context): the separator 2,042 MiB over a 40 s excerpt in 30 s windows, the voice conversion (Chatterbox S3Gen) 1,685 MiB. 16 GB RTX card, torch 2.14.1+cu132, chatterbox-tts 0.1.7. The separator works in fixed 30 s windows, so a longer song should not raise its peak; songs longer than 180 s are not measured. reserve_mb is the process peak rounded up for what a reading every half second can miss."
+  },
+  "venv_requirements": {
+    "packages": ["pyworld-prebuilt"],
+    "requirements": "requirements-sing.txt",
+    "note": "The WORLD vocoder the melody step of backends/voice_sing.py imports as pyworld. Installed into the Audio Foundry venv by this row's Install, after the weights."
+  },
+  "files": [
+    "hdemucs_high_trained.pt"
+  ],
+  "verify_published_files": true,
+  "file_details_source": "bytes: the Content-Length download.pytorch.org answers for the file (HEAD, 2026-11-30; Last-Modified 2022-07-12). sha256: computed 2026-11-30 from a copy torchaudio 2.11.1 downloaded from that address, of that length; torchaudio publishes no checksum for it.",
+  "file_details": {
+    "hdemucs_high_trained.pt": {
+      "url": "https://download.pytorch.org/torchaudio/models/hdemucs_high_trained.pt",
+      "bytes": 334697255,
+      "sha256": "a004b2790d73ffeaa535db458a1a79b539dfdbafbccc31f275d07e632ebd7816"
+    }
+  }
+}
