@@ -277,6 +277,7 @@
     "lyrics": "Songtext",
     "copy": "Kopieren",
     "copyPrompt": "Prompt kopieren",
+    "copyLyrics": "Liedtext kopieren",
     "copySeed": "Seed kopieren",
     "noSettings": "Für diese Datei wurden keine Generierungseinstellungen aufgezeichnet.",
     "noPreview": "Keine Vorschau für diese Datei.",

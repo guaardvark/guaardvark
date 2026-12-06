@@ -266,6 +266,7 @@
     "lyrics": "歌詞",
     "copy": "コピー",
     "copyPrompt": "プロンプトをコピー",
+    "copyLyrics": "歌詞をコピー",
     "copySeed": "シードをコピー",
     "noSettings": "このファイルには生成設定が記録されていません。",
     "noPreview": "このファイルのプレビューはありません。",

@@ -277,6 +277,7 @@
     "lyrics": "Letra",
     "copy": "Copiar",
     "copyPrompt": "Copiar prompt",
+    "copyLyrics": "Copiar letra",
     "copySeed": "Copiar semilla",
     "noSettings": "No se registraron Ajustes de generación para este archivo.",
     "noPreview": "Sin vista previa para este archivo.",
