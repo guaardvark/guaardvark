@@ -506,9 +506,10 @@ def run_plan(project_id: str) -> Dict[str, Any]:
 
 
 def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
-    """Change plan text or keyframe sources. A changed keyframe goes back to
-    pending with the segments on both sides of it; a changed motion sends only
-    its own segment back."""
+    """Change plan text, keyframe sources or the speed profile. A changed
+    keyframe goes back to pending with the segments on both sides of it; a
+    changed motion sends only its own segment back; a changed camera, look or
+    speed sends every segment back."""
     p = load(project_id)
     if p.get("status") == "running":
         raise LongShotError(f"the {p.get('stage')} stage is running")
@@ -520,6 +521,14 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
         if key in patch and isinstance(patch[key], str):
             plan[key] = patch[key].strip()
     if "camera" in patch or "look" in patch:
+        stale_seg.update(range(len(plan["segments"])))
+    speed = (patch.get("settings") or {}).get("speed_profile")
+    if speed is not None and speed != p["settings"].get("speed_profile"):
+        if speed != "standard":
+            from backend.services.video_model_registry import speed_profile_for
+            if speed_profile_for(p["settings"].get("segment_model") or SEGMENT_MODEL, speed) is None:
+                raise LongShotError(f"unknown speed profile {speed}")
+        p["settings"]["speed_profile"] = speed
         stale_seg.update(range(len(plan["segments"])))
     for row in patch.get("keyframes") or []:
         i = int(row.get("index", -1))
@@ -536,7 +545,9 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
             src = Path(row["path"])
             if not src.is_file():
                 raise LongShotError(f"keyframe {i}: file not found")
-            dst = project_dir(p["id"]) / "keyframes" / f"k{i:02d}_file{src.suffix.lower() or '.png'}"
+            # Named by time, not only by slot: keyframes move between slots.
+            dst = (project_dir(p["id"]) / "keyframes"
+                   / f"k{i:02d}_file_{time.time_ns() // 1_000_000}{src.suffix.lower() or '.png'}")
             shutil.copyfile(src, dst)
             k.update(source="file", path=str(dst))
         if k["source"] == "file" and k.get("path"):
@@ -568,6 +579,173 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     for i in stale_seg:
         if 0 <= i < len(plan["segments"]) and plan["segments"][i]["status"] == "done":
             plan["segments"][i]["status"] = "stale"
+    p["final_path"], p["seams"] = None, None
+    return save(p)
+
+
+# ── changing the keyframe row ─────────────────────────────────────────────
+
+def layout_for_segments(segments: int, model: str = SEGMENT_MODEL) -> Dict[str, Any]:
+    """The layout of a take with exactly ``segments`` segments on ``model``."""
+    step_s = segment_layout(MIN_DURATION_S, model)["segment_s"]
+    layout = segment_layout(segments * step_s, model)
+    if segments < 1 or layout["segments"] != segments:
+        raise LongShotError(
+            f"a take on this model runs from {MIN_DURATION_S:g} to {MAX_DURATION_S:g} seconds")
+    return layout
+
+
+def _drop_picture(p: Dict[str, Any], path: Optional[str]) -> bool:
+    """Delete a keyframe picture inside the project folder that nothing in the
+    project points at any more. True when a file was deleted."""
+    if not path:
+        return False
+    target, base = Path(path).resolve(), project_dir(p["id"]).resolve()
+    if base not in target.parents or not target.is_file():
+        return False
+    used = {k.get("path") for k in p["plan"]["keyframes"]} | {p.get("start_image"), p.get("end_image")}
+    if any(u and Path(u).resolve() == target for u in used):
+        return False
+    target.unlink()
+    return True
+
+
+def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert: Optional[Dict[str, Any]] = None,
+                   delete: Optional[int] = None) -> Dict[str, Any]:
+    """Reorder, insert or delete keyframes; exactly one of the three per call.
+
+    ``order`` lists the current indices in their new order. ``insert`` is
+    ``{"at": i, "frame": text, "path": picture?}``; the new keyframe takes slot
+    ``i``. ``delete`` is an index, and its picture file is deleted with it.
+
+    The take is as long as its keyframes: one segment between each pair, so the
+    layout and duration follow the count. A segment whose two keyframes are
+    still neighbours keeps its motion and clip; every other stretch takes the
+    motion of the segment that touched one of its keyframes and goes back to
+    pending. A nested keyframe whose neighbour changed goes stale, as does
+    every keyframe nested from it."""
+    if sum(x is not None for x in (order, insert, delete)) != 1:
+        raise LongShotError("give exactly one of order, insert or delete")
+    p = load(project_id)
+    if p.get("status") == "running":
+        raise LongShotError(f"the {p.get('stage')} stage is running")
+    plan = p.get("plan") or {}
+    if not plan:
+        raise LongShotError("plan the shot first")
+    old_kf, old_seg = plan["keyframes"], plan["segments"]
+    n = len(old_kf)
+    model = p["settings"].get("segment_model") or SEGMENT_MODEL
+
+    # ``row`` holds old indices in their new order; None is the new keyframe.
+    removed = None
+    frame, picture = "", None
+    try:
+        if order is not None:
+            row = [int(i) for i in order]
+            if sorted(row) != list(range(n)):
+                raise LongShotError(f"order must list each of the {n} keyframes once")
+        elif delete is not None:
+            i = int(delete)
+            if not 0 <= i < n:
+                raise LongShotError(f"no keyframe {i}")
+            if n <= 2:
+                raise LongShotError("a take needs at least two keyframes")
+            removed = old_kf[i]
+            row = [j for j in range(n) if j != i]
+        else:
+            at = int(insert.get("at", n))
+            if not 0 <= at <= n:
+                raise LongShotError(f"cannot insert at {at}")
+            frame = str(insert.get("frame") or "").strip()
+            picture = insert.get("path")
+            if not frame and not picture:
+                raise LongShotError("a new keyframe needs a description or a picture")
+            if picture and not Path(picture).is_file():
+                raise LongShotError("new keyframe: file not found")
+            row = list(range(n))
+            row.insert(at, None)
+    except (TypeError, ValueError):
+        raise LongShotError("keyframe positions must be whole numbers") from None
+    if row == list(range(n)):
+        return p
+    layout = layout_for_segments(len(row) - 1, model)
+
+    old_neighbour = {j: _nest_neighbour(plan, j) for j in range(n)}
+    keyframes = []
+    for j in row:
+        if j is not None:
+            keyframes.append(old_kf[j])
+            continue
+        k = {"index": 0, "t": 0.0, "frame": frame, "source": "render", "path": None,
+             "status": "pending", "error": None}
+        if picture:
+            src = Path(picture)
+            dst = (project_dir(project_id) / "keyframes"
+                   / f"k_file_{time.time_ns() // 1_000_000}{src.suffix.lower() or '.png'}")
+            shutil.copyfile(src, dst)
+            k.update(source="file", path=str(dst), status="done")
+        keyframes.append(k)
+
+    def motion_for(a: Optional[int], b: Optional[int]) -> str:
+        # The segment that left the first keyframe, else one that touched either.
+        for idx in (a, None if b is None else b - 1, b, None if a is None else a - 1):
+            if idx is not None and 0 <= idx < len(old_seg):
+                return old_seg[idx]["motion"]
+        return ""
+
+    segments = []
+    for pos in range(len(row) - 1):
+        a, b = row[pos], row[pos + 1]
+        if a is not None and b == a + 1:
+            seg = old_seg[a]
+        else:
+            seg = {"motion": motion_for(a, b), "path": None, "status": "pending",
+                   "error": None, "seed": None, "render_s": None}
+        seg["index"] = pos
+        segments.append(seg)
+
+    plan["keyframes"], plan["segments"] = keyframes, segments
+    stale = set()
+    for pos, k in enumerate(keyframes):
+        k["index"], k["t"] = pos, round(pos * layout["segment_s"], 2)
+        j = row[pos]
+        neighbour = _nest_neighbour(plan, pos)
+        if j is None:
+            # A generated keyframe nests where the move does.
+            if k["source"] != "file" and neighbour is not None:
+                k["source"] = "nest"
+            stale.add(pos)
+        elif k["source"] == "nest":
+            if neighbour is None:
+                # It now sits in the anchor slot, which has nothing to nest
+                # from: its picture stands on its own.
+                k["source"] = "render"
+                if k["status"] == "stale" and k.get("path"):
+                    k["status"] = "done"
+            elif row[neighbour] is None or row[neighbour] != old_neighbour[j]:
+                stale.add(pos)
+    changed = True
+    while changed:
+        changed = False
+        for pos, k in enumerate(keyframes):
+            if pos not in stale and k["source"] == "nest" and _nest_neighbour(plan, pos) in stale:
+                stale.add(pos)
+                changed = True
+    for pos in stale:
+        k = keyframes[pos]
+        if k["source"] == "nest" and k["status"] == "done":
+            k["status"] = "stale"
+        for i in (pos - 1, pos):
+            if 0 <= i < len(segments) and segments[i]["status"] == "done":
+                segments[i]["status"] = "stale"
+
+    if removed is not None:
+        for key in ("start_image", "end_image"):
+            if p.get(key) and p[key] == removed.get("path"):
+                p[key] = None
+        _drop_picture(p, removed.get("path"))
+    p["layout"] = layout
+    p["duration_s"] = round(layout["segments"] * layout["segment_s"], 3)
     p["final_path"], p["seams"] = None, None
     return save(p)
 
@@ -728,6 +906,11 @@ def run_keyframes(project_id: str, only: Optional[List[int]] = None) -> Dict[str
             for j in (i - 1, i):
                 if 0 <= j < len(plan["segments"]) and plan["segments"][j]["status"] == "done":
                     plan["segments"][j]["status"] = "stale"
+            # So was a keyframe nested from it; it is remade later in this run
+            # unless ``only`` leaves it out.
+            for j, other in enumerate(plan["keyframes"]):
+                if other["source"] == "nest" and other["status"] == "done" and _nest_neighbour(plan, j) == i:
+                    other["status"] = "stale"
             save(p)
         _end(p, status="keyframes_ready")
     except Exception as e:  # noqa: BLE001
