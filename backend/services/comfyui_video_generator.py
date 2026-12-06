@@ -2316,6 +2316,13 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             # The seed this clip renders with, so the Studio can reuse a take.
             result.metadata["seed"] = seed
 
+            # Before anything starts: RIFE would otherwise reach for its weights
+            # only after the whole clip had rendered.
+            from backend.services.video_model_registry import interpolation_refusal
+            interp_error = interpolation_refusal(request.interpolation_multiplier)
+            if interp_error:
+                return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED, interp_error)
+
             # The running ComfyUI must carry this model's --reserve-vram (a
             # reference board with clips may declare its own).
             reserve_error = self._ensure_comfyui_reserve_for(model, with_clips=bool(request.ref_videos))

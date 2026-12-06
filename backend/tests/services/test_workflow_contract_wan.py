@@ -198,7 +198,6 @@ def test_rendered_loaders_name_registry_files(comfy, model):
     assert files <= wc.registry_files(model)
 
 
-@pytest.mark.xfail(strict=True, reason="RIFE's rife49.pth is not a registry file; the node downloads it on first use")
 def test_rife_checkpoint_is_a_registry_file(comfy):
     result, wf, req = _request(comfy, "wan22-5b", width=832, height=480, duration_frames=49, interpolation_multiplier=2)
     _, rife = wc.one(wf, "RIFE VFI")

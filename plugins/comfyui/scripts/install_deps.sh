@@ -135,6 +135,20 @@ ensure_custom_nodes() {
     _apply_custom_node_patches "$PLUGIN_ROOT" "$CN_DIR"
 }
 
+# RIFE weights install into models/rife through Manage Video Models. The node reads
+# its own ckpts folder and downloads when the file is missing there, so link it in. A
+# real file in ckpts, from before the Install existed, moves across first.
+_link_rife_weights() {
+    local home="$1/models/rife" ckpts="$1/custom_nodes/ComfyUI-Frame-Interpolation/ckpts/rife"
+    [ -d "$1/custom_nodes/ComfyUI-Frame-Interpolation" ] || return 0
+    mkdir -p "$home" "$ckpts"
+    if [ -f "$ckpts/rife49.pth" ] && [ ! -L "$ckpts/rife49.pth" ] && [ ! -f "$home/rife49.pth" ]; then
+        mv "$ckpts/rife49.pth" "$home/rife49.pth"
+    fi
+    [ -f "$home/rife49.pth" ] && ln -sfn "$home/rife49.pth" "$ckpts/rife49.pth"
+    return 0
+}
+
 # Apply the plugin's patches to pinned custom nodes. A node pinned to a
 # revision that predates a ComfyUI change is fixed here instead of forked:
 # plugins/comfyui/custom_nodes.patches/<node>.patch is a `git diff` against
@@ -202,6 +216,7 @@ install_comfyui_python_deps() {
     # Required custom nodes BEFORE the reqs loop below, so freshly fetched
     # nodes get their requirements installed in the same pass.
     ensure_custom_nodes "$COMFYUI_DIR"
+    _link_rife_weights "$COMFYUI_DIR"
 
     local COMFYUI_REQS REQS_STAMP CN_DIR CN_STAMP
     COMFYUI_REQS="$COMFYUI_DIR/requirements.txt"
@@ -263,22 +278,14 @@ install_comfyui_python_deps() {
         fi
     fi
 
-    # facerestore_cf node + weights (video face-restore path)
-    local FACERESTORE_DIR FR_MODELS_DIR
+    # facerestore_cf node (video face-restore path). Its weights come from the
+    # CodeFormer Install in Manage Video Models.
+    local FACERESTORE_DIR
     FACERESTORE_DIR="$CN_DIR/facerestore_cf"
     if [ ! -f "$FACERESTORE_DIR/__init__.py" ] && _comfyui_may_download "the facerestore_cf custom node"; then
         echo "Installing facerestore_cf custom node (face restore / CodeFormer)..."
         rm -rf "$FACERESTORE_DIR"
         git clone --depth 1 https://github.com/mav-rik/facerestore_cf.git "$FACERESTORE_DIR" 2>&1 | tail -3
-    fi
-    FR_MODELS_DIR="$COMFYUI_DIR/models/facerestore_models"
-    mkdir -p "$FR_MODELS_DIR"
-    if [ ! -f "$FR_MODELS_DIR/codeformer.pth" ] && _comfyui_may_download "codeformer.pth for face restore"; then
-        echo "Downloading codeformer.pth for face restore..."
-        curl -fsSL -o "$FR_MODELS_DIR/codeformer.pth" \
-            "https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth" \
-            || wget -q -O "$FR_MODELS_DIR/codeformer.pth" \
-            "https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth"
     fi
 
     # Requirements of the REQUIRED custom nodes (custom_nodes.manifest) → backend

@@ -119,6 +119,59 @@ user_pref("extensions.update.enabled", false);
 user_pref("extensions.getAddons.showPane", false);
 user_pref("extensions.htmlaboutaddons.recommendations.enabled", false);
 
+// === NO BACKGROUND CONNECTIONS ===
+// The browser reaches out only for a page the agent opens. Safe Browsing list
+// updates, captive-portal and connectivity probes, Remote Settings, region
+// lookups, the add-on blocklist, media plugin downloads and speculative
+// connections all start on their own, so each is off here.
+// Measured with a traced Firefox 159 on a network namespace: 12 hosts in 20 seconds
+// before, none after. Release builds ignore services.settings.server unless
+// MOZ_REMOTE_SETTINGS_DEVTOOLS is set, which scripts/agent_firefox_launch.sh does.
+user_pref("browser.safebrowsing.malware.enabled", false);
+user_pref("browser.safebrowsing.phishing.enabled", false);
+user_pref("browser.safebrowsing.blockedURIs.enabled", false);
+user_pref("browser.safebrowsing.downloads.enabled", false);
+user_pref("browser.safebrowsing.downloads.remote.enabled", false);
+user_pref("browser.safebrowsing.provider.google.updateURL", "");
+user_pref("browser.safebrowsing.provider.google.gethashURL", "");
+user_pref("browser.safebrowsing.provider.google4.updateURL", "");
+user_pref("browser.safebrowsing.provider.google4.gethashURL", "");
+user_pref("browser.safebrowsing.provider.mozilla.updateURL", "");
+user_pref("browser.safebrowsing.provider.mozilla.gethashURL", "");
+user_pref("network.captive-portal-service.enabled", false);
+user_pref("network.connectivity-service.enabled", false);
+user_pref("captivedetect.canonicalURL", "");
+user_pref("services.settings.server", "data:,#remote-settings-off/v1");
+user_pref("browser.region.network.url", "");
+user_pref("browser.region.update.enabled", false);
+user_pref("browser.search.update", false);
+user_pref("browser.search.suggest.enabled", false);
+user_pref("browser.topsites.contile.enabled", false);
+user_pref("browser.newtabpage.activity-stream.feeds.topsites", false);
+user_pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
+user_pref("browser.vpn_promo.enabled", false);
+user_pref("extensions.blocklist.enabled", false);
+user_pref("extensions.getAddons.cache.enabled", false);
+user_pref("extensions.systemAddon.update.enabled", false);
+user_pref("extensions.systemAddon.update.url", "");
+user_pref("media.gmp-manager.updateEnabled", false);
+user_pref("media.gmp-manager.url", "");
+user_pref("media.gmp-gmpopenh264.enabled", false);
+user_pref("media.gmp-widevinecdm.enabled", false);
+user_pref("geo.provider.network.url", "");
+user_pref("network.prefetch-next", false);
+user_pref("network.dns.disablePrefetch", true);
+user_pref("network.predictor.enabled", false);
+user_pref("network.http.speculative-parallel-limit", 0);
+user_pref("browser.urlbar.speculativeConnect.enabled", false);
+user_pref("browser.places.speculativeConnect.enabled", false);
+user_pref("datareporting.usage.uploadEnabled", false);
+user_pref("toolkit.telemetry.dap_enabled", false);
+user_pref("dom.private-attribution.submission.enabled", false);
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("startup.homepage_welcome_url", "");
+user_pref("startup.homepage_override_url", "");
+
 // === BLOCK PERMISSIONS DIALOGS (mic, cam, geo, notifications) ===
 user_pref("permissions.default.microphone", 2);
 user_pref("permissions.default.camera", 2);

@@ -287,6 +287,8 @@ def get_agent_display_env() -> dict:
         "DISPLAY": AGENT_DISPLAY,
         "MOZ_ENABLE_WAYLAND": "0",
         "GDK_BACKEND": "x11",
+        # Lets the profile's services.settings.server stop Remote Settings calls.
+        "MOZ_REMOTE_SETTINGS_DEVTOOLS": "1",
     }
 
 

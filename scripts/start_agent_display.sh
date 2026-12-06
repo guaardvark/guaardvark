@@ -471,6 +471,8 @@ start_xfce_session() {
     # env -i wipes the inherited environment; we re-inject only what XFCE
     # legitimately needs. Notably absent: DBUS_SESSION_BUS_ADDRESS,
     # XDG_SESSION_*, GNOME_*, WAYLAND_DISPLAY, DESKTOP_SESSION.
+    # MOZ_REMOTE_SETTINGS_DEVTOOLS reaches a Firefox opened from the menu, so the
+    # profile's services.settings.server is honoured there too.
     # XDG_DESKTOP_DIR pins xfdesktop to the agent's dir directly (some
     # versions of glib's g_get_user_special_dir read the env var before
     # falling back to user-dirs.dirs; we set both for belt-and-suspenders).
@@ -503,6 +505,7 @@ start_xfce_session() {
             XDG_CURRENT_DESKTOP="XFCE" \
             XDG_SESSION_DESKTOP="xfce" \
             GIO_USE_VOLUME_MONITOR=unix \
+            MOZ_REMOTE_SETTINGS_DEVTOOLS=1 \
             dbus-run-session -- startxfce4 2>&1 \
             | log_filter_xfce >> "$LOG_DIR/xfce_agent.log"
     } </dev/null >/dev/null 2>&1 &
@@ -575,7 +578,7 @@ browser_display_name() {
 # Build the env prefix to force X11 (not Wayland) on the virtual display.
 # Docker/headless systems don't have Wayland, so this is a no-op there.
 browser_env_prefix() {
-    local env_prefix="DISPLAY=:$DISPLAY_NUM"
+    local env_prefix="DISPLAY=:$DISPLAY_NUM MOZ_REMOTE_SETTINGS_DEVTOOLS=1"
     # If the host session is Wayland, override to force X11 for the virtual display
     if [ -n "$WAYLAND_DISPLAY" ] || [ "$XDG_SESSION_TYPE" = "wayland" ]; then
         env_prefix="$env_prefix MOZ_ENABLE_WAYLAND=0 GDK_BACKEND=x11 WAYLAND_DISPLAY= XDG_SESSION_TYPE=x11"

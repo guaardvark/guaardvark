@@ -102,6 +102,14 @@ INSIGHTFACE_MODELS = _record(
 S_LAB_1 = _record(
     "S-Lab License 1.0", None, "https://github.com/sczhou/CodeFormer/blob/master/LICENSE", "no",
     "Redistribution and use for non-commercial purposes only.")
+# Read 2026-12-02 (github.com/TencentARC/GFPGAN LICENSE): the repository is
+# Apache 2.0 "except for the third-party components" (StyleGAN2 code under
+# NVIDIA's non-commercial licence, DFDNet under CC BY-NC-SA), and nothing
+# published says which terms cover the weights.
+GFPGAN = _record(
+    "Apache License 2.0 with non-commercial third-party components", None,
+    "https://github.com/TencentARC/GFPGAN/blob/master/LICENSE", "unknown",
+    "the licence excepts third-party components that are non-commercial")
 
 # Read 2026-12-03 (huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m LICENSE.md,
 # "DINOv3 License", last updated 19 August 2025). Section 1.a grants a worldwide,

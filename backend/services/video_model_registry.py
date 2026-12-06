@@ -52,6 +52,13 @@ def background_removal_dir() -> Path:
     return Path(root) / "data" / "models" / "background_removal"
 
 
+def face_restoration_dir() -> Path:
+    """Home of the image face restoration weights (dest "face_restoration"),
+    read by backend/services/face_restoration_service.py."""
+    root = os.environ.get("GUAARDVARK_ROOT") or str(Path(__file__).resolve().parents[2])
+    return Path(root) / "data" / "models" / "face_restoration"
+
+
 def facexlib_weight_dirs() -> list:
     """Every facexlib weights folder a loader on this machine reads, the shared one first.
 
@@ -100,22 +107,60 @@ def facexlib_weight_dirs() -> list:
     return unique
 
 
+def link_rife_weights() -> None:
+    """Link models/rife/rife49.pth into the Frame-Interpolation node's ckpts/rife,
+    the only folder the node reads; it downloads the file when it is missing there.
+
+    Mirrors _link_rife_weights in plugins/comfyui/scripts/install_deps.sh, which
+    also moves a real file the node fetched itself across first.
+    """
+    node = comfyui_models_dir().parent / "custom_nodes" / "ComfyUI-Frame-Interpolation"
+    home = comfyui_models_dir() / "rife" / "rife49.pth"
+    ckpt = node / "ckpts" / "rife" / "rife49.pth"
+    if not node.is_dir() or not file_complete(home) or file_complete(ckpt):
+        return
+    try:
+        ckpt.parent.mkdir(parents=True, exist_ok=True)
+        if ckpt.is_symlink() or ckpt.exists():
+            ckpt.unlink()
+        ckpt.symlink_to(home)
+    except OSError as e:
+        logger.warning("Could not link %s into %s: %s", home, ckpt.parent, e)
+
+
+def rife_weight_dir() -> Path:
+    """Where the RIFE weights are read from: the Frame-Interpolation node's
+    ckpts/rife once the node is on disk, else models/rife, which ComfyUI's start
+    links into the node. A copy waiting in models/rife is linked in here, so a
+    render on a ComfyUI that is already running finds it."""
+    node = comfyui_models_dir().parent / "custom_nodes" / "ComfyUI-Frame-Interpolation"
+    if not node.is_dir():
+        return comfyui_models_dir() / "rife"
+    link_rife_weights()
+    return node / "ckpts" / "rife"
+
+
 def resolve_entry_dir(entry: dict) -> Path:
     """Directory an entry's files land in and are checked from.
 
     Default: ComfyUI/models/<local_subdir>. `dest` names another loader's home
     when the code that reads the file is not ComfyUI: "facexlib" (facexlib
     downloads into its own package folder unless the file is already there;
-    the first of facexlib_weight_dirs), "bgremove" (the backend's
-    background-removal service), "hf_cache" (the Hugging Face cache, for nodes
+    the first of facexlib_weight_dirs), "rife" (see rife_weight_dir), "bgremove"
+    (the backend's background-removal service), "face_restoration" (the
+    backend's image face restoration), "hf_cache" (the Hugging Face cache, for nodes
     that call hf_hub_download; the directory is only used for progress, the
     ready check goes through the cache probe).
     """
     dest = entry.get("dest")
     if dest == "facexlib":
         return facexlib_weight_dirs()[0]
+    if dest == "rife":
+        return rife_weight_dir()
     if dest == "bgremove":
         return background_removal_dir()
+    if dest == "face_restoration":
+        return face_restoration_dir()
     if dest == "hf_cache":
         from backend.services.local_weights import hf_repo_cache_dir
         return hf_repo_cache_dir(entry["hf_repo"])
@@ -170,12 +215,7 @@ def is_model_installed(model_id: str) -> bool:
     return entry_files_present(VIDEO_MODEL_REGISTRY.get(model_id))
 
 
-def install_plan(model_id: str) -> list:
-    """model_id plus every entry its `requires` chain names, order-preserving.
-
-    A UNET is dead weight without its encoder and VAE; one Install of the plan
-    yields a render-ready set. Ids outside the registry are skipped.
-    """
+def _plan(model_ids) -> list:
     plan: list = []
 
     def _add(mid: str):
@@ -185,8 +225,57 @@ def install_plan(model_id: str) -> list:
         for dep in VIDEO_MODEL_REGISTRY[mid].get("requires", []):
             _add(dep)
 
-    _add(model_id)
+    for mid in model_ids:
+        _add(mid)
     return plan
+
+
+def install_plan(model_id: str) -> list:
+    """model_id plus every entry its `requires` chain names, order-preserving:
+    what the model needs to render, and what "installed" and "ready" check.
+
+    A UNET is dead weight without its encoder and VAE; one Install of the plan
+    yields a render-ready set. Ids outside the registry are skipped.
+    """
+    return _plan([model_id])
+
+
+def optional_companions(model_id: str) -> list:
+    """Entries whose `optional_companion_of` names model_id's type: fetched by
+    its Install, not needed for it to count as installed."""
+    kind = (VIDEO_MODEL_REGISTRY.get(model_id) or {}).get("type")
+    if not kind:
+        return []
+    return [eid for eid, entry in VIDEO_MODEL_REGISTRY.items()
+            if eid != model_id and kind in (entry.get("optional_companion_of") or ())]
+
+
+def download_plan(model_id: str) -> list:
+    """What an Install of model_id fetches: install_plan plus its optional companions."""
+    return _plan([model_id, *optional_companions(model_id)])
+
+
+RIFE_ENTRY = "rife49"
+
+
+def interpolation_refusal(multiplier) -> Optional[str]:
+    """Why a render asking for ``multiplier``x frame interpolation cannot run
+    here, or None. The RIFE node would otherwise try to fetch its weights at
+    the end of the render."""
+    try:
+        wanted = int(multiplier or 1) > 1
+    except (TypeError, ValueError):
+        wanted = False
+    if not wanted or is_model_installed(RIFE_ENTRY):
+        return None
+    size_mb = round((VIDEO_MODEL_REGISTRY[RIFE_ENTRY]["file_bytes"]["rife49.pth"]) / 1e6)
+    # Not COMPANION_MISSING: that kind's next step is to Install the model again,
+    # and a model counts as installed without RIFE.
+    return RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+        f"Smoother motion needs the RIFE weights ({size_mb} MB): Install "
+        f"'{VIDEO_MODEL_REGISTRY[RIFE_ENTRY]['name']}' in Manage Video Models, or render "
+        "without frame interpolation."
+    ))
 
 
 def license_notice(entry: dict) -> Optional[dict]:
@@ -224,7 +313,7 @@ def commercial_block_reason(model_id: str) -> Optional[str]:
         return own if eid == model_id else f"{name} needs {own}, which"
 
     return model_license.first_block_reason(
-        (VIDEO_MODEL_REGISTRY[eid], _label(eid)) for eid in install_plan(model_id)
+        (VIDEO_MODEL_REGISTRY[eid], _label(eid)) for eid in download_plan(model_id)
     )
 
 
@@ -370,7 +459,7 @@ def _require_sha256(path: Path, expected: str) -> None:
         except OSError:
             pass
         raise RuntimeError(
-            f"{path.name} does not match its published checksum "
+            f"{path.name.removesuffix('.part')} does not match its published checksum "
             f"(sha256 {got[:12]}..., expected {expected[:12]}...); the copy was removed. "
             "Try the Install again."
         )
@@ -428,6 +517,8 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
                     # final name: these formats carry no length to check it against.
                     part = dst.with_name(dst.name + ".part")
                     urllib.request.urlretrieve(spec["url"], str(part))
+                    if spec.get("sha256"):
+                        _require_sha256(part, spec["sha256"])
                     os.replace(str(part), str(dst))
             # One download serves every facexlib on the machine.
             for other in _entry_check_dirs(entry):
@@ -802,6 +893,9 @@ MUSIC3_LICENSE = {
         "above US$20M yearly revenue"
     ),
 }
+
+# Entry types that generate video (text-, image- or reference-to-video).
+GENERATION_TYPES = ("wan", "cogvideox", "ltx", "hunyuan", "minimax", "pan2")
 
 VIDEO_MODEL_REGISTRY = {
     "cogvideox-5b": {
@@ -1344,6 +1438,35 @@ VIDEO_MODEL_REGISTRY = {
         "vram_mb": 0,
         "type": "encoder",
     },
+    # The Frame-Interpolation node fetches this from GitHub the first time a render
+    # interpolates when it is missing, so every video model's Install brings it.
+    # It is optional: a model counts as installed without it, and only a render
+    # that asks for frame interpolation is refused (interpolation_refusal).
+    "rife49": {
+        # Practical-RIFE weights (hzwer, MIT); the node that loads them is MIT too.
+        "license": _MIT,
+        "name": "RIFE 4.9 frame interpolation",
+        "description": "Doubles a clip's frame rate after generation (smoother motion). Comes "
+                       "with every video model's Install; renders without frame interpolation "
+                       "do not need it.",
+        "dest": "rife",
+        # Fetched with the Install of every model of these types, not needed to render.
+        "optional_companion_of": GENERATION_TYPES,
+        "local_subdir": "rife",
+        "direct_urls": [
+            {
+                "url": "https://github.com/Fannovel16/ComfyUI-Frame-Interpolation/releases/download/models/rife49.pth",
+                "dst": "rife49.pth",
+                # Same bytes as the copy the node itself fetches.
+                "sha256": "e55fd00f3cc184e3c65961f4bb827a9da022e78eed36b055242c0ac30000d533",
+            }
+        ],
+        "check_files": ["rife49.pth"],
+        "file_bytes": {"rife49.pth": 21345274},
+        "size_gb": 0.02,
+        "vram_mb": 0,
+        "type": "encoder",
+    },
     "realesrgan-x2": {
         "license": model_license.BSD_3,
         "name": "Real-ESRGAN 2x Upscaler",
@@ -1867,6 +1990,38 @@ VIDEO_MODEL_REGISTRY = {
         "size_gb": 0.25,
         "vram_mb": 0,
         "type": "encoder",
+    },
+    # Image face restoration (the restore_faces option of image generation,
+    # backend/services/face_restoration_service.py) runs GFPGAN with Real-ESRGAN
+    # x2plus as the background upscaler and reads both from
+    # data/models/face_restoration; it never fetches them itself. GFPGAN's licence
+    # is the least permissive of the two (Real-ESRGAN is BSD-3), so it is the one
+    # recorded.
+    "gfpgan-face-restore": {
+        "license": model_license.GFPGAN,
+        "name": "GFPGAN v1.4 (image face restoration)",
+        "description": "Restores faces in generated images when an image request asks for "
+                       "face restoration. GFPGAN v1.4 and the Real-ESRGAN 2x upscaler it "
+                       "pastes the faces back onto. Lands in data/models/face_restoration.",
+        "dest": "face_restoration",
+        "local_subdir": "face_restoration",
+        "direct_urls": [
+            {
+                "url": "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth",
+                "dst": "GFPGANv1.4.pth",
+            },
+            {
+                "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+                "dst": "RealESRGAN_x2plus.pth",
+            },
+        ],
+        "requires": ["facexlib-face"],
+        # Published sizes in bytes (the release assets' size, read 2026-12-06). The
+        # releases publish no checksum for either file.
+        "file_bytes": {"GFPGANv1.4.pth": 348632874, "RealESRGAN_x2plus.pth": 67061725},
+        "size_gb": 0.42,
+        "vram_mb": 0,
+        "type": "editing",
     },
     # ── Background removal (chat remove_background, Batch Image transparent
     # background). ONNX weights published by the rembg project; inference is
@@ -3045,8 +3200,11 @@ def comfyui_down_failure(err, context: Optional[str] = "video", why: str = ""):
         f"{requirement} {service_down_message('comfyui', context=context, why=why)}").strip())
 
 
-def prepare_video_model(model_id: str) -> tuple[bool, str]:
+def prepare_video_model(model_id: str, interpolation: int = 1) -> tuple[bool, str]:
     """preflight_video_model, starting ComfyUI first when that is all that is missing.
+
+    ``interpolation`` is the render's frame-interpolation multiplier; above 1 it
+    is refused here when the RIFE weights are not installed.
 
     Used by every place that queues a render (Video Gen batches, the
     generate_video tool). The start goes through plugin_bridge's stage path
@@ -3057,7 +3215,13 @@ def prepare_video_model(model_id: str) -> tuple[bool, str]:
     GUAARDVARK_COMFYUI_EXTERNAL switch) is never started here either.
     """
     ready, err = preflight_video_model(model_id)
-    if ready or "ComfyUI" not in (err or ""):
+    if not ready and "ComfyUI" not in (err or ""):
+        return ready, err
+    # After the model's own check, before ComfyUI is started for nothing.
+    refused = interpolation_refusal(interpolation)
+    if refused:
+        return False, refused
+    if ready:
         return ready, err
     try:
         from backend.services import plugin_bridge
@@ -3485,7 +3649,6 @@ def register_video_model(model_id: str, entry: dict, *, replace: bool = False) -
 # testing `type == "minimax"`. Entries that predate the contract get family
 # defaults from model_capabilities(); nothing here is a second registry.
 CAPABILITY_MODES = ("t2v", "i2v", "l2v", "flf2v", "ref2v", "s2v")
-GENERATION_TYPES = ("wan", "cogvideox", "ltx", "hunyuan", "minimax", "pan2")
 # Voice-driven performers: rendered only by the callers that hand them a voice
 # track (Music Video's singing cuts), never offered as t2v/i2v.
 PERFORMER_TYPES = ("wan_s2v",)

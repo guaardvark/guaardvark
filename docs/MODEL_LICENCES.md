@@ -4,7 +4,7 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's licence, and some of those rule out
-paid work. This page lists the 169 models and model files Guaardvark can
+paid work. This page lists the 170 models and model files Guaardvark can
 install, the licence each one is under (32 licences in all) and whether
 that licence allows commercial use.
 
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the licence tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 169 rows, 106 allow commercial use, 47 allow it with conditions, 13 do not, and 3 are not confirmed.
+Of the 170 rows, 107 allow commercial use, 47 allow it with conditions, 13 do not, and 3 are not confirmed.
 
 ## Video
 
@@ -102,6 +102,7 @@ Of the 169 rows, 106 allow commercial use, 47 allow it with conditions, 13 do no
 | PuLID-FLUX v0.9.1 | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | EVA02-CLIP-L/14 336 (PuLID) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | facexlib face detector and parser (PuLID, face restoration) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| GFPGAN v1.4 (image face restoration) | [Apache License 2.0 with non-commercial third-party components](https://github.com/TencentARC/GFPGAN/blob/master/LICENSE) | Not confirmed. The licence excepts third-party components that are non-commercial. | The terms were not confirmed for commercial use; read the licence before any paid work. |
 | Background removal, BiRefNet general | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Background removal, u2net | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | BiRefNet cut-out for ComfyUI | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
@@ -116,7 +117,6 @@ Of the 169 rows, 106 allow commercial use, 47 allow it with conditions, 13 do no
 | Sana Sprint 1.6B (Fast) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Sana Sprint 0.6B (Fastest) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | DINOv2 base | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
-| GFPGAN | [Apache License 2.0 with non-commercial third-party components](https://github.com/TencentARC/GFPGAN/blob/master/LICENSE) | Not confirmed | The terms were not confirmed for commercial use; read the licence before any paid work. |
 
 ## Audio and voice
 
@@ -217,6 +217,7 @@ Of the 169 rows, 106 allow commercial use, 47 allow it with conditions, 13 do no
 | Wan 2.2 S2V 14B singer (GGUF Q5\_K\_M) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | wav2vec2 large English audio encoder (fp16) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Mel-Band RoFormer vocal separator (fp16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| RIFE 4.9 frame interpolation | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | TRELLIS.2 image-to-3D (int8) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | DINOv3 ViT-L image encoder (TRELLIS.2) | [DINOv3 License](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m/blob/main/LICENSE.md) | Yes. Commercial use is allowed. Redistributing the weights requires a copy of the DINOv3 License; research publications must acknowledge DINO; uses under ITAR or trade controls, and military, nuclear, espionage or weapons uses are excluded. | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | TRELLIS.2 shape VAE (bf16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
