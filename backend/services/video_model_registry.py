@@ -215,12 +215,7 @@ def is_model_installed(model_id: str) -> bool:
     return entry_files_present(VIDEO_MODEL_REGISTRY.get(model_id))
 
 
-def install_plan(model_id: str) -> list:
-    """model_id plus every entry its `requires` chain names, order-preserving.
-
-    A UNET is dead weight without its encoder and VAE; one Install of the plan
-    yields a render-ready set. Ids outside the registry are skipped.
-    """
+def _plan(model_ids) -> list:
     plan: list = []
 
     def _add(mid: str):
@@ -230,10 +225,57 @@ def install_plan(model_id: str) -> list:
         for dep in VIDEO_MODEL_REGISTRY[mid].get("requires", []):
             _add(dep)
 
-    _add(model_id)
-    if VIDEO_MODEL_REGISTRY.get(model_id, {}).get("type") in GENERATION_TYPES:
-        _add("rife49")
+    for mid in model_ids:
+        _add(mid)
     return plan
+
+
+def install_plan(model_id: str) -> list:
+    """model_id plus every entry its `requires` chain names, order-preserving:
+    what the model needs to render, and what "installed" and "ready" check.
+
+    A UNET is dead weight without its encoder and VAE; one Install of the plan
+    yields a render-ready set. Ids outside the registry are skipped.
+    """
+    return _plan([model_id])
+
+
+def optional_companions(model_id: str) -> list:
+    """Entries whose `optional_companion_of` names model_id's type: fetched by
+    its Install, not needed for it to count as installed."""
+    kind = (VIDEO_MODEL_REGISTRY.get(model_id) or {}).get("type")
+    if not kind:
+        return []
+    return [eid for eid, entry in VIDEO_MODEL_REGISTRY.items()
+            if eid != model_id and kind in (entry.get("optional_companion_of") or ())]
+
+
+def download_plan(model_id: str) -> list:
+    """What an Install of model_id fetches: install_plan plus its optional companions."""
+    return _plan([model_id, *optional_companions(model_id)])
+
+
+RIFE_ENTRY = "rife49"
+
+
+def interpolation_refusal(multiplier) -> Optional[str]:
+    """Why a render asking for ``multiplier``x frame interpolation cannot run
+    here, or None. The RIFE node would otherwise try to fetch its weights at
+    the end of the render."""
+    try:
+        wanted = int(multiplier or 1) > 1
+    except (TypeError, ValueError):
+        wanted = False
+    if not wanted or is_model_installed(RIFE_ENTRY):
+        return None
+    size_mb = round((VIDEO_MODEL_REGISTRY[RIFE_ENTRY]["file_bytes"]["rife49.pth"]) / 1e6)
+    # Not COMPANION_MISSING: that kind's next step is to Install the model again,
+    # and a model counts as installed without RIFE.
+    return RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+        f"Smoother motion needs the RIFE weights ({size_mb} MB): Install "
+        f"'{VIDEO_MODEL_REGISTRY[RIFE_ENTRY]['name']}' in Manage Video Models, or render "
+        "without frame interpolation."
+    ))
 
 
 def license_notice(entry: dict) -> Optional[dict]:
@@ -271,7 +313,7 @@ def commercial_block_reason(model_id: str) -> Optional[str]:
         return own if eid == model_id else f"{name} needs {own}, which"
 
     return model_license.first_block_reason(
-        (VIDEO_MODEL_REGISTRY[eid], _label(eid)) for eid in install_plan(model_id)
+        (VIDEO_MODEL_REGISTRY[eid], _label(eid)) for eid in download_plan(model_id)
     )
 
 
@@ -852,6 +894,9 @@ MUSIC3_LICENSE = {
     ),
 }
 
+# Entry types that generate video (text-, image- or reference-to-video).
+GENERATION_TYPES = ("wan", "cogvideox", "ltx", "hunyuan", "minimax", "pan2")
+
 VIDEO_MODEL_REGISTRY = {
     "cogvideox-5b": {
         "license": COGVIDEOX_LICENSE,
@@ -1395,12 +1440,18 @@ VIDEO_MODEL_REGISTRY = {
     },
     # The Frame-Interpolation node fetches this from GitHub the first time a render
     # interpolates when it is missing, so every video model's Install brings it.
+    # It is optional: a model counts as installed without it, and only a render
+    # that asks for frame interpolation is refused (interpolation_refusal).
     "rife49": {
         # Practical-RIFE weights (hzwer, MIT); the node that loads them is MIT too.
         "license": _MIT,
         "name": "RIFE 4.9 frame interpolation",
-        "description": "Doubles a clip's frame rate after generation. Comes with every video model.",
+        "description": "Doubles a clip's frame rate after generation (smoother motion). Comes "
+                       "with every video model's Install; renders without frame interpolation "
+                       "do not need it.",
         "dest": "rife",
+        # Fetched with the Install of every model of these types, not needed to render.
+        "optional_companion_of": GENERATION_TYPES,
         "local_subdir": "rife",
         "direct_urls": [
             {
@@ -3149,8 +3200,11 @@ def comfyui_down_failure(err, context: Optional[str] = "video", why: str = ""):
         f"{requirement} {service_down_message('comfyui', context=context, why=why)}").strip())
 
 
-def prepare_video_model(model_id: str) -> tuple[bool, str]:
+def prepare_video_model(model_id: str, interpolation: int = 1) -> tuple[bool, str]:
     """preflight_video_model, starting ComfyUI first when that is all that is missing.
+
+    ``interpolation`` is the render's frame-interpolation multiplier; above 1 it
+    is refused here when the RIFE weights are not installed.
 
     Used by every place that queues a render (Video Gen batches, the
     generate_video tool). The start goes through plugin_bridge's stage path
@@ -3160,15 +3214,14 @@ def prepare_video_model(model_id: str) -> tuple[bool, str]:
     (comfyui_down_failure). A ComfyUI the user runs themselves (the card's
     GUAARDVARK_COMFYUI_EXTERNAL switch) is never started here either.
     """
-    entry = VIDEO_MODEL_REGISTRY.get(model_id or "") or {}
-    if entry.get("type") in GENERATION_TYPES and is_model_installed(model_id) and not is_model_installed("rife49"):
-        # Frame interpolation would otherwise fail at the very end of a render.
-        return False, RenderFailure(RenderErrorKind.COMPANION_MISSING, (
-            f"{entry.get('name') or model_id} is missing companion 'RIFE 4.9 frame interpolation'. "
-            f"Open Manage Video Models and Install again (companions auto-pull)."
-        ))
     ready, err = preflight_video_model(model_id)
-    if ready or "ComfyUI" not in (err or ""):
+    if not ready and "ComfyUI" not in (err or ""):
+        return ready, err
+    # After the model's own check, before ComfyUI is started for nothing.
+    refused = interpolation_refusal(interpolation)
+    if refused:
+        return False, refused
+    if ready:
         return ready, err
     try:
         from backend.services import plugin_bridge
@@ -3596,7 +3649,6 @@ def register_video_model(model_id: str, entry: dict, *, replace: bool = False) -
 # testing `type == "minimax"`. Entries that predate the contract get family
 # defaults from model_capabilities(); nothing here is a second registry.
 CAPABILITY_MODES = ("t2v", "i2v", "l2v", "flf2v", "ref2v", "s2v")
-GENERATION_TYPES = ("wan", "cogvideox", "ltx", "hunyuan", "minimax", "pan2")
 # Voice-driven performers: rendered only by the callers that hand them a voice
 # track (Music Video's singing cuts), never offered as t2v/i2v.
 PERFORMER_TYPES = ("wan_s2v",)

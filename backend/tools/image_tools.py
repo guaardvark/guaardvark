@@ -2348,7 +2348,9 @@ class VideoGeneratorTool(BaseTool):
             from backend.services.batch_video_generator import get_batch_video_generator
             from backend.services.video_model_registry import prepare_video_model
 
-            ready, preflight_err = prepare_video_model(model_id)
+            # The batch generator interpolates 2x unless the params say otherwise.
+            ready, preflight_err = prepare_video_model(
+                model_id, interpolation=params.get("interpolation_multiplier", 2))
             if not ready:
                 kind = failure_kind(preflight_err, RenderErrorKind.MODEL_NOT_INSTALLED)
                 return ToolResult(success=False, error=failure_text(kind, preflight_err),

@@ -351,7 +351,8 @@ def _saved_batch_preflight(params: dict):
     model_id = params.get("model")
     if not model_id:
         return _failure_response("This batch did not save which model it used.")
-    ready, preflight_err = prepare_video_model(model_id)
+    ready, preflight_err = prepare_video_model(
+        model_id, interpolation=params.get("interpolation_multiplier", 2))
     if not ready:
         return _failure_response(preflight_err)
     return _withheld_style_error(params)
@@ -487,7 +488,8 @@ def generate_text_to_video_batch():
         model_id, resolve_err = _resolve_request_model(data, "t2v")
         if resolve_err:
             return _failure_response(resolve_err)
-        ready, preflight_err = prepare_video_model(model_id)
+        ready, preflight_err = prepare_video_model(
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
         if not ready:
             return _failure_response(preflight_err)
         # Per-prompt guides (audio or image anchors) on models that declare
@@ -562,7 +564,8 @@ def generate_image_to_video_batch():
         last_frame_paths, frame_err = _last_frames(data, model_id)
         if frame_err:
             return _failure_response(frame_err)
-        ready, preflight_err = prepare_video_model(model_id)
+        ready, preflight_err = prepare_video_model(
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
         if not ready:
             return _failure_response(preflight_err)
 
@@ -743,7 +746,8 @@ def generate_reference_video_batch():
         if ref_err:
             return _failure_response(ref_err)
         inputs, spec = resolved
-        ready, preflight_err = prepare_video_model(model_id)
+        ready, preflight_err = prepare_video_model(
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
         if not ready:
             return _failure_response(preflight_err)
 
@@ -1501,7 +1505,14 @@ def _incomplete_check_files(model_id: str) -> Dict[str, str]:
 
 
 def _resolve_download_plan(model_id: str) -> List[str]:
-    """Expand a model id into [model + required companions], order-preserving
+    """Expand a model id into what its Install fetches: [model + required
+    companions + optional ones], order-preserving (video_model_registry.download_plan)."""
+    from backend.services.video_model_registry import download_plan
+    return download_plan(model_id)
+
+
+def _resolve_ready_plan(model_id: str) -> List[str]:
+    """[model + required companions]: what must be on disk for it to render
     (video_model_registry.install_plan)."""
     from backend.services.video_model_registry import install_plan
     return install_plan(model_id)
@@ -1534,6 +1545,7 @@ def list_video_models():
             if not offered(model_id, comfy_ver):
                 continue
             plan = _resolve_download_plan(model_id)
+            ready_plan = _resolve_ready_plan(model_id)
             requires = info.get("requires", [])
             caps = model_capabilities(model_id)
             models.append({
@@ -1553,7 +1565,7 @@ def list_video_models():
                 # is_downloaded = this model's own files present.
                 # is_ready = model + every required companion present (truly usable).
                 "is_downloaded": _check_model_downloaded(model_id),
-                "is_ready": all(_check_model_downloaded(e) for e in plan),
+                "is_ready": all(_check_model_downloaded(e) for e in ready_plan),
                 # The exact files still missing (model + companions) — empty when
                 # ready. Makes a partial/wrong-quant install diagnosable (issue #36).
                 "missing_files": _missing_check_files(model_id),
