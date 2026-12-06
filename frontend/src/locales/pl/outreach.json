@@ -348,5 +348,31 @@
     "description": "Każdy element opublikowany, przerwany, odrzucony i nieobsługiwany zostanie ukryty na tej karcie. Nowe elementy pojawią się tutaj po zakończeniu przetwarzania.",
     "keeps": "same wpisy i ich historię: nic nie jest usuwane, limity postowania nadal je uwzględniają, a outreach nadal wie, na których wątkach odpowiadał",
     "confirm": "Wyczyść"
+  },
+  "cards": {
+    "drafts": "Szkice",
+    "draft": "Szkic",
+    "tools": "Znajdź posty i konfiguracja"
+  },
+  "tabs": {
+    "find": "Znajdź posty"
+  },
+  "views": {
+    "waiting": "Oczekiwanie ({{count}})",
+    "queue": "Kolejka postowania ({{count}})",
+    "history": "Historia",
+    "waitingHelp": "Oczekiwanie na Twoją akceptację.",
+    "queueHelp": "Zatwierdzone. Zostaną opublikowane automatycznie, od najstarszych.",
+    "queueEmpty": "Kolejka postowania jest pusta.",
+    "historyEmpty": "Tutaj jeszcze nic nie ma."
+  },
+  "draft": {
+    "empty": "Wybierz szkic po lewej stronie, aby go przeczytać, edytować i zaakceptować lub odrzucić. Nic nie zostanie opublikowane, dopóki go nie zatwierdzisz; zatwierdzone szkice Reddit, YouTube i Facebook zostaną opublikowane automatycznie, jeden po drugim, a bot Discord wyśle szkice Discord.",
+    "draftedAgo": "Szkic sprzed {{age}}",
+    "insert": "Wstaw…",
+    "rewrite": "Przepisz…"
+  },
+  "find": {
+    "help": "Szukaj postów, na które warto odpowiedzieć. Szkice trafiają do sekcji Oczekiwanie po zakończeniu przejścia."
   }
 }

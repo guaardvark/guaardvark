@@ -342,5 +342,31 @@
     "description": "Cada item postado, abortado, rejeitado e não suportado é ocultado deste cartão. Novos itens aparecerão aqui conforme forem finalizados.",
     "keeps": "as próprias postagens e o registro delas: nada é excluído, os limites de postagem ainda os contam, e o Alcance ainda sabe quais tópicos ele respondeu",
     "confirm": "Limpar"
+  },
+  "cards": {
+    "drafts": "Rascunhos",
+    "draft": "Rascunho",
+    "tools": "Encontrar posts e configurar"
+  },
+  "tabs": {
+    "find": "Encontrar posts"
+  },
+  "views": {
+    "waiting": "Aguardando ({{count}})",
+    "queue": "Fila de postagem ({{count}})",
+    "history": "Histórico",
+    "waitingHelp": "Aguardando sua aprovação.",
+    "queueHelp": "Aprovado. Estes serão postados automaticamente, do mais antigo para o mais novo.",
+    "queueEmpty": "Nada na fila de postagem.",
+    "historyEmpty": "Nada aqui ainda."
+  },
+  "draft": {
+    "empty": "Escolha um rascunho à esquerda para ler, editar e aprovar ou rejeitar. Nada é postado até que você aprove; rascunhos de Reddit, YouTube e Facebook aprovados são postados automaticamente, um por vez, e o bot do Discord envia os rascunhos do Discord.",
+    "draftedAgo": "Rascunhado há {{age}}",
+    "insert": "Inserir…",
+    "rewrite": "Reescrever…"
+  },
+  "find": {
+    "help": "Procure por posts que valham a pena responder. Os rascunhos vão para Aguardando quando uma passagem é concluída."
   }
 }

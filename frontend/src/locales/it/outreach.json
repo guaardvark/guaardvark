@@ -342,5 +342,31 @@
     "description": "Ogni elemento pubblicato, interrotto, rifiutato e non supportato viene nascosto da questa scheda. I nuovi appariranno qui non appena terminano.",
     "keeps": "i post stessi e il loro registro: nulla viene eliminato, i limiti di pubblicazione li contano ancora e l'outreach sa ancora a quali thread ha risposto",
     "confirm": "Cancella"
+  },
+  "cards": {
+    "drafts": "Bozze",
+    "draft": "Bozza",
+    "tools": "Trova post e configurazione"
+  },
+  "tabs": {
+    "find": "Trova post"
+  },
+  "views": {
+    "waiting": "In attesa ({{count}})",
+    "queue": "Coda pubblicazione ({{count}})",
+    "history": "Cronologia",
+    "waitingHelp": "In attesa della tua approvazione.",
+    "queueHelp": "Approvati. Questi vengono pubblicati automaticamente, dal più vecchio al più recente.",
+    "queueEmpty": "La coda di pubblicazione è vuota.",
+    "historyEmpty": "Nulla qui per ora."
+  },
+  "draft": {
+    "empty": "Seleziona una bozza a sinistra per leggerla, modificarla e approvarla o rifiutarla. Nulla viene pubblicato finché non lo approvi; le bozze approvate per Reddit, YouTube e Facebook vengono poi pubblicate automaticamente, una alla volta, e il bot di Discord invia le bozze di Discord.",
+    "draftedAgo": "Bozza di {{age}}",
+    "insert": "Inserisci…",
+    "rewrite": "Riscrivi…"
+  },
+  "find": {
+    "help": "Cerca post che meritano una risposta. Le bozze finiscono in 'In attesa' quando un passaggio è completato."
   }
 }

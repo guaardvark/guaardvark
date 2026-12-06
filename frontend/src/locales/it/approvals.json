@@ -61,7 +61,9 @@
     "reject": "Rifiuta",
     "cancel": "Annulla",
     "goingOutNext": "Approvato — in uscita a breve ({{count}})",
-    "savedWaiting": "Salvato. Attende ancora la tua approvazione."
+    "savedWaiting": "Salvato. Attende ancora la tua approvazione.",
+    "clearHistory": "Cancella",
+    "clearHistoryTooltip": "Nascondi tutto ciò che è elencato qui, in questo browser. Nulla viene eliminato."
   },
   "chatTools": {
     "loadFailed": "Impossibile caricare l'elenco",

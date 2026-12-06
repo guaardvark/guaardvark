@@ -342,5 +342,31 @@
     "description": "Every posted, aborted, rejected and unsupported item is hidden from this card. New ones show here as they finish.",
     "keeps": "the posts themselves and the record of them: nothing is deleted, the posting limits still count them, and outreach still knows which threads it answered",
     "confirm": "Clear"
+  },
+  "cards": {
+    "drafts": "Drafts",
+    "draft": "Draft",
+    "tools": "Find posts and setup"
+  },
+  "tabs": {
+    "find": "Find posts"
+  },
+  "views": {
+    "waiting": "Waiting ({{count}})",
+    "queue": "Posting queue ({{count}})",
+    "history": "History",
+    "waitingHelp": "Waiting for your approval.",
+    "queueHelp": "Approved. These post on their own, oldest first.",
+    "queueEmpty": "Nothing is in the posting queue.",
+    "historyEmpty": "Nothing here yet."
+  },
+  "draft": {
+    "empty": "Pick a draft on the left to read it, edit it, and approve or reject it. Nothing posts until you approve it; approved Reddit, YouTube and Facebook drafts then post on their own, one at a time, and the Discord bot sends Discord drafts.",
+    "draftedAgo": "Drafted {{age}}",
+    "insert": "Insert…",
+    "rewrite": "Rewrite…"
+  },
+  "find": {
+    "help": "Look for posts worth answering. Drafts land in Waiting when a pass is done."
   }
 }

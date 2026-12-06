@@ -61,7 +61,9 @@
     "reject": "Odrzuć",
     "cancel": "Anuluj",
     "goingOutNext": "Zatwierdzono — wyjdzie w następnej kolejności ({{count}})",
-    "savedWaiting": "Zapisano. Nadal oczekuje na Twoje zatwierdzenie."
+    "savedWaiting": "Zapisano. Nadal oczekuje na Twoje zatwierdzenie.",
+    "clearHistory": "Wyczyść",
+    "clearHistoryTooltip": "Ukryj wszystko, co znajduje się na liście w tej przeglądarce. Nic nie zostanie usunięte."
   },
   "chatTools": {
     "loadFailed": "Nie można załadować listy",

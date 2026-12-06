@@ -342,5 +342,31 @@
     "description": "Elk geplaatst, afgebroken, geweigerd en niet ondersteund item wordt verborgen van deze kaart. Nieuwe items verschijnen hier zodra ze klaar zijn.",
     "keeps": "de berichten zelf en de registratie ervan: niets wordt verwijderd, de limieten voor het plaatsen tellen ze nog mee, en outreach weet nog steeds welke threads het heeft beantwoord",
     "confirm": "Wissen"
+  },
+  "cards": {
+    "drafts": "Concepten",
+    "draft": "Concept",
+    "tools": "Berichten zoeken en instellen"
+  },
+  "tabs": {
+    "find": "Berichten zoeken"
+  },
+  "views": {
+    "waiting": "Wachten ({{count}})",
+    "queue": "Postingschacht ({{count}})",
+    "history": "Geschiedenis",
+    "waitingHelp": "Wachten op jouw goedkeuring.",
+    "queueHelp": "Goedgekeurd. Deze worden automatisch geplaatst, eerst de oudste.",
+    "queueEmpty": "Er staat niets in de postingschacht.",
+    "historyEmpty": "Nog niets hier."
+  },
+  "draft": {
+    "empty": "Kies een concept links om het te lezen, te bewerken en goed te keuren of te weigeren. Niets wordt geplaatst totdat je het goedkeurt; goedgekeurde Reddit, YouTube en Facebook-concepten worden daarna automatisch één voor één geplaatst, en de Discord-bot verzendt de Discord-concepten.",
+    "draftedAgo": "Concept van {{age}}",
+    "insert": "Invoegen…",
+    "rewrite": "Herschrijven…"
+  },
+  "find": {
+    "help": "Zoek naar berichten die het waard zijn om te beantwoorden. Concepten komen in 'Wachten' zodra een doorloop is voltooid."
   }
 }

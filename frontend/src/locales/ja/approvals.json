@@ -61,7 +61,9 @@
     "reject": "却下",
     "cancel": "キャンセル",
     "goingOutNext": "承認済み — 次回送信（{{count}}）",
-    "savedWaiting": "保存済み。承認待ちの状態です。"
+    "savedWaiting": "保存済み。承認待ちの状態です。",
+    "clearHistory": "履歴をクリア",
+    "clearHistoryTooltip": "このブラウザに表示されているすべての項目を非表示にします。データは削除されません。"
   },
   "chatTools": {
     "loadFailed": "リストを読み込めませんでした",
