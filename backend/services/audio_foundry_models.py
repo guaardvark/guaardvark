@@ -1491,13 +1491,22 @@ def install_network_refusal(entry: Dict[str, Any]) -> Optional[na.NetworkAccessB
     """Why Network Access stops ``entry``'s Install, or None. Weights come
     from the Hub; a missing environment or package comes from PyPI and the
     environment script's sources, which need the internet, as do a language
-    pack's files (GitHub releases and the Hub)."""
+    pack's files (GitHub releases and the Hub). A direct_download entry's
+    files come from the addresses its catalog names, so those are checked."""
     if missing_environment(entry) or missing_venv_packages(entry) or missing_pack_files(entry):
         try:
             na.require_mode(na.INTERNET, "model-install")
         except na.NetworkAccessBlocked as exc:
             return exc
-    if missing_hub_files(entry):
+    missing = missing_hub_files(entry)
+    if missing and entry.get("direct_download"):
+        details = load_voice_catalog(entry["required_files_catalog"])["file_details"]
+        for name in missing:
+            refused = na.check(details[name]["url"], "model-install")
+            if refused is not None:
+                return refused
+        return None
+    if missing:
         return na.check(na.hugging_face_url(), "model-install")
     return None
 
