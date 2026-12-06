@@ -7,6 +7,7 @@ replaced by a recorder: nothing here reads or writes a real client config.
 
 import json
 import shlex
+import tomllib
 from types import SimpleNamespace
 
 import pytest
@@ -300,9 +301,16 @@ def test_the_claude_code_instruction_is_its_own_cli_not_a_file_it_never_reads(ho
 def test_every_snippet_launches_the_way_install_does(home, capsys, client):
     assert snippets.print_snippet(client) == 0
     out = capsys.readouterr().out
+    snippet, where = snippets._snippet(client)
+    # What is printed is the snippet, as TOML for codex and grok, JSON for the rest.
+    printed = tomllib.loads(out[out.index("[mcp_servers"):]) if where.endswith(".toml") else json.loads(out[out.index("{"):])
+    assert printed == snippet
 
-    entry = next(iter(json.loads(out[out.index("{"):]).values()))["guaardvark"]
-    launch = entry["command"] if isinstance(entry["command"], dict) else entry
+    entry = next(iter(snippet.values()))["guaardvark"]
+    if isinstance(entry["command"], list):  # opencode: one argv list
+        launch = {"command": entry["command"][0], "args": entry["command"][1:]}
+    else:
+        launch = entry["command"] if isinstance(entry["command"], dict) else entry
     command, args = _launch()
     assert [launch.get("path", launch.get("command")), *launch["args"]] == [command, *args]
     assert "cwd" not in launch

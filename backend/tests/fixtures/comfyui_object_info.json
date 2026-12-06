@@ -3,7 +3,17 @@
   "captured": "2026-09-25",
   "comfyui_version": "0.34.0",
   "missing": [],
-  "source": "scripts/comfyui_object_info_snapshot.py"
+  "source": "scripts/comfyui_object_info_snapshot.py",
+  "added": {
+   "captured": "2026-12-06",
+   "classes": [
+    "ImageFromBatch",
+    "LatentConcat",
+    "LatentCut",
+    "WanSoundImageToVideoExtend"
+   ],
+   "comfyui_version": "0.46.0"
+  }
  },
  "nodes": {
   "AudioEncoderEncode": {
@@ -5200,6 +5210,226 @@
     "MODEL"
    ],
    "python_module": "comfy_extras.nodes_context_windows"
+  },
+  "ImageFromBatch": {
+   "input": {
+    "required": {
+     "batch_index": [
+      "INT",
+      {
+       "default": 0,
+       "max": 16384,
+       "min": -16384
+      }
+     ],
+     "image": [
+      "IMAGE",
+      {}
+     ],
+     "length": [
+      "INT",
+      {
+       "default": 1,
+       "max": 4096,
+       "min": 1
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "image",
+     "batch_index",
+     "length"
+    ]
+   },
+   "output": [
+    "IMAGE"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "IMAGE"
+   ],
+   "python_module": "comfy_extras.nodes_images"
+  },
+  "LatentConcat": {
+   "input": {
+    "required": {
+     "dim": [
+      "COMBO",
+      {
+       "multiselect": false,
+       "options": [
+        "x",
+        "-x",
+        "y",
+        "-y",
+        "t",
+        "-t"
+       ]
+      }
+     ],
+     "samples1": [
+      "LATENT",
+      {}
+     ],
+     "samples2": [
+      "LATENT",
+      {}
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "samples1",
+     "samples2",
+     "dim"
+    ]
+   },
+   "output": [
+    "LATENT"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "LATENT"
+   ],
+   "python_module": "comfy_extras.nodes_latent"
+  },
+  "LatentCut": {
+   "input": {
+    "required": {
+     "amount": [
+      "INT",
+      {
+       "default": 1,
+       "max": 16384,
+       "min": 1,
+       "step": 1
+      }
+     ],
+     "dim": [
+      "COMBO",
+      {
+       "multiselect": false,
+       "options": [
+        "x",
+        "y",
+        "t"
+       ]
+      }
+     ],
+     "index": [
+      "INT",
+      {
+       "default": 0,
+       "max": 16384,
+       "min": -16384,
+       "step": 1
+      }
+     ],
+     "samples": [
+      "LATENT",
+      {}
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "samples",
+     "dim",
+     "index",
+     "amount"
+    ]
+   },
+   "output": [
+    "LATENT"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "LATENT"
+   ],
+   "python_module": "comfy_extras.nodes_latent"
+  },
+  "WanSoundImageToVideoExtend": {
+   "input": {
+    "optional": {
+     "audio_encoder_output": [
+      "AUDIO_ENCODER_OUTPUT",
+      {}
+     ],
+     "control_video": [
+      "IMAGE",
+      {}
+     ],
+     "ref_image": [
+      "IMAGE",
+      {}
+     ]
+    },
+    "required": {
+     "length": [
+      "INT",
+      {
+       "default": 77,
+       "max": 16384,
+       "min": 1,
+       "step": 4
+      }
+     ],
+     "negative": [
+      "CONDITIONING",
+      {}
+     ],
+     "positive": [
+      "CONDITIONING",
+      {}
+     ],
+     "vae": [
+      "VAE",
+      {}
+     ],
+     "video_latent": [
+      "LATENT",
+      {}
+     ]
+    }
+   },
+   "input_order": {
+    "optional": [
+     "audio_encoder_output",
+     "ref_image",
+     "control_video"
+    ],
+    "required": [
+     "positive",
+     "negative",
+     "vae",
+     "length",
+     "video_latent"
+    ]
+   },
+   "output": [
+    "CONDITIONING",
+    "CONDITIONING",
+    "LATENT"
+   ],
+   "output_is_list": [
+    false,
+    false,
+    false
+   ],
+   "output_name": [
+    "positive",
+    "negative",
+    "latent"
+   ],
+   "python_module": "comfy_extras.nodes_wan"
   }
  }
 }
