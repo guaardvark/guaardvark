@@ -6,9 +6,12 @@ wherever it was moved to, a single render or infographic is a file named as
 its generator names it, an audio generation is a uuid-hex-named file. Hand-named audio, editor renders,
 root folders, indexing job history and running batches must all survive.
 
-ComfyUI's output/ and input/ are emptied too (they duplicate what the batch
-directories own), except input/example.png which its checkout tracks, and
-never while ComfyUI has a prompt in flight.
+What the generators left in ComfyUI's output/ and input/ goes too (it
+duplicates what the batch directories own): files a save node named in
+output and its own subfolders, uploads and ComfyUI's upload subfolders in
+input. Folders a person made there, hand-named files in output and
+input/example.png, which its checkout tracks, stay. Nothing goes while
+ComfyUI has a prompt in flight.
 """
 from __future__ import annotations
 
@@ -318,7 +321,7 @@ def test_comfyui_scratch_is_counted_and_purged_except_example(seeded, comfy, no_
         "output": {"files": 2, "bytes": 330},
         "input": {"files": 2, "bytes": 90},
         "staging": {"files": 0, "bytes": 0},
-        "files": 4, "bytes": 420, "running": [],
+        "files": 4, "bytes": 420, "running": [], "kept": [],
     }
     img_bytes = _tree(seeded / "Images" / "ImageBatch_x")[1]
     vid_bytes = _tree(seeded / "Videos" / "VideoBatch_y")[1]
@@ -338,6 +341,64 @@ def test_comfyui_scratch_is_counted_and_purged_except_example(seeded, comfy, no_
     audit = RetentionAudit.query.filter_by(kind="generation_history_comfyui").one()
     assert audit.item_count == 4 and audit.bytes_freed == 420
     assert audit.parameters["output"] == {"files": 2, "bytes": 330}
+
+
+def _w(path, size):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x" * size)
+
+
+def _left(root):
+    """Files under ``root``, without descending a linked folder."""
+    return sorted(
+        (Path(d) / n).relative_to(root).as_posix() for d, _dirs, names in os.walk(root) for n in names
+    )
+
+
+def test_only_what_a_generator_made_leaves_the_comfyui_folders(seeded, comfy, no_generators, sidecar_down):
+    out, inp = comfy / "output", comfy / "input"
+    _w(out / "guaardvark-moss-image_00456_.png", 60)               # SaveImage
+    _w(out / "wan22_i2v_00400.mp4", 90)                            # VHS_VideoCombine
+    _w(out / "wan22_i2v_00400.png", 10)
+    _w(out / "minimax_h3_i2v_00095-audio.mp4", 30)
+    _w(out / "audio" / "minimax_music3_ab12cd34_00001_.flac", 20)  # a workflow's own subfolder
+    _w(out / "guaardvark_3d" / "model3d_1_00001_.glb", 40)
+    _w(out / "guaardvark_3d" / "notes.txt", 2)                     # no save node named it
+    _w(out / "frames" / "keep" / "shot_frame_00001_.png", 5)       # a folder a person made in one
+    _w(out / "archive 001" / "wan22_14b_00001.mp4", 90)            # a folder a person made
+    _w(out / "demo-vids" / "wan22_i2v_00039.mp4", 90)
+    _w(out / "poster-final.png", 7)                                # a file no save node named
+    _w(out / "loras" / "mine_00001_.safetensors", 50)
+    _w(out / "merged_00001_.safetensors", 50)                      # weights a save node wrote
+    _w(comfy / "elsewhere" / "kept_00001.mp4", 9)
+    (out / "linked_00002.mp4").symlink_to(comfy / "elsewhere" / "kept_00001.mp4")
+    (out / "linked-folder").symlink_to(comfy / "elsewhere", target_is_directory=True)
+    _w(inp / "page_src_0123456789ab.png", 25)
+    _w(inp / "Screenshot From 2026-11-01.png", 9)                  # an upload keeps any name
+    _w(inp / "3d" / "model.glb", 20)                               # ComfyUI's own upload folder
+    _w(inp / "trellis2-test" / "ref.png", 8)                       # a folder a person made
+
+    counts = svc.count_generation_history(upload_dir=seeded)["comfyui"]
+    assert counts["output"] == {"files": 7, "bytes": 250}
+    assert counts["input"] == {"files": 3, "bytes": 54}
+    assert counts["kept"] == [
+        "output/archive 001/", "output/demo-vids/", "output/frames/keep/", "output/guaardvark_3d/notes.txt",
+        "output/linked-folder/", "output/loras/", "output/merged_00001_.safetensors", "output/poster-final.png",
+        "input/trellis2-test/",
+    ]
+
+    result = svc.delete_generation_history(upload_dir=seeded)
+    assert result["success"], result["errors"]
+    assert result["deleted"]["comfyui"]["output"] == {"files": 7, "bytes": 250}
+    assert result["deleted"]["comfyui"]["input"] == {"files": 3, "bytes": 54}
+    assert _left(out) == [
+        "archive 001/wan22_14b_00001.mp4", "demo-vids/wan22_i2v_00039.mp4", "frames/keep/shot_frame_00001_.png",
+        "guaardvark_3d/notes.txt", "loras/mine_00001_.safetensors", "merged_00001_.safetensors", "poster-final.png",
+    ]
+    assert not (out / "audio").exists()  # emptied, so it goes with its files
+    assert (out / "linked-folder").is_symlink() and not (out / "linked_00002.mp4").exists()
+    assert (comfy / "elsewhere" / "kept_00001.mp4").exists()  # a link goes, its target stays
+    assert _left(inp) == ["example.png", "trellis2-test/ref.png"]
 
 
 def test_comfyui_in_flight_defers_both_scratch_folders(seeded, comfy, no_generators, monkeypatch):
