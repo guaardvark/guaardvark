@@ -4,8 +4,8 @@
 // is approved, except one a person starts from the app to a Discord webhook set
 // to post without approval; anything an agent queues (chat, MCP, a schedule)
 // waits whatever that switch says. A waiting publish can be edited here first;
-// Approve sends the revision on screen. Outreach: drafts to approve, then approved
-// Reddit/YouTube/Facebook drafts to start with "Post now, I'm watching".
+// Approve sends the revision on screen. Outreach: drafts to approve, then the
+// queue of approved Reddit/YouTube/Facebook drafts, which post on their own.
 // Code changes: what the inbound guard holds before it lands in this checkout.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {

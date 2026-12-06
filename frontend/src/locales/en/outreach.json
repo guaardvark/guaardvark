@@ -87,7 +87,7 @@
     "lastPass": "Last pass: <jobLink>Job #{{id}}</jobLink>",
     "refresh": "Refresh",
     "postingStoppedAlert": "All public posting is stopped: outreach and Connections publish nothing until you resume. Approved outreach drafts stay approved; queued Connections publishes wait on the Approvals page.",
-    "howItWorks": "Scout/draft runs queue comments here and nothing posts until you approve it. Approved Reddit, YouTube and Facebook drafts post one at a time from the Approvals page, with Post now, while you watch the Agent Screen; the Discord bot sends Discord drafts."
+    "howItWorks": "Scout/draft runs queue comments here and nothing posts until you approve it. Approved Reddit, YouTube and Facebook drafts then post on their own, one at a time, as the posting limits allow; the Discord bot sends Discord drafts."
   },
   "profile": {
     "title": "What you promote",
@@ -117,12 +117,14 @@
     "passTopicsHelp": "Comma-separated. Used by YouTube keyword scout and Reddit thread filter.",
     "passTopicsLabel": "Pass topics",
     "youtubePassNote": "YouTube pass scouts your profile's feature keywords then drafts comments with your repo link for your approval.",
-    "approvedWaiting": "Approved — waiting ({{count}})",
-    "approvedNote": "Start Reddit, YouTube and Facebook posts from the <approvalsLink>Approvals page</approvalsLink> with Post now; the Discord bot sends Discord drafts.",
+    "approvedWaiting": "Posting queue ({{count}})",
+    "approvedNote": "Reddit, YouTube and Facebook drafts post on their own, oldest first and one at a time, as the posting limits allow. The <approvalsLink>Approvals page</approvalsLink> shows the queue; the Discord bot sends Discord drafts.",
     "askInChat": "Ask in chat",
     "empty": "No drafts pending. Add an Outreach pass to the Job Queue, or wait for the scheduled ticks, then refresh to see new entries.",
     "grade": "grade {{grade}}",
-    "emptyDraft": "(empty draft)"
+    "emptyDraft": "(empty draft)",
+    "rejectAll": "Reject all ({{count}})",
+    "rejectAllTooltip": "Reject every draft here, waiting or approved, so none of them posts"
   },
   "source": {
     "title": "Source",
@@ -176,7 +178,7 @@
     "fixWarnings": "Fix pre-flight warnings (length / grade / empty draft) before approving.",
     "saveEdits": "Save edits",
     "reject": "Reject",
-    "note": "Approve posts nothing. An approved Reddit, YouTube or Facebook draft is posted from the Approvals page with Post now while you watch the Agent Screen; the Discord bot sends Discord drafts. Reject removes it from the queue."
+    "note": "An approved Reddit, YouTube or Facebook draft joins the posting queue and posts on its own; the Discord bot sends Discord drafts. Reject removes it from the queue."
   },
   "selected": {
     "title": "Selected draft",
@@ -187,7 +189,11 @@
     "title": "History",
     "refresh": "Refresh now",
     "empty": "Nothing in this view yet. Drafts that get approved and successfully post will appear under 'posted'; servo failures land under 'aborted'; ones you reject in the queue land under 'rejected'; approved drafts that nothing here can post on their platform (a reply outside YouTube, for one) land under 'unsupported'.",
-    "noTarget": "(no target url)"
+    "noTarget": "(no target url)",
+    "clear": "Clear",
+    "clearTooltip": "Hide everything in History so the card is empty. Nothing is deleted.",
+    "cleared": "Cleared {{count}} item(s) from History.",
+    "clearFailed": "Clear failed: {{error}}"
   },
   "newDraft": {
     "title": "New outreach draft",
@@ -248,7 +254,7 @@
   "postingDialog": {
     "resumeTitle": "Resume public posting?",
     "stopTitle": "Stop all public posting?",
-    "resumeBody": "Posts can go out again. Held Connections publishes stay on the Approvals page until someone approves them; approved outreach drafts can be posted again while outreach is enabled (Reddit, YouTube and Facebook with Post now on the Approvals page).",
+    "resumeBody": "Posts can go out again. Held Connections publishes stay on the Approvals page until someone approves them; approved outreach drafts post from the queue again while outreach is enabled.",
     "stopBody": "Nothing is posted publicly from this install until you resume: no outreach replies or shares, and no Connections publishes, including scheduled, chat and MCP requests. Queued Connections publishes are held on the Approvals page and need approving again; approved outreach drafts stay approved. A post already being sent may still go out. This is separate from the outreach Enabled switch.",
     "cancel": "Cancel",
     "resume": "Resume posting",
@@ -258,14 +264,14 @@
     "disableTitle": "Disable outreach?",
     "enableTitle": "Enable outreach?",
     "disableBody": "This turns the kill switch off: scheduled ticks and new passes stop. Approved drafts will not post until you enable again.",
-    "enableBody": "This turns outreach on. Every draft still waits for your approval, and Reddit, YouTube and Facebook posts start only from Post now on the Approvals page.",
+    "enableBody": "This turns outreach on. Every draft still waits for your approval. Approved Reddit, YouTube and Facebook drafts, including any approved earlier, then post on their own, one at a time, as the posting limits allow.",
     "cancel": "Cancel",
     "disable": "Disable",
     "enable": "Enable"
   },
   "typing": {
     "title": "Typing rhythm",
-    "explain": "Posts that go through the watched browser are typed one key at a time. Type a few sentences here in your normal way and they are typed at your rhythm. Only the time between keys is kept, not what you type.",
+    "explain": "Posts that go through the agent's browser are typed one key at a time. Type a few sentences here in your normal way and they are typed at your rhythm. Only the time between keys is kept, not what you type.",
     "recorded": "Using your rhythm: learned from {{keys}} keys, about {{ms}} ms between letters.",
     "notRecorded": "Using the built-in rhythm (about {{ms}} ms between letters). It is an estimate, not anyone's real typing.",
     "boxLabel": "Type here",
@@ -319,5 +325,22 @@
     "reference": "Reference",
     "records": "History and infographics",
     "setup": "Setup"
+  },
+  "rejectAllDialog": {
+    "title": "Reject all {{count}} drafts",
+    "description": "Every draft waiting for approval and every approved draft still in the posting queue is rejected. None of them will post.",
+    "waiting": "Waiting for approval",
+    "approved": "Approved, in the posting queue",
+    "keeps": "what has already posted, a post that is being submitted right now, and your profile and snippets",
+    "confirm": "Reject all",
+    "done": "Rejected {{count}} draft(s). None of them will post.",
+    "doneLeft": "Rejected {{count}} draft(s); {{left}} could not be rejected because it was already being submitted.",
+    "failed": "Reject all failed: {{error}}"
+  },
+  "clearHistoryDialog": {
+    "title": "Clear History",
+    "description": "Every posted, aborted, rejected and unsupported item is hidden from this card. New ones show here as they finish.",
+    "keeps": "the posts themselves and the record of them: nothing is deleted, the posting limits still count them, and outreach still knows which threads it answered",
+    "confirm": "Clear"
   }
 }

@@ -52,6 +52,7 @@ import InfographicKeepersCard from "../components/outreach/InfographicKeepersCar
 import OutreachDraftImage from "../components/outreach/OutreachDraftImage";
 import { CardWorkspace, groupCards } from "../components/board";
 import ChoiceChips from "../components/settings/ui/ChoiceChips";
+import ConfirmActionDialog from "../components/settings/ui/ConfirmActionDialog";
 import { AtTimeDialog } from "../components/jobs/ScheduleButton";
 import { NIGHT_SHIFT_CHANGED_EVENT, WHEN } from "../api/nightShiftService";
 import { translate, uiLocale, useUiTranslation, Trans } from "../i18n";
@@ -79,8 +80,8 @@ const toneOptions = () => [
 ];
 
 // How an approved draft goes out (backend platforms.py, also in status.posting_modes):
-// "watched" = one post at a time, started with Post now on the Approvals page while
-// the person watches the Agent Screen; "bot" = the Discord bot sends it; null = the
+// "watched" = posts on its own from the posting queue, one at a time, through the
+// agent's browser; "bot" = the Discord bot sends it; null = the
 // queue is the only output, flagged in the modal so that is no surprise. X and
 // LinkedIn are not offered: outreach never posts to them (a person's own
 // LinkedIn posts go through Social Accounts).
@@ -271,7 +272,7 @@ const OutreachPage = () => {
   const fetchHistory = useCallback(async () => {
     setLoadingHistory(true);
     try {
-      const rows = await outreachApi.fetchAudit(200);
+      const rows = await outreachApi.fetchAudit(200, { hideCleared: true });
       setHistory(Array.isArray(rows) ? rows : []);
     } catch (e) {
       console.warn(`history fetch failed: ${e.message}`);
@@ -414,6 +415,45 @@ const OutreachPage = () => {
     } catch (e) {
       setError(t("outreach.errors.reject", { error: e.message }));
     } finally {
+      setBusy(false);
+    }
+  };
+
+  // "rejectAll" | "clearHistory" while that confirmation is open.
+  const [confirmBulk, setConfirmBulk] = useState(null);
+
+  const handleRejectAll = async () => {
+    setBusy(true);
+    setError(null); setInfo(null);
+    try {
+      const out = await outreachApi.rejectAllDrafts("all");
+      setInfo(
+        out?.left
+          ? t("outreach.rejectAllDialog.doneLeft", { count: out.rejected, left: out.left })
+          : t("outreach.rejectAllDialog.done", { count: out?.rejected ?? 0 }),
+      );
+      setSelected(null);
+      setDraft("");
+    } catch (e) {
+      setError(t("outreach.rejectAllDialog.failed", { error: e.message }));
+    } finally {
+      setConfirmBulk(null);
+      await Promise.all([fetchQueue(), fetchApproved(), fetchHistory()]);
+      setBusy(false);
+    }
+  };
+
+  const handleClearHistory = async () => {
+    setBusy(true);
+    setError(null); setInfo(null);
+    try {
+      const out = await outreachApi.clearHistory();
+      setInfo(t("outreach.history.cleared", { count: out?.cleared ?? 0 }));
+    } catch (e) {
+      setError(t("outreach.history.clearFailed", { error: e.message }));
+    } finally {
+      setConfirmBulk(null);
+      await fetchHistory();
       setBusy(false);
     }
   };
@@ -948,8 +988,23 @@ const OutreachPage = () => {
             title: t("outreach.queue.title", { count: queue.length }),
             body: (
               <Box sx={{ p: 1.5 }}>
-            <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 1 }}>
               <Box sx={{ flex: 1 }} />
+              {queue.length + approved.length > 0 && (
+                <Tooltip title={t("outreach.queue.rejectAllTooltip")}>
+                  <span>
+                    <Button
+                      size="small"
+                      color="error"
+                      disabled={busy}
+                      onClick={() => setConfirmBulk("rejectAll")}
+                      sx={{ textTransform: "none", py: 0.25 }}
+                    >
+                      {t("outreach.queue.rejectAll", { count: queue.length + approved.length })}
+                    </Button>
+                  </span>
+                </Tooltip>
+              )}
               <Tooltip title={t("outreach.queue.newTooltip")}>
                 <Button
                   size="small"
@@ -1503,6 +1558,20 @@ const OutreachPage = () => {
               </IconButton>
             </span>
           </Tooltip>
+          {history.some((r) => HISTORY_STATUSES.includes(r.status)) && (
+            <Tooltip title={t("outreach.history.clearTooltip")}>
+              <span>
+                <Button
+                  size="small"
+                  disabled={busy}
+                  onClick={() => setConfirmBulk("clearHistory")}
+                  sx={{ textTransform: "none", py: 0.25 }}
+                >
+                  {t("outreach.history.clear")}
+                </Button>
+              </span>
+            </Tooltip>
+          )}
         </Stack>
         {loadingHistory && history.length === 0 ? (
           <CircularProgress size={20} />
@@ -1967,6 +2036,31 @@ const OutreachPage = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <ConfirmActionDialog
+        open={confirmBulk === "rejectAll"}
+        title={t("outreach.rejectAllDialog.title", { count: queue.length + approved.length })}
+        description={t("outreach.rejectAllDialog.description")}
+        facts={[
+          { label: t("outreach.rejectAllDialog.waiting"), value: queue.length },
+          { label: t("outreach.rejectAllDialog.approved"), value: approved.length },
+        ]}
+        keeps={t("outreach.rejectAllDialog.keeps")}
+        confirmLabel={t("outreach.rejectAllDialog.confirm")}
+        busy={busy}
+        onConfirm={handleRejectAll}
+        onClose={() => setConfirmBulk(null)}
+      />
+      <ConfirmActionDialog
+        open={confirmBulk === "clearHistory"}
+        title={t("outreach.clearHistoryDialog.title")}
+        description={t("outreach.clearHistoryDialog.description")}
+        keeps={t("outreach.clearHistoryDialog.keeps")}
+        confirmLabel={t("outreach.clearHistoryDialog.confirm")}
+        busy={busy}
+        onConfirm={handleClearHistory}
+        onClose={() => setConfirmBulk(null)}
+      />
 
       <Dialog open={postingStopConfirmOpen} onClose={() => setPostingStopConfirmOpen(false)}>
         <DialogTitle>

@@ -101,7 +101,8 @@
       "outreach": "Outreach drafts",
       "ready": "Approved, ready to post",
       "publishes": "Publishes",
-      "code": "Held code changes"
+      "code": "Held code changes",
+      "postingQueue": "Posting queue"
     }
   },
   "media": {
