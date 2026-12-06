@@ -263,7 +263,7 @@ def test_the_result_is_registered_under_the_song_and_voice_names(library, monkey
 
 
 def test_display_names_hold_no_path_characters():
-    assert sung_display_name("a/b: c?", "Dr. Dean", ".wav") == "a b c (sung by Dr. Dean).wav"
+    assert sung_display_name("a/b: c?", "Dr. Ruby", ".wav") == "a b c (sung by Dr. Ruby).wav"
     assert sung_display_name("", "", ".wav") == "Song (sung).wav"
 
 

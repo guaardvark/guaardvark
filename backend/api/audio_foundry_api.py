@@ -82,7 +82,7 @@ _COLLISION_SUFFIX = re.compile(r" \([1-9][0-9]{0,3}\)$")
 def _without_audio_ext(name: str) -> str:
     """``name`` without a trailing audio extension. An import is named after
     its file (``me.wav``); a recorded voice after what the person typed, where
-    a dot or a slash is part of the name (``Dr. Dean``)."""
+    a dot or a slash is part of the name (``Dr. Ruby``)."""
     name = str(name or "").strip()
     suffix = Path(name).suffix
     return name[: -len(suffix)] if suffix.lower() in _ALLOWED_AUDIO_EXTS else name
