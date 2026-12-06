@@ -16650,8 +16650,8 @@
       "out": "1e38541f3740"
     },
     "settings.takesHelp": {
-      "en": "416a89f32ee1",
-      "out": "aeb6db52635c"
+      "en": "e08cd3da1e66",
+      "out": "3ce83b953d9d"
     },
     "settings.takesTwoStep": {
       "en": "8c83c38fe8ce",
@@ -16701,25 +16701,9 @@
       "en": "a33c5ab3252c",
       "out": "653a16d6ca5a"
     },
-    "job.queued": {
-      "en": "6a599877d753",
-      "out": "55e95614c837"
-    },
     "job.running": {
       "en": "9ee667471d9d",
       "out": "d5ce817226a2"
-    },
-    "job.lost": {
-      "en": "8fa5be963bd3",
-      "out": "e559984921f7"
-    },
-    "job.pollFailed": {
-      "en": "17c1dac3afc2",
-      "out": "3eab3d5879cd"
-    },
-    "job.take": {
-      "en": "d88b27ff2a97",
-      "out": "1be9ac7154c1"
     },
     "result.title": {
       "en": "5faa59d4bc37",
@@ -16768,14 +16752,6 @@
     "result.seed": {
       "en": "7aaaa7449971",
       "out": "03408d88d365"
-    },
-    "result.history": {
-      "en": "edefe2c41573",
-      "out": "560816199a1d"
-    },
-    "result.clearHistory": {
-      "en": "7135ee5eaed0",
-      "out": "65154a6c8faa"
     },
     "result.loras": {
       "en": "841b5dc87bc1",
@@ -16950,6 +16926,94 @@
     "area.failed": {
       "en": "eb7980587652",
       "out": "7c588b6a0733"
+    },
+    "queue.title": {
+      "en": "d325fcd91938",
+      "out": "ff12ae0e624b"
+    },
+    "queue.active_other": {
+      "en": "8eaf4563b05d",
+      "out": "7fd04c18de7c"
+    },
+    "queue.waiting": {
+      "en": "2ea08cf5c017",
+      "out": "12e1634db003"
+    },
+    "queue.stopping": {
+      "en": "827c9721c49f",
+      "out": "b5826da40420"
+    },
+    "queue.failed": {
+      "en": "09fef5d8d9a3",
+      "out": "a1d7783338f0"
+    },
+    "queue.cancelled": {
+      "en": "a1bf92eff40d",
+      "out": "1ff28f39f1d8"
+    },
+    "queue.retry": {
+      "en": "9f5cd8a2e880",
+      "out": "5213848aa02c"
+    },
+    "queue.cancel": {
+      "en": "b3214f2181d0",
+      "out": "9abe84db5914"
+    },
+    "queue.stop": {
+      "en": "241921a96d94",
+      "out": "1538e1ce253f"
+    },
+    "queue.dismiss": {
+      "en": "f059d5f00cc1",
+      "out": "7ce0dd23e1e1"
+    },
+    "queue.clear": {
+      "en": "cb2c53e243a4",
+      "out": "ffb1531e21c5"
+    },
+    "queue.listFailed": {
+      "en": "30db96a52d75",
+      "out": "2e1690fda79e"
+    },
+    "queue.cancelFailed": {
+      "en": "9521fe4d8ba7",
+      "out": "7dbd84317881"
+    },
+    "history.title": {
+      "en": "66c5a175f29a",
+      "out": "08d5d3fd794c"
+    },
+    "history.help": {
+      "en": "786cf10304db",
+      "out": "3df532952c8d"
+    },
+    "history.adjust": {
+      "en": "7cb023cb1506",
+      "out": "f3162cfac98d"
+    },
+    "history.delete": {
+      "en": "ece3652156ab",
+      "out": "83431a2db46a"
+    },
+    "history.deleteConfirm": {
+      "en": "1ceecfb9f94a",
+      "out": "eb549e3e10c9"
+    },
+    "history.deleteAction": {
+      "en": "f6fdbe48dc54",
+      "out": "5cbdf1fd7082"
+    },
+    "history.scene": {
+      "en": "334460037081",
+      "out": "9feee177dcf2"
+    },
+    "history.loaded": {
+      "en": "5b28aad441bd",
+      "out": "55d7a4997680"
+    },
+    "history.loadFailed": {
+      "en": "ab25342f6c57",
+      "out": "1d2e56ff7808"
     }
   },
   "images": {

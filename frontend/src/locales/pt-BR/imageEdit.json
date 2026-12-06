@@ -112,7 +112,7 @@
     "presetTaller": "Mais alto",
     "insideFrame": "Apenas o FLUX.1 Kontext está instalado, então a imagem mantém seu tamanho e a visão se expande dentro dela. O Qwen-Image-Edit adiciona uma tela real.",
     "takes": "Takes",
-    "takesHelp": "Quantas versões uma execução cria. Cada take após o primeiro recebe uma nova semente.",
+    "takesHelp": "Quantas versões uma execução coloca na fila. Cada uma após a primeira recebe uma nova semente.",
     "takesTwoStep": "Com outras pessoas, cria uma cena por vez."
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "Criar a cena"
   },
   "job": {
-    "queued": "Na fila",
-    "running": "Trabalho… {{seconds}} s",
-    "lost": "O backend foi reiniciado, então esta execução foi perdida. Inicie novamente.",
-    "pollFailed": "Perda de rastreio da execução: {{message}}",
-    "take": "Take {{index}} de {{total}}"
+    "running": "Trabalho… {{seconds}} s"
   },
   "result": {
     "title": "Resultado",
@@ -148,8 +144,6 @@
     "again": "Executar novamente",
     "reuseSeed": "Manter semente {{seed}}",
     "seed": "Semente {{seed}}",
-    "history": "Resultados recentes",
-    "clearHistory": "Limpar lista",
     "loras": "LoRAs: {{names}}",
     "masked": "apenas área pintada"
   },
@@ -208,5 +202,32 @@
     "done": "Usar esta área",
     "canvas": "A foto para pintar",
     "failed": "A área pintada não pôde ser salva: {{message}}"
+  },
+  "queue": {
+    "title": "Fila",
+    "active_one": "{{count}} ativa",
+    "active_other": "{{count}} ativos",
+    "waiting": "Aguardando, número {{position}} na fila",
+    "stopping": "Parando…",
+    "failed": "Falhou",
+    "cancelled": "Cancelado",
+    "retry": "Tentar novamente",
+    "cancel": "Remover da fila",
+    "stop": "Parar esta edição",
+    "dismiss": "Remover da lista",
+    "clear": "Limpar falhas e cancelados",
+    "listFailed": "A lista de edições não pôde ser lida: {{message}}",
+    "cancelFailed": "Não foi possível cancelar: {{message}}"
+  },
+  "history": {
+    "title": "Edições anteriores",
+    "help": "Clique em uma para visualizá-la. Ajustar e tentar novamente coloca suas fotos, palavras e configurações de volta no formulário.",
+    "adjust": "Ajustar e tentar novamente",
+    "delete": "Excluir esta edição",
+    "deleteConfirm": "Excluir esta edição? Sua imagem será removida do disco.",
+    "deleteAction": "Excluir",
+    "scene": "Cena",
+    "loaded": "As fotos, palavras e configurações desta edição voltaram ao formulário. Altere o que desejar e, em seguida, execute.",
+    "loadFailed": "Esta edição não pôde ser carregada: {{message}}"
   }
 }

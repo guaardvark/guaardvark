@@ -112,7 +112,7 @@
     "presetTaller": "Más alto",
     "insideFrame": "Solo FLUX.1 Kontext está instalado, por lo que la imagen mantiene su tamaño y la vista se ensancha en su interior. Qwen-Image-Edit añade lienzo real.",
     "takes": "Tomas",
-    "takesHelp": "Cuántas versiones genera una ejecución. Cada toma después de la primera recibe una semilla nueva.",
+    "takesHelp": "Cuántas versiones se encolan por ejecución. Cada una después de la primera recibe una semilla nueva.",
     "takesTwoStep": "Con otras personas, crea una escena a la vez."
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "Crear la escena"
   },
   "job": {
-    "queued": "En cola",
-    "running": "Trabajando… {{seconds}} s",
-    "lost": "El backend se reinició, por lo que esta ejecución se perdió. Iníciala de nuevo.",
-    "pollFailed": "Se perdió el seguimiento de la ejecución: {{message}}",
-    "take": "Toma {{index}} de {{total}}"
+    "running": "Trabajando… {{seconds}} s"
   },
   "result": {
     "title": "Resultado",
@@ -148,8 +144,6 @@
     "again": "Ejecutar de nuevo",
     "reuseSeed": "Mantener semilla {{seed}}",
     "seed": "Semilla {{seed}}",
-    "history": "Resultados recientes",
-    "clearHistory": "Limpiar lista",
     "loras": "LoRAs: {{names}}",
     "masked": "solo el área pintada"
   },
@@ -208,5 +202,32 @@
     "done": "Usar esta área",
     "canvas": "La foto sobre la que pintar",
     "failed": "No se pudo guardar el área pintada: {{message}}"
+  },
+  "queue": {
+    "title": "Cola",
+    "active_one": "{{count}} activa",
+    "active_other": "{{count}} activas",
+    "waiting": "Esperando, posición {{position}} en la fila",
+    "stopping": "Deteniendo…",
+    "failed": "Fallido",
+    "cancelled": "Cancelado",
+    "retry": "Reintentar",
+    "cancel": "Sacar de la cola",
+    "stop": "Detener esta edición",
+    "dismiss": "Quitar de la lista",
+    "clear": "Limpiar fallidos y cancelados",
+    "listFailed": "No se pudo leer la lista de ediciones: {{message}}",
+    "cancelFailed": "No se pudo cancelar: {{message}}"
+  },
+  "history": {
+    "title": "Ediciones anteriores",
+    "help": "Haz clic en una para verla. Ajustar y reintentar devuelve sus fotos, palabras y Ajustes al formulario.",
+    "adjust": "Ajustar y reintentar",
+    "delete": "Eliminar esta edición",
+    "deleteConfirm": "¿Eliminar esta edición? Su imagen se borrará del disco.",
+    "deleteAction": "Eliminar",
+    "scene": "Escena",
+    "loaded": "Las fotos, palabras y Ajustes de esa edición están de nuevo en el formulario. Cambia lo que quieras y luego ejecútala.",
+    "loadFailed": "No se pudo cargar esa edición: {{message}}"
   }
 }

@@ -112,7 +112,7 @@
     "presetTaller": "より高く",
     "insideFrame": "FLUX.1 Kontextのみがインストールされているため、画像サイズは維持されたまま、枠内が拡大されます。Qwen-Image-Editを使用すると、キャンバス自体が拡張されます。",
     "takes": "生成数",
-    "takesHelp": "1回の実行で生成するバリエーションの数です。最初の実行以降は、それぞれ新しいシード値が割り当てられます。",
+    "takesHelp": "1回の実行でキューに入れるバージョンの数。最初のもの以降は、それぞれ新しいシード値が割り当てられます。",
     "takesTwoStep": "他の人物が含まれる場合、一度に1つのシーンを生成します。"
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "シーンを作成"
   },
   "job": {
-    "queued": "待機中",
-    "running": "ワーク中… {{seconds}} 秒",
-    "lost": "バックエンドが再起動したため、この実行は失われました。もう一度開始してください。",
-    "pollFailed": "実行の追跡に失敗しました: {{message}}",
-    "take": "{{index}} / {{total}} 回目の生成"
+    "running": "ワーク中… {{seconds}} 秒"
   },
   "result": {
     "title": "結果",
@@ -148,8 +144,6 @@
     "again": "再実行",
     "reuseSeed": "シード {{seed}} を維持",
     "seed": "シード {{seed}}",
-    "history": "最近の結果",
-    "clearHistory": "リストを消去",
     "loras": "LoRAs: {{names}}",
     "masked": "塗りつぶしたエリアのみ"
   },
@@ -206,5 +200,31 @@
     "done": "このエリアを使用",
     "canvas": "塗装する写真",
     "failed": "塗りつぶしたエリアを保存できませんでした: {{message}}"
+  },
+  "queue": {
+    "title": "キュー",
+    "active_other": "{{count}} 件実行中",
+    "waiting": "待機中、{{position}} 番目",
+    "stopping": "停止中…",
+    "failed": "失敗",
+    "cancelled": "キャンセル済み",
+    "retry": "再試行",
+    "cancel": "キューから削除",
+    "stop": "この編集を停止",
+    "dismiss": "リストから削除",
+    "clear": "失敗・キャンセル済みの項目をクリア",
+    "listFailed": "編集リストを読み込めませんでした: {{message}}",
+    "cancelFailed": "キャンセルできませんでした: {{message}}"
+  },
+  "history": {
+    "title": "過去の編集",
+    "help": "クリックして内容を表示します。「調整して再試行」を押すと、写真、テキスト、設定がフォームに戻ります。",
+    "adjust": "調整して再試行",
+    "delete": "この編集を削除",
+    "deleteConfirm": "この編集を削除しますか？画像ファイルもディスクから削除されます。",
+    "deleteAction": "削除",
+    "scene": "シーン",
+    "loaded": "その編集の写真、テキスト、設定をフォームに戻しました。必要に応じて変更してから実行してください。",
+    "loadFailed": "その編集を読み込めませんでした: {{message}}"
   }
 }

@@ -112,7 +112,7 @@
     "presetTaller": "Höher",
     "insideFrame": "Nur FLUX.1 Kontext ist installiert, daher behält das Bild seine Größe und die Ansicht wird darin erweitert. Qwen-Image-Edit fügt eine echte Leinwand hinzu.",
     "takes": "Takes",
-    "takesHelp": "Wie viele Versionen ein Durchlauf erstellt. Jeder Take nach dem ersten erhält einen neuen Seed.",
+    "takesHelp": "Wie viele Versionen ein Durchlauf in die Warteschlange stellt. Jede nach der ersten erhält einen neuen Seed.",
     "takesTwoStep": "Erstellt bei anderen Personen eine Szene nach der anderen."
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "Szene erstellen"
   },
   "job": {
-    "queued": "In Warteschlange",
-    "running": "Arbeit... {{seconds}} s",
-    "lost": "Das Backend wurde neu gestartet, daher ging dieser Durchgang verloren. Starte ihn erneut.",
-    "pollFailed": "Verlust des Durchgangs: {{message}}",
-    "take": "Take {{index}} von {{total}}"
+    "running": "Arbeit... {{seconds}} s"
   },
   "result": {
     "title": "Ergebnis",
@@ -148,8 +144,6 @@
     "again": "Erneut ausführen",
     "reuseSeed": "Seed {{seed}} beibehalten",
     "seed": "Seed {{seed}}",
-    "history": "Letzte Ergebnisse",
-    "clearHistory": "Liste leeren",
     "loras": "LoRAs: {{names}}",
     "masked": "nur bemalte Fläche"
   },
@@ -208,5 +202,32 @@
     "done": "Diese Fläche verwenden",
     "canvas": "Das Foto, auf dem gemalt wird",
     "failed": "Die bemalte Fläche konnte nicht gespeichert werden: {{message}}"
+  },
+  "queue": {
+    "title": "Warteschlange",
+    "active_one": "{{count}} aktiv",
+    "active_other": "{{count}} aktiv",
+    "waiting": "Wartet, Position {{position}} in der Schlange",
+    "stopping": "Stoppt…",
+    "failed": "Fehlgeschlagen",
+    "cancelled": "Abgebrochen",
+    "retry": "Erneut versuchen",
+    "cancel": "Aus der Warteschlange entfernen",
+    "stop": "Diesen Schnitt stoppen",
+    "dismiss": "Aus der Liste entfernen",
+    "clear": "Fehlgeschlagene und abgebrochene löschen",
+    "listFailed": "Die Liste der Schnitte konnte nicht gelesen werden: {{message}}",
+    "cancelFailed": "Nicht abbrechen möglich: {{message}}"
+  },
+  "history": {
+    "title": "Vorherige Schnitte",
+    "help": "Klicke auf einen, um ihn zu sehen. „Anpassen & erneut versuchen“ setzt seine Fotos, Wörter und Einstellungen zurück in das Formular.",
+    "adjust": "Anpassen & erneut versuchen",
+    "delete": "Diesen Schnitt löschen",
+    "deleteConfirm": "Diesen Schnitt löschen? Sein Bild wird von der Festplatte entfernt.",
+    "deleteAction": "Löschen",
+    "scene": "Szene",
+    "loaded": "Die Fotos, Wörter und Einstellungen dieses Schnitts sind zurück im Formular. Ändere, was du willst, und führe ihn dann aus.",
+    "loadFailed": "Dieser Schnitt konnte nicht geladen werden: {{message}}"
   }
 }

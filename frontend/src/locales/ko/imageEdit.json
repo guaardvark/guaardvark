@@ -112,7 +112,7 @@
     "presetTaller": "더 높게",
     "insideFrame": "FLUX.1 Kontext만 설치된 경우, 이미지 크기는 유지되고 내부 뷰가 넓어집니다. Qwen-Image-Edit은 실제 캔버스를 추가합니다.",
     "takes": "생성 횟수",
-    "takesHelp": "한 번 실행 시 생성되는 버전의 수입니다. 첫 번째 이후의 각 생성은 새로운 시드(seed)를 사용합니다.",
+    "takesHelp": "한 번 실행 시 큐에 쌓이는 버전 수입니다. 첫 번째 이후의 각 버전은 새로운 시드를 할당받습니다.",
     "takesTwoStep": "다른 인물이 포함된 경우 한 번에 한 장면씩 생성합니다."
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "장면 생성"
   },
   "job": {
-    "queued": "대기 중",
-    "running": "작업 중… {{seconds}}초",
-    "lost": "백엔드가 재시작되어 해당 실행이 소실되었습니다. 다시 시작하세요.",
-    "pollFailed": "실행 추적 실패: {{message}}",
-    "take": "{{index}} / {{total}} 생성 중"
+    "running": "작업 중… {{seconds}}초"
   },
   "result": {
     "title": "결과",
@@ -148,8 +144,6 @@
     "again": "다시 실행",
     "reuseSeed": "시드 {{seed}} 유지",
     "seed": "시드 {{seed}}",
-    "history": "최근 결과",
-    "clearHistory": "목록 삭제",
     "loras": "LoRAs: {{names}}",
     "masked": "칠해진 영역만"
   },
@@ -206,5 +200,31 @@
     "done": "이 영역 사용",
     "canvas": "칠할 사진",
     "failed": "칠해진 영역을 저장할 수 없습니다: {{message}}"
+  },
+  "queue": {
+    "title": "대기열",
+    "active_other": "{{count}}개 활성 중",
+    "waiting": "대기 중, 대기 순번 {{position}}",
+    "stopping": "중단 중…",
+    "failed": "실패",
+    "cancelled": "취소됨",
+    "retry": "재시도",
+    "cancel": "대기열에서 제거",
+    "stop": "이 편집 중단",
+    "dismiss": "목록에서 제거",
+    "clear": "실패 및 취소 항목 삭제",
+    "listFailed": "편집 목록을 읽을 수 없습니다: {{message}}",
+    "cancelFailed": "취소할 수 없습니다: {{message}}"
+  },
+  "history": {
+    "title": "이전 편집",
+    "help": "하나를 클릭하여 확인하세요. '조정 및 재시도'를 누르면 사진, 텍스트 및 설정이 양식으로 다시 불러와집니다.",
+    "adjust": "조정 및 재시도",
+    "delete": "이 편집 삭제",
+    "deleteConfirm": "이 편집을 삭제하시겠습니까? 해당 이미지가 디스크에서 제거됩니다.",
+    "deleteAction": "삭제",
+    "scene": "장면",
+    "loaded": "해당 편집의 사진, 텍스트 및 설정이 양식에 다시 불러와졌습니다. 원하는 부분을 수정한 후 실행하세요.",
+    "loadFailed": "해당 편집을 불러올 수 없습니다: {{message}}"
   }
 }

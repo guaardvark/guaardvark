@@ -112,7 +112,7 @@
     "presetTaller": "更高",
     "insideFrame": "仅限安装了 FLUX.1 Kontext 时，图片保持原尺寸并在内部扩展视野。Qwen-Image-Edit 则会增加实际画布。",
     "takes": "生成数量",
-    "takesHelp": "单次运行生成的版本数量。除第一个版本外，后续每个版本都会获得新的种子。",
+    "takesHelp": "单次运行队列中的版本数量。除第一个版本外，每个版本都会获得新的种子。",
     "takesTwoStep": "包含其他人物时，每次生成一个场景。"
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "生成场景"
   },
   "job": {
-    "queued": "已排队",
-    "running": "工作中… {{seconds}} 秒",
-    "lost": "后端已重启，此项运行已丢失。请重新开始。",
-    "pollFailed": "丢失运行状态：{{message}}",
-    "take": "第 {{index}} / {{total}} 个版本"
+    "running": "工作中… {{seconds}} 秒"
   },
   "result": {
     "title": "结果",
@@ -148,8 +144,6 @@
     "again": "重新运行",
     "reuseSeed": "保留种子 {{seed}}",
     "seed": "种子 {{seed}}",
-    "history": "近期结果",
-    "clearHistory": "清除列表",
     "loras": "LoRAs: {{names}}",
     "masked": "仅限涂抹区域"
   },
@@ -206,5 +200,31 @@
     "done": "使用此区域",
     "canvas": "待涂抹的照片",
     "failed": "无法保存涂抹区域：{{message}}"
+  },
+  "queue": {
+    "title": "队列",
+    "active_other": "{{count}} 个正在运行",
+    "waiting": "等待中，排队第 {{position}} 位",
+    "stopping": "正在停止…",
+    "failed": "失败",
+    "cancelled": "已取消",
+    "retry": "重试",
+    "cancel": "从队列中移除",
+    "stop": "停止此编辑",
+    "dismiss": "从列表中移除",
+    "clear": "清除失败和已取消的任务",
+    "listFailed": "无法读取编辑列表：{{message}}",
+    "cancelFailed": "无法取消：{{message}}"
+  },
+  "history": {
+    "title": "历史编辑",
+    "help": "点击查看。点击“调整并重试”可将照片、文字和设置还原到表单中。",
+    "adjust": "调整并重试",
+    "delete": "删除此编辑",
+    "deleteConfirm": "确定删除此编辑吗？其图片将从磁盘中移除。",
+    "deleteAction": "删除",
+    "scene": "场景",
+    "loaded": "该编辑的照片、文字和设置已加载到表单中。修改您喜欢的内容，然后运行。",
+    "loadFailed": "无法加载该编辑：{{message}}"
   }
 }

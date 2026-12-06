@@ -112,7 +112,7 @@
     "presetTaller": "Plus haut",
     "insideFrame": "Seul FLUX.1 Kontext est installé, la photo garde sa taille et la vue s'élargit à l'intérieur. Qwen-Image-Edit ajoute une toile réelle.",
     "takes": "Prises",
-    "takesHelp": "Nombre de versions générées par exécution. Chaque prise après la première reçoit une nouvelle graine.",
+    "takesHelp": "Nombre de versions qu'une exécution met en file d'attente. Chaque prise après la première reçoit une nouvelle graine.",
     "takesTwoStep": "Avec d'autres personnes, crée une scène à la fois."
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "Générer la scène"
   },
   "job": {
-    "queued": "En file d'attente",
-    "running": "Travail en cours… {{seconds}} s",
-    "lost": "Le backend a redémarré, cette exécution a été perdue. Relancez-la.",
-    "pollFailed": "Perte de suivi de l'exécution : {{message}}",
-    "take": "Prise {{index}} sur {{total}}"
+    "running": "Travail en cours… {{seconds}} s"
   },
   "result": {
     "title": "Résultat",
@@ -148,8 +144,6 @@
     "again": "Relancer",
     "reuseSeed": "Conserver la graine {{seed}}",
     "seed": "Graine {{seed}}",
-    "history": "Résultats récents",
-    "clearHistory": "Effacer la liste",
     "loras": "LoRAs : {{names}}",
     "masked": "zone peinte uniquement"
   },
@@ -208,5 +202,32 @@
     "done": "Utiliser cette zone",
     "canvas": "La photo, sur laquelle peindre",
     "failed": "La zone peinte n'a pas pu être enregistrée : {{message}}"
+  },
+  "queue": {
+    "title": "File d'attente",
+    "active_one": "{{count}} actif",
+    "active_other": "{{count}} actifs",
+    "waiting": "En attente, position {{position}} dans la file",
+    "stopping": "Arrêt en cours…",
+    "failed": "Échoué",
+    "cancelled": "Annulé",
+    "retry": "Réessayer",
+    "cancel": "Retirer de la file d'attente",
+    "stop": "Arrêter cette édition",
+    "dismiss": "Retirer de la liste",
+    "clear": "Effacer les échecs et annulations",
+    "listFailed": "La liste des éditions n'a pas pu être lue : {{message}}",
+    "cancelFailed": "Impossible d'annuler : {{message}}"
+  },
+  "history": {
+    "title": "Éditions précédentes",
+    "help": "Cliquez sur l'une d'elles pour la voir. Ajuster & réessayer remet ses photos, mots et Paramètres dans le formulaire.",
+    "adjust": "Ajuster & réessayer",
+    "delete": "Supprimer cette édition",
+    "deleteConfirm": "Supprimer cette édition ? Son image est retirée du disque.",
+    "deleteAction": "Supprimer",
+    "scene": "Scène",
+    "loaded": "Les photos, mots et Paramètres de cette édition sont de retour dans le formulaire. Modifiez ce que vous voulez, puis lancez-la.",
+    "loadFailed": "Cette édition n'a pas pu être chargée : {{message}}"
   }
 }

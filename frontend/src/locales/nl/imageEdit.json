@@ -112,7 +112,7 @@
     "presetTaller": "Hoger",
     "insideFrame": "Alleen FLUX.1 Kontext is geïnstalleerd, dus de afbeelding behoudt zijn formaat en wordt de weergave erin breder. Qwen-Image-Edit voegt een echt canvas toe.",
     "takes": "Aantallen",
-    "takesHelp": "Hoeveel versies één run maakt. Elke take na de eerste krijgt een nieuwe seed.",
+    "takesHelp": "Hoeveel versies er in één keer in de wachtrij worden geplaatst. Elke beurt na de eerste krijgt een nieuwe seed.",
     "takesTwoStep": "Met andere mensen maakt het één scène tegelijk."
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "Maak de scène"
   },
   "job": {
-    "queued": "In wachtrij",
-    "running": "Bezig... {{seconds}} s",
-    "lost": "De backend is opnieuw opgestart, waardoor deze run verloren is gegaan. Start hem opnieuw.",
-    "pollFailed": "Verbinding met run verloren: {{message}}",
-    "take": "Take {{index}} van {{total}}"
+    "running": "Bezig... {{seconds}} s"
   },
   "result": {
     "title": "Resultaat",
@@ -148,8 +144,6 @@
     "again": "Opnieuw uitvoeren",
     "reuseSeed": "Seed {{seed}} behouden",
     "seed": "Seed {{seed}}",
-    "history": "Recente resultaten",
-    "clearHistory": "Lijst wissen",
     "loras": "LoRAs: {{names}}",
     "masked": "alleen het geschilderde gebied"
   },
@@ -208,5 +202,32 @@
     "done": "Gebruik dit gebied",
     "canvas": "De foto, om op te schilderen",
     "failed": "Het geschilderde gebied kon niet worden opgeslagen: {{message}}"
+  },
+  "queue": {
+    "title": "Wachtrij",
+    "active_one": "{{count}} actief",
+    "active_other": "{{count}} actief",
+    "waiting": "Wachten, nummer {{position}} in de rij",
+    "stopping": "Stoppen…",
+    "failed": "Mislukt",
+    "cancelled": "Geannuleerd",
+    "retry": "Opnieuw proberen",
+    "cancel": "Verwijderen uit de wachtrij",
+    "stop": "Stop deze bewerking",
+    "dismiss": "Verwijderen uit de lijst",
+    "clear": "Wis mislukte en geannuleerde",
+    "listFailed": "De lijst met bewerkingen kon niet worden gelezen: {{message}}",
+    "cancelFailed": "Kon niet annuleren: {{message}}"
+  },
+  "history": {
+    "title": "Vorige bewerkingen",
+    "help": "Klik op één om deze te bekijken. Aanpassen & opnieuw proberen zet de foto's, woorden en instellingen terug in het formulier.",
+    "adjust": "Aanpassen & opnieuw proberen",
+    "delete": "Verwijderen van deze bewerking",
+    "deleteConfirm": "Deze bewerking verwijderen? De afbeelding wordt van de schijf verwijderd.",
+    "deleteAction": "Verwijderen",
+    "scene": "Scène",
+    "loaded": "De foto's, woorden en instellingen van die bewerking staan weer in het formulier. Verander wat je wilt en voer het dan uit.",
+    "loadFailed": "Deze bewerking kon niet worden geladen: {{message}}"
   }
 }

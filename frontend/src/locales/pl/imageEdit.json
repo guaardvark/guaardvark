@@ -112,7 +112,7 @@
     "presetTaller": "Wyższe",
     "insideFrame": "Zainstalowany jest tylko FLUX.1 Kontext, więc obraz zachowuje swój rozmiar, a widok rozszerza się wewnątrz niego. Qwen-Image-Edit dodaje realne płótno.",
     "takes": "Ujęcia",
-    "takesHelp": "Ile wersji generuje jedno uruchomienie. Każde ujęcie po pierwszym otrzymuje nowe ziarno (seed).",
+    "takesHelp": "Ile wersji jedna uruchomiona kolejka przetwarza. Każda po pierwszej otrzymuje nowe ziarno (seed).",
     "takesTwoStep": "Przy innych osobach tworzy jedną scenę naraz."
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "Stwórz scenę"
   },
   "job": {
-    "queued": "W kolejce",
-    "running": "Praca... {{seconds}} s",
-    "lost": "Backend został uruchomiony ponownie, więc ta Praca została utracona. Uruchom ją ponownie.",
-    "pollFailed": "Utracono śledzenie uruchomienia: {{message}}",
-    "take": "Ujęcie {{index}} z {{total}}"
+    "running": "Praca... {{seconds}} s"
   },
   "result": {
     "title": "Wynik",
@@ -148,8 +144,6 @@
     "again": "Uruchom ponownie",
     "reuseSeed": "Zachowaj ziarno {{seed}}",
     "seed": "Ziarno {{seed}}",
-    "history": "Ostatnie wyniki",
-    "clearHistory": "Wyczyść listę",
     "loras": "LoRAs: {{names}}",
     "masked": "tylko zaznaczony obszar"
   },
@@ -210,5 +204,33 @@
     "done": "Użyj tego obszaru",
     "canvas": "Zdjęcie do zaznaczania",
     "failed": "Nie udało się zapisać zaznaczonego obszaru: {{message}}"
+  },
+  "queue": {
+    "title": "Kolejka",
+    "active_few": "{{count}} aktywnych",
+    "active_many": "{{count}} aktywnych",
+    "active_one": "{{count}} aktywny",
+    "waiting": "Oczekiwanie, pozycja {{position}} w kolejce",
+    "stopping": "Zatrzymywanie…",
+    "failed": "Błąd",
+    "cancelled": "Anulowano",
+    "retry": "Powtórz",
+    "cancel": "Usuń z kolejki",
+    "stop": "Zatrzymaj tę edycję",
+    "dismiss": "Usuń z listy",
+    "clear": "Wyczyść błędy i anulowania",
+    "listFailed": "Nie można odczytać listy edycji: {{message}}",
+    "cancelFailed": "Nie można anulować: {{message}}"
+  },
+  "history": {
+    "title": "Poprzednie edycje",
+    "help": "Kliknij, aby wyświetlić. „Dostosuj i powtórz” przywraca zdjęcia, słowa i Ustawienia do formularza.",
+    "adjust": "Dostosuj i powtórz",
+    "delete": "Usuń tę edycję",
+    "deleteConfirm": "Usuń tę edycję? Jej obraz zostanie usunięty z dysku.",
+    "deleteAction": "Usuń",
+    "scene": "Scena",
+    "loaded": "Zdjęcia, słowa i Ustawienia tej edycji zostały przywrócone do formularza. Zmień co chcesz, a następnie uruchom.",
+    "loadFailed": "Nie można załadować tej edycji: {{message}}"
   }
 }

@@ -112,7 +112,7 @@
     "presetTaller": "Più alto",
     "insideFrame": "Solo FLUX.1 Kontext è installato, quindi l'immagine mantiene la sua dimensione e la visuale si allarga all'interno. Qwen-Image-Edit aggiunge una tela reale.",
     "takes": "Versioni",
-    "takesHelp": "Quante versioni genera una singola esecuzione. Ogni versione dopo la prima riceve un nuovo seed.",
+    "takesHelp": "Quante versioni mette in coda una singola esecuzione. Ogni presa dopo la prima riceve un nuovo seed.",
     "takesTwoStep": "Con altre persone crea una scena alla volta."
   },
   "run": {
@@ -129,11 +129,7 @@
     "identityScene": "Crea la scena"
   },
   "job": {
-    "queued": "In coda",
-    "running": "Lavoro in corso… {{seconds}} s",
-    "lost": "Il backend è stato riavviato, quindi questa esecuzione è andata persa. Avviala di nuovo.",
-    "pollFailed": "Perdita di tracciamento dell'esecuzione: {{message}}",
-    "take": "Versione {{index}} di {{total}}"
+    "running": "Lavoro in corso… {{seconds}} s"
   },
   "result": {
     "title": "Risultato",
@@ -148,8 +144,6 @@
     "again": "Esegui di nuovo",
     "reuseSeed": "Mantieni seed {{seed}}",
     "seed": "Seed {{seed}}",
-    "history": "Risultati recenti",
-    "clearHistory": "Cancella lista",
     "loras": "LoRAs: {{names}}",
     "masked": "solo area dipinta"
   },
@@ -208,5 +202,32 @@
     "done": "Usa quest'area",
     "canvas": "La foto su cui dipingere",
     "failed": "L'area dipinta non è stata salvata: {{message}}"
+  },
+  "queue": {
+    "title": "Coda",
+    "active_one": "{{count}} attiva",
+    "active_other": "{{count}} attive",
+    "waiting": "In attesa, posizione {{position}} in coda",
+    "stopping": "Arresto in corso…",
+    "failed": "Fallito",
+    "cancelled": "Annullato",
+    "retry": "Riprova",
+    "cancel": "Rimuovi dalla coda",
+    "stop": "Ferma questa modifica",
+    "dismiss": "Rimuovi dall'elenco",
+    "clear": "Cancella falliti e annullati",
+    "listFailed": "L'elenco delle modifiche non è stato letto: {{message}}",
+    "cancelFailed": "Impossibile annullare: {{message}}"
+  },
+  "history": {
+    "title": "Modifiche precedenti",
+    "help": "Clicca su una per visualizzarla. «Regola e riprova» riporta le sue foto, parole e impostazioni nel modulo.",
+    "adjust": "Regola e riprova",
+    "delete": "Elimina questa modifica",
+    "deleteConfirm": "Eliminare questa modifica? La sua immagine verrà rimossa dal disco.",
+    "deleteAction": "Elimina",
+    "scene": "Scena",
+    "loaded": "Le foto, le parole e le impostazioni di quella modifica sono tornate nel modulo. Cambia ciò che desideri, poi eseguila.",
+    "loadFailed": "Quella modifica non è stata caricata: {{message}}"
   }
 }
