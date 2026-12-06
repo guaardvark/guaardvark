@@ -2,7 +2,7 @@
 import logging
 import json
 import re
-from datetime import datetime, timezone
+from datetime import timezone
 from typing import Optional, Dict, Any, List
 import requests
 from urllib.parse import quote_plus, urlsplit
@@ -15,6 +15,7 @@ from backend.utils.settings_utils import get_web_access
 from backend.utils.safe_math import evaluate_arithmetic
 from backend.utils.hosts import no_netrc_session
 from backend.utils.text_focus import focus_window
+from backend.utils.clock import now_iso
 from backend.utils.request_phrases import QUESTION_LEAD_IN, TRAILING_WHEN, normalise_message
 from backend.utils.web_fetch import (
     LOCAL_FILE_ADVICE, FetchFailed, FetchRefused, decode_page, fetch_page,
@@ -783,7 +784,7 @@ def quick_search():
                 "has_result": True,
                 "strategy_used": search_results["strategy_used"],
                 "data_type": search_results["data"].get("type", "unknown"),
-                "timestamp": datetime.now().isoformat()
+                "timestamp": now_iso()
             }
             
             logger.info(f"Enhanced quick search successful using {search_results['strategy_used']}")
@@ -799,7 +800,7 @@ def quick_search():
                 "message": search_results["data"].get("message", "No results found"),
                 "attempted_strategies": search_results["data"].get("attempted_strategies", []),
                 "errors": search_results["data"].get("errors", {}),
-                "timestamp": datetime.now().isoformat()
+                "timestamp": now_iso()
             }
             
             logger.warning(f"Enhanced quick search failed (query_len={len(query)})")
@@ -900,7 +901,7 @@ def search_status():
             "service_status": service_status,
             "capabilities": capabilities,
             "services": services,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": now_iso(),
             "search_strategies": [
                 "direct_website", 
                 "duckduckgo_search"

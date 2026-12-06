@@ -9,6 +9,8 @@ import json
 import logging
 import os
 from datetime import datetime
+
+from backend.utils.clock import iso_local
 from typing import Dict, List, Optional
 
 from flask import Blueprint, current_app, jsonify, request, send_file, abort
@@ -98,8 +100,8 @@ def get_tracking_files() -> List[Dict]:
                     'failed_rows': failed_rows,
                     'success_rate': (active_rows / total_rows * 100) if total_rows > 0 else 0,
                     'file_size': stat.st_size,
-                    'created_at': datetime.fromtimestamp(stat.st_ctime).isoformat(),
-                    'modified_at': datetime.fromtimestamp(stat.st_mtime).isoformat(),
+                    'created_at': iso_local(datetime.fromtimestamp(stat.st_ctime)),
+                    'modified_at': iso_local(datetime.fromtimestamp(stat.st_mtime)),
                     'has_retries': has_retries,
                     'model_name': job_params.get('model_name', 'Unknown'),
                     'client': job_params.get('client', ''),

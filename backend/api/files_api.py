@@ -27,7 +27,7 @@ from backend.services.guarded_code_service import (
     default_repo_root,
     live_repo_analysis_summary,
 )
-from backend.utils.clock import utcnow
+from backend.utils.clock import now_iso
 from backend.utils.db_utils import ensure_db_session_cleanup
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
@@ -2093,7 +2093,7 @@ def edit_image():
                 folder_id=document.folder_id,
                 type=target_ext,
                 index_status="NOT_INDEXED",
-                uploaded_at=utcnow(),
+                uploaded_at=datetime.datetime.now(),
             )
             db.session.add(out_doc)
 
@@ -2333,7 +2333,7 @@ def start_bulk_import():
             "message": "Bulk import job queued",
             "progress": 0,
             "stats": {},
-            "created_at": datetime.datetime.now().isoformat(),
+            "created_at": now_iso(),
         }
         set_job_status(job_id, job_data)
         project_id = data.get("project_id")

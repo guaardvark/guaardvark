@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional
 
 from backend import config
 from backend.models import LLMMessage, LLMSession, LLMSessionSummary, db
+from backend.utils.clock import iso_local
 
 EXPORT_SUBDIR = "chat-exports"
 _TITLE_MAX = 80
@@ -28,7 +29,7 @@ _SAFE_ID = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 def _iso(value: Optional[datetime]) -> Optional[str]:
-    return value.isoformat() if value else None
+    return iso_local(value)
 
 
 def _title_for(messages: List[LLMMessage]) -> str:
@@ -138,7 +139,7 @@ def export_chats(output_dir: Optional[str] = None) -> Dict[str, Any]:
         )
 
     index = {
-        "exported_at": exported_at.isoformat(),
+        "exported_at": iso_local(exported_at),
         "session_count": len(index_entries),
         "message_count": total_messages,
         "sessions": index_entries,

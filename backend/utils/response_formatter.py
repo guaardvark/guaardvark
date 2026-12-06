@@ -7,9 +7,10 @@ Version 1.0: Unified response format system
 
 import json
 import logging
-from datetime import datetime
 from typing import Dict, List, Optional, Any, Union
 from dataclasses import dataclass, asdict
+
+from backend.utils.clock import now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +51,7 @@ class GenerationResponse:
     
     def __post_init__(self):
         if self.timestamp is None:
-            self.timestamp = datetime.now().isoformat()
+            self.timestamp = now_iso()
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for JSON serialization"""

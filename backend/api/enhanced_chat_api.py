@@ -19,6 +19,7 @@ from flask import Blueprint, current_app, g, request, jsonify, Response, stream_
 logger = logging.getLogger(__name__)
 
 from backend.utils.display_paths import display_params
+from backend.utils.clock import iso_local
 from backend.utils.settings_utils import get_setting
 from backend.utils.web_search_sources import MAX_SEARCH_QUERY_CHARS
 
@@ -2709,7 +2710,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                     'filename': doc.filename,
                     'type': doc.type,
                     'index_status': doc.index_status,
-                    'uploaded_at': doc.uploaded_at.isoformat() if doc.uploaded_at else None,
+                    'uploaded_at': iso_local(doc.uploaded_at),
                     'tags': doc.tags,
                     'path': doc.path
                 })
@@ -4600,7 +4601,7 @@ You are analyzing code files. When responding to questions about code:
                             'source_document': file_doc.filename,
                             'file_type': 'uploaded_file',
                             'file_id': file_doc.id,
-                            'uploaded_at': file_doc.uploaded_at.isoformat() if file_doc.uploaded_at else None,
+                            'uploaded_at': iso_local(file_doc.uploaded_at),
                             'size': len(file_content),
                             'original_size': len(file_content),
                             'match_score': match_score,
@@ -4640,7 +4641,7 @@ You are analyzing code files. When responding to questions about code:
                                 'source_document': file_doc.filename,
                                 'file_type': 'uploaded_file',
                                 'file_id': file_doc.id,
-                                'uploaded_at': file_doc.uploaded_at.isoformat() if file_doc.uploaded_at else None,
+                                'uploaded_at': iso_local(file_doc.uploaded_at),
                                 'size': len(fallback_text),
                                 'original_size': len(fallback_text),
                                 'match_score': 1.0,
@@ -5150,7 +5151,7 @@ def get_chat_history(session_id: str):
                 "message_id": msg.id,
                 "role": msg.role,
                 "content": msg.content,
-                "timestamp": msg.timestamp.isoformat() if msg.timestamp else None
+                "timestamp": iso_local(msg.timestamp)
             }
             # Flatten extra_data fields into message for frontend rendering.
             # imageUrl is the turn's primary picture; imageUrls lists every
@@ -5394,8 +5395,8 @@ def list_chat_sessions():
                 # GET /api/chat-sessions/<id>/mode serves; the session list
                 # shows it, so it never has to guess from the preview text.
                 "mode": (session.mode or "chat").strip(),
-                "created_at": session.created_at.isoformat() if session.created_at else None,
-                "last_activity": last_msg.isoformat() if last_msg else None,
+                "created_at": iso_local(session.created_at),
+                "last_activity": iso_local(last_msg),
                 "message_count": msg_count,
                 "preview": preview,
                 "response_preview": response_preview,

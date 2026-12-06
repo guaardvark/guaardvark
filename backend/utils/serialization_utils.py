@@ -6,6 +6,8 @@ import logging
 from typing import Any, Dict, List, Optional, Union
 from datetime import datetime
 
+from backend.utils.clock import iso_local
+
 logger = logging.getLogger(__name__)
 
 def format_logo_path(logo_path: Optional[str]) -> Optional[str]:
@@ -61,7 +63,7 @@ def serialize_model_object(
                     # Handle different types
                     if isinstance(value, datetime):
                         if date_format == 'iso':
-                            data[attr_name] = value.isoformat()
+                            data[attr_name] = iso_local(value)
                         elif date_format == 'timestamp':
                             data[attr_name] = value.timestamp()
                         else:

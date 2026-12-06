@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 # Import centralized serialization utilities
 from backend.utils.serialization_utils import serialize_client as utils_serialize_client, serialize_project as utils_serialize_project
+from backend.utils.clock import iso_local
 
 def serialize_client(client_obj, overrides=None):
     """Serialize client using centralized utility with Pydantic validation"""
@@ -67,10 +68,10 @@ def serialize_project(project_obj):  # Kept for get_projects_for_client
             "rule_count": 0,
             "primary_rule_count": 0,
             "created_at": (
-                project_obj.created_at.isoformat() if project_obj.created_at else None
+                iso_local(project_obj.created_at)
             ),
             "updated_at": (
-                project_obj.updated_at.isoformat() if project_obj.updated_at else None
+                iso_local(project_obj.updated_at)
             ),
         }
 
