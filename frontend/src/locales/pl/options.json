@@ -275,7 +275,7 @@
         "description": "Najwyższa jakość, 5-sekundowe filmy (16GB VRAM)"
       },
       "wan2214bI2v": {
-        "description": "Najwyższej klasy obraz na wideo, 5-sekundowe klipy (16GB VRAM)"
+        "description": "Najwyższej klasy obraz na wideo, 5-sekundowe klipy (od 8GB VRAM)"
       },
       "cogvideox5b": {
         "description": "6-sekundowe filmy, diffusers w procesie — nie wymagane ComfyUI (~16GB VRAM)"

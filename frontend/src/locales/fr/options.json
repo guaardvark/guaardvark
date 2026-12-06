@@ -273,7 +273,7 @@
         "description": "Meilleure qualité, vidéos de 5s (16Go VRAM)"
       },
       "wan2214bI2v": {
-        "description": "Image vers vidéo haut de gamme, clips de 5s (16Go VRAM)"
+        "description": "Image vers vidéo haut de gamme, clips de 5s (dès 8Go VRAM)"
       },
       "cogvideox5b": {
         "description": "Vidéos de 6s, diffusers en cours — pas besoin de ComfyUI (~16Go VRAM)"

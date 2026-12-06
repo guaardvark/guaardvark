@@ -274,7 +274,7 @@
         "description": "Best quality, 5s videos (16GB VRAM)"
       },
       "wan2214bI2v": {
-        "description": "Top-tier image-to-video, 5s clips (16GB VRAM)"
+        "description": "Top-tier image-to-video, 5s clips (from 8GB VRAM)"
       },
       "cogvideox5b": {
         "description": "6s videos, in-process diffusers — no ComfyUI needed (~16GB VRAM)"

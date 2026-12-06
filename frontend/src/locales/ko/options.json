@@ -271,7 +271,7 @@
         "description": "최고 품질, 5초 비디오 (16GB VRAM)"
       },
       "wan2214bI2v": {
-        "description": "최고 수준의 이미지-비디오, 5초 클립 (16GB VRAM)"
+        "description": "최고 수준의 이미지-비디오, 5초 클립 (8GB VRAM 이상)"
       },
       "cogvideox5b": {
         "description": "6초 비디오, 인프로세스 디퓨저 — ComfyUI 불필요 (~16GB VRAM)"

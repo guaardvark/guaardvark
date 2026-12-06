@@ -273,7 +273,7 @@
         "description": "Beste kwaliteit, 5s video's (16GB VRAM)"
       },
       "wan2214bI2v": {
-        "description": "Topkwaliteit afbeelding-naar-video, 5s clips (16GB VRAM)"
+        "description": "Topkwaliteit afbeelding-naar-video, 5s clips (vanaf 8GB VRAM)"
       },
       "cogvideox5b": {
         "description": "6s video's, in-process diffusers — geen ComfyUI nodig (~16GB VRAM)"

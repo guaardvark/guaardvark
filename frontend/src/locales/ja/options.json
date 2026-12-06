@@ -271,7 +271,7 @@
         "description": "最高品質、5秒の動画 (16GB VRAM)"
       },
       "wan2214bI2v": {
-        "description": "最高クラスの画像から動画へ、5秒のクリップ (16GB VRAM)"
+        "description": "最高クラスの画像から動画へ、5秒のクリップ (8GB VRAM以上)"
       },
       "cogvideox5b": {
         "description": "6秒の動画、インプロセス diffusers — ComfyUI 不要 (~16GB VRAM)"

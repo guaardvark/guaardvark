@@ -271,7 +271,7 @@
         "description": "最佳质量，5 秒视频 (16GB VRAM)"
       },
       "wan2214bI2v": {
-        "description": "顶级图像转视频，5 秒片段 (16GB VRAM)"
+        "description": "顶级图像转视频，5 秒片段 (8GB VRAM 起)"
       },
       "cogvideox5b": {
         "description": "6 秒视频，内置 diffusers 处理 — 无需 ComfyUI (~16GB VRAM)"

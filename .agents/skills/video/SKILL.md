@@ -10,7 +10,7 @@ description: >-
 # Video with Guaardvark
 
 Read `setup` first if the backend or the `comfyui` plugin state is unknown.
-Video needs a 16 GB-class NVIDIA card. Clips take minutes, so every route is queued.
+Video needs an NVIDIA card: 6 GB for `wan22-5b`, 8 GB for `wan22-14b-i2v`, 16 GB or more for the other models. Clips take minutes, so every route is queued.
 
 ## Pick the model
 
