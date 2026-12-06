@@ -52,7 +52,7 @@ def _record_db_session_zone(dbapi_connection, connection_record):
         logger.debug("Could not read the database session zone: %s", e)
 
 
-def _iso_task_updated_at(updated_at, created_at):
+def iso_task_updated_at(updated_at, created_at):
     """tasks.updated_at with its offset.
 
     The ORM default writes naive UTC, while code that assigns an aware datetime
@@ -533,7 +533,7 @@ class Task(db.Model):
             "prompt_text": self.prompt_text,
             "model_name": self.model_name,
             "created_at": iso_local(self.created_at),
-            "updated_at": _iso_task_updated_at(self.updated_at, self.created_at),
+            "updated_at": iso_task_updated_at(self.updated_at, self.created_at),
             "project_id": self.project_id,
             "project": project_info,
             "client_id": self.client_id,

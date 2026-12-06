@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Optional
 
 from backend.services.job_types import Job, JobKind, JobStatus, wire_time
+from backend.utils.clock import iso_db
 
 logger = logging.getLogger(__name__)
 
@@ -113,11 +114,12 @@ def list_history(
 
 def _wire_row(row) -> dict:
     """A job_history row with its times carrying a UTC offset. The columns are
-    naive and hold local wall time: Postgres stores an aware value in the
-    session's zone, and the rest are written with datetime.now()."""
+    naive: started_at and finished_at are written aware, which Postgres stores
+    in the session's zone (iso_db); recorded_at is datetime.now()."""
     d = row.to_dict()
-    for key in ("started_at", "finished_at", "recorded_at"):
-        d[key] = wire_time(getattr(row, key, None))
+    for key in ("started_at", "finished_at"):
+        d[key] = iso_db(getattr(row, key, None))
+    d["recorded_at"] = wire_time(getattr(row, "recorded_at", None))
     return d
 
 

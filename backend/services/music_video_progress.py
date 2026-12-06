@@ -17,6 +17,8 @@ from datetime import datetime
 from statistics import median
 from typing import Any
 
+from backend.utils.clock import iso_any
+
 # Share of the overall bar per stage. GPU clip rendering is nearly all of the
 # wall-clock; analysis and assembly are short CPU/LLM steps. The approval gate
 # takes no time of ours: it is shown as "waiting for you", never as progress.
@@ -209,10 +211,11 @@ def compute_progress(
     for i, key in enumerate(PIPELINE_ORDER):
         row: dict[str, Any] = {"key": key, "label": STAGE_LABELS[key]}
         t = timings.get(key) or {}
+        # Stage timings are stored as local wall time; clients get them with an offset.
         if t.get("started_at"):
-            row["started_at"] = t.get("started_at")
+            row["started_at"] = iso_any(t.get("started_at"))
         if t.get("ended_at"):
-            row["ended_at"] = t.get("ended_at")
+            row["ended_at"] = iso_any(t.get("ended_at"))
         dur = _duration_s(t, now)
         if dur is not None:
             row["duration_s"] = round(dur, 1)

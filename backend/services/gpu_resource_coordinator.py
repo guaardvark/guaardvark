@@ -22,6 +22,7 @@ from dataclasses import dataclass, asdict, field
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
 from enum import Enum
+from backend.utils.clock import iso_any
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,13 @@ class GPULockInfo:
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
+
+    def to_wire(self) -> Dict[str, Any]:
+        """to_dict for clients: the lock file's local wall times with an offset."""
+        d = asdict(self)
+        for key in ("acquired_at", "lease_expires_at"):
+            d[key] = iso_any(d.get(key))
+        return d
 
 
 class GPUResourceCoordinator:
@@ -219,7 +227,7 @@ class GPUResourceCoordinator:
                 "owner": lock_info.owner,
                 "available": False,
                 "ollama_running": self._is_ollama_running(),
-                "lock_info": lock_info.to_dict()
+                "lock_info": lock_info.to_wire()
             }
 
     def lock_held(self) -> bool:
@@ -438,7 +446,7 @@ class GPUResourceCoordinator:
                 return {
                     "success": False,
                     "error": f"GPU already locked by {current_lock.owner}",
-                    "lock_info": current_lock.to_dict()
+                    "lock_info": current_lock.to_wire()
                 }
 
             # Auto-stop Ollama if running — GPU is shared, can't run both
@@ -471,7 +479,7 @@ class GPUResourceCoordinator:
 
             return {
                 "success": True,
-                "lock_info": lock_info.to_dict(),
+                "lock_info": lock_info.to_wire(),
                 "ollama_stopped": False
             }
 
@@ -590,7 +598,7 @@ class GPUResourceCoordinator:
                 return {
                     "success": False,
                     "error": f"GPU already locked by {current_lock.owner}",
-                    "lock_info": current_lock.to_dict(),
+                    "lock_info": current_lock.to_wire(),
                 }
             now = datetime.now()
             lock_info = GPULockInfo(
@@ -603,7 +611,7 @@ class GPUResourceCoordinator:
             )
             self._write_lock_file(lock_info)
             logger.info(f"GPU lock acquired (generic: {label})")
-            return {"success": True, "lock_info": lock_info.to_dict()}
+            return {"success": True, "lock_info": lock_info.to_wire()}
 
     def release_generic(self, label: str) -> Dict[str, Any]:
         """Release a generic GPU lock previously acquired by THIS process under `label`."""

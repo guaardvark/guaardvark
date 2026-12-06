@@ -29,6 +29,7 @@ from backend.services.video_generation_router import (
 )
 from backend.services.gpu_resource_coordinator import get_gpu_coordinator
 from backend.utils.path_guard import PathEscapesRoot, contained
+from backend.utils.clock import iso_local
 from backend.services.job_types import RenderErrorKind
 from backend.services.comfyui_prompt_owner import job_owner
 from backend.utils.prompt_enhancer import video_enhance_level
@@ -2540,8 +2541,8 @@ class BatchVideoGenerator:
                 "completed_videos": status.completed_videos,
                 "failed_videos": status.failed_videos,
                 "is_running": batch_id == running_id,
-                "start_time": status.start_time.isoformat() if status.start_time else None,
-                "end_time": status.end_time.isoformat() if status.end_time else None,
+                "start_time": iso_local(status.start_time),
+                "end_time": iso_local(status.end_time),
                 "display_name": (status.metadata or {}).get("display_name"),
                 "error": status.error,
                 # A running batch asked to pause, still on the clip it is finishing.

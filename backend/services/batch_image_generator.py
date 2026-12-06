@@ -16,6 +16,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Tuple, Union
 
+from backend.utils.clock import iso_local
+
 logger = logging.getLogger(__name__)
 
 BLUEPRINT_MAX_ROWS = 50000
@@ -2394,8 +2396,8 @@ class BatchImageGenerator:
                 "completed_images": status.completed_images,
                 "failed_images": status.failed_images,
                 "is_running": batch_id == running_id,
-                "start_time": status.start_time.isoformat() if status.start_time else None,
-                "end_time": status.end_time.isoformat() if status.end_time else None,
+                "start_time": iso_local(status.start_time),
+                "end_time": iso_local(status.end_time),
                 "display_name": status.display_name or batch_id,
                 "kind": status.kind,
                 "error": status.error,

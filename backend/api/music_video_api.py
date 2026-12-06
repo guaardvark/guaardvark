@@ -12,6 +12,7 @@ from pathlib import Path
 from flask import Blueprint, request, jsonify, send_file
 
 from backend.models import db, MusicVideo, MusicVideoRevision, Project, Document
+from backend.utils.clock import iso_any, iso_db
 from backend.services.music_video_service import (
     MAX_REVISIONS_PER_VIDEO,
     MusicVideoService,
@@ -247,6 +248,14 @@ def _progress_for(mv: MusicVideo) -> dict:
         return {"overall_pct": None, "stages": [], "error": str(e)}
 
 
+def _clip_out(clip):
+    """A clip as sent to clients: its review time (stored as local wall time) with an offset."""
+    review = clip.get("review") if isinstance(clip, dict) else None
+    if not isinstance(review, dict) or not review.get("approved_at"):
+        return clip
+    return {**clip, "review": {**review, "approved_at": iso_any(review["approved_at"])}}
+
+
 def _mv_dict(mv: MusicVideo) -> dict:
     cut_count = len(mv.cut_plan or [])
     clips = mv.clips or []
@@ -267,12 +276,12 @@ def _mv_dict(mv: MusicVideo) -> dict:
         "clips_needing_review": len(held_cuts(clips)),
         "output_document_id": mv.output_document_id,
         "error_blob": mv.error_blob,
-        "created_at": mv.created_at.isoformat() if mv.created_at else None,
+        "created_at": iso_db(mv.created_at),
         # Full plan data for the UI (cut list + per-cut prompts from the Director).
         # Only present after the analyzer has run. Safe to send for both list and detail;
         # the sidebar list ignores these fields.
         "cut_plan": mv.cut_plan or [],
-        "clips": clips,
+        "clips": [_clip_out(c) for c in clips],
     }
     # Cuts approval would render: not rendered yet, file gone, or inputs changed
     # since (revise / restore keep the rest). Equals cut_count on a fresh plan.
@@ -350,7 +359,7 @@ def _mv_dict(mv: MusicVideo) -> dict:
         out["song_analysis"] = s.get("song_analysis")
     out["notes"] = s.get("notes") or ""
     out["tags"] = s.get("tags") or []
-    out["updated_at"] = mv.updated_at.isoformat() if mv.updated_at else None
+    out["updated_at"] = iso_db(mv.updated_at)
     out["progress"] = _progress_for(mv)
     out["storyboard_generating"] = bool(s.get("storyboard_generating"))
     if s.get("storyboard_error"):

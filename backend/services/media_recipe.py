@@ -20,6 +20,8 @@ import json
 import logging
 from typing import Any, Dict, List, Optional
 
+from backend.utils.clock import iso_local
+
 logger = logging.getLogger(__name__)
 
 ADJUST_PAGES = {
@@ -71,7 +73,7 @@ def _base(doc, kind: str, media: str) -> Dict[str, Any]:
         "document_id": doc.id,
         "title": doc.filename,
         "url": f"/api/files/document/{doc.id}/download",
-        "created_at": doc.uploaded_at.isoformat() if getattr(doc, "uploaded_at", None) else None,
+        "created_at": iso_local(getattr(doc, "uploaded_at", None)),
         "batch_id": None,
         "item_id": None,
         "prompt": "",
@@ -324,7 +326,7 @@ def list_audio(limit: int = 60) -> List[Dict[str, Any]]:
             "title": audio_title(meta) or doc.filename,
             "model": meta.get("model") or meta.get("backend"),
             "duration_s": meta.get("requested_duration_s") or meta.get("duration_s"),
-            "created_at": doc.uploaded_at.isoformat() if doc.uploaded_at else None,
+            "created_at": iso_local(doc.uploaded_at),
             "url": f"/api/files/document/{doc.id}/download",
         })
         if len(rows) >= limit:
@@ -367,7 +369,7 @@ def recipe_for_clip(batch_id: str, item_id: str) -> Optional[Dict[str, Any]]:
         "document_id": None,
         "title": (status.metadata or {}).get("display_name") or batch_id,
         "url": None,  # the page builds it from the clip's path, as the Videos section does
-        "created_at": status.start_time.isoformat() if status.start_time else None,
+        "created_at": iso_local(status.start_time),
         "batch_id": batch_id,
         "item_id": item_id,
         "prompt": prompt,

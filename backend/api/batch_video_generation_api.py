@@ -20,6 +20,7 @@ from urllib.parse import quote
 from flask import Blueprint, request, send_file
 
 from backend.utils import network_access as na
+from backend.utils.clock import iso_any, iso_local
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.path_guard import PathEscapesRoot, contained
 from backend.utils.prompt_enhancer import video_enhance_level
@@ -955,6 +956,17 @@ def enhance_prompt_preview():
         return error_response(str(e), 500)
 
 
+def _review_out(review):
+    """A clip's review record with its stored local wall times given an offset."""
+    if not isinstance(review, dict):
+        return review
+    out = dict(review)
+    for key in ("approved_at", "rerendered_at"):
+        if out.get(key):
+            out[key] = iso_any(out[key])
+    return out
+
+
 @batch_video_bp.route("/status/<batch_id>", methods=["GET"])
 def get_batch_status(batch_id: str):
     try:
@@ -974,7 +986,7 @@ def get_batch_status(batch_id: str):
                 "error_kind": r.error_kind,
                 "failure": None if r.success else describe_failure(r.error_kind, r.error),
                 "metadata": r.metadata,
-                "review": getattr(r, "review", None),
+                "review": _review_out(getattr(r, "review", None)),
             }
             for r in status.results
         ]
@@ -998,8 +1010,8 @@ def get_batch_status(batch_id: str):
                     1 for r in status.results
                     if (getattr(r, "review", None) or {}).get("state") == NEEDS_REVIEW
                 ),
-                "start_time": status.start_time.isoformat() if status.start_time else None,
-                "end_time": status.end_time.isoformat() if status.end_time else None,
+                "start_time": iso_local(status.start_time),
+                "end_time": iso_local(status.end_time),
                 "results": results,
                 "metadata": status.metadata,
                 "output_dir": status.output_dir,
@@ -1048,6 +1060,9 @@ def list_batches():
     try:
         generator = get_batch_video_generator()
         batches = generator.list_batches()
+        # The metadata files hold local wall time; clients get it with an offset.
+        batches = [{**b, "start_time": iso_any(b.get("start_time")), "end_time": iso_any(b.get("end_time"))}
+                   for b in batches]
         return success_response({"batches": batches})
     except Exception as e:
         logger.error(f"Failed to list video batches: {e}")
