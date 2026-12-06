@@ -90,7 +90,7 @@
     "lastPass": "Ostatni przebieg: <jobLink>Zadanie nr {{id}}</jobLink>",
     "refresh": "Odśwież",
     "postingStoppedAlert": "Całe publiczne publikowanie jest zatrzymane: outreach i Połączenia niczego nie publikują, dopóki nie wznowisz działań. Zatwierdzone szkice outreach pozostają zatwierdzone; oczekujące publikacje Połączeń czekają na stronie Zatwierdzenia.",
-    "howItWorks": "Scout/draft uruchamia kolejkę komentarzy tutaj i nic nie zostanie opublikowane, dopóki nie zatwierdzisz tego. Zatwierdzone szkice na Reddit, YouTube i Facebook publikowane są po jednym ze strony Zatwierdzenia przyciskiem Publikuj teraz, podczas gdy obserwujesz Ekran agenta; bot Discord wysyła szkice na Discord."
+    "howItWorks": "Scout/draft runs queue comments here i nic nie zostanie opublikowane, dopóki nie zatwierdzisz tego. Zatwierdzone szkice Reddit, YouTube i Facebook zostaną opublikowane automatycznie, jeden po drugim, zgodnie z limitami publikowania; bot Discord wysyła szkice Discord."
   },
   "profile": {
     "title": "Co promujesz",
@@ -122,12 +122,14 @@
     "passTopicsHelp": "Oddzielone przecinkiem. Używane przez skautowanie słów kluczowych YouTube i filtr wątków Reddit.",
     "passTopicsLabel": "Tematy etapów",
     "youtubePassNote": "Etap YouTube przeszukuje słowa kluczowe funkcji Twojego profilu, a następnie przygotowuje szkice komentarzy z linkiem do repozytorium do Twojej akceptacji.",
-    "approvedWaiting": "Zatwierdzono — oczekiwanie ({{count}})",
-    "approvedNote": "Uruchom posty na Reddit, YouTube i Facebook z <approvalsLink>strony Zatwierdzenia</approvalsLink> za pomocą „Opublikuj teraz”; bot Discord wysyła szkice na Discorda.",
+    "approvedWaiting": "Kolejka publikacji ({{count}})",
+    "approvedNote": "Szkice Reddit, YouTube i Facebook są publikowane automatycznie, od najstarszych, jeden po drugim, zgodnie z limitami publikowania. Strona <approvalsLink>Zatwierdzenia</approvalsLink> pokazuje kolejkę; bot Discord wysyła szkice Discord.",
     "askInChat": "Zapytaj w Czat",
     "empty": "Brak oczekujących szkiców. Dodaj przejście Outreach do Kolejki Zadań lub poczekaj na zaplanowane cykle, a następnie Odśwież, aby zobaczyć nowe wpisy.",
     "grade": "ocena {{grade}}",
-    "emptyDraft": "(pusty szkic)"
+    "emptyDraft": "(pusty szkic)",
+    "rejectAll": "Odrzuć wszystkie ({{count}})",
+    "rejectAllTooltip": "Odrzuć wszystkie szkice tutaj, czekające lub zatwierdzone, aby żadna z nich nie została opublikowana"
   },
   "source": {
     "title": "Źródło",
@@ -182,7 +184,7 @@
     "fixWarnings": "Napraw ostrzeżenia przedlotu (długość / ocena / pusta wersja robocza) przed zatwierdzeniem.",
     "saveEdits": "Zapisz edycje",
     "reject": "Odrzuć",
-    "note": "Zatwierdzenie nie publikuje treści. Zatwierdzony projekt na Reddit, YouTube lub Facebook zostaje opublikowany ze strony Zatwierdzenia za pomocą przycisku Publikuj teraz, podczas gdy obserwujesz Ekran agenta; bot Discord wysyła projekty na Discord. Odrzucenie usuwa go z kolejki."
+    "note": "Zatwierdzony szkic Reddit, YouTube lub Facebook trafia do kolejki publikacji i jest publikowany automatycznie; bot Discord wysyła szkice Discord. Odrzucenie usuwa go z kolejki."
   },
   "selected": {
     "title": "Wybrana wersja robocza",
@@ -193,7 +195,11 @@
     "title": "Historia",
     "refresh": "Odśwież teraz",
     "empty": "Nic jeszcze w tym widoku. Szkice, które zostaną zatwierdzone i pomyślnie opublikowane, pojawią się w sekcji „opublikowane”; błędy serwera trafią do „przerwanych”; te, które odrzucisz w kolejce, trafią do „odrzuconych”; zatwierdzone szkice, których nic tutaj nie może opublikować na ich platformie (np. odpowiedź poza YouTube), trafią do „nieobsługiwanych”.",
-    "noTarget": "(brak adresu URL)"
+    "noTarget": "(brak adresu URL)",
+    "clear": "Wyczyść",
+    "clearTooltip": "Ukryj wszystko w Historii, aby karta była pusta. Nic nie zostanie usunięte.",
+    "cleared": "Wyczyszczono {{count}} pozycji z Historii.",
+    "clearFailed": "Błąd czyszczenia: {{error}}"
   },
   "newDraft": {
     "title": "Nowy szkic outreach",
@@ -254,7 +260,7 @@
   "postingDialog": {
     "resumeTitle": "Wznowić publiczne publikowanie?",
     "stopTitle": "Zatrzymać całe publiczne publikowanie?",
-    "resumeBody": "Posty mogą zostać ponownie opublikowane. Publikacje z zatrzymanymi Połączeniami pozostają na stronie Zatwierdzenia, dopóki ktoś ich nie zatwierdzi; zatwierdzone szkice outreach mogą być ponownie publikowane, gdy outreach jest włączony (Reddit, YouTube i Facebook z opcją Post znajdują się obecnie na stronie Zatwierdzenia).",
+    "resumeBody": "Posty mogą zostać ponownie opublikowane. Publikacje z wstrzymanych Połączeń pozostają na stronie Zatwierdzenia, dopóki ktoś ich nie zatwierdzi; zatwierdzone szkice outreach są ponownie publikowane z kolejki, gdy outreach jest włączony.",
     "stopBody": "Nic nie zostanie opublikowane publicznie z tej instalacji, dopóki nie wznowisz działań: brak odpowiedzi lub udostępnień outreach, brak publikacji Połączeń, w tym zaplanowanych, czat oraz żądań MCP. Kolejkowe publikacje Połączeń są wstrzymywane na stronie Zatwierdzenia i wymagają ponownego zatwierdzenia; zatwierdzone szkice outreach pozostają zatwierdzone. Post, który jest już w trakcie wysyłania, może zostać dostarczony. Jest to oddzielne od przełącznika włączania outreach.",
     "cancel": "Anuluj",
     "resume": "Wznów publikowanie",
@@ -264,14 +270,14 @@
     "disableTitle": "Wyłączyć outreach?",
     "enableTitle": "Włączyć outreach?",
     "disableBody": "To wyłączy przełącznik bezpieczeństwa: zaplanowane ticki i nowe przejścia zostaną wstrzymane. Zatwierdzone szkice nie zostaną opublikowane, dopóki ponownie nie włączysz funkcji.",
-    "enableBody": "To włączy outreach. Każdy szkic nadal czeka na Twoje Zatwierdzenia, a posty na Reddit, YouTube i Facebook zostaną uruchomione dopiero po kliknięciu „Post now” na stronie Zatwierdzenia.",
+    "enableBody": "To włącza outreach. Każdy szkic nadal czeka na Twoją akceptację. Zatwierdzone szkice na Reddit, YouTube i Facebooka, w tym te zatwierdzone wcześniej, zostaną następnie opublikowane automatycznie, jeden po drugim, zgodnie z limitami publikowania.",
     "cancel": "Anuluj",
     "disable": "Wyłącz",
     "enable": "Włącz"
   },
   "typing": {
     "title": "Rytm pisania",
-    "explain": "Posty wyświetlane w przeglądarce są wpisywane klawisz po klawiszu. Wpisz tutaj kilka zdań w swoim normalnym stylu, a zostaną one wpisane w Twoim rytmie. Zachowany jest tylko czas między klawiszami, nie treść wpisywana.",
+    "explain": "Posty przechodzące przez przeglądarkę agenta są wpisywane klawisz po klawiszu. Wpisz tutaj kilka zdań w normalny sposób, a zostaną one wpisane w Twoim rytmie. Zachowany jest tylko czas między klawiszami, nie treść tego, co wpisujesz.",
     "recorded": "Używanie Twojego rytmu: nauczony na podstawie {{keys}} klawiszy, około {{ms}} ms między literami.",
     "notRecorded": "Używanie wbudowanego rytmu (około {{ms}} ms między literami). Jest to szacunek, nie rzeczywisty rytm pisania.",
     "boxLabel": "Wpisz tutaj",
@@ -325,5 +331,22 @@
     "reference": "Referencja",
     "records": "Historia i infografiki",
     "setup": "Konfiguracja"
+  },
+  "rejectAllDialog": {
+    "title": "Odrzuć wszystkie {{count}} szkiców",
+    "description": "Każdy szkic oczekujący na akceptację oraz każdy zatwierdzony szkic w kolejce publikowania zostaje odrzucony. Żaden z nich nie zostanie opublikowany.",
+    "waiting": "Oczekuje na akceptację",
+    "approved": "Zatwierdzony, w kolejce publikowania",
+    "keeps": "to, co zostało już opublikowane, post przesyłany w tej chwili oraz Twój profil i fragmenty",
+    "confirm": "Odrzuć wszystkie",
+    "done": "Odrzucono {{count}} szkicu(ów). Żaden z nich nie zostanie opublikowany.",
+    "doneLeft": "Odrzucono {{count}} szkicu(ów); {{left}} nie mogło zostać odrzucone, ponieważ było już przesyłane.",
+    "failed": "Błąd przy odrzucaniu wszystkich: {{error}}"
+  },
+  "clearHistoryDialog": {
+    "title": "Wyczyść historię",
+    "description": "Każdy element opublikowany, przerwany, odrzucony i nieobsługiwany zostanie ukryty na tej karcie. Nowe elementy pojawią się tutaj po zakończeniu przetwarzania.",
+    "keeps": "same wpisy i ich historię: nic nie jest usuwane, limity postowania nadal je uwzględniają, a outreach nadal wie, na których wątkach odpowiadał",
+    "confirm": "Wyczyść"
   }
 }

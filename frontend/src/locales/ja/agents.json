@@ -101,7 +101,23 @@
     "planMade": "プラン作成済み",
     "complete": "実行完了 ({{iterations}} 回の反復)",
     "failed": "実行失敗",
-    "run": "実行"
+    "run": "実行",
+    "readyTests": "準備済みテスト",
+    "readyTestsHelp": "各テストは、このエージェントに実際の要求を送信し、正しいツールを呼び出しているかを確認します。",
+    "runTest": "実行",
+    "runAll": "すべて実行",
+    "notRun": "未実行",
+    "running": "実行中…",
+    "passed": "合格",
+    "failedChip": "失敗",
+    "passedDetail": "合格: エージェントが {{tools}} を呼び出しました。",
+    "passedPlan": "合格: オーケストレーターが計画を作成しました。",
+    "failedExpected": "失敗: {{expected}} への呼び出しを想定していましたが、エージェントは {{called}} を呼び出しました。",
+    "failedNoTools": "失敗: {{expected}} への呼び出しを想定していましたが、エージェントはツールを呼び出しませんでした。",
+    "answer": "エージェントの回答",
+    "details": "実行の詳細",
+    "ownMessage": "自分のメッセージ",
+    "ownMessageHelp": "準備済みテストの代わりに、このエージェントに好きな内容を送信します。"
   },
   "screen": {
     "chipTooltip": "エージェントの仮想画面",
@@ -214,5 +230,75 @@
     "heading_other": "オーケストレーション計画 — {{count}} ステップ",
     "executing": "実行中...",
     "execute": "計画を実行"
+  },
+  "tests": {
+    "content_creator": {
+      "onePage": {
+        "title": "Webページを1つ作成",
+        "message": "ホームオフィス用の昇降デスクの選び方についてWordPressページを1つ作成し、インポート行として出力してください。"
+      }
+    },
+    "code_assistant": {
+      "listRepositories": {
+        "title": "インデックス済みのリポジトリをリストアップ",
+        "message": "ここでインデックスされているコードリポジトリをリストアップし、それぞれのファイル数を教えてください。"
+      },
+      "findInCode": {
+        "title": "コード内を検索",
+        "message": "アプリケーションのバージョン番号が読み取られている箇所をコードから検索し、ファイル名と関数名を答えてください。何も変更しないでください。"
+      }
+    },
+    "data_analyst": {
+      "writeCsv": {
+        "title": "小さなCSVファイルを作成",
+        "message": "item、quantity、unit_priceの列を持ち、ハードウェアストアのアイテムを5行含めた「agent-test-inventory.csv」という名前のCSVファイルを作成してください。"
+      }
+    },
+    "research_agent": {
+      "webAnswer": {
+        "title": "ウェブから回答",
+        "message": "Pythonの最新の安定版は何ですか？ウェブを検索し、参照元のページを引用してください。"
+      }
+    },
+    "browser_automation": {
+      "readPage": {
+        "title": "ページを開いて読み取る",
+        "message": "https://example.comを開き、ページ内のメインの見出しを教えてください。"
+      }
+    },
+    "agent_vision_control": {
+      "screenStatus": {
+        "title": "エージェント画面を報告",
+        "message": "エージェント画面のステータスを報告し、現在何が表示されているか述べてください。クリックや入力は行わないでください。"
+      }
+    },
+    "desktop_automation": {
+      "openApps": {
+        "title": "開いているアプリケーションをリストアップ",
+        "message": "このコンピュータで開いているアプリケーションをリストアップしてください。開く、閉じる、または変更などの操作は行わないでください。"
+      }
+    },
+    "media_control": {
+      "playbackStatus": {
+        "title": "再生状況を報告",
+        "message": "現在何が再生されており、音量はどのくらいですか？何も変更しないでください。"
+      }
+    },
+    "general_assistant": {
+      "searchMemory": {
+        "title": "メモリを検索",
+        "message": "私の保存されたメモリを検索して、私がどのような回答の書き方を好むかを確認し、見つかったことを教えてください。"
+      },
+      "searchDocuments": {
+        "title": "ドキュメントを検索",
+        "message": "私のドキュメントから「invoice」という単語を検索し、それが含まれているドキュメントをリストアップしてください。"
+      }
+    },
+    "orchestrator_agent": {
+      "planSteps": {
+        "title": "2ステップの依頼を計画",
+        "message": "ウェブ上で最もよく使われているPythonのWebフレームワークを3つ探し、それらを比較するCSVファイルを作成してください。"
+      }
+    }
   }
 }

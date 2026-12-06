@@ -101,7 +101,23 @@
     "planMade": "计划已生成",
     "complete": "执行完成 ({{iterations}} 次迭代)",
     "failed": "执行失败",
-    "run": "运行"
+    "run": "运行",
+    "readyTests": "就绪测试",
+    "readyTestsHelp": "每个测试都会向此智能体发送一个真实的请求，并检查它是否调用了正确的工具。",
+    "runTest": "运行",
+    "runAll": "全部运行",
+    "notRun": "未运行",
+    "running": "运行中…",
+    "passed": "通过",
+    "failedChip": "失败",
+    "passedDetail": "通过：智能体调用了 {{tools}}。",
+    "passedPlan": "通过：编排器制定了计划。",
+    "failedExpected": "失败：预期调用 {{expected}}；智能体调用了 {{called}}。",
+    "failedNoTools": "失败：预期调用 {{expected}}；智能体未调用任何工具。",
+    "answer": "智能体的回答",
+    "details": "完整运行详情",
+    "ownMessage": "您的消息",
+    "ownMessageHelp": "您可以向此智能体发送任何您喜欢的内容，而不是使用就绪测试。"
   },
   "screen": {
     "chipTooltip": "智能体虚拟屏幕",
@@ -214,5 +230,75 @@
     "heading_other": "编排计划 — {{count}} 个步骤",
     "executing": "执行中...",
     "execute": "执行计划"
+  },
+  "tests": {
+    "content_creator": {
+      "onePage": {
+        "title": "编写一个网页",
+        "message": "编写一个关于如何为家庭办公室选择站立式办公桌的 WordPress 页面，并以导入行形式交付。"
+      }
+    },
+    "code_assistant": {
+      "listRepositories": {
+        "title": "列出已索引的仓库",
+        "message": "列出此处已索引的代码仓库，并说明每个仓库包含多少个文件。"
+      },
+      "findInCode": {
+        "title": "在代码中查找内容",
+        "message": "在代码中搜索读取应用程序版本号的位置，并指出文件名和函数名。不要更改任何内容。"
+      }
+    },
+    "data_analyst": {
+      "writeCsv": {
+        "title": "写入一个小型的 CSV 文件",
+        "message": "写入一个名为 agent-test-inventory.csv 的 CSV 文件，包含 item、quantity 和 unit_price 列，并包含五行五金店商品数据。"
+      }
+    },
+    "research_agent": {
+      "webAnswer": {
+        "title": "从网络获取答案",
+        "message": "Python 的最新稳定版本是什么？搜索网络并引用你获取信息的页面。"
+      }
+    },
+    "browser_automation": {
+      "readPage": {
+        "title": "打开页面并读取内容",
+        "message": "打开 https://example.com 并告诉我页面上的主标题。"
+      }
+    },
+    "agent_vision_control": {
+      "screenStatus": {
+        "title": "报告智能体界面",
+        "message": "报告智能体界面的状态并说明当前显示的内容。不要点击或输入任何内容。"
+      }
+    },
+    "desktop_automation": {
+      "openApps": {
+        "title": "列出已打开的应用程序",
+        "message": "列出此电脑上已打开的应用程序。不要打开、关闭或更改任何内容。"
+      }
+    },
+    "media_control": {
+      "playbackStatus": {
+        "title": "报告播放状态",
+        "message": "当前正在播放什么，音量是多少？不要更改任何内容。"
+      }
+    },
+    "general_assistant": {
+      "searchMemory": {
+        "title": "搜索记忆",
+        "message": "搜索我保存的记忆，看看我喜欢什么样的回答方式，并告诉我你的发现。"
+      },
+      "searchDocuments": {
+        "title": "搜索文档",
+        "message": "在我的文档中搜索“invoice”这个词，并列出提到该词的文档。"
+      }
+    },
+    "orchestrator_agent": {
+      "planSteps": {
+        "title": "规划两步请求",
+        "message": "在网上找出最常用的三个 Python Web 框架，然后编写一个对比它们的 CSV 文件。"
+      }
+    }
   }
 }

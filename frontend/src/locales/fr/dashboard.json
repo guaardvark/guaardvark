@@ -101,7 +101,8 @@
       "outreach": "Brouillons de Prospection",
       "ready": "Approuvés, prêts à être publiés",
       "publishes": "Publications",
-      "code": "Modifications de code en attente"
+      "code": "Modifications de code en attente",
+      "postingQueue": "File d'attente de publication"
     }
   },
   "media": {

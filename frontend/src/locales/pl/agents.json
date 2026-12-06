@@ -105,7 +105,23 @@
     "planMade": "Plan utworzony",
     "complete": "Wykonanie zakończone ({{iterations}} iteracji)",
     "failed": "Błąd wykonania",
-    "run": "Uruchom"
+    "run": "Uruchom",
+    "readyTests": "Gotowe testy",
+    "readyTestsHelp": "Każdy test wysyła do tego agenta rzeczywiste zapytanie, dla którego został stworzony, i sprawdza, czy użył odpowiedniego narzędzia.",
+    "runTest": "Uruchom",
+    "runAll": "Uruchom wszystkie",
+    "notRun": "nieuruchomiony",
+    "running": "uruchamianie…",
+    "passed": "zakończony",
+    "failedChip": "błąd",
+    "passedDetail": "Zakończony: agent wywołał {{tools}}.",
+    "passedPlan": "Zakończony: orchestrator przygotował plan.",
+    "failedExpected": "Błąd: oczekiwano wywołania {{expected}}; agent wywołał {{called}}.",
+    "failedNoTools": "Błąd: oczekiwano wywołania {{expected}}; agent nie wywołał żadnego narzędzia.",
+    "answer": "Odpowiedź agenta",
+    "details": "Pełne szczegóły uruchomienia",
+    "ownMessage": "Twoja własna wiadomość",
+    "ownMessageHelp": "Wyślij do tego agenta dowolną wiadomość zamiast gotowego testu."
   },
   "screen": {
     "chipTooltip": "Wirtualny ekran agenta",
@@ -226,5 +242,75 @@
     "heading_one": "Plan orkiestracji — {{count}} krok",
     "executing": "Wykonuję...",
     "execute": "Wykonaj plan"
+  },
+  "tests": {
+    "content_creator": {
+      "onePage": {
+        "title": "Napisz jedną stronę internetową",
+        "message": "Napisz jedną stronę WordPress o tym, jak wybrać biurko stojące do domowego biura, i dostarcz ją jako wiersz do importu."
+      }
+    },
+    "code_assistant": {
+      "listRepositories": {
+        "title": "Wymień zaindeksowane repozytoria",
+        "message": "Wymień repozytoria z Kodem, które są tutaj zaindeksowane, i podaj, ile plików ma każde z nich."
+      },
+      "findInCode": {
+        "title": "Znajdź coś w Kodzie",
+        "message": "Przeszukaj Kod w celu znalezienia miejsca, w którym odczytywany jest numer wersji aplikacji, i podaj nazwę pliku oraz funkcji. Nie zmieniaj niczego."
+      }
+    },
+    "data_analyst": {
+      "writeCsv": {
+        "title": "Zapisz mały plik CSV",
+        "message": "Zapisz plik CSV o nazwie agent-test-inventory.csv z kolumnami item, quantity i unit_price oraz pięcioma wierszami produktów z sklepu sprzętowego."
+      }
+    },
+    "research_agent": {
+      "webAnswer": {
+        "title": "Odpowiedź z sieci",
+        "message": "Jaka jest najnowsza stabilna wersja Pythona? Przeszukaj sieć i podaj źródło, z którego ją pobrałeś."
+      }
+    },
+    "browser_automation": {
+      "readPage": {
+        "title": "Otwórz i odczytaj stronę",
+        "message": "Otwórz https://example.com i podaj mi główny nagłówek na stronie."
+      }
+    },
+    "agent_vision_control": {
+      "screenStatus": {
+        "title": "Raportuj Ekran agenta",
+        "message": "Raportuj status Ekranu agenta i powiedz, co jest na nim w tej chwili. Nie klikaj ani nie wpisuj niczego."
+      }
+    },
+    "desktop_automation": {
+      "openApps": {
+        "title": "Wymień otwarte aplikacje",
+        "message": "Wymień aplikacje, które są otwarte na tym komputerze. Nie otwieraj, nie zamykaj ani nie zmieniaj niczego."
+      }
+    },
+    "media_control": {
+      "playbackStatus": {
+        "title": "Raportuj odtwarzanie",
+        "message": "Co jest teraz odtwarzane i jaka jest głośność? Nie zmieniaj niczego."
+      }
+    },
+    "general_assistant": {
+      "searchMemory": {
+        "title": "Przeszukaj pamięć",
+        "message": "Przeszukaj moje zapisane wspomnienia, aby dowiedzieć się, jak lubię, aby odpowiedzi były pisane, i powiedz mi, co znajdziesz."
+      },
+      "searchDocuments": {
+        "title": "Przeszukaj dokumenty",
+        "message": "Przeszukaj moje dokumenty pod kątem słowa „faktura” i wymień dokumenty, które je zawierają."
+      }
+    },
+    "orchestrator_agent": {
+      "planSteps": {
+        "title": "Zaplanuj dwuetapowe zapytanie",
+        "message": "Znajdź trzy najczęściej używane frameworki webowe w Pythonie w sieci, a następnie utwórz plik CSV, który je porównuje."
+      }
+    }
   }
 }

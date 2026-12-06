@@ -103,7 +103,23 @@
     "planMade": "Plan créé",
     "complete": "Exécution terminée ({{iterations}} itérations)",
     "failed": "Échec de l'exécution",
-    "run": "Exécuter"
+    "run": "Exécuter",
+    "readyTests": "Tests prêts",
+    "readyTestsHelp": "Chaque test envoie à cet agent une requête réelle pour laquelle il est conçu et vérifie qu'il a sollicité le bon outil.",
+    "runTest": "Exécuter",
+    "runAll": "Tout exécuter",
+    "notRun": "non exécuté",
+    "running": "exécution en cours…",
+    "passed": "réussi",
+    "failedChip": "échoué",
+    "passedDetail": "Réussi : l'agent a appelé {{tools}}.",
+    "passedPlan": "Réussi : l'orchestrateur a élaboré un plan.",
+    "failedExpected": "Échoué : appel attendu à {{expected}} ; l'agent a appelé {{called}}.",
+    "failedNoTools": "Échoué : appel attendu à {{expected}} ; l'agent n'a appelé aucun outil.",
+    "answer": "Réponse de l'agent",
+    "details": "Détails complets de l'exécution",
+    "ownMessage": "Votre propre message",
+    "ownMessageHelp": "Envoyez à cet agent ce que vous voulez au lieu d'un test prêt."
   },
   "screen": {
     "chipTooltip": "Écran virtuel de l'agent",
@@ -220,5 +236,75 @@
     "heading_other": "Plan d'orchestration — {{count}} étapes",
     "executing": "Exécution...",
     "execute": "Exécuter le plan"
+  },
+  "tests": {
+    "content_creator": {
+      "onePage": {
+        "title": "Rédiger une page web",
+        "message": "Rédigez une page WordPress sur comment choisir un bureau assis pour un bureau à domicile, et livrez-la sous forme de ligne d'importation."
+      }
+    },
+    "code_assistant": {
+      "listRepositories": {
+        "title": "Lister les dépôts indexés",
+        "message": "Listez les dépôts de code qui sont indexés ici et indiquez combien de Fichiers chacun contient."
+      },
+      "findInCode": {
+        "title": "Trouver quelque chose dans le code",
+        "message": "Recherchez dans le code l'endroit où le numéro de version de l'application est lu, et nommez le fichier et la fonction. Ne changez rien."
+      }
+    },
+    "data_analyst": {
+      "writeCsv": {
+        "title": "Écrire un petit fichier CSV",
+        "message": "Écrivez un fichier CSV nommé agent-test-inventory.csv avec les colonnes item, quantity et unit_price et cinq lignes d'articles de quincaillerie."
+      }
+    },
+    "research_agent": {
+      "webAnswer": {
+        "title": "Réponse du web",
+        "message": "Quelle est la dernière version stable de Python ? Recherchez sur le web et citez la page d'où vous l'avez tirée."
+      }
+    },
+    "browser_automation": {
+      "readPage": {
+        "title": "Ouvrir une page et la lire",
+        "message": "Ouvrez https://example.com et dites-moi le titre Principal de la page."
+      }
+    },
+    "agent_vision_control": {
+      "screenStatus": {
+        "title": "Signaler l'Écran Agent",
+        "message": "Signalez l'état de l'Écran Agent et dites ce qui s'y trouve actuellement. Ne cliquez et ne tapez rien."
+      }
+    },
+    "desktop_automation": {
+      "openApps": {
+        "title": "Lister les applications ouvertes",
+        "message": "Listez les applications qui sont ouvertes sur cet ordinateur. N'ouvrez, ne fermez et ne changez rien."
+      }
+    },
+    "media_control": {
+      "playbackStatus": {
+        "title": "Signaler la lecture",
+        "message": "Que joue-t-il en ce moment, et quel est le volume ? Ne changez rien."
+      }
+    },
+    "general_assistant": {
+      "searchMemory": {
+        "title": "Rechercher les souvenirs",
+        "message": "Recherchez dans mes souvenirs enregistrés comment j'aime que les réponses soient écrites, et dites-moi ce que vous trouvez."
+      },
+      "searchDocuments": {
+        "title": "Rechercher les documents",
+        "message": "Recherchez dans mes documents le mot « facture » et listez les documents qui le mentionnent."
+      }
+    },
+    "orchestrator_agent": {
+      "planSteps": {
+        "title": "Planifier une requête en deux étapes",
+        "message": "Trouvez les trois frameworks web Python les plus utilisés sur le web, puis écrivez un fichier CSV qui les compare."
+      }
+    }
   }
 }

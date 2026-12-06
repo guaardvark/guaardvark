@@ -100,7 +100,8 @@
       "outreach": "アウトリーチ下書き",
       "ready": "承認済み、投稿準備完了",
       "publishes": "公開済み",
-      "code": "保留中のコード変更"
+      "code": "保留中のコード変更",
+      "postingQueue": "投稿キュー"
     }
   },
   "media": {

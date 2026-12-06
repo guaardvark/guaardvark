@@ -101,7 +101,23 @@
     "planMade": "계획 생성됨",
     "complete": "실행 완료 ({{iterations}}회 반복)",
     "failed": "실행 실패",
-    "run": "실행"
+    "run": "실행",
+    "readyTests": "준비된 테스트",
+    "readyTestsHelp": "각 테스트는 이 에이전트에게 실제 요청을 보내고 올바른 도구를 호출했는지 확인합니다.",
+    "runTest": "실행",
+    "runAll": "모두 실행",
+    "notRun": "실행되지 않음",
+    "running": "실행 중…",
+    "passed": "성공",
+    "failedChip": "실패",
+    "passedDetail": "성공: 에이전트가 {{tools}}를 호출했습니다.",
+    "passedPlan": "성공: 오케스트레이터가 계획을 수립했습니다.",
+    "failedExpected": "실패: {{expected}} 호출을 예상했으나, 에이전트가 {{called}}를 호출했습니다.",
+    "failedNoTools": "실패: {{expected}} 호출을 예상했으나, 에이전트가 도구를 호출하지 않았습니다.",
+    "answer": "에이전트의 답변",
+    "details": "전체 실행 상세 정보",
+    "ownMessage": "사용자 메시지",
+    "ownMessageHelp": "준비된 테스트 대신 에이전트에게 원하는 내용을 보내세요."
   },
   "screen": {
     "chipTooltip": "에이전트 가상 화면",
@@ -214,5 +230,75 @@
     "heading_other": "오케스트레이션 계획 — {{count}}단계",
     "executing": "실행 중...",
     "execute": "계획 실행"
+  },
+  "tests": {
+    "content_creator": {
+      "onePage": {
+        "title": "웹 페이지 하나 작성",
+        "message": "홈 오피스용 스탠딩 데스크 선택 방법에 대한 WordPress 페이지를 하나 작성하고, 이를 가져오기 행으로 전달하세요."
+      }
+    },
+    "code_assistant": {
+      "listRepositories": {
+        "title": "인덱싱된 저장소 목록",
+        "message": "여기에서 인덱싱된 코드 저장소 목록을 나열하고 각 저장소의 파일 개수를 말해주세요."
+      },
+      "findInCode": {
+        "title": "코드에서 항목 찾기",
+        "message": "애플리케이션의 버전 번호가 읽히는 위치를 코드에서 찾아 파일과 함수 이름을 알려주세요. 아무것도 변경하지 마세요."
+      }
+    },
+    "data_analyst": {
+      "writeCsv": {
+        "title": "작은 CSV 파일 쓰기",
+        "message": "item, quantity, unit_price 열과 하드웨어 상점 품목 5개 행을 포함하는 agent-test-inventory.csv라는 이름의 CSV 파일을 작성하세요."
+      }
+    },
+    "research_agent": {
+      "webAnswer": {
+        "title": "웹에서 답변 가져오기",
+        "message": "Python의 최신 안정 버전은 무엇인가요? 웹을 검색하고 출처 페이지를 인용하세요."
+      }
+    },
+    "browser_automation": {
+      "readPage": {
+        "title": "페이지 열기 및 읽기",
+        "message": "https://example.com을 열고 페이지의 메인 제목을 알려주세요."
+      }
+    },
+    "agent_vision_control": {
+      "screenStatus": {
+        "title": "에이전트 화면 보고",
+        "message": "에이전트 화면의 상태를 보고하고 현재 화면에 무엇이 있는지 말하세요. 아무것도 클릭하거나 입력하지 마세요."
+      }
+    },
+    "desktop_automation": {
+      "openApps": {
+        "title": "열려 있는 애플리케이션 목록",
+        "message": "이 컴퓨터에서 열려 있는 애플리케이션 목록을 작성하세요. 아무것도 열거나, 닫거나, 변경하지 마세요."
+      }
+    },
+    "media_control": {
+      "playbackStatus": {
+        "title": "재생 상태 보고",
+        "message": "현재 무엇이 재생 중이며 볼륨은 얼마인가요? 아무것도 변경하지 마세요."
+      }
+    },
+    "general_assistant": {
+      "searchMemory": {
+        "title": "메모리 검색",
+        "message": "내가 선호하는 답변 스타일이 저장된 메모리를 검색해서 결과를 알려줘."
+      },
+      "searchDocuments": {
+        "title": "문서 검색",
+        "message": "내 문서에서 'invoice'라는 단어를 찾아 언급된 문서 목록을 나열해줘."
+      }
+    },
+    "orchestrator_agent": {
+      "planSteps": {
+        "title": "2단계 요청 계획",
+        "message": "웹에서 가장 많이 사용되는 Python 웹 프레임워크 3개를 찾은 다음, 이를 비교하는 CSV 파일을 작성해줘."
+      }
+    }
   }
 }

@@ -103,7 +103,23 @@
     "planMade": "Plan gemaakt",
     "complete": "Uitvoering voltooid ({{iterations}} iteraties)",
     "failed": "Uitvoering mislukt",
-    "run": "Uitvoeren"
+    "run": "Uitvoeren",
+    "readyTests": "Klaar tests",
+    "readyTestsHelp": "Elke test stuurt deze agent een echt verzoek waarvoor hij is gemaakt en controleert of hij het juiste hulpmiddel heeft aangeroepen.",
+    "runTest": "Uitvoeren",
+    "runAll": "Alles uitvoeren",
+    "notRun": "niet uitgevoerd",
+    "running": "bezig…",
+    "passed": "geslaagd",
+    "failedChip": "mislukt",
+    "passedDetail": "Geslaagd: de agent riep {{tools}} aan.",
+    "passedPlan": "Geslaagd: de orchestrator maakte een plan.",
+    "failedExpected": "Mislukt: verwacht een aanroep naar {{expected}}; de agent riep {{called}} aan.",
+    "failedNoTools": "Mislukt: verwacht een aanroep naar {{expected}}; de agent riep geen hulpmiddel aan.",
+    "answer": "Antwoord van de agent",
+    "details": "Volledige uitvoeringsdetails",
+    "ownMessage": "Je eigen bericht",
+    "ownMessageHelp": "Stuur deze agent wat je maar wilt in plaats van een klaar test."
   },
   "screen": {
     "chipTooltip": "Virtueel agenten-scherm",
@@ -220,5 +236,75 @@
     "heading_other": "Orkestratieplan — {{count}} stappen",
     "executing": "Uitvoeren...",
     "execute": "Plan uitvoeren"
+  },
+  "tests": {
+    "content_creator": {
+      "onePage": {
+        "title": "Schrijf één webpagina",
+        "message": "Schrijf één WordPress-pagina over hoe je een sta-bureau voor een thuiskantoor kiest, en lever het aan als een importrij."
+      }
+    },
+    "code_assistant": {
+      "listRepositories": {
+        "title": "Lijst de geïndexeerde repositories op",
+        "message": "Lijst de code-repositories op die hier zijn geïndexeerd en geef aan hoeveel Bestanden elke repository heeft."
+      },
+      "findInCode": {
+        "title": "Zoek iets in de code",
+        "message": "Zoek in de code waar het versienummer van de applicatie wordt gelezen, en noem het bestand en de functie. Verander niets."
+      }
+    },
+    "data_analyst": {
+      "writeCsv": {
+        "title": "Schrijf een klein CSV-bestand",
+        "message": "Schrijf een CSV-bestand met de naam agent-test-inventory.csv met de kolommen item, quantity en unit_price en vijf rijen met hardwarewinkel-artikelen."
+      }
+    },
+    "research_agent": {
+      "webAnswer": {
+        "title": "Antwoord van het web",
+        "message": "Wat is de nieuwste stabiele versie van Python? Zoek op het web en citeer de pagina waar je het vandaan hebt gehaald."
+      }
+    },
+    "browser_automation": {
+      "readPage": {
+        "title": "Open een pagina en lees deze",
+        "message": "Open https://example.com en vertel me de Hoofd-kop op de pagina."
+      }
+    },
+    "agent_vision_control": {
+      "screenStatus": {
+        "title": "Rapporteer het Agenten-scherm",
+        "message": "Rapporteer de status van het Agenten-scherm en zeg wat er nu op staat. Klik of typ niets."
+      }
+    },
+    "desktop_automation": {
+      "openApps": {
+        "title": "Lijst de geopende applicaties op",
+        "message": "Lijst de applicaties op die open zijn op deze computer. Open, Sluiten of verander niets."
+      }
+    },
+    "media_control": {
+      "playbackStatus": {
+        "title": "Rapporteer afspeelstatus",
+        "message": "Wat wordt er nu afgespeeld en wat is het volume? Verander niets."
+      }
+    },
+    "general_assistant": {
+      "searchMemory": {
+        "title": "Zoek in herinneringen",
+        "message": "Zoek in mijn opgeslagen herinneringen naar hoe ik graag wil dat antwoorden worden geschreven, en vertel me wat je vindt."
+      },
+      "searchDocuments": {
+        "title": "Zoek in documenten",
+        "message": "Zoek in mijn documenten naar het woord 'factuur' en lijst de documenten op die dit noemen."
+      }
+    },
+    "orchestrator_agent": {
+      "planSteps": {
+        "title": "Plan een verzoek in twee stappen",
+        "message": "Vind de drie meest gebruikte Python webframeworks op het web, en schrijf daarna een CSV-bestand waarin je ze vergelijkt."
+      }
+    }
   }
 }
