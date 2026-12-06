@@ -1032,6 +1032,14 @@ VIDEO_MODEL_REGISTRY = {
         "long_take": {
             "pin_frames": True,
             "max_frames": 961,
+            # Longest gap between pinned keyframes for an even camera move.
+            # With a pin every 80 frames a 30 s nested push-in surged and then
+            # stalled between pins (per-second zoom rate 0.41-1.18 %/frame, 32
+            # one-frame jumps); a pin every 40 frames (same keyframes, halfway
+            # views added) gave 0.38-0.62 %/frame and no jumps, at the same
+            # render time (4105 s against 4074 s). Measured 2026-12-06,
+            # 1280x736, 481 frames, Lightning.
+            "max_pin_gap": 40,
             "window": {"length": 81, "overlap": 44, "schedule": "standard_static",
                        "fuse": "pyramid", "freenoise": True},
             "measured": {

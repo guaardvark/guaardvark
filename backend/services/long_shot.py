@@ -369,6 +369,9 @@ def default_settings() -> Dict[str, Any]:
         # keyframes (56 -> 63 -> 68 became 60 -> 61 -> 61) without adding
         # flicker, measured 2026-12-04 on a single-pass take.
         "tone_sigma": 16,
+        # Nested push-in/pull-back keyframes: add halfway pins up to the model's
+        # long_take.max_pin_gap and retime to one zoom rate (single_pass only).
+        "even_push": True,
         # How the take is made (ENGINES): single_pass samples the whole take at
         # once in overlapping context windows with every keyframe pinned;
         # handoff renders segment by segment, each starting on the last
@@ -925,6 +928,224 @@ def stabilise_tone(src: str, dst: str, sigma: float) -> str:
     return dst
 
 
+# ── nested keyframes: denser pins and an even zoom ───────────────────────
+#
+# A push-in or pull-back built from nested keyframes (each one the previous
+# zoomed about a fixed point) has an exact geometry the video model only
+# approximates: between pins it can rush, then hold the camera and repaint.
+# Two fixes, both measured on a 30 s take (registry long_take.max_pin_gap):
+# halfway keyframes made from the two neighbours (no new content), so pins sit
+# closer; and a retime so the zoom grows at one rate between the pins.
+
+NEST_MATCH_WIDTH = 960
+NEST_MIN_INLIERS = 100
+
+
+def _orb_fit(a, b, mask=None):
+    """Similarity (2x3) taking ``a``'s pixels to ``b``'s, and its RANSAC inliers."""
+    import cv2
+    import numpy as np
+    orb = cv2.ORB_create(4000)
+    k0, d0 = orb.detectAndCompute(a, mask)
+    k1, d1 = orb.detectAndCompute(b, None)
+    if d0 is None or d1 is None or len(k0) < 20 or len(k1) < 20:
+        return None, 0
+    m = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(d0, d1)
+    if len(m) < 20:
+        return None, 0
+    p0 = np.float32([k0[x.queryIdx].pt for x in m])
+    p1 = np.float32([k1[x.trainIdx].pt for x in m])
+    M, inl = cv2.estimateAffinePartial2D(p0, p1, method=cv2.RANSAC, ransacReprojThreshold=2.0)
+    return M, (int(inl.sum()) if inl is not None else 0)
+
+
+def _sim_parts(M):
+    import numpy as np
+    s = math.hypot(M[0, 0], M[1, 0])
+    ang = math.atan2(M[1, 0], M[0, 0])
+    A = np.eye(2) - M[:, :2]
+    try:
+        c = np.linalg.solve(A, M[:, 2])
+    except np.linalg.LinAlgError:
+        c = None
+    return s, ang, c
+
+
+def _sim_power(M, f: float):
+    """The similarity ``M`` taken a fraction ``f`` of the way, about its fixed point."""
+    import numpy as np
+    s, ang, c = _sim_parts(M)
+    sf, af = s ** f, ang * f
+    R = np.array([[sf * math.cos(af), -sf * math.sin(af)], [sf * math.sin(af), sf * math.cos(af)]])
+    t = M[:, 2] * f if c is None else c - R @ c
+    return np.hstack([R, t.reshape(2, 1)])
+
+
+def _gray(img, width: int):
+    import cv2
+    h, w = img.shape[:2]
+    return cv2.cvtColor(cv2.resize(img, (width, int(round(h * width / w)))), cv2.COLOR_BGR2GRAY)
+
+
+def nested_transforms(paths: List[str]) -> Optional[List[Any]]:
+    """Full-resolution similarity from each keyframe to the next when the chain
+    is a nested zoom (all in one direction, no rotation); otherwise None."""
+    import cv2
+    import numpy as np
+    if len(paths) < 2:
+        return None
+    imgs = [cv2.imread(p) for p in paths]
+    if any(i is None for i in imgs) or len({i.shape for i in imgs}) != 1:
+        return None
+    k = NEST_MATCH_WIDTH / imgs[0].shape[1]
+    out, signs = [], set()
+    for a, b in zip(imgs[:-1], imgs[1:]):
+        M, n = _orb_fit(_gray(a, NEST_MATCH_WIDTH), _gray(b, NEST_MATCH_WIDTH))
+        if M is None or n < NEST_MIN_INLIERS:
+            return None
+        s, ang, _ = _sim_parts(M)
+        if abs(math.log(s)) < math.log(1.05) or abs(ang) > math.radians(1.0):
+            return None
+        signs.add(s > 1)
+        M = M.copy()
+        M[:, 2] /= k  # translation back to full resolution
+        out.append(M)
+    return out if len(signs) == 1 else None
+
+
+def halfway_keyframe(a_path: str, b_path: str, M, dst: str, feather: int = 24) -> str:
+    """The view halfway along the zoom from keyframe a to keyframe b: the
+    enlarged one fills the frame, the shrunk one (sharper) covers its part."""
+    import cv2
+    import numpy as np
+    a, b = cv2.imread(a_path), cv2.imread(b_path)
+    h, w = a.shape[:2]
+    Ma = _sim_power(M, 0.5)
+    Mb = cv2.invertAffineTransform(_sim_power(M, 0.5))
+    wa = cv2.warpAffine(a, Ma, (w, h), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
+    wb = cv2.warpAffine(b, Mb, (w, h), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
+    grows_a = _sim_parts(M)[0] > 1  # a is enlarged on the way to b
+    base, top, Mt = (wa, wb, Mb) if grows_a else (wb, wa, Ma)
+    cover = cv2.warpAffine(np.full((h, w), 255, np.uint8), Mt, (w, h), flags=cv2.INTER_NEAREST)
+    cover = cv2.erode(cover, np.ones((3, 3), np.uint8), iterations=feather)
+    alpha = cv2.GaussianBlur(cover, (0, 0), feather / 2).astype(np.float32)[..., None] / 255.0
+    out = (top * alpha + base * (1 - alpha)).astype(np.uint8)
+    cv2.imwrite(dst, out)
+    return dst
+
+
+def densify_nested(keyframes: List[str], prompts: List[str], frames_per_segment: int, max_gap: int,
+                   out_dir: Path) -> Optional[Dict[str, Any]]:
+    """Halve the gaps between nested keyframes until no gap exceeds ``max_gap``
+    frames. None when the keyframes are not a nested zoom or already close."""
+    step = frames_per_segment - 1
+    if not max_gap or step <= max_gap:
+        return None
+    Ms = nested_transforms(keyframes)
+    if Ms is None:
+        return None
+    out_dir.mkdir(parents=True, exist_ok=True)
+    kfs, prs, mats = list(keyframes), list(prompts), list(Ms)
+    level = 0
+    while step > max_gap and step % 2 == 0:
+        level += 1
+        nk, npr, nm = [kfs[0]], [], []
+        for i, M in enumerate(mats):
+            mid = halfway_keyframe(kfs[i], kfs[i + 1], M, str(out_dir / f"half{level}_{i:02d}.png"))
+            half = _sim_power(M, 0.5)
+            nk += [mid, kfs[i + 1]]
+            npr += [prs[i], prs[i]]
+            nm += [half, half]
+        kfs, prs, mats, step = nk, npr, nm, step // 2
+    if level == 0:
+        return None
+    return {"keyframes": kfs, "prompts": prs, "frames_per_segment": step + 1, "transforms": mats,
+            "added": len(kfs) - len(keyframes)}
+
+
+def retime_even_zoom(src: str, dst: str, pins: List[int], transforms: List[Any]) -> Dict[str, Any]:
+    """Retime a nested push-in or pull-back so its zoom changes at one rate.
+
+    Each frame's zoom step is measured against the next frame on the region the
+    camera travels into (the nest's centre), then each leg's steps are shifted
+    to add up to that leg's known zoom, since the take hits every pin. Output
+    frame j sits where the zoom is j/N of the way; a fractional time is made
+    from its two neighbours, each warped part-way and blended."""
+    import cv2
+    import numpy as np
+    cap = cv2.VideoCapture(src)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 16
+    frames = []
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        frames.append(f)
+    cap.release()
+    n = len(frames)
+    if n < 3 or len(pins) != len(transforms) + 1 or pins[-1] >= n:
+        raise LongShotError("retime: pins do not match the take")
+    H, W = frames[0].shape[:2]
+    k = NEST_MATCH_WIDTH / W
+    gray = [_gray(f, NEST_MATCH_WIDTH) for f in frames]
+    gh, gw = gray[0].shape
+    s0, _, c0 = _sim_parts(transforms[0])
+    zoom = max(s0, 1 / s0)
+    cx, cy = (c0 * k) if c0 is not None else (gw / 2, gh / 2)
+    bw, bh = gw / zoom, gh / zoom
+    x0 = int(min(max(cx - bw / 2, 0), gw - bw)); y0 = int(min(max(cy - bh / 2, 0), gh - bh))
+    mask = np.zeros((gh, gw), np.uint8)
+    mask[y0:y0 + int(bh), x0:x0 + int(bw)] = 255
+
+    fits, inc = [None] * n, np.zeros(n)
+    for i in range(1, n):
+        M, _ = _orb_fit(gray[i - 1], gray[i], mask)
+        if M is not None:
+            M = M.copy(); M[:, 2] /= k
+            fits[i] = M
+            inc[i] = math.log(_sim_parts(M)[0])
+    for (p, q), Mleg in zip(zip(pins[:-1], pins[1:]), transforms):
+        leg = math.log(_sim_parts(Mleg)[0])
+        seg = inc[p + 1:q + 1]
+        inc[p + 1:q + 1] = seg + (leg - seg.sum()) / len(seg)
+    direction = 1.0 if sum(math.log(_sim_parts(M)[0]) for M in transforms) >= 0 else -1.0
+    logz = np.maximum.accumulate(direction * np.cumsum(inc))  # a measured reversal is held, not replayed
+    target = np.linspace(logz[0], logz[-1], n)
+    src_t = np.interp(target, logz + np.arange(n) * 1e-9, np.arange(n, dtype=float))
+
+    proc = subprocess.Popen(
+        ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(fps),
+         "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p",
+         "-movflags", "+faststart", dst],
+        stdin=subprocess.PIPE)
+    for t in src_t:
+        i = min(int(math.floor(t)), n - 2)
+        f = t - i
+        M = fits[i + 1]
+        if f < 1e-3:
+            img = frames[i]
+        elif f > 1 - 1e-3:
+            img = frames[i + 1]
+        elif M is None:
+            img = cv2.addWeighted(frames[i], 1 - f, frames[i + 1], f, 0)
+        else:
+            Ma = _sim_power(M, f)  # frame i to the in-between position
+            Mb = (np.vstack([Ma, [0, 0, 1]]) @ np.vstack([cv2.invertAffineTransform(M), [0, 0, 1]]))[:2]  # frame i+1 to it
+            A = cv2.warpAffine(frames[i], Ma, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
+            B = cv2.warpAffine(frames[i + 1], Mb, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
+            img = cv2.addWeighted(A, 1 - f, B, f, 0)
+        proc.stdin.write(np.ascontiguousarray(img).tobytes())
+    proc.stdin.close()
+    if proc.wait() != 0:
+        raise LongShotError("ffmpeg could not write the retimed take")
+    rate = np.diff(direction * np.cumsum(inc)) * 100
+    per_s = [float(rate[int(s * fps):int((s + 1) * fps)].mean()) for s in range(int((n - 1) / fps))]
+    return {"path": dst, "rate_pct_per_frame": round(100 * (logz[-1] - logz[0]) / (n - 1), 3),
+            "before_per_second_min": round(min(per_s), 3) if per_s else None,
+            "before_per_second_max": round(max(per_s), 3) if per_s else None,
+            "max_stretch": round(float(np.diff(src_t).max()), 2)}
+
+
 # ── project stage: render ────────────────────────────────────────────────
 
 def _segment_prompt(plan: Dict[str, Any], seg: Dict[str, Any]) -> str:
@@ -954,16 +1175,29 @@ def run_segments(project_id: str, only: Optional[List[int]] = None, join_after: 
             save(p)
 
         started = time.time()
-        if s.get("engine", "single_pass") == "single_pass":
+        single = s.get("engine", "single_pass") == "single_pass"
+        if single:
             for seg in plan["segments"]:
                 seg.update(status="running", error=None)
             save(p)
+        keyframes = [k["path"] for k in plan["keyframes"]]
+        prompts = [_segment_prompt(plan, seg) for seg in plan["segments"]]
+        fps_seg = layout["frames_per_segment"]
+        dense = None
+        if single and s.get("even_push", True):
+            from backend.services.video_model_registry import model_capabilities
+            lt = model_capabilities(s.get("segment_model") or SEGMENT_MODEL).get("long_take") or {}
+            dense = densify_nested(keyframes, prompts, fps_seg, int(lt.get("max_pin_gap") or 0),
+                                   project_dir(project_id) / "keyframes" / "halfway")
+            if dense:
+                keyframes, prompts, fps_seg = dense["keyframes"], dense["prompts"], dense["frames_per_segment"]
+                logger.info("long shot %s: nested keyframes, %d halfway pins added (gap %d frames)",
+                            project_id, dense["added"], fps_seg - 1)
         take = render_take(
-            keyframes=[k["path"] for k in plan["keyframes"]],
-            prompts=[_segment_prompt(plan, seg) for seg in plan["segments"]],
+            keyframes=keyframes, prompts=prompts,
             settings={**s, "fps": layout["fps"]}, out_dir=project_dir(project_id) / "segments",
-            owner=project_id, frames_per_segment=layout["frames_per_segment"], on_segment=on_segment,
-            only=only, existing=[seg.get("path") for seg in plan["segments"]],
+            owner=project_id, frames_per_segment=fps_seg, on_segment=None if dense else on_segment,
+            only=None if dense else only, existing=None if dense else [seg.get("path") for seg in plan["segments"]],
         )
         if take["segments"] is None:
             for seg in plan["segments"]:
@@ -972,10 +1206,19 @@ def run_segments(project_id: str, only: Optional[List[int]] = None, join_after: 
         sigma = float(s.get("tone_sigma") or 0)
         if sigma > 0:
             take["path"] = stabilise_tone(raw, str(Path(raw).with_name(Path(raw).stem + "_tone.mp4")), sigma)
+        retime = None
+        if dense and take["seams"]:
+            gap = take["seams"][0]  # frames between pins, after any interpolation
+            pins = [i * gap for i in range(len(keyframes))]
+            if len(pins) == len(dense["transforms"]) + 1:
+                retime = retime_even_zoom(take["path"], str(Path(take["path"]).with_name(Path(raw).stem + "_even.mp4")),
+                                          pins, dense["transforms"])
+                take["path"] = retime["path"]
         p["raw_path"] = raw
         p["final_path"] = take["path"]
         p["render"] = {"engine": take["engine"], "seconds": round(time.time() - started, 1),
-                       "interpolated": take["interpolated"], "seam_frames": take["seams"]}
+                       "interpolated": take["interpolated"], "seam_frames": take["seams"],
+                       "halfway_pins": dense["added"] if dense else 0, "retime": retime}
         p["seams"] = {"blend_frames": int(s.get("blend_frames") or 0), **continuity_report(take["path"], take["seams"])}
         _end(p, status="done")
     except Exception as e:  # noqa: BLE001
