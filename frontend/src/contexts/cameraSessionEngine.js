@@ -64,7 +64,10 @@ const MEDIA_ERRORS = {
 function newSessionId() {
   const g = typeof crypto !== "undefined" ? crypto : null;
   if (g?.randomUUID) return g.randomUUID();
-  return `cam_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  // randomUUID exists only on secure origins; getRandomValues also works over plain http on a LAN.
+  const bytes = new Uint8Array(16);
+  g.getRandomValues(bytes);
+  return `cam_${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function stopTracks(stream) {
