@@ -17024,6 +17024,10 @@
       "en": "841b5dc87bc1",
       "out": "841b5dc87bc1"
     },
+    "result.masked": {
+      "en": "aaec89a93d59",
+      "out": "af8091d4d42e"
+    },
     "likeness.strong": {
       "en": "97fe192cd1a5"
     },
@@ -17129,6 +17133,74 @@
     "backdrop.help": {
       "en": "e35fcfa46db3",
       "out": "743ca85d97e9"
+    },
+    "area.paint": {
+      "en": "b9d9b2a6ef47",
+      "out": "4774ec0cf07e"
+    },
+    "area.change": {
+      "en": "45861333cddd",
+      "out": "cb1e309de13b"
+    },
+    "area.remove": {
+      "en": "c4dc1a27f414",
+      "out": "bcf12a2fbf94"
+    },
+    "area.off": {
+      "en": "6442a3c8bc3f",
+      "out": "7343a8374d30"
+    },
+    "area.on": {
+      "en": "8e32c3c0655e",
+      "out": "60afe91c8fbc"
+    },
+    "area.notThisModel": {
+      "en": "4f4cc57bdc38",
+      "out": "811692316062"
+    },
+    "area.title": {
+      "en": "b9d9b2a6ef47",
+      "out": "4774ec0cf07e"
+    },
+    "area.help": {
+      "en": "1eec84ef9578",
+      "out": "baa623322899"
+    },
+    "area.brush": {
+      "en": "25f085220c34",
+      "out": "f8c736b14407"
+    },
+    "area.eraser": {
+      "en": "a5742851f0f8",
+      "out": "578f8879bb26"
+    },
+    "area.size": {
+      "en": "6c0c786ea5b2",
+      "out": "623b248a5496"
+    },
+    "area.undo": {
+      "en": "39fc72124884",
+      "out": "7066cd24d2ac"
+    },
+    "area.clear": {
+      "en": "719ea396ad92",
+      "out": "0b7011077b55"
+    },
+    "area.cancel": {
+      "en": "77dfd2135f4d",
+      "out": "c2fbda4ee9ef"
+    },
+    "area.done": {
+      "en": "8726c2466093",
+      "out": "2ce45e898e3c"
+    },
+    "area.canvas": {
+      "en": "2a9999c8ad75",
+      "out": "64eb692a6c82"
+    },
+    "area.failed": {
+      "en": "eb7980587652",
+      "out": "14c051b35d6e"
     }
   },
   "images": {

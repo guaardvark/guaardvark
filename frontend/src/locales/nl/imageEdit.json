@@ -150,7 +150,8 @@
     "seed": "Seed {{seed}}",
     "history": "Recente resultaten",
     "clearHistory": "Lijst wissen",
-    "loras": "LoRAs: {{names}}"
+    "loras": "LoRAs: {{names}}",
+    "masked": "alleen het geschilderde gebied"
   },
   "likeness": {
     "strong": "Gelijkenis {{score}}: sterk",
@@ -188,5 +189,24 @@
     "custom": "Kleur",
     "pick": "Achtergrondkleur",
     "help": "Transparant slaat een PNG op zonder achtergrond. Een kleur vult de ruimte achter het onderwerp."
+  },
+  "area": {
+    "paint": "Schilder het gebied dat je wilt aanpassen",
+    "change": "Schilder het gebied opnieuw",
+    "remove": "Wis het gebied",
+    "off": "Zonder een geschilderd gebied kan de bewerking alles in de foto veranderen.",
+    "on": "Alleen het geschilderde gebied verandert. De rest van de foto blijft precies zoals hij is.",
+    "notThisModel": "Het geschilderde gebied wordt niet gebruikt door dit bewerkingsmodel, dus wordt de hele foto bewerkt. Qwen-Image-Edit gebruikt het wel.",
+    "title": "Schilder het gebied dat je wilt aanpassen",
+    "help": "Schilder over het deel dat de bewerking mag veranderen, iets voorbij de randen. Geef in het vakje aan wat er moet veranderen, zoals gewoonelijk.",
+    "brush": "Penseel",
+    "eraser": "Gum",
+    "size": "Penseelgrootte",
+    "undo": "Ongedaan maken",
+    "clear": "Wissen",
+    "cancel": "Annuleren",
+    "done": "Gebruik dit gebied",
+    "canvas": "De foto, om op te schilderen",
+    "failed": "Het geschilderde gebied kon niet worden opgeslagen: {{message}}"
   }
 }

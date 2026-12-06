@@ -150,7 +150,8 @@
     "seed": "Semilla {{seed}}",
     "history": "Resultados recientes",
     "clearHistory": "Limpiar lista",
-    "loras": "LoRAs: {{names}}"
+    "loras": "LoRAs: {{names}}",
+    "masked": "solo el área pintada"
   },
   "likeness": {
     "strong": "Parecido {{score}}: fuerte",
@@ -188,5 +189,24 @@
     "custom": "Color",
     "pick": "Color de fondo",
     "help": "Transparente guarda un PNG sin fondo. Un color rellena el espacio detrás del sujeto."
+  },
+  "area": {
+    "paint": "Pinta el área a cambiar",
+    "change": "Repintar el área",
+    "remove": "Limpiar el área",
+    "off": "Sin un área pintada, la edición puede cambiar cualquier cosa en la foto.",
+    "on": "Solo cambia el área pintada. El resto de la foto se mantiene exactamente como está.",
+    "notThisModel": "El área pintada no es utilizada por este modelo de edición, por lo que se edita la foto completa. Qwen-Image-Edit sí la utiliza.",
+    "title": "Pinta el área a cambiar",
+    "help": "Pasa el pincel sobre la parte que la edición puede cambiar, un poco más allá de sus bordes. Di qué cambiar en el cuadro como de costumbre.",
+    "brush": "Pincel",
+    "eraser": "Borrador",
+    "size": "Tamaño del pincel",
+    "undo": "Deshacer",
+    "clear": "Limpiar",
+    "cancel": "Cancelar",
+    "done": "Usar esta área",
+    "canvas": "La foto sobre la que pintar",
+    "failed": "No se pudo guardar el área pintada: {{message}}"
   }
 }

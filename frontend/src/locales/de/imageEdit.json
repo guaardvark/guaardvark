@@ -150,7 +150,8 @@
     "seed": "Seed {{seed}}",
     "history": "Letzte Ergebnisse",
     "clearHistory": "Liste leeren",
-    "loras": "LoRAs: {{names}}"
+    "loras": "LoRAs: {{names}}",
+    "masked": "nur bemalte Fläche"
   },
   "likeness": {
     "strong": "Ähnlichkeit {{score}}: stark",
@@ -188,5 +189,24 @@
     "custom": "Farbe",
     "pick": "Hintergrundfarbe",
     "help": "Transparent speichert ein PNG ohne Hintergrund. Eine Farbe füllt den Bereich hinter dem Motiv aus."
+  },
+  "area": {
+    "paint": "Fläche zum Ändern bemalen",
+    "change": "Fläche neu bemalen",
+    "remove": "Fläche löschen",
+    "off": "Ohne eine bemalte Fläche kann die Bearbeitung alles im Foto ändern.",
+    "on": "Nur die bemalte Fläche wird geändert. Der Rest des Fotos bleibt exakt so, wie er ist.",
+    "notThisModel": "Die bemalte Fläche wird von diesem Bearbeitungsmodell nicht verwendet, daher wird das ganze Foto bearbeitet. Qwen-Image-Edit verwendet sie.",
+    "title": "Fläche zum Ändern bemalen",
+    "help": "Male über den Teil, den die Bearbeitung ändern darf, ein wenig über die Ränder hinaus. Gib wie gewohnt in das Feld an, was geändert werden soll.",
+    "brush": "Pinsel",
+    "eraser": "Radiergummi",
+    "size": "Pinselgröße",
+    "undo": "Rückgängig",
+    "clear": "Löschen",
+    "cancel": "Abbrechen",
+    "done": "Diese Fläche verwenden",
+    "canvas": "Das Foto, auf dem gemalt wird",
+    "failed": "Die bemalte Fläche konnte nicht gespeichert werden: {{message}}"
   }
 }

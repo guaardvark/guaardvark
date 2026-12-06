@@ -150,7 +150,8 @@
     "seed": "Ziarno {{seed}}",
     "history": "Ostatnie wyniki",
     "clearHistory": "Wyczyść listę",
-    "loras": "LoRAs: {{names}}"
+    "loras": "LoRAs: {{names}}",
+    "masked": "tylko zaznaczony obszar"
   },
   "likeness": {
     "strong": "Podobieństwo {{score}}: silne",
@@ -190,5 +191,24 @@
     "custom": "Kolor",
     "pick": "Kolor tła",
     "help": "Opcja „Transparent” zapisuje plik PNG bez tła. Kolor wypełnia przestrzeń za obiektem."
+  },
+  "area": {
+    "paint": "Zaznacz obszar do zmiany",
+    "change": "Ponownie pomaluj obszar",
+    "remove": "Wyczyść obszar",
+    "off": "Bez zaznaczonego obszaru edycja może zmienić dowolny element zdjęcia.",
+    "on": "Zmienia się tylko zaznaczony obszar. Reszta zdjęcia pozostaje bez zmian.",
+    "notThisModel": "Ten model edycji nie wykorzystuje zaznaczonego obszaru, więc edytowane jest całe zdjęcie. Qwen-Image-Edit go wykorzystuje.",
+    "title": "Zaznacz obszar do zmiany",
+    "help": "Zaznacz pędzlem część, którą edycja ma zmienić, lekko wykraczając poza jej krawędzie. Wpisz w polu, co chcesz zmienić, jak zwykle.",
+    "brush": "Pędzel",
+    "eraser": "Gumka",
+    "size": "Rozmiar pędzla",
+    "undo": "Cofnij",
+    "clear": "Wyczyść",
+    "cancel": "Anuluj",
+    "done": "Użyj tego obszaru",
+    "canvas": "Zdjęcie do zaznaczania",
+    "failed": "Nie udało się zapisać zaznaczonego obszaru: {{message}}"
   }
 }

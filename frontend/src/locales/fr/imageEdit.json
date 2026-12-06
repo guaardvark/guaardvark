@@ -150,7 +150,8 @@
     "seed": "Graine {{seed}}",
     "history": "Résultats récents",
     "clearHistory": "Effacer la liste",
-    "loras": "LoRAs : {{names}}"
+    "loras": "LoRAs : {{names}}",
+    "masked": "zone peinte uniquement"
   },
   "likeness": {
     "strong": "Ressemblance {{score}} : forte",
@@ -188,5 +189,24 @@
     "custom": "Couleur",
     "pick": "Couleur d'arrière-plan",
     "help": "Transparent enregistre un PNG sans arrière-plan. Une couleur remplit l'espace derrière le sujet."
+  },
+  "area": {
+    "paint": "Peindre la zone à modifier",
+    "change": "Repeindre la zone",
+    "remove": "Effacer la zone",
+    "off": "Sans zone peinte, la modification peut changer n'importe quoi dans la photo.",
+    "on": "Seule la zone peinte est modifiée. Le reste de la photo reste exactement tel quel.",
+    "notThisModel": "La zone peinte n'est pas utilisée par ce modèle de modification, donc toute la photo est modifiée. Qwen-Image-Edit l'utilise.",
+    "title": "Peindre la zone à modifier",
+    "help": "Passez le pinceau sur la partie à modifier, un peu au-delà de ses bords. Indiquez ce qu'il faut changer dans la boîte comme d'habitude.",
+    "brush": "Pinceau",
+    "eraser": "Gomme",
+    "size": "Taille du pinceau",
+    "undo": "Annuler",
+    "clear": "Effacer",
+    "cancel": "Annuler",
+    "done": "Utiliser cette zone",
+    "canvas": "La photo, sur laquelle peindre",
+    "failed": "La zone peinte n'a pas pu être enregistrée : {{message}}"
   }
 }

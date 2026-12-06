@@ -150,7 +150,8 @@
     "seed": "种子 {{seed}}",
     "history": "近期结果",
     "clearHistory": "清除列表",
-    "loras": "LoRAs: {{names}}"
+    "loras": "LoRAs: {{names}}",
+    "masked": "仅限涂抹区域"
   },
   "likeness": {
     "strong": "相似度 {{score}}：高",
@@ -186,5 +187,24 @@
     "custom": "颜色",
     "pick": "背景颜色",
     "help": "透明模式将保存无背景的 PNG。颜色模式将填充主体背后的空间。"
+  },
+  "area": {
+    "paint": "涂抹要修改的区域",
+    "change": "重绘区域",
+    "remove": "清除区域",
+    "off": "若不选择涂抹区域，编辑可能会更改照片中的任何内容。",
+    "on": "仅涂抹区域会发生变化。照片的其他部分将保持原样。",
+    "notThisModel": "此编辑模型不使用涂抹区域，因此将编辑整张照片。Qwen-Image-Edit 支持使用该区域。",
+    "title": "涂抹要修改的区域",
+    "help": "在需要修改的部分上涂抹，并稍微超出边缘。按常规在框中说明要修改的内容。",
+    "brush": "画笔",
+    "eraser": "橡皮擦",
+    "size": "画笔大小",
+    "undo": "撤销",
+    "clear": "清除",
+    "cancel": "取消",
+    "done": "使用此区域",
+    "canvas": "待涂抹的照片",
+    "failed": "无法保存涂抹区域：{{message}}"
   }
 }

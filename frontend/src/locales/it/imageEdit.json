@@ -150,7 +150,8 @@
     "seed": "Seed {{seed}}",
     "history": "Risultati recenti",
     "clearHistory": "Cancella lista",
-    "loras": "LoRAs: {{names}}"
+    "loras": "LoRAs: {{names}}",
+    "masked": "solo area dipinta"
   },
   "likeness": {
     "strong": "Somiglianza {{score}}: forte",
@@ -188,5 +189,24 @@
     "custom": "Colore",
     "pick": "Colore dello sfondo",
     "help": "Trasparente salva un PNG senza sfondo. Un colore riempie lo spazio dietro il soggetto."
+  },
+  "area": {
+    "paint": "Dipingi l'area da modificare",
+    "change": "Ripittura l'area",
+    "remove": "Cancella l'area",
+    "off": "Senza un'area dipinta, la modifica potrebbe cambiare qualsiasi cosa nella foto.",
+    "on": "Cambia solo l'area dipinta. Il resto della foto rimane esattamente com'è.",
+    "notThisModel": "L'area dipinta non è utilizzata da questo modello di editing, quindi viene modificata l'intera foto. Qwen-Image-Edit la utilizza.",
+    "title": "Dipingi l'area da modificare",
+    "help": "Passa il pennello sulla parte che la modifica potrebbe cambiare, leggermente oltre i suoi bordi. Indica cosa cambiare nella casella come al solito.",
+    "brush": "Pennello",
+    "eraser": "Gomma",
+    "size": "Dimensione pennello",
+    "undo": "Annulla",
+    "clear": "Cancella",
+    "cancel": "Annulla",
+    "done": "Usa quest'area",
+    "canvas": "La foto su cui dipingere",
+    "failed": "L'area dipinta non è stata salvata: {{message}}"
   }
 }
