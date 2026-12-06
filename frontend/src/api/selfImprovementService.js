@@ -1,5 +1,17 @@
 import { BASE_URL, handleResponse } from "./apiClient";
 
+// Readers of the waiting-fixes count (the navigation badge) hear at once when
+// a call here changes a fix, without waiting for the backend's announcement.
+const fixListeners = new Set();
+export const onFixesChanged = (listener) => {
+  fixListeners.add(listener);
+  return () => fixListeners.delete(listener);
+};
+const fixesChanged = (result) => {
+  fixListeners.forEach((listener) => listener());
+  return result;
+};
+
 export const selfImprovementService = {
   async getStatus() {
     const res = await fetch(`${BASE_URL}/self-improvement/status`);
@@ -76,7 +88,7 @@ export const selfImprovementService = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reviewer, notes }),
     });
-    return handleResponse(res);
+    return fixesChanged(await handleResponse(res));
   },
 
   async rejectFix(fixId, { reviewer = "user", notes = "" } = {}) {
@@ -85,7 +97,7 @@ export const selfImprovementService = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reviewer, notes }),
     });
-    return handleResponse(res);
+    return fixesChanged(await handleResponse(res));
   },
 
   // acceptChangedFile: the person was told the file changed after the fix
@@ -96,7 +108,7 @@ export const selfImprovementService = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ accept_changed_file: acceptChangedFile }),
     });
-    return handleResponse(res);
+    return fixesChanged(await handleResponse(res));
   },
 
   // Rejects every fix still waiting, approved ones included; with
@@ -107,12 +119,12 @@ export const selfImprovementService = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ only, reviewer, notes }),
     });
-    return handleResponse(res);
+    return fixesChanged(await handleResponse(res));
   },
 
   // Takes applied and rejected fixes off the list; nothing is undone.
   async clearFinishedFixes() {
     const res = await fetch(`${BASE_URL}/self-improvement/pending-fixes/clear`, { method: "POST" });
-    return handleResponse(res);
+    return fixesChanged(await handleResponse(res));
   },
 };
