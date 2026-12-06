@@ -7,6 +7,7 @@
 
 GET /api/addresses
 GET /api/admin/clean-filenames
+GET /api/agent-browser
 GET /api/agent-control/candidate-recipes
 GET /api/agent-control/display-status
 GET /api/agent-control/feedback
@@ -17,6 +18,8 @@ GET /api/agent-control/learning/summary
 GET /api/agent-control/runs
 GET /api/agent-control/runs/<>
 GET /api/agent-control/status
+GET /api/agent-undo
+GET /api/agent-undo/<>
 GET /api/agent/health
 GET /api/agent/tools
 GET /api/agents
@@ -29,7 +32,9 @@ GET /api/audio-foundry/health
 GET /api/audio-foundry/jobs
 GET /api/audio-foundry/jobs/<>
 GET /api/audio-foundry/models
+GET /api/audio-foundry/models/<>/removal
 GET /api/audio-foundry/models/download-status
+GET /api/audio-foundry/sing/setting
 GET /api/audio-foundry/status
 GET /api/audio-foundry/system-voice
 GET /api/audio-foundry/voice-clips
@@ -90,6 +95,7 @@ GET /api/bulk-generate/status
 GET /api/bulk-generate/status/<>
 GET /api/cache/health
 GET /api/cache/stats
+GET /api/camera/status
 GET /api/cast-library
 GET /api/cast-library/identity-check
 GET /api/cast-library/subjects/<>
@@ -174,6 +180,10 @@ GET /api/health/frontend
 GET /api/health/redis
 GET /api/health/tools
 GET /api/image-edit/capabilities
+GET /api/image-edit/runs
+GET /api/image-to-3d/capabilities
+GET /api/image-to-3d/models
+GET /api/image-to-3d/models/<>
 GET /api/image/status
 GET /api/image/supported-formats
 GET /api/index/paused
@@ -195,6 +205,7 @@ GET /api/interconnector/status
 GET /api/interconnector/sync/entity-counts
 GET /api/interconnector/sync/files/test
 GET /api/interconnector/sync/history
+GET /api/interconnector/sync/inventory
 GET /api/interconnector/sync/preferences
 GET /api/interconnector/sync/profiles
 GET /api/interconnector/updates/check
@@ -213,6 +224,9 @@ GET /api/lessons/<>
 GET /api/lessons/active
 GET /api/library/folders
 GET /api/logs/tail
+GET /api/long-shot
+GET /api/long-shot/<>
+GET /api/long-shot/<>/file/<path>
 GET /api/media/audio
 GET /api/media/clip-recipe/<>/<>
 GET /api/media/embedded-recipe/document/<>
@@ -253,6 +267,7 @@ GET /api/music-video/<>/revisions
 GET /api/music-video/<>/revisions/<>
 GET /api/music-video/<>/storyboard/<>
 GET /api/music-video/keyframe-models
+GET /api/music-video/photos/<>
 GET /api/night-shift/kinds
 GET /api/night-shift/status
 GET /api/node/hardware-profile
@@ -266,6 +281,7 @@ GET /api/outputs/<>/csv
 GET /api/outputs/<>/merged-csv
 GET /api/outputs/<>/xml
 GET /api/outputs/edit_inputs/<>
+GET /api/outputs/generated_3d/<>
 GET /api/outputs/generated_animations/<>
 GET /api/outputs/generated_images/<>
 GET /api/plugins
@@ -322,6 +338,7 @@ GET /api/self-improvement/status
 GET /api/settings/active_video_model
 GET /api/settings/address_provider
 GET /api/settings/advanced_debug
+GET /api/settings/agent_taint_approval
 GET /api/settings/behavior_learning
 GET /api/settings/branding
 GET /api/settings/chat_image_model
@@ -338,6 +355,7 @@ GET /api/settings/inbound_guard
 GET /api/settings/inbound_guard/history
 GET /api/settings/inbound_guard/scans
 GET /api/settings/inbound_guard/scans/<>
+GET /api/settings/inbound_guard/stale
 GET /api/settings/index_profiles
 GET /api/settings/job_priority
 GET /api/settings/llm_debug
@@ -359,6 +377,7 @@ GET /api/social-outreach/audit
 GET /api/social-outreach/drafts
 GET /api/social-outreach/infographics
 GET /api/social-outreach/infographics/<>/image
+GET /api/social-outreach/materials
 GET /api/social-outreach/post-now
 GET /api/social-outreach/profile
 GET /api/social-outreach/queue
@@ -434,7 +453,9 @@ GET /api/varkvid/files/<>/<>/<>
 GET /api/varkvid/media/<>
 GET /api/varkvid/progress/<>
 GET /api/varkvid/runs
+GET /api/varkvid/runs/<>
 GET /api/varkvid/runs/<>/poster/<>
+GET /api/varkvid/runs/<>/sheet
 GET /api/varkvid/status
 GET /api/version
 GET /api/video-editor/catalog/filters
@@ -449,6 +470,8 @@ GET /api/video-editor/projects/current
 GET /api/video-editor/recipes
 GET /api/video-editor/status
 GET /api/video-editor/vision/frames/<>/<>
+GET /api/video-gif/limits
+GET /api/video-gif/probe
 GET /api/video-overlay/audio-library
 GET /api/video-overlay/image-library
 GET /api/video-overlay/render-status/<>

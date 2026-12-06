@@ -37,6 +37,8 @@ REFUSED = [
     ("POST", "/api/training/libraries/install"), ("POST", "/api/voice/install-whisper"),
     ("POST", "/api/batch-image/models/from-hf"), ("POST", "/api/batch-video/models/from-hf"),
     ("POST", "/api/batch-video/models/user"),
+    ("POST", "/api/agent-undo/a1b2/undo"), ("POST", "/api/settings/agent_taint_approval"),
+    ("POST", "/api/agent-browser/install"),
     # Routes that change the machine without running the phone's own code.
     ("POST", "/api/settings/network_access"), ("POST", "/api/settings/web_access"),
     ("POST", "/api/auth/network-access"), ("POST", "/api/auth/trust-local-network"), ("POST", "/api/claude/config"),
