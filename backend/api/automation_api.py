@@ -8,6 +8,8 @@ import asyncio
 import logging
 from flask import Blueprint, jsonify, request
 
+from backend.utils.clock import iso_local
+
 logger = logging.getLogger(__name__)
 
 automation_bp = Blueprint("automation", __name__, url_prefix="/api/automation")
@@ -249,7 +251,7 @@ def get_file_watchers():
                 "watch_id": watch_id,
                 "path": watcher.path,
                 "events": watcher.events,
-                "created_at": watcher.created_at.isoformat(),
+                "created_at": iso_local(watcher.created_at),
                 "event_count": watcher.event_count
             })
         

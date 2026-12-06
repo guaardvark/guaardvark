@@ -17,6 +17,7 @@ from backend.services import wordpress_credentials
 from backend.services.wordpress_api_service import WordPressAPIService
 from backend.services.llamanator_api_service import LlamanatorAPIService
 from backend.utils import network_access as na
+from backend.utils.clock import iso_local
 
 wordpress_bp = Blueprint("wordpress_api", __name__, url_prefix="/api/wordpress")
 logger = logging.getLogger(__name__)
@@ -830,7 +831,7 @@ def get_processing_status(page_id: int):
                     wp_page.improved_content or 
                     wp_page.improved_meta_title
                 ),
-                "processed_at": wp_page.processed_at.isoformat() if wp_page.processed_at else None,
+                "processed_at": iso_local(wp_page.processed_at),
                 "improvement_summary": wp_page.improvement_summary
             }
         }), 200

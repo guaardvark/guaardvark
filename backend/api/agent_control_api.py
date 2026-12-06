@@ -12,6 +12,7 @@ import threading
 from flask import Blueprint, jsonify, request
 
 from backend.utils import network_access as na
+from backend.utils.clock import iso_local
 from backend.utils.privileged_apt import (
     apt_install_script,
     desktop_session_available,
@@ -1258,7 +1259,7 @@ def submit_feedback():
                             # own account of it stays on the row.
                             "task": ((getattr(user_row, "content", "") or "").strip()[:200]
                                      or fb.task or ""),
-                            "created_at": fb.created_at.isoformat() if fb.created_at else None,
+                            "created_at": iso_local(fb.created_at),
                         })
                         taught.append({"kind": "pearl", "ref": lesson_id, "label": "pearl added to the open lesson"})
                     except Exception as emit_err:
@@ -1526,7 +1527,7 @@ def list_candidate_recipes():
             items.append({
                 "id": r.id,
                 "session_id": r.session_id,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_at": iso_local(r.created_at),
                 "importance": r.importance,
                 "candidate": parsed,  # null if parse failed; raw content kept below
                 "raw": r.content if parsed is None else None,

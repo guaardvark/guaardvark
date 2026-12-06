@@ -22,7 +22,21 @@ from backend.config import (
 )
 from backend.services.rag_eval_harness import RAGEvalHarness
 from backend.services.rag_experiment_agent import RAGExperimentAgent
-from backend.utils.clock import utcnow
+from backend.utils.clock import iso_text, iso_utc, utcnow
+
+
+def _stored_utc_iso(value):
+    """A naive UTC ISO string from the config file, with its offset; other values unchanged."""
+    from datetime import datetime
+
+    if not isinstance(value, str) or not value:
+        return value
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    return iso_utc(parsed) if parsed.tzinfo is None else iso_text(value)
+
 
 logger = logging.getLogger(__name__)
 
@@ -905,7 +919,7 @@ class RAGAutoresearchService:
             "current_parameter": current_parameter,
             "phase": config.get("phase", 1),
             "baseline_score": config.get("baseline_score", 0.0),
-            "baseline_measured_at": config.get("baseline_measured_at"),
+            "baseline_measured_at": _stored_utc_iso(config.get("baseline_measured_at")),
             "baseline_eval_generation": config.get("baseline_eval_generation"),
             "baseline_pairs": config.get("baseline_pairs"),
             "params": config.get("params", {}),

@@ -14,6 +14,7 @@ from flask import Blueprint, request, jsonify
 from sqlalchemy import and_, or_
 
 from backend.models import Page, Generation, db
+from backend.utils.clock import iso_local
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -79,9 +80,9 @@ def list_pages():
                 'excerpt': page.excerpt,
                 'content': page.content[:200] + '...' if len(page.content) > 200 else page.content,
                 'generation_id': page.generation_id,
-                'created_at': page.created_at.isoformat() if page.created_at else None,
+                'created_at': iso_local(page.created_at),
                 'status': page.status,
-                'approved_at': page.approved_at.isoformat() if page.approved_at else None,
+                'approved_at': iso_local(page.approved_at),
                 'meta': meta,
                 'uploaded_to_wp': meta.get('uploaded_to_wp', False),
                 'wp_post_id': meta.get('wp_post_id'),
@@ -137,9 +138,9 @@ def get_page(page_id):
             'excerpt': page.excerpt,
             'content': page.content,
             'generation_id': page.generation_id,
-            'created_at': page.created_at.isoformat() if page.created_at else None,
+            'created_at': iso_local(page.created_at),
             'status': page.status,
-            'approved_at': page.approved_at.isoformat() if page.approved_at else None,
+            'approved_at': iso_local(page.approved_at),
             'meta': meta,
             'uploaded_to_wp': meta.get('uploaded_to_wp', False),
             'wp_post_id': meta.get('wp_post_id'),
@@ -151,7 +152,7 @@ def get_page(page_id):
             'generation': {
                 'id': generation.id if generation else None,
                 'site_key': generation.site_key if generation else None,
-                'created_at': generation.created_at.isoformat() if generation and generation.created_at else None,
+                'created_at': iso_local(generation.created_at) if generation else None,
                 'meta': generation_meta
             }
         })
@@ -272,7 +273,7 @@ def list_generations():
                 'delimiter': gen.delimiter,
                 'structured_html': gen.structured_html,
                 'brand_tone': gen.brand_tone,
-                'created_at': gen.created_at.isoformat() if gen.created_at else None,
+                'created_at': iso_local(gen.created_at),
                 'meta': meta,
                 'page_count': page_count
             })
@@ -333,7 +334,7 @@ def check_duplicates():
                 'title': page.title,
                 'slug': page.slug,
                 'generation_id': page.generation_id,
-                'created_at': page.created_at.isoformat() if page.created_at else None,
+                'created_at': iso_local(page.created_at),
                 'uploaded_to_wp': meta.get('uploaded_to_wp', False),
                 'wp_post_id': meta.get('wp_post_id')
             })
@@ -438,7 +439,7 @@ def approve_page(page_id):
                 'id': page.id,
                 'title': page.title,
                 'status': page.status,
-                'approved_at': page.approved_at.isoformat() if page.approved_at else None
+                'approved_at': iso_local(page.approved_at)
             }
         })
 

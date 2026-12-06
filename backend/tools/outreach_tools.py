@@ -36,6 +36,7 @@ from backend.services.social_outreach import (
     transitions,
 )
 from backend.utils.backend_http import BackendError, is_mcp_transport, request_json
+from backend.utils.clock import iso_any
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +107,7 @@ def _row_summary(row) -> Dict[str, Any]:
         "grade": get("grade_score"),
         "target_url": get("target_url"),
         "draft_text": (get("draft_text") or "")[:400],
-        "created_at": created.isoformat() if hasattr(created, "isoformat") else created,
+        "created_at": iso_any(created),
     }
 
 
