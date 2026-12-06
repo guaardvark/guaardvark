@@ -1,0 +1,32 @@
+{
+  "id": "remote_access",
+  "name": "Remote Access",
+  "version": "0.1.0",
+  "description": "Lets the Guaardvark phone app reach this machine at home and away. Phones are paired at the machine with a QR code; each one gets its own key that can be revoked.",
+  "author": "Guaardvark",
+  "type": "service",
+  "category": "network",
+  "port": 8212,
+  "vram_estimate_mb": 0,
+  "core": false,
+  "dependencies": [],
+  "config": {
+    "service_url": "http://127.0.0.1:8212",
+    "timeout": 20,
+    "fallback_enabled": false,
+    "default_enabled": false,
+    "default_auto_start": false
+  },
+  "requirements": {
+    "gpu": false,
+    "cuda": false
+  },
+  "endpoints": {
+    "health": "/health"
+  },
+  "install": {
+    "script": "scripts/install.sh",
+    "installed_when": ["data/bin/tailscale", "data/bin/tailscaled"],
+    "downloads": "Tailscale's official static programs (tailscale and tailscaled, about 35 MB) for this machine's processor from pkgs.tailscale.com, checked against the SHA-256 Tailscale publishes. Needed only for use away from home; pairing on the home network works without it."
+  }
+}

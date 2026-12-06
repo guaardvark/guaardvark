@@ -338,6 +338,10 @@ data/documents_windows_v2_state.json
 data/sticky_notes_state.json
 # Pre-migration copies of the file-backed index, kept on disk after the pgvector move
 data/_pre_pgvector_backup/
+# Remote Access runtime state: paired phones, the home-network certificate and key,
+# the Tailscale programs and this machine's Tailscale identity
+plugins/remote_access/data/
+
 # Per-install plugin manifest overrides (merged over plugin.json at load)
 plugins/*/plugin.local.json
 

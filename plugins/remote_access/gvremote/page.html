@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote Access</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --dim:#5b6470; --line:#d9dee5; --accent:#2f6fed; --ok:#1a7f4b; --warn:#a15c00; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171b; --card:#1d2126; --ink:#e8eaed; --dim:#9aa3ae; --line:#333a43; --accent:#7aa7ff; --ok:#5fd08f; --warn:#f0b35a; --bad:#ff8a80; } }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px 16px 48px; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:760px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:16px; margin:0 0 8px; }
+  p { margin:0 0 10px; }
+  .dim { color:var(--dim); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; margin-top:16px; }
+  button { font:inherit; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color:#0b1220; } }
+  button:disabled { opacity:.5; cursor:default; }
+  button.danger { color:var(--bad); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .qr { width:min(320px, 100%); background:#fff; border-radius:8px; padding:6px; line-height:0; }
+  .qr.small { width:200px; }
+  .pill { display:inline-block; padding:1px 9px; border-radius:99px; border:1px solid var(--line); font-size:13px; }
+  .pill.ok { color:var(--ok); border-color:var(--ok); } .pill.warn { color:var(--warn); border-color:var(--warn); }
+  .step { border-left:3px solid var(--warn); padding:6px 12px; margin:10px 0; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { text-align:left; padding:8px 6px; border-top:1px solid var(--line); vertical-align:middle; }
+  th { border-top:none; color:var(--dim); font-weight:500; font-size:13px; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; overflow:auto; font-size:13px; margin:8px 0 0; white-space:pre-wrap; }
+  a { color:var(--accent); word-break:break-all; }
+  .error { color:var(--bad); }
+  .switch { display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
+  .switch input { width:18px; height:18px; }
+  input[type=text] { font:inherit; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--ink); width:min(220px, 100%); }
+  button.link { border:none; padding:0 4px; color:var(--accent); font-size:13px; }
+  .pill.bad { color:var(--bad); border-color:var(--bad); }
+  ol { margin:6px 0 10px; padding-left:22px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Remote Access</h1>
+  <p class="dim">Use the Guaardvark app on your phone with <b id="machine">this machine</b>, at home and away. A phone is paired here, at the machine, by scanning a QR code.</p>
+  <p id="error" class="error" hidden></p>
+
+  <section id="network" hidden>
+    <h2>Network Access <span id="na-pill" class="pill"></span></h2>
+    <p id="na-note"></p>
+    <p class="dim">Guaardvark's Network Access setting decides where phones can reach this machine: at home needs Local network or Internet, away from home (Tailscale) needs Internet. It is changed in Guaardvark's Settings, and this page follows it within a few seconds.</p>
+  </section>
+
+  <section id="pair">
+    <h2>Pair a phone</h2>
+    <div id="pair-idle">
+      <ol>
+        <li>Open the Guaardvark app on the phone and choose <b>Add machine</b>.</li>
+        <li>Choose <b>Scan the QR code on your machine</b>.</li>
+        <li>Press the button below and point the phone at the code.</li>
+      </ol>
+      <p id="pair-reach" class="dim"></p>
+      <p id="pair-addresses" class="dim" hidden></p>
+      <button class="primary" id="pair-show">Show QR code</button>
+    </div>
+    <div id="pair-open" hidden>
+      <div class="qr" id="pair-qr"></div>
+      <p style="margin-top:10px">The code works once and for <b id="pair-left">5:00</b>. Anyone who scans it can use this machine, so show it only to your own phone.</p>
+      <p id="pair-carries" class="dim" hidden></p>
+      <button id="pair-hide">Hide the code</button>
+    </div>
+    <div id="pair-done" hidden>
+      <p><span class="pill ok">Paired</span> <b id="pair-name"></b> can now use this machine.</p>
+      <button id="pair-again">Pair another phone</button>
+    </div>
+    <div id="pair-expired" hidden>
+      <p>That code expired before a phone scanned it.</p>
+      <button class="primary" id="pair-retry">Show a new code</button>
+    </div>
+  </section>
+
+  <section id="phones-section">
+    <h2>Paired phones</h2>
+    <p id="phones-none" class="dim">No phone is paired yet.</p>
+    <div id="phones-rescan" class="step" hidden></div>
+    <p id="phones-code-note" class="dim" hidden>A paired phone can chat, create and browse. Running code on this machine from the phone (the code editor's Run, tools run directly, swarms, installs and the like) stays off for each phone until you turn on “Allow running code” for it here.</p>
+    <table id="phones" hidden>
+      <thead><tr><th>Phone</th><th>Paired</th><th>In use</th><th>Allow running code</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section id="away">
+    <h2>Away from home <span id="ts-pill" class="pill"></span></h2>
+    <p class="dim">On your home network the phone connects directly. Away from home it connects through Tailscale, a private network between your own devices. Nothing is opened to the internet.</p>
+    <div id="ts-body"></div>
+  </section>
+</main>
+<script>
+const SECRET = "__ADMIN_SECRET__";
+const $ = (id) => document.getElementById(id);
+let state = null, pairView = "idle", pairExpires = 0, clockSkew = 0, busy = false;
+// What the phones table is in the middle of. The table is redrawn every two seconds, so this lives here.
+let renaming = null, armed = null, showAway = false;
+function arm(kind, id) { armed = { kind, id, until: Date.now() + 5000 }; if (state) renderPhones(state.phones); }
+function isArmed(kind, id) { return !!armed && armed.kind === kind && armed.id === id && armed.until > Date.now(); }
+
+async function api(path, method = "GET", body) {
+  const r = await fetch(path, {
+    method, headers: { "X-Remote-Admin": SECRET, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `The service answered ${r.status}`);
+  return data;
+}
+function fail(e) { $("error").textContent = e.message || String(e); $("error").hidden = false; }
+function clearError() { $("error").hidden = true; }
+function when(t) { return t ? new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "never"; }
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  for (const k of kids) n.append(k);
+  return n;
+}
+async function act(fn) {
+  if (busy) return;
+  busy = true; clearError();
+  try { await fn(); } catch (e) { fail(e); }
+  busy = false;
+  await refresh(true);
+}
+
+function showPair(view) {
+  pairView = view;
+  for (const v of ["idle", "open", "done", "expired"]) $("pair-" + v).hidden = v !== view;
+}
+function hostOf(url) { try { return new URL(url).host; } catch (e) { return url; } }
+async function newCode() {
+  const d = await api("/admin/pair", "POST");
+  $("pair-qr").innerHTML = d.svg;
+  const places = (d.lan || []).map(hostOf).concat(d.remote ? [hostOf(d.remote)] : []);
+  $("pair-carries").textContent = places.length > 1
+    ? `This code tells the phone to try, in order: ${places.join(", then ")}. A first address the phone cannot reach makes pairing take a few seconds longer.`
+    : places.length ? `This code sends the phone to ${places[0]}.` : "";
+  $("pair-carries").hidden = !places.length;
+  clockSkew = d.now - Date.now() / 1000;
+  pairExpires = d.expires_at;
+  showPair("open");
+}
+$("pair-show").onclick = $("pair-retry").onclick = () => act(newCode);
+$("pair-again").onclick = () => showPair("idle");
+$("pair-hide").onclick = () => act(async () => { await api("/admin/pair/cancel", "POST"); $("pair-qr").innerHTML = ""; showPair("idle"); });
+
+function renderPhones(phones) {
+  $("phones-none").hidden = phones.length > 0;
+  $("phones").hidden = phones.length === 0;
+  $("phones-code-note").hidden = phones.length === 0;
+  const stale = phones.filter((p) => p.scan_again);
+  $("phones-rescan").hidden = stale.length === 0;
+  if (stale.length) {
+    $("phones-rescan").textContent = `This machine's home-network certificate is not the one ${stale.map((p) => p.name).join(", ")} `
+      + `${stale.length > 1 ? "were" : "was"} paired with. ${stale.length > 1 ? "Those phones" : "That phone"} cannot connect at home until `
+      + "it scans a new QR code here; then revoke its old entry below. Away from home through Tailscale is not affected.";
+  }
+  // A name being typed is not redrawn from under the person typing it.
+  if (renaming && phones.some((p) => p.id === renaming.id) && document.activeElement && document.activeElement.id === "rename-input") return;
+  const body = $("phones").tBodies[0];
+  body.replaceChildren(...phones.map((p) => {
+    const revoke = el("button", { className: "danger", textContent: isArmed("revoke", p.id) ? "Revoke this phone?" : "Revoke" });
+    revoke.onclick = () => {
+      if (!isArmed("revoke", p.id)) return arm("revoke", p.id);
+      armed = null;
+      act(() => api(`/admin/phones/${p.id}/revoke`, "POST"));
+    };
+    // Turning the switch on opens shell, swarm and installs to this phone, so it asks once more. Off is one click.
+    const allow = el("input", { type: "checkbox", checked: !!p.allow_code });
+    allow.setAttribute("aria-label", `Allow running code from ${p.name}`);
+    const setAllow = (on) => act(() => api(`/admin/phones/${p.id}/allow-code`, "POST", { allow: on }));
+    allow.onchange = () => {
+      if (!allow.checked) return setAllow(false);
+      allow.checked = false;
+      arm("allow", p.id);
+    };
+    const allowCell = isArmed("allow", p.id)
+      ? el("td", {}, button(`Let ${p.name} run code on this machine?`, () => { armed = null; setAllow(true); }, "danger"))
+      : el("td", {}, el("label", { className: "switch" }, allow, el("span", { textContent: p.allow_code ? "On" : "Off" })));
+    let nameCell;
+    if (renaming && renaming.id === p.id) {
+      const input = el("input", { type: "text", id: "rename-input", value: renaming.value, maxLength: 60 });
+      input.setAttribute("aria-label", `New name for ${p.name}`);
+      input.oninput = () => { renaming.value = input.value; };
+      const save = () => {
+        const name = input.value.trim();
+        renaming = null;
+        if (name && name !== p.name) act(() => api(`/admin/phones/${p.id}/rename`, "POST", { name }));
+        else renderPhones(state.phones);
+      };
+      input.onkeydown = (e) => { if (e.key === "Enter") save(); if (e.key === "Escape") { renaming = null; renderPhones(state.phones); } };
+      nameCell = el("td", {}, el("div", { className: "row" }, input, button("Save", save), button("Cancel", () => { renaming = null; renderPhones(state.phones); })));
+      setTimeout(() => { const i = $("rename-input"); if (i && document.activeElement !== i) { i.focus(); i.select(); } }, 0);
+    } else {
+      nameCell = el("td", {}, el("span", { textContent: p.name }), " ",
+        button("Rename", () => { renaming = { id: p.id, value: p.name }; renderPhones(state.phones); }, "link"));
+      if (p.scan_again) nameCell.append(" ", el("span", { className: "pill warn", textContent: "Scan again" }));
+    }
+    const used = p.connections > 0
+      ? el("td", {}, el("span", { className: "pill ok", textContent: "Connected" }), p.last_address ? ` · ${p.last_address}` : "")
+      : el("td", { textContent: when(p.last_seen_at) + (p.last_address ? ` · ${p.last_address}` : "") });
+    return el("tr", {}, nameCell, el("td", { textContent: when(p.created_at) }), used, allowCell, el("td", {}, revoke));
+  }));
+}
+function button(text, onclick, cls = "") { return el("button", { textContent: text, className: cls, onclick }); }
+function tsAction(name, body) { return () => act(() => api(`/admin/tailscale/${name}`, "POST", body)); }
+
+function renderTailscale(s) {
+  const ts = s.tailscale, box = $("ts-body"), pill = $("ts-pill");
+  const out = [];
+  const labels = { not_installed: ["Not set up", ""], off: ["Off", ""], needs_login: ["Sign-in needed", "warn"], connected: [ts.remote_url ? "On" : "Almost ready", ts.remote_url ? "ok" : "warn"], needs_approval: ["Waiting for approval", "warn"], stopped: ["Paused", "warn"] };
+  const [label, cls] = labels[ts.state] || [ts.state, ""];
+  pill.textContent = label + (ts.version ? ` · Tailscale ${ts.version}` : ""); pill.className = "pill " + cls;
+  const updating = s.install.kind === "update" && s.install.state === "running";
+
+  if (ts.state === "not_installed") {
+    out.push(el("p", { textContent: "Install downloads Tailscale's official program for this machine from pkgs.tailscale.com (about 35 MB), checks it against the checksum Tailscale publishes, and keeps it inside this extension's folder. It needs no administrator password and changes nothing else on the machine." }));
+    const running = s.install.state === "running";
+    out.push(button(running ? "Installing…" : "Install Tailscale", () => act(() => api("/admin/install", "POST")), "primary"));
+    if (running) out[out.length - 1].disabled = true;
+    if (s.install.kind !== "update" && s.install.lines.length) out.push(el("pre", { textContent: s.install.lines.join("\n") }));
+  } else if (ts.state === "off") {
+    out.push(el("p", { textContent: `Tailscale ${ts.version} is installed and off.` }));
+    out.push(button("Turn on", tsAction("start"), "primary"));
+  } else if (ts.state === "needs_login") {
+    out.push(el("p", { textContent: "Sign in with your own Tailscale account (a free personal account is enough). Use the same account in the Tailscale app on your phone." }));
+    if (ts.login_url) {
+      out.push(el("p", {}, "Open this link and sign in: ", el("a", { href: ts.login_url, target: "_blank", rel: "noopener", textContent: ts.login_url })));
+      if (ts.login_qr) out.push(el("div", { className: "qr small", innerHTML: ts.login_qr }));
+      out.push(el("p", { className: "dim", textContent: "Or scan it to sign in from your phone. This page continues by itself once you have signed in." }));
+    } else {
+      out.push(button("Get sign-in link", tsAction("login"), "primary"));
+    }
+    out.push(el("div", { className: "row", style: "margin-top:10px" }, button("Turn off", tsAction("stop"))));
+  } else if (ts.state === "connected") {
+    if (ts.remote_url) {
+      out.push(el("p", {}, "Paired phones reach this machine away from home at ", el("b", { textContent: ts.remote_url }), "."));
+      out.push(el("p", { className: "dim", textContent: "On the phone: install the Tailscale app, sign in with the same account and leave it connected. A phone paired before this was set up picks the address up the next time it connects at home, or from the code below." }));
+      if (ts.away_qr) {
+        if (showAway) {
+          out.push(el("div", { className: "qr small", innerHTML: ts.away_qr }));
+          out.push(el("p", { className: "dim", textContent: "For a phone that is already paired: in the Guaardvark app choose Add machine, then Scan, and point it at this code. It adds the address above to this machine on the phone and pairs nothing new, so it is no use to a phone that is not paired. An app from before this code existed says it is not a pairing code; pairing that phone again does the same job." }));
+          out.push(button("Hide the code", () => { showAway = false; renderTailscale(state); }));
+        } else {
+          out.push(button("Show the code that adds this address to a paired phone", () => { showAway = true; renderTailscale(state); }));
+        }
+      }
+    } else {
+      out.push(el("p", { textContent: `Signed in as ${ts.dns_name || "this machine"}. One more step publishes it to your phones.` }));
+    }
+    for (const step of ts.steps) {
+      out.push(el("div", { className: "step" }, el("div", { textContent: step.text }), step.url ? el("a", { href: step.url, target: "_blank", rel: "noopener", textContent: step.url }) : ""));
+    }
+    const row = el("div", { className: "row", style: "margin-top:10px" });
+    if (ts.publish_error) out.push(el("p", { className: "error", textContent: `Publishing did not work: ${ts.publish_error}` }));
+    if (!ts.serving) row.append(button(ts.steps.length || ts.publish_error ? "Try publishing again" : "Publish to my phones", tsAction("serve-on"), "primary"));
+    else row.append(button("Stop publishing", tsAction("serve-off")));
+    row.append(button("Turn off", tsAction("stop")), button("Sign out of Tailscale", tsAction("logout")));
+    out.push(row);
+  } else {
+    for (const step of ts.steps) out.push(el("div", { className: "step" }, el("div", { textContent: step.text }), step.url ? el("a", { href: step.url, target: "_blank", rel: "noopener", textContent: step.url }) : ""));
+    out.push(el("div", { className: "row" }, button("Turn on", tsAction("start"), "primary"), button("Turn off", tsAction("stop"))));
+  }
+  if (ts.installed) {
+    // Update is the same download as Install: current stable from pkgs.tailscale.com, checked against its published checksum.
+    const update = button(updating ? "Updating…" : "Update Tailscale", () => act(() => api("/admin/tailscale/update", "POST")));
+    update.disabled = updating;
+    update.title = "Downloads Tailscale's current stable release from pkgs.tailscale.com, checks it against the published checksum and restarts Tailscale on it. Phones away from home reconnect after a few seconds.";
+    out.push(el("div", { className: "row", style: "margin-top:10px" }, update,
+      el("span", { className: "dim", textContent: `Installed: ${ts.version}. This page does not look for new versions by itself.` })));
+    if (s.install.kind === "update" && s.install.lines.length) out.push(el("pre", { textContent: s.install.lines.join("\n") }));
+  }
+  box.replaceChildren(...out);
+}
+
+function renderNetwork(na) {
+  $("network").hidden = !na;
+  if (!na) return;
+  const pill = $("na-pill");
+  pill.textContent = na.known ? na.label + (na.supported ? "" : " (this Guaardvark has no Network Access setting)") : "Not known yet";
+  pill.className = "pill " + (na.away ? "ok" : "warn");
+  $("na-note").textContent = na.note || "Phones can use this machine at home and away from home.";
+}
+
+function render(s) {
+  state = s;
+  $("machine").textContent = s.machine;
+  renderNetwork(s.network_access);
+  const home = s.lan_urls.length > 0, away = !!s.tailscale.remote_url;
+  $("pair-reach").textContent = home && away ? "The phone will work on your home network and away from home."
+    : home ? "The phone will work on your home network. Set up “Away from home” below to use it anywhere."
+    : away ? "The phone will connect through Tailscale."
+    : s.network_access && !s.network_access.home ? "Network Access keeps phones out right now (see above)."
+    : "This machine has no network address a phone could reach yet.";
+  $("pair-show").disabled = !home && !away;
+  const addrs = s.lan_addresses || [];
+  $("pair-addresses").hidden = addrs.length === 0;
+  $("pair-addresses").textContent = addrs.length > 1
+    ? `This machine has ${addrs.length} home-network addresses and the code carries all of them: ${addrs.join(", ")}. The phone tries them in that order.`
+    : addrs.length ? `Home-network address in the code: ${addrs[0]}.` : "";
+  renderPhones(s.phones);
+  renderTailscale(s);
+  if (pairView === "open") {
+    const p = s.pairing;
+    if (p && p.state === "used") { $("pair-name").textContent = p.phone_name || "The phone"; $("pair-qr").innerHTML = ""; showPair("done"); }
+    else if (!p || p.state !== "open") { $("pair-qr").innerHTML = ""; showPair("expired"); }
+  }
+}
+async function refresh(fresh) {
+  try { render(await api("/admin/state" + (fresh ? "?fresh=1" : ""))); } catch (e) { fail(e); }
+}
+setInterval(() => {
+  if (pairView !== "open") return;
+  const left = Math.max(0, Math.round(pairExpires - (Date.now() / 1000 + clockSkew)));
+  $("pair-left").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+}, 500);
+setInterval(() => { if (!busy && !document.hidden) refresh(false); }, 2000);
+refresh(true);
+</script>
+</body>
+</html>
