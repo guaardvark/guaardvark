@@ -202,3 +202,47 @@ def test_delegated_status_says_it_is_the_video_downloaders_run(client, monkeypat
     assert payload["progress"] == 12
     assert payload["delegated_to"] == "video"
 
+
+
+def _delegated_minimax_run(monkeypatch, video_status):
+    """Start a MiniMax Install (handed to the video downloader), then let the
+    video downloader report ``video_status``."""
+    from backend.api import batch_video_generation_api as video_api
+
+    def fake_start(model_id):
+        return SimpleNamespace(get_json=lambda: {"success": True, "data": {}}), 200
+
+    monkeypatch.setattr(video_api, "start_video_model_download", fake_start)
+    assert afm.start_download(afm.MINIMAX_MUSIC3_ID)[1] == 200
+    monkeypatch.setattr(video_api, "_video_model_download_status", video_status)
+
+
+def test_install_after_a_failed_minimax_run_is_not_refused(client, monkeypatch):
+    # Measured on 3.8.0: the MiniMax pull failed (Permission denied), the
+    # status route said is_downloading false, and every later Install still
+    # got 409 "already downloading minimax-music3-int8".
+    _delegated_minimax_run(monkeypatch, {
+        "is_downloading": False,
+        "current_model": "minimax-music3-int8",
+        "status": "failed",
+        "error": "[Errno 13] Permission denied",
+    })
+    assert client.get("/api/audio-foundry/models/download-status").get_json()["is_downloading"] is False
+
+    started = {}
+    monkeypatch.setattr(afm.threading, "Thread",
+                        lambda *a, **k: SimpleNamespace(start=lambda: started.setdefault("ok", True)))
+    res = client.post("/api/audio-foundry/models/download", json={"id": "kokoro"})
+    assert res.status_code == 200, res.get_json()
+    assert started.get("ok") is True
+
+
+def test_install_while_the_minimax_run_is_going_is_refused(client, monkeypatch):
+    _delegated_minimax_run(monkeypatch, {
+        "is_downloading": True,
+        "current_model": "minimax-music3-int8",
+        "status": "downloading",
+    })
+    res = client.post("/api/audio-foundry/models/download", json={"id": "kokoro"})
+    assert res.status_code == 409
+    assert "minimax-music3-int8" in res.get_json()["error"]

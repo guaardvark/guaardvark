@@ -289,6 +289,7 @@
     "lyrics": "Lyrics",
     "copy": "Copy",
     "copyPrompt": "Copy prompt",
+    "copyLyrics": "Copy lyrics",
     "copySeed": "Copy seed",
     "noSettings": "No generation settings were recorded for this file.",
     "noPreview": "No preview for this file.",

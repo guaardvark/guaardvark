@@ -301,6 +301,7 @@
     "lyrics": "Tekst piosenki",
     "copy": "Kopiuj",
     "copyPrompt": "Kopiuj prompt",
+    "copyLyrics": "Kopiuj tekst piosenki",
     "copySeed": "Kopiuj ziarno",
     "noSettings": "Dla tego pliku nie zarejestrowano ustawień generowania.",
     "noPreview": "Brak podglądu dla tego pliku.",

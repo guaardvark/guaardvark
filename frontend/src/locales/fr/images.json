@@ -289,6 +289,7 @@
     "lyrics": "Paroles",
     "copy": "Copier",
     "copyPrompt": "Copier le prompt",
+    "copyLyrics": "Copier les paroles",
     "copySeed": "Copier la graine",
     "noSettings": "Aucun paramètre de génération n'a été enregistré pour ce fichier.",
     "noPreview": "Aucune prévisualisation pour ce fichier.",

@@ -1110,6 +1110,7 @@ def _minimax_row() -> Dict[str, Any]:
         "terms_url": None,
         "installed": ready,
         "delegate": "video",
+        "removable": False,
         "missing_files": missing,
         **license_fields(MINIMAX_MUSIC3_ID),
     }
@@ -1235,6 +1236,8 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
         "optional": bool(entry.get("optional")),
         # A Kokoro language add-on rather than a model of its own.
         "language_pack": bool(entry.get("language_pack")),
+        # Manage models offers Remove (backend/services/audio_foundry_removal.py).
+        "removable": not entry.get("language_pack"),
         "installed": installed,
         "delegate": None,
         "missing_files": missing,
@@ -1365,13 +1368,15 @@ def start_download(model_id: str) -> tuple:
         return {"success": False, "error": str(blocked), "error_kind": "license_not_commercial",
                 "license": model_license.refusal_details(blocked)}, 409
 
-    with _download_lock:
-        st = _download_state
-        if st.get("is_downloading"):
-            return {
-                "success": False,
-                "error": f"already downloading {st.get('current_id')}",
-            }, 409
+    # download_status(), not the raw state: a MiniMax Install hands the run to
+    # the video downloader and never clears its own is_downloading, so the
+    # raw flag would refuse every later Install until the backend restarts.
+    st = download_status()
+    if st.get("is_downloading"):
+        return {
+            "success": False,
+            "error": f"already downloading {st.get('current_id')}",
+        }, 409
 
     if entry.get("delegate") == "video" or model_id == MINIMAX_MUSIC3_ID:
         return _start_minimax_download()

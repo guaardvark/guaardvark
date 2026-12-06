@@ -68,6 +68,11 @@ class FxBackend(AudioBackend):
     def is_loaded(self) -> bool:
         return self._engines[self._active].is_loaded
 
+    @property
+    def loaded_models(self) -> list[str]:
+        """The catalog ids of the engines that hold their model now."""
+        return [model for model, engine in self._engines.items() if engine.is_loaded]
+
     def availability(self) -> tuple[bool, str | None]:
         # The dispatcher asks before a request is routed, so this is the lane's
         # answer (SAO's); Stable Audio 3 refuses at load when it cannot run here.
