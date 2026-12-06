@@ -139,3 +139,18 @@ def test_prepare_reports_a_refused_start(bridge, monkeypatch):
     monkeypatch.setattr(plugin_bridge, "ensure_plugins_for_stage", refuse)
     ok, err = vmr.prepare_video_model("wan22-14b")
     assert ok is False and "user-disabled" in err
+
+
+# ---- frame interpolation needs the RIFE weights, a plain render does not ----
+@pytest.mark.real_rife_check
+def test_interpolation_without_rife_is_refused_before_the_render(monkeypatch):
+    monkeypatch.setattr(vmr, "is_model_installed", lambda m: m != vmr.RIFE_ENTRY)
+    assert vmr.interpolation_refusal(1) is None
+    refused = vmr.interpolation_refusal(2)
+    assert refused and "RIFE" in str(refused) and "Manage Video Models" in str(refused)
+
+
+@pytest.mark.real_rife_check
+def test_interpolation_with_rife_installed_is_allowed(monkeypatch):
+    monkeypatch.setattr(vmr, "is_model_installed", lambda m: True)
+    assert vmr.interpolation_refusal(2) is None

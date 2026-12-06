@@ -247,3 +247,17 @@ def _job_order_off(monkeypatch):
     except Exception:
         return
     monkeypatch.setattr(job_arbiter, "enabled", lambda: False)
+
+
+# CI has no RIFE weights, and most render tests ask for the default 2x frame
+# interpolation, which the generator refuses without them. Treat RIFE as
+# installed unless a test is marked `real_rife_check`.
+@pytest.fixture(autouse=True)
+def _rife_installed_for_render_tests(request, monkeypatch):
+    if request.node.get_closest_marker("real_rife_check"):
+        return
+    try:
+        from backend.services import video_model_registry
+    except Exception:
+        return
+    monkeypatch.setattr(video_model_registry, "interpolation_refusal", lambda multiplier: None)

@@ -117,7 +117,7 @@ def client():
 def test_a_field_that_is_not_a_number_is_a_400(client, monkeypatch, field, value):
     from backend.api import batch_video_generation_api as api
     monkeypatch.setattr(api, "_resolve_request_model", lambda data, role: ("wan22-5b", None))
-    monkeypatch.setattr(api, "prepare_video_model", lambda mid: (True, None))
+    monkeypatch.setattr(api, "prepare_video_model", lambda mid, **_kw: (True, None))
     monkeypatch.setattr(api, "_last_frames", lambda data, mid: ([], None))
     resp = client.post("/api/batch-video/generate/text", json={"prompts": ["a cat"], field: value})
     assert resp.status_code == 400, resp.get_json()
@@ -146,7 +146,7 @@ def test_retry_runs_the_new_request_preflight(client, monkeypatch):
     fake = SimpleNamespace(get_batch_status=lambda bid: orig,
                            start_batch_from_prompts=lambda **kw: started.append(kw))
     monkeypatch.setattr(api, "get_batch_video_generator", lambda: fake)
-    monkeypatch.setattr(api, "prepare_video_model", lambda mid: (False, "Wan 2.2 5B is not installed."))
+    monkeypatch.setattr(api, "prepare_video_model", lambda mid, **_kw: (False, "Wan 2.2 5B is not installed."))
     resp = client.post("/api/batch-video/retry/VideoBatch_x")
     assert resp.status_code == 400 and not started
 
