@@ -1145,6 +1145,8 @@ def _minimax_row() -> Dict[str, Any]:
         "installed": ready,
         "delegate": "video",
         "removable": False,
+        # The song's upper limit (the node's max_duration): the model can end earlier.
+        "max_duration_s": info.get("max_clip_s"),
         "missing_files": missing,
         **license_fields(MINIMAX_MUSIC3_ID),
     }
