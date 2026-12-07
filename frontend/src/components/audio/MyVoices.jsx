@@ -1,5 +1,6 @@
 // The saved voices in the Audio Studio: record one, import one, pick one for
-// this voiceover, rename it, or make it the system voice.
+// this voiceover, rename it, make it the system voice, or make it the voice a
+// language is spoken in when no voice is picked.
 //
 // A saved voice is a reference clip with consent recorded; a clip without it
 // is listed under "Manage imported clips" (VoiceClipManager), not here.
@@ -15,6 +16,8 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Menu,
+  MenuItem,
   Stack,
   TextField,
   Typography,
@@ -22,7 +25,13 @@ import {
 import { Mic as MicIcon, UploadFile as UploadIcon } from "@mui/icons-material";
 
 import { voiceClipAudioUrl } from "../../api/audioFoundryService";
-import { getSystemVoice, renameVoice, savedVoicesOf, setSystemVoice } from "../../api/savedVoicesService";
+import {
+  getSystemVoice,
+  renameVoice,
+  savedVoicesOf,
+  setLanguageDefault,
+  setSystemVoice,
+} from "../../api/savedVoicesService";
 import { updateVoiceSettings } from "../../config/voiceDefaults";
 import { formatUiError } from "../../utils/uiError";
 import { ActionButton, StatusPill } from "../settings/ui";
@@ -31,8 +40,10 @@ import VoiceRecorderDialog from "./VoiceRecorderDialog";
 
 const sameClip = (a, b) => Boolean(a && b) && (a.filename || a.id) === (b.filename || b.id);
 
-const MyVoices = ({ clips, selected, statement, importing, onUse, onImportFile, onSaved, onChanged }) => {
+const MyVoices = ({ clips, selected, statement, importing, languages, onUse, onImportFile, onSaved, onChanged }) => {
   const { t } = useUiTranslation();
+  // The row whose "Default for a language" menu is open: {voice, anchor}.
+  const [languageMenu, setLanguageMenu] = useState(null);
   const [recording, setRecording] = useState(false);
   const [systemVoice, setSystemVoiceState] = useState("");
   const [renaming, setRenaming] = useState(null);
@@ -63,6 +74,23 @@ const MyVoices = ({ clips, selected, statement, importing, onUse, onImportFile, 
       if (voiceId) updateVoiceSettings({ voice: voiceId });
     } catch (err) {
       fail(err, t("audio.myVoices.systemFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const languageName = (code) =>
+    t(`audio.languages.${code}`, { defaultValue: (languages || []).find((l) => l.code === code)?.label || code });
+
+  const chooseLanguageDefault = async (voice, code) => {
+    setLanguageMenu(null);
+    setBusy(true);
+    setError(null);
+    try {
+      await setLanguageDefault(voice, code, !(voice.default_for || []).includes(code));
+      onChanged?.();
+    } catch (err) {
+      fail(err, t("audio.myVoices.languageDefaultFailed"));
     } finally {
       setBusy(false);
     }
@@ -152,6 +180,14 @@ const MyVoices = ({ clips, selected, statement, importing, onUse, onImportFile, 
                 {isSystem && (
                   <StatusPill label={t("audio.myVoices.systemVoice")} tone="ok" tooltip={t("audio.myVoices.systemHelp")} />
                 )}
+                {(voice.default_for || []).map((code) => (
+                  <StatusPill
+                    key={code}
+                    label={t("audio.myVoices.defaultFor", { language: languageName(code) })}
+                    tone="ok"
+                    tooltip={t("audio.myVoices.languageDefaultHelp", { language: languageName(code) })}
+                  />
+                ))}
                 <ActionButton kind={isSelected ? "neutral" : "primary"} disabled={isSelected} onClick={() => onUse(voice)}>
                   {isSelected ? t("audio.myVoices.inUse") : t("audio.myVoices.use")}
                 </ActionButton>
@@ -162,6 +198,15 @@ const MyVoices = ({ clips, selected, statement, importing, onUse, onImportFile, 
                 >
                   {isSystem ? t("audio.myVoices.clearSystem") : t("audio.myVoices.makeSystem")}
                 </ActionButton>
+                {(languages || []).length > 0 && (
+                  <ActionButton
+                    disabled={busy}
+                    tooltip={t("audio.myVoices.languageDefaultMenuHelp")}
+                    onClick={(e) => setLanguageMenu({ voice, anchor: e.currentTarget })}
+                  >
+                    {t("audio.myVoices.languageDefaultMenu")}
+                  </ActionButton>
+                )}
                 <ActionButton
                   disabled={busy}
                   onClick={() => {
@@ -176,6 +221,34 @@ const MyVoices = ({ clips, selected, statement, importing, onUse, onImportFile, 
           })}
         </Stack>
       )}
+
+      <Menu
+        anchorEl={languageMenu?.anchor || null}
+        open={Boolean(languageMenu)}
+        onClose={() => setLanguageMenu(null)}
+        slotProps={{ paper: { sx: { maxHeight: 360 } } }}
+      >
+        {(languages || []).map((lang) => {
+          const marked = (languageMenu?.voice.default_for || []).includes(lang.code);
+          const holder = voices.find((v) => v !== languageMenu?.voice && (v.default_for || []).includes(lang.code));
+          return (
+            <MenuItem
+              key={lang.code}
+              selected={marked}
+              onClick={() => chooseLanguageDefault(languageMenu.voice, lang.code)}
+            >
+              {marked
+                ? t("audio.myVoices.clearDefaultFor", { language: languageName(lang.code) })
+                : languageName(lang.code)}
+              {holder && !marked && (
+                <Typography component="span" variant="caption" sx={{ opacity: 0.6, ml: "auto", pl: 2 }}>
+                  {t("audio.myVoices.defaultNow", { name: holder.display_name || holder.filename })}
+                </Typography>
+              )}
+            </MenuItem>
+          );
+        })}
+      </Menu>
 
       <VoiceRecorderDialog
         open={recording}
@@ -220,6 +293,8 @@ MyVoices.propTypes = {
   selected: PropTypes.object,
   statement: PropTypes.string,
   importing: PropTypes.bool,
+  // Chatterbox's languages from GET /voices: [{code, label}].
+  languages: PropTypes.arrayOf(PropTypes.shape({ code: PropTypes.string, label: PropTypes.string })),
   onUse: PropTypes.func.isRequired,
   onImportFile: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,

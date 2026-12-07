@@ -120,7 +120,8 @@
     "installMultilingualFirst": "Installeer eerst Chatterbox Multilingual",
     "moreLanguages": "Nog 22 talen toevoegen...",
     "withoutPreprocessor": "zonder {{what}}",
-    "pickUnconsented": "Geïmporteerde clips zonder toestemming: kies er een om deze te bevestigen"
+    "pickUnconsented": "Geïmporteerde clips zonder toestemming: kies er een om deze te bevestigen",
+    "speaksInLanguageDefault": "Geen stem gekozen: je standaardstem voor deze taal spreekt, {{name}}."
   },
   "music": {
     "title": "Muziekcomponist",
@@ -304,7 +305,14 @@
     "renameTitle": "Hernoem deze stem",
     "renameKeeps": "Alles wat al op deze stem staat, blijft deze gebruiken.",
     "renameFailed": "De naam kon niet worden opgeslagen.",
-    "saved": "{{name}} opgeslagen. Het is gekozen voor deze voice-over: typ een script en genereer om het te horen."
+    "saved": "{{name}} opgeslagen. Het is gekozen voor deze voice-over: typ een script en genereer om het te horen.",
+    "defaultFor": "Standaard voor {{language}}",
+    "languageDefaultHelp": "Spreekt {{language}} wanneer een verzoek de taal noemt en geen stem. Een stem die je kiest gaat altijd voor.",
+    "languageDefaultMenu": "Standaard voor een taal",
+    "languageDefaultMenuHelp": "Kies een taal die deze stem spreekt als er geen stem is gekozen. Elke taal heeft één standaard.",
+    "clearDefaultFor": "Niet langer standaard voor {{language}}",
+    "defaultNow": "nu: {{name}}",
+    "languageDefaultFailed": "De standaardstem kon niet worden gewijzigd."
   },
   "recorder": {
     "title": "Neem mijn Stem op",

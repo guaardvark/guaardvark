@@ -120,7 +120,8 @@
     "installMultilingualFirst": "先にChatterbox Multilingualをインストールしてください",
     "moreLanguages": "さらに22言語を追加...",
     "withoutPreprocessor": "{{what}}なし",
-    "pickUnconsented": "同意のないインポート済みクリップ：確認のために1つ選択してください"
+    "pickUnconsented": "同意のないインポート済みクリップ：確認のために1つ選択してください",
+    "speaksInLanguageDefault": "声が選ばれていません: この言語の既定の声 {{name}} で話します。"
   },
   "music": {
     "title": "Music Composer",
@@ -304,7 +305,14 @@
     "renameTitle": "この音声の名前を変更",
     "renameKeeps": "この音声に設定済みのものは、引き続きこの音声を使用します。",
     "renameFailed": "名前を保存できませんでした。",
-    "saved": "{{name}} を保存しました。このナレーション用に選択されました：スクリプトを入力して生成すると再生されます。"
+    "saved": "{{name}} を保存しました。このナレーション用に選択されました：スクリプトを入力して生成すると再生されます。",
+    "defaultFor": "{{language}}の既定",
+    "languageDefaultHelp": "リクエストが言語を指定し声を指定しないとき、{{language}}をこの声で話します。選んだ声が常に優先されます。",
+    "languageDefaultMenu": "言語の既定にする",
+    "languageDefaultMenuHelp": "声が選ばれていないときにこの声で話す言語を選びます。各言語の既定は1つです。",
+    "clearDefaultFor": "{{language}}の既定を解除",
+    "defaultNow": "現在: {{name}}",
+    "languageDefaultFailed": "既定の声を変更できませんでした。"
   },
   "recorder": {
     "title": "音声の録音",
