@@ -677,6 +677,7 @@ class BatchVideoGenerator:
         status.metadata = dict(status.metadata or {})
         status.metadata.pop("pause_requested", None)
         status.metadata.pop("gpu_wait_reason", None)
+        status.metadata.pop("idle_services", None)
         status.current_item = None
         self._save_metadata(status)
         logger.info(f"Batch {status.batch_id} paused "
@@ -1262,6 +1263,7 @@ class BatchVideoGenerator:
             GpuCapacityError,
             get_gate,
             gpu_wait_message,
+            ram_wait_idle_services,
         )
         from backend.services.job_types import JobKind
         from backend.services.video_model_registry import admission_vram_mb
@@ -1307,6 +1309,8 @@ class BatchVideoGenerator:
                 status.status = "queued"
             status.metadata = dict(status.metadata or {})
             status.metadata["gpu_wait_reason"] = wait_msg
+            # The footer offers a Stop for each (idle_services.py).
+            status.metadata["idle_services"] = ram_wait_idle_services(last_refusal)
             status.metadata["vram_free_mb"] = snap.get("free_mb")
             status.metadata["vram_need_mb"] = need_mb
             self._set_stage(status, "gpu_wait", current_item=None)
@@ -1328,6 +1332,7 @@ class BatchVideoGenerator:
                 ):
                     # Clear wait metadata once admitted.
                     status.metadata.pop("gpu_wait_reason", None)
+                    status.metadata.pop("idle_services", None)
                     if status.status == "paused":
                         self._mark_paused(status)
                         return

@@ -12,9 +12,14 @@ into the clip in one place, the plugin's /generate/voice checks, through
 :func:`resolve`, which applies the consent rules again.
 
 The name shown for a voice is kept beside the clip as ``<clip>.voice``: a small
-JSON record (name, where the clip came from, when it was saved). A clip
-without one is shown under its file name. The record carries no permission;
-only the consent record does.
+JSON record (name, where the clip came from, when it was saved, and the
+languages it is the default voice for). A clip without one is shown under its
+file name. The record carries no permission; only the consent record does.
+
+A saved voice can be the default for a language (``default_for``): a request
+that names that language and no voice is spoken in it (:func:`default_voice_for`).
+Each language has at most one; deleting the clip or withdrawing its consent
+ends it with the voice.
 
 Standard library only: the backend loads this file by path, outside the
 plugin's venv, and binds ``consent`` to its own copy of voice_consent.
@@ -44,6 +49,7 @@ MAX_NAME_CHARS = 60
 SOURCES = ("recorded", "imported")
 
 _MAX_RECORD_BYTES = 16 * 1024
+_MAX_LANGUAGE_CHARS = 8
 
 
 class UnknownSavedVoice(LookupError):
@@ -96,11 +102,32 @@ def display_name(clip: PathLike) -> str:
     return clean_name(read_meta(clip).get("name")) or Path(clip).stem
 
 
-def write_meta(clip: PathLike, *, name: Any = None, source: Optional[str] = None) -> dict[str, Any]:
+def clean_language(language: Any) -> str:
+    """A language code as records keep it: trimmed, lower case; '' when it is
+    empty or longer than any code."""
+    code = str(language or "").strip().lower()
+    return code if 0 < len(code) <= _MAX_LANGUAGE_CHARS else ""
+
+
+def default_languages(meta: dict[str, Any]) -> list[str]:
+    """The languages a name record makes its voice the default for."""
+    raw = meta.get("default_for")
+    if not isinstance(raw, list):
+        return []
+    return sorted({code for code in map(clean_language, raw) if code})
+
+
+def write_meta(
+    clip: PathLike,
+    *,
+    name: Any = None,
+    source: Optional[str] = None,
+    default_for: Optional[list[str]] = None,
+) -> dict[str, Any]:
     """Save the clip's name record and return it.
 
     An existing record keeps what is not given again: renaming leaves the
-    source and the saved time alone.
+    source, the saved time and the default languages alone.
     """
     clip = Path(clip)
     record = read_meta(clip)
@@ -110,6 +137,12 @@ def write_meta(clip: PathLike, *, name: Any = None, source: Optional[str] = None
         record["name"] = cleaned
     if source in SOURCES:
         record["source"] = source
+    if default_for is not None:
+        languages = default_languages({"default_for": default_for})
+        if languages:
+            record["default_for"] = languages
+        else:
+            record.pop("default_for", None)
     record.setdefault("saved_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
     fd, tmp = tempfile.mkstemp(prefix=".voice-", dir=str(clip.parent))
     try:
@@ -144,6 +177,7 @@ def describe(clip: PathLike) -> dict[str, Any]:
         "clip": clip.name,
         "source": meta.get("source") if meta.get("source") in SOURCES else None,
         "saved_at": meta.get("saved_at"),
+        "default_for": default_languages(meta),
     }
 
 
@@ -180,3 +214,48 @@ def resolve(voice_id: str, ref_dir: Optional[PathLike] = None) -> Path:
     withdrawn, so a stored id stops working the moment the voice is removed.
     """
     return consent.require_consent(clip_name(voice_id), ref_dir)
+
+
+def language_defaults(ref_dir: Optional[PathLike] = None) -> dict[str, str]:
+    """``{language: voice id}`` for every language a saved voice is the default
+    for. Only saved voices count, so a clip whose consent was withdrawn is
+    nobody's default."""
+    defaults: dict[str, str] = {}
+    for voice in list_voices(ref_dir):
+        for language in voice["default_for"]:
+            defaults.setdefault(language, voice["id"])
+    return defaults
+
+
+def default_voice_for(language: Any, ref_dir: Optional[PathLike] = None) -> Optional[str]:
+    """The saved voice that speaks ``language`` when a request names no voice,
+    or None when that language has none."""
+    code = clean_language(language)
+    return language_defaults(ref_dir).get(code) if code else None
+
+
+def set_language_default(
+    voice_id: str, language: Any, default: bool = True, ref_dir: Optional[PathLike] = None,
+) -> dict[str, str]:
+    """Make the saved voice the default for ``language`` (``default`` False:
+    stop it being that). A language has one default, so making it another
+    voice's takes it from the voice that had it. Returns language_defaults().
+
+    Raises ValueError for an empty language, and what :func:`resolve` raises
+    for an id that is not a saved voice.
+    """
+    code = clean_language(language)
+    if not code:
+        raise ValueError("A language code is needed, e.g. 'de'.")
+    folder = Path(ref_dir if ref_dir is not None else consent.references_dir())
+    clip = resolve(voice_id, folder)
+    if default:
+        for other in list_voices(folder):
+            if other["id"] != voice_id and code in other["default_for"]:
+                other_clip = folder / other["clip"]
+                kept = [c for c in default_languages(read_meta(other_clip)) if c != code]
+                write_meta(other_clip, default_for=kept)
+    languages = set(default_languages(read_meta(clip)))
+    languages = languages | {code} if default else languages - {code}
+    write_meta(clip, default_for=sorted(languages))
+    return language_defaults(folder)

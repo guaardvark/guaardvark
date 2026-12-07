@@ -3134,7 +3134,12 @@ export OLLAMA_NUM_CTX=8192
 export OLLAMA_MAX_LOADED_MODELS="${OLLAMA_MAX_LOADED_MODELS:-1}"
 
 # Must match start_celery.sh: both processes share the card and the allocator policy.
-export PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True,max_split_size_mb:512,garbage_collection_threshold:0.8"
+# backend/utils/alloc_conf.py turns expandable_segments off on ROCm, where it corrupts results.
+# Run as a file, not with -m: the helper needs only the standard library, and -m would import
+# the backend package first (about 0.85 s). -I keeps backend/utils/platform.py from shadowing
+# the standard library's platform module.
+export PYTORCH_CUDA_ALLOC_CONF="$("$VENV_DIR/bin/python" -I "$SCRIPT_DIR/backend/utils/alloc_conf.py" 2>/dev/null \
+    || echo "expandable_segments:True,max_split_size_mb:512,garbage_collection_threshold:0.8")"
 
 # GPU power limit policy. The board limit is the operator's call: a limit the
 # supply cannot sustain hard-freezes the box mid-generation, and an operator-set

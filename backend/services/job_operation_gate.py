@@ -144,11 +144,33 @@ def _wait_key(reason: str) -> str:
     return re.sub(r"\d+(?:\.\d+)?", "#", reason or "")
 
 
+# The start of the system load gate's RAM refusal (system_load_gate._blocking_reason).
+_RAM_SHORT_PREFIX = "system RAM too low"
+
+
+def ram_wait_idle_services(exc: Optional[BaseException]) -> list:
+    """The idle plugin services (idle_services.py) a job waiting for RAM could
+    have freed by stopping one, or [] when the wait is not for RAM. The
+    progress footer offers a Stop for each."""
+    if not isinstance(exc, SystemLoadBusyError) or isinstance(exc, SystemRamCapacityError):
+        return []
+    if not str(exc.detail).startswith(_RAM_SHORT_PREFIX):
+        return []
+    from backend.services.idle_services import idle_services
+    return idle_services()
+
+
 def gpu_wait_message(exc: Optional[BaseException], free_mb, need_mb) -> str:
     """What a queued job is waiting for, for the queue panel and progress footer.
 
-    Names the job holding the GPU when the refusal says who it is."""
+    Names the job holding the GPU when the refusal says who it is, and, when
+    the job waits for RAM, the idle services holding some."""
     if isinstance(exc, SystemLoadBusyError):
+        idle = ram_wait_idle_services(exc)
+        if idle:
+            from backend.services.idle_services import describe
+            return (f"Waiting for the system: {exc.detail}. Idle services holding RAM: "
+                    f"{describe(idle)}. Stopping one frees its RAM; it starts again when next used")
         return f"Waiting for the system: {exc.detail}"
     holder = gpu_holder_label(exc)
     if holder:

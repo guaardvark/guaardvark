@@ -66,7 +66,10 @@
     "downloadProgress": "{{name}} · {{done}} de {{total}}",
     "downloadStarting": "{{name}} · iniciando",
     "downloadInstalling": "{{name}} · configurando",
-    "renderError": "Error en la barra de progreso - revisa la consola"
+    "renderError": "Error en la barra de progreso - revisa la consola",
+    "stopIdleService": "Detener {{name}}",
+    "idleServiceStopped": "{{name}} detenido",
+    "idleServiceStopFailed": "No se pudo detener {{name}}"
   },
   "systemMetrics": {
     "fetchFailed": "Error al obtener las métricas del sistema: {{message}}",

@@ -496,7 +496,11 @@ def _checked_voice_request(req: VoiceRequest) -> VoiceRequest:
     * a language Chatterbox does not speak, or one sent with a Kokoro voice
       (400), and one that needs Chatterbox Multilingual, or its language pack,
       before it is installed (409).
+
+    A request that names a language and no voice is spoken in the saved voice
+    that is that language's default (_with_language_default), when it has one.
     """
+    req = _with_language_default(req)
     if not req.reference_clip_path and saved_voices.is_saved_voice_id(req.voice_id):
         req = _with_saved_voice(req)
     _check_chatterbox_language(req)
@@ -518,6 +522,22 @@ def _checked_voice_request(req: VoiceRequest) -> VoiceRequest:
             raise HTTPException(status_code=400, detail=str(e))
         _require_voice_language(voice_id)
     return req
+
+
+def _with_language_default(req: VoiceRequest) -> VoiceRequest:
+    """The request with its language's default voice (backends/saved_voices.py)
+    named, when it names a language and no voice or clip. A named voice or
+    clip always wins, and Kokoro is left alone: it has no saved voices.
+    Without a default the request is unchanged, so it is spoken by the stock
+    voice as before."""
+    if req.reference_clip_path or req.voice_id or req.backend == "kokoro" or not req.language:
+        return req
+    try:
+        language = chatterbox_mtl.normalize_language(req.language)
+    except chatterbox_mtl.UnsupportedLanguage:
+        return req  # _check_chatterbox_language refuses it with the reason
+    voice_id = saved_voices.default_voice_for(language)
+    return req.model_copy(update={"voice_id": voice_id}) if voice_id else req
 
 
 def _with_saved_voice(req: VoiceRequest) -> VoiceRequest:

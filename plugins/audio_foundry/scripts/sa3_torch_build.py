@@ -36,6 +36,9 @@ exists, and the environment checks run it again inside the built venv.
       Exit 2 when no listed build serves every card.
   sa3_torch_build.py skip <catalog> <channel>
       Print the package names `uv sync` must leave out for that build, one per line.
+  sa3_torch_build.py flash-attn <catalog> <channel>
+      Print "yes" when setup installs the catalog's flash-attention wheel for that build,
+      "no" for a build marked "flash_attn": false (Stable Audio 3's ROCm build).
   sa3_torch_build.py requirements <catalog> <channel>
       Print a --require-hashes requirements file for that build's own wheels.
   sa3_torch_build.py check <catalog> <channel>
@@ -139,6 +142,11 @@ def choose(catalog: dict[str, Any], caps: Iterable[Card]) -> dict[str, Any] | No
     return None
 
 
+def uses_flash_attn(b: dict[str, Any]) -> bool:
+    """Whether the catalog's flash-attention wheel goes into this build's environment."""
+    return bool(b.get("flash_attn", True))
+
+
 def skip_names(b: dict[str, Any]) -> list[str]:
     return [p["name"] for p in b.get("packages", [])] + list(b.get("skip", []))
 
@@ -207,8 +215,8 @@ def amd_render_card(nodes: str | None = None, environ: dict[str, str] | None = N
     """The gfx target of the AMD GPU models render on (cuda:0), or None without one.
 
     The ROCm driver lists its GPUs as topology nodes, in the order HIP numbers them; a
-    CPU node has gfx_target_version 0. HIP_VISIBLE_DEVICES (or ROCR_VISIBLE_DEVICES)
-    picks which of them is device 0. The version is decimal major, minor and stepping
+    CPU node has gfx_target_version 0. ROCR_VISIBLE_DEVICES, then HIP_VISIBLE_DEVICES or
+    CUDA_VISIBLE_DEVICES pick which of them is device 0. The version is decimal major, minor and stepping
     (110000 is gfx1100, 90010 is gfx90a).
     """
     nodes = nodes or os.environ.get("GUAARDVARK_KFD_NODES") or KFD_NODES
@@ -221,20 +229,35 @@ def amd_render_card(nodes: str | None = None, environ: dict[str, str] | None = N
         version = int(m.group(1)) if m else 0
         if version:
             gpus.append(f"gfx{version // 10000}{(version // 100) % 100:x}{version % 100:x}")
-    if not gpus:
-        return None
     environ = os.environ if environ is None else environ
-    for var in ("HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES"):
-        first = (environ.get(var) or "").split(",")[0].strip()
-        if first.isdigit():
-            return gpus[int(first)] if int(first) < len(gpus) else None
-    return gpus[0]
+    # As measured with torch 2.14.1+rocm7.2 on a 7900 XTX beside a 780M: ROCR_VISIBLE_DEVICES
+    # picks and orders the cards first; HIP_VISIBLE_DEVICES, else CUDA_VISIBLE_DEVICES,
+    # then indexes into that list (HIP wins over CUDA). An empty value hides every card.
+    hip = environ.get("HIP_VISIBLE_DEVICES")
+    for value in (environ.get("ROCR_VISIBLE_DEVICES"), hip if hip is not None else environ.get("CUDA_VISIBLE_DEVICES")):
+        gpus = _visible(gpus, value)
+    return gpus[0] if gpus else None
+
+
+def _visible(gpus: list[str], value: str | None) -> list[str]:
+    """``gpus`` as a *_VISIBLE_DEVICES value selects them: unset keeps all, empty keeps
+    none, a list of indexes picks and orders them. Other forms (UUIDs) are left alone."""
+    if value is None:
+        return gpus
+    parts = [p.strip() for p in value.split(",") if p.strip()]
+    if not parts:
+        return []
+    if not all(p.isdigit() for p in parts):
+        return gpus
+    return [gpus[int(p)] for p in parts if int(p) < len(gpus)]
 
 
 def gpu_caps(nvidia_smi: str = "nvidia-smi", timeout: float = 5.0,
-             kfd_nodes: str | None = None) -> list[Card]:
+             kfd_nodes: str | None = None,
+             environ: dict[str, str] | None = None) -> list[Card]:
     """The cards a build has to serve: the compute capability of every card nvidia-smi
-    lists, else the gfx target of the AMD card models render on; [] when neither says."""
+    lists, else the gfx target of the AMD card models render on; [] when neither says.
+    ``environ`` holds the visibility variables (default: this process's environment)."""
     try:
         out = subprocess.run([nvidia_smi, "--query-gpu=compute_cap", "--format=csv,noheader"],
                              capture_output=True, text=True, timeout=timeout, check=False)
@@ -244,7 +267,7 @@ def gpu_caps(nvidia_smi: str = "nvidia-smi", timeout: float = 5.0,
         caps = [parse_cap(c) for c in out.stdout.split() if _CAP.match(c.strip())]
         if caps:
             return caps
-    amd = amd_render_card(kfd_nodes)
+    amd = amd_render_card(kfd_nodes, environ=environ)
     return [amd] if amd else []
 
 
@@ -307,6 +330,9 @@ def main(argv: list[str]) -> int:
         return 0
     if command == "skip":
         print("\n".join(skip_names(build(catalog, rest[0]))))
+        return 0
+    if command == "flash-attn":
+        print("yes" if uses_flash_attn(build(catalog, rest[0])) else "no")
         return 0
     if command == "requirements":
         sys.stdout.write(requirements(build(catalog, rest[0])))

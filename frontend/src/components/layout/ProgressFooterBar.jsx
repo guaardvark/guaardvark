@@ -3,13 +3,14 @@
 // shows as a compact chip, and hovering or clicking lists them all.
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Box, LinearProgress, Popover, Typography, Divider, useTheme } from '@mui/material';
+import { Box, Button, LinearProgress, Popover, Typography, Divider, useTheme } from '@mui/material';
 import { useUnifiedProgress } from '../../contexts/UnifiedProgressContext';
 import TaskQueueIndicator from './TaskQueueIndicator';
 import { useAppStore } from '../../stores/useAppStore';
 import { downloadModelOf, useModelDownloadsStore } from '../../stores/useModelDownloadsStore';
 import { navChromeWidth } from '../../config/navCatalog';
 import { listActiveJobs } from '../../api/jobsService';
+import { stopPlugin } from '../../api/pluginsService';
 import {
     activeVideoJobs,
     buildFooterEntries,
@@ -24,6 +25,51 @@ import ScheduledFooterChip from './ScheduledFooterChip';
 import useNightShift, { scheduledCount } from '../../hooks/useNightShift';
 
 const VIDEO_SEED_REFRESH_MS = 30000;
+
+/**
+ * Stop buttons for the idle services a job waiting for RAM names
+ * (entry.idleServices). A stopped service starts again on its next request;
+ * the wait message drops it on the job's next check.
+ */
+function IdleServiceStops({ services }) {
+    const { t } = useUiTranslation();
+    const [state, setState] = useState({});
+    if (!services?.length) return null;
+    const stop = async (service) => {
+        setState((s) => ({ ...s, [service.id]: 'stopping' }));
+        try {
+            await stopPlugin(service.id);
+            setState((s) => ({ ...s, [service.id]: 'stopped' }));
+        } catch {
+            setState((s) => ({ ...s, [service.id]: 'failed' }));
+        }
+    };
+    return (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
+            {services.map((service) => {
+                const st = state[service.id];
+                const size = service.rss_mb ? ` (${(service.rss_mb / 1024).toFixed(1)} GB)` : '';
+                const label = st === 'stopped'
+                    ? t('layout.progressFooter.idleServiceStopped', { name: service.name })
+                    : st === 'failed'
+                        ? t('layout.progressFooter.idleServiceStopFailed', { name: service.name })
+                        : t('layout.progressFooter.stopIdleService', { name: service.name }) + size;
+                return (
+                    <Button
+                        key={service.id}
+                        size="small"
+                        variant="outlined"
+                        disabled={st === 'stopping' || st === 'stopped'}
+                        onClick={() => stop(service)}
+                        sx={{ py: 0, fontSize: '0.7rem', textTransform: 'none' }}
+                    >
+                        {label}
+                    </Button>
+                );
+            })}
+        </Box>
+    );
+}
 const VIDEO_SEED_FINAL_READ_MS = 3000;
 
 /**
@@ -343,6 +389,7 @@ const ProgressFooterBar = () => {
                                     {statusLine(entry)}
                                     {!entry.waiting && entry.progress != null ? ` (${Math.round(entry.progress)}%)` : ''}
                                 </Typography>
+                                <IdleServiceStops services={entry.idleServices} />
                             </Box>
                         ))}
                     </Box>

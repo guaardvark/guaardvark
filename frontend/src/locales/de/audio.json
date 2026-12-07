@@ -120,7 +120,8 @@
     "installMultilingualFirst": "Installiere zuerst Chatterbox Multilingual",
     "moreLanguages": "22 weitere Sprachen hinzufügen...",
     "withoutPreprocessor": "ohne {{what}}",
-    "pickUnconsented": "Importierte Clips ohne Zustimmung: Wähle einen aus, um ihn zu bestätigen"
+    "pickUnconsented": "Importierte Clips ohne Zustimmung: Wähle einen aus, um ihn zu bestätigen",
+    "speaksInLanguageDefault": "Keine Stimme gewählt: Es spricht deine Standardstimme für diese Sprache, {{name}}."
   },
   "music": {
     "title": "Musikkomponist",
@@ -168,6 +169,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "Abschnitts-Tags wie [Verse], [Chorus], [Bridge] prägen das Lied; MiniMax Music 3 singt sie, ACE-Step folgt ihnen, wo es kann.",
     "duration": "Dauer: {{seconds}} Sekunden",
+    "durationUpTo": "Bis zu {{seconds}} Sekunden",
+    "durationUpToHelp": "MiniMax Music 3 beendet das Lied, wo Text und Outro enden; das ist nur die Obergrenze.",
     "polishedFallback": "Optimierter Prompt (Fallback – Ollama nicht verfügbar)",
     "polished": "Optimierter Prompt",
     "discard": "Verwerfen",
@@ -195,6 +198,7 @@
     "recipeHint": "Ein Rezept füllt Stil, Tempo, Tonart, Metrum, Länge und eine Abschnittsgliederung aus. Danach kannst du alles ändern.",
     "recipeInstrumental": "instrumental",
     "recipeNeedsAce15": "Tempo, Tonart und Metrum nutzt nur ACE-Step 1.5. Installiere es unter Modelle verwalten, um sie mitzuschicken.",
+    "recipeNeedsAce15Pick": "Tempo, Tonart und Metrum nutzt nur ACE-Step 1.5. Wähle es als Modell, um sie mitzuschicken.",
     "addSection": "Abschnitt einfügen:",
     "songTitle": "Titel",
     "songTitlePlaceholder": "Optional",
@@ -304,7 +308,14 @@
     "renameTitle": "Diese Stimme umbenennen",
     "renameKeeps": "Alles, was bereits auf diese Stimme eingestellt ist, behält diese bei.",
     "renameFailed": "Der Name konnte nicht gespeichert werden.",
-    "saved": "{{name}} gespeichert. Es wurde für dieses Voiceover ausgewählt: Gib ein Skript ein und generiere es, um es zu hören."
+    "saved": "{{name}} gespeichert. Es wurde für dieses Voiceover ausgewählt: Gib ein Skript ein und generiere es, um es zu hören.",
+    "defaultFor": "Standard für {{language}}",
+    "languageDefaultHelp": "Spricht {{language}}, wenn eine Anfrage die Sprache und keine Stimme nennt. Eine gewählte Stimme hat immer Vorrang.",
+    "languageDefaultMenu": "Standard für eine Sprache",
+    "languageDefaultMenuHelp": "Wähle eine Sprache, die diese Stimme spricht, wenn keine Stimme gewählt ist. Jede Sprache hat eine Standardstimme.",
+    "clearDefaultFor": "Nicht mehr Standard für {{language}}",
+    "defaultNow": "jetzt: {{name}}",
+    "languageDefaultFailed": "Die Standardstimme konnte nicht geändert werden."
   },
   "recorder": {
     "title": "Meine Sprache aufnehmen",
