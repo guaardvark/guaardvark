@@ -168,6 +168,8 @@
     "lyricsPlaceholder": "[Verso]\nnosso carro rodou a noite toda sob uma lua de papel\n[Refrão]\n...",
     "lyricsHelp": "Tags de seção como [Verso], [Refrão], [Ponte] moldam a música; MiniMax Music 3 as canta, ACE-Step as segue onde for possível.",
     "duration": "Duração: {{seconds}} segundos",
+    "durationUpTo": "Até {{seconds}} segundos",
+    "durationUpToHelp": "O MiniMax Music 3 termina a música onde a letra e o outro terminam; isto é apenas o limite.",
     "polishedFallback": "Prompt refinado (fallback — Ollama indisponível)",
     "polished": "Prompt refinado",
     "discard": "Descartar",

@@ -168,6 +168,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "I tag delle sezioni come [Verse], [Chorus], [Bridge] danno forma alla canzone; MiniMax Music 3 li canta, ACE-Step li segue dove possibile.",
     "duration": "Durata: {{seconds}} secondi",
+    "durationUpTo": "Fino a {{seconds}} secondi",
+    "durationUpToHelp": "MiniMax Music 3 termina il brano dove finiscono il testo e l'outro; questo è solo il limite.",
     "polishedFallback": "Prompt migliorato (fallback — Ollama non disponibile)",
     "polished": "Prompt migliorato",
     "discard": "Scarta",

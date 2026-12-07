@@ -168,6 +168,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "Теги секций, такие как [Verse], [Chorus], [Bridge], формируют структуру песни; MiniMax Music 3 исполняет их, ACE-Step следует им по возможности.",
     "duration": "Длительность: {{seconds}} секунд",
+    "durationUpTo": "До {{seconds}} секунд",
+    "durationUpToHelp": "MiniMax Music 3 заканчивает песню там, где заканчиваются текст и аутро; это лишь верхний предел.",
     "polishedFallback": "Улучшенный промпт (запасной вариант — Ollama недоступна)",
     "polished": "Улучшенный промпт",
     "discard": "Удалить",

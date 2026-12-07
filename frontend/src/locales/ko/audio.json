@@ -168,6 +168,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "[Verse], [Chorus], [Bridge]와 같은 섹션 태그가 곡의 구조를 형성합니다. MiniMax Music 3는 이를 가창하며, ACE-Step은 가능한 범위 내에서 이를 따릅니다.",
     "duration": "길이: {{seconds}}초",
+    "durationUpTo": "최대 {{seconds}}초",
+    "durationUpToHelp": "MiniMax Music 3는 가사와 아웃트로가 끝나는 곳에서 곡을 끝냅니다. 이 값은 상한일 뿐입니다.",
     "polishedFallback": "다듬어진 프롬프트 (대체 - Ollama 사용 불가)",
     "polished": "다듬어진 프롬프트",
     "discard": "버리기",

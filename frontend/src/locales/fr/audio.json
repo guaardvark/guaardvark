@@ -168,6 +168,8 @@
     "lyricsPlaceholder": "[Couplet]\nwe drove all night under a paper moon\n[Refrain]\n...",
     "lyricsHelp": "Les balises de section comme [Couplet], [Refrain], [Pont] structurent la chanson ; MiniMax Music 3 les chante, ACE-Step les suit autant que possible.",
     "duration": "Durée : {{seconds}} secondes",
+    "durationUpTo": "Jusqu'à {{seconds}} secondes",
+    "durationUpToHelp": "MiniMax Music 3 termine la chanson là où finissent les paroles et l'outro ; ce n'est qu'une limite.",
     "polishedFallback": "Prompt peaufiné (secours — Ollama indisponible)",
     "polished": "Prompt peaufiné",
     "discard": "Abandonner",

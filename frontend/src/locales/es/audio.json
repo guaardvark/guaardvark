@@ -168,6 +168,8 @@
     "lyricsPlaceholder": "[Verso]\nconducimos toda la noche bajo una luna de papel\n[Estribillo]\n...",
     "lyricsHelp": "Las etiquetas de sección como [Verso], [Estribillo], [Puente] dan forma a la canción; MiniMax Music 3 las canta, ACE-Step las sigue donde puede.",
     "duration": "Duración: {{seconds}} segundos",
+    "durationUpTo": "Hasta {{seconds}} segundos",
+    "durationUpToHelp": "MiniMax Music 3 termina la canción donde terminan la letra y el outro; esto es solo el límite.",
     "polishedFallback": "Prompt pulido (respaldo — Ollama no disponible)",
     "polished": "Prompt pulido",
     "discard": "Descartar",

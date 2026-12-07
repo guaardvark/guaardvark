@@ -168,6 +168,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "Sectietags zoals [Verse], [Chorus], [Bridge] bepalen de structuur; MiniMax Music 3 zingt ze, ACE-Step volgt ze waar mogelijk.",
     "duration": "Duur: {{seconds}} seconden",
+    "durationUpTo": "Tot {{seconds}} seconden",
+    "durationUpToHelp": "MiniMax Music 3 beëindigt het nummer waar de tekst en de outro eindigen; dit is alleen de limiet.",
     "polishedFallback": "Gepolijste prompt (fallback — Ollama niet beschikbaar)",
     "polished": "Gepolijste prompt",
     "discard": "Verwijderen",

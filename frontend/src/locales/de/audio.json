@@ -168,6 +168,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "Abschnitts-Tags wie [Verse], [Chorus], [Bridge] prägen das Lied; MiniMax Music 3 singt sie, ACE-Step folgt ihnen, wo es kann.",
     "duration": "Dauer: {{seconds}} Sekunden",
+    "durationUpTo": "Bis zu {{seconds}} Sekunden",
+    "durationUpToHelp": "MiniMax Music 3 beendet das Lied, wo Text und Outro enden; das ist nur die Obergrenze.",
     "polishedFallback": "Optimierter Prompt (Fallback – Ollama nicht verfügbar)",
     "polished": "Optimierter Prompt",
     "discard": "Verwerfen",
