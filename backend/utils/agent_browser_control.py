@@ -47,6 +47,8 @@ CLOSE_WAIT_S = 10.0
 # existing window instead of starting one while the old process is listed.
 GONE_WAIT_S = 5.0
 LAUNCH_TIMEOUT_S = 30.0
+# A browser opened for a person is listed within a few seconds of the launch.
+OPEN_WAIT_S = 15.0
 
 # What the agent desktop hands the programs it starts
 # (scripts/start_agent_display.sh runs the session under ``env -i``). Nothing
@@ -254,6 +256,13 @@ def open_for_person(url: str) -> Optional[str]:
             return "the agent browser did not close"
         if not _launch(control_port=False, urls=(url,)):
             return "the agent browser could not be started"
+        # The launcher exits 0 without starting anything when it believes a
+        # browser is already up, so the process itself is the confirmation.
+        deadline = time.monotonic() + OPEN_WAIT_S
+        while not agent_firefox_pids():
+            if time.monotonic() >= deadline:
+                return "the agent browser did not start"
+            time.sleep(0.5)
         return None
     finally:
         clear_display_in_use()
