@@ -545,8 +545,10 @@ class RealLoraTrainer:
             base = self._installed_base(registry_base)
         except RuntimeError as e:
             return {"status": "failed", "error": str(e)}
-        from backend.services.media_model_registry import get_profile, train_text_encoder_path
+        from backend.services.media_model_registry import get_profile, train_recipe, train_text_encoder_path
         text_encoder = train_text_encoder_path(get_profile(registry_base) or {})
+        # Share of the transformer's layers kept in system RAM and streamed in.
+        offload = float(train_recipe(registry_base).get("layer_offloading_percent") or 0)
 
         with self._lock:
             target_dir = Path(output_dir).resolve()
@@ -595,12 +597,17 @@ class RealLoraTrainer:
                     "name_or_path": base, "arch": "ideogram4",
                     "quantize": True, "quantize_te": True, "low_vram": True,
                     **({"model_kwargs": {"text_encoder_path": text_encoder}} if text_encoder else {}),
+                    **({"layer_offloading": True, "layer_offloading_transformer_percent": offload,
+                        "layer_offloading_text_encoder_percent": 1.0} if offload else {}),
                 },
             }]}, "meta": {"name": "[name]", "version": "1.0"}}
             config_path = work / "config.yaml"
             config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
 
             env = self._gpu_env()
+            # The worker's PYTHONPATH holds the Guaardvark checkout, whose own
+            # extensions/ package would shadow ai-toolkit's extensions/.
+            env["PYTHONPATH"] = str(self._AITK_DIR)
             env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
                         "HF_HUB_DISABLE_TELEMETRY": "1", "DISABLE_TELEMETRY": "1", "WANDB_MODE": "disabled"})
             log_file = self._REPO_ROOT / "logs" / "lora_trainer_ai_toolkit.log"
@@ -660,7 +667,10 @@ class RealLoraTrainer:
             if timed_out.is_set():
                 return {"status": "failed", "error": f"ai-toolkit training passed its {budget // 60} minute budget and was stopped."}
             if rc != 0:
-                return {"status": "failed", "error": "ai-toolkit training failed: " + " | ".join(tail[-6:])}
+                # The exception line says what went wrong; a traceback's tail is file paths.
+                cause = next((ln.strip() for ln in reversed(tail)
+                              if re.match(r"^\s*[A-Za-z_.]*(Error|Exception)\b.*:", ln)), None)
+                return {"status": "failed", "error": "ai-toolkit training failed: " + (cause or " | ".join(tail[-3:]))}
             produced = work / "output" / job_name / f"{job_name}.safetensors"
             if not produced.is_file() or produced.stat().st_size < 1024:
                 return {"status": "failed", "error": f"ai-toolkit finished but wrote no LoRA at {produced}"}
