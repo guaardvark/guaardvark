@@ -65,7 +65,9 @@ const availableCheck = {
 
 const renderCard = (plugin = comfyPlugin) => {
   const showMessage = vi.fn();
-  render(<PluginCard plugin={plugin} onAction={vi.fn()} onConfigOpen={vi.fn()} showMessage={showMessage} />);
+  render(<PluginCard plugin={plugin} onAction={vi.fn()} onConfigSave={vi.fn()} showMessage={showMessage} />);
+  // Version, update and repair are in the card's details dialog, opened by its gear.
+  fireEvent.click(screen.getByTestId(`plugin-details-button-${plugin.id}`));
   return { showMessage };
 };
 
