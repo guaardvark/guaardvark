@@ -57,7 +57,7 @@ def generate_csv():
         "output_filename": "bulk_content.csv",
         "client": "Professional Services",
         "project": "Legal Services Marketing",
-        "website": "datacenterknowledge.com/business",
+        "website": "example.com",
         "topics": ["topic1", "topic2", ...] or "auto",
         "num_items": 100,
         "concurrent_workers": 10,
@@ -136,7 +136,7 @@ def _handle_single_csv_generation(data: Dict):
         prompt = data.get("prompt", "")
         client = data.get("client", "Professional Services")
         project = data.get("project", "Content Generation")
-        website = data.get("website", "professional-website.com")
+        website = data.get("website", "example.com")
         
         # Validate required fields
         if not prompt:
@@ -260,7 +260,7 @@ def generate_large_scale_csv():
         "output_filename": "large_dataset.csv",
         "client": "Professional Services",
         "project": "Legal Services Marketing",
-        "website": "datacenterknowledge.com/business",
+        "website": "example.com",
         "topics": ["topic1", "topic2", ...] or "auto",
         "num_items": 1000,
         "concurrent_workers": 10,

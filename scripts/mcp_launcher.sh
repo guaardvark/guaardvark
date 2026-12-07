@@ -46,7 +46,7 @@ done
 
 if [ -z "$root" ]; then
   echo "guaardvark-mcp: no installed Guaardvark checkout found." >&2
-  echo "  Run 'python -m backend.mcp install' once from your checkout," >&2
+  echo "  Run 'guaardvark mcp install' once from your checkout," >&2
   echo "  or export GUAARDVARK_ROOT=/path/to/guaardvark, then reload plugins." >&2
   echo "  The checkout needs backend/venv (run ./start.sh once)." >&2
   exit 1

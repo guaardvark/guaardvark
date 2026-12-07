@@ -143,7 +143,7 @@ def _light_fallback(prompt: str, style: Optional[str]) -> str:
     prompt. Never raises."""
     try:
         from backend.utils.prompt_enhancer import enhance_video_prompt
-        enhanced = enhance_video_prompt(prompt, style=(style or "cinematic"))
+        enhanced = enhance_video_prompt(prompt, style=(style or "cinematic"), level="full")
         if enhanced and enhanced.strip():
             return enhanced
     except Exception:

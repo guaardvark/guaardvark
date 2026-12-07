@@ -265,13 +265,13 @@
     "models": {
       "wan225b": {
         "label": "Wan 2.2 5B TI2V (권장)",
-        "description": "빠른 5초 클립, 16GB에 적합 — 오프로드 없음. 텍스트 + 이미지 기반 비디오 생성."
+        "description": "빠른 5초 클립, 6GB 이상 카드에서 실행. 텍스트 + 이미지 기반 비디오 생성."
       },
       "wan2214b": {
         "description": "최고 품질, 5초 비디오 (16GB VRAM)"
       },
       "wan2214bI2v": {
-        "description": "최고 수준의 이미지-비디오, 5초 클립 (16GB VRAM)"
+        "description": "최고 수준의 이미지-비디오, 5초 클립 (8GB VRAM 이상)"
       },
       "cogvideox5b": {
         "description": "6초 비디오, 인프로세스 디퓨저 — ComfyUI 불필요 (~16GB VRAM)"

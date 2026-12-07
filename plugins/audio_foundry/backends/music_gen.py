@@ -55,6 +55,11 @@ class MusicGenBackend(AudioBackend):
     def is_loaded(self) -> bool:
         return self._engines[self._active].is_loaded
 
+    @property
+    def loaded_models(self) -> list[str]:
+        """The catalog ids of the engines that hold their model now."""
+        return [model for model, engine in self._engines.items() if engine.is_loaded]
+
     def select_for_request(self, params: dict[str, Any]) -> bool:
         """Make the engine ``params`` names the active one.
 
@@ -88,8 +93,7 @@ class MusicGenBackend(AudioBackend):
         self.prepare_plan(params)
         params.pop("model", None)
         engine = self._engines[MODEL_V15]
-        if not engine.is_loaded:
-            engine.load()
+        self._require_loaded(engine)
         plan = getattr(engine, "plan", None)
         if plan is None:
             raise RuntimeError("ACE-Step 1.5 cannot arrange a song")
@@ -99,6 +103,13 @@ class MusicGenBackend(AudioBackend):
         self.select_for_request(params)
         params.pop("model", None)
         engine = self._engines[self._active]
-        if not engine.is_loaded:
-            engine.load()
+        self._require_loaded(engine)
         return engine.generate(**params)
+
+    @staticmethod
+    def _require_loaded(engine: AudioBackend) -> None:
+        """Loading is the dispatcher's job: it asks for the GPU first and waits
+        when the card is short. An engine loaded from here would take the card
+        with no request at all."""
+        if not engine.is_loaded:
+            raise RuntimeError(f"{engine.name} is not loaded; the dispatcher loads it before a request runs")

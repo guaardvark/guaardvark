@@ -26,6 +26,7 @@ import {
 } from "@mui/material";
 import MusicVideoIcon from "@mui/icons-material/MusicVideo";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
+import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import CloseIcon from "@mui/icons-material/Close";
 import LockIcon from "@mui/icons-material/Lock";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
@@ -33,12 +34,14 @@ import EditIcon from "@mui/icons-material/Edit";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import HistoryIcon from "@mui/icons-material/History";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
+import lazyWithReload from "../utils/lazyWithReload";
 
 import { uploadFile } from "../api/documentService";
 import {
   listMusicVideos,
   getMusicVideo,
   createMusicVideo,
+  uploadMusicVideoPhoto,
   approveMusicVideo,
   deleteMusicVideo,
   clearMusicVideos,
@@ -82,6 +85,7 @@ import { useUiTranslation, translate, uiLocale, Trans } from "../i18n";
 import { useOpeningSettings, useSaveSettings } from "../hooks/useSavedSettings";
 import { clearSavedSettings } from "../utils/savedSettings";
 import { CardWorkspace } from "../components/board";
+import ShareExportButton from "../components/share/ShareExportButton";
 
 const POLL_MS = 5000;
 const DEFAULT_KEYFRAME_MODEL = "flux-schnell";
@@ -115,6 +119,13 @@ const planFieldLabel = (key) => (key === "treatment"
 // Local presentational + interactive component for the cut plan + Director prompts.
 // Keeps the main page component from exploding in size.
 // onDirtyChange(bool) tells the page whether the plan has unsaved edits.
+const VideoModelsModal = lazyWithReload(() => import("../components/modals/VideoModelsModal"));
+
+// The model "Singer on camera" renders singing cuts with (video model registry).
+const SINGER_MODEL_ID = "wan22-s2v-14b";
+// Photos of one person a video can star (music_video_photos.MAX_PHOTOS).
+const MAX_PHOTOS = 3;
+
 function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
   const { t } = useUiTranslation();
   const cutPlan = detail.cut_plan || [];
@@ -134,8 +145,13 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
       storyboard_path: clip.storyboard_path || null,
       locked: !!clip.locked,
       seed: Number.isInteger(clip.seed) ? clip.seed : null,
+      sings: clip.kind === "performance",
+      vocalCoverage: typeof clip.vocal_coverage === "number" ? clip.vocal_coverage : null,
     };
   });
+  // Singer on camera: cuts can be switched between singing and plain only
+  // when the video was analysed with it (the vocal stem exists).
+  const canSing = !!(detail.performance_enabled && detail.vocal_stem);
 
   const totalDuration = rows.length ? Math.max(...rows.map((r) => r.end || 0)) : 0;
   // Sections in song order (a label can come back, e.g. verse → drop → verse).
@@ -628,6 +644,26 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
                       {t("musicVideo.plan.energy", { energy: (row.energy || 0).toFixed(2) })}
                     </Typography>
                     <Box sx={{ flex: 1 }} />
+                    {canSing && (
+                      <Tooltip title={
+                        row.vocalCoverage === null
+                          ? t("musicVideo.plan.singsTooltip")
+                          : t("musicVideo.plan.singsCoverage", { pct: Math.round(row.vocalCoverage * 100) })
+                      }>
+                        <Chip
+                          size="small"
+                          label={t("musicVideo.plan.sings")}
+                          color={row.sings ? "secondary" : "default"}
+                          variant={row.sings ? "filled" : "outlined"}
+                          disabled={busy || !(onEditCut && isEditable)}
+                          onClick={onEditCut && isEditable
+                            ? () => onEditCut(row.index, { kind: row.sings ? "visual" : "performance" })
+                            : undefined}
+                          aria-pressed={row.sings}
+                          aria-label={t("musicVideo.plan.singsAria", { index: row.index })}
+                        />
+                      </Tooltip>
+                    )}
                     {onEditCut && isEditable && (
                       <>
                         <TextField
@@ -1311,6 +1347,53 @@ const MusicVideoPage = () => {
     },
   };
   const [i2vModelRows, setI2vModelRows] = useState(null);
+  // Singer on camera: off unless switched on; its model row decides whether
+  // the switch offers an Install first.
+  const [singerOn, setSingerOn] = useState(false);
+  // Photos of the person the video stars: every keyframe is made from them.
+  const [photos, setPhotos] = useState([]);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [singerPronoun, setSingerPronoun] = useState("");
+  const photoInputRef = useRef(null);
+  const addPhotos = async (picked) => {
+    const room = MAX_PHOTOS - photos.length;
+    const chosen = Array.from(picked || []).slice(0, room);
+    if (!chosen.length) return;
+    setPhotoBusy(true);
+    setError(null);
+    try {
+      const added = [];
+      for (const one of chosen) {
+        added.push(await uploadMusicVideoPhoto(one));
+      }
+      setPhotos((prev) => [...prev, ...added].slice(0, MAX_PHOTOS));
+      // A photo of someone is there to see them sing, when the singer model is installed.
+      if (singerModel?.ready) setSingerOn(true);
+    } catch (e) {
+      setError(formatUiError(e?.response?.data?.error) || e.message);
+    } finally {
+      setPhotoBusy(false);
+      if (photoInputRef.current) photoInputRef.current.value = "";
+    }
+  };
+  const [singerModel, setSingerModel] = useState(null);
+  const [videoModelsOpen, setVideoModelsOpen] = useState(false);
+  const refreshSinger = useCallback(() => {
+    fetch("/api/batch-video/models")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const rows = (data?.data || data || {}).models || [];
+        const row = rows.find((m) => m.id === SINGER_MODEL_ID);
+        setSingerModel(row ? {
+          name: row.name,
+          ready: !!row.is_ready,
+          installGb: row.install_size_gb,
+          license: row.license_info?.spdx || row.license_info?.name || null,
+        } : null);
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(() => { refreshSinger(); }, [refreshSinger]);
   const i2vModelOptions = i2vModelRows
     ? Object.fromEntries(Object.entries(i2vModelRows).map(([id, m]) => [id, {
       label: m.ready ? m.name : t("musicVideo.create.notInstalledName", { name: m.name }),
@@ -1461,6 +1544,12 @@ const MusicVideoPage = () => {
         keyframe_model: keyframeModel,
         i2v_model: i2vModel,
       };
+      if (singerOn) {
+        if (!singerModel?.ready) throw new Error(t("musicVideo.create.singerNeedsInstall"));
+        settings.performance_enabled = true;
+      }
+      if (photos.length) settings.source_photos = photos.map((ph) => ph.name);
+      if (singerPronoun) settings.singer_pronoun = singerPronoun;
       if (useLoraConsistency && selectedSubjectIds.length > 0) {
         settings.subject_ids = selectedSubjectIds;
       }
@@ -1478,6 +1567,8 @@ const MusicVideoPage = () => {
       setStylePrompt("");
       setUserTreatment("");
       setFile(null);
+      setPhotos([]);
+      setSingerPronoun("");
       // The cast belongs to that video; the other settings stay for the next one.
       setUseLoraConsistency(false);
       setSelectedSubjectIds([]);
@@ -1780,6 +1871,50 @@ const MusicVideoPage = () => {
                   onChange={(e) => setFile(e.target.files?.[0] || null)}
                 />
               </Button>
+              <Box>
+                <Button
+                  component="label" variant="outlined" startIcon={<AddPhotoAlternateIcon />}
+                  disabled={photoBusy || photos.length >= MAX_PHOTOS}
+                  sx={{ justifyContent: "flex-start", width: "100%" }}
+                >
+                  {photos.length ? t("musicVideo.create.addAnotherPhoto") : t("musicVideo.create.addPhoto")}
+                  <input
+                    ref={photoInputRef} type="file" hidden multiple accept="image/*"
+                    onChange={(e) => addPhotos(e.target.files)}
+                  />
+                </Button>
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+                  {t("musicVideo.create.photoHelp")}
+                </Typography>
+                {photos.length > 0 && (
+                  <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "flex-start" }}>
+                    {photos.map((ph) => (
+                      <Box key={ph.name} sx={{ position: "relative" }}>
+                        <Box
+                          component="img" src={ph.url} alt={t("musicVideo.create.photoAlt")}
+                          sx={{ height: 72, borderRadius: 1, display: "block" }}
+                        />
+                        <IconButton
+                          size="small" aria-label={t("musicVideo.create.removePhoto")}
+                          onClick={() => setPhotos((prev) => prev.filter((x) => x.name !== ph.name))}
+                          sx={{ position: "absolute", top: -8, right: -8, bgcolor: "background.paper" }}
+                        >
+                          <CloseIcon sx={{ fontSize: 14 }} />
+                        </IconButton>
+                      </Box>
+                    ))}
+                    <TextField
+                      select size="small" label={t("musicVideo.create.whoSings")}
+                      value={singerPronoun} onChange={(e) => setSingerPronoun(e.target.value)}
+                      sx={{ minWidth: 150 }}
+                    >
+                      <MenuItem value="">{t("musicVideo.create.whoSingsAuto")}</MenuItem>
+                      <MenuItem value="She">{t("musicVideo.create.whoSingsWoman")}</MenuItem>
+                      <MenuItem value="He">{t("musicVideo.create.whoSingsMan")}</MenuItem>
+                    </TextField>
+                  </Stack>
+                )}
+              </Box>
 
               <Link
                 component="button" type="button" variant="body2" underline="hover"
@@ -1892,6 +2027,33 @@ const MusicVideoPage = () => {
                     {t("musicVideo.create.loraHint")}
                   </Typography>
 
+                  {singerModel && (
+                    <>
+                      <Stack direction="row" spacing={1} sx={{ alignItems: "center", pl: 0.5, mt: 0.5 }}>
+                        <input
+                          type="checkbox"
+                          checked={singerOn}
+                          onChange={(e) => setSingerOn(e.target.checked)}
+                          id="singer-on-camera"
+                        />
+                        <label htmlFor="singer-on-camera" style={{ fontSize: "0.875rem", color: "rgba(255,255,255,0.7)" }}>
+                          {t("musicVideo.create.singer")}
+                        </label>
+                        {singerOn && !singerModel.ready && (
+                          <Button size="small" variant="outlined" onClick={() => setVideoModelsOpen(true)}>
+                            {t("musicVideo.create.singerInstall", {
+                              size: singerModel.installGb ?? "",
+                              license: singerModel.license || "",
+                            })}
+                          </Button>
+                        )}
+                      </Stack>
+                      <Typography variant="caption" sx={{ color: "text.secondary", pl: 2.5, display: "block" }}>
+                        {t("musicVideo.create.singerHint")}
+                      </Typography>
+                    </>
+                  )}
+
                   {useLoraConsistency && (
                     <TextField
                       select
@@ -1990,7 +2152,7 @@ const MusicVideoPage = () => {
               </Collapse>
 
               {error && <Alert severity="error" onClose={() => setError(null)}>{formatUiError(error)}</Alert>}
-              <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode />
+              <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode needsGpu="musicVideo" />
               <Button variant="contained" onClick={handleCreate} disabled={busy || gpuSubmitBlocked}>
                 {busy ? <CircularProgress size={20} /> : (hasActiveGeneration ? t("musicVideo.create.addToQueue") : t("musicVideo.create.submit"))}
               </Button>
@@ -2519,6 +2681,9 @@ const MusicVideoPage = () => {
                     style={{ width: "100%", borderRadius: 8, background: "#000" }}
                     src={documentDownloadUrl(detail.output_document_id)}
                   />
+                  <Box>
+                    <ShareExportButton source={{ documentId: detail.output_document_id }} variant="outlined" />
+                  </Box>
                 </Stack>
               )}
 
@@ -2588,6 +2753,14 @@ const MusicVideoPage = () => {
           await refreshList();
         }}
       />
+      <React.Suspense fallback={null}>
+        <VideoModelsModal
+          open={videoModelsOpen}
+          onClose={() => { setVideoModelsOpen(false); refreshSinger(); }}
+          highlightModelId={SINGER_MODEL_ID}
+          showMessage={(msg, severity) => { if (severity === "error") setError(msg); }}
+        />
+      </React.Suspense>
     </Box>
   );
 };

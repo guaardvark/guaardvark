@@ -127,12 +127,6 @@
     "advancedEnableFailed": "Échec de l'activation du RAG avancé : {{error}}",
     "advancedDisableFailed": "Échec de la désactivation du RAG avancé : {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "Impossible d'enregistrer l'accès Web ; le paramètre n'a pas été modifié. {{error}}",
-    "saveFailed": "Impossible d'enregistrer l'accès Web ; le paramètre n'a pas été modifié.",
-    "enabled": "Accès Web activé : les outils peuvent récupérer des pages et effectuer des recherches sur le Web, et le navigateur de l'agent peut ouvrir des sites externes.",
-    "disabled": "Accès Web désactivé : les outils Web sont bloqués et le navigateur de l'agent n'ouvre que des pages locales (toute tâche d'agent en cours a été arrêtée)."
-  },
   "toggles": {
     "saveFailed": "Impossible d'enregistrer : {{error}}. Le paramètre n'a pas été modifié.",
     "verboseOn": "Journalisation détaillée activée.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "Échec de la mise à jour du paramètre de réflexion du Chat",
     "planModeOn": "Les nouveaux chats commencent en mode plan",
     "planModeOff": "Les nouveaux chats commencent sans mode plan",
-    "planModeFailed": "Impossible d'enregistrer le paramètre du mode plan",
-    "modelCodeNetworkOn": "Le code que l'assistant exécute peut accéder à Internet",
-    "modelCodeNetworkOff": "Le code que l'assistant exécute n'a pas d'accès à Internet",
-    "modelCodeNetworkFailed": "Impossible d'enregistrer le paramètre pour le code que l'assistant exécute"
+    "planModeFailed": "Impossible d'enregistrer le paramètre du mode plan"
   },
   "embedding": {
     "notRebuilt": "Non reconstruit automatiquement : {{items}}",
@@ -338,11 +329,6 @@
     "thinkingTooltip": "Par défaut pour les modèles de réflexion. Par chat : /thinking activé ou désactivé.",
     "planMode": "Mode plan",
     "planModeTooltip": "Démarrer les nouveaux chats en mode plan : analyser chaque requête d'abord, et ne rien changer avant d'approuver un plan. /plan permet de le basculer par chat.",
-    "modelCodeNetwork": "+ Code exécuté",
-    "modelCodeNetworkTooltip": "Fait partie de l'accès Web : permet au Python et au JavaScript que l'assistant écrit et exécute d'accéder à Internet. Désactivé : ce code s'exécute sans réseau, il ne peut donc rien envoyer hors de cette machine. Désactiver l'accès Web désactive également cette option.",
-    "modelCodeNetworkNeedsWeb": "Activez d'abord l'accès Web. Cette option permet au code que l'assistant exécute d'utiliser Internet, et se désactive dès que l'accès Web est coupé.",
-    "webAccess": "Accès Web",
-    "webAccessTooltip": "Permet aux outils web, navigateur et adresse d'accéder à Internet. Le code que l'assistant exécute n'accède à Internet que si l'option à côté est activée.",
     "voiceChat": "Chat vocal",
     "voiceChatTooltip": "Parlez à l'assistant et écoutez les réponses. Stocké dans ce navigateur.",
     "retrieval": "Récupération",
@@ -403,7 +389,14 @@
     "voice": "Voix",
     "audio": "Audio",
     "trainingTooltip": "Bibliothèques Python optionnelles dont la page Entraînement a besoin pour le réglage fin ; installées uniquement lorsque vous cliquez sur Installer",
-    "training": "Bibliothèques d'entraînement"
+    "training": "Bibliothèques d'entraînement",
+    "files": "Fichiers générés",
+    "filesHelp": "Ce que contient le fichier d'une image ou d'un clip créé ici.",
+    "embedRecipe": "Enregistrer les paramètres dans les fichiers générés",
+    "embedRecipeTooltip": "Activé : chaque image (PNG) et clip (MP4) généré contient son prompt, modèle, seed et paramètres dans le fichier, avec une note « Créé avec Guaardvark », de sorte que le relâcher sur Gén. Image, Gén. Vidéo ou le chat les charge à nouveau. Toute personne à qui vous envoyez le fichier peut les lire. Désactivé : les nouveaux fichiers sont écrits sans ces informations. Rien n'est envoyé dans les deux sens.",
+    "embedRecipeOn": "Les nouvelles images et clips porteront leurs paramètres dans le fichier.",
+    "embedRecipeOff": "Les nouvelles images et clips seront écrites sans leurs paramètres.",
+    "embedRecipeNotConfirmed": "le serveur n'a pas confirmé le paramètre"
   },
   "knowledgePanel": {
     "title": "Connaissances",
@@ -432,6 +425,8 @@
     "pending": "Index en attente",
     "reranker": "Relanceur de recherche",
     "rerankerHelp": "Un second modèle qui relit les passages trouvés par une recherche et place les plus pertinents en premier. Les recherches fonctionnent sans lui.",
+    "libraryFolders": "Dossiers de la Bibliothèque",
+    "libraryFoldersHelp": "Dossiers sur cet ordinateur que le chat peut lire là où ils se trouvent, avec tout ce qu'ils contiennent. Ajouter un dossier est votre permission pour l'ensemble du contenu. Rien n'est copié, téléchargé ou indexé ; le chat trouve les Fichiers par nom, recherche à l'intérieur et les lit quand vous le demandez.",
     "doclingModels": "Modèles de mise en page PDF",
     "doclingModelsHelp": "Lisent les titres, l'ordre de lecture et les tableaux d'un PDF pour qu'un passage puisse citer sa section et sa page. Sans eux, les PDF sont indexés en texte brut.",
     "autoresearch": "Auto-recherche",
@@ -550,7 +545,7 @@
     "database": "Base de données",
     "databaseValue": "{{documents}} documents · {{folders}} dossiers · {{jobs}} lignes d'historique des tâches",
     "title": "Supprimer l'historique de génération",
-    "description": "Supprime définitivement chaque image, vidéo, infographie et fichier audio généré, y compris les lots déplacés dans d'autres dossiers de la Bibliothèque : les fichiers, leurs entrées dans la Bibliothèque et l'Historique des tâches, ainsi que les dossiers de sortie et d'entrée propres à ComfyUI.",
+    "description": "Supprime définitivement chaque image, vidéo, infographie et fichier audio généré, y compris les lots déplacés dans d'autres dossiers de la Bibliothèque : les fichiers, leurs entrées dans la Bibliothèque et l'Historique des tâches, ainsi que les rendus et fichiers envoyés que les générateurs ont laissés dans les dossiers de sortie et d'entrée de ComfyUI. Les dossiers que vous y avez créés et les fichiers de sortie qu'aucun générateur n'a nommés sont conservés.",
     "runningSkipped": "Les lots en cours de génération sont ignorés et conservés.",
     "comfyRendering": "ComfyUI est encore en cours de rendu ; ses dossiers ne sont pas modifiés cette fois.",
     "upscaleRunning": "Un agrandissement est encore en cours ; ses fichiers sont laissés en place cette fois.",

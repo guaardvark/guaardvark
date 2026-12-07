@@ -127,12 +127,6 @@
     "advancedEnableFailed": "启用高级 RAG 失败：{{error}}",
     "advancedDisableFailed": "禁用高级 RAG 失败：{{error}}"
   },
-  "web": {
-    "saveFailedWithError": "无法保存网络访问；设置未更改。{{error}}",
-    "saveFailed": "无法保存网络访问；设置未更改。",
-    "enabled": "已启用网络访问：工具可以获取页面并搜索网络，且智能体的浏览器可以打开外部网站。",
-    "disabled": "已禁用网络访问：网络工具已被屏蔽，且智能体的浏览器仅打开本地页面（任何正在运行的智能体任务均已停止）。"
-  },
   "toggles": {
     "saveFailed": "无法保存：{{error}}。设置未更改。",
     "verboseOn": "已启用详细日志。",
@@ -182,10 +176,7 @@
     "thinkingFailed": "更新对话思考设置失败",
     "planModeOn": "新对话将以计划模式开始",
     "planModeOff": "新对话将不启用计划模式",
-    "planModeFailed": "无法保存计划模式设置",
-    "modelCodeNetworkOn": "助手运行的代码可以使用互联网",
-    "modelCodeNetworkOff": "助手运行的代码无法访问互联网",
-    "modelCodeNetworkFailed": "无法保存助手运行代码的网络设置"
+    "planModeFailed": "无法保存计划模式设置"
   },
   "embedding": {
     "notRebuilt": "未自动重建：{{items}}",
@@ -337,11 +328,6 @@
     "thinkingTooltip": "思考模型的默认设置。单个对话：输入 /thinking 开启或关闭。",
     "planMode": "计划模式",
     "planModeTooltip": "在计划模式下开始新对话：首先分析每个请求，在您确认计划前不进行任何更改。/plan 可在单个对话中切换该模式。",
-    "modelCodeNetwork": "+ 运行代码",
-    "modelCodeNetworkTooltip": "Web 访问的一部分：允许助手编写并运行的 Python 和 JavaScript 访问互联网。关闭：该代码在无网络状态下运行，因此无法发送任何数据到本机器之外。关闭 Web 访问也会同时关闭此项。",
-    "modelCodeNetworkNeedsWeb": "请先开启 Web 访问。此选项允许运行的 Code 助手使用互联网，并在关闭 Web 访问时自动关闭。",
-    "webAccess": "网络访问",
-    "webAccessTooltip": "允许 Web、浏览器和地址工具连接互联网。只有在开启旁边的选项时，运行的 Code 助手才能访问互联网。",
     "voiceChat": "语音对话",
     "voiceChatTooltip": "与助手通话并听到回复。存储于此浏览器中。",
     "retrieval": "检索",
@@ -402,7 +388,14 @@
     "voice": "语音",
     "audio": "音频",
     "trainingTooltip": "训练页面所需的可选 Python 库用于微调；仅在您点击安装时才会安装",
-    "training": "训练库"
+    "training": "训练库",
+    "files": "生成文件",
+    "filesHelp": "此处生成的图片或片段在文件中所包含的内容。",
+    "embedRecipe": "在生成文件中嵌入设置",
+    "embedRecipeTooltip": "开启：每张生成的图片 (PNG) 和片段 (MP4) 都会在文件内包含其提示词、模型、种子和设置，并附带 \"Made with Guaardvark\" 注记，因此将其拖回“图像生成”、“视频生成”或“对话”中即可重新加载。发送文件给任何人时，对方也可以读取这些信息。关闭：新文件将不包含这些信息。任何信息都不会被发送到任何地方。",
+    "embedRecipeOn": "新生成的图片和片段将包含其设置。",
+    "embedRecipeOff": "新生成的图片和片段将不包含其设置。",
+    "embedRecipeNotConfirmed": "服务器未确认该设置"
   },
   "knowledgePanel": {
     "title": "知识",
@@ -431,6 +424,8 @@
     "pending": "索引待处理",
     "reranker": "搜索重排序",
     "rerankerHelp": "第二个模型，用于重新读取搜索到的段落并将最相关的排在前面。没有它，搜索仍可正常工作。",
+    "libraryFolders": "库文件夹",
+    "libraryFoldersHelp": "此电脑上允许“对话”读取的文件夹及其内部的所有内容。添加文件夹即表示您授予了对其中所有内容的权限。任何内容都不会被复制、上传或索引；“对话”通过名称查找文件，并在您要求时搜索并读取其中的内容。",
     "doclingModels": "PDF 版面模型",
     "doclingModelsHelp": "读取 PDF 的标题、阅读顺序和表格，使段落可以引用其所在章节和页码。没有这些模型时，PDF 将作为纯文本编入索引。",
     "autoresearch": "自动研究",
@@ -549,7 +544,7 @@
     "database": "数据库",
     "databaseValue": "{{documents}} 文档 · {{folders}} 文件夹 · {{jobs}} 任务历史行",
     "title": "删除生成历史",
-    "description": "永久删除所有生成的图像、视频、信息图和音频文件，包括移动到其他库文件夹中的批次：包括文件本身、它们在库和任务历史中的条目，以及 ComfyUI 自身的输出和输入文件夹。",
+    "description": "永久删除所有生成的图像、视频、信息图和音频文件，包括移动到其他库文件夹中的批次：包括文件本身、它们在库和任务历史中的条目，以及生成器留在 ComfyUI 输出和输入文件夹中的渲染结果和上传文件。您在其中自行创建的文件夹，以及不是由生成器命名的输出文件，都会保留。",
     "runningSkipped": "仍在生成的批次将被跳过并保留在原位。",
     "comfyRendering": "ComfyUI 仍在渲染；本次将保留其相关文件夹。",
     "upscaleRunning": "仍有放大任务在运行；这次不会动它的文件。",

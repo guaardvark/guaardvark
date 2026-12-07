@@ -300,6 +300,7 @@ class ReadCodeTool(BaseTool):
     """Tool to read source code files"""
 
     name = "read_code"
+    reads_outside = "a file"
     chat_summary = (
         "Read a file of Guaardvark's own code, whole or by start_line/end_line; a long file comes in "
         "pages, each ending with the next start_line. Use it rather than cat."
@@ -405,6 +406,7 @@ class SearchCodeTool(BaseTool):
     """Tool to search for patterns across the codebase"""
 
     name = "search_code"
+    reads_outside = "a file"
     chat_summary = (
         "Find lines matching a regex in Guaardvark's own code; returns numbered path:line hits. "
         "file_glob narrows it to one file or folder."
@@ -1282,6 +1284,7 @@ class ReadASTNodeTool(BaseTool):
     """Tool to precisely extract a class or function from a Python file using AST."""
 
     name = "read_ast_node"
+    reads_outside = "a file"
     chat_summary = (
         "Read one Python function or class whole: filepath and node_name (folder_id empty reads "
         "Guaardvark's own code)."

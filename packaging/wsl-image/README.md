@@ -123,7 +123,7 @@ code a fresh install uses:
 | Item | In the image | Made on first start by |
 |---|---|---|
 | `SECRET_KEY` | removed from `.env` | start.sh (`secrets.token_hex(32)`) |
-| PostgreSQL password | `DATABASE_URL` removed from `.env`, role password set to NULL; schema and seed rows kept | start_postgres.sh (no `DATABASE_URL` → new random password, `ALTER USER`, written to `.env`) |
+| PostgreSQL database and password | the `guaardvark` database and role dropped (with them the Network Access mode, applied bundles, default folders and chat model the build's start recorded); `DATABASE_URL` removed from `.env`; `pids/.migration_fingerprint` deleted | start_postgres.sh (no `DATABASE_URL`, no role → role and database created with a new random password, written to `.env`), then the schema sync. With no Network Access mode recorded yet, that start downloads the models like a fresh install's first start, and the backend then records the fresh-install mode |
 | Redis password | `/etc/redis/guaardvark.conf` and the `redis-server.service.d/guaardvark.conf` drop-in deleted; `/etc/redis/redis.conf` the packaged file (restored from the `.deb` if an older start_redis.sh rewrote it); `redis-server` unit disabled; URLs removed from `.env` | start_redis.sh (Redis down and no password → new random password, config written, Redis started) |
 | PostgreSQL TLS key (ssl-cert "snakeoil") | deleted | `guaardvark-firstboot.service`, once, before PostgreSQL starts (openssl directly: `make-ssl-cert` goes through debconf, which Ubuntu's landscape-config holds at first boot, and failed there) |
 | `/etc/machine-id` | empty | systemd on first boot |
@@ -131,7 +131,7 @@ code a fresh install uses:
 | Cluster node id, `hardware.json` (`~/.guaardvark`) | deleted | start.sh |
 | The build's `nvidia-smi` stand-in and the GPU sudoers rule naming it | deleted | start.sh writes the rule for the real `nvidia-smi` |
 | Ollama tuning drop-in rendered for the build hardware | deleted | start.sh (rendered for this machine; Ollama picks it up on its next restart, as on a fresh install) |
-| Saved chat model (`settings.active_model_name`, `data/active_model.json`) | deleted | backend, on first boot, for this machine |
+| Saved chat model (`data/active_model.json`), the build's empty index (`data/docstore.json`, `data/embedding_meta.json`), Celery beat's schedule | deleted | backend and Celery, on first boot, for this machine |
 
 `.env` in the image holds `PYTHON_CMD`, the path of uv's Python 3.12 under the user's home, and nothing else.
 
@@ -151,8 +151,8 @@ configuration, Redis would come up without a password at boot and start_redis.sh
 would adopt that instead of provisioning one. Disabled, every start brings it up
 through start_redis.sh, which start.sh runs anyway.
 
-The old PostgreSQL role's password hash may survive in the cluster's files as a
-dead row until vacuum; it belongs to a password no copy of the image uses.
+The dropped role's password hash may survive in the cluster's files as a dead
+row until vacuum; it belongs to a password no copy of the image uses.
 
 ### No frontend rebuild on first start
 

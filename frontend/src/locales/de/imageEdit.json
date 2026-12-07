@@ -9,7 +9,7 @@
     "identity": "Behält das Gesicht aus deinen Fotos bei und setzt die Person in eine von dir beschriebene Szene.",
     "edit": "Ändert etwas im Foto und behält den Rest bei: gleiches Bild, dieselbe Pose.",
     "expand": "Erweitert das Bild über seine Ränder hinaus und füllt den neuen Bereich passend aus.",
-    "background": "Schneidet das Motiv aus und hinterlässt einen transparenten Hintergrund."
+    "background": "Schneidet das Motiv aus, auf einem transparenten Hintergrund oder auf einer Farbe deiner Wahl."
   },
   "unavailable": "Nicht installiert",
   "install": "Installieren",
@@ -25,7 +25,7 @@
     "add": "Foto hinzufügen",
     "addAnother": "Weiteres hinzufügen",
     "addReference": "Referenzfoto hinzufügen",
-    "drop": "Ziehe ein Foto hierher oder klicke, um eines auszuwählen",
+    "drop": "Foto hier ablegen, einfügen oder klicken zum Auswählen",
     "uploading": "Hochladen…",
     "remove": "Foto entfernen",
     "uploadFailed": "Das Foto konnte nicht hinzugefügt werden: {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "Alle Seiten",
     "presetWider": "Breiter",
     "presetTaller": "Höher",
-    "insideFrame": "Nur FLUX.1 Kontext ist installiert, daher behält das Bild seine Größe und die Ansicht wird darin erweitert. Qwen-Image-Edit fügt eine echte Leinwand hinzu."
+    "insideFrame": "Nur FLUX.1 Kontext ist installiert, daher behält das Bild seine Größe und die Ansicht wird darin erweitert. Qwen-Image-Edit fügt eine echte Leinwand hinzu.",
+    "takes": "Takes",
+    "takesHelp": "Wie viele Versionen ein Durchlauf in die Warteschlange stellt. Jede nach der ersten erhält einen neuen Seed.",
+    "takesTwoStep": "Erstellt bei anderen Personen eine Szene nach der anderen."
   },
   "run": {
     "identity": "Generieren",
@@ -126,10 +129,7 @@
     "identityScene": "Szene erstellen"
   },
   "job": {
-    "queued": "In Warteschlange",
-    "running": "Arbeit... {{seconds}} s",
-    "lost": "Das Backend wurde neu gestartet, daher ging dieser Durchgang verloren. Starte ihn erneut.",
-    "pollFailed": "Verlust des Durchgangs: {{message}}"
+    "running": "Arbeit... {{seconds}} s"
   },
   "result": {
     "title": "Ergebnis",
@@ -144,8 +144,8 @@
     "again": "Erneut ausführen",
     "reuseSeed": "Seed {{seed}} beibehalten",
     "seed": "Seed {{seed}}",
-    "history": "Letzte Ergebnisse",
-    "clearHistory": "Liste leeren"
+    "loras": "LoRAs: {{names}}",
+    "masked": "nur bemalte Fläche"
   },
   "likeness": {
     "strong": "Ähnlichkeit {{score}}: stark",
@@ -163,5 +163,71 @@
     "kontext": "Foto neu inszenieren (Kontext)",
     "pulidHelp": "Zeichnet ein neues Bild um das Gesicht. Ideal für Kostüme und Charaktere.",
     "kontextHelp": "Verwandelt dein Foto in eine neue Szene. Ideal, um die Person an einen neuen Ort oder neben andere Personen zu setzen. Nutzt das erste Foto; beschreibe alle anderen Personen in der Szene."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Deine {{family}} LoRAs. Jedes ist aus, bis du es einschaltest; der Schieberegler bestimmt die Stärke.",
+    "none": "Kein {{family}} LoRA ist installiert, und das ist die Art, die dieses Bearbeitungsmodell verwendet.",
+    "add": "LoRA hinzufügen",
+    "strengthOf": "Stärke von {{name}}",
+    "max_one": "Maximal {{count}} LoRA kann ein Edit stapeln.",
+    "max_other": "Maximal {{count}} LoRAs können ein Edit stapeln.",
+    "forOtherModels_one": "{{count}} weiteres LoRA ist für ein anderes Modell, nicht für {{family}}.",
+    "forOtherModels_other": "{{count}} weitere LoRAs sind für andere Modelle, nicht für {{family}}."
+  },
+  "backdrop": {
+    "title": "Hintergrund",
+    "transparent": "Transparent",
+    "white": "Weiß",
+    "black": "Schwarz",
+    "custom": "Farbe",
+    "pick": "Hintergrundfarbe",
+    "help": "Transparent speichert ein PNG ohne Hintergrund. Eine Farbe füllt den Bereich hinter dem Motiv aus."
+  },
+  "area": {
+    "paint": "Fläche zum Ändern bemalen",
+    "change": "Fläche neu bemalen",
+    "remove": "Fläche löschen",
+    "off": "Ohne eine bemalte Fläche kann die Bearbeitung alles im Foto ändern.",
+    "on": "Nur die bemalte Fläche wird geändert. Der Rest des Fotos bleibt exakt so, wie er ist.",
+    "notThisModel": "Die bemalte Fläche wird von diesem Bearbeitungsmodell nicht verwendet, daher wird das ganze Foto bearbeitet. Qwen-Image-Edit verwendet sie.",
+    "title": "Fläche zum Ändern bemalen",
+    "help": "Male über den Teil, den die Bearbeitung ändern darf, ein wenig über die Ränder hinaus. Gib wie gewohnt in das Feld an, was geändert werden soll.",
+    "brush": "Pinsel",
+    "eraser": "Radiergummi",
+    "size": "Pinselgröße",
+    "undo": "Rückgängig",
+    "clear": "Löschen",
+    "cancel": "Abbrechen",
+    "done": "Diese Fläche verwenden",
+    "canvas": "Das Foto, auf dem gemalt wird",
+    "failed": "Die bemalte Fläche konnte nicht gespeichert werden: {{message}}"
+  },
+  "queue": {
+    "title": "Warteschlange",
+    "active_one": "{{count}} aktiv",
+    "active_other": "{{count}} aktiv",
+    "waiting": "Wartet, Position {{position}} in der Schlange",
+    "stopping": "Stoppt…",
+    "failed": "Fehlgeschlagen",
+    "cancelled": "Abgebrochen",
+    "retry": "Erneut versuchen",
+    "cancel": "Aus der Warteschlange entfernen",
+    "stop": "Diesen Schnitt stoppen",
+    "dismiss": "Aus der Liste entfernen",
+    "clear": "Fehlgeschlagene und abgebrochene löschen",
+    "listFailed": "Die Liste der Schnitte konnte nicht gelesen werden: {{message}}",
+    "cancelFailed": "Nicht abbrechen möglich: {{message}}"
+  },
+  "history": {
+    "title": "Vorherige Schnitte",
+    "help": "Klicke auf einen, um ihn zu sehen. „Anpassen & erneut versuchen“ setzt seine Fotos, Wörter und Einstellungen zurück in das Formular.",
+    "adjust": "Anpassen & erneut versuchen",
+    "delete": "Diesen Schnitt löschen",
+    "deleteConfirm": "Diesen Schnitt löschen? Sein Bild wird von der Festplatte entfernt.",
+    "deleteAction": "Löschen",
+    "scene": "Szene",
+    "loaded": "Die Fotos, Wörter und Einstellungen dieses Schnitts sind zurück im Formular. Ändere, was du willst, und führe ihn dann aus.",
+    "loadFailed": "Dieser Schnitt konnte nicht geladen werden: {{message}}"
   }
 }

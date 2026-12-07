@@ -282,3 +282,54 @@ class TestClaudeAdvisorService:
             service._usage_reset_date = datetime.now().replace(day=1, hour=0, minute=0, second=0)
             service._load_persisted_usage()
             assert service._usage["total_tokens"] == 0
+
+
+def test_concurrent_first_use_never_sees_a_half_built_instance(monkeypatch):
+    """Two requests that construct the singleton at once (the Settings page loads
+    status and usage together) must both get a usable instance."""
+    import threading
+    import time
+    from backend.services import claude_advisor_service as mod
+
+    def slow_get_setting(key, default=None):
+        time.sleep(0.2)
+        return default
+
+    monkeypatch.setattr(mod, "get_setting", slow_get_setting)
+    monkeypatch.setattr(mod.ClaudeAdvisorService, "_instance", None)
+    errors, results = [], []
+
+    def use():
+        try:
+            results.append(mod.ClaudeAdvisorService().get_usage())
+        except Exception as e:  # the failure under test is an AttributeError here
+            errors.append(e)
+
+    threads = [threading.Thread(target=use) for _ in range(2)]
+    threads[0].start()
+    time.sleep(0.05)
+    threads[1].start()
+    for t in threads:
+        t.join()
+    monkeypatch.setattr(mod.ClaudeAdvisorService, "_instance", None)
+    assert errors == []
+    assert len(results) == 2 and results[0]["total_tokens"] == 0
+
+
+def test_failed_first_build_is_retried(monkeypatch):
+    from backend.services import claude_advisor_service as mod
+
+    calls = {"n": 0}
+
+    def flaky_get_setting(key, default=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("database not ready")
+        return default
+
+    monkeypatch.setattr(mod, "get_setting", flaky_get_setting)
+    monkeypatch.setattr(mod.ClaudeAdvisorService, "_instance", None)
+    with pytest.raises(RuntimeError):
+        mod.ClaudeAdvisorService()
+    assert mod.ClaudeAdvisorService().get_usage()["total_tokens"] == 0
+    monkeypatch.setattr(mod.ClaudeAdvisorService, "_instance", None)

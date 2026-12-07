@@ -9,6 +9,8 @@ import json
 import logging
 import os
 from datetime import datetime
+
+from backend.utils.clock import iso_local
 from typing import Dict, List, Optional
 
 from flask import Blueprint, current_app, jsonify, request, send_file, abort
@@ -98,8 +100,8 @@ def get_tracking_files() -> List[Dict]:
                     'failed_rows': failed_rows,
                     'success_rate': (active_rows / total_rows * 100) if total_rows > 0 else 0,
                     'file_size': stat.st_size,
-                    'created_at': datetime.fromtimestamp(stat.st_ctime).isoformat(),
-                    'modified_at': datetime.fromtimestamp(stat.st_mtime).isoformat(),
+                    'created_at': iso_local(datetime.fromtimestamp(stat.st_ctime)),
+                    'modified_at': iso_local(datetime.fromtimestamp(stat.st_mtime)),
                     'has_retries': has_retries,
                     'model_name': job_params.get('model_name', 'Unknown'),
                     'client': job_params.get('client', ''),
@@ -172,6 +174,24 @@ def serve_generated_animation(filename):
     except Exception as e:
         logger.error(f"Error serving generated animation {filename}: {e}")
         abort(404, "Animation not found")
+
+
+@output_bp.route('/generated_3d/<filename>', methods=['GET'])
+def serve_generated_3d(filename):
+    """Serve an image-to-3D result's GLB or preview PNG. The sidecar JSON is
+    read through /api/image-to-3d/models, which leaves the graph out."""
+    from backend.services import image_to_3d
+    safe_name = secure_filename(filename)
+    mimetype = image_to_3d.mimetype_for(safe_name or "")
+    if not safe_name or safe_name != filename or mimetype not in ("model/gltf-binary", "image/png"):
+        abort(404)
+    try:
+        path = contained(image_to_3d.output_dir(), safe_name)
+    except PathEscapesRoot:
+        abort(404)
+    if not path.is_file():
+        abort(404)
+    return send_file(str(path), mimetype=mimetype, download_name=safe_name)
 
 
 @output_bp.route('/', methods=['GET'])

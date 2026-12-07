@@ -2,7 +2,7 @@
 import logging
 import json
 import re
-from datetime import datetime, timezone
+from datetime import timezone
 from typing import Optional, Dict, Any, List
 import requests
 from urllib.parse import quote_plus, urlsplit
@@ -15,6 +15,7 @@ from backend.utils.settings_utils import get_web_access
 from backend.utils.safe_math import evaluate_arithmetic
 from backend.utils.hosts import no_netrc_session
 from backend.utils.text_focus import focus_window
+from backend.utils.clock import now_iso
 from backend.utils.request_phrases import QUESTION_LEAD_IN, TRAILING_WHEN, normalise_message
 from backend.utils.web_fetch import (
     LOCAL_FILE_ADVICE, FetchFailed, FetchRefused, decode_page, fetch_page,
@@ -647,6 +648,32 @@ def _search_failure(exc: BaseException) -> tuple[str, bool]:
     return f"The search could not be completed at {SEARCH_ENGINE}: {type(exc).__name__}.", False
 
 
+def search_refusal(action: str = "search the web") -> Optional[str]:
+    """Why the search engine may not be asked now, or None: web search off, or
+    Network Access below Internet.
+
+    The search client (primp, in Rust) opens its own sockets, which the
+    process guard cannot see, so this is the gate in front of it. With a
+    Flask app, and in the MCP process (which asks the backend), it is the
+    web access check every caller already makes; elsewhere it reads both
+    settings directly.
+    """
+    from flask import has_app_context
+
+    from backend.utils import network_access as na
+    from backend.utils.backend_http import in_mcp_process
+    from backend.utils.settings_utils import web_access_block_reason
+
+    if has_app_context() or in_mcp_process():
+        return web_access_block_reason(action)
+    mode = na.get_mode()
+    if mode != na.INTERNET:
+        return na.blocked_message("", mode, na.INTERNET, action=action)
+    if not na.web_search_setting():
+        return f"Web access is disabled. Enable it in Settings to {action}."
+    return None
+
+
 def perform_duckduckgo_search(query: str, max_results: int = DEFAULT_SEARCH_RESULTS) -> Dict[str, Any]:
     """Search SEARCH_ENGINE for ``query``. The name is from an earlier search
     client and is kept for the callers that import it.
@@ -660,6 +687,9 @@ def perform_duckduckgo_search(query: str, max_results: int = DEFAULT_SEARCH_RESU
     engine.
     """
     max_results = search_result_count(max_results)
+    refused = search_refusal()
+    if refused:
+        return {"success": False, "error": refused, "results": [], "snippet": "", "source": SEARCH_ENGINE}
     try:
         import primp  # noqa: F401
         from backend.utils import bing_search
@@ -754,7 +784,7 @@ def quick_search():
                 "has_result": True,
                 "strategy_used": search_results["strategy_used"],
                 "data_type": search_results["data"].get("type", "unknown"),
-                "timestamp": datetime.now().isoformat()
+                "timestamp": now_iso()
             }
             
             logger.info(f"Enhanced quick search successful using {search_results['strategy_used']}")
@@ -770,7 +800,7 @@ def quick_search():
                 "message": search_results["data"].get("message", "No results found"),
                 "attempted_strategies": search_results["data"].get("attempted_strategies", []),
                 "errors": search_results["data"].get("errors", {}),
-                "timestamp": datetime.now().isoformat()
+                "timestamp": now_iso()
             }
             
             logger.warning(f"Enhanced quick search failed (query_len={len(query)})")
@@ -871,7 +901,7 @@ def search_status():
             "service_status": service_status,
             "capabilities": capabilities,
             "services": services,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": now_iso(),
             "search_strategies": [
                 "direct_website", 
                 "duckduckgo_search"

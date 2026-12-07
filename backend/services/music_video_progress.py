@@ -17,6 +17,8 @@ from datetime import datetime
 from statistics import median
 from typing import Any
 
+from backend.utils.clock import iso_any
+
 # Share of the overall bar per stage. GPU clip rendering is nearly all of the
 # wall-clock; analysis and assembly are short CPU/LLM steps. The approval gate
 # takes no time of ours: it is shown as "waiting for you", never as progress.
@@ -50,6 +52,9 @@ ANALYZE_STEPS: list[tuple[str, str, float]] = [
     ("audio", "Reading the song", 10.0),
     ("beats", "Finding beats and sections", 30.0),
     ("cuts", "Planning cuts", 10.0),
+    # Only with Singer on camera; a few seconds, so it takes no share and the
+    # bar of a video without it moves exactly as before.
+    ("stems", "Separating the vocal", 0.0),
     ("director", "Director writing shots", 45.0),
     ("save", "Saving the plan", 5.0),
 ]
@@ -206,10 +211,11 @@ def compute_progress(
     for i, key in enumerate(PIPELINE_ORDER):
         row: dict[str, Any] = {"key": key, "label": STAGE_LABELS[key]}
         t = timings.get(key) or {}
+        # Stage timings are stored as local wall time; clients get them with an offset.
         if t.get("started_at"):
-            row["started_at"] = t.get("started_at")
+            row["started_at"] = iso_any(t.get("started_at"))
         if t.get("ended_at"):
-            row["ended_at"] = t.get("ended_at")
+            row["ended_at"] = iso_any(t.get("ended_at"))
         dur = _duration_s(t, now)
         if dur is not None:
             row["duration_s"] = round(dur, 1)
@@ -220,6 +226,11 @@ def compute_progress(
                 tot = int(sb.get("total") or 0)
                 row["pct"] = round(100.0 * int(sb.get("done") or 0) / tot, 1) if tot else 0.0
                 row["detail"] = {"done": int(sb.get("done") or 0), "total": tot}
+                if sb.get("waiting"):
+                    # The run has not started: it is waiting its turn for the GPU.
+                    row["state"] = "queued"
+                    row["message"] = "Waiting for the GPU (another job holds it)"
+                    row["detail"]["waiting"] = str(sb["waiting"])
             elif sb_ran:
                 row["state"] = "done"
                 row["pct"] = 100.0

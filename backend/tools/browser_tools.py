@@ -59,6 +59,7 @@ class BrowserNavigateTool(BaseTool):
     
     name = "browser_navigate"
     open_world = True
+    reads_outside = "a web page"
     read_only = False
     description = "Navigate browser to a URL. Can wait for page load, network idle, or specific element."
     parameters = {
@@ -77,6 +78,15 @@ class BrowserNavigateTool(BaseTool):
         )
     }
     
+    def outcome_checks(self, params, result) -> list:
+        """The headless browser reports the page's HTTP status; on the agent
+        display the address is typed and nothing reads the page back."""
+        if not result.success:
+            return []
+        meta = result.metadata if isinstance(result.metadata, dict) else {}
+        return [{"kind": "page_loaded", "url": meta.get("url") or params.get("url"),
+                 "status": meta.get("status")}]
+
     def execute(self, **kwargs) -> ToolResult:
         url = kwargs.get("url")
         wait_for = kwargs.get("wait_for", "load")
@@ -198,6 +208,7 @@ class BrowserClickTool(BaseTool):
     
     name = "browser_click"
     open_world = True
+    reads_outside = "a web page"
     read_only = False
     description = "Click an element on a web page using CSS or XPath selector."
     parameters = {
@@ -268,6 +279,7 @@ class BrowserFillTool(BaseTool):
     
     name = "browser_fill"
     open_world = True
+    reads_outside = "a web page"
     read_only = False
     description = "Fill a form input field with a value. Can optionally submit the form."
     parameters = {
@@ -359,6 +371,7 @@ class BrowserScreenshotTool(BaseTool):
     
     name = "browser_screenshot"
     open_world = True
+    reads_outside = "a web page"
     read_only = True
     description = "Capture a screenshot of a web page or specific element. Returns base64-encoded image."
     parameters = {
@@ -448,6 +461,7 @@ class BrowserExtractTool(BaseTool):
     
     name = "browser_extract"
     open_world = True
+    reads_outside = "a web page"
     read_only = True
     description = "Extract text content or attribute values from page elements. Useful for scraping data."
     parameters = {
@@ -535,6 +549,7 @@ class BrowserWaitTool(BaseTool):
     
     name = "browser_wait"
     open_world = True
+    reads_outside = "a web page"
     read_only = True
     description = "Wait for an element to be visible, hidden, attached, or detached from the DOM."
     parameters = {
@@ -622,6 +637,7 @@ class BrowserExecuteJSTool(BaseTool):
     
     name = "browser_execute_js"
     open_world = True
+    reads_outside = "a web page"
     read_only = False
     description = "Execute JavaScript code on a page and return the result. Useful for complex interactions."
     parameters = {
@@ -692,6 +708,7 @@ class BrowserGetHTMLTool(BaseTool):
     
     name = "browser_get_html"
     open_world = True
+    reads_outside = "a web page"
     read_only = True
     description = "Get the HTML content of a page or specific element. Useful for scraping rendered content."
     parameters = {

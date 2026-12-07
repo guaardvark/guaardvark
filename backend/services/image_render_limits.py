@@ -141,7 +141,8 @@ def family_still_vram_mb(
     A ComfyUI family is its flat ``vram_mb``. A Diffusers family is priced for
     the mode it loads in on this card (``vram_mb_sequential`` up to
     ``sequential_at_or_below_vram_gb``, or always when ``sequential`` is True;
-    ``vram_mb_offload`` under ``offload_below_vram_gb``), else the row's own
+    ``vram_mb_group`` up to ``group_offload_at_or_below_vram_gb`` unless
+    sequential; ``vram_mb_offload`` under ``offload_below_vram_gb``), else the row's own
     ``vram_mb``, else the family's; above 1 MP it adds the family slope per
     megapixel (``GUAARDVARK_VRAM_SLOPE_MB_PER_MP`` overrides it). The card is
     ``total_vram_mb``, else ``probe()`` when a mode depends on it; unknown (0)
@@ -165,10 +166,14 @@ def family_still_vram_mb(
 
     seq_gb = spec.get("sequential_at_or_below_vram_gb")
     below_gb = spec.get("offload_below_vram_gb")
+    group_gb = spec.get("group_offload_at_or_below_vram_gb")
     if spec.get("vram_mb_sequential") and (
         sequential or (seq_gb and 0 < card() <= float(seq_gb) * 1024)
     ):
         price = int(spec["vram_mb_sequential"])
+    elif (spec.get("vram_mb_group") and group_gb and not sequential
+          and 0 < card() <= float(group_gb) * 1024):
+        price = int(spec["vram_mb_group"])
     elif spec.get("vram_mb_offload") and below_gb and 0 < card() < float(below_gb) * 1024:
         price = int(spec["vram_mb_offload"])
     elif row.get("vram_mb"):

@@ -34,10 +34,14 @@ import {
   NewReleases as NewIcon,
   Edit as EditIcon,
   Info as InfoIcon,
+  WifiOff as WifiOffIcon,
 } from "@mui/icons-material";
+import { useNavigate } from "react-router-dom";
 import * as interconnectorApi from "../../api/interconnectorService";
-import { useSnackbar } from "../common/SnackbarProvider";
+import { UPDATE_DONE_MESSAGE, useSnackbar } from "../common/SnackbarProvider";
 import { uiLocale, useUiTranslation } from "../../i18n";
+import { NETWORK_ACCESS_SETTINGS_PATH, onNetworkAccessChanged } from "../../api/networkAccess";
+import { networkAccessModeName } from "../common/NetworkAccessNotice";
 
 const debugLog = (...args) => {
   if (import.meta.env.DEV) {
@@ -48,6 +52,7 @@ const debugLog = (...args) => {
 const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
   const { t } = useUiTranslation();
   const { showMessage } = useSnackbar();
+  const navigate = useNavigate();
 
   // Update status state
   const [updateStatus, setUpdateStatus] = useState({
@@ -62,6 +67,8 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
     localVersion: null,
     lastChecked: null,
     error: null,
+    // A Network Access refusal of the check: shown as a chip, not an error.
+    networkBlocked: null,
   });
 
   // Master core-files registry (authoritative tally lives on master only)
@@ -81,8 +88,11 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
   const [applyProgress, setApplyProgress] = useState(0);
   const [lastUpdateResult, setLastUpdateResult] = useState(null);
 
-  // Define checkForUpdates first so it can be used in useEffect
-  const checkForUpdates = useCallback(async () => {
+  // Define checkForUpdates first so it can be used in useEffect.
+  // { quiet: true } for checks the panel runs on its own; a click passes the
+  // event, which is not quiet, so a refusal then offers the way through.
+  const checkForUpdates = useCallback(async (options) => {
+    const quiet = options?.quiet === true;
     if (!isEnabled || !masterUrl) {
       debugLog("[ClientUpdatePanel] Skipping update check - not enabled or no master URL");
       return;
@@ -92,7 +102,11 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
     setUpdateStatus((prev) => ({ ...prev, checking: true, error: null }));
 
     try {
-      const response = await interconnectorApi.checkForUpdates();
+      const response = await interconnectorApi.checkForUpdates({ quiet });
+      if (response?.networkAccess) {
+        setUpdateStatus((prev) => ({ ...prev, checking: false, error: null, networkBlocked: response.networkAccess }));
+        return;
+      }
       debugLog("[ClientUpdatePanel] Update check response", {
         success: response?.success,
         hasData: Boolean(response?.data),
@@ -104,6 +118,7 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
           ...prev,
           checking: false,
           error: response.error,
+          networkBlocked: null,
         }));
         return;
       }
@@ -127,6 +142,7 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
         localVersion: data.local_version,
         lastChecked: new Date().toLocaleString(uiLocale()),
         error: null,
+        networkBlocked: null,
       });
 
       // Pull the real registry summary so the UI shows durable synced state, not just a clock.
@@ -162,17 +178,21 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
       return;
     }
 
+    const quietCheck = () => checkForUpdates({ quiet: true });
+
     // Initial check with small delay to allow component to fully mount
-    const initialCheck = setTimeout(() => {
-      checkForUpdates();
-    }, 500);
+    const initialCheck = setTimeout(quietCheck, 500);
 
     // Check every 5 minutes
-    const interval = setInterval(checkForUpdates, 5 * 60 * 1000);
-    
+    const interval = setInterval(quietCheck, 5 * 60 * 1000);
+
+    // Network Access changed: the last answer may no longer hold.
+    const stopWatching = onNetworkAccessChanged(quietCheck);
+
     return () => {
       clearTimeout(initialCheck);
       clearInterval(interval);
+      stopWatching();
     };
   }, [isEnabled, masterUrl, checkForUpdates]);
 
@@ -219,7 +239,7 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
         const message = data.restart_required
           ? t("settingsInterconnector.clientUpdate.updatedRestart", counts)
           : t("settingsInterconnector.clientUpdate.updated", counts);
-        showMessage(message, "success");
+        showMessage(message, "success", UPDATE_DONE_MESSAGE);
         setLastUpdateResult({
           success: true,
           applied: data.applied,
@@ -302,6 +322,24 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
         </Tooltip>
       </Box>
 
+      {/* Network Access keeps this machine from asking the main one */}
+      {updateStatus.networkBlocked && (
+        <Tooltip title={updateStatus.networkBlocked.message || ""}>
+          <Chip
+            icon={<WifiOffIcon />}
+            label={t("settingsInterconnector.clientUpdate.networkPaused", {
+              mode: networkAccessModeName(updateStatus.networkBlocked.mode || "off"),
+            })}
+            size="small"
+            variant="outlined"
+            color="warning"
+            onClick={() => navigate(NETWORK_ACCESS_SETTINGS_PATH)}
+            sx={{ mb: 2 }}
+            data-testid="client-update-network-chip"
+          />
+        </Tooltip>
+      )}
+
       {/* Error State */}
       {updateStatus.error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -320,7 +358,7 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
       )}
 
       {/* Up to Date State */}
-      {!updateStatus.checking && !updateStatus.error && !updateStatus.available && (
+      {!updateStatus.checking && !updateStatus.error && !updateStatus.networkBlocked && !updateStatus.available && (
         <Box sx={{ textAlign: "center", py: 2 }}>
           <CheckIcon sx={{ fontSize: 48, color: "success.main", mb: 1 }} />
           <Typography variant="h6" sx={{ color: "success.main" }}>
@@ -339,7 +377,7 @@ const ClientUpdatePanel = ({ masterUrl, _masterApiKey, isEnabled }) => {
       )}
 
       {/* Updates Available State */}
-      {!updateStatus.checking && !updateStatus.error && updateStatus.available && (
+      {!updateStatus.checking && !updateStatus.error && !updateStatus.networkBlocked && updateStatus.available && (
         <Box>
           {/* Status Badge - Yellow background, black text, squared chip style */}
           <Box

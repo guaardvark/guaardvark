@@ -25,7 +25,10 @@ from typing import Any
 
 SERVER_NAME = "guaardvark"
 
-CLIENT_CHOICES = ("claude-desktop", "claude-code", "cursor", "zed")
+CLIENT_CHOICES = (
+    "cursor", "claude-code", "codex", "grok", "antigravity",
+    "opencode", "claude-desktop", "zed", "gemini",
+)
 
 
 def _python_executable() -> str:
@@ -88,11 +91,24 @@ def _claude_desktop_config_path() -> Path:
     return Path.home() / ".config/Claude/claude_desktop_config.json"
 
 
-def _claude_code_add_command() -> list[str]:
-    """The ``claude mcp add`` line that registers the server for every project."""
+def _opencode_config_path() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "opencode" / "opencode.json"
+
+
+def _cli_add_command(client: str) -> list[str] | None:
+    """The CLI ``mcp add`` command for clients that manage configs via CLI."""
     launch = _launch()
-    return ["claude", "mcp", "add", "--scope", "user", SERVER_NAME, "--",
-            launch["command"], *launch["args"]]
+    if client == "claude-code":
+        return ["claude", "mcp", "add", "--scope", "user", SERVER_NAME, "--",
+                launch["command"], *launch["args"]]
+    if client == "codex":
+        return ["codex", "mcp", "add", SERVER_NAME, "--", launch["command"], *launch["args"]]
+    if client == "grok":
+        return ["grok", "mcp", "add", "--scope", "user", SERVER_NAME, launch["command"], "--", *launch["args"]]
+    if client == "antigravity":
+        return ["agy", "mcp", "add", SERVER_NAME, "--", launch["command"], *launch["args"]]
+    return None
 
 
 def _snippet(client: str) -> tuple[dict[str, Any], str]:
@@ -118,6 +134,23 @@ def _snippet(client: str) -> tuple[dict[str, Any], str]:
         return ({"context_servers": {SERVER_NAME: {"command": command}}},
                 str(Path.home() / ".config/zed/settings.json"))
 
+    if client == "codex":
+        codex_home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+        return {"mcp_servers": {SERVER_NAME: launch}}, str(codex_home / "config.toml")
+
+    if client == "grok":
+        return {"mcp_servers": {SERVER_NAME: launch}}, str(Path.home() / ".grok/config.toml")
+
+    if client == "antigravity":
+        return {"mcpServers": {SERVER_NAME: launch}}, str(Path.home() / ".gemini/config/mcp_config.json")
+
+    if client == "opencode":
+        entry = {"type": "local", "command": [launch["command"], *launch["args"]], "enabled": True}
+        return {"mcp": {SERVER_NAME: entry}}, str(_opencode_config_path())
+
+    if client == "gemini":
+        return {"mcpServers": {SERVER_NAME: launch}}, str(Path.home() / ".gemini/settings.json")
+
     raise ValueError(f"Unknown client: {client}")
 
 
@@ -129,26 +162,39 @@ def print_snippet(client: str) -> int:
         print(f"choose one of: {', '.join(CLIENT_CHOICES)}", file=sys.stderr)
         return 2
 
-    if client == "claude-code":
-        print("# Claude Code registers MCP servers through its own CLI. To add Guaardvark for every project, run:")
-        print(" ".join(shlex.quote(part) for part in _claude_code_add_command()))
+    cmd = _cli_add_command(client)
+    if cmd is not None:
+        print(f"# {client} registers MCP servers through its own CLI. To add Guaardvark, run:")
+        print(" ".join(shlex.quote(part) for part in cmd))
         print("#")
-        print(f"# Or, for one project only, save the following as {where}:")
+        print(f"# Or add the following to {where}:")
     else:
         print(f"# Paste the following into: {where}")
-    print(json.dumps(snippet, indent=2))
+    print(_toml_snippet(snippet) if where.endswith(".toml") else json.dumps(snippet, indent=2))
     return 0
+
+
+def _toml_snippet(snippet: dict[str, Any]) -> str:
+    """Render a ``{table: {server: {key: value}}}`` snippet as TOML (JSON strings
+    and arrays of strings are valid TOML values)."""
+    lines: list[str] = []
+    for table, servers in snippet.items():
+        for name, entry in servers.items():
+            lines.append(f"[{table}.{name}]")
+            lines.extend(f"{key} = {json.dumps(value)}" for key, value in entry.items())
+    return "\n".join(lines)
 
 
 def snippet_report(client: str) -> tuple[int, dict[str, Any]]:
     """What print_snippet prints, as ``(exit code, {status, data[, error]})``:
-    the entry, where it goes and, for Claude Code, the command that adds it."""
+    the entry, where it goes and, for CLI-managed clients, the command that adds it."""
     try:
         snippet, where = _snippet(client)
     except ValueError as exc:
         return 2, {"status": "error", "error": {
             "code": "UNKNOWN_CLIENT", "message": f"{exc}; choose one of: {', '.join(CLIENT_CHOICES)}"}}
     data: dict[str, Any] = {"client": client, "where": where, "snippet": snippet}
-    if client == "claude-code":
-        data["command"] = _claude_code_add_command()
+    cmd = _cli_add_command(client)
+    if cmd is not None:
+        data["command"] = cmd
     return 0, {"status": "success", "data": data}

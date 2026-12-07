@@ -905,7 +905,8 @@ def _inbound_gate(file_path: Path, relative_path: str, current: str, old_text: s
     """Ask the inbound guard about one replacement; None when the guard is off.
 
     While enforcing, a block is refused. A hold on a direct edit becomes a
-    pending fix, so the change waits for a person instead of being lost.
+    pending fix, so the change waits for a person instead of being lost; an
+    approved fix that is still refused already waits in one.
     """
     from backend.services import inbound_guard_service as guard
 
@@ -915,10 +916,11 @@ def _inbound_gate(file_path: Path, relative_path: str, current: str, old_text: s
         change = guard.change_for_replacement(file_path, current, old_text, new_text)
         verdict = guard.check([change], source=origin, subject=f"{origin}: {relative_path}", keep=not dry_run)
         guard.gate(verdict, human_approved=human_approved)
-        if human_approved and verdict is not None and verdict.verdict == "hold" and verdict.scan_id:
+        if (human_approved and verdict is not None and verdict.verdict == "hold" and verdict.scan_id
+                and not guard.needs_own_words(verdict)):
             guard.mark(verdict.scan_id, "approved", by="pending fix approval")
     except guard.InboundRefused as refused:
-        if refused.held and not dry_run and refused.verdict is not None:
+        if refused.held and not dry_run and refused.verdict is not None and not human_approved:
             fix_id = _stage_held_edit(file_path, relative_path, old_text, new_text, refused)
             guard.link_pending_fix(refused.scan_id, fix_id)
             raise GuardedCodeError(f"{refused} The edit is waiting as pending fix #{fix_id}.",

@@ -22,12 +22,20 @@ Scope is deliberately narrow and structural, not by folder prefix:
   audio_foundry backends name every generation ``uuid.uuid4().hex``) plus the
   sidecar's ``.jobs/*.json`` records. Hand-named files in the same folders are
   user assets and stay;
-- ComfyUI scratch = everything in ``COMFYUI_DIR/output`` and
+- ComfyUI scratch = what the generators left in ``COMFYUI_DIR/output`` and
   ``COMFYUI_DIR/input``. Every render is fetched over ``/view`` into a batch
   directory and every reference frame is pushed over ``/upload/image``, so
-  what those two folders hold is a second copy of history the batch
-  directories already own (no ``documents`` row points into them). The one
-  exception is ``input/example.png``, which ComfyUI's own checkout tracks.
+  that is a second copy of history the batch directories already own (no
+  ``documents`` row points into them). Nothing records those files by name,
+  so they are told by how they were written: in ``output``, files a save
+  node named (``<prefix>_<5-digit counter>``, see ``COMFYUI_SAVED_RE``) at
+  the top and inside the subfolders our workflows write into; in ``input``,
+  every file at the top (an upload keeps its source's name, whatever it is)
+  and ComfyUI's own upload subfolders (``COMFYUI_OWN_DIRS``). Any other
+  subfolder, or a linked one, was made by a person and is kept whole, as are
+  files in ``output`` no save node named, the model weights a training or
+  merge node saves, and ``input/example.png``, which ComfyUI's own checkout
+  tracks. What is kept is listed in the counts for the dialog.
   Both folders are left alone while ComfyUI has a prompt running or queued:
   it reads ``input/`` and writes ``output/`` on the fly. The same gate covers
   the reference clips staged for it under the cache folder and its in-memory
@@ -57,7 +65,7 @@ import re
 import shutil
 import threading
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Iterator, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +97,22 @@ COMFYUI_SCRATCH_DIRS = ("output", "input")
 # Files ComfyUI's own checkout ships in these folders (its .gitignore exempts
 # them); removing them dirties the plugin tree and breaks the stock workflow.
 COMFYUI_KEEP = {"input": frozenset({"example.png"})}
+# How ComfyUI's save nodes name a file (folder_paths.get_save_image_path's
+# counter): ``<prefix>_<counter:05>_`` for SaveImage, SaveAudio, SaveGLB and
+# SaveLatent, no trailing underscore for VHS_VideoCombine, whose audio-muxed
+# twin adds ``-audio``. Every render Guaardvark makes leaves through one.
+COMFYUI_SAVED_RE = re.compile(r"^.+_\d{5}_?(-audio)?" + _COPY + r"\.[A-Za-z0-9]+$")
+# Save nodes also write model weights (LoRA training, merges, extraction);
+# those are a person's work, not render history, and stay.
+COMFYUI_WEIGHT_SUFFIXES = frozenset({".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf"})
+# Subfolders that are the generators' own: in output, the ones a workflow's
+# filename_prefix writes into (music3 ``audio/``, the frame export's
+# ``frames/``, image to 3D's ``guaardvark_3d/``); in input, the ones ComfyUI's
+# own uploads use. Any other subfolder was made by a person and is kept.
+COMFYUI_OWN_DIRS = {
+    "output": frozenset({"audio", "frames", "guaardvark_3d"}),
+    "input": frozenset({"3d", "clipspace", "pasted"}),
+}
 # Reference clips staged for a ComfyUI prompt, under the cache folder.
 COMFYUI_STAGING_DIRS = (("generated_videos", "h3_guides"), ("generated_videos", "h3_refs"))
 
@@ -156,34 +180,41 @@ def _batch_kind(rel: str, name: str) -> str:
     return "images"
 
 
-def _discover_all_batches(upload: Path) -> list[dict[str, Any]]:
+def _iter_batch_dirs(upload: Path) -> Iterator[Path]:
     """Every batch folder under the uploads folder, at any depth.
 
     A batch dragged into another Library folder is still a batch. The walk
-    does not descend into a batch or into dot-folders.
+    does not descend into a batch or into dot-folders, and does not follow
+    symlinks.
     """
     import os
 
-    batches: list[dict[str, Any]] = []
     if not upload.is_dir():
-        return batches
+        return
     for root, dirs, files in os.walk(upload):
         d = Path(root)
         if BATCH_METADATA in files and d != upload:
             dirs[:] = []
-            status = None
-            try:
-                status = json.loads((d / BATCH_METADATA).read_text(encoding="utf-8")).get("status")
-            except Exception:
-                status = None  # unreadable metadata is still a batch; it just cannot be running
-            n, size = _tree_stats(d)
-            rel = d.relative_to(upload).as_posix()
-            batches.append({
-                "batch_id": d.name, "dir": d, "rel": rel, "kind": _batch_kind(rel, d.name),
-                "status": status, "files": n, "bytes": size,
-            })
+            yield d
             continue
         dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+
+
+def _discover_all_batches(upload: Path) -> list[dict[str, Any]]:
+    """Every batch folder under the uploads folder with its kind, status and size."""
+    batches: list[dict[str, Any]] = []
+    for d in _iter_batch_dirs(upload):
+        status = None
+        try:
+            status = json.loads((d / BATCH_METADATA).read_text(encoding="utf-8")).get("status")
+        except Exception:
+            status = None  # unreadable metadata is still a batch; it just cannot be running
+        n, size = _tree_stats(d)
+        rel = d.relative_to(upload).as_posix()
+        batches.append({
+            "batch_id": d.name, "dir": d, "rel": rel, "kind": _batch_kind(rel, d.name),
+            "status": status, "files": n, "bytes": size,
+        })
     return sorted(batches, key=lambda b: b["rel"])
 
 
@@ -333,25 +364,51 @@ def _comfyui_url() -> str:
     return COMFYUI_URL
 
 
-def _comfyui_scratch(comfy: Path, sub: str) -> list[dict[str, Any]]:
-    """Top-level entries of ``COMFYUI_DIR/<sub>`` a purge removes, with sizes.
+def _comfyui_saved(name: str) -> bool:
+    """A file name only a ComfyUI save node gives, and not model weights."""
+    return bool(COMFYUI_SAVED_RE.match(name)) and Path(name).suffix.lower() not in COMFYUI_WEIGHT_SUFFIXES
 
-    Subfolders (``3d``, ``clipspace``, SaveImage prefixes with a slash) go
-    whole; ComfyUI recreates them on demand.
+
+def _comfyui_scratch(comfy: Path, sub: str, kept: Optional[list[str]] = None) -> list[dict[str, Any]]:
+    """Entries of ``COMFYUI_DIR/<sub>`` a purge removes, with sizes.
+
+    In ``input`` a top-level file goes, and an own subfolder goes whole. In
+    ``output`` a file at the top or directly in an own subfolder goes when a
+    save node named it; an own subfolder left empty is removed after. A
+    linked file goes without its target. ``kept`` collects, relative to
+    ``sub``, what stays because no generator made it; folders carry a
+    trailing slash.
     """
     root = comfy / sub
     keep = COMFYUI_KEEP.get(sub, frozenset())
+    own_dirs = COMFYUI_OWN_DIRS.get(sub, frozenset())
+    by_name = sub == "output"
     entries: list[dict[str, Any]] = []
+
+    def _kept(rel: str) -> None:
+        if kept is not None:
+            kept.append(rel)
+
     if not root.is_dir():
         return entries
     for p in sorted(root.iterdir()):
         if p.name in keep:
             continue
         try:
+            if p.is_dir():
+                if p.is_symlink() or p.name not in own_dirs:
+                    _kept(p.name + "/")
+                elif by_name:
+                    entries.extend(_comfyui_saved_under(p, root, _kept))
+                else:
+                    files, size = _tree_stats(p)
+                    entries.append({"path": p, "files": files, "bytes": size})
+                continue
+            if by_name and not _comfyui_saved(p.name):
+                _kept(p.name)
+                continue
             if p.is_symlink():
                 files, size = 1, 0  # the link goes, its target stays
-            elif p.is_dir():
-                files, size = _tree_stats(p)
             elif p.is_file():
                 files, size = 1, p.stat().st_size
             else:
@@ -359,6 +416,29 @@ def _comfyui_scratch(comfy: Path, sub: str) -> list[dict[str, Any]]:
         except OSError:
             continue
         entries.append({"path": p, "files": files, "bytes": size})
+    return entries
+
+
+def _comfyui_saved_under(folder: Path, root: Path, kept) -> list[dict[str, Any]]:
+    """Files directly in an own ``output`` subfolder that a save node named.
+
+    Our workflows write flat into these; a folder inside one was made by a
+    person and is kept whole, like any file no save node named.
+    """
+    entries: list[dict[str, Any]] = []
+    for p in sorted(folder.iterdir()):
+        rel = p.relative_to(root).as_posix()
+        try:
+            if p.is_dir():
+                kept(rel + "/")
+            elif not _comfyui_saved(p.name):
+                kept(rel)
+            elif p.is_symlink():
+                entries.append({"path": p, "files": 1, "bytes": 0})
+            elif p.is_file():
+                entries.append({"path": p, "files": 1, "bytes": p.stat().st_size})
+        except OSError:
+            continue
     return entries
 
 
@@ -526,6 +606,17 @@ def _batch_targets(
     paths = _batch_folder_paths(image_ids, video_ids) + list(extra_paths)
     if paths:
         folder_ids = [fid for (fid,) in db.session.query(Folder.id).filter(Folder.path.in_(paths))]
+        # Rows filed below the batch folder (its images/ subfolder, or a file
+        # whose row points at another folder) live inside the same directory.
+        for path in paths:
+            prefix = f"{path}/"
+            folder_ids.extend(
+                fid for (fid,) in db.session.query(Folder.id).filter(Folder.path.startswith(prefix, autoescape=True))
+            )
+            doc_ids.update(
+                did for (did,) in db.session.query(Document.id).filter(Document.path.startswith(prefix, autoescape=True))
+            )
+        folder_ids = sorted(set(folder_ids))
     if folder_ids:
         doc_ids.update(did for (did,) in db.session.query(Document.id).filter(Document.folder_id.in_(folder_ids)))
     return folder_ids, doc_ids
@@ -840,6 +931,7 @@ def delete_batch_history_rows(
     video_batch_ids: Iterable[str] = (),
     batch_dirs: Iterable[str | Path] = (),
     triggered_by: str = "batch_delete",
+    upload_dir: Optional[str | Path] = None,
 ) -> dict[str, int]:
     """Remove the database rows mirroring these batch directories.
 
@@ -851,7 +943,7 @@ def delete_batch_history_rows(
     """
     image_ids = [b for b in image_batch_ids if b]
     video_ids = [b for b in video_batch_ids if b]
-    upload = _upload_dir().resolve()
+    upload = _upload_dir(upload_dir).resolve()
     moved_paths = []
     for d in batch_dirs:
         try:
@@ -928,7 +1020,8 @@ def count_generation_history(
     audio_files = _audio_generated_files(audio_root)
     audio_jobs = _audio_job_files(audio_root)
     comfy = _comfyui_dir(comfyui_dir)
-    scratch = {sub: _comfyui_scratch(comfy, sub) for sub in COMFYUI_SCRATCH_DIRS}
+    comfy_kept: dict[str, list[str]] = {sub: [] for sub in COMFYUI_SCRATCH_DIRS}
+    scratch = {sub: _comfyui_scratch(comfy, sub, comfy_kept[sub]) for sub in COMFYUI_SCRATCH_DIRS}
     roots = _output_roots(output_dir)
     cache = _cache_dir(cache_dir)
     outputs = _output_history_files(roots)
@@ -1015,6 +1108,8 @@ def count_generation_history(
             "files": sum(c["files"] for c in comfy_counts.values()),
             "bytes": comfy_bytes,
             "running": running_comfy,
+            # Left in place because no generator made them, relative to COMFYUI_DIR.
+            "kept": [f"{sub}/{rel}" for sub in COMFYUI_SCRATCH_DIRS for rel in comfy_kept[sub]],
         },
         "db": db_counts,
         "total_bytes": total_bytes,
@@ -1032,7 +1127,8 @@ def delete_generation_history(
 ) -> dict[str, Any]:
     """Delete all batch-image, batch-video and audio generation history,
     single renders, infographics, tool outputs, narrations, upscales and
-    Library previews, plus ComfyUI's output/ and input/ scratch.
+    Library previews, plus what the generators left in ComfyUI's output/ and
+    input/ folders.
 
     Each stage is isolated: a failure is recorded in ``errors`` and the
     remaining stages still run, so a bad sidecar cannot leave batch
@@ -1134,6 +1230,13 @@ def delete_generation_history(
                     continue
                 deleted["comfyui"][sub]["files"] += entry["files"]
                 deleted["comfyui"][sub]["bytes"] += entry["bytes"]
+        for own in COMFYUI_OWN_DIRS["output"]:
+            folder = comfy / "output" / own
+            if folder.is_dir() and not folder.is_symlink():
+                try:
+                    folder.rmdir()
+                except OSError:
+                    pass  # something no generator made is still in it
         removed, freed = _unlink_all(_comfyui_staging_files(cache), "comfyui staging", errors)
         deleted["comfyui"]["staging"] = {"files": len(removed), "bytes": freed}
         try:
@@ -1287,4 +1390,147 @@ def delete_generation_history(
         "errors": errors,
         "sidecar_available": sidecar_available,
         "bytes_freed": bytes_freed,
+    }
+
+
+# ─── one batch ───────────────────────────────────────────────────────────────
+
+IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"})
+# Top-level folders of the uploads folder that are never a batch, whatever
+# a stray batch_metadata.json inside them says.
+RESERVED_TOP_LEVEL = frozenset({*MEDIA_ROOTS, "Audio"})
+
+
+class BatchNotFound(LookupError):
+    """No batch folder with this id under the uploads folder."""
+
+
+class BatchBusy(RuntimeError):
+    """The batch is queued or rendering in this process."""
+
+
+class BatchRefused(ValueError):
+    """The id or the folder it names is not a batch this route may remove."""
+
+
+def _plain_batch_id(batch_id: str) -> bool:
+    return bool(batch_id) and not batch_id.startswith(".") and "/" not in batch_id and "\\" not in batch_id
+
+
+def find_batch_folder(batch_id: str, upload_dir: Optional[str | Path] = None) -> Optional[Path]:
+    """The folder of one batch under the uploads folder, wherever it was moved
+    to in the Library, or None. Batch folders carry their batch id as name."""
+    if not _plain_batch_id(batch_id):
+        return None
+    upload = _upload_dir(upload_dir)
+    for media in MEDIA_ROOTS:
+        direct = upload / media / batch_id
+        if (direct / BATCH_METADATA).is_file():
+            return direct
+    for d in _iter_batch_dirs(upload):
+        if d.name == batch_id:
+            return d
+    return None
+
+
+def _contained_batch_dir(upload: Path, folder: Path) -> Path:
+    """``folder`` resolved, provided removing it can only remove one batch."""
+    root = upload.resolve()
+    if folder.is_symlink():
+        raise BatchRefused("the batch folder is a link")
+    real = folder.resolve()
+    if real == root or root not in real.parents:
+        raise BatchRefused("the batch folder is outside the uploads folder")
+    if real.parent == root and real.name in RESERVED_TOP_LEVEL:
+        raise BatchRefused(f"{real.name} is a Library root, not a batch")
+    if not (real / BATCH_METADATA).is_file():
+        raise BatchRefused("the folder holds no batch metadata")
+    return real
+
+
+def _image_count(folder: Path) -> int:
+    images = folder / "images"
+    if not images.is_dir():
+        return 0
+    return sum(1 for p in images.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES)
+
+
+def delete_image_batch(
+    batch_id: str,
+    *,
+    upload_dir: Optional[str | Path] = None,
+    triggered_by: str = "batch_image_delete",
+) -> dict[str, Any]:
+    """Delete one image or infographic batch: its folder, wherever it sits in
+    the Library, and the rows that mirror it.
+
+    Refused while the batch is queued or rendering in this process (its worker
+    would keep writing into the folder); a batch whose metadata still says
+    running but that no live generator owns was interrupted and is history,
+    as Delete History treats it. Raises ``BatchNotFound``, ``BatchBusy`` or
+    ``BatchRefused``; everything else is in the returned dict.
+    """
+    if not _plain_batch_id(batch_id):
+        raise BatchRefused("not a batch id")
+    upload = _upload_dir(upload_dir)
+    generator = _generator_instance("images")
+    if batch_id in _active_batch_ids(generator):
+        raise BatchBusy(batch_id)
+
+    folder = find_batch_folder(batch_id, upload)
+    if folder is None:
+        raise BatchNotFound(batch_id)
+    real = _contained_batch_dir(upload, folder)
+
+    display_name = None
+    try:
+        display_name = json.loads((real / BATCH_METADATA).read_text(encoding="utf-8")).get("display_name")
+    except Exception:
+        display_name = None
+    files, size = _tree_stats(real)
+    images = _image_count(real)
+    rel = real.relative_to(upload.resolve()).as_posix()
+
+    shutil.rmtree(real)
+    forget = getattr(generator, "forget_batch", None)
+    if callable(forget):
+        forget(batch_id)
+    else:
+        _forget_batches(generator, [batch_id])
+
+    errors: list[str] = []
+    rows: dict[str, int] = {}
+    try:
+        rows = delete_batch_history_rows(
+            image_batch_ids=[batch_id],
+            batch_dirs=[real],
+            triggered_by=triggered_by,
+            upload_dir=upload,
+        )
+    except Exception as e:
+        logger.error("Batch %s files deleted but its database rows remain: %s", batch_id, e)
+        errors.append(f"database: {e}")
+    try:
+        from backend.services.retention_audit_service import record_deletion
+        record_deletion(
+            actor="user",
+            kind="generation_history_images",
+            operation="manual_delete",
+            item_count=1,
+            bytes_freed=size,
+            parameters={"batch_ids": [batch_id], "files": files},
+            triggered_by=triggered_by,
+        )
+    except Exception as e:
+        errors.append(f"retention audit: {e}")
+
+    return {
+        "batch_id": batch_id,
+        "display_name": display_name or batch_id,
+        "path": rel,
+        "images": images,
+        "files": files,
+        "bytes": size,
+        "deleted": rows,
+        "errors": errors,
     }

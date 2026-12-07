@@ -2,7 +2,7 @@
 // queue (only while it holds something), the open batch with its pictures and
 // tools, and the recent infographics, as plain sections of the one card.
 
-import React, { memo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -28,7 +28,7 @@ import {
 import BatchHistoryCard from '../BatchHistoryCard';
 import BatchHistoryRow from '../BatchHistoryRow';
 import BatchQueuePanel from '../BatchQueuePanel';
-import { POLLABLE_STATUSES } from '../../../hooks/useImageBatchQueue';
+import { POLLABLE_STATUSES, TERMINAL_BATCH_STATUSES } from '../../../hooks/useImageBatchQueue';
 import { useUiTranslation } from '../../../i18n';
 
 const sectionHeadSx = { display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.75, minHeight: 30 };
@@ -63,6 +63,7 @@ function InfographicResultsCard({
   onCancel,
   onClearCompleted,
   onCloseBatch,
+  onDeleteBatch,
   onDownloadBatch,
   onHideBatch,
   onOpenBatch,
@@ -94,12 +95,19 @@ function InfographicResultsCard({
   const tiles = results.length + pending;
   const single = tiles <= 1;
 
+  // Batches the queue still holds unfinished cannot be deleted yet.
+  const queuedIds = useMemo(
+    () => new Set(queue.filter((q) => !TERMINAL_BATCH_STATUSES.has(q.status)).map((q) => q.batch_id)),
+    [queue],
+  );
   const batchProps = (batch) => ({
     batch,
     dateStr: formatDate(batch.start_time),
     onOpen: onOpenBatch,
     onLoad: (batchId) => onOpenBatch({ batch_id: batchId }),
     onHide: onHideBatch,
+    onDelete: onDeleteBatch,
+    live: queuedIds.has(batch.batch_id),
     onDownload: onDownloadBatch,
     onAdjustRetry,
   });

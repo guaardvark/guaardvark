@@ -127,3 +127,12 @@ def test_resolve_cli_command_picks_first_installed(monkeypatch):
 
     monkeypatch.setattr(cline_backend.shutil, "which", lambda c: None)
     assert cline_backend.resolve_cli_command({"command": "cline"}) is None
+
+
+def test_a_provider_model_setting_names_the_provider(monkeypatch):
+    # Cline's CLI uses its hosted provider unless --provider names another one.
+    fake_help = "Usage: cline [options] [prompt]\n  -P, --provider <id>  Provider id (default: cline)\n  -m, --model <model-id>  Model\n  --message <m>\n"
+    monkeypatch.setattr(cline_backend.subprocess, "run", lambda argv, **kw: _Help(fake_help))
+    monkeypatch.setattr(cline_backend.shutil, "which", lambda c: "/usr/bin/cline" if c == "cline" else None)
+    parts = cline_backend.ClineBackend().command_prefix({"command": "cline", "model": "ollama/gemma4:e4b", "args": []})
+    assert parts[:5] == ["cline", "--provider", "ollama", "--model", "gemma4:e4b"]

@@ -26,6 +26,8 @@ from typing import Any, Optional
 
 from sqlalchemy import text
 
+from backend.utils.clock import iso_any, iso_local
+
 logger = logging.getLogger(__name__)
 
 WAITING = "waiting"
@@ -721,7 +723,7 @@ def status(now: Optional[datetime.datetime] = None) -> dict:
         "recurring": [_public(r) for r in _rows(
             "cron_expression IS NOT NULL AND cron_expression <> '' AND status IN ('pending', 'waiting')")],
         "shift": {
-            "opened": since,
+            "opened": iso_any(since),
             "ended": bool(state.get("ended")),
             "done": [_public(r) for r in ran if r["status"] in ("completed", "complete")],
             "failed": [_public(r) for r in ran if r["status"] in ("failed", "error")],
@@ -752,9 +754,9 @@ def _public(row: dict) -> dict:
         "queue_rank": row.get("queue_rank"),
         "progress": row.get("progress"),
         "error": row.get("error_message"),
-        "started_at": row["last_run_at"].isoformat() if row.get("last_run_at") else None,
-        "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
+        "started_at": iso_local(row.get("last_run_at")),
+        "created_at": iso_local(row.get("created_at")),
         "repeats": row.get("cron_expression") or None,
-        "next_run_at": row["next_run_at"].isoformat() if row.get("next_run_at") else None,
+        "next_run_at": iso_local(row.get("next_run_at")),
         "result": (row.get("result") or "")[:200] or None,
     }

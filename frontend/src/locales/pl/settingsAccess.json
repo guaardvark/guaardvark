@@ -54,7 +54,7 @@
   "apiKey": {
     "theMachine": "maszyna Guaardvark",
     "noKeyDocker": "Ta instalacja nie posiada klucza API, więc chronione akcje działają tylko na maszynie Guaardvark, a przeglądarka nigdy nie jest uznawana za taką maszynę w Docker. Uruchom ./start-docker.sh na hoście Docker: utworzy on klucz, wyświetli go i zrestartuje system z tym kluczem.",
-    "noKeyElsewhere": "Opcja „Zaufaj lokalnej sieci” jest wyłączona, a ta instalacja nie posiada klucza API, więc chronione akcje działają tylko na samym {{machine}}. Włącz tam „Zaufaj lokalnej sieci” lub utwórz tam klucz i wprowadź go tutaj.",
+    "noKeyElsewhere": "Opcja „Zaufaj lokalnej sieci” jest wyłączona, a ta instalacja nie ma klucza API, więc chronione akcje działają tylko na samym {{machine}}. Włącz tam Ustawienia → Dostęp sieciowy → Zaufaj lokalnej sieci albo utwórz tam klucz i wprowadź go tutaj.",
     "status": {
       "checking": "sprawdzanie",
       "networkAccess": "lokalna sieć zaufana",
@@ -89,15 +89,15 @@
     "signedOut": "Wylogowano w tej przeglądarce. Klucz instalacji pozostaje niezmieniony.",
     "removedResult": "Instalacja nie posiada teraz klucza API. Działania chronione działają tylko na samej maszynie Guaardvark.",
     "title": "Dostęp",
-    "help": "Co inne urządzenia mogą tutaj robić. Każdy w sieci może korzystać z Czatu i generowania. Chronione akcje wymagają tego urządzenia, klucza API lub włączonej opcji „Zaufaj lokalnej sieci”.",
+    "help": "Co inne urządzenia mogą tu robić, gdy Dostęp sieciowy je wpuści (Sieć lokalna lub Internet). Chronione akcje wymagają tej maszyny, klucza API lub włączonej opcji „Zaufaj lokalnej sieci”.",
     "protected": "Chronione: {{actions}}.",
     "network": "Sieć",
-    "networkHelp": "Zaufanie do lokalnej sieci włączone: każde urządzenie w lokalnej sieci tej maszyny może również wykonywać chronione akcje bez klucza i może korzystać z Czat, w tym z narzędziami, dla których Czat prosi o zatwierdzenie, ponieważ urządzenie proszące jest tym samym urządzeniem, które zatwierdza. Wykonaj w Edytorze kodu, bezpośrednie uruchamianie narzędzi, zmiany serwera MCP, kopie zapasowe oraz ustawienia i sterowanie flotą w Interconnector zawsze wymagają tej maszyny lub klucza. Urządzenia poza lokalną siecią nadal wymagają klucza. Dla maszyny w sieci, której ufasz.",
+    "networkHelp": "Opcja „Zaufaj lokalnej sieci”, ustawiana w Dostępie sieciowym: każde urządzenie w sieci lokalnej tej maszyny może też wykonywać chronione akcje bez klucza i korzystać z czatu, w tym z narzędzi, o których zatwierdzenie prosi czat, bo urządzenie, które pyta, jest tym samym, które zatwierdza. Uruchamianie w Edytorze kodu, bezpośrednie uruchamianie narzędzi, zmiany serwera MCP, kopie zapasowe, ustawienia i sterowanie flotą w Interconnector oraz zmiana Dostępu sieciowego zawsze wymagają tej maszyny lub klucza. Urządzenia spoza sieci lokalnej nadal potrzebują klucza. Dla maszyny w sieci, której ufasz.",
     "networkNoteOpen": "otwarte dla lokalnej sieci",
     "networkNoteClosed": "ta maszyna i klucz",
-    "networkAccess": "Zaufaj lokalnej sieci",
-    "networkTooltip": "Włączony: każde urządzenie w lokalnej sieci może robić wszystko poza funkcją Run w Edytorze kodu, bezpośrednim uruchamianiem narzędzi, zmianami w serwerze MCP, kopiami zapasowymi oraz ustawieniami i sterowaniem flotą w Interconnector. Wyłączony: chronione akcje wymagają tej maszyny lub klucza API.",
-    "networkChangeElsewhere": "Zmień to na samej maszynie {{machine}} lub z przeglądarki zalogowanej za pomocą klucza.",
+    "trustPillOn": "Zaufaj lokalnej sieci: włączone",
+    "trustPillOff": "Zaufaj lokalnej sieci: wyłączone",
+    "trustSetIn": "Zmień to w Dostępie sieciowym",
     "thisBrowser": "Ta przeglądarka",
     "thisBrowserHelp": "Zaloguj tę przeglądarkę za pomocą klucza instalacji. Przeglądarka przechowuje sesję logowania, a nie klucz.",
     "keyLabel": "Klucz API",
@@ -395,5 +395,43 @@
     "factTools": "Oferowane przez niego narzędzia",
     "notConnected": "nie jest połączony",
     "removeKeeps": "sam program serwera oraz wszystko, co napisał"
+  },
+  "networkAccess": {
+    "title": "Dostęp sieciowy",
+    "help": "Do czego ten Guaardvark może sięgać i które urządzenia mogą z niego korzystać. Tryb Wyłączony trzyma wszystko na tej maszynie. Gdy coś potrzebuje więcej, pojawia się przycisk, który włącza Dostęp sieciowy.",
+    "loading": "Odczytywanie Dostępu sieciowego…",
+    "loadFailed": "Nie udało się odczytać Dostępu sieciowego.",
+    "modes": {
+      "off": {
+        "text": "tylko ta maszyna",
+        "tooltip": "Nic nie wychodzi na zewnątrz i żadne inne urządzenie nie wchodzi. Instalacje modeli, aktualizacje, Uncle Claude, wyszukiwanie w sieci, Interconnector i Dostęp zdalny czekają, aż to zmienisz."
+      },
+      "local": {
+        "text": "urządzenia domowe, bez internetu",
+        "tooltip": "Urządzenia w Twojej sieci domowej mogą korzystać z tego Guaardvark (telefon w domu, Twoje inne maszyny przez Interconnector), a on może się z nimi łączyć. Nic w internecie."
+      },
+      "internet": {
+        "text": "instalacje, doradca, Tailscale",
+        "tooltip": "Wszystko: instalacje modeli, aktualizacje, Uncle Claude, Tailscale i Dostęp zdalny. Wyszukiwanie w sieci dla asystenta to osobna opcja poniżej."
+      }
+    },
+    "modeSet": "Dostęp sieciowy ustawiony na: {{mode}}.",
+    "pinned": "Środowisko tej instalacji ustala Dostęp sieciowy (GUAARDVARK_NETWORK_ACCESS_MODE), więc nie można go tu zmienić.",
+    "webSearch": "Wyszukiwanie w sieci",
+    "webSearchTooltip": "Pozwala narzędziom asystenta do sieci, przeglądarki i adresów łączyć się z internetem. Kod uruchamiany przez asystenta dostaje internet tylko wtedy, gdy włączona jest też opcja „+ Kod, który uruchamia”.",
+    "webSearchNeedsInternet": "Działa tylko, gdy Dostęp sieciowy jest ustawiony na Internet. Ustawienie pozostaje zapisane do tego czasu.",
+    "webSearchOn": "Wyszukiwanie w sieci włączone: narzędzia mogą pobierać strony i przeszukiwać sieć, a przeglądarka agenta może otwierać zewnętrzne witryny.",
+    "webSearchOff": "Wyszukiwanie w sieci wyłączone: narzędzia sieciowe są zablokowane, a przeglądarka agenta otwiera tylko lokalne strony (uruchomione zadanie agenta zostało zatrzymane).",
+    "modelCodeNetwork": "+ Kod, który uruchamia",
+    "modelCodeNetworkTooltip": "Część Wyszukiwania w sieci: pozwala, by kod Python i JavaScript, który asystent pisze i uruchamia, również łączył się z internetem. Wyłączone: ten kod działa bez sieci, więc nie może niczego wysłać poza tę maszynę. Wyłączenie Wyszukiwania w sieci wyłącza też tę opcję.",
+    "modelCodeNetworkNeedsWeb": "Najpierw włącz Wyszukiwanie w sieci. Ta opcja pozwala kodowi uruchamianemu przez asystenta również korzystać z internetu i wyłącza się razem z Wyszukiwaniem w sieci.",
+    "modelCodeNetworkOn": "Kod uruchamiany przez asystenta może korzystać z internetu",
+    "modelCodeNetworkOff": "Kod uruchamiany przez asystenta nie ma dostępu do internetu",
+    "trust": "Zaufaj lokalnej sieci (bez klucza API)",
+    "trustTooltip": "Włączone: każde urządzenie w Twojej sieci lokalnej może wykonywać chronione akcje bez klucza API, z wyjątkiem uruchamiania w Edytorze kodu, bezpośredniego uruchamiania narzędzi, zmian serwera MCP, kopii zapasowych, ustawień i sterowania flotą w Interconnector oraz zmiany Dostępu sieciowego. Wyłączone: chronione akcje wymagają tej maszyny lub klucza.",
+    "trustNeedsNetwork": "Działa tylko, gdy Dostęp sieciowy jest ustawiony na Sieć lokalna lub Internet. Ustawienie pozostaje zapisane do tego czasu.",
+    "trustNotManageable": "Opcji „Zaufaj lokalnej sieci” nie można zmienić w Ustawieniach tej instalacji.",
+    "trustOn": "Opcja „Zaufaj lokalnej sieci” włączona: urządzenia w Twojej sieci lokalnej mogą wykonywać chronione akcje bez klucza.",
+    "trustOff": "Opcja „Zaufaj lokalnej sieci” wyłączona: chronione akcje wymagają tej maszyny lub klucza API."
   }
 }

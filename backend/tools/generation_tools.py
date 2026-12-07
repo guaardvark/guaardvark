@@ -235,7 +235,7 @@ class BulkCSVGeneratorTool(BaseTool):
             name="website",
             type="string",
             required=False,
-            description="The company's website, e.g. 'example.com' (default 'website.com'); given to the model and used in the row IDs.",
+            description="The company's website (default 'example.com'); given to the model and used in the row IDs.",
             default=""
         ),
         "project": ToolParameter(
@@ -523,6 +523,26 @@ class FileGeneratorTool(BaseTool):
         output_path.parent.mkdir(parents=True, exist_ok=True)
         return str(output_path)
 
+    def file_effects(self, params) -> list:
+        """The file a call writes, replacing one of that name (BaseTool.file_effects)."""
+        if not params.get("save_to_disk", True):
+            return []
+        from backend.config import OUTPUT_DIR
+        try:
+            return [{"op": "write", "path": self._resolve_output_path(
+                os.path.join(OUTPUT_DIR, "files"), params.get("filename"))}]
+        except ValueError:
+            return []
+
+    def outcome_checks(self, params, result) -> list:
+        output = result.output if isinstance(result.output, dict) else {}
+        if not result.success or not output.get("output_path"):
+            return []
+        check = {"kind": "file_exists", "path": output["output_path"], "written_now": True}
+        if os.linesep == "\n" and isinstance(output.get("content"), str):
+            check["bytes"] = len(output["content"].encode("utf-8"))
+        return [check]
+
     def execute(self, **kwargs) -> ToolResult:
         """Generate file content"""
         filename = kwargs.get("filename")
@@ -717,6 +737,23 @@ class CSVGeneratorTool(BaseTool):
             raise ValueError(f"'{relative}' is a folder in the csv outputs folder, not a file")
         return str(target), str(relative)
 
+    def file_effects(self, params) -> list:
+        """The file a call writes, replacing one of that name (BaseTool.file_effects)."""
+        from backend.config import OUTPUT_DIR
+        try:
+            return [{"op": "write", "path": self._target(
+                os.path.join(OUTPUT_DIR, "csv"), params.get("filename"))[0]}]
+        except ValueError:
+            return []
+
+    def outcome_checks(self, params, result) -> list:
+        output = result.output if isinstance(result.output, dict) else {}
+        if not result.success or not output.get("output_path"):
+            return []
+        size = (result.metadata or {}).get("size_bytes")
+        return [{"kind": "file_exists", "path": output["output_path"], "written_now": True,
+                 **({"bytes": size} if isinstance(size, int) else {})}]
+
     def execute(self, **kwargs) -> ToolResult:
         """Generate CSV file"""
         data_description = str(kwargs.get("data_description") or "").strip()
@@ -809,7 +846,8 @@ Generate the CSV content now:"""
                     "rows_generated": data_rows,
                     "rows_requested": row_count,
                     "columns": column_count,
-                    "has_headers": include_headers
+                    "has_headers": include_headers,
+                    "size_bytes": len(csv_content.encode("utf-8")),
                 }
             )
 

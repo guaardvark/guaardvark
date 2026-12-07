@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Box, Chip, IconButton, Tooltip, Typography } from '@mui/material';
-import { Close as CloseIcon, Image as ImageIcon, Replay as ReplayIcon } from '@mui/icons-material';
+import { Image as ImageIcon, Replay as ReplayIcon } from '@mui/icons-material';
+import BatchDeleteButton from './BatchDeleteButton';
 import EntityContextMenu from '../common/EntityContextMenu';
 import useContextMenu from '../../hooks/useContextMenu';
 import { useUiTranslation } from '../../i18n';
@@ -9,8 +10,9 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 /**
  * One batch as a row of the "Recent Batches" list: thumbnail, name, how many
- * images, retry, hide. The same batch as BatchHistoryCard, for a list that
- * shows many at once. Memoised for the same reason the card is.
+ * images, retry, delete. The same batch as BatchHistoryCard, for a list that
+ * shows many at once. Memoised for the same reason the card is. `live` marks a
+ * batch still queued or rendering, which cannot be deleted yet.
  */
 const BatchHistoryRow = React.memo(function BatchHistoryRow({
   batch,
@@ -18,6 +20,8 @@ const BatchHistoryRow = React.memo(function BatchHistoryRow({
   onOpen,
   onLoad,
   onHide,
+  onDelete,
+  live = false,
   onDownload,
   onAdjustRetry,
 }) {
@@ -26,6 +30,7 @@ const BatchHistoryRow = React.memo(function BatchHistoryRow({
   const name = batch.display_name || t('images.batchCard.fallbackName', { id: batch.batch_id.slice(0, 8) });
   const isCompleted = batch.status === 'completed';
   const menu = useContextMenu();
+  const deleteRef = useRef(null);
   const open = () => (isCompleted ? onOpen(batch, 0) : onLoad(batch.batch_id));
 
   return (
@@ -104,15 +109,14 @@ const BatchHistoryRow = React.memo(function BatchHistoryRow({
             <ReplayIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>
-        <Tooltip title={t('images.batchCard.clearTooltip')}>
-          <IconButton
-            size="small"
-            aria-label={t('images.batchCard.clearTooltip')}
-            onClick={(e) => { e.stopPropagation(); onHide(batch.batch_id); }}
-          >
-            <CloseIcon sx={{ fontSize: 18 }} />
-          </IconButton>
-        </Tooltip>
+        <BatchDeleteButton
+          ref={deleteRef}
+          batchId={batch.batch_id}
+          name={name}
+          imageCount={imgCount}
+          live={live}
+          onDelete={onDelete}
+        />
       </Box>
       <EntityContextMenu
         anchorPosition={menu.anchorPosition}
@@ -124,11 +128,11 @@ const BatchHistoryRow = React.memo(function BatchHistoryRow({
                 isCompleted && { label: t('images.shared.download'), onClick: () => onDownload(batch.batch_id) },
                 !isCompleted && { label: t('images.batchCard.loadBatch'), onClick: () => onLoad(batch.batch_id) },
                 { label: t('images.batchCard.adjustRetry'), onClick: () => onAdjustRetry(batch.batch_id) },
-                {
-                  label: t('images.batchCard.clearFromList'),
-                  onClick: () => onHide(batch.batch_id),
+                { label: t('images.batchCard.hideFromList'), onClick: () => onHide(batch.batch_id), dividerBefore: true },
+                !live && {
+                  label: t('images.batchCard.deleteMenu'),
+                  onClick: () => deleteRef.current?.open(),
                   color: 'error.main',
-                  dividerBefore: true,
                 },
               ]
             : []

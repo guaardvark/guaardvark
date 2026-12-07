@@ -23,6 +23,8 @@ FULL_STACK_SUBAPPS = frozenset(
         "videos",
         "music-video",
         "film-crew",
+        "varkvid",
+        "gif",
         "generate",
         "plugins",
         "gpu",

@@ -12,17 +12,26 @@ ENV_FILE="$GV/.env"
 
 say() { printf '[finalize] %s\n' "$*"; }
 
-# ── Secrets ──────────────────────────────────────────────────────────────────
-# The database role keeps its schema and loses its password; start_postgres.sh
-# sees no DATABASE_URL on first start, sets a new random password and writes it.
-if systemctl is-active --quiet postgresql; then
-    runuser -u postgres -- psql -qtAc "ALTER ROLE $USER_NAME PASSWORD NULL;" \
-        && say "postgres role $USER_NAME: password cleared"
-    # The backend saves the chat model it fell back to on its first boot, picked for
-    # the build machine. Without the row, the user's first boot picks for theirs.
-    runuser -u postgres -- psql -d guaardvark -qtAc "DELETE FROM settings WHERE key = 'active_model_name';" >/dev/null \
-        && say "settings: active_model_name cleared"
+# ── The application database ─────────────────────────────────────────────────
+# The build's own start wrote first-run state into the database: the Network
+# Access mode it recorded for a fresh install ("off"), the shipped bundles it
+# applied, its default folders and the chat model it picked for the build
+# machine. Kept, a PC's first start would read "off" and download no models,
+# because start.sh lets only the installing run download. So the database and
+# its role go, as on a machine that never ran Guaardvark: start_postgres.sh
+# finds no DATABASE_URL and no role on first start, creates both with a new
+# password, the schema sync builds the tables, and that start downloads the
+# models the way a fresh install's first start does. PostgreSQL itself stays
+# installed and its cluster stays initialized.
+pg() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qtA "$@"; }
+pg -c "SELECT 1" >/dev/null || { say "PostgreSQL is not answering; the database cannot be removed"; exit 1; }
+pg -c "DROP DATABASE IF EXISTS guaardvark WITH (FORCE);"
+pg -c "DROP ROLE IF EXISTS $USER_NAME;"
+if [ -n "$(pg -c "SELECT 1 FROM pg_database WHERE datname = 'guaardvark' UNION ALL SELECT 1 FROM pg_roles WHERE rolname = '$USER_NAME'")" ]; then
+    say "the guaardvark database or role is still there"
+    exit 1
 fi
+say "postgres: database guaardvark and role $USER_NAME removed"
 
 # stop.sh leaves Redis running. When start_redis.sh started it by hand (the
 # container's systemd cannot run the unit's sandbox), stop it without a dump.
@@ -126,10 +135,15 @@ say "first-boot unit before: $pg_units"
 # ── Build leftovers ──────────────────────────────────────────────────────────
 # Runtime state of this build's processes; start.sh writes its own.
 find "$GV/logs" -mindepth 1 -delete 2>/dev/null || true
-find "$GV/pids" -mindepth 1 ! -name '.migration_fingerprint' -delete 2>/dev/null || true
+# The schema fingerprint goes too: it would tell the first start that the
+# removed database is up to date and skip the schema sync.
+find "$GV/pids" -mindepth 1 -delete 2>/dev/null || true
 rm -rf "$GV/data/piptmp" "$GV/data/.pt-wheels-"* "$GV/.start_cache/start.sh.pid" "$GV/.start_cache/profile.err"
 # Runtime state written by the build's own run (model choice, GPU check, which plugins ran).
 rm -f "$GV/data/active_model.json" "$GV/data/gpu_stack_status.json" "$GV/data/plugin_state.json"
+# The empty index the build's backend opened, its embedding record (model and
+# prompts picked for the build machine) and Celery beat's schedule.
+rm -f "$GV/data/docstore.json" "$GV/data/embedding_meta.json" "$GV/data/celerybeat-schedule.db"
 # Ollama's installer fetches its ROCm add-on when it sees an AMD display device; the
 # build host's shows through docker. Under WSL2 the installer never fetches it (WSL
 # passes only NVIDIA through), so it does not belong in the image.

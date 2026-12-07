@@ -319,6 +319,9 @@ def _sweep(paths: Optional[Iterable[str]]) -> Dict:
             verdict.findings = fresh
             verdict.verdict = guard.engine().policy.decide(fresh, rules.policy, "watch")
             scan_id = guard.record(verdict, payload=None)
+            if was_held and scan_id:
+                guard.mark(row.scan_id, "clear", by="source watch",
+                           note=f"the file changed again; hold #{scan_id} covers what it holds now")
             row.status, row.scan_id = "held", scan_id
             summary["held"] += 1
             guard._emit({"kind": "verdict", "verdict": verdict.to_dict(), "scan_id": scan_id})

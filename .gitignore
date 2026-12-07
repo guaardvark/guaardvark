@@ -68,8 +68,12 @@ data/plugin_config.json
 data/social_outreach/
 # Interconnector runtime state (master core_files_registry.json + client last_core_sync.json)
 data/interconnector/
+# The updater's state, journal and pre-update database dumps.
+data/updater/
 # Half of an atomic synced-file write, left only if the process died mid-write
 *.sync-tmp
+# File list written at release time for installs without .git (scripts/build_sync_manifest.py)
+/.sync-manifest
 data/outreach/
 data/docstore.json
 data/index_store.json

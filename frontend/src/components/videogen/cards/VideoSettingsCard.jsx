@@ -139,7 +139,6 @@ function VideoSettingsCard({
   computedParams,
   controlsDisabled,
   directorGuidance,
-  directorMode,
   durationPreset,
   durationPresets,
   faceRestoreAvailable,
@@ -177,7 +176,6 @@ function VideoSettingsCard({
   setCastReload,
   setCinematicKeyframe,
   setDirectorGuidance,
-  setDirectorMode,
   setDurationPreset,
   setFetaEnabled,
   setFetaWeight,
@@ -273,12 +271,6 @@ function VideoSettingsCard({
             <>
               <Sep />
               <SettingChip
-                label={t("videoGenerator.pipeline.director")}
-                on={directorMode}
-                tooltip={t("videoGenerator.pipeline.directorTooltip")}
-                onToggle={setDirectorMode}
-              />
-              <SettingChip
                 label={t("videoGenerator.pipeline.keyframe")}
                 on={cinematicKeyframe || selectedSubjectIds.length > 0}
                 disabled={selectedSubjectIds.length > 0}
@@ -311,7 +303,7 @@ function VideoSettingsCard({
         </Line>
         {inputMode !== "references" && (
           <>
-            {(directorMode || storyboardMode) && (
+            {storyboardMode && (
               <TextField
                 value={directorGuidance}
                 onChange={(e) => setDirectorGuidance(e.target.value)}
@@ -769,10 +761,9 @@ function VideoSettingsCard({
         cinematicKeyframe={cinematicKeyframe}
         selectedSubjectIds={selectedSubjectIds}
         keyframeModel={keyframeModel}
-        directorMode={directorMode}
         faceRestore={advancedParams.face_restore}
       />
-      <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode />
+      <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode needsGpu="video" />
       {showStart && (
         <ActionButton
           kind={canQueue ? "primary" : "neutral"}

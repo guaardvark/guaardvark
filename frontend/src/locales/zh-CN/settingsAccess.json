@@ -54,7 +54,7 @@
   "apiKey": {
     "theMachine": "Guaardvark 机器",
     "noKeyDocker": "此安装版本没有 API 密钥，因此受保护的操作仅在 Guaardvark 机器上有效。在 Docker 环境下，浏览器永远不被视为该机器。请在 Docker 主机上运行 ./start-docker.sh：它将生成密钥、打印密钥并重新启动。",
-    "noKeyElsewhere": "“信任本地网络”已关闭且此安装实例没有 API 密钥，因此受保护的操作仅在 {{machine}} 本机上可用。请在相应位置开启“信任本地网络”，或在其中创建密钥并在此处输入。",
+    "noKeyElsewhere": "“信任本地网络”已关闭，且此安装没有 API 密钥，因此受保护的操作仅能在 {{machine}} 本机上运行。请在该机器上开启“设置 → 网络访问 → 信任本地网络”，或在该机器上创建密钥并在此处输入。",
     "status": {
       "checking": "正在检查",
       "networkAccess": "信任本地网络",
@@ -89,15 +89,15 @@
     "signedOut": "已退出此浏览器的登录。安装实例的密钥保持不变。",
     "removedResult": "该安装实例现在没有 API 密钥。受保护的操作仅可在 Guaardvark 机器本身上执行。",
     "title": "访问",
-    "help": "其他设备在此处的操作权限。网络上的所有人都可以进行“对话”和生成。受保护的操作需要此机器、API 密钥或开启“信任本地网络”。",
+    "help": "当网络访问允许其他设备接入时（本地网络或互联网），这些设备在此可以执行的操作。受保护的操作需要此机器、API 密钥或开启“信任本地网络”。",
     "protected": "受保护：{{actions}}。",
     "network": "网络",
-    "networkHelp": "开启“信任本地网络”：此机器本地网络上的每个设备都可以无需密钥执行受保护的操作，并可以使用包括需要授权工具在内的对话，因为请求权限的设备即为批准权限的设备。代码编辑器的“运行”、直接运行工具、MCP 服务器更改、备份以及 Interconnector 的设置和集群控制始终需要此机器或密钥。本地网络外的设备仍需密钥。适用于处于您信任的网络中的机器。",
+    "networkHelp": "“信任本地网络”（在网络访问中设置）：此机器本地网络上的每个设备也都可以无需密钥执行受保护的操作，并可以使用对话，包括需要授权的工具，因为发出请求的设备就是批准请求的设备。代码编辑器的“运行”、直接运行工具、MCP 服务器更改、备份、Interconnector 的设置和集群控制，以及更改网络访问，始终需要此机器或密钥。本地网络外的设备仍需密钥。适用于处于您信任的网络中的机器。",
     "networkNoteOpen": "对本地网络开放",
     "networkNoteClosed": "此机器和密钥",
-    "networkAccess": "信任本地网络",
-    "networkTooltip": "开启：本地网络上的任何设备都可以执行所有操作，但“代码编辑器”的“运行”、直接运行工具、MCP 服务器更改、备份以及 Interconnector 的设置和集群控制除外。关闭：受保护的操作需要此机器或 API 密钥。",
-    "networkChangeElsewhere": "在 {{machine}} 本身或通过已登录密钥的浏览器进行更改。",
+    "trustPillOn": "信任本地网络：开启",
+    "trustPillOff": "信任本地网络：关闭",
+    "trustSetIn": "在网络访问中更改",
     "thisBrowser": "此浏览器",
     "thisBrowserHelp": "使用安装的密钥登录此浏览器。浏览器保留登录状态，而非密钥。",
     "keyLabel": "API 密钥",
@@ -391,5 +391,43 @@
     "factTools": "提供的工具",
     "notConnected": "未连接",
     "removeKeeps": "保留服务器程序本身及其写入的任何内容"
+  },
+  "networkAccess": {
+    "title": "网络访问",
+    "help": "此 Guaardvark 可以访问哪些地方，以及哪些设备可以使用它。设为关闭时，一切都留在本机上。当某项操作需要更多访问时，会提供一个开启网络访问的按钮。",
+    "loading": "正在读取网络访问…",
+    "loadFailed": "无法读取网络访问。",
+    "modes": {
+      "off": {
+        "text": "仅限本机",
+        "tooltip": "不向外发送任何内容，其他设备也无法接入。模型安装、更新、Uncle Claude、网络搜索、Interconnector 和远程访问都将等待，直到您更改此设置。"
+      },
+      "local": {
+        "text": "家中设备，不连互联网",
+        "tooltip": "家庭网络中的设备（家里的手机、通过 Interconnector 连接的其他机器）可以使用此 Guaardvark，它也可以访问这些设备。不连接互联网。"
+      },
+      "internet": {
+        "text": "安装、顾问、Tailscale",
+        "tooltip": "全部开放：模型安装、更新、Uncle Claude、Tailscale 和远程访问。助手的网络搜索是下方的单独选项。"
+      }
+    },
+    "modeSet": "网络访问已设为“{{mode}}”。",
+    "pinned": "此安装的环境变量（GUAARDVARK_NETWORK_ACCESS_MODE）固定了网络访问，因此无法在此更改。",
+    "webSearch": "网络搜索",
+    "webSearchTooltip": "允许助手的网页、浏览器和地址工具访问互联网。只有同时开启“+ 运行的代码”，助手运行的代码才能访问互联网。",
+    "webSearchNeedsInternet": "仅在网络访问设为“互联网”时有效。此设置会保留，以备届时使用。",
+    "webSearchOn": "网络搜索已开启：工具可以获取页面并搜索网络，智能体的浏览器可以打开外部网站。",
+    "webSearchOff": "网络搜索已关闭：网络工具被阻止，智能体的浏览器仅打开本地页面（所有正在运行的智能体任务均已停止）。",
+    "modelCodeNetwork": "+ 运行的代码",
+    "modelCodeNetworkTooltip": "网络搜索的一部分：允许助手编写并运行的 Python 和 JavaScript 也访问互联网。关闭：该代码在无网络状态下运行，因此无法将任何内容发送到本机之外。关闭网络搜索也会同时关闭此项。",
+    "modelCodeNetworkNeedsWeb": "请先开启网络搜索。此选项让助手运行的代码也能使用互联网，并会在网络搜索关闭时随之关闭。",
+    "modelCodeNetworkOn": "助手运行的代码可以使用互联网",
+    "modelCodeNetworkOff": "助手运行的代码无法访问互联网",
+    "trust": "信任本地网络（无需 API 密钥）",
+    "trustTooltip": "开启：本地网络上的任何设备都可以无需 API 密钥执行受保护的操作，但代码编辑器的“运行”、直接运行工具、MCP 服务器更改、备份、Interconnector 的设置和集群控制以及更改网络访问除外。关闭：受保护的操作需要此机器或密钥。",
+    "trustNeedsNetwork": "仅在网络访问设为“本地网络”或“互联网”时有效。此设置会保留，以备届时使用。",
+    "trustNotManageable": "在此安装上无法从设置中更改“信任本地网络”。",
+    "trustOn": "“信任本地网络”已开启：本地网络上的设备可以无需密钥执行受保护的操作。",
+    "trustOff": "“信任本地网络”已关闭：受保护的操作需要此机器或 API 密钥。"
   }
 }

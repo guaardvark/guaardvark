@@ -13,6 +13,8 @@ import re
 from pathlib import Path
 from urllib.parse import unquote
 
+from backend.utils import network_access as na
+
 # Weight names the inspector will list. GGUF is a ComfyUI UNET, not a
 # diffusers snapshot, so it is in the union used for both domains.
 WEIGHT_SUFFIXES = (".safetensors", ".gguf", ".ckpt", ".pt", ".pth", ".bin")
@@ -213,13 +215,15 @@ IMAGE_FAMILIES = (
         "label": "Qwen-Image-Edit",
         "engine": "comfy",
         "like": "qwen-image-edit",
-        "roles": ("generation",),
+        # LoRAs stack on the Image Edit page's Qwen-Image-Edit graph (edit and
+        # expand); the family has no text-to-image graph for them to stack on.
+        "roles": ("generation", "lora"),
         "layout": "comfy_files",
         "single_file": True,
-        "lora_engine": None,
+        "lora_engine": "comfy",
         "local_subdir": "diffusion_models",
         "refused_name_tokens": _MLX_REFUSAL,
-        "tokens": ("qwen-image-edit", "qwenimage-edit", "qwen_image_edit"),
+        "tokens": ("qwen-image-edit", "qwenimage-edit", "qwen_image_edit", "qwen-edit", "qwen_edit"),
         "pipeline_tags": ("qwen-image-edit",),
         "index_classes": ("QwenImageEditPipeline", "QwenImageEditPlusPipeline"),
     },
@@ -768,6 +772,7 @@ def inspect_hf_repo(url: str) -> dict:
     from huggingface_hub import HfApi
 
     parsed = parse_hf_url(url)
+    na.require(na.hugging_face_url(), "model-lookup")
     repo, revision = parsed["hf_repo"], parsed.get("revision") or "main"
     files, gated, truncated = list_hf_weight_files(repo, revision)
     src = parsed.get("src")

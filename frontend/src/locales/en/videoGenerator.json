@@ -173,7 +173,7 @@
     "lowVramTooltip": "Reduces frames, resolution, and steps for CogVideoX and Wan, for a card that runs out of memory. Off by default.",
     "lowVramOtherModel": "Clamps frames, resolution and steps for CogVideoX and Wan only; this model renders at the settings shown.",
     "highConsistency": "High consistency",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore when available. Turns Low VRAM off.",
+    "highConsistencyTooltip": "Keyframe→I2V, cinema post, face restore when available. Turns Low VRAM off.",
     "needPrompt": "Type a prompt first.",
     "needPromptAndReference": "Type a prompt and add at least one reference first.",
     "needImage": "Pick an image first.",
@@ -222,7 +222,8 @@
     "enhanceSkipped": "skipped: Verbatim prompts",
     "enhanceVerbatim": "Verbatim prompts is on in Settings: the prompt is sent as typed and this does nothing.",
     "enhanceTooltip": "Adds quality and motion descriptors. Motion chips and Prompt style do nothing when this is off.",
-    "previewEnhanced": "Preview enhanced"
+    "previewEnhanced": "Preview enhanced",
+    "exactTextSkipped": "skipped: Verbatim prompts"
   },
   "common": {
     "none": "None"
@@ -238,7 +239,7 @@
     "storyboard": "Storyboard",
     "storyboardTooltip": "One concept becomes N connected shots.",
     "shots": "Shots",
-    "guidancePlaceholder": "Director guidance (handheld 35mm, slow push-ins…)",
+    "guidancePlaceholder": "Storyboard guidance (handheld 35mm, slow push-ins…)",
     "keyframeFromCast": "Keyframe model is the character's training base. Training images are never start frames.",
     "keyframeModel": "Keyframe image model",
     "cast": "Cast",

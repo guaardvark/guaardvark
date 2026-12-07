@@ -15,7 +15,7 @@
 #   scripts/check_portable.sh                  scan every tracked file (CI, lint)
 #   scripts/check_portable.sh --staged         scan lines about to be committed
 #   scripts/check_portable.sh --message FILE   scan a commit message (commit-msg hook)
-#   scripts/check_portable.sh --range REVS     scan messages and added lines of the
+#   scripts/check_portable.sh --range REVS     scan messages, paths and added lines of the
 #                                              commits REVS selects (pre-push hook),
 #                                              e.g. origin/main..HEAD
 #   scripts/check_portable.sh --file FILE [TO]  scan one file's whole contents, for a
@@ -55,6 +55,13 @@ case "$MODE" in
         echo "Usage: check_portable.sh [--staged | --message FILE | --range REVS | --file FILE]" >&2
         exit 2 ;;
 esac
+# A range git cannot resolve selects no commits, which would otherwise pass.
+# TARGET is left unquoted on purpose here and below: the pre-push hook passes
+# "<sha> --not --remotes=<remote>" for a new branch.
+if [ "$MODE" = "--range" ] && ! git rev-list $TARGET >/dev/null 2>&1; then
+    echo "check_portable.sh: cannot resolve the range '$TARGET'" >&2
+    exit 2
+fi
 if [ "$MODE" = "--file" ] && [ ! -f "$TARGET" ]; then
     echo "check_portable.sh: no such file: $TARGET" >&2
     exit 2
@@ -206,22 +213,42 @@ scan_staged() {
 # correctly. Missing list means nothing to enforce, which is the correct
 # default for a fresh clone that has no private files in it.
 scan_paths() {
-    local listing pattern explanation file
+    local listing pattern explanation file commit
     [ -f "$LOCAL_PATHS" ] || return 0
-    if [ "$MODE" = "--staged" ]; then
-        listing=$(git diff --cached --name-only --diff-filter=d)
-    else
-        listing=$(git ls-files)
-    fi
+    listing=$(path_listing)
     [ -z "$listing" ] && return 0
     while IFS=$'\t' read -r pattern explanation; do
         [ -z "$pattern" ] && continue
         while IFS= read -r file; do
             [ -z "$file" ] && continue
-            echo "✗ ${file} — ${explanation}"
+            commit=""
+            if [ "$MODE" = "--range" ]; then
+                commit=$(git -c log.showRoot=true log -1 --format=%h --no-renames --diff-filter=d -m \
+                    $TARGET -- ":(literal)$file" 2>/dev/null | head -n 1)
+            fi
+            echo "✗ ${commit:+$commit }${file} — ${explanation}"
             status=1
         done < <(printf '%s\n' "$listing" | grep -aE -- "$pattern")
     done < <(grep -vE '^\s*(#|$)' "$LOCAL_PATHS")
+}
+
+# The paths a mode would publish, one per line. Read NUL-separated, because git
+# otherwise quotes a name with non-ASCII characters ("docs/caf\303\251.md") and an
+# anchored pattern no longer matches it. A range lists the paths every commit in
+# it adds or changes, merges against each parent and renames as add plus delete:
+# a file added and later dropped, or absent from this checkout, is still in the
+# push. The index is listed as well, as it always was.
+path_listing() {
+    {
+        case "$MODE" in
+            --staged) git diff --cached --name-only -z --diff-filter=d ;;
+            --range)
+                git -c log.showRoot=true log -z --format= --name-only --no-renames \
+                    --diff-filter=d -m $TARGET
+                git ls-files -z ;;
+            *) git ls-files -z ;;
+        esac
+    } | tr '\0' '\n' | grep -av '^$' | LC_ALL=C sort -u
 }
 
 # A commit message travels with the push as surely as the diff does, and the

@@ -61,7 +61,9 @@
     "reject": "Rejeter",
     "cancel": "Annuler",
     "goingOutNext": "Approuvé — envoi prochain ({{count}})",
-    "savedWaiting": "Enregistré. Il attend toujours votre approbation."
+    "savedWaiting": "Enregistré. Il attend toujours votre approbation.",
+    "clearHistory": "Effacer",
+    "clearHistoryTooltip": "Masquer tout ce qui est listé ici, dans ce navigateur. Rien n'est supprimé."
   },
   "chatTools": {
     "loadFailed": "Impossible de charger la liste",
@@ -69,7 +71,11 @@
     "updateFailed": "Impossible de mettre à jour la liste",
     "empty": "Le Chat demande avant chaque outil nécessitant une approbation. Choisir « Toujours approuver » sur une carte d'outil, ou « Toujours créer » sur une carte de fichier, liste l'outil ici.",
     "intro": "Le Chat exécute ceux-ci sans demander.",
-    "askAgain": "Demander à nouveau"
+    "askAgain": "Demander à nouveau",
+    "taintLabel": "Demander avant chaque modification une fois qu'un chat a lu du contenu externe",
+    "taintHelp": "Désactivé : les outils demandent uniquement quand ils le font toujours. Activé : après qu'un tour de chat a lu une page web, un fichier, un document indexé, le presse-papiers, l'écran, la sortie d'une commande ou la réponse d'un autre serveur MCP, chaque étape ultérieure dans ce tour qui modifie quelque chose (écrit, déplace, supprime, envoie, clique, tape, exécute du code) affiche d'abord une carte d'approbation, même pour les outils configurés pour s'exécuter toujours. Les étapes qui ne font que lire continuent de s'exécuter.",
+    "taintOn": "Le chat demande désormais avant chaque modification une fois qu'un tour a lu du contenu externe",
+    "taintOff": "Le chat demande uniquement pour les outils qui demandent toujours"
   },
   "held": {
     "kindEdit": "modification",
@@ -160,6 +166,12 @@
       "reviewNothing": "Aucun brouillon n'attend d'approbation.",
       "reviewNeedsChat": "Une révision nécessite une session de chat ; envoyez un message d'abord, puis réessayez.",
       "reviewFailed": "La révision est inaccessible : {{reason}}"
-    }
+    },
+    "queueHeading": "File de publication ({{count}})",
+    "queueNote": "Dans la file de publication. Les brouillons approuvés sont publiés automatiquement, du plus ancien au plus récent et un par un, selon les limites de publication : l'agent ouvre la page ci-dessus dans son navigateur, tape ce texte et le soumet. Rien à presser et rien à surveiller.",
+    "queueApiNote": "Dans la file de publication. Les brouillons approuvés sont publiés automatiquement, du plus ancien au plus récent, selon les limites de publication. Celui-ci passe par l'API officielle de YouTube via votre chaîne connectée ; YouTube peut le retenir pour examen.",
+    "queueHeld": "Pas encore publié : {{reason}}",
+    "postingInQueue": "Publication en cours. L'Écran Agent le montre.",
+    "approveQueueNote": "Un brouillon Reddit, YouTube ou Facebook approuvé rejoint la file d'attente de publication et est publié automatiquement ; le bot Discord envoie un brouillon Discord."
   }
 }

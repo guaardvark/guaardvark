@@ -44,4 +44,24 @@ describe("MusicVideoProgress", () => {
     render(<MusicVideoProgress progress={progress} compact />);
     expect(screen.getByTestId("mv-progress-compact")).toHaveTextContent("48% · Generating clips");
   });
+  it("says a storyboard run is waiting for the GPU", () => {
+    const waiting = {
+      overall_pct: 20,
+      stages: [
+        { key: "analyzing", label: "Analyzing song", state: "done" },
+        { key: "awaiting_approval", label: "Your approval", state: "active" },
+        {
+          key: "storyboards", label: "Storyboards", state: "queued", pct: 0,
+          message: "Waiting for the GPU (another job holds it)",
+          detail: { done: 0, total: 6, waiting: "held by video_render:batch_1" },
+        },
+        { key: "generating", label: "Generating clips", state: "pending" },
+      ],
+    };
+    const { rerender } = render(<MusicVideoProgress progress={{ ...waiting, stages: waiting.stages.slice(2) }} clips={[]} />);
+    expect(screen.getByText("Storyboards")).toBeInTheDocument();
+    expect(screen.getByText(/Waiting for the GPU \(another job holds it\)/)).toBeInTheDocument();
+    rerender(<MusicVideoProgress progress={{ ...waiting, stages: waiting.stages.slice(2) }} clips={[]} compact />);
+    expect(screen.getByTestId("mv-progress-compact")).toHaveTextContent("Waiting for the GPU (another job holds it)");
+  });
 });

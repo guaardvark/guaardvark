@@ -39,3 +39,44 @@ export function draftWords(draft) {
 export function shareDraftText(share, { title, body }) {
   return JSON.stringify({ ...share.fields, title, body });
 }
+
+const bareLink = (url) => (url || "").replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+
+/**
+ * A comment's text with one link put in place of another. The current link is
+ * found however it was written (with or without the scheme, with a query);
+ * the new one is written without the scheme, as the drafter writes links.
+ * With no new link the current one is taken out; with no current one in the
+ * text the new one is added on a line of its own.
+ */
+export function swapLink(text, currentUrl, nextUrl) {
+  const words = text || "";
+  const next = bareLink(nextUrl);
+  const current = bareLink(currentUrl);
+  if (current) {
+    const escaped = current.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const written = new RegExp(`(https?:\\/\\/)?(www\\.)?${escaped}[^\\s)]*`, "i");
+    if (written.test(words)) {
+      const swapped = words.replace(written, next);
+      return next ? swapped : swapped.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trimEnd();
+    }
+  }
+  if (next && words.toLowerCase().includes(next.toLowerCase())) return words;
+  return next ? `${words.trimEnd()}\n\n${next}` : words;
+}
+
+/** The item of ``items`` ({url, ...}) whose link is written last in ``text``, or null. */
+export function linkedItem(text, items) {
+  const words = (text || "").toLowerCase();
+  let found = null;
+  let at = -1;
+  for (const item of items || []) {
+    const link = bareLink(item.url).toLowerCase();
+    const where = link ? words.lastIndexOf(link) : -1;
+    if (where > at) {
+      at = where;
+      found = item;
+    }
+  }
+  return found;
+}

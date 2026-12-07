@@ -16,6 +16,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Tuple, Union
 
+from backend.utils.clock import iso_local
+
 logger = logging.getLogger(__name__)
 
 BLUEPRINT_MAX_ROWS = 50000
@@ -97,6 +99,9 @@ class BatchPrompt:
     text_encoders: Dict[str, str] = field(default_factory=dict)
     content_preset: Optional[str] = None
     auto_enhance: bool = True
+    # stills_policy enhance rung the caller named (none | picks | offline);
+    # None takes the default, picks. auto_enhance False still means none.
+    enhance: Optional[str] = None
     enhance_anatomy: bool = True
     enhance_faces: bool = True
     enhance_hands: bool = True
@@ -1356,7 +1361,7 @@ class BatchImageGenerator:
                 # Shared stills façade (same sanitize/defaults/enhance policy as chat).
                 # hold_gpu=False: batch-level gpu_session + adopt_gpu_session already held.
                 from backend.services.stills_pipeline import run_stills_pipeline
-                enhance = "offline" if prompt.auto_enhance else "none"
+                enhance = (prompt.enhance or None) if prompt.auto_enhance else "none"
                 stills = run_stills_pipeline(
                     [prompt.prompt],
                     model=prompt.model or "auto",
@@ -1449,6 +1454,7 @@ class BatchImageGenerator:
 
             prompt_record = self._prompt_record(prompt)
             typed_prompt = prompt_record["original_prompt"]
+            self._embed_recipe(target_path, prompt, result, batch_status, typed_prompt, actual)
 
             if self.progress_system:
                 completed = batch_status.completed_images + 1
@@ -1578,6 +1584,35 @@ class BatchImageGenerator:
         if prompt.metadata is None:
             prompt.metadata = {}
         prompt.metadata.setdefault("typed_prompt", (prompt.prompt or "").strip())
+
+    @staticmethod
+    def _embed_recipe(image_path: Path, prompt: BatchPrompt, result, batch_status,
+                      typed_prompt: str, dimensions: str) -> None:
+        """Write what this picture was made with into the file, so dropping it
+        back onto the page loads the settings (backend/utils/embedded_recipe.py)."""
+        from backend.utils.settings_utils import embed_recipe
+
+        meta = result.metadata or {}
+        params = (getattr(batch_status, "retry_data", None) or {}).get("params") or {}
+        width, _, height = str(dimensions).partition("x")
+        loras = [{"name": a.get("id"), "strength": a.get("strength")}
+                 for a in params.get("adapters") or [] if isinstance(a, dict) and a.get("id")]
+        embed_recipe(
+            image_path, "image",
+            mode="t2i",
+            prompt=typed_prompt,
+            negative_prompt=prompt.negative_prompt,
+            model=prompt.model if prompt.model and prompt.model != "auto" else result.model_used,
+            seed=result.seed_used,
+            steps=meta.get("steps", prompt.steps),
+            guidance=prompt.guidance if prompt.guidance is not None else meta.get("guidance"),
+            width=int(width) if width.isdigit() else prompt.width,
+            height=int(height) if height.isdigit() else prompt.height,
+            style=prompt.style,
+            sampler=meta.get("sampler"),
+            scheduler=meta.get("scheduler"),
+            loras=loras,
+        )
 
     @staticmethod
     def _prompt_record(prompt: BatchPrompt) -> Dict[str, Any]:
@@ -2361,8 +2396,8 @@ class BatchImageGenerator:
                 "completed_images": status.completed_images,
                 "failed_images": status.failed_images,
                 "is_running": batch_id == running_id,
-                "start_time": status.start_time.isoformat() if status.start_time else None,
-                "end_time": status.end_time.isoformat() if status.end_time else None,
+                "start_time": iso_local(status.start_time),
+                "end_time": iso_local(status.end_time),
                 "display_name": status.display_name or batch_id,
                 "kind": status.kind,
                 "error": status.error,
@@ -2900,6 +2935,35 @@ class BatchImageGenerator:
         
         return all_batches
 
+    def list_batches_for_jobs(self, *, limit: int = 100) -> list:
+        """Image and infographic batches for /api/jobs.
+
+        A batch that is still queued or running is listed before finished
+        ones, so a long history cannot push it past the limit.
+        """
+        active_status = {"queued", "running", "pending", "paused"}
+        ranked = self.list_all_batches()
+        active = [status for status in ranked if str(status.status or "").lower() in active_status]
+        active_ids = {id(status) for status in active}
+        finished = [status for status in ranked if id(status) not in active_ids]
+        rows = []
+        for status in active + finished:
+            rows.append({
+                "batch_id": status.batch_id,
+                "status": status.status,
+                "total_images": status.total_images,
+                "completed_images": status.completed_images,
+                "failed_images": status.failed_images,
+                "display_name": status.display_name,
+                "error": status.error,
+                "kind": getattr(status, "kind", None) or "image",
+                "start_time": status.start_time.isoformat() if status.start_time else None,
+                "end_time": status.end_time.isoformat() if status.end_time else None,
+            })
+            if len(rows) >= limit:
+                break
+        return rows
+
     def create_batch_from_csv(self, csv_content: str, **kwargs) -> BatchImageRequest:
         # Form-level knobs fill empty CSV cells (model/size/steps/guidance).
         prompts = self._parse_csv_prompts(
@@ -2932,7 +2996,7 @@ class BatchImageGenerator:
 
         prompt_params = ['model', 'style', 'width', 'height', 'steps', 'guidance',
                         'negative_prompt',
-                        'content_preset', 'auto_enhance', 'enhance_anatomy',
+                        'content_preset', 'auto_enhance', 'enhance', 'enhance_anatomy',
                         'enhance_faces', 'enhance_hands', 'loras', 'subject_ids',
                         'trigger_word', 'adapter_loras', 'adapter_scale', 'text_encoders']
 

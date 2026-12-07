@@ -13,6 +13,7 @@
     "factsToggle": "Add facts or figures",
     "facts": "Facts the video may use",
     "factsHelp": "Paste notes or numbers. A number only appears in a stat or chart if it is here or in your brief.",
+    "count": "{{used}} of {{limit}} characters",
     "length": "Length",
     "shape": "Shape",
     "look": "Look",
@@ -143,7 +144,8 @@
     "voice": "Reading the script aloud",
     "draw": "Drawing the shots",
     "render": "Rendering the video",
-    "done": "Done"
+    "done": "Done",
+    "planning": "Writing the plan"
   },
   "stageOf": "{{shape}} ({{position}} of {{count}}): {{stage}}",
   "cards": {
@@ -188,5 +190,17 @@
     "replanText": "You changed this plan by hand. The planner writes a new plan in its place.",
     "replan": "Write the plan",
     "keeps": "your finished videos"
-  }
+  },
+  "chatCard": {
+    "render": "Render",
+    "edit": "Edit in VarkVid",
+    "open": "Open in VarkVid",
+    "gone": "This VarkVid is no longer on this machine.",
+    "sheetAlt": "The plan's {{count}} shots, numbered in order"
+  },
+  "schedule": {
+    "name": "VarkVid: {{title}}",
+    "noPlan": "Write a plan first."
+  },
+  "runMissing": "That VarkVid run is not on this machine."
 }

@@ -120,7 +120,8 @@
     "installMultilingualFirst": "先にChatterbox Multilingualをインストールしてください",
     "moreLanguages": "さらに22言語を追加...",
     "withoutPreprocessor": "{{what}}なし",
-    "pickUnconsented": "同意のないインポート済みクリップ：確認のために1つ選択してください"
+    "pickUnconsented": "同意のないインポート済みクリップ：確認のために1つ選択してください",
+    "speaksInLanguageDefault": "声が選ばれていません: この言語の既定の声 {{name}} で話します。"
   },
   "music": {
     "title": "Music Composer",
@@ -168,6 +169,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "「[Verse]」「[Chorus]」「[Bridge]」などのセクションタグは曲の構成を決定します。MiniMax Music 3はこれらを歌唱し、ACE-Stepは可能な限りこれらに従います。",
     "duration": "長さ: {{seconds}} 秒",
+    "durationUpTo": "最大 {{seconds}} 秒",
+    "durationUpToHelp": "MiniMax Music 3 は歌詞とアウトロが終わるところで曲を終えます。これは上限にすぎません。",
     "polishedFallback": "ブラッシュアップ済みプロンプト（フォールバック — Ollamaが利用不可の場合）",
     "polished": "ブラッシュアップ済みプロンプト",
     "discard": "破棄",
@@ -189,7 +192,32 @@
     "polishPreview": "仕上げ & プレビュー",
     "composing": "作曲中...",
     "compose": "楽曲を制作",
-    "scheduledName": "楽曲：{{style}}"
+    "scheduledName": "楽曲：{{style}}",
+    "recipeLabel": "レシピ",
+    "recipePlaceholder": "レシピから開始",
+    "recipeHint": "レシピはスタイル、テンポ、キー、拍子、長さ、セクション構成を自動入力します。作成後にいつでも変更可能です。",
+    "recipeInstrumental": "インストゥルメンタル",
+    "recipeNeedsAce15": "テンポ、キー、拍子はACE-Step 1.5でのみ使用されます。送信するには「モデルの管理」からインストールしてください。",
+    "recipeNeedsAce15Pick": "テンポ、キー、拍子はACE-Step 1.5でのみ使用されます。送信するにはモデルとして選択してください。",
+    "addSection": "セクションを追加:",
+    "songTitle": "タイトル",
+    "songTitlePlaceholder": "任意",
+    "songTitleHelp": "スケジュールされた曲に名前を付けます。曲ファイル自体は元の名前を保持します。",
+    "writeLyrics": "歌詞を書く",
+    "writeAgain": "再試行",
+    "finishLyrics": "歌詞を完成させる",
+    "writing": "執筆中...",
+    "writeHelp": "チャットモデルがあなたのスタイルに合わせて歌詞を執筆するか、書きかけの歌詞を完成させます。「曲を構成」を押すまで作曲は行われません。",
+    "writeInstrumentalOff": "歌詞のみを執筆するため、インストゥルメンタルをオフにします。",
+    "writeNeedsDescription": "歌詞を執筆する前に、スタイル欄に曲の説明を入力するか、レシピを選択してください。",
+    "writeEmpty": "チャットモデルから歌詞が返されませんでした。再試行するか、ご自身で執筆してください。",
+    "writeFailed": "歌詞を執筆できませんでした。",
+    "writeFallback": "チャットモデルが回答しなかったため、これらの歌詞はモデルによって執筆されていません。作曲前に確認してください。",
+    "writeFallbackReason": "チャットモデルなしで執筆されました: {{reason}}",
+    "lyricsWritten": "歌詞が執筆されました。",
+    "lyricsFinished": "歌詞が完成しました。",
+    "undo": "元に戻す",
+    "writeChatModelDown": "ローカルのチャットモデルが応答しなかったため、何も書き込まれませんでした。チャットモデルが選択されていることと、Ollamaが実行中であることを確認してから、もう一度お試しください。"
   },
   "fx": {
     "title": "FX & フォリー生成",
@@ -280,7 +308,14 @@
     "renameTitle": "この音声の名前を変更",
     "renameKeeps": "この音声に設定済みのものは、引き続きこの音声を使用します。",
     "renameFailed": "名前を保存できませんでした。",
-    "saved": "{{name}} を保存しました。このナレーション用に選択されました：スクリプトを入力して生成すると再生されます。"
+    "saved": "{{name}} を保存しました。このナレーション用に選択されました：スクリプトを入力して生成すると再生されます。",
+    "defaultFor": "{{language}}の既定",
+    "languageDefaultHelp": "リクエストが言語を指定し声を指定しないとき、{{language}}をこの声で話します。選んだ声が常に優先されます。",
+    "languageDefaultMenu": "言語の既定にする",
+    "languageDefaultMenuHelp": "声が選ばれていないときにこの声で話す言語を選びます。各言語の既定は1つです。",
+    "clearDefaultFor": "{{language}}の既定を解除",
+    "defaultNow": "現在: {{name}}",
+    "languageDefaultFailed": "既定の声を変更できませんでした。"
   },
   "recorder": {
     "title": "音声の録音",

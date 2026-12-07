@@ -3,6 +3,8 @@
 
 import json
 import logging
+
+from backend.utils.clock import iso_local
 import os
 import shutil
 
@@ -548,7 +550,7 @@ def index_errors():
             "filename": getattr(d, "filename", None),
             "folder_id": getattr(d, "folder_id", None),
             "error_message": getattr(d, "error_message", None),
-            "indexed_at": d.indexed_at.isoformat() if getattr(d, "indexed_at", None) else None,
+            "indexed_at": iso_local(getattr(d, "indexed_at", None)),
         } for d in rows]
         return jsonify({"count": len(errors), "errors": errors}), 200
     except Exception as e:

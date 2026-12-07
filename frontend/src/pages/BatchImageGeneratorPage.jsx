@@ -38,6 +38,7 @@ import useJobsGate from '../hooks/useJobsGate';
 import { formatUiError } from '../utils/uiError';
 import { CommercialAckAction, licenseAckFrom, useCommercialAckRefresh } from '../components/models/CommercialBlock';
 import { handleResponse } from '../api/apiClient';
+import { deleteImageBatch } from '../api/imageBatchService';
 import {
   COMFY_STILLS_FAMILIES,
   DEFAULT_MAX_WORKERS,
@@ -45,6 +46,7 @@ import {
   ZIMAGE_PRESET_STEPS,
   ZIMAGE_STEPS,
   parseImageSeed,
+  IMAGE_MAX_SEED,
   buildFinalPrompts,
   controlsModelFor,
   ignoresNegativeAndAnatomy,
@@ -75,6 +77,10 @@ import { createScheduledBatch, WHEN } from '../api/nightShiftService';
 // Recent Batches cards drawn at first and per Show more.
 import useStableCallbacks from '../hooks/useStableCallbacks';
 import { API_BASE, HISTORY_PAGE, encodeFilename } from '../components/images/imageGenPage';
+import usePageFileDrop from '../hooks/usePageFileDrop';
+import RecipeDropOverlay from '../components/share/RecipeDropOverlay';
+import { firstRecipeAmong, takeStashedRecipe } from '../api/embeddedRecipeService';
+import { matchModelId, splitLoras } from '../utils/embeddedRecipe';
 import ImagePromptCard from "../components/images/cards/ImagePromptCard";
 import ImageSettingsCard from "../components/images/cards/ImageSettingsCard";
 import ImageLibraryCard from "../components/images/cards/ImageLibraryCard";
@@ -161,13 +167,6 @@ const SETTING_DEFAULTS = {
   lookAndFeel: '',
   negativePrompt: '',
   quantity: 1,
-  directorEnabled: false,
-  directorGuidance: '',
-  selectedPreset: 'auto',
-  autoEnhance: true,
-  enhanceAnatomy: true,
-  enhanceFaces: true,
-  enhanceHands: true,
 };
 const PARAM_DEFAULTS = {
   model: 'auto',
@@ -263,17 +262,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const [historyError, setHistoryError] = useState(null);
   const { gpuBusy, blockReason, blockDetail } = useJobsGate({ submitMode: 'queue' });
 
-  // Director intelligence (new) — expand high-level concept via media_director (same as MV)
-  const [directorEnabled, setDirectorEnabled] = useState(opening.directorEnabled);
-  const [directorGuidance, setDirectorGuidance] = useState(opening.directorGuidance);
+  // Expand into shots (/batch-image/expand-concept), run when the person asks.
   const [isExpanding, setIsExpanding] = useState(false);
 
-  // Content type + quality enhancement state
-  const [selectedPreset, setSelectedPreset] = useState(opening.selectedPreset); // 'auto' = auto-detect
-  const [autoEnhance, setAutoEnhance] = useState(opening.autoEnhance);
-  const [enhanceAnatomy, setEnhanceAnatomy] = useState(opening.enhanceAnatomy);
-  const [enhanceFaces, setEnhanceFaces] = useState(opening.enhanceFaces);
-  const [enhanceHands, setEnhanceHands] = useState(opening.enhanceHands);
   // Character casting: selected subject ids whose LoRA + trigger get applied.
   const [castSubjectIds, setCastSubjectIds] = useState([]);
 
@@ -485,9 +476,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const comfyStills = COMFY_STILLS_FAMILIES.has(controlsFamily);
   const isZimage = isZimageModel(controlsModel);
   const unusedNegAnat = ignoresNegativeAndAnatomy(controlsModel);
-  // A prose model (Z-Image, and Auto while it resolves to one) reads tag
-  // suffixes as scene content, so the backend never applies the content type
-  // to it (offline_image_generator.enhance_prompt_for_quality, natural branch).
+  // A prose model (Z-Image, and Auto while it resolves to one) gets the Style
+  // as one sentence, a tag model as the style's words
+  // (offline_image_generator.enhance_prompt_for_quality).
   const prosePrompts = promptStyleFor(params.model, modelOptions, autoPromptStyle) === 'natural';
   const modelLabel = modelOptions.find(m => m.value === params.model)?.label || params.model;
   const autoModelLabel = autoModel ? nameOfModel(autoModel) : null;
@@ -627,10 +618,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     [controlsModel, language],
   );
 
-  // Content detection runs server-side at render time (auto_enhance /
-  // content_preset are sent with the batch). The page no longer calls
-  // /analyze-prompt on every keystroke: the result was never rendered.
-
   // NEW: Director expand (uses /batch-image/expand-concept; populates batchItems with plan shots for review/launch)
   const handleDirectorExpand = async () => {
     let idea = '';
@@ -654,7 +641,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           n: Math.max(1, Math.min(quantity || 4, 12)),
           look_and_feel: lookAndFeel,
           user_treatment: '',
-          director_guidance: directorGuidance || undefined,
         })
       });
       let j = null;
@@ -709,13 +695,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     } catch (err) {
       setError(t('imagesBatch.service.statusFailed'));
     }
-  }, []);
-
-  // Handle preset selection. Content presets shape the prompt (suffix + negatives)
-  // and nothing else — picking one no longer rewrites steps/guidance/size, which the
-  // model's own recipe owns. See the note on content_presets in offline_image_generator.
-  const handlePresetChange = useCallback((presetName) => {
-    setSelectedPreset(presetName);
   }, []);
 
   const loadBatchHistory = useCallback(async () => {
@@ -806,6 +785,36 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     }
     setBatchHistory((prev) => prev.filter((b) => b.batch_id !== batchId));
   }, [clearedBatchIds]);
+
+  // The row X: removes the batch from disk, then from the list. A batch that
+  // is already gone leaves the list too.
+  const deleteBatch = useCallback(async (batchId) => {
+    const leave = () => {
+      setBatchHistory((prev) => prev.filter((b) => b.batch_id !== batchId));
+      if (activeBatch?.batch_id === batchId) {
+        setActiveBatch(null);
+        setGeneratedImages([]);
+      }
+    };
+    let result;
+    try {
+      result = await deleteImageBatch(batchId);
+    } catch (err) {
+      if (err?.status !== 404) throw err;
+      leave();
+      toast?.showMessage(err.message, 'info');
+      return;
+    }
+    leave();
+    window.dispatchEvent(new Event('images-updated'));
+    toast?.showMessage(
+      t('images.batchCard.deleted', {
+        name: result.display_name || batchId,
+        images: t('images.shared.imageCount', { count: result.images ?? 0 }),
+      }),
+      'success',
+    );
+  }, [activeBatch, toast]);
 
   const formatImageDate = useCallback((dStr) => {
     if (!dStr) return '';
@@ -1091,11 +1100,10 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   useEffect(() => {
     if (!modelsChecked) return;
     writeSavedSettings(SAVED_SETTINGS_PAGE, {
-      lookAndFeel, negativePrompt, quantity, directorEnabled, directorGuidance, selectedPreset,
-      autoEnhance, enhanceAnatomy, enhanceFaces, enhanceHands, params, selectedAdapters, selectedEncoders,
+      lookAndFeel, negativePrompt, quantity, params, selectedAdapters, selectedEncoders,
     });
-  }, [modelsChecked, lookAndFeel, negativePrompt, quantity, directorEnabled, directorGuidance,
-    selectedPreset, autoEnhance, enhanceAnatomy, enhanceFaces, enhanceHands, params,
+  }, [modelsChecked, lookAndFeel, negativePrompt, quantity,
+    params,
     selectedAdapters, selectedEncoders]);
 
   // Reset settings: back to a first visit's values. The prompt, any file and
@@ -1105,13 +1113,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     setLookAndFeel(SETTING_DEFAULTS.lookAndFeel);
     setNegativePrompt(SETTING_DEFAULTS.negativePrompt);
     setQuantity(SETTING_DEFAULTS.quantity);
-    setDirectorEnabled(SETTING_DEFAULTS.directorEnabled);
-    setDirectorGuidance(SETTING_DEFAULTS.directorGuidance);
-    setSelectedPreset(SETTING_DEFAULTS.selectedPreset);
-    setAutoEnhance(SETTING_DEFAULTS.autoEnhance);
-    setEnhanceAnatomy(SETTING_DEFAULTS.enhanceAnatomy);
-    setEnhanceFaces(SETTING_DEFAULTS.enhanceFaces);
-    setEnhanceHands(SETTING_DEFAULTS.enhanceHands);
     setParams({ ...PARAM_DEFAULTS });
     setSelectedAdapters([]);
     setSelectedEncoders({});
@@ -1262,13 +1263,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           quantity,
           params,
           castSubjectIds,
-          selectedPreset,
-          autoEnhance,
-          enhanceAnatomy,
-          enhanceFaces,
-          enhanceHands,
-          directorEnabled,
-          directorGuidance,
           seedText,
           // Every pick, kept so a reload restores picks for other families too.
           selectedAdapters,
@@ -1292,16 +1286,11 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           ...(sentAdapterIds.length ? { auto_cast: false } : {}),
           // Text encoders picked under the model select; none = shipped.
           ...(pickedEncoderIds.length ? { text_encoders: pickedEncoderIds } : {}),
-          // Quality enhancement parameters
-          content_preset: selectedPreset === 'auto' ? null : selectedPreset,
-          auto_enhance: autoEnhance,
+          // No enhance named: each prompt goes with the Style's words only
+          // (stills_policy.resolve_enhance_mode, "picks").
           negative_prompt: negativePrompt,
-          enhance_anatomy: enhanceAnatomy,
-          enhance_faces: enhanceFaces,
-          enhance_hands: enhanceHands,
-          // Director (shared intelligent pipeline with MusicVideo / chat)
-          director_mode: !!directorEnabled,
-          director_guidance: directorGuidance || undefined,
+          // No director_mode: a chat model rewrites a prompt only in the box,
+          // through the wand, where the person reads what is sent.
           ui_config: uiConfig,
         };
         if (schedule) {
@@ -1460,13 +1449,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           setParams((prev) => ({ ...prev, sampling_model: null, ...cfg.params }));
         }
         if (Array.isArray(cfg.castSubjectIds)) setCastSubjectIds(cfg.castSubjectIds);
-        if (cfg.selectedPreset) setSelectedPreset(cfg.selectedPreset);
-        if (typeof cfg.autoEnhance === 'boolean') setAutoEnhance(cfg.autoEnhance);
-        if (typeof cfg.enhanceAnatomy === 'boolean') setEnhanceAnatomy(cfg.enhanceAnatomy);
-        if (typeof cfg.enhanceFaces === 'boolean') setEnhanceFaces(cfg.enhanceFaces);
-        if (typeof cfg.enhanceHands === 'boolean') setEnhanceHands(cfg.enhanceHands);
-        if (typeof cfg.directorEnabled === 'boolean') setDirectorEnabled(cfg.directorEnabled);
-        if (typeof cfg.directorGuidance === 'string') setDirectorGuidance(cfg.directorGuidance);
         setSeedText(typeof cfg.seedText === 'string' ? cfg.seedText : '');
         if (Array.isArray(cfg.selectedAdapters)) setSelectedAdapters(cfg.selectedAdapters);
         setSelectedEncoders(
@@ -1548,6 +1530,67 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       setError(t('imagesBatch.retry.loadFailed', { error: e.message }));
     }
   }, []);
+
+  // Load the settings a picture made here carries inside it
+  // (backend/utils/embedded_recipe.py), the way Adjust & Retry loads a batch's.
+  // The latest lists are read through a ref so the drop handler stays stable.
+  const recipeContextRef = useRef({});
+  recipeContextRef.current = { rows: fetchedModelRows, adapters: userAdapters };
+  const applyEmbeddedRecipe = useCallback((recipe) => {
+    if (!recipe || recipe.kind !== 'image') return false;
+    const ctx = recipeContextRef.current;
+    const modelId = matchModelId(recipe.model, ctx.rows);
+    const notes = [];
+    if (recipe.model && !modelId) notes.push(t('share.recipe.modelUnknown', { model: recipe.model }));
+
+    setInputMode('single');
+    setBatchItems(recipe.prompt || '');
+    setQuantity(1);
+    // The prompt in the file already carries the Look & Feel it rendered with.
+    setLookAndFeel('');
+    setNegativePrompt(recipe.negative_prompt || '');
+    setSeedText(recipe.seed != null && recipe.seed <= IMAGE_MAX_SEED ? String(recipe.seed) : '');
+    setParams((prev) => {
+      // Switch model first, so its own defaults are in place under the file's values.
+      const base = modelId && modelId !== prev.model ? paramsForModel(prev, modelId, null) : prev;
+      const steps = recipe.steps || base.steps;
+      return {
+        ...base,
+        style: recipe.style || base.style,
+        width: recipe.width || base.width,
+        height: recipe.height || base.height,
+        steps,
+        // Steps that differ from the model's preset were this picture's own.
+        steps_explicit: steps !== base.steps ? true : base.steps_explicit,
+        guidance: recipe.guidance ?? base.guidance,
+      };
+    });
+    const { found, missing } = splitLoras(recipe, ctx.adapters);
+    setSelectedAdapters(found.map((l) => l.name));
+    if (missing.length) notes.push(t('share.recipe.lorasMissing', { names: missing.map((l) => l.name).join(', ') }));
+
+    // A model that is not installed shows the page's own Install notice.
+    setError('');
+    setSuccess([t('share.recipe.loaded'), ...notes].join(' '));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return true;
+  }, [t]);
+
+  const handleDroppedFiles = useCallback(async (files) => {
+    const hit = await firstRecipeAmong(files);
+    if (hit && applyEmbeddedRecipe(hit.recipe)) return;
+    setError(hit ? t('share.recipe.videoOnImagePage') : t('share.recipe.noneInFile'));
+  }, [applyEmbeddedRecipe, t]);
+
+  const pageDrop = usePageFileDrop({ onFiles: handleDroppedFiles });
+
+  // A recipe handed over from another page (the chat's "Open in Image Gen"),
+  // loaded once the model list is known so its model can be matched.
+  useEffect(() => {
+    if (!modelsChecked) return;
+    const recipe = takeStashedRecipe('image');
+    if (recipe) applyEmbeddedRecipe(recipe);
+  }, [modelsChecked, applyEmbeddedRecipe]);
 
   // Adjust & Retry from the Media page: ?retry=<batch>[&doc=<image>], loaded
   // once, then dropped from the address so a reload does not load it again.
@@ -1706,6 +1749,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const actions = useStableCallbacks({
     addTriggerWords,
     cancelGeneration,
+    deleteBatch,
     downloadResults,
     downloadTemplate,
     fetchQueue,
@@ -1717,7 +1761,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     handleDirectorExpand,
     handleFileUpload,
     handleModelChange,
-    handlePresetChange,
     handleQualityPresetChange,
     hideBatch,
     loadBatchById,
@@ -1760,6 +1803,12 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         ) : null
       }
     >
+
+      <RecipeDropOverlay
+        active={pageDrop.isDragActive}
+        label={t('share.recipe.dropImageLabel')}
+        hint={t('share.recipe.dropImageHint')}
+      />
 
       {/* Error/Success Messages */}
       {error && (
@@ -1841,7 +1890,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 castSubjectIds={castSubjectIds}
                 csvFile={csvFile}
                 downloadTemplate={actions.downloadTemplate}
-                enhanceAnatomy={enhanceAnatomy}
                 family={family}
                 fileInputRef={fileInputRef}
                 finalPrompts={finalPrompts}
@@ -1849,7 +1897,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 handleBlueprintFileUpload={actions.handleBlueprintFileUpload}
                 handleDirectorExpand={actions.handleDirectorExpand}
                 handleFileUpload={actions.handleFileUpload}
-                handlePresetChange={actions.handlePresetChange}
                 inputMode={inputMode}
                 installBlocksStart={installBlocksStart}
                 installButton={installButton}
@@ -1862,12 +1909,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 negativePrompt={negativePrompt}
                 params={params}
                 promptFlushRef={promptFlushRef}
-                prosePrompts={prosePrompts}
                 queue={queue}
-                selectedPreset={selectedPreset}
                 setBatchItems={setBatchItems}
                 setCastSubjectIds={setCastSubjectIds}
-                setEnhanceAnatomy={setEnhanceAnatomy}
                 setInputMode={setInputMode}
                 setLookAndFeel={setLookAndFeel}
                 setNegativePrompt={setNegativePrompt}
@@ -1890,7 +1934,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 applicableAdapters={applicableAdapters}
                 notInstalledAdapterCount={notInstalledAdapterCount}
                 otherModelAdapterCount={userAdapters.length - applicableAdapters.length}
-                autoEnhance={autoEnhance}
                 autoControlsNote={autoControlsNote}
                 autoModelLabel={autoModelLabel}
                 batchItems={batchItems}
@@ -1898,7 +1941,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 castLockedNote={castLockedNote}
                 comfyStills={comfyStills}
                 dimensionPresets={dimensionPresets}
-                directorEnabled={directorEnabled}
                 effectiveWorkers={effectiveWorkers}
                 encoderSlots={encoderSlots}
                 family={controlsFamily}
@@ -1931,8 +1973,6 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 seedText={seedText}
                 selectedAdapters={selectedAdapters}
                 selectedEncoders={selectedEncoders}
-                setAutoEnhance={setAutoEnhance}
-                setDirectorEnabled={setDirectorEnabled}
                 setParams={setParams}
                 setQuantity={setQuantity}
                 setSeedText={setSeedText}
@@ -1954,6 +1994,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 activeBatch={activeBatch}
                 batchHistory={batchHistory}
                 cancelQueued={actions.cancelQueued}
+                deleteBatch={actions.deleteBatch}
                 downloadResults={actions.downloadResults}
                 formatImageDate={actions.formatImageDate}
                 generatedImages={generatedImages}

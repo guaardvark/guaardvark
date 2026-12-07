@@ -1275,6 +1275,8 @@ class ComfyUIImageGenerator:
         prompt, so in the other order a prompt that started between the two
         calls would render to the end.
         """
+        from backend.services import interrupt_requests
+        interrupt_requests.note(prompt_id, reason="image cancel")
         for route, body in (("queue", {"delete": [prompt_id]}), ("interrupt", {"prompt_id": prompt_id})):
             try:
                 requests.post(f"{self.comfy_url}/{route}", json=body, timeout=5)
@@ -1353,11 +1355,56 @@ class ComfyUIImageGenerator:
             logger.debug("PuLID pack check unavailable", exc_info=True)
         return self._registry_installed("pulid-flux") and self._registry_installed("flux-dev")
 
+    def _edit_lora_stack(self, loras) -> list:
+        """(ComfyUI load name, strength) for each LoRA an edit stacks.
+
+        ``loras`` is a list of ``{"path", "strength"}``. A file outside the LoRA
+        library, or one that is not on disk, is refused before anything is queued:
+        an edit that dropped it would hand back a picture without the style that
+        was asked for, reported as a success.
+        """
+        picked = [(l.get("path"), l.get("strength")) for l in (loras or []) if l and l.get("path")]
+        if not picked:
+            return []
+        from backend.services.lora_library_paths import LoraOutsideLibrary, require_library_loras
+        loras_dir = _comfyui_loras_dir()
+        paths = [p for p, _ in picked]
+        try:
+            require_library_loras(paths, loras_dir)
+        except LoraOutsideLibrary as e:
+            raise RuntimeError(_failure(K.INVALID_REQUEST, str(e))) from None
+        self._preflight_loras(paths)
+        return [(comfy_lora_load_name(p, loras_dir), float(s) if s is not None else 1.0) for p, s in picked]
+
+    @staticmethod
+    def _chain_loras(model_ref: list, stack) -> tuple:
+        """Model-only LoRA loaders chained after ``model_ref``: (nodes, the last
+        node's MODEL output). Each LoRA keeps its own strength."""
+        nodes: dict = {}
+        for i, (name, strength) in enumerate(stack or []):
+            nid = f"user_lora_{i}"
+            nodes[nid] = {
+                "class_type": "LoraLoaderModelOnly",
+                "inputs": {"model": model_ref, "lora_name": name, "strength_model": float(strength)},
+            }
+            model_ref = [nid, 0]
+        return nodes, model_ref
+
     def _build_qwen_edit_workflow(
         self, *, src_names: list[str], instruction: str, steps: int,
-        cfg: float, seed: int, pad: dict | None = None,
+        cfg: float, seed: int, pad: dict | None = None, lora_stack: list | None = None,
+        mask: dict | None = None,
     ) -> dict:
         """Official Comfy Qwen-Image-Edit 2509 graph (FP8, AuraFlow shift 3, CFGNorm).
+
+        ``lora_stack`` (``_edit_lora_stack``) chains model-only between the UNET
+        and CFGNorm.
+
+        ``mask`` confines an edit to a painted area: ``{"noise", "blend"}`` name
+        two uploaded pictures the photo's size, white where the edit goes. Only
+        the ``noise`` area is sampled, and the result is laid over the photo
+        through ``blend`` (the same area with a soft edge), so everything
+        outside it is the photo's own pixels. Not used with ``pad``.
 
         Sampler floor is the Comfy Original table: 20 steps / CFG 2.5. The 4-step
         Lightning LoRA is not in this graph — it is a different quality contract.
@@ -1375,11 +1422,13 @@ class ComfyUIImageGenerator:
         names = [s for s in (src_names or []) if s][:3]
         if not names:
             raise RuntimeError("Qwen-Image-Edit needs at least one source image")
+        lora_nodes, model_ref = self._chain_loras(["unet", 0], lora_stack)
         wf: dict = {
             "unet": {
                 "class_type": "UNETLoader",
                 "inputs": {"unet_name": QWEN_EDIT_UNET, "weight_dtype": "default"},
             },
+            **lora_nodes,
             "clip": {
                 "class_type": "CLIPLoader",
                 "inputs": {"clip_name": QWEN_EDIT_CLIP, "type": "qwen_image"},
@@ -1387,7 +1436,7 @@ class ComfyUIImageGenerator:
             "vae_loader": {"class_type": "VAELoader", "inputs": {"vae_name": QWEN_EDIT_VAE}},
             "cfg_norm": {
                 "class_type": "CFGNorm",
-                "inputs": {"model": ["unet", 0], "strength": 1.0},
+                "inputs": {"model": model_ref, "strength": 1.0},
             },
             "shift": {
                 "class_type": "ModelSamplingAuraFlow",
@@ -1469,6 +1518,11 @@ class ComfyUIImageGenerator:
             wf["outpaint_mask"] = {"class_type": "SetLatentNoiseMask",
                                    "inputs": {"samples": ["encode", 0], "mask": ["pad", 1]}}
             latent = ["outpaint_mask", 0]
+        elif mask:
+            wf["mask_noise"] = {"class_type": "LoadImageMask", "inputs": {"image": mask["noise"], "channel": "red"}}
+            wf["masked"] = {"class_type": "SetLatentNoiseMask",
+                            "inputs": {"samples": ["encode", 0], "mask": ["mask_noise", 0]}}
+            latent = ["masked", 0]
         wf["sampler"] = {
             "class_type": "KSampler",
             "inputs": {
@@ -1480,7 +1534,14 @@ class ComfyUIImageGenerator:
         }
         wf["vae"] = {"class_type": "VAEDecode", "inputs": {"samples": ["sampler", 0], "vae": ["vae_loader", 0]}}
         wf.update(restore_size_nodes(["vae", 0], canvas_ref, cover="pad" in wf))
-        wf["save"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "edit-qwen", "images": ["out_scale", 0]}}
+        result = ["out_scale", 0]
+        if mask and "pad" not in wf:
+            wf["mask_blend"] = {"class_type": "LoadImageMask", "inputs": {"image": mask["blend"], "channel": "red"}}
+            wf["composite"] = {"class_type": "ImageCompositeMasked", "inputs": {
+                "destination": ["load1", 0], "source": ["out_scale", 0], "x": 0, "y": 0,
+                "resize_source": False, "mask": ["mask_blend", 0]}}
+            result = ["composite", 0]
+        wf["save"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "edit-qwen", "images": result}}
         return wf
 
     def _build_qwen21_workflow(
@@ -1715,13 +1776,16 @@ class ComfyUIImageGenerator:
 
     def _build_moss_edit_workflow(
         self, *, src_name: str, instruction: str, steps: int, cfg: float, seed: int,
+        lora_stack: list | None = None,
     ) -> dict:
         """The official Comfy-Org MOSS-Image edit graph (image_moss_image_edit):
         the photo scaled to ~1 MP on a 16 px grid, MOSS-Image SFT with the edit
         LoRA at 1.0 and skip-layer guidance on block 22, TextEncodeMOSSImageEdit
         for both conditionings (the photo and the VAE as reference), a FLUX.2
         latent the scaled photo's size, KSampler euler/normal. The decoded
-        result is resized to the photo's own width and height."""
+        result is resized to the photo's own width and height. ``lora_stack``
+        (MOSS-Image LoRAs, ``_edit_lora_stack``) chains after the edit LoRA."""
+        lora_nodes, model_ref = self._chain_loras(["edit_lora", 0], lora_stack)
         edit_inputs = {"clip": ["clip", 0], "edit_format": "Moss-Image-Edit", "image_strength": 1.0,
                        "images.image_0": ["scaled", 0], "vae": ["vae_loader", 0]}
         return {
@@ -1734,8 +1798,9 @@ class ComfyUIImageGenerator:
             "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": self.moss_unet, "weight_dtype": "default"}},
             "edit_lora": {"class_type": "LoraLoaderModelOnly", "inputs": {
                 "model": ["unet", 0], "lora_name": MOSS_EDIT_LORA, "strength_model": 1.0}},
+            **lora_nodes,
             "slg": {"class_type": "SkipLayerGuidanceDiTSimple", "inputs": {
-                "model": ["edit_lora", 0], "double_layers": "", "single_layers": "22",
+                "model": model_ref, "double_layers": "", "single_layers": "22",
                 "start_percent": 0.0, "end_percent": 1.0}},
             "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": MOSS_CLIP, "type": "moss_image"}},
             "vae_loader": {"class_type": "VAELoader", "inputs": {"vae_name": MOSS_VAE}},
@@ -1853,7 +1918,7 @@ class ComfyUIImageGenerator:
         steps: int, seed: int, weight: float | None = None, start_at: float | None = None,
         end_at: float | None = None, unet_dtype: str | None = None,
         node_variant: str | None = "pulid_flux", src_image_names: list[str] | None = None,
-        people: list[dict] | None = None,
+        people: list[dict] | None = None, lora_stack: list | None = None,
     ) -> dict:
         """The PuLID-FLUX graph. Defaults are the product's; the keyword
         overrides are the likeness experiment's switches (see
@@ -1867,7 +1932,10 @@ class ComfyUIImageGenerator:
         picture: each ``{"names": [...], "weight": w, "mask": name}`` gets its
         own apply node, chained, and its identity only where its mask (an
         uploaded grayscale picture, white = this face) is. The first person
-        keeps the single-person node names."""
+        keeps the single-person node names.
+
+        ``lora_stack`` (FLUX.1 LoRAs, ``_edit_lora_stack``) chains model-only on
+        the UNET, before the identity is applied."""
         if people is None:
             names = list(src_image_names or ([src_image_name] if src_image_name else []))
             people = [{"names": names, "weight": weight, "mask": None}]
@@ -1883,8 +1951,7 @@ class ComfyUIImageGenerator:
         if not (0.0 <= start_at <= 1.0 and 0.0 <= end_at <= 1.0 and start_at <= end_at):
             raise ValueError(f"start_at/end_at must satisfy 0 <= start_at <= end_at <= 1, got {start_at}/{end_at}")
 
-        nodes: dict = {}
-        model_ref = ["unet", 0]
+        nodes, model_ref = self._chain_loras(["unet", 0], lora_stack)
         for k, person in enumerate(people):
             tag = "" if k == 0 else f"p{k + 1}_"
             names = list(person["names"])
@@ -1995,7 +2062,11 @@ class ComfyUIImageGenerator:
     def _run_edit_graph(self, workflow: dict, output_path: str, *, job: str, vram_mb: int, timeout: int,
                         gpu_wait: dict | None = None, should_stop=None) -> str:
         import uuid as _uuid
+        from backend.services import tool_jobs
         from backend.services.gpu_resource_policy import raise_if_stopped
+        if should_stop is None and tool_jobs.in_job():
+            # A tool job that was asked to stop cancels its prompt.
+            should_stop = tool_jobs.stop_requested
         with self._edit_gpu_session(
             f"{job}_{_uuid.uuid4().hex[:8]}", gpu_wait,
             evict_ollama=True, free_comfyui=True,
@@ -2021,14 +2092,18 @@ class ComfyUIImageGenerator:
     def edit_image_qwen(
         self, *, image_paths: list[str], instruction: str, output_path: str,
         steps: int | None = None, cfg: float = 2.5, seed: int = 42, pad: dict | None = None,
-        gpu_wait: dict | None = None,
+        gpu_wait: dict | None = None, loras: list | None = None, mask: dict | None = None,
     ) -> str:
         """Instruction edit on Qwen-Image-Edit. ``steps`` below the registry floor is
-        raised to it; ``last_steps`` and ``last_steps_notice`` say what was rendered."""
+        raised to it; ``last_steps`` and ``last_steps_notice`` say what was rendered.
+        ``loras`` (``{"path", "strength"}`` each) stack on the model. ``mask``
+        (``{"noise", "blend"}`` file paths, edit_area_masks) keeps the edit to
+        a painted area of the first picture."""
         if not self.qwen_edit_installed():
             from backend.services.image_editing_packs import missing_message
             raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("edit_image")))
         self._require_up(f"ComfyUI not reachable at {self.comfy_url} — cannot edit image")
+        lora_stack = self._edit_lora_stack(loras)
         names = []
         for p in image_paths:
             if not p or not os.path.exists(p):
@@ -2037,11 +2112,18 @@ class ComfyUIImageGenerator:
             if not name:
                 raise RuntimeError("Failed to upload the source image to ComfyUI")
             names.append(name)
+        mask_names = None
+        if mask and not pad:
+            mask_names = {}
+            for key in ("noise", "blend"):
+                mask_names[key] = self._upload_image_to_comfyui(mask[key])
+                if not mask_names[key]:
+                    raise RuntimeError("Failed to upload the painted area to ComfyUI")
         self.last_steps, self.last_steps_notice = edit_steps(
             steps, floor=QWEN_EDIT_MIN_STEPS, default=QWEN_EDIT_MIN_STEPS, label="Qwen-Image-Edit")
         workflow = self._build_qwen_edit_workflow(
             src_names=names, instruction=instruction,
-            steps=self.last_steps, cfg=cfg, seed=seed, pad=pad,
+            steps=self.last_steps, cfg=cfg, seed=seed, pad=pad, lora_stack=lora_stack, mask=mask_names,
         )
         result = self._run_edit_graph(
             workflow, output_path, job="chat_qwen_edit",
@@ -2053,10 +2135,11 @@ class ComfyUIImageGenerator:
     def edit_image_moss(
         self, *, image_path: str, instruction: str, output_path: str,
         steps: int | None = None, cfg: float | None = None, seed: int = 42,
-        gpu_wait: dict | None = None,
+        gpu_wait: dict | None = None, loras: list | None = None,
     ) -> str:
         """Instruction edit of one photo on MOSS-Image with its edit LoRA. No step
-        count renders the template's 30; a given one is used as given."""
+        count renders the template's 30; a given one is used as given. ``loras``
+        (``{"path", "strength"}`` each, MOSS-Image LoRAs) stack after the edit LoRA."""
         if not self.moss_edit_installed():
             from backend.services.image_editing_packs import missing_message
             raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("edit_image")))
@@ -2069,6 +2152,7 @@ class ComfyUIImageGenerator:
                 "MOSS-Image Edit needs ComfyUI 0.43 or newer: the running ComfyUI has no "
                 f"{', '.join(missing)} node. Update the ComfyUI plugin and try again."
             )
+        lora_stack = self._edit_lora_stack(loras)
         name = self._upload_image_to_comfyui(image_path)
         if not name:
             raise RuntimeError("Failed to upload the source image to ComfyUI")
@@ -2076,7 +2160,7 @@ class ComfyUIImageGenerator:
             steps, floor=0, default=MOSS_EDIT_DEFAULT_STEPS, label="MOSS-Image Edit")
         workflow = self._build_moss_edit_workflow(
             src_name=name, instruction=instruction, steps=self.last_steps,
-            cfg=float(cfg) if cfg else MOSS_EDIT_DEFAULT_CFG, seed=seed,
+            cfg=float(cfg) if cfg else MOSS_EDIT_DEFAULT_CFG, seed=seed, lora_stack=lora_stack,
         )
         result = self._run_edit_graph(
             workflow, output_path, job="chat_moss_edit",
@@ -2085,6 +2169,242 @@ class ComfyUIImageGenerator:
         logger.info("MOSS-Image Edit complete: %s", result)
         return result
 
+    # ── image to 3D (TRELLIS.2) ───────────────────────────────────────
+    def trellis2_installed(self) -> bool:
+        """The whole pack: TRELLIS.2, its encoder, both VAEs and the cut-out model."""
+        try:
+            from backend.services.image_editing_packs import pack_by_id, pack_installed
+            pack = pack_by_id("trellis2-int8")
+            if pack is not None:
+                return pack_installed(pack)
+        except Exception:  # noqa: BLE001 - fall back to the registry entries
+            logger.debug("TRELLIS.2 pack check unavailable", exc_info=True)
+        from backend.services.video_model_registry import install_plan
+        return all(self._registry_installed(eid) for eid in install_plan("trellis2-int8"))
+
+    def _build_trellis2_workflow(self, *, src_name: str, prefix: str, seed: int) -> dict:
+        """The image-to-3D graph: cut-out, structure, shape, upsampled shape,
+        texture, remesh, a vertex-colour GLB, a UV-textured GLB, and a lit and
+        a clay front preview. Values come from image_to_3d_data.PRESET."""
+        from backend.services import image_to_3d_data as d
+        P, F, V = d.PRESET, d.FILES, d.PREVIEW
+        s_struct, s_shape, s_tex = d.seeds_from(seed)
+        st, sh, hr, tx, rm = P["structure"], P["shape"], P["shape_hr"], P["texture"], P["remesh"]
+        tex = P["texture_size"]
+
+        def ks(model, stage, seed_value, spec):
+            return {"class_type": "KSampler", "inputs": {
+                "model": [model, 0], "positive": [stage, 0], "negative": [stage, 1],
+                "latent_image": [stage, 2], "seed": seed_value, "steps": spec["steps"],
+                "cfg": spec["cfg"], "sampler_name": spec["sampler"],
+                "scheduler": spec["scheduler"], "denoise": 1.0}}
+
+        def camera(yaw):
+            return {"class_type": "CreateCameraInfo", "inputs": {
+                "mode": "orbit", "mode.yaw": yaw, "mode.pitch": 0.0, "mode.distance": V["distance"],
+                "target_x": 0.0, "target_y": 0.0, "target_z": 0.0, "roll": 0.0,
+                "fov": V["fov"], "zoom": 1.0, "camera_type": "perspective"}}
+
+        def render(mesh, mode):
+            return {"class_type": "RenderMesh", "inputs": {
+                "mesh": [mesh, 0], "mode": mode, "width": V["size"], "height": V["size"],
+                "background": V["background"], "camera_info": ["cam_front", 0]}}
+
+        g = {
+            "load_image": {"class_type": "LoadImage", "inputs": {"image": src_name}},
+            "bg_model": {"class_type": "LoadBackgroundRemovalModel",
+                         "inputs": {"bg_removal_name": F["cutout"]}},
+            "bg_mask": {"class_type": "RemoveBackground",
+                        "inputs": {"bg_removal_model": ["bg_model", 0], "image": ["load_image", 0]}},
+            "crop": {"class_type": "ImageCropToMask", "inputs": {
+                "images": ["load_image", 0], "masks": ["bg_mask", 0], "width": P["crop"],
+                "height": P["crop"], "pad_factor": 1.0, "grow_mask": 0, "background": "#000000"}},
+            "save_crop": {"class_type": "SaveImage",
+                          "inputs": {"images": ["crop", 0], "filename_prefix": f"{prefix}_cutout"}},
+
+            "unet": {"class_type": "UNETLoader",
+                     "inputs": {"unet_name": F["unet"], "weight_dtype": "default"}},
+            "model": {"class_type": "ModelAttentionBackend",
+                      "inputs": {"model": ["unet", 0], "attention": P["attention"]}},
+            "dino": {"class_type": "CLIPVisionLoader", "inputs": {"clip_name": F["image_encoder"]}},
+            "shape_vae": {"class_type": "VAELoader", "inputs": {"vae_name": F["shape_vae"]}},
+            "tex_vae": {"class_type": "VAELoader", "inputs": {"vae_name": F["texture_vae"]}},
+            "cond": {"class_type": "Trellis2Conditioning",
+                     "inputs": {"clip_vision_model": ["dino", 0], "image": ["crop", 0]}},
+
+            "cfg_struct": {"class_type": "CFGOverride", "inputs": {
+                "model": ["model", 0], "cfg": 1.0, "start_percent": st["cfg_override_start"],
+                "end_percent": 1.0}},
+            "rescale_struct": {"class_type": "RescaleCFG",
+                               "inputs": {"model": ["cfg_struct", 0], "multiplier": st["rescale"]}},
+            "shift_struct": {"class_type": "ModelSamplingSD3",
+                             "inputs": {"model": ["rescale_struct", 0], "shift": st["shift"]}},
+            "empty_struct": {"class_type": "EmptyTrellis2LatentStructure", "inputs": {"batch_size": 1}},
+            "ks_struct": {"class_type": "KSampler", "inputs": {
+                "model": ["shift_struct", 0], "positive": ["cond", 0], "negative": ["cond", 1],
+                "latent_image": ["empty_struct", 0], "seed": s_struct, "steps": st["steps"],
+                "cfg": st["cfg"], "sampler_name": st["sampler"], "scheduler": st["scheduler"],
+                "denoise": 1.0}},
+            "dec_struct": {"class_type": "VaeDecodeStructureTrellis2", "inputs": {
+                "samples": ["ks_struct", 0], "vae": ["shape_vae", 0], "resolution": st["resolution"]}},
+
+            "shape_stage": {"class_type": "Trellis2ShapeStage", "inputs": {
+                "positive": ["cond", 0], "negative": ["cond", 1], "voxel": ["dec_struct", 0]}},
+            "cfg_shape": {"class_type": "CFGOverride", "inputs": {
+                "model": ["model", 0], "cfg": 1.0, "start_percent": sh["cfg_override_start"],
+                "end_percent": 1.0}},
+            "rescale_shape": {"class_type": "RescaleCFG",
+                              "inputs": {"model": ["cfg_shape", 0], "multiplier": sh["rescale"]}},
+            "ks_shape512": ks("rescale_shape", "shape_stage", s_shape, sh),
+            "upsample": {"class_type": "Trellis2UpsampleStage", "inputs": {
+                "positive": ["shape_stage", 0], "negative": ["shape_stage", 1],
+                "shape_latent": ["ks_shape512", 0], "vae": ["shape_vae", 0],
+                "target_resolution": hr["resolution"]}},
+            "ks_shape_hr": ks("rescale_shape", "upsample", s_shape, hr),
+
+            "tex_stage": {"class_type": "Trellis2TextureStage", "inputs": {
+                "positive": ["upsample", 0], "negative": ["upsample", 1],
+                "shape_latent": ["ks_shape_hr", 0]}},
+            "ks_tex": ks("model", "tex_stage", s_tex, tx),
+
+            "dec_shape": {"class_type": "VaeDecodeShapeTrellis",
+                          "inputs": {"samples": ["ks_shape_hr", 0], "vae": ["shape_vae", 0]}},
+            "dec_tex": {"class_type": "VaeDecodeTextureTrellis", "inputs": {
+                "samples": ["ks_tex", 0], "vae": ["tex_vae", 0], "shape_subdivides": ["dec_shape", 1]}},
+
+            "mesh_info": {"class_type": "GetMeshInfo", "inputs": {"mesh": ["dec_shape", 0]}},
+            "remesh": {"class_type": "RemeshMesh", "inputs": {
+                "mesh": ["mesh_info", 0], "resolution": rm["resolution"], "sign_mode": rm["sign_mode"],
+                "sign_mode.qef": False, "sign_mode.drop_inverted_components": False,
+                "sign_mode.drop_enclosed_components": False, "band": 1.0, "project_back": 0.0,
+                "fix_poles": False, "smooth_iters": rm["smooth_iters"],
+                "drop_small_components": rm["drop_small_components"],
+                "precluster_max_verts": 20000000}},
+            "decimate": {"class_type": "DecimateMesh", "inputs": {
+                "mesh": ["remesh", 0], "target_face_count": P["target_faces"],
+                "placement_mode": "midpoint"}},
+            "smooth": {"class_type": "MeshSmoothNormals",
+                       "inputs": {"mesh": ["decimate", 0], "crease_angle": 180.0}},
+            "paint": {"class_type": "PaintMesh",
+                      "inputs": {"mesh": ["smooth", 0], "voxel_colors": ["dec_tex", 0]}},
+            "save_vc": {"class_type": "SaveGLB",
+                        "inputs": {"mesh": ["paint", 0], "filename_prefix": f"{prefix}_vc"}},
+
+            "unwrap": {"class_type": "UnwrapMesh", "inputs": {
+                "mesh": ["smooth", 0], "segmenter": "pec", "resolution": tex, "padding": 1,
+                "weld_distance": 0.0002}},
+            "bake": {"class_type": "BakeTextureFromVoxel", "inputs": {
+                "mesh": ["unwrap", 0], "voxel_colors": ["dec_tex", 0], "texture_size": tex,
+                "reference_mesh": ["dec_shape", 0]}},
+            "apply_tex": {"class_type": "ApplyTextureToMesh", "inputs": {
+                "mesh": ["unwrap", 0], "base_color": ["bake", 0], "metallic": ["bake", 1],
+                "roughness": ["bake", 2]}},
+            "smooth_tex": {"class_type": "MeshSmoothNormals",
+                           "inputs": {"mesh": ["apply_tex", 0], "crease_angle": 180.0}},
+            "save_tex": {"class_type": "SaveGLB",
+                         "inputs": {"mesh": ["smooth_tex", 0], "filename_prefix": prefix}},
+
+            "cam_front": camera(0.0),
+            "render_preview": render("smooth_tex", "auto"),
+            "save_preview": {"class_type": "SaveImage", "inputs": {
+                "images": ["render_preview", 0], "filename_prefix": f"{prefix}_preview"}},
+            "render_clay": render("smooth", "solid"),
+            "save_clay": {"class_type": "SaveImage", "inputs": {
+                "images": ["render_clay", 0], "filename_prefix": f"{prefix}_clay"}},
+        }
+        return g
+
+    # SaveGLB / SaveImage node -> the key its file is returned under.
+    _3D_OUTPUT_NODES = {
+        "save_tex": ("3d", "glb"),
+        "save_vc": ("3d", "glb_vertexcolor"),
+        "save_preview": ("images", "preview_png"),
+        "save_clay": ("images", "clay_png"),
+        "save_crop": ("images", "cutout_png"),
+    }
+    _3D_SUFFIX = {"glb": ".glb", "glb_vertexcolor": "_vc.glb", "preview_png": "_preview.png",
+                  "clay_png": "_clay.png", "cutout_png": "_cutout.png"}
+
+    def _fetch_3d_outputs(self, outputs: dict, dest_dir, stem: str) -> dict:
+        """Download the graph's files into ``dest_dir`` as ``<stem><suffix>``.
+        ComfyUI lists a SaveGLB file under "3d" and a SaveImage file under
+        "images"; each is taken from the node that saved it."""
+        from backend.services.comfyui_video_generator import download_comfyui_view
+        dest = Path(dest_dir)
+        dest.mkdir(parents=True, exist_ok=True)
+        got: dict = {}
+        for node_id, (key, name) in self._3D_OUTPUT_NODES.items():
+            for item in (outputs.get(node_id) or {}).get(key, []) or []:
+                filename = item.get("filename")
+                if not filename:
+                    continue
+                params = {"filename": filename, "type": item.get("type", "output")}
+                if item.get("subfolder"):
+                    params["subfolder"] = item["subfolder"]
+                path = dest / f"{stem}{self._3D_SUFFIX[name]}"
+                download_comfyui_view(f"{self.comfy_url}/view", params, path)
+                got[name] = str(path)
+                break
+        return got
+
+    def _run_3d_graph(self, workflow: dict, dest_dir, stem: str, *, gpu_wait: dict | None = None,
+                      should_stop=None, timeout: int = 900) -> dict:
+        import uuid as _uuid
+        from backend.services.gpu_resource_policy import raise_if_stopped
+        with self._edit_gpu_session(
+            f"image_to_3d_{_uuid.uuid4().hex[:8]}", gpu_wait,
+            evict_ollama=True, free_comfyui=True,
+            vram_estimate_mb=_registry_vram("trellis2-int8", default=9500),
+            require_fit=True, cross_process=True,
+        ):
+            raise_if_stopped(should_stop, "before ComfyUI was given the graph")
+            bridge = self._step_bridge(workflow)
+            try:
+                prompt_id = self._queue(workflow, client_id=bridge.client_id if bridge else None)
+                if not prompt_id:
+                    raise RuntimeError(_failure(K.NODE_ERROR, "ComfyUI did not accept the 3D workflow"))
+                outputs = self._wait(prompt_id, timeout=timeout, should_stop=should_stop)
+            finally:
+                if bridge is not None:
+                    bridge.stop(wait=True)
+            if outputs is None:
+                raise RuntimeError(_failure(K.RENDER_TIMEOUT, f"ComfyUI 3D job timed out (prompt {prompt_id})"))
+            files = self._fetch_3d_outputs(outputs, dest_dir, stem)
+            if "glb" not in files:
+                raise RuntimeError(_failure(K.OUTPUT_MISSING, f"ComfyUI produced no 3D model for prompt {prompt_id}"))
+        return files
+
+    def generate_3d_trellis2(
+        self, *, image_path: str, output_dir, stem: str, seed: int,
+        gpu_wait: dict | None = None, should_stop=None,
+    ) -> dict:
+        """One picture to a textured GLB with TRELLIS.2. Returns the paths of
+        the files written into ``output_dir`` (glb, glb_vertexcolor,
+        preview_png, clay_png, cutout_png), each named ``<stem><suffix>``."""
+        from backend.services import image_to_3d_data as d
+        if not self.trellis2_installed():
+            from backend.services.image_editing_packs import missing_message
+            raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("generate_3d_model")))
+        self._require_up(f"ComfyUI not reachable at {self.comfy_url} — cannot make a 3D model")
+        if not image_path or not os.path.exists(image_path):
+            raise RuntimeError(f"Source image not found: {image_path}")
+        missing = self.missing_node_classes(d.NODE_CLASSES)
+        if missing:
+            raise RuntimeError(_failure(
+                K.NODE_MISSING,
+                "TRELLIS.2 needs ComfyUI 0.39 or newer: the running ComfyUI has no "
+                f"{', '.join(missing)} node. Update the ComfyUI plugin and try again.",
+            ))
+        name = self._upload_image_to_comfyui(image_path)
+        if not name:
+            raise RuntimeError("Failed to upload the source image to ComfyUI")
+        workflow = self._build_trellis2_workflow(
+            src_name=name, prefix=f"guaardvark_3d/{stem}", seed=seed)
+        files = self._run_3d_graph(workflow, output_dir, stem, gpu_wait=gpu_wait, should_stop=should_stop)
+        self.last_workflow = workflow
+        logger.info("TRELLIS.2 model complete: %s", files.get("glb"))
+        return files
+
     def generate_with_identity(
         self, *, image_path: str, prompt: str, output_path: str,
         width: int = 768, height: int = 1024, steps: int = 20, seed: int = 42,
@@ -2092,6 +2412,7 @@ class ComfyUIImageGenerator:
         unet_dtype: str | None = None, node_variant: str | None = "pulid_flux",
         gpu_wait: dict | None = None, extra_image_paths: list[str] | None = None,
         face_box: list | None = None, second_person: dict | None = None, scene_only: bool = False,
+        loras: list | None = None,
     ) -> str:
         """A new picture keeping the face of ``image_path`` (and of
         ``extra_image_paths``, averaged with it). A reference the node's face
@@ -2105,7 +2426,10 @@ class ComfyUIImageGenerator:
         chosen for this person as ``face_box`` (render pixels), and optionally
         ``second_person`` ``{"paths": [...], "face_box": [...]}``; each identity
         is then masked to its face. PuLID starts at start_at (0.2), after the
-        composition is set, so the second render keeps the first one's layout."""
+        composition is set, so the second render keeps the first one's layout.
+
+        ``loras`` (``{"path", "strength"}`` each, FLUX.1 LoRAs) stack on the
+        UNET; both renders of a scene must be given the same ones."""
         start_at = _identity_default('start_at', start_at)
         end_at = _identity_default('end_at', end_at)
         persons = [{"paths": [image_path, *(p for p in (extra_image_paths or []) if p)],
@@ -2129,6 +2453,7 @@ class ComfyUIImageGenerator:
             from backend.services.image_editing_packs import missing_message
             raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("generate_identity")))
         self._require_up(f"ComfyUI not reachable at {self.comfy_url}")
+        lora_stack = self._edit_lora_stack(loras)
         from backend.config import OUTPUT_DIR
         from backend.services.face_reference import (
             FaceCheckUnavailable, batch_references, crop_to_face, face_mask, find_faces,
@@ -2176,6 +2501,7 @@ class ComfyUIImageGenerator:
         workflow = self._build_pulid_workflow(
             people=people, prompt=prompt, width=width, height=height, steps=steps, seed=seed,
             start_at=start_at, end_at=end_at, unet_dtype=unet_dtype, node_variant=node_variant,
+            lora_stack=lora_stack,
         )
         result = self._run_edit_graph(
             workflow, output_path, job="chat_pulid",
@@ -2185,13 +2511,17 @@ class ComfyUIImageGenerator:
         return result
 
     def _build_kontext_workflow(self, *, src_image_name: str, instruction: str,
-                                steps: int, guidance: float, seed: int) -> dict:
+                                steps: int, guidance: float, seed: int,
+                                lora_stack: list | None = None) -> dict:
         # Native ComfyUI Kontext graph (nodes verified present in this fork:
         # comfy_extras/nodes_flux.py + nodes_edit_model.py). We use CLIPTextEncode +
         # FluxGuidance + ReferenceLatent — NOT CLIPTextEncodeFlux, which bakes its own
-        # guidance and would double-apply it alongside FluxGuidance.
+        # guidance and would double-apply it alongside FluxGuidance. FLUX.1 LoRAs
+        # (lora_stack, _edit_lora_stack) chain model-only on the UNET.
+        lora_nodes, model_ref = self._chain_loras(["unet", 0], lora_stack)
         return {
             "unet": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": KONTEXT_UNET}},
+            **lora_nodes,
             "clip": {"class_type": "DualCLIPLoader",
                      "inputs": {"clip_name1": self.flux_t5, "clip_name2": self.flux_clip, "type": "flux"}},
             "vae_loader": {"class_type": "VAELoader", "inputs": {"vae_name": self.flux_vae}},
@@ -2205,7 +2535,7 @@ class ComfyUIImageGenerator:
             "sampler": {"class_type": "KSampler",
                         "inputs": {"seed": seed, "steps": steps, "cfg": 1.0,
                                    "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
-                                   "model": ["unet", 0], "positive": ["guid", 0],
+                                   "model": model_ref, "positive": ["guid", 0],
                                    "negative": ["neg", 0], "latent_image": ["encode", 0]}},
             "vae": {"class_type": "VAEDecode", "inputs": {"samples": ["sampler", 0], "vae": ["vae_loader", 0]}},
             "save": {"class_type": "SaveImage", "inputs": {"filename_prefix": "edit-kontext", "images": ["vae", 0]}},
@@ -2213,7 +2543,7 @@ class ComfyUIImageGenerator:
 
     def edit_image(self, *, image_path: str, instruction: str, output_path: str,
                    steps: int | None = None, guidance: float = 2.5, seed: int = 42,
-                   gpu_wait: dict | None = None) -> str:
+                   gpu_wait: dict | None = None, loras: list | None = None) -> str:
         """Instruction-guided edit of an existing image via FLUX.1 Kontext [dev].
         Honest failure if ComfyUI is down or the Kontext model isn't installed —
         never returns a fake/unedited image. No step count renders the registry entry's
@@ -2234,6 +2564,7 @@ class ComfyUIImageGenerator:
             )
         self._require_up(f"ComfyUI not reachable at {self.comfy_url} — cannot edit image")
         self.last_steps, self.last_steps_notice = edit_steps(steps, default=KONTEXT_DEFAULT_STEPS)
+        lora_stack = self._edit_lora_stack(loras)
         import uuid as _uuid
         with self._edit_gpu_session(f"chat_edit_{_uuid.uuid4().hex[:8]}", gpu_wait,
                                     evict_ollama=True, free_comfyui=True,
@@ -2243,12 +2574,13 @@ class ComfyUIImageGenerator:
                 raise RuntimeError("Failed to upload the source image to ComfyUI")
             workflow = self._build_kontext_workflow(
                 src_image_name=src_name, instruction=instruction,
-                steps=self.last_steps, guidance=guidance, seed=seed,
+                steps=self.last_steps, guidance=guidance, seed=seed, lora_stack=lora_stack,
             )
             prompt_id = self._queue(workflow)
             if not prompt_id:
                 raise RuntimeError(_failure(K.NODE_ERROR, "ComfyUI did not accept the Kontext edit workflow"))
-            outputs = self._wait(prompt_id)
+            from backend.services import tool_jobs
+            outputs = self._wait(prompt_id, should_stop=tool_jobs.stop_requested if tool_jobs.in_job() else None)
             if outputs is None:
                 raise RuntimeError(_failure(K.RENDER_TIMEOUT, f"ComfyUI image edit timed out (prompt {prompt_id})"))
             result = self._fetch_first_image(outputs, output_path)

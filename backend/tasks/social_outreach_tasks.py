@@ -2,10 +2,10 @@
 Celery tasks for the social outreach loop.
 
 The loops scout threads and draft replies and link posts; every draft waits
-for a person's approval, and nothing here posts on a schedule.
-post_watched_draft posts one approved Reddit, YouTube or Facebook draft when a
-person starts it with the Agent Screen open; the Discord bot sends approved
-Discord drafts itself.
+for a person's approval. Approved Reddit, YouTube and Facebook drafts are a
+queue: tick_process_approved_drafts posts the next one each minute the posting
+limits allow, and post_watched_draft posts one a person asked for right away.
+The Discord bot sends approved Discord drafts itself.
 
 Each task wraps the loop in a Flask app context — celery workers don't have one
 by default, and the SQLAlchemy/audit code needs it.
@@ -226,11 +226,11 @@ def tick_recon_youtube_replies(self) -> dict:
 
 @shared_task(name="social_outreach.tick_self_share", bind=True)
 def tick_self_share(self) -> dict:
-    """Beat tick — pick next share sub + URL, draft a supervised link post.
+    """Beat tick — take the next share sub and draft a link post for it.
 
-    Rotates `reddit.share_urls` via Redis round-robin so successive ticks
-    market different assets. Falls back to `reddit.default_share_url`, then
-    the profile's site; with none of those the tick is skipped.
+    The link is not chosen here: the pass reads what the community is
+    discussing and picks an item from the materials bin that fits, or drafts
+    nothing when none does (social_outreach/materials.py).
     """
     skipped = _skip_if_kill_switch_off()
     if skipped:
@@ -241,31 +241,20 @@ def tick_self_share(self) -> dict:
     sub = _next_target("reddit_share", subs)
     if not sub:
         return {"skipped": True, "reason": "no_targets"}
-    from backend.services.social_outreach import profile
-    share_urls = [
-        u.strip() for u in (reddit.get("share_urls") or [])
-        if isinstance(u, str) and u.strip()
-    ]
-    if share_urls:
-        link_url = _next_target("reddit_share_url", share_urls) or share_urls[0]
-    else:
-        link_url = (reddit.get("default_share_url") or "").strip() or profile.site_url()
-    if not link_url:
-        return {"skipped": True, "reason": profile.no_link_reason()}
     from backend.services.social_outreach.self_share import SelfShareLoop
-    return _with_app_context(SelfShareLoop().run_one_pass, sub, link_url)
+    return _with_app_context(SelfShareLoop().run_one_pass, sub, "")
 
 
 @shared_task(name="social_outreach.tick_process_approved_drafts", bind=True)
 def tick_process_approved_drafts(self) -> dict:
-    """Beat tick — close approved drafts that nothing here will post. Posts nothing.
+    """Beat tick — work the queue of approved drafts.
 
-    Reddit, YouTube and Facebook drafts are posted one at a time, each started
-    by a person watching the Agent Screen (post_watched_draft); Discord drafts
-    are sent by the Discord bot. An approved draft for a platform nothing here
-    posts to (platforms.REFUSED, X and LinkedIn) or for an action no poster
-    handles on its platform moves to ``unsupported`` with the reason, rather
-    than waiting forever. Other approved rows are left as they are.
+    An approved draft for a platform nothing here posts to (platforms.REFUSED,
+    X and LinkedIn) or for an action no poster handles on its platform moves
+    to ``unsupported`` with the reason, rather than waiting forever. Then the
+    oldest approved Reddit, YouTube or Facebook draft the posting limits allow
+    is posted (watched_post.post_next): one per tick at most. Discord drafts
+    are sent by the Discord bot.
     """
     skipped = _skip_if_kill_switch_off()
     if skipped:
@@ -275,7 +264,7 @@ def tick_process_approved_drafts(self) -> dict:
         from sqlalchemy import func
 
         from backend.models import SocialOutreachLog
-        from backend.services.social_outreach import platforms, transitions
+        from backend.services.social_outreach import platforms, transitions, watched_post
 
         watched = platforms.platforms_in(platforms.WATCHED)
         rows = (
@@ -300,15 +289,16 @@ def tick_process_approved_drafts(self) -> dict:
             if transitions.mark_unsupported(row.id, reason):
                 unsupported += 1
                 logger.info("process-approved: row %s unsupported (%s on %s)", row.id, action, platform)
-        return {"unsupported": unsupported, "waiting_for_watched_post": waiting}
+        posted = watched_post.post_next() if waiting else None
+        return {"unsupported": unsupported, "waiting": waiting, "post": posted}
 
     return _with_app_context(_run)
 
 
 @shared_task(name="social_outreach.post_watched_draft", bind=True)
 def post_watched_draft(self, event_id: int, clicked_at: float) -> dict:
-    """One browser post a person started with "Post now, I'm watching"
-    (watched_post.start). Posts that draft only, then frees the running slot."""
+    """One browser post a person started with "Post now" (watched_post.start),
+    ahead of the queue. Posts that draft only, then frees the running slot."""
     from backend.services.social_outreach import watched_post
 
     try:

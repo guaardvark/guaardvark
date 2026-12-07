@@ -32,10 +32,18 @@ def reconcile_plugin_deps(self, plugin_id: str | None = None, timeout: int = 600
     """
     repo_root = Path(__file__).resolve().parents[2]  # backend/tasks/x.py → repo
     entry = repo_root / "scripts" / "dep_reconciler.py"
+    # pip is a child process the guard cannot see. Below Internet it runs with
+    # child_network's environment: what is installed passes, a missing package
+    # fails at once, and the plugin's start then names it.
+    from backend.utils import network_access as na
+    from backend.utils.child_network import child_env
+
+    mode = na.get_mode()
     try:
         proc = subprocess.run(
             [sys.executable, str(entry), "--only=plugin_bundle"],
             capture_output=True, text=True, timeout=timeout, cwd=str(repo_root),
+            env=child_env(mode=mode),
         )
     except subprocess.TimeoutExpired:
         logger.error(f"[plugin-deps] reconciler timed out after {timeout}s (trigger={plugin_id})")
@@ -48,5 +56,7 @@ def reconcile_plugin_deps(self, plugin_id: str | None = None, timeout: int = 600
         logger.info(f"[plugin-deps] reconciler ok (trigger={plugin_id})")
         return {"ok": True}
     detail = (proc.stderr or proc.stdout or "unknown reconciler failure").strip()[:500]
+    if mode != na.INTERNET:
+        detail = f"{na.blocked_message('', mode, na.INTERNET, 'package-install')} {detail}"
     logger.error(f"[plugin-deps] reconciler rc={proc.returncode} (trigger={plugin_id}): {detail}")
     return {"ok": False, "rc": proc.returncode, "error": detail}

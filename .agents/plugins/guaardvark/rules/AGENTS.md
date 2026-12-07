@@ -15,6 +15,8 @@ Every generation, training, sync or swarm request runs through its matching skil
 | a clip, image-to-video, a clip with sound, a batch | `video` | MCP `generate_video`; REST `/api/batch-video` |
 | a music video from a song | `music-video` | MCP `generate_music_video`; REST `/api/music-video` (approval gate) |
 | a short film from a script or logline | `film-crew` | MCP `start_film_crew`; REST `/api/production` (two gates) |
+| a narrated explainer video from a brief or script | none | MCP `generate_varkvid`; REST `/api/varkvid` |
+| an animated GIF from a video already made | none | MCP `make_gif`; REST `/api/video-gif` |
 | narration, a spoken line, a cloned voice | `voice` | REST `/api/audio-foundry`, `/api/voice` |
 | a song, a beat, a sound effect | `music` | REST `/api/audio-foundry` |
 | a bigger or sharper image or video | `upscale` | REST `/api/upscaling` |
@@ -26,6 +28,7 @@ Every generation, training, sync or swarm request runs through its matching skil
 | a reply drafted for a social thread | `outreach` | MCP `outreach_draft_post` (never posts) |
 | GPU, logs, plugins, sync, autoresearch, an infographic | `ops` | MCP `inspect_gpu`, `read_logs`; REST `/api/plugins`, … |
 | is a queued render done | any of the above | MCP `get_generation_status` |
+| stop a queued or running render | any of the above | MCP `cancel_generation` |
 
 Backend URL: `GUAARDVARK_URL`, default `http://localhost:5000` (macOS: 5055).
 
@@ -48,7 +51,7 @@ Before the first generation in a session, establish four facts:
 | Tier | VRAM | What this box can do |
 |---|---|---|
 | A, no NVIDIA GPU | none | chat, retrieval, voice in and out, coding swarm, video editor, MCP. No image/video/music/upscaling |
-| B, entry GPU | 8–12 GB | plus vector retrieval, screen agents, SD/SDXL-class images, upscaling; music at 12 GB. Video: Wan 2.2 5B from 11 GB, the rest need 16 GB |
+| B, entry GPU | 8–12 GB | plus vector retrieval, screen agents, SD/SDXL-class images, upscaling; music at 12 GB. Video: Wan 2.2 5B from 6 GB, Wan 2.2 14B image-to-video from 8 GB, the rest need 16 GB |
 | C, design target | 16 GB | the whole studio: every image model, every video model except the two larger MiniMax H3 builds (24 GB and 48 GB), music and voice, LoRA training, Film Crew |
 | D, headroom | 20–24 GB+ | concurrency and quality: two resident LLMs, heavier image models by default, full-batch LoRA training |
 

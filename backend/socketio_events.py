@@ -365,6 +365,14 @@ def handle_subscribe_gpu():
         logger.debug(f"Could not send initial GPU status: {e}")
 
 
+@socketio.on("subscribe_changes")
+def handle_subscribe_changes():
+    """Join the room that hears "data:changed" (backend/utils/live_changes.py)."""
+    from backend.utils.live_changes import ROOM
+
+    join_room(ROOM)
+
+
 @socketio.on("subscribe_plugins")
 def handle_subscribe_plugins():
     """Subscribe to plugin list pushes (replaces HTTP polling on /plugins)."""
@@ -706,11 +714,15 @@ def handle_chat_send(payload):
                     node = InterconnectorNode.query.filter_by(
                         node_id=route.primary).first()
                     if node is not None and node.online:
+                        from backend.utils import network_access as na
+
                         target = NodeTarget(node_id=node.node_id, host=node.host,
                                             port=node.port)
-                        bridge = SocketIOBridgeRegistry.get_or_create(_req.sid, target)
-                        bridge.forward_send(payload)
-                        return
+                        # A node Network Access does not reach: answered here.
+                        if na.check(target.base_url, "interconnector") is None:
+                            bridge = SocketIOBridgeRegistry.get_or_create(_req.sid, target)
+                            bridge.forward_send(payload)
+                            return
     except Exception as _e:
         logger.warning("[BRIDGE] cluster routing failed, handling locally: %s", _e)
     # Fall through to local handling
@@ -776,7 +788,16 @@ def _looks_like_node_handshake(request) -> bool:
 
 @socketio.on("connect")
 def on_connect(auth=None):
-    """Gate cluster node-to-node handshakes behind a signature; browser sessions pass through."""
+    """Refuse devices Network Access keeps out (Flask's before_request hooks do
+    not run for Socket.IO), then gate cluster node-to-node handshakes behind a
+    signature; browser sessions pass through."""
+    from backend.utils.network_access import inbound_refusal
+    from socketio.exceptions import ConnectionRefusedError as SocketConnectionRefused
+
+    refusal = inbound_refusal()
+    if refusal is not None:
+        raise SocketConnectionRefused(refusal[0], {"code": "network_access_device_refused",
+                                                   "needed": refusal[1]})
     if not _cluster_auth_check(auth):
         return False
     return True

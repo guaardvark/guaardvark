@@ -13,6 +13,7 @@ import threading
 import re
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Set
+from backend.utils.clock import now_iso
 import json
 import psutil
 import requests
@@ -21,6 +22,7 @@ from pathlib import Path
 from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 from backend.services import model_license
+from backend.utils import network_access as na
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.model_file_integrity import MISSING, file_complete, file_incomplete, file_problem
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
@@ -489,7 +491,7 @@ def test_voice_api():
     return jsonify({
         "status": "success",
         "message": "Voice API is accessible",
-        "timestamp": datetime.now().isoformat()
+        "timestamp": now_iso()
     })
 
 # =============================================================================
@@ -504,7 +506,7 @@ def get_system_status():
         return jsonify({
             "status": "success",
             "system_status": status,
-            "timestamp": datetime.now().isoformat()
+            "timestamp": now_iso()
         })
     except (psutil.Error, OSError) as e:
         logger.error(f"Failed to get system status: {e}")
@@ -514,27 +516,24 @@ def get_system_status():
         }), 500
 
 def _kill_switch_web_access_off() -> dict:
-    """Turn web access and its "code it runs" sub-option off and make the
-    agent browser follow. Never raises: a failure here is reported, the rest
-    of the kill switch still runs."""
+    """Set Network Access to This machine only, turn web search and its "code
+    it runs" sub-option off, and make the agent browser follow. Never raises:
+    a failure here is reported, the rest of the kill switch still runs."""
     out = {"allow_web_search": None}
     try:
-        from backend.models import Setting, db
-        for key in ("allow_web_search", "model_code_network"):
-            setting = db.session.get(Setting, key)
-            if setting:
-                setting.value = "false"
-            else:
-                db.session.add(Setting(key=key, value="false"))
-        db.session.commit()
+        from backend.utils import network_access
+
+        out["network_access_mode"] = network_access.set_mode(network_access.OFF)
+    except Exception as e:
+        logger.error(f"Kill switch could not turn Network Access off: {e}")
+        out["network_access_error"] = f"could not turn Network Access off: {e}"
+    try:
+        from backend.utils import network_access
+
+        network_access.set_web_search(False)
         out["allow_web_search"] = False
         out["model_code_network"] = False
     except Exception as e:
-        try:
-            from backend.models import db
-            db.session.rollback()
-        except Exception:
-            pass
         logger.error(f"Kill switch could not turn web access off: {e}")
         out["error"] = f"could not turn web access off: {e}"
     try:
@@ -561,15 +560,15 @@ def kill_all_llm_processes():
         # Get system status after killing
         after_status = process_monitor.get_system_status()
 
-        # The kill switch also cuts outside access: web access and internet
-        # for code the assistant runs go off (they stay off until turned back
-        # on in Settings), the running screen
-        # task stops and the agent browser closes.
+        # The kill switch also cuts outside access: Network Access goes to
+        # This machine only, web access and internet for code the assistant
+        # runs go off (they stay off until turned back on in Settings), the
+        # running screen task stops and the agent browser closes.
         web_off = _kill_switch_web_access_off()
 
         return jsonify({
             "status": "success",
-            "message": "All LLM processes terminated; web access turned off",
+            "message": "All LLM processes terminated; Network Access set to This machine only",
             "web_access": web_off,
             "killed_processes": result["killed_processes"],
             "failed_processes": result["failed_processes"],
@@ -577,7 +576,7 @@ def kill_all_llm_processes():
             "total_failed": result["total_failed"],
             "before_status": before_status,
             "after_status": after_status,
-            "timestamp": datetime.now().isoformat()
+            "timestamp": now_iso()
         })
     except (psutil.Error, OSError) as e:
         logger.error(f"Failed to kill processes: {e}")
@@ -594,7 +593,7 @@ def cleanup_dead_processes():
         return jsonify({
             "status": "success",
             "message": "Dead processes cleaned up",
-            "timestamp": datetime.now().isoformat()
+            "timestamp": now_iso()
         })
     except (psutil.Error, OSError) as e:
         logger.error(f"Failed to cleanup processes: {e}")
@@ -2710,6 +2709,8 @@ def install_voice_model():
                 "already_installed": True
             })
 
+        na.require("https://huggingface.co", "model-install")
+
         # Extract voice name components from model path
         # Format: en_US-libritts-high.onnx
         model_filename = os.path.basename(model_rel_path)
@@ -2807,6 +2808,8 @@ def install_voice_model():
                     "error": "Download completed but model files not found"
                 }), 500
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Voice API: Failed to install voice model: {e}", exc_info=True)
         return jsonify({
@@ -2907,6 +2910,12 @@ def download_voice_model():
             whisper_missing = _whisper_missing_parts(
                 get_backend_path(), model_id, WHISPER_MODELS[model_id]
             )
+        # faster-whisper weights come through huggingface_hub (HF_ENDPOINT);
+        # Piper voices and whisper.cpp files from huggingface.co itself.
+        if "faster-whisper" in whisper_missing:
+            na.require(na.hugging_face_url(), "model-install")
+        if model_type == "piper" or "ggml" in whisper_missing:
+            na.require("https://huggingface.co", "model-install")
 
         with _voice_download_lock:
             if _voice_download_status["is_downloading"]:
@@ -3048,6 +3057,8 @@ def download_voice_model():
             "status": "downloading",
         })
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error starting voice model download: {e}")
         return error_response(str(e), 500)
@@ -3392,6 +3403,7 @@ def install_whisper():
 
         missing_apt = _missing_whisper_apt()
         if missing_apt:
+            na.require_mode(na.INTERNET, "package-install")
             logger.info("Voice API: Installing whisper.cpp build tools: %s", missing_apt)
             apt = run_privileged_apt(
                 missing_apt,
@@ -3424,6 +3436,7 @@ def install_whisper():
 
         # Clone whisper.cpp
         if not os.path.isdir(whisper_dir):
+            na.require("https://github.com", "package-install")
             logger.info("Voice API: Cloning whisper.cpp from GitHub...")
             clone_result = subprocess.run(
                 ["git", "clone", "--depth", "1", "https://github.com/ggerganov/whisper.cpp.git", whisper_dir],
@@ -3486,6 +3499,8 @@ def install_whisper():
             "has_models": len([f for f in os.listdir(os.path.join(whisper_dir, "models")) if f.endswith(".bin")]) > 0 if os.path.isdir(os.path.join(whisper_dir, "models")) else False
         })
 
+    except na.NetworkAccessBlocked:
+        raise
     except subprocess.TimeoutExpired:
         logger.error("Voice API: Whisper.cpp installation timed out")
         return jsonify({
@@ -3525,6 +3540,11 @@ def install_whisper_model():
         model_config = WHISPER_MODELS[model_id]
         backend_path = get_backend_path()
         model_path = os.path.join(backend_path, model_config["path"])
+        missing = _whisper_missing_parts(backend_path, model_id, model_config)
+        if "faster-whisper" in missing:
+            na.require(na.hugging_face_url(), "model-install")
+        if "ggml" in missing:
+            na.require("https://huggingface.co", "model-install")
         try:
             _do_whisper_download(backend_path, model_id, model_config)
         except (OSError, RuntimeError, ImportError) as e:
@@ -3543,6 +3563,8 @@ def install_whisper_model():
             "model_size_mb": round(model_size / 1024 / 1024, 1)
         })
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Voice API: Failed to install whisper model: {e}", exc_info=True)
         return jsonify({

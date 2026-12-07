@@ -98,13 +98,9 @@ def queue_outreach_run(
     }
     if subreddit:
         workflow_config["subreddit"] = subreddit.strip().lstrip("/").removeprefix("r/")
+    # A share pass without a link picks one from the materials bin.
     if link_url:
         workflow_config["link_url"] = link_url.strip()
-    elif task_type == "social_outreach_share":
-        # No site in the profile: the executor skips the pass with the reason.
-        site = profile.site_url()
-        if site:
-            workflow_config["link_url"] = site
     if search_queries:
         # Reddit recon: read Reddit's search for these instead of a
         # community's front listing.

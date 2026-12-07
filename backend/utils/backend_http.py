@@ -79,6 +79,26 @@ def backend_base_url() -> str:
     return own_backend_url()
 
 
+def ui_url(path: str) -> str:
+    """``path`` on this install's web UI, as a link a person can open from an MCP client.
+
+    ``VITE_FRONTEND_URL`` when set; otherwise the backend's host on the frontend
+    port (``VITE_PORT``, from the environment or this checkout's ``.env``, else 5173).
+    """
+    from urllib.parse import urlsplit
+
+    configured = (os.environ.get("VITE_FRONTEND_URL") or _checkout_env_value("VITE_FRONTEND_URL")).strip()
+    if configured.startswith(("http://", "https://")):
+        return configured.rstrip("/") + path
+    host = urlsplit(backend_base_url()).hostname or "localhost"
+    if host in ("127.0.0.1", "::1"):
+        host = "localhost"
+    elif ":" in host:
+        host = f"[{host}]"
+    port = (os.environ.get("VITE_PORT") or _checkout_env_value("VITE_PORT") or "5173").strip()
+    return f"http://{host}:{port}{path}"
+
+
 def own_backend_url() -> str:
     """This checkout's backend on this machine, whatever ``GUAARDVARK_URL`` says."""
     return f"http://127.0.0.1:{backend_port()}"

@@ -9,7 +9,7 @@
     "identity": "Keeps the face from your photos and puts the person in a scene you describe.",
     "edit": "Changes something in the photo and keeps the rest: same picture, same pose.",
     "expand": "Extends the picture past its edges and fills the new area to match.",
-    "background": "Cuts the subject out and leaves a transparent background."
+    "background": "Cuts the subject out, on a transparent background or on a color you pick."
   },
   "unavailable": "Not installed",
   "install": "Install",
@@ -25,7 +25,7 @@
     "add": "Add photo",
     "addAnother": "Add another",
     "addReference": "Add a reference photo",
-    "drop": "Drop a photo here or click to choose one",
+    "drop": "Drop a photo here, paste one, or click to choose",
     "uploading": "Uploading…",
     "remove": "Remove photo",
     "uploadFailed": "The photo could not be added: {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "All sides",
     "presetWider": "Wider",
     "presetTaller": "Taller",
-    "insideFrame": "Only FLUX.1 Kontext is installed, so the picture keeps its size and the view widens inside it. Qwen-Image-Edit adds real canvas."
+    "insideFrame": "Only FLUX.1 Kontext is installed, so the picture keeps its size and the view widens inside it. Qwen-Image-Edit adds real canvas.",
+    "takes": "Takes",
+    "takesHelp": "How many versions one run queues. Each take after the first gets a new seed.",
+    "takesTwoStep": "With other people makes one scene at a time."
   },
   "run": {
     "identity": "Generate",
@@ -126,10 +129,7 @@
     "identityScene": "Make the scene"
   },
   "job": {
-    "queued": "Queued",
-    "running": "Working… {{seconds}} s",
-    "lost": "The backend restarted, so this run was lost. Start it again.",
-    "pollFailed": "Lost track of the run: {{message}}"
+    "running": "Working… {{seconds}} s"
   },
   "result": {
     "title": "Result",
@@ -144,8 +144,8 @@
     "again": "Run again",
     "reuseSeed": "Keep seed {{seed}}",
     "seed": "Seed {{seed}}",
-    "history": "Recent results",
-    "clearHistory": "Clear list"
+    "loras": "LoRAs: {{names}}",
+    "masked": "painted area only"
   },
   "likeness": {
     "strong": "Likeness {{score}}: strong",
@@ -163,5 +163,71 @@
     "kontext": "Restage the photo (Kontext)",
     "pulidHelp": "Draws a new picture around the face. Best for costumes and characters.",
     "kontextHelp": "Turns your photo into the new scene. Best for putting the person somewhere new or beside other people. Uses the first photo; describe anyone else in the scene."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Your {{family}} LoRAs. Each is off until you turn it on; the slider is its strength.",
+    "none": "No {{family}} LoRA is installed, and that is the kind this editing model takes.",
+    "add": "Add a LoRA",
+    "strengthOf": "Strength of {{name}}",
+    "max_one": "{{count}} LoRA is the most one edit stacks.",
+    "max_other": "{{count}} LoRAs are the most one edit stacks.",
+    "forOtherModels_one": "{{count}} more LoRA is for another model, not {{family}}.",
+    "forOtherModels_other": "{{count}} more LoRAs are for other models, not {{family}}."
+  },
+  "backdrop": {
+    "title": "Background",
+    "transparent": "Transparent",
+    "white": "White",
+    "black": "Black",
+    "custom": "Color",
+    "pick": "Background color",
+    "help": "Transparent saves a PNG with no background. A color fills the space behind the subject."
+  },
+  "area": {
+    "paint": "Paint the area to change",
+    "change": "Repaint the area",
+    "remove": "Clear the area",
+    "off": "Without a painted area the edit may change anything in the photo.",
+    "on": "Only the painted area changes. The rest of the photo is kept exactly as it is.",
+    "notThisModel": "The painted area is not used by this editing model, so the whole photo is edited. Qwen-Image-Edit uses it.",
+    "title": "Paint the area to change",
+    "help": "Brush over the part the edit may change, a little past its edges. Say what to change in the box as usual.",
+    "brush": "Brush",
+    "eraser": "Eraser",
+    "size": "Brush size",
+    "undo": "Undo",
+    "clear": "Clear",
+    "cancel": "Cancel",
+    "done": "Use this area",
+    "canvas": "The photo, to paint on",
+    "failed": "The painted area could not be saved: {{message}}"
+  },
+  "queue": {
+    "title": "Queue",
+    "active_one": "{{count}} active",
+    "active_other": "{{count}} active",
+    "waiting": "Waiting, number {{position}} in line",
+    "stopping": "Stopping…",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "retry": "Retry",
+    "cancel": "Take out of the queue",
+    "stop": "Stop this edit",
+    "dismiss": "Remove from the list",
+    "clear": "Clear failed and cancelled",
+    "listFailed": "The list of edits could not be read: {{message}}",
+    "cancelFailed": "Could not cancel: {{message}}"
+  },
+  "history": {
+    "title": "Previous edits",
+    "help": "Click one to see it. Adjust & retry puts its photos, words and settings back in the form.",
+    "adjust": "Adjust & retry",
+    "delete": "Delete this edit",
+    "deleteConfirm": "Delete this edit? Its picture is removed from disk.",
+    "deleteAction": "Delete",
+    "scene": "Scene",
+    "loaded": "That edit's photos, words and settings are back in the form. Change what you like, then run it.",
+    "loadFailed": "That edit could not be loaded: {{message}}"
   }
 }

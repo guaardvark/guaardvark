@@ -44,10 +44,87 @@ def _set_logging_level(enabled: bool) -> None:
         _ADV_HANDLER_ID = None
 
 
+@settings_bp.route("/network_access", methods=["GET"])
+def get_network_access_route():
+    """Network Access: the mode, its sub-options as stored, and what is in
+    effect (backend/utils/network_access.py snapshot())."""
+    from backend.utils import network_access
+
+    return success_response(network_access.snapshot())
+
+
+_NETWORK_ACCESS_BOOLS = ("web_search", "model_code_network", "trust_local_network")
+
+
+@settings_bp.route("/network_access", methods=["POST"])
+def set_network_access_route():
+    """Change any of {"mode", "web_search", "model_code_network",
+    "trust_local_network"}; answers with the new snapshot. Protected: this
+    machine or the key (auth_guard.NETWORK_CONTROL_MUTATION_PREFIXES)."""
+    from backend.services.trust_local_network_service import TrustLocalNetworkRefused
+    from backend.utils import network_access as na
+
+    if not request.is_json:
+        return error_response("Request must be JSON")
+    data = request.get_json(silent=True) or {}
+    mode = data.get("mode")
+    if mode is not None and mode not in na.MODES:
+        return error_response(f"mode is one of {', '.join(na.MODES)}.", status_code=400)
+    for key in _NETWORK_ACCESS_BOOLS:
+        if key in data and not isinstance(data[key], bool):
+            return error_response(f"{key} is true or false.", status_code=400)
+    if mode is None and not any(key in data for key in _NETWORK_ACCESS_BOOLS):
+        return error_response("Send mode, web_search, model_code_network or trust_local_network.",
+                              status_code=400)
+
+    web_before = na.web_search_allowed()
+    web_stored = data["web_search"] if "web_search" in data else na.web_search_setting()
+    web_after = (mode or na.get_mode()) == na.INTERNET and web_stored
+    if web_after and not web_before and _screen_agent_running():
+        return error_response(
+            "Web search can't be turned on while the screen agent is running a task. "
+            "Stop the agent first.",
+            status_code=409,
+        )
+    if data.get("model_code_network") and not web_stored:
+        return error_response(
+            "Turn on Web search first: internet for code the assistant runs is part of it.",
+            status_code=409,
+        )
+    try:
+        if "web_search" in data:
+            na.set_web_search(data["web_search"])
+        if "model_code_network" in data:
+            na.set_model_code_network(data["model_code_network"])
+        if "trust_local_network" in data:
+            na.set_trust_local_network(data["trust_local_network"])
+        if mode is not None:
+            na.set_mode(mode)
+    except (TrustLocalNetworkRefused, na.NetworkAccessNotManageable) as e:
+        return error_response(e.message, status_code=409)
+    except Exception as e:
+        current_app.logger.error(f"Failed to update Network Access: {e}", exc_info=True)
+        return error_response("Could not save Network Access", status_code=500)
+    snapshot = na.snapshot()
+    if snapshot["effective"]["web_search"] != web_before:
+        from backend.utils.agent_web_gate import enforce
+
+        snapshot["agent_browser"] = enforce(snapshot["effective"]["web_search"], "Settings: Network Access")
+    return success_response(snapshot)
+
+
 @settings_bp.route("/web_access", methods=["GET"])
 def get_web_access_route():
+    """Web search, the older route: allow_web_search is whether it may run now
+    (stored on and Network Access set to Internet); stored is the switch."""
+    from backend.utils.network_access import get_mode, web_search_setting
+
     allow = get_web_access()
-    return success_response({"allow_web_search": allow})
+    return success_response({
+        "allow_web_search": allow,
+        "stored": web_search_setting(),
+        "network_access_mode": get_mode(),
+    })
 
 
 def _screen_agent_running() -> bool:
@@ -88,8 +165,12 @@ def set_web_access():
     # The screen agent's browser follows the setting too; without this it
     # kept reaching any site with web access off.
     from backend.utils.agent_web_gate import enforce
-    agent_browser = enforce(allow, "Settings: web access")
-    payload = {"allow_web_search": allow, "agent_browser": agent_browser}
+    from backend.utils.network_access import get_mode
+
+    effective = get_web_access()
+    agent_browser = enforce(effective, "Settings: web access")
+    payload = {"allow_web_search": effective, "stored": allow,
+               "network_access_mode": get_mode(), "agent_browser": agent_browser}
     if not allow:
         payload["model_code_network"] = False
     return success_response(payload)
@@ -453,6 +534,26 @@ def set_job_priority_route():
     return success_response({"job_priority_enabled": get_job_priority_enabled()})
 
 
+@settings_bp.route("/embed_recipe", methods=["GET"])
+def get_embed_recipe_route():
+    """Whether generated pictures and clips carry their settings inside the
+    file (backend/utils/embedded_recipe.py). On by default."""
+    from backend.utils.settings_utils import get_embed_recipe_enabled
+
+    return success_response({"embed_recipe_in_files": get_embed_recipe_enabled()})
+
+
+@settings_bp.route("/embed_recipe", methods=["POST"])
+def set_embed_recipe_route():
+    payload = request.get_json(silent=True) or {}
+    enabled = payload.get("embed_recipe_in_files")
+    if not isinstance(enabled, bool):
+        return error_response('Send {"embed_recipe_in_files": true} or false.', 400)
+    from backend.utils.settings_utils import set_embed_recipe_enabled
+
+    return success_response({"embed_recipe_in_files": set_embed_recipe_enabled(enabled)})
+
+
 def _commercial_safe_payload() -> dict:
     """The switch and the licences acknowledged so far, newest first."""
     from backend.services import model_license
@@ -633,6 +734,11 @@ def set_model_code_network():
         return error_response("Request must be JSON")
     enabled = bool(request.get_json().get("model_code_network"))
     if enabled and not get_web_access():
+        from backend.utils.network_access import INTERNET, blocked_message, get_mode
+
+        mode = get_mode()
+        if mode != INTERNET:
+            return error_response(blocked_message("", mode, INTERNET), status_code=409)
         return error_response(
             "Turn on Web access first: internet for code the assistant runs is part of it.",
             status_code=409,
@@ -745,6 +851,28 @@ def set_chat_tools_always_approved():
         current_app.logger.error(f"Failed to update always-approved tools: {e}", exc_info=True)
         return error_response("Failed to update setting", status_code=500)
     return success_response({"tools": stored})
+
+
+@settings_bp.route("/agent_taint_approval", methods=["GET"])
+def get_agent_taint_approval():
+    """Whether a run that read outside content asks before each change (run_taint)."""
+    from backend.services import run_taint
+    return success_response({"agent_taint_approval": run_taint.enabled()})
+
+
+@settings_bp.route("/agent_taint_approval", methods=["POST"])
+def set_agent_taint_approval():
+    """Body: {"agent_taint_approval": bool}."""
+    from backend.services import run_taint
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data.get("agent_taint_approval"), bool):
+        return error_response("agent_taint_approval must be true or false")
+    try:
+        run_taint.set_enabled(data["agent_taint_approval"])
+    except Exception as e:
+        current_app.logger.error(f"Failed to save agent_taint_approval: {e}", exc_info=True)
+        return error_response("Failed to update setting", status_code=500)
+    return success_response({"agent_taint_approval": run_taint.enabled()})
 
 
 @settings_bp.route("/behavior_learning", methods=["GET"])

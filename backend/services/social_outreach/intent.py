@@ -19,6 +19,7 @@ from typing import Any, Callable, Optional
 from backend.services import nl_control_plane
 from backend.services.social_outreach import audit, kill_switch, platforms, transitions
 from backend.services.social_outreach.job_service import queue_outreach_run
+from backend.utils.clock import iso_local
 
 logger = logging.getLogger(__name__)
 
@@ -554,7 +555,7 @@ def _recent_outreach_tasks(limit: int = 5) -> list[dict[str, Any]]:
                 "name": r.name,
                 "type": r.type,
                 "status": r.status,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_at": iso_local(r.created_at),
             }
             for r in rows
         ]

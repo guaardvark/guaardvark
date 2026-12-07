@@ -1193,17 +1193,21 @@ def _write_lora_sidecar(base: Path, uf: dict) -> None:
         }, indent=2), encoding="utf-8")
 
 
-def resolve_user_loras(generator, model: str, adapters: list) -> tuple[list, float | None, str | None]:
-    """User LoRA ids → (file paths, strength, None) or ([], None, message)."""
+def resolve_user_loras(generator, model: str, adapters: list,
+                       family: str | None = None) -> tuple[list, float | None, str | None]:
+    """User LoRA ids → (file paths, strength, None) or ([], None, message).
+
+    ``family`` names the LoRA family the render stacks when ``model`` does not
+    say it (the editing packs: MOSS-Image Edit stacks MOSS-Image LoRAs)."""
     if not adapters:
         return [], None, None
     entries = getattr(generator, "user_entries", {}) or {}
     try:
         from backend.services.stills_defaults import model_family
-        fam = model_family(model)
+        fam = family or model_family(model)
         fam = {"krea2-turbo": "krea2", "krea2-raw": "krea2"}.get(fam, fam)
     except Exception:  # noqa: BLE001
-        fam = None
+        fam = family
     paths = []
     strength = None
     for raw in adapters:
@@ -1221,7 +1225,9 @@ def resolve_user_loras(generator, model: str, adapters: list) -> tuple[list, flo
         applies = entry.get("applies_to") or []
         if fam and applies and fam not in applies:
             kind = GENERATION_FAMILIES.get(applies[0], {}).get("label", applies[0])
-            return [], None, f"{label} is a {kind} LoRA and does not apply to {model_label(generator, model, 'this model')}."
+            target = (GENERATION_FAMILIES.get(family, {}).get("label", family) if family
+                      else model_label(generator, model, "this model"))
+            return [], None, f"{label} is a {kind} LoRA and does not apply to {target}."
         sentinel = user_sentinel(aid)
         if not user_files_present(generator, sentinel):
             return [], None, f"{label} is not installed. Open Manage Image Models to download it."

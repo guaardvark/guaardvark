@@ -367,6 +367,8 @@ class UnifiedUploadService:
                 from backend.celery_tasks_isolated import index_document_task
                 
                 # Submit indexing task to Celery directly (no HTTP delay)
+                if progress_system and job_id:
+                    progress_system.mark_queued(job_id)
                 task = index_document_task.apply_async((document.id, job_id), queue='indexing')
                 logger.info(f"Submitted indexing task for document {document.id}: {task.id}")
             except Exception as index_err:

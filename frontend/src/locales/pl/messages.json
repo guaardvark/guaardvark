@@ -5,8 +5,8 @@
     "runsCodeKeyRequired": "To działanie uruchamia program na {{machine}}, który działa tylko na samym {{machine}} lub z jego kluczem API, nawet gdy opcja Trust local network jest włączona. Utwórz klucz API w Ustawienia → Access na {{machine}}, a następnie wprowadź go w Ustawienia → Access na tym urządzeniu.",
     "fleetKeyRequired": "Ta akcja Interconnector działa tylko na samym {{machine}} lub z jego kluczem API, nawet gdy opcja Trust local network jest włączona. Utwórz klucz API w Ustawienia → Access na {{machine}}, a następnie wprowadź go w Ustawienia → Access na tym urządzeniu.",
     "backupsKeyRequired": "Kopie zapasowe przechowują wszystko na {{machine}}, w tym jego bazę danych, więc działają tylko na samym {{machine}} lub z jego kluczem API, nawet gdy funkcja Trust local network jest włączona. Utwórz klucz API w Ustawienia → Access na {{machine}}, a następnie wprowadź go w Ustawienia → Access na tym urządzeniu.",
-    "localOnlyKeyRemoved": "{{machine}} nie posiada już klucza API, więc działa tylko na samym {{machine}}. Włącz Ustawienia → Access → Trust local network w tamtym miejscu lub utwórz nowy klucz i wprowadź go w Ustawienia → Access na tym urządzeniu.",
-    "localOnly": "To działa tylko na samym {{machine}}. Aby użyć tego tutaj, włącz Ustawienia → Access → Trust local network na {{machine}} lub utwórz tam klucz API i wprowadź go w Ustawienia → Access na tym urządzeniu.",
+    "localOnlyKeyRemoved": "{{machine}} nie ma już klucza API, więc to działa tylko na samym {{machine}}. Włącz tam Ustawienia → Dostęp sieciowy → Zaufaj lokalnej sieci albo utwórz tam nowy klucz i wprowadź go w Ustawienia → Dostęp na tym urządzeniu.",
+    "localOnly": "To działa tylko na samym {{machine}}. Aby użyć tego tutaj, włącz Ustawienia → Dostęp sieciowy → Zaufaj lokalnej sieci na {{machine}} albo utwórz tam klucz API i wprowadź go w Ustawienia → Dostęp na tym urządzeniu.",
     "keyOutOfDate": "Ta przeglądarka była zalogowana kluczem, którego {{machine}} już nie używa. Wprowadź aktualny klucz w Ustawienia → Access.",
     "keyRequired": "Wprowadź klucz API {{machine}} w Ustawienia → Access. Jest on wyświetlany podczas tworzenia, a {{machine}} przechowuje go w pliku .env jako GUAARDVARK_API_KEY."
   },
@@ -576,7 +576,7 @@
     "enhanceOff": "brak efektu, gdy Enhance prompt jest wyłączone",
     "verbatim": "brak efektu, gdy Verbatim prompts jest włączone w Ustawieniach",
     "viaReferenceCompiler": "poprzez kompilator referencyjny",
-    "viaPromptEnhancer": "poprzez ulepszacz promptów",
+    "viaPromptEnhancer": "dodane do promptu",
     "styleVerbatim": "Styl promptu: brak efektu, gdy Verbatim prompts jest włączone w Ustawieniach",
     "styleEnhanceOff": "Styl promptu: brak efektu, gdy Enhance prompt jest wyłączony",
     "styleExactText": "Styl promptu: brak efektu, gdy Exact text jest włączony"
@@ -584,10 +584,10 @@
   "videoPreview": {
     "conceptVerbatim": "Koncept wpisany ręcznie (Verbatim prompts jest włączone w Ustawieniach); etap Storyboard nadal generuje ujęcia",
     "conceptEnhanceOff": "Koncept wpisany ręcznie (Enhance prompt jest wyłączony); etap Storyboard nadal generuje ujęcia",
-    "conceptEnhanced": "Ulepszony koncept; etap Storyboard generuje na jego podstawie ujęcia, więc klipy otrzymują inne prompty",
+    "conceptEnhanced": "Koncepcja w wysyłanej postaci; krok Storyboard pisze z niej ujęcia, więc klipy dostają różne prompty",
     "promptVerbatim": "Prompt wpisany ręcznie (Verbatim prompts jest włączone w Ustawieniach)",
     "promptEnhanceOff": "Prompt wpisany ręczny (Enhance prompt jest wyłączony)",
-    "promptEnhanced": "Ulepszony prompt (to, co zostanie wysłane)",
+    "promptEnhanced": "Prompt w wysyłanej postaci",
     "promptsVerbatimFirst_few": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): pierwsze {{shown}} z {{count}} klipów",
     "promptsVerbatimFirst_many": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): pierwsze {{shown}} z {{count}} klipów",
     "promptsVerbatimFirst_one": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): pierwszy {{shown}} z {{count}} klipów",
@@ -600,12 +600,12 @@
     "promptsEnhanceOffAll_few": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): {{count}} klipów, po jednym na każdy",
     "promptsEnhanceOffAll_many": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): {{count}} klipów, po jednym na każdy",
     "promptsEnhanceOffAll_one": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): {{count}} klipów, po jednym na każdy",
-    "promptsEnhancedFirst_few": "Ulepszone prompty (to zostanie wysłane): pierwsze {{shown}} z {{count}} klipów",
-    "promptsEnhancedFirst_many": "Ulepszone prompty (to zostanie wysłane): pierwsze {{shown}} z {{count}} klipów",
-    "promptsEnhancedFirst_one": "Ulepszone prompty (to, co zostanie wysłane): pierwszy {{shown}} z {{count}} klipów",
-    "promptsEnhancedAll_few": "Ulepszone prompty (to zostanie wysłane): {{count}} klipów, po jednym na każdy",
-    "promptsEnhancedAll_many": "Ulepszone prompty (to zostanie wysłane): {{count}} klipów, po jednym na każdy",
-    "promptsEnhancedAll_one": "Ulepszone prompty (to zostanie wysłane): {{count}} klip, po jednym"
+    "promptsEnhancedFirst_few": "Prompty w wysyłanej postaci: pierwsze {{shown}} z {{count}} klipów",
+    "promptsEnhancedFirst_many": "Prompty w wysyłanej postaci: pierwsze {{shown}} z {{count}} klipów",
+    "promptsEnhancedFirst_one": "Prompty w wysyłanej postaci: pierwsze {{shown}} z {{count}} klipów",
+    "promptsEnhancedAll_few": "Prompty w wysyłanej postaci: {{count}} klipów, po jednym",
+    "promptsEnhancedAll_many": "Prompty w wysyłanej postaci: {{count}} klipów, po jednym",
+    "promptsEnhancedAll_one": "Prompty w wysyłanej postaci: {{count}} klipów, po jednym"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} kroków)",

@@ -61,7 +61,9 @@
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "goingOutNext": "Freigegeben – wird als Nächstes gesendet ({{count}})",
-    "savedWaiting": "Gespeichert. Es wartet noch auf deine Freigabe."
+    "savedWaiting": "Gespeichert. Es wartet noch auf deine Freigabe.",
+    "clearHistory": "Löschen",
+    "clearHistoryTooltip": "Alles hier Gelistete in diesem Browser ausblenden. Nichts wird gelöscht."
   },
   "chatTools": {
     "loadFailed": "Liste konnte nicht geladen werden",
@@ -69,7 +71,11 @@
     "updateFailed": "Liste konnte nicht aktualisiert werden",
     "empty": "Chat fragt vor jedem Tool, das eine Freigabe benötigt. Wenn du bei einer Tool-Karte „Immer freigeben“ oder bei einer Datei-Karte „Immer erstellen“ wählst, wird das Tool hier aufgelistet.",
     "intro": "Der Chat führt diese aus, ohne zu fragen.",
-    "askAgain": "Erneut fragen"
+    "askAgain": "Erneut fragen",
+    "taintLabel": "Vor jeder Änderung fragen, sobald ein Chat externen Inhalt gelesen hat",
+    "taintHelp": "Aus: Tools fragen nur, wenn sie es immer tun. Ein: Nachdem ein Chat-Schritt eine Webseite, eine Datei, ein indiziertes Dokument, die Zwischenablage, den Bildschirm, eine Befehlsausgabe oder die Antwort eines anderen MCP-Servers gelesen hat, zeigt jeder spätere Schritt in diesem Turn, der etwas ändert (schreibt, verschiebt, löscht, sendet, klickt, tippt, Code ausführt), zuerst eine Bestätigungskarte an, selbst für Tools, die auf „immer ausführen“ eingestellt sind. Schritte, die nur lesen, werden weiterhin ausgeführt.",
+    "taintOn": "Chat fragt nun vor jeder Änderung, sobald ein Turn externen Inhalt gelesen hat",
+    "taintOff": "Chat fragt nur für Tools, die immer fragen"
   },
   "held": {
     "kindEdit": "bearbeiten",
@@ -160,6 +166,12 @@
       "reviewNothing": "Keine Entwürfe warten auf Freigabe.",
       "reviewNeedsChat": "Eine Überprüfung benötigt eine Chat-Sitzung; sende zuerst eine Nachricht und versuche es dann erneut.",
       "reviewFailed": "Die Überprüfung konnte nicht erreicht werden: {{reason}}"
-    }
+    },
+    "queueHeading": "Veröffentlichungs-Warteschlange ({{count}})",
+    "queueNote": "In der Veröffentlichungs-Warteschlange. Genehmigte Entwürfe werden von selbst veröffentlicht, am ältesten zuerst und nacheinander, sofern die Veröffentlichungslimits es zulassen: Der Agent öffnet die oben genannte Seite in seinem Browser, tippt diesen Text ein und sendet ihn ab. Nichts zu drücken und nichts zu beobachten.",
+    "queueApiNote": "In der Veröffentlichungs-Warteschlange. Genehmigte Entwürfe werden von selbst veröffentlicht, am ältesten zuerst, sofern die Veröffentlichungslimits es zulassen. Dieser wird über die offizielle YouTube-API deines verbundenen Kanals gesendet; YouTube kann ihn zur Überprüfung zurückhalten.",
+    "queueHeld": "Noch nicht veröffentlicht: {{reason}}",
+    "postingInQueue": "Wird gerade veröffentlicht. Der Agentenbildschirm zeigt es an.",
+    "approveQueueNote": "Ein genehmigter Reddit-, YouTube- oder Facebook-Entwurf wird der Posting-Warteschlange hinzugefügt und wird automatisch gepostet; der Discord-Bot sendet einen Discord-Entwurf."
   }
 }

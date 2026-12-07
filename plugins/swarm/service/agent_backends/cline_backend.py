@@ -37,6 +37,7 @@ def probe_cli(command: str) -> dict[str, Any]:
         {
             "message_flag": "--message" | "--prompt" | "-p" | None,
             "model_flag":   "--model" | None,
+            "provider_flag": "--provider" | None,
             "ok":           bool,   # probe ran and produced help text
         }
     Result is cached per command for the process lifetime.
@@ -44,7 +45,7 @@ def probe_cli(command: str) -> dict[str, Any]:
     if command in _PROBE_CACHE:
         return _PROBE_CACHE[command]
 
-    profile: dict[str, Any] = {"message_flag": None, "model_flag": None, "ok": False}
+    profile: dict[str, Any] = {"message_flag": None, "model_flag": None, "provider_flag": None, "ok": False}
     try:
         res = subprocess.run(
             [command, "--help"],
@@ -64,6 +65,8 @@ def probe_cli(command: str) -> dict[str, Any]:
                 profile["message_flag"] = "-p"
             if "--model" in help_text:
                 profile["model_flag"] = "--model"
+            if "--provider" in help_text:
+                profile["provider_flag"] = "--provider"
     except Exception as e:
         logger.debug(f"probe_cli({command!r}) failed: {e}")
 
@@ -133,7 +136,15 @@ class ClineBackend(BaseBackend):
         parts = [command]
         if profile.get("ok"):
             model_flag = profile.get("model_flag")
-            if model and model_flag:
+            provider_flag = profile.get("provider_flag")
+            # Cline's CLI defaults to its hosted provider when none is named,
+            # so a "provider/model" setting names the provider explicitly.
+            provider, _, bare_model = model.partition("/") if model else ("", "", "")
+            if model and provider_flag and bare_model:
+                parts.extend([provider_flag, provider])
+                if model_flag:
+                    parts.extend([model_flag, bare_model])
+            elif model and model_flag:
                 parts.extend([model_flag, model])
             parts.extend(extra_args)
             parts.append(profile.get("message_flag") or "--message")

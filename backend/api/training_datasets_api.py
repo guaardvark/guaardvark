@@ -3,6 +3,8 @@ import logging
 from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from backend.utils.clock import iso_local
+
 try:
     from backend.models import TrainingDataset, db
 except ImportError as e:
@@ -27,10 +29,10 @@ def serialize(dataset):
             "description": dataset.description,
             "path": dataset.path,
             "created_at": (
-                dataset.created_at.isoformat() if dataset.created_at else None
+                iso_local(dataset.created_at)
             ),
             "updated_at": (
-                dataset.updated_at.isoformat() if dataset.updated_at else None
+                iso_local(dataset.updated_at)
             ),
         }
     )

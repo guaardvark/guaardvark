@@ -157,6 +157,7 @@ class MCPDisconnectTool(BaseTool):
 
 class MCPListToolsTool(BaseTool):
     name = "mcp_list_tools"
+    reads_outside = "another MCP server"
     read_only = True
     plan_research = False
     description = "List tools from connected MCP servers (with the names to call them by)."
@@ -188,6 +189,7 @@ class MCPExecuteTool(BaseTool):
     observation_chars = 4000
     name = "mcp_execute"
     open_world = True
+    reads_outside = "another MCP server"
     read_only = False
     description = ("Execute a tool on an MCP server by name. Prefer calling the "
                    "mcp__<server>__<tool> tools directly.")
@@ -238,6 +240,7 @@ class MCPGetStateTool(BaseTool):
 
 class MCPListResourcesTool(BaseTool):
     name = "mcp_list_resources"
+    reads_outside = "another MCP server"
     read_only = True
     plan_research = False
     description = "List readable resources (documents, data) exposed by connected MCP servers."
@@ -268,6 +271,7 @@ class MCPReadResourceTool(BaseTool):
     observation_chars = 4000
     name = "mcp_read_resource"
     open_world = True
+    reads_outside = "another MCP server"
     read_only = True
     plan_research = False
     description = "Read a resource from an MCP server by URI (see mcp_list_resources)."
@@ -294,6 +298,7 @@ class MCPReadResourceTool(BaseTool):
 
 class MCPListPromptsTool(BaseTool):
     name = "mcp_list_prompts"
+    reads_outside = "another MCP server"
     read_only = True
     plan_research = False
     description = "List prompt templates offered by connected MCP servers."
@@ -321,6 +326,7 @@ class MCPListPromptsTool(BaseTool):
 class MCPGetPromptTool(BaseTool):
     name = "mcp_get_prompt"
     open_world = True
+    reads_outside = "another MCP server"
     read_only = True
     plan_research = False
     description = "Render a prompt template from an MCP server with arguments."
@@ -359,6 +365,7 @@ class MCPProxyTool(BaseTool):
 
     name = "mcp_proxy"  # overwritten per instance
     open_world = True
+    reads_outside = "another MCP server"
     read_only = False
     plan_research = False
     description = "MCP tool"

@@ -53,7 +53,7 @@ logger = logging.getLogger(__name__)
 
 # Import web search capabilities for large-scale data gathering
 try:
-    from backend.api.web_search_api import extract_website_content
+    from backend.api.web_search_api import extract_website_content, perform_duckduckgo_search
     WEB_SEARCH_AVAILABLE = True
 except ImportError:
     WEB_SEARCH_AVAILABLE = False
@@ -2115,36 +2115,43 @@ Generate the CSV row now:"""
     def _gather_web_research(self, topic: str, max_sources: int = 3) -> str:
         """Gather web research for a topic to enhance content generation.
 
-        Reads the three fixed sites of _generate_research_urls
-        (datacenterknowledge.com, datacenterjournal.com, datacenterdynamics.com),
-        and only with web access on. The check is made for every task, so
-        turning web access off during a long job stops it for the rows to come.
+        Searches the web for the topic with the app's own search engine and
+        reads the top results, public addresses only; a page that cannot be
+        read contributes its search snippet. Runs only with web access on.
+        The check is made for every task, so turning web access off during a
+        long job stops it for the rows to come.
         """
         if not WEB_SEARCH_AVAILABLE:
             return ""
         if not self._web_research_allowed():
             return ""
-        
+
         try:
-            # Generate search URLs related to the topic
-            search_urls = self._generate_research_urls(topic)
+            search = perform_duckduckgo_search(topic, max_results=max_sources)
+            if not search.get("success"):
+                self._log_info(f"No web research for '{topic}': {search.get('error', 'no results')}")
+                return ""
+
             research_content = []
-            
-            for url in search_urls[:max_sources]:
-                try:
-                    content_data = extract_website_content(url)
-                    if content_data.get("success") and content_data.get("content"):
-                        research_content.append({
-                            "source": url,
-                            "title": content_data.get("title", ""),
-                            "content": content_data.get("content", "")[:500]  # Limit to 500 chars per source
-                        })
-                        self._log_info(f"Successfully gathered research from {url}")
-                except Exception as e:
-                    self._log_error(f"Failed to gather research from {url}: {e}")
-                    continue
-            
-            # Format research into context
+            for hit in search.get("results", [])[:max_sources]:
+                url = hit.get("url") or ""
+                title, content = hit.get("title", ""), hit.get("snippet", "")
+                if url:
+                    try:
+                        page = extract_website_content(url, query=topic, public_only=True)
+                        if page.get("success") and page.get("content"):
+                            title = page.get("title") or title
+                            content = page["content"]
+                            self._log_info(f"Successfully gathered research from {url}")
+                    except Exception as e:
+                        self._log_error(f"Failed to gather research from {url}: {e}")
+                if content:
+                    research_content.append({
+                        "source": url or title,
+                        "title": title,
+                        "content": content[:500]  # Limit to 500 chars per source
+                    })
+
             if research_content:
                 context = "RESEARCH CONTEXT:\n"
                 for i, source in enumerate(research_content, 1):
@@ -2152,21 +2159,11 @@ Generate the CSV row now:"""
                     context += f"Title: {source['title']}\n"
                     context += f"Content: {source['content']}\n"
                 return context
-            
+
         except Exception as e:
             self._log_error(f"Web research failed for topic '{topic}': {e}")
-        
-        return ""
 
-    def _generate_research_urls(self, topic: str) -> List[str]:
-        """Generate relevant URLs for research based on topic"""
-        # For data center topics, use known authoritative sources
-        base_urls = [
-            f"https://datacenterknowledge.com/search?q={topic.replace(' ', '+')}", 
-            f"https://www.datacenterjournal.com/?s={topic.replace(' ', '+')}", 
-            f"https://www.datacenterdynamics.com/en/search/?q={topic.replace(' ', '+')}"
-        ]
-        return base_urls
+        return ""
 
     def _chunk_large_task_set(self, tasks: List[GenerationTask], chunk_size: int = 100) -> List[List[GenerationTask]]:
         """Split large task sets into manageable chunks for overnight processing"""
@@ -2616,7 +2613,7 @@ Generate the CSV row now:"""
                 'model_name': getattr(self, 'model_name', None),
                 'client': tasks[0].client if tasks else 'Professional Services',
                 'project': tasks[0].project if tasks else 'Content Generation',
-                'website': tasks[0].website if tasks else 'website.com',
+                'website': tasks[0].website if tasks else 'example.com',
                 'client_notes': tasks[0].client_notes if tasks else '',
                 'target_word_count': self.target_word_count,
                 'concurrent_workers': self.concurrent_workers,
@@ -2942,7 +2939,7 @@ def create_demonstration_csv(output_dir: str,
         topics=topics,
         client="Professional Services",
         project="Legal Services Marketing",
-        website="datacenterknowledge.com/business"
+        website="example.com"
     )
     
     # Generate the CSV

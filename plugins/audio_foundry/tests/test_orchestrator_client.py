@@ -126,3 +126,27 @@ def test_backend_url_trailing_slash_normalized():
     args, _ = mock_post.call_args
     # No double-slash before /api/...
     assert args[0] == "http://localhost:5002/api/gpu/memory/evict"
+
+
+def test_reserve_vram_tells_a_refusal_from_an_unreachable_backend():
+    refused = MagicMock()
+    refused.status_code = 409
+    refused.json.return_value = {"error": "GPU short for audio_foundry:voice", "refused": True}
+    with patch("service.orchestrator_client.httpx.post", return_value=refused):
+        assert OrchestratorClient().reserve_vram("audio_foundry:voice", 2000) == (
+            "refused", "GPU short for audio_foundry:voice",
+        )
+    with patch("service.orchestrator_client.httpx.post", side_effect=httpx.ConnectError("refused")):
+        assert OrchestratorClient().reserve_vram("audio_foundry:voice", 2000)[0] == "unreachable"
+    with patch("service.orchestrator_client.httpx.post", return_value=_ok_response()):
+        assert OrchestratorClient().reserve_vram("audio_foundry:voice", 2000) == ("granted", "")
+
+
+def test_server_error_is_not_a_refusal():
+    response = MagicMock()
+    response.status_code = 500
+    response.raise_for_status.side_effect = httpx.HTTPStatusError(
+        "500", request=MagicMock(), response=MagicMock()
+    )
+    with patch("service.orchestrator_client.httpx.post", return_value=response):
+        assert OrchestratorClient().reserve_vram("audio_foundry:fx", 6000)[0] == "unreachable"

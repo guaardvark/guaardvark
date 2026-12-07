@@ -890,7 +890,11 @@ def _initialize_app_components(app):
             relay_thread.start()
             preview_relay_thread = threading.Thread(target=relay_redis_preview, daemon=True)
             preview_relay_thread.start()
-            app.logger.info("Started Redis progress and preview relay threads")
+            from backend.utils import live_changes
+            threading.Thread(
+                target=live_changes.relay_forever, args=(socketio, app.logger), daemon=True
+            ).start()
+            app.logger.info("Started Redis progress, preview and change relay threads")
         else:
             app.logger.info("Redis progress relay thread already running, skipping")
 
@@ -942,6 +946,15 @@ def _initialize_app_components(app):
     # (backend/utils/cross_site_guard.py). Runs before the auth guard and every view.
     from backend.utils.cross_site_guard import refuse_cross_site_request
     app.before_request(refuse_cross_site_request)
+
+    # Network Access: other devices are refused when the mode keeps them out
+    # (first of the before_request hooks), a NetworkAccessBlocked a route lets
+    # through answers 409, and this process's sockets follow the mode.
+    from backend.utils import network_access as _network_access
+    _network_access.init_app(app)
+    if config.GUAARDVARK_MODE != "test":
+        from backend.utils import network_access_guard
+        network_access_guard.install()
 
     # Protect sensitive endpoints (code execution, backup restore/delete)
     from backend.utils.auth_guard import check_endpoint_auth
@@ -1159,6 +1172,8 @@ def _initialize_app_components(app):
             app.logger.error("extension %s: no routes mounted under %s — check its api/ imports", _e.id, ", ".join(_missing))
     for _ext_id, _err in _ext.register_inbound_guard(_extensions).items():
         _ext.record(_ext_id, "inbound_guard", _err is None, _err)
+    for _ext_id, _err in _ext.register_outbound_policy(_extensions).items():
+        _ext.record(_ext_id, "outbound_policy", _err is None, _err)
 
     # Resume any in-flight video projects (productions + music videos, + future kinds)
     # after a crash. DB-driven — no in-memory state to lose. One registry-driven pass,
@@ -1566,6 +1581,15 @@ try:
                     _ext.record(_ext_id, "migrations", True, _cols)
             except Exception as ext_err:
                 app.logger.error(f"Extension migrations failed: {ext_err}")
+
+            # Network Access is recorded before this start creates its default
+            # folders, which are how it tells an updated install from a new one.
+            if config.GUAARDVARK_MODE != "test":
+                try:
+                    from backend.utils.network_access import ensure_mode_recorded
+                    app.logger.info(f"Network Access: {ensure_mode_recorded(db.engine)}")
+                except Exception as na_err:
+                    app.logger.warning(f"Network Access could not be recorded yet: {na_err}")
 
             # Create default OS-style folders (Images/, Videos/, Code/) so
             # generated outputs land somewhere DocumentsPage can see them

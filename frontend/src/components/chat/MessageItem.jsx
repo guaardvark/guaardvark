@@ -36,8 +36,6 @@ import { pendingMediaOf } from "./pendingMedia";
 import ThinkingCard from "./ThinkingCard";
 import SynthesizedAnswerChip from "./SynthesizedAnswerChip";
 import { isSynthesizedMessage, isSynthesizedStep } from "./synthesizedAnswer";
-import WebSearchOfferChip from "./WebSearchOfferChip";
-import { webSearchOfferOf } from "./webSearchOffer";
 import AgentThinkingTrail from "./AgentThinkingTrail";
 import { STEP_COLORS, stepBodySx } from "./stepText";
 import OrchestratorPlanView from "../orchestrator/OrchestratorPlanView";
@@ -73,7 +71,7 @@ const formatTime = (timestamp) => {
   }
 };
 
-const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate, onSearchWeb }) => {
+const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }) => {
   const { t } = useUiTranslation();
   const isUser = message.role === "user";
   // Per-message sessionId takes precedence, fall through to the list-level
@@ -408,7 +406,6 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate, 
   }
 
   const formattedTime = formatTime(message.timestamp);
-  const webSearchOffer = webSearchOfferOf(message);
 
   // Same condition as the thumbs row under assistant replies.
   const canRate =
@@ -680,6 +677,9 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate, 
                       error: tc.success ? null : tc.output_preview,
                       artifact: tc.artifact || null,
                       self_edit: tc.self_edit || null,
+                      verification: tc.verification || null,
+                      undo: tc.undo || null,
+                      card: tc.card || null,
                     } : null}
                     durationMs={tc.duration_ms}
                     isPending={false}
@@ -788,6 +788,15 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate, 
           />
         )}
         {message.outreach && <OutreachDraftCards run={message.outreach} />}
+        {isUser && message.cameraSeenAt && (
+          <Typography
+            variant="caption"
+            data-testid="camera-seen-at"
+            sx={{ display: "block", mt: 0.25, opacity: 0.85 }}
+          >
+            {t("chat.camera.seenAt", { time: new Date(message.cameraSeenAt).toLocaleTimeString() })}
+          </Typography>
+        )}
         {isUser && message.agentNote && (
           <Typography
             variant="caption"
@@ -814,9 +823,6 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate, 
           >
             {t("chat.message.unverified")}
           </Typography>
-        )}
-        {!isCommand && webSearchOffer && (
-          <WebSearchOfferChip offer={webSearchOffer} onSearch={onSearchWeb} />
         )}
         {/* Feedback + narrate for assistant replies (not system/command rows) */}
         {message.role === "assistant" && !isCommand && !isProgress && message.content && typeof message.content === 'string' && message.content.length > 10 && (
@@ -952,6 +958,7 @@ MessageItem.propTypes = {
     agentResult: PropTypes.object,
     imageUrl: PropTypes.string,
     imageUrls: PropTypes.arrayOf(PropTypes.string),
+    cameraSeenAt: PropTypes.number,
     relatedImageUrl: PropTypes.string,
     imageFileName: PropTypes.string,
     imageFileNames: PropTypes.arrayOf(PropTypes.string),
@@ -975,11 +982,9 @@ MessageItem.propTypes = {
     extra_data: PropTypes.object,
     message_id: PropTypes.number,
     request_id: PropTypes.string,
-    web_search_offer: PropTypes.object,
   }).isRequired,
   sessionId: PropTypes.string,
   onOrchestratorUpdate: PropTypes.func,
-  onSearchWeb: PropTypes.func,
 };
 
 export default React.memo(MessageItem);

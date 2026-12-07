@@ -5,12 +5,18 @@
 //   Edit the photo       -> edit_image (Qwen-Image-Edit, FLUX Kontext, MOSS)
 //   Expand               -> outpaint_image
 //   Remove background    -> remove_background
+// LoRAs added in Manage Image Models stack on the first three, for the family
+// the editing model in use takes (capabilities name it per engine).
+// An edit can be kept to an area brushed over the photo, on the editing models
+// whose capabilities say they take one; the rest of the picture is not redrawn.
 // Photos are uploaded to outputs/edit_inputs; a face photo is checked with the
 // detector PuLID crops with, and the person says once that they may use it (the
 // same consent record chat reads). An identity result comes back with its
-// likeness score, measured after the render (likeness_score.py). A run is a
-// tool job polled until it finishes, so leaving the tab does not stop it; the
-// pending job and recent results are kept in this browser.
+// likeness score, measured after the render (likeness_score.py). A run waits in
+// the page's queue on the server and renders in turn, so more can be added while
+// one renders and leaving the tab stops nothing. Every run is kept with what
+// was asked, so an earlier one can be shown, run again, loaded back into the
+// form, or deleted.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -41,20 +47,34 @@ import {
   AddPhotoAlternate as AddPhotoIcon,
   Close as CloseIcon,
   Download as DownloadIcon,
+  Brush as BrushIcon,
   Edit as EditIcon,
   Face as FaceIcon,
   OpenInFull as OpenIcon,
   Replay as ReplayIcon,
+  Tune as TuneIcon,
 } from "@mui/icons-material";
+import { useSearchParams } from "react-router-dom";
 import ImageLightbox from "../components/images/ImageLightbox";
+import EditLoraPicker from "../components/images/EditLoraPicker";
+import MaskPainter from "../components/images/MaskPainter";
+import { withTriggerWords } from "../utils/loraTriggerWords";
 import lazyWithReload from "../utils/lazyWithReload";
-import { guardedMediaSrc } from "../utils/assetGuard";
+import { guardedMediaSrc, isLocalAssetUrl } from "../utils/assetGuard";
+import { ACTIVE_RUN, EditHistory, EditQueue } from "../components/images/EditRunsPanel";
 import {
+  cancelRun,
   checkFaces,
+  clearRuns,
+  deleteRun,
   getCapabilities,
-  getJob,
+  importRuns,
+  listRuns,
+  photoInfo,
   recordConsent,
+  retryRun,
   startRun,
+  uploadMask,
   uploadPhoto,
 } from "../api/imageEditService";
 import { useUiTranslation } from "../i18n";
@@ -64,6 +84,7 @@ import { clearSavedSettings } from "../utils/savedSettings";
 import { CardWorkspace } from "../components/board";
 import PageStatus, { StatusChip } from "../components/layout/PageStatus";
 import { useModelsChanged } from "../stores/useModelDownloadsStore";
+import GpuGateBanner from "../components/common/GpuGateBanner";
 
 const ImageModelsModal = lazyWithReload(() => import("../components/modals/ImageModelsModal"));
 
@@ -71,10 +92,18 @@ const MODES = ["identity", "edit", "expand", "background"];
 const FRAMING = ["faceToCamera", "mediumCloseUp", "threeQuarter", "lookingAtCamera"];
 const SIZES = ["portrait", "square", "landscape", "video", "fullhd", "vertical"];
 const MAX_SEED = 2 ** 32 - 1;
-const POLL_WAIT_S = 20;
-const HISTORY_KEY = "imageEdit.history.v1";
-const PENDING_KEY = "imageEdit.pendingJob.v1";
-const HISTORY_MAX = 24;
+const RUNS_POLL_MS = 2000;
+// Where an earlier version of the page kept its results and its one pending job.
+const OLD_HISTORY_KEY = "imageEdit.history.v1";
+const OLD_PENDING_KEY = "imageEdit.pendingJob.v1";
+const MAX_TAKES = 4;
+const BACKDROPS = ["transparent", "#ffffff", "#000000"];
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+// Shown behind a cut-out so its transparent area reads as transparent.
+const CHECKERBOARD = {
+  backgroundImage: "repeating-conic-gradient(rgba(128,128,128,0.35) 0% 25%, transparent 0% 50%)",
+  backgroundSize: "16px 16px",
+};
 const EXPAND_PRESETS = {
   presetAll: { left: 256, right: 256, top: 256, bottom: 256 },
   presetWider: { left: 384, right: 384, top: 0, bottom: 0 },
@@ -82,6 +111,46 @@ const EXPAND_PRESETS = {
 };
 
 const randomSeed = () => Math.floor(Math.random() * MAX_SEED);
+
+/** A finished run as the Result panel shows it, or null when it made no final picture. */
+const resultOf = (run) => (run && run.status === "done" && run.result?.image_url && run.result.stage !== "scene" ? {
+  id: run.id,
+  url: run.result.image_url,
+  mode: run.mode,
+  prompt: run.request?.prompt || "",
+  seed: run.result.seed ?? run.request?.settings?.seed ?? null,
+  engine: run.request?.settings?.engine || null,
+  loras: run.request?.loraNames || [],
+  masked: Boolean(run.request?.mask),
+  background: run.result.background || null,
+  sources: run.sources || [],
+  likeness: run.result.likeness || null,
+} : null);
+
+/** A stored painted area (white on black) as the strokes the page tints over the photo. */
+const maskToStrokes = (url) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const painted = pixels.data[i] >= 128;
+      pixels.data[i] = 255;
+      pixels.data[i + 1] = 59;
+      pixels.data[i + 2] = 48;
+      pixels.data[i + 3] = painted ? 255 : 0;
+    }
+    ctx.putImageData(pixels, 0, 0);
+    resolve(canvas.toDataURL("image/png"));
+  };
+  img.onerror = () => reject(new Error("the painted area could not be read"));
+  img.src = guardedMediaSrc(url);
+});
 
 const readStored = (key, fallback) => {
   try {
@@ -233,6 +302,8 @@ const SceneChooser = ({ scene, assign, onPick, t }) => (
 /** One photo, or the tile that adds one. */
 const PhotoSlot = ({
   photo, label, uploading, onFile, onRemove, faceCheck, needConsent, onConfirm, confirming, t,
+  // The strokes of a painted area (a transparent PNG), tinted over the photo.
+  overlay = null,
 }) => {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -307,6 +378,10 @@ const PhotoSlot = ({
           sx={{ width: "100%", height: "100%", objectFit: "contain", display: "block", borderRadius: 1 }}
         />
         {faceCheck && <FaceBox photo={photo} />}
+        {overlay && (
+          <Box component="img" src={overlay} alt="" sx={{ position: "absolute", inset: 0, width: "100%",
+            height: "100%", objectFit: "contain", opacity: 0.55, pointerEvents: "none" }} />
+        )}
         <IconButton
           size="small"
           onClick={onRemove}
@@ -346,6 +421,12 @@ const SETTING_DEFAULTS = {
   editSteps: "",
   pad: EXPAND_PRESETS.presetAll,
   identityEngine: "pulid",
+  expandSteps: "",
+  takes: 1,
+  backdrop: "transparent",
+  // Every LoRA switched on, for any editing model, so a change of model keeps the picks.
+  selectedLoras: [],
+  loraStrengths: {},
 };
 
 const ImageEditPage = () => {
@@ -378,14 +459,34 @@ const ImageEditPage = () => {
   const [scene, setScene] = useState(null);
   const [assign, setAssign] = useState({ person1: null, person2: null });
   const [assignTarget, setAssignTarget] = useState("person1");
-  const [job, setJob] = useState(null);
-  const [running, setRunning] = useState(false);
+  // Every run of the page, newest first, as the server keeps them.
+  const [runs, setRuns] = useState([]);
+  // The run shown in the Result panel.
+  const [selectedId, setSelectedId] = useState(null);
+  // Runs started from this tab, to show each one's result when it finishes.
+  const watchedRef = useRef(new Set());
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
-  const [result, setResult] = useState(null);
-  const [history, setHistory] = useState(() => readStored(HISTORY_KEY, []));
+  const [notice, setNotice] = useState(null);
   const [lightbox, setLightbox] = useState(null);
   const [installId, setInstallId] = useState(null);
-  const pollingRef = useRef(null);
+  const [modelsOpen, setModelsOpen] = useState(false);
+  const [expandSteps, setExpandSteps] = useState(opening.expandSteps);
+  const [takes, setTakes] = useState(Math.min(MAX_TAKES, Math.max(1, Number(opening.takes) || 1)));
+  const [backdrop, setBackdrop] = useState(
+    HEX_COLOR.test(opening.backdrop) ? opening.backdrop.toLowerCase() : SETTING_DEFAULTS.backdrop,
+  );
+  const [selectedLoras, setSelectedLoras] = useState(
+    Array.isArray(opening.selectedLoras) ? opening.selectedLoras : [],
+  );
+  const [loraStrengths, setLoraStrengths] = useState(opening.loraStrengths || {});
+  const addPhotoRef = useRef(null);
+  // The area painted over the photo to edit: { photo, url, strokes }, for that photo only.
+  const [area, setArea] = useState(null);
+  const [painting, setPainting] = useState(false);
+  const [savingArea, setSavingArea] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openedLinkRef = useRef(false);
 
   const strengthRestored = useRef(opening.restored);
   const openingModeChecked = useRef(false);
@@ -393,7 +494,8 @@ const ImageEditPage = () => {
   // Saved once the capabilities have had their say on restored engines.
   useSaveSettings(
     SAVED_SETTINGS_PAGE,
-    { mode, size, strength, engine, editSteps, pad, identityEngine },
+    { mode, size, strength, engine, editSteps, pad, identityEngine, expandSteps, takes, backdrop,
+      selectedLoras, loraStrengths },
     Boolean(caps || capsError),
   );
   // Reset settings: back to a first visit's values; photos and prompts stay.
@@ -405,6 +507,11 @@ const ImageEditPage = () => {
     setEngine(SETTING_DEFAULTS.engine);
     setEditSteps(SETTING_DEFAULTS.editSteps);
     setPad(SETTING_DEFAULTS.pad);
+    setExpandSteps(SETTING_DEFAULTS.expandSteps);
+    setTakes(SETTING_DEFAULTS.takes);
+    setBackdrop(SETTING_DEFAULTS.backdrop);
+    setSelectedLoras([]);
+    setLoraStrengths({});
     setIdentityEngine(engines && !engines.pulid && engines.kontext ? "kontext" : SETTING_DEFAULTS.identityEngine);
   };
 
@@ -457,6 +564,46 @@ const ImageEditPage = () => {
   const photos = [primary, ...modeExtras].filter(Boolean);
   const secondPhotos = faceMode && withOthers && !restage ? person2 : [];
   const facePhotos = faceMode ? [...photos, ...secondPhotos] : [];
+  // "With other people" is two renders of one seed, so it makes one take.
+  const twoStep = faceMode && withOthers && !restage;
+  const seeded = mode !== "background";
+
+  // The LoRA family the model of this run stacks, and the picks that reach it.
+  const engineRow = (model) => (editCaps.engines || []).find((e) => e.model === model);
+  const loraFamily = !modeCaps.available ? null
+    : mode === "identity" ? (restage ? engineRow("flux-kontext-dev")?.lora_family : identityCaps.lora_family) || null
+      : mode === "edit" ? engineRow(engine === "auto" ? editCaps.auto_engine : engine)?.lora_family || null
+        : mode === "expand" ? modeCaps.lora_family || null : null;
+  const allLoras = caps?.loras || [];
+  const maxLoras = caps?.max_loras || 4;
+  const loraRange = caps?.lora_strength || { min: 0, max: 2 };
+  const sentLoras = loraFamily
+    ? allLoras.filter((l) => l.is_downloaded && !l.commercial_blocked
+      && (l.applies_to || []).includes(loraFamily) && selectedLoras.includes(l.id)).slice(0, maxLoras)
+    : [];
+  const adapters = sentLoras.map((l) => ({ id: l.id, strength: Number(loraStrengths[l.id] ?? l.strength ?? 0.8) }));
+  // A painted area belongs to the photo it was painted on and reaches an edit
+  // only on a model that takes one.
+  const takesArea = mode === "edit"
+    && Boolean(engineRow(engine === "auto" ? editCaps.auto_engine : engine)?.mask);
+  const paintedArea = area && primary && area.photo === primary.url ? area : null;
+  const sentArea = takesArea ? paintedArea : null;
+  const saveArea = async (blob, strokes) => {
+    setSavingArea(true);
+    try {
+      const res = await uploadMask(primary.url, blob);
+      setArea({ photo: primary.url, url: res.data.url, strokes });
+      setPainting(false);
+    } catch (err) {
+      setError(t("imageEdit.area.failed", { message: err.message }));
+    } finally {
+      setSavingArea(false);
+    }
+  };
+  const toggleLora = (id) => setSelectedLoras((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const addTriggerWords = (words) => setPrompts((cur) => ({
+    ...cur, [mode]: withTriggerWords(cur[mode] || "", words, "single"),
+  }));
 
   // Face photos need a face check; run it for a photo added under another mode.
   useEffect(() => {
@@ -482,11 +629,13 @@ const ImageEditPage = () => {
     // photos is derived each render; which photos and whether each was checked is what matters.
   }, [faceMode, facePhotos.map((p) => `${p.url}:${Boolean(p.faces)}`).join("|")]);
 
-  const addPhoto = async (slot, file) => {
+  const addPhoto = async (where, file) => {
     if (!file.type.startsWith("image/")) {
       setError(t("imageEdit.photos.notAnImage"));
       return;
     }
+    const slot = where !== "pasted" ? where
+      : primary && modeExtras.length < maxExtras ? "extra" : "primary";
     setError(null);
     setUploadingSlot(slot);
     try {
@@ -501,6 +650,47 @@ const ImageEditPage = () => {
       setUploadingSlot(null);
     }
   };
+
+  addPhotoRef.current = addPhoto;
+
+  // A picture on the clipboard is added like a dropped one: the photo, then a
+  // reference where the mode takes one, else it replaces the photo.
+  useEffect(() => {
+    const onPaste = (e) => {
+      const file = Array.from(e.clipboardData?.files || []).find((f) => f.type.startsWith("image/"));
+      if (!file) return;
+      e.preventDefault();
+      addPhotoRef.current?.("pasted", file);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
+  // Opened from another page's picture (?image=<its address on this install>):
+  // the picture is copied in as the photo to edit.
+  useEffect(() => {
+    const incoming = searchParams.get("image");
+    if (!incoming || openedLinkRef.current) return;
+    openedLinkRef.current = true;
+    setSearchParams((cur) => {
+      const next = new URLSearchParams(cur);
+      next.delete("image");
+      return next;
+    }, { replace: true });
+    if (!isLocalAssetUrl(incoming)) return;
+    setMode("edit");
+    (async () => {
+      try {
+        const response = await fetch(incoming);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const blob = await response.blob();
+        const name = decodeURIComponent(incoming.split("?")[0].split("/").pop() || "") || "picture.png";
+        await addPhotoRef.current?.("primary", new File([blob], name, { type: blob.type || "image/png" }));
+      } catch (err) {
+        setError(t("imageEdit.photos.uploadFailed", { message: err.message }));
+      }
+    })();
+  }, [searchParams, setSearchParams, t]);
 
   const removePhoto = (photo) => {
     if (person2.some((p) => p.url === photo.url)) {
@@ -555,120 +745,204 @@ const ImageEditPage = () => {
     return null;
   }, [caps, modeCaps, editCaps, engine, primary, mode, restage, facePhotos, prompts, pad, t]);
 
-  const finish = useCallback((snapshot, request) => {
-    const outcome = snapshot.result || {};
-    const meta = outcome.metadata || {};
-    writeStored(PENDING_KEY, null);
-    setRunning(false);
-    setJob(null);
-    if (snapshot.status === "done" && meta.stage === "scene") {
-      const faces = meta.faces || [];
-      setScene({ url: meta.image_url, faces, width: meta.width, height: meta.height,
-        seed: meta.seed, prompt: request.prompt || "", sources: request.sources || [] });
-      setAssign({ person1: faces.length === 1 ? 0 : null, person2: null });
-      setAssignTarget(faces.length === 1 ? "person2" : "person1");
-      return;
-    }
-    if (snapshot.status === "done" && meta.image_url) {
-      setScene(null);
-      const entry = {
-        url: meta.image_url,
-        mode: request.mode,
-        prompt: request.prompt || "",
-        seed: meta.seed ?? request.settings?.seed ?? null,
-        engine: request.settings?.engine || null,
-        sources: request.sources || [],
-        output: outcome.output || "",
-        likeness: meta.likeness || null,
-        created: Date.now(),
-      };
-      setResult(entry);
-      setHistory((cur) => {
-        const next = [entry, ...cur.filter((h) => h.url !== entry.url)].slice(0, HISTORY_MAX);
-        writeStored(HISTORY_KEY, next);
-        return next;
-      });
-    } else {
-      setError(outcome.error || t("imageEdit.result.failed"));
-    }
-  }, [t]);
+  const refreshRuns = useCallback(async () => {
+    const res = await listRuns();
+    setRuns(res.data?.runs || []);
+  }, []);
 
-  const poll = useCallback(async (jobId, request) => {
-    pollingRef.current = jobId;
-    let failures = 0;
-    while (pollingRef.current === jobId) {
-      let snapshot;
-      try {
-        const res = await getJob(jobId, POLL_WAIT_S);
-        snapshot = res.data;
-        failures = 0;
-      } catch (err) {
-        if (pollingRef.current !== jobId) return;
-        // One dropped request does not end a run that is still rendering.
-        failures += 1;
-        if (err.status !== 404 && failures < 5) {
-          await new Promise((resolve) => setTimeout(resolve, 3000));
-          continue;
-        }
-        writeStored(PENDING_KEY, null);
-        setRunning(false);
-        setJob(null);
-        setError(err.status === 404 && err.data?.reason === "restarted"
-          ? t("imageEdit.job.lost")
-          : t("imageEdit.job.pollFailed", { message: err.message }));
-        return;
-      }
-      if (pollingRef.current !== jobId) return;
-      setJob(snapshot);
-      if (snapshot.status === "done" || snapshot.status === "failed") {
-        finish(snapshot, request);
-        return;
-      }
-    }
-  }, [finish, t]);
-
-  // A run started before the tab was left (or the page reloaded) is picked up again.
+  // The list is read when the page opens, and again every two seconds while
+  // anything waits or renders. Results the browser used to keep are handed
+  // to the server once.
   useEffect(() => {
-    const pending = readStored(PENDING_KEY, null);
-    if (pending?.jobId) {
-      setRunning(true);
-      setJob({ status: "queued", job_id: pending.jobId, elapsed_s: 0 });
-      poll(pending.jobId, pending.request || {});
-    }
-    return () => {
-      pollingRef.current = null;
-    };
-  }, [poll]);
+    (async () => {
+      const old = readStored(OLD_HISTORY_KEY, []);
+      writeStored(OLD_PENDING_KEY, null);
+      if (Array.isArray(old) && old.length) {
+        try {
+          await importRuns(old);
+          writeStored(OLD_HISTORY_KEY, null);
+        } catch {
+          // Kept in the browser for the next visit.
+        }
+      }
+      refreshRuns().catch((err) => setError(t("imageEdit.queue.listFailed", { message: err.message })));
+    })();
+  }, [refreshRuns, t]);
 
-  const startJob = async (request, sources) => {
-    setRunning(true);
-    setResult(null);
+  const hasActive = runs.some((r) => ACTIVE_RUN.includes(r.status));
+  const rendering = runs.some((r) => r.status === "running");
+  useEffect(() => {
+    if (!hasActive) return undefined;
+    const timer = setInterval(() => refreshRuns().catch(() => {}), RUNS_POLL_MS);
+    return () => clearInterval(timer);
+  }, [hasActive, refreshRuns]);
+
+  // A run started here that has finished: its picture goes to the Result
+  // panel, a scene to the face chooser, a failure to the error line.
+  useEffect(() => {
+    runs.forEach((r) => {
+      if (!watchedRef.current.has(r.id) || ACTIVE_RUN.includes(r.status)) return;
+      watchedRef.current.delete(r.id);
+      if (r.status === "failed") {
+        setError(r.error || t("imageEdit.result.failed"));
+      } else if (r.status === "done" && r.result?.stage === "scene") {
+        openScene(r);
+      } else if (r.status === "done") {
+        if (r.request?.scene) setScene(null);
+        setSelectedId(r.id);
+      }
+    });
+  }, [runs, t]);
+
+  const openScene = (r) => {
+    const faces = r.result?.faces || [];
+    setScene({ url: r.result.image_url, faces, width: r.result.width, height: r.result.height,
+      seed: r.result.seed, prompt: r.request?.prompt || "", sources: r.sources || [],
+      adapters: r.request?.adapters || [], loraNames: r.request?.loraNames || [] });
+    setAssign({ person1: faces.length === 1 ? 0 : null, person2: null });
+    setAssignTarget(faces.length === 1 ? "person2" : "person1");
+  };
+
+  const result = resultOf(runs.find((r) => r.id === selectedId));
+
+  // Queue a request (once per take); the form stays as it is for the next one.
+  const enqueue = async (request) => {
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
     try {
       const res = await startRun(request);
-      const snapshot = res.data;
-      const stored = { ...request, sources };
-      writeStored(PENDING_KEY, { jobId: snapshot.job_id, request: stored });
-      setJob(snapshot);
-      poll(snapshot.job_id, stored);
+      const started = res.data?.runs || [];
+      started.forEach((r) => watchedRef.current.add(r.id));
+      await refreshRuns();
     } catch (err) {
-      setRunning(false);
+      setError(t("imageEdit.run.startFailed", { message: err.message }));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const cancel = async (r) => {
+    try {
+      await cancelRun(r.id);
+      watchedRef.current.delete(r.id);
+      await refreshRuns();
+    } catch (err) {
+      setError(t("imageEdit.queue.cancelFailed", { message: err.message }));
+    }
+  };
+
+  const retry = async (r) => {
+    setError(null);
+    try {
+      const res = await retryRun(r.id);
+      (res.data?.runs || []).forEach((x) => watchedRef.current.add(x.id));
+      // The run it replaces made no picture; one line for it is enough.
+      if (r.status !== "done") await deleteRun(r.id).catch(() => {});
+      await refreshRuns();
+    } catch (err) {
       setError(t("imageEdit.run.startFailed", { message: err.message }));
     }
   };
 
-  const run = async (overrideSeed) => {
-    if (blocker || running) return;
+  // Rejects with the reason, which the confirmation shows.
+  const removeRun = async (r) => {
+    await deleteRun(r.id);
+    if (selectedId === r.id) setSelectedId(null);
+    await refreshRuns();
+  };
+
+  const clearUnfinished = async () => {
+    try {
+      await clearRuns();
+      await refreshRuns();
+    } catch (err) {
+      setError(t("imageEdit.queue.listFailed", { message: err.message }));
+    }
+  };
+
+  const selectRun = (r) => {
+    if (r.result?.stage === "scene") {
+      openScene(r);
+      return;
+    }
+    setScene(null);
+    setSelectedId(r.id);
+  };
+
+  // Adjust and retry: an earlier run's photos, words and settings go back into the form.
+  const loadRun = async (r) => {
+    const asked = r.request || {};
+    const settings = asked.settings || {};
+    const faces = r.mode === "identity";
     setError(null);
+    try {
+      const row = async (url, check) => (await photoInfo(url, check)).data;
+      const first = await row(asked.image, faces);
+      const refs = await Promise.all((asked.references || []).map((url) => row(url, faces)));
+      const second = await Promise.all((asked.person2 || []).map((url) => row(url, true)));
+      const strokes = r.mode === "edit" && asked.mask ? await maskToStrokes(asked.mask).catch(() => null) : null;
+      setMode(r.mode);
+      setPrimary(first);
+      if (r.mode === "identity" || r.mode === "edit") setExtras((cur) => ({ ...cur, [r.mode]: refs }));
+      setArea(strokes ? { photo: first.url, url: asked.mask, strokes } : null);
+      if (r.mode !== "background") setPrompts((cur) => ({ ...cur, [r.mode]: asked.prompt || "" }));
+      if (r.mode === "identity") {
+        const restaged = settings.engine === "kontext";
+        setIdentityEngine(restaged ? "kontext" : "pulid");
+        setPerson2(second);
+        setWithOthers(!restaged && Boolean(settings.others || asked.scene || second.length));
+        if (SIZES.includes(settings.size)) setSize(settings.size);
+        if (settings.weight != null) setStrength(Number(settings.weight));
+      } else if (r.mode === "edit") {
+        setEngine(settings.engine || "auto");
+        setEditSteps(settings.steps ? String(settings.steps) : "");
+      } else if (r.mode === "expand") {
+        setPad({ left: settings.left || 0, right: settings.right || 0, top: settings.top || 0, bottom: settings.bottom || 0 });
+        setExpandSteps(settings.steps ? String(settings.steps) : "");
+      } else if (HEX_COLOR.test(settings.background || "")) {
+        setBackdrop(settings.background.toLowerCase());
+      } else {
+        setBackdrop("transparent");
+      }
+      if (settings.seed != null) {
+        setSeed(Number(settings.seed));
+        setNewSeedEachRun(false);
+      }
+      const picks = (asked.adapters || []).filter((a) => a?.id);
+      if (loraFamilyOf(r)) {
+        // This run's LoRAs replace the picks for its model; picks for other models stay.
+        const sameModel = new Set(allLoras.filter((l) => (l.applies_to || []).includes(loraFamilyOf(r))).map((l) => l.id));
+        setSelectedLoras((cur) => [...cur.filter((id) => !sameModel.has(id)), ...picks.map((a) => a.id)]);
+        setLoraStrengths((cur) => ({ ...cur, ...Object.fromEntries(picks.filter((a) => a.strength != null).map((a) => [a.id, Number(a.strength)])) }));
+      }
+      setScene(null);
+      setNotice(t("imageEdit.history.loaded"));
+    } catch (err) {
+      setError(t("imageEdit.history.loadFailed", { message: err.message }));
+    }
+  };
+
+  // The LoRA family a run's model stacks, from the LoRAs it was sent.
+  const loraFamilyOf = (r) => {
+    const first = (r.request?.adapters || [])[0]?.id;
+    const known = allLoras.find((l) => l.id === first);
+    return known?.family || null;
+  };
+
+  const run = async (overrideSeed) => {
+    if (blocker || submitting) return;
     const runSeed = overrideSeed ?? (newSeedEachRun ? randomSeed() : seed);
-    if (mode === "identity") setSeed(runSeed);
-    const others = mode === "identity" && withOthers && !restage;
+    if (seeded) setSeed(runSeed);
+    const others = twoStep;
     const settings = restage
       ? { engine: "kontext", seed: runSeed }
       : mode === "identity"
       ? { size, weight: strength, seed: runSeed, ...(others ? { others: true } : {}) }
       : mode === "edit"
         ? { engine, steps: editSteps || undefined, seed: runSeed }
-        : mode === "expand" ? { ...pad } : {};
+        : mode === "expand" ? { ...pad, steps: expandSteps || undefined, seed: runSeed }
+          : { background: backdrop };
     const request = {
       mode,
       image: primary.url,
@@ -676,19 +950,21 @@ const ImageEditPage = () => {
       ...(others && person2.length ? { person2: person2.map((p) => p.url) } : {}),
       prompt: mode === "background" ? "" : prompts[mode] || "",
       settings,
+      ...(adapters.length ? { adapters, loraNames: sentLoras.map((l) => l.name) } : {}),
+      ...(sentArea ? { mask: sentArea.url } : {}),
     };
     if (others) {
       setScene(null);
       setAssign({ person1: null, person2: null });
     }
-    await startJob(request, [...photos, ...(others ? person2 : [])].map((p) => p.url));
+    await enqueue({ ...request, takes: seeded && !others ? takes : 1 });
   };
 
   useEffect(() => {
     if (!retryWithPulid || restage) return;
     setRetryWithPulid(false);
-    if (!blocker && !running) run();
-  }, [retryWithPulid, restage, blocker, running]);
+    if (!blocker) run();
+  }, [retryWithPulid, restage, blocker]);
 
   const restageMissed = faceMode && result?.mode === "identity" && result.engine === "kontext"
     && Boolean(identityCaps.engines?.pulid)
@@ -696,12 +972,12 @@ const ImageEditPage = () => {
 
   // Second step of "With other people": the chosen faces get their identities.
   const placeFaces = async () => {
-    if (!scene || assign.person1 === null || running || !primary) return;
-    setError(null);
+    if (!scene || assign.person1 === null || !primary) return;
     const settings = { face: assign.person1 + 1, weight: strength };
     if (person2.length && assign.person2 !== null) settings.person2_face = assign.person2 + 1;
-    await startJob({ mode: "identity", image: primary.url, scene: scene.url, prompt: scene.prompt, settings },
-      scene.sources);
+    // The scene was rendered with these LoRAs, so the faces go on with the same ones.
+    await enqueue({ mode: "identity", image: primary.url, scene: scene.url, prompt: scene.prompt, settings,
+      ...(scene.adapters?.length ? { adapters: scene.adapters, loraNames: scene.loraNames } : {}) });
   };
 
   const pickFace = (index) => {
@@ -718,17 +994,11 @@ const ImageEditPage = () => {
     setPrimary({ url: entry.url, name: entry.url.split("/").pop(), consented: false,
       width: null, height: null });
     setMode("edit");
-    setResult(entry);
     // Size is read back so the thumbnail keeps its shape.
     const img = new Image();
     img.onload = () => setPrimary((cur) => (cur?.url === entry.url
       ? { ...cur, width: img.naturalWidth, height: img.naturalHeight } : cur));
     img.src = guardedMediaSrc(entry.url);
-  };
-
-  const clearHistory = () => {
-    setHistory([]);
-    writeStored(HISTORY_KEY, null);
   };
 
   const photoSlots = () => {
@@ -746,6 +1016,7 @@ const ImageEditPage = () => {
         needConsent={faceMode}
         onConfirm={() => confirmLikeness(primary)}
         confirming={confirming === primary?.url}
+        overlay={mode === "edit" && sentArea ? sentArea.strokes : null}
         t={t}
       />,
     ];
@@ -787,7 +1058,8 @@ const ImageEditPage = () => {
 
   return (
     <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
-      <ResetSettingsButton onReset={resetSettings} disabled={running} />
+      <ResetSettingsButton onReset={resetSettings} />
+      <GpuGateBanner needsGpu="imageEdit" />
       {capsError && <Alert severity="error">{t("imageEdit.capabilitiesFailed", { message: capsError })}</Alert>}
       {!caps && !capsError && <LinearProgress aria-label={t("imageEdit.loading")} />}
 
@@ -824,13 +1096,13 @@ const ImageEditPage = () => {
         <StatusChip
           label={t("layout.board.status.queue")}
           value={
-            !running
+            !hasActive
               ? t("layout.board.status.idle")
-              : job?.status === "queued"
-                ? t("layout.board.status.queued")
-                : t("layout.board.status.running")
+              : rendering
+                ? t("layout.board.status.running")
+                : t("layout.board.status.queued")
           }
-          tone={running ? "warn" : "ok"}
+          tone={hasActive ? "warn" : "ok"}
         />
       </PageStatus>
       {/* Three cards on the shared board: the photos, how to edit them, and what came out. */}
@@ -856,6 +1128,25 @@ const ImageEditPage = () => {
                   <Grid key={slot.key} size={{ xs: 12, sm: photos.length > 0 ? 6 : 12 }}>{slot}</Grid>
                 ))}
               </Grid>
+              {mode === "edit" && primary && takesArea && (
+                <Box>
+                  <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                    <Button size="small" variant="outlined" startIcon={<BrushIcon />}
+                      onClick={() => setPainting(true)}>
+                      {paintedArea ? t("imageEdit.area.change") : t("imageEdit.area.paint")}
+                    </Button>
+                    {paintedArea && (
+                      <Button size="small" onClick={() => setArea(null)}>{t("imageEdit.area.remove")}</Button>
+                    )}
+                  </Stack>
+                  <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
+                    {paintedArea ? t("imageEdit.area.on") : t("imageEdit.area.off")}
+                  </Typography>
+                </Box>
+              )}
+              {mode === "edit" && primary && !takesArea && paintedArea && (
+                <Typography variant="caption" sx={{ color: "warning.main" }}>{t("imageEdit.area.notThisModel")}</Typography>
+              )}
               {mode === "edit" && maxExtras > 0 && primary && (
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
                   {t("imageEdit.photos.references")}: {t("imageEdit.photos.referencesHelp")}
@@ -1012,21 +1303,6 @@ const ImageEditPage = () => {
                         <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.settings.strengthHelp")}</Typography>
                       </Box>
                     )}
-                    <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-                      <TextField
-                        size="small"
-                        type="number"
-                        label={t("imageEdit.settings.seed")}
-                        value={seed}
-                        disabled={newSeedEachRun}
-                        onChange={(e) => setSeed(Math.max(0, Math.min(MAX_SEED, Number(e.target.value) || 0)))}
-                        sx={{ width: 180 }}
-                      />
-                      <FormControlLabel
-                        control={<Switch checked={newSeedEachRun} onChange={(e) => setNewSeedEachRun(e.target.checked)} />}
-                        label={t("imageEdit.settings.randomSeed")}
-                      />
-                    </Stack>
                   </>
                 )}
                 {mode === "edit" && (
@@ -1081,19 +1357,114 @@ const ImageEditPage = () => {
                         />
                       ))}
                     </Stack>
+                    <TextField
+                      size="small"
+                      type="number"
+                      label={t("imageEdit.settings.steps")}
+                      helperText={t("imageEdit.settings.stepsHelp")}
+                      value={expandSteps}
+                      onChange={(e) => setExpandSteps(e.target.value)}
+                      sx={{ width: 180 }}
+                    />
                   </>
+                )}
+                <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                  <TextField
+                    size="small"
+                    type="number"
+                    label={t("imageEdit.settings.seed")}
+                    value={seed}
+                    disabled={newSeedEachRun}
+                    onChange={(e) => setSeed(Math.max(0, Math.min(MAX_SEED, Number(e.target.value) || 0)))}
+                    sx={{ width: 180 }}
+                  />
+                  <FormControlLabel
+                    control={<Switch checked={newSeedEachRun} onChange={(e) => setNewSeedEachRun(e.target.checked)} />}
+                    label={t("imageEdit.settings.randomSeed")}
+                  />
+                </Stack>
+                <Box>
+                  <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                    <Typography variant="body2">{t("imageEdit.settings.takes")}</Typography>
+                    <ToggleButtonGroup
+                      exclusive
+                      size="small"
+                      value={twoStep ? 1 : takes}
+                      disabled={twoStep}
+                      onChange={(_e, value) => value && setTakes(value)}
+                    >
+                      {Array.from({ length: MAX_TAKES }, (_x, i) => i + 1).map((n) => (
+                        <ToggleButton key={n} value={n} sx={{ px: 1.5 }}>{n}</ToggleButton>
+                      ))}
+                    </ToggleButtonGroup>
+                  </Stack>
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {twoStep ? t("imageEdit.settings.takesTwoStep") : t("imageEdit.settings.takesHelp")}
+                  </Typography>
+                </Box>
+                {loraFamily && (
+                  <EditLoraPicker
+                    loras={allLoras}
+                    family={loraFamily}
+                    familyLabel={caps?.lora_families?.[loraFamily] || loraFamily}
+                    selected={selectedLoras}
+                    strengths={loraStrengths}
+                    range={loraRange}
+                    max={maxLoras}
+                    onToggle={toggleLora}
+                    onStrength={(id, value) => setLoraStrengths((cur) => ({ ...cur, [id]: value }))}
+                    prompt={prompts[mode] || ""}
+                    onAddWords={addTriggerWords}
+                    onManage={() => setModelsOpen(true)}
+                    t={t}
+                  />
                 )}
               </Paper>
             )}
 
+            {mode === "background" && (
+              <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
+                <Typography variant="subtitle2">{t("imageEdit.backdrop.title")}</Typography>
+                <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                  <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    value={BACKDROPS.includes(backdrop) ? backdrop : "custom"}
+                    onChange={(_e, value) => {
+                      if (!value) return;
+                      setBackdrop(value === "custom" ? "#808080" : value);
+                    }}
+                  >
+                    <ToggleButton value="transparent" sx={{ textTransform: "none" }}>{t("imageEdit.backdrop.transparent")}</ToggleButton>
+                    <ToggleButton value="#ffffff" sx={{ textTransform: "none" }}>{t("imageEdit.backdrop.white")}</ToggleButton>
+                    <ToggleButton value="#000000" sx={{ textTransform: "none" }}>{t("imageEdit.backdrop.black")}</ToggleButton>
+                    <ToggleButton value="custom" sx={{ textTransform: "none" }}>{t("imageEdit.backdrop.custom")}</ToggleButton>
+                  </ToggleButtonGroup>
+                  {!BACKDROPS.includes(backdrop) && (
+                    <Box
+                      component="input"
+                      type="color"
+                      value={backdrop}
+                      onChange={(e) => setBackdrop(e.target.value.toLowerCase())}
+                      aria-label={t("imageEdit.backdrop.pick")}
+                      sx={{ width: 44, height: 32, p: 0, border: "1px solid", borderColor: "divider", borderRadius: 1,
+                        bgcolor: "transparent", cursor: "pointer" }}
+                    />
+                  )}
+                </Stack>
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.backdrop.help")}</Typography>
+              </Paper>
+            )}
+
             {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
+            {notice && !error && <Alert severity="info" onClose={() => setNotice(null)}>{notice}</Alert>}
             <Tooltip title={blocker || ""} disableHoverListener={!blocker}>
               <span>
                 <Button
                   variant="contained"
                   size="large"
                   fullWidth
-                  disabled={Boolean(blocker) || running || !caps}
+                  disabled={Boolean(blocker) || submitting || !caps}
                   onClick={() => run()}
                 >
                   {mode === "identity" && withOthers && !restage ? t("imageEdit.run.identityScene") : t(`imageEdit.run.${mode}`)}
@@ -1114,17 +1485,9 @@ const ImageEditPage = () => {
               <Box sx={cardBodySx}>
           <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5, minHeight: 320 }}>
             <Typography variant="subtitle2">{t("imageEdit.result.title")}</Typography>
-            {running && (
-              <Box>
-                <LinearProgress />
-                <Typography variant="body2" sx={{ color: "text.secondary", mt: 1 }}>
-                  {job?.status === "queued"
-                    ? job?.note || t("imageEdit.job.queued")
-                    : t("imageEdit.job.running", { seconds: Math.round(job?.elapsed_s || 0) })}
-                </Typography>
-              </Box>
-            )}
-            {!running && scene && (
+            <EditQueue runs={runs} onCancel={cancel} onRetry={retry} onAdjust={loadRun}
+              onDelete={(r) => removeRun(r).catch((err) => setError(err.message))} onClear={clearUnfinished} t={t} />
+            {scene && (
               <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
                 <Typography variant="subtitle2">{t("imageEdit.scene.title")}</Typography>
                 {scene.faces.length === 0 ? (
@@ -1150,17 +1513,17 @@ const ImageEditPage = () => {
                   </>
                 )}
                 <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-                  <Button variant="contained" size="small" disabled={!facesReady || running} onClick={placeFaces}>
+                  <Button variant="contained" size="small" disabled={!facesReady || submitting} onClick={placeFaces}>
                     {t("imageEdit.scene.apply")}
                   </Button>
-                  <Button size="small" startIcon={<ReplayIcon />} disabled={Boolean(blocker) || running}
+                  <Button size="small" startIcon={<ReplayIcon />} disabled={Boolean(blocker) || submitting}
                     onClick={() => run(randomSeed())}>
                     {t("imageEdit.scene.newScene")}
                   </Button>
                 </Stack>
               </Box>
             )}
-            {!running && !result && !scene && (
+            {!result && !scene && !hasActive && (
               <Typography variant="body2" sx={{ color: "text.secondary" }}>{t("imageEdit.result.empty")}</Typography>
             )}
             {result && !scene && (
@@ -1184,7 +1547,8 @@ const ImageEditPage = () => {
                       src={guardedMediaSrc(result.url)}
                       alt={result.prompt}
                       onClick={() => setLightbox(result)}
-                      sx={{ width: "100%", borderRadius: 1, display: "block", cursor: "zoom-in" }}
+                      sx={{ width: "100%", borderRadius: 1, display: "block", cursor: "zoom-in",
+                        ...(result.mode === "background" && !result.background ? CHECKERBOARD : {}) }}
                     />
                   </Grid>
                 </Grid>
@@ -1192,12 +1556,18 @@ const ImageEditPage = () => {
                 {restageMissed && (
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.likeness.retryPulidHelp")}</Typography>
                 )}
-                {result.seed !== null && result.seed !== undefined && result.mode === "identity" && (
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.result.seed", { seed: result.seed })}</Typography>
+                {(result.seed != null || result.loras?.length > 0 || result.masked) && (
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {[
+                      result.seed != null && t("imageEdit.result.seed", { seed: result.seed }),
+                      result.loras?.length > 0 && t("imageEdit.result.loras", { names: result.loras.join(", ") }),
+                      result.masked && t("imageEdit.result.masked"),
+                    ].filter(Boolean).join(" · ")}
+                  </Typography>
                 )}
                 <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
                   {restageMissed && (
-                    <Button size="small" variant="outlined" startIcon={<FaceIcon />} disabled={running}
+                    <Button size="small" variant="outlined" startIcon={<FaceIcon />}
                       onClick={() => { setIdentityEngine("pulid"); setRetryWithPulid(true); }}>
                       {t("imageEdit.likeness.retryPulid")}
                     </Button>
@@ -1212,13 +1582,17 @@ const ImageEditPage = () => {
                   <Button size="small" startIcon={<EditIcon />} onClick={() => editResult(result)}>
                     {t("imageEdit.result.useAsPhoto")}
                   </Button>
+                  <Button size="small" startIcon={<TuneIcon />}
+                    onClick={() => loadRun(runs.find((r) => r.id === result.id))}>
+                    {t("imageEdit.history.adjust")}
+                  </Button>
                   {result.mode === mode && (
-                    <Button size="small" startIcon={<ReplayIcon />} disabled={Boolean(blocker) || running}
+                    <Button size="small" startIcon={<ReplayIcon />} disabled={Boolean(blocker) || submitting}
                       onClick={() => run()}>
                       {t("imageEdit.result.again")}
                     </Button>
                   )}
-                  {result.mode === "identity" && mode === "identity" && result.seed !== null && (
+                  {result.mode === mode && seeded && result.seed != null && (
                     <Button size="small" onClick={() => { setNewSeedEachRun(false); setSeed(result.seed); }}>
                       {t("imageEdit.result.reuseSeed", { seed: result.seed })}
                     </Button>
@@ -1228,32 +1602,8 @@ const ImageEditPage = () => {
             )}
           </Paper>
 
-          {history.length > 0 && (
-            <Paper variant="outlined" sx={{ p: 2, mt: 2 }}>
-              <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography variant="subtitle2">{t("imageEdit.result.history")}</Typography>
-                <Button size="small" onClick={clearHistory}>{t("imageEdit.result.clearHistory")}</Button>
-              </Stack>
-              <Grid container spacing={1}>
-                {history.map((entry) => (
-                  <Grid key={entry.url} size={{ xs: 4, sm: 3 }}>
-                    <Tooltip title={entry.prompt || t(`imageEdit.modes.${entry.mode}`)}>
-                      <Box
-                        component="img"
-                        src={guardedMediaSrc(entry.url)}
-                        alt={entry.prompt}
-                        onClick={() => setResult(entry)}
-                        sx={{
-                          width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 1, cursor: "pointer",
-                          outline: result?.url === entry.url ? "2px solid" : "none", outlineColor: "primary.main",
-                        }}
-                      />
-                    </Tooltip>
-                  </Grid>
-                ))}
-              </Grid>
-            </Paper>
-          )}
+          <EditHistory runs={runs} selectedId={scene ? null : selectedId} onSelect={selectRun}
+            onAdjust={loadRun} onDelete={removeRun} t={t} />
               </Box>
             ),
           },
@@ -1265,18 +1615,29 @@ const ImageEditPage = () => {
           imageUrl={lightbox.url}
           imageName={lightbox.url.split("/").pop()}
           caption={lightbox.prompt}
-          seed={lightbox.mode === "identity" ? lightbox.seed : null}
+          seed={lightbox.seed ?? null}
           onClose={() => setLightbox(null)}
         />
       )}
 
+      <MaskPainter
+        open={painting && Boolean(primary)}
+        photo={primary}
+        strokes={paintedArea?.strokes || null}
+        saving={savingArea}
+        onDone={saveArea}
+        onClose={() => setPainting(false)}
+        t={t}
+      />
+
       <React.Suspense fallback={null}>
-        {installId && (
+        {(installId || modelsOpen) && (
           <ImageModelsModal
             open
-            installModelId={installId}
+            installModelId={installId || undefined}
             onClose={() => {
               setInstallId(null);
+              setModelsOpen(false);
               loadCaps();
             }}
             showMessage={(msg, severity) => {

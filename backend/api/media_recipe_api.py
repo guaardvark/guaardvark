@@ -20,6 +20,24 @@
 #       A refusal carries the failure record (job_types.describe_failure)
 #       when the queue gave one, and {install: {queue, page}} when the fix is
 #       an install on that page.
+#
+#   POST /api/media/embedded-recipe        multipart: file
+#       The settings a dropped picture or clip carries inside it
+#       (backend/utils/embedded_recipe.py): {recipe} or {recipe: null}. A
+#       large clip may be sent as its first megabytes; the tags sit there.
+#
+#   GET  /api/media/embedded-recipe/document/<document_id>
+#       The same, read from a Library file.
+#
+#   GET  /api/media/share/info?document_id= | ?batch_id=&video=
+#       What the export dialog shows for one finished video: its size and
+#       length, the presets, and a caption to copy.
+#
+#   POST /api/media/share/export
+#       body: {document_id} or {batch_id, video}, preset, reframe, end_card
+#       Renders the vertical or square copy (backend/utils/social_export.py)
+#       into Videos/Social Exports and returns {document_id, url, filename}.
+#       Nothing is posted anywhere.
 
 from __future__ import annotations
 
@@ -199,9 +217,9 @@ def image_regenerate_body(meta: Dict[str, Any], rd: Dict[str, Any], same_seed: b
                           ("enhance_faces", "enhanceFaces"), ("enhance_hands", "enhanceHands")):
             if isinstance(cfg.get(flag), bool):
                 body[key] = cfg[flag]
-        body["director_mode"] = bool(cfg.get("directorEnabled"))
-        if cfg.get("directorGuidance"):
-            body["director_guidance"] = cfg["directorGuidance"]
+        # The page's old "rewrite with the chat model" switch is not replayed:
+        # a regenerate sends the prompt the image was drawn from.
+        body["director_mode"] = False
         # "adapters" holds the LoRAs the request sent; "selectedAdapters" also
         # keeps picks for other model families, so it stands in only for
         # snapshots from before "adapters" was recorded.
@@ -323,3 +341,204 @@ def _regenerate_clip(batch_id: str, item_id: str, same_seed: bool) -> Dict[str, 
     if new_status is None:
         raise RegenerateError("No such clip.", 404)
     return {"queue": "video", "batch_id": new_status.batch_id, "page": "/video"}
+
+
+# -- settings carried inside a file ---------------------------------------------
+
+# A dropped file is read for its tags only; this much of it is kept.
+_EMBEDDED_READ_LIMIT = 64 * 1024 * 1024
+
+
+@media_recipe_bp.route("/embedded-recipe", methods=["POST"])
+def embedded_recipe_of_upload():
+    import os
+    import tempfile
+    from pathlib import Path
+
+    from backend.utils import embedded_recipe
+
+    upload = request.files.get("file")
+    if upload is None:
+        return jsonify({"success": False, "error": "Send the file as `file`."}), 400
+    # The name only picks the reader; the bytes go to a file this route names.
+    suffix = Path(upload.filename or "").suffix.lower()
+    if suffix not in embedded_recipe.IMAGE_SUFFIXES + embedded_recipe.VIDEO_SUFFIXES:
+        return jsonify({"success": True, "recipe": None})
+    fd, tmp = tempfile.mkstemp(prefix="recipe-read-", suffix=suffix)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(upload.stream.read(_EMBEDDED_READ_LIMIT))
+        recipe = embedded_recipe.read(tmp)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+    return jsonify({"success": True, "recipe": recipe})
+
+
+@media_recipe_bp.route("/embedded-recipe/document/<int:document_id>", methods=["GET"])
+def embedded_recipe_of_document(document_id: int):
+    from backend.utils import embedded_recipe
+
+    path = _document_file(document_id)
+    if path is None:
+        return jsonify({"success": False, "error": "No such file."}), 404
+    return jsonify({"success": True, "recipe": embedded_recipe.read(path)})
+
+
+# -- vertical and square exports -------------------------------------------------
+
+SHARE_FOLDER = ("Videos", "Social Exports")
+_SHARE_SUFFIXES = (".mp4", ".mov", ".m4v", ".webm", ".mkv")
+
+
+def _document_file(document_id: int):
+    from backend.models import Document, db
+    from backend.services.document_path_resolver import resolve_document_path
+
+    doc = db.session.get(Document, document_id)
+    return resolve_document_path(doc) if doc is not None else None
+
+
+def _share_source(args: Dict[str, Any]):
+    """(path, title) of the video an export request names. Raises ValueError
+    with the reason."""
+    from pathlib import Path
+
+    if args.get("document_id") not in (None, ""):
+        from backend.models import Document, db
+        from backend.services.media_recipe import media_row
+
+        doc = db.session.get(Document, int(args["document_id"]))
+        path = _document_file(doc.id) if doc is not None else None
+        if path is None:
+            raise ValueError("That video is not in the library any more.")
+        try:
+            title = media_row(doc).get("prompt") or ""
+        except Exception:  # noqa: BLE001 — the caption falls back to the file name
+            title = ""
+        title = title or Path(doc.filename or path.name).stem
+    elif args.get("batch_id") and args.get("video"):
+        from backend.services.batch_video_generator import get_batch_video_generator
+        from backend.utils.path_guard import PathEscapesRoot, contained
+
+        try:
+            batch_dir = get_batch_video_generator()._get_batch_dir(str(args["batch_id"]))
+            path = contained(batch_dir, str(args["video"]))
+        except PathEscapesRoot:
+            raise ValueError("That is not a clip of this batch.") from None
+        if not path.is_file():
+            raise ValueError("That clip is not on disk any more.")
+        title = path.stem
+    else:
+        raise ValueError("Name a document_id, or a batch_id and video.")
+    if path.suffix.lower() not in _SHARE_SUFFIXES:
+        raise ValueError("Only a video can be exported this way.")
+    return path, title
+
+
+def _share_caption(path, title: str) -> str:
+    from backend.utils import embedded_recipe, social_export
+
+    recipe = embedded_recipe.read(path) or {}
+    return social_export.caption(recipe.get("prompt") or title)
+
+
+def _end_card_assets():
+    """(logo, font) for the end card; the font is None when the machine has
+    none the overlay can use, and the card then shows the logo alone."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    logo = next((p for p in (root / "frontend" / "public" / "icon-512.png",
+                             root / "frontend" / "dist" / "icon-512.png") if p.is_file()), None)
+    font = None
+    try:
+        from backend.services.video_text_overlay import resolve_font_path
+        font = resolve_font_path()
+    except Exception as e:  # noqa: BLE001
+        logger.info("End card without text: %s", e)
+    return (str(logo) if logo else None), font
+
+
+@media_recipe_bp.route("/share/info", methods=["GET"])
+def share_info():
+    from backend.utils import social_export
+
+    try:
+        path, title = _share_source(request.args)
+        info = social_export.probe(path)
+    except (ValueError, social_export.SocialExportError) as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    logo, _ = _end_card_assets()
+    return jsonify({
+        "success": True,
+        "source": info,
+        "presets": [{"id": key, **spec} for key, spec in social_export.PRESETS.items()],
+        "reframes": list(social_export.REFRAMES),
+        "defaults": {"preset": social_export.DEFAULT_PRESET, "reframe": social_export.DEFAULT_REFRAME,
+                     "end_card": False},
+        "short_form_max_seconds": social_export.SHORT_FORM_MAX_SECONDS,
+        "end_card": {"available": bool(logo), "seconds": social_export.END_CARD_SECONDS},
+        "caption": _share_caption(path, title),
+    })
+
+
+@media_recipe_bp.route("/share/export", methods=["POST"])
+def share_export():
+    import re
+    from datetime import datetime
+
+    from backend.services.output_registration import get_output_dir, register_file
+    from backend.utils import embedded_recipe, social_export
+    from backend.utils.settings_utils import get_embed_recipe_enabled
+
+    body = request.get_json(silent=True) or {}
+    preset = str(body.get("preset") or social_export.DEFAULT_PRESET)
+    reframe = str(body.get("reframe") or social_export.DEFAULT_REFRAME)
+    end_card = body.get("end_card") is True
+    try:
+        source, title = _share_source(body)
+    except (TypeError, ValueError) as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    logo, font = _end_card_assets() if end_card else (None, None)
+    # The copy keeps the settings its source carries, when files carry them.
+    tags: Dict[str, str] = {}
+    if get_embed_recipe_enabled():
+        tags["description"] = embedded_recipe.MADE_WITH_TEXT
+        recipe = embedded_recipe.read(source)
+        if recipe:
+            tags["comment"] = embedded_recipe._encode(recipe) or ""
+
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", source.stem).strip("._")[:60] or "video"
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    out_dir = get_output_dir(*SHARE_FOLDER)
+    output = out_dir / f"{stem}_{preset}_{stamp}.mp4"
+    try:
+        result = social_export.export(source, output, preset=preset, reframe=reframe,
+                                      end_card=end_card, logo_path=logo, font_path=font,
+                                      tags={k: v for k, v in tags.items() if v})
+    except social_export.SocialExportError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    doc = register_file(
+        physical_path=str(output), folder_name=SHARE_FOLDER[0], subfolder_name=SHARE_FOLDER[1],
+        filename=output.name, file_type=".mp4",
+        file_metadata={"source": "social_export", "preset": preset, "reframe": reframe,
+                       "end_card": end_card, "prompt": title,
+                       "dimensions": f"{result['width']}x{result['height']}",
+                       "duration_s": round(result["duration"], 2)},
+    )
+    if doc is None:
+        return jsonify({"success": False,
+                        "error": "The export was made but could not be added to the library."}), 500
+    return jsonify({
+        "success": True,
+        "document_id": doc.id,
+        "filename": output.name,
+        "url": f"/api/files/document/{doc.id}/download",
+        "result": result,
+        "end_card_text": bool(end_card and font),
+        "caption": _share_caption(source, title),
+    }), 201

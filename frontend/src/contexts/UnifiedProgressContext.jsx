@@ -27,6 +27,7 @@ import {
   clearAllPreviews,
   dropStalePreviews,
 } from "../utils/jobPreviewUrls";
+import { announceNetworkAccessBlocked, networkAccessBlockOf } from "../api/networkAccess";
 
 const UnifiedProgressContext = createContext();
 // The actions and the socket, which never change identity, and a store of the
@@ -402,6 +403,11 @@ export const UnifiedProgressProvider = ({ children }) => {
             }
 
             handleJobProgressRef.current(data);
+            // A job Network Access refused (backend/utils/progress_failure.py):
+            // the notice offers to turn it on.
+            if (data.status === "error") {
+              announceNetworkAccessBlocked(networkAccessBlockOf(data));
+            }
           } catch (error) {
             console.error("UnifiedProgressContext: Error handling job progress:", error, data);
           }

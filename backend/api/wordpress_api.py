@@ -16,6 +16,8 @@ from backend.models import WordPressSite, WordPressPage, Client, Project, Websit
 from backend.services import wordpress_credentials
 from backend.services.wordpress_api_service import WordPressAPIService
 from backend.services.llamanator_api_service import LlamanatorAPIService
+from backend.utils import network_access as na
+from backend.utils.clock import iso_local
 
 wordpress_bp = Blueprint("wordpress_api", __name__, url_prefix="/api/wordpress")
 logger = logging.getLogger(__name__)
@@ -86,6 +88,7 @@ def register_wordpress_site():
                 api_key=api_key
             )
         
+        na.require(data["url"], "wordpress")
         success, error = wp_service.test_connection()
         
         if not success:
@@ -146,6 +149,8 @@ def register_wordpress_site():
             "success": False,
             "error": f"Database integrity error: {error_msg}"
         }), 400
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         db.session.rollback()
         logger.error(f"Error registering WordPress site: {e}", exc_info=True)
@@ -242,6 +247,7 @@ def update_wordpress_site(site_id: int):
                     api_key=api_key
                 )
             if api_key:
+                na.require(wp_site.url, "wordpress")
                 success, error = test_service.test_connection()
             else:
                 success, error = False, wordpress_credentials.MISSING_KEY_MESSAGE
@@ -262,6 +268,8 @@ def update_wordpress_site(site_id: int):
             "data": wp_site.to_dict()
         }), 200
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         db.session.rollback()
         logger.error(f"Error updating WordPress site: {e}", exc_info=True)
@@ -308,6 +316,7 @@ def test_wordpress_connection(site_id: int):
                 api_key=api_key
             )
         
+        na.require(wp_site.url, "wordpress")
         success, error = wp_service.test_connection()
         
         wp_site.last_test_at = datetime.now()
@@ -326,6 +335,8 @@ def test_wordpress_connection(site_id: int):
             "data": wp_site.to_dict()
         }), 200 if success else 400
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error testing WordPress connection: {e}", exc_info=True)
         return jsonify({
@@ -390,6 +401,7 @@ def pull_page_list():
         # Use content puller service
         from backend.services.wordpress_content_puller import WordPressContentPuller
         
+        na.require(wp_site.url, "wordpress")
         puller = WordPressContentPuller(site_id=site_id)
         result = puller.pull_page_list(
             post_type=post_type,
@@ -423,6 +435,8 @@ def pull_page_list():
             }
         }), 200
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error pulling page list: {e}", exc_info=True)
         return jsonify({
@@ -449,6 +463,7 @@ def pull_single_page(site_id: int, post_id: int):
         # Use content puller service
         from backend.services.wordpress_content_puller import WordPressContentPuller
         
+        na.require(wp_site.url, "wordpress")
         puller = WordPressContentPuller(site_id=site_id)
         result = puller.pull_single_page(
             post_id=post_id,
@@ -465,6 +480,8 @@ def pull_single_page(site_id: int, post_id: int):
             "action": result.get("action", "created")
         }), 200
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         db.session.rollback()
         logger.error(f"Error pulling WordPress page: {e}", exc_info=True)
@@ -498,6 +515,7 @@ def pull_sitemap():
         # Use content puller service
         from backend.services.wordpress_content_puller import WordPressContentPuller
         
+        na.require(wp_site.url, "wordpress")
         puller = WordPressContentPuller(site_id=site_id)
         result = puller.pull_from_sitemap(extract_post_ids=extract_post_ids)
         
@@ -509,6 +527,8 @@ def pull_sitemap():
             "data": result
         }), 200
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error pulling sitemap: {e}", exc_info=True)
         return jsonify({
@@ -548,6 +568,7 @@ def pull_bulk_pages():
         # Use content puller service
         from backend.services.wordpress_content_puller import WordPressContentPuller
         
+        na.require(wp_site.url, "wordpress")
         puller = WordPressContentPuller(site_id=site_id)
         result = puller.pull_bulk_pages(post_ids=post_ids, post_type=post_type)
         
@@ -556,6 +577,8 @@ def pull_bulk_pages():
             "data": result
         }), 200 if result["success"] else 400
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error in bulk pull: {e}", exc_info=True)
         return jsonify({
@@ -808,7 +831,7 @@ def get_processing_status(page_id: int):
                     wp_page.improved_content or 
                     wp_page.improved_meta_title
                 ),
-                "processed_at": wp_page.processed_at.isoformat() if wp_page.processed_at else None,
+                "processed_at": iso_local(wp_page.processed_at),
                 "improvement_summary": wp_page.improvement_summary
             }
         }), 200

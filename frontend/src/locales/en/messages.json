@@ -5,8 +5,8 @@
     "runsCodeKeyRequired": "This runs a program on {{machine}}, which works only on {{machine}} itself or with its API key, even while Trust local network is on. Create an API key in Settings → Access on {{machine}}, then enter it in Settings → Access on this device.",
     "fleetKeyRequired": "This Interconnector action works only on {{machine}} itself or with its API key, even while Trust local network is on. Create an API key in Settings → Access on {{machine}}, then enter it in Settings → Access on this device.",
     "backupsKeyRequired": "Backups hold everything on {{machine}}, its database included, so they work only on {{machine}} itself or with its API key, even while Trust local network is on. Create an API key in Settings → Access on {{machine}}, then enter it in Settings → Access on this device.",
-    "localOnlyKeyRemoved": "{{machine}} no longer has an API key, so this works only on {{machine}} itself. Turn on Settings → Access → Trust local network there, or create a new key there and enter it in Settings → Access on this device.",
-    "localOnly": "This works only on {{machine}} itself. To use it here, turn on Settings → Access → Trust local network on {{machine}}, or create an API key there and enter it in Settings → Access on this device.",
+    "localOnlyKeyRemoved": "{{machine}} no longer has an API key, so this works only on {{machine}} itself. Turn on Settings → Network Access → Trust local network there, or create a new key there and enter it in Settings → Access on this device.",
+    "localOnly": "This works only on {{machine}} itself. To use it here, turn on Settings → Network Access → Trust local network on {{machine}}, or create an API key there and enter it in Settings → Access on this device.",
     "keyOutOfDate": "This browser was signed in with a key {{machine}} no longer uses. Enter the current key in Settings → Access.",
     "keyRequired": "Enter {{machine}}'s API key in Settings → Access. It is shown when it is created, and {{machine}} keeps it in its .env file as GUAARDVARK_API_KEY."
   },
@@ -382,6 +382,7 @@
       "video": "Usage: `/video <prompt>`",
       "musicVideo": "Usage: `/music-video <song-path-or-id> <style>` — starts a plan; approve in Studio before clips render.",
       "filmCrew": "Usage: `/film-crew <screenplay>` — starts the screenwriter; renders wait in Studio.",
+      "varkvid": "Usage: `/varkvid <what the video is about, or its script>` — writes a plan and shows it here; Render makes the narrated video, Edit in VarkVid opens the plan on the VarkVid page.",
       "websearch": "Usage: `/websearch <query>`, `/websearch site:<address>` (audit one page) or `/websearch sitemap:<url>` (list a sitemap's pages)",
       "plan": "Usage: `/plan [on|off|<request>]`",
       "training": "Usage: `/training <task>` — e.g. `/training Work the Comments Trainer — follow the banner, click Start Over when done, don't stop.`",
@@ -568,7 +569,7 @@
     "enhanceOff": "no effect while Enhance prompt is off",
     "verbatim": "no effect while Verbatim prompts is on in Settings",
     "viaReferenceCompiler": "via the reference compiler",
-    "viaPromptEnhancer": "via prompt enhancer",
+    "viaPromptEnhancer": "added to the prompt",
     "styleVerbatim": "Prompt style: no effect while Verbatim prompts is on in Settings",
     "styleEnhanceOff": "Prompt style: no effect while Enhance prompt is off",
     "styleExactText": "Prompt style: no effect while Exact text is on"
@@ -576,10 +577,10 @@
   "videoPreview": {
     "conceptVerbatim": "Concept as typed (Verbatim prompts is on in Settings); the Storyboard step still writes the shots",
     "conceptEnhanceOff": "Concept as typed (Enhance prompt is off); the Storyboard step still writes the shots",
-    "conceptEnhanced": "Enhanced concept; the Storyboard step writes the shots from it, so the clips get different prompts",
+    "conceptEnhanced": "Concept as sent; the Storyboard step writes the shots from it, so the clips get different prompts",
     "promptVerbatim": "Prompt as typed (Verbatim prompts is on in Settings)",
     "promptEnhanceOff": "Prompt as typed (Enhance prompt is off)",
-    "promptEnhanced": "Enhanced prompt (what will be sent)",
+    "promptEnhanced": "Prompt as sent, with your Prompt style and Motion",
     "promptsVerbatimFirst_one": "Prompts as typed (Verbatim prompts is on in Settings): first {{shown}} of {{count}} clips",
     "promptsVerbatimAll_one": "Prompts as typed (Verbatim prompts is on in Settings): {{count}} clips, one each",
     "promptsVerbatimFirst_other": "Prompts as typed (Verbatim prompts is on in Settings): first {{shown}} of {{count}} clips",
@@ -588,10 +589,10 @@
     "promptsEnhanceOffAll_one": "Prompts as typed (Enhance prompt is off): {{count}} clips, one each",
     "promptsEnhanceOffFirst_other": "Prompts as typed (Enhance prompt is off): first {{shown}} of {{count}} clips",
     "promptsEnhanceOffAll_other": "Prompts as typed (Enhance prompt is off): {{count}} clips, one each",
-    "promptsEnhancedFirst_one": "Enhanced prompts (what will be sent): first {{shown}} of {{count}} clips",
-    "promptsEnhancedAll_one": "Enhanced prompts (what will be sent): {{count}} clips, one each",
-    "promptsEnhancedFirst_other": "Enhanced prompts (what will be sent): first {{shown}} of {{count}} clips",
-    "promptsEnhancedAll_other": "Enhanced prompts (what will be sent): {{count}} clips, one each"
+    "promptsEnhancedFirst_one": "Prompts as sent: first {{shown}} of {{count}} clips",
+    "promptsEnhancedAll_one": "Prompts as sent: {{count}} clips, one each",
+    "promptsEnhancedFirst_other": "Prompts as sent: first {{shown}} of {{count}} clips",
+    "promptsEnhancedAll_other": "Prompts as sent: {{count}} clips, one each"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} steps)",

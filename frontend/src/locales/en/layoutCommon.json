@@ -106,7 +106,16 @@
   "gpuGate": {
     "queued": "{{reason}}. New jobs wait in line and start on their own when the graphics card is free.",
     "blocked": "{{reason}}. Buttons unlock when the graphics card is free.",
-    "job": "Job: {{detail}}"
+    "job": "Job: {{detail}}",
+    "noGpu": {
+      "images": "This machine has no GPU, and image generation needs one: the image models are too large or too slow to run on the processor.",
+      "imageEdit": "This machine has no GPU, and photo editing needs one: the editing models run in ComfyUI on a graphics card.",
+      "video": "This machine has no GPU, and video generation needs one: the video models only run on a graphics card.",
+      "musicVideo": "This machine has no GPU, and music videos need one: every shot is rendered by an image and a video model.",
+      "filmCrew": "This machine has no GPU, and Film Crew needs one to render its storyboards and shots.",
+      "upscaling": "This machine has no GPU, and upscaling needs one: the upscaling service runs its models on a graphics card.",
+      "works": "Chat, document search, voice and the coding Swarm work without a GPU (docs/HARDWARE.md)."
+    }
   },
   "shortcuts": {
     "groups": {
@@ -232,5 +241,52 @@
     "confirmUpdate": "Restarts the backend, the workers and ComfyUI so the update takes effect. Every generation, index job and chat reply in flight is lost, and this page will disconnect until the services are back.",
     "keeps": "documents, chats, media, rules and settings.",
     "restartNow": "Restart now"
+  },
+  "networkAccess": {
+    "modes": {
+      "off": "Off",
+      "local": "Local network",
+      "internet": "Internet"
+    },
+    "blocked": "Network Access doesn't allow this right now. Set it to {{mode}} to allow it.",
+    "turnOn": "Turn on Network Access",
+    "settingsLink": "Network Access settings",
+    "done": "Network Access is set to {{mode}} now. Try that again.",
+    "doneRetried": "Network Access is set to {{mode}} now, and it was tried again.",
+    "changeElsewhere": "Network Access can be turned on at {{machine}} itself, or from this device after signing in with the API key in Settings → Access.",
+    "failed": "Could not change Network Access.",
+    "failedWithError": "Could not change Network Access: {{error}}"
+  },
+  "promptWand": {
+    "rewrite": "Rewrite this prompt with your chat model. The result goes in the box for you to read and edit; generating never rewrites a prompt on its own.",
+    "rewriteMotion": "Rewrite this motion prompt with your chat model: what moves and how the camera behaves, never a new scene. The result goes in the box for you to read and edit.",
+    "rewriteMusic": "Rewrite this description, with the genre, mood and instrument chips you picked, into style tags with your chat model. The tags go in the box for you to read and edit, and the chips are cleared because they are in the tags now.",
+    "rewriting": "Rewriting with your chat model...",
+    "more": "More ways to rewrite",
+    "back": "Previous version ({{n}} of {{count}})",
+    "forward": "Next version ({{n}} of {{count}})",
+    "detail": "More detail",
+    "detailHelp": "Adds materials, light, background and small details",
+    "detailMotion": "More motion detail",
+    "detailMotionHelp": "Says how each part moves and the camera's pace",
+    "detailMusicHelp": "Names more instruments, tempo feel and production",
+    "shorter": "Shorter",
+    "shorterHelp": "Keeps the subject, action and setting, drops the rest",
+    "shorterMotionHelp": "One sentence: the main motion and the camera",
+    "shorterMusicHelp": "Four to six tags: genre, lead instruments, mood",
+    "cinematic": "More cinematic",
+    "cinematicHelp": "Camera angle, dramatic light, depth and color grade",
+    "cinematicMotion": "Bolder camera move",
+    "cinematicMotionHelp": "One deliberate camera move; the motion stays",
+    "variations": "Variations",
+    "variationsHelp": "Three different takes to pick from",
+    "variationsOne": "One prompt at a time",
+    "instruction": "Tell the wand what to change",
+    "instructionPlaceholder": "Tell it what to change, e.g. make it night time",
+    "instructionSend": "Rewrite with this change",
+    "pick": "Pick a variation to put it in the box:",
+    "pickClose": "Close the variations",
+    "unchanged": "No chat model rewrote it. Check that Ollama is running with a chat model installed.",
+    "failed": "Rewrite failed: {{error}}"
   }
 }

@@ -85,7 +85,8 @@ STEP_KINDS: Dict[str, Dict[str, Any]] = {
     "image": {
         "description": "Make a picture, or edit one.",
         "tools": {"generate_image": "a new picture", "edit_image": "change a picture",
-                  "inpaint_image": "", "outpaint_image": "", "remove_background": ""},
+                  "inpaint_image": "", "outpaint_image": "", "remove_background": "",
+                  "generate_3d_model": "a 3D model of a picture"},
         "ability": "pictures",
         "routes": {"new_image", "edit_image", "named_image", "image_retry", "edit_retry", "chat", "direct_tool"},
         "options": {},
@@ -93,7 +94,11 @@ STEP_KINDS: Dict[str, Dict[str, Any]] = {
     "video": {
         "description": "Make a video.",
         "tools": {"generate_video": "a clip", "generate_animation": "a short loop",
-                  "generate_music_video": "a music video for a song", "start_film_crew": "a short film"},
+                  "generate_music_video": "a music video for a song", "start_film_crew": "a short film",
+                  "generate_varkvid": "a narrated explainer video from a brief",
+                  "make_gif": "an animated GIF from an existing video",
+                  "render_varkvid": "render a checked explainer plan",
+                  "revise_varkvid": "change an explainer plan"},
         "ability": "video",
         "routes": {"video", "music_video", "film_crew", "chat", "direct_tool"},
         "options": {},

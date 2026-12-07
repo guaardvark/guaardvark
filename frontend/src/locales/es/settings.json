@@ -127,12 +127,6 @@
     "advancedEnableFailed": "Error al activar RAG avanzado: {{error}}",
     "advancedDisableFailed": "Error al desactivar RAG avanzado: {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "No se pudo guardar el acceso web; el ajuste no se cambió. {{error}}",
-    "saveFailed": "No se pudo guardar el acceso web; el ajuste no se cambió.",
-    "enabled": "Acceso web activado: las herramientas pueden obtener páginas y buscar en la web, y el navegador del agente puede abrir sitios externos.",
-    "disabled": "Acceso web desactivado: las herramientas web están bloqueadas y el navegador del agente solo abre páginas locales (cualquier tarea del agente en ejecución se detuvo)."
-  },
   "toggles": {
     "saveFailed": "No se pudo guardar: {{error}}. El ajuste no se cambió.",
     "verboseOn": "Registro detallado activado.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "Error al actualizar el ajuste de pensamiento del Chat",
     "planModeOn": "Los nuevos chats comienzan en modo plan",
     "planModeOff": "Los nuevos chats comienzan sin modo plan",
-    "planModeFailed": "No se pudo guardar la configuración del modo plan",
-    "modelCodeNetworkOn": "El código que el asistente ejecuta puede usar internet",
-    "modelCodeNetworkOff": "El código que el asistente ejecuta no tiene acceso a internet",
-    "modelCodeNetworkFailed": "No se pudo guardar la configuración para el código que el asistente ejecuta"
+    "planModeFailed": "No se pudo guardar la configuración del modo plan"
   },
   "embedding": {
     "notRebuilt": "No reconstruido automáticamente: {{items}}",
@@ -338,11 +329,6 @@
     "thinkingTooltip": "Predeterminado para modelos de pensamiento. Por chat: /thinking activado o desactivado.",
     "planMode": "Modo plan",
     "planModeTooltip": "Iniciar nuevos chats en modo plan: analiza cada solicitud primero y no cambies nada hasta que apruebes un plan. /plan lo cambia por chat.",
-    "modelCodeNetwork": "+ Código que ejecuta",
-    "modelCodeNetworkTooltip": "Parte del acceso Web: permite que el Python y el JavaScript que el asistente escribe y ejecuta alcancen internet. Desactivado: ese código se ejecuta sin red, por lo que no puede enviar nada fuera de esta máquina. Desactivar el acceso Web también desactiva esto.",
-    "modelCodeNetworkNeedsWeb": "Activa primero el acceso Web. Esta opción permite que el Código que ejecuta el asistente también use internet, y se desactivará si el acceso Web se apaga.",
-    "webAccess": "Acceso web",
-    "webAccessTooltip": "Permite que las herramientas de web, navegador y dirección accedan a internet. El Código que ejecuta el asistente solo tendrá acceso a internet si la opción de al lado está activada.",
     "voiceChat": "Chat de voz",
     "voiceChatTooltip": "Habla con el asistente y escucha las respuestas. Almacenado en este navegador.",
     "retrieval": "Recuperación",
@@ -403,7 +389,14 @@
     "voice": "Voz",
     "audio": "Audio",
     "trainingTooltip": "Bibliotecas de Python opcionales que la página de Entrenamiento necesita para el ajuste fino; se instalan solo cuando haces clic en Instalar",
-    "training": "Bibliotecas de entrenamiento"
+    "training": "Bibliotecas de entrenamiento",
+    "files": "Archivos generados",
+    "filesHelp": "Lo que una imagen o clip creado aquí contiene dentro del archivo.",
+    "embedRecipe": "Guardar ajustes dentro de los archivos generados",
+    "embedRecipeTooltip": "Activado: cada imagen (PNG) y clip (MP4) generado lleva su prompt, modelo, semilla y ajustes dentro del archivo, con una nota \"Creado con Guaardvark\", para que al arrastrarlo de nuevo a Gen. de imagen, Gen. de video o al chat, se carguen de nuevo. Cualquiera a quien envíes el archivo podrá leerlos. Desactivado: los nuevos archivos se escriben sin ellos. No se envía nada en ninguna dirección.",
+    "embedRecipeOn": "Las nuevas imágenes y clips llevarán sus ajustes dentro del archivo.",
+    "embedRecipeOff": "Las nuevas imágenes y clips se escribirán sin sus ajustes.",
+    "embedRecipeNotConfirmed": "el servidor no confirmó el ajuste"
   },
   "knowledgePanel": {
     "title": "Conocimiento",
@@ -432,6 +425,8 @@
     "pending": "Índice pendiente",
     "reranker": "Reordenador de búsqueda",
     "rerankerHelp": "Un segundo modelo que vuelve a leer los pasajes que encontró una búsqueda y pone los más relevantes primero. Las búsquedas funcionan sin él.",
+    "libraryFolders": "Carpetas de la Biblioteca",
+    "libraryFoldersHelp": "Carpetas en este ordenador que el chat puede leer donde están, con todo lo que hay dentro. Añadir una carpeta es tu permiso para todo su contenido. Nada se copia, se sube o se indexa; el chat encuentra los Archivos por nombre, busca dentro de ellos y los lee cuando se lo pides.",
     "doclingModels": "Modelos de diseño de PDF",
     "doclingModelsHelp": "Leen los encabezados, el orden de lectura y las tablas de un PDF para que un pasaje pueda citar su sección y su página. Sin ellos, los PDF se indexan como texto plano.",
     "autoresearch": "Auto-investigación",
@@ -550,7 +545,7 @@
     "database": "Base de datos",
     "databaseValue": "{{documents}} documentos · {{folders}} carpetas · {{jobs}} filas de historial de tareas",
     "title": "Eliminar historial de generación",
-    "description": "Elimina permanentemente cada imagen, video, infografía y archivo de audio generado, incluyendo los lotes movidos a otras carpetas de la Biblioteca: los archivos, sus entradas en la Biblioteca e Historial de trabajos, y las carpetas de entrada y salida propias de ComfyUI.",
+    "description": "Elimina permanentemente cada imagen, video, infografía y archivo de audio generado, incluyendo los lotes movidos a otras carpetas de la Biblioteca: los archivos, sus entradas en la Biblioteca e Historial de trabajos, y los renders y archivos subidos que los generadores dejaron en las carpetas de salida y entrada de ComfyUI. Las carpetas que creaste dentro de ellas y los archivos de salida que ningún generador nombró se conservan.",
     "runningSkipped": "Los lotes que aún se están generando se omiten y se mantienen.",
     "comfyRendering": "ComfyUI aún está renderizando; sus carpetas no se tocarán esta vez.",
     "upscaleRunning": "Aún hay un escalado en curso; sus archivos no se tocan esta vez.",

@@ -29,7 +29,8 @@
     "couldNotRemove": "Impossible de supprimer",
     "addNewModel": "Ajouter un nouveau modèle",
     "deleteDownloadedFiles": "Supprimer les fichiers téléchargés",
-    "removeTitle": "Supprimer {{name}} ?"
+    "removeTitle": "Supprimer {{name}} ?",
+    "notCommercial": "Non disponible"
   },
   "addModel": {
     "couldNotAdd": "Impossible d'ajouter",
@@ -106,7 +107,13 @@
     "pluginRunning": "Audio Foundry en cours",
     "pluginStatus": "Audio Foundry {{status}}",
     "stopped": "arrêté",
-    "startPlugin": "Démarrer le plugin"
+    "startPlugin": "Démarrer le plugin",
+    "removed": "{{name}} supprimé ({{size}} libérés).",
+    "removeDescription": "Supprime ces fichiers de cette machine. Installer les télécharge à nouveau.",
+    "removeFrees": "Libère",
+    "removeEnvironment": "Supprimer aussi son environnement Python {{path}} ({{size}})",
+    "environmentShared": "Son environnement Python {{path}} est conservé : {{names}} l'utilise.",
+    "removeKeeps": "ton audio généré, tes voix enregistrées et les autres modèles"
   },
   "imageModels": {
     "removed": "{{name}} supprimé.",
@@ -275,5 +282,18 @@
     "deleteDescription": "Retire le modèle d'Ollama sur cette machine. Le réinstaller le télécharge à nouveau.",
     "deleteFrees": "Libère jusqu'à",
     "deleteKeeps": "vos chats, documents et autres modèles"
+  },
+  "commercialAck": {
+    "review": "Examiner la licence",
+    "title": "{{name}}",
+    "titleUnknown": "Aucune licence enregistrée",
+    "body": "Cette licence autorise l'utilisation commerciale sous ces conditions :",
+    "bodyUnknown": "Aucune licence autorisant l'utilisation commerciale n'est enregistrée pour ce modèle. Lisez sa licence là où vous l'avez obtenue, puis confirmez ici une fois que c'est fait.",
+    "readLicence": "Lire la licence",
+    "scope": "La confirmation couvre tous les modèles sous cette licence. Vous pouvez la retirer dans Paramètres > Génération > Modèles commercialement sûrs.",
+    "scopeUnknown": "La confirmation couvre uniquement ce modèle. Vous pouvez la retirer dans Paramètres > Génération > Modèles commercialement sûrs.",
+    "confirm": "Je respecte ces conditions",
+    "confirmUnknown": "J'ai vérifié cette licence",
+    "notSaved": "Cela n'a pas été enregistré. Réessayez."
   }
 }

@@ -141,7 +141,7 @@ def video(monkeypatch):
     monkeypatch.setattr(it.VideoGeneratorTool, "resolve_request",
                         staticmethod(lambda prompt, **kw: ({"model": "m", "duration_frames": 49, "metadata": {}}, None)))
     monkeypatch.setattr(registry, "prepare_video_model",
-                        lambda model_id: preflights.append(model_id) or (False, "stub preflight"))
+                        lambda model_id, **_kw: preflights.append(model_id) or (False, "stub preflight"))
     return it.VideoGeneratorTool(), preflights
 
 

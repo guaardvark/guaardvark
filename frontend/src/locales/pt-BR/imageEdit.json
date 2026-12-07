@@ -9,7 +9,7 @@
     "identity": "Mantém o rosto das suas fotos e coloca a pessoa em uma cena descrita por você.",
     "edit": "Altera algo na foto e mantém o resto: mesma imagem, mesma pose.",
     "expand": "Estende a imagem além de suas bordas e preenche a nova área para combinar.",
-    "background": "Recorta o objeto e deixa um fundo transparente."
+    "background": "Recorta o assunto, em um fundo transparente ou em uma cor que você escolher."
   },
   "unavailable": "Não instalado",
   "install": "Instalar",
@@ -25,7 +25,7 @@
     "add": "Adicionar foto",
     "addAnother": "Adicionar outra",
     "addReference": "Adicionar uma foto de referência",
-    "drop": "Solte uma foto aqui ou clique para escolher uma",
+    "drop": "Solte uma foto aqui, cole uma ou clique para escolher",
     "uploading": "Enviando…",
     "remove": "Remover foto",
     "uploadFailed": "A foto não pôde ser adicionada: {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "Todos os lados",
     "presetWider": "Mais largo",
     "presetTaller": "Mais alto",
-    "insideFrame": "Apenas o FLUX.1 Kontext está instalado, então a imagem mantém seu tamanho e a visão se expande dentro dela. O Qwen-Image-Edit adiciona uma tela real."
+    "insideFrame": "Apenas o FLUX.1 Kontext está instalado, então a imagem mantém seu tamanho e a visão se expande dentro dela. O Qwen-Image-Edit adiciona uma tela real.",
+    "takes": "Takes",
+    "takesHelp": "Quantas versões uma execução coloca na fila. Cada uma após a primeira recebe uma nova semente.",
+    "takesTwoStep": "Com outras pessoas, cria uma cena por vez."
   },
   "run": {
     "identity": "Gerar",
@@ -126,10 +129,7 @@
     "identityScene": "Criar a cena"
   },
   "job": {
-    "queued": "Na fila",
-    "running": "Trabalho… {{seconds}} s",
-    "lost": "O backend foi reiniciado, então esta execução foi perdida. Inicie novamente.",
-    "pollFailed": "Perda de rastreio da execução: {{message}}"
+    "running": "Trabalho… {{seconds}} s"
   },
   "result": {
     "title": "Resultado",
@@ -144,8 +144,8 @@
     "again": "Executar novamente",
     "reuseSeed": "Manter semente {{seed}}",
     "seed": "Semente {{seed}}",
-    "history": "Resultados recentes",
-    "clearHistory": "Limpar lista"
+    "loras": "LoRAs: {{names}}",
+    "masked": "apenas área pintada"
   },
   "likeness": {
     "strong": "Semelhança {{score}}: forte",
@@ -163,5 +163,71 @@
     "kontext": "Reencenar a foto (Kontext)",
     "pulidHelp": "Desenha uma nova imagem ao redor do rosto. Melhor para fantasias e personagens.",
     "kontextHelp": "Transforma sua foto na nova cena. Melhor para colocar a pessoa em um lugar novo ou ao lado de outras pessoas. Usa a primeira foto; descreva qualquer outra pessoa na cena."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Seus LoRAs de {{family}}. Cada um está desligado até que você o ligue; o controle deslizante é sua força.",
+    "none": "Nenhum LoRA de {{family}} está instalado, e é esse o tipo que este modelo de edição aceita.",
+    "add": "Adicionar um LoRA",
+    "strengthOf": "Força de {{name}}",
+    "max_one": "O máximo de {{count}} LoRA que uma edição acumula.",
+    "max_other": "O máximo de {{count}} LoRAs que uma edição acumula.",
+    "forOtherModels_one": "{{count}} LoRA adicional é para outro modelo, não {{family}}.",
+    "forOtherModels_other": "{{count}} LoRAs adicionais são para outros modelos, não {{family}}."
+  },
+  "backdrop": {
+    "title": "Fundo",
+    "transparent": "Transparente",
+    "white": "Branco",
+    "black": "Preto",
+    "custom": "Cor",
+    "pick": "Cor do fundo",
+    "help": "Transparente salva um PNG sem fundo. Uma cor preenche o espaço atrás do assunto."
+  },
+  "area": {
+    "paint": "Pinte a área para alterar",
+    "change": "Repintar a área",
+    "remove": "Limpar a área",
+    "off": "Sem uma área pintada, a edição pode alterar qualquer coisa na foto.",
+    "on": "Apenas a área pintada é alterada. O resto da foto é mantido exatamente como está.",
+    "notThisModel": "A área pintada não é usada por este modelo de edição, então a foto inteira é editada. Qwen-Image-Edit a utiliza.",
+    "title": "Pinte a área para alterar",
+    "help": "Pinte sobre a parte que a edição pode alterar, um pouco além das bordas. Diga o que mudar na caixa, como de costume.",
+    "brush": "Pincel",
+    "eraser": "Borracha",
+    "size": "Tamanho do pincel",
+    "undo": "Desfazer",
+    "clear": "Limpar",
+    "cancel": "Cancelar",
+    "done": "Usar esta área",
+    "canvas": "A foto para pintar",
+    "failed": "A área pintada não pôde ser salva: {{message}}"
+  },
+  "queue": {
+    "title": "Fila",
+    "active_one": "{{count}} ativa",
+    "active_other": "{{count}} ativos",
+    "waiting": "Aguardando, número {{position}} na fila",
+    "stopping": "Parando…",
+    "failed": "Falhou",
+    "cancelled": "Cancelado",
+    "retry": "Tentar novamente",
+    "cancel": "Remover da fila",
+    "stop": "Parar esta edição",
+    "dismiss": "Remover da lista",
+    "clear": "Limpar falhas e cancelados",
+    "listFailed": "A lista de edições não pôde ser lida: {{message}}",
+    "cancelFailed": "Não foi possível cancelar: {{message}}"
+  },
+  "history": {
+    "title": "Edições anteriores",
+    "help": "Clique em uma para visualizá-la. Ajustar e tentar novamente coloca suas fotos, palavras e configurações de volta no formulário.",
+    "adjust": "Ajustar e tentar novamente",
+    "delete": "Excluir esta edição",
+    "deleteConfirm": "Excluir esta edição? Sua imagem será removida do disco.",
+    "deleteAction": "Excluir",
+    "scene": "Cena",
+    "loaded": "As fotos, palavras e configurações desta edição voltaram ao formulário. Altere o que desejar e, em seguida, execute.",
+    "loadFailed": "Esta edição não pôde ser carregada: {{message}}"
   }
 }

@@ -288,9 +288,9 @@ A ReACT-loop agent that can autonomously work with code and the system.
 Guaardvark speaks Model Context Protocol — both as a server (exposing its tools to external clients) and as a client (calling tools from external MCP servers).
 
 ### MCP Server
-- **Stdio + streamable HTTP transports** — `python -m backend.mcp` (stdio, what clients spawn) or `python -m backend.mcp http` (loopback-only by default; no auth yet)
-- **One-command client setup** — `python -m backend.mcp install` writes the server entry into the configs of detected clients (Claude Code, Codex, Cursor, Grok, Antigravity, opencode, Claude Desktop, Zed, Gemini); any other client can launch `guaardvark mcp serve`; `python -m backend.mcp doctor` self-tests the server and flags stale client configs
-- **Native tools exposed under the default-deny policy** — RAG, code intelligence, file management, image/video/music-video generation, songs and speech (`generate_music`, `generate_speech`), memory, web; `python -m backend.mcp list-tools` prints the live list and how many of the registered tools it exposes
+- **Stdio + streamable HTTP transports** — `guaardvark mcp serve` (stdio, what clients spawn) or `guaardvark mcp serve --http` (loopback-only by default; no auth yet)
+- **One-command client setup** — `guaardvark mcp install` writes the server entry into the configs of detected clients (Claude Code, Codex, Cursor, Grok, Antigravity, opencode, Claude Desktop, Zed, Gemini); any other client can launch `guaardvark mcp serve`; `guaardvark mcp doctor` self-tests the server and flags stale client configs
+- **Native tools exposed under the default-deny policy** — RAG, code intelligence, file management, image/video/music-video generation, songs and speech (`generate_music`, `generate_speech`), memory, web; `guaardvark mcp list-tools` prints the live list and how many of the registered tools it exposes
 - **Read-only output resources** — generated media and documents under `data/outputs/` served as `guaardvark://outputs/...` (paged listing; chat exports, screenshots, consent records and training work are not served)
 - **API key** — for the backend of its own checkout the server sends the key in that checkout's `.env`, read on every call, so a key created or replaced in Settings → Access works without restarting the client; for a backend named by `GUAARDVARK_URL` it sends `GUAARDVARK_API_KEY` from its environment
 - **Verified end-to-end** — smoke tests drive a real initialize/tools-list handshake over stdio
@@ -322,6 +322,12 @@ Guaardvark speaks Model Context Protocol — both as a server (exposing its tool
 - **Expand** — extends the picture past its edges and fills the new area to match
 - **Remove background** — BiRefNet or u2net, with a transparent result
 - **Seeds** — photo edits take a seed, so a result can be repeated
+
+### Image to 3D
+- **One picture, one textured 3D model** — TRELLIS.2 cuts the subject out, builds its full shape and bakes a 4096 px PBR texture into a .glb, in about two minutes on a 16 GB card
+- **From an upload, the Media Library or a Cast sample** — approved Cast samples are picked on the member's page with Make 3D model
+- **Viewer** — orbit, zoom, front/side/back, clay and turntable in the Studio's 3D tab; downloads of the textured and vertex-colour GLBs
+- **Chat and MCP** — the `generate_3d_model` tool and `/3d` in chat
 
 ### Video Generation
 
@@ -390,7 +396,7 @@ Local audio generation for voiceover, music, ambience, and effects. Shipped as t
 
 ### Music Generation
 - **ACE-Step v1 (3.5B)** — full-song generation with vocals; runs locally on GPU
-- **Tag chips** — pick genre, mood and instruments, with an optional Polish pass that turns plain English into tags
+- **Tag chips** — pick genre, mood and instruments; the wand by the style box turns them and plain English into tags you can read and edit before composing
 - **ACE-Step 1.5** (optional install) — your style and lyrics go to the model as typed, so the same text and seed give the same song; Polish, on by default, fills in tempo, key, meter, language and length without changing your words, and under Advanced Settings ACE-Step's own planner can rewrite the song into an arrangement you edit before it composes
 - **MiniMax Music 3** (optional install, through ComfyUI) — songs with vocals from a caption and tagged lyrics, up to about 5 minutes
 
@@ -437,7 +443,7 @@ Supervised AI for social-media engagement. Production path: **recon → draft �
 ### Three Phases
 1. **Recon** — search for candidate posts/threads (YouTube keyword topics, Reddit subs, Discord channels, the newest posts of the Facebook groups the signed-in account is in). Outputs candidates; **never posts**
 2. **Content** — LLM drafts + grades in the user's voice (a voice sheet the person keeps in `data/social_outreach/VOICE.md`, or `VOICE.<platform>.md` for one platform). Outputs `drafted` rows; **never posts**
-3. **Dispatch** — after approve, Reddit, YouTube and Facebook drafts are posted one at a time through the agent's browser when a person presses **Post now, I'm watching**, and Discord drafts by the Discord bot, with Redis cadence (at most 1 post per 30 min and 8 per 24 h, per platform)
+3. **Dispatch** — after approve, Reddit, YouTube and Facebook drafts join a posting queue and are posted on their own, one at a time, through the agent's browser (or YouTube's official API for a connected channel), and Discord drafts by the Discord bot, with Redis cadence (at most 1 post per 30 min and 8 per 24 h, per platform)
 
 ### Natural language control
 - GUI Chat: `/outreach reply to some posts on Reddit about ComfyUI`, `/outreach reply to posts in my Facebook groups`, `/outreach reply to the new comments on our YouTube videos`, or `/outreach <link to a post or a Facebook group>`. The drafts come back into the chat one at a time, each with the post or comment it answers. Answer in words, typed or spoken: "yes" posts it, "skip" leaves it for later, "reject" discards it, "change it to …" or "make it shorter" edits it, "stop" closes the review. A spoken "yes" waits three seconds so "stop" can cancel it. `/outreach review` goes through everything that is waiting the same way. The Approve, Reject and Post now buttons are on each card too. Name no topic and the search uses the outreach profile's keywords.

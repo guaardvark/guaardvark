@@ -5,8 +5,8 @@
     "runsCodeKeyRequired": "이 기능은 {{machine}}에서 프로그램을 실행하며, '로컬 네트워크 신뢰'가 켜져 있어도 {{machine}} 자체 또는 해당 기기의 API 키가 있어야만 작동합니다. 설정 → {{machine}}의 액세스에서 API 키를 생성한 후, 이 기기의 설정 → 액세스에 입력하세요.",
     "fleetKeyRequired": "이 Interconnector 작업은 '로컬 네트워크 신뢰'가 켜져 있어도 {{machine}} 자체 또는 해당 기기의 API 키가 있어야만 작동합니다. 설정 → {{machine}}의 액세스에서 API 키를 생성한 후, 이 기기의 설정 → 액세스에 입력하세요.",
     "backupsKeyRequired": "백업은 데이터베이스를 포함한 {{machine}}의 모든 데이터를 보유하므로, '로컬 네트워크 신뢰'가 활성화된 상태에서도 오직 {{machine}} 자체 또는 해당 기기의 API 키가 있어야만 작동합니다. {{machine}}의 설정 → 액세스에서 API 키를 생성한 후, 이 기기의 설정 → 액세스에 입력해 주세요.",
-    "localOnlyKeyRemoved": "{{machine}}에 더 이상 API 키가 없으므로, 이 기능은 {{machine}} 본체에서만 작동합니다. 설정 → 접근 → 로컬 네트워크 신뢰를 켜거나, 해당 기기에서 새 키를 생성하여 이 기기의 설정 → 접근에 입력하세요.",
-    "localOnly": "이 기능은 {{machine}} 자체에서만 작동합니다. 여기서 사용하려면 {{machine}}의 설정 → 액세스 → 로컬 네트워크 신뢰를 켜거나, 거기에서 API 키를 생성하여 이 기기의 설정 → 액세스에 입력하세요.",
+    "localOnlyKeyRemoved": "{{machine}}에 더 이상 API 키가 없으므로 이 기능은 {{machine}} 본체에서만 작동합니다. 그곳에서 설정 → 네트워크 액세스 → 로컬 네트워크 신뢰를 켜거나, 그곳에서 새 키를 생성하여 이 기기의 설정 → 액세스에 입력하세요.",
+    "localOnly": "이 기능은 {{machine}} 본체에서만 작동합니다. 여기서 사용하려면 {{machine}}에서 설정 → 네트워크 액세스 → 로컬 네트워크 신뢰를 켜거나, 그곳에서 API 키를 생성하여 이 기기의 설정 → 액세스에 입력하세요.",
     "keyOutOfDate": "이 브라우저는 {{machine}}이 더 이상 사용하지 않는 키로 로그인되었습니다. 설정 → 액세스에서 현재 키를 입력하십시오.",
     "keyRequired": "설정 → 액세스에서 {{machine}}의 API 키를 입력하세요. 키는 생성 시 표시되며, {{machine}}은 이를 .env 파일에 GUAARDVARK_API_KEY로 저장합니다."
   },
@@ -560,7 +560,7 @@
     "enhanceOff": "프롬프트 강화가 꺼져 있는 동안 효과 없음",
     "verbatim": "설정에서 Verbatim 프롬프트가 켜져 있는 동안에는 효과가 없습니다",
     "viaReferenceCompiler": "참조 컴파일러를 통해",
-    "viaPromptEnhancer": "프롬프트 강화기를 통해",
+    "viaPromptEnhancer": "프롬프트에 추가됨",
     "styleVerbatim": "프롬프트 스타일: 설정에서 Verbatim 프롬프트가 켜져 있는 동안에는 효과가 없습니다",
     "styleEnhanceOff": "프롬프트 스타일: 프롬프트 강화가 꺼져 있는 동안에는 효과가 없습니다",
     "styleExactText": "프롬프트 스타일: 정확한 텍스트가 켜져 있는 동안에는 효과가 없습니다"
@@ -568,16 +568,16 @@
   "videoPreview": {
     "conceptVerbatim": "입력한 대로의 컨셉 (설정에서 Verbatim 프롬프트가 켜져 있음); 스토리보드 단계에서 여전히 샷을 작성합니다",
     "conceptEnhanceOff": "입력한 대로의 컨셉 (프롬프트 강화가 꺼져 있음); 스토리보드 단계에서 여전히 샷을 작성합니다",
-    "conceptEnhanced": "강화된 컨셉; 스토리보드 단계에서 이를 바탕으로 샷을 작성하므로 클립마다 다른 프롬프트가 생성됩니다",
+    "conceptEnhanced": "전송되는 콘셉트: Storyboard 단계가 이를 바탕으로 샷을 작성하므로 클립마다 다른 프롬프트를 받습니다",
     "promptVerbatim": "입력한 그대로의 프롬프트 (설정에서 Verbatim 프롬프트가 켜져 있음)",
     "promptEnhanceOff": "입력한 그대로의 프롬프트 (프롬프트 강화가 꺼져 있음)",
-    "promptEnhanced": "강화된 프롬프트 (전송될 내용)",
+    "promptEnhanced": "전송되는 프롬프트",
     "promptsVerbatimFirst_other": "입력한 그대로의 프롬프트 (설정에서 Verbatim 프롬프트가 켜져 있음): {{count}}개 클립 중 첫 번째 {{shown}}",
     "promptsVerbatimAll_other": "입력한 그대로의 프롬프트 (설정에서 Verbatim 프롬프트가 켜져 있음): {{count}}개 클립, 각각 하나씩",
     "promptsEnhanceOffFirst_other": "입력한 프롬프트 (프롬프트 강화 비활성): {{count}}개 중 첫 {{shown}}개 클립",
     "promptsEnhanceOffAll_other": "입력한 프롬프트 (프롬프트 강화 비활성): {{count}}개 클립, 각각 하나씩",
-    "promptsEnhancedFirst_other": "강화된 프롬프트 (전송될 내용): {{count}}개 중 첫 {{shown}}개 클립",
-    "promptsEnhancedAll_other": "강화된 프롬프트 (전송될 내용): {{count}}개 클립, 각각 하나씩"
+    "promptsEnhancedFirst_other": "전송되는 프롬프트: {{count}}개 클립 중 처음 {{shown}}개",
+    "promptsEnhancedAll_other": "전송되는 프롬프트: {{count}}개 클립, 각각 하나씩"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} 단계)",

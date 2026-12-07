@@ -182,6 +182,11 @@ class RecondAgent:
         if not kill_switch.is_enabled():
             report["reason"] = "kill_switch_off"
             return report
+        from backend.services.social_outreach import post_guard
+
+        if post_guard.is_own_community("reddit", subreddit):
+            report["reason"] = post_guard.OWN_COMMUNITY
+            return report
         backlog = kill_switch.review_backlog_reason("reddit")
         if backlog:
             report["reason"] = backlog

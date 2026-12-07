@@ -9,9 +9,7 @@ description: >-
 
 # Outreach with Guaardvark (MCP tools, supervised)
 
-Nothing here posts. Approval happens in the Studio's Approvals page, by design, and a
-Reddit, YouTube or Facebook draft posts only when the user presses Post now there with the
-Agent Screen open. X and LinkedIn are not offered for outreach; the user's own LinkedIn
+Nothing here posts without the user's approval, which happens in the Studio's Approvals page, by design. An approved Reddit, YouTube or Facebook draft then posts on its own from the posting queue, one at a time, as the posting limits allow. X and LinkedIn are not offered for outreach; the user's own LinkedIn
 account takes posts through `request_publish` instead.
 
 | tool | use |

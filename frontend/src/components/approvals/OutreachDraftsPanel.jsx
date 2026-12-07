@@ -1,10 +1,10 @@
 // Outreach drafts waiting for a person. Every draft waits here until someone
-// approves it; approving posts nothing. An approved Reddit, YouTube or Facebook
-// draft then waits for "Post now, I'm watching" (a YouTube account connected
-// for comments says plain "Post now" and needs no Agent Screen): that click starts that one
-// post, which the agent drives in its browser on the Agent Screen while the
-// person watches. Approved Discord drafts are sent by the Discord bot.
-import React, { useCallback, useEffect, useState } from "react";
+// approves it. An approved Reddit, YouTube or Facebook draft joins the posting
+// queue and posts on its own, one at a time, as the posting limits allow; the
+// agent drives its browser for it, which the Agent Screen shows. "Post now"
+// sends one ahead of the queue. Approved Discord drafts are sent by the
+// Discord bot.
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Box,
@@ -19,36 +19,23 @@ import {
   Paper,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import {
   Cancel as CancelIcon,
   CheckCircle as CheckCircleIcon,
   DesktopWindows as DesktopWindowsIcon,
-  Visibility as VisibilityIcon,
 } from "@mui/icons-material";
 import { Link as RouterLink } from "react-router-dom";
-import { approveDraft, fetchWatchedPost, postNow, rejectDraft } from "../../api/outreachService";
+import { approveDraft, postNow, rejectAllDrafts, rejectDraft } from "../../api/outreachService";
+import ConfirmActionDialog from "../settings/ui/ConfirmActionDialog";
+import { fullDateTime, relativeAge } from "../../utils/relativeAge";
+import { usePendingApprovals } from "../../hooks/usePendingApprovals";
 import OutreachDraftImage from "../outreach/OutreachDraftImage";
 import { useAppStore } from "../../stores/useAppStore";
-import { translate, uiLocale, useUiTranslation } from "../../i18n";
+import { translate, useUiTranslation } from "../../i18n";
 import { draftWords, shareDraftText, shareParts } from "../../utils/outreachDraftText";
-
-// While this panel is open it follows the Agent Screen and a running post
-// closely enough for the button to follow the viewer being opened or closed.
-const WATCH_POLL_MS = 3000;
-
-const formatWhen = (iso) => {
-  if (!iso) return "";
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return "";
-  const mins = Math.round((Date.now() - then) / 60000);
-  if (mins < 1) return translate("approvals.when.justNow");
-  if (mins < 60) return translate("approvals.when.minutesAgo", { minutes: mins });
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return translate("approvals.when.hoursAgo", { hours });
-  return new Date(iso).toLocaleDateString(uiLocale());
-};
 
 // A draft's status as shown; the value from the API stays the one compared.
 const draftStatusLabel = (status) =>
@@ -71,22 +58,12 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [watched, setWatched] = useState(null);
+  const [confirmRejectAll, setConfirmRejectAll] = useState(false);
   const setAgentScreenOpen = useAppStore((s) => s.setAgentScreenOpen);
-
-  const refreshWatched = useCallback(async () => {
-    try {
-      setWatched(await fetchWatchedPost());
-    } catch {
-      // The panel still lists drafts; Post now stays off until this answers.
-    }
-  }, []);
-
-  useEffect(() => {
-    refreshWatched();
-    const timer = setInterval(refreshWatched, WATCH_POLL_MS);
-    return () => clearInterval(timer);
-  }, [refreshWatched]);
+  // The queue's state lives in the shared approvals store, which fetches it
+  // again whenever the backend announces a post starting or ending or a draft
+  // changing.
+  const { watched, refreshWatched } = usePendingApprovals();
 
   const waiting = watched?.waiting || waitingFromHook || [];
   const selected =
@@ -131,12 +108,32 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
     }
   };
 
+  const rejectAll = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const out = await rejectAllDrafts("all");
+      showMessage?.(
+        out?.left
+          ? t("outreach.rejectAllDialog.doneLeft", { count: out.rejected, left: out.left })
+          : t("outreach.rejectAllDialog.done", { count: out?.rejected ?? 0 }),
+      );
+      setSelectedId(null);
+    } catch (err) {
+      showMessage?.(t("outreach.rejectAllDialog.failed", { error: err.message }), "error");
+    } finally {
+      setConfirmRejectAll(false);
+      await Promise.all([onChanged?.(), refreshWatched()]);
+      setBusy(false);
+    }
+  };
+
   const startPost = async () => {
     setBusy(true);
     setError(null);
     try {
       const out = await postNow(selected.id);
-      showMessage?.(out?.message || t("approvals.outreach.postingStarted"));
+      showMessage?.(out?.message || t("approvals.outreach.postingInQueue"));
       await refreshWatched();
     } catch (err) {
       setError(err.message);
@@ -155,6 +152,12 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
               {d.action}
             </Typography>
             {watched?.running?.event_id === d.id && <Chip label={t("approvals.outreach.postingChip")} size="small" color="info" />}
+            <Box sx={{ flex: 1 }} />
+            <Tooltip title={fullDateTime(d.created_at)}>
+              <Typography variant="caption" noWrap sx={{ fontWeight: 600, flexShrink: 0 }}>
+                {relativeAge(d.created_at)}
+              </Typography>
+            </Tooltip>
           </Stack>
         }
         secondary={
@@ -162,7 +165,7 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
             variant="caption"
             sx={{ color: "text.secondary", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
           >
-            {draftWords(d) || t("approvals.noText")} · {formatWhen(d.created_at)}
+            {draftWords(d) || t("approvals.noText")}
           </Typography>
         }
       />
@@ -186,9 +189,18 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
     }
     return (
       <List dense disablePadding sx={{ maxHeight: 520, overflowY: "auto" }}>
+        <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 0.5 }}>
+          <Tooltip title={t("outreach.queue.rejectAllTooltip")}>
+            <span>
+              <Button size="small" color="error" disabled={busy} onClick={() => setConfirmRejectAll(true)} sx={{ textTransform: "none" }}>
+                {t("outreach.queue.rejectAll", { count: (drafts?.length || 0) + waiting.length })}
+              </Button>
+            </span>
+          </Tooltip>
+        </Box>
         {waiting.length > 0 && (
           <>
-            <ListSubheader disableSticky>{t("approvals.outreach.readyHeading", { count: waiting.length })}</ListSubheader>
+            <ListSubheader disableSticky>{t("approvals.outreach.queueHeading", { count: waiting.length })}</ListSubheader>
             {waiting.map(renderItem)}
           </>
         )}
@@ -207,7 +219,8 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
     const runningThis = running?.event_id === selected.id;
     const last = watched?.last?.event_id === selected.id ? watched.last : null;
     const byApi = (watched?.api_platforms || []).includes((selected.platform || "").toLowerCase());
-    const watching = Boolean(watched?.watching) || byApi;
+    // Why the queue is not posting this draft yet: a limit, a switch, a guard.
+    const holdReason = selected.post_wait || selected.post_refusal;
     return (
       <>
         <Paper variant="outlined" sx={{ p: 2, mt: 2, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
@@ -219,24 +232,26 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
           )}
         </Paper>
         <Alert severity="info" icon={<DesktopWindowsIcon />} sx={{ mt: 2 }}>
-          {byApi ? t("approvals.outreach.postNowApiNote") : t("approvals.outreach.postNowNote")}
+          {byApi ? t("approvals.outreach.queueApiNote") : t("approvals.outreach.queueNote")}
         </Alert>
-        {!watching && (
-          <Alert
-            severity="warning"
-            sx={{ mt: 1 }}
-            action={
-              <Button color="inherit" size="small" onClick={() => setAgentScreenOpen(true)}>
-                {t("approvals.outreach.openAgentScreen")}
-              </Button>
-            }
-          >
-            {watched?.watching_reason || t("approvals.outreach.screenClosed")}
+        {holdReason && !runningThis && (
+          <Alert severity="warning" sx={{ mt: 1 }}>
+            {t("approvals.outreach.queueHeld", { reason: holdReason })}
           </Alert>
         )}
         {runningThis && (
-          <Alert severity="info" sx={{ mt: 1 }}>
-            {t("approvals.outreach.postingNow")}
+          <Alert
+            severity="info"
+            sx={{ mt: 1 }}
+            action={
+              byApi ? undefined : (
+                <Button color="inherit" size="small" onClick={() => setAgentScreenOpen(true)}>
+                  {t("approvals.outreach.openAgentScreen")}
+                </Button>
+              )
+            }
+          >
+            {t("approvals.outreach.postingInQueue")}
           </Alert>
         )}
         {last && !runningThis && (
@@ -250,15 +265,8 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
           </Alert>
         )}
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: 2 }}>
-          <Button
-            variant="contained"
-            startIcon={byApi ? undefined : <VisibilityIcon />}
-            disabled={busy || !watching || Boolean(running)}
-            onClick={startPost}
-          >
-            {busy
-              ? t("approvals.outreach.starting")
-              : t(byApi ? "approvals.outreach.postNowApi" : "approvals.outreach.postNow")}
+          <Button variant="outlined" disabled={busy || Boolean(running)} onClick={startPost}>
+            {busy ? t("approvals.outreach.starting") : t("approvals.outreach.postNowApi")}
           </Button>
           <Button color="error" startIcon={<CancelIcon />} disabled={busy || runningThis} onClick={() => act(false)}>
             {t("approvals.outreach.reject")}
@@ -291,6 +299,13 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
           {selected.grade_score != null && (
             <Chip label={t("approvals.outreach.grade", { score: Number(selected.grade_score).toFixed(2) })} size="small" variant="outlined" />
           )}
+          <Box sx={{ flex: 1 }} />
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {t("outreach.draft.draftedAgo", { age: relativeAge(selected.created_at) })}
+          </Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {fullDateTime(selected.created_at)}
+          </Typography>
         </Stack>
         {selected.target_url && (
           <Typography variant="body2" sx={{ mb: 2, wordBreak: "break-all" }}>
@@ -298,6 +313,16 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
               {selected.target_url}
             </Link>
           </Typography>
+        )}
+        {selected.source?.material && (
+          <Alert severity="info" icon={false} sx={{ py: 0.25, mb: 2 }}>
+            <Typography variant="caption" sx={{ display: "block", fontWeight: 600 }}>
+              {t("outreach.materials.picked", { title: selected.source.material.title })}
+            </Typography>
+            {selected.source.material.why && (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>{selected.source.material.why}</Typography>
+            )}
+          </Alert>
         )}
         <OutreachDraftImage draft={selected} sx={{ mb: 2 }} />
         {isWaiting ? (
@@ -344,7 +369,7 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
               </Link>
             </Stack>
             <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
-              {t("approvals.outreach.approveNote")}
+              {t("approvals.outreach.approveQueueNote")}
             </Typography>
           </>
         )}
@@ -356,6 +381,20 @@ const OutreachDraftsPanel = ({ drafts, waiting: waitingFromHook, loading, onChan
     <Box sx={{ display: "flex", minHeight: 360 }}>
       <Box sx={{ width: 340, borderRight: 1, borderColor: "divider" }}>{renderList()}</Box>
       <Box sx={{ flex: 1, overflowY: "auto" }}>{renderDetail()}</Box>
+      <ConfirmActionDialog
+        open={confirmRejectAll}
+        title={t("outreach.rejectAllDialog.title", { count: (drafts?.length || 0) + waiting.length })}
+        description={t("outreach.rejectAllDialog.description")}
+        facts={[
+          { label: t("outreach.rejectAllDialog.waiting"), value: drafts?.length || 0 },
+          { label: t("outreach.rejectAllDialog.approved"), value: waiting.length },
+        ]}
+        keeps={t("outreach.rejectAllDialog.keeps")}
+        confirmLabel={t("outreach.rejectAllDialog.confirm")}
+        busy={busy}
+        onConfirm={rejectAll}
+        onClose={() => setConfirmRejectAll(false)}
+      />
     </Box>
   );
 };

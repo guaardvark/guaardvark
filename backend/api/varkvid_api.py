@@ -17,8 +17,6 @@ logger = logging.getLogger(__name__)
 
 varkvid_bp = Blueprint("varkvid", __name__, url_prefix="/api/varkvid")
 
-MAX_BRIEF_CHARS = 2000
-MAX_FACTS_CHARS = 8000
 # "kokoro" is the Audio Foundry engine: Kokoro's voices, and a saved voice
 # (clone:<clip>), which the plugin speaks with Chatterbox.
 ENGINES = ("auto", "kokoro", "piper")
@@ -41,29 +39,133 @@ def status_route():
     return success_response(_service().status())
 
 
+def _seconds(body: Dict) -> int:
+    from backend.services.varkvid.plan import LENGTHS
+    seconds = body.get("seconds")
+    return seconds if seconds in LENGTHS else 60
+
+
 @varkvid_bp.route("/plan", methods=["POST"])
 def plan_route():
-    from backend.services.varkvid.plan import LENGTHS
     body = request.get_json(silent=True) or {}
     brief = str(body.get("brief") or "").strip()
-    if len(brief) < 10:
-        return error_response("Say what the video is about, in a sentence or two.", 400, "BRIEF_TOO_SHORT")
-    if len(brief) > MAX_BRIEF_CHARS:
-        return error_response(f"Keep the brief under {MAX_BRIEF_CHARS} characters.", 400, "BRIEF_TOO_LONG")
-    seconds = body.get("seconds")
-    seconds = seconds if seconds in LENGTHS else 60
+    facts = str(body.get("facts") or "")
+    notes = str(body.get("notes") or "")
+    seconds = _seconds(body)
     # The plan on the card, sent with a note so the planner changes it rather than starting over.
     previous = body.get("previous")
     if not isinstance(previous, dict) or not isinstance(previous.get("shots"), list):
         previous = None
+    service = _service()
+    refused = service.check_request(brief, facts=facts, notes=notes, seconds=seconds, previous=previous)
+    if refused:
+        return error_response(refused[1], 400, refused[0])
     try:
-        job = _service().start_plan(
+        job = service.start_plan(
             brief, seconds=seconds, shapes=_shapes(body), look=body.get("look") or None,
-            facts=str(body.get("facts") or "")[:MAX_FACTS_CHARS], notes=str(body.get("notes") or "")[:500],
-            previous=previous)
+            facts=facts, notes=notes, previous=previous)
     except tool_jobs.ToolJobsBusy as e:
         return error_response(str(e), 429, "BUSY")
     return success_response(job, message="Planning", status_code=202)
+
+
+@varkvid_bp.route("/make", methods=["POST"])
+def make_route():
+    """A brief to a video in one job, for callers without the plan card (the CLI, the night shift).
+
+    ``document`` (a library document id or exact filename) is the brief when none is
+    given, else it joins the facts. ``seconds`` left out or "auto" follows the brief.
+    ``review: true`` (or the older ``render: false``) stops once the plan is kept as a
+    run; POST /runs/<run_id>/render renders it. The job's result carries the plan in
+    ``metadata.plan``, the run in ``metadata.run_id`` and, once rendered, the video URLs
+    in ``metadata.videos``.
+    """
+    body = request.get_json(silent=True) or {}
+    service = _service()
+    asked, refused = service.prepare(str(body.get("brief") or ""), facts=str(body.get("facts") or ""),
+                                     document=body.get("document"), seconds=body.get("seconds"))
+    if refused:
+        return error_response(refused[1], 400, refused[0])
+    voice_id = body.get("voice") if isinstance(body.get("voice"), str) and body.get("voice") else None
+    track = body.get("track") or None
+    review = body.get("review") is True or body.get("render") is False
+    try:
+        job = service.start_video(asked["brief"], seconds=asked["seconds"], shapes=_shapes(body),
+                                  look=body.get("look") or None, facts=asked["facts"], voice_id=voice_id,
+                                  track=track, review=review, document=asked["document"],
+                                  seconds_auto=asked["seconds_auto"], tool="varkvid_make")
+    except ValueError as e:
+        return error_response(str(e), 400, "CANNOT_RENDER")
+    except tool_jobs.ToolJobsBusy as e:
+        return error_response(str(e), 429, "BUSY")
+    return success_response({**job, "seconds": asked["seconds"], "document": asked["document"]},
+                            message="Making", status_code=202)
+
+
+@varkvid_bp.route("/runs/<run_id>", methods=["GET"])
+def run_route(run_id: str):
+    """One run, a plan kept for review (no ``shapes`` yet) included."""
+    info = _service().run_info(run_id)
+    if info is None:
+        return error_response("No such run.", 404, "NOT_FOUND")
+    return success_response(info)
+
+
+@varkvid_bp.route("/runs/<run_id>/plan", methods=["PUT"])
+def run_plan_route(run_id: str):
+    """Keep an edit of a plan that has not been rendered (its title, summary and shots)."""
+    body = request.get_json(silent=True) or {}
+    try:
+        return success_response(_service().save_plan(run_id, body.get("plan")))
+    except LookupError as e:
+        return error_response(str(e), 404, "NOT_FOUND")
+    except ValueError as e:
+        return error_response(str(e), 400, "BAD_PLAN")
+
+
+@varkvid_bp.route("/runs/<run_id>/render", methods=["POST"])
+def run_render_route(run_id: str):
+    """Render a run's kept plan. ``voice``, ``track`` and ``shapes`` replace what it was asked with."""
+    body = request.get_json(silent=True) or {}
+    voice_id = body.get("voice") if isinstance(body.get("voice"), str) else None
+    track = body.get("track") if isinstance(body.get("track"), str) else None
+    try:
+        job = _service().start_run_render(run_id, voice_id=voice_id, track=track,
+                                          shapes=_shapes(body) if body.get("shapes") else None,
+                                          tool="varkvid_render")
+    except LookupError as e:
+        return error_response(str(e), 404, "NOT_FOUND")
+    except ValueError as e:
+        return error_response(str(e), 400, "CANNOT_RENDER")
+    except tool_jobs.ToolJobsBusy as e:
+        return error_response(str(e), 429, "BUSY")
+    return success_response(job, message="Rendering", status_code=202)
+
+
+@varkvid_bp.route("/runs/<run_id>/revise", methods=["POST"])
+def run_revise_route(run_id: str):
+    """Change a run's plan by an instruction, kept as a new run; ``review: true`` stops before rendering."""
+    body = request.get_json(silent=True) or {}
+    review = body.get("review") is True
+    service = _service()
+    try:
+        job = service.start_revision(run_id, str(body.get("instruction") or ""), review=review,
+                                     tool="varkvid_revise")
+    except LookupError as e:
+        return error_response(str(e), 404, "NOT_FOUND")
+    except ValueError as e:
+        return error_response(str(e), 400, "CANNOT_REVISE")
+    except tool_jobs.ToolJobsBusy as e:
+        return error_response(str(e), 429, "BUSY")
+    return success_response(job, message="Revising", status_code=202)
+
+
+@varkvid_bp.route("/jobs/<job_id>/stop", methods=["POST"])
+def job_stop_route(job_id: str):
+    """Stop a VarkVid job by its job id (the night shift's cancel), as /progress/<key>/stop does."""
+    if not _service().stop_job(job_id):
+        return error_response("No such VarkVid job running here.", 404, "NOT_FOUND")
+    return success_response({"stopping": True})
 
 
 @varkvid_bp.route("/review", methods=["POST"])
@@ -150,6 +252,45 @@ def poster_route(run_id: str, shape: str):
     if path is None:
         return error_response("No poster for that video.", 404, "NOT_FOUND")
     return send_file(path, conditional=True)
+
+
+@varkvid_bp.route("/runs/<run_id>/sheet", methods=["GET"])
+def sheet_route(run_id: str):
+    """Every shot of a run on one numbered picture: the plan's shots, or frames of the finished video.
+
+    ``kind`` plan or video (default: the video once ``shape`` is rendered), ``shape``
+    wide or tall, ``format`` jpeg (default) or png (for terminals that draw only PNG).
+    ``encoding=base64`` answers JSON ``{image_base64, format, kind, shape, bytes}``,
+    for callers that read JSON only (the MCP server).
+    """
+    import base64
+    import io
+
+    from PIL import Image
+
+    try:
+        found = _service().sheet(run_id, request.args.get("shape"), request.args.get("kind"))
+    except Exception as e:  # noqa: BLE001 - a sheet that cannot be drawn is reported, not a 500 page
+        logger.warning("VarkVid sheet for %s failed: %s", run_id, e)
+        return error_response(f"The sheet could not be drawn: {e}", 500, "NO_SHEET")
+    if found is None:
+        return error_response("No such run, or that shape has no video yet.", 404, "NOT_FOUND")
+    path, kind, shape = found
+    fmt = "png" if request.args.get("format") == "png" else "jpeg"
+    if fmt == "png":
+        buffer = io.BytesIO()
+        Image.open(path).save(buffer, "PNG")
+        data = buffer.getvalue()
+    else:
+        data = path.read_bytes()
+    if request.args.get("encoding") == "base64":
+        return success_response({"image_base64": base64.b64encode(data).decode("ascii"), "format": fmt,
+                                 "kind": kind, "shape": shape, "bytes": len(data)})
+    # The URL stays the same when the plan is edited, so the browser asks again each time.
+    response = (send_file(path, mimetype="image/jpeg", conditional=True) if fmt == "jpeg"
+                else Response(data, mimetype="image/png"))
+    response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 @varkvid_bp.route("/tracks", methods=["POST"])

@@ -1,11 +1,12 @@
 // frontend/src/components/settings/ApiKeySection.jsx
-// Settings → Access: network access, this browser's sign-in, and this
-// install's key.
+// Settings → Access: whether the local network is trusted, this browser's
+// sign-in, and this install's key.
 //
 // Protected actions (running tools, automation, backups, file edits, ...)
 // answer the Guaardvark machine itself while the install has no key. Once it
-// has one, every device, that machine included, needs it. Network access on
-// opens them to every device on the local network, key or not. A browser signs in
+// has one, every device, that machine included, needs it. Trust local network
+// (a sub-option of Network Access, set in NetworkAccessSection.jsx) opens them
+// to every device on the local network, key or not. A browser signs in
 // by sending the key once to /api/auth/session; it then holds an HttpOnly
 // cookie, never the key (api/apiAuth.js). The install's key is created,
 // replaced and removed here, from the Guaardvark machine while there is no
@@ -28,6 +29,7 @@ import {
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
+import { useNavigate } from "react-router-dom";
 
 import { describeAuthRefusal, notifySessionChanged, onSessionChanged } from "../../api/apiAuth";
 import {
@@ -35,11 +37,11 @@ import {
   getAuthStatus,
   removeApiKey,
   replaceApiKey,
-  setNetworkAccess,
   signIn,
   signOut,
 } from "../../api/authService";
-import { ActionButton, Cluster, ConfirmActionDialog, Hint, Line, SettingChip, SettingsPanel, StatusPill } from "./ui";
+import { NETWORK_ACCESS_SETTINGS_PATH, onNetworkAccessChanged } from "../../api/networkAccess";
+import { ActionButton, Cluster, ConfirmActionDialog, Hint, Line, SettingsPanel, StatusPill } from "./ui";
 import { translate, useUiTranslation } from "../../i18n";
 
 export const API_KEY_SECTION_ID = "settings-api-key";
@@ -178,6 +180,7 @@ NewKeyDialog.propTypes = {
 
 export default function ApiKeySection() {
   const { t } = useUiTranslation();
+  const navigate = useNavigate();
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState(null);
   const [draft, setDraft] = useState("");
@@ -203,7 +206,13 @@ export default function ApiKeySection() {
 
   useEffect(() => {
     refresh();
-    return onSessionChanged(refresh);
+    const stopSession = onSessionChanged(refresh);
+    // Trust local network is set under Network Access.
+    const stopNetwork = onNetworkAccessChanged(refresh);
+    return () => {
+      stopSession();
+      stopNetwork();
+    };
   }, [refresh]);
 
   const run = async (name, fn) => {
@@ -256,13 +265,6 @@ export default function ApiKeySection() {
       await signOut();
       notifySessionChanged();
       setResult({ severity: "info", text: t("settingsAccess.apiKey.signedOut") });
-    });
-
-  const toggleNetwork = (enabled) =>
-    run("network", async () => {
-      await setNetworkAccess(enabled);
-      notifySessionChanged();
-      await refresh();
     });
 
   const showNewKey = (key) => {
@@ -318,18 +320,19 @@ export default function ApiKeySection() {
         note={status ? (status.network_access ? t("settingsAccess.apiKey.networkNoteOpen") : t("settingsAccess.apiKey.networkNoteClosed")) : undefined}
       >
         <Line>
-          <SettingChip
-            label={t("settingsAccess.apiKey.networkAccess")}
-            on={Boolean(status?.network_access)}
-            onToggle={toggleNetwork}
-            disabled={!status?.can_manage_network_access || busy === "network"}
-            tooltip={
-              status?.can_manage_network_access
-                ? t("settingsAccess.apiKey.networkTooltip")
-                : status?.network_access_note ||
-                  t("settingsAccess.apiKey.networkChangeElsewhere", { machine: machineOf(status) })
-            }
-          />
+          {status && (
+            <StatusPill
+              tone={status.network_access ? "warn" : "neutral"}
+              label={status.network_access ? t("settingsAccess.apiKey.trustPillOn") : t("settingsAccess.apiKey.trustPillOff")}
+            />
+          )}
+          <ActionButton
+            kind="link"
+            onClick={() => navigate(NETWORK_ACCESS_SETTINGS_PATH)}
+            data-testid="access-open-network-access"
+          >
+            {t("settingsAccess.apiKey.trustSetIn")}
+          </ActionButton>
           {status?.network_access_note && <Hint>{status.network_access_note}</Hint>}
         </Line>
       </Cluster>

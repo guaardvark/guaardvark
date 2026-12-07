@@ -22,6 +22,8 @@ import time
 from datetime import datetime
 from typing import Any, Dict, Optional
 
+from backend.utils.clock import iso_local
+
 logger = logging.getLogger(__name__)
 
 PEARL_TOOL_NAME = "hand_action"
@@ -253,7 +255,7 @@ class _Recorder:
                     "pearl_id": pearl.id,
                     "task": f"You: {text}",
                     "by": "hand",
-                    "created_at": pearl.created_at.isoformat(),
+                    "created_at": iso_local(pearl.created_at),
                 }
             except Exception:
                 db.session.rollback()

@@ -5,8 +5,8 @@
     "runsCodeKeyRequired": "Questo esegue un programma su {{machine}}, che funziona solo su {{machine}} stesso o con la sua chiave API, anche se Trust local network è attivo. Crea una chiave API in Impostazioni → Access su {{machine}}, quindi inseriscila in Impostazioni → Access su questo dispositivo.",
     "fleetKeyRequired": "Questa azione di Interconnector funziona solo su {{machine}} stesso o con la sua chiave API, anche se Trust local network è attivo. Crea una chiave API in Impostazioni → Access su {{machine}}, quindi inseriscila in Impostazioni → Access su questo dispositivo.",
     "backupsKeyRequired": "I backup contengono tutto su {{machine}}, incluso il suo database, quindi funzionano solo su {{machine}} stesso o con la sua chiave API, anche se Trust local network è attivo. Crea una chiave API in Impostazioni → Accesso su {{machine}}, quindi inseriscila in Impostazioni → Accesso su questo dispositivo.",
-    "localOnlyKeyRemoved": "{{machine}} non ha più una chiave API, quindi questo funziona solo su {{machine}} stesso. Attiva Impostazioni → Access → Trust local network lì, oppure crea una nuova chiave lì e inseriscila in Impostazioni → Access su questo dispositivo.",
-    "localOnly": "Questo funziona solo su {{machine}} stesso. Per usarlo qui, attiva Impostazioni → Access → Trust local network su {{machine}}, oppure crea una chiave API lì e inseriscila in Impostazioni → Access su questo dispositivo.",
+    "localOnlyKeyRemoved": "{{machine}} non ha più una chiave API, quindi questo funziona solo direttamente su {{machine}}. Attiva lì Impostazioni → Accesso alla rete → Fiducia nella rete locale, oppure crea lì una nuova chiave e inseriscila in Impostazioni → Accesso su questo dispositivo.",
+    "localOnly": "Questo funziona solo direttamente su {{machine}}. Per usarlo qui, attiva Impostazioni → Accesso alla rete → Fiducia nella rete locale su {{machine}}, oppure crea lì una chiave API e inseriscila in Impostazioni → Accesso su questo dispositivo.",
     "keyOutOfDate": "Questo browser era collegato con una chiave che {{machine}} non usa più. Inserisci la chiave attuale in Impostazioni → Accesso.",
     "keyRequired": "Inserisci la API key di {{machine}} in Impostazioni → Access. Viene mostrata quando viene creata e {{machine}} la conserva nel suo file .env come GUAARDVARK_API_KEY."
   },
@@ -568,7 +568,7 @@
     "enhanceOff": "nessun effetto quando Enhance prompt è disattivato",
     "verbatim": "nessun effetto quando Verbatim prompts è attivo nelle Impostazioni",
     "viaReferenceCompiler": "tramite il compilatore di riferimento",
-    "viaPromptEnhancer": "tramite prompt enhancer",
+    "viaPromptEnhancer": "aggiunto al prompt",
     "styleVerbatim": "Stile prompt: nessun effetto quando Verbatim prompts è attivo nelle Impostazioni",
     "styleEnhanceOff": "Stilo prompt: nessun effetto quando Enhance prompt è disattivato",
     "styleExactText": "Stilo prompt: nessun effetto quando Exact text è attivo"
@@ -576,10 +576,10 @@
   "videoPreview": {
     "conceptVerbatim": "Concetto come digitato (Verbatim prompts è attivo nelle Impostazioni); la fase Storyboard scrive comunque le inquadrature",
     "conceptEnhanceOff": "Concetto come digitato (Enhance prompt è disattivato); la fase Storyboard scrive comunque le inquadrature",
-    "conceptEnhanced": "Concetto potenziato; la fase Storyboard ne ricava le inquadrature, quindi le clip riceveranno prompt diversi",
+    "conceptEnhanced": "Concetto così come viene inviato; il passaggio Storyboard ne ricava le inquadrature, quindi le clip ricevono prompt diversi",
     "promptVerbatim": "Prompt come digitato (Prompts verbali è attivo nelle Impostazioni)",
     "promptEnhanceOff": "Prompt come digitato (Potenzia prompt è disattivato)",
-    "promptEnhanced": "Prompt potenziato (quello che verrà inviato)",
+    "promptEnhanced": "Prompt così come viene inviato",
     "promptsVerbatimFirst_one": "Prompt come digitati (Prompts verbali è attivo nelle Impostazioni): prima {{shown}} di {{count}} clip",
     "promptsVerbatimFirst_other": "Prompt come digitati (Prompts verbali è attivo nelle Impostazioni): prima {{shown}} di {{count}} clip",
     "promptsVerbatimAll_one": "Prompt come digitati (Prompts verbali è attivo nelle Impostazioni): {{count}} clip, una per ciascuna",
@@ -588,10 +588,10 @@
     "promptsEnhanceOffFirst_other": "Prompt come digitati (Potenzia prompt è disattivato): prima {{shown}} di {{count}} clip",
     "promptsEnhanceOffAll_one": "Prompt come digitati (Potenzia prompt è disattivato): {{count}} clip, una per ciascuna",
     "promptsEnhanceOffAll_other": "Prompt come digitati (Potenzia prompt è disattivato): {{count}} clip, una per ciascuna",
-    "promptsEnhancedFirst_one": "Prompt potenziati (quelli che verranno inviati): prima {{shown}} di {{count}} clip",
-    "promptsEnhancedFirst_other": "Prompt potenziati (quelli che verranno inviati): primo {{shown}} di {{count}} clip",
-    "promptsEnhancedAll_one": "Prompt potenziati (quelli che verranno inviati): {{count}} clip, una per ogni",
-    "promptsEnhancedAll_other": "Prompt potenziati (quelli che verranno inviati): {{count}} clip, una per ogni"
+    "promptsEnhancedFirst_one": "Prompt così come vengono inviati: i primi {{shown}} di {{count}} clip",
+    "promptsEnhancedFirst_other": "Prompt così come vengono inviati: i primi {{shown}} di {{count}} clip",
+    "promptsEnhancedAll_one": "Prompt così come vengono inviati: {{count}} clip, uno per clip",
+    "promptsEnhancedAll_other": "Prompt così come vengono inviati: {{count}} clip, uno per clip"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} passaggi)",

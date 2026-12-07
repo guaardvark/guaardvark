@@ -61,7 +61,9 @@
     "reject": "Rejeitar",
     "cancel": "Cancelar",
     "goingOutNext": "Aprovado — saindo a seguir ({{count}})",
-    "savedWaiting": "Salvo. Ele ainda aguarda sua aprovação."
+    "savedWaiting": "Salvo. Ele ainda aguarda sua aprovação.",
+    "clearHistory": "Limpar",
+    "clearHistoryTooltip": "Ocultar tudo o que está listado aqui, neste navegador. Nada é excluído."
   },
   "chatTools": {
     "loadFailed": "Não foi possível carregar a lista",
@@ -69,7 +71,11 @@
     "updateFailed": "Não foi possível atualizar a lista",
     "empty": "O Chat solicita antes de cada ferramenta que precisa de aprovação. Selecionar \"Sempre aprovar\" em um cartão de ferramenta, ou \"Sempre criar\" em um cartão de arquivo, lista a ferramenta aqui.",
     "intro": "O Chat executa estes sem perguntar.",
-    "askAgain": "Perguntar novamente"
+    "askAgain": "Perguntar novamente",
+    "taintLabel": "Perguntar antes de cada alteração após um chat ler conteúdo externo",
+    "taintHelp": "Desativado: as ferramentas perguntam apenas quando sempre o fazem. Ativado: após uma rodada de chat ler uma página da web, um arquivo, um documento indexado, a área de transferência, a tela, a saída de comando ou a resposta de outro servidor MCP, cada etapa posterior nessa rodada que altere algo (escreva, mova, exclua, envie, clique, digite, execute Código) mostra um cartão de aprovação primeiro, mesmo para ferramentas configuradas para sempre executar. Etapas que apenas leem continuam rodando.",
+    "taintOn": "O chat agora pergunta antes de cada alteração após uma rodada ler conteúdo externo",
+    "taintOff": "O chat pergunta apenas para ferramentas que sempre perguntam"
   },
   "held": {
     "kindEdit": "edição",
@@ -160,6 +166,12 @@
       "reviewNothing": "Nenhum rascunho aguarda aprovação.",
       "reviewNeedsChat": "Uma revisão precisa de uma sessão de chat; envie uma mensagem primeiro e tente novamente.",
       "reviewFailed": "A revisão não pôde ser alcançada: {{reason}}"
-    }
+    },
+    "queueHeading": "Fila de postagem ({{count}})",
+    "queueNote": "Na fila de postagem. Rascunhos aprovados são postados automaticamente, do mais antigo primeiro e um por vez, conforme os limites de postagem permitirem: o agente abre a página acima em seu navegador, digita este texto e o envia. Nada para pressionar e nada para observar.",
+    "queueApiNote": "Na fila de postagem. Rascunhos aprovados são postados automaticamente, do mais antigo primeiro, conforme os limites de postagem permitirem. Este passa pela API oficial do YouTube como seu canal conectado; o YouTube pode retê-lo para revisão.",
+    "queueHeld": "Ainda não postado: {{reason}}",
+    "postingInQueue": "Postando agora. A Tela do Agente mostra isso.",
+    "approveQueueNote": "Um rascunho aprovado do Reddit, YouTube ou Facebook entra na fila de postagem e é postado automaticamente; o bot do Discord envia um rascunho no Discord."
   }
 }

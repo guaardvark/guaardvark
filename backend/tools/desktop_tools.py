@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import logging
+import os
 import re
 from typing import Any, Dict, List, Optional
 
@@ -124,6 +125,44 @@ class FileBulkOperationTool(BaseTool):
         )
     }
     
+    def file_effects(self, params) -> list:
+        """Every path the patterns match now, and where a move or copy would
+        put it (BaseTool.file_effects)."""
+        import glob
+        operation = params.get("operation")
+        destination = params.get("destination")
+        patterns = params.get("source_patterns") or []
+        if isinstance(patterns, str):
+            patterns = [patterns]
+        effects = []
+        for pattern in patterns:
+            for source in glob.glob(os.path.expanduser(str(pattern))):
+                if operation == "delete":
+                    effects.append({"op": "delete", "path": source})
+                elif operation in ("copy", "move") and destination:
+                    dest = os.path.join(os.path.expanduser(str(destination)), os.path.basename(source))
+                    if operation == "move":
+                        effects.append({"op": "move", "path": source, "dest": dest})
+                    elif not os.path.isdir(source):
+                        effects.append({"op": "write", "path": dest})
+        return effects
+
+    def outcome_checks(self, params, result) -> list:
+        """One check per path the service says it processed."""
+        meta = result.metadata if isinstance(result.metadata, dict) else {}
+        operation = meta.get("operation")
+        checks = []
+        for item in meta.get("processed") or []:
+            source, dest = item.get("source"), item.get("dest")
+            if operation == "delete" and source:
+                checks.append({"kind": "file_absent", "path": source})
+            elif operation == "move" and source and dest:
+                checks.append({"kind": "moved", "path": source, "dest": dest})
+            elif operation == "copy" and dest:
+                kind = "dir_exists" if os.path.isdir(source or "") else "file_exists"
+                checks.append({"kind": kind, "path": dest, "min_bytes": 0})
+        return checks
+
     def execute(self, **kwargs) -> ToolResult:
         if not DESKTOP_AUTOMATION_ENABLED:
             return ToolResult(
@@ -163,6 +202,7 @@ class FileBulkOperationTool(BaseTool):
 class AppLaunchTool(BaseTool):
     
     name = "app_launch"
+    reads_outside = "command output"
     read_only = False
     description = "Launch an application by name. Only whitelisted apps are allowed for security."
     parameters = {
@@ -187,6 +227,14 @@ class AppLaunchTool(BaseTool):
         )
     }
     
+    def outcome_checks(self, params, result) -> list:
+        meta = result.metadata if isinstance(result.metadata, dict) else {}
+        if "exit_code" in meta:
+            return [{"kind": "exit_code", "code": meta.get("exit_code")}]
+        if result.success and meta.get("pid"):
+            return [{"kind": "process_running", "pid": meta["pid"]}]
+        return []
+
     def execute(self, **kwargs) -> ToolResult:
         if not DESKTOP_AUTOMATION_ENABLED:
             return ToolResult(
@@ -514,6 +562,7 @@ class GUIHotkeyTool(BaseTool):
 class GUIScreenshotTool(BaseTool):
     
     name = "gui_screenshot"
+    reads_outside = "the screen"
     read_only = True
     description = "Capture a screenshot of the screen or a specific region. Returns base64-encoded image."
     parameters = {
@@ -628,6 +677,7 @@ class GUILocateImageTool(BaseTool):
 class ClipboardGetTool(BaseTool):
     
     name = "clipboard_get"
+    reads_outside = "the clipboard"
     read_only = True
     description = "Get the current text contents of the system clipboard."
     parameters = {}

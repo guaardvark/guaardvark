@@ -1,4 +1,5 @@
 
+import io
 import json
 import logging
 import os
@@ -9,11 +10,14 @@ import tempfile
 import time
 import zipfile
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 import requests
 from flask import Blueprint, current_app, jsonify, request, send_file
 from sqlalchemy import desc
+
+from backend.utils.clock import now_iso
 
 try:
     import psutil
@@ -821,7 +825,7 @@ def _selftest_results(test_mode: str, test_category: Optional[str], include_lega
     overall_status = _determine_overall_status(results)
     results["overall_status"] = overall_status
     results["test_mode"] = test_mode
-    results["timestamp"] = datetime.now().isoformat()
+    results["timestamp"] = now_iso()
 
     logger.info("Self-test results summary: %s", {
         "mode": test_mode,
@@ -1088,6 +1092,54 @@ def _determine_overall_status(results: dict) -> str:
         return "WARNING"
 
 
+def _install_root() -> Path:
+    return Path(current_app.root_path).resolve().parent
+
+
+def _report_app_facts() -> dict:
+    """What only the running backend knows, each check cheap and none of them
+    a model call: a report is asked for when something is already wrong."""
+    facts: dict = {"version": current_app.config.get("APP_VERSION") or _app_version()}
+    try:
+        from sqlalchemy import text
+        with db.engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        facts["database"] = "ok"
+    except Exception as e:  # noqa: BLE001 - the failure is the finding
+        facts["database"] = f"error: {e.__class__.__name__}: {str(e)[:200]}"
+    try:
+        from backend.plugins.plugin_manager import get_plugin_manager
+        plugins = get_plugin_manager().list_plugins()
+        facts["plugins"] = {
+            str(p.get("id") or p.get("name")): str(p.get("status"))
+            for p in plugins if isinstance(p, dict)
+        }
+    except Exception as e:  # noqa: BLE001
+        facts["plugins"] = f"not listed: {e.__class__.__name__}"
+    return facts
+
+
+# POST only: it writes a file. The zip is returned to the browser that asked
+# and to nobody else; see backend/services/problem_report.py for what is in it.
+@diagnostics_bp.route("/diagnostics/report", methods=["POST"])
+def problem_report():
+    from backend.services import problem_report as report
+
+    root = _install_root()
+    log_file = current_app.config.get("LOG_FILE_PATH")
+    log_dir = Path(log_file).parent if log_file else root / "logs"
+    name = report.report_filename()
+    try:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            zip_path = Path(tmpdir) / name
+            report.build_report(zip_path, root, log_dir, extra=_report_app_facts())
+            payload = io.BytesIO(zip_path.read_bytes())
+        return send_file(payload, mimetype="application/zip", as_attachment=True, download_name=name)
+    except Exception as e:
+        logger.error("Problem report could not be built: %s", e, exc_info=True)
+        return jsonify({"error": "The report could not be built. See logs/backend.log."}), 500
+
+
 # POST only: gathering diagnostics runs the model twice and writes probe files
 # (and, with include_system, a copy of the data), which a GET from any page
 # could otherwise start.
@@ -1117,6 +1169,15 @@ def export_diagnostics():
         if os.path.exists(log_file_path):
             with open(log_file_path, "r", encoding="utf-8") as f:
                 log_lines = f.readlines()[-500:]
+
+        # The export keeps rules and folder paths (it is this install's own
+        # record), but never a key: .env values, tokens and credentials in
+        # URLs are removed from the log tail and from every string written.
+        from backend.services import problem_report as report
+        secrets = report.secret_values(_install_root() / ".env")
+        results = report.redact_data(results, secrets, personal=False)
+        active_rules = report.redact_data(active_rules, secrets, personal=False)
+        log_lines = [report.redact(line, secrets, personal=False) for line in log_lines]
 
         with tempfile.TemporaryDirectory() as tmpdir:
             diag_path = os.path.join(tmpdir, "diagnostics.json")

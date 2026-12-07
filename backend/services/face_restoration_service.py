@@ -16,21 +16,21 @@ logger = logging.getLogger(__name__)
 FACE_HELPER_FILES = ("detection_Resnet50_Final.pth", "parsing_parsenet.pth")
 FACE_HELPER_ENTRY = "facexlib-face"
 ESRGAN_FILE = "RealESRGAN_x2plus.pth"
-# GFPGAN's licence (backend/services/model_license.py), read 2026-12-02: the
-# repository is Apache 2.0 "except for the third-party components" (StyleGAN2
-# code under NVIDIA's non-commercial licence, DFDNet under CC BY-NC-SA), and
-# nothing published says which terms cover the weights.
-GFPGAN_LICENSE = {
-    "name": "Apache License 2.0 with non-commercial third-party components",
-    "url": "https://github.com/TencentARC/GFPGAN/blob/master/LICENSE",
-    "commercial": "unknown",
-}
+# The registry entry whose Install (Manage Video Models) puts GFPGAN and
+# ESRGAN_FILE in data/models/face_restoration; it requires FACE_HELPER_ENTRY.
+WEIGHTS_ENTRY = "gfpgan-face-restore"
 
+
+def _weights_entry() -> dict:
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    return VIDEO_MODEL_REGISTRY[WEIGHTS_ENTRY]
 
 
 def license_entries():
-    """``(entry, name)`` for GFPGAN, as the gate hands it to model_license."""
-    yield {"license": GFPGAN_LICENSE}, "GFPGAN"
+    """``(entry, name)`` for GFPGAN, as the gate hands it to model_license: the
+    registry entry its Install gate uses, so one acknowledgement covers both."""
+    entry = _weights_entry()
+    yield entry, entry["name"]
 
 
 _helper_swap_lock = threading.Lock()
@@ -111,8 +111,8 @@ def _gfpganer_reading_helper_from(helper_dir: Optional[Path], **kwargs):
 class FaceRestorationService:
 
     def __init__(self):
-        project_root = Path(__file__).parent.parent.parent
-        self.models_dir = project_root / "data" / "models" / "face_restoration"
+        from backend.services.video_model_registry import face_restoration_dir
+        self.models_dir = face_restoration_dir()
         self.models_dir.mkdir(parents=True, exist_ok=True)
 
         try:
@@ -173,30 +173,23 @@ class FaceRestorationService:
         blocked = model_license.commercial_block_reason(*next(license_entries()))
         if blocked:
             return f"Face restoration skipped: {blocked}"
-        problems = []
-        local = [f"GFPGANv{self.gfpgan_model_version}.pth", ESRGAN_FILE]
-        missing_local = [f for f in local if not _present(self.models_dir / f)]
-        if missing_local:
-            problems.append(
-                f"{' and '.join(missing_local)} not in {self.models_dir}; no Install provides "
-                "them, so place the files there"
-            )
+        missing = [
+            f for f in (f"GFPGANv{self.gfpgan_model_version}.pth", ESRGAN_FILE)
+            if not _present(self.models_dir / f)
+        ]
         if self._find_face_helper_dir() is None:
-            install_name = FACE_HELPER_ENTRY
-            try:
-                from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
-                install_name = VIDEO_MODEL_REGISTRY[FACE_HELPER_ENTRY]["name"]
-            except Exception:  # noqa: BLE001 - the entry id still names it
-                pass
-            problems.append(
-                f"the face detector and parser ({', '.join(FACE_HELPER_FILES)}) are not "
-                f"installed; install '{install_name}' in Manage Video Models"
-            )
-        if not problems:
+            missing.extend(FACE_HELPER_FILES)
+        if not missing:
             return None
+        install_name = WEIGHTS_ENTRY
+        try:
+            install_name = _weights_entry()["name"]
+        except Exception:  # noqa: BLE001 - the entry id still names it
+            pass
         return (
-            "Face restoration skipped: " + "; ".join(problems)
-            + ". Face restoration never downloads weights on its own."
+            f"Face restoration skipped: {', '.join(missing)} not installed. Install "
+            f"'{install_name}' in Manage Video Models; it brings the face detector and "
+            "parser too. Face restoration never downloads weights on its own."
         )
 
     def _load_gfpgan(self) -> bool:

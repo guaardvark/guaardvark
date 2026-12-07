@@ -62,6 +62,7 @@ start_worker() {
     --queues="$queues" \
     --concurrency="$concurrency" \
     --max-memory-per-child="$max_memory" \
+    --without-gossip \
     --loglevel=info \
     --logfile="$LOGS_DIR/celery_${worker_name}.log" \
     >> "$LOGS_DIR/celery_${worker_name}.log" 2>&1 &
@@ -222,7 +223,10 @@ export GUAARDVARK_ENHANCED_MODE=true
 export GUAARDVARK_ROOT="$SCRIPT_DIR"
 export CELERY_WORKER_MODE=true
 # Must match start.sh: both processes share the card and the allocator policy.
-export PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True,max_split_size_mb:512,garbage_collection_threshold:0.8"
+# backend/utils/alloc_conf.py turns expandable_segments off on ROCm, where it corrupts results.
+# Run as a file with -I, as start.sh does.
+export PYTORCH_CUDA_ALLOC_CONF="$(python -I "$SCRIPT_DIR/backend/utils/alloc_conf.py" 2>/dev/null \
+    || echo "expandable_segments:True,max_split_size_mb:512,garbage_collection_threshold:0.8")"
 # Same quiet-library settings as start.sh, for workers started on their own.
 export HF_HUB_DISABLE_TELEMETRY="${HF_HUB_DISABLE_TELEMETRY:-1}"
 export DO_NOT_TRACK="${DO_NOT_TRACK:-1}"
@@ -230,7 +234,7 @@ export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"
 export UNSLOTH_DISABLE_STATISTICS="${UNSLOTH_DISABLE_STATISTICS:-1}"
 export PIP_DISABLE_PIP_VERSION_CHECK="${PIP_DISABLE_PIP_VERSION_CHECK:-1}"
 
-ulimit -n 65535
+ulimit -n 65535 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
 vader_info "File descriptor limit set to: $(ulimit -n)"
 
 vader_header "Enhanced Celery Worker Startup"

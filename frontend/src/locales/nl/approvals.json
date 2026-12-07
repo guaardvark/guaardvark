@@ -61,7 +61,9 @@
     "reject": "Weigeren",
     "cancel": "Annuleren",
     "goingOutNext": "Goedgekeurd — gaat er volgende uit ({{count}})",
-    "savedWaiting": "Opgeslagen. Het wacht nog op jouw goedkeuring."
+    "savedWaiting": "Opgeslagen. Het wacht nog op jouw goedkeuring.",
+    "clearHistory": "Wissen",
+    "clearHistoryTooltip": "Verberg alles wat hier staat in deze browser. Niets wordt verwijderd."
   },
   "chatTools": {
     "loadFailed": "Lijst kon niet worden geladen",
@@ -69,7 +71,11 @@
     "updateFailed": "Lijst kon niet worden bijgewerkt",
     "empty": "Chat vraagt om goedkeuring voor elke tool die dit nodig heeft. Het selecteren van \"Altijd goedkeuren\" op een toolkaart, of \"Altijd aanmaken\" op een bestandkaart, vermeldt de tool hier.",
     "intro": "Chat voert deze uit zonder te vragen.",
-    "askAgain": "Opnieuw vragen"
+    "askAgain": "Opnieuw vragen",
+    "taintLabel": "Vraag om toestemming voor elke wijziging zodra een chat externe inhoud heeft gelezen",
+    "taintHelp": "Uit: tools vragen alleen wanneer ze dat altijd doen. Aan: nadat een chatbeurt een webpagina, een bestand, een geïndexeerd document, het klembord, het scherm, de opdrachtuitvoer of het antwoord van een andere MCP-server heeft gelezen, toont elke latere stap in die beurt die iets wijzigt (schrijft, verplaatst, verwijdert, verzendt, klikt, typt, code uitvoert) eerst een goedkeuringskaart, zelfs voor tools die zijn ingesteld om altijd uit te voeren. Stappen die alleen lezen, blijven gewoon doorgaan.",
+    "taintOn": "Chat vraagt nu om toestemming voor elke wijziging zodra een beurt externe inhoud heeft gelezen",
+    "taintOff": "Chat vraagt alleen voor tools die altijd om toestemming vragen"
   },
   "held": {
     "kindEdit": "bewerking",
@@ -160,6 +166,12 @@
       "reviewNothing": "Er wachten geen concepten op goedkeuring.",
       "reviewNeedsChat": "Een beoordeling vereist een chatsessie; stuur eerst een bericht en probeer het opnieuw.",
       "reviewFailed": "De beoordeling kon niet worden bereikt: {{reason}}"
-    }
+    },
+    "queueHeading": "Postingswachtrij ({{count}})",
+    "queueNote": "In de postingswachtrij. Goedgekeurde concepten worden automatisch geplaatst, eerst de oudste en één voor één, binnen de limieten van de posting: de agent opent de pagina hierboven in zijn browser, typt deze tekst en verzendt deze. Niets om te drukken en niets om te volgen.",
+    "queueApiNote": "In de postingswachtrij. Goedgekeurde concepten worden automatisch geplaatst, eerst de oudste, binnen de limieten van de posting. Deze gaat via de officiële API van YouTube via je gekoppelde kanaal; YouTube kan deze vasthouden voor beoordeling.",
+    "queueHeld": "Nog niet geplaatst: {{reason}}",
+    "postingInQueue": "Nu aan het plaatsen. Het Agenten-scherm toont dit.",
+    "approveQueueNote": "Een goedgekeurde Reddit-, YouTube- of Facebook-concept gaat naar de postingswachtrij en wordt zelfstandig geplaatst; de Discord-bot verzendt een Discord-concept."
   }
 }

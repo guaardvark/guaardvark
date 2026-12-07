@@ -135,3 +135,15 @@ def test_config_report_unknown_client():
     code, report = cli.snippet_report("vim")
     assert code == 2
     assert report["error"]["code"] == "UNKNOWN_CLIENT"
+
+
+@pytest.mark.parametrize("client", ["codex", "grok", "antigravity", "opencode", "gemini"])
+def test_config_report_supports_all_installer_clients(scratch, monkeypatch, client):
+    from backend.mcp import cli
+
+    monkeypatch.setattr(cli.platform, "system", lambda: "Linux")
+    code, report = cli.snippet_report(client)
+    assert code == 0 and report["status"] == "success"
+    assert report["data"]["client"] == client
+    assert report["data"]["where"]
+    assert isinstance(report["data"]["snippet"], dict)

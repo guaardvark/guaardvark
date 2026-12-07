@@ -31,6 +31,10 @@ REQUESTED_PROFILE=""
 EXPECT_PROFILE=0
 VOICE_FLAG_GIVEN=0
 EXTERNAL_OLLAMA_FLAG=0
+# Set only by --allow-downloads, never inherited: a value left in the environment
+# would quietly let every start download past Network Access.
+GV_START_ALLOW_DOWNLOADS=0
+unset GV_START_NETWORK
 PROGRESS_FILE="${GUAARDVARK_PROGRESS_FILE:-}"
 EXPECT_PROGRESS_FILE=0
 for arg in "$@"; do
@@ -62,6 +66,9 @@ for arg in "$@"; do
       echo "  --dev-server       Serve the interface from source with the Vite dev server, so an"
       echo "                     edit to frontend/src shows in open pages at once (for working on"
       echo "                     the interface; GUAARDVARK_FRONTEND_SERVE=dev in .env keeps it on)"
+      echo "  --allow-downloads  Let this start download what it needs (packages, Ollama, the default"
+      echo "                     models) even when Network Access is not set to Internet. Changes"
+      echo "                     nothing in Settings"
       echo "  --skip-migrations  Skip database migration checks"
       echo "  --skip-postgres    Skip PostgreSQL setup (for external DB users)"
       echo "  --external-ollama  Use an Ollama you run yourself: never start it, never stop it"
@@ -94,6 +101,7 @@ for arg in "$@"; do
     --build-frontend) AUTO_BUILD_FRONTEND=1 ;;
     --no-auto-build) AUTO_BUILD_FRONTEND=0 ;;
     --dev-server) DEV_SERVER_FLAG=1 ;;
+    --allow-downloads) GV_START_ALLOW_DOWNLOADS=1 ;;
     --skip-migrations) export GUAARDVARK_SKIP_MIGRATIONS=1 ;;
     --skip-postgres) export GUAARDVARK_SKIP_POSTGRES=1 ;;
     --app-mode) LAUNCH_BROWSER=1 ;;
@@ -155,6 +163,13 @@ mkdir -p "$SCRIPT_DIR/.start_cache"
 . "$SCRIPT_DIR/scripts/lib/venv_pins.sh"
 . "$SCRIPT_DIR/scripts/lib/frontend_build_fp.sh"   # frontend_build_fp
 . "$SCRIPT_DIR/scripts/lib/apt_install.sh"   # gv_apt_install
+# Downloads start.sh makes on its own follow Network Access (gv_may_download):
+# the installation itself and ./start.sh --allow-downloads may download; an
+# ordinary start downloads only when the mode is Internet.
+# shellcheck source=scripts/lib/network_access.sh
+. "$SCRIPT_DIR/scripts/lib/network_access.sh"
+GV_START_CONTEXT=1
+export GV_START_ALLOW_DOWNLOADS
 # shellcheck source=scripts/lib/ollama_lifecycle.sh
 . "$SCRIPT_DIR/scripts/lib/ollama_lifecycle.sh"   # ollama_flag_on
 start_lock_acquire
@@ -257,8 +272,10 @@ if [ -f "$MANAGER_SCRIPT" ]; then
     if [ -x "$VENV_PY" ] && "$VENV_PY" -c "import numpy, flask, celery" >/dev/null 2>&1; then
         if ! "$MANAGER_SCRIPT" check "$SCRIPT_DIR"; then
             vader_warn "Environment issues detected by System Manager."
-            vader_info "Auto-repairing environment..."
-            "$MANAGER_SCRIPT" repair "$SCRIPT_DIR" || vader_warn "Auto-repair had issues, continuing with startup..."
+            if gv_may_download "the packages System Manager would reinstall"; then
+                vader_info "Auto-repairing environment..."
+                "$MANAGER_SCRIPT" repair "$SCRIPT_DIR" || vader_warn "Auto-repair had issues, continuing with startup..."
+            fi
         fi
     else
         # No usable venv: step 5 (ensure_python_env) creates it with the Python
@@ -427,6 +444,13 @@ export UNSLOTH_DISABLE_STATISTICS="${UNSLOTH_DISABLE_STATISTICS:-1}"
 export PIP_DISABLE_PIP_VERSION_CHECK="${PIP_DISABLE_PIP_VERSION_CHECK:-1}"
 export NPM_CONFIG_UPDATE_NOTIFIER="${NPM_CONFIG_UPDATE_NOTIFIER:-false}"
 
+# Node uses its own CA list, not the system store, so behind a proxy that
+# re-signs HTTPS npm fails with SELF_SIGNED_CERT_IN_CHAIN while curl, apt and
+# pip work. Trust the system store as well (it adds to Node's list).
+if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -r /etc/ssl/certs/ca-certificates.crt ]; then
+    export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
+fi
+
 BACKEND_STARTUP_LOG_FILE="$LOGS_DIR/backend_startup.log"
 FRONTEND_LOG_FILE="$LOGS_DIR/frontend.log"
 
@@ -476,13 +500,20 @@ fi
 
 # host_resolves NAME: does the system resolver answer for NAME? `getent` is glibc
 # only; macOS has none, so without the fallbacks every Mac start reported broken DNS.
-# True when package installs can reach their index. GUAARDVARK_OFFLINE=1 forces
-# "no" (Flight Mode, or a known outage). Behind a proxy, local DNS is the wrong
-# probe (see ensure_backend_python_environment), so a proxy counts as reachable.
+# install_network_up HOST WHAT: may this start download WHAT from HOST's index,
+# and can it? Network Access first (gv_may_download says why not); GUAARDVARK_OFFLINE=1
+# forces "no" (Flight Mode, or a known outage). Behind a proxy, local DNS is the
+# wrong probe (see ensure_backend_python_environment), so a proxy counts as reachable.
 install_network_up() {
-    [ "${GUAARDVARK_OFFLINE:-0}" = "1" ] && return 1
+    if [ "${GUAARDVARK_OFFLINE:-0}" = "1" ]; then
+        vader_warn "GUAARDVARK_OFFLINE=1 is set, so start.sh did not download ${2:-anything}."
+        return 1
+    fi
+    gv_may_download "${2:-packages from $1}" || return 1
     [ -n "${https_proxy:-${HTTPS_PROXY:-${http_proxy:-${HTTP_PROXY:-}}}}" ] && return 0
-    host_resolves "$1"
+    host_resolves "$1" && return 0
+    vader_warn "$1 is unreachable, so start.sh did not download ${2:-anything}."
+    return 1
 }
 
 # Fingerprint of the checkout: HEAD, uncommitted edits to tracked files, and the
@@ -625,7 +656,7 @@ check_node_version() {
         if is_macos; then
             vader_info "Upgrade with: brew upgrade node"
         else
-            vader_info "Install Node.js 22 LTS from https://nodejs.org, then re-run."
+            vader_info "Install Node.js 26 LTS from https://nodejs.org, then re-run."
         fi
         return 1
     fi
@@ -1633,10 +1664,15 @@ ensure_backend_python_environment() {
 
     # A working venv whose requirements changed is updated when the network is
     # there; without it, start on what is installed rather than refuse to start.
-    if [ "$needed" -eq 1 ] && [ "${VENV_REQS_STALE:-0}" -eq 1 ] && ! install_network_up pypi.org; then
-        vader_warn "Requirements changed since the last install, but the package index is unreachable."
-        vader_info "Starting on the installed packages; the next ./start.sh with a network connection updates them."
+    if [ "$needed" -eq 1 ] && [ "${VENV_REQS_STALE:-0}" -eq 1 ] \
+       && ! install_network_up pypi.org "the Python packages that changed since the last install"; then
+        vader_info "Starting on the installed packages; the next ./start.sh that may download updates them."
         return 0
+    fi
+
+    if [ "$needed" -eq 1 ] && ! gv_may_download "the Python packages Guaardvark needs"; then
+        vader_error "The Python environment is incomplete and this start may not download its packages."
+        return 1
     fi
 
     if [ "$needed" -eq 1 ]; then
@@ -1831,6 +1867,25 @@ ensure_backend_python_environment() {
     return 0
 }
 
+# npm_failure_cause: one plain sentence for the last failed npm run, read from
+# npm's own debug log (npm itself often prints only "Exit handler never called!").
+npm_failure_cause() {
+    local logdir newest text
+    logdir="$(npm config get cache 2>/dev/null)/_logs"
+    newest=$(ls -t "$logdir"/*-debug-*.log 2>/dev/null | head -1)
+    text="$(tail -n 300 "$newest" 2>/dev/null; tail -n 200 "$SETUP_LOG" 2>/dev/null)"
+    case "$text" in
+        *SELF_SIGNED_CERT_IN_CHAIN*|*UNABLE_TO_GET_ISSUER_CERT*|*UNABLE_TO_VERIFY_LEAF_SIGNATURE*|*CERT_HAS_EXPIRED*)
+            echo "npm does not trust the HTTPS certificate on this network (a proxy that re-signs HTTPS?). Set NODE_EXTRA_CA_CERTS to that CA file and run ./start.sh again." ;;
+        *ENOSPC*)
+            echo "The disk is full. Free some space and run ./start.sh again." ;;
+        *ENOTFOUND*|*EAI_AGAIN*|*ETIMEDOUT*|*ECONNRESET*|*ECONNREFUSED*)
+            echo "npm could not reach registry.npmjs.org. Check the network connection and run ./start.sh again." ;;
+        *EACCES*|*EPERM*|*"error writing to the directory"*)
+            echo "npm cannot write to its cache ($(npm config get cache 2>/dev/null)). Fix its ownership, or set npm_config_cache to a folder you own, and run ./start.sh again." ;;
+    esac
+}
+
 ensure_frontend_deps() {
     local nm="$FRONTEND_DIR/node_modules"
     local lock="$FRONTEND_DIR/package-lock.json"
@@ -1857,9 +1912,13 @@ ensure_frontend_deps() {
         # npm ci deletes node_modules before downloading, so offline it would
         # leave the UI with nothing. Keep the installed tree until the registry
         # is reachable; the stamp stays old, so the next online start updates it.
-        if [ -d "$nm" ] && ! install_network_up registry.npmjs.org; then
-            vader_warn "Frontend lockfile changed, but the npm registry is unreachable — keeping the installed node_modules."
+        if [ -d "$nm" ] && ! install_network_up registry.npmjs.org "the interface's changed npm packages"; then
+            vader_info "Keeping the installed node_modules; the next ./start.sh that may download updates them."
             return 0
+        fi
+        if ! gv_may_download "the interface's npm packages"; then
+            vader_error "The interface's packages (frontend/node_modules) are missing and this start may not download them."
+            return 1
         fi
         vader_info "Ensuring frontend dependencies (using npm ci for lockfile safety)..."
         progress_info "Installing the interface's packages (npm ci)"
@@ -1874,6 +1933,9 @@ ensure_frontend_deps() {
                 GUAARDVARK_NODE_REPLACED=0
             else
                 vader_error "Frontend dependency installation failed. See $SETUP_LOG"
+                local _npm_cause
+                _npm_cause="$(npm_failure_cause)"
+                [ -n "$_npm_cause" ] && vader_error "Cause: $_npm_cause"
                 return 1
             fi
         fi
@@ -2002,7 +2064,8 @@ if ollama_flag_on "${GUAARDVARK_OLLAMA_EXTERNAL:-}" \
 fi
 if ! command_exists "ollama"; then
     vader_warn "ollama command line tool not found."
-    if command_exists apt-get && [ "$FAST_START" -ne 1 ] && [ "$OLLAMA_INSTALL_WANTED" -eq 1 ]; then
+    if command_exists apt-get && [ "$FAST_START" -ne 1 ] && [ "$OLLAMA_INSTALL_WANTED" -eq 1 ] \
+       && gv_may_download "Ollama (ollama.com/install.sh)"; then
         # Ollama installer's tarball is zstd-compressed — extraction silently fails on minimal images without it.
         progress_info "Installing Ollama"
         _vader_sudo_v "install Ollama" || true
@@ -2049,7 +2112,7 @@ _ffmpeg_libs_missing() {
     [ -x "$ldc" ] && ! "$ldc" -p 2>/dev/null | grep -q 'libavcodec\.so\.'
 }
 if ! command_exists ffmpeg || _ffmpeg_libs_missing; then
-    if command_exists apt-get && [ "$FAST_START" -ne 1 ]; then
+    if command_exists apt-get && [ "$FAST_START" -ne 1 ] && gv_may_download "FFmpeg"; then
         vader_info "Installing FFmpeg (voice features and audio file I/O need it)"
         progress_info "Installing FFmpeg"
         _vader_sudo_v "install ffmpeg" || true
@@ -2141,7 +2204,7 @@ vader_separator
 
 progress_step redis "Starting Redis" 10
 vader_step 3 "Ensuring Redis service is running..."
-_vader_run "$SETUP_LOG" -- "$(dirname "$0")/start_redis.sh" || { vader_error "Redis failed to start"; exit 1; }
+_vader_run "$SETUP_LOG" -- env GV_START_CONTEXT=1 "$(dirname "$0")/start_redis.sh" || { vader_error "Redis failed to start"; exit 1; }
 # start_redis.sh rewrites REDIS_URL when an alt port dies — pick it up immediately
 # so later Celery / backend exports match a live broker.
 if [ -f "$SCRIPT_DIR/.env" ]; then
@@ -2170,7 +2233,7 @@ vader_separator
 
 progress_step postgres "Starting the database" 14
 vader_step 4 "Ensuring PostgreSQL database is ready..."
-_vader_run "$SETUP_LOG" -- "$(dirname "$0")/start_postgres.sh" || { vader_error "PostgreSQL setup failed"; exit 1; }
+_vader_run "$SETUP_LOG" -- env GV_START_CONTEXT=1 "$(dirname "$0")/start_postgres.sh" || { vader_error "PostgreSQL setup failed"; exit 1; }
 if [ -f "$SCRIPT_DIR/.env" ]; then
   set -a
   . "$SCRIPT_DIR/.env"
@@ -2186,6 +2249,8 @@ if [ ! -d "$VENV_DIR" ]; then
     FIRST_SETUP_DONE=0
     vader_info "Creating Python venv at $VENV_DIR"
     $PYTHON_CMD -m venv "$VENV_DIR" || { vader_error "Failed to create venv"; exit 1; }
+    # No venv until now: this run installs Guaardvark, so its downloads go ahead.
+    GV_START_NETWORK=allowed
 fi
 
 if [ "$FIRST_SETUP_DONE" -eq 0 ]; then
@@ -2227,7 +2292,8 @@ CLI_DIR="$SCRIPT_DIR/cli"
 CLI_VENV_DIR="$VENV_DIR"
 if [ -d "$CLI_DIR" ] && [ -f "$CLI_DIR/setup.py" ]; then
     if [ -d "$CLI_VENV_DIR" ]; then
-        if [ ! -f "$CLI_VENV_DIR/bin/guaardvark" ] && [ -x "$CLI_VENV_DIR/bin/python" ]; then
+        if [ ! -f "$CLI_VENV_DIR/bin/guaardvark" ] && [ -x "$CLI_VENV_DIR/bin/python" ] \
+           && gv_may_download "the packages the guaardvark command needs"; then
             vader_info "CLI binary missing — installing editable cli package..."
             if _vader_run "$SETUP_LOG" -- "$CLI_VENV_DIR/bin/python" "$SCRIPT_DIR/scripts/dep_reconciler.py" --only cli_venv --force --repo-root "$SCRIPT_DIR"; then
                 vader_success "CLI tool installed"
@@ -2448,6 +2514,11 @@ else
     vader_info "Ollama tuning disabled (GUAARDVARK_OLLAMA_TUNING=0)"
 fi
 
+# No Ollama cloud models or Ollama web search (remote inference on ollama.com):
+# chat runs on this machine. Outside the tuning switch on purpose. A value set
+# in .env or the environment wins. The systemd drop-in below carries the same.
+export OLLAMA_NO_CLOUD="${OLLAMA_NO_CLOUD:-1}"
+
 # ── Ollama systemd drop-in installer (P1-6 fix-b) ──
 # The preferred launch path below is `sudo systemctl start ollama`, which inherits
 # systemd's environment — NOT this shell's. So the exports above don't reach a
@@ -2462,7 +2533,8 @@ OLLAMA_DROPIN_TEMPLATE="$SCRIPT_DIR/scripts/ollama-systemd-dropin.conf"
 OLLAMA_DROPIN_RENDERED="$SCRIPT_DIR/data/ollama-dropin.rendered.conf"
 OLLAMA_DROPIN_DST="/etc/systemd/system/ollama.service.d/guaardvark-tuning.conf"
 
-if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl; then
+# The drop-in only matters to a systemd-managed Ollama; containers and WSL without systemd run it directly.
+if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl && [ -d /run/systemd/system ] && command_exists ollama; then
     DROPIN_SRC="$OLLAMA_DROPIN_TEMPLATE"
     if [ -x "$VENV_DIR/bin/python" ]; then
         # Try to render from policy (best: includes current NUM_PARALLEL + VULKAN etc.)
@@ -2476,6 +2548,7 @@ if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl; then
                 # "Assignment outside of section" and the tuning silently does nothing.
                 echo "[Service]"
                 cat "$OLLAMA_DROPIN_RENDERED"
+                echo "Environment=\"OLLAMA_NO_CLOUD=$OLLAMA_NO_CLOUD\""
             } > "$OLLAMA_DROPIN_RENDERED.tmp" && mv "$OLLAMA_DROPIN_RENDERED.tmp" "$OLLAMA_DROPIN_RENDERED"
             DROPIN_SRC="$OLLAMA_DROPIN_RENDERED"
         fi
@@ -2703,20 +2776,28 @@ except Exception:
     # reports for it (ollama_model_kinds). Detect absence of either class.
     BOOT_KINDS="$(printf '%s\n' "$BOOT_LIST" | ollama_model_kinds)"
     if ! printf '%s\n' "$BOOT_KINDS" | grep -q "	chat	"; then
-        vader_info "No chat model found — pulling $BOOT_CHAT_MODEL (one-time, ~minutes)..."
-        progress_info "Downloading the chat model $BOOT_CHAT_MODEL"
-        ollama_pull_retry "$BOOT_CHAT_MODEL" \
-            && vader_success "Chat model ready: $BOOT_CHAT_MODEL" \
-            || vader_warn "Failed to pull $BOOT_CHAT_MODEL after retries (non-critical; see logs/ollama_bootstrap.log). Pull manually: ollama pull $BOOT_CHAT_MODEL"
+        if gv_may_download "the chat model $BOOT_CHAT_MODEL"; then
+            vader_info "No chat model found — pulling $BOOT_CHAT_MODEL (one-time, ~minutes)..."
+            progress_info "Downloading the chat model $BOOT_CHAT_MODEL"
+            ollama_pull_retry "$BOOT_CHAT_MODEL" \
+                && vader_success "Chat model ready: $BOOT_CHAT_MODEL" \
+                || vader_warn "Failed to pull $BOOT_CHAT_MODEL after retries (non-critical; see logs/ollama_bootstrap.log). Pull manually: ollama pull $BOOT_CHAT_MODEL"
+        else
+            vader_warn "Chat has no model to answer with until $BOOT_CHAT_MODEL is installed."
+        fi
     else
         vader_success "Chat model already present"
     fi
     if ! printf '%s\n' "$BOOT_KINDS" | grep -q "	embedding	"; then
-        vader_info "No embedding model found — pulling $BOOT_EMBED_MODEL (one-time)..."
-        progress_info "Downloading the embedding model $BOOT_EMBED_MODEL"
-        ollama_pull_retry "$BOOT_EMBED_MODEL" \
-            && vader_success "Embedding model ready: $BOOT_EMBED_MODEL" \
-            || vader_warn "Failed to pull $BOOT_EMBED_MODEL after retries (non-critical; RAG stays disabled until present). Pull manually: ollama pull $BOOT_EMBED_MODEL"
+        if gv_may_download "the embedding model $BOOT_EMBED_MODEL"; then
+            vader_info "No embedding model found — pulling $BOOT_EMBED_MODEL (one-time)..."
+            progress_info "Downloading the embedding model $BOOT_EMBED_MODEL"
+            ollama_pull_retry "$BOOT_EMBED_MODEL" \
+                && vader_success "Embedding model ready: $BOOT_EMBED_MODEL" \
+                || vader_warn "Failed to pull $BOOT_EMBED_MODEL after retries (non-critical; RAG stays disabled until present). Pull manually: ollama pull $BOOT_EMBED_MODEL"
+        else
+            vader_warn "Document search stays off until $BOOT_EMBED_MODEL is installed."
+        fi
     else
         vader_success "Embedding model already present"
     fi
@@ -2783,7 +2864,7 @@ else
             if [ -f "$WHISPER_DIR/Makefile" ] || [ -f "$WHISPER_DIR/CMakeLists.txt" ]; then
                 vader_info "Whisper.cpp not built. Building from source..."
                 if ! command_exists cmake || ! command_exists make || ! command_exists gcc; then
-                    if command_exists apt-get; then
+                    if command_exists apt-get && gv_may_download "the build tools for Whisper.cpp (cmake, build-essential)"; then
                         sudo apt-get update && sudo apt-get install -y cmake build-essential 2>/dev/null || {
                             vader_warn "Cannot install build dependencies. Install via Settings > Voice later."
                             VOICE_AVAILABLE=0
@@ -3018,6 +3099,9 @@ vader_success "Post-bootstrap validation passed (core Python environment is usab
 if [ "$FAST_START" -eq 0 ]; then
     cd "$SCRIPT_DIR"
     _VADER_ACTIVITY="preflight check"
+    # One run per file: the failure summary below greps this log, and older
+    # runs would put their failures in this run's report.
+    : > "$GUAARDVARK_LOG_DIR/preflight.log"
     PYTHONPATH="$SCRIPT_DIR:$PYTHONPATH" _vader_run "$GUAARDVARK_LOG_DIR/preflight.log" -- python3 scripts/preflight_check.py --quick
     _pf_rc=$?
     if [ "$_pf_rc" -ne 0 ]; then
@@ -3041,7 +3125,7 @@ export GUAARDVARK_CONTEXT_PERSISTENCE=true
 export GUAARDVARK_RAG_DEBUG=true
 export GUAARDVARK_UNIFIED_INDEX=true
 export GUAARDVARK_ROOT="$SCRIPT_DIR"
-export TZ="America/New_York"
+# TZ is left alone: the machine's own zone applies unless TZ is set in the environment or .env.
 export CUDA_DEVICE_ORDER="PCI_BUS_ID"
 export TORCH_CUDNN_V8_API_ENABLED=1
 export OLLAMA_NUM_CTX=8192
@@ -3050,7 +3134,12 @@ export OLLAMA_NUM_CTX=8192
 export OLLAMA_MAX_LOADED_MODELS="${OLLAMA_MAX_LOADED_MODELS:-1}"
 
 # Must match start_celery.sh: both processes share the card and the allocator policy.
-export PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True,max_split_size_mb:512,garbage_collection_threshold:0.8"
+# backend/utils/alloc_conf.py turns expandable_segments off on ROCm, where it corrupts results.
+# Run as a file, not with -m: the helper needs only the standard library, and -m would import
+# the backend package first (about 0.85 s). -I keeps backend/utils/platform.py from shadowing
+# the standard library's platform module.
+export PYTORCH_CUDA_ALLOC_CONF="$("$VENV_DIR/bin/python" -I "$SCRIPT_DIR/backend/utils/alloc_conf.py" 2>/dev/null \
+    || echo "expandable_segments:True,max_split_size_mb:512,garbage_collection_threshold:0.8")"
 
 # GPU power limit policy. The board limit is the operator's call: a limit the
 # supply cannot sustain hard-freezes the box mid-generation, and an operator-set
@@ -3214,7 +3303,8 @@ if [ "$BACKEND_ADOPTED" -eq 0 ]; then
     vader_info "Launching Flask backend in background..."
     export GUAARDVARK_ROOT="$SCRIPT_DIR"
 
-    ulimit -n 65535
+    # An unprivileged shell may not raise past its hard limit; take the hard limit then.
+    ulimit -n 65535 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
     vader_info "File descriptor limit set to: $(ulimit -n)"
 
     nohup env GUAARDVARK_ROOT="$SCRIPT_DIR" FLASK_PORT="$FLASK_PORT" VITE_PORT="$VITE_PORT" GUAARDVARK_MIGRATIONS_VERIFIED="${GUAARDVARK_MIGRATIONS_VERIFIED:-}" "$VENV_DIR/bin/python" -m backend.app >> "$BACKEND_STARTUP_LOG_FILE" 2>&1 &
@@ -3291,12 +3381,12 @@ else
     export GUAARDVARK_ENHANCED_MODE=true
     export GUAARDVARK_ROOT="$SCRIPT_DIR"
 
-    ulimit -n 65535
+    ulimit -n 65535 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
 
     # --concurrency=1 --pool=solo: prefork forks workers AFTER the parent may have initialized
     # CUDA, which is the documented leaked-semaphore death class (PIDs 3047360/3065470). solo +
     # single concurrency also upholds the single-GPU invariant (never two GPU tasks at once).
-    nohup celery -A backend.celery_app.celery worker --loglevel=info --concurrency=1 --pool=solo >> "$LOGS_DIR/celery.log" 2>&1 &
+    nohup celery -A backend.celery_app.celery worker --loglevel=info --concurrency=1 --pool=solo --without-gossip >> "$LOGS_DIR/celery.log" 2>&1 &
     CELERY_PID=$!
     echo "$CELERY_PID" > "$SCRIPT_DIR/pids/celery.pid"
     vader_success "Single Celery worker started (PID: $CELERY_PID)"
@@ -3457,9 +3547,12 @@ if [ "$FRONTEND_CAN_SERVE" -eq 1 ]; then
     # A Vite server exits when its terminal hangs up or its stdin closes, and
     # npm does not pass nohup's ignore on to it. On WSL that takes the studio down
     # with the window, so there it runs in its own session with stdin detached;
-    # CI=true is Vite's own switch for "do not watch stdin".
+    # CI=true is Vite's own switch for "do not watch stdin". Elsewhere a session of
+    # its own is enough. macOS has no setsid.
     if [ "${GUAARDVARK_IS_WSL:-0}" = 1 ] && command -v setsid >/dev/null 2>&1; then
         setsid nohup env CI=true $NPM_CMD run "$FRONTEND_NPM_SCRIPT" -- --host --port=$VITE_PORT >> "$FRONTEND_LOG_FILE" 2>&1 < /dev/null &
+    elif command -v setsid >/dev/null 2>&1; then
+        nohup setsid $NPM_CMD run "$FRONTEND_NPM_SCRIPT" -- --host --port=$VITE_PORT >> "$FRONTEND_LOG_FILE" 2>&1 &
     else
         nohup $NPM_CMD run "$FRONTEND_NPM_SCRIPT" -- --host --port=$VITE_PORT >> "$FRONTEND_LOG_FILE" 2>&1 &
     fi
@@ -3806,11 +3899,27 @@ if progress_on; then
     fi
 fi
 
+# Only list the studio URL when something of ours answers on it.
+READY_HEADLINE="studio is up"
+READY_STUDIO_URL="http://localhost:$VITE_PORT"
+STUDIO_UP=1
+if [ "$FRONTEND_CAN_SERVE" -ne 1 ] || ! check_frontend_health "$VITE_PORT" 2; then
+    STUDIO_UP=0
+    READY_HEADLINE="api is up, studio is not"
+    READY_STUDIO_URL=""
+    LAN_IPS_PRINTED=""
+fi
+
 vader_ready_card "$DURATION" \
-    "http://localhost:$VITE_PORT" \
+    "$READY_STUDIO_URL" \
     "http://localhost:$FLASK_PORT" \
     "$LAN_IPS_PRINTED" \
-    "$BACKEND_STARTUP_LOG_FILE"
+    "$BACKEND_STARTUP_LOG_FILE" \
+    "$READY_HEADLINE"
+
+if [ "$STUDIO_UP" -ne 1 ]; then
+    vader_error "The studio (web UI) is not running, so http://localhost:$VITE_PORT will not open. Cause: $FRONTEND_LOG_FILE (build) and $SETUP_LOG (npm install). Fix it, then run ./start.sh again."
+fi
 
 if [ "$WSL_NAT_LAN" = 1 ]; then
     wsl_network_note "$VITE_PORT"

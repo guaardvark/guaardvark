@@ -236,7 +236,7 @@ def get_local_embedding_model():
         from llama_index.embeddings.ollama import OllamaEmbedding
 
         model_name = get_active_embedding_model()
-        logger.info(f"get_local_embedding_model: Using Ollama embedding: {model_name}")
+        logger.debug(f"get_local_embedding_model: Using Ollama embedding: {model_name}")
 
         # Asymmetric query/passage prefixes (P1-4a) — must match the primary
         # client in force_local_llama_index_config() so queries and passages

@@ -40,6 +40,7 @@ vi.mock("../../api/jobsService", () => ({
   listJobs: vi.fn(async () => ({ jobs: [] })),
   cancelJob: vi.fn(),
   JOB_KINDS: { VIDEO_GEN: "video_gen" },
+  JOB_KINDS_FOR_MEDIA_PANEL: ["video_gen", "music_video", "video_render", "image_batch"],
 }));
 vi.mock("../../api/taskService", () => ({ processTaskQueue: vi.fn() }));
 vi.mock("../../contexts/StatusContext", () => ({

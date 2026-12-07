@@ -24,7 +24,7 @@ from typing import Optional, Dict, Any
 from sqlalchemy import create_engine, text as sa_text
 from sqlalchemy.orm import sessionmaker
 
-from backend.services.task_scheduler import task_prompt
+from backend.services.task_scheduler import system_with_rule, task_prompt, task_rule_text, with_rule
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -248,6 +248,15 @@ def execute_generic_llm_task(task: Dict[str, Any], progress_callback) -> str:
         raise
 
 
+def _rule_text(task: Dict[str, Any]) -> str:
+    """The job's Prompt Rule text, read on this worker's own session."""
+    session = get_db_session()
+    try:
+        return task_rule_text(task, session)
+    finally:
+        session.close()
+
+
 def _detect_code_file_request(task: Dict[str, Any]) -> bool:
     """Detect if a task is requesting code file generation"""
     # Check output filename for code file extensions
@@ -285,7 +294,7 @@ def _generate_llm_content(task: Dict[str, Any], model_name: str, progress_callba
 
         llm = build_ollama(model_name, base_url=ollama_base_url, request_timeout=min(timeout, 300.0))
 
-        prompt = task_prompt(task)
+        prompt = with_rule(task_prompt(task), _rule_text(task))
 
         progress_callback(50, f"LLM generating content...")
 
@@ -323,7 +332,10 @@ def _generate_code_file(task: Dict[str, Any], model_name: str, progress_callback
         progress_callback(50, f"Generating code file...")
 
         messages = [
-            ChatMessage(role=MessageRole.SYSTEM, content="You are an expert software developer. Generate complete, working code files exactly as requested. Do not include explanations or markdown formatting."),
+            ChatMessage(role=MessageRole.SYSTEM, content=system_with_rule(
+                "You are an expert software developer. Generate complete, working code files exactly as requested. Do not include explanations or markdown formatting.",
+                _rule_text(task),
+            )),
             ChatMessage(role=MessageRole.USER, content=enhanced_prompt),
         ]
 
@@ -615,20 +627,14 @@ def execute_unified_task(self, task_id: int):
                 elif task_type == 'social_outreach_share':
                     subreddit = (wf.get('subreddit') or '').strip()
                     link_url = (wf.get('link_url') or '').strip()
-                    from backend.services.social_outreach import profile
-                    if not subreddit or not link_url:
+                    if not subreddit:
                         from backend.tasks.social_outreach_tasks import _load_targets, _next_target
-                        targets = _load_targets()
-                        reddit_targets = targets.get("reddit") or {}
-                        if not subreddit:
-                            subs = reddit_targets.get("share_subs") or []
-                            subreddit = _next_target("reddit_share", subs) or ''
-                        if not link_url:
-                            link_url = reddit_targets.get("default_share_url") or profile.site_url()
+                        subs = ((_load_targets().get("reddit") or {}).get("share_subs")) or []
+                        subreddit = _next_target("reddit_share", subs) or ''
+                    # Without a link the pass picks one from the materials
+                    # bin for what the community is discussing.
                     if not subreddit:
                         output = {"skipped": True, "reason": "no_targets"}
-                    elif not link_url:
-                        output = {"skipped": True, "reason": profile.no_link_reason()}
                     else:
                         update_progress(35, f"Running Outreach self-share for r/{subreddit}")
                         from backend.services.social_outreach.self_share import SelfShareLoop

@@ -29,7 +29,8 @@
     "couldNotRemove": "No se pudo eliminar",
     "addNewModel": "Añadir nuevo modelo",
     "deleteDownloadedFiles": "Eliminar archivos descargados",
-    "removeTitle": "¿Eliminar {{name}}?"
+    "removeTitle": "¿Eliminar {{name}}?",
+    "notCommercial": "No disponible"
   },
   "addModel": {
     "couldNotAdd": "No se pudo añadir",
@@ -106,7 +107,13 @@
     "pluginRunning": "Audio Foundry en ejecución",
     "pluginStatus": "Audio Foundry {{status}}",
     "stopped": "detenido",
-    "startPlugin": "Iniciar plugin"
+    "startPlugin": "Iniciar plugin",
+    "removed": "{{name}} eliminado ({{size}} liberados).",
+    "removeDescription": "Borra estos archivos de este equipo. Instalar los vuelve a descargar.",
+    "removeFrees": "Libera",
+    "removeEnvironment": "Borrar también su entorno de Python {{path}} ({{size}})",
+    "environmentShared": "Su entorno de Python {{path}} se conserva: lo usa {{names}}.",
+    "removeKeeps": "tu audio generado, las voces guardadas y los demás modelos"
   },
   "imageModels": {
     "removed": "Eliminado {{name}}.",
@@ -275,5 +282,18 @@
     "deleteDescription": "Quita el modelo de Ollama en esta máquina. Si lo vuelves a instalar, se descarga de nuevo.",
     "deleteFrees": "Libera hasta",
     "deleteKeeps": "tus chats, documentos y otros modelos"
+  },
+  "commercialAck": {
+    "review": "Revisar licencia",
+    "title": "{{name}}",
+    "titleUnknown": "Sin licencia registrada",
+    "body": "Esta licencia permite el uso comercial bajo estas condiciones:",
+    "bodyUnknown": "No hay ninguna licencia que permita el uso comercial registrada para este modelo. Lee su licencia donde la obtuviste y confírmalo aquí una vez lo hayas hecho.",
+    "readLicence": "Leer la licencia",
+    "scope": "La confirmación cubre todos los modelos bajo esta licencia. Puedes retirarla en Ajustes > Generación > Modelos seguros para uso comercial.",
+    "scopeUnknown": "La confirmación cubre solo este modelo. Puedes retirarla en Ajustes > Generación > Modelos seguros para uso comercial.",
+    "confirm": "Cumplo con estas condiciones",
+    "confirmUnknown": "He revisado esta licencia",
+    "notSaved": "Eso no se guardó. Inténtalo de nuevo."
   }
 }

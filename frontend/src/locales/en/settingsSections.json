@@ -305,7 +305,10 @@
     "systemVoiceHelp": "What tools, the Discord bot, the command line and scheduled narration speak with when no voice is named.",
     "systemVoiceUse": "Use {{name}}",
     "systemVoiceClear": "Clear",
-    "systemVoiceSaveFailed": "The system voice was not changed: {{error}}"
+    "systemVoiceSaveFailed": "The system voice was not changed: {{error}}",
+    "singChip": "Sing it in my voice (experimental)",
+    "singHelp": "Experimental. Adds \"Sing it in my voice\" to the Music tab of the Audio Studio: a song's vocal re-sung in one of your saved voices. It needs the Hybrid Demucs model, a 335 MB install from the Audio Studio's Manage models.",
+    "singNotSaved": "The switch was not saved."
   },
   "agentDisplay": {
     "components": {
@@ -358,5 +361,120 @@
     "copy": "Copy",
     "pipAutomatic_one": "The Python package ({{packages}}) will install automatically — no sudo needed for that part.",
     "pipAutomatic_other": "The Python packages ({{packages}}) will install automatically — no sudo needed for that part."
+  },
+  "updates": {
+    "title": "Updates",
+    "label": "Guaardvark version",
+    "help": "Guaardvark never looks for updates by itself. Check for updates asks GitHub for the newest release, and only when you press it. A release is offered only after its signature matches the release key this install already carries. Update now backs up the database, installs that release and restarts; if the new version doesn't start, Guaardvark goes back to the one you have.",
+    "installed": "Version {{version}}",
+    "loading": "Reading version",
+    "check": "Check for updates",
+    "checking": "Checking",
+    "upToDate": "You're on the newest release.",
+    "available": "Version {{version}} is ready to install.",
+    "depsChanged": "This release brings new packages, so the restart downloads them and takes longer than usual.",
+    "updateNow": "Update now",
+    "notes": "What's new",
+    "applying": "Updating to {{version}}. Keep this page open; it comes back by itself.",
+    "reload": "Reload the page",
+    "stashed": "Edits you had made to these files were set aside: {{files}}. Run git stash pop in the Guaardvark folder to bring them back.",
+    "backup": "Database backup from before the update: {{path}}",
+    "container": "This Guaardvark runs in a container, which can't replace itself. Update it from the folder it was started from:",
+    "confirmTitle": "Update to {{version}}?",
+    "confirmDescription": "Guaardvark backs up its database, installs the release and restarts. That takes a few minutes, longer when the release brings new packages.",
+    "confirmKeeps": "Your documents, models, outputs and settings stay as they are. If the new version doesn't start, Guaardvark goes back to this one.",
+    "steps": {
+      "starting": "Getting ready",
+      "verify": "Checking the release signature again",
+      "backup": "Backing up the database",
+      "idle": "Making sure nothing is running",
+      "stash": "Setting your own file edits aside",
+      "switch": "Installing the release",
+      "restart": "Restarting Guaardvark",
+      "health": "Waiting for the new version to answer",
+      "rollback": "The new version didn't start. Going back",
+      "done": "Finishing"
+    },
+    "outcome": {
+      "updated": "Updated to {{version}}",
+      "rolled_back": "Went back to {{previous}}",
+      "failed": "Update not finished"
+    },
+    "refusals": {
+      "web_access_off": "Guaardvark didn't contact GitHub: checking for updates needs Network Access set to Internet. Change it in Settings → Network Access, then check again.",
+      "kill_switch_on": "The kill switch is on (Codebase locked), so nothing may change Guaardvark's code. Turn off Codebase locked in Settings, then check again.",
+      "network_guard": "Your network guard blocked the connection to {{host}}{{reason}}. Allow {{host}} there, then check again.",
+      "not_set_up": "Updates aren't set up on this install yet. This version doesn't carry a release key to check updates against; a newer version of Guaardvark will.",
+      "not_a_checkout": "This install isn't a git checkout, so it can't update itself. Install the new version the way this one was installed.",
+      "busy": "Still running: {{running}}. Updating restarts Guaardvark and would stop it. Wait for it to finish or cancel it, then press Update now again.",
+      "local_commits": "This checkout has commits of its own ({{count}}), so the button leaves it alone. Update it from a terminal in the Guaardvark folder: {{command}}  Then run ./start.sh.",
+      "no_candidate": "There is no checked update to install. Press Check for updates first.",
+      "already_running": "An update check or an update is already running.",
+      "network_error": "Couldn't reach GitHub. Check the internet connection and try again. Nothing was changed.",
+      "rate_limited": "GitHub is limiting requests from this network right now. Try again in an hour.",
+      "bad_answer": "GitHub's answer wasn't a release this install understands. Nothing was changed.",
+      "fetch_failed": "Couldn't download the release from GitHub. Check the internet connection and try again. Nothing was changed.",
+      "tool_missing": "Checking an update needs git and ssh-keygen (OpenSSH 8.2 or newer). Install them, then check again.",
+      "not_a_release": "The newest release on GitHub isn't a signed release tag, so it wasn't installed. Nothing on this install was changed.",
+      "unsigned": "The release doesn't carry the Guaardvark release signature, so it wasn't installed. Nothing on this install was changed.",
+      "bad_signature": "The release wasn't signed with the Guaardvark release key, so it wasn't installed. Nothing on this install was changed.",
+      "name_mismatch": "The download was a different release than the one GitHub named, so it wasn't installed. Nothing on this install was changed.",
+      "version_mismatch": "The release's version number doesn't match its name, so it wasn't installed. Nothing on this install was changed.",
+      "not_newer": "The newest release isn't newer than the version installed here, so there is nothing to update to.",
+      "interconnector_client": "This machine is an Interconnector client and gets its code from {{master}}. Update the master, then sync this machine from it. To update this machine on its own instead, set it to Master or turn the Interconnector off in Settings."
+    },
+    "notesInstalled": "What's new in this version",
+    "releasePage": "Release page on GitHub",
+    "whatsNew": {
+      "title": "What's new in {{version}}",
+      "titleInstalled": "What's new in {{version}}, the version installed here",
+      "none": "The changelog has no notes for {{version}}.",
+      "truncated": "The notes are longer than this. The rest is in CHANGELOG.md in the Guaardvark folder.",
+      "close": "Close"
+    },
+    "notice": {
+      "updated": "Updated to {{version}}.",
+      "open": "See what's new",
+      "dismiss": "Dismiss"
+    }
+  },
+  "reportProblem": {
+    "label": "Report a problem",
+    "help": "Builds a zip to attach to a GitHub issue: the Guaardvark version, your operating system and graphics card, the names of the settings in .env, and the last 400 lines of each log. Keys, tokens, passwords, email addresses and your home folder are removed. The zip is saved to your downloads. Nothing is sent.",
+    "button": "Build report zip",
+    "saved": "Saved {{file}} to your downloads. To report the problem:",
+    "stepRead": "Open the zip and read the logs. They can name your files or quote part of a prompt; delete any line you would not post in public.",
+    "stepOpen": "Open a new issue on GitHub and say what you did and what happened.",
+    "openIssue": "Open the issue form",
+    "stepAttach": "Drag the zip into the issue to attach it.",
+    "nothingSent": "Guaardvark sent nothing. The link opens an empty form and carries nothing about this computer.",
+    "failed": "The report could not be built: {{error}}"
+  },
+  "libraryFolders": {
+    "add": "Add folder",
+    "addTooltip": "Let Guaardvark read this folder and everything inside it. Files stay where they are; nothing is copied.",
+    "pathPlaceholder": "Path of a folder, e.g. ~/Documents",
+    "empty": "No folders yet. Add one and chat can find its files by name, search inside them and read them, without asking each time.",
+    "scanning": "Listing files…",
+    "scanFailed": "Could not be read",
+    "counts": "{{files}} files · {{size}}",
+    "rescanTooltip": "List this folder's files again now",
+    "removeTooltip": "Stop reading this folder. Its files are not touched.",
+    "addFailed": "Could not add the folder: {{error}}",
+    "removeFailed": "Could not remove the folder: {{error}}",
+    "rescanFailed": "Could not list the folder again: {{error}}"
+  },
+  "agentBrowser": {
+    "installStartFailed": "Could not start the install: {{error}}",
+    "size": "{{size}} MB",
+    "installed": "Installed",
+    "installedTooltip": "{{browser}} for Playwright {{version}}",
+    "installingPercent": "Installing {{percent}}%",
+    "installing": "Installing",
+    "notInstalled": "Not installed",
+    "unavailable": "Unavailable",
+    "install": "Install ({{size}})",
+    "downloadTooltip": "Downloads {{browser}} for Playwright {{version}} ({{size}}) from {{host}}. Until then the browser tools cannot open pages; web search and page fetch still work.",
+    "installFailed": "Install failed: {{error}}"
   }
 }

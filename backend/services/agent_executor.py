@@ -6,12 +6,15 @@ Implements ReACT (Reasoning, Action, Observation) agent loop
 
 import logging
 import threading
+import uuid
 from typing import Dict, List, Any, Optional, Tuple
 from dataclasses import dataclass, field
 import re
 
 from backend.services.agent_tools import ToolRegistry, ToolResult, tool_needs_approval_card
+from backend.services import run_taint
 from backend.services.step_budget import StepBudget
+from backend.utils.clock import now_iso
 from backend.utils.agent_output_parser import (
     parse_tool_calls_structured,
     format_tool_result_for_llm,
@@ -321,6 +324,7 @@ class AgentExecutor:
         self.facts_registry = FactsRegistry()
         self.original_query = ""  # Store original query for synthesis
         self._tool_context = {}
+        self._run_id = f"executor:{uuid.uuid4().hex}"
         self._native_tools_supported = False  # set in execute() after model check
         self._screen = False  # set in execute()
         self._tool_filter = None
@@ -412,6 +416,14 @@ class AgentExecutor:
             return None
         if tool_name == "edit_code" and self._tool_context.get("_self_improvement_context"):
             return None
+        tainted = run_taint.approval_reason(self._run_id, tool)
+        if tainted:
+            logger.info(f"Refused {tool_name}: the run read outside content and this loop has no approval card")
+            return ToolResult(
+                success=False,
+                error=(f"{tool_name} was not run. {tainted} This run has no approval card to "
+                       "show, so the action waits for a person: tell them what you wanted to do."),
+            )
         if not tool_needs_approval_card(tool, tool_name, params, set()):
             return None
         logger.info(f"Refused {tool_name}: needs an approval card, which this loop cannot show")
@@ -442,6 +454,9 @@ class AgentExecutor:
             self.original_query = user_query  # Store for synthesis step
             self._described_tool_nudged = False
             self._tool_history = []  # Track tools called across iterations
+            # What this run reads from outside is tracked under its own id (run_taint).
+            run_taint.clear(self._run_id)
+            self._run_id = f"executor:{uuid.uuid4().hex}"
 
             effective_budget = budget
             if effective_budget is None and max_steps is not None:
@@ -656,8 +671,6 @@ class AgentExecutor:
 
     def _execute_iteration(self, prompt: str, system_prompt: str, iteration: int, process_id: Optional[str]) -> Dict[str, Any]:
         """Execute a single iteration of the agent loop"""
-        from datetime import datetime
-        
         # Get LLM response
         from backend.utils.llm_service import ChatMessage, MessageRole
         
@@ -703,7 +716,7 @@ class AgentExecutor:
                         thoughts=tool_call_response.thoughts,
                         tool_calls=[],
                         observations=[],
-                        timestamp=datetime.now().isoformat()
+                        timestamp=now_iso()
                     )
                 }
             # No tool calls and no final answer — LLM is thinking but not acting.
@@ -731,7 +744,7 @@ What tool do you need to call next?"""
                     thoughts=tool_call_response.thoughts or response_text,
                     tool_calls=[],
                     observations=[],
-                    timestamp=datetime.now().isoformat()
+                    timestamp=now_iso()
                 ),
                 'next_prompt': nudge_prompt
             }
@@ -807,6 +820,7 @@ What tool do you need to call next?"""
                 except Exception:
                     pass
             result = self.tool_registry.execute_tool(tool_call.tool_name, agent_context=self._tool_context, **normalized_params)
+            run_taint.note_tool_result(self._run_id, self.tool_registry.get_tool(tool_call.tool_name))
             self._name_available_tools_on_miss(result)
 
             # Register result as resource if coordinator available
@@ -888,7 +902,7 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
                 thoughts=tool_call_response.thoughts,
                 tool_calls=[tc.dict() for tc in tool_call_response.tool_calls],
                 observations=observations,
-                timestamp=datetime.now().isoformat()
+                timestamp=now_iso()
             ),
             'next_prompt': next_prompt
         }
@@ -1006,7 +1020,6 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
         tools via the Ollama API's tools parameter and returns structured
         ToolCallBlock objects.
         """
-        from datetime import datetime
         from backend.utils.llm_service import ChatMessage, MessageRole
 
         messages = [
@@ -1057,7 +1070,7 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
                         thoughts=response_text,
                         tool_calls=[],
                         observations=[],
-                        timestamp=datetime.now().isoformat()
+                        timestamp=now_iso()
                     ),
                     'next_prompt': (
                         f"You described using {described} but did not call it. "
@@ -1079,7 +1092,7 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
                         thoughts=response_text,
                         tool_calls=[],
                         observations=[],
-                        timestamp=datetime.now().isoformat()
+                        timestamp=now_iso()
                     )
                 }
             # Empty response, nudge
@@ -1091,7 +1104,7 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
                     thoughts="(no response)",
                     tool_calls=[],
                     observations=[],
-                    timestamp=datetime.now().isoformat()
+                    timestamp=now_iso()
                 ),
                 'next_prompt': (
                     f"You didn't call any tools or provide an answer.\n"
@@ -1148,6 +1161,7 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
 
             # Execute
             result = self.tool_registry.execute_tool(sel.tool_name, agent_context=self._tool_context, **normalized_params)
+            run_taint.note_tool_result(self._run_id, self.tool_registry.get_tool(sel.tool_name))
             self._name_available_tools_on_miss(result)
 
             if self.coordinator and process_id and result.success and result.output:
@@ -1213,7 +1227,7 @@ Based on the tool results, either call another tool or provide your final answer
                 thoughts=response_text,
                 tool_calls=[{'tool_name': s.tool_name, 'parameters': s.tool_kwargs} for s in tool_selections],
                 observations=observations,
-                timestamp=datetime.now().isoformat()
+                timestamp=now_iso()
             ),
             'next_prompt': next_prompt,
         }

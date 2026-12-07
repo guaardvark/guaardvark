@@ -29,6 +29,7 @@ from typing import Optional
 
 from backend.services import model_license
 from backend.services.job_types import RenderErrorKind, RenderFailure
+from backend.utils import network_access as na
 from backend.utils.model_file_integrity import expect_size, file_complete, file_incomplete
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,13 @@ def background_removal_dir() -> Path:
     """Home of the background-removal ONNX weights (dest "bgremove")."""
     root = os.environ.get("GUAARDVARK_ROOT") or str(Path(__file__).resolve().parents[2])
     return Path(root) / "data" / "models" / "background_removal"
+
+
+def face_restoration_dir() -> Path:
+    """Home of the image face restoration weights (dest "face_restoration"),
+    read by backend/services/face_restoration_service.py."""
+    root = os.environ.get("GUAARDVARK_ROOT") or str(Path(__file__).resolve().parents[2])
+    return Path(root) / "data" / "models" / "face_restoration"
 
 
 def facexlib_weight_dirs() -> list:
@@ -99,22 +107,60 @@ def facexlib_weight_dirs() -> list:
     return unique
 
 
+def link_rife_weights() -> None:
+    """Link models/rife/rife49.pth into the Frame-Interpolation node's ckpts/rife,
+    the only folder the node reads; it downloads the file when it is missing there.
+
+    Mirrors _link_rife_weights in plugins/comfyui/scripts/install_deps.sh, which
+    also moves a real file the node fetched itself across first.
+    """
+    node = comfyui_models_dir().parent / "custom_nodes" / "ComfyUI-Frame-Interpolation"
+    home = comfyui_models_dir() / "rife" / "rife49.pth"
+    ckpt = node / "ckpts" / "rife" / "rife49.pth"
+    if not node.is_dir() or not file_complete(home) or file_complete(ckpt):
+        return
+    try:
+        ckpt.parent.mkdir(parents=True, exist_ok=True)
+        if ckpt.is_symlink() or ckpt.exists():
+            ckpt.unlink()
+        ckpt.symlink_to(home)
+    except OSError as e:
+        logger.warning("Could not link %s into %s: %s", home, ckpt.parent, e)
+
+
+def rife_weight_dir() -> Path:
+    """Where the RIFE weights are read from: the Frame-Interpolation node's
+    ckpts/rife once the node is on disk, else models/rife, which ComfyUI's start
+    links into the node. A copy waiting in models/rife is linked in here, so a
+    render on a ComfyUI that is already running finds it."""
+    node = comfyui_models_dir().parent / "custom_nodes" / "ComfyUI-Frame-Interpolation"
+    if not node.is_dir():
+        return comfyui_models_dir() / "rife"
+    link_rife_weights()
+    return node / "ckpts" / "rife"
+
+
 def resolve_entry_dir(entry: dict) -> Path:
     """Directory an entry's files land in and are checked from.
 
     Default: ComfyUI/models/<local_subdir>. `dest` names another loader's home
     when the code that reads the file is not ComfyUI: "facexlib" (facexlib
     downloads into its own package folder unless the file is already there;
-    the first of facexlib_weight_dirs), "bgremove" (the backend's
-    background-removal service), "hf_cache" (the Hugging Face cache, for nodes
+    the first of facexlib_weight_dirs), "rife" (see rife_weight_dir), "bgremove"
+    (the backend's background-removal service), "face_restoration" (the
+    backend's image face restoration), "hf_cache" (the Hugging Face cache, for nodes
     that call hf_hub_download; the directory is only used for progress, the
     ready check goes through the cache probe).
     """
     dest = entry.get("dest")
     if dest == "facexlib":
         return facexlib_weight_dirs()[0]
+    if dest == "rife":
+        return rife_weight_dir()
     if dest == "bgremove":
         return background_removal_dir()
+    if dest == "face_restoration":
+        return face_restoration_dir()
     if dest == "hf_cache":
         from backend.services.local_weights import hf_repo_cache_dir
         return hf_repo_cache_dir(entry["hf_repo"])
@@ -169,12 +215,7 @@ def is_model_installed(model_id: str) -> bool:
     return entry_files_present(VIDEO_MODEL_REGISTRY.get(model_id))
 
 
-def install_plan(model_id: str) -> list:
-    """model_id plus every entry its `requires` chain names, order-preserving.
-
-    A UNET is dead weight without its encoder and VAE; one Install of the plan
-    yields a render-ready set. Ids outside the registry are skipped.
-    """
+def _plan(model_ids) -> list:
     plan: list = []
 
     def _add(mid: str):
@@ -184,8 +225,57 @@ def install_plan(model_id: str) -> list:
         for dep in VIDEO_MODEL_REGISTRY[mid].get("requires", []):
             _add(dep)
 
-    _add(model_id)
+    for mid in model_ids:
+        _add(mid)
     return plan
+
+
+def install_plan(model_id: str) -> list:
+    """model_id plus every entry its `requires` chain names, order-preserving:
+    what the model needs to render, and what "installed" and "ready" check.
+
+    A UNET is dead weight without its encoder and VAE; one Install of the plan
+    yields a render-ready set. Ids outside the registry are skipped.
+    """
+    return _plan([model_id])
+
+
+def optional_companions(model_id: str) -> list:
+    """Entries whose `optional_companion_of` names model_id's type: fetched by
+    its Install, not needed for it to count as installed."""
+    kind = (VIDEO_MODEL_REGISTRY.get(model_id) or {}).get("type")
+    if not kind:
+        return []
+    return [eid for eid, entry in VIDEO_MODEL_REGISTRY.items()
+            if eid != model_id and kind in (entry.get("optional_companion_of") or ())]
+
+
+def download_plan(model_id: str) -> list:
+    """What an Install of model_id fetches: install_plan plus its optional companions."""
+    return _plan([model_id, *optional_companions(model_id)])
+
+
+RIFE_ENTRY = "rife49"
+
+
+def interpolation_refusal(multiplier) -> Optional[str]:
+    """Why a render asking for ``multiplier``x frame interpolation cannot run
+    here, or None. The RIFE node would otherwise try to fetch its weights at
+    the end of the render."""
+    try:
+        wanted = int(multiplier or 1) > 1
+    except (TypeError, ValueError):
+        wanted = False
+    if not wanted or is_model_installed(RIFE_ENTRY):
+        return None
+    size_mb = round((VIDEO_MODEL_REGISTRY[RIFE_ENTRY]["file_bytes"]["rife49.pth"]) / 1e6)
+    # Not COMPANION_MISSING: that kind's next step is to Install the model again,
+    # and a model counts as installed without RIFE.
+    return RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+        f"Smoother motion needs the RIFE weights ({size_mb} MB): Install "
+        f"'{VIDEO_MODEL_REGISTRY[RIFE_ENTRY]['name']}' in Manage Video Models, or render "
+        "without frame interpolation."
+    ))
 
 
 def license_notice(entry: dict) -> Optional[dict]:
@@ -223,7 +313,7 @@ def commercial_block_reason(model_id: str) -> Optional[str]:
         return own if eid == model_id else f"{name} needs {own}, which"
 
     return model_license.first_block_reason(
-        (VIDEO_MODEL_REGISTRY[eid], _label(eid)) for eid in install_plan(model_id)
+        (VIDEO_MODEL_REGISTRY[eid], _label(eid)) for eid in download_plan(model_id)
     )
 
 
@@ -344,6 +434,37 @@ def is_plan_installed(model_id: str) -> bool:
     )
 
 
+def require_entry_network(entry: dict) -> None:
+    """Raise NetworkAccessBlocked unless Network Access reaches every host
+    ``entry``'s Install fetches from (the Hub, or its direct URLs)."""
+    if "direct_urls" in entry:
+        for spec in entry["direct_urls"]:
+            na.require(spec["url"], "model-install")
+    else:
+        na.require(na.hugging_face_url(), "model-install")
+
+
+def _require_sha256(path: Path, expected: str) -> None:
+    """Remove ``path`` and raise when its sha256 is not ``expected``."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(8 * 1024 * 1024), b""):
+            digest.update(block)
+    got = digest.hexdigest()
+    if got != expected.lower():
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        raise RuntimeError(
+            f"{path.name.removesuffix('.part')} does not match its published checksum "
+            f"(sha256 {got[:12]}..., expected {expected[:12]}...); the copy was removed. "
+            "Try the Install again."
+        )
+
+
 def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
     """Fetch one registry entry's files into ``local_dir`` at their ``dst`` names.
 
@@ -358,6 +479,7 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
     blocked = model_license.commercial_block_reason(entry)
     if blocked:
         raise model_license.CommercialLicenseBlocked(blocked)
+    require_entry_network(entry)
 
     from huggingface_hub import hf_hub_download, snapshot_download
 
@@ -395,6 +517,8 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
                     # final name: these formats carry no length to check it against.
                     part = dst.with_name(dst.name + ".part")
                     urllib.request.urlretrieve(spec["url"], str(part))
+                    if spec.get("sha256"):
+                        _require_sha256(part, spec["sha256"])
                     os.replace(str(part), str(dst))
             # One download serves every facexlib on the machine.
             for other in _entry_check_dirs(entry):
@@ -415,11 +539,18 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 _discard_incomplete(dst)
                 _discard_incomplete(local_dir / spec["src"])
+                # A file spec may pin the repo revision and the file's sha256
+                # (the build a preset was measured against); without them the
+                # main branch is fetched as before.
+                pin = {"revision": spec["revision"]} if spec.get("revision") else {}
                 got = Path(hf_hub_download(
                     repo_id=entry["hf_repo"],
                     filename=spec["src"],
                     local_dir=str(local_dir),
+                    **pin,
                 ))
+                if spec.get("sha256"):
+                    _require_sha256(got, spec["sha256"])
                 if got.resolve() != dst.resolve():
                     shutil.move(str(got), str(dst))
             # Some ComfyUI loaders enumerate a different directory than where
@@ -763,6 +894,9 @@ MUSIC3_LICENSE = {
     ),
 }
 
+# Entry types that generate video (text-, image- or reference-to-video).
+GENERATION_TYPES = ("wan", "cogvideox", "ltx", "hunyuan", "minimax", "pan2")
+
 VIDEO_MODEL_REGISTRY = {
     "cogvideox-5b": {
         "license": COGVIDEOX_LICENSE,
@@ -979,6 +1113,36 @@ VIDEO_MODEL_REGISTRY = {
         # ComfyUI's WanFirstLastFrameToVideo, so a clip can be made to arrive at a
         # given picture.
         "modes": ["i2v", "flf2v"],
+        # Long takes (backend/services/long_shot.py): pictures pinned at any
+        # frames (plugins/comfyui/guaardvark_nodes/guaardvark_wan_keyframes.py),
+        # and a take longer than max_frames sampled as overlapping context
+        # windows. The window was chosen against a 10 s take at 832x480 on
+        # Lightning (2026-12-04): beside chaining clips between keyframes (the
+        # push slowed from 0.6 to 0.2 %/frame after every keyframe) and handing
+        # the last 9 frames to the next clip (a frozen frame, then jitter and a
+        # colour shift), one pass kept the motion continuous; the shifting
+        # (uniform) schedule tripled the brightness snap of the static one.
+        # max_frames 961 has not been rendered; 481 has (below).
+        "long_take": {
+            "pin_frames": True,
+            "max_frames": 961,
+            # Longest gap between pinned keyframes for an even camera move.
+            # With a pin every 80 frames a 30 s nested push-in surged and then
+            # stalled between pins (per-second zoom rate 0.41-1.18 %/frame, 32
+            # one-frame jumps); a pin every 40 frames (same keyframes, halfway
+            # views added) gave 0.38-0.62 %/frame and no jumps, at the same
+            # render time (4105 s against 4074 s). Measured 2026-12-06,
+            # 1280x736, 481 frames, Lightning.
+            "max_pin_gap": 40,
+            "window": {"length": 81, "overlap": 44, "schedule": "standard_static",
+                       "fuse": "pyramid", "freenoise": True},
+            "measured": {
+                "date": "2026-12-04", "card_vram_gb": 16, "width": 1280, "height": 736,
+                "frames": 481, "pinned": 7, "speed_profile": "lightx2v-4", "seconds": 4074,
+                "note": "experts fully offloaded at this size; card at 11.3 GB while sampling; "
+                        "seams after tone correction 0.78-1.31x the motion around them",
+            },
+        },
         # An 8 GB card runs these experts with the weights kept in system memory.
         # Measured 2026-11-23 on ComfyUI 0.46.0 with a second process holding the
         # rest of a 16 GB RTX 40-series card (8188 MB left for everything, about
@@ -1093,6 +1257,122 @@ VIDEO_MODEL_REGISTRY = {
         "vram_mb": 0,
         "type": "encoder",
     },
+    # Wan 2.2 S2V: a singing (or speaking) performer from one still and a voice
+    # track. Its own family ("wan_s2v", not "wan") so no text- or
+    # image-to-video picker offers it; the Music Video Director calls it for
+    # the cuts it marks as singing. Licence: Apache-2.0 per the Wan-AI/Wan2.2-
+    # S2V-14B model card (re-read 2026-12-03), no territory or disclosure clause;
+    # the GGUF repack inherits it.
+    "wan22-s2v-14b": {
+        "license": _APACHE,
+        "license_source": "huggingface.co/Wan-AI/Wan2.2-S2V-14B model card, read 2026-12-03",
+        "name": "Wan 2.2 S2V 14B singer (GGUF Q5_K_M)",
+        "description": "Sings or speaks a voice track from one still: lips, jaw and head move with "
+                       "the words. Used by Music Video's Singer on camera.",
+        "hf_repo": "QuantStack/Wan2.2-S2V-14B-GGUF",
+        "local_subdir": "unet",
+        "files": [
+            {"src": "Wan2.2-S2V-14B-Q5_K_M.gguf", "dst": "Wan2.2-S2V-14B-Q5_K_M.gguf"},
+        ],
+        "requires": ["wav2vec2-large-english", "melband-roformer-vocals", "wan-vae", "wan-umt5"],
+        "size_gb": 14.0,
+        # Booked like the Wan 2.2 I2V GGUF experts: ComfyUI's loader pages the
+        # 15 GB of weights through whatever the card has free, so the peak follows
+        # the free memory rather than a fixed need. One render peaked at
+        # 12,370 MiB on the card with ~860 MiB held by other processes
+        # (2026-12-03, 16 GB RTX 40-series, 832x480, 77 frames, 20 steps, PyTorch
+        # attention, ComfyUI 0.46.0, --reserve-vram 1.0); booking that 11.5 GB plus
+        # the fit margin turned a music-video cut away with 12.9 GB free.
+        "vram_mb": 11000,
+        # A 14B GGUF like the Wan 2.2 I2V experts, which crawl under the 5 GB
+        # reserve MiniMax H3 asks for (see wan22-14b-i2v); ask for 1 GB.
+        "comfyui_reserve_vram_gb": 1.0,
+        "type": "wan_s2v",
+        "modes": ["s2v"],
+        "audio_in": True,
+        "dimension_alignment": 16,
+        # 832x480 is the only size rendered here (21 music-video cuts,
+        # 2026-11-18/19, 16 GB card). Larger canvases are unmeasured, so the
+        # area is held to it until they are.
+        "max_pixel_area": 832 * 480,
+        "aspect_ratios": ["16:9"],
+        "min_steps": 20,
+        "default_steps": 20,
+        "native_fps": 16,
+        # One pass; 85 frames rendered once (705 s) but 81 is the tested ceiling.
+        "max_frames": 81,
+        # A continuous sung take: further passes extend the first one, each
+        # conditioned on the frames before it (WanSoundImageToVideoExtend, as
+        # ComfyUI's video_wan2_2_14B_s2v template chains them).
+        # Measured 2026-12-04, 16 GB card, Lightning, 832x480, RIFE 2x: a two-pass
+        # take (158 frames, 9.8 s) in 219 s against 135 s for one pass, card peak
+        # 12.8 GB, tiled decode, no visible join at the pass boundary, and lip
+        # sync r +0.46 against +0.30 and +0.44 for single passes of the same
+        # singer. Takes of three to five passes are not yet measured.
+        "long_take": {"extend": True, "pass_frames": 77, "max_frames": 400,
+                      "measured": {"passes": 2, "seconds": 219, "card_peak_mb": 12765}},
+        # One cut through this graph: 904 s for the render with RIFE 2x, 77
+        # frames, 20 steps, 832x480, PyTorch attention (44 s per step), 16 GB
+        # RTX 40-series, ComfyUI 0.46.0 (2026-12-03). The same graph under ck
+        # attention took 625-656 s over 21 renders of music video 16
+        # (2026-11-18/19), with no black tiles reported, but ck was never
+        # checked for NaN on this model, so the PyTorch pin and figure stand.
+        "music_video_cut_s": {"seconds": 904, "steps": 20, "width": 832, "height": 480, "frames": 77,
+                              "card_vram_gb": 16},
+        "attention": "pytorch",
+        "attention_verified": {"pytorch": ["*"]},
+        # Lightning: ComfyUI's own video_wan2_2_14B_s2v template runs this model
+        # with the T2V high-noise lightx2v LoRA at 4 steps, CFG 1 (its note:
+        # "many keys didn't match", output still usable). Measured 2026-12-04 on
+        # one music-video cut (832x480, 77 frames, RIFE 2x, PyTorch attention,
+        # 16 GB card) over three seeds: 104-116 s against 882-948 s at 20 steps,
+        # the same face and grain, lip motion within the spread seeds give the
+        # standard profile. Its widest mouth openings fall short of the standard
+        # unless the start still is already mid-note.
+        "speed_profiles": {
+            "standard": {"label": "Standard (20 steps)", "steps": 20, "min_steps": 20},
+            "lightx2v-4": {
+                "label": "Lightning (4 steps, lightx2v LoRA)",
+                "lora": "wan22-t2v-lightx2v-high",
+                "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0,
+                "experimental": True,
+            },
+        },
+    },
+    "wav2vec2-large-english": {
+        "license": _APACHE,
+        "license_source": "huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-english model card, read 2026-12-03",
+        "name": "wav2vec2 large English audio encoder (fp16)",
+        "description": "Required by Wan 2.2 S2V: turns the voice track into the features the mouth follows.",
+        "hf_repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+        "local_subdir": "audio_encoders",
+        "files": [
+            {"src": "split_files/audio_encoders/wav2vec2_large_english_fp16.safetensors",
+             "dst": "wav2vec2_large_english_fp16.safetensors"},
+        ],
+        "size_gb": 0.63,
+        "vram_mb": 0,
+        "type": "audio_encoder",
+    },
+    # The singer's mouth follows the lead vocal alone, so the song is split
+    # first. Weights: Kim's Mel-Band RoFormer vocal model, MIT per the
+    # KimberleyJSN/melbandroformer model card (read 2026-12-03); the network code
+    # is backend/services/vocal_separation (MIT, adapted from lucidrains/BS-RoFormer).
+    "melband-roformer-vocals": {
+        "license": _MIT,
+        "license_source": "huggingface.co/KimberleyJSN/melbandroformer model card, read 2026-12-03",
+        "name": "Mel-Band RoFormer vocal separator (fp16)",
+        "description": "Splits a song into its lead vocal and the band, so a singer's lips follow the voice "
+                       "and not the drums.",
+        "hf_repo": "Kijai/MelBandRoFormer_comfy",
+        "local_subdir": "diffusion_models",
+        "files": [
+            {"src": "MelBandRoformer_fp16.safetensors", "dst": "MelBandRoformer_fp16.safetensors"},
+        ],
+        "size_gb": 0.46,
+        "vram_mb": 0,
+        "type": "audio_separator",
+    },
     "t5-encoder": {
         "license": _APACHE,
         "name": "T5-XXL Text Encoder (FP8)",
@@ -1155,6 +1435,35 @@ VIDEO_MODEL_REGISTRY = {
         # Published sizes in bytes (Content-Length of each file's URL, read 2026-11-23).
         "file_bytes": {"detection_Resnet50_Final.pth": 109497761, "parsing_parsenet.pth": 85331193},
         "size_gb": 0.19,
+        "vram_mb": 0,
+        "type": "encoder",
+    },
+    # The Frame-Interpolation node fetches this from GitHub the first time a render
+    # interpolates when it is missing, so every video model's Install brings it.
+    # It is optional: a model counts as installed without it, and only a render
+    # that asks for frame interpolation is refused (interpolation_refusal).
+    "rife49": {
+        # Practical-RIFE weights (hzwer, MIT); the node that loads them is MIT too.
+        "license": _MIT,
+        "name": "RIFE 4.9 frame interpolation",
+        "description": "Doubles a clip's frame rate after generation (smoother motion). Comes "
+                       "with every video model's Install; renders without frame interpolation "
+                       "do not need it.",
+        "dest": "rife",
+        # Fetched with the Install of every model of these types, not needed to render.
+        "optional_companion_of": GENERATION_TYPES,
+        "local_subdir": "rife",
+        "direct_urls": [
+            {
+                "url": "https://github.com/Fannovel16/ComfyUI-Frame-Interpolation/releases/download/models/rife49.pth",
+                "dst": "rife49.pth",
+                # Same bytes as the copy the node itself fetches.
+                "sha256": "e55fd00f3cc184e3c65961f4bb827a9da022e78eed36b055242c0ac30000d533",
+            }
+        ],
+        "check_files": ["rife49.pth"],
+        "file_bytes": {"rife49.pth": 21345274},
+        "size_gb": 0.02,
         "vram_mb": 0,
         "type": "encoder",
     },
@@ -1682,6 +1991,38 @@ VIDEO_MODEL_REGISTRY = {
         "vram_mb": 0,
         "type": "encoder",
     },
+    # Image face restoration (the restore_faces option of image generation,
+    # backend/services/face_restoration_service.py) runs GFPGAN with Real-ESRGAN
+    # x2plus as the background upscaler and reads both from
+    # data/models/face_restoration; it never fetches them itself. GFPGAN's licence
+    # is the least permissive of the two (Real-ESRGAN is BSD-3), so it is the one
+    # recorded.
+    "gfpgan-face-restore": {
+        "license": model_license.GFPGAN,
+        "name": "GFPGAN v1.4 (image face restoration)",
+        "description": "Restores faces in generated images when an image request asks for "
+                       "face restoration. GFPGAN v1.4 and the Real-ESRGAN 2x upscaler it "
+                       "pastes the faces back onto. Lands in data/models/face_restoration.",
+        "dest": "face_restoration",
+        "local_subdir": "face_restoration",
+        "direct_urls": [
+            {
+                "url": "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth",
+                "dst": "GFPGANv1.4.pth",
+            },
+            {
+                "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+                "dst": "RealESRGAN_x2plus.pth",
+            },
+        ],
+        "requires": ["facexlib-face"],
+        # Published sizes in bytes (the release assets' size, read 2026-12-06). The
+        # releases publish no checksum for either file.
+        "file_bytes": {"GFPGANv1.4.pth": 348632874, "RealESRGAN_x2plus.pth": 67061725},
+        "size_gb": 0.42,
+        "vram_mb": 0,
+        "type": "editing",
+    },
     # ── Background removal (chat remove_background, Batch Image transparent
     # background). ONNX weights published by the rembg project; inference is
     # backend/services/background_removal.py on the onnxruntime already shipped.
@@ -1717,6 +2058,112 @@ VIDEO_MODEL_REGISTRY = {
             },
         ],
         "size_gb": 0.18,
+        "vram_mb": 0,
+        "type": "editing",
+    },
+    # ── TRELLIS.2 image-to-3D (ComfyUI built-in nodes) ───────────────────────
+    # One picture in, a textured GLB out. Files are pinned to the Comfy-Org
+    # revisions the measured run used, with their sha256, so an Install fetches
+    # exactly what was measured. Graph and preset: backend/services/image_to_3d_data.py.
+    "trellis2-int8": {
+        "license": _MIT,
+        "name": "TRELLIS.2 image-to-3D (int8)",
+        "description": "Turns one picture into a textured 3D model (.glb) on this GPU: cut-out, "
+                       "shape, texture, bake. Best with one subject on a plain background; "
+                       "faces are approximate. MIT; its DINOv3 image encoder is under the DINOv3 "
+                       "License (Built with DINOv3).",
+        "hf_repo": "Comfy-Org/TRELLIS.2",
+        "local_subdir": "diffusion_models",
+        "files": [
+            {
+                "src": "diffusion_models/trellis_2_int8_convrot.safetensors",
+                "dst": "trellis_2_int8_convrot.safetensors",
+                "revision": "430a9d09b2416687018c8fe8edced2ad4858a439",
+                "sha256": "d01952ad137213f6a868f86b6b877026276f84af5eec23069217475a0bad3a31",
+            },
+        ],
+        "requires": ["trellis2-dinov3", "trellis2-shape-vae", "trellis2-texture-vae", "comfy-birefnet"],
+        "size_gb": 5.25,
+        # Measured 2026-10-17 on a 16 GB card, ComfyUI 0.39, int8_convrot, the
+        # preset in image_to_3d_data.py: peak 9,346-9,448 MiB in ComfyUI
+        # (10.8-11.0 GB on the card with ~1.7 GB of other contexts), 121-139 s a model.
+        "vram_mb": 9500,
+        # The node files it uses (nodes_trellis2, nodes_save_3d, mesh post-process)
+        # first shipped in 0.39 and are unchanged in 0.43 and 0.46.
+        "min_comfyui": "0.39",
+        "type": "image-to-3d",
+    },
+    "trellis2-dinov3": {
+        "license": model_license.DINOV3_LICENSE,
+        "name": "DINOv3 ViT-L image encoder (TRELLIS.2)",
+        "description": "The image encoder TRELLIS.2 conditions on. Built with DINOv3; DINOv3 License.",
+        "hf_repo": "Comfy-Org/TRELLIS.2",
+        "local_subdir": "clip_vision",
+        "files": [
+            {
+                "src": "clip_vision/dino_v3_vit_l.safetensors",
+                "dst": "dino_v3_vit_l.safetensors",
+                "revision": "430a9d09b2416687018c8fe8edced2ad4858a439",
+                "sha256": "5cb785e458de7c460579082418af81f5c62380c181599344bdc60898c63468ee",
+            },
+        ],
+        "size_gb": 1.21,
+        "vram_mb": 0,
+        "type": "clip_vision",
+    },
+    "trellis2-shape-vae": {
+        "license": _MIT,
+        "name": "TRELLIS.2 shape VAE (bf16)",
+        "description": "Decodes TRELLIS.2 shape latents. MIT.",
+        "hf_repo": "Comfy-Org/TRELLIS.2",
+        "local_subdir": "vae",
+        "files": [
+            {
+                "src": "vae/trellis_2_shape_vae_bf16.safetensors",
+                "dst": "trellis_2_shape_vae_bf16.safetensors",
+                "revision": "430a9d09b2416687018c8fe8edced2ad4858a439",
+                "sha256": "de0cb4949a76c59ee5c091a995a69bcc8c51d5aeda939f0c641a50d2a72341f4",
+            },
+        ],
+        "size_gb": 1.1,
+        "vram_mb": 0,
+        "type": "vae",
+    },
+    "trellis2-texture-vae": {
+        "license": _MIT,
+        "name": "TRELLIS.2 texture VAE (bf16)",
+        "description": "Decodes TRELLIS.2 texture latents. MIT.",
+        "hf_repo": "Comfy-Org/TRELLIS.2",
+        "local_subdir": "vae",
+        "files": [
+            {
+                "src": "vae/trellis_2_texture_vae_bf16.safetensors",
+                "dst": "trellis_2_texture_vae_bf16.safetensors",
+                "revision": "430a9d09b2416687018c8fe8edced2ad4858a439",
+                "sha256": "714e5ebf094a610e12a8e3b5175c18a62f37f6ea4218acb6073644456b73ab0e",
+            },
+        ],
+        "size_gb": 0.95,
+        "vram_mb": 0,
+        "type": "vae",
+    },
+    # ComfyUI's own BiRefNet loader (LoadBackgroundRemovalModel); a different
+    # file from the ONNX one bgremove-birefnet installs for the backend.
+    "comfy-birefnet": {
+        "license": _MIT,
+        "name": "BiRefNet cut-out for ComfyUI",
+        "description": "Cuts the subject out before TRELLIS.2 builds the model. MIT.",
+        "hf_repo": "Comfy-Org/BiRefNet",
+        "local_subdir": "background_removal",
+        "files": [
+            {
+                "src": "background_removal/birefnet.safetensors",
+                "dst": "birefnet.safetensors",
+                "revision": "25511f8787e51912e1480706b4e47b8f467fbf72",
+                "sha256": "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154",
+            },
+        ],
+        "size_gb": 0.44,
         "vram_mb": 0,
         "type": "editing",
     },
@@ -2081,7 +2528,7 @@ VIDEO_MODEL_REGISTRY = {
         "size_gb": 1.14,
         "vram_mb": 0,
         "type": "lora",
-        "applies_to": ["wan22-14b"],
+        "applies_to": ["wan22-14b", "wan22-s2v-14b"],
     },
     "wan22-t2v-lightx2v-low": {
         "license": _APACHE,
@@ -2142,7 +2589,7 @@ VIDEO_MODEL_REGISTRY = {
     "minimax-music3-int8": {
         "name": "MiniMax Music 3 (Int8)",
         "description": "Full songs with vocals from a caption and tagged lyrics, up to ~5 "
-                       "minutes, 32 kHz stereo. Int8 DiT plus the pruned int8 text encoder; "
+                       "minutes, 44.1 kHz stereo. Int8 DiT plus the pruned int8 text encoder; "
                        "tiled decode for long songs. Requires ComfyUI ≥ 0.33.",
         "hf_repo": "Comfy-Org/MiniMax-Music-3",
         "local_subdir": "diffusion_models",
@@ -2753,8 +3200,11 @@ def comfyui_down_failure(err, context: Optional[str] = "video", why: str = ""):
         f"{requirement} {service_down_message('comfyui', context=context, why=why)}").strip())
 
 
-def prepare_video_model(model_id: str) -> tuple[bool, str]:
+def prepare_video_model(model_id: str, interpolation: int = 1) -> tuple[bool, str]:
     """preflight_video_model, starting ComfyUI first when that is all that is missing.
+
+    ``interpolation`` is the render's frame-interpolation multiplier; above 1 it
+    is refused here when the RIFE weights are not installed.
 
     Used by every place that queues a render (Video Gen batches, the
     generate_video tool). The start goes through plugin_bridge's stage path
@@ -2765,7 +3215,13 @@ def prepare_video_model(model_id: str) -> tuple[bool, str]:
     GUAARDVARK_COMFYUI_EXTERNAL switch) is never started here either.
     """
     ready, err = preflight_video_model(model_id)
-    if ready or "ComfyUI" not in (err or ""):
+    if not ready and "ComfyUI" not in (err or ""):
+        return ready, err
+    # After the model's own check, before ComfyUI is started for nothing.
+    refused = interpolation_refusal(interpolation)
+    if refused:
+        return False, refused
+    if ready:
         return ready, err
     try:
         from backend.services import plugin_bridge
@@ -2961,6 +3417,25 @@ def preflight_video_model(model_id: str) -> tuple[bool, str]:
             ))
         return True, ""
 
+    if mtype in PERFORMER_TYPES:
+        if not is_model_installed(model_id):
+            return False, RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+                f"{name} is not installed. Open Manage Video Models and Install it "
+                f"(its audio encoder, Wan VAE and text encoder come with it)."
+            ))
+        for dep in entry.get("requires", []):
+            if not is_model_installed(dep):
+                dep_name = (VIDEO_MODEL_REGISTRY.get(dep) or {}).get("name") or dep
+                return False, RenderFailure(RenderErrorKind.COMPANION_MISSING, (
+                    f"{name} is missing companion '{dep_name}'. "
+                    f"Open Manage Video Models and Install again (companions auto-pull)."
+                ))
+        if not _comfyui_reachable():
+            return False, RenderFailure(RenderErrorKind.COMFYUI_DOWN, (
+                f"{name} needs the ComfyUI plugin. Start the ComfyUI plugin, then retry."
+            ))
+        return True, ""
+
     return True, ""
 
 
@@ -3077,6 +3552,13 @@ FAMILY_SPECS = {
                 "lora_slot": "model_only", "audio_out": True, "guidance": None,
                 "frame_snap": "up", "min_frames": 5, "frames_when_unset": 124, "negative_prompt": False,
                 "enforce_min_steps": True, "attention": "pytorch"},
+    # Wan 2.2 S2V, as the work-script graph that rendered music video 16 ran it:
+    # cfg 6, text encoder on the default device, plain VAEDecode.
+    "wan_s2v": {"dimension_alignment": 16, "max_pixel_area": 832 * 480, "min_vram_gb": 16, "frame_rule": "4n+1",
+                "lora_slot": None, "audio_out": False, "guidance": 6.0,
+                "frame_snap": "up", "min_frames": 5, "frames_when_unset": 77, "negative_prompt": True,
+                "enforce_min_steps": True, "cfg_when_unset": 6.0, "attention": "pytorch",
+                "vae_decode_whole_clip": True},
     "pan2": {"dimension_alignment": 32, "max_pixel_area": 1248 * 704, "min_vram_gb": 16, "frame_rule": "4n+1",
              "lora_slot": None, "audio_out": False, "guidance": 2.5,
              "frame_snap": "down", "min_frames": 25, "frames_when_unset": 121, "negative_prompt": True,
@@ -3166,8 +3648,10 @@ def register_video_model(model_id: str, entry: dict, *, replace: bool = False) -
 # Video Generator, MCP tools and batch generators read data instead of
 # testing `type == "minimax"`. Entries that predate the contract get family
 # defaults from model_capabilities(); nothing here is a second registry.
-CAPABILITY_MODES = ("t2v", "i2v", "l2v", "flf2v", "ref2v")
-GENERATION_TYPES = ("wan", "cogvideox", "ltx", "hunyuan", "minimax", "pan2")
+CAPABILITY_MODES = ("t2v", "i2v", "l2v", "flf2v", "ref2v", "s2v")
+# Voice-driven performers: rendered only by the callers that hand them a voice
+# track (Music Video's singing cuts), never offered as t2v/i2v.
+PERFORMER_TYPES = ("wan_s2v",)
 # Families whose ComfyUI graph stacks user LoRAs (LoraLoaderModelOnly after the
 # UNET) and takes a user-chosen text encoder in place of the shipped companion.
 # A family not listed refuses that role at add time rather than accepting a
@@ -3208,7 +3692,9 @@ def model_capabilities(model_id: str) -> dict:
     """The capability record for a generation entry (empty dict for companions
     and unknown ids). Declared keys win; the rest are family defaults."""
     entry = VIDEO_MODEL_REGISTRY.get(model_id or "") or {}
-    if entry.get("type") not in GENERATION_TYPES and entry.get("type") != "audio":
+    # Audio and singer entries describe their limits here too, but are not
+    # GENERATION_TYPES, so no text- or image-to-video picker offers them.
+    if entry.get("type") not in GENERATION_TYPES and entry.get("type") not in PERFORMER_TYPES + ("audio",):
         return {}
     caps = {
         "modes": entry.get("modes") or _derived_modes(model_id, entry),
@@ -3239,6 +3725,7 @@ def model_capabilities(model_id: str) -> dict:
         "ref_limits": entry.get("ref_limits"),
         "tier_defaults": dict(entry.get("tier_defaults") or {}),
         "min_vram_gb": entry.get("min_vram_gb"),
+        "long_take": dict(entry["long_take"]) if entry.get("long_take") else None,
         "license": license_notice(entry),
     }
     caps["supports_t2v"] = "t2v" in caps["modes"]
@@ -3859,6 +4346,28 @@ def pan2_comfyui_map() -> dict:
     return out
 
 
+def s2v_comfyui_map() -> dict:
+    """ComfyUI loader map for singer entries: {model_id: {unet, audio_encoder, clip, vae}} (never raises)."""
+    out = {}
+    try:
+        for mid, entry in VIDEO_MODEL_REGISTRY.items():
+            if entry.get("type") not in PERFORMER_TYPES:
+                continue
+            dsts = [f["dst"] for f in entry.get("files", [])]
+            mapped = {"unet": dsts[0] if dsts else None, "audio_encoder": None, "clip": None, "vae": None}
+            for dep in entry.get("requires", []):
+                dep_entry = VIDEO_MODEL_REGISTRY.get(dep, {})
+                dep_files = dep_entry.get("files", [])
+                dep_dst = dep_files[0]["dst"] if dep_files else (dep_entry.get("check_files") or [None])[0]
+                key = {"encoder": "clip", "vae": "vae", "audio_encoder": "audio_encoder"}.get(dep_entry.get("type"))
+                if key:
+                    mapped[key] = dep_dst
+            out[mid] = mapped
+    except Exception as e:
+        logger.error("s2v_comfyui_map() build failed: %s", e, exc_info=True)
+    return out
+
+
 def music_comfyui_map() -> dict:
     """ComfyUI loader map for audio entries: {model_id: {unet, clip, vae}}."""
     out = {}
@@ -4003,7 +4512,7 @@ def _verify_lora_scope(mid: str, entry: dict) -> list:
         target_entry = VIDEO_MODEL_REGISTRY.get(target)
         if not target_entry:
             problems.append(f"{mid}: applies_to names unknown model '{target}'")
-        elif target_entry.get("type") not in GENERATION_TYPES:
+        elif target_entry.get("type") not in GENERATION_TYPES + PERFORMER_TYPES:
             problems.append(f"{mid}: applies_to names '{target}', which is not a generation model")
     return problems
 
@@ -4059,6 +4568,12 @@ def verify_registry() -> list:
                 for k in ("unet", "clip", "vae"):
                     if not m.get(k):
                         problems.append(f"{mid}: PAN 2 ComfyUI map missing '{k}'")
+                problems.extend(_verify_capabilities(mid, entry))
+            if entry.get("type") in PERFORMER_TYPES:
+                m = s2v_comfyui_map().get(mid, {})
+                for k in ("unet", "audio_encoder", "clip", "vae"):
+                    if not m.get(k):
+                        problems.append(f"{mid}: singer ComfyUI map missing '{k}'")
                 problems.extend(_verify_capabilities(mid, entry))
             if entry.get("type") == "audio":
                 m = music_comfyui_map().get(mid, {})

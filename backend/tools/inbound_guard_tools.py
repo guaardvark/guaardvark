@@ -22,6 +22,7 @@ MAX_FINDINGS = 25
 
 class CheckInboundChangeTool(BaseTool):
     name = "check_inbound_change"
+    reads_outside = "a code change from outside"
     read_only = True
     observation_chars = 4000
     description = (

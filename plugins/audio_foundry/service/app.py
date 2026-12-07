@@ -24,13 +24,15 @@ from backends.voice_gen_chatterbox import EMOTION_PRESETS
 from backends import voice_gen_chatterbox_mtl as chatterbox_mtl
 from backends.kokoro_voices import UnknownVoice, check_voice_id
 from backends import saved_voices
+from backends import sing_in_voice
+from backends import voice_consent
 from backends.voice_consent import ConsentRequired, require_consent
 from service.bootstrap import bootstrap
 from service.config_loader import load_config, resolve_backend_url
 from service.dispatcher import BackendUnavailable, Dispatcher, Intent, NotWired
 from service.jobs import JobManager
 from service.orchestrator_client import OrchestratorClient
-from service.registration import register_output, spoken_display_name
+from service.registration import register_output, spoken_display_name, sung_display_name
 
 logger = logging.getLogger(__name__)
 
@@ -119,6 +121,20 @@ class MusicRequest(BaseModel):
     audio_sketch: bool = False
 
 
+class SingRequest(BaseModel):
+    """A song's vocal re-sung in a saved voice (backends/sing_in_voice.py). Always a job."""
+    # Full path of an audio file in the uploads folder or this service's output folder.
+    song_path: str = Field(..., min_length=1)
+    # A saved voice, ``clone:<clip>``; built-in voices cannot sing.
+    voice_id: str = Field(..., min_length=1)
+    # Put the song's own notes back after the voice is changed (the WORLD vocoder step).
+    keep_melody: bool = True
+    # The song's name in the library, for naming the result; its file name otherwise.
+    title: Optional[str] = Field(None, max_length=200)
+    # False leaves the result out of the media library.
+    register: bool = True
+
+
 # ---------- app setup --------------------------------------------------------
 
 _GUARD_MODULE = "guaardvark_sidecar_guard"
@@ -137,6 +153,22 @@ def _load_guard():
     sys.modules[_GUARD_MODULE] = module
     return module
 
+
+# The backend and the Studio poll /health and the status endpoints every few
+# seconds, which buried everything else in this service's log. Successful reads
+# are not logged; writes (the requests that did something) and every error are.
+class _QuietReadsFilter(logging.Filter):
+    def filter(self, record):
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 5:
+            try:
+                return not (args[1] in ("GET", "HEAD") and int(args[4]) < 400)
+            except (TypeError, ValueError):
+                return True
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_QuietReadsFilter())
 
 # No CORS middleware: browsers never call this service. The Studio goes
 # through the backend's /api/audio-foundry proxy, and every other caller is a
@@ -216,18 +248,20 @@ _FX_RT_FACTOR = float(_async_cfg.get("fx_realtime_factor", 1.2))
 _ASYNC_ENABLED = bool(_async_cfg.get("enabled", True))
 
 
-def _finalize(result, intent: Intent | None = None, params: dict | None = None, register: bool = True) -> dict:
+def _finalize(result, intent: Intent | None = None, params: dict | None = None, register: bool = True,
+              display_name: str | None = None) -> dict:
     """Register the output and build the response dict. Shared by the inline
     path and the async worker so the shape is identical.
 
     Spoken clips are filed in their own subfolder under a name taken from their
-    text, so chat replies and narration don't bury the music and effects."""
+    text, so chat replies and narration don't bury the music and effects.
+    ``display_name`` is the name Files shows when the caller has one."""
     reg_cfg = _config.get("runtime", {}).get("registration", {})
     doc = None
     registration_error = None
     if reg_cfg.get("enabled", True) and register:
         backend_url = resolve_backend_url(reg_cfg.get("backend_url"))
-        subfolder = filename = None
+        subfolder, filename = None, display_name
         if intent == Intent.VOICE:
             subfolder = _config.get("runtime", {}).get("output", {}).get("voice_subdir", "Voice")
             filename = spoken_display_name((params or {}).get("text"), Path(result.path).suffix)
@@ -258,10 +292,41 @@ def _finalize(result, intent: Intent | None = None, params: dict | None = None, 
 
 
 def _job_runner(intent_value: str, params: dict, progress_cb, cancel_event) -> dict:
+    if intent_value == sing_in_voice.JOB:
+        return _run_sing(params, progress_cb, cancel_event)
     result = _dispatcher.generate(
         Intent(intent_value), progress_cb=progress_cb, cancel_event=cancel_event, **params,
     )
     return _finalize(result, Intent(intent_value), params)
+
+
+def _song_roots() -> list[Path]:
+    """The folders a song to re-sing may be read from: the uploads folder (the
+    library) and this service's output folder."""
+    return [voice_consent.uploads_dir(), _out_dir]
+
+
+def _run_sing(params: dict, progress_cb, cancel_event) -> dict:
+    """The job behind POST /generate/sing. The song and the voice are checked
+    again here, and the voice once more when the card is free: consent may be
+    withdrawn while the job is queued or waits for the GPU."""
+    song = sing_in_voice.locate_song(params["song_path"], _song_roots())
+    voice_label = saved_voices.display_name(saved_voices.resolve(params["voice_id"]))
+
+    def work():
+        return sing_in_voice.run(
+            song, saved_voices.resolve(params["voice_id"]), _out_dir,
+            voice_id=params["voice_id"], voice_label=voice_label,
+            keep_melody=bool(params.get("keep_melody", True)),
+            progress_cb=progress_cb, cancel_event=cancel_event,
+        )
+
+    result = _dispatcher.run_transient(
+        sing_in_voice.JOB, sing_in_voice.reserve_mb(), work,
+        progress_cb=progress_cb, cancel_event=cancel_event,
+    )
+    name = sung_display_name(params.get("title") or song.stem, voice_label, Path(result.path).suffix)
+    return _finalize(result, register=bool(params.get("register", True)), display_name=name)
 
 
 _jobs = JobManager(
@@ -389,7 +454,8 @@ def list_voices() -> dict[str, Any]:
                 "Zero-shot voice cloning from a 5-10s reference clip imported in Audio Studio "
                 "with consent recorded. Pass its path as `reference_clip_path` in the "
                 "/generate/voice request; a clip without a consent record is refused (403). "
-                "`language` picks the language; any but 'en' needs Chatterbox Multilingual."
+                "`language` picks the language; any but 'en' needs Chatterbox Multilingual, "
+                "and a language whose row has `available` false needs its `pack` installed too."
             ),
             "multilingual": {
                 "installed": not missing,
@@ -428,8 +494,13 @@ def _checked_voice_request(req: VoiceRequest) -> VoiceRequest:
     * a voice_id with backend 'chatterbox', which has no built-in voices, or
       one that is not a catalog Kokoro voice (400);
     * a language Chatterbox does not speak, or one sent with a Kokoro voice
-      (400), and one that needs Chatterbox Multilingual before it is installed (409).
+      (400), and one that needs Chatterbox Multilingual, or its language pack,
+      before it is installed (409).
+
+    A request that names a language and no voice is spoken in the saved voice
+    that is that language's default (_with_language_default), when it has one.
     """
+    req = _with_language_default(req)
     if not req.reference_clip_path and saved_voices.is_saved_voice_id(req.voice_id):
         req = _with_saved_voice(req)
     _check_chatterbox_language(req)
@@ -451,6 +522,22 @@ def _checked_voice_request(req: VoiceRequest) -> VoiceRequest:
             raise HTTPException(status_code=400, detail=str(e))
         _require_voice_language(voice_id)
     return req
+
+
+def _with_language_default(req: VoiceRequest) -> VoiceRequest:
+    """The request with its language's default voice (backends/saved_voices.py)
+    named, when it names a language and no voice or clip. A named voice or
+    clip always wins, and Kokoro is left alone: it has no saved voices.
+    Without a default the request is unchanged, so it is spoken by the stock
+    voice as before."""
+    if req.reference_clip_path or req.voice_id or req.backend == "kokoro" or not req.language:
+        return req
+    try:
+        language = chatterbox_mtl.normalize_language(req.language)
+    except chatterbox_mtl.UnsupportedLanguage:
+        return req  # _check_chatterbox_language refuses it with the reason
+    voice_id = saved_voices.default_voice_for(language)
+    return req.model_copy(update={"voice_id": voice_id}) if voice_id else req
 
 
 def _with_saved_voice(req: VoiceRequest) -> VoiceRequest:
@@ -487,6 +574,7 @@ def _check_chatterbox_language(req: VoiceRequest) -> None:
         from backends.hub_weights import WeightsNotInstalled
         try:
             chatterbox_mtl.require_installed()
+            chatterbox_mtl.require_language(chatterbox_mtl.normalize_language(req.language))
         except WeightsNotInstalled as e:
             raise HTTPException(status_code=409, detail=str(e))
 
@@ -525,16 +613,19 @@ def generate_voice_stream(req: VoiceRequest) -> Any:
     with _http_errors(Intent.VOICE):
         # Force inline load for stream path (chat texts are short)
         with _dispatcher._intent_locks[Intent.VOICE]:
-            _dispatcher.wait_for_gpu(Intent.VOICE)
-            with _dispatcher._state_lock:
-                backend = _dispatcher._backends.get(Intent.VOICE)
-                if backend is None:
-                    raise NotWired("No voice backend registered")
-                select = getattr(backend, "select_for_request", None)
-                if select is not None:
-                    select(params)
-                if not backend.is_loaded:
-                    _dispatcher._load_with_orchestrator(Intent.VOICE, backend)
+            def _prepare():
+                with _dispatcher._state_lock:
+                    backend = _dispatcher._backends.get(Intent.VOICE)
+                    if backend is None:
+                        raise NotWired("No voice backend registered")
+                    select = getattr(backend, "select_for_request", None)
+                    if select is not None:
+                        select(params)
+                    if not backend.is_loaded:
+                        _dispatcher._load_with_orchestrator(Intent.VOICE, backend)
+                    return backend
+
+            _dispatcher.load_when_free(Intent.VOICE, _prepare)
         _dispatcher._last_used[Intent.VOICE] = __import__("time").monotonic()
         backend = _dispatcher._backends[Intent.VOICE]
         if hasattr(backend, "stream"):
@@ -562,6 +653,10 @@ def plan_music(req: MusicRequest) -> Any:
     drop = ("async_mode", "output_format", "negative_prompt", "seed", "arrangement_accepted", "direct", "audio_sketch")
     for key in drop:
         params.pop(key, None)
+    # A length the request did not name is the planner's to choose; the model's
+    # 60 s default only applies to a render (issue #459).
+    if "duration_s" not in req.model_fields_set:
+        params.pop("duration_s", None)
     if params.get("model") not in (None, "ace-step-1.5"):
         raise HTTPException(status_code=400, detail="Arrange is for ACE-Step 1.5")
     params["model"] = "ace-step-1.5"
@@ -583,6 +678,43 @@ def plan_music(req: MusicRequest) -> Any:
 @app.post("/generate/music")
 def generate_music(req: MusicRequest) -> Any:
     return _dispatch(Intent.MUSIC, req)
+
+
+@app.post("/generate/sing")
+def generate_sing(req: SingRequest) -> Any:
+    """Re-sing a song's vocal in a saved voice, as a job to poll at /jobs/<id>.
+
+    Refused before a job is queued: a song outside the library folders (400),
+    a voice that is not a saved one (400), a saved voice whose clip has no
+    consent record (403), and a part that is not installed (409): the
+    separator weights, Chatterbox's S3Gen, or the package the melody step
+    imports. Nothing is downloaded to make a job runnable.
+    """
+    from backends.hub_weights import WeightsNotInstalled
+
+    try:
+        song = sing_in_voice.locate_song(req.song_path, _song_roots())
+    except sing_in_voice.SongNotAllowed as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    try:
+        saved_voices.resolve(req.voice_id)
+    except saved_voices.UnknownSavedVoice as e:
+        raise HTTPException(status_code=400, detail=f"{e} Only a saved voice can sing.")
+    except ConsentRequired as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    try:
+        sing_in_voice.require_ready(req.keep_melody)
+    except (WeightsNotInstalled, sing_in_voice.MelodyStepUnavailable) as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    params = req.model_dump(exclude_none=True)
+    params["song_path"] = str(song)
+    job_id = _jobs.submit(sing_in_voice.JOB, params)
+    return JSONResponse(status_code=202, content={
+        "mode": "async",
+        "job_id": job_id,
+        "status": "queued",
+        "poll_url": f"/jobs/{job_id}",
+    })
 
 
 @app.get("/jobs/{job_id}")

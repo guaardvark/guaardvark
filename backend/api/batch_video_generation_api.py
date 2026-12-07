@@ -19,8 +19,11 @@ from urllib.parse import quote
 
 from flask import Blueprint, request, send_file
 
+from backend.utils import network_access as na
+from backend.utils.clock import iso_any, iso_local
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.path_guard import PathEscapesRoot, contained
+from backend.utils.prompt_enhancer import video_enhance_level
 from backend.services.batch_video_generator import VideoRenameError, _derive_display_name, get_batch_video_generator
 from backend.services.job_types import RenderErrorKind, batch_failure, describe_failure, failure_kind
 from backend.services.video_consistency_metrics import NEEDS_REVIEW
@@ -183,6 +186,15 @@ def _failure_response(message, default_kind=RenderErrorKind.INVALID_REQUEST, sta
     return error_response(str(message), status_code, details={"failure": describe_failure(kind, message)})
 
 
+def _enhance_prompt_on(data) -> bool:
+    """False when the request asks for the prompt as typed: enhance="none" or
+    enhance_prompt false. Otherwise words are added at the level
+    ``enhance`` names (prompt_enhancer.video_enhance_level; default picks)."""
+    if str(data.get("enhance") or "").strip().lower() == "none":
+        return False
+    return str(data.get("enhance_prompt", "true")).lower() != "false"
+
+
 def _withheld_style_error(params: dict):
     """400 when the request asks for a prompt style its model does not offer."""
     if not params.get("enhance_prompt"):
@@ -297,7 +309,8 @@ def _render_params(data, model_id: str) -> dict:
         "combine_frames": str(data.get("combine_frames", "false")).lower() == "true",
         "interpolation_multiplier": _int_field(data, "interpolation_multiplier", 2),
         "prompt_style": data.get("prompt_style", "cinematic"),
-        "enhance_prompt": str(data.get("enhance_prompt", "true")).lower() != "false",
+        "enhance_prompt": _enhance_prompt_on(data),
+        "enhance_level": video_enhance_level(data.get("enhance")),
         "fidelity_mode": str(data.get("fidelity_mode", data.get("preserve_text_fidelity", "false"))).lower() == "true",
         "wan_sampler_profile": (data.get("wan_sampler_profile") or None),
         "negative_prompt": data.get("negative_prompt", "") or "",
@@ -339,7 +352,8 @@ def _saved_batch_preflight(params: dict):
     model_id = params.get("model")
     if not model_id:
         return _failure_response("This batch did not save which model it used.")
-    ready, preflight_err = prepare_video_model(model_id)
+    ready, preflight_err = prepare_video_model(
+        model_id, interpolation=params.get("interpolation_multiplier", 2))
     if not ready:
         return _failure_response(preflight_err)
     return _withheld_style_error(params)
@@ -475,7 +489,8 @@ def generate_text_to_video_batch():
         model_id, resolve_err = _resolve_request_model(data, "t2v")
         if resolve_err:
             return _failure_response(resolve_err)
-        ready, preflight_err = prepare_video_model(model_id)
+        ready, preflight_err = prepare_video_model(
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
         if not ready:
             return _failure_response(preflight_err)
         # Per-prompt guides (audio or image anchors) on models that declare
@@ -550,7 +565,8 @@ def generate_image_to_video_batch():
         last_frame_paths, frame_err = _last_frames(data, model_id)
         if frame_err:
             return _failure_response(frame_err)
-        ready, preflight_err = prepare_video_model(model_id)
+        ready, preflight_err = prepare_video_model(
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
         if not ready:
             return _failure_response(preflight_err)
 
@@ -731,7 +747,8 @@ def generate_reference_video_batch():
         if ref_err:
             return _failure_response(ref_err)
         inputs, spec = resolved
-        ready, preflight_err = prepare_video_model(model_id)
+        ready, preflight_err = prepare_video_model(
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
         if not ready:
             return _failure_response(preflight_err)
 
@@ -790,6 +807,40 @@ def probe_reference():
         return error_response(str(e), 500)
 
 
+@batch_video_bp.route("/rewrite-prompt", methods=["POST"])
+def rewrite_prompt():
+    """The prompt wand: the Video Director's rewrite of the prompts in the box,
+    returned for the box, never sent to the model (services/prompt_wand.py).
+
+    Body: {"prompts": [str], "style"?: str, "director_guidance"?: str,
+    "direction"?: str, "instruction"?: str, "motion"?: bool}. style is the prompt
+    style and look the rewrite should honor; direction is one of
+    prompt_wand.DIRECTIONS and instruction a typed change ("add rain");
+    motion rewrites an image-to-video motion prompt instead of a scene.
+    Returns {"prompts": [str], "changed": int, "status": str|null}, plus
+    "variations": [str] for direction "variations".
+    """
+    from backend.services.prompt_wand import WandRefused, rewrite_prompts
+    data = request.get_json(silent=True) or {}
+    prompts = data.get("prompts")
+    if not isinstance(prompts, list):
+        return error_response("prompts must be a list of strings", 400)
+    try:
+        return success_response(rewrite_prompts(
+            prompts,
+            medium="motion" if data.get("motion") is True else "video",
+            style=str(data.get("style") or ""),
+            extra_guidance=(data.get("director_guidance") or None),
+            direction=(data.get("direction") or None),
+            instruction=(data.get("instruction") or None),
+        ))
+    except WandRefused as e:
+        return error_response(str(e), 400)
+    except Exception as e:
+        logger.error(f"Prompt wand failed: {e}")
+        return error_response(str(e), 500)
+
+
 @batch_video_bp.route("/enhance-preview", methods=["POST"])
 def enhance_prompt_preview():
     """
@@ -836,11 +887,12 @@ def enhance_prompt_preview():
         # the typed text (comfyui_video_generator); the reference compiler keeps
         # the board's roles and drops only the style opening (_reference_prompt).
         verbatim = bool(verbatim_prompts_enabled())
-        # With Enhance prompt off the render sends the typed prompt on every
-        # path (comfyui_video_generator gates on request.enhance_prompt; the
-        # references route only compiles the board when it is on). Parsed as
-        # _render_params parses it.
-        enhance = str(data.get("enhance_prompt", "true")).lower() != "false"
+        # With enhance="none" (or enhance_prompt false) the render sends the
+        # typed prompt on every path (comfyui_video_generator gates on
+        # request.enhance_prompt; the references route only compiles the board
+        # when it is on). Parsed as _render_params parses it.
+        enhance = _enhance_prompt_on(data)
+        level = video_enhance_level(data.get("enhance"))
 
         reference_prompt = None
         if enhance and isinstance(data.get("references"), dict) and model:
@@ -873,6 +925,7 @@ def enhance_prompt_preview():
                 fidelity_mode=fidelity,
                 model_family=model_family,
                 motion_strength=data.get("motion_strength"),
+                level=level,
             )
 
         # Default negative that the backend would inject if user left it blank
@@ -891,6 +944,7 @@ def enhance_prompt_preview():
             "fidelity_mode": fidelity,
             "verbatim": verbatim,
             "enhance_prompt": enhance,
+            "enhance_level": level,
             "has_text_intent": has_text_intent(prompt),
             "model_family": model_family,
             "style": style,
@@ -900,6 +954,17 @@ def enhance_prompt_preview():
     except Exception as e:
         logger.error(f"Failed to generate prompt preview: {e}")
         return error_response(str(e), 500)
+
+
+def _review_out(review):
+    """A clip's review record with its stored local wall times given an offset."""
+    if not isinstance(review, dict):
+        return review
+    out = dict(review)
+    for key in ("approved_at", "rerendered_at"):
+        if out.get(key):
+            out[key] = iso_any(out[key])
+    return out
 
 
 @batch_video_bp.route("/status/<batch_id>", methods=["GET"])
@@ -921,7 +986,7 @@ def get_batch_status(batch_id: str):
                 "error_kind": r.error_kind,
                 "failure": None if r.success else describe_failure(r.error_kind, r.error),
                 "metadata": r.metadata,
-                "review": getattr(r, "review", None),
+                "review": _review_out(getattr(r, "review", None)),
             }
             for r in status.results
         ]
@@ -945,8 +1010,8 @@ def get_batch_status(batch_id: str):
                     1 for r in status.results
                     if (getattr(r, "review", None) or {}).get("state") == NEEDS_REVIEW
                 ),
-                "start_time": status.start_time.isoformat() if status.start_time else None,
-                "end_time": status.end_time.isoformat() if status.end_time else None,
+                "start_time": iso_local(status.start_time),
+                "end_time": iso_local(status.end_time),
                 "results": results,
                 "metadata": status.metadata,
                 "output_dir": status.output_dir,
@@ -995,6 +1060,9 @@ def list_batches():
     try:
         generator = get_batch_video_generator()
         batches = generator.list_batches()
+        # The metadata files hold local wall time; clients get it with an offset.
+        batches = [{**b, "start_time": iso_any(b.get("start_time")), "end_time": iso_any(b.get("end_time"))}
+                   for b in batches]
         return success_response({"batches": batches})
     except Exception as e:
         logger.error(f"Failed to list video batches: {e}")
@@ -1452,7 +1520,14 @@ def _incomplete_check_files(model_id: str) -> Dict[str, str]:
 
 
 def _resolve_download_plan(model_id: str) -> List[str]:
-    """Expand a model id into [model + required companions], order-preserving
+    """Expand a model id into what its Install fetches: [model + required
+    companions + optional ones], order-preserving (video_model_registry.download_plan)."""
+    from backend.services.video_model_registry import download_plan
+    return download_plan(model_id)
+
+
+def _resolve_ready_plan(model_id: str) -> List[str]:
+    """[model + required companions]: what must be on disk for it to render
     (video_model_registry.install_plan)."""
     from backend.services.video_model_registry import install_plan
     return install_plan(model_id)
@@ -1485,6 +1560,7 @@ def list_video_models():
             if not offered(model_id, comfy_ver):
                 continue
             plan = _resolve_download_plan(model_id)
+            ready_plan = _resolve_ready_plan(model_id)
             requires = info.get("requires", [])
             caps = model_capabilities(model_id)
             models.append({
@@ -1504,7 +1580,7 @@ def list_video_models():
                 # is_downloaded = this model's own files present.
                 # is_ready = model + every required companion present (truly usable).
                 "is_downloaded": _check_model_downloaded(model_id),
-                "is_ready": all(_check_model_downloaded(e) for e in plan),
+                "is_ready": all(_check_model_downloaded(e) for e in ready_plan),
                 # The exact files still missing (model + companions) — empty when
                 # ready. Makes a partial/wrong-quant install diagnosable (issue #36).
                 "missing_files": _missing_check_files(model_id),
@@ -1624,6 +1700,9 @@ def start_video_model_download(model_id):
         pending = [eid for eid in plan if not _check_model_downloaded(eid)]
         if not pending:
             return success_response({"message": f"{model_id} is already installed", "already_installed": True})
+        from backend.services.video_model_registry import require_entry_network
+        for eid in pending:
+            require_entry_network(VIDEO_MODEL_REGISTRY[eid])
 
         with _video_model_download_lock:
             now = time.time()
@@ -1825,6 +1904,9 @@ def start_video_model_download(model_id):
             "message": f"Started downloading {', '.join(pending)}",
             "status": "downloading",
         })
+    except na.NetworkAccessBlocked as e:
+        # Returned, not raised: the user-model and image routes read this as a response.
+        return na.error_response(e)
     except Exception as e:
         logger.error(f"Error starting video model download: {e}")
         return error_response(str(e), 500)
@@ -1837,6 +1919,7 @@ def preview_hf_video_model():
     url = (data.get("url") or "").strip()
     if not url:
         return error_response("Paste a Hugging Face URL or org/repo.", 400)
+    na.require(na.hugging_face_url(), "model-lookup")
     repo_id = None
     try:
         repo_id = parse_hf_url(url)["hf_repo"]
@@ -1866,6 +1949,7 @@ def add_user_video_model():
             src = files[0].get("src")
         url = hf_inspect_url(hf_repo, revision, src)
     if url:
+        na.require(na.hugging_face_url(), "model-lookup")
         try:
             inspected = preview_hf_url(url)
         except ValueError as e:

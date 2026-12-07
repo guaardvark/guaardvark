@@ -36,6 +36,7 @@ from backend.services.social_outreach import (
     transitions,
 )
 from backend.utils.backend_http import BackendError, is_mcp_transport, request_json
+from backend.utils.clock import iso_any
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +107,7 @@ def _row_summary(row) -> Dict[str, Any]:
         "grade": get("grade_score"),
         "target_url": get("target_url"),
         "draft_text": (get("draft_text") or "")[:400],
-        "created_at": created.isoformat() if hasattr(created, "isoformat") else created,
+        "created_at": iso_any(created),
     }
 
 
@@ -161,6 +162,7 @@ class OutreachListQueueTool(BaseTool):
     """List drafts waiting for approval (or recently approved/posted)."""
 
     name = "outreach_list_queue"
+    reads_outside = "a social media thread"
     read_only = True
     description = (
         "List social outreach drafts by status. Defaults to status='drafted' (waiting "
@@ -537,7 +539,7 @@ class OutreachDraftPostTool(BaseTool):
 
 
 class OutreachApproveDraftTool(BaseTool):
-    """Approve a queued draft. Approving does not post it."""
+    """Approve a queued draft, which puts it in the posting queue."""
 
     name = "outreach_approve_draft"
     open_world = True
@@ -545,9 +547,9 @@ class OutreachApproveDraftTool(BaseTool):
     description = (
         "Approve an outreach draft by id. Optionally pass draft_text to overwrite "
         "the text before approving (handy when the user asks to tweak it). "
-        "Approving does not post: a Reddit, YouTube or Facebook draft posts only when "
-        "the user presses Post now on the Approvals page with the Agent Screen open, "
-        "and the Discord bot sends a Discord draft. X and LinkedIn outreach drafts are refused."
+        "An approved Reddit, YouTube or Facebook draft joins the posting queue and posts "
+        "on its own, one at a time, as the posting limits allow; the Discord bot sends "
+        "a Discord draft. X and LinkedIn outreach drafts are refused."
     )
     requires_approval = True  # surfaces a confirmation card in the chat UI
     parameters = {
@@ -674,11 +676,11 @@ class OutreachPostDraftTool(BaseTool):
     # A public post cannot be taken back from here.
     destructive = True
     description = (
-        "Post one approved outreach draft now, by id: the same step as pressing Post now "
-        "on the Approvals page. The draft must already be approved. One call posts one "
-        "draft; the cadence limits and the posting stop still apply. A YouTube draft goes "
-        "through the connected account; a Reddit or Facebook draft is typed by the agent "
-        "browser and needs the Agent Screen open, and the call says so when it is not."
+        "Post one approved outreach draft now, ahead of the posting queue, by id: the same "
+        "step as pressing Post now on the Approvals page. The draft must already be "
+        "approved. One call posts one draft; the cadence limits and the posting stop still "
+        "apply. A YouTube draft goes through the connected account; a Reddit or Facebook "
+        "draft is typed by the agent browser."
     )
     requires_approval = True
     parameters = {

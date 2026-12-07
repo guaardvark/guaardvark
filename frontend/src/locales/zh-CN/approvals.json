@@ -61,7 +61,9 @@
     "reject": "拒绝",
     "cancel": "取消",
     "goingOutNext": "已批准 — 下次发布 ({{count}})",
-    "savedWaiting": "已保存。仍等待您的批准。"
+    "savedWaiting": "已保存。仍等待您的批准。",
+    "clearHistory": "清除",
+    "clearHistoryTooltip": "隐藏此浏览器中列出的所有内容。不会删除任何数据。"
   },
   "chatTools": {
     "loadFailed": "无法加载列表",
@@ -69,7 +71,11 @@
     "updateFailed": "无法更新列表",
     "empty": "“对话”在每项需要批准的工具前都会进行询问。在工具卡片上选择“始终批准”，或在文件卡片上选择“始终创建”，会将该工具列在此处。",
     "intro": "“对话”将直接运行这些项，无需询问。",
-    "askAgain": "再次询问"
+    "askAgain": "再次询问",
+    "taintLabel": "对话读取外部内容后，每次更改前均需确认",
+    "taintHelp": "关闭：工具仅在默认要求时提问。开启：在对话轮次读取网页、文件、索引文档、剪贴板、屏幕、命令输出或其他 MCP 服务器的回复后，该轮次中后续的所有更改步骤（写入、移动、删除、发送、点击、输入、运行代码）都会先显示确认卡片，即使是设置为始终运行的工具也不例外。仅读取的步骤将继续运行。",
+    "taintOn": "对话在读取外部内容后，每次更改前均会请求确认",
+    "taintOff": "对话仅针对要求确认的工具提问"
   },
   "held": {
     "kindEdit": "编辑",
@@ -159,6 +165,12 @@
       "reviewNothing": "没有待审核的草稿。",
       "reviewNeedsChat": "审核需要对话会话；请先发送消息，然后再重试。",
       "reviewFailed": "无法到达审核：{{reason}}"
-    }
+    },
+    "queueHeading": "发布队列 ({{count}})",
+    "queueNote": "在发布队列中。已批准的草稿将自动发布，按最早优先且每次仅发布一个，受发布限制允许的范围内：智能体界面会在其浏览器中打开上方页面，输入此文本并提交。无需点击，无需监控。",
+    "queueApiNote": "在发布队列中。已批准的草稿将按最早优先自动发布，受发布限制允许的范围内。此项将通过您连接频道的 YouTube 官方 API 发布；YouTube 可能会将其保留进行审核。",
+    "queueHeld": "尚未发布：{{reason}}",
+    "postingInQueue": "正在发布。智能体界面正在显示此操作。",
+    "approveQueueNote": "已批准的 Reddit、YouTube 或 Facebook 草稿将加入发布队列并自动发布；Discord 机器人则发送 Discord 草稿。"
   }
 }

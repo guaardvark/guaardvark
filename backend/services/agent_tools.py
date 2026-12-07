@@ -9,6 +9,7 @@ import itertools
 import os
 import inspect
 import threading
+import time
 import logging
 import difflib
 import json
@@ -114,6 +115,12 @@ class BaseTool:
     # tool that still must wait for approval (a long generation whose output
     # is the deliverable, a call into a third party's server) says False.
     plan_research: Optional[bool] = None
+    # The outside content a call's result brings into a run, in the words the
+    # approval card uses ("a web page", "the clipboard"). None: the result
+    # holds nothing written by a third party. With run-level taint on
+    # (run_taint), a run that has read any of it asks before every later call
+    # whose tool is not read_only.
+    reads_outside: Optional[str] = None
     # How much of this tool's result the chat model gets to read before the
     # next turn. 500 keeps a chatty tool from crowding the context; a search
     # tool whose whole point is the text it returns declares more.
@@ -181,6 +188,18 @@ class BaseTool:
             return False
         return True
     
+    # Two optional declarations, read by the registry around every call:
+    #
+    # file_effects(params) -> [{"op": "write" | "delete" | "move", "path": ...,
+    #   "dest": ...}]: the files this call may write over, delete or move.
+    #   What they hold is kept first so the change can be undone (file_undo),
+    #   and each effect is checked afterwards.
+    #
+    # outcome_checks(params, result) -> [{"kind": ..., ...}]: what must be
+    #   true once the call has returned (outcome_verifier lists the kinds).
+    file_effects = None
+    outcome_checks = None
+
     def execute(self, **kwargs) -> ToolResult:
         """
         Execute the tool
@@ -749,6 +768,7 @@ class ToolRegistry:
             # nothing below one.
             logger.warning(f"Tool {tool_name} arguments fail its schema (not enforced): {schema_error}")
 
+        watch = self._before_run(tool, tool_name, kwargs, agent_context)
         try:
             logger.info(f"Executing tool: {tool_name}")
             
@@ -795,18 +815,79 @@ class ToolRegistry:
                     final_result.output = "".join(accumulated_output)
                 
                 logger.info(f"Tool {tool_name} (streaming) finished successfully: {final_result.success}")
-                return final_result
+                return self._after_run(tool, tool_name, kwargs, final_result, watch)
             else:
                 # Normal tool: return ToolResult directly
                 logger.info(f"Tool {tool_name} executed successfully: {result_obj.success}")
-                return result_obj
+                return self._after_run(tool, tool_name, kwargs, result_obj, watch)
 
         except Exception as e:
+            from backend.utils.network_access import blocked_from
+
+            blocked = blocked_from(e)
+            if blocked is not None:
+                # Network Access refused the connection: the sentence says what
+                # to change, and the payload lets the UI offer to change it.
+                logger.info(f"Tool {tool_name} refused by Network Access: {blocked.message}")
+                return ToolResult(
+                    success=False,
+                    error=blocked.message,
+                    metadata={"network_access": blocked.to_dict()},
+                )
             logger.error(f"Tool {tool_name} execution failed: {e}", exc_info=True)
-            return ToolResult(
+            return self._after_run(tool, tool_name, kwargs, ToolResult(
                 success=False,
                 error=f"Tool execution failed: {str(e)}"
-            )
+            ), watch)
+
+    @staticmethod
+    def _before_run(tool: BaseTool, tool_name: str, kwargs: Dict[str, Any],
+                    agent_context: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        """Keep what the call's declared file effects would destroy, so the
+        change can be undone. A failure here never stops the call."""
+        watch: Dict[str, Any] = {"started": time.time(), "effects": [], "pending": None}
+        declared = getattr(tool, "file_effects", None)
+        if not callable(declared):
+            return watch
+        try:
+            params = {k: v for k, v in kwargs.items() if k != "_agent_context"}
+            watch["effects"] = [e for e in (declared(params) or []) if isinstance(e, dict)]
+            if watch["effects"]:
+                from backend.services import file_undo
+                context = agent_context or {}
+                watch["pending"] = file_undo.begin(
+                    tool_name, watch["effects"],
+                    run_id=context.get("request_id"),
+                    session_id=context.get("chat_session_id"),
+                )
+        except Exception:
+            logger.warning("Could not keep an undo copy before %s", tool_name, exc_info=True)
+        return watch
+
+    @staticmethod
+    def _after_run(tool: BaseTool, tool_name: str, kwargs: Dict[str, Any], result: ToolResult,
+                   watch: Dict[str, Any]) -> ToolResult:
+        """Record what the call changed (``metadata["undo"]``) and check that
+        a reported success happened (``metadata["verification"]``)."""
+        if not isinstance(result, ToolResult):
+            return result
+        try:
+            from backend.services import file_undo
+            kept = file_undo.finish(watch.get("pending"))
+            if kept:
+                if result.metadata is None:
+                    result.metadata = {}
+                result.metadata["undo"] = kept
+        except Exception:
+            logger.warning("Could not record the undo copy for %s", tool_name, exc_info=True)
+        try:
+            from backend.services import outcome_verifier
+            params = {k: v for k, v in kwargs.items() if k != "_agent_context"}
+            outcome_verifier.apply(tool_name, result, outcome_verifier.verify(
+                tool, params, result, effects=watch.get("effects"), started=watch.get("started")))
+        except Exception:
+            logger.warning("Outcome check for %s could not run", tool_name, exc_info=True)
+        return result
     
     def __len__(self) -> int:
         """Return number of registered tools"""

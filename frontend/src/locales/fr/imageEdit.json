@@ -9,7 +9,7 @@
     "identity": "Conserve le visage de vos photos et place la personne dans une scène que vous décrivez.",
     "edit": "Modifie un élément de la photo tout en gardant le reste : même image, même pose.",
     "expand": "Étend l'image au-delà de ses bords et remplit la nouvelle zone pour correspondre.",
-    "background": "Détoure le sujet et laisse un arrière-plan transparent."
+    "background": "Détoure le sujet sur un fond transparent ou sur une couleur de votre choix."
   },
   "unavailable": "Non installé",
   "install": "Installer",
@@ -25,7 +25,7 @@
     "add": "Ajouter une photo",
     "addAnother": "En ajouter une autre",
     "addReference": "Ajouter une photo de référence",
-    "drop": "Déposez une photo ici ou cliquez pour en choisir une",
+    "drop": "Déposez une photo ici, collez-en une ou cliquez pour en choisir",
     "uploading": "Téléchargement…",
     "remove": "Supprimer la photo",
     "uploadFailed": "La photo n'a pas pu être ajoutée : {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "Tous les côtés",
     "presetWider": "Plus large",
     "presetTaller": "Plus haut",
-    "insideFrame": "Seul FLUX.1 Kontext est installé, la photo garde sa taille et la vue s'élargit à l'intérieur. Qwen-Image-Edit ajoute une toile réelle."
+    "insideFrame": "Seul FLUX.1 Kontext est installé, la photo garde sa taille et la vue s'élargit à l'intérieur. Qwen-Image-Edit ajoute une toile réelle.",
+    "takes": "Prises",
+    "takesHelp": "Nombre de versions qu'une exécution met en file d'attente. Chaque prise après la première reçoit une nouvelle graine.",
+    "takesTwoStep": "Avec d'autres personnes, crée une scène à la fois."
   },
   "run": {
     "identity": "Générer",
@@ -126,10 +129,7 @@
     "identityScene": "Générer la scène"
   },
   "job": {
-    "queued": "En file d'attente",
-    "running": "Travail en cours… {{seconds}} s",
-    "lost": "Le backend a redémarré, cette exécution a été perdue. Relancez-la.",
-    "pollFailed": "Perte de suivi de l'exécution : {{message}}"
+    "running": "Travail en cours… {{seconds}} s"
   },
   "result": {
     "title": "Résultat",
@@ -144,8 +144,8 @@
     "again": "Relancer",
     "reuseSeed": "Conserver la graine {{seed}}",
     "seed": "Graine {{seed}}",
-    "history": "Résultats récents",
-    "clearHistory": "Effacer la liste"
+    "loras": "LoRAs : {{names}}",
+    "masked": "zone peinte uniquement"
   },
   "likeness": {
     "strong": "Ressemblance {{score}} : forte",
@@ -163,5 +163,71 @@
     "kontext": "Remettre en scène la photo (Kontext)",
     "pulidHelp": "Dessine une nouvelle image autour du visage. Idéal pour les costumes et les personnages.",
     "kontextHelp": "Transforme votre photo en une nouvelle scène. Idéal pour placer la personne ailleurs ou à côté d'autres personnes. Utilise la première photo ; décrivez toute autre personne dans la scène."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Vos LoRAs {{family}}. Chacun est désactivé jusqu'à ce que vous l'activiez ; le curseur en définit l'intensité.",
+    "none": "Aucun LoRA {{family}} n'est installé, et c'est le type que ce modèle d'édition utilise.",
+    "add": "Ajouter un LoRA",
+    "strengthOf": "Intensité de {{name}}",
+    "max_one": "Le maximum de LoRA qu'une édition peut empiler est {{count}}.",
+    "max_other": "Le maximum de LoRAs qu'une édition peut empiler est {{count}}.",
+    "forOtherModels_one": "{{count}} LoRA supplémentaire est pour un autre modèle, pas pour {{family}}.",
+    "forOtherModels_other": "{{count}} LoRAs supplémentaires sont pour d'autres modèles, pas pour {{family}}."
+  },
+  "backdrop": {
+    "title": "Arrière-plan",
+    "transparent": "Transparent",
+    "white": "Blanc",
+    "black": "Noir",
+    "custom": "Couleur",
+    "pick": "Couleur d'arrière-plan",
+    "help": "Transparent enregistre un PNG sans arrière-plan. Une couleur remplit l'espace derrière le sujet."
+  },
+  "area": {
+    "paint": "Peindre la zone à modifier",
+    "change": "Repeindre la zone",
+    "remove": "Effacer la zone",
+    "off": "Sans zone peinte, la modification peut changer n'importe quoi dans la photo.",
+    "on": "Seule la zone peinte est modifiée. Le reste de la photo reste exactement tel quel.",
+    "notThisModel": "La zone peinte n'est pas utilisée par ce modèle de modification, donc toute la photo est modifiée. Qwen-Image-Edit l'utilise.",
+    "title": "Peindre la zone à modifier",
+    "help": "Passez le pinceau sur la partie à modifier, un peu au-delà de ses bords. Indiquez ce qu'il faut changer dans la boîte comme d'habitude.",
+    "brush": "Pinceau",
+    "eraser": "Gomme",
+    "size": "Taille du pinceau",
+    "undo": "Annuler",
+    "clear": "Effacer",
+    "cancel": "Annuler",
+    "done": "Utiliser cette zone",
+    "canvas": "La photo, sur laquelle peindre",
+    "failed": "La zone peinte n'a pas pu être enregistrée : {{message}}"
+  },
+  "queue": {
+    "title": "File d'attente",
+    "active_one": "{{count}} actif",
+    "active_other": "{{count}} actifs",
+    "waiting": "En attente, position {{position}} dans la file",
+    "stopping": "Arrêt en cours…",
+    "failed": "Échoué",
+    "cancelled": "Annulé",
+    "retry": "Réessayer",
+    "cancel": "Retirer de la file d'attente",
+    "stop": "Arrêter cette édition",
+    "dismiss": "Retirer de la liste",
+    "clear": "Effacer les échecs et annulations",
+    "listFailed": "La liste des éditions n'a pas pu être lue : {{message}}",
+    "cancelFailed": "Impossible d'annuler : {{message}}"
+  },
+  "history": {
+    "title": "Éditions précédentes",
+    "help": "Cliquez sur l'une d'elles pour la voir. Ajuster & réessayer remet ses photos, mots et Paramètres dans le formulaire.",
+    "adjust": "Ajuster & réessayer",
+    "delete": "Supprimer cette édition",
+    "deleteConfirm": "Supprimer cette édition ? Son image est retirée du disque.",
+    "deleteAction": "Supprimer",
+    "scene": "Scène",
+    "loaded": "Les photos, mots et Paramètres de cette édition sont de retour dans le formulaire. Modifiez ce que vous voulez, puis lancez-la.",
+    "loadFailed": "Cette édition n'a pas pu être chargée : {{message}}"
   }
 }

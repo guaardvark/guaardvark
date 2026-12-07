@@ -164,10 +164,12 @@ describe("Manage Chat Models", () => {
     expect(axios.post).not.toHaveBeenCalledWith("/api/ollama-models/pull", expect.anything());
   });
 
-  it("says Ollama is off and disables Install", async () => {
+  it("says Ollama is off and offers no Install it cannot check", async () => {
     list = { ...LIST, data: { ...LIST.data, ollama: { online: false, version: null } } };
     await openModal();
-    expect(screen.getByText(/Ollama is not running/)).toBeInTheDocument();
-    expect(within(rowOf("gemma4:12b")).getByRole("button", { name: "Install" })).toBeDisabled();
+    expect(screen.getByText(/Ollama is not answering, so this list cannot show what is installed/)).toBeInTheDocument();
+    const gemma = within(rowOf("gemma4:12b"));
+    expect(gemma.getByText("Can't check")).toBeInTheDocument();
+    expect(gemma.queryByRole("button", { name: "Install" })).toBeNull();
   });
 });

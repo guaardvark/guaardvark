@@ -19,6 +19,7 @@ from flask import Blueprint, current_app, g, request, jsonify, Response, stream_
 logger = logging.getLogger(__name__)
 
 from backend.utils.display_paths import display_params
+from backend.utils.clock import iso_local
 from backend.utils.settings_utils import get_setting
 from backend.utils.web_search_sources import MAX_SEARCH_QUERY_CHARS
 
@@ -57,7 +58,7 @@ except ImportError as e:
 # Smart Query Routing System
 try:
     from backend.utils.intent_classifier import (
-        classify_user_intent, IntentType, get_intent_context_limit, offer_web_search,
+        classify_user_intent, IntentType, get_intent_context_limit,
     )
     from backend.handlers.database_handler import create_database_handler
     logger.info("Smart routing system imported successfully")
@@ -65,7 +66,6 @@ except ImportError as e:
     classify_user_intent = None
     IntentType = None
     get_intent_context_limit = None
-    offer_web_search = None
     create_database_handler = None
     logger.warning(f"Smart routing system not available: {e}")
 
@@ -1878,23 +1878,6 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
 
         return result
 
-    # _perform_web_search_safe outcomes that sent nothing to the search engine.
-    _WEB_SEARCH_NOT_SENT = ("disabled", "skipped_length")
-
-    def _web_search_offer(self, message: str, intent_type, web_search_result: Optional[Dict[str, Any]],
-                          reply: Optional[str] = None) -> Optional[Dict[str, str]]:
-        """The reply's offer to search the web for ``message`` (offer_web_search),
-        or None. A turn that sent a search offers nothing."""
-        if offer_web_search is None:
-            return None
-        if web_search_result and web_search_result.get("strategy_used") not in self._WEB_SEARCH_NOT_SENT:
-            return None
-        try:
-            return offer_web_search(message, intent_type=intent_type, reply=reply)
-        except Exception as e:
-            logger.debug(f"Web search offer skipped: {e}")
-            return None
-
     def _perform_web_search_safe(self, query: str) -> Dict[str, Any]:
         """BULLETPROOF: Safely perform web search with comprehensive error handling"""
         try:
@@ -2727,7 +2710,7 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                     'filename': doc.filename,
                     'type': doc.type,
                     'index_status': doc.index_status,
-                    'uploaded_at': doc.uploaded_at.isoformat() if doc.uploaded_at else None,
+                    'uploaded_at': iso_local(doc.uploaded_at),
                     'tags': doc.tags,
                     'path': doc.path
                 })
@@ -3167,8 +3150,6 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
                     "Web search not triggered "
                     f"(simple_mode={simple_mode}, should_use={self._should_use_web_search(message) if not simple_mode else False})"
                 )
-
-            web_search_offer = None if simple_mode else self._web_search_offer(message, intent_type, web_search_result)
 
             # Retrieve relevant RAG context if enabled and not in simple mode
             rag_context = []
@@ -3715,17 +3696,9 @@ You are analyzing code files. When responding to questions about code:
                     simple_mode = True
                     rag_context = []
 
-            # The reply can show the model lacks current facts; ask again with it.
-            if not simple_mode:
-                web_search_offer = self._web_search_offer(message, intent_type, web_search_result,
-                                                          reply=full_response)
-
             # Save assistant response
             logger.info(f"Enhanced chat: Saving assistant response...")
-            self._save_message(
-                session_id, 'assistant', full_response, project_id=project_id,
-                extra_data={'web_search_offer': web_search_offer} if web_search_offer else None,
-            )
+            self._save_message(session_id, 'assistant', full_response, project_id=project_id)
             logger.info(f"Enhanced chat: Assistant response saved")
 
             # Commit database changes
@@ -3815,7 +3788,6 @@ You are analyzing code files. When responding to questions about code:
                 'web_search_used': web_search_used,
                 'web_search_successful': web_search_result.get("success", False) if web_search_result else False,
                 'web_search_strategy': web_search_result.get("strategy_used", "none") if web_search_result else "none",
-                'web_search_offer': web_search_offer,
                 'token_usage': {
                     'estimated_input_tokens': self._estimate_tokens(enhanced_message_with_context),
                     'estimated_output_tokens': self._estimate_tokens(full_response)
@@ -4629,7 +4601,7 @@ You are analyzing code files. When responding to questions about code:
                             'source_document': file_doc.filename,
                             'file_type': 'uploaded_file',
                             'file_id': file_doc.id,
-                            'uploaded_at': file_doc.uploaded_at.isoformat() if file_doc.uploaded_at else None,
+                            'uploaded_at': iso_local(file_doc.uploaded_at),
                             'size': len(file_content),
                             'original_size': len(file_content),
                             'match_score': match_score,
@@ -4669,7 +4641,7 @@ You are analyzing code files. When responding to questions about code:
                                 'source_document': file_doc.filename,
                                 'file_type': 'uploaded_file',
                                 'file_id': file_doc.id,
-                                'uploaded_at': file_doc.uploaded_at.isoformat() if file_doc.uploaded_at else None,
+                                'uploaded_at': iso_local(file_doc.uploaded_at),
                                 'size': len(fallback_text),
                                 'original_size': len(fallback_text),
                                 'match_score': 1.0,
@@ -5179,7 +5151,7 @@ def get_chat_history(session_id: str):
                 "message_id": msg.id,
                 "role": msg.role,
                 "content": msg.content,
-                "timestamp": msg.timestamp.isoformat() if msg.timestamp else None
+                "timestamp": iso_local(msg.timestamp)
             }
             # Flatten extra_data fields into message for frontend rendering.
             # imageUrl is the turn's primary picture; imageUrls lists every
@@ -5189,7 +5161,7 @@ def get_chat_history(session_id: str):
                              'relatedImageUrl', 'imageAnalysis', 'analysisDetails',
                              'generatedImages', 'agentThinkingSteps',
                              'orchestratorPlan', 'orchestratorPlanId',
-                             'web_search_offer', 'pendingMedia')
+                             'pendingMedia')
                 for key in flattened:
                     if key in msg.extra_data:
                         msg_data[key] = msg.extra_data[key]
@@ -5423,8 +5395,8 @@ def list_chat_sessions():
                 # GET /api/chat-sessions/<id>/mode serves; the session list
                 # shows it, so it never has to guess from the preview text.
                 "mode": (session.mode or "chat").strip(),
-                "created_at": session.created_at.isoformat() if session.created_at else None,
-                "last_activity": last_msg.isoformat() if last_msg else None,
+                "created_at": iso_local(session.created_at),
+                "last_activity": iso_local(last_msg),
                 "message_count": msg_count,
                 "preview": preview,
                 "response_preview": response_preview,

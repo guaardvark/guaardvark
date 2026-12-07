@@ -85,6 +85,9 @@ def service_env(base: Optional[dict] = None) -> dict:
     if env.get("CUDA_VISIBLE_DEVICES", None) == "":
         env.pop("CUDA_VISIBLE_DEVICES")
     env.pop("FLASK_RUN_FROM_CLI", None)
+    # No Ollama cloud models or Ollama web search: an `ollama serve` started from
+    # here runs local models only. A value someone set is kept.
+    env.setdefault("OLLAMA_NO_CLOUD", "1")
     return env
 
 

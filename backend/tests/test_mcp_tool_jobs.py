@@ -155,7 +155,7 @@ def test_a_job_waits_for_a_busy_gpu_and_reads_as_queued_meanwhile(monkeypatch):
     assert noted.wait(5)
     waiting = tool_jobs.get(job["job_id"])
     assert waiting["status"] == "queued" and "held by video_render:other" in waiting["note"]
-    assert policy["wait_s"] == 600.0 and policy["should_stop"] is None
+    assert policy["wait_s"] == 600.0 and policy["should_stop"] is tool_jobs.stop_requested
     time.sleep(0.3)
     assert tool_jobs.get(job["job_id"])["status"] == "running"
     gate.set()
@@ -196,7 +196,7 @@ def test_an_mcp_call_in_the_backend_returns_a_job_and_other_callers_run_inline(t
 
     gate = threading.Event()
 
-    def fake_edit(self, src, extra, *, instruction, steps, model, seed=None):
+    def fake_edit(self, src, extra, *, instruction, steps, model, seed=None, loras=None, mask=None):
         gate.wait(5)
         return ToolResult(success=True, output=f"Image edited.\nImage URL: {EDITED}", metadata={"image_url": EDITED})
 

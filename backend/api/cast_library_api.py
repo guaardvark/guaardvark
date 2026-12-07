@@ -13,6 +13,7 @@ from werkzeug.utils import secure_filename
 from backend.config import STORAGE_DIR
 from backend.utils.path_guard import contained_path
 from backend.utils.display_paths import display_path, display_text
+from backend.utils.clock import iso_utc
 from backend.celery_dispatch import TaskNotStarted, mark_progress_not_started
 from backend.models import db, Subject, SubjectSample
 from backend.services.cast_lora_selection import (
@@ -173,7 +174,7 @@ def _serialize(s: Subject) -> dict:
         },
         "current_training_job_id": getattr(s, 'current_training_job_id', None),
         "last_trained_image_paths": getattr(s, 'last_trained_image_paths', None) or [],
-        "last_trained_at": getattr(s, 'last_trained_at', None).isoformat() if getattr(s, 'last_trained_at', None) else None,
+        "last_trained_at": iso_utc(getattr(s, 'last_trained_at', None)),
         "bible": getattr(s, 'bible', None),
         "training_settings_json": getattr(s, "training_settings_json", None) or {},
         # What a run started now would use: stored values over the base's recipe.

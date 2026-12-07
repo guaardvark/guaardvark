@@ -33,6 +33,20 @@
     "chip": "Prioriser le travail interactif",
     "chipTooltip": "Classer les tâches en attente par catégorie : interactif, puis les vôtres, puis arrière-plan"
   },
+  "commercialSafe": {
+    "notSaved": "Les modèles sécurisés pour usage commercial n'ont pas été enregistrés",
+    "on": "Modèles sécurisés pour usage commercial activé",
+    "off": "Modèles sécurisés pour usage commercial désactivé : tous les modèles sont disponibles",
+    "label": "Modèles sécurisés pour usage commercial",
+    "help": "Pour une entreprise qui ne peut utiliser que des modèles sous licence pour le Travail commercial. Désactivé : tous les modèles peuvent être installés et utilisés, comme toujours, et rien ne demande de licence. Activé : un modèle dont la licence autorise explicitement l'usage commercial fonctionne comme avant. Celui dont la licence impose des conditions (un plafond de revenus, un formulaire signé, des pays exclus, un crédit requis), ou n'a aucune licence enregistrée, affiche « Examiner la licence » : lisez les conditions, confirmez une fois que vous les respectez, et tous les modèles sous cette licence seront disponibles. Une licence non commerciale reste indisponible tant que cette option est activée. Les rendus en cours se terminent ; les autres parties de l'application prennent en compte le changement en quelques secondes.",
+    "chip": "Licences commerciales uniquement",
+    "chipTooltip": "Activé : un modèle avec une licence non commerciale est refusé, et un modèle avec conditions vous demande de les confirmer une fois. Désactivé : aucun contrôle de licence.",
+    "acknowledged": "Licences confirmées",
+    "acknowledgedNone": "Aucune pour l'instant. Un modèle en ayant besoin affiche « Examiner la licence ».",
+    "withdraw": "Retirer : les modèles sous cette licence seront demandés à nouveau",
+    "withdrawn": "Retiré : {{name}}",
+    "checkedByYou": "{{name}} (vérifié par vous)"
+  },
   "tips": {
     "label": "Conseils",
     "help": "Une petite carte « Saviez-vous ? » en bas à gauche, au maximum une par visite, sur une fonctionnalité de l'interface. Enregistré dans ce navigateur.",
@@ -344,5 +358,107 @@
     "copy": "Copier",
     "pipAutomatic_one": "Le paquet Python ({{packages}}) s'installera automatiquement — aucun sudo n'est requis pour cette étape.",
     "pipAutomatic_other": "Les paquets Python ({{packages}}) s'installeront automatiquement — aucun sudo n'est requis pour cette étape."
+  },
+  "updates": {
+    "title": "Mises à jour",
+    "label": "Version de Guaardvark",
+    "help": "Guaardvark ne recherche jamais de mises à jour de lui-même. « Vérifier les mises à jour » interroge GitHub pour la dernière version, et seulement lorsque vous appuyez dessus. Une version n'est proposée que si sa signature correspond à la clé de version que cette installation possède déjà. « Mettre à jour maintenant » sauvegarde la base de données, installe cette version et redémarre ; si la nouvelle version ne démarre pas, Guaardvark revient à celle que vous avez.",
+    "installed": "Version {{version}}",
+    "loading": "Lecture de la version",
+    "check": "Vérifier les mises à jour",
+    "checking": "Vérification en cours",
+    "upToDate": "Vous utilisez la version la plus récente.",
+    "available": "La version {{version}} est prête à être installée.",
+    "depsChanged": "Cette version apporte de nouveaux paquets, le redémarrage va donc les télécharger et prendra plus de temps que d'habitude.",
+    "updateNow": "Mettre à jour maintenant",
+    "notes": "Nouveautés",
+    "applying": "Mise à jour vers {{version}}. Gardez cette page ouverte ; elle reviendra d'elle-même.",
+    "reload": "Recharger la page",
+    "stashed": "Les modifications que vous avez apportées à ces Fichiers ont été mises de côté : {{files}}. Exécutez « git stash pop » dans le dossier Guaardvark pour les récupérer.",
+    "backup": "Sauvegarde de la base de données avant la mise à jour : {{path}}",
+    "container": "Ce Guaardvark fonctionne dans un conteneur qui ne peut pas se remplacer lui-même. Mettez-le à jour depuis le dossier où il a été lancé :",
+    "confirmTitle": "Mettre à jour vers {{version}} ?",
+    "confirmDescription": "Guaardvark sauvegarde sa base de données, installe la version et redémarre. Cela prend quelques minutes, plus longtemps si la version apporte de nouveaux paquets.",
+    "confirmKeeps": "Vos documents, modèles, sorties et Paramètres restent inchangés. Si la nouvelle version ne démarre pas, Guaardvark revient à celle-ci.",
+    "steps": {
+      "starting": "Préparation",
+      "verify": "Vérification de la signature de la version",
+      "backup": "Sauvegarde de la base de données",
+      "idle": "Vérification qu'aucun processus n'est actif",
+      "stash": "Mise de côté de vos modifications de fichiers",
+      "switch": "Installation de la version",
+      "restart": "Redémarrage de Guaardvark",
+      "health": "Attente de réponse de la nouvelle version",
+      "rollback": "La nouvelle version n'a pas démarré. Retour en arrière",
+      "done": "Finalisation"
+    },
+    "outcome": {
+      "updated": "Mis à jour vers {{version}}",
+      "rolled_back": "Retour à {{previous}}",
+      "failed": "Mise à jour non terminée"
+    },
+    "refusals": {
+      "web_access_off": "Guaardvark n'a pas contacté GitHub : la recherche de mises à jour nécessite l'Accès réseau réglé sur Internet. Modifiez-le dans Paramètres → Accès réseau, puis vérifiez à nouveau.",
+      "kill_switch_on": "L'interrupteur d'urgence est activé (Codebase verrouillé), aucun changement n'est possible sur le code de Guaardvark. Désactivez Codebase verrouillé dans les Paramètres, puis vérifiez à nouveau.",
+      "network_guard": "Votre garde réseau a bloqué la connexion à {{host}}{{reason}}. Autorisez {{host}} et vérifiez à nouveau.",
+      "not_set_up": "Les mises à jour ne sont pas encore configurées sur cette installation. Cette version ne possède pas de clé de version pour vérifier les mises à jour ; une version plus récente de Guaardvark en aura une.",
+      "not_a_checkout": "Cette installation n'est pas un « git checkout », elle ne peut donc pas se mettre à jour. Installez la nouvelle version de la même manière que celle-ci a été installée.",
+      "busy": "Toujours en cours : {{running}}. La mise à jour redémarre Guaardvark et l'arrêterait. Attendez la fin ou annulez-la, puis appuyez à nouveau sur Mettre à jour maintenant.",
+      "local_commits": "Ce checkout possède ses propres commits ({{count}}), le bouton ne le modifie donc pas. Mettez-le à jour depuis un terminal dans le dossier Guaardvark : {{command}} Puis lancez ./start.sh.",
+      "no_candidate": "Aucune mise à jour vérifiée n'est disponible pour l'installation. Appuyez d'abord sur Vérifier les mises à jour.",
+      "already_running": "Une vérification ou une mise à jour est déjà en cours.",
+      "network_error": "Impossible de joindre GitHub. Vérifiez la connexion internet et réessayez. Rien n'a été modifié.",
+      "rate_limited": "GitHub limite actuellement les requêtes provenant de ce réseau. Réessayez dans une heure.",
+      "bad_answer": "La réponse de GitHub n'est pas une version comprise par cette installation. Rien n'a été modifié.",
+      "fetch_failed": "Impossible de télécharger la version depuis GitHub. Vérifiez la connexion internet et réessayez. Rien n'a été modifié.",
+      "tool_missing": "La vérification d'une mise à jour nécessite git et ssh-keygen (OpenSSH 8.2 ou plus récent). Installez-les, puis vérifiez à nouveau.",
+      "not_a_release": "La dernière version sur GitHub n'est pas un tag de version signé, elle n'a donc pas été installée. Rien n'a été modifié sur cette installation.",
+      "unsigned": "La version ne porte pas la signature de version Guaardvark, elle n'a donc pas été installée. Rien n'a été modifié sur cette installation.",
+      "bad_signature": "La version n'a pas été signée avec la clé de version Guaardvark, elle n'a donc pas été installée. Rien n'a été modifié sur cette installation.",
+      "name_mismatch": "Le téléchargement correspondait à une version différente de celle nommée sur GitHub, elle n'a donc pas été installée. Rien n'a été modifié sur cette installation.",
+      "version_mismatch": "Le numéro de version de la publication ne correspond pas à son nom, elle n'a donc pas été installée. Rien n'a été modifié sur cette installation.",
+      "not_newer": "La dernière version n'est pas plus récente que la version installée ici, il n'y a donc rien à mettre à jour.",
+      "interconnector_client": "Cette machine est un client Interconnector et récupère son code depuis {{master}}. Mettez à jour le master, puis synchronisez cette machine à partir de celui-ci. Pour mettre à jour cette machine indépendamment, réglez-la sur Master ou désactivez l'Interconnector dans les Paramètres."
+    },
+    "notesInstalled": "Nouveautés de cette version",
+    "releasePage": "Page de version sur GitHub",
+    "whatsNew": {
+      "title": "Nouveautés dans {{version}}",
+      "titleInstalled": "Nouveautés dans {{version}}, la version installée ici",
+      "none": "Le journal des modifications ne contient aucune note pour {{version}}.",
+      "truncated": "Les notes sont plus longues que ceci. Le reste se trouve dans CHANGELOG.md dans le dossier Guaardvark.",
+      "close": "Fermer"
+    },
+    "notice": {
+      "updated": "Mis à jour vers {{version}}.",
+      "open": "Voir les nouveautés",
+      "dismiss": "Ignorer"
+    }
+  },
+  "reportProblem": {
+    "label": "Signaler un problème",
+    "help": "Crée un fichier zip à joindre à un ticket GitHub : la version de Guaardvark, votre système d'exploitation et votre carte graphique, les noms des paramètres dans .env, et les 400 dernières lignes de chaque journal. Les clés, jetons, mots de passe, adresses e-mail et votre dossier Accueil sont supprimés. Le zip est enregistré dans vos téléchargements. Rien n'est envoyé.",
+    "button": "Générer le zip du rapport",
+    "saved": "{{file}} a été enregistré dans vos téléchargements. Pour signaler le problème :",
+    "stepRead": "Ouvrez le zip et lisez les journaux. Ils peuvent nommer vos Fichiers ou citer une partie d'une invite ; supprimez toute ligne que vous ne souhaiteriez pas publier publiquement.",
+    "stepOpen": "Ouvrez un nouveau ticket sur GitHub et expliquez ce que vous avez fait et ce qui s'est produit.",
+    "openIssue": "Ouvrir le formulaire de ticket",
+    "stepAttach": "Faites glisser le zip dans le ticket pour le joindre.",
+    "nothingSent": "Guaardvark n'a rien envoyé. Le lien ouvre un formulaire vide et ne contient aucune information sur cet ordinateur.",
+    "failed": "Le rapport n'a pas pu être généré : {{error}}"
+  },
+  "libraryFolders": {
+    "add": "Ajouter un dossier",
+    "addTooltip": "Laissez Guaardvark lire ce dossier et tout ce qu'il contient. Les Fichiers restent là où ils sont ; rien n'est copié.",
+    "pathPlaceholder": "Chemin d'un dossier, ex. ~/Documents",
+    "empty": "Aucun dossier pour le moment. Ajoutez-en un et le chat pourra trouver ses Fichiers par nom, effectuer des recherches à l'intérieur et les lire, sans demander à chaque fois.",
+    "scanning": "Énumération des Fichiers…",
+    "scanFailed": "Impossible de lire",
+    "counts": "{{files}} Fichiers · {{size}}",
+    "rescanTooltip": "Lister à nouveau les Fichiers de ce dossier maintenant",
+    "removeTooltip": "Arrêter la lecture de ce dossier. Ses Fichiers ne sont pas modifiés.",
+    "addFailed": "Impossible d'ajouter le dossier : {{error}}",
+    "removeFailed": "Impossible de supprimer le dossier : {{error}}",
+    "rescanFailed": "Impossible de relister le dossier : {{error}}"
   }
 }

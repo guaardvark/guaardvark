@@ -51,6 +51,22 @@ def _load_guard():
 
 _guard = _load_guard()
 
+# The backend and the Studio poll /health and the status endpoints every few
+# seconds, which buried everything else in this service's log. Successful reads
+# are not logged; writes (the requests that did something) and every error are.
+class _QuietReadsFilter(logging.Filter):
+    def filter(self, record):
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 5:
+            try:
+                return not (args[1] in ("GET", "HEAD") and int(args[4]) < 400)
+            except (TypeError, ValueError):
+                return True
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_QuietReadsFilter())
+
 app = FastAPI(title="Guaardvark Vision Pipeline", version="1.0.0")
 
 # CORS — restrict to frontend origins only

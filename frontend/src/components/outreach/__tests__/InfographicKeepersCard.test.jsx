@@ -85,7 +85,7 @@ describe("InfographicKeepersCard", () => {
     render(<InfographicKeepersCard />);
     await screen.findByTestId("readback-1");
 
-    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    fireEvent.click(screen.getAllByRole("switch")[0]);
     await waitFor(() => expect(setInfographicKeeper).toHaveBeenCalledWith(1, false));
     await waitFor(() => expect(screen.queryByText("Outreach can attach this one.")).not.toBeInTheDocument());
 

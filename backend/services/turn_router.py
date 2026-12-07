@@ -111,10 +111,17 @@ DIRECT_TOOL_SIDE_EFFECT: Dict[str, str] = {
     "generate_video": "gpu_job",
     "generate_music_video": "gpu_job",
     "start_film_crew": "gpu_job",
+    # Renders on the CPU (melt); what it leaves behind is a video file in Files.
+    "generate_varkvid": "file_db_write",
+    # ffmpeg on the CPU; leaves a GIF in Files.
+    "make_gif": "file_db_write",
+    "render_varkvid": "file_db_write",
+    "revise_varkvid": "file_db_write",
     "remove_background": "gpu_job",
     "outpaint_image": "gpu_job",
     "inpaint_image": "gpu_job",
     "generate_identity": "gpu_job",
+    "generate_3d_model": "gpu_job",
     "web_search": "web_egress",
     "save_memory": "file_db_write",
     "inspect_gpu": "none",
@@ -147,7 +154,7 @@ TRIGGER_ROUTES: Dict[str, Tuple[Route, ...]] = {
     "health": (Route.UNAVAILABLE,),
     "cli_verb": (Route.CLI_COMMAND,),
     "realtime": (),
-    "web_search_offer": (),
+    "current_info": (),
     "lookup": (),
     "memory": (),
     "camera": (),
@@ -544,7 +551,7 @@ def compute_triggers(message: str, options: Optional[Mapping[str, Any]], facts: 
     check("offer", facts["pending_offer"])
     check("file_generation", _file_card_match(msg))
     check("realtime", ue.UnifiedChatEngine._is_realtime_query(msg))
-    check("web_search_offer", _asks_current_information(msg))
+    check("current_info", _asks_current_information(msg))
     check("lookup", ue._LOOKUP_REQUEST_RE.search(msg))
     check("memory", will_capture(msg))
     check("camera", facts["camera_frame"])
@@ -585,7 +592,7 @@ def _asks_current_information(message: str) -> bool:
         from backend.utils.intent_classifier import asks_current_information
         return asks_current_information(message)
     except Exception as e:
-        logger.debug("web-search-offer trigger skipped: %s", e)
+        logger.debug("current-information trigger skipped: %s", e)
         return False
 
 

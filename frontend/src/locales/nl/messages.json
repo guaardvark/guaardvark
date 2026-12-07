@@ -5,8 +5,8 @@
     "runsCodeKeyRequired": "Dit voert een programma uit op {{machine}}, wat alleen op {{machine}} zelf of met de API-sleutel werkt, zelfs als Trust local network aan staat. Maak een API-sleutel aan in Instellingen → Access op {{machine}}, en voer deze vervolgens in bij Instellingen → Access op dit apparaat.",
     "fleetKeyRequired": "Deze Interconnector-actie werkt alleen op {{machine}} zelf of met de API-sleutel, zelfs als Trust local network aan staat. Maak een API-sleutel aan in Instellingen → Access op {{machine}}, en voer deze vervolgens in bij Instellingen → Access op dit apparaat.",
     "backupsKeyRequired": "Backups bevatten alles op {{machine}}, inclusief de database, dus ze werken alleen op {{machine}} zelf of met de API-sleutel, zelfs als het lokale netwerk vertrouwd is. Maak een API-sleutel aan in Instellingen → Toegang op {{machine}}, en voer deze vervolgens in bij Instellingen → Toegang op dit apparaat.",
-    "localOnlyKeyRemoved": "{{machine}} heeft geen API-sleutel meer, dus dit werkt alleen op {{machine}} zelf. Zet Instellingen → Access → Trust local network aan daar, of maak daar een nieuwe sleutel aan en voer deze in bij Instellingen → Access op dit apparaat.",
-    "localOnly": "Dit werkt alleen op {{machine}} zelf. Om het hier te gebruiken, zet dan Instellingen → Access → Trust local network aan op {{machine}}, of maak daar een API-sleutel aan en voer deze in bij Instellingen → Access op dit apparaat.",
+    "localOnlyKeyRemoved": "{{machine}} heeft geen API-sleutel meer, dus dit werkt alleen op {{machine}} zelf. Zet daar Instellingen → Netwerktoegang → Lokaal netwerk vertrouwen aan, of maak daar een nieuwe sleutel aan en voer die in bij Instellingen → Toegang op dit apparaat.",
+    "localOnly": "Dit werkt alleen op {{machine}} zelf. Om het hier te gebruiken, zet je Instellingen → Netwerktoegang → Lokaal netwerk vertrouwen aan op {{machine}}, of maak je daar een API-sleutel aan en voer je die in bij Instellingen → Toegang op dit apparaat.",
     "keyOutOfDate": "Deze browser was ingelogd met een sleutel die {{machine}} niet meer gebruikt. Voer de huidige sleutel in bij Instellingen → Toegang.",
     "keyRequired": "Voer de API-sleutel van {{machine}} in bij Instellingen → Access. Deze wordt getoond bij aanmaak en {{machine}} bewaart deze in het .env-bestand als GUAARDVARK_API_KEY."
   },
@@ -568,7 +568,7 @@
     "enhanceOff": "geen effect wanneer Enhance prompt uit staat",
     "verbatim": "geen effect wanneer Verbatim prompts aan staat in Instellingen",
     "viaReferenceCompiler": "via de reference compiler",
-    "viaPromptEnhancer": "via prompt enhancer",
+    "viaPromptEnhancer": "toegevoegd aan de prompt",
     "styleVerbatim": "Promptstijl: geen effect wanneer Verbatim prompts aan staat in Instellingen",
     "styleEnhanceOff": "Promptstijl: geen effect wanneer Enhance prompt uit staat",
     "styleExactText": "Promptstijl: geen effect wanneer Exact text aan staat"
@@ -576,10 +576,10 @@
   "videoPreview": {
     "conceptVerbatim": "Concept zoals getypt (Verbatim prompts staat aan in Instellingen); de Storyboard-stap schrijft de shots nog steeds",
     "conceptEnhanceOff": "Concept zoals getypt (Enhance prompt staat uit); de Storyboard-stap schrijft de shots nog steeds",
-    "conceptEnhanced": "Verbeterd concept; de Storyboard-stap schrijft de shots hieruit, zodat de clips verschillende prompts krijgen",
+    "conceptEnhanced": "Concept zoals het wordt verzonden; de Storyboard-stap schrijft er de shots uit, dus de clips krijgen verschillende prompts",
     "promptVerbatim": "Prompt zoals getypt (Verbatim prompts staat aan in Instellingen)",
     "promptEnhanceOff": "Prompt zoals getypt (Enhance prompt staat uit)",
-    "promptEnhanced": "Verbeterde prompt (wat verzonden zal worden)",
+    "promptEnhanced": "Prompt zoals hij wordt verzonden",
     "promptsVerbatimFirst_one": "Prompts zoals getypt (Verbatim prompts staat aan in Instellingen): eerste {{shown}} van {{count}} clips",
     "promptsVerbatimFirst_other": "Prompts zoals getypt (Verbatim prompts staat aan in Instellingen): eerste {{shown}} van {{count}} clips",
     "promptsVerbatimAll_one": "Prompts zoals getypt (Verbatim prompts staat aan in Instellingen): {{count}} clips, één voor elk",
@@ -588,10 +588,10 @@
     "promptsEnhanceOffFirst_other": "Prompts zoals getypt (Enhance prompt staat uit): eerste {{shown}} van {{count}} clips",
     "promptsEnhanceOffAll_one": "Prompts zoals getypt (Enhance prompt staat uit): {{count}} clips, één voor elk",
     "promptsEnhanceOffAll_other": "Prompts zoals getypt (Enhance prompt staat uit): {{count}} clips, één voor elk",
-    "promptsEnhancedFirst_one": "Verbeterde prompts (wat verzonden zal worden): eerste {{shown}} van {{count}} clips",
-    "promptsEnhancedFirst_other": "Verbeterde prompts (wat wordt verzonden): eerste {{shown}} van {{count}} clips",
-    "promptsEnhancedAll_one": "Verbeterde prompts (wat wordt verzonden): {{count}} clips, elk één",
-    "promptsEnhancedAll_other": "Verbeterde prompts (wat wordt verzonden): {{count}} clips, elk één"
+    "promptsEnhancedFirst_one": "Prompts zoals ze worden verzonden: eerste {{shown}} van {{count}} clips",
+    "promptsEnhancedFirst_other": "Prompts zoals ze worden verzonden: eerste {{shown}} van {{count}} clips",
+    "promptsEnhancedAll_one": "Prompts zoals ze worden verzonden: {{count}} clips, één per clip",
+    "promptsEnhancedAll_other": "Prompts zoals ze worden verzonden: {{count}} clips, één per clip"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} stappen)",

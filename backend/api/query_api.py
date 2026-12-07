@@ -552,7 +552,7 @@ def _should_use_bulk_generation(args_string: str, raw_user_specifications: str, 
         "target_word_count": detected_word_count,
         "concurrent_workers": min(15, max(5, detected_quantity // 10)) if detected_quantity > 0 else 10,
         "client": "Professional Services" if "professional services" in content_combined else "Professional Services",
-        "website": "datacenterknowledge.com/business" if "data center" in content_combined else "professional-website.com",
+        "website": "example.com",
         "project": "Content Generation via Chat",
         "reasons": reasons
     }
@@ -979,14 +979,10 @@ def handle_batchcsv_command(args_string: str, session_id: str):
                 break
     
     # Determine website based on topic/client
-    if any(keyword in content_combined for keyword in ["data center", "datacenter", "imperial"]):
-        detected_website = "datacenterknowledge.com/business"
-        if "imperial" not in detected_client.lower():
-            detected_client = "Professional Services"
-    elif any(keyword in content_combined for keyword in ["tech", "software", "cloud", "computing"]):
+    if any(keyword in content_combined for keyword in ["tech", "software", "cloud", "computing"]):
         detected_website = f"{detected_client.lower().replace(' ', '')}.com"
     else:
-        detected_website = "professional-website.com"
+        detected_website = "example.com"
     
     # Calculate optimal concurrent workers based on quantity
     concurrent_workers = min(20, max(5, detected_quantity // 25))

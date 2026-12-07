@@ -28,6 +28,7 @@ import ThinkingCard from "./ThinkingCard";
 import AgentThinkingTrail, { withStepFollowup, withStepOutcome } from "./AgentThinkingTrail";
 import ImageLightbox from "../images/ImageLightbox";
 import { debugLog } from "../../utils/debugLog";
+import { offerNetworkAccess } from "../../api/networkAccess";
 import { useUiTranslation, uiLocale } from "../../i18n";
 
 const UPLOAD_BASE_URL = BASE_URL + "/uploads";
@@ -174,6 +175,9 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
               output_preview: tc.result?.success ? tc.result.output : tc.result?.error,
               artifact: tc.result?.artifact || null,
               self_edit: tc.result?.self_edit || null,
+              verification: tc.result?.verification || null,
+              undo: tc.result?.undo || null,
+              card: tc.result?.card || null,
             })),
           }]
         : [];
@@ -210,7 +214,6 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
         truncated: isTruncated,
         synthesized: isSynthesized,
         verified: typeof data.verified === "boolean" ? data.verified : null,
-        webSearchOffer: data.web_search_offer || null,
         // Agent mode only: {remaining, total} steps for the banner above
         // the input. Absent on plain chat, which keeps the banner hidden.
         budget: data.budget && typeof data.budget === "object" ? data.budget : null,
@@ -321,6 +324,9 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
       });
       // If we were waiting for approval and got a result, clear global pending state
       setPendingApproval(false);
+      // A tool Network Access refused: offer to turn it on. Repeating the
+      // turn is the person's call, so nothing runs again by itself.
+      if (data.result && data.result.success === false) offerNetworkAccess(data.result);
     });
 
     chatService.onToolOutputChunk((data) => {
@@ -635,6 +641,8 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
             consent={tc.consent}
             consentImage={tc.consentImage}
             consentPrompt={tc.consentPrompt}
+            approvalReason={tc.approvalReason}
+            approvalOnceOnly={tc.approvalOnceOnly}
             onApproval={(approved, scope) =>
               chatService.sendToolApproval(sessionId, approved, {
                 ...(scope ? { scope, tools: [tc.tool] } : {}),

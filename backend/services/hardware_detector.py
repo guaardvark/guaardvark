@@ -193,7 +193,7 @@ class HardwareDetector:
         try:
             out = subprocess.check_output(["lsb_release", "-d", "-s"], text=True).strip().strip('"')
             return out
-        except (FileNotFoundError, subprocess.CalledProcessError):
+        except (OSError, subprocess.CalledProcessError):
             return f"{platform.system()} {platform.release()}"
 
     def _detect_master_eligible(self) -> bool:
@@ -233,7 +233,7 @@ class HardwareDetector:
                                      capture_output=True, text=True, timeout=5, check=False)
                 if out.returncode == 0 and out.stdout.strip().isdigit():
                     return {"total_gb": round(int(out.stdout.strip()) / 1024**3, 1)}
-            except (FileNotFoundError, subprocess.SubprocessError):
+            except (OSError, subprocess.SubprocessError):
                 pass
         return {"total_gb": 0}
 
@@ -282,7 +282,7 @@ class HardwareDetector:
                 out = subprocess.run(["sysctl", "-n", sysctl],
                                      capture_output=True, text=True, timeout=5, check=False)
                 val = out.stdout.strip() if out.returncode == 0 else ""
-            except (FileNotFoundError, subprocess.SubprocessError):
+            except (OSError, subprocess.SubprocessError):
                 val = ""
             if key == "model" and val:
                 info["model"] = val
@@ -319,7 +319,7 @@ class HardwareDetector:
                 # The GPU is real; its memory is the machine's RAM.
                 info["unified_memory_gb"] = self._probe_ram().get("total_gb", 0)
             return info
-        except (FileNotFoundError, subprocess.SubprocessError, ValueError):
+        except (OSError, subprocess.SubprocessError, ValueError):
             return None
 
     def _probe_gpu_amd(self) -> dict | None:
@@ -345,7 +345,7 @@ class HardwareDetector:
             for line in out.stdout.splitlines():
                 if "release" in line:
                     return line.split("release")[1].split(",")[0].strip()
-        except (FileNotFoundError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError):
             pass
         return None
 
@@ -365,7 +365,7 @@ class HardwareDetector:
         try:
             out = subprocess.run(["ollama", "--version"], capture_output=True, text=True, timeout=3)
             return out.stdout.strip().split()[-1] if out.stdout else None
-        except (FileNotFoundError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError):
             return None
 
     def _probe_network(self, sys_class_net: str = "/sys/class/net") -> list[dict[str, Any]]:

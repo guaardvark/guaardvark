@@ -16,6 +16,8 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from backend.utils.clock import now_iso
+
 logger = logging.getLogger(__name__)
 
 DESKTOP_AUTOMATION_ENABLED = os.getenv("GUAARDVARK_DESKTOP_AUTOMATION", "false").lower() == "true"
@@ -151,7 +153,7 @@ class DesktopAutomationService:
     
     def _audit(self, operation: str, details: Dict[str, Any], success: bool):
         entry = {
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": now_iso(),
             "operation": operation,
             "details": details,
             "success": success

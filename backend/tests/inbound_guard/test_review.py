@@ -327,9 +327,13 @@ def test_batch_approve_leaves_outbound_items_for_the_person(app, ledger_file):
     assert {r.get("id") or r.get("digest") for r in left} == {outbound.id, "4" * 20}
     assert db.session.get(InboundScan, outbound.id).status == "open"
     assert ledger.approval_for(ledger_file, "4" * 20) is None
-    # the batch wrote what a single approval writes: one record per item, with the note
-    assert db.session.get(InboundScan, plain.id).decision_note == "read them"
-    assert ledger.approval_for(ledger_file, "3" * 20)["note"] == "read them"
+    # the batch wrote what a single approval writes: one record per item, with the note marked as bulk
+    batch = body["batch"]
+    note = db.session.get(InboundScan, plain.id).decision_note
+    assert note.startswith(f"Bulk approve {batch} (4 items)") and note.endswith(": read them")
+    git_approval = ledger.approval_for(ledger_file, "3" * 20)
+    assert git_approval["note"] == note and git_approval["bulk"] == batch
+    assert body["skipped_why"] == {guard.LEFT_FOR_YOU: 2}
 
 
 def test_an_outbound_item_is_approved_singly_and_only_with_a_note(app, ledger_file):
@@ -409,3 +413,137 @@ def test_clearing_history_removes_rejected_and_cleared_rows_only(app, ledger_fil
     again = client.post("/api/settings/inbound_guard/history/clear", json={}).get_json()["data"]
     assert again["removed"]["total"] == 0
     assert len([r for r in ledger.records(ledger_file) if r.get("kind") == "history-cleared"]) == 1
+
+
+# -- bulk actions: the hard rule, the records they leave, stale holds ------------------------------------
+
+def _bulk_lines(path):
+    return [r for r in ledger.records(path) if r.get("kind") == "bulk-decision"]
+
+
+@pytest.mark.parametrize("finding", [
+    _OUTBOUND,
+    {"rule": "net.hosted-sdk", "pack": "outbound-network"},
+    {"rule": "posture.env", "pack": "posture"},
+    {"rule": "posture.git", "pack": "posture"},
+    {"rule": "supply.package-index", "pack": "supply-chain"},
+    {"rule": "guard.workflow-fetch", "pack": "guard-integrity"},
+])
+def test_bulk_approve_never_approves_an_egress_hold_whatever_the_request_says(app, ledger_file, finding):
+    egress = _row(digest="c" * 20, verdict="block", findings=json.dumps([finding]))
+    res = app.test_client().post("/api/settings/inbound_guard/scans/approve-batch", json={
+        "ids": [egress.id], "note": "I typed a note", "include_blocks": True, "by": "someone"})
+    body = res.get_json()["data"]
+    assert (body["approved"], body["left_for_you"]) == (0, 1)
+    assert body["results"][0]["left"] == "own_decision"
+    assert db.session.get(InboundScan, egress.id).status == "open"
+    line = _bulk_lines(ledger_file)[-1]
+    assert line["batch"] == body["batch"] and line["left_for_you"] == [egress.id]
+    assert line["items"] == {"skipped": [egress.id]} and line["include_blocks"] is True
+
+
+def test_the_landing_functions_refuse_an_egress_hold_from_a_bulk_action(app, ledger_file):
+    """The batch loop skips them; the landing call refuses them again under the lock."""
+    egress = _row(findings=json.dumps([_OUTBOUND]))
+    with pytest.raises(guard.OwnDecisionRequired):
+        guard.approve_and_land(egress.id, by="t", note="a note", bulk="bulk-x")
+    assert db.session.get(InboundScan, egress.id).status == "open"
+    ledger.append(ledger_file, _verdict_record("4" * 20, findings=[_OUTBOUND]))
+    guard._ledger_cache.clear()
+    with pytest.raises(guard.OwnDecisionRequired):
+        guard.approve_git("4" * 20, "t", "a note", bulk="bulk-x")
+    assert ledger.approval_for(ledger_file, "4" * 20) is None
+    # a single approval with the person's own note still works
+    assert guard.approve_and_land(egress.id, by="t", note="our own docs host")["status"] == "approved"
+
+
+def test_bulk_reject_marks_each_record_and_logs_the_batch(app, ledger_file):
+    a, b = _row(digest="a" * 20), _row(digest="b" * 20)
+    body = app.test_client().post("/api/settings/inbound_guard/scans/reject-batch", json={
+        "ids": [a.id, b.id], "git_digests": ["3" * 20], "note": "not ours"}).get_json()["data"]
+    assert (body["rejected"], body["skipped"]) == (2, 1)
+    for row in (a, b):
+        note = db.session.get(InboundScan, row.id).decision_note
+        assert note == f"Bulk reject {body['batch']} (3 items): not ours"
+    line = _bulk_lines(ledger_file)[-1]
+    assert line["action"] == "reject" and line["items"] == {"rejected": [a.id, b.id], "skipped": ["3" * 20]}
+
+
+def test_bulk_note_without_a_note_still_says_bulk():
+    assert guard.bulk_note("approve", "bulk-1", 1) == "Bulk approve bulk-1 (1 item)"
+    assert guard.new_batch_id().startswith("bulk-")
+
+
+def _watch_row(path, **kw):
+    row = _row(source="watch", subject=f"out-of-band change: {path}", digest=os.urandom(10).hex(), **kw)
+    return row
+
+
+def test_stale_holds_are_the_open_watch_scans_no_held_baseline_points_at(app, ledger_file):
+    superseded = _watch_row("a.py")
+    current = _watch_row("a.py")
+    gone = _watch_row("gone.py")
+    decided = _watch_row("b.py", status="rejected")
+    not_watch = _row()
+    db.session.add(InboundBaseline(path="a.py", sha256="0" * 64, status="held", accepted="[]", scan_id=current.id))
+    db.session.commit()
+    client = app.test_client()
+    body = client.get("/api/settings/inbound_guard/stale").get_json()["data"]
+    assert body["count"] == 2 and body["ids"] == [gone.id, superseded.id]
+
+    done = client.post("/api/settings/inbound_guard/stale/clear", json={}).get_json()["data"]
+    assert done["cleared"] == 2 and sorted(done["ids"]) == [superseded.id, gone.id]
+    for row_id in (superseded.id, gone.id):
+        row = db.session.get(InboundScan, row_id)
+        assert row.status == "clear"
+        assert row.decision_note.startswith(f"Bulk clear of stale holds {done['batch']} (2 items)")
+    for row in (current, not_watch):
+        assert db.session.get(InboundScan, row.id).status == "open"
+    assert db.session.get(InboundScan, decided.id).status == "rejected"
+    line = _bulk_lines(ledger_file)[-1]
+    assert line["action"] == "clear-stale" and line["items"] == {"cleared": [superseded.id, gone.id]}
+    assert client.get("/api/settings/inbound_guard/stale").get_json()["data"]["count"] == 0
+
+
+def test_a_file_held_without_a_scan_id_keeps_its_open_holds(app, ledger_file):
+    """When record() could not store the newer verdict, the old hold is the only item for that file."""
+    older = _watch_row("lost.py")
+    other = _watch_row("gone.py")
+    db.session.add(InboundBaseline(path="lost.py", sha256="0" * 64, status="held", accepted="[]", scan_id=None))
+    db.session.commit()
+    assert guard.stale_summary()["ids"] == [other.id]
+    done = guard.clear_stale(by="t")
+    assert done["ids"] == [other.id]
+    assert db.session.get(InboundScan, older.id).status == "open"
+
+
+def test_a_watch_hold_replaced_by_a_newer_one_is_closed(app, ledger_file, tmp_path, monkeypatch):
+    from backend.services import inbound_guard_watch as watch
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / "keep.txt").write_text("x\n")
+    subprocess.run(["git", "-C", str(repo), "add", "keep.txt"], check=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.email=t@example.com", "-c", "user.name=t",
+                    "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"], check=True)
+    monkeypatch.setattr(guard, "REPO_ROOT", repo)
+    monkeypatch.setattr(guard, "is_on", lambda: True)
+    monkeypatch.setattr(watch, "_git_busy", lambda: False)
+    db.session.add(InboundBaseline(path="keep.txt", sha256="0" * 64, status="clean", accepted="[]"))
+    db.session.commit()
+
+    target = repo / "tool.py"
+    target.write_text("import subprocess\nsubprocess.run(cmd, shell=True)\n")
+    watch.sweep(["tool.py"])
+    first = db.session.query(InboundScan).filter_by(source="watch").one()
+    assert first.status == "open"
+
+    target.write_text("import subprocess\nsubprocess.run(cmd, shell=True)\neval(text)\n")
+    os.utime(target, (1, 1))
+    watch.sweep(["tool.py"])
+    second = db.session.query(InboundScan).filter(InboundScan.source == "watch", InboundScan.id != first.id).one()
+    assert db.session.get(InboundScan, first.id).status == "clear"
+    assert f"#{second.id}" in db.session.get(InboundScan, first.id).decision_note
+    assert second.status == "open"
+    assert guard.stale_summary()["count"] == 0

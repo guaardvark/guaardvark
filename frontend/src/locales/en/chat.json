@@ -164,13 +164,6 @@
     "label": "Assembled from tool results",
     "tooltip": "The model used its full tool budget and answered from what it found."
   },
-  "webSearchOffer": {
-    "search": "Search the web for this",
-    "searchTooltip": "Sends your question to the search engine, once.",
-    "searchSent": "Search sent.",
-    "enable": "Turn on web access to search this",
-    "enableHint": "Web access is off, so nothing was sent. Turn it on in Settings > Chat > Web access, then ask again."
-  },
   "agentNote": {
     "sending": "Note to the agent — sending…",
     "sent": "Note to the agent while it worked",
@@ -374,6 +367,10 @@
       "label": "Film Crew",
       "hint": "Turn an idea into a short film"
     },
+    "varkvid": {
+      "label": "VarkVid",
+      "hint": "Turn a brief or script into a narrated video"
+    },
     "file": {
       "label": "File",
       "hint": "Write a document, spreadsheet or code file",
@@ -386,7 +383,7 @@
     "webSearch": {
       "label": "Web search",
       "hint": "Search the web and answer from what it finds",
-      "off": "Web access is off. Turn it on in Settings to search the web"
+      "off": "Web search is off. Set Network Access to Internet with Web search on, in Settings, to search the web"
     },
     "code": {
       "label": "Look into my code",
@@ -405,6 +402,37 @@
     "plan": {
       "label": "Plan",
       "hint": "Look into it first, and change nothing until you approve a plan"
+    }
+  },
+  "agentUndo": {
+    "kept": "This step changed {{files}}. A copy of what was there is kept.",
+    "undone": "The change to {{files}} was undone.",
+    "expired": "This step changed {{files}}. The copy for undoing it is no longer kept (only the last 50 changes are).",
+    "notKept": "This step changed {{files}}. It cannot be undone: {{reason}}.",
+    "conflicts": "Changed since: {{files}}. Undoing now also loses those later changes.",
+    "undo": "Undo",
+    "undoAnyway": "Undo anyway",
+    "keep": "Leave it"
+  },
+  "camera": {
+    "start": "Camera on: the assistant sees what you show it",
+    "stop": "Turn the camera off",
+    "on": "Camera on",
+    "device": "Camera",
+    "deviceN": "Camera {{n}}",
+    "useFrame": "Use this frame",
+    "frameAttached": "Frame attached to your next message.",
+    "noComposer": "Open the Chat page to attach a frame.",
+    "seenAt": "Seen at {{time}}",
+    "privacyNote": "Each message takes one frame. Frames stay in memory for seconds and are never saved; the reply is kept like any chat message.",
+    "errors": {
+      "blocked": "Camera access is blocked. Allow it for this site in the browser, then try again.",
+      "noCamera": "No camera was found.",
+      "busy": "The camera is in use by another application.",
+      "insecure": "The camera needs HTTPS or localhost.",
+      "unsupported": "This browser cannot open a camera.",
+      "startFailed": "The camera could not start: {{reason}}",
+      "ended": "The camera stopped (unplugged, or taken by another application)."
     }
   }
 }

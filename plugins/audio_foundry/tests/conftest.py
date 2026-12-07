@@ -40,3 +40,5 @@ def _gpu_host(monkeypatch):
     import service.dispatcher as dispatcher
 
     monkeypatch.setattr(dispatcher, "_cuda_available", lambda: True)
+    # No test reads the real card: free memory is unknown unless a test sets it.
+    monkeypatch.setattr(dispatcher, "_free_vram_mb", lambda: None)

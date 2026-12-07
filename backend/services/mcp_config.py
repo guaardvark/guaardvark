@@ -132,6 +132,33 @@ class MCPServerConfig:
         }
 
 
+# Launchers that download the server package before running it, and the
+# flags that keep them to what is already installed.
+_FETCHING_LAUNCHERS = {
+    "npx": ("--no-install", "--offline", "--prefer-offline"),
+    "bunx": ("--no-install",),
+    "uvx": ("--offline",),
+    "pipx": (),
+}
+
+
+def launch_fetches_package(cfg: "MCPServerConfig") -> bool:
+    """True when starting ``cfg`` downloads its package first (``npx -y``,
+    ``uvx``, ``pipx run``, ``pnpm dlx``...). A server started from an installed
+    program is a local process and needs no network to start."""
+    command = os.path.basename(cfg.command or "").lower()
+    if command.endswith(".cmd") or command.endswith(".exe"):
+        command = command.rsplit(".", 1)[0]
+    args = [a.lower() for a in cfg.args]
+    if command in ("pnpm", "yarn"):
+        return "dlx" in args
+    if command == "pipx":
+        return "run" in args
+    if command in _FETCHING_LAUNCHERS:
+        return not any(flag in args for flag in _FETCHING_LAUNCHERS[command])
+    return False
+
+
 class MCPConfigError(ValueError):
     pass
 

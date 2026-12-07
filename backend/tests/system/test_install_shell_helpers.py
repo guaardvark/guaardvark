@@ -130,3 +130,90 @@ def test_node_uses_apt_when_it_offers_a_supported_version(tmp_path):
     r = _bash(script)
     log = calls.read_text().splitlines()
     assert "apt-get install -y nodejs npm" in log
+
+
+def _ready_card(*args: str) -> str:
+    quoted = " ".join(f'"{a}"' for a in args)
+    r = _bash(f'. "{UI_SH}"; _VADER_COLOR=0; vader_ready_card {quoted}')
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+def test_ready_card_default_headline_lists_the_studio():
+    out = _ready_card("38", "http://localhost:5173", "http://localhost:5000", "", "logs/x.log")
+    assert "studio is up" in out
+    assert "http://localhost:5173" in out
+
+
+def test_ready_card_without_a_studio_says_so():
+    out = _ready_card("38", "", "http://localhost:5000", "", "logs/x.log", "api is up, studio is not")
+    assert "studio is up" not in out
+    assert "api is up, studio is not" in out
+    assert "5173" not in out
+
+
+def _verify_tree(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    (root / "scripts").mkdir(parents=True)
+    (root / "backend" / "services").mkdir(parents=True)
+    shutil.copy(VERIFY_SH, root / "scripts" / "verify_gpu_stack.sh")
+    shutil.copy(DETECTOR, root / "backend" / "services" / "hardware_detector.py")
+    return root
+
+
+def test_verify_gpu_stack_on_a_machine_without_a_gpu(tmp_path):
+    root = _verify_tree(tmp_path)
+    hw = tmp_path / "hardware.json"
+    hw.write_text(json.dumps({"gpu": {"vendor": "none"}}))
+    r = _bash(f'bash "{root}/scripts/verify_gpu_stack.sh"', env={"GUAARDVARK_HARDWARE_JSON": str(hw)})
+    assert r.returncode == 0
+    assert "No GPU found" in r.stdout
+    assert "DEGRADED" not in r.stdout and "CUDA" not in r.stdout
+    status = json.loads((root / "data" / "gpu_stack_status.json").read_text())
+    assert status == {"degraded": False, "cpu_only": True, "components": []}
+
+
+def test_verify_gpu_stack_still_checks_a_gpu_machine(tmp_path):
+    root = _verify_tree(tmp_path)
+    hw = tmp_path / "hardware.json"
+    hw.write_text(json.dumps({"gpu": {"vendor": "nvidia"}}))
+    r = _bash(f'bash "{root}/scripts/verify_gpu_stack.sh"', env={"GUAARDVARK_HARDWARE_JSON": str(hw)})
+    assert r.returncode == 0
+    assert "No GPU found" not in r.stdout
+    assert "GPU stack verification" in r.stdout
+
+
+START_SH = REPO / "start.sh"
+
+
+def _npm_cause(tmp_path: Path, debug_log: str, setup_log: str = "") -> str:
+    """The real npm_failure_cause from start.sh; npm is stubbed only to name its cache."""
+    cache = tmp_path / "npm-cache"
+    (cache / "_logs").mkdir(parents=True)
+    (cache / "_logs" / "2026-01-01T00_00_00_000Z-debug-0.log").write_text(debug_log)
+    (tmp_path / "setup.log").write_text(setup_log)
+    bin_dir = tmp_path / "npmbin"
+    bin_dir.mkdir()
+    (bin_dir / "npm").write_text(f'#!/bin/bash\necho "{cache}"\n')
+    (bin_dir / "npm").chmod(0o755)
+    r = _bash(textwrap.dedent(f"""\
+        export PATH="{bin_dir}:$PATH"
+        SETUP_LOG="{tmp_path / 'setup.log'}"
+        eval "$(sed -n '/^npm_failure_cause()/,/^}}/p' "{START_SH}")"
+        npm_failure_cause
+        """))
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip()
+
+
+def test_npm_cause_names_an_untrusted_certificate(tmp_path):
+    log = "http fetch GET https://registry.npmjs.org/x.tgz attempt 3 failed with SELF_SIGNED_CERT_IN_CHAIN\n"
+    assert "NODE_EXTRA_CA_CERTS" in _npm_cause(tmp_path, log, "npm error Exit handler never called!\n")
+
+
+def test_npm_cause_names_a_full_disk(tmp_path):
+    assert "disk is full" in _npm_cause(tmp_path, "verbose stack Error: ENOSPC: no space left on device\n")
+
+
+def test_npm_cause_is_silent_when_unknown(tmp_path):
+    assert _npm_cause(tmp_path, "verbose exit 1\n") == ""

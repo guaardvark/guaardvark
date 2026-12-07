@@ -9,7 +9,8 @@ import subprocess
 from pathlib import Path
 
 import requests as http_requests
-from flask import Blueprint, request
+from flask import Blueprint, jsonify, request
+from backend.utils.network_access import NetworkAccessBlocked
 from backend.utils.display_paths import display_text
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.plugin_secrets import (
@@ -42,9 +43,22 @@ PLUGIN_LOG_CANDIDATES: dict[str, list[str]] = {
 }
 
 
+# A successful read in uvicorn's or http.server's access format:
+#   INFO:     127.0.0.1:52344 - "GET /health HTTP/1.1" 200 OK
+#   127.0.0.1 - - [03/Dec/2026 11:33:55] "GET /health HTTP/1.1" 200 -
+# Services are polled every few seconds, so in older logs and in plugins that
+# log every request these lines push out everything else. Writes and errors
+# are kept.
+_POLL_ACCESS_LINE = re.compile(
+    r'^(?:INFO:\s+\S+ - |\S+ - - \[[^\]]*\] )"(?:GET|HEAD) \S+ HTTP/[\d.]+" [23]\d\d\b'
+)
+
+
 def _tail_text_file(path: Path, lines: int) -> tuple[str, int]:
     with open(path, "r", errors="replace") as f:
-        tail = collections.deque(f, maxlen=lines)
+        tail = collections.deque(
+            (line for line in f if not _POLL_ACCESS_LINE.match(line)), maxlen=lines
+        )
     log_text = "".join(tail)
     return log_text, len(tail)
 
@@ -197,6 +211,8 @@ def start_plugin(plugin_id):
             )
         if result.get('gated'):
             return _gate_refusal(result)
+        if result.get('network_access'):
+            return jsonify(result['network_access']), 409
         return error_response(
             result.get('error', 'Failed to start plugin'),
             400,
@@ -570,6 +586,8 @@ def comfyui_update_start():
         return success_response(data=status, message="ComfyUI update started", status_code=202)
     except UpdateRefused as e:
         return error_response(str(e), 409, "COMFYUI_UPDATE_REFUSED")
+    except NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"ComfyUI update failed to start: {e}", exc_info=True)
         return error_response(str(e), 500, "COMFYUI_UPDATE_ERROR")
@@ -587,6 +605,8 @@ def comfyui_install_start():
         return success_response(data=status, message="ComfyUI install started", status_code=202)
     except UpdateRefused as e:
         return error_response(str(e), 409, "COMFYUI_INSTALL_REFUSED")
+    except NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"ComfyUI install failed to start: {e}", exc_info=True)
         return error_response(str(e), 500, "COMFYUI_INSTALL_ERROR")

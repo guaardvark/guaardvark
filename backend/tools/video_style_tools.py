@@ -28,6 +28,7 @@ class AnalyzeVideoStyleTool(BaseTool):
     """Measure a video's shots, camera motion, lighting, colour and pacing."""
 
     name = "analyze_video_style"
+    reads_outside = "a video file"
     read_only = True
     destructive = False
     description = (

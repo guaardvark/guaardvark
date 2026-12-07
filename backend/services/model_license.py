@@ -102,6 +102,33 @@ INSIGHTFACE_MODELS = _record(
 S_LAB_1 = _record(
     "S-Lab License 1.0", None, "https://github.com/sczhou/CodeFormer/blob/master/LICENSE", "no",
     "Redistribution and use for non-commercial purposes only.")
+# Read 2026-12-02 (github.com/TencentARC/GFPGAN LICENSE): the repository is
+# Apache 2.0 "except for the third-party components" (StyleGAN2 code under
+# NVIDIA's non-commercial licence, DFDNet under CC BY-NC-SA), and nothing
+# published says which terms cover the weights.
+GFPGAN = _record(
+    "Apache License 2.0 with non-commercial third-party components", None,
+    "https://github.com/TencentARC/GFPGAN/blob/master/LICENSE", "unknown",
+    "the licence excepts third-party components that are non-commercial")
+
+# Read 2026-12-03 (huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m LICENSE.md,
+# "DINOv3 License", last updated 19 August 2025). Section 1.a grants a worldwide,
+# royalty-free licence to use, copy, modify and distribute, with no
+# non-commercial clause; 1.b.i asks for a copy of the agreement with any
+# redistribution; 1.b.ii asks published research to acknowledge DINO; 1.b.v
+# excludes ITAR, trade-control, military, nuclear, espionage and weapons uses.
+# Recorded as "yes" with its terms shown; the product credits it as "Built with
+# DINOv3" wherever the encoder is installed.
+DINOV3_LICENSE = {
+    **_record(
+        "DINOv3 License", None,
+        "https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m/blob/main/LICENSE.md",
+        "yes",
+        "Commercial use is allowed. Redistributing the weights requires a copy of the DINOv3 "
+        "License; research publications must acknowledge DINO; uses under ITAR or trade "
+        "controls, and military, nuclear, espionage or weapons uses are excluded."),
+    "attribution": "Built with DINOv3",
+}
 
 UNKNOWN = _record("Licence not recorded", None, None, "unknown")
 

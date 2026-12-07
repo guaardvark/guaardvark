@@ -18,6 +18,7 @@ import requests
 from flask import Blueprint, abort, has_request_context, request as flask_request
 
 from backend.services.guarded_code_service import default_repo_root
+from backend.utils import network_access as na
 from backend.utils.display_paths import display_path, display_text
 from backend.utils.response_utils import success_response, error_response
 
@@ -317,6 +318,11 @@ def prepare_launch(body: dict):
                 409,
                 "DIRTY_TREE",
             )
+    # Hosted backends (the claude CLI) run as the sidecar's own processes, out
+    # of the guard's sight; below Internet the swarm is launched in flight
+    # mode, which keeps every task on a local backend.
+    if na.get_mode() != na.INTERNET:
+        body["flight_mode"] = True
     return body, None
 
 
@@ -327,6 +333,11 @@ def launch():
         message, status, code = refusal
         return error_response(message, status, code) if code else error_response(message, status)
     data, status = _proxy_post("/swarm/launch", body, timeout=30)
+    if status == 409 and body.get("flight_mode"):
+        # The plan needs a hosted backend; say what keeps it from one.
+        refused = na.check("https://api.anthropic.com", "claude-advisor", action="run hosted Swarm agents")
+        if refused is not None:
+            return na.error_response(refused)
     if status >= 400:
         # A refusal names the repository or plan it is about; the page shows it.
         return error_response(display_text(_extract_error(data, "Launch failed")), status)
@@ -482,6 +493,13 @@ def connectivity():
             data={"online": False, "flight_mode": True, "backends": []},
             message="Swarm service offline",
         )
+    if na.get_mode() != na.INTERNET and isinstance(data, dict):
+        # Launches go out in flight mode below Internet (prepare_launch), so
+        # hosted backends are not available whatever the sidecar's probe says.
+        data = {**data, "online": False, "flight_mode": True, "backends": [
+            {**b, "available": False} if b.get("requires_internet") else b
+            for b in data.get("backends") or [] if isinstance(b, dict)
+        ]}
     return success_response(data=data, message="Connectivity checked")
 
 

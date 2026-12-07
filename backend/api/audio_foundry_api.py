@@ -82,7 +82,7 @@ _COLLISION_SUFFIX = re.compile(r" \([1-9][0-9]{0,3}\)$")
 def _without_audio_ext(name: str) -> str:
     """``name`` without a trailing audio extension. An import is named after
     its file (``me.wav``); a recorded voice after what the person typed, where
-    a dot or a slash is part of the name (``Dr. Dean``)."""
+    a dot or a slash is part of the name (``Dr. Ruby``)."""
     name = str(name or "").strip()
     suffix = Path(name).suffix
     return name[: -len(suffix)] if suffix.lower() in _ALLOWED_AUDIO_EXTS else name
@@ -327,6 +327,23 @@ def download_model():
     return jsonify(payload), status
 
 
+@audio_foundry_bp.route("/models/<model_id>/removal", methods=["GET"])
+def model_removal_plan(model_id):
+    """What Remove would delete for this model (paths and bytes), and whether it is busy.
+    ``?environment=1`` includes the model's own Python environment when it may go."""
+    from backend.services.audio_foundry_removal import removal_plan
+    payload, status = removal_plan(model_id, _truthy(flask_request.args.get("environment")))
+    return jsonify(payload), status
+
+
+@audio_foundry_bp.route("/models/<model_id>", methods=["DELETE"])
+def remove_model(model_id):
+    """Delete what GET /models/<id>/removal lists, with the same ``?environment=1``."""
+    from backend.services.audio_foundry_removal import remove_model as _remove
+    payload, status = _remove(model_id, _truthy(flask_request.args.get("environment")))
+    return jsonify(payload), status
+
+
 @audio_foundry_bp.route("/models/download-status", methods=["GET"])
 def download_status():
     from backend.services.audio_foundry_models import download_status as _status
@@ -407,6 +424,35 @@ def polish_song_route():
     given = {k: data.get(k) for k in ("bpm", "keyscale", "timesignature", "vocal_language", "duration_s")}
     result = polish_song(style, data.get("lyrics") or "", bool(data.get("instrumental")), given)
     return jsonify({"success": True, **result}), 200
+
+
+@audio_foundry_bp.route("/write-song", methods=["POST"])
+def write_song_route():
+    """A title, style caption and lyrics from a plain-language description, written by
+    the local chat model (backend/services/song_writer.py). No audio.
+
+    Body: {"description": str, "style", "lyrics", "mode": "write"|"rewrite",
+           "structure": [str], "instrumental": bool, "language": str, "seed": int}
+    Returns 200 {"title", "style", "lyrics", "language", "seed", "model", "notes",
+    "fallback", "seconds"}, plus "reason" when the chat model did not answer
+    (fallback true); 400 when the description is empty.
+    """
+    from backend.services.song_writer import write_song
+    data = flask_request.get_json(silent=True) or {}
+    description = str(data.get("description") or "").strip()
+    if not description:
+        return jsonify({"error": "description is required"}), 400
+    result = write_song(
+        description,
+        style=str(data.get("style") or ""),
+        lyrics=str(data.get("lyrics") or ""),
+        mode=str(data.get("mode") or "write"),
+        structure=data.get("structure"),
+        instrumental=bool(data.get("instrumental")),
+        language=data.get("language") or None,
+        seed=data.get("seed"),
+    )
+    return jsonify(result), 200
 
 
 @audio_foundry_bp.route("/text-usage", methods=["POST"])
@@ -509,19 +555,21 @@ def music_job_status(job_id):
 
 @audio_foundry_bp.route("/rewrite-music-prompt", methods=["POST"])
 def rewrite_music_prompt():
-    """Translate natural-language music intent to ACE-Step-friendly tag prompts.
+    """Translate natural-language music intent to ACE-Step-friendly tag prompts
+    for the prompt wand, which writes them into the style box.
 
-    Runs on the main backend (where Ollama lives) BEFORE the frontend hits
-    /generate/music. Order matters: this call must complete while Ollama is
-    still in VRAM. The subsequent /generate/music call requests VRAM via the
-    orchestrator and will evict Ollama to make room for ACE-Step.
+    While a render holds the GPU the render-time model answers, on the CPU
+    unless it is already on the card (music_prompt_rewriter).
 
-    Body: {"text": str, "instrumental": bool}
+    Body: {"text": str, "instrumental": bool, "direction"?: str, "instruction"?: str};
+    direction is one of prompt_wand.directions_for("music") and instruction a
+    typed change ("add a saxophone").
     Returns:
-        200 {"style_prompt": str, "negative_prompt": "", "tags_used": [str]}
-            (negative_prompt stays empty: ACE-Step v1 has no negative conditioning)
+        200 {"style_prompt": str, "negative_prompt": "", "tags_used": [str], "status": str|null}
+            (negative_prompt stays empty: ACE-Step v1 has no negative conditioning),
+            plus "variations": [str] for direction "variations"
         200 {"fallback": true, "reason": str, "style_prompt": text} if rewrite failed
-        400 if text is empty
+        400 if text is empty or the direction is not offered
     """
     data = flask_request.get_json(silent=True) or {}
     text = (data.get("text") or "").strip()
@@ -529,6 +577,31 @@ def rewrite_music_prompt():
 
     if not text:
         return {"error": "text is required"}, 400
+
+    direction = data.get("direction") or None
+    instruction = data.get("instruction") or None
+    if direction or instruction:
+        from backend.services.prompt_wand import WandRefused, rewrite_prompts
+        try:
+            res = rewrite_prompts([text], medium="music", direction=direction,
+                                  instruction=instruction, instrumental=instrumental)
+        except WandRefused as e:
+            return {"error": str(e)}, 400
+        except Exception as e:
+            logger.exception("rewrite-music-prompt unexpected failure")
+            res = {"prompts": [text], "changed": 0, "status": None, "error": str(e)}
+        body = {
+            "fallback": not res.get("changed"),
+            "style_prompt": res["prompts"][0],
+            "negative_prompt": "",
+            "tags_used": [],
+            "status": res.get("status"),
+        }
+        if "variations" in res:
+            body["variations"] = res["variations"]
+        if not res.get("changed"):
+            body["reason"] = res.get("error") or "rewriter unavailable or refused; using raw prompt"
+        return body, 200
 
     # Local import — keeps cold-start light and lets the rest of the file load
     # even if backend.utils.music_prompt_rewriter has an issue at import time.
@@ -563,6 +636,7 @@ def rewrite_music_prompt():
         "style_prompt": result["style_prompt"],
         "negative_prompt": result["negative_prompt"],
         "tags_used": result["tags_used"],
+        "status": result.get("status"),
     }, 200
 
 
@@ -601,6 +675,121 @@ def start_fx(payload: dict):
                 f"Stable Audio 3 Medium is not installed (missing {missing[0]}). Open Audio Studio → "
                 "Manage models and Install it; generation never downloads on its own.")}), 400
     body, status_code = _proxy_generate("/generate/fx", payload)
+    return body, status_code
+
+
+# ---------- Sing it in my voice (experimental) ------------------------------
+#
+# A song's vocal re-sung in a saved voice (plugins/audio_foundry/backends/
+# voice_sing.py). Off until switched on in Settings → Voice
+# (backend/services/sing_in_voice.py); while it is off the start route refuses.
+# A started job is polled and cancelled through /jobs/<id> like any other.
+
+
+def _sing_state() -> dict:
+    from backend.services import audio_foundry_models as afm
+    from backend.services import sing_in_voice
+    entry = afm.get_entry(sing_in_voice.SEPARATOR_MODEL_ID)
+    return {
+        "enabled": sing_in_voice.enabled(),
+        # The Manage-models row the feature needs before its first job.
+        "install": {"id": entry["id"], "name": entry["name"]},
+        "installed": not afm.missing_parts(entry["id"]),
+    }
+
+
+@audio_foundry_bp.route("/sing/setting", methods=["GET"])
+def get_sing_setting():
+    return jsonify(_sing_state()), 200
+
+
+@audio_foundry_bp.route("/sing/setting", methods=["POST"])
+def set_sing_setting():
+    """Switch the feature. Body: ``{"enabled": true|false}``."""
+    from backend.services import sing_in_voice
+    body = flask_request.get_json(silent=True) or {}
+    if not isinstance(body.get("enabled"), bool):
+        return jsonify({"error": "enabled must be true or false"}), 400
+    sing_in_voice.set_enabled(body["enabled"])
+    return jsonify(_sing_state()), 200
+
+
+def _library_song(doc_id):
+    """``(path, name)`` of a library document's file, or None when the document
+    or its file is gone."""
+    from backend.models import Document, db
+    from backend.services.document_path_resolver import resolve_document_path
+    try:
+        document = db.session.get(Document, int(doc_id))
+    except (TypeError, ValueError):
+        return None
+    path = resolve_document_path(document) if document is not None else None
+    return (path, document.filename or path.name) if path is not None else None
+
+
+def _song_to_sing(data: dict):
+    """``(path, title)`` of the song a /sing request names, or ``(None, refusal)``.
+
+    ``document_id`` names a file in the library; ``song_path`` a file inside
+    the uploads folder. The plugin checks the path again where it is read."""
+    if data.get("document_id") is not None:
+        found = _library_song(data["document_id"])
+        if found is None:
+            return None, (jsonify({"error": "That song is not in the library any more."}), 404)
+        return found[0], Path(found[1]).stem
+    raw = str(data.get("song_path") or "").strip()
+    if not raw:
+        return None, (jsonify({"error": "document_id or song_path is required"}), 400)
+    upload_root = Path(current_app.config.get("UPLOAD_FOLDER", "data/uploads"))
+    if not upload_root.is_absolute():
+        upload_root = Path.cwd() / upload_root
+    try:
+        path = contained(upload_root, raw)
+    except PathEscapesRoot:
+        return None, (jsonify({"error": "A song must be a file in the library; other files are never read."}), 400)
+    return path, None
+
+
+@audio_foundry_bp.route("/sing", methods=["POST"])
+def sing_in_saved_voice():
+    """Start re-singing a song in a saved voice; answers 202 with a job id.
+
+    Body: ``document_id`` (or ``song_path``), ``voice_id`` (``clone:<clip>``)
+    and ``keep_melody`` (default true). Refused while the feature is switched
+    off (403, ``feature_disabled``), for a voice without a consent record
+    (403, ``needs_consent``) and before the separator is installed (400,
+    ``needs_install``)."""
+    from backend.services import audio_foundry_models as afm
+    from backend.services import sing_in_voice
+    if not sing_in_voice.enabled():
+        return jsonify({"error": (
+            "\"Sing it in my voice\" is experimental and switched off. "
+            "Turn it on in Settings → Voice."), "feature_disabled": True}), 403
+    data = flask_request.get_json(silent=True) or {}
+    voice_id = data.get("voice_id")
+    if not _saved().is_saved_voice_id(voice_id):
+        return jsonify({"error": "voice_id must be one of your saved voices (clone:<clip>)."}), 400
+    # Checked here so the refusal reaches the caller as needs_consent; the
+    # plugin resolves the id itself, and again when the job starts.
+    consent = _consent()
+    try:
+        _saved().resolve(voice_id, _voice_ref_dir())
+    except consent.ConsentRequired as e:
+        return jsonify({"error": str(e), "needs_consent": True}), 403
+    song, title = _song_to_sing(data)
+    if song is None:
+        return title
+    missing = afm.missing_parts(sing_in_voice.SEPARATOR_MODEL_ID)
+    if missing:
+        name = afm.get_entry(sing_in_voice.SEPARATOR_MODEL_ID)["name"]
+        return jsonify({"success": False, "needs_install": sing_in_voice.SEPARATOR_MODEL_ID, "error": (
+            f"{name} is not installed (missing {missing[0]}). Open Audio Studio → "
+            "Manage models and Install it; nothing is downloaded on its own.")}), 400
+    payload = {"song_path": str(song), "voice_id": voice_id,
+               "keep_melody": data.get("keep_melody", True) is not False}
+    if title:
+        payload["title"] = title[:200]
+    body, status_code = _proxy_generate("/generate/sing", payload)
     return body, status_code
 
 
@@ -693,6 +882,8 @@ def list_voice_clips():
                     "display_name": saved.display_name(f),
                     "voice_id": saved.voice_id_for(f),
                     "source": meta.get("source"),
+                    # Languages this voice speaks when a request names one and no voice.
+                    "default_for": saved.default_languages(meta),
                     "path": str(f.resolve()),
                     "size_bytes": f.stat().st_size,
                     "modified_ts": f.stat().st_mtime,
@@ -833,6 +1024,41 @@ def rename_voice_clip(clip_id):
         return jsonify({"error": f"The name could not be saved: {e}"}), 500
     return {"id": clip.stem, "filename": clip.name, "display_name": name,
             "voice_id": saved.voice_id_for(clip)}, 200
+
+
+@audio_foundry_bp.route("/voice-clips/<clip_id>/language-default", methods=["POST"])
+def set_voice_clip_language_default(clip_id):
+    """Make a saved voice the default for a language, or stop it being that.
+    Body: ``{"language": "de", "default": true}``. A request that names the
+    language and no voice is then spoken in it (backends/saved_voices.py);
+    a language has one default, so this takes it from the voice that had it.
+    Returns ``{"defaults": {language: voice id}}``."""
+    if not _valid_clip_ref(clip_id):
+        return {"error": "Invalid clip id"}, 400
+    body = flask_request.get_json(silent=True) or {}
+    language = str(body.get("language") or "").strip().lower()
+    try:
+        from backend.services.audio_foundry_models import chatterbox_multilingual_voices
+        known = {row["code"] for row in chatterbox_multilingual_voices()["languages"]}
+    except Exception as e:  # noqa: BLE001 - the catalog ships in the checkout
+        logger.warning("Chatterbox language list unreadable: %s", e)
+        return jsonify({"error": "The Chatterbox language list could not be read."}), 500
+    if language not in known:
+        return {"error": f"Chatterbox does not speak language '{language}'."}, 400
+    clip = _clip_file(clip_id)
+    if clip is None:
+        return {"error": "Clip not found"}, 404
+    saved = _saved()
+    consent = _consent()
+    try:
+        defaults = saved.set_language_default(
+            saved.voice_id_for(clip), language, bool(body.get("default", True)), clip.parent)
+    except consent.ConsentRequired:
+        return {"error": "Only a saved voice (a clip with consent) can be a language's default."}, 409
+    except OSError as e:
+        logger.exception("voice language default failed")
+        return jsonify({"error": f"The default could not be saved: {e}"}), 500
+    return {"defaults": defaults}, 200
 
 
 @audio_foundry_bp.route("/voice-clips/<clip_id>/consent", methods=["POST"])

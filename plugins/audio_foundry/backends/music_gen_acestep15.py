@@ -25,6 +25,7 @@ from typing import Any
 
 from backends.base import GenerationResult
 from backends.hub_weights import INSTALL_HINT, WeightsNotInstalled
+from backends.music_caption_check import keep_caption_to_request
 from backends.music_gen_acestep import ACEStepBackend
 from backends.music_prompt_facts import resolve_accepted_params, resolve_plan_params
 
@@ -215,12 +216,15 @@ class ACEStep15Backend(ACEStepBackend):
         resolved, locks = resolve_plan_params(params)
         arrangement = self._request_plan(resolved)
         arrangement = _apply_locks(arrangement, resolved)
+        arrangement["duration_s"] = min(float(arrangement["duration_s"]), self._max_duration_s)
         arrangement["locks"] = locks
         arrangement["planner"] = self._planner
         return arrangement
 
     def _request_plan(self, params: dict[str, Any]) -> dict[str, Any]:
-        duration_s = min(float(params.get("duration_s", 60.0)), self._max_duration_s)
+        # No length given: the planner picks one that fits what it writes (#459).
+        duration_s = (min(float(params["duration_s"]), self._max_duration_s)
+                      if params.get("duration_s") else None)
         result = self._send(
             {
                 "op": "plan",
@@ -242,6 +246,18 @@ class ACEStep15Backend(ACEStepBackend):
         arrangement = result.get("arrangement")
         if not isinstance(arrangement, dict) or not (arrangement.get("caption") or "").strip():
             raise RuntimeError("ACE-Step 1.5 plan failed: planner returned no caption")
+        # The planner may add detail but not a new genre, the other vocal or a
+        # section change the request did not ask for (backends/music_caption_check.py).
+        caption, report = keep_caption_to_request(arrangement["caption"], params.get("style_prompt") or "")
+        if report is not None:
+            logger.info(
+                "ACE-Step 1.5 plan: removed %d caption sentence(s) that left the request%s: %s",
+                len(report["removed"]),
+                ", used the request text" if report["fell_back_to_request"] else "",
+                "; ".join(r for item in report["removed"] for r in item["reasons"]),
+            )
+            arrangement["caption"] = caption
+            arrangement["caption_check"] = report
         return arrangement
 
     def generate(self, **params: Any) -> GenerationResult:

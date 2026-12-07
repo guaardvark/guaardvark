@@ -39,6 +39,8 @@ import {
   Tune as AdjustIcon,
 } from '@mui/icons-material';
 import { getClipRecipe, getDocumentRecipe, regenerateMedia } from '../../api/mediaRecipeService';
+import VerticalIcon from '@mui/icons-material/StayCurrentPortrait';
+import ShareExportDialog from '../share/ShareExportDialog';
 import { isAudioFile, isVideoFile } from '../documents/fileUtils.jsx';
 import { useUiTranslation } from '../../i18n';
 import copyText from '../../utils/copyText';
@@ -68,6 +70,7 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
   const [install, setInstall] = useState(null);
   const [busy, setBusy] = useState(null); // 'new' | 'same' while a regenerate is being queued
   const [queued, setQueued] = useState(null);
+  const [shareOpen, setShareOpen] = useState(false); // vertical export of a video
 
   const isClip = target?.kind === 'clip';
   const clip = isClip ? target.clips?.[clipIndex] : null;
@@ -242,7 +245,14 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
                 )}
                 {recipe.lyrics && (
                   <Box>
-                    <Typography variant="overline" sx={{ color: "text.secondary" }}>{t('images.details.lyrics')}</Typography>
+                    <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+                      <Typography variant="overline" sx={{ color: "text.secondary" }}>{t('images.details.lyrics')}</Typography>
+                      <Tooltip title={t('images.details.copy')}>
+                        <IconButton size="small" onClick={() => copyText(recipe.lyrics)} aria-label={t('images.details.copyLyrics')}>
+                          <CopyIcon fontSize="inherit" />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
                     <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', maxHeight: 160, overflowY: 'auto', p: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
                       {recipe.lyrics}
                     </Typography>
@@ -308,6 +318,11 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
             {t('images.shared.download')}
           </Button>
         )}
+        {media === 'video' && !isClip && target?.documentId != null && (
+          <Button startIcon={<VerticalIcon />} onClick={() => setShareOpen(true)}>
+            {t('share.export.openShort')}
+          </Button>
+        )}
         {onFullSize && media === 'image' && (
           <Button startIcon={<FullSizeIcon />} onClick={onFullSize}>{t('images.details.fullSize')}</Button>
         )}
@@ -336,6 +351,11 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
           {t('images.details.regenerate')}
         </Button>
       </DialogActions>
+      <ShareExportDialog
+        open={shareOpen}
+        source={shareOpen && target?.documentId != null ? { documentId: target.documentId } : null}
+        onClose={() => setShareOpen(false)}
+      />
     </Dialog>
   );
 };

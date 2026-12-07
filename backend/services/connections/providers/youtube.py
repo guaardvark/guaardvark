@@ -97,7 +97,7 @@ SPEC = ProviderSpec(
             choices=("no", "yes"),
             help=(
                 "Yes sends approved YouTube comments through the official API as this channel. "
-                "Each one still waits for your Post now. Reauthorize once if this account was "
+                "Each one still waits for your approval. Reauthorize once if this account was "
                 "connected before comments existed."
             ),
         ),
@@ -189,6 +189,11 @@ SPEC = ProviderSpec(
         "YouTube Data API v3, then authorize this connection."
     ),
 )
+
+
+def network_target(ctx: ConnCtx) -> str:
+    """Where this connection's calls go, for Network Access."""
+    return API_URL
 
 
 def authorize_url(ctx: ConnCtx, redirect_uri: str, state: str) -> str:

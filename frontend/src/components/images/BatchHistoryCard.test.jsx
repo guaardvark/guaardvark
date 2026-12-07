@@ -25,6 +25,7 @@ const handlers = {
   onOpen: noop,
   onLoad: noop,
   onHide: noop,
+  onDelete: noop,
   onDownload: noop,
   onAdjustRetry: noop,
 };
@@ -152,14 +153,15 @@ describe('BatchHistoryCard', () => {
       'Browse',
       'Download',
       'Adjust & Retry',
-      'Clear from list',
+      'Hide from list',
+      'Delete batch…',
     ]);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Download' }));
     expect(onDownload).toHaveBeenCalledWith(batch.batch_id);
     expect(onOpen).not.toHaveBeenCalled();
 
     fireEvent.contextMenu(screen.getByText('Test batch'), { clientX: 10, clientY: 10 });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Clear from list' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Hide from list' }));
     expect(onHide).toHaveBeenCalledWith(batch.batch_id);
   });
 

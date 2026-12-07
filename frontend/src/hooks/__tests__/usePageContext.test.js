@@ -29,7 +29,7 @@ describe("pageContextFor", () => {
   it("names the code pages from the app's own catalog and route map", () => {
     expect(pageContextFor("/swarm")).toMatchObject({ page: "Swarm", entityType: null });
     expect(pageContextFor("/system-map")).toMatchObject({ page: "System Map", entityType: null });
-    expect(pageContextFor("/self-improvement")).toMatchObject({ page: "Self-improvement", entityType: null });
+    expect(pageContextFor("/self-improvement")).toMatchObject({ page: "Self-Improvement", entityType: null });
   });
 
   it("covers a catalog route the route map never listed", () => {

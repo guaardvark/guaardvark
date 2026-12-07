@@ -127,12 +127,6 @@
     "advancedEnableFailed": "Fehler beim Aktivieren des fortgeschrittenen RAG: {{error}}",
     "advancedDisableFailed": "Fehler beim Deaktivieren des fortgeschrittenen RAG: {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "Webzugriff konnte nicht gespeichert; die Einstellung wurde nicht geändert. {{error}}",
-    "saveFailed": "Webzugriff konnte nicht gespeichert; die Einstellung wurde nicht geändert.",
-    "enabled": "Webzugriff aktiviert: Werkzeuge können Seiten abrufen und das Web durchsuchen, und der Browser des Agenten kann externe Seiten öffnen.",
-    "disabled": "Webzugriff deaktiviert: Web-Werkzeuge sind blockiert und der Browser des Agenten öffnet nur lokale Seiten (alle laufenden Agenten-Aufgaben wurden gestoppt)."
-  },
   "toggles": {
     "saveFailed": "Speichern fehlgeschlagen: {{error}}. Die Einstellung wurde nicht geändert.",
     "verboseOn": "Detaillierte Protokollierung aktiviert.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "Einstellung für Chat-Denkprozesse konnte nicht aktualisiert werden",
     "planModeOn": "Neue Chats starten im Planungsmodus",
     "planModeOff": "Neue Chats starten ohne Planungsmodus",
-    "planModeFailed": "Planungsmodus-Einstellung konnte nicht gespeichert werden",
-    "modelCodeNetworkOn": "Code, den der Assistent ausführt, kann das Internet nutzen",
-    "modelCodeNetworkOff": "Code, den der Assistent ausführt, hat keinen Internetzugriff",
-    "modelCodeNetworkFailed": "Einstellung für Code, den der Assistent ausführt, konnte nicht gespeichert werden"
+    "planModeFailed": "Planungsmodus-Einstellung konnte nicht gespeichert werden"
   },
   "embedding": {
     "notRebuilt": "Nicht automatisch neu erstellt: {{items}}",
@@ -338,11 +329,6 @@
     "thinkingTooltip": "Standard für Denkmodelle. Je Chat: /thinking on oder off.",
     "planMode": "Planungsmodus",
     "planModeTooltip": "Neue Chats im Planungsmodus starten: Analysiere jede Anfrage zuerst und ändere nichts, bis du einen Plan genehmigst. /plan schaltet dies pro Chat um.",
-    "modelCodeNetwork": "+ Code, den es ausführt",
-    "modelCodeNetworkTooltip": "Teil des Web-Zugriffs: Ermöglicht es Python und JavaScript, die der Assistent schreibt, ebenfalls das Internet zu erreichen. Aus: Dieser Code läuft ohne Netzwerk und kann somit nichts von dieser Maschine senden. Das Ausschalten des Web-Zugriffs deaktiviert auch diese Option.",
-    "modelCodeNetworkNeedsWeb": "Schalte zuerst den Web-Zugriff ein. Diese Option erlaubt es dem Code, den der Assistent ausführt, ebenfalls das Internet zu nutzen, und wird deaktiviert, sobald der Web-Zugriff ausgeschaltet wird.",
-    "webAccess": "Webzugriff",
-    "webAccessTooltip": "Ermöglicht dem Web-, Browser- und Adress-Tools den Internetzugriff. Der Code, auf dem der Assistent läuft, erhält erst dann Internetzugriff, wenn die Option daneben aktiviert ist.",
     "voiceChat": "Sprachchat",
     "voiceChatTooltip": "Mit dem Assistenten sprechen und Antworten hören. Wird in diesem Browser gespeichert.",
     "retrieval": "Dokumentensuche",
@@ -403,7 +389,14 @@
     "voice": "Sprache",
     "audio": "Audio",
     "trainingTooltip": "Optionale Python-Bibliotheken für das Feintuning auf der Trainingsseite. Werden erst nach Klick auf Installieren installiert.",
-    "training": "Trainingsbibliotheken"
+    "training": "Trainingsbibliotheken",
+    "files": "Generierte Dateien",
+    "filesHelp": "Was ein hier erstelltes Bild oder Video in der Datei enthält.",
+    "embedRecipe": "Einstellungen in generierten Dateien speichern",
+    "embedRecipeTooltip": "An: Jedes generierte Bild (PNG) und Video (MP4) enthält seinen Prompt, das Modell, den Seed und die Einstellungen direkt in der Datei, inklusive eines „Made with Guaardvark“-Hinweises. Wenn du die Datei zurück auf Bildgenerierung, Videogenerierung oder in den Chat ziehst, werden diese Daten erneut geladen. Jeder, an den du die Datei sendest, kann diese Daten lesen. Aus: Neue Dateien werden ohne diese Informationen geschrieben. Es wird in keine Richtung etwas gesendet.",
+    "embedRecipeOn": "Neue Bilder und Videos enthalten ihre Einstellungen in der Datei.",
+    "embedRecipeOff": "Neue Bilder und Videos werden ohne ihre Einstellungen gespeichert.",
+    "embedRecipeNotConfirmed": "der Server hat die Einstellung nicht bestätigt"
   },
   "knowledgePanel": {
     "title": "Wissen",
@@ -432,6 +425,8 @@
     "pending": "Ausstehende indexieren",
     "reranker": "Such-Reranker",
     "rerankerHelp": "Ein zweites Modell liest gefundene Textstellen und sortiert die relevantesten nach oben. Die Suche funktioniert auch ohne es.",
+    "libraryFolders": "Bibliotheks-Ordner",
+    "libraryFoldersHelp": "Ordner auf diesem Computer, die der Chat an ihrem Standort lesen darf, inklusive aller darin enthaltenen Inhalte. Das Hinzufügen eines Ordners gilt als deine Erlaubnis für alles darin. Nichts wird kopiert, hochgeladen oder indexiert; der Chat findet Dateien anhand ihres Namens, durchsucht sie und liest sie, wenn du danach fragst.",
     "doclingModels": "PDF-Layoutmodelle",
     "doclingModelsHelp": "Lesen Überschriften, Lesereihenfolge und Tabellen eines PDFs, damit eine Textstelle ihren Abschnitt und ihre Seite angeben kann. Ohne sie werden PDFs als reiner Text indexiert.",
     "autoresearch": "Autoresearch",
@@ -550,7 +545,7 @@
     "database": "Datenbank",
     "databaseValue": "{{documents}} Dokumente · {{folders}} Ordner · {{jobs}} Zeilen der Auftragshistorie",
     "title": "Generierungsverlauf löschen",
-    "description": "Löscht dauerhaft jedes generierte Bild, Video, jede Infografik und jede Audiodatei, einschließlich der in andere Bibliothek-Ordner verschobenen Batches: die Dateien, ihre Einträge in der Bibliothek und der Job-Historie sowie die eigenen Output- und Input-Ordner von ComfyUI.",
+    "description": "Löscht dauerhaft jedes generierte Bild, Video, jede Infografik und jede Audiodatei, einschließlich der in andere Bibliothek-Ordner verschobenen Batches: die Dateien, ihre Einträge in der Bibliothek und der Job-Historie sowie die Renderings und Uploads, die die Generatoren in den Output- und Input-Ordnern von ComfyUI hinterlassen haben. Ordner, die Sie dort selbst angelegt haben, und Dateien im Output-Ordner, die kein Generator benannt hat, bleiben erhalten.",
     "runningSkipped": "Laufende Stapel werden übersprungen und bleiben erhalten.",
     "comfyRendering": "ComfyUI rendert noch; seine Ordner bleiben diesmal erhalten.",
     "upscaleRunning": "Eine Hochskalierung läuft noch; ihre Dateien bleiben diesmal unberührt.",

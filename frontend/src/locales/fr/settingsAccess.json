@@ -54,7 +54,7 @@
   "apiKey": {
     "theMachine": "la machine Guaardvark",
     "noKeyDocker": "Cette installation n'a pas de clé API, donc les actions protégées ne fonctionnent que sur la machine Guaardvark, et un navigateur n'est jamais considéré comme cette machine sous Docker. Exécutez ./start-docker.sh sur l'hôte Docker : cela crée une clé, l'affiche et redémarre avec.",
-    "noKeyElsewhere": "La confiance au réseau local est désactivée et cette installation n'a pas de clé API, les actions protégées ne fonctionnent donc que sur {{machine}} même. Activez la confiance au réseau local là-bas, ou créez une clé là-bas et entrez-la ici.",
+    "noKeyElsewhere": "La Confiance au réseau local est désactivée et cette installation n'a pas de clé API, les actions protégées ne fonctionnent donc que sur {{machine}} même. Activez Paramètres → Accès réseau → Confiance au réseau local là-bas, ou créez-y une clé et saisissez-la ici.",
     "status": {
       "checking": "vérification",
       "networkAccess": "réseau local de confiance",
@@ -89,15 +89,15 @@
     "signedOut": "Déconnecté de ce navigateur. La clé de l'installation reste inchangée.",
     "removedResult": "L'installation n'a plus de clé API. Les actions protégées ne fonctionnent plus que sur la machine Guaardvark elle-même.",
     "title": "Accès",
-    "help": "Ce que les autres appareils peuvent faire ici. Tout le monde sur le réseau peut discuter et générer. Les actions protégées nécessitent cette machine, la clé API, ou l'activation de la confiance au réseau local.",
+    "help": "Ce que les autres appareils peuvent faire ici une fois que l'Accès réseau les laisse entrer (Réseau local ou Internet). Les actions protégées nécessitent cette machine, la clé API ou la Confiance au réseau local activée.",
     "protected": "Protégé : {{actions}}.",
     "network": "Réseau",
-    "networkHelp": "Confiance au réseau local activée : chaque appareil sur le réseau local de cette machine peut également exécuter des actions protégées sans clé, et peut utiliser le chat, y compris les outils pour lesquels le chat demande une approbation, puisque l'appareil qui demande est celui qui approuve. L'exécution de l'Éditeur de code, l'exécution directe d'outils, les modifications du serveur MCP, les sauvegardes ainsi que les paramètres et contrôles de flotte de l'Interconnector nécessitent toujours cette machine ou la clé. Les appareils en dehors du réseau local nécessitent toujours la clé. Pour une machine sur un réseau en lequel vous avez confiance.",
+    "networkHelp": "La Confiance au réseau local, réglée dans Accès réseau : tout appareil du réseau local de cette machine peut lui aussi exécuter des actions protégées, sans clé, et utiliser le chat, y compris les outils pour lesquels le chat demande une approbation, puisque l'appareil qui demande est celui qui approuve. L'exécution dans l'Éditeur de code, l'exécution directe d'outils, les modifications du serveur MCP, les sauvegardes, les paramètres et contrôles de flotte de l'Interconnector et la modification de l'Accès réseau nécessitent toujours cette machine ou la clé. Les appareils hors du réseau local ont toujours besoin de la clé. Pour une machine sur un réseau de confiance.",
     "networkNoteOpen": "ouvert au réseau local",
     "networkNoteClosed": "cette machine et la clé",
-    "networkAccess": "Confiance au réseau local",
-    "networkTooltip": "Activé : tout appareil sur le réseau local peut tout faire sauf le Run de l'Éditeur de code, l'exécution directe d'outils, les changements de serveur MCP, les sauvegardes et les paramètres et contrôles de flotte de l'Interconnector. Désactivé : les actions protégées nécessitent cette machine ou la clé API.",
-    "networkChangeElsewhere": "Modifiez-le sur la machine {{machine}} elle-même, ou depuis un navigateur connecté avec la clé.",
+    "trustPillOn": "Confiance au réseau local activée",
+    "trustPillOff": "Confiance au réseau local désactivée",
+    "trustSetIn": "Modifier dans Accès réseau",
     "thisBrowser": "Ce navigateur",
     "thisBrowserHelp": "Connectez ce navigateur avec la clé de l'installation. Le navigateur conserve une session, pas la clé.",
     "keyLabel": "Clé API",
@@ -393,5 +393,43 @@
     "factTools": "Outils proposés",
     "notConnected": "non connecté",
     "removeKeeps": "le programme du serveur lui-même et tout ce qu'il a écrit"
+  },
+  "networkAccess": {
+    "title": "Accès réseau",
+    "help": "Ce que ce Guaardvark peut joindre, et quels appareils peuvent l'utiliser. Désactivé garde tout sur cette machine. Quand quelque chose demande davantage, un bouton propose d'activer l'Accès réseau.",
+    "loading": "Lecture de l'Accès réseau…",
+    "loadFailed": "Impossible de lire l'Accès réseau.",
+    "modes": {
+      "off": {
+        "text": "cette machine uniquement",
+        "tooltip": "Rien ne sort et aucun autre appareil n'entre. Les installations de modèles, les mises à jour, Uncle Claude, la recherche Web, l'Interconnector et l'Accès à distance attendent que vous changiez ce réglage."
+      },
+      "local": {
+        "text": "appareils de la maison, sans internet",
+        "tooltip": "Les appareils de votre réseau domestique peuvent utiliser ce Guaardvark (un téléphone à la maison, vos autres machines via l'Interconnector), et il peut les joindre. Rien sur internet."
+      },
+      "internet": {
+        "text": "installations, conseiller, Tailscale",
+        "tooltip": "Tout : installations de modèles, mises à jour, Uncle Claude, Tailscale et Accès à distance. La recherche Web de l'assistant est une option distincte, ci-dessous."
+      }
+    },
+    "modeSet": "Accès réseau réglé sur {{mode}}.",
+    "pinned": "L'environnement de cette installation fixe l'Accès réseau (GUAARDVARK_NETWORK_ACCESS_MODE), il ne peut donc pas être modifié ici.",
+    "webSearch": "Recherche Web",
+    "webSearchTooltip": "Permet aux outils web, navigateur et adresse de l'assistant d'accéder à internet. Le code exécuté par l'assistant n'accède à internet que si « + Code exécuté » est aussi activé.",
+    "webSearchNeedsInternet": "Fonctionne uniquement avec l'Accès réseau réglé sur Internet. Le réglage est conservé en attendant.",
+    "webSearchOn": "Recherche Web activée : les outils peuvent récupérer des pages et effectuer des recherches sur le Web, et le navigateur de l'agent peut ouvrir des sites externes.",
+    "webSearchOff": "Recherche Web désactivée : les outils Web sont bloqués et le navigateur de l'agent n'ouvre que des pages locales (toute tâche d'agent en cours a été arrêtée).",
+    "modelCodeNetwork": "+ Code exécuté",
+    "modelCodeNetworkTooltip": "Fait partie de la Recherche Web : permet aussi au Python et au JavaScript que l'assistant écrit et exécute d'accéder à internet. Désactivé : ce code s'exécute sans réseau, il ne peut donc rien envoyer hors de cette machine. Désactiver la Recherche Web désactive aussi cette option.",
+    "modelCodeNetworkNeedsWeb": "Activez d'abord la Recherche Web. Cette option permet au code exécuté par l'assistant d'utiliser aussi internet, et se désactive chaque fois que la Recherche Web l'est.",
+    "modelCodeNetworkOn": "Le code exécuté par l'assistant peut utiliser internet",
+    "modelCodeNetworkOff": "Le code exécuté par l'assistant n'a pas accès à internet",
+    "trust": "Confiance au réseau local (sans clé API)",
+    "trustTooltip": "Activé : tout appareil de votre réseau local peut exécuter des actions protégées sans la clé API, sauf l'exécution dans l'Éditeur de code, l'exécution directe d'outils, les modifications du serveur MCP, les sauvegardes, les paramètres et contrôles de flotte de l'Interconnector et la modification de l'Accès réseau. Désactivé : les actions protégées nécessitent cette machine ou la clé.",
+    "trustNeedsNetwork": "Fonctionne uniquement avec l'Accès réseau réglé sur Réseau local ou Internet. Le réglage est conservé en attendant.",
+    "trustNotManageable": "La Confiance au réseau local ne peut pas être modifiée depuis les Paramètres sur cette installation.",
+    "trustOn": "Confiance au réseau local activée : les appareils de votre réseau local peuvent exécuter des actions protégées sans la clé.",
+    "trustOff": "Confiance au réseau local désactivée : les actions protégées nécessitent cette machine ou la clé API."
   }
 }

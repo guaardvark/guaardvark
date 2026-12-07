@@ -1,22 +1,23 @@
-"""One browser post, started by a person who is watching it happen.
+"""The posting queue for approved Reddit, YouTube and Facebook drafts.
 
 Reddit and Facebook have no posting path here but the agent browser, and neither
 does YouTube unless a connected account posts comments (api_post, which takes the
-draft instead). A draft for the browser is posted only when, after approving it, a
-person presses "Post now, I'm watching" for it on the Approvals page while the
-Agent Screen is open and streaming in the app (agent_screen_presence). The
-click starts exactly that one post; a second click is refused while it runs,
-and nothing posts these drafts on a schedule or in a batch.
+draft instead). Approving a draft puts it in the queue. ``post_next``, called
+from the one-minute tick, posts the oldest approved draft that may go out now:
+one post at a time, spaced by the per-platform posting limits
+(kill_switch.cadence_allows_post), and only while outreach is switched on and
+public posting is not stopped. Nobody has to press anything or keep the Agent
+Screen open; a person who has it open sees the agent drive its browser.
+``start`` posts one approved draft ahead of the queue ("Post now").
 
 ``start`` runs in the request: it checks every gate, takes the single
 running-post slot in Redis and queues ``run`` on the worker. ``run`` checks the
-gates again, claims the row and drives the browser. The person must still be
-watching at the submit step; if the viewer has gone away the claim is handed
-back and nothing is published. At the click, on the worker and again at the
-submit step the draft is put to post_guard: outreach does not answer its own
-content, comment twice in a thread, or post a link that is not its own. A post
-that does not start within
-``START_WINDOW_S`` of the click is not started at all.
+gates again, claims the row and drives the browser. At the start, on the worker
+and again at the submit step the draft is put to post_guard: outreach does not
+answer its own content, comment twice in a thread, or post a link that is not
+its own. A draft rejected, or posting stopped, before the submit step is not
+published. A post asked for with ``start`` that does not begin within
+``START_WINDOW_S`` stays in the queue.
 
 The outcome of the last post is kept in Redis for the Approvals page
 (``status``); the row's own status is the record.
@@ -31,7 +32,7 @@ import time
 from typing import Any, Callable, NamedTuple, Optional
 
 from backend.services.social_outreach import kill_switch, platforms, post_guard, transitions
-from backend.utils import agent_screen_presence
+from backend.utils import agent_screen_presence, live_changes
 
 logger = logging.getLogger(__name__)
 
@@ -41,9 +42,9 @@ LAST_KEY = "social_outreach:watched_post:last"
 # a worker that dies mid-post frees the slot after this.
 RUNNING_TTL_S = 10 * 60
 LAST_TTL_S = 24 * 3600
-# The worker runs one job at a time; a post still waiting behind another job
-# this long after the click is not started, because the person who pressed
-# the button may no longer be watching.
+# The worker runs one job at a time; a "Post now" still waiting behind another
+# job this long after the click is dropped, and the draft keeps its place in
+# the queue.
 START_WINDOW_S = 120
 
 TASK_NAME = "social_outreach.post_watched_draft"
@@ -61,7 +62,12 @@ class StartOutcome(NamedTuple):
     status: Optional[str]
 
 
-def _refusal(row, approved_only: bool = True, viewer_required: bool = True) -> Optional[str]:
+# The running slot and the last outcome live in Redis, not in a watched table,
+# so changes to them are announced here (backend/utils/live_changes.py).
+CHANGE_TOPIC = "outreach_post"
+
+
+def _refusal(row, approved_only: bool = True, viewer_required: bool = False) -> Optional[str]:
     """Why ``row`` may not be posted now, in words the person can act on."""
     if approved_only and row.status != "approved":
         return f"Only an approved draft can be posted; this one is '{row.status}'."
@@ -83,7 +89,7 @@ def _refusal(row, approved_only: bool = True, viewer_required: bool = True) -> O
     if stopped:
         return stopped
     if not kill_switch.is_enabled():
-        return "Outreach is switched off. Switch it on on the Outreach page, then press Post now again."
+        return "Outreach is switched off. Approved drafts post once it is switched on on the Outreach page."
     from backend.utils.settings_utils import web_access_block_reason
 
     blocked = web_access_block_reason("post an approved outreach draft")
@@ -101,17 +107,17 @@ def _refusal(row, approved_only: bool = True, viewer_required: bool = True) -> O
 
 
 def needs_viewer(row) -> bool:
-    """True when this draft posts through the watched browser, so a person
-    must have the Agent Screen open; False when a connected account posts it."""
+    """True when this draft posts through the agent browser, which a person
+    can follow on the Agent Screen; False when a connected account posts it."""
     from backend.services.social_outreach import api_post
 
     return not api_post.handles(row)
 
 
-def refusal_before_approval(row, viewer_required: bool = True) -> Optional[str]:
-    """Why approving ``row`` now would not lead to a post (a limit, a switch,
-    nobody watching the Agent Screen), so a caller that approves and posts in
-    one step can leave the draft as it is. None when the post may start."""
+def refusal_before_approval(row, viewer_required: bool = False) -> Optional[str]:
+    """Why approving ``row`` now would not lead to a post right away (a limit,
+    a switch), so a caller that approves and posts in one step can leave the
+    draft as it is. None when the post may start."""
     from backend.services.social_outreach import api_post
 
     if api_post.handles(row):
@@ -134,10 +140,11 @@ def _take_slot(event_id: int) -> Optional[str]:
         return "Redis is unavailable, so the post cannot be started safely."
     value = json.dumps({"event_id": event_id, "since": time.time()})
     if r.set(RUNNING_KEY, value, nx=True, ex=RUNNING_TTL_S):
+        live_changes.announce(CHANGE_TOPIC)
         return None
     running = _running(r)
     which = f" (draft #{running['event_id']})" if running else ""
-    return f"Another post is running{which}. Wait for it to finish, then press Post now again."
+    return f"Another post is running{which}. This draft keeps its place in the queue."
 
 
 def _running(r) -> Optional[dict]:
@@ -157,6 +164,7 @@ def release_slot(event_id: int) -> None:
         running = _running(r)
         if running and running.get("event_id") == event_id:
             r.delete(RUNNING_KEY)
+            live_changes.announce(CHANGE_TOPIC)
     except Exception as e:  # noqa: BLE001 - the slot also expires on its own
         logger.warning("watched post: could not free the running slot: %s", e)
 
@@ -168,12 +176,13 @@ def _remember(event_id: int, posted: bool, message: str) -> None:
             r.set(LAST_KEY, json.dumps({
                 "event_id": event_id, "posted": posted, "message": message, "at": time.time(),
             }), ex=LAST_TTL_S)
+            live_changes.announce(CHANGE_TOPIC)
     except Exception as e:  # noqa: BLE001 - the row's status is the record
         logger.warning("watched post: could not keep the outcome: %s", e)
 
 
 def start(event_id: int, dispatch: Optional[Callable[[int, float], Any]] = None) -> StartOutcome:
-    """Start the watched post for one approved draft (needs an app context).
+    """Post one approved draft now, ahead of the queue (needs an app context).
 
     ``dispatch(event_id, clicked_at)`` queues ``run`` on the worker; the
     default sends the Celery task.
@@ -206,8 +215,8 @@ def start(event_id: int, dispatch: Optional[Callable[[int, float], Any]] = None)
     label = platforms.label_for(row.platform)
     return StartOutcome(
         True,
-        f"Posting draft #{event_id} to {label}. Watch the Agent Screen: the agent opens the "
-        "page in its browser, types this text and submits it.",
+        f"Posting draft #{event_id} to {label}. The agent opens the page in its browser, "
+        "types this text and submits it; the Agent Screen shows it.",
         row.status,
     )
 
@@ -216,6 +225,68 @@ def _dispatch(event_id: int, clicked_at: float) -> None:
     from backend.celery_app import celery
 
     celery.send_task(TASK_NAME, args=[event_id, clicked_at], queue="default")
+
+
+def wait_reason(row) -> Optional[str]:
+    """Why the queue is not posting ``row`` yet (a posting limit, a switch,
+    post_guard), in words for the person; None when it may go out next."""
+    from backend.services.social_outreach import api_post
+
+    if api_post.handles(row):
+        guarded = post_guard.queue_refusal(row)
+        if guarded:
+            return guarded.message
+        if not kill_switch.is_enabled():
+            return "Outreach is switched off. Approved drafts post once it is switched on on the Outreach page."
+        return api_post._refusal(row)
+    return _refusal(row)
+
+
+def post_next() -> dict:
+    """Post the oldest approved draft that may go out now (needs an app
+    context; runs on the worker, from the one-minute tick). At most one post
+    is attempted per call.
+
+    Returns {"event_id", "posted", "message"}, with event_id None when nothing
+    was attempted: the queue is empty, a post is running, or every draft waits
+    on a limit or a switch.
+    """
+    from sqlalchemy import func
+
+    from backend.models import SocialOutreachLog
+    from backend.services.social_outreach import api_post
+
+    idle = {"event_id": None, "posted": False}
+    r = kill_switch._get_redis()
+    if r is None:
+        return {**idle, "message": "redis unavailable"}
+    if _running(r):
+        return {**idle, "message": "a post is running"}
+    db_rows = (
+        SocialOutreachLog.query
+        .filter(SocialOutreachLog.status == "approved")
+        .filter(func.lower(SocialOutreachLog.platform).in_(platforms.platforms_in(platforms.WATCHED)))
+        .order_by(SocialOutreachLog.created_at.asc(), SocialOutreachLog.id.asc())
+        .limit(200)
+        .all()
+    )
+    for row in db_rows:
+        if not platforms.posts(row.platform, row.action):
+            continue
+        event_id = row.id
+        if api_post.handles(row):
+            if wait_reason(row):
+                continue
+            posted, message = api_post.post(row)
+            _remember(event_id, posted, message)
+            return {"event_id": event_id, "posted": posted, "message": message}
+        if post_guard.turn_away(row) or _refusal(row):
+            continue
+        if _take_slot(event_id):
+            return {**idle, "message": "a post is running"}
+        out = run(event_id, time.time())
+        return {"event_id": event_id, "posted": out["posted"], "message": out["message"]}
+    return {**idle, "message": "nothing to post now"}
 
 
 def status() -> dict:
@@ -261,7 +332,7 @@ def _run(event_id: int, clicked_at: float) -> tuple[bool, str]:
     if waited > START_WINDOW_S:
         return False, (
             f"The post did not start within {START_WINDOW_S // 60} minutes of the click "
-            "(the worker was busy). Nothing was posted; press Post now again."
+            "(the worker was busy). Nothing was posted; the draft keeps its place in the queue."
         )
     row = _row(event_id)
     if row is None:
@@ -278,21 +349,15 @@ def _run(event_id: int, clicked_at: float) -> tuple[bool, str]:
     with agent_browser_control() as busy:
         if busy:
             return False, (
-                f"The agent is busy ({busy}). Nothing was posted; press Post now again when it is free."
+                f"The agent is busy ({busy}). Nothing was posted; the draft posts from the queue when it is free."
             )
         if not transitions.claim(event_id):
             return False, f"The draft changed before the post started (now '{transitions.current_status(event_id)}')."
 
-        left: list[str] = []
         stopped: list[post_guard.Refusal] = []
         gate = transitions.submit_gate(event_id)
 
         def before_submit() -> bool:
-            still, why = agent_screen_presence.watching()
-            if not still:
-                left.append(why or agent_screen_presence.NOT_WATCHING)
-                transitions.release_claim(event_id)
-                return False
             # The page is read with the text typed and the box focused: who
             # wrote the post, the comment this box answers, and the comments
             # already there. Ours, or unreadable, and nothing is submitted.
@@ -313,8 +378,6 @@ def _run(event_id: int, clicked_at: float) -> tuple[bool, str]:
     if stopped:
         transitions.abort_in_flight(event_id, stopped[0].reason)
         return False, stopped[0].message
-    if left:
-        return False, f"Nothing was posted: the Agent Screen was closed before the submit step. {left[0]}"
     if reason == transitions.WITHDRAWN_BEFORE_SUBMIT:
         logger.info("watched post: draft %s was withdrawn before submit", event_id)
         transitions.abort_in_flight(event_id, f"servo: {reason}")

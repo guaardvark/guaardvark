@@ -3,6 +3,7 @@
 
 import { BASE_URL, handleResponse } from "./apiClient";
 import { translate } from "../i18n";
+import { NETWORK_ACCESS_QUIET } from "./networkAccess";
 
 // Default timeout for interconnector API calls (30 seconds)
 const DEFAULT_TIMEOUT = 30000;
@@ -435,6 +436,19 @@ export const testFileScanning = async () => {
 };
 
 /**
+ * What a sync from this machine will and will not send (reads the local
+ * checkout on the server; nothing is sent).
+ */
+export const getSyncPreflight = async () => {
+  const response = await fetchWithTimeout(
+    `${BASE_URL}/interconnector/sync/inventory?view=preflight`,
+    { method: "GET" },
+    30000,
+  );
+  return handleResponse(response);
+};
+
+/**
  * Browse output files on the master (metadata only)
  */
 export const fetchOutputsIndex = async (limit = 200, path = null) => {
@@ -597,14 +611,18 @@ export const setTransitionWindow = async (open, hours) => {
  * Check for available code updates from master (lightweight check)
  * @returns {Promise<Object>} - { available, count, summary, master_version, local_version }
  */
-export const checkForUpdates = async () => {
+// quiet: a check the page ran on its own; a Network Access refusal comes back
+// as `networkAccess` instead of raising the app-wide notice.
+export const checkForUpdates = async ({ quiet = false } = {}) => {
   try {
     debugLog("[INTERCONNECTOR API] Checking for updates");
     const response = await fetchWithTimeout(`${BASE_URL}/interconnector/updates/check`, {
       method: "GET",
+      [NETWORK_ACCESS_QUIET]: quiet,
     }, 30000);
     return await handleResponse(response);
   } catch (err) {
+    if (err?.networkAccess) return { error: err.message, networkAccess: err.networkAccess };
     console.error("[INTERCONNECTOR API] Error checking for updates:", err);
     return { error: err.message };
   }

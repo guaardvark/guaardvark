@@ -198,7 +198,6 @@ def test_rendered_loaders_name_registry_files(comfy, model):
     assert files <= wc.registry_files(model)
 
 
-@pytest.mark.xfail(strict=True, reason="RIFE's rife49.pth is not a registry file; the node downloads it on first use")
 def test_rife_checkpoint_is_a_registry_file(comfy):
     result, wf, req = _request(comfy, "wan22-5b", width=832, height=480, duration_frames=49, interpolation_multiplier=2)
     _, rife = wc.one(wf, "RIFE VFI")
@@ -306,3 +305,19 @@ def test_official_sampler_profile_reaches_every_sampler(comfy, model):
     assert wf is not None, result.error
     assert {s["inputs"]["sampler_name"] for _, s in _samplers(wf)} == {profile["sampler"]}
     assert {n["inputs"]["shift"] for _, n in wc.nodes(wf, "ModelSamplingSD3")} == {profile["shift"]}
+
+
+# ── Long takes ───────────────────────────────────────────────────────────────
+
+def test_long_take_graph_pins_frames_and_windows_both_experts():
+    pins = [{"image": "k0.png", "frame": 0}, {"image": "k1.png", "frame": 80}, {"image": "k2.png", "frame": 160}]
+    wf = _build("wan22-14b-i2v", num_frames=161, pinned_frames=pins,
+                context_window={"length": 81, "overlap": 44})
+    wc.assert_valid(wf)
+    assert not wc.orphan_nodes(wf)
+    cond = wc.nodes(wf, "GuaardvarkWanKeyframesToVideo")
+    assert len(cond) == 1 and not wc.nodes(wf, "WanFirstLastFrameToVideo") and not wc.nodes(wf, "LoadImage")
+    windows = wc.nodes(wf, "WanContextWindowsManual")
+    assert len(windows) == 2
+    sampled = {tuple(wf[n]["inputs"]["model"]) for n in ("8", "9")}
+    assert sampled == {(nid, 0) for nid, _ in windows}

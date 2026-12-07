@@ -269,13 +269,13 @@
     "models": {
       "wan225b": {
         "label": "Wan 2.2 5B TI2V (Polecane)",
-        "description": "Szybkie 5-sekundowe klipy, pasuje na 16GB — bez odciążania. Tekst + obraz na wideo."
+        "description": "Szybkie 5-sekundowe klipy, działa na kartach od 6GB. Tekst + obraz na wideo."
       },
       "wan2214b": {
         "description": "Najwyższa jakość, 5-sekundowe filmy (16GB VRAM)"
       },
       "wan2214bI2v": {
-        "description": "Najwyższej klasy obraz na wideo, 5-sekundowe klipy (16GB VRAM)"
+        "description": "Najwyższej klasy obraz na wideo, 5-sekundowe klipy (od 8GB VRAM)"
       },
       "cogvideox5b": {
         "description": "6-sekundowe filmy, diffusers w procesie — nie wymagane ComfyUI (~16GB VRAM)"

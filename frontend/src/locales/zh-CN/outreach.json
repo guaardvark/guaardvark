@@ -84,7 +84,7 @@
     "lastPass": "最后通过：<jobLink>任务 #{{id}}</jobLink>",
     "refresh": "刷新",
     "postingStoppedAlert": "所有公共发布已停止：在您恢复之前，外联和连接不会发布任何内容。已批准的外联草稿保持已批准状态；排队的连接发布将在“审批”页面等待。",
-    "howItWorks": "Scout/draft 在此处运行评论队列，在您批准之前不会发布任何内容。已批准的 Reddit、YouTube 和 Facebook 草稿将从“审批”页面逐一发布（点击“立即发布”），同时您可以查看“智能体界面”；Discord 机器人负责发送 Discord 草稿。"
+    "howItWorks": "Scout/draft 运行队列的评论显示在这里，在您审批之前，任何内容都不会发布。已审批的 Reddit、YouTube 和 Facebook 草稿将根据发布限制，逐一自动发布；Discord 机器人负责发送 Discord 草稿。"
   },
   "profile": {
     "title": "您推广的内容",
@@ -112,12 +112,14 @@
     "passTopicsHelp": "以逗号分隔。用于 YouTube 关键词搜索和 Reddit 帖子过滤。",
     "passTopicsLabel": "任务主题",
     "youtubePassNote": "YouTube 任务将搜索您个人资料中的特征关键词，并为您生成包含仓库链接的评论草稿以供审批。",
-    "approvedWaiting": "已审批 — 等待中 ({{count}})",
-    "approvedNote": "从 <approvalsLink>审批页面</approvalsLink> 通过“立即发布”开始 Reddit、YouTube 和 Facebook 帖子；Discord 机器人将发送 Discord 草稿。",
+    "approvedWaiting": "发布队列 ({{count}})",
+    "approvedNote": "Reddit、YouTube 和 Facebook 草稿将根据发布限制，按最早优先顺序逐一自动发布。<approvalsLink>审批页面</approvalsLink>显示队列；Discord 机器人负责发送 Discord 草稿。",
     "askInChat": "在对话中提问",
     "empty": "暂无待处理草稿。请在任务队列中添加外联任务，或等待定时任务触发，然后点击刷新以查看新条目。",
     "grade": "等级 {{grade}}",
-    "emptyDraft": "（空草稿）"
+    "emptyDraft": "（空草稿）",
+    "rejectAll": "全部拒绝 ({{count}})",
+    "rejectAllTooltip": "拒绝此处所有的草稿（无论是等待中还是已审批），使其均不发布"
   },
   "source": {
     "title": "来源",
@@ -170,7 +172,7 @@
     "fixWarnings": "在批准前修复预检警告（长度 / 评分 / 空草稿）。",
     "saveEdits": "保存修改",
     "reject": "拒绝",
-    "note": "批准操作不会立即发布。已批准的 Reddit、YouTube 或 Facebook 草稿将在您通过“智能体界面”监控时，在“审批”页面点击“立即发布”后发布；Discord 机器人会发送 Discord 草稿。拒绝操作将从队列中移除该项。"
+    "note": "已审批的 Reddit、YouTube 或 Facebook 草稿将加入发布队列并自动发布；Discord 机器人负责发送 Discord 草稿。点击“拒绝”可将其从队列中移除。"
   },
   "selected": {
     "title": "选中的草稿",
@@ -181,7 +183,11 @@
     "title": "历史记录",
     "refresh": "立即刷新",
     "empty": "此视图暂无内容。已批准并成功发布的草稿将显示在“已发布”下；由于服务器故障失败的将显示在“已中止”下；您在队列中拒绝的将显示在“已拒绝”下；已批准但无法在对应平台发布的草稿（例如 YouTube 以外的回复）将显示在“不支持”下。",
-    "noTarget": "(无目标 URL)"
+    "noTarget": "(无目标 URL)",
+    "clear": "清除",
+    "clearTooltip": "隐藏历史中的所有内容，使卡片变为空白。内容不会被删除。",
+    "cleared": "已从历史中清除 {{count}} 项。",
+    "clearFailed": "清除失败：{{error}}"
   },
   "newDraft": {
     "title": "新建外联草稿",
@@ -242,7 +248,7 @@
   "postingDialog": {
     "resumeTitle": "恢复公开发布？",
     "stopTitle": "停止所有公开发布？",
-    "resumeBody": "帖子将重新开始发布。处于“挂起”状态的“连接”发布内容将保留在“审批”页面，直到有人批准；在“外联”功能开启时，已批准的“外联”草稿可以再次发布（Reddit、YouTube 和 Facebook 的“立即发布”内容目前在“审批”页面）。",
+    "resumeBody": "帖子可以再次发布。被暂停的连接发布内容将保留在审批页面，直到有人审批；当外联功能启用时，已审批的外联草稿将再次从队列中发布。",
     "stopBody": "在您重新开始之前，此安装实例不会发布任何内容：包括没有“外联”回复或分享，也没有“连接”发布（包括计划中的、对话和 MCP 请求）。排队的“连接”发布内容将保留在“审批”页面并需要重新审批；已批准的“外联”草稿将保持已批准状态。正在发送中的帖子可能仍会发出。此项与“外联”启用开关是独立的。",
     "cancel": "取消",
     "resume": "恢复发布",
@@ -252,14 +258,14 @@
     "disableTitle": "禁用外联？",
     "enableTitle": "启用外联？",
     "disableBody": "这将关闭紧急停止开关：计划中的任务和新通过的流程将停止。已批准的草稿在您再次启用之前不会发布。",
-    "enableBody": "此选项开启外联。所有草稿仍需您的审批，且 Reddit、YouTube 和 Facebook 的帖子现在仅在“审批”页面中显示。",
+    "enableBody": "此项开启外联。所有草稿仍需您的批准。批准后的 Reddit、YouTube 和 Facebook 草稿（包括之前已批准的）将按照发布限制，逐一自动发布。",
     "cancel": "取消",
     "disable": "禁用",
     "enable": "启用"
   },
   "typing": {
     "title": "打字节奏",
-    "explain": "通过受监控浏览器发布的帖子将逐键输入。在此以正常方式输入几句话，它们将按您的节奏输入。系统仅保留按键之间的时间间隔，不会记录您输入的内容。",
+    "explain": "通过代理浏览器发布的帖子是逐键输入的。您按正常方式在此输入几句话，它们将按您的节奏输入。系统仅保留按键之间的时间间隔，不记录您输入的内容。",
     "recorded": "使用您的节奏：从 {{keys}} 个按键中学习，字母间间隔约为 {{ms}} ms。",
     "notRecorded": "使用内置节奏（字母间间隔约为 {{ms}} ms）。这是一个估算值，并非真实的打字速度。",
     "boxLabel": "在此输入",
@@ -313,5 +319,48 @@
     "reference": "参考",
     "records": "历史与信息图",
     "setup": "设置"
+  },
+  "rejectAllDialog": {
+    "title": "拒绝所有 {{count}} 个草稿",
+    "description": "所有等待批准的草稿以及仍在发布队列中的已批准草稿都将被拒绝。它们将不会被发布。",
+    "waiting": "等待批准",
+    "approved": "已批准，在发布队列中",
+    "keeps": "保留已发布的内容、当前正在提交的帖子，以及您的个人资料和片段",
+    "confirm": "全部拒绝",
+    "done": "已拒绝 {{count}} 个草稿。它们将不会被发布。",
+    "doneLeft": "已拒绝 {{count}} 个草稿；{{left}} 无法被拒绝，因为它正在提交中。",
+    "failed": "全部拒绝失败：{{error}}"
+  },
+  "clearHistoryDialog": {
+    "title": "清除历史记录",
+    "description": "所有已发布、已中止、已拒绝和不支持的项目都将从此卡片中隐藏。新项目将在完成后显示在此。",
+    "keeps": "帖子本身及其记录：不会被删除，发布限制仍会计算它们，且外联仍知道它回答了哪些线程",
+    "confirm": "清除"
+  },
+  "cards": {
+    "drafts": "草稿",
+    "draft": "草稿",
+    "tools": "查找帖子与设置"
+  },
+  "tabs": {
+    "find": "查找帖子"
+  },
+  "views": {
+    "waiting": "等待中 ({{count}})",
+    "queue": "发布队列 ({{count}})",
+    "history": "历史记录",
+    "waitingHelp": "等待您的批准。",
+    "queueHelp": "已批准。这些帖子将自动发布，按最早时间排序。",
+    "queueEmpty": "发布队列中没有任何内容。",
+    "historyEmpty": "目前还没有内容。"
+  },
+  "draft": {
+    "empty": "在左侧选择一个草稿进行阅读、编辑，并批准或拒绝。在您批准之前，任何内容都不会发布；批准后的 Reddit、YouTube 和 Facebook 草稿将自动逐一发布，Discord 机器人将发送 Discord 草稿。",
+    "draftedAgo": "创建于 {{age}}",
+    "insert": "插入…",
+    "rewrite": "重写…"
+  },
+  "find": {
+    "help": "寻找值得回答的帖子。完成审核后，草稿将进入“等待中”。"
   }
 }

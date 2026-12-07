@@ -13,6 +13,7 @@ import StageProgress from './StageProgress';
 import CastingPanel from './CastingPanel';
 import StoryboardGrid from './StoryboardGrid';
 import VoiceFallbackNotice from './VoiceFallbackNotice';
+import ShareExportButton from '../share/ShareExportButton';
 import { useUiTranslation, uiLocale } from '../../i18n';
 
 const ProductionDetail = ({
@@ -134,14 +135,19 @@ const ProductionDetail = ({
         <Paper sx={{ p: 2, mb: 3 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
             <Typography variant="h6">{t('filmCrew.detail.finishedFilm')}</Typography>
-            <Button
-              size="small"
-              variant="outlined"
-              href={production.final_video.url}
-              download={production.final_video.filename}
-            >
-              {t('filmCrew.detail.download')}
-            </Button>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              {production.final_video.document_id != null && (
+                <ShareExportButton source={{ documentId: production.final_video.document_id }} variant="outlined" short />
+              )}
+              <Button
+                size="small"
+                variant="outlined"
+                href={production.final_video.url}
+                download={production.final_video.filename}
+              >
+                {t('filmCrew.detail.download')}
+              </Button>
+            </Box>
           </Box>
           <Box
             component="video"

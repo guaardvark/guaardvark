@@ -6,17 +6,20 @@ require it from every host, this machine included: in the X-API-Key header
 (command-line clients, the MCP server, scripts), or as a browser signed in
 with it (the HttpOnly session cookie of backend/utils/api_session.py, which
 Settings → Access obtains). When unset, requests from this machine pass and
-other hosts are refused. With network access on (GUAARDVARK_NETWORK_ACCESS),
-every device on this machine's local network passes as well, key or not,
+other hosts are refused. With Trust local network on
+(GUAARDVARK_TRUST_LOCAL_NETWORK, counted only while Network Access is set to
+Local network or Internet), every device on this machine's local network
+passes as well, key or not,
 except on the routes that run a program a caller supplies or names
 (RUNS_CODE_PATHS and RUNS_CODE_MUTATION_PREFIXES), the backup routes
 (BACKUP_PREFIXES), the Interconnector's operator routes (FLEET_*) and the
-routes that create, replace or remove the key (KEY_PREFIXES): those
+routes that create, replace or remove the key (KEY_PREFIXES) and the
+routes that change Network Access (NETWORK_CONTROL_*): those
 keep the rule above from every other device, whatever
 GUAARDVARK_PROTECT_TOOL_ENDPOINTS says. A client also answers its
 fleet master's signed request to start a sync (MASTER_SIGNED_PATHS).
 /api/auth/ reports the state, signs browsers in and out, and manages the key
-and network access.
+and Trust local network.
 
 Agent screen captures (/api/tools/screenshots/) also answer a link signed by
 backend/utils/screenshot_urls.py, which is what chat's <img> tags carry.
@@ -27,10 +30,34 @@ import hmac
 import ipaddress
 import logging
 import socket
+import threading
+import time
 
 from flask import request, jsonify
 
 logger = logging.getLogger(__name__)
+
+# A signed-out browser tab polls the approvals badge every 30 seconds, and each
+# poll is refused. The first refusal per (path, address) is logged, then one
+# line per window with the number of refusals since.
+_REFUSAL_LOG_WINDOW_S = 900.0
+_refusal_log_lock = threading.Lock()
+_refusal_log_state: dict = {}
+
+
+def _log_key_refusal(path: str, addr) -> None:
+    now = time.monotonic()
+    key = (path, addr)
+    with _refusal_log_lock:
+        last, skipped = _refusal_log_state.get(key, (None, 0))
+        if last is not None and now - last < _REFUSAL_LOG_WINDOW_S:
+            _refusal_log_state[key] = (last, skipped + 1)
+            return
+        if len(_refusal_log_state) > 4096:
+            _refusal_log_state.clear()
+        _refusal_log_state[key] = (now, 0)
+    since = f" ({skipped} more since the last report)" if skipped else ""
+    logger.warning(f"[AUTH] Invalid/missing API key or sign-in for {path} from {addr}{since}")
 
 API_KEY_ENV = "GUAARDVARK_API_KEY"
 API_KEY_HEADER = "X-API-Key"
@@ -39,7 +66,8 @@ API_KEY_HEADER = "X-API-Key"
 PROTECTED_PREFIXES = (
     # Creating, replacing and removing the API key itself.
     '/api/auth/key',
-    # Turning network access on or off.
+    # Turning Trust local network on or off (the second path is its older name).
+    '/api/auth/trust-local-network',
     '/api/auth/network-access',
     '/api/code-execution/',
     '/api/self-code/',
@@ -62,6 +90,9 @@ PROTECTED_PREFIXES = (
     # links point here, and those are local; the web UI loads outputs through
     # /api/outputs, which stays open to LAN browsers.
     '/outputs/',
+    # Frames from the browser camera for video chat (live_camera_store):
+    # what the chat model sees of the room, so not open to the LAN by default.
+    '/api/camera/',
 )
 
 # The Interconnector's operator routes: its settings and fleet key, the node
@@ -89,13 +120,15 @@ FLEET_PREFIXES = (
     # rule for a while, or closing that window.
     '/api/interconnector/transition',
     # The node list's debug view, probing a master's address, applying
-    # master code here, the master's file-scan test and file check, and the
-    # list of pre-sync code backups.
+    # master code here, the master's file-scan test, file check and file
+    # inventory (install path and file names), and the list of pre-sync code
+    # backups.
     '/api/interconnector/debug/',
     '/api/interconnector/test-connection',
     '/api/interconnector/updates/apply',
     '/api/interconnector/sync/files/test',
     '/api/interconnector/sync/files/verify',
+    '/api/interconnector/sync/inventory',
     '/api/interconnector/backups',
 )
 # Matched whole, any method: the master's list of nodes (hosts and ports).
@@ -168,12 +201,15 @@ BACKUPS_CODE = "backups_key_required"
 # key_change_key_required: network access is on, no key, and the route creates
 # the key, which would open the routes above to the device that made it.
 KEY_CHANGE_CODE = "key_change_key_required"
+# network_control_key_required: Trust local network is on, no key, and the
+# route changes Network Access or Trust local network.
+NETWORK_CONTROL_CODE = "network_control_key_required"
 API_KEY_CODE = "api_key_required"
 SCREENSHOT_LINK_CODE = "screenshot_link_invalid"
 LOCAL_ONLY_MESSAGE = (
     "This action works only on {machine} itself: Trust local network is off "
     "and this install has no API key. To use it from another device, turn on "
-    "Settings → Access → Trust local network on {machine}, or create an API key "
+    "Settings → Network Access → Trust local network on {machine}, or create an API key "
     "there and enter it on that device; command-line and API clients send "
     "it in the X-API-Key header."
 )
@@ -202,6 +238,11 @@ BACKUPS_MESSAGE = (
     "enter it on this device; command-line and API clients send it in the "
     "X-API-Key header."
 )
+NETWORK_CONTROL_MESSAGE = (
+    "Network Access and Trust local network are changed on {machine} itself or "
+    "with its API key, even while Trust local network is on. Change them in "
+    "Settings on {machine}, or enter its API key on this device."
+)
 KEY_CHANGE_MESSAGE = (
     "The API key is created on {machine} itself, even while Trust local "
     "network is on: open Settings → Access on {machine}, create the key there "
@@ -225,20 +266,47 @@ def tool_endpoints_protected() -> bool:
     return os.environ.get(TOOL_ENDPOINTS_ENV, "").strip().lower() not in ("0", "false", "no", "off")
 
 
-# Settings → Access → Network access. On (1, true, yes, on), every protected
+# Settings → Network Access → Trust local network. On (1, true, yes, on), and
+# while Network Access is set to Local network or Internet, every protected
 # action is open to this machine, with or without the API key, and to every
 # device on its local network, except the routes that run a program
-# (RUNS_CODE_* below), the backup routes (BACKUP_PREFIXES below) and the
-# Interconnector's operator routes (FLEET_* above);
-# an address outside the local network still needs the key. Off or unset keeps
-# the rules above. Read per request, like GUAARDVARK_API_KEY;
-# backend/services/network_access_service.py changes it.
-NETWORK_ACCESS_ENV = "GUAARDVARK_NETWORK_ACCESS"
+# (RUNS_CODE_* below), the backup routes (BACKUP_PREFIXES below), the
+# Interconnector's operator routes (FLEET_* above) and the routes that change
+# Network Access (NETWORK_CONTROL_* below); an address outside the local
+# network still needs the key. Off or unset keeps the rules above. Read per
+# request, like GUAARDVARK_API_KEY; backend/services/trust_local_network_service.py
+# changes it. The older name, GUAARDVARK_NETWORK_ACCESS, is read when the new
+# one is unset or empty, so existing .env files keep working.
+TRUST_LOCAL_NETWORK_ENV = "GUAARDVARK_TRUST_LOCAL_NETWORK"
+LEGACY_TRUST_LOCAL_NETWORK_ENV = "GUAARDVARK_NETWORK_ACCESS"
+NETWORK_ACCESS_ENV = LEGACY_TRUST_LOCAL_NETWORK_ENV
+_TRUTHY = ("1", "true", "yes", "on")
 
 
-def network_access_open() -> bool:
-    """True when network access is on."""
-    return os.environ.get(NETWORK_ACCESS_ENV, "").strip().lower() in ("1", "true", "yes", "on")
+def trust_local_network_setting() -> bool:
+    """Trust local network as set in the environment, whatever Network Access says."""
+    raw = (os.environ.get(TRUST_LOCAL_NETWORK_ENV) or "").strip()
+    if not raw:
+        raw = (os.environ.get(LEGACY_TRUST_LOCAL_NETWORK_ENV) or "").strip()
+    return raw.lower() in _TRUTHY
+
+
+def trust_local_network_open() -> bool:
+    """True when Trust local network is on and Network Access lets the local
+    network in (Local network or Internet)."""
+    if not trust_local_network_setting():
+        return False
+    try:
+        from backend.utils.network_access import OFF, get_mode
+
+        return get_mode() != OFF
+    except Exception as exc:
+        logger.warning("Trust local network: Network Access unreadable (%s); treating trust as off", exc)
+        return False
+
+
+# The older name of trust_local_network_open, kept for its callers.
+network_access_open = trust_local_network_open
 
 
 # Routes that run a program the caller supplies or names, as the user
@@ -286,7 +354,10 @@ RUNS_CODE_MUTATION_PREFIXES = (
     '/api/automation/mcp/servers/',
     '/api/self-improvement/pending-fixes/',
     '/api/settings/chat_tools_always_approved',
+    '/api/settings/agent_taint_approval',
     '/api/agent-control/',
+    # Installing an update replaces the code and restarts Guaardvark.
+    '/api/update/',
 )
 AGENT_STOP_PATHS = (
     '/api/agent-control/kill',
@@ -338,6 +409,24 @@ def request_changes_key() -> bool:
     return request.path.startswith(KEY_PREFIXES)
 
 
+# Changing Network Access, its sub-options and Trust local network. Trust local
+# network must not let a device widen what this machine reaches, or trust itself.
+# Reading them stays open.
+NETWORK_CONTROL_MUTATION_PREFIXES = (
+    '/api/settings/network_access',
+    '/api/settings/web_access',
+    '/api/settings/model_code_network',
+    '/api/auth/trust-local-network',
+    '/api/auth/network-access',
+)
+
+
+def request_changes_network_access() -> bool:
+    """True for a write to a NETWORK_CONTROL_MUTATION_PREFIXES route."""
+    return (request.method not in ('GET', 'HEAD', 'OPTIONS')
+            and request.path.startswith(NETWORK_CONTROL_MUTATION_PREFIXES))
+
+
 def request_controls_fleet() -> bool:
     """True when the current request targets an Interconnector operator route
     (the FLEET_* lists above)."""
@@ -370,7 +459,7 @@ def network_access_covers_request() -> bool:
         return True
     return (request_is_from_local_network() and not request_runs_code()
             and not request_touches_backups() and not request_controls_fleet()
-            and not request_changes_key())
+            and not request_changes_key() and not request_changes_network_access())
 
 
 def machine_name() -> str:
@@ -438,10 +527,18 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/automation/mcp/reload-config',
     # Turning the project-folder limit off widens what tools may read.
     '/api/settings/confine_tool_paths',
+    # Network Access and its sub-options decide what this machine reaches and
+    # who reaches it (see NETWORK_CONTROL_MUTATION_PREFIXES).
+    '/api/settings/network_access',
+    '/api/settings/web_access',
+    '/api/settings/model_code_network',
     # Turning Commercial-safe models off lets non-commercial weights install and run.
     '/api/settings/commercial_safe_models',
     # Switching the inbound guard off, or approving a change it held, lets code in.
     '/api/settings/inbound_guard',
+    # Checking for an update contacts GitHub; installing one replaces the code
+    # and restarts Guaardvark. Reading the update status stays open.
+    '/api/update/',
     # Stops every LLM process on the machine. Stopping an agent stays open
     # (/api/agent-control/kill): it must never be harder than starting one.
     '/api/voice/kill-all-processes',
@@ -531,6 +628,13 @@ def _get_local_ips() -> set[str]:
                 ips.add(src.lower())
         finally:
             s.close()
+    except Exception:
+        pass
+
+    try:
+        from backend.utils.network_access import own_addresses
+
+        ips |= set(own_addresses())
     except Exception:
         pass
 
@@ -744,6 +848,8 @@ def protected_summary() -> list[str]:
         "WordPress sites and their pages",
         "Interconnector settings, the node list, machines joining the fleet, approvals, "
         "broadcasts, applying master updates and fleet routing",
+        "Changing Network Access, web search, internet for code the assistant runs and "
+        "Trust local network, which Trust local network does not open to other devices",
         "Changing tasks, jobs, schedules, memory and GPU state",
         "Raw file downloads under /outputs/",
         "Managing this API key",
@@ -812,13 +918,13 @@ def check_endpoint_auth():
                 return _refusal(FLEET_MESSAGE, FLEET_CODE, 403)
             if request_changes_key():
                 return _refusal(KEY_CHANGE_MESSAGE, KEY_CHANGE_CODE, 403)
+            if request_changes_network_access():
+                return _refusal(NETWORK_CONTROL_MESSAGE, NETWORK_CONTROL_CODE, 403)
             return _refusal(OUTSIDE_NETWORK_MESSAGE, OUTSIDE_NETWORK_CODE, 403)
         return _refusal(LOCAL_ONLY_MESSAGE, LOCAL_ONLY_CODE, 403)
 
     if request_carries_valid_key() or request_has_valid_session():
         return None
 
-    logger.warning(
-        f"[AUTH] Invalid/missing API key or sign-in for {request.path} from {request.remote_addr}"
-    )
+    _log_key_refusal(request.path, request.remote_addr)
     return _refusal(API_KEY_MESSAGE, API_KEY_CODE, 401)

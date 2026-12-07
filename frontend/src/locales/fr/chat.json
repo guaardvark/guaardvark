@@ -164,13 +164,6 @@
     "label": "Assemblé à partir des résultats des outils",
     "tooltip": "Le modèle a utilisé tout son budget d'outils et a répondu en fonction de ce qu'il a trouvé."
   },
-  "webSearchOffer": {
-    "search": "Rechercher sur le web pour ceci",
-    "searchTooltip": "Envoie votre question au moteur de recherche, une seule fois.",
-    "searchSent": "Recherche envoyée.",
-    "enable": "Activer l'accès au web pour rechercher ceci",
-    "enableHint": "L'accès au web est désactivé, rien n'a été envoyé. Activez-le dans Paramètres > Chat > Accès web, puis posez à nouveau la question."
-  },
   "agentNote": {
     "sending": "Note à l'agent — envoi...",
     "sent": "Note à l'agent pendant son exécution",
@@ -386,7 +379,7 @@
     "webSearch": {
       "label": "Recherche Web",
       "hint": "Rechercher sur le Web et répondre à partir des résultats",
-      "off": "L'accès au Web est désactivé. Activez-le dans les Paramètres pour effectuer des recherches sur le Web"
+      "off": "La recherche Web est désactivée. Pour effectuer des recherches sur le Web, réglez l'Accès réseau sur Internet avec la Recherche Web activée, dans les Paramètres"
     },
     "code": {
       "label": "Examiner mon code",

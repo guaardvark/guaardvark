@@ -48,8 +48,13 @@ def _set_vram(monkeypatch, free_gb, total_gb=16):
 
 # --- Family-aware estimates (the 3500 flat estimate is dead) -----------------
 
-def test_estimate_zimage(gen):
-    assert gen._vram_estimate_mb("Tongyi-MAI/Z-Image-Turbo") == 11000
+def test_estimate_zimage(gen, monkeypatch):
+    # Group offload on cards up to 18 GB, priced at its measured peak; model
+    # offload above that and on an unknown card.
+    monkeypatch.setattr(gen, "_force_sequential_offload", False)
+    for card_gb, price in ((8.0, 6400), (12.0, 6400), (16.0, 6400), (24.0, 11000), (0.0, 11000)):
+        monkeypatch.setattr(gen, "_cuda_total_vram_gb", lambda card_gb=card_gb: card_gb)
+        assert gen._vram_estimate_mb("Tongyi-MAI/Z-Image-Turbo") == price, card_gb
 
 
 def test_estimate_krea2_hf_id_model_offload_peak(gen, monkeypatch):
@@ -136,9 +141,11 @@ def test_ram_estimate_krea2(gen):
 
 
 def test_auto_vram_uses_offload_turbo_default(gen, monkeypatch):
-    # Consumer auto-router prefers zimage → 11GB estimate
+    # Consumer auto-router prefers zimage → its group-offload price on a 16 GB card
     monkeypatch.setattr(gen, "_prefer_krea2_for_auto", lambda: False)
-    assert gen._vram_estimate_mb("auto") == 11000
+    monkeypatch.setattr(gen, "_cuda_total_vram_gb", lambda: 16.0)
+    monkeypatch.setattr(gen, "_force_sequential_offload", False)
+    assert gen._vram_estimate_mb("auto") == 6400
 
 
 def test_estimate_sdxl(gen, monkeypatch):
@@ -223,11 +230,11 @@ def test_ram_estimate_sd_family_default(gen):
 # --- Eviction decision --------------------------------------------------------
 
 def test_tight_vram_evicts_ollama_and_registers_real_estimate(gen, spy, monkeypatch):
-    # The exact 2026-06-10 scenario: ~6GB free, Z-Image needs ~11GB.
+    # ~6GB free on a 16 GB card, where Z-Image (group offload) is booked at 6400MB.
     _set_vram(monkeypatch, free_gb=6)
     gen._ensure_vram_for_pipeline("Tongyi-MAI/Z-Image-Turbo")
     assert spy["evicted"] == 1
-    assert spy["requests"] == [("sd:pipeline", 11000, 85)]
+    assert spy["requests"] == [("sd:pipeline", 6400, 85)]
 
 
 def test_roomy_vram_does_not_evict(gen, spy, monkeypatch):
@@ -239,8 +246,8 @@ def test_roomy_vram_does_not_evict(gen, spy, monkeypatch):
 
 
 def test_margin_tips_the_decision(gen, spy, monkeypatch):
-    # 12GB free fits 11000MB raw but NOT with the 1.6GB margin (10% of 16GB).
-    _set_vram(monkeypatch, free_gb=12)
+    # 7.5GB free fits 6400MB raw but NOT with the 1.6GB margin (10% of 16GB).
+    _set_vram(monkeypatch, free_gb=7.5)
     gen._ensure_vram_for_pipeline("Tongyi-MAI/Z-Image-Turbo")
     assert spy["evicted"] == 1
 
@@ -365,7 +372,8 @@ def test_build_img2img_sd_uses_unet(gen, monkeypatch):
 # pixels) under the same numbers. Estimates now price extra megapixels above
 # the 1MP calibration point; dims omitted ⇒ exactly the old constants.
 
-def test_estimate_dims_none_matches_constants(gen):
+def test_estimate_dims_none_matches_constants(gen, monkeypatch):
+    monkeypatch.setattr(gen, "_cuda_total_vram_gb", lambda: 0.0)   # unknown card: the model-offload price
     assert gen._vram_estimate_mb("Tongyi-MAI/Z-Image-Turbo") == 11000
     # The base is the family constant, not a number copied into the test:
     # 2f0f522 lowered it 24 -> 21 (measured after the ladder/unload leak fixes)
@@ -373,12 +381,14 @@ def test_estimate_dims_none_matches_constants(gen):
     assert gen._ram_estimate_gb("Tongyi-MAI/Z-Image-Turbo") == oig.OfflineImageGenerator._FAMILY_RAM_GB["zimage"]
 
 
-def test_estimate_1mp_matches_constants(gen):
+def test_estimate_1mp_matches_constants(gen, monkeypatch):
+    monkeypatch.setattr(gen, "_cuda_total_vram_gb", lambda: 0.0)   # unknown card: the model-offload price
     assert gen._vram_estimate_mb("Tongyi-MAI/Z-Image-Turbo", 1024, 1024) == 11000
     assert gen._ram_estimate_gb("Tongyi-MAI/Z-Image-Turbo", 1024, 1024) == oig.OfflineImageGenerator._FAMILY_RAM_GB["zimage"]
 
 
-def test_estimate_2048_adds_slope(gen):
+def test_estimate_2048_adds_slope(gen, monkeypatch):
+    monkeypatch.setattr(gen, "_cuda_total_vram_gb", lambda: 0.0)   # unknown card: the model-offload price
     # 2048² = 4MP ⇒ 3 extra MP above the calibration point.
     assert gen._vram_estimate_mb("Tongyi-MAI/Z-Image-Turbo", 2048, 2048) == 11000 + 3 * 500
     base = oig.OfflineImageGenerator._FAMILY_RAM_GB["zimage"]
@@ -386,7 +396,8 @@ def test_estimate_2048_adds_slope(gen):
     assert gen._ram_estimate_gb("Tongyi-MAI/Z-Image-Turbo", 2048, 2048) == base + 3 * slope
 
 
-def test_estimate_monotonic_in_resolution(gen):
+def test_estimate_monotonic_in_resolution(gen, monkeypatch):
+    monkeypatch.setattr(gen, "_cuda_total_vram_gb", lambda: 0.0)   # unknown card: the model-offload price
     sizes = [(512, 512), (1024, 1024), (1448, 1448), (2048, 2048)]
     vram = [gen._vram_estimate_mb("Tongyi-MAI/Z-Image-Turbo", w, h) for w, h in sizes]
     ram = [gen._ram_estimate_gb("Tongyi-MAI/Z-Image-Turbo", w, h) for w, h in sizes]

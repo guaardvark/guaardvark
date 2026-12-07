@@ -133,6 +133,14 @@ def family_status(
         raise output.fail(e)
 
 
+def _print_preflight(check: dict) -> None:
+    """Warnings of the sync preflight, one line each."""
+    for warning in check.get("warnings") or []:
+        style = "llx.warning" if warning.get("level") == "warning" else "llx.dim"
+        mark = f"{ICON_WARNING} " if warning.get("level") == "warning" else ""
+        console.print(f"  [{style}]{mark}{warning.get('message', '')}[/{style}]", highlight=False)
+
+
 @family_app.command("sync")
 def family_sync(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
@@ -206,6 +214,67 @@ def family_health(
         total = len(nodes)
         color = "llx.success" if online == total else ("llx.warning" if online > 0 else "llx.error")
         console.print(f"\n[{color}]{online}/{total} nodes online[/{color}]")
+
+    except LlxError as e:
+        raise output.fail(e)
+
+
+@family_app.command("inventory")
+def family_inventory(
+    server: str = typer.Option(None, "--server", "-s"),
+    json_out: bool = typer.Option(False, "--json", "-j"),
+    full: bool = typer.Option(False, "--full", help="List every file instead of a sample."),
+):
+    """Preflight: what a sync sends, what stays behind and why, what is not committed. Sends nothing."""
+    server = server or get_global_server()
+    json_out = json_out or get_global_json()
+    output.set_json_mode(json_out)
+    try:
+        client = get_client(server)
+        data = client.get("/api/interconnector/sync/inventory", full="1" if full else "0")
+        report = data if "counts" in data else data.get("data", data)
+
+        if json_out or output.is_pipe():
+            output.print_json({"status": "success", "data": report})
+            return
+
+        counts = report.get("counts", {})
+        switch = report.get("switch", {})
+        check = report.get("preflight") or {}
+        output.print_kv({
+            "Install": report.get("root", "?"),
+            "Inventory source": report.get("source", "?"),
+            f"Repository inventory ({switch.get('key', 'sync_inventory_from_repo')})": "on" if switch.get("on") else "off",
+            "A sync sends": (check.get("will_send") or {}).get("count", "?"),
+            "Sync paths alone": counts.get("allowlist_sync_today", "?"),
+            "Repository tracks": counts.get("repository_tracked", "?"),
+            "Preflight": "OK" if check.get("ok") else "warnings",
+        }, title="Sync inventory")
+        _print_preflight(check)
+
+        sections = [
+            (check, "uncommitted_not_sent", "Not committed and outside the sync paths (not sent)"),
+            (check, "uncommitted_sent_from_disk", "Not committed, sent from this disk only"),
+            (check, "tracked_not_sent", "Tracked files a sync will not send"),
+            (report, "missed_today", "Outside the sync paths (sent only with the repository inventory on)"),
+            (check, "ignored_sent_from_disk", "Ignored by git, inside the sync paths (sent from this disk)"),
+            (report, "synced_today_looks_sensitive", "Inside the sync paths and named like a credential or local notes"),
+        ]
+        limit = None if full else 25
+        for holder, key, title in sections:
+            section = holder.get(key) or []
+            files = section.get("files", []) if isinstance(section, dict) else section
+            count = section.get("count", len(files)) if isinstance(section, dict) else len(files)
+            if not count:
+                continue
+            console.print(f"\n[llx.accent]{title}: {count}[/llx.accent]")
+            for item in files[:limit]:
+                if isinstance(item, dict):
+                    console.print(f"  {item.get('path')}  [llx.dim]({item.get('reason')})[/llx.dim]", markup=True, highlight=False)
+                else:
+                    console.print(f"  {item}", markup=False, highlight=False)
+            if limit and count > limit:
+                console.print(f"  [llx.dim]... {count - limit} more (--full)[/llx.dim]")
 
     except LlxError as e:
         raise output.fail(e)

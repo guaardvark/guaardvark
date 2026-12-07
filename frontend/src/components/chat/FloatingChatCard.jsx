@@ -28,6 +28,7 @@ import StreamingMessage from "./StreamingMessage";
 import FloatingChatMessage from "./FloatingChatMessage";
 import { useUnifiedProgressActions } from "../../contexts/UnifiedProgressContext";
 import GlobalMicButton from "../voice/GlobalMicButton";
+import GlobalCameraButton from "../voice/GlobalCameraButton";
 import { useAppStore } from "../../stores/useAppStore";
 import { answerInReview, resumeReview, reviewOpen } from "./outreachReview";
 import { useVoice } from "../../contexts/VoiceContext";
@@ -39,6 +40,7 @@ import SlashCommandPopup from "./SlashCommandPopup";
 import ChatFeatureMenu from "./ChatFeatureMenu";
 import FileDropOverlay from "./FileDropOverlay";
 import useFileDropZone from "../../hooks/useFileDropZone";
+import useRecipeOffer from "../share/useRecipeOffer";
 import { debugLog } from "../../utils/debugLog";
 import { contextChipLabel } from "../../utils/contextChipLabel";
 import { StatusPill } from "../settings/ui";
@@ -580,7 +582,14 @@ const FloatingChatCard = () => {
     if (documents.length) handleDocumentFiles(documents);
   }, [handleAttachImage, handleDocumentFiles]);
 
-  const chatDrop = useFileDropZone({ onFiles: addFiles });
+  // A dropped picture or clip made here also offers its settings.
+  const recipeOffer = useRecipeOffer();
+  const chatDrop = useFileDropZone({
+    onFiles: (files) => {
+      addFiles(files);
+      recipeOffer.check(files);
+    },
+  });
 
   // Send queued voice turns one at a time, each with the session current at
   // that moment, once the card is connected and not waiting on a reply.
@@ -971,6 +980,7 @@ const FloatingChatCard = () => {
         }}
       >
         <FileDropOverlay active={chatDrop.isDragActive} compact label={t("chat.fileDrop.floatingLabel")} />
+        {recipeOffer.element}
 
         {/* Header */}
         <Box
@@ -1215,6 +1225,7 @@ const FloatingChatCard = () => {
               {/* The global mic: same state and microphone as the top-bar button */}
               <Box className="floating-chat-btn" sx={{ display: "flex", alignItems: "center" }}>
                 <GlobalMicButton variant="compact" label={t("common.voice")} />
+                <GlobalCameraButton variant="compact" />
               </Box>
               <SlashCommandPopup
                 commands={slashCmds.filteredCommands}

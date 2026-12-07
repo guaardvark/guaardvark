@@ -514,7 +514,7 @@ class SemanticChunker(BaseChunker):
                     buffer_size=1,
                     breakpoint_percentile_threshold=95
                 )
-                logger.info("SemanticSplitterNodeParser configured with local embeddings")
+                logger.debug("SemanticSplitterNodeParser configured with local embeddings")
             else:
                 logger.warning("Local embedding model not available, using fallback")
                 self.node_parser = None
@@ -527,7 +527,12 @@ class SemanticChunker(BaseChunker):
     
     def chunk_document(self, document: LlamaDocument) -> List[BaseNode]:
         """Chunk document using semantic approach"""
-        if self.node_parser is None:
+        # The embedding-based splitter embeds every sentence to place its
+        # breaks. With GUAARDVARK_SEMANTIC_CHUNKING off, the hybrid strategy
+        # still reached it for oversized sections: 36,031 of the 93,969
+        # embedding calls of one 14,585-file indexing run. The structural
+        # split below needs no model.
+        if self.node_parser is None or not SEMANTIC_CHUNKING_ENABLED:
             return self._fallback_semantic_chunking(document)
         
         try:
@@ -870,6 +875,39 @@ class AdaptiveChunker(BaseChunker):
         
         return final_nodes
 
+# Markup and data files are documents, not source: nobody needs one returned
+# whole, and an embedding model reads only its first couple of thousand tokens.
+# Kept as single chunks they left most of their text out of the vectors: on one
+# 476k-chunk index, 8,095 chunks over 4,000 characters held 34% of all chunk
+# text, the largest a 2.88 MB JSON file. 4,000 characters of dense JSON is about
+# 1,600 tokens, inside a 2,048-token embedding window.
+DATA_LANGUAGES = frozenset({"json", "xml", "yaml", "html"})
+DATA_CHUNK_CHARS = 4000
+
+
+def split_to_cap(text: str, cap: int = DATA_CHUNK_CHARS) -> List[str]:
+    """`text` in pieces of at most `cap` characters, cut at line ends where
+    there are any and inside a line only when one line alone is longer."""
+    if len(text) <= cap:
+        return [text]
+    pieces, current, size = [], [], 0
+    for line in text.splitlines(keepends=True):
+        while len(line) > cap:
+            if current:
+                pieces.append("".join(current))
+                current, size = [], 0
+            pieces.append(line[:cap])
+            line = line[cap:]
+        if size + len(line) > cap and current:
+            pieces.append("".join(current))
+            current, size = [], 0
+        current.append(line)
+        size += len(line)
+    if current:
+        pieces.append("".join(current))
+    return pieces
+
+
 class CodeChunker(BaseChunker):
     """Specialized chunker for code files that preserves complete structure"""
 
@@ -953,8 +991,9 @@ class CodeChunker(BaseChunker):
         nodes = []
         file_size = len(content)
 
-        # For small to medium code files (< 50KB), keep them as single chunks
-        if file_size <= 50000:
+        # For small to medium code files (< 50KB), keep them as single chunks.
+        # Markup and data files over the cap are split instead (DATA_LANGUAGES).
+        if file_size <= 50000 and not (language in DATA_LANGUAGES and file_size > DATA_CHUNK_CHARS):
             chunk_metadata = ChunkMetadata(
                 chunk_id=self._generate_chunk_id(content, document.doc_id),
                 source_document=document.doc_id,
@@ -1014,6 +1053,9 @@ class CodeChunker(BaseChunker):
         else:
             # Generic splitting for other languages
             sections = self._split_generic_code_sections(content)
+
+        if language in DATA_LANGUAGES:
+            sections = [piece for section in sections for piece in split_to_cap(section)]
 
         # Create nodes for each section
         for i, section in enumerate(sections):
@@ -1653,7 +1695,7 @@ class EnhancedRAGChunker:
         # and never reduce to nothing.
         if not leaves or len(leaves) >= len(nodes):
             return nodes
-        logger.info(
+        logger.debug(
             "Hierarchical chunking: indexing %d leaf node(s), dropping %d parent copies",
             len(leaves), len(nodes) - len(leaves),
         )

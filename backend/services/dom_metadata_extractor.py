@@ -552,6 +552,8 @@ class DOMMetadataExtractor:
             "XDG_SESSION_TYPE": "x11",
             "MOZ_ENABLE_WAYLAND": "0",
             "GDK_BACKEND": "x11",
+            # Lets the profile's services.settings.server stop Remote Settings calls.
+            "MOZ_REMOTE_SETTINGS_DEVTOOLS": "1",
             # Don't share DBus with the host session — that's how a stray
             # `firefox --no-remote` ends up rendering on the user's screen.
             "DBUS_SESSION_BUS_ADDRESS": "",
@@ -563,6 +565,13 @@ class DOMMetadataExtractor:
             "--remote-debugging-port", str(CDP_PORT),
             "--profile", profile_dir,
         ]
+        # Firefox is its own process: its user.js proxy block is what keeps it
+        # to local pages when web search or Network Access is off.
+        try:
+            from backend.utils.agent_web_gate import apply_before_launch
+            apply_before_launch(profile_dir)
+        except Exception as e:
+            return False, f"could not write the agent browser's web access block: {e}"
         try:
             subprocess.Popen(
                 cmd,

@@ -32,6 +32,22 @@ from backend.services.varkvid.plan import MAX_SHOTS, MOODS, SECONDS_PER_SHOT, no
 
 logger = logging.getLogger(__name__)
 
+# The longest text a person may give the planner, checked by the API, the chat tool and the page
+# (GET /api/varkvid/status serves them as "limits"). In English the three together come to about
+# 14,000 tokens by estimate_tokens; with the prompt, a previous plan and the reply that stays inside
+# MAX_NUM_CTX (32,768). Text that tokenizes denser than that is refused by window_for, never cut.
+MIN_BRIEF_CHARS = 10
+MAX_BRIEF_CHARS = 20000
+MAX_FACTS_CHARS = 20000
+MAX_NOTES_CHARS = 2000
+
+# The smallest window a plan runs at. Most prompts fit it, so most plans share one loaded size
+# rather than making Ollama reload the model.
+BASE_NUM_CTX = 8192
+REPLY_TOKENS = 2400
+# Rounding for a grown window, so nearby prompt sizes share one size and one loaded model.
+NUM_CTX_STEP = 2048
+
 SYSTEM = """You write short narrated explainer videos. You return one JSON object and nothing else.
 
 Write the way a sharp person talks to a friend. Short sentences. Concrete words. One idea per shot.
@@ -231,19 +247,59 @@ def build_messages(brief: str, seconds: int, facts: str, notes: str = "",
         {"role": "user", "content": user},
     ]
     if revising:
+        # A change that names a new length (plan.length_in) restates it here, so the
+        # length in the first turn is not the one the model keeps.
+        relength = seconds != (previous.get("asked") or {}).get("seconds")
         messages += [
             {"role": "assistant", "content": json.dumps(as_reply(previous), ensure_ascii=False)},
             {"role": "user", "content": f"Change that plan: {notes.strip()}\n"
-                                        "Keep every shot the change does not touch as it is."},
+                                        + (f"Length now: about {seconds} seconds, so {shots} middle shots.\n"
+                                           if relength else "")
+                                        + "Keep every shot the change does not touch as it is."},
         ]
     return messages
+
+
+def estimate_tokens(messages: Sequence[Dict]) -> int:
+    """A deliberately high token count for the planner's prompt.
+
+    Three characters a token for ASCII (English runs nearer four), and one for
+    every other character, so accented and non-Latin scripts are not undercounted.
+    """
+    total = 0
+    for message in messages:
+        text = str(message.get("content") or "")
+        ascii_chars = sum(1 for ch in text if ord(ch) < 128)
+        total += ascii_chars // 3 + (len(text) - ascii_chars) + 8
+    return total
+
+
+def window_for(messages: Sequence[Dict]) -> Optional[int]:
+    """The num_ctx that holds this prompt and the reply, or None when no window
+    up to MAX_NUM_CTX does: the planner would then read only part of the brief."""
+    from backend.utils.ollama_resource_manager import MAX_NUM_CTX
+    needed = estimate_tokens(messages) + REPLY_TOKENS
+    if needed <= BASE_NUM_CTX:
+        return BASE_NUM_CTX
+    window = -(-needed // NUM_CTX_STEP) * NUM_CTX_STEP
+    return window if window <= MAX_NUM_CTX else None
+
+
+class BriefTooLong(ValueError):
+    """The brief, facts and notes do not fit in the planner's window."""
 
 
 def ask(model: str, messages: Sequence[Dict], middle_shots: int, *, has_numbers: bool = False,
         speakers: bool = False, timeout: float = 900.0, cpu_only: bool = False,
         keep_alive: Optional[Any] = None) -> Tuple[Optional[Dict], Dict]:
-    """One planner call. Returns the parsed reply (None if unusable) and what it cost."""
-    options: Dict[str, Any] = {"temperature": 0.5, "num_ctx": 8192, "num_predict": 2400}
+    """One planner call. Returns the parsed reply (None if unusable) and what it cost.
+
+    Raises BriefTooLong when the prompt does not fit any window up to MAX_NUM_CTX.
+    """
+    num_ctx = window_for(messages)
+    if num_ctx is None:
+        raise BriefTooLong("The brief and facts are too long for the planner to read at once. Shorten them.")
+    options: Dict[str, Any] = {"temperature": 0.5, "num_ctx": num_ctx, "num_predict": REPLY_TOKENS}
     if cpu_only:
         options["num_gpu"] = 0
     body = {"model": model, "messages": list(messages), "stream": False, "think": False,
@@ -257,6 +313,7 @@ def ask(model: str, messages: Sequence[Dict], middle_shots: int, *, has_numbers:
     payload = response.json()
     content = payload.get("message", {}).get("content", "")
     info = {"seconds": round(elapsed, 1), "tokens": payload.get("eval_count"),
+            "prompt_tokens": payload.get("prompt_eval_count"), "num_ctx": num_ctx,
             "load_seconds": round((payload.get("load_duration") or 0) / 1e9, 1)}
     try:
         return json.loads(content), info

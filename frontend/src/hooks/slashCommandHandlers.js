@@ -26,6 +26,7 @@ export async function executeBuiltinCommand(name, args, context) {
     "/imagemodel": handleImageModel,
     "/imagine": handleImagine,
     "/removebg": handleRemoveBg,
+    "/3d": handleModel3d,
     "/inpaint": handleInpaint,
     "/outpaint": handleOutpaint,
     "/identity": handleIdentity,
@@ -33,6 +34,7 @@ export async function executeBuiltinCommand(name, args, context) {
     "/schedule": handleSchedule,
     "/music-video": handleMusicVideo,
     "/film-crew": handleFilmCrew,
+    "/varkvid": handleVarkVid,
     "/websearch": handleWebSearch,
     "/gpu": handleGpu,
     "/logs": handleLogs,
@@ -270,7 +272,8 @@ async function handleImageModel(args, { addMessage }) {
       ]);
       const data = await handleResponse(modelsRes);
       const models = data?.data?.models || data?.models || [];
-      const editBackends = data?.data?.editing || data?.editing || [];
+      // Image-to-3D packs ride in the same list but are not edit backends.
+      const editBackends = (data?.data?.editing || data?.editing || []).filter((p) => p.group !== "3d");
       const editLines = editBackends.length
         ? editBackends.map(formatEditBackendLine).join("\n")
         : translate("messages.slash.editBackendsFailed");
@@ -409,6 +412,16 @@ async function handleRemoveBg(args, { onSendMessage, chatState }) {
     direct_tool: "remove_background",
     direct_tool_params: {},
     slash_command: "removebg",
+  }));
+  return { handled: true };
+}
+
+async function handleModel3d(args, { onSendMessage, chatState }) {
+  const seed = /^\d+$/.test((args || "").trim()) ? Number(args.trim()) : undefined;
+  onSendMessage(args ? `/3d ${args}` : "/3d", null, withAttachedPictures(chatState, {
+    direct_tool: "generate_3d_model",
+    direct_tool_params: seed === undefined ? {} : { seed },
+    slash_command: "3d",
   }));
   return { handled: true };
 }
@@ -572,6 +585,25 @@ async function handleFilmCrew(args, { addMessage, onSendMessage }) {
     direct_tool: "start_film_crew",
     direct_tool_params: { script_text: args.trim() },
     slash_command: "film-crew",
+    slash_args: args,
+  });
+  return { handled: true };
+}
+
+async function handleVarkVid(args, { addMessage, onSendMessage }) {
+  if (!args?.trim()) {
+    addMessage({
+      role: "system",
+      content: translate("messages.slash.usage.varkvid"),
+      tempId: `vv-${Date.now()}`,
+      type: "command",
+    });
+    return { handled: true };
+  }
+  onSendMessage(`/varkvid ${args}`, null, {
+    direct_tool: "generate_varkvid",
+    direct_tool_params: { brief: args.trim() },
+    slash_command: "varkvid",
     slash_args: args,
   });
   return { handled: true };

@@ -43,44 +43,81 @@
     "resumeHelp": "Goes to the back of the queue and renders the clips it has not finished.",
     "keepGoingHelp": "Calls off the pause; the batch carries on."
   },
-  "notFound": "Task {{id}} was not found",
-  "queue": {
-    "started": "Task queue processing started",
-    "failed": "Failed to process queue: {{error}}"
+  "media": {
+    "title": "Media jobs",
+    "intro": "Video batches, music videos, image batches, and an editor render while it is running. Finished batches stay in this list.",
+    "refresh": "Refresh media jobs",
+    "empty": "No media jobs yet.",
+    "emptyFiltered": "No media jobs match.",
+    "showAll": "Show all",
+    "kind": "Kind",
+    "kinds": {
+      "all": "All",
+      "video": "Video",
+      "musicVideo": "Music video",
+      "render": "Render",
+      "image": "Image batch"
+    },
+    "state": {
+      "label": "State",
+      "all": "All",
+      "active": "Active",
+      "finished": "Finished"
+    },
+    "label": "Label",
+    "status": "Status",
+    "progress": "Progress",
+    "actions": "Actions",
+    "cancel": "Cancel",
+    "cancelTitle": "Cancel {{label}}",
+    "cancelDescription": "This job stops. A picture or clip that is rendering now is interrupted.",
+    "keeps": {
+      "clips": "clips already written",
+      "images": "images already written"
+    },
+    "cancelled": "Media job cancelled",
+    "cancelRefused": "Could not cancel this job",
+    "cancelFailed": "Cancel failed",
+    "loadFailed": "Media jobs could not be loaded"
   },
-  "created": "Task created successfully",
-  "updated": "Task updated successfully",
-  "saveFailed": "Failed to save task: {{error}}",
-  "deleted": "Task deleted successfully",
-  "duplicatedWithId": "Task duplicated successfully (ID: {{id}})",
-  "duplicated": "Task duplicated successfully",
-  "duplicateFailed": "Failed to duplicate task: {{error}}",
+  "notFound": "Job {{id}} was not found",
+  "queue": {
+    "started": "Job queue processing started",
+    "failed": "Failed to process the job queue: {{error}}"
+  },
+  "created": "Job created",
+  "updated": "Job updated",
+  "saveFailed": "Failed to save job: {{error}}",
+  "deleted": "Job deleted",
+  "duplicatedWithId": "Job duplicated (ID: {{id}})",
+  "duplicated": "Job duplicated",
+  "duplicateFailed": "Failed to duplicate job: {{error}}",
   "delete": {
-    "title": "Delete this task",
+    "title": "Delete this job",
     "description": "\"{{name}}\" is deleted.",
-    "thisTask": "this task",
-    "confirm": "Delete task",
+    "thisTask": "this job",
+    "confirm": "Delete job",
     "keeps": "the output file already written"
   },
-  "deleteFailed": "Failed to delete task: {{error}}",
+  "deleteFailed": "Failed to delete job: {{error}}",
   "start": {
-    "invalid": "Invalid task data",
-    "starting": "Starting task: {{name}}",
-    "unnamed": "Unnamed Task",
-    "failed": "Failed to start task: {{error}}",
-    "started": "Task \"{{name}}\" started successfully"
+    "invalid": "Invalid job data",
+    "starting": "Starting job: {{name}}",
+    "unnamed": "Unnamed job",
+    "failed": "Failed to start job: {{error}}",
+    "started": "Job \"{{name}}\" started"
   },
   "clear": {
-    "none": "No tasks to clear",
+    "none": "No jobs to clear",
     "title": "Delete all jobs",
     "description": "Every job is deleted, including ones a filter is hiding.",
     "keeps": "output files already written",
-    "tasksFact": "Tasks",
+    "tasksFact": "Jobs",
     "onScreen": "On screen",
     "confirm": "Delete all",
-    "clearing": "Clearing all tasks...",
-    "done": "Successfully deleted {{count}} tasks",
-    "failed": "Failed to clear tasks: {{error}}"
+    "clearing": "Deleting all jobs...",
+    "done": "Deleted {{count}} jobs",
+    "failed": "Failed to delete jobs: {{error}}"
   },
   "title": "Jobs",
   "counts": {
@@ -88,12 +125,13 @@
     "queued": "{{count}} Queued",
     "running": "{{count}} Running"
   },
-  "runQueue_one": "Run {{count}} Task",
-  "runQueue_other": "Run {{count}} Tasks",
+  "runQueue_one": "Run {{count}} job",
+  "runQueue_other": "Run {{count}} jobs",
   "clearAll": "Clear All",
   "newJob": "New Job",
   "newMenu": {
-    "code": "Code Generation",
+    "text": "Text",
+    "code": "Code file",
     "csv": "CSV file",
     "content": "Content Generation",
     "analysis": "Data Analysis",
@@ -102,9 +140,9 @@
   "typeFilter": {
     "label": "Type",
     "all": "All Types",
-    "code": "Code Gen",
+    "code": "Code file",
     "csv": "CSV file",
-    "content": "Content",
+    "content": "Text",
     "analysis": "Analysis",
     "bulk": "Bulk content",
     "website": "Website",
@@ -112,14 +150,14 @@
   },
   "types": {
     "file_generation": "CSV file",
-    "code_generation": "Code",
-    "content_generation": "Content",
+    "code_generation": "Code file",
+    "content_generation": "Text",
     "bulk_content_generation": "Bulk content",
     "data_analysis": "Analysis",
     "website_analysis": "Website",
     "custom": "Custom"
   },
-  "loading": "Loading tasks...",
+  "loading": "Loading jobs...",
   "emptyTitle": "No jobs yet",
   "emptyDescription": "Use New Job to add one.",
   "emptyFilteredTitle": "No jobs match",
@@ -135,10 +173,11 @@
     "cancel": "Cancel",
     "edit": "Edit",
     "duplicate": "Duplicate",
-    "newCode": "New Code Generation",
-    "newCsv": "New CSV file",
+    "newCode": "New code file job",
+    "newCsv": "New CSV file job",
     "newContent": "New Content Generation",
     "newAnalysis": "New Data Analysis",
-    "newCustom": "New Custom Job"
+    "newCustom": "New Custom Job",
+    "newText": "New text job"
   }
 }

@@ -19,12 +19,17 @@ from backend.utils.path_guard import PathEscapesRoot, contained
 
 logger = logging.getLogger(__name__)
 
+# How long a job may wait in a queue before it is taken as lost (mark_queued).
+# A 14,600-file import on one worker took about four hours on a 4070 Ti SUPER
+# (2026-12-02); a day leaves room for far larger ones.
+QUEUED_CEILING_S = float(os.environ.get("GUAARDVARK_QUEUED_JOB_CEILING_S", str(24 * 3600)))
+
 
 def _duration_words(seconds: float) -> str:
     """A timer's length as a person says it: "40 minutes", "3 hours"."""
     minutes = max(1, round(seconds / 60))
-    if minutes >= 60 and minutes % 60 == 0:
-        hours = minutes // 60
+    if minutes >= 60 and (minutes % 60 == 0 or minutes >= 180):
+        hours = round(minutes / 60)
         return f"{hours} hour{'s' if hours != 1 else ''}"
     return f"{minutes} minute{'s' if minutes != 1 else ''}"
 
@@ -103,7 +108,8 @@ class ProgressEvent:
         message: str,
         status: ProcessStatus,
         process_type: ProcessType,
-        additional_data: Optional[Dict[str, Any]] = None
+        additional_data: Optional[Dict[str, Any]] = None,
+        started_at: Optional[datetime] = None,
     ):
         self.process_id = process_id
         self.progress = max(0, min(100, progress))
@@ -111,6 +117,8 @@ class ProgressEvent:
         self.status = status
         self.process_type = process_type
         self.timestamp = datetime.now(timezone.utc)
+        # Each update is a new event; started_at carries the first one's time.
+        self.started_at = started_at or self.timestamp
         self.additional_data = additional_data or {}
         
     def to_dict(self) -> Dict[str, Any]:
@@ -122,6 +130,7 @@ class ProgressEvent:
             "status": self.status.value,
             "process_type": self.process_type.value,
             "timestamp": self.timestamp.isoformat(),
+            "started_at": self.started_at.isoformat(),
             **self.additional_data
         }
 
@@ -252,6 +261,9 @@ class UnifiedProgressSystem:
         self._file_based_enabled = True
         self._socketio_enabled = True
         self._timeout_timers: Dict[str, threading.Timer] = {}
+        # Jobs handed to a queue that no worker has reached yet, with the
+        # monotonic time they were queued; see mark_queued.
+        self._queued_since: Dict[str, float] = {}
         # Called once when a process is cancelled (Activity's Cancel), for an owner
         # that cannot poll often enough to see the record before it is cleaned up.
         self._cancel_listeners: Dict[str, Callable[[], None]] = {}
@@ -355,7 +367,7 @@ class UnifiedProgressSystem:
         initial_ttl = 10800.0 if process_type == ProcessType.VIDEO_RENDER else 2400.0
         self._schedule_timeout_timer(safe_process_id, initial_ttl)
 
-        logger.info(
+        logger.debug(
             f"Created progress process: {safe_process_id} ({process_type.value}) "
             f"with {int(initial_ttl // 60)}min timeout"
         )
@@ -405,11 +417,13 @@ class UnifiedProgressSystem:
                 message=message,
                 status=ProcessStatus.PROCESSING,
                 process_type=current_event.process_type,
-                additional_data=merged_additional_data
+                additional_data=merged_additional_data,
+                started_at=current_event.started_at,
             )
             
             self._active_processes[process_id] = event
             self._process_history[process_id].append(event)
+            self._queued_since.pop(process_id, None)
         
         # Emit the event through all channels
         self._emit_event(event)
@@ -465,6 +479,21 @@ class UnifiedProgressSystem:
                 logger.warning(f"Cancel listener for {process_id} failed: {e}")
         return cancelled
 
+    def mark_queued(self, process_id: str) -> None:
+        """Say that `process_id` now waits in a worker queue.
+
+        With one worker and a large import, a document can wait hours for its
+        turn. The stuck-job timeout measures time without progress, and a job
+        no worker has started has not stalled, so it is not timed out while it
+        waits; the first update from the worker (or from this process) ends
+        the wait and the usual timeout applies from there. A job still waiting
+        after QUEUED_CEILING_S is marked as an error, so a task the broker
+        lost does not stay open for ever.
+        """
+        with self._lock:
+            if process_id in self._active_processes:
+                self._queued_since[process_id] = time.monotonic()
+
     def on_cancel(self, process_id: str, callback: Callable[[], None]) -> None:
         """Call `callback` once if `process_id` is cancelled before it is cleaned up."""
         with self._lock:
@@ -499,11 +528,13 @@ class UnifiedProgressSystem:
                 message=message,
                 status=status,
                 process_type=current_event.process_type,
-                additional_data=merged_additional_data
+                additional_data=merged_additional_data,
+                started_at=current_event.started_at,
             )
             
             self._active_processes[process_id] = event
             self._process_history[process_id].append(event)
+            self._queued_since.pop(process_id, None)
         _note_closed(process_id)
         
         # Emit the event through all channels
@@ -573,9 +604,11 @@ class UnifiedProgressSystem:
                 status=status,
                 process_type=current.process_type,
                 additional_data=current.additional_data,
+                started_at=current.started_at,
             )
             self._active_processes[process_id] = event
             self._process_history.setdefault(process_id, []).append(event)
+            self._queued_since.pop(process_id, None)
             # Timers change under the same lock, so a request thread finishing
             # or updating the job cannot interleave with them.
             if terminal:
@@ -642,15 +675,21 @@ class UnifiedProgressSystem:
                 # to the new event on their own schedule; old listeners stay
                 # working until Phase 8 deprecates them.
                 try:
-                    from backend.services.job_registry import adapt_unified_progress
+                    from backend.services.job_registry import adapt_unified_progress, adapt_video_render
                     from backend.services.job_history_service import record_terminal_job
                     job = adapt_unified_progress(event_data)
-                    job_dict = job.to_dict()
+                    # /api/jobs lists renders as video_render:<id>; the event
+                    # carries the same id so a client can match the two.
+                    wire_job = (adapt_video_render(event_data)
+                                if event.process_type == ProcessType.VIDEO_RENDER else job)
+                    job_dict = wire_job.to_dict()
                     socketio.emit("job:event", job_dict, to="jobs:all", namespace='/')
-                    socketio.emit("job:event", job_dict, to=f"jobs:{job.kind.value}", namespace='/')
+                    socketio.emit("job:event", job_dict, to=f"jobs:{wire_job.kind.value}", namespace='/')
 
                     # Phase 5 — persist terminal-status jobs to job_history.
                     # No-ops for non-terminal status; idempotent on retry.
+                    # Renders stay recorded as unified:<id>, which the generation
+                    # history cleanup reads (generation_history_service).
                     record_terminal_job(job)
                 except Exception as e:
                     # Non-fatal — old job_progress emit above is still in flight.
@@ -719,13 +758,22 @@ class UnifiedProgressSystem:
             process_type = ProcessType(metadata["process_type"])
             status = ProcessStatus(metadata["status"])
             
+            started_at = None
+            try:
+                if metadata.get("start_time_utc"):
+                    started_at = datetime.fromisoformat(metadata["start_time_utc"])
+                    if started_at.tzinfo is None:
+                        started_at = started_at.replace(tzinfo=timezone.utc)
+            except ValueError:
+                started_at = None
             event = ProgressEvent(
                 process_id=process_id,
                 progress=metadata["progress"],
                 message=metadata["message"],
                 status=status,
                 process_type=process_type,
-                additional_data=metadata.get("additional_data", {})
+                additional_data=metadata.get("additional_data", {}),
+                started_at=started_at,
             )
             
             # Add to active processes in memory
@@ -804,11 +852,22 @@ class UnifiedProgressSystem:
                 logger.debug(f"Process {process_id} already completed before timeout")
                 return
             
-            logger.warning(f"Process {process_id} timed out - marking as error")
-        
+            queued_at = self._queued_since.get(process_id)
+            if queued_at is not None:
+                waited_s = time.monotonic() - queued_at
+                if waited_s < QUEUED_CEILING_S:
+                    self._schedule_timeout_timer(process_id, timeout_seconds or 2400.0)
+                    return
+                self._queued_since.pop(process_id, None)
+                logger.warning(f"Process {process_id} never left the queue - marking as error")
+                message = f"Never started: still waiting in the queue after {_duration_words(waited_s)}"
+            else:
+                logger.warning(f"Process {process_id} timed out - marking as error")
+                waited = f" after {_duration_words(timeout_seconds)}" if timeout_seconds else ""
+                message = f"Process timed out{waited} without progress"
+
         # Call error_process outside the lock to avoid deadlock
-        waited = f" after {_duration_words(timeout_seconds)}" if timeout_seconds else ""
-        self.error_process(process_id, f"Process timed out{waited} without progress")
+        self.error_process(process_id, message)
     
     def _cleanup_process(self, process_id: str):
         """Clean up completed processes from memory and file system"""
@@ -822,7 +881,7 @@ class UnifiedProgressSystem:
                 self._active_processes.pop(process_id, None)
                 self._process_history.pop(process_id, None)
                 self._cancel_listeners.pop(process_id, None)
-                logger.info(f"Cleaned up process from memory: {process_id}")
+                logger.debug(f"Cleaned up process from memory: {process_id}")
         
         # Clean up this process's own timers: its exact keys, not a prefix match,
         # which would also cancel the timers of a process whose id starts with this one.
@@ -840,7 +899,9 @@ class UnifiedProgressSystem:
                 job_dir = contained(progress_dir, process_id)
                 if job_dir.exists():
                     shutil.rmtree(job_dir)
-                    logger.info(f"Cleaned up process files: {process_id}")
+                    logger.debug(f"Cleaned up process files: {process_id}")
+            except FileNotFoundError:
+                pass  # another sweep removed it between the check and the delete
             except Exception as e:
                 logger.error(f"Failed to clean up process files for {process_id}: {e}")
     

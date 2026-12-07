@@ -7,7 +7,7 @@
 // does not stop them; the running job is kept in this browser to pick up again.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -40,6 +40,7 @@ import {
   addTrack,
   getJob,
   getProgress,
+  getRun,
   getStatus,
   listRuns,
   openInShotcut,
@@ -52,6 +53,7 @@ import PageLayout from "../components/layout/PageLayout";
 import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
 import { CardWorkspace } from "../components/board";
 import EmptyState from "../components/common/EmptyState";
+import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { ConfirmActionDialog } from "../components/settings/ui";
 import ShotCard from "../components/varkvid/ShotCard";
 import VideosCard from "../components/varkvid/VideosCard";
@@ -67,7 +69,10 @@ const BRIEF_KEY = "varkvid.brief.v1";
 const SOUND_KEY = "varkvid.sound.v1";
 // Whether the plan on the card has been changed by hand since the planner wrote it.
 const EDITED_KEY = "varkvid.planEdited.v1";
+// Until /status answers; its "limits" come from backend/services/varkvid/writer.py.
 const MIN_BRIEF_CHARS = 10;
+// A field shows how much of its limit is used once it passes this share.
+const COUNT_FROM = 0.8;
 const NO_NOTES = [];
 const CONFIRM_LABELS = { open: "varkvid.run.openPlan", clear: "varkvid.plan.clear", replan: "varkvid.confirm.replan" };
 
@@ -112,6 +117,9 @@ const primarySx = { textTransform: "none", borderRadius: 1, fontWeight: 600, whi
 export default function VarkVidPage() {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
+  // /varkvid?run=<id> opens that run's plan (chat's "Edit in VarkVid" links here).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const runParam = searchParams.get("run");
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState("");
   const [asked] = useState(() => readStored(BRIEF_KEY) || {});
@@ -279,26 +287,32 @@ export default function VarkVidPage() {
     }
   };
 
+  // What a render of the plan on the card sends, now or from the night shift.
+  const renderRequest = () => ({
+    plan,
+    shapes,
+    track,
+    voice: voiceId || null,
+    // "kokoro" is the Audio Foundry engine, which also speaks a saved voice.
+    engine: voiceId
+      ? (isSavedVoice(voiceId) || status?.voices?.kokoro?.includes(voiceId) ? "kokoro" : "piper")
+      : "auto",
+  });
+
+  // The shots that cannot render as they are; the first is opened for fixing.
+  const renderProblems = async () => {
+    const check = await reviewPlan(plan, shapes);
+    const found = check.data?.problems || [];
+    setProblems(found);
+    if (found.length) setOpenShot(found[0].shot);
+    return found;
+  };
+
   const beginRender = async () => {
     setError("");
     try {
-      const check = await reviewPlan(plan, shapes);
-      const found = check.data?.problems || [];
-      setProblems(found);
-      if (found.length) {
-        setOpenShot(found[0].shot);
-        return;
-      }
-      const res = await startRender({
-        plan,
-        shapes,
-        track,
-        voice: voiceId || null,
-        // "kokoro" is the Audio Foundry engine, which also speaks a saved voice.
-        engine: voiceId
-          ? (isSavedVoice(voiceId) || status?.voices?.kokoro?.includes(voiceId) ? "kokoro" : "piper")
-          : "auto",
-      });
+      if ((await renderProblems()).length) return;
+      const res = await startRender(renderRequest());
       writeStored(PENDING_KEY, { kind: "render", jobId: res.data.job_id, progressKey: res.data.progress_key });
       follow("render", res.data.job_id, res.data.progress_key);
     } catch (err) {
@@ -399,20 +413,53 @@ export default function VarkVidPage() {
   }, []);
 
   const openPlanOf = (run) => {
+    const asked = run.plan.asked || {};
     setPlan(run.plan);
     setPlanEdited(false);
     setProblems([]);
     setOpenShot(null);
     const fromMood = status?.mood_looks?.[run.plan.mood];
     setLook(run.plan.look && run.plan.look !== fromMood ? run.plan.look : "");
-    setShapes(["wide", "tall"].filter((name) => run.shapes[name]));
+    // A plan kept for review has no videos yet; it renders in the shapes it was asked for.
+    const rendered = ["wide", "tall"].filter((name) => run.shapes[name]);
+    const wanted = (asked.shapes || []).filter((name) => name === "wide" || name === "tall");
+    setShapes(rendered.length ? rendered : wanted.length ? wanted : ["wide"]);
     if ((status?.lengths || []).includes(run.plan.seconds)) setSeconds(run.plan.seconds);
-    if (run.plan.asked?.brief) {
-      setBrief(run.plan.asked.brief);
-      setFacts(run.plan.asked.facts || "");
-      setShowFacts(Boolean(run.plan.asked.facts));
+    if (asked.brief) {
+      setBrief(asked.brief);
+      setFacts(asked.facts || "");
+      setShowFacts(Boolean(asked.facts));
     }
+    if (asked.voice) setVoiceId(asked.voice);
+    if (asked.track) setTrack(asked.track);
   };
+
+  // Once /status has answered (openPlanOf reads its looks and lengths), the run in the
+  // address opens on the plan card, asking first when a plan changed by hand is there.
+  useEffect(() => {
+    if (!runParam || !status) return undefined;
+    let alive = true;
+    getRun(runParam)
+      .then((res) => {
+        if (!alive) return;
+        if (planEdited && plan?.shots) setConfirm({ kind: "open", run: res.data });
+        else openPlanOf(res.data);
+      })
+      .catch((err) => {
+        if (alive) setError(err.status === 404 ? t("varkvid.runMissing") : err.message);
+      })
+      .finally(() => {
+        if (!alive) return;
+        setSearchParams((params) => {
+          params.delete("run");
+          return params;
+        }, { replace: true });
+      });
+    return () => {
+      alive = false;
+    };
+    // Opened once per link: later edits to the plan on the card do not re-open it.
+  }, [runParam, status]);
 
   const onConfirm = () => {
     if (confirm?.kind === "open") openPlanOf(confirm.run);
@@ -447,7 +494,16 @@ export default function VarkVidPage() {
   const noVoice = Boolean(status) && engines.length === 0;
   const noMelt = Boolean(status) && !status.melt;
   const noModel = Boolean(status) && !status.model;
-  const briefShort = brief.trim().length < MIN_BRIEF_CHARS;
+  const limits = status?.limits || {};
+  const briefShort = brief.trim().length < (limits.brief_min ?? MIN_BRIEF_CHARS);
+  // "1,234 of 20,000 characters" near a field's limit, else "".
+  const used = (text, limit) =>
+    limit && text.length >= limit * COUNT_FROM
+      ? t("varkvid.brief.count", { used: text.length.toLocaleString(), limit: limit.toLocaleString() })
+      : "";
+  const briefCount = used(brief, limits.brief);
+  const factsCount = used(facts, limits.facts);
+  const noteCount = used(redoNote, limits.notes);
   const hasPlan = Boolean(plan?.shots);
   const cannotPlan = noModel ? t("varkvid.why.noModel") : briefShort ? t("varkvid.why.brief") : "";
   const cannotRender = noMelt ? t("varkvid.why.noMelt") : noVoice ? t("varkvid.why.noVoice") : "";
@@ -476,13 +532,34 @@ export default function VarkVidPage() {
     );
   } else if (hasPlan) {
     primary = (
-      <Tooltip title={cannotRender}>
-        <span>
-          <Button variant="contained" size="small" startIcon={<PlayIcon />} disabled={Boolean(cannotRender)} onClick={beginRender} sx={primarySx}>
-            {t("varkvid.plan.approve")}
-          </Button>
-        </span>
-      </Tooltip>
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+        <Tooltip title={cannotRender}>
+          <span>
+            <Button variant="contained" size="small" startIcon={<PlayIcon />} disabled={Boolean(cannotRender)} onClick={beginRender} sx={primarySx}>
+              {t("varkvid.plan.approve")}
+            </Button>
+          </span>
+        </Tooltip>
+        <ScheduleRequestButton
+          disabled={Boolean(cannotRender)}
+          tooltip={cannotRender}
+          job={async () => {
+            if (!plan?.shots) return t("varkvid.schedule.noPlan");
+            try {
+              const found = await renderProblems();
+              if (found.length) return t("varkvid.plan.problems", { count: found.length });
+            } catch (err) {
+              return err.message;
+            }
+            return {
+              type: "varkvid",
+              variant: "render",
+              name: t("varkvid.schedule.name", { title: plan.title || brief.slice(0, 60) }),
+              request: renderRequest(),
+            };
+          }}
+        />
+      </Stack>
     );
   } else {
     primary = (
@@ -505,8 +582,13 @@ export default function VarkVidPage() {
         placeholder={t("varkvid.brief.placeholder")}
         value={brief}
         onChange={(e) => setBrief(e.target.value)}
-        slotProps={{ inputLabel: { shrink: true } }}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: limits.brief } }}
       />
+      {briefCount && (
+        <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0, textAlign: "right", mt: -0.75 }}>
+          {briefCount}
+        </Typography>
+      )}
       <Box sx={{ flexShrink: 0 }}>
         <Button
           size="small"
@@ -525,9 +607,10 @@ export default function VarkVidPage() {
             size="small"
             sx={{ mt: 1 }}
             label={t("varkvid.brief.facts")}
-            helperText={t("varkvid.brief.factsHelp")}
+            helperText={factsCount ? `${t("varkvid.brief.factsHelp")} ${factsCount}` : t("varkvid.brief.factsHelp")}
             value={facts}
             onChange={(e) => setFacts(e.target.value)}
+            slotProps={{ htmlInput: { maxLength: limits.facts } }}
           />
         </Collapse>
       </Box>
@@ -724,6 +807,8 @@ export default function VarkVidPage() {
           label={t("varkvid.plan.redoNote")}
           value={redoNote}
           onChange={(e) => setRedoNote(e.target.value)}
+          helperText={noteCount || undefined}
+          slotProps={{ htmlInput: { maxLength: limits.notes } }}
         />
         <Tooltip title={cannotPlan}>
           <span>

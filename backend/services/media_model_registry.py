@@ -221,7 +221,8 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
 #   sequential_at_or_below_vram_gb        pipeline uses on cards up to the threshold
 #   group_offload_at_or_below_vram_gb     cards up to this size load with leaf-level
 #                                         group offload (CUDA streams) instead of
-#                                         sequential; the price stays the row's vram_mb
+#                                         sequential, priced at vram_mb_group when the
+#                                         family has one, else at the row's vram_mb
 #   group_offload_pin_rss_gb              peak process RAM with the pinned (fastest)
 #                                         variant; it is used only when the growth to
 #                                         that peak still leaves the render RAM stop
@@ -273,6 +274,16 @@ IMAGE_FAMILY_SPECS: dict[str, dict[str, Any]] = {
         "width": 1024, "height": 1024, "default_steps": 9, "min_steps": 2, "cfg_when_unset": 0.0,
         "prompt_style": "natural", "engine": "offline", "max_prompt_tokens": 1024,
         "vram_mb": 11000, "ram_gb": 21.0, "vram_slope_mb_per_mp": 500, "ram_slope_gb_per_mp": 1.0,
+        # vram_mb above is the model-offload price: the mode on cards over
+        # group_offload_at_or_below_vram_gb and the one an unknown card is priced
+        # for. Cards up to that size load with group offload (offline_image_generator)
+        # and are priced at vram_mb_group, from the 2026-12-01 measurement below:
+        # card 8.2 GB at 1024² and 9.8 GB at 2048², each including ~1.8 GB held by
+        # other processes, so this pipeline's own peak was ~6.4 GB at 1 MP and ~8.0 GB
+        # at 4.2 MP. 6400 plus the 500 MB/MP slope gives 8000 at 2048². That was the
+        # pinned variant; the low-RAM variant music videos used on 2026-12-03 peaked
+        # at 1165-2409 MB allocated at 1344x768, so the pinned figure covers both.
+        "vram_mb_group": 6400,
         # Group offload, measured 2026-12-01 on a 16 GB 4070 Ti SUPER (62 GB RAM),
         # diffusers 0.43, bf16, cuDNN attention, VAE tiling, 9 steps, per image after
         # the first: sequential 23.3 s at 1024² (card ~4 GB, RSS 20.8 GB); group
@@ -282,7 +293,11 @@ IMAGE_FAMILY_SPECS: dict[str, dict[str, Any]] = {
         # seed, max difference 0). Free RAM right after loading is not a guide: the
         # weights are memory-mapped and count as free until pinning copies them, and
         # a check made that way let the 8 GB render RAM stop abort step 0 twice.
-        "group_offload_at_or_below_vram_gb": 18.0, "group_offload_pin_rss_gb": 33.5,
+        # With a Cast LoRA applied the pinned peak is higher: music-video keyframes
+        # at 1344x768 with one LoRA peaked at RSS 36.5, 38.1 and 38.8 GB (2026-12-03),
+        # and 33.5 let the render RAM stop abort step 0 twice, so the row carries the
+        # LoRA peak plus a little room.
+        "group_offload_at_or_below_vram_gb": 18.0, "group_offload_pin_rss_gb": 39.5,
     },
     # Krea 2: native 2K, same canvas as Z-Image. The family row is Turbo
     # (8 steps, CFG-free); Raw overrides below. Model-offload peak ~14 GB on a

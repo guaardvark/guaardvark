@@ -21,6 +21,8 @@ import time
 import threading
 
 from backend.services.job_types import batch_failure, describe_failure
+from backend.utils import network_access as na
+from backend.utils.clock import iso_local
 
 logger = logging.getLogger(__name__)
 
@@ -231,9 +233,9 @@ def _reconcile_image_download_status_on_load() -> None:
 
 model_download_status = _idle_image_download_status()
 _reconcile_image_download_status_on_load()
-# The image-editing pack whose Install this modal handed to the video
-# downloader; the status route mirrors that run under the pack's id.
-_DELEGATED_PACK: str | None = None
+# The image-editing pack or ComfyUI model whose Install this modal handed to
+# the video downloader; the status route mirrors that run under its row id.
+_DELEGATED_MODEL: str | None = None
 
 # Download sizes in GiB: the files Install fetches from each repo (gallery
 # images, PDFs and redundant root checkpoints are skipped). Curated set only —
@@ -735,6 +737,11 @@ def _parse_generation_params(data: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict
     # Quality enhancement parameters
     params['content_preset'] = data.get('content_preset') or None  # None = auto-detect
     params['auto_enhance'] = _as_bool(data.get('auto_enhance'), True)
+    # Words added after each prompt (stills_policy.resolve_enhance_mode): unset
+    # adds only the chosen Style's; "offline" also the content type's quality
+    # and anatomy words; "none" nothing.
+    enhance = str(data.get('enhance') or '').strip().lower()
+    params['enhance'] = enhance if enhance in ('none', 'picks', 'offline') else None
     params['enhance_anatomy'] = _as_bool(data.get('enhance_anatomy'), True)
     params['enhance_faces'] = _as_bool(data.get('enhance_faces'), True)
     params['enhance_hands'] = _as_bool(data.get('enhance_hands'), True)
@@ -1032,6 +1039,8 @@ def list_models():
         # is asked about models that are not on disk only when the person asks
         # (?check=1, Check access in Manage models), never on page load.
         check = request.args.get("check", "").lower() in ("1", "true", "yes")
+        if check:
+            na.require(na.hugging_face_url(), "model-lookup")
         meta = generator.image_generator.get_available_models(probe_remote=check)
         from backend.services.stills_defaults import prompt_style, prompt_style_for_family
         from backend.services.system_load_gate import (
@@ -1149,6 +1158,8 @@ def list_models():
             "editing": editing,
         })
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error listing models: {e}")
         return error_response(str(e), 500)
@@ -1165,7 +1176,7 @@ def download_model():
 
 def _start_image_model_download(model_path: str):
     """Start the background download for a catalog key or HF id (the Install button)."""
-    global model_download_status, _IMAGE_DOWNLOAD_EPOCH, _DELEGATED_PACK
+    global model_download_status, _IMAGE_DOWNLOAD_EPOCH, _DELEGATED_MODEL
 
     try:
         # Image-editing packs (chat photo tools) install through the video
@@ -1179,7 +1190,7 @@ def _start_image_model_download(model_path: str):
             resp = _video_api.start_video_model_download(pack_key)
             status = resp[1] if isinstance(resp, tuple) else getattr(resp, "status_code", 200)
             if status < 400:
-                _DELEGATED_PACK = pack_key
+                _DELEGATED_MODEL = pack_key
             return resp
 
         if not service_available:
@@ -1221,7 +1232,13 @@ def _start_image_model_download(model_path: str):
                     f"'{catalog_key}' is ComfyUI-only but has no VIDEO_MODEL_REGISTRY "
                     "entry — no install path for it", 501
                 )
-            return _video_api.start_video_model_download(catalog_key)
+            resp = _video_api.start_video_model_download(catalog_key)
+            status = resp[1] if isinstance(resp, tuple) else getattr(resp, "status_code", 200)
+            if status < 400:
+                _DELEGATED_MODEL = catalog_key
+            return resp
+
+        na.require(na.hugging_face_url(), "model-install")
 
         user_entry = (getattr(img, "user_entries", None) or {}).get(catalog_key) or {}
         file_bytes = sum(int(f.get("size") or 0) for f in (user_entry.get("files") or []))
@@ -1402,6 +1419,9 @@ def _start_image_model_download(model_path: str):
             "model_path": hf_model_id,
         })
 
+    except na.NetworkAccessBlocked as e:
+        # Returned, not raised: add_user_image_model reads this as a response.
+        return na.error_response(e)
     except Exception as e:
         logger.error(f"Error starting model download: {e}")
         return error_response(str(e), 500)
@@ -1410,7 +1430,7 @@ def _start_image_model_download(model_path: str):
 @batch_image_bp.route("/models/download-status", methods=["GET"])
 def get_download_status():
     """Get the current model download status."""
-    global model_download_status, _DELEGATED_PACK
+    global model_download_status, _DELEGATED_MODEL
     try:
         with model_download_lock:
             status = dict(model_download_status)
@@ -1423,18 +1443,19 @@ def get_download_status():
             from backend.api import batch_video_generation_api as _video_api
             with _video_api._video_model_download_lock:
                 vstatus = dict(_video_api._video_model_download_status)
-            if _DELEGATED_PACK:
+            if _DELEGATED_MODEL:
                 # The video run names each companion in turn; the modal's row
-                # is the pack, so report the pack. A finished run is reported
-                # once, then forgotten, so reopening the modal stays quiet.
-                vstatus["current_model"] = _DELEGATED_PACK
+                # is the pack or model, so report that. A finished run is
+                # reported once, then forgotten, so reopening stays quiet.
+                vstatus["current_model"] = _DELEGATED_MODEL
                 # Tells a reader of both routes it is one run, not two.
                 vstatus["delegated_to"] = "video"
                 if not vstatus.get("is_downloading"):
-                    _DELEGATED_PACK = None
+                    _DELEGATED_MODEL = None
                 return success_response(vstatus)
-            # A FLUX run is this modal's only while it is newer than the last
-            # image install; afterwards its error would shadow that install.
+            # A FLUX run started elsewhere (the Video page) is this modal's only
+            # while it is newer than the last image install; afterwards its
+            # error would shadow that install.
             if (
                 str(vstatus.get("current_model") or "").startswith("flux")
                 and float(vstatus.get("updated_at") or 0) >= float(status.get("updated_at") or 0)
@@ -1513,6 +1534,7 @@ def preview_hf_image_model():
     url = (data.get("url") or "").strip()
     if not url:
         return error_response("Paste a Hugging Face URL or org/repo.", 400)
+    na.require(na.hugging_face_url(), "model-lookup")
     repo_id = None
     try:
         repo_id = parse_hf_url(url)["hf_repo"]
@@ -1549,6 +1571,7 @@ def add_user_image_model():
             src = files[0].get("src")
         url = hf_inspect_url(hf_repo, revision, src)
     if url:
+        na.require(na.hugging_face_url(), "model-lookup")
         try:
             inspected = preview_hf_url(url, read_headers=False)
         except ValueError as e:
@@ -1993,6 +2016,40 @@ def enhance_prompt():
         return error_response(str(e), 500)
 
 
+@batch_image_bp.route("/rewrite-prompt", methods=["POST"])
+def rewrite_prompt():
+    """The prompt wand: the chat-model rewrite of the prompts in the box for
+    this model's family, returned for the box, never sent to the model
+    (services/prompt_wand.py).
+
+    Body: {"prompts": [str], "model"?: str, "style"?: str, "director_guidance"?: str,
+    "direction"?: str, "instruction"?: str}; direction is one of
+    prompt_wand.DIRECTIONS and instruction a typed change ("make it night time").
+    Returns {"prompts": [str], "changed": int, "status": str|null}, plus
+    "variations": [str] for direction "variations".
+    """
+    from backend.services.prompt_wand import WandRefused, rewrite_prompts
+    data = request.get_json(silent=True) or {}
+    prompts = data.get("prompts")
+    if not isinstance(prompts, list):
+        return error_response("prompts must be a list of strings", 400)
+    try:
+        return success_response(rewrite_prompts(
+            prompts,
+            medium="image",
+            model=str(data.get("model") or "auto"),
+            style=str(data.get("style") or ""),
+            extra_guidance=(data.get("director_guidance") or None),
+            direction=(data.get("direction") or None),
+            instruction=(data.get("instruction") or None),
+        ))
+    except WandRefused as e:
+        return error_response(str(e), 400)
+    except Exception as e:
+        logger.error(f"Prompt wand failed: {e}")
+        return error_response(str(e), 500)
+
+
 @batch_image_bp.route("/expand-concept", methods=["POST"])
 def expand_concept():
     """Director-powered: turn high-level idea + N into a reviewable plan (treatment + per-shot prompts).
@@ -2323,8 +2380,8 @@ def get_batch_generation_status(batch_id: str):
             "total_images": status.total_images,
             "completed_images": status.completed_images,
             "failed_images": status.failed_images,
-            "start_time": status.start_time.isoformat() if status.start_time else None,
-            "end_time": status.end_time.isoformat() if status.end_time else None,
+            "start_time": iso_local(status.start_time),
+            "end_time": iso_local(status.end_time),
             "output_dir": status.output_dir,
             "estimated_time_remaining": status.estimated_time_remaining,
             "error": status.error,
@@ -2441,8 +2498,8 @@ def list_batch_generations():
                     "total_images": batch.total_images,
                     "completed_images": batch.completed_images,
                     "failed_images": batch.failed_images,
-                    "start_time": batch.start_time.isoformat() if batch.start_time else None,
-                    "end_time": batch.end_time.isoformat() if batch.end_time else None,
+                    "start_time": iso_local(batch.start_time),
+                    "end_time": iso_local(batch.end_time),
                     "retry_data": getattr(batch, "retry_data", None),
                     "can_retry": bool(getattr(batch, "retry_data", None)),
                     "progress_percentage": _progress_percentage(batch),
@@ -2977,59 +3034,34 @@ def get_batch_preview(batch_id: str):
 
 @batch_image_bp.route("/delete/<batch_id>", methods=["DELETE"])
 def delete_batch(batch_id: str):
-    """Delete a batch and all its files."""
+    """Delete a batch from disk, wherever it sits in the Library, with its
+    Library rows and history. Refused while the batch is queued or rendering.
+    Answers with what was removed: images, files and bytes."""
+    from backend.services.generation_history_service import (
+        BatchBusy,
+        BatchNotFound,
+        BatchRefused,
+        delete_image_batch,
+    )
     try:
-        if not service_available:
-            return error_response("Batch image generation service not available", 503)
-
-        generator = get_batch_image_generator()
-        status = _load_batch_status(generator, batch_id)
-        if not status:
-            return error_response("Batch not found", 404)
-
-        # A batch that is running, or still waiting in the queue, must not lose
-        # its directory: the worker would pick it up and fail every prompt into
-        # a folder that no longer exists. Cancel it first.
-        if status.status in generator._ACTIVE_STATUSES:
-            return error_response(
-                "Batch is still queued or running — cancel it before deleting.", 409
-            )
-
-        # Delete the batch directory
-        if status.output_dir and os.path.exists(status.output_dir):
-            import shutil
-            try:
-                shutil.rmtree(status.output_dir)
-                logger.info(f"Deleted batch directory: {status.output_dir}")
-            except Exception as e:
-                logger.error(f"Error deleting batch directory: {e}")
-                return error_response(f"Failed to delete batch files: {str(e)}", 500)
-
-        generator.forget_batch(batch_id)
-
-        # The directory is gone, so the rows that pointed into it have to go
-        # too — otherwise the Documents tree keeps an empty folder and the
-        # Jobs page keeps history for a batch that no longer exists.
-        db_removed = {}
-        try:
-            from backend.services.generation_history_service import delete_batch_history_rows
-            db_removed = delete_batch_history_rows(
-                image_batch_ids=[batch_id],
-                batch_dirs=[status.output_dir] if status.output_dir else [],
-                triggered_by="batch_image_delete",
-            )
-        except Exception as e:
-            logger.error(f"Batch {batch_id} files deleted but its database rows remain: {e}")
-
-        return success_response({
-            "batch_id": batch_id,
-            "deleted": db_removed,
-            "message": "Batch deleted successfully"
-        })
-
+        result = delete_image_batch(batch_id, triggered_by="batch_image_delete")
+    except BatchNotFound:
+        return error_response("Batch not found", 404)
+    except BatchBusy:
+        return error_response(
+            "Batch is still queued or running — cancel it before deleting.", 409
+        )
+    except BatchRefused as e:
+        return error_response(f"Batch cannot be deleted: {e}", 400)
     except Exception as e:
-        logger.error(f"Error deleting batch: {e}")
-        return error_response(str(e), 500)
+        logger.error(f"Error deleting batch {batch_id}: {e}")
+        return error_response(f"Failed to delete batch files: {e}", 500)
+
+    logger.info(
+        f"Deleted batch {batch_id} ({result['path']}): "
+        f"{result['files']} files, {result['bytes']} bytes"
+    )
+    return success_response({**result, "message": "Batch deleted"})
 
 @batch_image_bp.route("/rename/<batch_id>", methods=["PUT"])
 def rename_batch(batch_id: str):

@@ -37,8 +37,9 @@ export function fetchApproved() {
   return request("/approved");
 }
 
-export function fetchAudit(limit = 100) {
-  return request(`/audit?limit=${limit}`);
+// `hideCleared` leaves out the finished rows Clear took off the History card.
+export function fetchAudit(limit = 100, { hideCleared = false } = {}) {
+  return request(`/audit?limit=${limit}${hideCleared ? "&hide_cleared=1" : ""}`);
 }
 
 export function fetchSnippets() {
@@ -55,6 +56,15 @@ export function saveProfile(profile) {
     method: "PUT",
     body: JSON.stringify({ profile }),
   });
+}
+
+// The materials bin: the links and videos outreach may share, with use counts.
+export function fetchMaterials() {
+  return request("/materials");
+}
+
+export function saveMaterials(items) {
+  return request("/materials", { method: "PUT", body: JSON.stringify({ items }) });
 }
 
 export function enableOutreach() {
@@ -88,15 +98,25 @@ export function rejectDraft(id) {
   return request(`/reject/${id}`, { method: "POST", body: "{}" });
 }
 
-// Reddit, YouTube and Facebook drafts post one at a time, each started by a
-// person watching the Agent Screen. This reads whether the viewer is
-// streaming, the post running now, how the last one ended, and the approved
-// drafts waiting to be started.
+// Rejects every draft waiting on a person. scope: "drafted" (waiting for
+// approval), "approved" (in the posting queue) or "all".
+export function rejectAllDrafts(scope = "all") {
+  return request("/reject-all", { method: "POST", body: JSON.stringify({ scope }) });
+}
+
+// Hides every finished row from the History card; nothing is deleted.
+export function clearHistory() {
+  return request("/clear-history", { method: "POST", body: "{}" });
+}
+
+// Approved Reddit, YouTube and Facebook drafts post from a queue, one at a
+// time. This reads the post running now, how the last one ended, the approved
+// drafts in line and whether the Agent Screen is streaming.
 export function fetchWatchedPost() {
   return request("/post-now");
 }
 
-// "Post now, I'm watching": starts the one browser post for an approved draft.
+// "Post now": posts one approved draft ahead of the queue.
 export function postNow(id) {
   return request(`/post-now/${id}`, { method: "POST", body: "{}" });
 }
@@ -243,6 +263,8 @@ export default {
   resumePosting,
   approveDraft,
   rejectDraft,
+  rejectAllDrafts,
+  clearHistory,
   fetchWatchedPost,
   postNow,
   fetchOutreachInfographics,

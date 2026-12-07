@@ -7,6 +7,7 @@ import React from "react";
 import { spacing } from "../theme/tokens";
 
 import DashboardIcon from "@mui/icons-material/Dashboard";
+import ViewInArIcon from "@mui/icons-material/ViewInAr";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import ArticleIcon from "@mui/icons-material/Article";
 import FolderIcon from "@mui/icons-material/Folder";
@@ -28,12 +29,14 @@ import RuleIcon from "@mui/icons-material/Rule";
 import HiveIcon from "@mui/icons-material/Hive";
 import CampaignIcon from "@mui/icons-material/Campaign";
 import TextFieldsIcon from "@mui/icons-material/TextFields";
+import GifBoxIcon from "@mui/icons-material/GifBox";
 import QueueIcon from "@mui/icons-material/Queue";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import MovieCreationIcon from "@mui/icons-material/MovieCreation";
 import MovieFilterIcon from "@mui/icons-material/MovieFilter";
 import LocalMoviesIcon from "@mui/icons-material/LocalMovies";
 import MusicVideoIcon from "@mui/icons-material/MusicVideo";
+import LinearScaleIcon from "@mui/icons-material/LinearScale";
 import BubbleChartIcon from "@mui/icons-material/BubbleChart";
 import HealingIcon from "@mui/icons-material/Healing";
 import ScienceIcon from "@mui/icons-material/Science";
@@ -169,6 +172,16 @@ export const CORE_NAV_CATALOG = Object.freeze([
     stripOrder: 25,
   }),
   page({
+    id: "image-to-3d",
+    path: "/image-to-3d",
+    label: "3D",
+    icon: <ViewInArIcon />,
+    sidebarGroup: "Studio",
+    menu: "Studio",
+    workspace: "studio",
+    stripOrder: 45,
+  }),
+  page({
     id: "upscaling",
     path: "/upscaling",
     label: "Upscaling",
@@ -219,6 +232,16 @@ export const CORE_NAV_CATALOG = Object.freeze([
     stripOrder: 70,
   }),
   page({
+    id: "video-gif",
+    path: "/video-to-gif",
+    label: "Video to GIF",
+    icon: <GifBoxIcon />,
+    sidebarGroup: "Studio",
+    menu: "Studio",
+    workspace: "studio",
+    stripOrder: 75,
+  }),
+  page({
     id: "audio",
     path: "/audio",
     label: "Audio Studio",
@@ -247,6 +270,16 @@ export const CORE_NAV_CATALOG = Object.freeze([
     menu: "Studio",
     workspace: "studio",
     stripOrder: 100,
+  }),
+  page({
+    id: "long-take",
+    path: "/long-take",
+    label: "Long Take",
+    icon: <LinearScaleIcon />,
+    sidebarGroup: "Studio",
+    menu: "Studio",
+    workspace: "studio",
+    stripOrder: 78,
   }),
   page({
     id: "film-crew",

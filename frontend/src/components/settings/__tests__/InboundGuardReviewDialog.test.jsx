@@ -9,6 +9,8 @@ const rejectBatch = vi.fn();
 const approveScan = vi.fn();
 const history = vi.fn();
 const clearHistory = vi.fn();
+const stale = vi.fn();
+const clearStale = vi.fn();
 
 vi.mock("../../../api/inboundGuardService", () => ({
   inboundGuardService: {
@@ -18,6 +20,8 @@ vi.mock("../../../api/inboundGuardService", () => ({
     approveScan: (...args) => approveScan(...args),
     history: (...args) => history(...args),
     clearHistory: (...args) => clearHistory(...args),
+    stale: (...args) => stale(...args),
+    clearStale: (...args) => clearStale(...args),
   },
 }));
 
@@ -87,6 +91,8 @@ const renderDialog = async () => {
 
 const box = (key) => within(screen.getByTestId(`row-${key}`)).getByRole("checkbox");
 const selectedCount = () => screen.getByText(/selected$/).textContent;
+const typePhrase = (confirm, phrase, value = phrase) =>
+  fireEvent.change(within(confirm).getByRole("textbox", { name: `Type ${phrase} to confirm` }), { target: { value } });
 
 describe("InboundGuardReviewDialog", () => {
   beforeEach(() => {
@@ -95,6 +101,7 @@ describe("InboundGuardReviewDialog", () => {
     vi.setSystemTime(NOW);
     listScans.mockResolvedValue({ success: true, data: DATA });
     approveBatch.mockResolvedValue({ success: true, data: { approved: 3, skipped: 0, failed: 0, results: [] } });
+    stale.mockResolvedValue({ success: true, data: { count: 0, ids: [], why: "" } });
   });
 
   afterEach(() => {
@@ -161,6 +168,10 @@ describe("InboundGuardReviewDialog", () => {
     expect(within(confirm).getByText("1 left out")).toBeInTheDocument();
     expect(within(confirm).getByText("3 × record an approval only (the change already landed)")).toBeInTheDocument();
 
+    expect(within(confirm).getByRole("button", { name: "Approve 3" })).toBeDisabled();
+    typePhrase(confirm, "approve 3", "approve 2");
+    expect(within(confirm).getByRole("button", { name: "Approve 3" })).toBeDisabled();
+    typePhrase(confirm, "approve 3");
     fireEvent.click(within(confirm).getByRole("button", { name: "Approve 3" }));
     await waitFor(() => expect(approveBatch).toHaveBeenCalledTimes(1));
     expect(approveBatch).toHaveBeenCalledWith({ ids: [1, 2], gitDigests: ["abc"], note: "", includeBlocks: false });
@@ -173,6 +184,7 @@ describe("InboundGuardReviewDialog", () => {
     fireEvent.click(within(confirm).getByRole("checkbox", { name: /Also approve the 1 blocked item/ }));
     const ticked = await screen.findByRole("dialog", { name: /Approve 4 item/ });
     expect(within(ticked).getByText("critical")).toBeInTheDocument();
+    typePhrase(ticked, "approve 4");
     fireEvent.click(within(ticked).getByRole("button", { name: "Approve 4" }));
     await waitFor(() => expect(approveBatch).toHaveBeenCalledTimes(1));
     expect(approveBatch).toHaveBeenCalledWith({ ids: [1, 2, 3], gitDigests: ["abc"], note: "", includeBlocks: true });
@@ -223,6 +235,31 @@ describe("InboundGuardReviewDialog", () => {
     await waitFor(() => expect(rejectBatch).toHaveBeenCalledWith({ ids: [1, 2, 3], note: "" }));
   });
 
+  it("approve selected needs no typed phrase, and the result names the batch", async () => {
+    approveBatch.mockResolvedValue({ success: true, data: { batch: "bulk-1", approved: 1, skipped: 0, failed: 0, results: [] } });
+    await renderDialog();
+    fireEvent.click(box("s1"));
+    fireEvent.click(screen.getByRole("button", { name: "Approve selected (1)" }));
+    const confirm = await screen.findByRole("dialog", { name: /Approve 1 item/ });
+    expect(within(confirm).queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Approve 1" }));
+    expect(await screen.findByText(/Batch bulk-1: every record it wrote names it/)).toBeInTheDocument();
+  });
+
+  it("marks stale holds and clears them after a confirmation", async () => {
+    stale.mockResolvedValue({ success: true, data: { count: 1, ids: [2], why: "a newer hold covers it" } });
+    clearStale.mockResolvedValue({ success: true, data: { batch: "bulk-9", cleared: 1, ids: [2] } });
+    await renderDialog();
+    expect(await within(screen.getByTestId("row-s2")).findByText("Stale")).toBeInTheDocument();
+    expect(within(screen.getByTestId("row-s1")).queryByText("Stale")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear stale (1)…" }));
+    const confirm = await screen.findByRole("dialog", { name: /Close 1 stale hold\?/ });
+    expect(within(confirm).getByText("a newer hold covers it")).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Close 1" }));
+    await waitFor(() => expect(clearStale).toHaveBeenCalledWith(""));
+    expect(await screen.findByText("Closed 1 stale hold.")).toBeInTheDocument();
+  });
+
   describe("a change that touches a way off the machine", () => {
     const OUTBOUND = { own_decision: true, own_decision_rules: ["net.new-destination"] };
 
@@ -241,6 +278,7 @@ describe("InboundGuardReviewDialog", () => {
       const confirm = await screen.findByRole("dialog", { name: /Approve 1 item\?/ });
       expect(within(confirm).getByText("1 of 2 shown")).toBeInTheDocument();
       expect(within(confirm).getByText("1 left out: approved one at a time, with a note")).toBeInTheDocument();
+      typePhrase(confirm, "approve 1");
       fireEvent.click(within(confirm).getByRole("button", { name: "Approve 1" }));
       await waitFor(() => expect(approveBatch).toHaveBeenCalledWith({ ids: [1], gitDigests: [], note: "", includeBlocks: false }));
       expect(await screen.findByText(/1 left for you: it touches a way off the machine/)).toBeInTheDocument();
@@ -265,6 +303,28 @@ describe("InboundGuardReviewDialog", () => {
       expect(approve).toBeEnabled();
       fireEvent.click(approve);
       await waitFor(() => expect(approveScan).toHaveBeenCalledWith(2, { note: "our own docs host", overrideBlock: false }));
+    });
+
+    it("does not take a note typed while another item was open", async () => {
+      await renderDialog();
+      fireEvent.click(screen.getByTestId("row-s1"));
+      const noteBox = screen.getByLabelText("Note (kept with your decision)");
+      fireEvent.change(noteBox, { target: { value: "meant for item 1" } });
+      fireEvent.click(screen.getByTestId("row-s2"));
+      expect(noteBox).toHaveValue("");
+      expect(screen.getByRole("button", { name: "Record approval" })).toBeDisabled();
+    });
+
+    it("does not keep a batch's note for the next item", async () => {
+      approveBatch.mockResolvedValue({ success: true, data: { approved: 1, skipped: 0, failed: 0, results: [] } });
+      await renderDialog();
+      fireEvent.change(screen.getByLabelText("Note (kept with your decision)"), { target: { value: "batch note" } });
+      fireEvent.click(screen.getByRole("button", { name: "Approve all (2)" }));
+      const confirm = await screen.findByRole("dialog", { name: /Approve 1 item\?/ });
+      typePhrase(confirm, "approve 1");
+      fireEvent.click(within(confirm).getByRole("button", { name: "Approve 1" }));
+      await waitFor(() => expect(approveBatch).toHaveBeenCalledWith({ ids: [1], gitDigests: [], note: "batch note", includeBlocks: false }));
+      await waitFor(() => expect(screen.getByLabelText("Note (kept with your decision)")).toHaveValue(""));
     });
   });
 

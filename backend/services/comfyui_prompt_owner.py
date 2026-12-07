@@ -65,11 +65,16 @@ def stop_prompts(comfy_url: str, prompt_ids: Iterable[str], *, reason: str = "ca
     calls would render to the end. ``reason`` is logged with each stop.
     Returns the ids ComfyUI acknowledged.
     """
+    from backend.services import interrupt_requests
+
     base = comfy_url.rstrip("/")
     acked: List[str] = []
     for pid in prompt_ids:
         if not pid:
             continue
+        # Noted first, so the render that ends interrupted reads as a cancel
+        # asked for here and not as a stop from outside.
+        interrupt_requests.note(pid, reason=reason)
         try:
             requests.post(f"{base}/queue", json={"delete": [pid]}, timeout=5)
         except Exception as e:  # noqa: BLE001

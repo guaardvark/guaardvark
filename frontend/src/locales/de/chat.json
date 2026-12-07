@@ -164,13 +164,6 @@
     "label": "Aus Werkzeugergebnissen zusammengestellt",
     "tooltip": "Das Modell hat sein gesamtes Werkzeugbudget genutzt und basierend auf den Funden geantwortet."
   },
-  "webSearchOffer": {
-    "search": "Dafür im Web suchen",
-    "searchTooltip": "Sendet deine Frage einmal an die Suchmaschine.",
-    "searchSent": "Suche gesendet.",
-    "enable": "Webzugriff zum Suchen einschalten",
-    "enableHint": "Webzugriff ist deaktiviert, daher wurde nichts gesendet. Schalte ihn unter Einstellungen > Chat > Webzugriff ein und frage erneut."
-  },
   "agentNote": {
     "sending": "Notiz an den Agenten — wird gesendet…",
     "sent": "Notiz an den Agenten während der Ausführung",
@@ -386,7 +379,7 @@
     "webSearch": {
       "label": "Websuche",
       "hint": "Suche im Web und beantworte basierend auf den Funden",
-      "off": "Webzugriff ist aus. Schalte ihn in den Einstellungen ein, um im Web zu suchen"
+      "off": "Die Websuche ist aus. Stelle in den Einstellungen den Netzwerkzugriff auf Internet mit eingeschalteter Websuche, um im Web zu suchen"
     },
     "code": {
       "label": "Meinen Code untersuchen",

@@ -2,13 +2,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { sendChatMessage } from "../chatService";
 
 // The browser fallback (socket down) sends the message to enhanced chat as
-// typed and never searches the web by itself; the reply's web_search_offer is
-// what lets the person search, on a click.
+// typed and never searches the web by itself; the backend searches when the
+// turn needs it.
 
 const jsonResponse = (body) =>
   new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
-
-const OFFER = { action: "search", query: "when did the war end?" };
 
 beforeEach(() => {
   global.fetch = vi.fn(async () =>
@@ -18,7 +16,6 @@ beforeEach(() => {
         response: "It ended in 1945.",
         user_message_id: 7,
         web_search_used: false,
-        web_search_offer: OFFER,
       },
     })
   );
@@ -34,9 +31,8 @@ describe("sendChatMessage web search", () => {
     expect(JSON.parse(global.fetch.mock.calls[0][1].body).message).toBe("when did the war end?");
   });
 
-  it("passes the reply's offer through", async () => {
+  it("reports whether the backend searched", async () => {
     const result = await sendChatMessage("s2", "what company makes this?");
-    expect(result.webSearchOffer).toEqual(OFFER);
     expect(result.webSearchUsed).toBe(false);
   });
 });

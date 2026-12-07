@@ -171,13 +171,6 @@
     "label": "Złożone z wyników narzędzi",
     "tooltip": "Model wykorzystał cały limit narzędzi i odpowiedział na podstawie znalezionych informacji."
   },
-  "webSearchOffer": {
-    "search": "Szukaj w sieci",
-    "searchTooltip": "Przesyła Twoje pytanie do wyszukiwarki (jednorazowo).",
-    "searchSent": "Zapytanie wysłane.",
-    "enable": "Włącz dostęp do sieci, aby wyszukać to",
-    "enableHint": "Dostęp do sieci jest wyłączony, więc nic nie zostało wysłane. Włącz go w Ustawienia > Czat > Dostęp do sieci, a następnie zapytaj ponownie."
-  },
   "agentNote": {
     "sending": "Notatka do agenta — wysyłanie…",
     "sent": "Notatka do agenta podczas pracy",
@@ -394,7 +387,7 @@
     "webSearch": {
       "label": "Wyszukiwanie w sieci",
       "hint": "Przeszukaj sieć i odpowiedz na podstawie znalezionych informacji",
-      "off": "Dostęp do sieci jest wyłączony. Włącz go w Ustawieniach, aby przeszukać sieć"
+      "off": "Wyszukiwanie w sieci jest wyłączone. Aby przeszukiwać sieć, ustaw w Ustawieniach Dostęp sieciowy na Internet z włączonym Wyszukiwaniem w sieci"
     },
     "code": {
       "label": "Przyjrzyj się mojemu kodowi",

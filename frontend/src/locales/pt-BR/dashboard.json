@@ -101,7 +101,8 @@
       "outreach": "Rascunhos de Alcance",
       "ready": "Aprovados, prontos para postar",
       "publishes": "Publicações",
-      "code": "Mudanças de Código retidas"
+      "code": "Mudanças de Código retidas",
+      "postingQueue": "Fila de postagem"
     }
   },
   "media": {

@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import joinedload
 
 from backend.api.response_models import ProjectResponse, SimpleClientInfo
+from backend.utils.clock import iso_local
 
 try:
     from backend.models import Client, Document, Project, Rule, Task, Website, db
@@ -117,8 +118,8 @@ def project_to_dict(project, counts=None):
         # The folder its chats read; resolved for the detail view only, since the
         # fallback to a linked repository folder costs a query per project.
         "effective_root": None if counts else _effective_root(project.id),
-        "created_at": project.created_at.isoformat() if project.created_at else None,
-        "updated_at": project.updated_at.isoformat() if project.updated_at else None,
+        "created_at": iso_local(project.created_at),
+        "updated_at": iso_local(project.updated_at),
     }
 
     validated = ProjectResponse.model_validate(data)

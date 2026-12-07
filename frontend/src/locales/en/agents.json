@@ -6,7 +6,7 @@
     "create": "Create",
     "createHelp": "Agents that write pages, code and data files.",
     "web": "Web",
-    "webHelp": "Agents that search, read and drive web pages. They need web access on in Settings.",
+    "webHelp": "Agents that search, read and drive web pages. They need Network Access set to Internet with Web search on, in Settings.",
     "computer": "This computer",
     "computerHelp": "Agents that act on this machine: the agent's own screen, the desktop and media playback.",
     "routing": "Routing",
@@ -103,7 +103,23 @@
     "planMade": "Plan made",
     "complete": "Execution complete ({{iterations}} iterations)",
     "failed": "Execution failed",
-    "run": "Run"
+    "run": "Run",
+    "readyTests": "Ready tests",
+    "readyTestsHelp": "Each test sends this agent a real request it is made for and checks that it reached for the right tool.",
+    "runTest": "Run",
+    "runAll": "Run all",
+    "notRun": "not run",
+    "running": "running…",
+    "passed": "passed",
+    "failedChip": "failed",
+    "passedDetail": "Passed: the agent called {{tools}}.",
+    "passedPlan": "Passed: the orchestrator made a plan.",
+    "failedExpected": "Failed: expected a call to {{expected}}; the agent called {{called}}.",
+    "failedNoTools": "Failed: expected a call to {{expected}}; the agent called no tool.",
+    "answer": "The agent's answer",
+    "details": "Full run details",
+    "ownMessage": "Your own message",
+    "ownMessageHelp": "Send this agent anything you like instead of a ready test."
   },
   "screen": {
     "chipTooltip": "Agent virtual screen",
@@ -220,5 +236,75 @@
     "heading_other": "Orchestration plan — {{count}} steps",
     "executing": "Executing...",
     "execute": "Execute Plan"
+  },
+  "tests": {
+    "content_creator": {
+      "onePage": {
+        "title": "Write one web page",
+        "message": "Write one WordPress page about how to choose a standing desk for a home office, and deliver it as an import row."
+      }
+    },
+    "code_assistant": {
+      "listRepositories": {
+        "title": "List the indexed repositories",
+        "message": "List the code repositories that are indexed here and say how many files each one has."
+      },
+      "findInCode": {
+        "title": "Find something in the code",
+        "message": "Search the code for where the application's version number is read, and name the file and the function. Do not change anything."
+      }
+    },
+    "data_analyst": {
+      "writeCsv": {
+        "title": "Write a small CSV file",
+        "message": "Write a CSV file named agent-test-inventory.csv with the columns item, quantity and unit_price and five rows of hardware-store items."
+      }
+    },
+    "research_agent": {
+      "webAnswer": {
+        "title": "Answer from the web",
+        "message": "What is the latest stable version of Python? Search the web and cite the page you took it from."
+      }
+    },
+    "browser_automation": {
+      "readPage": {
+        "title": "Open a page and read it",
+        "message": "Open https://example.com and tell me the main heading on the page."
+      }
+    },
+    "agent_vision_control": {
+      "screenStatus": {
+        "title": "Report the agent screen",
+        "message": "Report the status of the agent's screen and say what is on it right now. Do not click or type anything."
+      }
+    },
+    "desktop_automation": {
+      "openApps": {
+        "title": "List the open applications",
+        "message": "List the applications that are open on this computer. Do not open, close or change anything."
+      }
+    },
+    "media_control": {
+      "playbackStatus": {
+        "title": "Report playback",
+        "message": "What is playing right now, and what is the volume? Do not change anything."
+      }
+    },
+    "general_assistant": {
+      "searchMemory": {
+        "title": "Search the memories",
+        "message": "Search my saved memories for how I like answers written, and tell me what you find."
+      },
+      "searchDocuments": {
+        "title": "Search the documents",
+        "message": "Search my documents for the word invoice and list the documents that mention it."
+      }
+    },
+    "orchestrator_agent": {
+      "planSteps": {
+        "title": "Plan a two-step request",
+        "message": "Find the three most used Python web frameworks on the web, then write a CSV file that compares them."
+      }
+    }
   }
 }

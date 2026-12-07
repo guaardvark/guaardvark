@@ -22,7 +22,7 @@ import json
 import logging
 from typing import Optional
 
-from backend.services.social_outreach import audit, external_grader, gates, persona, post_guard, profile
+from backend.services.social_outreach import audit, external_grader, gates, materials, persona, post_guard, profile
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +149,8 @@ class ContentAgent:
             return {"status": "rejected", "grade": None, "reason": "json_decode_error"}
 
         feature_hint = payload.get("feature_hint")
+        # The materials bin item picked for a comment, when one fits.
+        material = None
 
         # Nothing is written for a post or comment of the account's own, or
         # for a thread it already commented in.
@@ -202,13 +204,20 @@ class ContentAgent:
                 # link on relevant videos. Reddit comments stay soft-mention
                 # unless a caller opts in.
                 is_youtube = (row.platform or "").strip().lower() == "youtube"
+                # The materials bin is asked first: an item that fits this
+                # thread is the link the comment carries.
+                material = materials.pick(
+                    thread_context, action="comment", platform=row.platform, target_url=row.target_url,
+                )
+                picked = material["item"]
                 result = persona.draft_outreach_text(
                     platform=row.platform,
                     context={"thread_context": thread_context, "url": row.target_url},
                     mode="comment",
                     feature_hint=feature_hint,
-                    include_link=is_youtube,
-                    link_url=profile.cta_url("youtube") if is_youtube else None,
+                    requested_feature=materials.feature_note(material),
+                    include_link=bool(picked) or is_youtube,
+                    link_url=picked["url"] if picked else (profile.cta_url("youtube") if is_youtube else None),
                 )
         except Exception as e:
             logger.warning("ContentAgent.draft_candidate %s: persona call raised: %s", audit_id, e)
@@ -326,6 +335,8 @@ class ContentAgent:
             # and update. Re-checking the current state would be a best-effort
             # second hop; for now just report the skip.
             return {"status": "skipped", "grade": grade, "reason": "race_lost_during_promotion"}
+        if material and material["item"]:
+            materials.record_use(audit_id, material)
 
         # Trail recon-stage signals into the audit jsonl so they survive past
         # the candidate→drafted column overwrite. jsonl-only (no new DB row),

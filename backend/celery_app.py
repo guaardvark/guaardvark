@@ -115,6 +115,7 @@ def create_celery_app():
             # tail-call dispatch can't fall to the unconsumed 'celery' queue.
             'music_video.*': {'queue': 'default'},
             'video_style.*': {'queue': 'default'},
+            'long_shot.*': {'queue': 'default'},
             # video_render_tasks.* were dispatched to an unconsumed 'renders' queue;
             # route explicitly so send_task(..., queue=...) overrides still land on main.
             'video_render_tasks.*': {'queue': 'default'},
@@ -195,9 +196,9 @@ def create_celery_app():
                 'schedule': 14400.0,  # 4 hours
                 'options': {'queue': 'default'},
             },
-            # Posts nothing: closes approved drafts nothing here will post.
-            # A Reddit/YouTube/Facebook post starts only from a person's
-            # "Post now" (social_outreach.post_watched_draft).
+            # Works the queue of approved drafts: closes the ones nothing here
+            # will post, then posts the next Reddit/YouTube/Facebook draft the
+            # posting limits allow (one per tick at most).
             'social-outreach-process-approved': {
                 'task': 'social_outreach.tick_process_approved_drafts',
                 'schedule': 60.0,  # 1 minute
@@ -368,6 +369,23 @@ def create_celery_app():
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Could not register worker result-retry setup: {e}")
 
+    # Network Access: a worker's sockets follow the mode like the backend's
+    # (backend/utils/network_access_guard.py); the pool's children inherit it.
+    try:
+        from celery.signals import celeryd_init as _celeryd_init
+
+        @_celeryd_init.connect(weak=False)
+        def _network_access_guard(**_ignored):
+            try:
+                from backend.utils import network_access, network_access_guard
+
+                network_access_guard.install()
+                logger.info(f"Network Access: {network_access.ensure_mode_recorded()}")
+            except Exception as e:  # noqa: BLE001 - the mode is read again on first use
+                logger.warning(f"Network Access setup in the worker failed: {e}")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Could not register the Network Access guard: {e}")
+
     # Flush the runtime-liveness buffer when a worker child recycles
     # (max_tasks_per_child=50) or the worker shuts down, so a recycling child
     # doesn't drop its buffered hits. Solo/concurrency=1 means count-based
@@ -385,7 +403,20 @@ def create_celery_app():
                 pass
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Could not register runtime-audit shutdown flush: {e}")
-    
+
+    # Beat logs every dispatch at INFO (one line a minute for the scheduler
+    # tick alone) and httpx logs every embedding request; both bury the lines
+    # that matter. Their warnings and errors still come through.
+    try:
+        from celery.signals import after_setup_logger
+
+        @after_setup_logger.connect(weak=False)
+        def _quiet_routine_loggers(**_ignored):
+            for name in ("celery.beat", "httpx"):
+                logging.getLogger(name).setLevel(logging.WARNING)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Could not register the routine-logger levels: {e}")
+
     try:
         from backend.celery_tasks_isolated import ping, index_document_task, generate_bulk_csv_v2_task, bulk_import_documents_task
 
@@ -456,6 +487,13 @@ def create_celery_app():
         logger.warning(f"Could not import music video tasks: {e}")
 
     try:
+        from backend.tasks.long_shot_tasks import create_long_shot_tasks
+        create_long_shot_tasks(celery_app)
+        logger.info("Long shot tasks registered successfully")
+    except ImportError as e:
+        logger.warning(f"Could not import long shot tasks: {e}")
+
+    try:
         from backend.tasks.video_style_tasks import create_video_style_tasks
         create_video_style_tasks(celery_app)
         logger.info("Video style analysis tasks registered successfully")
@@ -477,7 +515,7 @@ def create_celery_app():
             tick_reddit_outreach,
             tick_self_share,
             tick_process_approved_drafts,
-            post_watched_draft,  # started by a person's "Post now", never scheduled
+            post_watched_draft,  # started by a person's "Post now"; the queue runs in the tick
             tick_reap_stuck_processing,
             tick_recon_youtube_replies,  # on-demand only; not in beat until scrape lands
         )

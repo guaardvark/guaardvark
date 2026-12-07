@@ -1979,6 +1979,10 @@ class AgentControlService:
                                     if os.path.exists(launcher_script):
                                         cmd = [launcher_script]
                                     else:
+                                        # The launcher script writes the web access block itself; a bare
+                                        # Firefox gets it here (backend/utils/agent_web_gate.py).
+                                        from backend.utils.agent_web_gate import apply_before_launch
+                                        apply_before_launch(profile)
                                         cmd = ["firefox", "--no-remote", "--profile", profile]
                                     subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
                                     _time.sleep(4)  # allow map + paint
@@ -3840,6 +3844,15 @@ class AgentControlService:
                     registry = initialize_all_tools()
                     if action.tool_name not in registry.list_tools():
                         return {"success": False, "error": f"unknown tool {action.tool_name}"}
+                    # This loop reads the screen at every step and has no approval
+                    # card, so with run-level taint on it runs read-only tools only.
+                    from backend.services import run_taint
+                    if run_taint.enabled() and run_taint.changes_state(registry.get_tool(action.tool_name)):
+                        return {"success": False, "tool": action.tool_name, "error": (
+                            f"{action.tool_name} was not run. "
+                            f"{run_taint.reason_text(['the screen'])} The screen agent has no "
+                            "approval card, so finish and report what you wanted to do."
+                        )}
                     res = registry.execute_tool(action.tool_name, **(action.tool_params or {}))
                     return {"success": res.success, "tool_result": res.output if res.success else res.error, "tool": action.tool_name}
                 except Exception as e:

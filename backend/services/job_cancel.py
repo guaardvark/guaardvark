@@ -131,16 +131,21 @@ def _cancel_training(native_id: str) -> bool:
 
 
 def _cancel_unified_progress(native_id: str) -> bool:
-    """Cancel an in-memory UnifiedProgress process via the existing transport."""
+    """Cancel an in-memory UnifiedProgress process via the existing transport.
+
+    False for a process nothing knows or one that already ended, so an ended
+    job is not rewritten as cancelled and the caller is not told it was.
+    """
     try:
         from backend.utils.unified_progress_system import get_unified_progress
     except ImportError:
         return False
     try:
         ups = get_unified_progress()
-        if hasattr(ups, "cancel_process"):
-            ups.cancel_process(native_id, "CANCELLED")
-            return True
+        state = ups.get_job_status(native_id)
+        if state is None or state.get("is_complete"):
+            return False
+        return bool(ups.cancel_process(native_id, "CANCELLED"))
     except Exception as e:
         logger.warning("cancel_unified_progress: %s failed (%s)", native_id, e)
     return False
@@ -271,6 +276,19 @@ def _cancel_video_gen(native_id: str) -> bool:
         return False
 
 
+def _cancel_image_batch(native_id: str) -> bool:
+    """Cancel a queued or running image batch. Files already written stay."""
+    try:
+        from backend.services.batch_image_generator import get_batch_image_generator
+    except ImportError:
+        return False
+    try:
+        return bool(get_batch_image_generator().cancel_batch(str(native_id)))
+    except Exception as e:
+        logger.warning("cancel_image_batch: %s failed (%s)", native_id, e)
+        return False
+
+
 def _cancel_video_render(native_id: str) -> bool:
     """Editor render — SIGTERM the ffmpeg subprocess. Lives in the editor
     plan (plans/2026-04-29-video-editor.md) which adds a render queue;
@@ -296,6 +314,7 @@ CANCEL_DISPATCH: dict[JobKind, Callable[[str], bool]] = {
     JobKind.BATCH_CSV: _cancel_batch_csv,
     JobKind.VIDEO_GEN: _cancel_video_gen,
     JobKind.MUSIC_VIDEO: _cancel_music_video,
+    JobKind.IMAGE_BATCH: _cancel_image_batch,
     JobKind.VIDEO_ANALYSIS: _cancel_video_analysis,
     JobKind.VIDEO_RENDER: _cancel_video_render,
     JobKind.LORA_TRAIN: _cancel_lora_train,

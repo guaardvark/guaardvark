@@ -205,6 +205,40 @@ def _save_chat_image(image_data) -> str | None:
         return None
 
 
+def _vision_plugin_running() -> bool:
+    try:
+        from backend.plugins.plugin_base import PluginStatus
+        from backend.plugins.plugin_manager import get_plugin_manager
+        return get_plugin_manager().get_status("vision_pipeline") == PluginStatus.RUNNING
+    except Exception:
+        return False
+
+
+def _camera_frame_options(camera_frame_id) -> dict:
+    """``camera_frame`` (and its age) for this turn, or nothing.
+
+    A frame id from the browser camera wins; a stale or unknown id attaches
+    nothing rather than falling back to another camera.
+    """
+    if isinstance(camera_frame_id, str) and camera_frame_id.strip():
+        from backend.services.live_camera_store import get_live_camera_store
+        frame = get_live_camera_store().take_for_turn(camera_frame_id)
+        if not frame:
+            logger.info("[UNIFIED_CHAT] camera frame id unknown or stale; no frame attached")
+            return {}
+        return {"camera_frame": frame["b64"], "camera_frame_age_s": frame["age_s"]}
+    if not _vision_plugin_running():
+        return {}
+    try:
+        from backend.utils.vision_context_utils import get_active_camera_frame
+        camera_frame = get_active_camera_frame()
+        if camera_frame:
+            return {"camera_frame": camera_frame}
+    except Exception:
+        pass
+    return {}
+
+
 @unified_chat_bp.route("", methods=["POST"])
 def unified_chat():
     """
@@ -332,18 +366,16 @@ def unified_chat():
         if any(image_urls):
             options["attached_image_urls"] = image_urls
 
-    # Vision pipeline: while a camera streams, its latest frame rides along as
-    # camera context, not as the user's picture (which would skip RAG and make
-    # the frame an edit_image source). Only the server sets it.
+    # The live camera frame rides along as camera context, not as the user's
+    # picture (which would skip RAG and make the frame an edit_image source).
+    # Only the server sets it: the browser names a frame it posted to
+    # /api/camera/frames, and without one the Vision Pipeline plugin's camera
+    # is asked, but only while that plugin is running.
     options.pop("camera_frame", None)
+    options.pop("camera_frame_age_s", None)
+    camera_frame_id = options.pop("camera_frame_id", None)
     if not image_data:
-        try:
-            from backend.utils.vision_context_utils import get_active_camera_frame
-            camera_frame = get_active_camera_frame()
-            if camera_frame:
-                options["camera_frame"] = camera_frame
-        except Exception:
-            pass
+        options.update(_camera_frame_options(camera_frame_id))
 
     def run_engine():
         run_chat_turn(

@@ -21,9 +21,16 @@ nests every reply under the thread's first comment, which is often the
 account's own. So there the test is the thread itself: its newest comment
 must be someone else's, and its replies must be open to read.
 
+Own community. Nothing is drafted for or posted to the install's own
+community (``own_community``): on Reddit, the subreddit named after the
+profile's name or account handle. Promoting a project inside its own
+community is talking to itself, so this holds for comments, shares and posts
+alike, in the scouts, the drafters and at post time.
+
 Links. Every link in a draft must be one the install already calls its own
 (``own_links``: the profile's site, repo and videos, the links in the pitch
-sheet, the share links and monitored videos in the targets file) or the
+sheet, the share links and monitored videos in the targets file, and the
+materials bin) or the
 thread it is posted in, and no word may be a near miss of the product's name
 (``link_problems``). An install with no links of its own has nothing to
 compare against, so only the name is checked.
@@ -47,6 +54,7 @@ OWN_CONTENT = "own_content"
 ALREADY_REPLIED = "already_replied_in_thread"
 AUTHOR_UNREADABLE = "author_unreadable"
 LINK_CHECK_FAILED = "link_check_failed"
+OWN_COMMUNITY = "own_community"
 
 # Actions that answer something. A share or a post is the account's own new
 # post and answers nothing.
@@ -82,6 +90,7 @@ class Refusal(NamedTuple):
                 "could not be told apart from our own content"
             ),
             LINK_CHECK_FAILED: "Nothing was posted: the draft's links or product name did not pass the check",
+            OWN_COMMUNITY: "Nothing was posted: outreach does not promote in its own community",
         }.get(self.code, "Nothing was posted")
         return f"{lead} ({self.detail})."
 
@@ -110,6 +119,44 @@ def our_names(platform: Optional[str], extra: Iterable[str] = ()) -> set[str]:
         names.update(_connected_youtube_names())
     names.update(extra)
     return {n for n in (norm_name(name) for name in names) if n}
+
+
+def _community_key(name: Optional[str]) -> str:
+    """A community or product name as compared: letters and digits only."""
+    return re.sub(r"[^a-z0-9]", "", str(name or "").casefold())
+
+
+def reddit_community(url: Optional[str]) -> str:
+    """The subreddit a Reddit URL is in ("" when it names none)."""
+    parsed = urlparse(url or "")
+    host = _host(parsed.hostname)
+    if host != "reddit.com" and not host.endswith(".reddit.com"):
+        return ""
+    m = re.match(r"/r/([^/]+)", parsed.path or "")
+    return m.group(1) if m else ""
+
+
+def is_own_community(platform: Optional[str], community: Optional[str]) -> bool:
+    """True when ``community`` is this install's own: on Reddit, the
+    subreddit named after the profile's name or its account handle."""
+    if (platform or "").strip().lower() != "reddit":
+        return False
+    key = _community_key(community)
+    if not key:
+        return False
+    from backend.services.social_outreach import profile
+
+    current = profile.load()
+    return key in {k for k in (_community_key(current.name), _community_key(norm_name(current.account_handle))) if k}
+
+
+def community_refusal(platform: Optional[str], target_url: Optional[str]) -> Optional[Refusal]:
+    """Why nothing may be drafted for or posted at ``target_url``: it is in
+    the install's own community. None otherwise."""
+    community = reddit_community(target_url) if (platform or "").strip().lower() == "reddit" else ""
+    if community and is_own_community(platform, community):
+        return Refusal(OWN_COMMUNITY, f"r/{community} is this project's own community")
+    return None
 
 
 def _connected_youtube_names() -> list[str]:
@@ -198,8 +245,9 @@ def record_refusal(
     extra_names: Iterable[str] = (),
     prior: Optional[list] = None,
 ) -> Optional[Refusal]:
-    """Why a comment or reply on this target may not be drafted or posted,
-    from what is already known without the page: who wrote what it answers
+    """Why a draft for this target may not be written or posted, from what is
+    already known without the page: whether the target is the install's own
+    community (any action), and for a comment or reply who wrote what it answers
     (``author``, when the scout recorded it) and what this account posted
     before. ``prior`` replaces the query for the account's live rows.
 
@@ -207,6 +255,9 @@ def record_refusal(
     """
     platform = (platform or "").strip().lower()
     action = (action or "").strip().lower()
+    own = community_refusal(platform, target_url)
+    if own:
+        return own
     if action not in ANSWERS:
         return None
     ours = our_names(platform, extra_names)
@@ -440,9 +491,12 @@ def own_links(current=None) -> list[str]:
     from backend.services.social_outreach import profile
 
     current = current or profile.load()
+    from backend.services.social_outreach import materials
+
     links = [item.get("url") or "" for item in current.videos]
     links += _pitch_links()
     links += _targets_links()
+    links += materials.urls()
     return [link for link in links if link]
 
 

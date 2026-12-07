@@ -27,6 +27,8 @@ import { ActionButton } from "../settings/ui";
 import { guardedMediaSrc } from "../../utils/assetGuard";
 import ArtifactCard, { CSVTable, artifactShape } from "./ArtifactCard";
 import SelfEditNotice from "./SelfEditNotice";
+import VarkVidPlanCard from "./VarkVidPlanCard";
+import AgentUndoNotice from "./AgentUndoNotice";
 import { consentImageSrc } from "./consentApproval";
 import { translate, useUiTranslation } from "../../i18n";
 import { STEP_COLORS, stepHeaderSx, stepTitleSx, stepBodySx } from "./stepText";
@@ -49,14 +51,17 @@ const ToolCallCard = ({
   consent,
   consentImage,
   consentPrompt,
+  approvalReason,
+  approvalOnceOnly,
   messageId,
   requestId,
   cardKey,
 }) => {
   const { t } = useUiTranslation();
   const artifact = result?.artifact || null;
-  // A card that produced a file opens by default so the file is visible in the thread.
-  const [expanded, setExpanded] = useState(Boolean(artifact));
+  const varkvid = result?.card?.kind === "varkvid" ? result.card : null;
+  // A card that produced a file, or has a plan to check, opens by default so it is visible in the thread.
+  const [expanded, setExpanded] = useState(Boolean(artifact || varkvid));
   const [feedback, setFeedback] = useState(null); // null | "up" | "down"
   const [taughtNote, setTaughtNote] = useState("");
   const [responded, setResponded] = useState(false);
@@ -67,6 +72,10 @@ const ToolCallCard = ({
   useEffect(() => {
     if (artifactKey) setExpanded(true);
   }, [artifactKey]);
+  const varkvidKey = varkvid?.job_id || null;
+  useEffect(() => {
+    if (varkvidKey) setExpanded(true);
+  }, [varkvidKey]);
 
   const showFeedback = FEEDBACK_TOOLS.has(toolName) && result && !isPending;
 
@@ -252,6 +261,15 @@ const ToolCallCard = ({
                 data-testid="tool-approval-card"
                 sx={{ mb: 1, p: 1.25, bgcolor: "background.paper", borderRadius: 1, border: "1px solid", borderColor: "divider" }}
               >
+                {approvalReason && (
+                  <Typography
+                    variant="body2"
+                    data-testid="tool-approval-reason"
+                    sx={{ display: "block", mb: 0.75, whiteSpace: "pre-wrap" }}
+                  >
+                    {approvalReason}
+                  </Typography>
+                )}
                 <Typography variant="body2" sx={{ display: "block", mb: 1 }}>
                   {t("chat.toolCall.approvalPrompt")}
                 </Typography>
@@ -259,13 +277,15 @@ const ToolCallCard = ({
                   <ActionButton kind="primary" onClick={() => handleApproval(true)}>
                     {t("chat.toolCall.approve")}
                   </ActionButton>
-                  <ActionButton
-                    kind="neutral"
-                    tooltip={t("chat.toolCall.alwaysApproveTooltip", { tool: toolName })}
-                    onClick={() => handleApproval(true, "always")}
-                  >
-                    {t("chat.toolCall.alwaysApprove")}
-                  </ActionButton>
+                  {!approvalOnceOnly && (
+                    <ActionButton
+                      kind="neutral"
+                      tooltip={t("chat.toolCall.alwaysApproveTooltip", { tool: toolName })}
+                      onClick={() => handleApproval(true, "always")}
+                    >
+                      {t("chat.toolCall.alwaysApprove")}
+                    </ActionButton>
+                  )}
                   <ActionButton kind="link" onClick={() => handleApproval(false)}>
                     {t("chat.toolCall.reject")}
                   </ActionButton>
@@ -336,7 +356,26 @@ const ToolCallCard = ({
 
           {artifact && <ArtifactCard artifact={artifact} />}
 
+          {varkvid && <VarkVidPlanCard card={varkvid} />}
+
           {result?.self_edit && <SelfEditNotice edit={result.self_edit} />}
+
+          {/* What was checked after the call, and the files it changed */}
+          {result?.verification?.summary && (
+            <Typography
+              variant="caption"
+              data-testid="tool-outcome-check"
+              sx={{
+                display: "block",
+                mt: 0.5,
+                wordBreak: "break-word",
+                color: result.verification.ok === false ? "error.main" : "text.secondary",
+              }}
+            >
+              {result.verification.summary}
+            </Typography>
+          )}
+          {result?.undo && <AgentUndoNotice undo={result.undo} />}
 
           {/* Thumbs up/down feedback for agent tasks */}
           {showFeedback && (
@@ -391,6 +430,9 @@ ToolCallCard.propTypes = {
     output: PropTypes.string,
     error: PropTypes.string,
     artifact: artifactShape,
+    verification: PropTypes.shape({ ok: PropTypes.bool, summary: PropTypes.string }),
+    undo: PropTypes.object,
+    card: PropTypes.object,
   }),
   durationMs: PropTypes.number,
   isPending: PropTypes.bool,
@@ -405,6 +447,8 @@ ToolCallCard.propTypes = {
   consent: PropTypes.bool,
   consentImage: PropTypes.string,
   consentPrompt: PropTypes.string,
+  approvalReason: PropTypes.string,
+  approvalOnceOnly: PropTypes.bool,
 };
 
 export default ToolCallCard;

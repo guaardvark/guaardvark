@@ -227,6 +227,10 @@ def download_model():
         if blocked:
             return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
 
+    # The plugin's sidecar fetches from GitHub releases or the Hub, outside
+    # this process's guard, so Network Access is asked before handing it on.
+    from backend.utils import network_access as na
+    na.require_mode(na.INTERNET, "model-install")
     data, status = _proxy_post_download("/models/download", {"model": model})
     if status in (200, 202) and isinstance(data, dict):
         if data.get("already_installed"):
@@ -694,8 +698,9 @@ def _free_sibling_name(document, physical_path: Path, ext: str) -> tuple[Path, s
 
 def _file_beside(source_id: int, out_path: Path, doc_path: str) -> dict:
     """Add the upscaled file to the source document's folder."""
+    from datetime import datetime as _datetime
+
     from backend.models import Document as DBDocument, db
-    from backend.utils.clock import utcnow
 
     source = db.session.get(DBDocument, source_id)
     row = DBDocument(
@@ -705,7 +710,7 @@ def _file_beside(source_id: int, out_path: Path, doc_path: str) -> dict:
         type=out_path.suffix.lower(),
         size=out_path.stat().st_size,
         index_status="NOT_INDEXED",
-        uploaded_at=utcnow(),
+        uploaded_at=_datetime.now(),
     )
     db.session.add(row)
     db.session.commit()

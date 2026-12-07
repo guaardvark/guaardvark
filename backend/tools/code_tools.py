@@ -309,6 +309,12 @@ def _read_code_input(tool: BaseTool, filepath: str) -> tuple[Optional[str], Opti
     return None, f"'{filepath}' was not found in this Guaardvark checkout or its uploads", None
 
 
+def _written_size(text: str) -> dict:
+    """``size_bytes`` of ``text`` as a text-mode write stores it, for the
+    outcome check; empty where newlines are translated on the way to disk."""
+    return {"size_bytes": len(text.encode("utf-8"))} if os.linesep == "\n" else {}
+
+
 def _output_file_path(output_dir: str, output_filename: Any) -> str:
     """The file codegen writes: a relative name strictly inside output_dir.
     Raises ValueError with the reason otherwise."""
@@ -343,6 +349,7 @@ class CodeGeneratorTool(BaseTool):
     """
 
     name = "codegen"
+    reads_outside = "a file"
     read_only = False
     # Writes OUTPUT_DIR/code/<output_filename>, replacing a file of that name.
     destructive = True
@@ -486,6 +493,23 @@ class CodeGeneratorTool(BaseTool):
             if aimed and self._resolves(output_name):
                 return output_name
         return None
+
+    def file_effects(self, params) -> list:
+        """The one file a call replaces (BaseTool.file_effects)."""
+        from backend.config import OUTPUT_DIR
+        try:
+            return [{"op": "write", "path": _output_file_path(
+                os.path.join(OUTPUT_DIR, "code"), params.get("output_filename"))}]
+        except ValueError:
+            return []
+
+    def outcome_checks(self, params, result) -> list:
+        if not result.success:
+            return []
+        checks = self.file_effects(params)
+        size = (result.metadata or {}).get("size_bytes")
+        return [{"kind": "file_exists", "path": c["path"], "written_now": True,
+                 **({"bytes": size} if isinstance(size, int) else {})} for c in checks]
 
     def execute(self, **kwargs) -> ToolResult:
         """Generate or modify code based on instructions"""
@@ -679,7 +703,8 @@ OUTPUT THE COMPLETE FILE NOW (no explanations, no markdown fences, just code):""
                     "filename": output_filename,
                     "language": language,
                     "had_input_file": bool(input_content),
-                    "lines": line_count
+                    "lines": line_count,
+                    **_written_size(code_content),
                 }
             )
 
@@ -697,6 +722,7 @@ class CodeAnalysisTool(BaseTool):
     """
 
     name = "analyze_code"
+    reads_outside = "a file"
     # The review is the answer, and it cost a model call: the chat model reads
     # it, not its first two lines. 6000 is read_ast_node's budget.
     observation_chars = 6000

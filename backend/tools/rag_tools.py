@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
 from backend.services.indexing_service import search_with_llamaindex
 from backend.utils.backend_http import is_mcp_transport, run_tool_in_backend
+from backend.utils.page_ocr import OCR_NOTE
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,18 @@ def _render(query: str, results: List[Dict[str, Any]], trace: Dict[str, Any]) ->
         head.append(f"!! DEGRADED — {trace.get('degraded_reason')}")
     if trace.get("error"):
         head.append(f"!! ERROR — {trace['error']}")
+    # Vector search always returns its nearest passages, so a question about
+    # something that is not indexed at all still gets a full list. Saying
+    # whether the words themselves occur anywhere is what tells the two apart.
+    exact = trace.get("exact_words")
+    if exact == 0 and results:
+        head.append(
+            f"!! NO EXACT MATCH — no indexed passage contains the words \"{query}\". The passages below "
+            "are only the nearest by meaning and may be about something else. If it names something "
+            "of the person's, look with find_files and search_files before answering."
+        )
+    elif exact:
+        head.append(f"exact words found in {exact if exact < 1000 else '1000+'} passage(s)")
 
     if not results:
         head.append("")
@@ -73,6 +86,7 @@ def _render(query: str, results: List[Dict[str, Any]], trace: Dict[str, Any]) ->
         return "\n".join(head)
 
     body = []
+    any_ocr = False
     for i, r in enumerate(results, 1):
         meta = r.get("metadata") or {}
         src = meta.get("source_filename") or meta.get("file_path") or "unknown source"
@@ -92,8 +106,12 @@ def _render(query: str, results: List[Dict[str, Any]], trace: Dict[str, Any]) ->
         text = (r.get("text") or "").strip()
         if len(text) > _CHUNK_CHARS:
             text = text[:_CHUNK_CHARS].rstrip() + f"… [+{len(r['text']) - _CHUNK_CHARS} chars]"
-        body.append(f"\n[{i}] {src}{loc}{score_s}\n{text}")
+        ocr = " · OCR" if meta.get("text_quality") == "ocr" else ""
+        any_ocr = any_ocr or bool(ocr)
+        body.append(f"\n[{i}] {src}{loc}{ocr}{score_s}\n{text}")
 
+    if any_ocr:
+        head.append(OCR_NOTE)
     return "\n".join(head) + "\n" + "\n".join(body)
 
 
@@ -105,6 +123,7 @@ class KnowledgeSearchTool(BaseTool):
     """
 
     name = "search_knowledge_base"
+    reads_outside = "an indexed document"
     read_only = True
     # The passages are the answer: at the 500 default the model read the
     # header and the start of one passage.
@@ -184,6 +203,11 @@ class KnowledgeSearchTool(BaseTool):
             )
             results = payload["results"]
             trace = payload["trace"]
+            try:
+                from backend.services.indexing_service import exact_words_count
+                trace["exact_words"] = exact_words_count(query, project_id)
+            except Exception:
+                trace["exact_words"] = None
 
             # An empty result set is a real answer, not a failure -- reporting it as
             # an error made "nothing indexed matches" indistinguishable from "the

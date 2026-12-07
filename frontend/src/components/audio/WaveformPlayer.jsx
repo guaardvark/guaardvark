@@ -128,10 +128,14 @@ const WaveformPlayer = ({ src, title, duration, onDownload, color }) => {
             size="small"
             value={progress}
             onChange={handleSliderChange}
-            sx={{ 
+            sx={{
               mt: -1.5,
               color: color || "primary.main",
-              "& .MuiSlider-thumb": { width: 12, height: 12 }
+              "& .MuiSlider-thumb": { width: 12, height: 12 },
+              // The value moves a little every animation frame. MUI's 150 ms
+              // `left`/`width` transition restarts on each change and never
+              // gets anywhere, so the thumb stood still while the song played.
+              "& .MuiSlider-thumb, & .MuiSlider-track": { transition: "none" },
             }}
           />
         </Box>

@@ -3,6 +3,7 @@
 
 import { announceRefusal, authRefusalCode, describeAuthRefusal, isBackendUrl } from "./apiAuth";
 import { isQueueUnreachable, queueUnreachableMessage } from "./taskQueue";
+import { networkAccessBlockOf } from "./networkAccess";
 import { translate } from "../i18n";
 
 // Default to '/api' so requests use the Vite proxy during development
@@ -82,6 +83,10 @@ export const handleResponse = async (response, options = {}) => {
     error.status = response.status;
     error.data = errorData;
     if (queueDown) error.queueUnreachable = true;
+    // Network Access refused the work: the message is the server's sentence,
+    // and offerNetworkAccess(error, retry) can offer the way through.
+    const blocked = response.status === 409 ? networkAccessBlockOf(errorData) : null;
+    if (blocked) error.networkAccess = blocked;
     if (refusal) {
       error.authRefused = refusal;
       // ApiKeyRefusalNotice tells pages that only log their errors.

@@ -120,7 +120,10 @@
     "installMultilingualFirst": "Install Chatterbox Multilingual first",
     "moreLanguages": "Add 22 more languages...",
     "withoutPreprocessor": "without {{what}}",
-    "pickUnconsented": "Imported clips without consent: pick one to confirm it"
+    "pickUnconsented": "Imported clips without consent: pick one to confirm it",
+    "installPackFirst": "Install {{name}}: it adds {{adds}}",
+    "languagePacks": "Add language packs...",
+    "speaksInLanguageDefault": "No voice picked: speaks in your default voice for this language, {{name}}."
   },
   "music": {
     "title": "Music Composer",
@@ -168,6 +171,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "Section tags like [Verse], [Chorus], [Bridge] shape the song; MiniMax Music 3 sings them, ACE-Step follows them where it can.",
     "duration": "Duration: {{seconds}} seconds",
+    "durationUpTo": "Up to {{seconds}} seconds",
+    "durationUpToHelp": "MiniMax Music 3 ends the song where the lyrics and the outro end; this is only the limit.",
     "polishedFallback": "Polished prompt (fallback — Ollama unavailable)",
     "polished": "Polished prompt",
     "discard": "Discard",
@@ -189,7 +194,32 @@
     "polishPreview": "Polish & Preview",
     "composing": "Composing...",
     "compose": "Compose Music",
-    "scheduledName": "Song: {{style}}"
+    "scheduledName": "Song: {{style}}",
+    "recipeLabel": "Recipe",
+    "recipePlaceholder": "Start from a recipe",
+    "recipeHint": "A recipe fills in the style, tempo, key, meter, length and a section outline. Change any of it after.",
+    "recipeInstrumental": "instrumental",
+    "recipeNeedsAce15": "Tempo, key and meter are used by ACE-Step 1.5 only. Install it in Manage models to send them.",
+    "recipeNeedsAce15Pick": "Tempo, key and meter are used by ACE-Step 1.5 only. Pick it as the model to send them.",
+    "addSection": "Add a section:",
+    "songTitle": "Title",
+    "songTitlePlaceholder": "Optional",
+    "songTitleHelp": "Names a scheduled song. The song file keeps its own name.",
+    "writeLyrics": "Write lyrics",
+    "writeAgain": "Write again",
+    "finishLyrics": "Finish my lyrics",
+    "writing": "Writing...",
+    "writeHelp": "The chat model writes lyrics from your style, or finishes the ones you started. Nothing is composed until you press Compose Music.",
+    "writeInstrumentalOff": "Turn off Instrumental only to write lyrics.",
+    "writeNeedsDescription": "Describe the song under Style, or pick a recipe, before writing lyrics.",
+    "writeEmpty": "The chat model came back without lyrics. Try again, or write them yourself.",
+    "writeFailed": "The lyrics could not be written.",
+    "writeFallback": "The chat model did not answer, so these lyrics were not written by it. Read them before composing.",
+    "writeFallbackReason": "Written without the chat model: {{reason}}",
+    "lyricsWritten": "Lyrics written.",
+    "lyricsFinished": "Your lyrics were finished.",
+    "undo": "Undo",
+    "writeChatModelDown": "The local chat model did not answer, so nothing was written. Check that a chat model is chosen and Ollama is running, then try again."
   },
   "fx": {
     "title": "FX & Foley Generator",
@@ -280,7 +310,14 @@
     "renameTitle": "Rename this voice",
     "renameKeeps": "Everything already set to this voice keeps using it.",
     "renameFailed": "The name could not be saved.",
-    "saved": "Saved {{name}}. It is picked for this voiceover: type a script and generate to hear it."
+    "saved": "Saved {{name}}. It is picked for this voiceover: type a script and generate to hear it.",
+    "defaultFor": "Default for {{language}}",
+    "languageDefaultHelp": "Speaks {{language}} when a request names the language and no voice. A voice you pick always wins.",
+    "languageDefaultMenu": "Default for a language",
+    "languageDefaultMenuHelp": "Pick a language this voice speaks when no voice is picked. Each language has one default.",
+    "clearDefaultFor": "No longer the default for {{language}}",
+    "defaultNow": "now: {{name}}",
+    "languageDefaultFailed": "The default voice could not be changed."
   },
   "recorder": {
     "title": "Record my voice",
@@ -308,6 +345,39 @@
       "denied": "The browser was not allowed to use the microphone. Allow it for this page, then record again.",
       "no-microphone": "No microphone was found.",
       "failed": "The microphone could not be started."
+    }
+  },
+  "sing": {
+    "button": "Sing it in my voice",
+    "buttonRunning": "Singing in your voice…",
+    "buttonTooltip": "Experimental: re-sing a song's vocal in one of your saved voices.",
+    "title": "Sing it in my voice",
+    "experimental": "Experimental. The song's vocal is separated, re-sung in your saved voice and put back over the music. How close it gets depends on the song and on the voice clip. A three-minute song takes a minute or two.",
+    "song": "Song: {{name}}",
+    "songJustMade": "the song just made",
+    "noSong": "No song chosen yet.",
+    "choose": "Choose a song",
+    "chooseAnother": "Choose another",
+    "pickerTitle": "Choose the song to re-sing",
+    "voice": "Voice",
+    "noVoices": "You have no saved voice yet. Record or import one on the Voice tab, then come back.",
+    "keepMelody": "Keep the original melody",
+    "keepMelodyHelp": "On, the new voice sings the song's own notes. Off, it keeps the words and timing but not the tune, and finishes sooner.",
+    "start": "Start",
+    "again": "Sing it again",
+    "cancel": "Cancel",
+    "close": "Close",
+    "failed": "The song could not be re-sung.",
+    "resultPlayer": "The song in your voice",
+    "saved": "Saved to Files, in the Audio folder.",
+    "stages": {
+      "queued": "Waiting to start",
+      "waiting_for_gpu": "Waiting for another job to finish with the graphics card",
+      "separate": "Separating the vocal from the music",
+      "convert": "Changing the voice",
+      "melody": "Putting the melody back. This is the longest step and shows no percentage.",
+      "done": "Finishing",
+      "working": "Working"
     }
   }
 }

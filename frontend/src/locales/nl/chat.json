@@ -164,13 +164,6 @@
     "label": "Samengesteld uit resultaten van tools",
     "tooltip": "Het model heeft zijn volledige toolbudget gebruikt en antwoordde op basis van wat het vond."
   },
-  "webSearchOffer": {
-    "search": "Zoek op het web naar dit",
-    "searchTooltip": "Verstuurt je vraag één keer naar de zoekmachine.",
-    "searchSent": "Zoekopdracht verzonden.",
-    "enable": "Schakel webtoegang in om dit te zoeken",
-    "enableHint": "Webtoegang staat uit, dus er werd niets verzonden. Schakel het in via Instellingen > Chat > Webtoegang en stel de vraag opnieuw."
-  },
   "agentNote": {
     "sending": "Opmerking voor de agent — verzenden…",
     "sent": "Opmerking voor de agent terwijl deze werkte",
@@ -386,7 +379,7 @@
     "webSearch": {
       "label": "Webzoek",
       "hint": "Zoek op het web en beantwoord op basis van wat er gevonden wordt",
-      "off": "Webtoegang is uit. Zet het aan in Instellingen om op het web te zoeken"
+      "off": "Webzoeken staat uit. Zet in Instellingen Netwerktoegang op Internet met Webzoeken aan om op het web te zoeken"
     },
     "code": {
       "label": "Bekijk mijn code",

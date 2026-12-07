@@ -33,10 +33,16 @@ from backend.models import (
     Client, Project, Rule, Website, Task, Document, LLMSession,
     InterconnectorLearning, Image
 )
+from backend.utils import network_access as na
+from backend.utils.clock import iso_local, now_iso
 from backend.utils import node_auth
 from backend.services import interconnector_transition
 from backend.services.interconnector_sync_service import get_sync_service
-from backend.services.interconnector_file_sync_service import get_file_sync_service
+from backend.services.interconnector_file_sync_service import (
+    INVENTORY_DEFAULT_ON,
+    INVENTORY_SWITCH_KEY,
+    get_file_sync_service,
+)
 from backend.services.interconnector_sync_registry import (
     MasterCoreFilesRegistry,
     classify_against_master,
@@ -133,6 +139,10 @@ DEFAULT_CONFIG = {
     # UI) are not read.
     "images_on_master": False,
     "require_file_approval": True,
+    # On: a sync carries the paths named in default_sync_paths and every other
+    # file the repository tracks that passes the exclude rules. Off: the named
+    # paths only (GET /sync/inventory shows the difference).
+    INVENTORY_SWITCH_KEY: INVENTORY_DEFAULT_ON,
 }
 
 def _is_production():
@@ -778,14 +788,14 @@ def get_status():
                 InterconnectorSyncHistory.sync_timestamp.desc()
             ).first()
             if last_sync:
-                last_sync_time = last_sync.sync_timestamp.isoformat()
+                last_sync_time = iso_local(last_sync.sync_timestamp)
         else:
             # For master, get most recent sync from any node
             last_sync = db.session.query(InterconnectorSyncHistory).order_by(
                 InterconnectorSyncHistory.sync_timestamp.desc()
             ).first()
             if last_sync:
-                last_sync_time = last_sync.sync_timestamp.isoformat()
+                last_sync_time = iso_local(last_sync.sync_timestamp)
 
         # Determine connection status
         connection_status = "idle"
@@ -925,8 +935,8 @@ def debug_nodes():
                 "port": node.port,
                 "status": node.status,
                 "node_mode": node.node_mode,
-                "last_heartbeat": node.last_heartbeat.isoformat() if node.last_heartbeat else None,
-                "registered_at": node.registered_at.isoformat() if node.registered_at else None,
+                "last_heartbeat": iso_local(node.last_heartbeat),
+                "registered_at": iso_local(node.registered_at),
                 "time_since_heartbeat": None,
             }
             
@@ -1597,6 +1607,7 @@ def test_all_client_connections():
         if config.get("node_mode") != "master":
             logger.warning(f"[SYNC] Client connections test rejected: Not in master mode (mode={config.get('node_mode')})")
             return error_response("Client connections test is only available on master nodes", 400)
+        na.require_mode(na.LOCAL, "interconnector")
 
         # Get all active nodes
         nodes = db.session.query(InterconnectorNode).filter(
@@ -1646,6 +1657,14 @@ def test_all_client_connections():
                 client_url = client_host
                 if ':' not in client_host.split('://')[1]:
                     client_url = f"{client_url}:{client_port}"
+
+            refused = na.check(client_url, "interconnector")
+            if refused is not None:
+                node_result["connection_status"] = "network_access_off"
+                node_result["error"] = refused.message
+                summary["failed"] += 1
+                results.append(node_result)
+                continue
 
             try:
                 # Test connection and get sync history
@@ -1716,11 +1735,13 @@ def test_all_client_connections():
                 "nodes_tested": len(nodes),
                 "results": results,
                 "summary": summary,
-                "timestamp": datetime.now().isoformat(),
+                "timestamp": now_iso(),
             },
             f"Tested {len(nodes)} client nodes"
         )
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"[SYNC] Error testing all client connections: {e}", exc_info=True)
         return error_response(f"Failed to test client connections: {str(e)}", 500)
@@ -1760,6 +1781,7 @@ def test_client_connection(node_id):
         
         # Test connection by calling client's status endpoint
         test_url = f"{client_url}/api/interconnector/status"
+        na.require(client_url, "interconnector")
         
         logger.debug(
             f"[SYNC] Testing client status endpoint for "
@@ -1837,6 +1859,8 @@ def test_client_connection(node_id):
             logger.error(f"[SYNC] Error testing client connection: {e}", exc_info=True)
             return error_response(f"Connection test failed: {str(e)}", 500)
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"[SYNC] Error in client connection test: {e}", exc_info=True)
         return error_response(f"Connection test failed: {str(e)}", 500)
@@ -2373,6 +2397,13 @@ def broadcast_push_to_client(self, broadcast_id: str, node_id: str, payload: Dic
             return {"status": "error", "error": "Node or target not found"}
 
         client_url = f"{_build_client_url(node)}/api/interconnector/sync/manual"
+        refused = na.check(client_url, "interconnector")
+        if refused is not None:
+            # Not retried: the mode, not the client, is what stops it.
+            target.status = "failed"
+            target.error_message = refused.message
+            db.session.commit()
+            return {"status": "blocked", "node_id": node_id, "error": refused.message}
         target.status = "in_progress"
         target.started_at = datetime.now()
         db.session.commit()
@@ -2442,6 +2473,7 @@ def broadcast_push():
         config = _get_config()
         if not config.get("is_enabled") or config.get("node_mode") != "master":
             return error_response("Broadcast is only available in master mode with interconnector enabled", 400)
+        na.require_mode(na.LOCAL, "interconnector")
 
         data = request.get_json() or {}
         target_clients = data.get("target_clients")  # list or "all"
@@ -2519,7 +2551,12 @@ def broadcast_push():
             broadcast.status = "in_progress"
             db.session.commit()
 
-        return success_response({"broadcast_id": broadcast.id, "targets": [n.node_id for n in nodes]}, "Broadcast initiated")
+        result = {"broadcast_id": broadcast.id, "targets": [n.node_id for n in nodes]}
+        if payload["sync_files"]:
+            result["preflight"] = _sync_preflight_summary()
+        return success_response(result, "Broadcast initiated")
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         db.session.rollback()
         logger.error(f"[BROADCAST] Error initiating broadcast: {e}", exc_info=True)
@@ -2641,6 +2678,69 @@ def test_file_scanning():
     except Exception as e:
         logger.error(f"[SYNC] Error in file scan test: {e}", exc_info=True)
         return error_response(f"File scan test failed: {str(e)}", 500)
+
+
+def _sync_preflight_summary():
+    """The preflight's verdict and warnings without its file lists, or None."""
+    try:
+        from backend.services.interconnector_sync_inventory import preflight
+
+        file_sync_service = get_file_sync_service()
+        check = preflight(file_sync_service, file_sync_service.get_project_root())
+        return {
+            "ok": check["ok"],
+            "source": check["source"],
+            "inventory_on": check["inventory_on"],
+            "will_send": check["will_send"]["count"],
+            "warnings": check["warnings"],
+        }
+    except Exception as e:
+        logger.warning(f"[SYNC] Preflight check failed: {e}")
+        return None
+
+
+@interconnector_bp.route("/sync/inventory", methods=["GET"])
+def sync_inventory_report():
+    """Dry run of what a sync from this machine carries.
+
+    ``view=preflight`` returns the check to read before starting a sync (tracked
+    files that stay behind and why, files that are not committed). ``path=<file>``
+    answers for one file. The default is the full comparison of the sync paths
+    with the repository. Reads the local checkout only; nothing is hashed, sent
+    or changed.
+    """
+    try:
+        from backend.services import interconnector_sync_inventory as inventory
+
+        full = request.args.get("full", "").lower() in ("1", "true", "yes")
+        file_sync_service = get_file_sync_service()
+        root = file_sync_service.get_project_root()
+        switch = {
+            "key": INVENTORY_SWITCH_KEY,
+            "on": _get_config().get(INVENTORY_SWITCH_KEY) is True,
+        }
+        one_path = request.args.get("path")
+        if one_path:
+            answer = inventory.explain_path(file_sync_service, root, one_path, switch["on"])
+            return success_response(answer, "Sync path check")
+
+        listing = inventory.repository_files(root)
+        walked = inventory.allowlist_files(file_sync_service, root)
+        check = inventory.preflight(
+            file_sync_service, root, switch["on"], full=full, listing=listing, walked=walked
+        )
+        check["switch"] = switch
+        if request.args.get("view") == "preflight":
+            return success_response(check, "Sync preflight")
+        report = inventory.build_report(
+            file_sync_service, root, full=full, listing=listing, walked=walked
+        )
+        report["switch"] = switch
+        report["preflight"] = check
+        return success_response(report, "Sync inventory report")
+    except Exception as e:
+        logger.error(f"[SYNC] Error building the inventory report: {e}", exc_info=True)
+        return error_response(f"Inventory report failed: {str(e)}", 500)
 
 
 @interconnector_bp.route("/sync/files/verify", methods=["POST"])
@@ -3060,6 +3160,7 @@ def trigger_manual_sync():
         master_url = master_url.rstrip('/')
         if not master_url.startswith(('http://', 'https://')):
             master_url = f"http://{master_url}"
+        na.require(master_url, "interconnector")
 
         logger.info(
             f"[SYNC] Starting sync to master {_redact_log_value(master_url)}, "
@@ -3689,7 +3790,7 @@ def trigger_manual_sync():
             "summary": summary,
             "details": details,
             "sync_duration_ms": sync_duration_ms,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": now_iso(),
         }
 
         # Client-side: after applying the sync, re-detect hardware. If it changed
@@ -3710,6 +3811,8 @@ def trigger_manual_sync():
 
         return success_response(result, "Synchronization completed")
 
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         db.session.rollback()
         logger.error(f"Error during manual sync: {e}")
@@ -3765,6 +3868,9 @@ def test_connection():
         if not request.is_json:
             return error_response("Request must be JSON", 400)
 
+        if not _get_config().get("is_enabled"):
+            return error_response("Interconnector is not enabled", 400)
+
         data = request.get_json() or {}
         master_url = data.get("master_url")
         master_api_key = data.get("master_api_key")
@@ -3791,6 +3897,7 @@ def test_connection():
         scheme = "https" if str(master_url).strip().startswith("https://") else "http"
         netloc = f"[{host}]" if ":" in host else host
         master_url = f"{scheme}://{netloc}:{port}"
+        na.require(master_url, "interconnector")
 
         # Build headers - conditionally include API key
         test_headers = {}
@@ -3887,6 +3994,8 @@ def check_for_updates():
             return error_response("Master URL not configured", 400)
         
         logger.info(f"[UPDATES] Fetching manifest from master {_redact_log_value(master_url)}")
+
+        na.require(master_url, "interconnector")
 
         fleet_auth, refusal = _client_fleet_auth()
         if refusal:
@@ -3995,9 +4104,11 @@ def check_for_updates():
             "summary": summary,
             "master_version": master_timestamp,
             "local_version": local_version,
-            "last_checked": datetime.now().isoformat()
+            "last_checked": now_iso()
         }, "Update check complete")
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error checking for updates: {e}", exc_info=True)
         return error_response(f"Update check failed: {str(e)}", 500)
@@ -4127,6 +4238,8 @@ def preview_updates():
         if not master_url:
             return error_response("Master URL not configured", 400)
 
+        na.require(master_url, "interconnector")
+
         fleet_auth, refusal = _client_fleet_auth()
         if refusal:
             return refusal
@@ -4210,6 +4323,8 @@ def preview_updates():
             "backup_note": "All existing files will be backed up before changes are applied."
         }, "Update preview generated")
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error previewing updates: {e}", exc_info=True)
         return error_response(f"Preview failed: {str(e)}", 500)
@@ -4248,6 +4363,8 @@ def apply_updates():
         
         if not master_url:
             return error_response("Master URL not configured", 400)
+
+        na.require(master_url, "interconnector")
 
         fleet_auth, refusal = _client_fleet_auth()
         if refusal:
@@ -4562,6 +4679,8 @@ def apply_updates():
            f"({summary['total_created']} new, {summary['total_updated']} modified, "
            f"{summary['total_skipped']} skipped)")
         
+    except na.NetworkAccessBlocked:
+        raise
     except Exception as e:
         logger.error(f"Error applying updates: {e}", exc_info=True)
         return error_response(f"Update failed: {str(e)}", 500)
@@ -4588,7 +4707,7 @@ def sync_status():
         master_url = config.get("master_url", "").rstrip("/")
         master_api_key = config.get("master_api_key", "")
         master_summary: Dict[str, Any] = {}
-        if master_url:
+        if master_url and na.check(master_url, "interconnector") is None:
             headers = {}
             if master_api_key:
                 headers["X-API-Key"] = master_api_key
@@ -4702,11 +4821,16 @@ def ask_family():
     data = request.get_json()
     if not data or "message" not in data:
         return error_response("message is required", 400)
+    if not _get_config().get("is_enabled"):
+        return error_response("Interconnector is not enabled", 400)
+    na.require_mode(na.LOCAL, "interconnector")
 
     nodes = db.session.query(InterconnectorNode).filter(InterconnectorNode.status == "active").all()
     for node in nodes:
+        api_url = f"http://{node.host}:{node.port}"
+        if na.check(api_url, "interconnector") is not None:
+            continue
         try:
-            api_url = f"http://{node.host}:{node.port}"
             resp = req.post(
                 f"{api_url}/api/chat/unified",
                 json={"message": data["message"], "session_id": data.get("session_id", "family_query")},

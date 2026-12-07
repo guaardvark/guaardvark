@@ -6,9 +6,8 @@ second while it is open and streaming; nothing else calls that route. Each
 frame served stamps the time in Redis, so the backend and the Celery worker
 read the same answer. A paused, collapsed or closed viewer stops the frames.
 
-This says a viewer is streaming, not that a person is looking at it; the
-watched outreach post pairs it with the person's own "Post now, I'm watching"
-click. Without Redis nobody counts as watching.
+This says a viewer is streaming, not that a person is looking at it. Pages
+show it; nothing is gated on it. Without Redis nobody counts as watching.
 """
 
 from __future__ import annotations
@@ -21,6 +20,7 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 FRAME_KEY = "agent_screen:viewer_frame_at"
+CHANGE_TOPIC = "agent_screen"
 # The viewer asks for a frame every 1/fps seconds (1 to 10 fps). A capture can
 # take a few hundred milliseconds on a busy machine; ten seconds without one
 # means the viewer is closed, paused or collapsed.
@@ -30,11 +30,8 @@ _KEY_TTL_S = 60
 # connect timeout each time.
 _RETRY_AFTER_S = 10.0
 
-NOT_WATCHING = (
-    "The Agent Screen is not open in the app. Open it from the sidebar, keep it "
-    "streaming, and press Post now again."
-)
-UNKNOWN = "Could not tell whether the Agent Screen is open (Redis unavailable); nothing was posted."
+NOT_WATCHING = "The Agent Screen is not open in the app. Open it from the sidebar to follow the agent."
+UNKNOWN = "Could not tell whether the Agent Screen is open (Redis unavailable)."
 
 _client = None
 _down_until = 0.0
@@ -63,11 +60,26 @@ def _failed(e: Exception) -> None:
 
 
 def note_frame() -> None:
-    """Record that the viewer was just served a frame. Never raises."""
+    """Record that the viewer was just served a frame. Never raises.
+
+    The first frame after a gap of more than WATCH_WINDOW_S means the viewer
+    has just opened; pages showing whether it is open are told (CHANGE_TOPIC).
+    """
     try:
         client = _redis()
-        if client is not None:
-            client.set(FRAME_KEY, repr(time.time()), ex=_KEY_TTL_S)
+        if client is None:
+            return
+        now = time.time()
+        previous = client.get(FRAME_KEY)
+        client.set(FRAME_KEY, repr(now), ex=_KEY_TTL_S)
+        try:
+            opened = previous is None or now - float(previous) > WATCH_WINDOW_S
+        except ValueError:
+            opened = True
+        if opened:
+            from backend.utils import live_changes
+
+            live_changes.announce(CHANGE_TOPIC)
     except Exception as e:  # noqa: BLE001 - a frame must not fail on bookkeeping
         _failed(e)
 

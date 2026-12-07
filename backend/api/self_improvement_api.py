@@ -5,6 +5,7 @@ import os
 from flask import Blueprint, request
 from backend.services.pending_fix_review import WAITING_STATUSES
 from backend.utils.response_utils import success_response, error_response
+from backend.utils.clock import iso_any
 
 logger = logging.getLogger(__name__)
 
@@ -351,7 +352,7 @@ def apply_fix(fix_id):
     from backend.services import pending_fix_review as review
     from backend.services import self_edit
     from backend.services.guarded_code_service import (
-        GuardedCodeError, apply_exact_replacement, resolve_repo_path,
+        GuardedCodeError, _read_for_edit, apply_exact_replacement, resolve_repo_path,
     )
     try:
         if fix.original_content is None or fix.proposed_new_content is None:
@@ -372,13 +373,21 @@ def apply_fix(fix_id):
                 409, error_code="FIX_FILE_CHANGED", data={"freshness": fresh})
 
         # The approval above is a person's answer to an inbound-guard hold on
-        # this edit; a block still needs its own approval. The text that was
-        # approved is applied exactly, or not at all.
+        # this edit; a block, or a hold that reaches off the machine, still
+        # needs its own approval. The text that was approved is applied
+        # exactly, or not at all.
         target, _rel = resolve_repo_path(fix.file_path)
         try:
             mtime_before = os.path.getmtime(target)
         except OSError:
             mtime_before = None
+        from backend.services import inbound_guard_service
+
+        if inbound_guard_service.is_on() and target.is_file():
+            refused = inbound_guard_service.own_decision_refusal_for_fix(fix, target, _read_for_edit(target)[1])
+            if refused is not None:
+                return error_response(str(refused), 409, refused.code,
+                                      data={"scan_id": refused.scan_id, "pending_fix_id": fix.id})
         if self_edit.is_own_code(target):
             # Same path as every other change to the install's own code: a
             # restore point, the import and test checks, and Revert.
@@ -395,7 +404,7 @@ def apply_fix(fix_id):
                 review.note_own_write(str(target), mtime_before)
                 return error_response(
                     f"The fix was applied, failed its checks and was undone: {record.get('error')} ({checks})",
-                    409, error_code="FIX_FAILED_CHECKS", data={"self_edit": record})
+                    409, error_code="FIX_FAILED_CHECKS", data={"self_edit": {**record, "created_at": iso_any(record.get("created_at"))}})
             applied = {"relative_path": record["files"][0]["path"], "self_edit_id": record["id"],
                        "restart_needed": record.get("restart_needed", False),
                        "reload_needed": record.get("reload_needed", False), "checks": record["checks"]}

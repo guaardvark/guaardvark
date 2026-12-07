@@ -48,6 +48,20 @@ export const deleteVoiceClip = async (clip) => {
   return response.data;
 };
 
+/**
+ * Write a song with the local chat model: `{description, style?, lyrics?,
+ * mode?: "write"|"rewrite", structure?: [str], instrumental?, language?, seed?}`
+ * resolves with `{title, style, lyrics, language, seed, model, notes, fallback,
+ * seconds}` (plus `reason` when `fallback` is true: the chat model did not
+ * answer and nothing was written). Send the returned seed back to recall a
+ * take (close, not always identical); leave it out for a new one. No audio
+ * is made.
+ */
+export const writeSong = async (payload) => {
+  const response = await axios.post(`${API_BASE}/audio-foundry/write-song`, payload);
+  return response.data;
+};
+
 const speechFailure = (data) => {
   const said = data?.message || data?.detail || data?.error;
   if (!said) return null;

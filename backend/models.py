@@ -22,13 +22,52 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import relationship  # Ensure relationship is imported
 
-from backend.utils.clock import iso_local, iso_utc, utcnow
+from backend.utils.clock import db_zone_known, iso_db, iso_local, iso_utc, set_db_zone, utcnow
 from backend.utils.display_paths import display_path, display_text
 
 logger = logging.getLogger(__name__)
 db = SQLAlchemy()
+
+
+@event.listens_for(Engine, "connect")
+def _record_db_session_zone(dbapi_connection, connection_record):
+    """Columns filled by db.func.now() hold the session zone's wall time; iso_db reads them in it."""
+    if db_zone_known() or not type(dbapi_connection).__module__.startswith("psycopg"):
+        return
+    try:
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute("SHOW TimeZone")
+            row = cursor.fetchone()
+        finally:
+            cursor.close()
+        if not getattr(dbapi_connection, "autocommit", False):
+            dbapi_connection.rollback()
+        set_db_zone(row[0] if row else None)
+    except Exception as e:
+        logger.debug("Could not read the database session zone: %s", e)
+
+
+def iso_task_updated_at(updated_at, created_at):
+    """tasks.updated_at with its offset.
+
+    The ORM default writes naive UTC, while code that assigns an aware datetime
+    stores the database session's wall time. Read as UTC first; a result before
+    the row's own (local) created_at means the value was the session's.
+    """
+    if updated_at is None:
+        return None
+    as_utc = iso_utc(updated_at)
+    if created_at is not None:
+        from datetime import timezone as _tz
+
+        if updated_at.replace(tzinfo=_tz.utc) < created_at.astimezone():
+            return iso_db(updated_at)
+    return as_utc
 
 
 
@@ -73,7 +112,7 @@ class Setting(db.Model):
         return {
             "key": self.key,
             "value": self.value,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "updated_at": iso_local(self.updated_at),
         }
 
 
@@ -98,7 +137,7 @@ class SystemSetting(db.Model):
         return {
             "key": self.key,
             "value": self.value,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "updated_at": iso_local(self.updated_at),
         }
 
 
@@ -127,8 +166,8 @@ class Model(db.Model):
             "name": self.name,
             "version": self.version,
             "quantized": self.quantized,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
         }
 
 
@@ -246,8 +285,8 @@ class Client(db.Model):
             "content_goals": content_goals,
             "regulatory_constraints": self.regulatory_constraints,
             "geographic_coverage": geographic_coverage,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
             "project_count": project_count,
         }
 
@@ -383,8 +422,8 @@ class Rule(db.Model):
             "is_active": self.is_active,
             "project_id": self.project_id,
             "project": project_info,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
         }
 
 
@@ -487,14 +526,14 @@ class Task(db.Model):
             "description": self.description,
             "status": self.status,
             "priority": self.priority,
-            "due_date": self.due_date.isoformat() if self.due_date else None,
+            "due_date": iso_utc(self.due_date),
             "type": self.type,
             "job_id": self.job_id,
             "output_filename": self.output_filename,
             "prompt_text": self.prompt_text,
             "model_name": self.model_name,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_task_updated_at(self.updated_at, self.created_at),
             "project_id": self.project_id,
             "project": project_info,
             "client_id": self.client_id,
@@ -508,8 +547,8 @@ class Task(db.Model):
             "schedule_type": self.schedule_type,
             "queue_rank": self.queue_rank,
             "cron_expression": self.cron_expression,
-            "next_run_at": self.next_run_at.isoformat() if self.next_run_at else None,
-            "last_run_at": self.last_run_at.isoformat() if self.last_run_at else None,
+            "next_run_at": iso_local(self.next_run_at),
+            "last_run_at": iso_local(self.last_run_at),
             "parent_task_id": self.parent_task_id,
             "retry_count": self.retry_count or 0,
             "max_retries": self.max_retries or 3,
@@ -556,7 +595,7 @@ class SocialOutreachLog(db.Model):
     def to_dict(self):
         return {
             "id": self.id,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
             "platform": self.platform,
             "action": self.action,
             "target_url": self.target_url,
@@ -652,8 +691,8 @@ class Project(db.Model):
             "deliverables": self.deliverables,
             "seo_strategy": self.seo_strategy,
             "root_path": self.root_path,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
             "document_count": doc_count,
             "website_count": website_count,
             "task_count": task_count,
@@ -714,14 +753,14 @@ class Website(db.Model):
             "competitor_url": self.competitor_url,
             "status": self.status,
             "last_crawled": (
-                self.last_crawled.isoformat() if self.last_crawled else None
+                iso_local(self.last_crawled)
             ),
             "project_id": self.project_id,
             "project": project_info,
             "client_id": self.client_id,
             "client": client_info,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
             "document_count": doc_count,
             "local_path": self.local_path,
         }
@@ -789,8 +828,8 @@ class Folder(db.Model):
             "website_id": self.website_id,
             "tags": self.tags,
             "notes": self.notes,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
             "subfolder_count": self.subfolders.count() if self.subfolders else 0,
             "document_count": self.documents.count() if self.documents else 0,
             "indexed_document_count": sum(1 for d in self.documents if d.index_status == 'INDEXED') if self.documents else 0,
@@ -809,8 +848,8 @@ class Folder(db.Model):
             "website_id": self.website_id,
             "tags": self.tags,
             "notes": self.notes,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
             "subfolder_count": 0,
             "document_count": 0,
             "indexed_document_count": 0,
@@ -966,7 +1005,7 @@ class Document(db.Model):
             "path": self.path,
             "type": self.type,
             "index_status": self.index_status,
-            "indexed_at": self.indexed_at.isoformat() if self.indexed_at else None,
+            "indexed_at": iso_local(self.indexed_at),
             "error_message": self.error_message,
 
             # Enhanced file storage fields
@@ -993,8 +1032,8 @@ class Document(db.Model):
             "tags": parsed_tags,
             "notes": self.notes,
             "indexing_job_id": self.indexing_job_id,  # Include job ID for progress tracking
-            "uploaded_at": self.uploaded_at.isoformat() if self.uploaded_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "uploaded_at": iso_local(self.uploaded_at),
+            "updated_at": iso_local(self.updated_at),
         }
 
     def to_dict_light(self):
@@ -1008,8 +1047,8 @@ class Document(db.Model):
             "index_status": self.index_status,
             "is_code_file": self.is_code_file,
             "folder_id": self.folder_id,
-            "uploaded_at": self.uploaded_at.isoformat() if self.uploaded_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "uploaded_at": iso_local(self.uploaded_at),
+            "updated_at": iso_local(self.updated_at),
         }
 
 
@@ -1080,7 +1119,7 @@ class LLMMessage(db.Model):
             "role": self.role,
             "content": self.content,
             "extra_data": self.extra_data,
-            "timestamp": self.timestamp.isoformat() if self.timestamp else None,
+            "timestamp": iso_local(self.timestamp),
         }
 
 
@@ -1109,7 +1148,7 @@ class LLMSessionSummary(db.Model):
             "end_message_id": self.end_message_id,
             "summary": self.summary,
             "message_count": self.message_count,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
         }
 
 
@@ -1142,7 +1181,7 @@ class SymbolHit(db.Model):
             "module": self.module,
             "mode_flags": self.mode_flags,
             "hit_count": self.hit_count,
-            "last_fired_at": self.last_fired_at.isoformat() if self.last_fired_at else None,
+            "last_fired_at": iso_local(self.last_fired_at),
             "static_reachability": self.static_reachability,
         }
 
@@ -1176,8 +1215,8 @@ class TrainingDataset(db.Model):
             "description": self.description,
             "path": self.path,
             "display": {"path": _shown_path(self.path)},
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
         }
 
 
@@ -1214,7 +1253,7 @@ class DeviceProfile(db.Model):
             "is_default": self.is_default,
             "is_active": self.is_active,
             "compute_capability": self.compute_capability,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
         }
 
 
@@ -1298,9 +1337,9 @@ class TrainingJob(db.Model):
             "gguf_path": self.gguf_path,
             "ollama_model_name": self.ollama_model_name,
             "quantization_level": self.quantization_level,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "started_at": self.started_at.isoformat() if self.started_at else None,
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "created_at": iso_local(self.created_at),
+            "started_at": iso_utc(self.started_at),
+            "completed_at": iso_utc(self.completed_at),
             "celery_task_id": self.celery_task_id,
             "checkpoint_path": self.checkpoint_path,
             "pid": self.pid,
@@ -1354,7 +1393,7 @@ class Generation(db.Model):
             "structured_html": self.structured_html,
             "brand_tone": self.brand_tone,
             "meta": meta,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
             "page_count": self.pages.count() if hasattr(self, 'pages') else 0,
             "client": self.client,
             "project": self.project,
@@ -1413,10 +1452,10 @@ class Page(db.Model):
             "content": self.content,
             "excerpt": self.excerpt,
             "meta": meta,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
             "status": self.status,
-            "approved_at": self.approved_at.isoformat() if self.approved_at else None,
-            "deleted_at": self.deleted_at.isoformat() if self.deleted_at else None
+            "approved_at": iso_local(self.approved_at),
+            "deleted_at": iso_local(self.deleted_at)
         }
 
 
@@ -1459,8 +1498,8 @@ class Image(db.Model):
             "file_size": self.file_size,
             "mime_type": self.mime_type,
             "tags": tags,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "last_used_at": self.last_used_at.isoformat() if self.last_used_at else None
+            "created_at": iso_local(self.created_at),
+            "last_used_at": iso_local(self.last_used_at)
         }
 
 
@@ -1502,12 +1541,12 @@ class InterconnectorNode(db.Model):
             "port": self.port,
             "node_mode": self.node_mode,
             "status": self.status,
-            "last_heartbeat": self.last_heartbeat.isoformat() if self.last_heartbeat else None,
+            "last_heartbeat": iso_local(self.last_heartbeat),
             "hardware_profile": json.loads(self.hardware_profile) if self.hardware_profile else {},
             "online": self.online,
             "sync_entities": json.loads(self.sync_entities) if self.sync_entities else [],
-            "registered_at": self.registered_at.isoformat() if self.registered_at else None,
-            "last_sync_time": self.last_sync_time.isoformat() if self.last_sync_time else None,
+            "registered_at": iso_local(self.registered_at),
+            "last_sync_time": iso_local(self.last_sync_time),
             "model_name": self.model_name,
             "vram_total": self.vram_total,
             "vram_free": self.vram_free,
@@ -1551,7 +1590,7 @@ class InterconnectorSyncHistory(db.Model):
             "sync_duration_ms": self.sync_duration_ms,
             "status": self.status,
             "error_message": self.error_message,
-            "sync_timestamp": self.sync_timestamp.isoformat() if self.sync_timestamp else None,
+            "sync_timestamp": iso_local(self.sync_timestamp),
         }
 
 
@@ -1588,9 +1627,9 @@ class InterconnectorConflict(db.Model):
             "conflict_fields": json.loads(self.conflict_fields) if self.conflict_fields else [],
             "resolution_strategy": self.resolution_strategy,
             "resolved": self.resolved,
-            "resolved_at": self.resolved_at.isoformat() if self.resolved_at else None,
+            "resolved_at": iso_local(self.resolved_at),
             "resolved_by": self.resolved_by,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
         }
 
 
@@ -1618,9 +1657,9 @@ class InterconnectorPendingChange(db.Model):
             "entity_type": self.entity_type,
             "entity_id": self.entity_id,
             "entity_data": json.loads(self.entity_data) if self.entity_data else None,
-            "queued_at": self.queued_at.isoformat() if self.queued_at else None,
+            "queued_at": iso_local(self.queued_at),
             "retry_count": self.retry_count,
-            "last_retry_at": self.last_retry_at.isoformat() if self.last_retry_at else None,
+            "last_retry_at": iso_local(self.last_retry_at),
             "status": self.status,
         }
 
@@ -1650,8 +1689,8 @@ class InterconnectorSyncProfile(db.Model):
             "entity_config": json.loads(self.entity_config) if self.entity_config else {},
             "file_config": json.loads(self.file_config) if self.file_config else {},
             "is_default": self.is_default,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
         }
 
 
@@ -1685,9 +1724,9 @@ class InterconnectorBroadcast(db.Model):
             "require_approval": self.require_approval,
             "priority": self.priority,
             "status": self.status,
-            "initiated_at": self.initiated_at.isoformat() if self.initiated_at else None,
-            "scheduled_for": self.scheduled_for.isoformat() if self.scheduled_for else None,
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "initiated_at": iso_local(self.initiated_at),
+            "scheduled_for": iso_local(self.scheduled_for),
+            "completed_at": iso_local(self.completed_at),
             "total_clients": self.total_clients,
             "successful_count": self.successful_count,
             "failed_count": self.failed_count,
@@ -1722,8 +1761,8 @@ class InterconnectorBroadcastTarget(db.Model):
             "broadcast_id": self.broadcast_id,
             "node_id": self.node_id,
             "status": self.status,
-            "started_at": self.started_at.isoformat() if self.started_at else None,
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "started_at": iso_local(self.started_at),
+            "completed_at": iso_local(self.completed_at),
             "items_pushed": self.items_pushed,
             "error_message": self.error_message,
             "retry_count": self.retry_count,
@@ -1759,8 +1798,8 @@ class InterconnectorPendingApproval(db.Model):
             "sync_type": self.sync_type,
             "files_data": json.loads(self.files_data) if self.files_data else [],
             "entities_data": json.loads(self.entities_data) if self.entities_data else {},
-            "received_at": self.received_at.isoformat() if self.received_at else None,
-            "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None,
+            "received_at": iso_local(self.received_at),
+            "reviewed_at": iso_local(self.reviewed_at),
             "status": self.status,
             "decision_reason": self.decision_reason,
             "approved_files": json.loads(self.approved_files) if self.approved_files else [],
@@ -1797,9 +1836,9 @@ class InterconnectorNodeIdentity(db.Model):
             "node_name": self.node_name,
             "hostname": self.hostname,
             "host": self.host,
-            "requested_at": self.requested_at.isoformat() if self.requested_at else None,
-            "decided_at": self.decided_at.isoformat() if self.decided_at else None,
-            "cert_expires_at": self.cert_expires_at.isoformat() if self.cert_expires_at else None,
+            "requested_at": iso_local(self.requested_at),
+            "decided_at": iso_local(self.decided_at),
+            "cert_expires_at": iso_local(self.cert_expires_at),
         }
 
 
@@ -1823,7 +1862,7 @@ class InterconnectorLearning(db.Model):
         return {
             "id": self.id,
             "source_node_id": self.source_node_id,
-            "timestamp": self.timestamp.isoformat() if self.timestamp else None,
+            "timestamp": iso_local(self.timestamp),
             "learning_type": self.learning_type,
             "description": self.description,
             "code_diff": self.code_diff,
@@ -1857,7 +1896,7 @@ class SelfImprovementRun(db.Model):
     def to_dict(self):
         return {
             "id": self.id,
-            "timestamp": self.timestamp.isoformat() if self.timestamp else None,
+            "timestamp": iso_local(self.timestamp),
             "node_id": self.node_id,
             "trigger": self.trigger,
             "status": self.status,
@@ -1913,9 +1952,9 @@ class PendingFix(db.Model):
             "status": self.status,
             "reviewed_by": self.reviewed_by,
             "review_notes": self.review_notes,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None,
-            "applied_at": self.applied_at.isoformat() if self.applied_at else None,
+            "created_at": iso_local(self.created_at),
+            "reviewed_at": iso_local(self.reviewed_at),
+            "applied_at": iso_local(self.applied_at),
         }
 
     def display_path(self) -> str:
@@ -2023,12 +2062,12 @@ class WordPressSite(db.Model):
             "pull_settings": pull_settings,
             "push_settings": push_settings,
             "status": self.status,
-            "last_pull_at": self.last_pull_at.isoformat() if self.last_pull_at else None,
-            "last_push_at": self.last_push_at.isoformat() if self.last_push_at else None,
-            "last_test_at": self.last_test_at.isoformat() if self.last_test_at else None,
+            "last_pull_at": iso_local(self.last_pull_at),
+            "last_push_at": iso_local(self.last_push_at),
+            "last_test_at": iso_local(self.last_test_at),
             "error_message": self.error_message,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
             "page_count": self.pages.count() if hasattr(self, "pages") else 0,
         }
 
@@ -2139,11 +2178,11 @@ class Connection(db.Model):
             "status": self.status,
             "enabled": self.enabled,
             "token_expires_at": self.token_expires_at.isoformat() if self.token_expires_at else None,
-            "last_test_at": self.last_test_at.isoformat() if self.last_test_at else None,
-            "last_used_at": self.last_used_at.isoformat() if self.last_used_at else None,
+            "last_test_at": iso_local(self.last_test_at),
+            "last_used_at": iso_local(self.last_used_at),
             "error_message": self.error_message,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
         }
 
 
@@ -2250,19 +2289,19 @@ class PublishRecord(db.Model):
             "attempt_count": self.attempt_count,
             "error_message": self.error_message,
             "requested_by": self.requested_by,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
-            "posted_at": self.posted_at.isoformat() if self.posted_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
+            "posted_at": iso_local(self.posted_at),
             # Scheduling times carry the server's offset, so a browser in another
             # zone reads the same moment.
-            "scheduled_at": self.scheduled_at.astimezone().isoformat() if self.scheduled_at else None,
+            "scheduled_at": iso_local(self.scheduled_at),
             "scheduled_natively": bool(self.scheduled_natively),
-            "approved_at": self.approved_at.astimezone().isoformat() if self.approved_at else None,
+            "approved_at": iso_local(self.approved_at),
             "ai_disclosure": bool(self.ai_disclosure),
-            "deleted_at": self.deleted_at.astimezone().isoformat() if self.deleted_at else None,
+            "deleted_at": iso_local(self.deleted_at),
             "post_options": _json(self.post_options, {}),
             "revision": self.revision or 0,
-            "edited_at": self.edited_at.astimezone().isoformat() if self.edited_at else None,
+            "edited_at": iso_local(self.edited_at),
             "edited_by": self.edited_by,
             "edited_fields": _json(self.edited_fields, []),
         }
@@ -2492,7 +2531,7 @@ class WordPressPage(db.Model):
             "sitemap_priority": self.sitemap_priority,
             "sitemap_changefreq": self.sitemap_changefreq,
             "pull_status": self.pull_status,
-            "pulled_at": self.pulled_at.isoformat() if self.pulled_at else None,
+            "pulled_at": iso_local(self.pulled_at),
             "original_content_hash": self.original_content_hash,
             "process_status": self.process_status,
             "improved_title": self.improved_title,
@@ -2502,17 +2541,17 @@ class WordPressPage(db.Model):
             "improved_meta_title": self.improved_meta_title,
             "improved_schema": improved_schema,
             "improvement_summary": self.improvement_summary,
-            "processed_at": self.processed_at.isoformat() if self.processed_at else None,
+            "processed_at": iso_local(self.processed_at),
             "review_status": self.review_status,
             "reviewed_by": self.reviewed_by,
-            "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None,
+            "reviewed_at": iso_local(self.reviewed_at),
             "review_notes": self.review_notes,
             "push_status": self.push_status,
-            "pushed_at": self.pushed_at.isoformat() if self.pushed_at else None,
+            "pushed_at": iso_local(self.pushed_at),
             "push_error": self.push_error,
             "wordpress_response": wordpress_response,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
             "seo": {
                 "title": self.seo_title,
                 "description": self.seo_description,
@@ -2530,8 +2569,8 @@ class WordPressPage(db.Model):
                 "pagespeed_data": pagespeed_data,
                 "image_seo_data": image_seo_data,
                 "seo_score_history": seo_score_history,
-                "analytics_synced_at": self.analytics_synced_at.isoformat() if self.analytics_synced_at else None,
-                "pagespeed_synced_at": self.pagespeed_synced_at.isoformat() if self.pagespeed_synced_at else None
+                "analytics_synced_at": iso_local(self.analytics_synced_at),
+                "pagespeed_synced_at": iso_local(self.pagespeed_synced_at)
             }
         }
 
@@ -2581,7 +2620,7 @@ class ExperimentRun(db.Model):
             "proposer_model": self.proposer_model,
             "judge_model": self.judge_model,
             "retrieval_metrics": self.retrieval_metrics,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -2619,7 +2658,7 @@ class EvalPair(db.Model):
             "quality_score": self.quality_score,
             "is_active": self.is_active,
             "stale_reason": self.stale_reason,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -2643,10 +2682,10 @@ class ResearchConfig(db.Model):
             "id": self.id, "params": self.params,
             "composite_score": self.composite_score,
             "is_active": self.is_active,
-            "promoted_at": self.promoted_at.isoformat() if self.promoted_at else None,
+            "promoted_at": iso_utc(self.promoted_at),
             "source": self.source,
             "status": self.status,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -2677,8 +2716,8 @@ class ResearchRun(db.Model):
         d = {
             "id": self.id, "run_tag": self.run_tag, "mode": self.mode,
             "status": self.status,
-            "started_at": self.started_at.isoformat() if self.started_at else None,
-            "ended_at": self.ended_at.isoformat() if self.ended_at else None,
+            "started_at": iso_utc(self.started_at),
+            "ended_at": iso_utc(self.ended_at),
             "wall_clock_budget_s": self.wall_clock_budget_s,
             "experiments_planned": self.experiments_planned,
             "experiments_completed": self.experiments_completed,
@@ -2686,7 +2725,7 @@ class ResearchRun(db.Model):
             "best_score": self.best_score,
             "promotions": self.promotions,
             "halt_reason": self.halt_reason,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
         if include_report:
             d["report_md"] = self.report_md
@@ -2760,8 +2799,8 @@ class Demonstration(db.Model):
             "parent_demonstration_id": self.parent_demonstration_id,
             "is_complete": self.is_complete,
             "steps": [s.to_dict() for s in self.steps],
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
         }
 
 
@@ -2891,7 +2930,7 @@ class ToolFeedback(db.Model):
             "steps": self.steps,
             "time_seconds": self.time_seconds,
             "model": self.model,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
             "message_id": self.message_id,
             "request_id": self.request_id,
             "kind": self.kind,
@@ -2900,8 +2939,8 @@ class ToolFeedback(db.Model):
             "why_tags": self.why_tags or [],
             "provenance": self.provenance or {},
             "applied": self.applied or [],
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
-            "retracted_at": self.retracted_at.isoformat() if self.retracted_at else None,
+            "updated_at": iso_local(self.updated_at),
+            "retracted_at": iso_local(self.retracted_at),
         }
 
 class AgentMemory(db.Model):
@@ -2966,12 +3005,12 @@ class AgentMemory(db.Model):
             "confidence": self.confidence,
             "status": self.status,
             "access_count": self.access_count,
-            "last_accessed_at": self.last_accessed_at.isoformat() if self.last_accessed_at else None,
+            "last_accessed_at": iso_local(self.last_accessed_at),
             "metadata": self.extra_data or {},
             "trust_weight": tw,
             "rank_score": round(float(self.importance or 0.5) * float(self.confidence or 1.0) * tw, 4),
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
         }
 
 
@@ -2995,7 +3034,7 @@ class AgentMemoryAudit(db.Model):
             "actor": self.actor,
             "before": self.before,
             "after": self.after,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
         }
 
 
@@ -3042,8 +3081,8 @@ class AgentTaskRun(db.Model):
             "eye": self.eye,
             "unified": bool(self.unified),
             "mode": self.mode,
-            "started_at": self.started_at.isoformat() if self.started_at else None,
-            "ended_at": self.ended_at.isoformat() if self.ended_at else None,
+            "started_at": iso_local(self.started_at),
+            "ended_at": iso_local(self.ended_at),
             "total_seconds": self.total_seconds,
             "success": bool(self.success),
             "reason": self.reason,
@@ -3051,7 +3090,7 @@ class AgentTaskRun(db.Model):
             "verified": bool(self.verified),
             "steps_count": self.steps_count,
             "click_attempts": self.click_attempts,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
         }
 
 
@@ -3100,7 +3139,7 @@ class AgentTaskStep(db.Model):
             "scene_description": self.scene_description,
             "servo_attempt": self.servo_attempt,
             "result": self.result,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
         }
 
 
@@ -3133,7 +3172,7 @@ class AgentActionProvenance(db.Model):
             "approved": self.approved,
             "outcome_success": self.outcome_success,
             "outcome_preview": self.outcome_preview,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
         }
 
 
@@ -3171,7 +3210,7 @@ class RetentionAudit(db.Model):
     def to_dict(self):
         return {
             "id": self.id,
-            "occurred_at": self.occurred_at.isoformat() if self.occurred_at else None,
+            "occurred_at": iso_local(self.occurred_at),
             "actor": self.actor,
             "kind": self.kind,
             "operation": self.operation,
@@ -3225,13 +3264,13 @@ class JobHistory(db.Model):
             "label": self.label,
             "status": self.status,
             "progress": self.progress,
-            "started_at": self.started_at.isoformat() if self.started_at else None,
-            "finished_at": self.finished_at.isoformat() if self.finished_at else None,
+            "started_at": iso_db(self.started_at),
+            "finished_at": iso_db(self.finished_at),
             "duration_s": self.duration_s,
             "error_message": self.error_message,
             "parent_id": self.parent_id,
             "metadata": self.job_metadata or {},
-            "recorded_at": self.recorded_at.isoformat() if self.recorded_at else None,
+            "recorded_at": iso_local(self.recorded_at),
         }
 
 
@@ -3352,7 +3391,7 @@ class MusicVideoRevision(db.Model):
             "music_video_id": self.music_video_id,
             "label": self.label,
             "reason": self.reason,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_db(self.created_at),
             "cut_count": len(snap.get("cut_plan") or []),
             "clips_done": sum(1 for c in (snap.get("clips") or []) if c.get("status") == "done"),
             "stage": snap.get("stage"),
@@ -3435,15 +3474,15 @@ class Subject(db.Model):
             "training_status": self.training_status,
             "current_training_job_id": self.current_training_job_id,
             "last_trained_image_paths": self.last_trained_image_paths or [],
-            "last_trained_at": self.last_trained_at.isoformat() if self.last_trained_at else None,
+            "last_trained_at": iso_utc(self.last_trained_at),
             "cast_required": self.cast_required,
             "bible": self.bible,
             "training_settings_json": self.training_settings_json or {},
             "base_model_id": base_id,
             "base_model_name": base_name,
             "train_ready": train_ready,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_db(self.created_at),
+            "updated_at": iso_db(self.updated_at),
         }
 
 
@@ -3494,7 +3533,7 @@ class SubjectLora(db.Model):
             "version": self.version,
             "trigger_word": self.trigger_word,
             "source": self.source,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -3580,10 +3619,10 @@ class SubjectSample(db.Model):
             "status": self.status,
             "approved": self.approved,
             "promoted_to_training": bool(self.promoted_to_training),
-            "promoted_at": self.promoted_at.isoformat() if self.promoted_at else None,
+            "promoted_at": iso_utc(self.promoted_at),
             "placeholder": self.placeholder,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_db(self.created_at),
+            "updated_at": iso_db(self.updated_at),
         }
 
 
@@ -3754,9 +3793,9 @@ class GoogleIndexingConfig(db.Model):
             "daily_cap": self.daily_cap,
             "notification_type": self.notification_type,
             "last_sitemap_sync": (
-                self.last_sitemap_sync.isoformat() if self.last_sitemap_sync else None
+                iso_local(self.last_sitemap_sync)
             ),
-            "last_run_at": self.last_run_at.isoformat() if self.last_run_at else None,
+            "last_run_at": iso_local(self.last_run_at),
         }
 
 
@@ -3801,9 +3840,9 @@ class GoogleIndexingSubmission(db.Model):
             "status": self.status,
             "http_status": self.http_status,
             "error": self.error,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_local(self.created_at),
             "submitted_at": (
-                self.submitted_at.isoformat() if self.submitted_at else None
+                iso_local(self.submitted_at)
             ),
         }
 
@@ -3873,9 +3912,9 @@ class WebsitePage(db.Model):
             ),
             "status": self.status,
             "error_message": self.error_message,
-            "crawled_at": self.crawled_at.isoformat() if self.crawled_at else None,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "crawled_at": iso_local(self.crawled_at),
+            "created_at": iso_local(self.created_at),
+            "updated_at": iso_local(self.updated_at),
         }
         if include_content:
             out["content"] = self.content
@@ -3951,9 +3990,9 @@ class ChatPlan(db.Model):
             "model": self.model,
             "wording_sha": self.wording_sha,
             "compose_path": self.compose_path,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "approved_at": self.approved_at.isoformat() if self.approved_at else None,
-            "finished_at": self.finished_at.isoformat() if self.finished_at else None,
+            "created_at": iso_utc(self.created_at),
+            "approved_at": iso_local(self.approved_at),
+            "finished_at": iso_local(self.finished_at),
         }
 
 
@@ -4055,3 +4094,12 @@ class InboundBaseline(db.Model):
     accepted = db.Column(db.Text, nullable=False, default="[]")
     scan_id = db.Column(db.Integer)
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+
+
+# Pages that show these rows are told when they change (backend/utils/live_changes.py).
+from backend.utils import live_changes as _live_changes  # noqa: E402
+
+_live_changes.watch_model(SocialOutreachLog, "outreach")
+_live_changes.watch_model(PublishRecord, "publishes")
+_live_changes.watch_model(InboundScan, "inbound_scans")
+_live_changes.watch_model(PendingFix, "pending_fixes")

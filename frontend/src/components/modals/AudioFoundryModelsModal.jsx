@@ -23,7 +23,7 @@ import GraphicEqIcon from "@mui/icons-material/GraphicEq";
 import CloudDownloadIcon from "@mui/icons-material/CloudDownload";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import axios from "axios";
-import { ActionButton, StatusPill } from "../settings/ui";
+import { ActionButton, ConfirmActionDialog, SettingChip, StatusPill } from "../settings/ui";
 import { enablePlugin, pluginGateRefusal, startPlugin } from "../../api/pluginsService";
 import { startPluginsForRoute } from "../../hooks/useGpuIntent";
 import { translate, useUiTranslation, Trans } from "../../i18n";
@@ -39,6 +39,7 @@ import {
   useModelDownloadsStore,
   useModelsChanged,
 } from "../../stores/useModelDownloadsStore";
+import { offerNetworkAccess } from "../../api/networkAccess";
 
 const IDLE_DOWNLOAD = {
   is_downloading: false,
@@ -49,6 +50,12 @@ const IDLE_DOWNLOAD = {
   downloaded_gb: 0,
   total_gb: 0,
   error: null,
+};
+
+// Bytes as the dialog shows them: GB from 1 GB up, else MB.
+export const bytesLabel = (bytes) => {
+  const b = Number(bytes) || 0;
+  return b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`;
 };
 
 const startingStatus = (assetId, sizeGb) => ({
@@ -101,6 +108,10 @@ const AudioFoundryModelsModal = ({
   const installAll = useModelDownloadsStore((s) => s.installAll);
   const installAllPending = useInstallAllPending("audio");
   const highlightRef = useRef(null);
+  // Remove: the row, whether its environment goes too, and the server's plan
+  // for exactly that (GET …/removal), which the deletion then carries out.
+  const [removeTarget, setRemoveTarget] = useState(null);
+  const [removing, setRemoving] = useState(false);
   const showMessageRef = useRef(showMessage);
   useEffect(() => {
     showMessageRef.current = showMessage;
@@ -165,6 +176,7 @@ const AudioFoundryModelsModal = ({
         showMessageRef.current?.(res.data?.error || t("models.shared.failedToStart"), "error");
       }
     } catch (err) {
+      if (offerNetworkAccess(err, () => handleInstall(assetId))) return;
       if (err.response?.data?.error_kind === "license_not_commercial") {
         showMessageRef.current?.(err.response.data.error, "warning");
       } else if (err.response?.status === 409) {
@@ -180,6 +192,48 @@ const AudioFoundryModelsModal = ({
   };
 
   // Optional models (e.g. ACE-Step 1.5) install only from their own row.
+  const loadRemovalPlan = useCallback(async (model, environment) => {
+    setRemoveTarget({ model, environment, plan: null, loading: true });
+    try {
+      const res = await axios.get(`/api/audio-foundry/models/${encodeURIComponent(model.id)}/removal`, {
+        params: { environment: environment ? "1" : "0" },
+        validateStatus: (s) => s < 500,
+      });
+      setRemoveTarget((cur) =>
+        cur && cur.model.id === model.id ? { model, environment, plan: res.data, loading: false } : cur,
+      );
+    } catch (err) {
+      setRemoveTarget((cur) =>
+        cur && cur.model.id === model.id
+          ? { model, environment, plan: { removable: false, error: err.message }, loading: false }
+          : cur,
+      );
+    }
+  }, []);
+
+  const handleRemove = async () => {
+    if (!removeTarget?.plan?.removable) return;
+    const { model, environment } = removeTarget;
+    setRemoving(true);
+    try {
+      const res = await axios.delete(`/api/audio-foundry/models/${encodeURIComponent(model.id)}`, {
+        params: { environment: environment ? "1" : "0" },
+      });
+      showMessageRef.current?.(
+        t("models.audioFoundryModels.removed", { name: model.name, size: bytesLabel(res.data?.bytes) }),
+        "success",
+      );
+      setRemoveTarget(null);
+    } catch (err) {
+      showMessageRef.current?.(err.response?.data?.error || err.message || t("models.shared.couldNotRemove"), "error");
+      // The plan again: what is left, and whether the model is still busy.
+      loadRemovalPlan(model, environment);
+    } finally {
+      setRemoving(false);
+      fetchModels();
+    }
+  };
+
   const missing = models.filter((m) => !m.installed && !m.optional && !isCommercialBlocked(m));
   const missingTotalGb = missing.reduce((sum, m) => sum + (m.size_gb || 0), 0);
 
@@ -340,6 +394,15 @@ const AudioFoundryModelsModal = ({
                 variant="outlined"
               />
               <CommercialBlockChip row={m} />
+              {m.removable && (
+                <ActionButton
+                  kind="destructive"
+                  onClick={() => loadRemovalPlan(m, false)}
+                  disabled={dl.is_downloading}
+                >
+                  {t("dialogs.shared.remove")}
+                </ActionButton>
+              )}
             </Box>
           ) : isCommercialBlocked(m) ? (
             <CommercialBlockChip row={m} />
@@ -442,7 +505,74 @@ const AudioFoundryModelsModal = ({
         <Box sx={{ flex: 1 }} />
         <Button onClick={onClose}>{t("dialogs.shared.close")}</Button>
       </DialogActions>
+      <RemoveModelDialog
+        target={removeTarget}
+        removing={removing}
+        onToggleEnvironment={(next) => removeTarget && loadRemovalPlan(removeTarget.model, next)}
+        onClose={() => !removing && setRemoveTarget(null)}
+        onConfirm={handleRemove}
+      />
     </Dialog>
+  );
+};
+
+// What Remove deletes, as the server planned it: the paths, the space it frees,
+// the environment as its own choice, and why it cannot go now if it cannot.
+export const RemoveModelDialog = ({ target, removing, onToggleEnvironment, onClose, onConfirm }) => {
+  const { t } = useUiTranslation();
+  const plan = target?.plan;
+  const env = plan?.environment;
+  const blocked = plan && (!plan.removable || plan.busy);
+  return (
+    <ConfirmActionDialog
+      open={Boolean(target)}
+      title={t("models.shared.removeTitle", { name: target?.model?.name || "" })}
+      description={t("models.audioFoundryModels.removeDescription")}
+      facts={plan?.removable ? [{ label: t("models.audioFoundryModels.removeFrees"), value: bytesLabel(plan.bytes) }] : []}
+      extra={
+        <Box>
+          {target?.loading && <LinearProgress sx={{ mb: 1 }} />}
+          {plan?.paths?.length > 0 && (
+            <Box sx={{ maxHeight: 160, overflowY: "auto", mb: 1 }}>
+              {plan.paths.map((p) => (
+                <Typography
+                  key={p.path}
+                  variant="caption"
+                  sx={{ display: "block", fontFamily: "monospace", color: "text.secondary" }}
+                >
+                  {p.path}
+                  {p.bytes > 0 ? ` (${bytesLabel(p.bytes)})` : ""}
+                </Typography>
+              ))}
+            </Box>
+          )}
+          {env?.offered && (
+            <SettingChip
+              label={t("models.audioFoundryModels.removeEnvironment", { path: env.path, size: bytesLabel(env.bytes) })}
+              on={Boolean(target?.environment)}
+              onToggle={onToggleEnvironment}
+              disabled={removing || target?.loading}
+            />
+          )}
+          {env && !env.offered && (
+            <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+              {t("models.audioFoundryModels.environmentShared", { path: env.path, names: env.shared_with.join(", ") })}
+            </Typography>
+          )}
+          {blocked && (
+            <Typography variant="caption" sx={{ display: "block", mt: 1, color: "warning.main" }}>
+              {plan.busy || plan.error}
+            </Typography>
+          )}
+        </Box>
+      }
+      keeps={t("models.audioFoundryModels.removeKeeps")}
+      confirmLabel={t("dialogs.shared.remove")}
+      confirmDisabled={!plan || Boolean(blocked) || Boolean(target?.loading)}
+      busy={removing}
+      onClose={onClose}
+      onConfirm={onConfirm}
+    />
   );
 };
 

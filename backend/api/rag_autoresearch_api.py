@@ -2,6 +2,7 @@
 from flask import Blueprint, jsonify, request
 from backend.services.rag_autoresearch_service import get_autoresearch_service
 from backend.models import ExperimentRun, EvalPair, ResearchConfig, Setting, db
+from backend.utils.clock import iso_utc
 
 DEFAULT_START_BUDGET_HOURS = 6.0
 
@@ -374,7 +375,7 @@ def get_metrics():
         "experiments": [
             {
                 "id": r.id,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_at": iso_utc(r.created_at),
                 "parameter": r.parameter_changed,
                 "new_value": r.new_value,
                 "hypothesis": r.hypothesis,

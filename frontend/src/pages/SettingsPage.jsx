@@ -45,6 +45,10 @@ import TipsSetting from "../components/settings/TipsSetting";
 import LanguageSetting from "../components/settings/LanguageSetting";
 import JobOrderSetting from "../components/settings/JobOrderSetting";
 import CommercialSafeSetting from "../components/settings/CommercialSafeSetting";
+import UpdatesPanel from "../components/settings/UpdatesPanel";
+import NetworkAccessSection from "../components/settings/NetworkAccessSection";
+import { offerNetworkAccess } from "../api/networkAccess";
+import ReportProblemSection from "../components/settings/ReportProblemSection";
 import { handleResponse } from "../api/apiClient";
 import { SUPPORT_LINKS } from "../config/constants";
 import { brand } from "../config/brand";
@@ -87,13 +91,15 @@ import {
 } from "../components/settings/ui";
 import IndexProfileChips from "../components/settings/IndexProfileChips";
 import RerankerControl from "../components/settings/RerankerControl";
+import AgentBrowserControl from "../components/settings/AgentBrowserControl";
 import DoclingModelsControl from "../components/settings/DoclingModelsControl";
+import LibraryFoldersControl from "../components/settings/LibraryFoldersControl";
 import IdentityCheckControl from "../components/settings/IdentityCheckControl";
 import RebuildIndexDialog from "../components/settings/RebuildIndexDialog";
 import IndexProfileEditDialog from "../components/settings/IndexProfileEditDialog";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { useTheme, useMediaQuery } from "@mui/material";
-import { useSnackbar } from "../components/common/SnackbarProvider";
+import { UPDATE_DONE_MESSAGE, useSnackbar } from "../components/common/SnackbarProvider";
 import { useModelsChanged } from "../stores/useModelDownloadsStore";
 import { formatUiError } from "../utils/uiError";
 import * as interconnectorApi from "../api/interconnectorService";
@@ -118,9 +124,6 @@ const debugLog = (...args) => {
     console.debug(...args);
   }
 };
-
-// localStorage keys for persisting settings
-const WEB_SEARCH_ENABLED_KEY = "guaardvark_webSearchEnabled";
 
 // model_api and system_api call success_response(message, data) with the
 // arguments reversed, so their payload arrives under "message". The service
@@ -218,18 +221,7 @@ const SettingsPage = () => {
   // Off = faster chat; per-chat /thinking on|off overrides. Backend authoritative.
   const [chatThinkingDefault, setChatThinkingDefaultState] = useState(false);
   const [planModeDefault, setPlanModeDefaultState] = useState(false);
-  const [modelCodeNetwork, setModelCodeNetworkState] = useState(false);
   const [appVersion, setAppVersion] = useState("");
-
-  function getInitialWebSearch() {
-    if (typeof window === "undefined") return false;
-    try {
-      const saved = localStorage.getItem(WEB_SEARCH_ENABLED_KEY);
-      return saved === "true";
-    } catch {
-      return false;
-    }
-  }
 
   function getInitialAdvancedDebug() {
     if (typeof window === "undefined") return false;
@@ -266,7 +258,6 @@ const SettingsPage = () => {
       return false;
     }
   }
-  const [webSearchEnabled, setWebSearchEnabled] = useState(getInitialWebSearch);
   // activeTab removed — all cards shown on single page
   const [musicDirectory, setMusicDirectory] = useState("");
 
@@ -335,6 +326,7 @@ const SettingsPage = () => {
           showMessage?.(
             data.restart_required ? t("settings.interconnector.updatedRestart", counts) : t("settings.interconnector.updated", counts),
             "success",
+            UPDATE_DONE_MESSAGE,
           );
           // Clear the banner; a follow-up checkForUpdates will repopulate if more remain.
           setInterconnectorUpdateStatus((prev) =>
@@ -409,7 +401,12 @@ const SettingsPage = () => {
   const theme = useTheme();
   const isXl = useMediaQuery(theme.breakpoints.up("xl"));
   const isMd = useMediaQuery(theme.breakpoints.up("md"));
-  const [indexProfiles, setIndexProfiles] = useState([]);
+  const [indexProfiles, setIndexProfilesState] = useState([]);
+  const [indexProfilesLoaded, setIndexProfilesLoaded] = useState(false);
+  const setIndexProfiles = useCallback((list) => {
+    setIndexProfilesState(list);
+    setIndexProfilesLoaded(true);
+  }, []);
   const [profilesReloadKey, setProfilesReloadKey] = useState(0);
   const [rebuildDialogOpen, setRebuildDialogOpen] = useState(false);
   const [clearChatOpen, setClearChatOpen] = useState(false);
@@ -420,6 +417,8 @@ const SettingsPage = () => {
   const [memoryCount, setMemoryCount] = useState(null);
   const [mcpStatus, setMcpStatus] = useState(null);
   const [confineToolPaths, setConfineToolPaths] = useState(false);
+  // "Save settings inside generated files": on unless the server says otherwise.
+  const [embedRecipe, setEmbedRecipe] = useState(true);
   const [musicDirectorySaved, setMusicDirectorySaved] = useState("");
   // "rules" clears rules marked LEARNED; "log" empties the behaviour log file.
   const [learningClear, setLearningClear] = useState(null);
@@ -732,6 +731,7 @@ const SettingsPage = () => {
         voiceStatus?.speech_model_id || "tiny.en",
       );
     } catch (error) {
+      if (offerNetworkAccess(error, installWhisperSpeechModel)) return;
       // 409 means a voice model download is already running: show it.
       if (error.status !== 409) {
         console.error("Failed to start the speech model install:", error);
@@ -1227,32 +1227,6 @@ const SettingsPage = () => {
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const saved = localStorage.getItem(WEB_SEARCH_ENABLED_KEY);
-      if (saved !== null) setWebSearchEnabled(saved === "true");
-    } catch (e) {
-      console.warn("Failed to load web search setting:", e);
-    }
-  }, []);
-
-  useEffect(() => {
-    const fetchWebAccess = async () => {
-      try {
-        const result = await apiService.getWebAccess();
-        const allowWeb =
-          result?.data?.allow_web_search ?? result?.allow_web_search;
-        if (typeof allowWeb === "boolean") {
-          setWebSearchEnabled(allowWeb);
-        }
-      } catch (err) {
-        console.warn("Failed to fetch web access setting from server:", err);
-      }
-    };
-    fetchWebAccess();
-  }, []);
-
-  useEffect(() => {
     const fetchAdvDebug = async () => {
       try {
         const result = await apiService.getAdvancedDebug();
@@ -1409,10 +1383,6 @@ const SettingsPage = () => {
       const enabled = result?.data?.plan_mode_default ?? result?.plan_mode_default;
       if (typeof enabled === "boolean") setPlanModeDefaultState(enabled);
     });
-    apiService.getModelCodeNetwork().then((result) => {
-      const enabled = result?.data?.model_code_network ?? result?.model_code_network;
-      if (typeof enabled === "boolean") setModelCodeNetworkState(enabled);
-    });
   }, []);
 
   useEffect(() => {
@@ -1436,15 +1406,6 @@ const SettingsPage = () => {
     };
     fetchRagFeatures();
   }, []);
-
-  // Persist web search toggle whenever it changes
-  useEffect(() => {
-    try {
-      localStorage.setItem(WEB_SEARCH_ENABLED_KEY, String(webSearchEnabled));
-    } catch (e) {
-      console.warn("Failed to persist web search setting:", e);
-    }
-  }, [webSearchEnabled]);
 
   useEffect(() => {
     try {
@@ -1873,52 +1834,6 @@ const SettingsPage = () => {
     }
   };
 
-  // Web access is a server-side gate: allow_web_search is read by the web,
-  // browser and address-lookup tools. The localStorage copy only seeds the
-  // first paint, so a failed save has to roll both back or they disagree.
-  const handleWebSearchToggle = async (nextValue) => {
-    const previous = webSearchEnabled;
-    const isEnabled =
-      typeof nextValue === "boolean" ? nextValue : !webSearchEnabled;
-
-    setWebSearchEnabled(isEnabled);
-    try {
-      localStorage.setItem(WEB_SEARCH_ENABLED_KEY, String(isEnabled));
-    } catch (e) {
-      console.warn("Failed to persist web search setting:", e);
-    }
-    try {
-      // setWebAccess reports a refused save as {error}, not a throw; read it,
-      // or the switch shows a state the server does not have.
-      const result = await apiService.setWebAccess(isEnabled);
-      if (result?.error) throw new Error(result.error);
-    } catch (err) {
-      console.warn("Failed to update web access setting:", err);
-      setWebSearchEnabled(previous);
-      try {
-        localStorage.setItem(WEB_SEARCH_ENABLED_KEY, String(previous));
-      } catch (e) {
-        console.warn("Failed to restore web search setting:", e);
-      }
-      showMessage(
-        err?.message?.trim()
-          ? t("settings.web.saveFailedWithError", { error: err.message.trim() })
-          : t("settings.web.saveFailed"),
-        "error",
-      );
-      return;
-    }
-    debugLog("Web Search toggled", { isEnabled });
-    // The server clears "code it runs" with Web access; mirror it.
-    if (!isEnabled) setModelCodeNetworkState(false);
-    showMessage(
-      isEnabled
-        ? t("settings.web.enabled")
-        : t("settings.web.disabled"),
-      "info",
-    );
-  };
-
   // A toggle that mirrors to localStorage for first paint and persists to the
   // server. On failure both roll back, so the chip never shows a state the
   // server does not have.
@@ -2270,18 +2185,6 @@ const SettingsPage = () => {
     showMessage(next ? t("settings.chat.planModeOn") : t("settings.chat.planModeOff"), "info");
   };
 
-  const handleModelCodeNetworkToggle = async (next) => {
-    setModelCodeNetworkState(next);
-    const result = await apiService.setModelCodeNetwork(next);
-    if (result?.error) {
-      setModelCodeNetworkState(!next);
-      const reason = typeof result.error === "string" ? result.error.trim() : "";
-      showMessage(reason || t("settings.chat.modelCodeNetworkFailed"), "error");
-      return;
-    }
-    showMessage(next ? t("settings.chat.modelCodeNetworkOn") : t("settings.chat.modelCodeNetworkOff"), "info");
-  };
-
   // Asks first (ConfirmActionDialog below); switchEmbedding runs on confirm.
   const handleSetEmbeddingClick = () => setConfirmEmbeddingOpen(true);
 
@@ -2523,6 +2426,10 @@ const SettingsPage = () => {
       const on = result?.data?.confine_tool_paths ?? result?.confine_tool_paths;
       if (typeof on === "boolean") setConfineToolPaths(on);
     });
+    apiService.getEmbedRecipe().then((result) => {
+      const on = result?.data?.embed_recipe_in_files ?? result?.embed_recipe_in_files;
+      if (typeof on === "boolean") setEmbedRecipe(on);
+    });
     // Signing in (or creating a key) in the API key panel may unlock it.
     return onSessionChanged(fetchMcpStatus);
   }, [fetchMcpStatus]);
@@ -2543,6 +2450,26 @@ const SettingsPage = () => {
     }, 150);
     return () => window.clearTimeout(timer);
   }, [location.hash]);
+
+  const handleEmbedRecipeToggle = async (next) => {
+    const previous = embedRecipe;
+    setEmbedRecipe(next);
+    const result = await apiService.setEmbedRecipe(next);
+    const stored = result?.data?.embed_recipe_in_files ?? result?.embed_recipe_in_files;
+    if (result?.error || typeof stored !== "boolean") {
+      setEmbedRecipe(previous);
+      showMessage(
+        t("settings.toggles.saveFailed", { error: result?.error?.message || result?.error || t("settings.generationPanel.embedRecipeNotConfirmed") }),
+        "error",
+      );
+      return;
+    }
+    setEmbedRecipe(stored);
+    showMessage(
+      stored ? t("settings.generationPanel.embedRecipeOn") : t("settings.generationPanel.embedRecipeOff"),
+      "success",
+    );
+  };
 
   const handleConfineToolPathsToggle = async (next) => {
     const previous = confineToolPaths;
@@ -2716,12 +2643,16 @@ const SettingsPage = () => {
         help={t("settings.strip.indexHelp")}
         tone={indexTotals.rows > 0 ? "ok" : "off"}
         value={
-          indexTotals.rows > 0
-            ? t("settings.strip.indexValue", { rows: indexTotals.rows.toLocaleString(uiLocale()), size: formatByteSize(indexTotals.bytes) })
-            : t("settings.strip.empty")
+          !indexProfilesLoaded
+            ? "…"
+            : indexTotals.rows > 0
+              ? t("settings.strip.indexValue", { rows: indexTotals.rows.toLocaleString(uiLocale()), size: formatByteSize(indexTotals.bytes) })
+              : t("settings.strip.empty")
         }
         sub={
-          t("settings.strip.profilesActive", { active: indexTotals.active, total: indexProfiles.length }) +
+          (indexProfilesLoaded
+            ? t("settings.strip.profilesActive", { active: indexTotals.active, total: indexProfiles.length })
+            : "") +
           (indexingPaused ? ` · ${t("settings.strip.paused")}` : "")
         }
         onClick={() =>
@@ -3249,26 +3180,6 @@ const SettingsPage = () => {
             onToggle={handlePlanModeDefaultToggle}
             tooltip={t("settings.chatPanel.planModeTooltip")}
           />
-          <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-            <SettingChip
-              label={t("settings.chatPanel.webAccess")}
-              on={webSearchEnabled}
-              onToggle={handleWebSearchToggle}
-              tooltip={t("settings.chatPanel.webAccessTooltip")}
-            />
-            <SettingChip
-              label={t("settings.chatPanel.modelCodeNetwork")}
-              on={webSearchEnabled && modelCodeNetwork}
-              onToggle={handleModelCodeNetworkToggle}
-              disabled={!webSearchEnabled}
-              tooltip={
-                webSearchEnabled
-                  ? t("settings.chatPanel.modelCodeNetworkTooltip")
-                  : t("settings.chatPanel.modelCodeNetworkNeedsWeb")
-              }
-              sx={{ height: 24, fontSize: "0.72rem", px: 1.25 }}
-            />
-          </Box>
           <SettingChip
             label={t("settings.chatPanel.voiceChat")}
             on={voiceChatEnabled}
@@ -3277,6 +3188,12 @@ const SettingsPage = () => {
             tooltip={t("settings.chatPanel.voiceChatTooltip")}
           />
         </Line>
+      </Cluster>
+      <Cluster
+        label={t("settings.chatPanel.agentBrowser")}
+        help={t("settings.chatPanel.agentBrowserHelp")}
+      >
+        <AgentBrowserControl showMessage={showMessage} />
       </Cluster>
       <Cluster
         label={t("settings.chatPanel.retrieval")}
@@ -3328,6 +3245,20 @@ const SettingsPage = () => {
                 ? t("settings.generationPanel.verbatimForcedTooltip")
                 : t("settings.generationPanel.verbatimTooltip")
             }
+          />
+        </Line>
+      </Cluster>
+      <Cluster
+        label={t("settings.generationPanel.files")}
+        help={t("settings.generationPanel.filesHelp")}
+      >
+        <Line>
+          <SettingChip
+            label={t("settings.generationPanel.embedRecipe")}
+            on={embedRecipe}
+            onToggle={handleEmbedRecipeToggle}
+            tooltip={t("settings.generationPanel.embedRecipeTooltip")}
+            testId="setting-embed-recipe"
           />
         </Line>
       </Cluster>
@@ -3676,6 +3607,12 @@ const SettingsPage = () => {
         help={t("settings.knowledgePanel.rerankerHelp")}
       >
         <RerankerControl showMessage={showMessage} />
+      </Cluster>
+      <Cluster
+        label={t("settings.knowledgePanel.libraryFolders")}
+        help={t("settings.knowledgePanel.libraryFoldersHelp")}
+      >
+        <LibraryFoldersControl showMessage={showMessage} />
       </Cluster>
       <Cluster
         label={t("settings.knowledgePanel.doclingModels")}
@@ -4145,16 +4082,19 @@ const SettingsPage = () => {
           </ActionButton>
         </Line>
       </Cluster>
+      <ReportProblemSection showMessage={showMessage} />
     </SettingsPanel>
   );
 
   const apiKeyPanel = <ApiKeySection />;
+  const networkAccessPanel = <NetworkAccessSection showMessage={showMessage} />;
+  const updatesPanel = <UpdatesPanel showMessage={showMessage} />;
 
   const columnSets =
     columns === 3
       ? [
-          [generalPanel, chatPanel, dataPanel, aboutPanel],
-          [modelsPanel, knowledgePanel, apiKeyPanel, dangerPanel],
+          [generalPanel, chatPanel, dataPanel, updatesPanel, aboutPanel],
+          [modelsPanel, knowledgePanel, networkAccessPanel, apiKeyPanel, dangerPanel],
           [generationPanel, agentsPanel, syncPanel, developerPanel],
         ]
       : columns === 2
@@ -4170,9 +4110,11 @@ const SettingsPage = () => {
               modelsPanel,
               knowledgePanel,
               syncPanel,
+              networkAccessPanel,
               apiKeyPanel,
               dataPanel,
               dangerPanel,
+              updatesPanel,
               aboutPanel,
             ],
           ]
@@ -4185,10 +4127,12 @@ const SettingsPage = () => {
               knowledgePanel,
               agentsPanel,
               syncPanel,
+              networkAccessPanel,
               apiKeyPanel,
               dataPanel,
               dangerPanel,
               developerPanel,
+              updatesPanel,
               aboutPanel,
             ],
           ];
@@ -4255,6 +4199,22 @@ const SettingsPage = () => {
             size: formatByteSize(deleteHistoryCounts.comfyui?.bytes),
           }),
         },
+        ...(deleteHistoryCounts.comfyui?.kept?.length
+          ? [
+              {
+                label: t("settings.deleteHistory.comfyKept"),
+                value: t("settings.deleteHistory.comfyKeptValue", {
+                  names:
+                    deleteHistoryCounts.comfyui.kept.length > 6
+                      ? t("settings.deleteHistory.comfyKeptMore", {
+                          names: deleteHistoryCounts.comfyui.kept.slice(0, 6).join(", "),
+                          count: deleteHistoryCounts.comfyui.kept.length - 6,
+                        })
+                      : deleteHistoryCounts.comfyui.kept.join(", "),
+                }),
+              },
+            ]
+          : []),
         {
           label: t("settings.deleteHistory.database"),
           value: t("settings.deleteHistory.databaseValue", {
@@ -4597,17 +4557,7 @@ const SettingsPage = () => {
       />
       <KillSwitchModal
         open={killSwitchOpen}
-        onClose={() => {
-          setKillSwitchOpen(false);
-          // The kill switch turns web access off; show the switch as it is now.
-          apiService
-            .getWebAccess()
-            .then((result) => {
-              const allowWeb = result?.data?.allow_web_search ?? result?.allow_web_search;
-              if (typeof allowWeb === "boolean") setWebSearchEnabled(allowWeb);
-            })
-            .catch((err) => console.warn("Failed to refresh web access:", err));
-        }}
+        onClose={() => setKillSwitchOpen(false)}
       />
       <RebootProgressModal
         open={rebootProgressModalOpen}

@@ -75,3 +75,17 @@ def test_registries_take_and_drop_providers():
     assert guard.unregister_inbound_scanner("sample")
     assert guard.unregister_inbound_listener("sample")
     assert "code-index" in guard.registered()["listeners"]
+
+
+def test_a_fix_approval_does_not_answer_a_hold_that_reaches_off_the_machine(nothing_approved):
+    with pytest.raises(guard.InboundRefused) as refused:
+        guard.gate(_verdict("new outside host", "enforce"), human_approved=True)
+    assert refused.value.held and refused.value.code == "INBOUND_OWN_DECISION"
+    assert "net.new-destination" in str(refused.value)
+
+
+def test_a_noted_approval_for_this_exact_change_passes_that_hold(monkeypatch):
+    verdict = _verdict("new outside host", "enforce")
+    monkeypatch.setattr(guard, "is_approved", lambda digest: digest == verdict.digest)
+    guard.gate(verdict, human_approved=True)
+    assert guard.needs_own_words(verdict) == []

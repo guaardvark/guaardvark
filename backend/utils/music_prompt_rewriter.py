@@ -20,6 +20,11 @@ while it's still hot.
 
 Returns None on any failure (Ollama down, model refused, JSON parse error)
 so the caller can transparently fall back to the user's raw prompt.
+
+While a render or training job holds the GPU the rewrite is answered the way a
+chat turn is then (``render_time_chat.for_turn``): by the render-time model, on
+the CPU unless it is already on the card, so the job keeps the memory it sized
+itself for.
 """
 from __future__ import annotations
 
@@ -37,10 +42,12 @@ from backend.utils.llm_service import get_saved_active_model_name
 logger = logging.getLogger(__name__)
 
 
-class RewriteResult(TypedDict):
+class RewriteResult(TypedDict, total=False):
     style_prompt: str
     negative_prompt: str
     tags_used: list[str]
+    # The render-time status line when a job on the GPU picked the model.
+    status: Optional[str]
 
 
 # A short, opinionated vocabulary lesson. The few-shot examples are the load-
@@ -92,12 +99,28 @@ Output ONLY the JSON object, no commentary."""
 # may be running gemma4, llama3, or ministral, and any of them can
 # do this rewrite competently.
 _REWRITE_TIMEOUT_S = 30
+# A model answering on the CPU beside a render loads from disk and writes far
+# slower; this bounds a stall, it is not an expected wait.
+_REWRITE_TIMEOUT_CPU_S = 120
+
+
+def _render_time_turn(chat_model: str):
+    """The render-time answer for a rewrite that starts now, or None as usual."""
+    try:
+        from backend.services import render_time_chat
+        return render_time_chat.for_turn(chat_model)
+    except Exception as e:  # noqa: BLE001 - without the probe the rewrite runs as before a render
+        logger.debug("Render-time model lookup failed for the music rewrite: %s", e)
+        return None
 
 
 def rewrite_music_prompt(
     user_text: str,
     instrumental: bool = True,
     model: Optional[str] = None,
+    guidance: Optional[str] = None,
+    temperature: Optional[float] = None,
+    seed: Optional[int] = None,
 ) -> Optional[RewriteResult]:
     """Rewrite natural-language music intent into ACE-Step tag prompts.
 
@@ -105,7 +128,12 @@ def rewrite_music_prompt(
         user_text: The user's free-form description (chips + free text joined).
         instrumental: True for no singing (the default). False asks the model
             for a vocal tag; the lyrics themselves come from the user.
-        model: Override the Ollama model. None = use the saved active model.
+        model: Override the Ollama model. None = the saved active model, or the
+            render-time model while a job holds the GPU.
+        guidance: An extra direction for this rewrite (the prompt wand's
+            "Shorter", a typed instruction), given to the model with the text.
+        temperature, seed: Sampling for this call; the prompt wand raises the
+            temperature and varies the seed to get different takes.
 
     Returns:
         A RewriteResult dict on success, or None if anything went wrong —
@@ -116,11 +144,34 @@ def rewrite_music_prompt(
         return None
 
     chosen_model = model or get_saved_active_model_name() or "gemma4:e4b"
+    options = {
+        "temperature": 0.3,  # Low — we want consistent tag output, not creative drift
+        "num_ctx": 2048,     # Plenty for the system prompt + a short user line
+    }
+    if temperature is not None:
+        options["temperature"] = float(temperature)
+    if seed is not None:
+        options["seed"] = int(seed)
+    extra = {}
+    timeout_s = _REWRITE_TIMEOUT_S
+    status = None
+    turn = None if model else _render_time_turn(chosen_model)
+    if turn is not None:
+        chosen_model = turn.model
+        options.update(turn.options)
+        if turn.num_ctx:
+            options["num_ctx"] = min(options["num_ctx"], int(turn.num_ctx))
+        extra["keep_alive"] = turn.keep_alive
+        status = turn.status
+        if turn.on_cpu:
+            timeout_s = _REWRITE_TIMEOUT_CPU_S
 
     user_msg = text
     if not instrumental:
         # The system prompt only adds a vocal tag when singing is wanted.
         user_msg = f"{text}\n\n[The user wants vocals: include a vocal tag.]"
+    if guidance and guidance.strip():
+        user_msg = f"{user_msg}\n\n[Direction for this rewrite: {guidance.strip()}]"
 
     payload = {
         "model": chosen_model,
@@ -132,10 +183,8 @@ def rewrite_music_prompt(
         # is parseable JSON without us having to strip ```json fences.
         "format": "json",
         "stream": False,
-        "options": {
-            "temperature": 0.3,  # Low — we want consistent tag output, not creative drift
-            "num_ctx": 2048,     # Plenty for the system prompt + a short user line
-        },
+        "options": options,
+        **extra,
         **think_payload(chosen_model),
     }
 
@@ -143,7 +192,7 @@ def rewrite_music_prompt(
         resp = requests.post(
             f"{OLLAMA_BASE_URL}/api/chat",
             json=payload,
-            timeout=_REWRITE_TIMEOUT_S,
+            timeout=timeout_s,
         )
         resp.raise_for_status()
     except (requests.ConnectionError, requests.Timeout) as e:
@@ -186,12 +235,13 @@ def rewrite_music_prompt(
         tags_used = [t.strip() for t in str(tags_used).split(",") if t.strip()]
 
     logger.info(
-        "Music prompt rewrite — model=%s, style=%r",
-        chosen_model, style_prompt[:80],
+        "Music prompt rewrite — model=%s, style=%r%s",
+        chosen_model, style_prompt[:80], f"; {status}" if status else "",
     )
 
     return RewriteResult(
         style_prompt=style_prompt,
         negative_prompt="",
         tags_used=[str(t) for t in tags_used],
+        status=status,
     )

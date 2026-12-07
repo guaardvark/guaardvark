@@ -56,6 +56,7 @@ const ImagesPage = lazyWithReload(() => import("./pages/ImagesPage"));
 const VarkVidPage = lazyWithReload(() => import("./pages/VarkVidPage"));
 const AudioFoundryPage = lazyWithReload(() => import("./pages/AudioFoundryPage"));
 const VideoTextOverlayPage = lazyWithReload(() => import("./pages/VideoTextOverlayPage"));
+const VideoToGifPage = lazyWithReload(() => import("./pages/VideoToGifPage"));
 const VideoEditorPage = lazyWithReload(() => import("./pages/VideoEditorPage"));
 const BulkImportDocumentsPage = lazyWithReload(() => import("./pages/BulkImportDocumentsPage"));
 const CodeEditorPage = lazyWithReload(() => import("./pages/CodeEditorPage"));
@@ -78,6 +79,7 @@ const SystemMapPage = lazyWithReload(() => import("./pages/SystemMapPage"));
 const SelfImprovementPage = lazyWithReload(() => import("./pages/SelfImprovementPage"));
 const FilmCrewPage = lazyWithReload(() => import("./pages/FilmCrewPage"));
 const MusicVideoPage = lazyWithReload(() => import("./pages/MusicVideoPage"));
+const LongTakePage = lazyWithReload(() => import("./pages/LongTakePage"));
 const CastStudioPage = lazyWithReload(() => import("./pages/CastStudioPage"));
 const CastMemberPage = lazyWithReload(() => import("./pages/CastMemberPage"));
 import Sidebar from "./components/layout/Sidebar";
@@ -89,6 +91,8 @@ import { HealthProvider } from "./contexts/HealthContext";
 import BackendOfflineBanner from "./components/common/BackendOfflineBanner";
 import UpdateAppliedBanner from "./components/common/UpdateAppliedBanner";
 import ApiKeyRefusalNotice from "./components/common/ApiKeyRefusalNotice";
+import NetworkAccessNotice from "./components/common/NetworkAccessNotice";
+import UpdateNotice from "./components/common/UpdateNotice";
 import { SnackbarProvider } from "./components/common/SnackbarProvider";
 import { ErrorProvider } from "./components/common/ErrorProvider";
 import ErrorBoundary, { ErrorResetContext } from "./components/common/ErrorBoundary";
@@ -96,6 +100,7 @@ import { LayoutProvider } from "./contexts/LayoutContext";
 import { UnifiedProgressProvider } from './contexts/UnifiedProgressContext';
 import { VoiceProvider } from "./contexts/VoiceContext";
 import { VoiceSessionProvider } from "./contexts/VoiceSessionContext";
+import { CameraSessionProvider } from "./contexts/CameraSessionContext";
 import FloatingChatProvider from "./components/chat/FloatingChatProvider";
 import KeyboardShortcutsOverlay from "./components/common/KeyboardShortcutsOverlay";
 import DidYouKnowTip from "./components/common/DidYouKnowTip";
@@ -266,10 +271,13 @@ const AppContainer = () => {
             <LayoutProvider>
               <VoiceProvider>
               <VoiceSessionProvider>
+              <CameraSessionProvider>
                 <SnackbarProvider>
                   <UncleNotificationListener />
                   <ModelDownloadTracker />
                   <ApiKeyRefusalNotice />
+                  <NetworkAccessNotice />
+                  <UpdateNotice />
                   <ErrorProvider>
                     <FirstRunProfileDialog />
                     <Suspense fallback={<Box sx={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", height: "100vh", gap: 2 }}><BrandLogo size={64} animate /><CircularProgress size={24} /></Box>}>
@@ -472,6 +480,16 @@ const AppContainer = () => {
                         }
                       />
                       <Route
+                        path="/video-to-gif"
+                        element={
+                          <AppLayout>
+                            <ErrorBoundary>
+                              <VideoToGifPage />
+                            </ErrorBoundary>
+                          </AppLayout>
+                        }
+                      />
+                      <Route
                         path="/varkvid"
                         element={
                           <AppLayout>
@@ -503,6 +521,16 @@ const AppContainer = () => {
                       />
                       <Route
                         path="/image-edit"
+                        element={
+                          <AppLayout>
+                            <ErrorBoundary>
+                              <ImagesPage />
+                            </ErrorBoundary>
+                          </AppLayout>
+                        }
+                      />
+                      <Route
+                        path="/image-to-3d"
                         element={
                           <AppLayout>
                             <ErrorBoundary>
@@ -684,6 +712,16 @@ const AppContainer = () => {
                         }
                       />
                       <Route
+                        path="/long-take"
+                        element={
+                          <AppLayout>
+                            <ErrorBoundary>
+                              <LongTakePage />
+                            </ErrorBoundary>
+                          </AppLayout>
+                        }
+                      />
+                      <Route
                         path="/music-video"
                         element={
                           <AppLayout>
@@ -820,6 +858,7 @@ const AppContainer = () => {
                     <AppOverlays />
                   </ErrorProvider>
                 </SnackbarProvider>
+              </CameraSessionProvider>
               </VoiceSessionProvider>
               </VoiceProvider>
             </LayoutProvider>

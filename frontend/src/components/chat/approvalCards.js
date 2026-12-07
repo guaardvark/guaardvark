@@ -14,12 +14,20 @@ import { parseConsentApproval } from "./consentApproval";
 
 function withApproval(card, data) {
   const parsed = parseConsentApproval(data, card.tool, card.params);
+  const detail = Array.isArray(data?.tool_details)
+    ? data.tool_details.find((d) => d && d.tool === card.tool) || {}
+    : {};
+  const scopes = Array.isArray(data?.available_scopes) ? data.available_scopes : null;
   return {
     ...card,
     requiresApproval: true,
     // Echoed back with the answer so it can only approve this card.
     approvalId: data?.approval_id,
     approvalRequestId: data?.request_id,
+    // Why this call asks when its tool usually would not (the run read
+    // outside content), and whether the answer can stand for later calls.
+    approvalReason: typeof detail.warning === "string" ? detail.warning : "",
+    approvalOnceOnly: Boolean(detail.taint) || (scopes ? !scopes.includes("always") : false),
     params: parsed.params,
     consent: parsed.consent,
     consentImage: parsed.image,

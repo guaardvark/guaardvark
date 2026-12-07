@@ -9,13 +9,12 @@ One LlamaDocument is emitted per page: fine enough to carry a page number and a
 heading breadcrumb, coarse enough that the chunker downstream still has material
 to work with.
 
-OCR is switched off explicitly. The `docling` package pulls RapidOCR through
-its standard extra, and Docling's pipeline defaults to running OCR on every PDF
-page when an engine is importable, which is a download of OCR artifacts and a
-GPU/CPU cost this stack never asked for. Born-digital PDFs are read from the
-text layer and need no OCR; scanned PDFs will produce little or no text here and
-are reported as such. Enabling OCR is a product decision with its own
-model-download review, not a flag flip.
+Docling's own OCR stage is switched off explicitly. Its pipeline defaults to
+running OCR on every PDF page when an engine is importable, which is a download
+of OCR artifacts and a cost on every born-digital page. Born-digital PDFs are
+read from the text layer. Pages that come back without text (scans, faxes) are
+read afterwards by backend/utils/page_ocr.py, on the CPU, from model files that
+ship inside the rapidocr wheel, and are marked as OCR in their metadata.
 
 The PDF pipeline needs two models, layout and table structure. Left to itself
 Docling fetches them from Hugging Face and asks huggingface.co for the
@@ -62,6 +61,16 @@ PDF_MODELS = (
 INSTALL_BYTES = 384_428_156
 
 _converter = None
+# Worker-side GPU use. Measured 2026-12-02 on a 16 GB card: six PDFs (21 pages)
+# parsed in 21.6 s on the CPU and 5.8 s on the GPU, where the layout and table
+# models hold about 1.4 GB. The free-memory floor leaves room for the chat and
+# embedding models beside them.
+WORKER_GPU_MIN_FREE_MB = 4096
+WORKER_IDLE_UNLOAD_SECONDS = 60
+_converter_on_gpu = False
+_convert_lock = threading.Lock()
+_idle_timer: Optional[threading.Timer] = None
+_last_used = 0.0
 _missing_logged = False
 
 _install_lock = threading.Lock()
@@ -198,6 +207,10 @@ def start_install() -> Dict[str, Any]:
     # install_status() takes the lock too, so it is called only once this block has released it.
     from backend.services import model_license
     blocked = model_license.first_block_reason(license_entries())
+    if not blocked and _own_artifacts_path() is None:
+        from backend.utils import network_access as na
+
+        na.require(na.hugging_face_url(), "model-install")
     with _install_lock:
         if _install["state"] != "running":
             if blocked:
@@ -269,6 +282,71 @@ def _run_install() -> None:
         stop.set()
 
 
+def _in_worker() -> bool:
+    return os.environ.get("CELERY_WORKER_MODE", "false").lower() == "true"
+
+
+def _gpu_job_reason() -> Optional[str]:
+    """Why a render or training job owns the card now, or None. Never raises."""
+    try:
+        from backend.utils.gpu_check import gpu_reserved_reason
+        return gpu_reserved_reason()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _worker_may_use_gpu() -> bool:
+    """True when a worker's converter should load on the GPU: there is one, no
+    GPU job holds it, it has WORKER_GPU_MIN_FREE_MB free, and
+    GUAARDVARK_DOCLING_WORKER_DEVICE is not "cpu"."""
+    if os.environ.get("GUAARDVARK_DOCLING_WORKER_DEVICE", "").strip().lower() == "cpu":
+        return False
+    if _gpu_job_reason():
+        return False
+    try:
+        from backend.services.gpu_resource_coordinator import get_available_vram, has_gpu
+        if not has_gpu():
+            return False
+        info = get_available_vram()
+        return bool(info.get("success")) and info.get("available_mb", 0) >= WORKER_GPU_MIN_FREE_MB
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _release_when_idle() -> None:
+    """After a conversion whose models may sit on the GPU, in a worker or the
+    backend: unload them once WORKER_IDLE_UNLOAD_SECONDS pass with no further
+    PDF."""
+    global _idle_timer, _last_used
+    _last_used = time.monotonic()
+    if not _converter_on_gpu or (_idle_timer is not None and _idle_timer.is_alive()):
+        return
+
+    def check():
+        global _idle_timer
+        with _convert_lock:
+            idle = time.monotonic() - _last_used
+            if idle >= WORKER_IDLE_UNLOAD_SECONDS:
+                _idle_timer = None
+                unload()
+                return
+        _idle_timer = threading.Timer(WORKER_IDLE_UNLOAD_SECONDS - idle + 1, check)
+        _idle_timer.daemon = True
+        _idle_timer.start()
+
+    _idle_timer = threading.Timer(WORKER_IDLE_UNLOAD_SECONDS, check)
+    _idle_timer.daemon = True
+    _idle_timer.start()
+
+
+def _nvidia_gpu_present() -> bool:
+    try:
+        from backend.services.gpu_resource_coordinator import has_gpu
+        return bool(has_gpu())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _get_converter():
     global _converter
     if _converter is None:
@@ -278,13 +356,29 @@ def _get_converter():
 
         pdf_options = PdfPipelineOptions()
         pdf_options.do_ocr = False  # see module docstring
-        if os.environ.get("CELERY_WORKER_MODE", "false").lower() == "true":
+        global _converter_on_gpu
+        _converter_on_gpu = False
+        if _in_worker():
             # A GPU job running in another process can only reclaim models in its
             # own process, so layout models left on the card by a worker's indexing
             # task held ~1.4GB until the worker restarted and kept the next image
-            # batch from fitting. In a worker they run on the CPU.
+            # batch from fitting. A worker therefore takes the card only when it
+            # has room, and gives the models back once no PDF has come for a
+            # while (_release_when_idle); otherwise they run on the CPU.
+            if _worker_may_use_gpu():
+                _converter_on_gpu = True
+            else:
+                from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
+                pdf_options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.CPU)
+        elif _gpu_job_reason():
+            # Outside a worker the device stays docling's "auto", except while
+            # a render or training job holds the card.
             from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
             pdf_options.accelerator_options = AcceleratorOptions(device=AcceleratorDevice.CPU)
+        else:
+            # "auto" resolves to CUDA on an NVIDIA card; nothing else released
+            # these models in the backend, so the idle release covers them here too.
+            _converter_on_gpu = _nvidia_gpu_present()
         # Always set: with no artifacts path Docling resolves its models on
         # huggingface.co. A PDF converted before Install then fails to find
         # them locally instead of downloading them.
@@ -343,6 +437,40 @@ def _heading_level(item, fallback: int) -> int:
     return int(lvl) if isinstance(lvl, int) and lvl > 0 else fallback
 
 
+def _ocr_textless_pages(file_path: str, filename: str, doc, pages: Dict[int, Dict[str, Any]]) -> Dict[int, str]:
+    """OCR text for the PDF pages Docling found little or no text on.
+
+    Covers the scanned pages inside an otherwise born-digital PDF (a signed
+    page, an attached exhibit). A page keeps its Docling text when OCR reads
+    less than is already there. Never raises: on any failure the pages stay as
+    Docling left them.
+    """
+    if Path(file_path).suffix.lower() != ".pdf":
+        return {}
+    try:
+        from backend.utils import page_ocr
+        page_numbers = [int(n) for n in getattr(doc, "pages", {}) or {}]
+
+        def _chars(page_no: int) -> int:
+            lines = (pages.get(page_no) or {}).get("lines") or []
+            return len("".join("".join(lines).split()))
+
+        thin = [n for n in page_numbers if _chars(n) < page_ocr.MIN_TEXT_CHARS]
+        if not thin:
+            return {}
+        why = page_ocr.unavailable_reason()
+        if why:
+            logger.warning("%s: %d page(s) without a text layer were not read: %s",
+                           filename, len(thin), why)
+            return {}
+        texts = page_ocr.read_pdf_pages(file_path, thin)
+        return {n: t for n, t in texts.items() if len("".join(t.split())) > _chars(n)}
+    except Exception as e:  # noqa: BLE001
+        logger.warning("OCR of text-less pages failed on %s: %s: %s",
+                       filename, e.__class__.__name__, str(e)[:160])
+        return {}
+
+
 def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[List[Any]]:
     """Convert a document into one LlamaDocument per page.
 
@@ -357,8 +485,18 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
         _missing_logged = True
         log("Docling skipped %s: %s", filename, not_installed_reason())
         return None
+    cache_file = _parsed_cache_file(file_path)
+    pages = _read_parsed_cache(cache_file)
+    if pages is not None:
+        logger.info("Docling result for %s read from cache (%d page(s))", filename, len(pages))
+        return _page_documents(pages, file_path, filename, LlamaDocument)
+
     try:
-        doc = _get_converter().convert(file_path).document
+        with _convert_lock:
+            try:
+                doc = _get_converter().convert(file_path).document
+            finally:
+                _release_when_idle()
     except Exception as e:
         logger.warning("Docling failed on %s (%s: %s) — falling back",
                        filename, e.__class__.__name__, str(e)[:160])
@@ -400,9 +538,84 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
         logger.warning("Docling item walk failed on %s: %s — falling back", filename, e)
         return None
 
+    # Pages Docling found no text on are read by OCR once, here, and kept with
+    # the parse so a cached file is not read again.
+    for page_no, ocr_text in _ocr_textless_pages(file_path, filename, doc, pages).items():
+        pages.setdefault(page_no, {"lines": [], "headings": None, "boxes": 0})["ocr_text"] = ocr_text
+
+    _write_parsed_cache(cache_file, pages)
+    return _page_documents(pages, file_path, filename, LlamaDocument)
+
+
+def _parsed_cache_file(file_path: str) -> Optional[Path]:
+    """Where the parsed pages of this exact file are kept: named by the file's
+    bytes, the Docling version and whether scanned pages can be read by OCR, so
+    an edited file, an upgraded parser or OCR coming on is parsed again and a
+    copy, a rename or a re-index is not.
+
+    Parsing is the slow part of indexing a PDF: about a second a page with the
+    layout models on the CPU, 142 s for one 152-page report, against one second
+    to chunk and store it.
+    """
+    try:
+        import hashlib
+        from importlib.metadata import version
+        from backend.config import CACHE_DIR
+        digest = hashlib.sha256()
+        with open(file_path, "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                digest.update(block)
+        from backend.utils import page_ocr
+        ocr = "off" if page_ocr.unavailable_reason() else "on"
+        digest.update(f"docling {version('docling')} ocr={ocr}".encode())
+        return Path(CACHE_DIR) / "docling_parsed" / f"{digest.hexdigest()}.json.gz"
+    except Exception as e:  # noqa: BLE001 - no cache is a slower parse, not a failure
+        logger.debug("Docling cache unavailable for %s: %s", file_path, e)
+        return None
+
+
+def _read_parsed_cache(cache_file: Optional[Path]) -> Optional[Dict[int, Dict[str, Any]]]:
+    if cache_file is None or not cache_file.is_file():
+        return None
+    try:
+        import gzip
+        import json
+        with gzip.open(cache_file, "rt", encoding="utf-8") as fh:
+            return {int(key): value for key, value in json.load(fh).items()}
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Docling cache entry %s unreadable: %s", cache_file.name, e)
+        return None
+
+
+def _write_parsed_cache(cache_file: Optional[Path], pages: Dict[int, Dict[str, Any]]) -> None:
+    if cache_file is None or not pages:
+        return
+    try:
+        import gzip
+        import json
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        partial = cache_file.with_suffix(f".{os.getpid()}.tmp")
+        with gzip.open(partial, "wt", encoding="utf-8") as fh:
+            json.dump(pages, fh)
+        os.replace(partial, cache_file)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Docling cache entry not written: %s", e)
+
+
+def _page_documents(pages: Dict[int, Dict[str, Any]], file_path: str, filename: str, LlamaDocument) -> List[Any]:
+    """One LlamaDocument per parsed page."""
     documents = []
+    ocr_pages = 0
     for bucket_key in sorted(pages):
         bucket = pages[bucket_key]
+        if bucket.get("ocr_text"):
+            from backend.utils import page_ocr
+            meta = page_ocr.page_metadata(filename, file_path, bucket_key)
+            if bucket.get("headings"):
+                meta["heading_path"] = bucket["headings"]
+            documents.append(LlamaDocument(text=bucket["ocr_text"], metadata=meta))
+            ocr_pages += 1
+            continue
         text = "\n".join(bucket["lines"]).strip()
         if not text:
             continue
@@ -427,17 +640,15 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
         documents.append(LlamaDocument(text=text, metadata=meta))
 
     if not documents:
-        logger.warning(
-            "Docling extracted no text from %s — likely a scanned document (OCR is not installed)",
-            filename,
-        )
+        logger.warning("Docling extracted no text from %s", filename)
         return None
 
     degraded = sum(d.metadata.get("replacement_chars", 0) for d in documents)
     logger.info(
-        "Docling parsed %s: %d page(s), positions=%s%s",
+        "Docling parsed %s: %d page(s), positions=%s%s%s",
         filename, len(documents),
         any(d.metadata.get("has_positions") for d in documents),
         f", {degraded} undecodable char(s)" if degraded else "",
+        f", {ocr_pages} page(s) read by OCR" if ocr_pages else "",
     )
     return documents

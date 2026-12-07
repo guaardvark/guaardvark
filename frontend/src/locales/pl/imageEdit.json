@@ -9,7 +9,7 @@
     "identity": "Zachowuje twarz z Twoich zdjęć i umieszcza tę osobę w opisanej przez Ciebie scenie.",
     "edit": "Zmienia coś na zdjęciu, zachowując resztę: to samo zdjęcie, ta sama poza.",
     "expand": "Rozszerza zdjęcie poza jego krawędzie i wypełnia nowy obszar tak, aby pasował.",
-    "background": "Wycina obiekt i pozostawia przezroczyste tło."
+    "background": "Wytacza obiekt, na przezroczystym tle lub w wybranym kolorze."
   },
   "unavailable": "Nie zainstalowano",
   "install": "Zainstaluj",
@@ -25,7 +25,7 @@
     "add": "Dodaj zdjęcie",
     "addAnother": "Dodaj kolejne",
     "addReference": "Dodaj zdjęcie referencyjne",
-    "drop": "Upuść zdjęcie tutaj lub kliknij, aby wybrać",
+    "drop": "Upuść tutaj zdjęcie, wklej je lub kliknij, aby wybrać",
     "uploading": "Przesyłanie…",
     "remove": "Usuń zdjęcie",
     "uploadFailed": "Nie można dodać zdjęcia: {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "Wszystkie strony",
     "presetWider": "Szersze",
     "presetTaller": "Wyższe",
-    "insideFrame": "Zainstalowany jest tylko FLUX.1 Kontext, więc obraz zachowuje swój rozmiar, a widok rozszerza się wewnątrz niego. Qwen-Image-Edit dodaje realne płótno."
+    "insideFrame": "Zainstalowany jest tylko FLUX.1 Kontext, więc obraz zachowuje swój rozmiar, a widok rozszerza się wewnątrz niego. Qwen-Image-Edit dodaje realne płótno.",
+    "takes": "Ujęcia",
+    "takesHelp": "Ile wersji jedna uruchomiona kolejka przetwarza. Każda po pierwszej otrzymuje nowe ziarno (seed).",
+    "takesTwoStep": "Przy innych osobach tworzy jedną scenę naraz."
   },
   "run": {
     "identity": "Generuj",
@@ -126,10 +129,7 @@
     "identityScene": "Stwórz scenę"
   },
   "job": {
-    "queued": "W kolejce",
-    "running": "Praca... {{seconds}} s",
-    "lost": "Backend został uruchomiony ponownie, więc ta Praca została utracona. Uruchom ją ponownie.",
-    "pollFailed": "Utracono śledzenie uruchomienia: {{message}}"
+    "running": "Praca... {{seconds}} s"
   },
   "result": {
     "title": "Wynik",
@@ -144,8 +144,8 @@
     "again": "Uruchom ponownie",
     "reuseSeed": "Zachowaj ziarno {{seed}}",
     "seed": "Ziarno {{seed}}",
-    "history": "Ostatnie wyniki",
-    "clearHistory": "Wyczyść listę"
+    "loras": "LoRAs: {{names}}",
+    "masked": "tylko zaznaczony obszar"
   },
   "likeness": {
     "strong": "Podobieństwo {{score}}: silne",
@@ -163,5 +163,74 @@
     "kontext": "Nowa scena ze zdjęcia (Kontext)",
     "pulidHelp": "Rysuje nowy obraz wokół twarzy. Najlepsze do kostiumów i postaci.",
     "kontextHelp": "Zamienia Twoje zdjęcie w nową scenę. Najlepsze do umieszczania osoby w nowym miejscu lub obok innych ludzi. Używa pierwszego zdjęcia; opisz każdą inną osobę w scenie."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Twoje LoRAs typu {{family}}. Każde jest wyłączone, dopóki go nie włączysz; suwak określa jego siłę.",
+    "none": "Nie zainstalowano żadnego LoRA typu {{family}}, a to jest ten rodzaj, który obsługuje ten model edycji.",
+    "add": "Dodaj LoRA",
+    "strengthOf": "Siła {{name}}",
+    "max_few": "Maksymalnie {{count}} LoRAs można nałożyć na jedną edycję.",
+    "max_many": "Maksymalnie {{count}} LoRAs można nałożyć na jedną edycję.",
+    "max_one": "Maksymalnie {{count}} LoRA można nałożyć na jedną edycję.",
+    "forOtherModels_few": "Pozostałe {{count}} LoRAs są dla innych modeli, nie dla {{family}}.",
+    "forOtherModels_many": "Pozostałe {{count}} LoRAs są dla innych modeli, nie dla {{family}}.",
+    "forOtherModels_one": "Pozostałe {{count}} LoRA jest dla innego modelu, nie dla {{family}}."
+  },
+  "backdrop": {
+    "title": "Tło",
+    "transparent": "Przezroczyste",
+    "white": "Białe",
+    "black": "Czarne",
+    "custom": "Kolor",
+    "pick": "Kolor tła",
+    "help": "Opcja „Transparent” zapisuje plik PNG bez tła. Kolor wypełnia przestrzeń za obiektem."
+  },
+  "area": {
+    "paint": "Zaznacz obszar do zmiany",
+    "change": "Ponownie pomaluj obszar",
+    "remove": "Wyczyść obszar",
+    "off": "Bez zaznaczonego obszaru edycja może zmienić dowolny element zdjęcia.",
+    "on": "Zmienia się tylko zaznaczony obszar. Reszta zdjęcia pozostaje bez zmian.",
+    "notThisModel": "Ten model edycji nie wykorzystuje zaznaczonego obszaru, więc edytowane jest całe zdjęcie. Qwen-Image-Edit go wykorzystuje.",
+    "title": "Zaznacz obszar do zmiany",
+    "help": "Zaznacz pędzlem część, którą edycja ma zmienić, lekko wykraczając poza jej krawędzie. Wpisz w polu, co chcesz zmienić, jak zwykle.",
+    "brush": "Pędzel",
+    "eraser": "Gumka",
+    "size": "Rozmiar pędzla",
+    "undo": "Cofnij",
+    "clear": "Wyczyść",
+    "cancel": "Anuluj",
+    "done": "Użyj tego obszaru",
+    "canvas": "Zdjęcie do zaznaczania",
+    "failed": "Nie udało się zapisać zaznaczonego obszaru: {{message}}"
+  },
+  "queue": {
+    "title": "Kolejka",
+    "active_few": "{{count}} aktywnych",
+    "active_many": "{{count}} aktywnych",
+    "active_one": "{{count}} aktywny",
+    "waiting": "Oczekiwanie, pozycja {{position}} w kolejce",
+    "stopping": "Zatrzymywanie…",
+    "failed": "Błąd",
+    "cancelled": "Anulowano",
+    "retry": "Powtórz",
+    "cancel": "Usuń z kolejki",
+    "stop": "Zatrzymaj tę edycję",
+    "dismiss": "Usuń z listy",
+    "clear": "Wyczyść błędy i anulowania",
+    "listFailed": "Nie można odczytać listy edycji: {{message}}",
+    "cancelFailed": "Nie można anulować: {{message}}"
+  },
+  "history": {
+    "title": "Poprzednie edycje",
+    "help": "Kliknij, aby wyświetlić. „Dostosuj i powtórz” przywraca zdjęcia, słowa i Ustawienia do formularza.",
+    "adjust": "Dostosuj i powtórz",
+    "delete": "Usuń tę edycję",
+    "deleteConfirm": "Usuń tę edycję? Jej obraz zostanie usunięty z dysku.",
+    "deleteAction": "Usuń",
+    "scene": "Scena",
+    "loaded": "Zdjęcia, słowa i Ustawienia tej edycji zostały przywrócone do formularza. Zmień co chcesz, a następnie uruchom.",
+    "loadFailed": "Nie można załadować tej edycji: {{message}}"
   }
 }

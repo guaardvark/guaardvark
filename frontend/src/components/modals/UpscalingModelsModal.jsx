@@ -33,6 +33,7 @@ import {
   useCommercialAckRefresh,
 } from "../models/CommercialBlock";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
+import { offerNetworkAccess } from "../../api/networkAccess";
 
 const IDLE_DOWNLOAD = {
   is_downloading: false,
@@ -154,6 +155,7 @@ const UpscalingModelsModal = ({ open, onClose, showMessage, installModelName }) 
         row.name,
       );
     } catch (err) {
+      if (offerNetworkAccess(err, () => handleDownload(row))) return;
       const msg =
         err?.data?.error?.message ||
         err?.data?.message ||

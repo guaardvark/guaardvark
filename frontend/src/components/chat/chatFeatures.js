@@ -7,7 +7,8 @@
 //   mode     switches a chat mode on or off (shown as a chip while on)
 // `needs` names chat tools (GET /api/tools) the tile cannot work without; a
 // tile whose tool this install lacks is left out. `webAccess` tiles are shown
-// but disabled while web access is off, since that is a setting to switch on.
+// but disabled while web search cannot run (Network Access not set to
+// Internet, or its Web search option off), since that is a setting to switch on.
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import BubbleChartIcon from "@mui/icons-material/BubbleChart";
 import ChecklistIcon from "@mui/icons-material/Checklist";
@@ -16,6 +17,7 @@ import HiveIcon from "@mui/icons-material/Hive";
 import ImageIcon from "@mui/icons-material/Image";
 import LocalMoviesIcon from "@mui/icons-material/LocalMovies";
 import ManageSearchIcon from "@mui/icons-material/ManageSearch";
+import MovieCreationIcon from "@mui/icons-material/MovieCreation";
 import MusicVideoIcon from "@mui/icons-material/MusicVideo";
 import NoteAddIcon from "@mui/icons-material/NoteAdd";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
@@ -27,6 +29,7 @@ export const CHAT_FEATURES = [
   { id: "video", Icon: VideoCameraBackIcon, prefill: "/video ", needs: ["generate_video"] },
   { id: "musicVideo", Icon: MusicVideoIcon, prefill: "/music-video ", needs: ["generate_music_video"] },
   { id: "filmCrew", Icon: LocalMoviesIcon, prefill: "/film-crew ", needs: ["start_film_crew"] },
+  { id: "varkvid", Icon: MovieCreationIcon, prefill: "/varkvid ", needs: ["generate_varkvid"] },
   { id: "file", Icon: NoteAddIcon, starter: true, needs: ["generate_file"] },
   { id: "analyze", Icon: ManageSearchIcon, attach: true },
   { id: "webSearch", Icon: TravelExploreIcon, prefill: "/websearch ", needs: ["web_search"], webAccess: true },

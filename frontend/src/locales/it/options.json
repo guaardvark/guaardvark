@@ -267,13 +267,13 @@
     "models": {
       "wan225b": {
         "label": "Wan 2.2 5B TI2V (Consigliato)",
-        "description": "Clip veloci di 5s, adatto a 16GB — senza offload. Testo + immagine a video."
+        "description": "Clip veloci di 5s, funziona da schede da 6GB in su. Testo + immagine a video."
       },
       "wan2214b": {
         "description": "Qualità massima, video di 5s (16GB VRAM)"
       },
       "wan2214bI2v": {
-        "description": "Image-to-video di alto livello, clip di 5s (16GB VRAM)"
+        "description": "Image-to-video di alto livello, clip di 5s (da 8GB VRAM)"
       },
       "cogvideox5b": {
         "description": "Video di 6s, diffusers in-process — non serve ComfyUI (~16GB VRAM)"

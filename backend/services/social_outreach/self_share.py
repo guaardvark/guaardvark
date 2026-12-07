@@ -188,7 +188,22 @@ def _human_pause(min_s: float = 0.3, max_s: float = 2.0) -> None:
     time.sleep(random.uniform(min_s, max_s))
 
 
-def _draft_share(subreddit: str, link_url: str, task_id: Optional[int]) -> Optional[dict]:
+def _community_talk(subreddit: str, limit: int = 12) -> str:
+    """What r/``subreddit`` is discussing now: the titles and openings of its
+    front-page threads, for choosing what is worth sharing there."""
+    from backend.services.social_outreach.reddit_outreach import fetch_hot_threads
+
+    lines = []
+    for thread in fetch_hot_threads(subreddit)[:limit]:
+        opening = " ".join(thread.selftext.split())[:200]
+        lines.append(f"- {thread.title}" + (f": {opening}" if opening else ""))
+    return "\n".join(lines)
+
+
+def _draft_share(subreddit: str, link_url: str, task_id: Optional[int], talk: str = "") -> Optional[dict]:
+    """Ask the backend for a share draft. With no ``link_url`` the backend
+    picks one from the materials bin for ``talk`` (what the community is
+    discussing) and answers ``no_material`` when nothing fits."""
     try:
         resp = requests.post(
             f"{backend_url()}/social-outreach/draft-comment",
@@ -196,7 +211,8 @@ def _draft_share(subreddit: str, link_url: str, task_id: Optional[int]) -> Optio
                 "platform": "reddit",
                 "mode": "share",
                 "share_target": f"r/{subreddit}",
-                "share_link": link_url,
+                "share_link": link_url or None,
+                "share_context": talk,
                 "target_url": f"{REDDIT_BASE}/r/{subreddit}",
                 "task_id": task_id,
             },
@@ -455,8 +471,13 @@ class SelfShareLoop:
             "reason": None,
         }
 
-        if not subreddit or not link_url:
+        if not subreddit:
             report["reason"] = "missing_args"
+            return report
+        from backend.services.social_outreach import post_guard
+
+        if post_guard.is_own_community("reddit", subreddit):
+            report["reason"] = post_guard.OWN_COMMUNITY
             return report
 
         if not kill_switch.is_enabled():
@@ -500,9 +521,19 @@ class SelfShareLoop:
             report["reason"] = f"cadence_block:{cadence_reason}"
             return report
 
-        draft = _draft_share(subreddit, link_url, task_id)
+        # Without a link from the caller, the materials bin is asked what
+        # fits what this community is talking about.
+        talk = "" if link_url else _community_talk(subreddit)
+        if not link_url and not talk:
+            report["reason"] = "community_unreadable"
+            return report
+        draft = _draft_share(subreddit, link_url, task_id, talk)
         if not draft:
             report["reason"] = "draft_failed"
+            return report
+        if draft.get("no_material"):
+            report["skipped"] += 1
+            report["reason"] = f"nothing_fits: {draft.get('reason') or ''}"[:200]
             return report
 
         report["drafted"] += 1

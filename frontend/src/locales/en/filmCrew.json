@@ -249,5 +249,33 @@
     "loading": "Working out what will render…",
     "problem": "No video model could be chosen for the render: {{reason}}",
     "loadFailed": "The render settings could not be loaded. The render uses the production's own settings."
+  },
+  "templates": {
+    "startFrom": "Start from",
+    "blank": "Blank script",
+    "editedHint": "You changed the script by hand, so the fields above no longer write into it. Pick the template again to start over.",
+    "unfilled": "Still to fill in before the crew can start: {{placeholders}}",
+    "trailer": {
+      "label": "Trailer",
+      "help": "A concept trailer in six beats: cold open, title card, five shots that build, a beat drop, the title reveal and a release card, about half a minute in all. Each scene's MOOD line sets the music for that stretch. Type your own subject; every line can be edited after.",
+      "productionName": "{{title}} trailer",
+      "fields": {
+        "title": "Title",
+        "hero": "Your hero",
+        "world": "The world",
+        "threat": "What stands in the way",
+        "tagline": "Line on the title card",
+        "release": "Line on the release card"
+      },
+      "placeholders": {
+        "title": "[YOUR TITLE]",
+        "hero": "[your hero]",
+        "world": "[the world]",
+        "threat": "[what stands in the way]",
+        "tagline": "[A LINE FOR THE TITLE CARD]",
+        "release": "[COMING SOON, OR A DATE]"
+      },
+      "script": "TRAILER FOR {{title}}\n\nSCENE 1. COLD OPEN. {{world}}, before dawn.\nMOOD: one low drone, almost silent\nShot 1 (4 seconds): Wide and still. {{world}} with nobody in the frame. One small thing is out of place.\nShot 2 (3 seconds): {{hero}} seen from behind, turning toward the camera.\n\nSCENE 2. TITLE CARD. Black screen.\nMOOD: silence, then a single deep drum hit\nShot 1 (2 seconds): A black screen with plain white capital letters that read \"{{tagline}}\".\n\nSCENE 3. THE RISE. {{world}}, daylight.\nMOOD: a steady pulse with strings building, louder every bar\nShot 1 (3 seconds): {{hero}} walks out into the open. Medium shot, the camera follows.\nShot 2 (3 seconds): {{threat}}, far off, small in a wide frame.\nShot 3 (2 seconds): Close on the hands of {{hero}}, getting ready.\nShot 4 (2 seconds): {{threat}}, nearer now, filling half the frame.\nShot 5 (2 seconds): {{hero}} breaks into a run. Low angle, fast.\n\nSCENE 4. BEAT DROP. {{world}}, in chaos.\nMOOD: the music cuts out for one beat, then full drums and brass at double speed\nShot 1 (1 second): An impact. Dust and hard light.\nShot 2 (1 second): {{hero}} in mid-leap.\nShot 3 (1 second): {{threat}} turning to face the camera.\nShot 4 (2 seconds): {{hero}} and {{threat}} face to face, extreme close-up.\n\nSCENE 5. TITLE REVEAL. Black screen.\nMOOD: one long held chord, ringing out\nShot 1 (4 seconds): The title \"{{title}}\" in large metal letters, moving slowly toward the camera.\n\nSCENE 6. RELEASE CARD. Black screen.\nMOOD: silence, with a faint echo of the opening drone\nShot 1 (3 seconds): Small white letters that read \"{{release}}\"."
+    }
   }
 }

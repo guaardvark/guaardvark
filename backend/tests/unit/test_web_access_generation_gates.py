@@ -40,8 +40,8 @@ def test_chat_website_analysis_reads_nothing_with_web_access_off(web_access, mon
 
     off = manager._handle_website_analysis_request("s1", "analyze https://example.com/pricing")
     assert off["success"] is False and searched == []
-    assert off["response"] == ("I can't read https://example.com/pricing: Web access is disabled. "
-                               "Enable it in Settings to analyze websites.")
+    assert off["response"] == ("I can't read https://example.com/pricing: Web search is off. "
+                               "Turn it on in Settings → Network Access to analyze websites.")
 
     web_access["on"] = True
     on = manager._handle_website_analysis_request("s1", "analyze https://10.0.0.1/")
@@ -139,15 +139,21 @@ def test_chat_hands_website_analysis_the_typed_message_and_falls_back_to_chat():
 @pytest.fixture
 def generator(monkeypatch, tmp_path):
     monkeypatch.setattr(bulk_csv_generator, "get_default_llm", lambda: None)
-    fetched = []
+    fetched, searched = [], []
+
+    def search(query, max_results=5):
+        searched.append(query)
+        return {"success": True, "results": [
+            {"title": f"r{i}", "url": f"https://site{i}.test/page", "snippet": f"s{i}"} for i in range(max_results)]}
 
     def fetch(url, query=None, public_only=False):
-        fetched.append(url)
+        fetched.append((url, query, public_only))
         return {"success": True, "url": url, "title": "t", "content": "c"}
 
+    monkeypatch.setattr(bulk_csv_generator, "perform_duckduckgo_search", search)
     monkeypatch.setattr(bulk_csv_generator, "extract_website_content", fetch)
     gen = bulk_csv_generator.BulkCSVGenerator(output_dir=str(tmp_path))
-    gen.fetched = fetched
+    gen.fetched, gen.searched = fetched, searched
     return gen
 
 
@@ -155,16 +161,17 @@ def test_bulk_csv_research_is_skipped_and_reported_with_web_access_off(web_acces
     monkeypatch.setattr(generator, "generate_bulk_csv", lambda tasks, output_filename: ("out.csv", {"total_rows": 1}))
     assert generator._gather_web_research("cooling") == ""
     _path, stats = generator.generate_bulk_csv_with_web_research(tasks=[object()], output_filename="out.csv")
-    assert generator.fetched == []
+    assert generator.fetched == [] and generator.searched == []
     assert stats["total_rows"] == 1 and stats["web_research_enabled"] is False
     assert stats["web_research_skipped"].startswith("Web research was skipped because web access is off")
 
 
-def test_bulk_csv_research_reads_its_three_sites_with_web_access_on(web_access, generator):
+def test_bulk_csv_research_searches_the_topic_with_web_access_on(web_access, generator):
     web_access["on"] = True
-    context = generator._gather_web_research("cooling towers", max_sources=3)
-    assert [urlsplit(url).hostname for url in generator.fetched] == [
-        "datacenterknowledge.com", "www.datacenterjournal.com", "www.datacenterdynamics.com"]
+    context = generator._gather_web_research("sourdough starters", max_sources=3)
+    assert generator.searched == ["sourdough starters"]
+    assert [(urlsplit(url).hostname, query, public_only) for url, query, public_only in generator.fetched] == [
+        (f"site{i}.test", "sourdough starters", True) for i in range(3)]
     assert context.startswith("RESEARCH CONTEXT:") and generator.web_research_skipped is None
 
 
@@ -193,6 +200,6 @@ def test_a_youtube_scout_is_not_queued_with_web_access_off(web_access, monkeypat
     from backend.services.social_outreach import job_service, kill_switch
 
     monkeypatch.setattr(kill_switch, "is_enabled", lambda: True)
-    expected = "Web access is disabled. Enable it in Settings to scout YouTube for outreach."
+    expected = "Web search is off. Turn it on in Settings → Network Access to scout YouTube for outreach."
     with pytest.raises(RuntimeError, match=f"^{re.escape(expected)}$"):
         job_service.queue_outreach_run("youtube", keyword_profiles=["ComfyUI"])

@@ -21,6 +21,7 @@ export const JOB_KINDS = {
   VIDEO_GEN: "video_gen",
   MUSIC_VIDEO: "music_video",
   VIDEO_RENDER: "video_render",
+  IMAGE_BATCH: "image_batch",
   OUTREACH: "outreach",
   WEBSITE: "website",
   PUBLISH: "publish",
@@ -36,6 +37,15 @@ export const JOB_KINDS_FOR_JOBS_PAGE = [
   JOB_KINDS.VIDEO_GEN,
   JOB_KINDS.MUSIC_VIDEO,
   JOB_KINDS.VIDEO_RENDER,
+  JOB_KINDS.IMAGE_BATCH,
+];
+
+// The media panel on the Jobs page. Scheduler tasks stay on the cards.
+export const JOB_KINDS_FOR_MEDIA_PANEL = [
+  JOB_KINDS.VIDEO_GEN,
+  JOB_KINDS.MUSIC_VIDEO,
+  JOB_KINDS.VIDEO_RENDER,
+  JOB_KINDS.IMAGE_BATCH,
 ];
 
 export const JOB_KINDS_FOR_ACTIVITY_PAGE = [

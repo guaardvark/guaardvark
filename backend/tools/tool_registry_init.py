@@ -404,7 +404,7 @@ def register_system_tools() -> List[str]:
     category = "system"
 
     try:
-        from backend.tools.system_tools import FindFilesTool, SystemCommandTool
+        from backend.tools.system_tools import FindFilesTool, ReadFileTool, SearchFilesTool, SystemCommandTool
 
         register_tool(SystemCommandTool())
         registered.append("system_command")
@@ -415,6 +415,12 @@ def register_system_tools() -> List[str]:
         registered.append("find_files")
         _tool_categories["find_files"] = category
         logger.debug("Registered: FindFilesTool")
+
+        for tool in (SearchFilesTool(), ReadFileTool()):
+            register_tool(tool)
+            registered.append(tool.name)
+            _tool_categories[tool.name] = category
+            logger.debug("Registered: %s", type(tool).__name__)
 
     except ImportError as e:
         logger.error(f"Failed to import system tools: {e}")
@@ -624,6 +630,17 @@ def register_image_tools() -> List[str]:
     except Exception as e:
         logger.warning(f"Failed to register generation status tool: {e}")
 
+    # MCP clients only: chat and the Studio cancel from the job's own card.
+    from backend.utils.backend_http import in_mcp_process
+    if in_mcp_process():
+        try:
+            from backend.tools.image_tools import CancelGenerationTool
+            register_tool(CancelGenerationTool())
+            registered.append("cancel_generation")
+            _tool_categories["cancel_generation"] = "image"
+        except Exception as e:
+            logger.warning(f"Failed to register cancel_generation: {e}")
+
     try:
         from backend.tools.image_tools import AnimationGeneratorTool
         register_tool(AnimationGeneratorTool())
@@ -670,6 +687,25 @@ def register_image_tools() -> List[str]:
         logger.warning(f"Failed to register film-crew tool: {e}")
 
     try:
+        from backend.tools.varkvid_tools import RenderVarkVidTool, ReviseVarkVidTool, VarkVidTool
+        for tool in (VarkVidTool(), RenderVarkVidTool(), ReviseVarkVidTool()):
+            register_tool(tool)
+            registered.append(tool.name)
+            _tool_categories[tool.name] = "image"
+        logger.debug("Registered: VarkVid tools")
+    except Exception as e:
+        logger.warning(f"Failed to register VarkVid tools: {e}")
+
+    try:
+        from backend.tools.gif_tools import MakeGifTool
+        register_tool(MakeGifTool())
+        registered.append("make_gif")
+        _tool_categories["make_gif"] = "image"
+        logger.debug("Registered: MakeGifTool")
+    except Exception as e:
+        logger.warning(f"Failed to register GIF tool: {e}")
+
+    try:
         from backend.tools.image_tools import EditImageTool
         register_tool(EditImageTool())
         registered.append("edit_image")
@@ -686,6 +722,7 @@ def register_image_tools() -> List[str]:
         ("InpaintImageTool", "inpaint_image"),
         ("OutpaintImageTool", "outpaint_image"),
         ("GenerateIdentityTool", "generate_identity"),
+        ("GenerateModel3DTool", "generate_3d_model"),
     ]
     for _cls_name, _tool_name in _photo_tools:
         try:

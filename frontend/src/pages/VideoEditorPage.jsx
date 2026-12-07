@@ -23,6 +23,8 @@ import {
   OpenInNew as ShotcutIcon,
   RocketLaunch as QuickRenderIcon,
 } from "@mui/icons-material";
+import VerticalIcon from "@mui/icons-material/StayCurrentPortrait";
+import ShareExportDialog from "../components/share/ShareExportDialog";
 import PageLayout from "../components/layout/PageLayout";
 import GpuGateBanner from "../components/common/GpuGateBanner";
 import useJobsGate from "../hooks/useJobsGate";
@@ -122,6 +124,7 @@ const VideoEditorPage = () => {
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [rendering, setRendering] = useState(false);
   const [renderResult, setRenderResult] = useState(null);   // { mlt_path, rendered_mp4, documents }
+  const [shareOpen, setShareOpen] = useState(false);        // vertical export of the render
   // Plan pipeline state.
   const [scanMode, setScanMode] = useState("both-and");
   const [styleRecipeName, setStyleRecipeName] = useState("Default");
@@ -883,6 +886,16 @@ const VideoEditorPage = () => {
                   </Button>
                 </span>
               </Tooltip>
+              {renderResult?.rendered_mp4_doc_id && (
+                <Button
+                  size="small"
+                  variant="text"
+                  startIcon={<VerticalIcon />}
+                  onClick={() => setShareOpen(true)}
+                >
+                  {t("share.export.openShort")}
+                </Button>
+              )}
               {renderResult?.mlt_path && (
                 <Tooltip title={t("videoEditor.page.shotcutTooltip")}>
                   <Button size="small" variant="text" startIcon={<ShotcutIcon />} onClick={handleOpenInShotcut}>
@@ -1015,6 +1028,11 @@ const VideoEditorPage = () => {
           )}
         />
       </Box>
+      <ShareExportDialog
+        open={shareOpen}
+        source={renderResult?.rendered_mp4_doc_id ? { documentId: renderResult.rendered_mp4_doc_id } : null}
+        onClose={() => setShareOpen(false)}
+      />
     </PageLayout>
   );
 };

@@ -54,7 +54,7 @@
   "apiKey": {
     "theMachine": "a máquina Guaardvark",
     "noKeyDocker": "Esta instalação não possui uma chave de API, então ações protegidas funcionam apenas na máquina Guaardvark, e um navegador nunca conta como essa máquina sob Docker. Execute ./start-docker.sh no host Docker: ele cria uma chave, a exibe e reinicia com ela.",
-    "noKeyElsewhere": "A confiança na rede local está desativada e esta instalação não possui uma chave de API, portanto, ações protegidas funcionam apenas na própria {{machine}}. Ative a confiança na rede local lá, ou crie uma chave lá e insira-a aqui.",
+    "noKeyElsewhere": "Confiar na rede local está desligado e esta instalação não tem chave de API, então ações protegidas funcionam apenas na própria {{machine}}. Ative Configurações → Acesso à rede → Confiar na rede local lá, ou crie uma chave lá e insira-a aqui.",
     "status": {
       "checking": "verificando",
       "networkAccess": "rede local confiável",
@@ -89,15 +89,15 @@
     "signedOut": "Sessão encerrada neste navegador. A chave da instalação permanece inalterada.",
     "removedResult": "A instalação não possui chave de API agora. Ações protegidas funcionam apenas na própria máquina Guaardvark.",
     "title": "Acesso",
-    "help": "O que outros dispositivos podem fazer aqui. Todos na rede podem conversar e gerar. Ações protegidas precisam desta máquina, da chave de API ou da confiança na rede local ativada.",
+    "help": "O que outros dispositivos podem fazer aqui quando o Acesso à rede os deixa entrar (Rede local ou Internet). Ações protegidas precisam desta máquina, da chave de API ou de Confiar na rede local ligado.",
     "protected": "Protegido: {{actions}}.",
     "network": "Rede",
-    "networkHelp": "Confiar na rede local ativado: cada dispositivo na rede local desta máquina também pode executar ações protegidas, sem chave, e pode usar o chat, incluindo as ferramentas para as quais o chat pede aprovação, já que o dispositivo que solicita é o dispositivo que aprova. O Run do Editor de Código, a execução direta de ferramentas, alterações no servidor MCP, backups e as configurações e controles de frota do Interconnector sempre precisam desta máquina ou da chave. Dispositivos fora da rede local ainda precisam da chave. Para uma máquina em uma rede em que você confia.",
+    "networkHelp": "Confiar na rede local, definido em Acesso à rede: todo dispositivo na rede local desta máquina também pode executar ações protegidas, sem chave, e usar o chat, incluindo as ferramentas para as quais o chat pede aprovação, já que o dispositivo que pede é o mesmo que aprova. O Run do Editor de Código, a execução direta de ferramentas, alterações no servidor MCP, backups, as configurações e controles de frota do Interconnector e a alteração do Acesso à rede sempre precisam desta máquina ou da chave. Dispositivos fora da rede local ainda precisam da chave. Para uma máquina em uma rede em que você confia.",
     "networkNoteOpen": "aberto para a rede local",
     "networkNoteClosed": "esta máquina e a chave",
-    "networkAccess": "Confiar na rede local",
-    "networkTooltip": "Ligado: qualquer dispositivo na rede local pode fazer tudo, exceto o Run do Editor de Código, execução direta de ferramentas, alterações no servidor MCP, backups e as configurações do Interconnector e controles de frota. Desligado: ações protegidas precisam desta máquina ou da chave API.",
-    "networkChangeElsewhere": "Altere em si mesmo na {{machine}}, ou de um navegador logado com a chave.",
+    "trustPillOn": "Confiar na rede local ligado",
+    "trustPillOff": "Confiar na rede local desligado",
+    "trustSetIn": "Altere em Acesso à rede",
     "thisBrowser": "Este navegador",
     "thisBrowserHelp": "Autentique este navegador com a chave da instalação. O navegador mantém um login, não a chave.",
     "keyLabel": "Chave de API",
@@ -393,5 +393,43 @@
     "factTools": "Ferramentas que ele oferece",
     "notConnected": "não conectado",
     "removeKeeps": "o próprio programa do servidor e qualquer coisa que ele escreveu"
+  },
+  "networkAccess": {
+    "title": "Acesso à rede",
+    "help": "O que este Guaardvark pode alcançar e quais dispositivos podem usá-lo. Desligado mantém tudo nesta máquina. Quando algo precisa de mais, aparece um botão que ativa o Acesso à rede.",
+    "loading": "Lendo o Acesso à rede…",
+    "loadFailed": "Não foi possível ler o Acesso à rede.",
+    "modes": {
+      "off": {
+        "text": "somente esta máquina",
+        "tooltip": "Nada sai e nenhum outro dispositivo entra. Instalações de modelos, atualizações, Uncle Claude, busca na web, o Interconnector e o Acesso remoto aguardam até você mudar isso."
+      },
+      "local": {
+        "text": "dispositivos de casa, sem internet",
+        "tooltip": "Dispositivos na sua rede doméstica podem usar este Guaardvark (um celular em casa, suas outras máquinas pelo Interconnector), e ele pode alcançá-los. Nada na internet."
+      },
+      "internet": {
+        "text": "instalações, consultor, Tailscale",
+        "tooltip": "Tudo: instalações de modelos, atualizações, Uncle Claude, Tailscale e Acesso remoto. A busca na web para o assistente é uma opção à parte, logo abaixo."
+      }
+    },
+    "modeSet": "Acesso à rede definido como {{mode}}.",
+    "pinned": "O ambiente desta instalação fixa o Acesso à rede (GUAARDVARK_NETWORK_ACCESS_MODE), então ele não pode ser alterado aqui.",
+    "webSearch": "Busca na web",
+    "webSearchTooltip": "Permite que as ferramentas de web, navegador e endereço do assistente alcancem a internet. O código que o assistente executa só tem internet se \"+ Código que ele executa\" também estiver ligado.",
+    "webSearchNeedsInternet": "Funciona apenas com o Acesso à rede em Internet. A configuração fica guardada até lá.",
+    "webSearchOn": "Busca na web ligada: as ferramentas podem buscar páginas e pesquisar na web, e o navegador do agente pode abrir sites externos.",
+    "webSearchOff": "Busca na web desligada: as ferramentas de web estão bloqueadas e o navegador do agente abre apenas páginas locais (qualquer tarefa de agente em execução foi interrompida).",
+    "modelCodeNetwork": "+ Código que ele executa",
+    "modelCodeNetworkTooltip": "Parte da Busca na web: permite que o Python e o JavaScript que o assistente escreve e executa também alcancem a internet. Desligado: esse código roda sem rede, então não pode enviar nada para fora desta máquina. Desligar a Busca na web desliga isto também.",
+    "modelCodeNetworkNeedsWeb": "Ligue a Busca na web primeiro. Esta opção permite que o código que o assistente executa também use a internet, e desliga sempre que a Busca na web desligar.",
+    "modelCodeNetworkOn": "O código que o assistente executa pode usar a internet",
+    "modelCodeNetworkOff": "O código que o assistente executa não tem acesso à internet",
+    "trust": "Confiar na rede local (sem chave de API)",
+    "trustTooltip": "Ligado: qualquer dispositivo na sua rede local pode executar ações protegidas sem a chave de API, exceto o Run do Editor de Código, a execução direta de ferramentas, alterações no servidor MCP, backups, as configurações e controles de frota do Interconnector e a alteração do Acesso à rede. Desligado: ações protegidas precisam desta máquina ou da chave.",
+    "trustNeedsNetwork": "Funciona apenas com o Acesso à rede em Rede local ou Internet. A configuração fica guardada até lá.",
+    "trustNotManageable": "Confiar na rede local não pode ser alterado pelas Configurações nesta instalação.",
+    "trustOn": "Confiar na rede local ligado: dispositivos na sua rede local podem executar ações protegidas sem a chave.",
+    "trustOff": "Confiar na rede local desligado: ações protegidas precisam desta máquina ou da chave de API."
   }
 }

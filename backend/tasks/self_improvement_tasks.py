@@ -35,6 +35,10 @@ def create_self_improvement_tasks(celery_app: Celery):
                     return {"skipped": True, "reason": "Claude not available"}
                 if not scheduled_sends_allowed():
                     return {"skipped": True, "reason": "scheduled sends to Uncle Claude are off"}
+                refused = advisor.network_refusal()
+                if refused is not None:
+                    logger.info("Uncle advice skipped: %s", refused.message)
+                    return {"skipped": True, "reason": refused.message}
 
                 import subprocess
                 # No machine id: this state is sent to a hosted model.

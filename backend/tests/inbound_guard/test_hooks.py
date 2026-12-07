@@ -97,6 +97,10 @@ def test_enforce_refuses_until_this_change_is_approved(clone):
 
     log = json.loads(_run(clone, "python3", "scripts/check_inbound.py", "log", "--json").stdout)
     digest = log[-1]["digest"]
+    for blank in ("", "   "):
+        refused = _run(clone, "python3", "scripts/check_inbound.py", "approve", digest, "--note", blank, check=False)
+        assert refused.returncode == 2 and "needs a note" in refused.stderr
+    assert _git(clone, "commit", "--no-edit", check=False).returncode != 0
     _run(clone, "python3", "scripts/check_inbound.py", "approve", digest, "--note", "read it")
     _git(clone, "commit", "--no-edit")
     assert _head(clone) != before

@@ -23,6 +23,7 @@ import ChatInput from "../components/chat/ChatInput";
 import MessageList from "../components/chat/MessageList";
 import FileDropOverlay from "../components/chat/FileDropOverlay";
 import useFileDropZone from "../hooks/useFileDropZone";
+import useRecipeOffer from "../components/share/useRecipeOffer";
 import useProjectMissing from "../hooks/useProjectMissing";
 import UnifiedUploadModal from "../components/modals/UnifiedUploadModal";
 import PageLayout from "../components/layout/PageLayout";
@@ -51,7 +52,6 @@ import UnifiedChatService, { steerAgent } from "../api/unifiedChatService";
 import { stopChatTurn } from "../api/chatStopService";
 import { formatUiError } from "../utils/uiError";
 import StreamingMessage from "../components/chat/StreamingMessage";
-import { webSearchSend } from "../components/chat/webSearchOffer";
 import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
 import extractSpeakableText from "../utils/extractSpeakableText";
 import useVoiceSink from "../hooks/useVoiceSink";
@@ -62,6 +62,7 @@ import { mergeActivePlanIntoMessages, hydrateOrchestratorFields } from "../utils
 import { PlanActionsContext } from "../components/chat/planActions";
 import { applyMediaReady } from "../components/chat/pendingMedia";
 import { debugLog } from "../utils/debugLog";
+import { beginTurn, markTurn } from "../utils/turnTimeline";
 import { directToolOptions } from "../utils/slashCommandRegistry";
 import { useUiTranslation } from "../i18n";
 
@@ -232,8 +233,13 @@ const ChatPage = () => {
   const chatInputRef = useRef(null);
   // The whole chat (messages and composer) takes dropped files; the composer
   // treats them exactly like the paperclip.
+  // A dropped picture or clip made here also offers its settings.
+  const recipeOffer = useRecipeOffer();
   const chatDrop = useFileDropZone({
-    onFiles: (files) => chatInputRef.current?.addFiles(files),
+    onFiles: (files) => {
+      chatInputRef.current?.addFiles(files);
+      recipeOffer.check(files);
+    },
   });
   const historyLoadedRef = useRef(false); // Track if we've already loaded history
   const historyLoadingRef = useRef(false); // Prevent concurrent history fetches
@@ -622,7 +628,9 @@ const ChatPage = () => {
     originalMessage: null,
   });
 
-  const { speak, ttsEnabled, isPlaying: isAISpeaking } = useVoice();
+  const { speak, startReplySpeech, ttsEnabled, isPlaying: isAISpeaking } = useVoice();
+  // The spoken reply to the current voice turn, started while it streams.
+  const replySpeechRef = useRef(null);
 
   // Track whether current in-flight message was voice-initiated (for TTS on streaming complete)
   const pendingVoiceMessageRef = useRef(false);
@@ -1529,21 +1537,13 @@ const ChatPage = () => {
   // While this page is open, global-mic transcripts come here instead of the
   // floating chat. A turn spoken while a reply streams waits for it.
   const sendVoiceTurn = useCallback(
-    (text) => handleSendMessage(text, null, { isVoiceMessage: true }),
+    (text, turn) => {
+      beginTurn(turn?.id, { speechEnd: turn?.speechEndAt, sttDone: turn?.at });
+      return handleSendMessage(text, null, { isVoiceMessage: true });
+    },
     [handleSendMessage]
   );
   useVoiceSink({ id: "chat-page", priority: 10, busy: isSending, send: sendVoiceTurn });
-
-  // A reply's "Search the web for this" offer. Returns false while a turn is
-  // running (handleSendMessage would drop the send), so the offer stays open.
-  const searchWebRef = useRef(null);
-  searchWebRef.current = (query) => {
-    if (isSending) return false;
-    const { text, options } = webSearchSend(query);
-    handleSendMessage(text, null, options);
-    return true;
-  };
-  const handleSearchWeb = useCallback((query) => searchWebRef.current(query), []);
 
   const processMessage = useCallback(
     async (inputText, file, voiceOptions, chatMode, sessionId, projectId) => {
@@ -2100,8 +2100,31 @@ const ChatPage = () => {
           if (pathMatch && (modifiedInputText.toLowerCase().includes('analyze') || modifiedInputText.toLowerCase().includes('suggest') || modifiedInputText.toLowerCase().includes('review'))) {
             sendOptions.project_root = pathMatch[1];
           }
+          replySpeechRef.current?.cancel();
+          replySpeechRef.current = null;
+          if (isVoice && serviceToUse && startReplySpeech) {
+            // Speak each sentence as soon as it is written, not after the whole reply.
+            const speech = startReplySpeech();
+            if (speech) {
+              replySpeechRef.current = speech;
+              let streamed = "";
+              serviceToUse.onToken((data) => {
+                if (data.session_id !== sessionId || replySpeechRef.current !== speech) return;
+                if (data.reset) {
+                  streamed = "";
+                  speech.reset();
+                }
+                streamed += data.content || "";
+                speech.update(streamed);
+              });
+            }
+          }
           const _ackResult = await (serviceToUse || unifiedChatService).sendMessage(sessionId, modifiedInputText, sendOptions, imageBase64, isVoice);
           console.debug(`[SOCKET-CHAT] POST-SEND ack (normal) session=${sessionId}`);
+          // Shown on the bubble, not stored: the camera frame this turn carried.
+          if (_ackResult?.cameraSeenAt && userMessageTempId) {
+            updateMessageStatus(userMessageTempId, { cameraSeenAt: _ackResult.cameraSeenAt });
+          }
         } catch (unifiedError) {
           console.error("UNIFIED_CHAT: Failed to send:", unifiedError);
           setIsStreamingMessage(false);
@@ -2344,7 +2367,6 @@ const ChatPage = () => {
                   ...m,
                   content: result.content,
                   // The browser never searches by itself; the reply offers it.
-                  web_search_offer: result.webSearchOffer || null,
                   claudeFix: {
                     responseReceived: true,
                     enhanced: result.enhanced,
@@ -2494,6 +2516,7 @@ const ChatPage = () => {
       }}
     >
       <FileDropOverlay active={chatDrop.isDragActive} />
+      {recipeOffer.element}
       <BackgroundWaveform
         isVoiceChatActive={voiceState.isListening}
         isUserSpeaking={voiceState.isUserSpeaking}
@@ -2648,7 +2671,6 @@ const ChatPage = () => {
           messages={messages}
           sessionId={sessionId}
           onOrchestratorUpdate={handleOrchestratorUpdate}
-          onSearchWeb={handleSearchWeb}
         />
       </PlanActionsContext.Provider>
 
@@ -2713,7 +2735,6 @@ const ChatPage = () => {
                   truncated: result.truncated === true,
                   synthesized: result.synthesized === true,
                   verified: result.verified ?? null,
-                  web_search_offer: result.webSearchOffer || null,
                   iterations: result.iterations || 0,
                   budget: result.budget || budgetTelemetry,  // Phase 2.1 surface budget telemetry
                   ...planFields(result),
@@ -2723,17 +2744,24 @@ const ChatPage = () => {
                 setMessages((prev) => [...prev, completedMessage]);
 
                 // TTS for voice-initiated messages — extract only the conversational part
+                markTurn("replyComplete");
                 if (pendingVoiceMessageRef.current && ttsEnabled && result.content.trim()) {
                   pendingVoiceMessageRef.current = false;
                   try {
                     const ttsText = extractSpeakableText(result.content, result.generatedImages);
-                    speak(ttsText);
+                    const streaming = replySpeechRef.current;
+                    replySpeechRef.current = null;
+                    if (streaming) streaming.finish(ttsText);
+                    else speak(ttsText);
                   } catch (ttsError) {
                     console.warn("Voice TTS playback failed:", ttsError);
                   }
                 }
               }
               pendingVoiceMessageRef.current = false;
+              // A reply that is not spoken (empty, or spoken replies off) ends its speech here.
+              replySpeechRef.current?.finish("");
+              replySpeechRef.current = null;
 
               // Clean up old service listeners BEFORE creating new one.
               // Without this, old listeners stay registered on the shared socket,
@@ -2770,7 +2798,6 @@ const ChatPage = () => {
                           toolCalls: data.steps || [],
                           synthesized: data.synthesized === true
                             || (Array.isArray(data.steps) && data.steps.some((s) => s?.synthesized === true)),
-                          web_search_offer: data.web_search_offer || null,
                           timestamp: new Date().toISOString(),
                         },
                       ];

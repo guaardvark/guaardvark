@@ -101,7 +101,8 @@
       "outreach": "Kontaktaufnahme-Entwürfe",
       "ready": "Freigegeben, bereit zum Posten",
       "publishes": "Veröffentlichungen",
-      "code": "Zurückgehaltene Code-Änderungen"
+      "code": "Zurückgehaltene Code-Änderungen",
+      "postingQueue": "Veröffentlichungs-Warteschlange"
     }
   },
   "media": {

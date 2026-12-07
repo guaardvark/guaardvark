@@ -29,8 +29,10 @@ from backend.services.video_generation_router import (
 )
 from backend.services.gpu_resource_coordinator import get_gpu_coordinator
 from backend.utils.path_guard import PathEscapesRoot, contained
+from backend.utils.clock import iso_local
 from backend.services.job_types import RenderErrorKind
 from backend.services.comfyui_prompt_owner import job_owner
+from backend.utils.prompt_enhancer import video_enhance_level
 
 try:
     from backend.config import UPLOAD_DIR
@@ -243,7 +245,8 @@ class BatchVideoRequest:
     interpolation_multiplier: int = 2
     prompt_style: str = "cinematic"
     enhance_prompt: bool = True
-    fidelity_mode: bool = False  # "Exact text / preserve fidelity" — light enhancement only
+    enhance_level: str = "picks"  # prompt_enhancer.VIDEO_ENHANCE_LEVELS
+    fidelity_mode: bool = False  # Exact text: the Prompt style's words are left out
     wan_sampler_profile: Optional[str] = None  # Wan 5B: "adaptive" | "official"
     negative_prompt: str = ""
     face_restore: bool = False
@@ -482,6 +485,13 @@ class BatchVideoGenerator:
         )
         self._worker_thread.start()
 
+        # A clip's render steps move the batch's own job (job:event video_gen).
+        try:
+            from backend.utils.unified_progress_system import get_unified_progress
+            get_unified_progress().add_listener(self._on_progress_event)
+        except Exception as e:  # noqa: BLE001 - the batch renders without it
+            logger.debug(f"BatchVideoGenerator: no progress listener: {e}")
+
         # Only the API process resumes on-disk batches. Celery, the MCP stdio
         # server and ad-hoc scripts construct this class too; if they restored,
         # every restart would render the same batch from two PIDs into one dir.
@@ -490,7 +500,7 @@ class BatchVideoGenerator:
         else:
             logger.info("BatchVideoGenerator: restore-on-start skipped in this process")
 
-        logger.info(f"BatchVideoGenerator initialized - Service available: {self.service_available}")
+        logger.debug(f"BatchVideoGenerator initialized - Service available: {self.service_available}")
 
     @staticmethod
     def _restore_allowed() -> bool:
@@ -533,6 +543,7 @@ class BatchVideoGenerator:
                     if batch_id in self.active_batches:
                         continue
 
+                self._stop_leftover_prompts(batch_id)
                 if not data.get("retry_data"):
                     logger.warning("Cannot restore batch %s: no retry_data", batch_id)
                     if status in ("running", "processing"):
@@ -555,6 +566,25 @@ class BatchVideoGenerator:
 
         if restored:
             logger.info("Restored %d pending video batch(es) from disk", restored)
+
+    def _stop_leftover_prompts(self, batch_id: str) -> None:
+        """Stop the prompts the previous process left in ComfyUI for this batch.
+
+        A backend restart leaves the clip it was rendering in ComfyUI with
+        nobody waiting for it: the restored batch would wait for the GPU its
+        own leftover prompt holds, show "queued" while ComfyUI renders, and
+        render the clip again once the unread one finishes. Only prompts tagged
+        with this batch's owner are stopped. Never raises.
+        """
+        try:
+            stopped = self.video_generator.interrupt(owner=job_owner("video_batch", batch_id))
+        except Exception as e:  # noqa: BLE001
+            logger.warning("Could not look for leftover ComfyUI prompts of %s: %s", batch_id, e)
+            return
+        if stopped:
+            logger.warning(
+                "Batch %s: stopped the ComfyUI prompt(s) the previous process left for it; "
+                "the clip is rendered again from the start", batch_id)
 
     def _enqueue_from_disk(self, batch_id: str, batch_dir: Path, data: Dict) -> bool:
         """Queue a batch again from its saved request, at the back of the line.
@@ -613,6 +643,7 @@ class BatchVideoGenerator:
                 self._save_metadata(status)
             finally:
                 self._running_batch_id = None
+                self._close_open_renders(status)
                 with self.batch_lock:
                     if batch_request.batch_id in self.queue_order:
                         # Keep completed batches in queue_order for /queue snapshot
@@ -909,8 +940,11 @@ class BatchVideoGenerator:
             return max(pct, 5)
         if stage == "keyframe":
             return max(pct, min(95, pct + 5))
-        if stage in ("generate", "post"):
+        if stage == "generate":
             return max(pct, min(99, pct + 1))
+        if stage == "post":
+            # The clip in hand has rendered; only its checks remain.
+            return max(pct, min(99, int(round(100.0 * (done + 1) / total)) - 1))
         if stage == "register":
             return max(pct, 98)
         if stage == "done" or batch_status.status in ("completed", "error", "cancelled"):
@@ -1629,6 +1663,7 @@ class BatchVideoGenerator:
                             interpolation_multiplier=batch_request.interpolation_multiplier,
                             prompt_style=batch_request.prompt_style,
                             enhance_prompt=batch_request.enhance_prompt,
+                            enhance_level=batch_request.enhance_level,
                             fidelity_mode=batch_request.fidelity_mode,
                             wan_sampler_profile=batch_request.wan_sampler_profile,
                             face_restore=batch_request.face_restore,
@@ -1933,6 +1968,7 @@ class BatchVideoGenerator:
             interpolation_multiplier=int(params.get("interpolation_multiplier", 2)),
             prompt_style=params.get("prompt_style", "cinematic"),
             enhance_prompt=bool(params.get("enhance_prompt", True)),
+            enhance_level=video_enhance_level(params.get("enhance_level")),
             fidelity_mode=bool(params.get("fidelity_mode", False)),
             wan_sampler_profile=params.get("wan_sampler_profile") or None,
             negative_prompt=params.get("negative_prompt", "") or "",
@@ -1986,6 +2022,7 @@ class BatchVideoGenerator:
                 "interpolation_multiplier": batch_request.interpolation_multiplier,
                 "prompt_style": batch_request.prompt_style,
                 "enhance_prompt": batch_request.enhance_prompt,
+                "enhance_level": batch_request.enhance_level,
                 "fidelity_mode": batch_request.fidelity_mode,
                 "wan_sampler_profile": batch_request.wan_sampler_profile,
                 # A profile carries its own step count; saving the steps without it
@@ -2246,15 +2283,81 @@ class BatchVideoGenerator:
     def _emit_canonical_job_event(batch_status: BatchVideoStatus) -> None:
         """Push video_gen updates to the unified jobs:* socket channel."""
         try:
-            from backend.services.job_registry import adapt_video_gen
+            from backend.services.job_registry import adapt_video_gen_live
             from backend.socketio_instance import socketio
-            job_dict = adapt_video_gen(batch_status).to_dict()
+            job_dict = adapt_video_gen_live(batch_status).to_dict()
             socketio.emit("job:event", job_dict, to="jobs:all", namespace="/")
             socketio.emit("job:event", job_dict, to="jobs:video_gen", namespace="/")
         except Exception as e:
             logger.debug(f"Failed to emit canonical job event for {batch_status.batch_id}: {e}")
 
     _ACTIVE_STATUSES = frozenset({"queued", "pending", "running", "processing"})
+
+    def _on_progress_event(self, event) -> None:
+        """Unified progress listener: a step of the clip a running batch is on
+        re-sends that batch's job:event, so its progress moves with the render."""
+        try:
+            if getattr(getattr(event, "process_type", None), "value", None) != "video_render":
+                return
+            batch_id = (getattr(event, "additional_data", None) or {}).get("batch_id")
+            if not batch_id:
+                return
+            with self.batch_lock:
+                status = self.active_batches.get(str(batch_id))
+            if status is None or status.status != "running" or status.current_item != event.process_id:
+                return
+            self._emit_canonical_job_event(status)
+        except Exception as e:  # noqa: BLE001 - a listener must not fail the emit
+            logger.debug(f"video_gen progress relay skipped: {e}")
+
+    def render_outcome(self, batch_id: str, item_id: str) -> Optional[str]:
+        """How this batch's render of clip ``item_id`` ended: "completed",
+        "failed" or "cancelled"; None while the batch may still be rendering
+        it, or when this process does not hold the batch."""
+        with self.batch_lock:
+            status = self.active_batches.get(batch_id)
+        if status is None:
+            return None
+        active = status.status in self._ACTIVE_STATUSES
+        if active and status.current_item == item_id:
+            return None
+        result = next((r for r in reversed(status.results or []) if r.item_id == item_id), None)
+        if result is not None:
+            return "completed" if result.success else "failed"
+        if active:
+            return None
+        return {"completed": "completed", "cancelled": "cancelled", "paused": "cancelled"}.get(
+            status.status, "failed")
+
+    def _close_open_renders(self, status: Optional[BatchVideoStatus]) -> None:
+        """Close the clip render entries of a batch the worker has left.
+
+        The ComfyUI step relay closes its entry when the render returns; one
+        it could not close (an exception in the wait, a relay event that came
+        late) would otherwise read as running until the progress map's
+        three-hour timeout.
+        """
+        if status is None:
+            return
+        try:
+            from backend.utils.unified_progress_system import ProcessStatus, get_unified_progress
+            progress = get_unified_progress()
+            open_statuses = (ProcessStatus.START, ProcessStatus.PROCESSING)
+            for process_id, event in progress.get_active_processes().items():
+                additional = getattr(event, "additional_data", None) or {}
+                if (getattr(getattr(event, "process_type", None), "value", None) != "video_render"
+                        or str(additional.get("batch_id") or "") != status.batch_id
+                        or getattr(event, "status", None) not in open_statuses):
+                    continue
+                outcome = self.render_outcome(status.batch_id, process_id) or "cancelled"
+                if outcome == "completed":
+                    progress.complete_process(process_id, "Render finished")
+                elif outcome == "failed":
+                    progress.error_process(process_id, "Render failed")
+                else:
+                    progress.cancel_process(process_id, "Render stopped")
+        except Exception as e:  # noqa: BLE001 - the batch has finished either way
+            logger.debug(f"Closing render entries for {status.batch_id} failed: {e}")
 
     def list_active_batches(self) -> List[BatchVideoStatus]:
         """In-memory and on-disk batches that are still queued or running."""
@@ -2404,7 +2507,8 @@ class BatchVideoGenerator:
         except Exception as e:
             logger.warning(f"cancel_all_active: gate release failed: {e}")
 
-        logger.info(f"cancel_all_active: cancelled {len(cancelled)} batch(es): {cancelled}")
+        if cancelled:
+            logger.info(f"cancel_all_active: cancelled {len(cancelled)} batch(es): {cancelled}")
         return cancelled
 
     def list_queue(self) -> List[Dict]:
@@ -2437,8 +2541,8 @@ class BatchVideoGenerator:
                 "completed_videos": status.completed_videos,
                 "failed_videos": status.failed_videos,
                 "is_running": batch_id == running_id,
-                "start_time": status.start_time.isoformat() if status.start_time else None,
-                "end_time": status.end_time.isoformat() if status.end_time else None,
+                "start_time": iso_local(status.start_time),
+                "end_time": iso_local(status.end_time),
                 "display_name": (status.metadata or {}).get("display_name"),
                 "error": status.error,
                 # A running batch asked to pause, still on the clip it is finishing.
@@ -2916,5 +3020,10 @@ def get_batch_video_generator() -> BatchVideoGenerator:
     global _batch_video_generator_instance
     if _batch_video_generator_instance is None:
         _batch_video_generator_instance = BatchVideoGenerator()
+    return _batch_video_generator_instance
+
+
+def existing_batch_video_generator() -> Optional[BatchVideoGenerator]:
+    """The generator if this process has made one; never starts its worker."""
     return _batch_video_generator_instance
 

@@ -27,6 +27,9 @@ import {
   Switch,
   FormControlLabel,
   Collapse,
+  Autocomplete,
+  Tooltip,
+  InputAdornment,
 } from "@mui/material";
 import {
   RecordVoiceOver as VoiceIcon,
@@ -37,10 +40,13 @@ import {
   PlayArrow as PlayIcon,
   Close as CloseIcon,
   ExpandMore as ExpandMoreIcon,
+  EditNote as WriteIcon,
 } from "@mui/icons-material";
 import { useSearchParams } from "react-router-dom";
 import Ace15TextCounter from "../components/audio/Ace15TextCounter";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
+import PromptWandButton from "../components/common/PromptWandButton";
+import { rewriteMusicPrompts } from "../api/promptWandService";
 import PageLayout from "../components/layout/PageLayout";
 import WaveformPlayer from "../components/audio/WaveformPlayer";
 import axios from "axios";
@@ -49,9 +55,12 @@ import { startPluginsForRoute } from "../hooks/useGpuIntent";
 import { ActionButton, DashboardStrip, DashboardTile } from "../components/settings/ui";
 import AlertSnackbar from "../components/common/AlertSnackbar";
 import MyVoices from "../components/audio/MyVoices";
+import SingInMyVoice from "../components/audio/SingInMyVoice";
 import VoiceConsentDialog from "../components/audio/VoiceConsentDialog";
 import VoiceClipManager from "../components/audio/VoiceClipManager";
-import { confirmVoiceClipConsent, voiceClipAudioUrl } from "../api/audioFoundryService";
+import { confirmVoiceClipConsent, voiceClipAudioUrl, writeSong } from "../api/audioFoundryService";
+import { languageDefaultOf } from "../api/savedVoicesService";
+import { SONG_RECIPES } from "../config/songRecipes";
 import SettingsIcon from "@mui/icons-material/Settings";
 import lazyWithReload from "../utils/lazyWithReload";
 import { useUiTranslation, translate, Trans } from "../i18n";
@@ -241,11 +250,15 @@ const voiceEngine = (voiceBackend, voiceId, referenceClip) => {
 // (Japanese and Mandarin are their own Install), or null.
 // `chatterboxLanguage`: the language Chatterbox speaks; any but English is
 // Chatterbox Multilingual's (plugins/audio_foundry/backends/chatterbox_mtl_files.json).
-const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, languageRow, fxModel, chatterboxLanguage) => {
+// `chatterboxPack`: the language pack that language also needs (Hebrew, Russian),
+// or null.
+const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, languageRow, fxModel, chatterboxLanguage, chatterboxPack) => {
   if (tab === 0) {
     const engine = voiceEngine(voiceBackend, voiceId, referenceClip);
     if (engine === "kokoro") return { ids: languageRow ? ["kokoro", languageRow] : ["kokoro"], any: false };
-    if (chatterboxLanguage && chatterboxLanguage !== CHATTERBOX_ENGLISH) return { ids: [CHATTERBOX_MTL], any: false };
+    if (chatterboxLanguage && chatterboxLanguage !== CHATTERBOX_ENGLISH) {
+      return { ids: chatterboxPack ? [CHATTERBOX_MTL, chatterboxPack] : [CHATTERBOX_MTL], any: false };
+    }
     if (engine === "chatterbox") return { ids: ["chatterbox"], any: false };
     return { ids: ["chatterbox", "kokoro"], any: true };
   }
@@ -290,6 +303,13 @@ const MAX_SEED = 4294967295;
 const DIRECT_DEFAULTS = { bpm: null, keyscale: "", timesignature: "", vocal_language: "en", seed: "", sketch: false };
 const DEFAULT_SONG_SECONDS = 60;
 const POLISH_CHOICE_KEY = "guaardvark.audio.musicPolish";
+// The wand on the v1 / Music 3 style box: tag rewrites have no camera.
+const MUSIC_WAND_DIRECTIONS = ["detail", "shorter", "variations"];
+const MUSIC_WAND_LABELS = {
+  rewrite: "layoutCommon.promptWand.rewriteMusic",
+  detailHelp: "layoutCommon.promptWand.detailMusicHelp",
+  shorterHelp: "layoutCommon.promptWand.shorterMusicHelp",
+};
 
 const METERS = [
   { value: "4", label: "4/4" },
@@ -321,6 +341,64 @@ const vocalLanguages = () => [
 
 const meterLabel = (value) => METERS.find((m) => m.value === String(value))?.label || value || "";
 
+// The section tags the Lyrics box offers as buttons. ACE-Step reads them in
+// English whatever the interface language. Verse is numbered when inserted.
+const SECTION_TAGS = ["Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Solo", "Instrumental", "Outro"];
+const SONG_MIN_SECONDS = 10;
+const SONG_MAX_SECONDS = 240;
+// MiniMax Music 3's length is the node's max_duration, an upper limit: the model ends the
+// song where the lyrics and the outro end. Its catalog row names the limit (max_clip_s).
+const MUSIC3_ID = "minimax-music3-int8";
+const MUSIC3_MAX_SECONDS = 300;
+
+// Recipes in picker order: each group together, groups in the order the file first names them.
+const RECIPE_OPTIONS = (() => {
+  const groups = [];
+  SONG_RECIPES.forEach((r) => { if (!groups.includes(r.group)) groups.push(r.group); });
+  return [...SONG_RECIPES].sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group));
+})();
+const recipePlanFields = (r) => {
+  const fields = {};
+  if (r.bpm) fields.bpm = Number(r.bpm);
+  if (r.key) fields.keyscale = r.key;
+  if (r.meter) fields.timesignature = String(r.meter);
+  return fields;
+};
+const recipeGroupKey = (group) => String(group || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+// A recipe's structure as an empty lyric sheet: "[Verse 1]\n\n[Chorus]\n\n...".
+const lyricSkeleton = (structure) => (
+  (structure || []).length ? `${structure.map((section) => `[${section}]`).join("\n\n")}\n` : ""
+);
+
+// "[Verse 1]" on the first verse, then one more than the highest verse so far;
+// an unnumbered [Verse] counts as its place among the verses.
+const nextVerseTag = (lyrics) => {
+  const verses = [...String(lyrics || "").matchAll(/^[ \t]*\[\s*verse(?:\s+(\d+))?\s*\]/gim)];
+  const highest = verses.reduce((most, m, i) => Math.max(most, m[1] ? Number(m[1]) : i + 1), 0);
+  return `[Verse ${highest + 1}]`;
+};
+
+// `tag` on a line of its own at `caret` (the end when null): a caret inside a
+// line moves to that line's end, and a blank line separates it from the
+// section before. Returns the new text and where the caret goes, the start of
+// the line under the tag.
+const withSectionTag = (text, caret, tag) => {
+  let at = caret == null ? text.length : Math.min(Math.max(caret, 0), text.length);
+  if (at > 0 && text[at - 1] !== "\n") {
+    const lineEnd = text.indexOf("\n", at);
+    at = lineEnd === -1 ? text.length : lineEnd;
+  }
+  const before = text.slice(0, at);
+  const after = text.slice(at);
+  let lead = "\n\n";
+  if (!before || before.endsWith("\n\n")) lead = "";
+  else if (before.endsWith("\n")) lead = "\n";
+  const tail = after.startsWith("\n") ? "" : "\n";
+  const next = `${before}${lead}${tag}${tail}${after}`;
+  return { text: next, caret: before.length + lead.length + tag.length + 1 };
+};
+
 const languageLabel = (code) => {
   if (!code || code === "unknown") return "";
   const row = vocalLanguages().find(([value]) => value === code);
@@ -348,6 +426,8 @@ const SETTING_DEFAULTS = {
   musicModel: "ace-step",
   musicInstrumental: false,
   musicArrange: false,
+  // MiniMax Music 3's limit; null is the model's maximum.
+  music3Limit: null,
   voiceBackend: "auto",
   voiceId: DEFAULT_VOICE,
 };
@@ -370,6 +450,9 @@ const AudioFoundryPage = () => {
   const [voiceText, setVoiceText] = useState("");
   const [fxPrompt, setFxPrompt] = useState("");
   const [duration, setDuration] = useState(opening.duration);
+  const [music3Limit, setMusic3Limit] = useState(
+    Number.isFinite(opening.music3Limit) ? opening.music3Limit : null,
+  );
   // FX Lab has its own length, set by its model: Stable Audio Open stops at 47 s,
   // Stable Audio 3 Medium at its catalog's max_duration_s.
   const [fxDuration, setFxDuration] = useState(opening.fxDuration);
@@ -379,13 +462,13 @@ const AudioFoundryPage = () => {
   const fxModelPicked = useRef(opening.restored);
   const defaultFxModel = useRef(SETTING_DEFAULTS.fxModel);
 
-  // Music tab — Suno-style chip composition + LLM polish.
+  // Music tab — Suno-style chip composition. The style box is sent as it
+  // reads; the prompt wand rewrites it into tags there when asked.
   // `musicGenres/Moods/Instruments` are arrays of selected chip labels.
   // `musicExtra` is the free-text "additional details" box.
   // `musicInstrumental` forces an instrumental; an empty Lyrics box is one too.
-  // `musicPolish` controls whether we route through the LLM rewriter before generating.
-  // `musicPreview` holds the rewriter's output (or null if not previewed yet).
-  // `musicPolishing` is a separate spinner state for the rewrite call so we
+  // `musicPolish` turns on the ACE-Step 1.5 polish step (tempo, key, meter...).
+  // `musicPolishing` is a separate spinner state for that call so we
   //   can show "Polishing..." distinct from the longer "Composing..." gen call.
   const [musicGenres, setMusicGenres] = useState([]);
   const [musicMoods, setMusicMoods] = useState([]);
@@ -478,7 +561,9 @@ const AudioFoundryPage = () => {
     next.delete("models");
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
-  const music3Ready = catalog.find((m) => m.id === "minimax-music3-int8")?.installed ?? null;
+  const music3Ready = catalog.find((m) => m.id === MUSIC3_ID)?.installed ?? null;
+  const music3MaxSeconds = catalog.find((m) => m.id === MUSIC3_ID)?.max_duration_s || MUSIC3_MAX_SECONDS;
+  const music3Seconds = Math.min(music3Limit ?? music3MaxSeconds, music3MaxSeconds);
   const ace15Ready = catalog.find((m) => m.id === "ace-step-1.5")?.installed ?? null;
   const aceV1Ready = catalog.find((m) => m.id === "ace-step")?.installed ?? null;
   const saoReady = catalog.find((m) => m.id === FX_SAO)?.installed ?? null;
@@ -489,7 +574,9 @@ const AudioFoundryPage = () => {
     setFxDuration((current) => Math.min(current, fxMaxSeconds));
   }, [fxMaxSeconds]);
   const [musicPolish, setMusicPolish] = useState(true);
-  const [musicPreview, setMusicPreview] = useState(null);
+  // The chips as they were before the wand folded them into the style box,
+  // with the box text they went with, so stepping back to it restores them.
+  const chipsBeforeWand = useRef(null);
   const [musicPolishing, setMusicPolishing] = useState(false);
   // ACE-Step 1.5 arrangement from the loaded planner. Editable, then composed.
   const [arrangement, setArrangement] = useState(null);
@@ -504,6 +591,24 @@ const AudioFoundryPage = () => {
   // The 1.5 polisher's answer: {lyrics, tagChanges, notes, fallback}.
   const [polished, setPolished] = useState(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  // The recipe picked (config/songRecipes.js), or null. It fills the form once;
+  // while it stays picked its structure goes to Write lyrics and, with
+  // Arrange on, its tempo, key and meter go to the planner.
+  const [recipe, setRecipe] = useState(null);
+  // The section outline a recipe put in an empty Lyrics box. The next recipe
+  // may replace it; words someone typed are never replaced.
+  const recipeSkeleton = useRef(null);
+  const lyricsInput = useRef(null);
+  // The song's name. Shown here and used for a scheduled song's name; the
+  // song request has no title, so the file keeps its own name.
+  const [songTitle, setSongTitle] = useState("");
+  const [writing, setWriting] = useState(false);
+  // The last Write lyrics: {mode, lyrics, style, title, skeleton, styleFilled}
+  // as they were before it, so Undo can put them back, plus `fallback` and
+  // `note`, its reason. Cleared once the lyrics are edited.
+  const [lastWrite, setLastWrite] = useState(null);
+  // The lyrics that write came back with, unedited: the button then offers to write again.
+  const [writtenLyrics, setWrittenLyrics] = useState(null);
   const instrumental = musicInstrumental
     || (!musicLyrics.trim() && !(musicModel === "ace-step-1.5" && musicArrange));
   const [voiceBackend, setVoiceBackend] = useState(["auto", "chatterbox", "kokoro"].includes(opening.voiceBackend) ? opening.voiceBackend : "auto");
@@ -511,7 +616,7 @@ const AudioFoundryPage = () => {
   // Saved once the catalog has had its say on a restored music model.
   useSaveSettings(
     SAVED_SETTINGS_PAGE,
-    { activeTab, duration, fxDuration, fxModel, musicModel, musicInstrumental, musicArrange, voiceBackend, voiceId },
+    { activeTab, duration, fxDuration, fxModel, musicModel, musicInstrumental, musicArrange, music3Limit, voiceBackend, voiceId },
     catalogChecked,
   );
   // Reset settings: back to a first visit's values; text, lyrics and tags stay.
@@ -525,12 +630,15 @@ const AudioFoundryPage = () => {
     setMusicModel(defaultMusicModel.current);
     setMusicInstrumental(SETTING_DEFAULTS.musicInstrumental);
     setMusicArrange(SETTING_DEFAULTS.musicArrange);
+    setMusic3Limit(SETTING_DEFAULTS.music3Limit);
     setVoiceBackend(SETTING_DEFAULTS.voiceBackend);
     setVoiceId(SETTING_DEFAULTS.voiceId);
   };
   const [voiceGroups, setVoiceGroups] = useState(FALLBACK_VOICES);
   // Chatterbox's languages from /voices ({code, label, preprocessor,
-  // preprocessor_installed}); empty until it answers, which hides the picker.
+  // preprocessor_installed, pack, available}); empty until it answers, which
+  // hides the picker. `pack` is {id, name, adds, installed, required} for a
+  // language with a language pack; a required one must be installed first.
   const [chatterboxLanguages, setChatterboxLanguages] = useState([]);
   const [chatterboxLanguage, setChatterboxLanguage] = useState(CHATTERBOX_ENGLISH);
 
@@ -594,7 +702,13 @@ const AudioFoundryPage = () => {
           setMusicGenres([]);
           setMusicMoods([]);
           setMusicInstruments([]);
-          setMusicPreview(null);
+          chipsBeforeWand.current = null;
+          // A song made before is not the recipe or the written lyrics still on the form.
+          setRecipe(null);
+          recipeSkeleton.current = null;
+          setSongTitle("");
+          setLastWrite(null);
+          setWrittenLyrics(null);
           setMusicInstrumental(!!meta.instrumental_only);
           if (seconds) setDuration(seconds);
           const lyrics = (meta.lyrics || planned.lyrics || "").trim();
@@ -624,7 +738,9 @@ const AudioFoundryPage = () => {
             setMusicExtra(planned.caption || meta.style_prompt || "");
             setArrangement({ ...planned, caption: planned.caption || meta.style_prompt || "" });
           } else {
-            setMusicModel(meta.source === "music_generation" ? (meta.model || "minimax-music3-int8") : "ace-step");
+            setMusicModel(meta.source === "music_generation" ? (meta.model || MUSIC3_ID) : "ace-step");
+            // A MiniMax song's length was its limit.
+            if (meta.source === "music_generation" && seconds) setMusic3Limit(seconds);
             setMusicExtra(meta.style_prompt || meta.caption || "");
             // The filed prompt is the one already polished and sent.
             setMusicPolish(false);
@@ -858,7 +974,19 @@ const AudioFoundryPage = () => {
   const speaksWithChatterbox = voiceEngine(voiceBackend, voiceId, referenceClip) !== "kokoro";
   const multilingualInstalled = !!catalog.find((m) => m.id === CHATTERBOX_MTL)?.installed;
   const spokenLanguage = speaksWithChatterbox ? chatterboxLanguage : CHATTERBOX_ENGLISH;
-  const tabNeed = idsForTab(activeTab, voiceBackend, musicModel, voiceId, referenceClip, voiceLanguageRow, fxModel, spokenLanguage);
+  // The saved voice Audio Foundry speaks this language in when no voice is
+  // picked here (My Voices → Default for a language).
+  const languageDefault = speaksWithChatterbox && !referenceClip && voiceBackend !== "kokoro"
+    ? languageDefaultOf(voiceClipLibrary, spokenLanguage)
+    : undefined;
+  // A pack's Manage-models row is refreshed after an Install; /voices is read once.
+  const packInstalled = (pack) => catalog.find((m) => m.id === pack.id)?.installed ?? pack.installed !== false;
+  const requiredPack = (lang) => (lang?.pack && lang.pack.required !== false ? lang.pack : null);
+  const chatterboxPack = requiredPack(chatterboxLanguages.find((lang) => lang.code === spokenLanguage))?.id || null;
+  const missingPack = multilingualInstalled
+    ? chatterboxLanguages.map(requiredPack).find((pack) => pack && !packInstalled(pack)) || null
+    : null;
+  const tabNeed = idsForTab(activeTab, voiceBackend, musicModel, voiceId, referenceClip, voiceLanguageRow, fxModel, spokenLanguage, chatterboxPack);
   const missingRows = missingCatalogRows(catalog, tabNeed.ids, tabNeed.any);
   const openModels = (modelId) => {
     setHighlightModelId(modelId || missingRows[0]?.id || null);
@@ -894,8 +1022,9 @@ const AudioFoundryPage = () => {
         } else if (voiceBackend !== "chatterbox" && voiceId !== DEFAULT_VOICE) {
           payload.voice_id = voiceId;
         }
-        // English is left unsaid, so it speaks with the English model as before.
-        if (spokenLanguage !== CHATTERBOX_ENGLISH) payload.language = spokenLanguage;
+        // English is left unsaid, so it speaks with the English model as
+        // before, unless English has a default voice, which the language picks.
+        if (spokenLanguage !== CHATTERBOX_ENGLISH || languageDefault) payload.language = spokenLanguage;
       } else if (type === "fx") {
         endpoint = "/generate/fx";
         payload = { prompt: fxPrompt, duration_s: fxDuration, model: fxModel };
@@ -945,7 +1074,7 @@ const AudioFoundryPage = () => {
   // it — letting it linger past an input change would let the user generate
   // music that doesn't match the chips visible on screen.
   const toggleMusicChip = (category, value) => {
-    setMusicPreview(null);
+    chipsBeforeWand.current = null;
     setArrangement(null);
     const setter = {
       genre: setMusicGenres,
@@ -976,7 +1105,6 @@ const AudioFoundryPage = () => {
 
   // Same auto-invalidate logic for the free-text box.
   const handleMusicExtraChange = (value) => {
-    setMusicPreview(null);
     setArrangement(null);
     clearPolish();
     setMusicExtra(value);
@@ -989,53 +1117,35 @@ const AudioFoundryPage = () => {
   };
 
   const handleMusicInstrumentalToggle = (value) => {
-    setMusicPreview(null);
     setArrangement(null);
     clearPolish();
     setMusicInstrumental(value);
   };
 
-  // Ask the backend to translate the chip+text composition into a clean
-  // ACE-Step tag prompt via the local LLM (negative_prompt comes back empty:
-  // ACE-Step v1 has no negative conditioning). On any failure
-  // (Ollama down, model refused, JSON gibberish), the endpoint returns a
-  // `fallback: true` payload with the user's raw text — we surface a one-line
-  // warning and let them continue with the un-polished prompt.
-  const polishMusicPrompt = async () => {
-    const intent = composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra);
-    if (!intent) {
-      setError(t("audio.page.needMusicInput"));
-      return;
+  // The prompt wand on the v1 / Music 3 style box: the chips and the box's
+  // text become tags in the box (music_prompt_rewriter), so the chips are
+  // cleared, being in the tags now. Stepping back to the text they went with
+  // puts them back.
+  const musicWandRewrite = (prompts, opts) =>
+    rewriteMusicPrompts(
+      [composeMusicIntent(musicGenres, musicMoods, musicInstruments, prompts[0] || "")],
+      { instrumental, ...opts },
+    );
+
+  const handleMusicWandChange = (next) => {
+    const kept = chipsBeforeWand.current;
+    if (kept && next === kept.text) {
+      setMusicGenres(kept.genres);
+      setMusicMoods(kept.moods);
+      setMusicInstruments(kept.instruments);
+      chipsBeforeWand.current = null;
+    } else if (musicGenres.length || musicMoods.length || musicInstruments.length) {
+      chipsBeforeWand.current = { text: musicExtra, genres: musicGenres, moods: musicMoods, instruments: musicInstruments };
+      setMusicGenres([]);
+      setMusicMoods([]);
+      setMusicInstruments([]);
     }
-    setMusicPolishing(true);
-    setError(null);
-    try {
-      const res = await axios.post(`${API_BASE}/audio-foundry/rewrite-music-prompt`, {
-        text: intent,
-        instrumental,
-      });
-      const { fallback, reason, style_prompt, negative_prompt, tags_used } = res.data || {};
-      setMusicPreview({
-        fallback: !!fallback,
-        reason: reason || "",
-        style_prompt: style_prompt || intent,
-        negative_prompt: negative_prompt || "",
-        tags_used: Array.isArray(tags_used) ? tags_used : [],
-      });
-    } catch (err) {
-      console.error("Music prompt polish failed:", err);
-      // Network-level failure — synthesize a fallback preview so the user can
-      // still generate without the LLM in the loop.
-      setMusicPreview({
-        fallback: true,
-        reason: formatUiError(err.response?.data?.error) || t("audio.page.polishUnreachable"),
-        style_prompt: intent,
-        negative_prompt: "",
-        tags_used: [],
-      });
-    } finally {
-      setMusicPolishing(false);
-    }
+    handleMusicExtraChange(next);
   };
 
   const isAce15 = musicModel === "ace-step-1.5";
@@ -1122,17 +1232,24 @@ const AudioFoundryPage = () => {
     setArranging(true);
     setError(null);
     try {
+      // As in Polish: a length you have not set is the planner's to choose, so the
+      // lyrics it writes fit the render; a length you set is sent and kept (#459).
       const res = await axios.post(`${API_BASE}/audio-foundry/plan-music`, {
         style_prompt: query,
         lyrics: instrumental ? "" : musicLyrics.trim(),
         instrumental_only: instrumental,
-        duration_s: duration,
+        ...(fieldOwner.duration_s === "you" ? { duration_s: duration } : {}),
         model: "ace-step-1.5",
+        // A picked recipe's tempo, key and meter, sent as fields the planner keeps.
+        ...(recipe ? recipePlanFields(recipe) : {}),
       });
       const next = res.data?.arrangement;
       if (!next?.caption) {
         setError(t("audio.page.noCaption"));
         return;
+      }
+      if (fieldOwner.duration_s !== "you" && next.duration_s) {
+        setDuration(Math.round(next.duration_s));
       }
       setArrangement(next);
     } catch (err) {
@@ -1157,9 +1274,166 @@ const AudioFoundryPage = () => {
     setFieldOwner((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((k) => [k, "you"])) }));
   };
 
-  // Final generation: send {style_prompt, negative_prompt, duration_s,
-  // instrumental_only} to /generate/music. Resolves the prompt from the
-  // preview if one exists, otherwise from the raw chip+text composition.
+  // ----- Recipes, section tags and Write lyrics -------------------------------
+
+  const recipeName = (r) => t(`audio.music.recipeNames.${r.id}`, { defaultValue: r.name });
+  const recipeGroup = (group) => t(`audio.music.recipeGroups.${recipeGroupKey(group)}`, { defaultValue: group });
+  const recipeFacts = (r) => {
+    const parts = [];
+    if (r.bpm) parts.push(`${r.bpm} bpm`);
+    if (r.key) parts.push(r.key);
+    if (r.meter) parts.push(meterLabel(r.meter));
+    if (r.durationS) parts.push(`${Math.floor(r.durationS / 60)}:${String(r.durationS % 60).padStart(2, "0")}`);
+    if (r.instrumental) parts.push(t("audio.music.recipeInstrumental"));
+    return parts.join(" · ");
+  };
+
+  // A recipe fills the form as if the person had set each value: the polisher
+  // keeps them (they are "you" in fieldOwner), and so does the planner.
+  // Lyrics are filled only when the box is empty or still holds the outline
+  // the previous recipe put there.
+  const applyRecipe = (picked) => {
+    setRecipe(picked);
+    if (!picked) return;
+    if (ace15Ready) {
+      musicModelPicked.current = true;
+      setMusicModel("ace-step-1.5");
+    }
+    chipsBeforeWand.current = null;
+    setArrangement(null);
+    clearPolish();
+    setMusicExtra(picked.style || "");
+    updateDirect({
+      bpm: picked.bpm ? Number(picked.bpm) : null,
+      keyscale: picked.key || "",
+      timesignature: picked.meter ? String(picked.meter) : "",
+    });
+    const seconds = Math.round(Number(picked.durationS) || 0);
+    if (seconds) {
+      setDuration(Math.min(SONG_MAX_SECONDS, Math.max(SONG_MIN_SECONDS, seconds)));
+      setFieldOwner((prev) => ({ ...prev, duration_s: "you" }));
+    }
+    setMusicInstrumental(!!picked.instrumental);
+    if (!musicLyrics.trim() || musicLyrics === recipeSkeleton.current) {
+      const outline = picked.instrumental ? "" : lyricSkeleton(picked.structure);
+      setMusicLyrics(outline);
+      recipeSkeleton.current = outline || null;
+      setLastWrite(null);
+      setWrittenLyrics(null);
+    }
+  };
+
+  // Lyrics changed by hand (typing or a section tag): Undo would throw that away.
+  const editLyrics = (value) => {
+    setLastWrite(null);
+    handleMusicLyricsChange(value);
+  };
+
+  const insertSectionTag = (section) => {
+    const tag = section === "Verse" ? nextVerseTag(musicLyrics) : `[${section}]`;
+    const box = lyricsInput.current;
+    const caret = box && typeof box.selectionStart === "number" ? box.selectionStart : null;
+    const { text, caret: next } = withSectionTag(musicLyrics, caret, tag);
+    editLyrics(text);
+    requestAnimationFrame(() => {
+      const el = lyricsInput.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(next, next);
+    });
+  };
+
+  // Empty, the outline a recipe left, or the last written lyrics unedited: write new ones.
+  // Anything else is the person's own: finish it, keeping what is there.
+  const lyricsAreFresh = !musicLyrics.trim()
+    || musicLyrics === recipeSkeleton.current
+    || musicLyrics === writtenLyrics;
+  const writeLabel = writing
+    ? t("audio.music.writing")
+    : !lyricsAreFresh
+      ? t("audio.music.finishLyrics")
+      : musicLyrics.trim() && musicLyrics === writtenLyrics
+        ? t("audio.music.writeAgain")
+        : t("audio.music.writeLyrics");
+
+  const writeLyrics = async () => {
+    const description = composeAce15Query(musicGenres, musicMoods, musicInstruments, musicExtra);
+    if (!description) {
+      setError(t("audio.music.writeNeedsDescription"));
+      return;
+    }
+    const before = musicLyrics;
+    const mode = lyricsAreFresh ? "write" : "rewrite";
+    const card = direct ? directFields : (arrangement || directFields);
+    const language = card?.vocal_language && card.vocal_language !== "unknown" ? card.vocal_language : "";
+    setWriting(true);
+    setError(null);
+    try {
+      const data = await writeSong({
+        description,
+        style: musicExtra.trim(),
+        lyrics: mode === "rewrite" ? before : "",
+        mode,
+        structure: recipe?.structure || [],
+        instrumental: musicInstrumental,
+        language,
+        seed: null,
+      });
+      const words = String(data?.lyrics || "").trim();
+      if (data?.fallback && !words) {
+        // The backend answers 200 with `reason` when the local chat model is not there.
+        setError(t("audio.music.writeChatModelDown"));
+        return;
+      }
+      if (!words) {
+        setError(t("audio.music.writeEmpty"));
+        return;
+      }
+      const style = String(data.style || "").trim();
+      const fillStyle = !musicExtra.trim() && style;
+      const notes = Array.isArray(data.notes) ? data.notes.filter((n) => typeof n === "string" && n) : [];
+      const note = !data.fallback ? "" : (typeof data.fallback === "string" ? data.fallback : (data.reason || notes.join(" ")));
+      handleMusicLyricsChange(words);
+      if (fillStyle) handleMusicExtraChange(style);
+      if (data.title) setSongTitle(String(data.title));
+      setLastWrite({
+        mode,
+        lyrics: before,
+        style: musicExtra,
+        styleFilled: fillStyle ? style : null,
+        title: songTitle,
+        skeleton: recipeSkeleton.current,
+        fallback: !!data.fallback,
+        note,
+      });
+      setWrittenLyrics(words);
+      recipeSkeleton.current = null;
+    } catch (err) {
+      console.error("Writing lyrics failed:", err);
+      const detail = err.response?.data?.detail;
+      setError(
+        (typeof detail === "string" && detail) ||
+        formatUiError(err.response?.data?.error) ||
+        t("audio.music.writeFailed")
+      );
+    } finally {
+      setWriting(false);
+    }
+  };
+
+  const undoWrite = () => {
+    if (!lastWrite) return;
+    handleMusicLyricsChange(lastWrite.lyrics);
+    // The style goes back only if Write filled it and it has not been edited since.
+    if (lastWrite.styleFilled && musicExtra === lastWrite.styleFilled) handleMusicExtraChange(lastWrite.style);
+    setSongTitle(lastWrite.title);
+    recipeSkeleton.current = lastWrite.skeleton;
+    setLastWrite(null);
+    setWrittenLyrics(null);
+  };
+
+  // Final generation: send {style_prompt, duration_s, instrumental_only} to
+  // /generate/music. v1 and Music 3 send the chips and the style box as they read.
   // ACE-Step 1.5 sends the edited arrangement and does not plan a second time.
   // Direct sends the description box as typed; the chips are hidden in that mode.
   // The song request as the form stands, or null after saying what is
@@ -1171,7 +1445,7 @@ const AudioFoundryPage = () => {
       : isAce15
         ? composeAce15Query(musicGenres, musicMoods, musicInstruments, musicExtra)
         : composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra);
-    if (!intent && !musicPreview && !(arrangement && !direct)) {
+    if (!intent && !(arrangement && !direct)) {
       setError(t("audio.page.needMusicInput"));
       return null;
     }
@@ -1181,12 +1455,8 @@ const AudioFoundryPage = () => {
     }
 
     let stylePrompt = intent;
-    let negativePrompt = "";
     if (isAce15 && !direct) {
       stylePrompt = arrangement.caption.trim();
-    } else if (!isAce15 && musicPreview) {
-      stylePrompt = musicPreview.style_prompt || intent;
-      negativePrompt = musicPreview.negative_prompt || "";
     }
 
     if (!forLater && musicModel !== "minimax-music3-int8" && !pluginRunning) {
@@ -1213,10 +1483,9 @@ const AudioFoundryPage = () => {
 
     const payload = {
       style_prompt: stylePrompt,
-      duration_s: duration,
+      duration_s: musicModel === MUSIC3_ID ? music3Seconds : duration,
       instrumental_only: instrumental,
     };
-    if (negativePrompt) payload.negative_prompt = negativePrompt;
     if (isAce15) {
       payload.model = "ace-step-1.5";
       if (direct) {
@@ -1248,7 +1517,7 @@ const AudioFoundryPage = () => {
     setError(null);
     return {
       type: "music",
-      name: t("audio.music.scheduledName", { style: String(payload.style_prompt || "").slice(0, 80) }),
+      name: t("audio.music.scheduledName", { style: (songTitle.trim() || String(payload.style_prompt || "")).slice(0, 80) }),
       request: payload,
     };
   };
@@ -1536,12 +1805,18 @@ const AudioFoundryPage = () => {
                         >
                           {chatterboxLanguages.map((lang) => {
                             const needsInstall = lang.code !== CHATTERBOX_ENGLISH && !multilingualInstalled;
+                            const needsPack = !needsInstall && !!requiredPack(lang) && !packInstalled(lang.pack);
                             return (
-                              <MenuItem key={lang.code} value={lang.code} disabled={needsInstall}>
+                              <MenuItem key={lang.code} value={lang.code} disabled={needsInstall || needsPack}>
                                 {t(`audio.languages.${lang.code}`, { defaultValue: lang.label })}
                                 {needsInstall && (
                                   <Typography component="span" variant="caption" sx={{ color: "warning.main", ml: "auto", pl: 2 }}>
                                     {t("audio.voice.installMultilingualFirst")}
+                                  </Typography>
+                                )}
+                                {needsPack && (
+                                  <Typography component="span" variant="caption" sx={{ color: "warning.main", ml: "auto", pl: 2, whiteSpace: "normal", textAlign: "right", maxWidth: "65%" }}>
+                                    {t("audio.voice.installPackFirst", { name: lang.pack.name, adds: lang.pack.adds })}
                                   </Typography>
                                 )}
                                 {!needsInstall && lang.preprocessor_installed === false && (
@@ -1553,9 +1828,19 @@ const AudioFoundryPage = () => {
                             );
                           })}
                         </Select>
+                        {languageDefault && (
+                          <Typography variant="caption" sx={{ color: "text.secondary", mt: 0.5 }}>
+                            {t("audio.voice.speaksInLanguageDefault", { name: languageDefault.display_name || languageDefault.filename })}
+                          </Typography>
+                        )}
                         {!multilingualInstalled && (
                           <Button size="small" onClick={() => openModels(CHATTERBOX_MTL)} sx={{ alignSelf: "flex-start", mt: 0.5 }}>
                             {t("audio.voice.moreLanguages")}
+                          </Button>
+                        )}
+                        {missingPack && (
+                          <Button size="small" onClick={() => openModels(missingPack.id)} sx={{ alignSelf: "flex-start", mt: 0.5 }}>
+                            {t("audio.voice.languagePacks")}
                           </Button>
                         )}
                       </FormControl>
@@ -1598,6 +1883,7 @@ const AudioFoundryPage = () => {
                           selected={referenceClip}
                           statement={consentStatement}
                           importing={uploadingClip}
+                          languages={chatterboxLanguages}
                           onUse={handlePickClip}
                           onImportFile={handleClipUpload}
                           onSaved={handleVoiceSaved}
@@ -1653,6 +1939,46 @@ const AudioFoundryPage = () => {
                   <Stack spacing={2.5}>
                     <Typography variant="h6" sx={{ fontWeight: "bold" }}>{t("audio.music.title")}</Typography>
 
+                    {/* Recipes: a style, tempo, key, meter, length and lyric outline in one pick. */}
+                    <Box>
+                      <Autocomplete
+                        size="small"
+                        options={RECIPE_OPTIONS}
+                        groupBy={(option) => recipeGroup(option.group)}
+                        getOptionLabel={(option) => recipeName(option)}
+                        isOptionEqualToValue={(option, value) => option.id === value.id}
+                        value={recipe}
+                        onChange={(event, picked) => applyRecipe(picked)}
+                        renderOption={(props, option) => {
+                          const { key, ...rest } = props;
+                          return (
+                            <li key={key} {...rest}>
+                              <Box>
+                                <Typography variant="body2">{recipeName(option)}</Typography>
+                                <Typography variant="caption" sx={{ color: "text.secondary" }}>{recipeFacts(option)}</Typography>
+                              </Box>
+                            </li>
+                          );
+                        }}
+                        renderInput={(params) => (
+                          <TextField
+                            {...params}
+                            label={t("audio.music.recipeLabel")}
+                            placeholder={t("audio.music.recipePlaceholder")}
+                          />
+                        )}
+                        fullWidth
+                      />
+                      <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.5 }}>
+                        {recipe ? recipeFacts(recipe) : t("audio.music.recipeHint")}
+                      </Typography>
+                      {recipe && !isAce15 && (
+                        <Typography variant="caption" sx={{ display: "block", color: "warning.main" }}>
+                          {t(ace15Ready ? "audio.music.recipeNeedsAce15Pick" : "audio.music.recipeNeedsAce15")}
+                        </Typography>
+                      )}
+                    </Box>
+
                     <TextField
                       select
                       size="small"
@@ -1661,7 +1987,6 @@ const AudioFoundryPage = () => {
                       onChange={(e) => {
                         musicModelPicked.current = true;
                         setMusicModel(e.target.value);
-                        setMusicPreview(null);
                         setArrangement(null);
                         clearPolish();
                       }}
@@ -1694,6 +2019,23 @@ const AudioFoundryPage = () => {
                       onChange={(e) => handleMusicExtraChange(e.target.value)}
                       helperText={isAce15 ? (direct ? t("audio.music.directHint") : t("audio.music.describeHint")) : undefined}
                       sx={{ "& .MuiFilledInput-root": { borderRadius: 2 } }}
+                      slotProps={isAce15 ? undefined : {
+                        // The ACE-Step v1 tag rewriter, on the chips and this box.
+                        input: {
+                          endAdornment: (
+                            <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 1 }}>
+                              <PromptWandButton
+                                value={musicExtra}
+                                onChange={handleMusicWandChange}
+                                rewrite={musicWandRewrite}
+                                allowEmpty={musicGenres.length + musicMoods.length + musicInstruments.length > 0}
+                                directions={MUSIC_WAND_DIRECTIONS}
+                                labels={MUSIC_WAND_LABELS}
+                              />
+                            </InputAdornment>
+                          ),
+                        },
+                      }}
                     />
                     {direct && (
                       <Ace15TextCounter
@@ -1714,18 +2056,81 @@ const AudioFoundryPage = () => {
                         {t("audio.music.englishByDefault", { language: languageLabel(uiVocalLanguage) })}
                       </Alert>
                     )}
-                    <TextField
-                      label={t("audio.music.lyricsLabel")}
-                      multiline
-                      minRows={3}
-                      maxRows={12}
-                      size="small"
-                      value={musicLyrics}
-                      onChange={(e) => handleMusicLyricsChange(e.target.value)}
-                      placeholder={t("audio.music.lyricsPlaceholder")}
-                      helperText={isAce15 && !direct ? t("audio.music.lyricsEmptyPlanner") : t("audio.music.lyricsEmptyInstrumental")}
-                      fullWidth
-                    />
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+                      <TextField
+                        label={t("audio.music.songTitle")}
+                        size="small"
+                        value={songTitle}
+                        onChange={(e) => setSongTitle(e.target.value)}
+                        placeholder={t("audio.music.songTitlePlaceholder")}
+                        helperText={t("audio.music.songTitleHelp")}
+                        sx={{ flex: 1 }}
+                      />
+                      <Tooltip title={musicInstrumental ? t("audio.music.writeInstrumentalOff") : t("audio.music.writeHelp")}>
+                        <span>
+                          <Button
+                            variant="outlined"
+                            startIcon={writing ? <CircularProgress size={16} color="inherit" /> : <WriteIcon />}
+                            disabled={writing || loading || musicInstrumental}
+                            onClick={writeLyrics}
+                            sx={{ height: 40, borderRadius: 2, textTransform: "none", whiteSpace: "nowrap" }}
+                          >
+                            {writeLabel}
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    </Stack>
+                    <Box>
+                      <TextField
+                        label={t("audio.music.lyricsLabel")}
+                        multiline
+                        minRows={3}
+                        maxRows={12}
+                        size="small"
+                        value={musicLyrics}
+                        inputRef={lyricsInput}
+                        onChange={(e) => editLyrics(e.target.value)}
+                        placeholder={t("audio.music.lyricsPlaceholder")}
+                        helperText={isAce15 && !direct ? t("audio.music.lyricsEmptyPlanner") : t("audio.music.lyricsEmptyInstrumental")}
+                        fullWidth
+                      />
+                      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, alignItems: "center", mt: 0.75 }}>
+                        <Typography variant="caption" sx={{ color: "text.secondary", mr: 0.5 }}>
+                          {t("audio.music.addSection")}
+                        </Typography>
+                        {SECTION_TAGS.map((section) => (
+                          <Chip
+                            key={section}
+                            label={`[${section}]`}
+                            size="small"
+                            variant="outlined"
+                            clickable
+                            // Keeps the caret in the Lyrics box, where the tag goes.
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => insertSectionTag(section)}
+                            sx={{ fontFamily: "monospace", fontSize: "0.72rem" }}
+                          />
+                        ))}
+                      </Box>
+                      {lastWrite && (
+                        <Alert
+                          severity={lastWrite.fallback ? "warning" : "success"}
+                          variant="outlined"
+                          sx={{ mt: 1, py: 0, borderRadius: 2 }}
+                          action={
+                            <Button color="inherit" size="small" onClick={undoWrite} sx={{ textTransform: "none" }}>
+                              {t("audio.music.undo")}
+                            </Button>
+                          }
+                        >
+                          {lastWrite.fallback
+                            ? (lastWrite.note
+                              ? t("audio.music.writeFallbackReason", { reason: lastWrite.note })
+                              : t("audio.music.writeFallback"))
+                            : t(lastWrite.mode === "rewrite" ? "audio.music.lyricsFinished" : "audio.music.lyricsWritten")}
+                        </Alert>
+                      )}
+                    </Box>
 
                     <Box>
                       <Button
@@ -1739,7 +2144,7 @@ const AudioFoundryPage = () => {
                       <Collapse in={advancedOpen}>
                         <Paper variant="outlined" sx={{ p: 2, mt: 1, borderRadius: 2 }}>
                           <Stack spacing={1.75}>
-                            {!(isAce15 && musicArrange) && (
+                            {direct && (
                               <Box>
                                 <FormControlLabel
                                   control={
@@ -1747,7 +2152,6 @@ const AudioFoundryPage = () => {
                                       checked={musicPolish}
                                       onChange={(e) => {
                                         setMusicPolish(e.target.checked);
-                                        setMusicPreview(null);
                                         clearPolish();
                                         try {
                                           window.localStorage.setItem(POLISH_CHOICE_KEY, e.target.checked ? "1" : "0");
@@ -1763,7 +2167,7 @@ const AudioFoundryPage = () => {
                                   variant="caption"
                                   sx={{ display: "block", color: "text.secondary" }}
                                 >
-                                  {isAce15 ? t("audio.music.polishHelpAce15") : t("audio.music.polishHelpTags")}
+                                  {t("audio.music.polishHelpAce15")}
                                 </Typography>
                               </Box>
                             )}
@@ -1799,21 +2203,38 @@ const AudioFoundryPage = () => {
                               label={<Typography variant="caption">{t("audio.music.instrumentalOnly")}</Typography>}
                               sx={{ m: 0 }}
                             />
-                            <Box>
-                              <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("audio.music.duration", { seconds: duration })}</Typography>
-                              <Slider
-                                value={duration}
-                                min={10}
-                                max={240}
-                                step={10}
-                                onChange={(e, v) => {
-                                  setDuration(v);
-                                  setArrangement(null);
-                                  setFieldOwner((prev) => ({ ...prev, duration_s: "you" }));
-                                }}
-                                sx={{ color: "#2196f3" }}
-                              />
-                            </Box>
+                            {musicModel === MUSIC3_ID ? (
+                              <Box>
+                                <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("audio.music.durationUpTo", { seconds: music3Seconds })}</Typography>
+                                <Slider
+                                  value={music3Seconds}
+                                  min={SONG_MIN_SECONDS}
+                                  max={music3MaxSeconds}
+                                  step={10}
+                                  onChange={(e, v) => setMusic3Limit(v)}
+                                  sx={{ color: "#2196f3" }}
+                                />
+                                <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                                  {t("audio.music.durationUpToHelp")}
+                                </Typography>
+                              </Box>
+                            ) : (
+                              <Box>
+                                <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("audio.music.duration", { seconds: duration })}</Typography>
+                                <Slider
+                                  value={duration}
+                                  min={SONG_MIN_SECONDS}
+                                  max={SONG_MAX_SECONDS}
+                                  step={10}
+                                  onChange={(e, v) => {
+                                    setDuration(v);
+                                    setArrangement(null);
+                                    setFieldOwner((prev) => ({ ...prev, duration_s: "you" }));
+                                  }}
+                                  sx={{ color: "#2196f3" }}
+                                />
+                              </Box>
+                            )}
                             {direct && (
                               <>
                                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -1963,43 +2384,6 @@ const AudioFoundryPage = () => {
                       </Paper>
                     )}
 
-                    {/* v1 polish preview. 1.5 shows an editable arrangement from its planner. */}
-                    {!isAce15 && musicPolish && musicPreview && (
-                      <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: "action.hover" }}>
-                        <Stack spacing={1.25}>
-                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <Typography variant="caption" color="primary" sx={{ fontWeight: "bold" }}>
-                              {musicPreview.fallback ? t("audio.music.polishedFallback") : t("audio.music.polished")}
-                            </Typography>
-                            <Button
-                              size="small"
-                              onClick={() => setMusicPreview(null)}
-                              sx={{ minWidth: 0, textTransform: "none" }}
-                            >
-                              {t("audio.music.discard")}
-                            </Button>
-                          </Box>
-                          {musicPreview.fallback && musicPreview.reason && (
-                            <Alert severity="warning" variant="outlined" sx={{ py: 0 }}>
-                              {musicPreview.reason}
-                            </Alert>
-                          )}
-                          <Box>
-                            <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("audio.music.style")}</Typography>
-                            <Typography variant="body2">{musicPreview.style_prompt}</Typography>
-                          </Box>
-                          {musicPreview.negative_prompt && (
-                            <Box>
-                              <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("audio.music.avoid")}</Typography>
-                              <Typography variant="body2" sx={{ opacity: 0.75 }}>
-                                {musicPreview.negative_prompt}
-                              </Typography>
-                            </Box>
-                          )}
-                        </Stack>
-                      </Paper>
-                    )}
-
                     {isAce15 && !direct && arrangement && (
                       <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: "action.hover" }}>
                         <Stack spacing={1.25}>
@@ -2064,7 +2448,7 @@ const AudioFoundryPage = () => {
                     )}
 
                     {/* 1.5: the planner arranges, or the polisher sets values, before compose.
-                        v1 polishes into tags, or composes directly. */}
+                        v1 and Music 3 compose from the style box as it reads. */}
                     {isAce15 && !direct && !arrangement ? (
                       <Button
                         variant="contained"
@@ -2087,17 +2471,6 @@ const AudioFoundryPage = () => {
                       >
                         {musicPolishing ? t("audio.music.polishing") : t("audio.music.polishPreview")}
                       </Button>
-                    ) : !isAce15 && musicPolish && !musicPreview ? (
-                      <Button
-                        variant="contained"
-                        size="large"
-                        startIcon={musicPolishing ? <CircularProgress size={20} color="inherit" /> : <MagicIcon />}
-                        disabled={musicPolishing || loading}
-                        onClick={polishMusicPrompt}
-                        sx={{ py: 1.5, borderRadius: 2, backgroundColor: "#2196f3", "&:hover": { backgroundColor: "#1976d2" } }}
-                      >
-                        {musicPolishing ? t("audio.music.polishing") : t("audio.music.polishPreview")}
-                      </Button>
                     ) : (
                       <Button
                         variant="contained"
@@ -2109,7 +2482,7 @@ const AudioFoundryPage = () => {
                             ? !musicExtra.trim()
                             : isAce15
                               ? !arrangement?.caption?.trim()
-                              : (!composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra) && !musicPreview))
+                              : !composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra))
                         }
                         onClick={generateMusic}
                         sx={{ py: 1.5, borderRadius: 2, backgroundColor: "#2196f3", "&:hover": { backgroundColor: "#1976d2" } }}
@@ -2120,6 +2493,12 @@ const AudioFoundryPage = () => {
                     <Box>
                       <ScheduleRequestButton job={scheduledSong} disabled={loading} />
                     </Box>
+                    {/* Experimental; renders nothing unless its switch in Settings is on. */}
+                    <SingInMyVoice
+                      clips={voiceClipLibrary}
+                      madeSong={result?.document_id ? { id: result.document_id } : null}
+                      onOpenModels={openModels}
+                    />
                   </Stack>
                 )}
                 {activeTab === 2 && (

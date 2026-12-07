@@ -33,6 +33,20 @@
     "chip": "Priorità al Lavoro interattivo",
     "chipTooltip": "Ordina i Lavori in attesa per classe: interattivo, poi i tuoi, poi in background"
   },
+  "commercialSafe": {
+    "notSaved": "I modelli sicuri per uso commerciale non sono stati salvati",
+    "on": "Modelli sicuri per uso commerciale: ON",
+    "off": "Modelli sicuri per uso commerciale: OFF (ogni modello è disponibile)",
+    "label": "Modelli sicuri per uso commerciale",
+    "help": "Per un'azienda che può utilizzare solo modelli con licenza per Lavoro commerciale. OFF: ogni modello può essere installato e usato, come sempre, e nulla chiede informazioni sulle licenze. ON: un modello la cui licenza permette esplicitamente l'uso commerciale funziona come prima. Uno la cui licenza impone condizioni (un limite di ricavi, un modulo firmato, paesi esclusi, un credito obbligatorio), o non ha alcuna licenza registrata, mostra \"Revisiona licenza\": leggi le condizioni, confermale una volta, e ogni modello sotto quella licenza sarà disponibile. Una licenza non commerciale rimane non disponibile finché questa opzione è attiva. I rendering già in corso terminano; le altre parti dell'app rilevano il cambiamento entro pochi secondi.",
+    "chip": "Solo licenze commerciali",
+    "chipTooltip": "ON: un modello con licenza non commerciale viene rifiutato, e uno con condizioni ti chiede di confermarle una volta. OFF: nessun controllo della licenza.",
+    "acknowledged": "Licenze confermate da te",
+    "acknowledgedNone": "Nessuna per ora. Un modello che ne ha bisogno mostra \"Revisiona licenza\".",
+    "withdraw": "Revoca: i modelli sotto questa licenza chiederanno di nuovo",
+    "withdrawn": "Revocato: {{name}}",
+    "checkedByYou": "{{name}} (controllato da te)"
+  },
   "tips": {
     "label": "Suggerimenti",
     "help": "Una breve scheda \"Sapevi che\" in basso a sinistra, al massimo una per visita, su qualcosa che l'interfaccia può fare. Salvata in questo browser.",
@@ -344,5 +358,107 @@
     "copy": "Copia",
     "pipAutomatic_one": "Il pacchetto Python ({{packages}}) verrà installato automaticamente — non è necessario sudo per questa parte.",
     "pipAutomatic_other": "I pacchetti Python ({{packages}}) verranno installati automaticamente — non è necessario sudo per questa parte."
+  },
+  "updates": {
+    "title": "Aggiornamenti",
+    "label": "Versione di Guaardvark",
+    "help": "Guaardvark non cerca mai gli aggiornamenti da solo. \"Controlla aggiornamenti\" richiede a GitHub l'ultima versione, e solo quando lo premi. Una versione viene offerta solo dopo che la sua firma corrisponde alla chiave di rilascio che questa installazione possiede già. \"Aggiorna ora\" esegue il backup del database, installa quella versione e riavvia; se la nuova versione non parte, Guaardvark torna a quella che avevi.",
+    "installed": "Versione {{version}}",
+    "loading": "Lettura versione",
+    "check": "Controlla aggiornamenti",
+    "checking": "Controllo in corso",
+    "upToDate": "Sei sulla versione più recente.",
+    "available": "La versione {{version}} è pronta per l'installazione.",
+    "depsChanged": "Questa versione introduce nuovi pacchetti, quindi il riavvio li scaricherà e richiederà più tempo del solito.",
+    "updateNow": "Aggiorna ora",
+    "notes": "Novità",
+    "applying": "Aggiornamento a {{version}}. Tieni aperta questa pagina; tornerà da sola.",
+    "reload": "Ricarica la pagina",
+    "stashed": "Le modifiche che avevi apportato a questi File sono state messe da parte: {{files}}. Esegui git stash pop nella cartella di Guaardvark per ripristinarle.",
+    "backup": "Backup del database precedente all'aggiornamento: {{path}}",
+    "container": "Questo Guaardvark gira in un container, che non può sostituirsi da solo. Aggiornalo dalla cartella da cui è stato avviato:",
+    "confirmTitle": "Aggiorna a {{version}}?",
+    "confirmDescription": "Guaardvark esegue il backup del database, installa la release e si riavvia. Ci vogliono alcuni minuti, di più se la release include nuovi pacchetti.",
+    "confirmKeeps": "I tuoi documenti, modelli, output e Impostazioni rimangono invariati. Se la nuova versione non si avvia, Guaardvark tornerà a questa.",
+    "steps": {
+      "starting": "Preparazione in corso",
+      "verify": "Verifica della firma della release",
+      "backup": "Backup del database",
+      "idle": "Verifica che nulla sia in esecuzione",
+      "stash": "Messa da parte delle tue modifiche ai file",
+      "switch": "Installazione della release",
+      "restart": "Riavvio di Guaardvark",
+      "health": "In attesa di risposta dalla nuova versione",
+      "rollback": "La nuova versione non si è avviata. Ritorno alla precedente",
+      "done": "Conclusione"
+    },
+    "outcome": {
+      "updated": "Aggiornato a {{version}}",
+      "rolled_back": "Tornato a {{previous}}",
+      "failed": "Aggiornamento non completato"
+    },
+    "refusals": {
+      "web_access_off": "Guaardvark non ha contattato GitHub: la verifica degli aggiornamenti richiede l'Accesso alla rete impostato su Internet. Modificalo in Impostazioni → Accesso alla rete, poi verifica di nuovo.",
+      "kill_switch_on": "L'interruttore di emergenza è attivo (Codice bloccato), quindi nulla può modificare il Codice di Guaardvark. Disattiva Codice bloccato nelle Impostazioni, poi ricontrolla.",
+      "network_guard": "Il tuo guardiano di rete ha bloccato la connessione a {{host}}{{reason}}. Consenti {{host}} lì, poi ricontrolla.",
+      "not_set_up": "Gli aggiornamenti non sono ancora configurati in questa installazione. Questa versione non contiene una chiave di rilascio per controllare gli aggiornamenti; una versione più recente di Guaardvark la conterrà.",
+      "not_a_checkout": "Questa installazione non è un git checkout, quindi non può aggiornarsi da sola. Installa la nuova versione nello stesso modo in cui è stata installata questa.",
+      "busy": "In esecuzione: {{running}}. L'aggiornamento riavvia Guaardvark e lo interromperebbe. Attendi che finisca o annullalo, quindi premi di nuovo Aggiorna ora.",
+      "local_commits": "Questo checkout ha dei commit propri ({{count}}), quindi il pulsante non interviene. Aggiornalo da un terminale nella cartella di Guaardvark: {{command}} Quindi esegui ./start.sh.",
+      "no_candidate": "Non ci sono aggiornamenti verificati da installare. Premi prima Controlla aggiornamenti.",
+      "already_running": "Un controllo aggiornamenti o un aggiornamento è già in corso.",
+      "network_error": "Impossibile raggiungere GitHub. Controlla la connessione internet e riprova. Nulla è stato modificato.",
+      "rate_limited": "GitHub sta limitando le richieste da questa rete al momento. Riprova tra un'ora.",
+      "bad_answer": "La risposta di GitHub non era un rilascio comprensibile da questa installazione. Nulla è stato modificato.",
+      "fetch_failed": "Impossibile scaricare il rilascio da GitHub. Controlla la connessione internet e riprova. Nulla è stato modificato.",
+      "tool_missing": "Per controllare un aggiornamento sono necessari git e ssh-keygen (OpenSSH 8.2 o superiore). Installali, quindi ricontrolla.",
+      "not_a_release": "L'ultima release su GitHub non è un tag di release firmato, quindi non è stata installata. Nulla in questa installazione è stato modificato.",
+      "unsigned": "La release non contiene la firma di release di Guaardvark, quindi non è stata installata. Nulla in questa installazione è stato modificato.",
+      "bad_signature": "La release non è stata firmata con la chiave di release di Guaardvark, quindi non è stata installata. Nulla in questa installazione è stato modificato.",
+      "name_mismatch": "Il download era una release diversa da quella nominata su GitHub, quindi non è stata installata. Nulla in questa installazione è stato modificato.",
+      "version_mismatch": "Il numero di versione della release non corrisponde al suo nome, quindi non è stata installata. Nulla in questa installazione è stato modificato.",
+      "not_newer": "L'ultima release non è più recente della versione installata qui, quindi non c'è nulla da aggiornare.",
+      "interconnector_client": "Questa macchina è un client Interconnector e ottiene il suo Codice da {{master}}. Aggiorna il master, poi sincronizza questa macchina da esso. Per aggiornare questa macchina autonomamente, impostala su Master o disattiva l'Interconnector nelle Impostazioni."
+    },
+    "notesInstalled": "Novità in questa versione",
+    "releasePage": "Pagina della release su GitHub",
+    "whatsNew": {
+      "title": "Novità in {{version}}",
+      "titleInstalled": "Novità in {{version}}, la versione installata qui",
+      "none": "Il changelog non ha Note per {{version}}.",
+      "truncated": "Le Note sono più lunghe di così. Il resto è in CHANGELOG.md nella cartella Guaardvark.",
+      "close": "Chiudi"
+    },
+    "notice": {
+      "updated": "Aggiornato a {{version}}.",
+      "open": "Vedi le novità",
+      "dismiss": "Ignora"
+    }
+  },
+  "reportProblem": {
+    "label": "Segnala un problema",
+    "help": "Crea un file zip da allegare a una issue su GitHub: la versione di Guaardvark, il tuo sistema operativo e la scheda grafica, i nomi delle impostazioni in .env e le ultime 400 righe di ogni log. Chiavi, token, password, indirizzi email e la tua cartella home vengono rimossi. Il file zip viene salvato nei tuoi download. Nulla viene inviato.",
+    "button": "Crea zip report",
+    "saved": "File {{file}} salvato nei tuoi download. Per segnalare il problema:",
+    "stepRead": "Apri il file zip e leggi i log. Possono contenere i nomi dei tuoi File o citare parte di un prompt; elimina qualsiasi riga che non vorresti pubblicare.",
+    "stepOpen": "Apri una nuova issue su GitHub e spiega cosa hai fatto e cosa è successo.",
+    "openIssue": "Apri il modulo issue",
+    "stepAttach": "Trascina il file zip nell'issue per allegarlo.",
+    "nothingSent": "Guaardvark non ha inviato nulla. Il link apre un modulo vuoto e non contiene dati su questo computer.",
+    "failed": "L'invio non è riuscito: {{error}}"
+  },
+  "libraryFolders": {
+    "add": "Aggiungi cartella",
+    "addTooltip": "Permetti a Guaardvark di leggere questa cartella e tutto il suo contenuto. I File restano dove sono; nulla viene copiato.",
+    "pathPlaceholder": "Percorso di una cartella, ad es. ~/Documents",
+    "empty": "Nessuna cartella ancora. Aggiungine una e la chat potrà trovare i suoi File per nome, cercarli all'interno e leggerli, senza chiedere ogni volta.",
+    "scanning": "Elenco dei File in corso…",
+    "scanFailed": "Impossibile leggere",
+    "counts": "{{files}} File · {{size}}",
+    "rescanTooltip": "Elenca di nuovo i File di questa cartella ora",
+    "removeTooltip": "Smetti di leggere questa cartella. I suoi File non vengono toccati.",
+    "addFailed": "Impossibile aggiungere la cartella: {{error}}",
+    "removeFailed": "Impossibile rimuovere la cartella: {{error}}",
+    "rescanFailed": "Impossibile elencare di nuovo la cartella: {{error}}"
   }
 }

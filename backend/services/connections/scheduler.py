@@ -81,6 +81,12 @@ def settle_one(now: datetime) -> Optional[Dict[str, Any]]:
         _mark_posted(record, connection, None, "Handed to the platform for this time; not confirmed.")
         return {"publish_record_id": record.id, "state": "unconfirmed"}
 
+    if service.network_refusal(connection) is not None:
+        # Asked again once Network Access reaches the platform.
+        record.updated_at = now
+        db.session.commit()
+        return {"publish_record_id": record.id, "state": "unknown"}
+
     try:
         check = registry.get_provider(connection.provider).scheduled_state(
             service.build_ctx(connection), record.remote_id
@@ -135,6 +141,7 @@ def _in_flight(now: datetime) -> bool:
 def release_due(now: datetime) -> Dict[str, Any]:
     """Hold what may not go out, then send the first due post that may."""
     from backend.models import Connection, PublishRecord
+    from backend.services.connections import service
 
     due = (
         PublishRecord.query.filter(
@@ -191,6 +198,10 @@ def release_due(now: datetime) -> Dict[str, Any]:
         allowed, _reason = gates.check_can_publish(connection.provider)
         verdict = rate_limits.check(connection.id, spec.capabilities.rate_limits, now=now)
         if not allowed or not verdict.allowed:
+            out["waiting"].append(record.id)
+            continue
+        # Network Access below what the platform needs: it stays scheduled.
+        if service.network_refusal(connection) is not None:
             out["waiting"].append(record.id)
             continue
 

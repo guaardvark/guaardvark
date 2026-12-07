@@ -30,6 +30,17 @@ const BUILT_IN_COMMANDS = [
     ruleId: null,
   },
   {
+    name: "/3d",
+    get description() {
+      return translate("options.slashCommands.model3d");
+    },
+    usage: "/3d [seed]",
+    category: "generation",
+    args: "optional",
+    handler: "builtin",
+    ruleId: null,
+  },
+  {
     name: "/inpaint",
     get description() {
       return translate("options.slashCommands.inpaint");
@@ -90,6 +101,17 @@ const BUILT_IN_COMMANDS = [
       return translate("options.slashCommands.filmCrew");
     },
     usage: "/film-crew <screenplay>",
+    category: "generation",
+    args: "required",
+    handler: "builtin",
+    ruleId: null,
+  },
+  {
+    name: "/varkvid",
+    get description() {
+      return translate("options.slashCommands.varkvid");
+    },
+    usage: "/varkvid <what the video is about, or its script>",
     category: "generation",
     args: "required",
     handler: "builtin",

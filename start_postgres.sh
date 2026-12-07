@@ -13,6 +13,13 @@ ENV_FILE="$SCRIPT_DIR/.env"
 . "$SCRIPT_DIR/scripts/lib/apt_install.sh"
 # shellcheck source=scripts/lib/sudo_no_prompt.sh
 . "$SCRIPT_DIR/scripts/lib/sudo_no_prompt.sh"   # sudo never prompts under the desktop app
+# Started by start.sh (GV_START_CONTEXT=1), installs follow Network Access the way
+# start.sh's own do. Run by hand, this script installs what it needs.
+if [ "${GV_START_CONTEXT:-0}" = 1 ]; then
+  # shellcheck source=scripts/lib/network_access.sh
+  . "$SCRIPT_DIR/scripts/lib/network_access.sh"
+fi
+may_download() { ! declare -F gv_may_download >/dev/null 2>&1 || gv_may_download "$1"; }
 
 command_exists() { command -v "$1" >/dev/null 2>&1; }
 
@@ -189,6 +196,7 @@ install_pgvector_homebrew() {
   # The install user is the superuser over the local socket on Homebrew Postgres.
   [ -n "$major" ] || major=$(psql -d "$PG_DB" -tAc "SHOW server_version;" 2>/dev/null | sed -E 's/^([0-9]+).*/\1/')
   pg_config=$(macos_pg_config "$major")
+  may_download "pgvector" || return 1
   if command_exists brew && brew install pgvector >/dev/null 2>&1 && pgvector_control_present "$pg_config"; then
     vader_success "pgvector installed via Homebrew."
     return 0
@@ -482,6 +490,7 @@ fi
 # ─── Step 1: Ensure psql is installed ─────────────────────────────────────────
 
 if ! command_exists psql; then
+  may_download "PostgreSQL" || exit 1
   vader_info "Installing PostgreSQL..."
   sudo apt-get update -qq >/dev/null 2>&1
   if sudo apt-get install -y postgresql postgresql-contrib >/dev/null 2>&1; then

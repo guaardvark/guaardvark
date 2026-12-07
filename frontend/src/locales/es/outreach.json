@@ -87,7 +87,7 @@
     "lastPass": "Última pasada: <jobLink>Tarea #{{id}}</jobLink>",
     "refresh": "Actualizar",
     "postingStoppedAlert": "Toda la publicación pública está detenida: la difusión y las Conexiones no publican nada hasta que reanudes. Los borradores de difusión aprobados permanecen aprobados; las Conexiones en cola esperan en la página de Aprobaciones.",
-    "howItWorks": "Scout/draft ejecuta la cola de comentarios aquí y nada se publica hasta que lo apruebes. Los borradores aprobados en Reddit, YouTube y Facebook se publican uno a uno desde la página de Aprobaciones, con Publicar ahora, mientras supervisas la Pantalla del agente; el bot de Discord envía los borradores de Discord."
+    "howItWorks": "Las publicaciones/borradores de Scout se encolan aquí y nada se publica hasta que lo apruebes. Los borradores de Reddit, YouTube y Facebook aprobados se publican solos, uno a la vez, según los límites de publicación; el bot de Discord envía los borradores de Discord."
   },
   "profile": {
     "title": "Qué promocionas",
@@ -117,12 +117,14 @@
     "passTopicsHelp": "Separados por comas. Usado por el buscador de palabras clave de YouTube y el filtro de hilos de Reddit.",
     "passTopicsLabel": "Temas de paso",
     "youtubePassNote": "El paso de YouTube busca las palabras clave de funciones de tu perfil y luego crea borradores de comentarios con el enlace de tu repositorio para tu aprobación.",
-    "approvedWaiting": "Aprobado — esperando ({{count}})",
-    "approvedNote": "Inicia las publicaciones en Reddit, YouTube y Facebook desde la página de <approvalsLink>Aprobaciones</approvalsLink> con Publicar ahora; el bot de Discord envía los borradores de Discord.",
+    "approvedWaiting": "Cola de publicación ({{count}})",
+    "approvedNote": "Los borradores de Reddit, YouTube y Facebook se publican solos, del más antiguo al más reciente y uno a la vez, según los límites de publicación. La página de <approvalsLink>Aprobaciones</approvalsLink> muestra la cola; el bot de Discord envía los borradores de Discord.",
     "askInChat": "Preguntar en chat",
     "empty": "No hay borradores pendientes. Añade una pasada de Difusión a la Cola de Tareas, o espera a los ciclos programados, y luego actualiza para ver nuevas entradas.",
     "grade": "calificar {{grade}}",
-    "emptyDraft": "(borrador vacío)"
+    "emptyDraft": "(borrador vacío)",
+    "rejectAll": "Rechazar todo ({{count}})",
+    "rejectAllTooltip": "Rechaza todos los borradores aquí, ya sea en espera o aprobados, para que ninguno se publique."
   },
   "source": {
     "title": "Origen",
@@ -176,7 +178,7 @@
     "fixWarnings": "Corrige las advertencias de pre-vuelo (longitud / grado / borrador vacío) antes de aprobar.",
     "saveEdits": "Guardar ediciones",
     "reject": "Rechazar",
-    "note": "Aprobar no publica nada. Un borrador de Reddit, YouTube o Facebook aprobado se publica desde la página de Aprobaciones con Post now mientras observas la Pantalla del agente; el bot de Discord envía los borradores de Discord. Rechazar lo elimina de la cola."
+    "note": "Un borrador de Reddit, YouTube o Facebook aprobado se une a la cola de publicación y se publica solo; el bot de Discord envía los borradores de Discord. Rechazarlo lo elimina de la cola."
   },
   "selected": {
     "title": "Borrador seleccionado",
@@ -187,7 +189,11 @@
     "title": "Historial",
     "refresh": "Actualizar ahora",
     "empty": "Aún no hay nada en esta vista. Los borradores que se aprueben y publiquen con éxito aparecerán en 'publicado'; los fallos de servo irán en 'abortado'; los que rechaces en la cola irán en 'rechazado'; los borradores aprobados que nada aquí pueda publicar en su plataforma (una respuesta fuera de YouTube, por ejemplo) irán en 'no compatible'.",
-    "noTarget": "(sin URL de destino)"
+    "noTarget": "(sin URL de destino)",
+    "clear": "Limpiar",
+    "clearTooltip": "Oculta todo en el Historial para que la tarjeta quede vacía. No se elimina nada.",
+    "cleared": "Se limpiaron {{count}} elemento(s) del Historial.",
+    "clearFailed": "Error al limpiar: {{error}}"
   },
   "newDraft": {
     "title": "Nuevo borrador de difusión",
@@ -248,7 +254,7 @@
   "postingDialog": {
     "resumeTitle": "¿Reanudar publicaciones públicas?",
     "stopTitle": "¿Detener todas las publicaciones públicas?",
-    "resumeBody": "Las publicaciones pueden volver a salir. Las publicaciones de Conexiones retenidas permanecen en la página de Aprobaciones hasta que alguien las apruebe; los borradores de Difusión aprobados pueden volver a publicarse mientras la Difusión esté habilitada (Reddit, YouTube y Facebook con Post ahora en la página de Aprobaciones).",
+    "resumeBody": "Las publicaciones pueden salir de nuevo. Las publicaciones de Connections retenidas permanecen en la página de Aprobaciones hasta que alguien las apruebe; los borradores de difusión aprobados vuelven a publicarse desde la cola mientras la difusión esté activada.",
     "stopBody": "No se publicará nada públicamente desde esta instalación hasta que reanudes: ni respuestas o compartidos de Difusión, ni publicaciones de Conexiones, incluyendo las programadas, de chat y solicitudes MCP. Las publicaciones de Conexiones en cola se retienen en la página de Aprobaciones y necesitan ser aprobadas de nuevo; los borradores de Difusión aprobados permanecen aprobados. Una publicación que ya se esté enviando podría salir igualmente. Esto es independiente del interruptor de Difusión Habilitado.",
     "cancel": "Cancelar",
     "resume": "Reanudar publicación",
@@ -258,14 +264,14 @@
     "disableTitle": "¿Desactivar difusión?",
     "enableTitle": "¿Activar difusión?",
     "disableBody": "Esto apaga el interruptor de apagado: los ciclos programados y las nuevas pasadas se detendrán. Los borradores aprobados no se publicarán hasta que lo actives de nuevo.",
-    "enableBody": "Esto activa la difusión. Cada borrador seguirá esperando tu aprobación, y las publicaciones en Reddit, YouTube y Facebook comenzarán solo desde 'Publicar ahora' en la página de Aprobaciones.",
+    "enableBody": "Esto activa la difusión. Cada borrador seguirá esperando tu aprobación. Los borradores aprobados de Reddit, YouTube y Facebook, incluidos los aprobados antes, se publican después por sí solos, de uno en uno, según lo permitan los límites de publicación.",
     "cancel": "Cancelar",
     "disable": "Desactivar",
     "enable": "Activar"
   },
   "typing": {
     "title": "Ritmo de escritura",
-    "explain": "Las publicaciones que pasan por el navegador vigilado se escriben tecla por tecla. Escribe aquí unas frases de forma normal y se escribirán a tu ritmo. Solo se guarda el tiempo entre teclas, no lo que escribes.",
+    "explain": "Las publicaciones que pasan por el navegador del agente se escriben tecla por tecla. Escribe unas frases aquí de forma normal y se escribirán a tu ritmo. Solo se mantiene el tiempo entre teclas, no lo que escribes.",
     "recorded": "Usando tu ritmo: aprendido de {{keys}} teclas, unos {{ms}} ms entre letras.",
     "notRecorded": "Usando el ritmo integrado (unos {{ms}} ms entre letras). Es una estimación, no el ritmo real de nadie.",
     "boxLabel": "Escribe aquí",
@@ -319,5 +325,48 @@
     "reference": "Referencia",
     "records": "Historial e infografías",
     "setup": "Configuración"
+  },
+  "rejectAllDialog": {
+    "title": "Rechazar todos los {{count}} borradores",
+    "description": "Cada borrador a la espera de aprobación y cada borrador aprobado que aún esté en la cola de publicación será rechazado. Ninguno de ellos se publicará.",
+    "waiting": "Esperando aprobación",
+    "approved": "Aprobado, en la cola de publicación",
+    "keeps": "lo que ya se ha publicado, una publicación que se está enviando en este momento, y tu perfil y fragmentos",
+    "confirm": "Rechazar todo",
+    "done": "Se rechazó(on) {{count}} borrador(es). Ninguno de ellos se publicará.",
+    "doneLeft": "Se rechazó(on) {{count}} borrador(es); {{left}} no pudo ser rechazado porque ya se estaba enviando.",
+    "failed": "Error al rechazar todo: {{error}}"
+  },
+  "clearHistoryDialog": {
+    "title": "Limpiar historial",
+    "description": "Cada elemento publicado, abortado, rechazado y no compatible se ocultará de esta tarjeta. Los nuevos aparecerán aquí a medida que terminen.",
+    "keeps": "las publicaciones en sí y el registro de las mismas: nada se elimina, los límites de publicación siguen contándolas, y la Difusión sigue sabiendo a qué hilos respondió",
+    "confirm": "Limpiar"
+  },
+  "cards": {
+    "drafts": "Borradores",
+    "draft": "Borrador",
+    "tools": "Buscar publicaciones y configuración"
+  },
+  "tabs": {
+    "find": "Buscar publicaciones"
+  },
+  "views": {
+    "waiting": "Esperando ({{count}})",
+    "queue": "Cola de publicación ({{count}})",
+    "history": "Historial",
+    "waitingHelp": "Esperando tu aprobación.",
+    "queueHelp": "Aprobado. Estas se publican solas, de la más antigua a la más reciente.",
+    "queueEmpty": "No hay nada en la cola de publicación.",
+    "historyEmpty": "Aún no hay nada aquí."
+  },
+  "draft": {
+    "empty": "Selecciona un borrador a la izquierda para leerlo, editarlo y aprobarlo o rechazarlo. Nada se publica hasta que lo apruebes; los borradores de Reddit, YouTube y Facebook aprobados se publican solos, uno a la vez, y el bot de Discord envía los borradores de Discord.",
+    "draftedAgo": "Borrador de {{age}}",
+    "insert": "Insertar…",
+    "rewrite": "Reescribir…"
+  },
+  "find": {
+    "help": "Busca publicaciones que valga la pena responder. Los borradores pasan a Esperando cuando se completa una pasada."
   }
 }

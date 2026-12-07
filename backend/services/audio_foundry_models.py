@@ -16,6 +16,9 @@ Kokoro's Japanese and Mandarin voices need phonemizer packages the base
 install does not carry. Each is its own optional row (a language pack from the
 plugin's voice list): Install pip-installs its hash-pinned requirements file
 into the plugin venv, and until then those voices are listed as needing it.
+Chatterbox Multilingual's Hebrew, Russian and Chinese work the same way (its
+catalog's ``language_packs``), and a pack there may also name model files,
+which Install downloads by URL and checks against their size and sha256.
 
 ACE-Step 1.5 and Stable Audio 3 Medium are outside that pattern: each runs in
 its own Python environment, which Install builds first
@@ -23,6 +26,10 @@ its own Python environment, which Install builds first
 its weights from a plain folder under data/models/ downloaded at a pinned
 revision, rather than from the shared cache. ACE-Step 1.5's loader rewrites code
 files inside its folder; stable-audio-3's loader would fetch by repo id.
+
+Hybrid Demucs (the vocal separator of "Sing it in my voice") is one file that
+is on no Hugging Face repo: Install fetches it from the address its catalog
+names and checks its length and sha256 before it is used (download_direct_files).
 """
 
 from __future__ import annotations
@@ -36,6 +43,8 @@ import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from backend.utils import network_access as na
 
 from backend.services import model_license
 
@@ -60,6 +69,9 @@ PLUGIN_DIR = PLUGIN_SOURCE_DIR
 SA3_CATALOG = "backends/stable_audio3_files.json"
 # Chatterbox Multilingual's pinned files, languages and memory estimate (shared with the sidecar).
 CHATTERBOX_MTL_CATALOG = "backends/chatterbox_mtl_files.json"
+# Hybrid Demucs' weights file, where it is fetched from, its sha256 and its memory peak
+# (shared with the sidecar).
+HDEMUCS_CATALOG = "backends/hdemucs_high_files.json"
 
 
 def _plugin_catalog(relpath: str) -> Dict[str, Any]:
@@ -133,17 +145,43 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "group": "voice",
         "license": "MIT",
         "hf_repo": "ResembleAI/chatterbox",
-        "probe_file": "t3_mtl23ls_v2.safetensors",
+        "probe_file": "t3_mtl23ls_v3.safetensors",
         # The catalog names the files, their published sizes and sha256, the pinned
         # revision and the folder under the repo root they go to.
         "required_files_catalog": CHATTERBOX_MTL_CATALOG,
+        # Its loader needs the chatterbox-tts build requirements-nodeps.txt pins, which
+        # the plugin installs into its venv when it starts.
+        "venv_url_requirement": "chatterbox-tts",
         "allow_patterns": _plugin_catalog(CHATTERBOX_MTL_CATALOG)["files"],
         "local_weights": True,
-        # Sum of the catalog's files at the pinned revision (3,208,951,748 bytes, read 2026-11-29).
+        # Sum of the catalog's files at the pinned revision (3,208,951,924 bytes, read 2026-11-29).
         "size_gb": 3.0,
         "gated": False,
         # Installed only by its own Install button, never by "Install all missing".
         "optional": True,
+    },
+    {
+        "id": "hdemucs-high",
+        "name": "Hybrid Demucs",
+        "description": (
+            "Splits a song into its vocal and everything else. Needed by the experimental "
+            "\"Sing it in my voice\" in the Audio Studio. 335 MB."
+        ),
+        "group": "voice",
+        # Not a Hugging Face repo: the catalog gives the address of its one file,
+        # its length and sha256, and the folder under the repo root it goes to.
+        "hf_repo": None,
+        "probe_file": "hdemucs_high_trained.pt",
+        "required_files_catalog": HDEMUCS_CATALOG,
+        "local_weights": True,
+        "direct_download": True,
+        # The catalog's file (334,697,255 bytes).
+        "size_gb": 0.31,
+        "gated": False,
+        "optional": True,
+        # Listed only while the feature it serves is switched on
+        # (backend/services/sing_in_voice.py). Install by id works either way.
+        "listed_with": "sing_in_voice",
     },
     {
         "id": "ace-step",
@@ -318,7 +356,36 @@ def _language_pack_rows() -> List[Dict[str, Any]]:
     return rows
 
 
+def _chatterbox_pack_rows() -> List[Dict[str, Any]]:
+    """One optional row per Chatterbox Multilingual language pack, after that model's row."""
+    cat = _plugin_catalog(CHATTERBOX_MTL_CATALOG)
+    return [{
+        "id": pack_id,
+        "name": pack["name"],
+        "description": (
+            f"{pack['language']} for Chatterbox Multilingual: {pack['adds']}. "
+            + (f"{pack['language']} is offered once this is installed. "
+               if any(lang.get("pack") == pack_id and lang.get("pack_required", True)
+                      for lang in cat["languages"].values())
+               else f"Optional: {pack['language']} is offered without it. ")
+            + f"{pack['download_mb']} MB download."
+        ),
+        "group": "voice",
+        "license": pack["license"]["name"],
+        "hf_repo": None,
+        "probe_file": None,
+        "language_pack": pack_id,
+        "pack_catalog": CHATTERBOX_MTL_CATALOG,
+        "requires": "chatterbox-multilingual",
+        "size_gb": round(pack["download_mb"] / 1000, 2),
+        "gated": False,
+        "optional": True,
+    } for pack_id, pack in cat["language_packs"].items()]
+
+
 AUDIO_FOUNDRY_MODELS[2:2] = _language_pack_rows()
+_MTL_ROW = next(i for i, e in enumerate(AUDIO_FOUNDRY_MODELS) if e["id"] == "chatterbox-multilingual")
+AUDIO_FOUNDRY_MODELS[_MTL_ROW + 1:_MTL_ROW + 1] = _chatterbox_pack_rows()
 
 _download_lock = threading.Lock()
 _download_epoch = 0
@@ -498,23 +565,34 @@ def voice_label(voice_id: str) -> str:
 def chatterbox_multilingual_voices() -> Dict[str, Any]:
     """The ``chatterbox.multilingual`` part of the plugin's GET /voices, for when
     the plugin is not running. Whether a language's optional text package is in
-    the plugin's environment is known only there, so it is reported as None."""
+    the plugin's environment is known only there, so it is reported as None; a
+    language pack is judged by its Manage-models row."""
     entry = get_entry("chatterbox-multilingual")
     cat = load_voice_catalog(entry["required_files_catalog"])
     missing = missing_hub_files(entry)
+    languages = []
+    for code, lang in cat["languages"].items():
+        pack_id = lang.get("pack")
+        pack = cat["language_packs"][pack_id] if pack_id else None
+        pack_installed = None
+        required = bool(pack) and lang.get("pack_required", True)
+        if pack:
+            row = get_entry(pack_id)
+            pack_installed = not (missing_venv_packages(row) or missing_pack_files(row))
+        languages.append({
+            "code": code,
+            "label": lang["label"],
+            "preprocessor": (lang.get("preprocessor") or {}).get("what"),
+            "preprocessor_installed": None,
+            "pack": {"id": pack_id, "name": pack["name"], "adds": pack["adds"],
+                     "installed": pack_installed, "required": required} if pack else None,
+            "available": pack_installed or not required,
+        })
     return {
         "installed": not missing,
         "missing": missing,
         "install": {"id": entry["id"], "name": entry["name"]},
-        "languages": [
-            {
-                "code": code,
-                "label": lang["label"],
-                "preprocessor": (lang.get("preprocessor") or {}).get("what"),
-                "preprocessor_installed": None,
-            }
-            for code, lang in cat["languages"].items()
-        ],
+        "languages": languages,
     }
 
 
@@ -547,6 +625,40 @@ def kokoro_voices():
         spec.loader.exec_module(module)
         _kokoro_voices_module = module
     return _kokoro_voices_module
+
+
+_chatterbox_packs_module = None
+
+
+def chatterbox_language_packs():
+    """The plugin's Chatterbox language-pack module
+    (plugins/audio_foundry/backends/chatterbox_language_packs.py), loaded from the
+    checkout by path like the voice list. Standard library only."""
+    global _chatterbox_packs_module
+    if _chatterbox_packs_module is None:
+        import importlib.util
+        import sys
+
+        name = "guaardvark_audio_foundry_chatterbox_language_packs"
+        spec = importlib.util.spec_from_file_location(
+            name, PLUGIN_SOURCE_DIR / "backends" / "chatterbox_language_packs.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        _chatterbox_packs_module = module
+    return _chatterbox_packs_module
+
+
+def _pack_of(entry: Dict[str, Any]) -> Dict[str, Any]:
+    return load_voice_catalog(entry["pack_catalog"])["language_packs"][entry["language_pack"]]
+
+
+def missing_pack_files(entry: Dict[str, Any]) -> List[str]:
+    """Model files a language pack names that are not on this machine whole
+    (absent or not their published size); [] for any other entry."""
+    if not entry.get("language_pack"):
+        return []
+    return chatterbox_language_packs().missing_files(_pack_of(entry), REPO_ROOT)
 
 
 def missing_language_packages(lang_code: str) -> List[str]:
@@ -786,6 +898,84 @@ def missing_environment(entry: Dict[str, Any]) -> List[str]:
     return [f"{cat['environment']} (Python environment)"]
 
 
+def superseded_files_present(entry: Dict[str, Any]) -> List[str]:
+    """Files an earlier version of the entry's Install fetched that are still in its folder."""
+    local = local_weights_dir(entry)
+    if local is None:
+        return []
+    old = load_voice_catalog(entry["required_files_catalog"]).get("superseded_files") or {}
+    return [name for name in old if (local / name).exists()]
+
+
+def _url_requirement(package: str) -> Optional[str]:
+    """The URL requirements-nodeps.txt pins ``package`` to, or None."""
+    from packaging.requirements import Requirement
+
+    path = PLUGIN_SOURCE_DIR / "requirements-nodeps.txt"
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split(" #", 1)[0].split(" --", 1)[0].strip()
+        if not line or line.startswith("#") or line.startswith("-"):
+            continue
+        req = Requirement(line)
+        if req.name.lower() == package.lower():
+            return req.url
+    return None
+
+
+def venv_package_url(package: str) -> Optional[str]:
+    """The URL the plugin venv's ``package`` was installed from (its PEP 610
+    direct_url.json), "" when it came from a package index, None when the venv
+    or the package is not there."""
+    venv = PLUGIN_DIR / "venv"
+    if plugin_venv_python() is None:
+        return None
+    site_dirs = list(venv.glob("lib/python*/site-packages")) + list(venv.glob("Lib/site-packages"))
+    name = package.replace("-", "_")
+    for d in site_dirs:
+        for info in d.glob(f"{name}-*.dist-info"):
+            record = info / "direct_url.json"
+            if not record.is_file():
+                return ""
+            try:
+                return json.loads(record.read_text(encoding="utf-8")).get("url") or ""
+            except (OSError, ValueError):
+                return ""
+    return None
+
+
+def stale_venv_build(entry: Dict[str, Any]) -> Optional[str]:
+    """The package the entry needs at a pinned build when the plugin venv holds another
+    build of it, else None. Before the venv exists nothing is reported, as for packages."""
+    package = entry.get("venv_url_requirement")
+    if not package:
+        return None
+    have = venv_package_url(package)
+    if have is None:
+        return None
+    return package if have != _url_requirement(package) else None
+
+
+def reinstall_note(entry: Dict[str, Any]) -> Optional[str]:
+    """Why an install that used to work needs attention after the model moved on, or None.
+
+    New weights are fetched by the model's Install; the package build is updated by the
+    plugin's own start (start.sh and setup_venv.sh), which is also what a pull triggers."""
+    if not entry.get("required_files_catalog"):
+        return None
+    missing_weights = missing_hub_files(entry) if superseded_files_present(entry) else []
+    stale = stale_venv_build(entry)
+    if missing_weights and stale:
+        return (f"{entry['name']} has been updated: restart Audio Foundry so it updates its "
+                f"{stale} package, then run Install again to fetch {missing_weights[0]}.")
+    if missing_weights:
+        return (f"{entry['name']} has been updated and reads new weights: run Install again "
+                f"to fetch {missing_weights[0]}.")
+    if stale:
+        return (f"{entry['name']} needs a newer {stale} package: restart Audio Foundry and it "
+                "updates itself.")
+    return None
+
+
 def missing_parts(model_id: str) -> List[str]:
     """What generation with ``model_id`` would lack: files, packages, environment."""
     entry = next((e for e in AUDIO_FOUNDRY_MODELS if e["id"] == model_id), None)
@@ -797,8 +987,10 @@ def missing_parts(model_id: str) -> List[str]:
 def _missing_parts_of(entry: Dict[str, Any]) -> List[str]:
     """missing_parts for an entry, with those of the model it ``requires`` first."""
     required = missing_parts(entry["requires"]) if entry.get("requires") else []
+    stale = stale_venv_build(entry)
     own = (missing_environment(entry) + missing_hub_files(entry)
-           + [p["package"] for p in missing_venv_packages(entry)])
+           + [p["package"] for p in missing_venv_packages(entry)] + missing_pack_files(entry)
+           + ([f"{stale} (pinned build)"] if stale else []))
     return list(dict.fromkeys(required + own))
 
 
@@ -878,10 +1070,14 @@ def venv_has_package(package: str) -> Optional[bool]:
 
 def required_venv_packages(entry: Dict[str, Any]) -> List[Dict[str, str]]:
     """Python packages generation needs in the plugin venv: {package, wheel},
-    or for a language pack {package, requirements} (one file for the pack)."""
+    or {package, requirements} for a language pack (one file for the pack) and
+    for a direct-download entry whose catalog names ``venv_requirements``."""
     if entry.get("language_pack"):
         pack = load_voice_catalog(entry["pack_catalog"])["language_packs"][entry["language_pack"]]
         return [{"package": name, "requirements": pack["requirements"]} for name in pack["packages"]]
+    if entry.get("direct_download"):
+        extra = load_voice_catalog(entry["required_files_catalog"]).get("venv_requirements")
+        return [{"package": name, "requirements": extra["requirements"]} for name in extra["packages"]] if extra else []
     if not entry.get("voice_catalog"):
         return []
     g2p = load_voice_catalog(entry["voice_catalog"]).get("english_g2p")
@@ -950,6 +1146,9 @@ def _minimax_row() -> Dict[str, Any]:
         "terms_url": None,
         "installed": ready,
         "delegate": "video",
+        "removable": False,
+        # The song's upper limit (the node's max_duration): the model can end earlier.
+        "max_duration_s": info.get("max_clip_s"),
         "missing_files": missing,
         **license_fields(MINIMAX_MUSIC3_ID),
     }
@@ -970,6 +1169,8 @@ def _catalog_license(entry: Dict[str, Any]) -> Dict[str, Any]:
     block = {}
     if entry.get("required_files_catalog"):
         block = load_voice_catalog(entry["required_files_catalog"]).get("license") or {}
+    elif entry.get("language_pack"):
+        block = _pack_of(entry).get("license") or {}
     return block if isinstance(block, dict) else {}
 
 
@@ -1073,18 +1274,33 @@ def _hub_row(entry: Dict[str, Any]) -> Dict[str, Any]:
         "optional": bool(entry.get("optional")),
         # A Kokoro language add-on rather than a model of its own.
         "language_pack": bool(entry.get("language_pack")),
+        # Manage models offers Remove (backend/services/audio_foundry_removal.py).
+        "removable": not entry.get("language_pack"),
         "installed": installed,
         "delegate": None,
         "missing_files": missing,
         "incomplete_files": {} if installed else incomplete_hub_files(entry),
         # Set when the environment was built for graphics cards this machine no longer has,
-        # or when no torch build the model can use serves the card here.
-        "environment_note": None if installed else (environment_card_note(entry) or card_refusal(entry)),
+        # when no torch build the model can use serves the card here, or when an earlier
+        # install of a model that has since moved on needs a reinstall.
+        "environment_note": None if installed else (
+            environment_card_note(entry) or card_refusal(entry) or reinstall_note(entry)),
     }
 
 
+def _listed(entry: Dict[str, Any]) -> bool:
+    """Whether Manage models shows the entry: not one marked unlisted, and not
+    one that serves a feature that is switched off."""
+    if not entry.get("listed", True):
+        return False
+    if entry.get("listed_with") == "sing_in_voice":
+        from backend.services import sing_in_voice
+        return sing_in_voice.enabled()
+    return True
+
+
 def list_models() -> Dict[str, Any]:
-    models = [_hub_row(e) for e in AUDIO_FOUNDRY_MODELS if e.get("listed", True)]
+    models = [_hub_row(e) for e in AUDIO_FOUNDRY_MODELS if _listed(e)]
     try:
         models.append(_minimax_row())
     except Exception as e:
@@ -1201,13 +1417,15 @@ def start_download(model_id: str) -> tuple:
         return {"success": False, "error": str(blocked), "error_kind": "license_not_commercial",
                 "license": model_license.refusal_details(blocked)}, 409
 
-    with _download_lock:
-        st = _download_state
-        if st.get("is_downloading"):
-            return {
-                "success": False,
-                "error": f"already downloading {st.get('current_id')}",
-            }, 409
+    # download_status(), not the raw state: a MiniMax Install hands the run to
+    # the video downloader and never clears its own is_downloading, so the
+    # raw flag would refuse every later Install until the backend restarts.
+    st = download_status()
+    if st.get("is_downloading"):
+        return {
+            "success": False,
+            "error": f"already downloading {st.get('current_id')}",
+        }, 409
 
     if entry.get("delegate") == "video" or model_id == MINIMAX_MUSIC3_ID:
         return _start_minimax_download()
@@ -1243,6 +1461,10 @@ def start_download(model_id: str) -> tuple:
     if unsupported:
         return {"success": False, "error": unsupported}, 400
 
+    refused = install_network_refusal(hub_entry)
+    if refused is not None:
+        return refused.to_dict(), na.HTTP_STATUS
+
     with _download_lock:
         _download_epoch += 1
         epoch = _download_epoch
@@ -1269,11 +1491,37 @@ def start_download(model_id: str) -> tuple:
     return {"success": True, "status": "started", "id": model_id}, 200
 
 
+def install_network_refusal(entry: Dict[str, Any]) -> Optional[na.NetworkAccessBlocked]:
+    """Why Network Access stops ``entry``'s Install, or None. Weights come
+    from the Hub; a missing environment or package comes from PyPI and the
+    environment script's sources, which need the internet, as do a language
+    pack's files (GitHub releases and the Hub). A direct_download entry's
+    files come from the addresses its catalog names, so those are checked."""
+    if missing_environment(entry) or missing_venv_packages(entry) or missing_pack_files(entry):
+        try:
+            na.require_mode(na.INTERNET, "model-install")
+        except na.NetworkAccessBlocked as exc:
+            return exc
+    missing = missing_hub_files(entry)
+    if missing and entry.get("direct_download"):
+        details = load_voice_catalog(entry["required_files_catalog"])["file_details"]
+        for name in missing:
+            refused = na.check(details[name]["url"], "model-install")
+            if refused is not None:
+                return refused
+        return None
+    if missing:
+        return na.check(na.hugging_face_url(), "model-install")
+    return None
+
+
 def _start_minimax_download() -> tuple:
     from backend.api.batch_video_generation_api import start_video_model_download
 
     resp, status = start_video_model_download(MINIMAX_MUSIC3_ID)
     body = resp.get_json() if hasattr(resp, "get_json") else {}
+    if body.get("code") == na.CODE:
+        return body, status
     if status == 409:
         err = (body.get("error") or {}).get("message") or body.get("error") or "already downloading"
         return {"success": False, "error": err}, 409
@@ -1430,8 +1678,122 @@ def checksum_mismatches(entry: Dict[str, Any]) -> List[str]:
     return wrong
 
 
+_PACK_READ_TIMEOUT_SECONDS = 60
+
+
+def download_pack_file(url: str, dest: Path, size: int, sha256: str, on_bytes=None) -> None:
+    """Fetch one language-pack file to ``dest``, checked against its published size and sha256.
+
+    It is written under a .part name and renamed only once both match, so an
+    interrupted or altered download never sits under the name generation reads.
+    """
+    import hashlib
+    import urllib.request
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + ".part")
+    digest = hashlib.sha256()
+    got = 0
+    try:
+        with urllib.request.urlopen(url, timeout=_PACK_READ_TIMEOUT_SECONDS) as resp, part.open("wb") as out:
+            for block in iter(lambda: resp.read(1024 * 1024), b""):
+                out.write(block)
+                digest.update(block)
+                got += len(block)
+                if on_bytes is not None:
+                    on_bytes(len(block))
+        if got != size:
+            raise RuntimeError(f"{dest.name} arrived as {got} bytes; its release says {size}. Click Install to retry.")
+        if digest.hexdigest() != sha256:
+            raise RuntimeError(f"{dest.name} does not match its published checksum. Click Install to retry.")
+        os.replace(part, dest)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def _install_pack_files(entry: Dict[str, Any], on_bytes=None) -> None:
+    """Download the pack files missing here; an archive is unpacked into its folder."""
+    import shutil
+    import zipfile
+
+    pack = _pack_of(entry)
+    folder = REPO_ROOT / pack["local_dir"]
+    missing = set(missing_pack_files(entry))
+    for name, spec in (pack.get("files") or {}).items():
+        target = spec.get("unpack_to")
+        wanted = [f"{target}/{inner}" for inner in spec["unpacked"]] if target else [name]
+        if not missing.intersection(wanted):
+            continue
+        dest = folder / name
+        download_pack_file(spec["url"], dest, int(spec["bytes"]), spec["sha256"], on_bytes)
+        if target:
+            staging = folder / f".{target}.unpacking"
+            shutil.rmtree(staging, ignore_errors=True)
+            with zipfile.ZipFile(dest) as archive:
+                archive.extractall(staging)
+            shutil.rmtree(folder / target, ignore_errors=True)
+            os.replace(staging, folder / target)
+            dest.unlink()
+
+
+class DirectDownloadFailed(RuntimeError):
+    """A file fetched from the address its catalog names did not arrive whole."""
+
+
+_DIRECT_CONNECT_TIMEOUT_S = 15
+_DIRECT_READ_TIMEOUT_S = 60
+
+
+def download_direct_files(entry: Dict[str, Any], folder: Path, stopped=None) -> None:
+    """Fetch the entry's missing files, each from ``file_details[name]["url"]`` in its catalog.
+
+    A file is written as ``<name>.part`` and takes its name only once its length and
+    sha256 match the catalog, so a cut-short or altered download is never read as
+    the model. ``stopped`` is asked between blocks and ends the fetch when true.
+    """
+    import hashlib
+
+    import requests
+
+    details = load_voice_catalog(entry["required_files_catalog"])["file_details"]
+    for name in missing_hub_files(entry):
+        spec = details[name]
+        target = folder / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        part = target.with_name(target.name + ".part")
+        sha = hashlib.sha256()
+        size = 0
+        try:
+            with requests.get(spec["url"], stream=True,
+                              timeout=(_DIRECT_CONNECT_TIMEOUT_S, _DIRECT_READ_TIMEOUT_S)) as response:
+                response.raise_for_status()
+                with open(part, "wb") as fh:
+                    for block in response.iter_content(chunk_size=1024 * 1024):
+                        if stopped is not None and stopped():
+                            raise DirectDownloadFailed(f"The download of {name} was stopped.")
+                        fh.write(block)
+                        sha.update(block)
+                        size += len(block)
+                        if size > int(spec["bytes"]):
+                            break
+            if size != int(spec["bytes"]) or sha.hexdigest() != spec["sha256"]:
+                raise DirectDownloadFailed(
+                    f"{name} from {spec['url']} is not the file this install expects "
+                    f"({size} bytes; {spec['bytes']} with sha256 {spec['sha256'][:12]}… expected). "
+                    "Click Install to fetch it again."
+                )
+            os.replace(part, target)
+        except requests.RequestException as e:
+            raise DirectDownloadFailed(f"Could not download {name} from {spec['url']}: {e}") from e
+        finally:
+            try:
+                part.unlink()
+            except OSError:
+                pass
+
+
 def _run_pack_install(entry: Dict[str, Any], epoch: int) -> None:
-    """Install thread for a language pack: one pip run, no model download."""
+    """Install thread for a language pack: one pip run, then any model files it names."""
     def _update(**kw) -> None:
         with _download_lock:
             if _download_state.get("epoch") == epoch:
@@ -1447,6 +1809,22 @@ def _run_pack_install(entry: Dict[str, Any], epoch: int) -> None:
             raise VenvInstallFailed(
                 f"pip finished but {leftover[0]['package']} is still not in the Audio Foundry venv"
             )
+        if missing_pack_files(entry):
+            total = sum(int(f["bytes"]) for f in (_pack_of(entry).get("files") or {}).values()) or 1
+            done = {"bytes": 0, "started": time.time()}
+
+            def _progress(n: int) -> None:
+                done["bytes"] += n
+                elapsed = max(time.time() - done["started"], 0.1)
+                _update(status="downloading", progress=min(int(done["bytes"] * 100 / total), 99),
+                        downloaded_gb=round(done["bytes"] / 1024**3, 2),
+                        speed_mbps=round(done["bytes"] / 1024**2 / elapsed, 1))
+
+            _update(status="downloading")
+            _install_pack_files(entry, _progress)
+            still = missing_pack_files(entry)
+            if still:
+                raise RuntimeError(f"Install of {entry['name']} finished but {still[0]} is still missing")
         _update(progress=100, downloaded_gb=float(entry["size_gb"]), status="completed",
                 is_downloading=False)
         logger.info("Audio Foundry language pack installed: %s", entry["id"])
@@ -1459,7 +1837,8 @@ def _run_pack_install(entry: Dict[str, Any], epoch: int) -> None:
 
 def _run_install(entry: Dict[str, Any], epoch: int) -> None:
     """Install thread: the model's own environment when it has one, the repo
-    snapshot when files are missing, then venv packages."""
+    snapshot (or, for a direct_download entry, the files at the addresses its
+    catalog names) when files are missing, then venv packages."""
     if entry.get("language_pack"):
         _run_pack_install(entry, epoch)
         return
@@ -1468,6 +1847,14 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
     local = local_weights_dir(entry)
     dest = local if local is not None else _hf_repo_cache_dir(repo_id)
     dest.mkdir(parents=True, exist_ok=True)
+    direct = bool(entry.get("direct_download"))
+    if direct:
+        # A .part left by a killed install would count as progress already made.
+        for stale in dest.rglob("*.part"):
+            try:
+                stale.unlink()
+            except OSError:
+                pass
     baseline = _dir_bytes(dest)
     total_bytes = int(float(entry["size_gb"]) * 1024**3) or 1
     started = time.time()
@@ -1542,7 +1929,10 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
         started = time.time()
         monitor.start()
         fetched = bool(missing_hub_files(entry))
-        if fetched:
+        if fetched and direct:
+            _discard_incomplete_hub_files(entry)
+            download_direct_files(entry, local, stopped=stalled.is_set)
+        elif fetched:
             from huggingface_hub import snapshot_download
 
             _discard_incomplete_hub_files(entry)
@@ -1563,7 +1953,8 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
             raise RuntimeError(
                 f"Download of {entry['id']} finished but {still_missing[0]} is still missing"
             )
-        corrupt = checksum_mismatches(entry) if fetched else []
+        # A direct download is checked against its sha256 before it takes its name.
+        corrupt = checksum_mismatches(entry) if fetched and not direct else []
         if corrupt:
             raise RuntimeError(
                 f"Download of {entry['id']} finished but {corrupt[0]} does not match its "
@@ -1575,9 +1966,14 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
         # pip run is not reported as a stall, and so a late progress tick cannot
         # overwrite the final "completed".
         _stop_monitor()
-        for pkg in missing_venv_packages(entry):
+        missing_packages = missing_venv_packages(entry)
+        for pkg in missing_packages:
+            if "wheel" in pkg:
+                _update(status="downloading", progress=99)
+                pip_install_into_plugin_venv(pkg["wheel"])
+        for requirements in sorted({p["requirements"] for p in missing_packages if "requirements" in p}):
             _update(status="downloading", progress=99)
-            pip_install_into_plugin_venv(pkg["wheel"])
+            pip_install_requirements_into_plugin_venv(PLUGIN_SOURCE_DIR / requirements)
         leftover = missing_venv_packages(entry)
         if leftover:
             raise VenvInstallFailed(
@@ -1596,7 +1992,7 @@ def _run_install(entry: Dict[str, Any], epoch: int) -> None:
             from backend.services.video_model_registry import classify_hf_download_error
             _update(
                 status="failed",
-                error=(str(e) if isinstance(e, VenvInstallFailed)
+                error=(str(e) if isinstance(e, (VenvInstallFailed, DirectDownloadFailed))
                        else classify_hf_download_error(e, repo_id=last_repo)),
                 progress=0,
                 is_downloading=False,

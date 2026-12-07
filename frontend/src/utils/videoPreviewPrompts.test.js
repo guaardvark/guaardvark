@@ -34,14 +34,14 @@ describe("promptsToPreview", () => {
 
 describe("previewLabel", () => {
   it("keeps the single-prompt wording", () => {
-    expect(previewLabel({ shown: 1, total: 1 })).toBe("Enhanced prompt (what will be sent)");
+    expect(previewLabel({ shown: 1, total: 1 })).toBe("Prompt as sent, with your Prompt style and Motion");
     expect(previewLabel({ shown: 1, total: 1, verbatim: true })).toMatch(/^Prompt as typed \(Verbatim/);
     expect(previewLabel({ shown: 1, total: 1, enhanceOff: true })).toMatch(/^Prompt as typed \(Enhance/);
   });
 
   it("counts the clips of a batch", () => {
-    expect(previewLabel({ shown: 3, total: 3 })).toBe("Enhanced prompts (what will be sent): 3 clips, one each");
-    expect(previewLabel({ shown: 20, total: 25 })).toBe("Enhanced prompts (what will be sent): first 20 of 25 clips");
+    expect(previewLabel({ shown: 3, total: 3 })).toBe("Prompts as sent: 3 clips, one each");
+    expect(previewLabel({ shown: 20, total: 25 })).toBe("Prompts as sent: first 20 of 25 clips");
     expect(previewLabel({ shown: 2, total: 2, verbatim: true })).toMatch(/^Prompts as typed .*: 2 clips, one each$/);
   });
 

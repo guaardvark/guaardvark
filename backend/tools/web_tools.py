@@ -182,6 +182,7 @@ class WebAnalysisTool(BaseTool):
 
     name = "analyze_website"
     open_world = True
+    reads_outside = "a web page"
     read_only = True
     description = (
         "Audit one public web page's SEO live and return a JSON report, computed without an LLM: "
@@ -192,8 +193,9 @@ class WebAnalysisTool(BaseTool):
         "block (host name, path, scheme) "
         "and an insights block (sentence stats, readability and keyword hints for article, product or "
         "landing page, from the ~2000-character extract). Use it to audit a page's title and "
-        "description; to read the page use fetch_url, to find pages web_search. Needs web access on "
-        "in Settings (off by default), and over MCP the Guaardvark backend running; private and local "
+        "description; to read the page use fetch_url, to find pages web_search. Needs Network Access set "
+        "to Internet with Web search on (Settings; off on a new install), and over MCP the Guaardvark "
+        "backend running; private and local "
         "addresses are refused, including after a redirect or a DNS change."
     )
 
@@ -240,12 +242,9 @@ class WebAnalysisTool(BaseTool):
 
     def execute(self, **kwargs) -> ToolResult:
         """Analyze website and return comprehensive report"""
-        blocked = _web_access_block_reason("analyze websites")
+        blocked = _blocked_result("analyze websites")
         if blocked:
-            return ToolResult(
-                success=False,
-                error=blocked
-            )
+            return blocked
 
         url = kwargs.get("url", "").strip()
         analysis_type = kwargs.get("analysis_type", "full")
@@ -395,14 +394,40 @@ class WebAnalysisTool(BaseTool):
 
 
 def _web_access_block_reason(action: str) -> str | None:
-    """None when web access is enabled; otherwise the error the tool returns.
-    The check is the one research tasks and the outreach recon make too."""
+    """None when web search may run (Network Access set to Internet, Web search
+    on); otherwise the error the tool returns. The check is the one research
+    tasks and the outreach recon make too."""
     from backend.utils.settings_utils import web_access_block_reason
     return web_access_block_reason(action)
 
 
+# metadata["network_access"]["code"] when the mode allows web search and its
+# own switch is what is off.
+WEB_SEARCH_OFF = "web_search_off"
+
+
+def _blocked_result(action: str) -> ToolResult | None:
+    """The failed result of a web tool that may not run now, or None. Its
+    metadata says which setting is in the way, so the chat and the CLI can
+    offer to change it: the Network Access refusal when the mode is the
+    reason, else {"code": "web_search_off"}."""
+    blocked = _web_access_block_reason(action)
+    if not blocked:
+        return None
+    refusal = {"code": WEB_SEARCH_OFF, "error": blocked}
+    try:
+        from backend.utils import network_access as na
+
+        na.require_mode(na.INTERNET, "web-search", action=action)
+    except Exception as exc:
+        to_dict = getattr(exc, "to_dict", None)
+        if callable(to_dict):
+            refusal = to_dict()
+    return ToolResult(success=False, error=blocked, metadata={"network_access": refusal})
+
+
 def _is_web_access_allowed() -> bool:
-    """Check if web access is enabled in settings."""
+    """True when web search may run now."""
     return _web_access_block_reason("use the web") is None
 
 
@@ -416,6 +441,7 @@ class FetchUrlTool(BaseTool):
 
     name = "fetch_url"
     open_world = True
+    reads_outside = "a web page"
     read_only = True
     description = (
         "Read one public web page live, for ANY question about a specific webpage or domain (e.g. "
@@ -458,12 +484,9 @@ class FetchUrlTool(BaseTool):
 
     def execute(self, **kwargs) -> ToolResult:
         """Fetch the URL and return its text content."""
-        blocked = _web_access_block_reason("fetch URLs")
+        blocked = _blocked_result("fetch URLs")
         if blocked:
-            return ToolResult(
-                success=False,
-                error=blocked,
-            )
+            return blocked
 
         url = (kwargs.get("url") or "").strip()
         if not url:
@@ -517,6 +540,7 @@ class WebSearchTool(BaseTool):
 
     name = "web_search"
     open_world = True
+    reads_outside = "web search results"
     read_only = True
     description = (
         "Search the web: returns a ranked list of titles, snippets and URLs for a query, and a "
@@ -529,7 +553,8 @@ class WebSearchTool(BaseTool):
         f"search, the call fails with the reason. A question about the weather in a named place goes to {WEATHER_SOURCE} "
         "instead; the current time and plain arithmetic are answered on this machine; a URL in the "
         "query is fetched directly, as fetch_url fetches it: private and local addresses are refused, "
-        "including after a redirect. Needs web access on in Settings (off by default)."
+        "including after a redirect. Needs Network Access set to Internet with Web search on "
+        "(Settings; off on a new install)."
     )
 
     parameters = {
@@ -561,12 +586,9 @@ class WebSearchTool(BaseTool):
 
     def execute(self, **kwargs) -> ToolResult:
         """Perform web search"""
-        blocked = _web_access_block_reason("use web search")
+        blocked = _blocked_result("use web search")
         if blocked:
-            return ToolResult(
-                success=False,
-                error=blocked
-            )
+            return blocked
 
         query = kwargs.get("query", "").strip()
 

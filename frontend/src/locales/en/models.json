@@ -107,7 +107,13 @@
     "pluginRunning": "Audio Foundry running",
     "pluginStatus": "Audio Foundry {{status}}",
     "stopped": "stopped",
-    "startPlugin": "Start plugin"
+    "startPlugin": "Start plugin",
+    "removed": "Removed {{name}} ({{size}} freed).",
+    "removeDescription": "Deletes these files from this machine. Install downloads them again.",
+    "removeFrees": "Frees",
+    "removeEnvironment": "Also delete its Python environment {{path}} ({{size}})",
+    "environmentShared": "Its Python environment {{path}} stays: {{names}} uses it.",
+    "removeKeeps": "your generated audio, saved voices and the other models"
   },
   "imageModels": {
     "removed": "Removed {{name}}.",
@@ -142,7 +148,9 @@
     "ramWarnNeedsValue": "{{need}} of RAM plus a {{floor}} floor",
     "ramWarnHas": "This system has",
     "ramWarnHasWsl": "Ubuntu sees",
-    "installAnyway": "Install anyway"
+    "installAnyway": "Install anyway",
+    "models3d": "3D models",
+    "licenceNotice": "{{model}} is under the {{licence}} ({{attribution}}). {{condition}}"
   },
   "infographicModels": {
     "title": "Infographic Models",
@@ -173,7 +181,8 @@
       "music": "Music",
       "imageEditing": "Image editing",
       "imageGeneration": "Image generation",
-      "textEncoder": "Text encoder"
+      "textEncoder": "Text encoder",
+      "singer": "Singer"
     },
     "failedToLoad": "Failed to load video models",
     "errorFetching": "Error fetching video models",

@@ -10,7 +10,7 @@ curl -fsSL https://guaardvark.com/install.sh | bash
 
 (The domain 302-redirects to `raw.githubusercontent.com/guaardvark/guaardvark/main/install.sh`; use that URL directly if you prefer to pin the source.)
 
-Clones to `~/guaardvark` (override with `GUAARDVARK_HOME=/path`) and hands off to `./start.sh`. Re-running updates an existing install; `GUAARDVARK_NO_START=1` clones without launching.
+Installs the newest release to `~/guaardvark` (override with `GUAARDVARK_HOME=/path`) and hands off to `./start.sh`. Re-running moves an existing install to the newest release; `GUAARDVARK_NO_START=1` installs without launching. A release is a signed tag, and the installer checks the signature against the release keys in `packaging/release-signers` once a release carries them. To install the tip of `main` instead, for development, set `GUAARDVARK_BRANCH=main`; that copy is not a verified release.
 
 **Not sure what your machine can run?** See [docs/HARDWARE.md](docs/HARDWARE.md) — a tier-by-tier guide to what works CPU-only, on 8–12 GB cards, on the 16 GB design target, and beyond.
 
@@ -213,6 +213,25 @@ git pull
 
 Stop: `docker compose down`
 
+## Updating
+
+Guaardvark never looks for updates by itself. When you want to check:
+
+- **In the studio:** Settings → Updates → **Check for updates**. If a newer release exists, **Update now** backs up the
+  database, installs it and restarts. If the new version does not start, Guaardvark goes back to the one you had.
+- **In a terminal:** `guaardvark update` does the same (`guaardvark update --check` only looks).
+- **Or re-run the installer:** the one-liner above moves an existing install to the newest release.
+
+The check asks GitHub (`api.github.com`, then a `git fetch` from `github.com`) and nowhere else, and needs Web access
+turned on in Settings. An update is installed only when its tag is signed with a release key your install already
+carries in `packaging/release-signers`; anything else is refused and nothing changes. A checkout with commits of its
+own is left alone, and the page gives the `git` command to use instead. Edits to tracked files are set aside in a
+`git stash` and listed. The backup taken before each update is kept under `data/updater/backups/`.
+
+This covers installs made with `install.sh` or `git clone` on Linux, macOS and WSL, including the Guaardvark that the
+Windows desktop app runs. Docker installs update with the commands under [Docker](#alternative-docker-linux). To
+upgrade a `pip`-installed `guaardvark` command by itself: `pip install --upgrade guaardvark`.
+
 ## Custom plugin ports
 
 To run a plugin on a non-default port (e.g. an existing ComfyUI Desktop on 8000), create a `plugin.local.json` next to the plugin's `plugin.json`:
@@ -246,7 +265,7 @@ The optional web terminal (`scripts/terminal_server.sh start`, ttyd on port 7682
 - Permission issues: `chmod +x *.sh`
 - **A page says to enter the API key**: protected actions (running tools, automation, backups, file edits) work without a key only on the Guaardvark machine itself. On a network you trust, turn on **Settings → Access → Network access** on the Guaardvark machine and every device on its local network can use them without a key. Otherwise, create a key in **Settings → Access** on the Guaardvark machine, then paste it into **Settings → Access** on the other device and press Save, once per browser. Once a key exists, every browser needs to be signed in with it, the Guaardvark machine's included (the browser that created the key already is); that machine keeps the key in `.env` as `GUAARDVARK_API_KEY`.
 - **Chat replies, progress or voice never arrive in a browser that reaches Guaardvark under another name** (a reverse proxy such as `https://guaardvark.example`, a DNS name from your router, or Docker opened from another device at `http://<host-ip>:5173`): the backend accepts browser pages only from this install's own addresses — the frontend port on `localhost`, `127.0.0.1`, this machine's own IP addresses, its hostname and `<hostname>.local`, plus `VITE_FRONTEND_URL`. Add the other origin to `.env` as `GUAARDVARK_CORS_ORIGINS=https://guaardvark.example` (comma-separated for several; each is what the browser's address bar shows before the first `/` after the host) and restart the backend. Under Docker, put the line in the `.env` next to `docker-compose.yml`. `logs/backend.log` names the refused one in a line ending `is not an accepted origin.` The same setting applies when saving or starting anything is refused with `cross_site_request` (logged as `[CROSS-SITE] Refused ...`), which can happen with a browser that does not report same-origin requests behind a proxy that does not pass the address it was reached at.
-- **A request is refused with `host_not_allowed` (HTTP 421, "this Guaardvark does not answer to the name …")**: the backend answers only requests addressed to an IP address, `localhost`, this machine's hostname (its first part and `<first part>.local` too), or a name you have listed, so a web page whose DNS name has been pointed at this machine cannot use it. If you reach the backend or the UI by another name (a DNS name from your router such as `gpubox.lan`, a Tailscale name, an Interconnector master URL written with a name, a reverse proxy that passes on the `Host` header, or Docker opened at `http://<name>:5173`), add that address to `.env` as `GUAARDVARK_CORS_ORIGINS=http://gpubox.lan:5000` (the refusal names the exact address to add; comma-separated for several) and restart. Under Docker, put the line in the `.env` next to `docker-compose.yml`. A name in `VITE_ALLOWED_HOSTS` counts too, and `VITE_ALLOWED_HOSTS=all` turns this check off along with Vite's. An Interconnector master URL written as the master's IP address always works. `logs/backend.log` names each refused request in a line starting `[HOST] Refused`. The plugin servers and the ComfyUI Guaardvark starts apply the same check with the same settings (restart the plugin after changing them), as do the MCP server's HTTP transport (`python -m backend.mcp http`) and the reboot log; their refusals are logged in the plugin's own log under `logs/`, and ComfyUI's in `logs/comfyui.log`.
+- **A request is refused with `host_not_allowed` (HTTP 421, "this Guaardvark does not answer to the name …")**: the backend answers only requests addressed to an IP address, `localhost`, this machine's hostname (its first part and `<first part>.local` too), or a name you have listed, so a web page whose DNS name has been pointed at this machine cannot use it. If you reach the backend or the UI by another name (a DNS name from your router such as `gpubox.lan`, a Tailscale name, an Interconnector master URL written with a name, a reverse proxy that passes on the `Host` header, or Docker opened at `http://<name>:5173`), add that address to `.env` as `GUAARDVARK_CORS_ORIGINS=http://gpubox.lan:5000` (the refusal names the exact address to add; comma-separated for several) and restart. Under Docker, put the line in the `.env` next to `docker-compose.yml`. A name in `VITE_ALLOWED_HOSTS` counts too, and `VITE_ALLOWED_HOSTS=all` turns this check off along with Vite's. An Interconnector master URL written as the master's IP address always works. `logs/backend.log` names each refused request in a line starting `[HOST] Refused`. The plugin servers and the ComfyUI Guaardvark starts apply the same check with the same settings (restart the plugin after changing them), as do the MCP server's HTTP transport (`guaardvark mcp serve --http`) and the reboot log; their refusals are logged in the plugin's own log under `logs/`, and ComfyUI's in `logs/comfyui.log`.
 - **`start.sh is running as root`**: run `./start.sh` as your normal user, without `sudo`; it asks for your password itself when it installs system packages. If root is the only account on the machine (some GPU cloud hosts and containers), run `GUAARDVARK_ALLOW_ROOT=1 ./start.sh`.
 - Health diagnostics: `./start.sh --test`
 - Wrong Python venv (e.g. after upgrade): `rm -rf backend/venv && ./start.sh`

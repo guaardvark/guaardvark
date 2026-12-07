@@ -61,7 +61,9 @@
     "reject": "Rifiuta",
     "cancel": "Annulla",
     "goingOutNext": "Approvato — in uscita a breve ({{count}})",
-    "savedWaiting": "Salvato. Attende ancora la tua approvazione."
+    "savedWaiting": "Salvato. Attende ancora la tua approvazione.",
+    "clearHistory": "Cancella",
+    "clearHistoryTooltip": "Nascondi tutto ciò che è elencato qui, in questo browser. Nulla viene eliminato."
   },
   "chatTools": {
     "loadFailed": "Impossibile caricare l'elenco",
@@ -69,7 +71,11 @@
     "updateFailed": "Impossibile aggiornare l'elenco",
     "empty": "La Chat richiede approvazione prima di ogni strumento necessario. Selezionare \"Approva sempre\" su una scheda strumento, o \"Crea sempre\" su una scheda file, elenca lo strumento qui.",
     "intro": "La Chat esegue questi senza chiedere.",
-    "askAgain": "Chiedi di nuovo"
+    "askAgain": "Chiedi di nuovo",
+    "taintLabel": "Chiedi prima di ogni modifica una volta che una chat ha letto contenuti esterni",
+    "taintHelp": "Spento: gli strumenti chiedono solo quando devono sempre farlo. Acceso: dopo che un turno di chat ha letto una pagina web, un file, un documento indicizzato, l'appunti, lo schermo, l'output di un comando o la risposta di un altro server MCP, ogni passaggio successivo in quel turno che modifica qualcosa (scrive, sposta, elimina, invia, clicca, digita, esegue Codice) mostra prima una scheda di approvazione, anche per gli strumenti impostati per essere sempre eseguiti. I passaggi che solo leggono continuano a funzionare.",
+    "taintOn": "La chat ora chiede prima di ogni modifica una volta che un turno ha letto contenuti esterni",
+    "taintOff": "La chat chiede solo per gli strumenti che devono sempre chiedere"
   },
   "held": {
     "kindEdit": "modifica",
@@ -160,6 +166,12 @@
       "reviewNothing": "Nessuna bozza in attesa di approvazione.",
       "reviewNeedsChat": "Una revisione richiede una sessione di chat; invia un messaggio prima, poi riprova.",
       "reviewFailed": "Impossibile raggiungere la revisione: {{reason}}"
-    }
+    },
+    "queueHeading": "Coda di pubblicazione ({{count}})",
+    "queueNote": "Nella coda di pubblicazione. Le bozze approvate vengono pubblicate automaticamente, dalla più vecchia alla più recente e una alla volta, entro i limiti di pubblicazione: l'agente apre la pagina sopra nel suo browser, digita questo testo e lo invia. Non c'è nulla da premere e nulla da controllare.",
+    "queueApiNote": "Nella coda di pubblicazione. Le bozze approvate vengono pubblicate automaticamente, dalla più vecchia alla più recente, entro i limiti di pubblicazione. Questa viene pubblicata tramite l'API ufficiale di YouTube come il tuo canale collegato; YouTube potrebbe metterla in attesa per la revisione.",
+    "queueHeld": "Non pubblicata ancora: {{reason}}",
+    "postingInQueue": "In fase di pubblicazione. La Schermata Agente lo mostra.",
+    "approveQueueNote": "Una bozza di Reddit, YouTube o Facebook approvata entra nella coda di pubblicazione e viene pubblicata automaticamente; il bot di Discord invia una bozza su Discord."
   }
 }

@@ -17,6 +17,11 @@ PID_FILE="$PIDS_DIR/ollama.pid"
 
 mkdir -p "$PIDS_DIR" "$LOGS_DIR"
 
+# No Ollama cloud models or Ollama web search (remote inference on ollama.com):
+# chat runs on this machine. A value set in the environment wins. Reaches the
+# `ollama serve` started below; a systemd Ollama reads start.sh's drop-in instead.
+export OLLAMA_NO_CLOUD="${OLLAMA_NO_CLOUD:-1}"
+
 # Step 1: Check if already running
 if curl -sf --max-time 3 "$HEALTH_URL" >/dev/null 2>&1; then
     echo "Ollama is already running"

@@ -52,6 +52,7 @@ vi.mock("../../api/jobsService", () => ({
   listJobs: vi.fn(async () => ({ jobs: [] })),
   cancelJob: vi.fn(),
   JOB_KINDS: { VIDEO_GEN: "video_gen" },
+  JOB_KINDS_FOR_MEDIA_PANEL: ["video_gen", "music_video", "video_render", "image_batch"],
 }));
 vi.mock("../../api/taskService", () => ({ processTaskQueue: vi.fn() }));
 vi.mock("../../contexts/StatusContext", () => ({
@@ -151,7 +152,7 @@ describe("entity pages keep the browser menu where it is needed", () => {
     renderPage(<TaskPage />);
     await screen.findByText("Write copy");
     // The card's title bar has the card menu; the page menu is inside the card.
-    expect(rightClick(screen.getByText("Queued, running and paused batches from Video and Batch Video."))).toBe(false);
-    expect(screen.getByRole("menuitem", { name: "New Custom Job" })).toBeInTheDocument();
+    expect(rightClick(screen.getByText(/^Video batches, music videos, image batches/))).toBe(false);
+    expect(screen.getByRole("menuitem", { name: "New text job" })).toBeInTheDocument();
   });
 });

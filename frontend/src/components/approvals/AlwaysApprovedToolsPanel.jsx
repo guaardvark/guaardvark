@@ -1,10 +1,14 @@
 // Tools chat runs without asking, chosen with "Always approve" on a tool card
 // or "Always create" on the file card. "Ask again" brings the card back.
+// Above the list: the switch that makes a chat ask before every change once it
+// has read outside content, whatever is on the list.
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Box, CircularProgress, Stack, Typography } from "@mui/material";
+import { Alert, Box, CircularProgress, FormControlLabel, Stack, Switch, Typography } from "@mui/material";
 import { ActionButton } from "../settings/ui";
 import {
+  getAgentTaintApproval,
   getAlwaysApprovedTools,
+  setAgentTaintApproval,
   updateAlwaysApprovedTools,
 } from "../../api/settingsService";
 import { useUiTranslation } from "../../i18n";
@@ -14,10 +18,13 @@ const AlwaysApprovedToolsPanel = ({ showMessage }) => {
   const [tools, setTools] = useState(null);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
+  const [taint, setTaint] = useState(false);
+  const [taintBusy, setTaintBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setTools(await getAlwaysApprovedTools());
+      setTaint(await getAgentTaintApproval());
       setError(null);
     } catch (err) {
       setError(err.message || t("approvals.chatTools.loadFailed"));
@@ -41,6 +48,20 @@ const AlwaysApprovedToolsPanel = ({ showMessage }) => {
     }
   };
 
+  const toggleTaint = async (event) => {
+    const wanted = event.target.checked;
+    setTaintBusy(true);
+    try {
+      const stored = await setAgentTaintApproval(wanted);
+      setTaint(stored);
+      showMessage?.(t(stored ? "approvals.chatTools.taintOn" : "approvals.chatTools.taintOff"));
+    } catch (err) {
+      setError(err.message || t("approvals.chatTools.updateFailed"));
+    } finally {
+      setTaintBusy(false);
+    }
+  };
+
   if (tools === null) {
     return (
       <Box sx={{ p: 3, display: "flex", justifyContent: "center" }}>
@@ -56,6 +77,23 @@ const AlwaysApprovedToolsPanel = ({ showMessage }) => {
           {error}
         </Alert>
       )}
+      <Box sx={{ mb: 2, pb: 2, borderBottom: 1, borderColor: "divider" }}>
+        <FormControlLabel
+          control={
+            <Switch
+              size="small"
+              checked={taint}
+              disabled={taintBusy}
+              onChange={toggleTaint}
+              slotProps={{ input: { "data-testid": "agent-taint-switch" } }}
+            />
+          }
+          label={<Typography variant="body2">{t("approvals.chatTools.taintLabel")}</Typography>}
+        />
+        <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+          {t("approvals.chatTools.taintHelp")}
+        </Typography>
+      </Box>
       {tools.length === 0 ? (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {t("approvals.chatTools.empty")}

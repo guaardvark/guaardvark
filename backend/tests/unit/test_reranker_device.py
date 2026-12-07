@@ -41,7 +41,18 @@ def card_with_room(monkeypatch):
     monkeypatch.setitem(sys.modules, probe.__name__, probe)
     monkeypatch.delenv("GUAARDVARK_MCP_PROCESS", raising=False)
     monkeypatch.setenv("GUAARDVARK_RERANK_MIN_VRAM_MB", "3000")
+    # No render on this machine decides these tests, and no idle timer outlives them.
+    monkeypatch.setattr(reranker, "_gpu_job_reason", lambda: None)
+    monkeypatch.setattr(reranker, "_idle", _NoIdle())
     return calls
+
+
+class _NoIdle:
+    def arm(self):
+        pass
+
+    def touch(self):
+        pass
 
 
 def _fake_torch(available: bool) -> ModuleType:
@@ -135,3 +146,45 @@ def test_a_worker_loads_the_model_on_cpu_in_full_precision_and_reranks(monkeypat
     assert info["backend_unavailable"] == "the backend did not answer"
     assert out[0]["text"] == "a much longer passage"
     assert reranker._load_failed_reason is None
+
+
+def test_a_gpu_job_keeps_the_model_off_the_card_even_with_room(monkeypatch, card_with_room):
+    """Mid-render a ComfyUI job left ~3.3 GB free, above the 3000 MB floor."""
+    monkeypatch.setattr(reranker, "_cuda_unusable_reason", lambda: None)
+    monkeypatch.setattr(reranker, "_gpu_job_reason", lambda: "ComfyUI is rendering")
+    assert reranker._pick_device() == "cpu"
+    assert "ComfyUI is rendering" in reranker._why_not_cuda()
+
+
+def test_during_a_gpu_job_a_query_skips_the_cross_encoder_and_loads_nothing(monkeypatch, card_with_room):
+    monkeypatch.setattr(reranker, "_cuda_unusable_reason", lambda: None)
+    monkeypatch.setattr(reranker, "_gpu_job_reason", lambda: "a render or training job holds the GPU lease")
+    monkeypatch.setattr(reranker, "is_installed", lambda: True)
+    monkeypatch.setattr(reranker, "is_enabled", lambda: True)
+    monkeypatch.setattr(reranker, "_load_locked", lambda device: pytest.fail(f"loaded on {device}"))
+    monkeypatch.delenv("CELERY_WORKER_MODE", raising=False)
+    reranker._model = None
+    reranker._load_failed_reason = None
+
+    results = [{"text": "a"}, {"text": "bb"}]
+    out, info = reranker.rerank("q", results)
+
+    assert out == results, "the fused order is kept"
+    assert info["applied"] is False
+    assert "GPU lease" in info["reason"]
+
+
+def test_a_model_already_loaded_keeps_serving_during_a_gpu_job(monkeypatch, card_with_room):
+    class _Loaded:
+        def predict(self, pairs, show_progress_bar=False):
+            return [float(len(p[1])) for p in pairs]
+
+    monkeypatch.setattr(reranker, "_gpu_job_reason", lambda: "ComfyUI is rendering")
+    monkeypatch.setattr(reranker, "is_enabled", lambda: True)
+    monkeypatch.delenv("CELERY_WORKER_MODE", raising=False)
+    reranker._model = _Loaded()
+    reranker._model_device = "cuda"
+    reranker._load_failed_reason = None
+
+    out, info = reranker.rerank("q", [{"text": "a"}, {"text": "bb"}])
+    assert info["applied"] is True and out[0]["text"] == "bb"

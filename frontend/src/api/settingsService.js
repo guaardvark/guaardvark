@@ -70,6 +70,31 @@ export const updateAlwaysApprovedTools = async (change) => {
 };
 
 /**
+ * Whether a chat run that has read outside content (a web page, a file, the
+ * clipboard, the screen, command output) asks before every later change.
+ * @returns {Promise<boolean>}
+ */
+export const getAgentTaintApproval = async () => {
+  const response = await fetch(`${BASE_URL}/settings/agent_taint_approval`);
+  const data = await handleResponse(response, { quiet: true });
+  return Boolean(data?.data?.agent_taint_approval);
+};
+
+/**
+ * @param {boolean} enabled
+ * @returns {Promise<boolean>} the stored value
+ */
+export const setAgentTaintApproval = async (enabled) => {
+  const response = await fetch(`${BASE_URL}/settings/agent_taint_approval`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ agent_taint_approval: Boolean(enabled) }),
+  });
+  const data = await handleResponse(response);
+  return Boolean(data?.data?.agent_taint_approval);
+};
+
+/**
  * How the start/stop scripts treat Ollama, as recorded in .env.
  * @returns {Promise<{keep_running: boolean, external: boolean, env_writable: boolean}>}
  */
@@ -267,6 +292,18 @@ export const installDoclingModels = async () => {
   return await handleResponse(response);
 };
 
+/** The agent's browser build: installed or not, and any install in progress. */
+export const getAgentBrowserStatus = async () => {
+  const response = await fetch(`${BASE_URL}/agent-browser`);
+  return await handleResponse(response, { quiet: true });
+};
+
+/** Start downloading the agent's browser (the only path that fetches it). */
+export const installAgentBrowser = async () => {
+  const response = await fetch(`${BASE_URL}/agent-browser/install`, { method: "POST" });
+  return await handleResponse(response);
+};
+
 export const optimizeIndex = async () => {
   const endpoint = `${BASE_URL}/meta/optimize-index`;
   try {
@@ -426,6 +463,39 @@ export const getLatestDiagnosticRun = (kind) =>
 
 export const cancelDiagnosticRun = (runId) =>
   diagnosticsCall(`runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
+
+/**
+ * Network Access (backend/utils/network_access.py snapshot()):
+ * { mode: "off"|"local"|"internet", modes, web_search, model_code_network,
+ *   trust_local_network, effective: {outbound, inbound, web_search,
+ *   model_code_network, trust_local_network}, pinned, pinned_note,
+ *   trust_local_network_manageable, trust_local_network_note }
+ * The three switches are the stored values; `effective` is what applies under
+ * the current mode. Throws on failure (error.status, error.data).
+ */
+export const getNetworkAccess = async () => {
+  const response = await fetch(`${BASE_URL}/settings/network_access`, { cache: "no-store" });
+  const body = await handleResponse(response, { quiet: true });
+  return body?.data ?? body;
+};
+
+/**
+ * Change any of { mode, web_search, model_code_network, trust_local_network }
+ * and get the new snapshot back. Only this machine, or a browser signed in
+ * with the API key, may change it: another device gets 403
+ * (network_control_key_required, local_only or api_key_required). A pinned
+ * mode, Trust local network that cannot be managed here, or web search while
+ * the screen agent runs answer 409 with the reason as the message.
+ */
+export const updateNetworkAccess = async (changes) => {
+  const response = await fetch(`${BASE_URL}/settings/network_access`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(changes),
+  });
+  const body = await handleResponse(response, { quiet: true });
+  return body?.data ?? body;
+};
 
 export const getWebAccess = async () => {
   try {
@@ -808,6 +878,31 @@ export const setConfineToolPaths = async (enabled) => {
     return await handleResponse(response);
   } catch (err) {
     console.error("settingsService: Error setting tool path limit:", err.message);
+    return { error: err.message };
+  }
+};
+
+// "Save settings inside generated files" (backend/utils/embedded_recipe.py): on by default.
+export const getEmbedRecipe = async () => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/embed_recipe`);
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error getting the embedded settings switch:", err.message);
+    return { error: err.message };
+  }
+};
+
+export const setEmbedRecipe = async (enabled) => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/embed_recipe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ embed_recipe_in_files: !!enabled }),
+    });
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error setting the embedded settings switch:", err.message);
     return { error: err.message };
   }
 };

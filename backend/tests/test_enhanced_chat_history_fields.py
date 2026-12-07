@@ -1,5 +1,5 @@
 """/api/enhanced-chat/<id>/history returns every saved message field, so a
-thumb, the thinking, the verified mark and the web-search offer survive a page
+thumb, the thinking, the verified mark and a reply's pictures survive a page
 refresh, and the row id comes back as the number a thumb names. In-memory
 SQLite, no live database."""
 
@@ -9,7 +9,7 @@ SAVED = {
     "feedback": "up",
     "thinking": "The user asks when the war ended.",
     "verified": True,
-    "web_search_offer": {"action": "search", "query": "when did the war end?"},
+    "generatedImages": [{"url": "/api/outputs/war.png"}],
     "provenance": {"request_id": "req-7", "tier": 2},
     "steps": [{"iteration": 1, "tool_calls": [{"tool_name": "web_search", "params": {"query": "war"}}]}],
 }
@@ -58,7 +58,7 @@ def test_every_other_saved_field_comes_back_in_extra_data(history):
 
 def test_flattened_fields_and_steps_are_not_sent_twice(history):
     message, _row_id = history
-    assert message["web_search_offer"] == SAVED["web_search_offer"]
+    assert message["generatedImages"] == SAVED["generatedImages"]
     assert message["toolCalls"][0]["tool_calls"][0]["tool_name"] == "web_search"
     assert "steps" not in message["extra_data"]
-    assert "web_search_offer" not in message["extra_data"]
+    assert "generatedImages" not in message["extra_data"]

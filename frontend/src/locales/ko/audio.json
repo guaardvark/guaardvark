@@ -120,7 +120,8 @@
     "installMultilingualFirst": "먼저 Chatterbox Multilingual을 설치하세요",
     "moreLanguages": "22개 언어 더 추가...",
     "withoutPreprocessor": "{{what}} 없이",
-    "pickUnconsented": "동의 없이 가져온 클립: 확인을 위해 하나를 선택하세요"
+    "pickUnconsented": "동의 없이 가져온 클립: 확인을 위해 하나를 선택하세요",
+    "speaksInLanguageDefault": "선택한 음성 없음: 이 언어의 기본 음성 {{name}}(으)로 말합니다."
   },
   "music": {
     "title": "Music Composer",
@@ -168,6 +169,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "[Verse], [Chorus], [Bridge]와 같은 섹션 태그가 곡의 구조를 형성합니다. MiniMax Music 3는 이를 가창하며, ACE-Step은 가능한 범위 내에서 이를 따릅니다.",
     "duration": "길이: {{seconds}}초",
+    "durationUpTo": "최대 {{seconds}}초",
+    "durationUpToHelp": "MiniMax Music 3는 가사와 아웃트로가 끝나는 곳에서 곡을 끝냅니다. 이 값은 상한일 뿐입니다.",
     "polishedFallback": "다듬어진 프롬프트 (대체 - Ollama 사용 불가)",
     "polished": "다듬어진 프롬프트",
     "discard": "버리기",
@@ -189,7 +192,32 @@
     "polishPreview": "다듬기 및 미리듣기",
     "composing": "작곡 중...",
     "compose": "음악 작곡",
-    "scheduledName": "노래: {{style}}"
+    "scheduledName": "노래: {{style}}",
+    "recipeLabel": "레시피",
+    "recipePlaceholder": "레시피에서 시작",
+    "recipeHint": "레시피는 스타일, 템포, 키, 박자, 길이 및 섹션 개요를 채워줍니다. 이후에 언제든 변경할 수 있습니다.",
+    "recipeInstrumental": "연주곡",
+    "recipeNeedsAce15": "템포, 키, 박자는 ACE-Step 1.5에서만 사용됩니다. 모델 관리에서 설치하여 전송하세요.",
+    "recipeNeedsAce15Pick": "템포, 키, 박자는 ACE-Step 1.5에서만 사용됩니다. 전송하려면 모델로 선택하세요.",
+    "addSection": "섹션 추가:",
+    "songTitle": "제목",
+    "songTitlePlaceholder": "선택 사항",
+    "songTitleHelp": "예정된 곡의 이름을 지정합니다. 곡 파일은 원래 이름을 유지합니다.",
+    "writeLyrics": "가사 쓰기",
+    "writeAgain": "다시 쓰기",
+    "finishLyrics": "가사 완성하기",
+    "writing": "작성 중...",
+    "writeHelp": "채팅 모델이 사용자의 스타일을 바탕으로 가사를 쓰거나, 시작된 가사를 완성합니다. '음악 작곡'을 누르기 전까지는 아무것도 작곡되지 않습니다.",
+    "writeInstrumentalOff": "가사 작성을 위해 연주곡 모드 끄기",
+    "writeNeedsDescription": "가사를 쓰기 전에 스타일 아래에 곡을 설명하거나 레시피를 선택하세요.",
+    "writeEmpty": "채팅 모델이 가사 없이 응답했습니다. 다시 시도하거나 직접 작성하세요.",
+    "writeFailed": "가사를 작성할 수 없습니다.",
+    "writeFallback": "채팅 모델이 응답하지 않아 이 가사는 모델에 의해 작성되지 않았습니다. 작곡 전에 확인하세요.",
+    "writeFallbackReason": "채팅 모델 없이 작성됨: {{reason}}",
+    "lyricsWritten": "가사 작성 완료.",
+    "lyricsFinished": "가사가 완성되었습니다.",
+    "undo": "실행 취소",
+    "writeChatModelDown": "로컬 채팅 모델이 응답하지 않아 아무것도 작성되지 않았습니다. 채팅 모델이 선택되었는지, Ollama가 실행 중인지 확인한 후 다시 시도해 주세요."
   },
   "fx": {
     "title": "FX & Foley 생성기",
@@ -280,7 +308,14 @@
     "renameTitle": "이 목소리의 이름 변경",
     "renameKeeps": "이미 이 목소리로 설정된 모든 항목은 계속 이 목소리를 사용합니다.",
     "renameFailed": "이름을 저장할 수 없습니다.",
-    "saved": "{{name}} 저장됨. 이 목소리 낭독에 선택되었습니다: 스크립트를 입력하고 생성하여 들어보세요."
+    "saved": "{{name}} 저장됨. 이 목소리 낭독에 선택되었습니다: 스크립트를 입력하고 생성하여 들어보세요.",
+    "defaultFor": "{{language}} 기본값",
+    "languageDefaultHelp": "요청이 언어를 지정하고 음성을 지정하지 않으면 이 음성으로 {{language}}를 말합니다. 직접 고른 음성이 항상 우선합니다.",
+    "languageDefaultMenu": "언어 기본값으로 지정",
+    "languageDefaultMenuHelp": "음성을 고르지 않았을 때 이 음성이 말할 언어를 고르세요. 언어마다 기본값은 하나입니다.",
+    "clearDefaultFor": "{{language}} 기본값 해제",
+    "defaultNow": "현재: {{name}}",
+    "languageDefaultFailed": "기본 음성을 변경하지 못했습니다."
   },
   "recorder": {
     "title": "내 음성 녹음",

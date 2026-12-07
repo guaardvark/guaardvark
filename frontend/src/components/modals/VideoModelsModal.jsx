@@ -33,6 +33,7 @@ import {
 } from "../models/CommercialBlock";
 import { translate, useUiTranslation } from "../../i18n";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
+import { offerNetworkAccess } from "../../api/networkAccess";
 
 const IDLE_DOWNLOAD = {
   is_downloading: false,
@@ -59,6 +60,9 @@ const typeLabels = () => ({
   lora: translate("models.videoModels.types.speedLora"),
   embedding: translate("models.videoModels.types.dependency"),
   audio: translate("models.videoModels.types.music"),
+  wan_s2v: translate("models.videoModels.types.singer"),
+  audio_encoder: translate("models.videoModels.types.dependency"),
+  audio_separator: translate("models.videoModels.types.dependency"),
   "qwen-edit": translate("models.videoModels.types.imageEditing"),
   "qwen-image": translate("models.videoModels.types.imageGeneration"),
   "moss-image": translate("models.videoModels.types.imageGeneration"),
@@ -183,6 +187,7 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
         showMessageRef.current?.(res.data.error || t("models.shared.failedToStartDownload"), "error");
       }
     } catch (err) {
+      if (offerNetworkAccess(err, () => handleDownload(modelId))) return;
       const refusal = err.response?.data?.error;
       if (refusal?.code === "LICENSE_NOT_COMMERCIAL") {
         showMessageRef.current?.(refusal.message, "warning");

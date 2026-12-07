@@ -5,6 +5,7 @@
 # - Added "queued" status support
 
 import datetime
+import json
 import logging
 
 from flask import Blueprint, current_app, jsonify, request
@@ -50,6 +51,62 @@ ALLOWED_TASK_STATUSES = [
 ALLOWED_PRIORITIES = [1, 2, 3]  # High, Medium, Low
 
 logger = logging.getLogger(__name__)
+
+
+def _config_dict(raw):
+    """A stored or sent workflow_config as a dict, or None when it is not a JSON object."""
+    if isinstance(raw, dict):
+        return dict(raw)
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return None
+
+
+def merged_workflow_config(stored, incoming):
+    """The config to store when a PUT sends workflow_config.
+
+    Keys the request leaves out are kept, so an editor that only knows some
+    of a job's settings (the Jobs form on a scheduled tool or outreach job)
+    cannot drop the rest. A null is ignored for the same reason. A stored
+    value that is not a JSON object is replaced.
+    """
+    if incoming is None:
+        return stored
+    sent = _config_dict(incoming)
+    if sent is None:
+        return incoming if isinstance(incoming, str) else json.dumps(incoming)
+    kept = _config_dict(stored) or {}
+    kept.update(sent)
+    return json.dumps(kept)
+
+
+def with_prompt_rule(stored, rule_id):
+    """The stored config with prompt_rule_id set, or removed when rule_id is empty."""
+    config = _config_dict(stored)
+    if config is None:
+        if stored:
+            logger.warning("workflow_config is not a JSON object; Prompt Rule left unchanged")
+            return stored
+        config = {}
+    if rule_id:
+        config["prompt_rule_id"] = int(rule_id)
+    else:
+        config.pop("prompt_rule_id", None)
+    return json.dumps(config) if config else None
+
+
+def _rule_id_or_error(value):
+    """(rule id or None, error) for a request's prompt_rule_id."""
+    if value in (None, ""):
+        return None, None
+    try:
+        return int(value), None
+    except (TypeError, ValueError):
+        return None, "prompt_rule_id must be an integer or null."
 
 
 def get_default_task_model():
@@ -331,8 +388,13 @@ def create_task():
                 if isinstance(workflow_config, str):
                     workflow_config_json = workflow_config
                 else:
-                    import json
                     workflow_config_json = json.dumps(workflow_config)
+            # The Jobs form sends its Prompt Rule at the top level; the runners read it from the config.
+            rule_id, rule_error = _rule_id_or_error(data.get("prompt_rule_id"))
+            if rule_error:
+                return jsonify({"error": rule_error}), 400
+            if rule_id:
+                workflow_config_json = with_prompt_rule(workflow_config_json, rule_id)
 
             new_task = Task(
                 name=name,
@@ -545,16 +607,14 @@ def update_task(task_id):
             task.competitor_url = data["competitor_url"]
             updated_fields.append("competitor_url")
         if "workflow_config" in data:
-            workflow_config = data["workflow_config"]
-            if workflow_config is not None:
-                if isinstance(workflow_config, str):
-                    task.workflow_config = workflow_config
-                else:
-                    import json
-                    task.workflow_config = json.dumps(workflow_config)
-            else:
-                task.workflow_config = None
+            task.workflow_config = merged_workflow_config(task.workflow_config, data["workflow_config"])
             updated_fields.append("workflow_config")
+        if "prompt_rule_id" in data:
+            rule_id, rule_error = _rule_id_or_error(data["prompt_rule_id"])
+            if rule_error:
+                return jsonify({"error": rule_error}), 400
+            task.workflow_config = with_prompt_rule(task.workflow_config, rule_id)
+            updated_fields.append("prompt_rule_id")
         
         # --- ADDED: Handle project_id update ---
         if "project_id" in data:

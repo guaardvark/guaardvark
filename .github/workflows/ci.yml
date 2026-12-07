@@ -22,6 +22,9 @@ jobs:
         run: pip install -e ./cli pytest
 
       - name: Run CLI test suite
+        env:
+          # The root conftest refuses a run that is not on a test database.
+          DATABASE_URL: postgresql://ci@127.0.0.1:1/none
         run: python -m pytest cli/tests -q
 
   # A separate job rather than a matrix: branch protection requires the check
@@ -41,6 +44,9 @@ jobs:
         run: pip install -e ./cli pytest
 
       - name: Run CLI test suite
+        env:
+          # The root conftest refuses a run that is not on a test database.
+          DATABASE_URL: postgresql://ci@127.0.0.1:1/none
         run: python -m pytest cli/tests -q
 
   frontend:
@@ -64,6 +70,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Unit tests
+        run: npm test
 
       - name: Build
         run: npm run build
@@ -92,6 +101,13 @@ jobs:
 
       - name: No machine-specific paths
         run: bash scripts/check_portable.sh
+
+      # docs/MODEL_LICENCES.md is generated from the licence records in the
+      # model tables; a table change without the regenerated page fails here.
+      - name: Model licences page matches the model tables
+        run: |
+          source backend/venv/bin/activate
+          python scripts/gen_model_licences.py --check
 
       - name: Check Python syntax
         run: |
@@ -174,6 +190,9 @@ jobs:
           EOF
 
       - name: Platform tests
+        env:
+          # The root conftest refuses a run that is not on a test database.
+          DATABASE_URL: postgresql://ci@127.0.0.1:1/none
         run: |
           source backend/venv/bin/activate
           python -m pytest --timeout=600 -q \
@@ -328,6 +347,9 @@ jobs:
       # admission and unload paths, registries, plugin state, progress, and
       # the declared decision questions with their labelled sets.
       - name: Run smoke suites
+        env:
+          # The root conftest refuses a run that is not on a test database.
+          DATABASE_URL: postgresql://ci@127.0.0.1:1/none
         run: |
           source backend/venv/bin/activate
           python -m pytest --timeout=900 -q \
@@ -364,6 +386,7 @@ jobs:
             backend/tests/test_search_codebase_scope.py \
             backend/tests/api/test_chat_export_api.py \
             backend/tests/test_voice_clip_withdraw_delete.py \
+            backend/tests/test_voice_language_default_api.py \
             backend/tests/test_chatterbox_stock_voice.py \
             backend/tests/test_music_video_song_library.py \
             backend/tests/test_video_pipeline_tools_start.py \
@@ -373,9 +396,12 @@ jobs:
             backend/tests/test_voice_routing_consistency.py \
             backend/tests/test_voice_clone_consent.py \
             backend/tests/services/test_audio_foundry_offline.py \
+            backend/tests/services/test_audio_foundry_removal.py \
+            backend/tests/services/test_music3_length_limit.py \
             backend/tests/test_mcp_generate_speech_voices.py \
             backend/tests/test_audit_batch2_security.py \
             backend/tests/utils/test_media_inputs.py \
+            backend/tests/utils/test_alloc_conf.py \
             backend/tests/test_mcp_media_tools.py \
             backend/tests/services/test_animation_model_choice.py \
             backend/tests/services/test_connections_safety.py \
@@ -391,6 +417,7 @@ jobs:
             backend/tests/test_sa3_card_swap.py \
             backend/tests/test_acestep15_card_floor.py \
             backend/tests/test_audio_foundry_rocm_builds.py \
+            backend/tests/test_install_pytorch_rocm.py \
             backend/tests/services/test_flux3_klein.py \
             backend/tests/test_social_outreach/test_reject_stops_post.py \
             backend/tests/test_social_outreach/test_posters_ask_before_submit.py \

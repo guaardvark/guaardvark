@@ -20,6 +20,7 @@ from backend.services.connections.base import (
     ConnCtx,
 )
 from backend.utils import credential_store
+from backend.utils import network_access as na
 
 logger = logging.getLogger(__name__)
 
@@ -60,10 +61,45 @@ def build_ctx(connection) -> ConnCtx:
     )
 
 
+def network_refusal(connection, ctx: Optional[ConnCtx] = None) -> Optional[na.NetworkAccessBlocked]:
+    """The refusal Network Access gives this connection's calls now, or None.
+
+    A provider names its host with ``network_target(ctx)`` (a self-hosted
+    Mastodon or Bluesky server may be on the local network); one that cannot
+    say, or is not configured yet, needs Internet.
+    """
+    module = registry.get_provider(connection.provider)
+    target = None
+    if hasattr(module, "network_target"):
+        try:
+            target = module.network_target(ctx or build_ctx(connection))
+        except ValueError:
+            target = None
+    if target:
+        return na.check(target, "publish")
+    try:
+        na.require_mode(na.INTERNET, "publish")
+    except na.NetworkAccessBlocked as exc:
+        return exc
+    return None
+
+
+def require_network(connection, ctx: Optional[ConnCtx] = None) -> None:
+    """Raise NetworkAccessBlocked unless Network Access reaches this connection."""
+    refused = network_refusal(connection, ctx)
+    if refused is not None:
+        raise refused
+
+
 def test_connection(connection) -> Tuple[bool, str]:
-    """Probe the remote service and record the outcome on the row."""
+    """Probe the remote service and record the outcome on the row.
+
+    Raises NetworkAccessBlocked, recording nothing, when Network Access does
+    not reach the service: a refused probe says nothing about the connection.
+    """
     from backend.models import db
 
+    require_network(connection)
     connection.last_test_at = datetime.now()
     try:
         module = registry.get_provider(connection.provider)

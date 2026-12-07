@@ -143,7 +143,7 @@
     "keyframeFluxDefault": "FLUX.1-schnell (schnelle, schöne Standbilder) — Standard",
     "keyframeSdxlNoLora": "SDXL (kein LoRA)",
     "i2vWan5bLabel": "Wan 2.2 5B TI2V — Standard",
-    "i2vWan5bDescription": "Text + Bild zu Video, ~5s, passt in 16GB",
+    "i2vWan5bDescription": "Text + Bild zu Video, ~5s, läuft ab 6GB",
     "i2vWan14bDescription": "Kinematische Bewegungen, ~5s Clips",
     "i2vCogDescription": "5s Clips bei 1360x768, 16fps",
     "i2vHunyuanDescription": "Folgt dem Keyframe genau, 24fps, ~3s Clips",

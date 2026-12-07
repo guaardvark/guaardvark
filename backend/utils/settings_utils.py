@@ -35,7 +35,22 @@ def get_active_video_model_overrides() -> dict:
 
 
 def get_web_access() -> bool:
-    """Return True if allow_web_search setting is enabled."""
+    """True when web search may run: the allow_web_search switch is on and
+    Network Access is set to Internet. The stored switch alone is
+    network_access.web_search_setting()."""
+    if not get_web_search_setting():
+        return False
+    try:
+        from backend.utils.network_access import INTERNET, get_mode
+
+        return get_mode() == INTERNET
+    except Exception as e:
+        logger.error(f"Failed to read Network Access: {e}")
+        return False
+
+
+def get_web_search_setting() -> bool:
+    """Return True if the allow_web_search setting is stored on."""
     if not db or not Setting:
         logger.warning("Database models unavailable for get_web_access")
         return False
@@ -62,17 +77,25 @@ def get_web_access() -> bool:
 
 
 def web_access_block_reason(action: str) -> Optional[str]:
-    """None when web access (Settings, allow_web_search; off by default) is on;
-    otherwise the error to report, naming ``action``.
+    """None when web search may run (Settings → Network Access set to Internet,
+    with its Web search option, allow_web_search, on); otherwise the error to
+    report, naming ``action``.
 
     Everything that reaches the internet on a person's or a model's behalf
     asks this: the web tools, research tasks, the outreach recon search. In
     the MCP server process, which has no Flask app, the backend is asked.
     """
-    disabled = f"Web access is disabled. Enable it in Settings to {action}."
+    disabled = f"Web search is off. Turn it on in Settings → Network Access to {action}."
     try:
         if has_app_context():
-            return None if get_web_access() else disabled
+            if get_web_access():
+                return None
+            from backend.utils.network_access import INTERNET, blocked_message, get_mode
+
+            mode = get_mode()
+            if mode != INTERNET:
+                return blocked_message("", mode, INTERNET, action=action)
+            return disabled
     except Exception:
         pass
     from backend.utils.backend_http import BackendError, in_mcp_process, request_json
@@ -80,8 +103,15 @@ def web_access_block_reason(action: str) -> Optional[str]:
         try:
             data = request_json("GET", "/api/settings/web_access").data or {}
         except BackendError as e:
-            return f"Could not check whether web access is enabled: {e}"
-        return None if data.get("allow_web_search") else disabled
+            return f"Could not check whether Network Access allows web search: {e}"
+        if data.get("allow_web_search"):
+            return None
+        mode = data.get("network_access_mode")
+        if mode and mode != "internet":
+            from backend.utils.network_access import INTERNET, blocked_message
+
+            return blocked_message("", mode, INTERNET, action=action)
+        return disabled
     return disabled
 
 
@@ -183,6 +213,8 @@ ENV_VAR_MAP = {
     "decision_modes": "GUAARDVARK_DECISION_MODES",
     # Job order (get_job_priority_enabled); off unless set.
     "job_priority_enabled": "GUAARDVARK_JOB_PRIORITY",
+    # Generated files carry their settings (get_embed_recipe_enabled); on unless set.
+    "embed_recipe_in_files": "GUAARDVARK_EMBED_RECIPE",
     # Commercial-safe models (services/model_license.py); off unless set.
     "commercial_safe_models": "GUAARDVARK_COMMERCIAL_SAFE_MODELS",
 }
@@ -381,3 +413,66 @@ def set_job_priority_enabled(enabled: bool) -> bool:
     stored = bool(get_setting("job_priority_enabled", default=False, cast=bool))
     _job_priority_seen.update(value=stored, at=time.monotonic())
     return stored
+
+
+# "Save settings inside generated files" (backend/utils/embedded_recipe.py).
+# On by default. Renders finish in worker threads and Celery tasks with no app
+# context, so the value is read through the gate reader there and kept for
+# EMBED_RECIPE_CACHE_S; a change in Settings reaches them within that time.
+EMBED_RECIPE_CACHE_S = 15.0
+_BOOL_FALSY = ("0", "false", "no", "off")
+_embed_recipe_seen: dict = {"value": None, "at": 0.0}
+
+
+def _read_embed_recipe() -> bool:
+    if db and has_app_context():
+        raw = get_setting("embed_recipe_in_files", default=None)
+    else:
+        from backend.celery_beat_gates import _read_setting
+
+        raw = _read_setting("embed_recipe_in_files", None)
+        if raw is None:
+            raw = os.environ.get(ENV_VAR_MAP["embed_recipe_in_files"])
+    return str(raw).strip().lower() not in _BOOL_FALSY if raw is not None else True
+
+
+def get_embed_recipe_enabled() -> bool:
+    """True when generated pictures and clips carry their settings inside the file."""
+    import time
+
+    now = time.monotonic()
+    seen = _embed_recipe_seen
+    if seen["value"] is not None and now - seen["at"] < EMBED_RECIPE_CACHE_S:
+        return seen["value"]
+    try:
+        value = _read_embed_recipe()
+    except Exception as e:  # an unreadable setting keeps the default
+        logger.warning("embed_recipe_in_files unreadable (%s); treating it as on", e)
+        value = True
+    seen.update(value=bool(value), at=now)
+    return seen["value"]
+
+
+def set_embed_recipe_enabled(enabled: bool) -> bool:
+    """Store the setting. Needs an app context (a route)."""
+    import time
+
+    save_setting("embed_recipe_in_files", "true" if enabled else "false")
+    _embed_recipe_seen.update(value=None, at=0.0)
+    stored = _read_embed_recipe()
+    _embed_recipe_seen.update(value=stored, at=time.monotonic())
+    return stored
+
+
+def embed_recipe(path, kind: str, **fields) -> bool:
+    """Write the recipe of a file just rendered into it, when the setting is
+    on. Never raises: a render is not failed over its label."""
+    try:
+        if not get_embed_recipe_enabled():
+            return False
+        from backend.utils import embedded_recipe
+
+        return embedded_recipe.embed(path, embedded_recipe.build(kind, **fields))
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Recipe not written into %s: %s", path, e)
+        return False

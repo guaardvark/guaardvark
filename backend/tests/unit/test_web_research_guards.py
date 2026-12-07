@@ -26,7 +26,7 @@ from backend.utils.web_fetch import PUBLIC_ONLY_NOTE
 PRIVATE = "http://127.0.0.1:5000/api/health"
 PUBLIC = "http://93.184.216.34"
 PAGE = b"<html><head><title>Public guide</title></head><body><main>How to run a local model.</main></body></html>"
-OFF = "Web access is disabled. Enable it in Settings to run web research."
+OFF = "Web search is off. Turn it on in Settings → Network Access to run web research."
 
 
 @pytest.fixture

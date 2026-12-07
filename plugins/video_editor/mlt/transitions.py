@@ -95,6 +95,8 @@ PRESETS: dict[str, TransitionSpec] = {
 
 def get(slug: str) -> TransitionSpec:
     """Look up a preset; unknown slugs fall back to hard-cut."""
+    if slug == "cut":  # the style analyzer's name for a hard cut
+        return PRESETS["hard-cut"]
     if slug not in PRESETS:
         logger.warning("unknown transition preset %r — using hard-cut", slug)
         return PRESETS["hard-cut"]

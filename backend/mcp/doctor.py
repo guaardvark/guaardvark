@@ -363,7 +363,7 @@ def _check_clients() -> bool:
                 "its entry was not checked")
     if not found:
         _report(_WARN, "client configs",
-                f"no client has a '{SERVER_NAME}' entry — run: python -m backend.mcp install")
+                f"no client has a '{SERVER_NAME}' entry — run: guaardvark mcp install")
         return True  # informational, not a server fault
 
     ok = True

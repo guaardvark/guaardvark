@@ -88,10 +88,10 @@ describe("Image Gen controls on a prose model (Auto resolves to Z-Image)", () =>
 });
 
 describe("Image Gen controls when Auto resolves to a tag-style model", () => {
-  it("keeps Content Type and Enhance anatomy", async () => {
+  it("offers no Content Type or Enhance anatomy, which only added words the person did not pick", async () => {
     mockModels("tags");
     await renderPage();
-    expect(screen.getByText("Content Type (for better quality)")).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Enhance anatomy" })).not.toBeDisabled();
+    expect(screen.queryByText("Content Type (for better quality)", { selector: "label" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Enhance anatomy" })).toBeNull();
   });
 });

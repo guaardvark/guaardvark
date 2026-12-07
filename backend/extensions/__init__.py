@@ -14,6 +14,8 @@ four hook points without any core file naming it:
     profile.json        the distribution profile (see backend/profiles)
     inbound_guard.py    register(registry) — add checks to the inbound guard and
                         hear its verdicts (backend and Celery both load it)
+    outbound_policy.py  register(registry) — allow or refuse a connection the
+                        backend is about to open (backend/utils/outbound_policy.py)
     plugin/plugin.json  an optional sidecar service, discovered like plugins/
     frontend/index.jsx  routes, nav, themes… (frontend/src/extensions.js)
     tests/              collected by pytest (testpaths includes extensions/)
@@ -431,6 +433,44 @@ def _inbound_guard_registry(ext_id: str) -> types.SimpleNamespace:
         listener=lambda name, fn: guard.register_inbound_listener(f"{ext_id}.{name}", fn),
         Finding=guard.engine().Finding,
         mode=guard.get_mode,
+    )
+
+
+# ─── outbound policy ─────────────────────────────────────────────────────────
+
+def register_outbound_policy(exts: Iterable[Extension]) -> dict[str, Optional[str]]:
+    """Call each ``outbound_policy.py``'s ``register(registry)``.
+
+    ``registry.policy(name, fn)`` adds ``fn(request) -> None | reason`` to the
+    policies asked before the backend opens a connection of its own accord
+    (backend/utils/outbound_policy.py). Names are prefixed with the extension
+    id. Returns id -> error or None.
+    """
+    result: dict[str, Optional[str]] = {}
+    for ext in exts:
+        if not (ext.root / "outbound_policy.py").is_file():
+            continue
+        try:
+            _bind_package(ext)
+            module = importlib.import_module(f"{ext.package}.outbound_policy")
+            register = getattr(module, "register", None)
+            if not callable(register):
+                result[ext.id] = "outbound_policy.py has no register(registry)"
+                continue
+            register(_outbound_policy_registry(ext.id))
+            result[ext.id] = None
+        except Exception as e:
+            logger.error("extension %s: outbound policy registration failed: %s", ext.id, e, exc_info=True)
+            result[ext.id] = str(e)
+    return result
+
+
+def _outbound_policy_registry(ext_id: str) -> types.SimpleNamespace:
+    from backend.utils import outbound_policy
+
+    return types.SimpleNamespace(
+        policy=lambda name, fn: outbound_policy.register_outbound_policy(f"{ext_id}.{name}", fn),
+        OutboundRequest=outbound_policy.OutboundRequest,
     )
 
 

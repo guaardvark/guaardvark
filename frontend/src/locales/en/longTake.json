@@ -1,0 +1,111 @@
+{
+  "title": "Long Take",
+  "subtitle": "One continuous shot, rendered in a single pass between pinned keyframes",
+  "cards": {
+    "take": "Take",
+    "player": "Finished take",
+    "filmstrip": "Keyframes"
+  },
+  "picker": {
+    "label": "Take",
+    "new": "New take",
+    "untitled": "Untitled take",
+    "seconds": "{{seconds}} s"
+  },
+  "form": {
+    "brief": "Brief",
+    "briefHelp": "What the shot shows from its first frame to its last",
+    "duration": "Length (s)",
+    "durationHelp": "{{min}} to {{max}} s; one keyframe every {{step}} s",
+    "look": "Look",
+    "lookHelp": "Optional: light, palette, art style",
+    "camera": "Camera",
+    "plan": "Plan take",
+    "planning": "Planning…",
+    "replan": "Plan again"
+  },
+  "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
+  "speed": {
+    "label": "Render speed",
+    "lightning": "Lightning",
+    "standard": "Standard",
+    "lightningMissing": "The Lightning LoRAs are not installed, so a Lightning take renders at standard steps."
+  },
+  "actions": {
+    "makeKeyframes": "Make keyframes",
+    "renderTake": "Render take",
+    "keyframesNeeded_one": "{{count}} keyframe still needs its picture.",
+    "keyframesNeeded_other": "{{count}} keyframes still need their pictures.",
+    "keyframesReady": "Every keyframe has its picture.",
+    "download": "Download"
+  },
+  "status": {
+    "new": "Not planned yet",
+    "planned": "Planned",
+    "keyframes_ready": "Keyframes ready",
+    "ready": "Ready",
+    "done": "Take rendered",
+    "failed": "Failed",
+    "running": "Running"
+  },
+  "progress": {
+    "plan": "Planning the shot · {{elapsed}}",
+    "keyframes": "Making keyframes: {{done}} of {{total}} have a picture · {{elapsed}}",
+    "segments": "Rendering the take · {{elapsed}}",
+    "join": "Joining the clips · {{elapsed}}"
+  },
+  "player": {
+    "empty": "The take plays here once it is rendered.",
+    "cleared": "The plan changed since the last render. Render the take again to see it."
+  },
+  "strip": {
+    "empty": "Plan a take, or pick one, to see its keyframes.",
+    "noPlan": "This take has no plan yet.",
+    "noPicture": "No picture yet",
+    "at": "{{seconds}} s",
+    "stretch": "{{seconds}} s",
+    "noMotion": "No motion written",
+    "editMotion": "Click to edit what moves in this stretch",
+    "menu": "Keyframe actions",
+    "hint": "Drag a keyframe to move it. Right-click one for more."
+  },
+  "keyframeStatus": {
+    "done": "Ready",
+    "pending": "Needs picture",
+    "stale": "Out of date",
+    "running": "Making",
+    "failed": "Failed"
+  },
+  "source": {
+    "file": "Your picture",
+    "render": "Generated",
+    "nest": "Generated around its neighbor"
+  },
+  "menu": {
+    "changePicture": "Change picture…",
+    "editDescription": "Edit description…",
+    "regenerate": "Regenerate",
+    "generate": "Generate from description",
+    "insertBefore": "Insert keyframe before…",
+    "insertAfter": "Insert keyframe after…",
+    "delete": "Delete…"
+  },
+  "dialogs": {
+    "pickPicture": "Choose a picture for keyframe {{number}}",
+    "descriptionTitle": "Keyframe {{number}} description",
+    "descriptionLabel": "What the picture shows at this moment",
+    "motionTitle": "Motion from {{from}} s to {{to}} s",
+    "motionLabel": "What moves during this stretch, camera first",
+    "insertTitle": "New keyframe at {{seconds}} s",
+    "insertNote": "The take becomes {{seconds}} s long.",
+    "save": "Save",
+    "insert": "Insert",
+    "deleteWithFile": "Delete keyframe {{number}}? Its picture file is deleted from disk and the take becomes {{seconds}} s long.",
+    "deleteNoFile": "Delete keyframe {{number}}? The take becomes {{seconds}} s long.",
+    "deleteConfirm": "Delete keyframe"
+  },
+  "errors": {
+    "list": "Could not load the takes",
+    "load": "Could not load this take"
+  }
+}

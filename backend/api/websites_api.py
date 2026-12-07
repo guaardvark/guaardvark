@@ -13,6 +13,7 @@ from sqlalchemy.orm import defer, joinedload, selectinload
 
 # --- Database Models ---
 from backend.models import Client, Document, Project, Website, WebsitePage, db
+from backend.utils.clock import iso_local
 
 # --- End Database Models ---
 
@@ -103,13 +104,9 @@ def website_to_dict(website):
         "document_count": doc_count,  # Add document count
         # Add other fields from your model as needed
         "status": getattr(website, "status", "pending"),
-        "last_crawled": (
-            getattr(website, "last_crawled", None).isoformat()
-            if getattr(website, "last_crawled", None)
-            else None
-        ),
-        "created_at": website.created_at.isoformat() if website.created_at else None,
-        "updated_at": website.updated_at.isoformat() if website.updated_at else None,
+        "last_crawled": iso_local(getattr(website, "last_crawled", None)),
+        "created_at": iso_local(website.created_at),
+        "updated_at": iso_local(website.updated_at),
     }
 
 
@@ -735,6 +732,10 @@ def scrape_website_route(website_id):
     options = options or {}
     max_pages = options.get("max_pages")
     schedule_at = options.get("schedule_at")  # ISO datetime → schedule for later
+    if not schedule_at:
+        from backend.utils import network_access as na
+
+        na.require(website.url, "website-crawl")
 
     try:
         from backend.services.website_jobs.job_service import queue_crawl_run

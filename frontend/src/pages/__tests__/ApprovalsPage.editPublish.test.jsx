@@ -175,11 +175,13 @@ describe("ApprovalsPage: edit before approving", () => {
       }),
     );
     expect(connectionsService.approvePublish).not.toHaveBeenCalled();
-    expect(await screen.findByText("Reviewed text")).toBeInTheDocument();
+    // The text shows in the list row and in the detail beside it.
+    expect((await screen.findAllByText("Reviewed text")).length).toBeGreaterThan(0);
     expect(screen.getByText(/Edited .*: text/)).toBeInTheDocument();
     expect(messages.at(-1).text).toMatch(/still waits for your approval/);
 
-    fireEvent.click(screen.getByRole("button", { name: /^approve$/i }));
+    // The edit dialog is still closing when the saved text appears.
+    fireEvent.click(await screen.findByRole("button", { name: /^approve$/i }));
     await waitFor(() => expect(connectionsService.approvePublish).toHaveBeenCalledWith(7, 1));
   });
 
@@ -196,7 +198,8 @@ describe("ApprovalsPage: edit before approving", () => {
     fireEvent.click(screen.getByRole("button", { name: /^approve$/i }));
 
     await waitFor(() => expect(connectionsService.approvePublish).toHaveBeenCalledWith(7, 0));
-    expect(await screen.findByText("Reviewed text")).toBeInTheDocument();
+    // The text shows in the list row and in the detail beside it.
+    expect((await screen.findAllByText("Reviewed text")).length).toBeGreaterThan(0);
     expect(messages).toContainEqual({
       text: "This publish was edited after it was shown to you.",
       level: "warning",

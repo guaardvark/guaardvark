@@ -127,12 +127,6 @@
     "advancedEnableFailed": "Impossibile attivare il RAG avanzato: {{error}}",
     "advancedDisableFailed": "Impossibile disattivare il RAG avanzato: {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "Impossibile salvare l'accesso web; l'impostazione non è stata modificata. {{error}}",
-    "saveFailed": "Impossibile salvare l'accesso web; l'impostazione non è stata modificata.",
-    "enabled": "Accesso web attivato: gli strumenti possono recuperare pagine e cercare sul web, e il browser dell'agente può aprire siti esterni.",
-    "disabled": "Accesso web disattivato: gli strumenti web sono bloccati e il browser dell'agente apre solo pagine locali (qualsiasi attività dell'agente in corso è stata interrotta)."
-  },
   "toggles": {
     "saveFailed": "Impossibile salvare: {{error}}. L'impostazione non è stata modificata.",
     "verboseOn": "Logging dettagliato attivato.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "Impossibile aggiornare l'impostazione di pensiero della Chat",
     "planModeOn": "Le nuove chat iniziano in modalità piano",
     "planModeOff": "Le nuove chat iniziano senza modalità piano",
-    "planModeFailed": "Impostazione della modalità piano non salvata",
-    "modelCodeNetworkOn": "Il codice che l'assistente esegue può usare internet",
-    "modelCodeNetworkOff": "Il codice che l'assistente esegue non ha accesso a internet",
-    "modelCodeNetworkFailed": "Impossibile salvare l'impostazione per il codice che l'assistente esegue"
+    "planModeFailed": "Impostazione della modalità piano non salvata"
   },
   "embedding": {
     "notRebuilt": "Non ricostruito automaticamente: {{items}}",
@@ -338,11 +329,6 @@
     "thinkingTooltip": "Predefinito per i modelli di pensiero. Per ogni chat: /thinking on o off.",
     "planMode": "Modalità piano",
     "planModeTooltip": "Avvia nuove chat in modalità piano: analizza ogni richiesta prima di modificare qualcosa e non cambiare nulla finché non approvi un piano. /plan la attiva per ogni chat.",
-    "modelCodeNetwork": "+ Codice eseguito",
-    "modelCodeNetworkTooltip": "Parte dell'accesso Web: permette a Python e JavaScript scritti ed eseguiti dall'assistente di raggiungere internet. Spento: quel codice viene eseguito senza rete, quindi non può inviare nulla fuori da questa macchina. Disattivare l'accesso Web disattiva anche questa funzione.",
-    "modelCodeNetworkNeedsWeb": "Attiva prima l'accesso Web. Questa opzione permette al Codice dell'assistente di usare anche internet, e si disattiva quando l'accesso Web è spento.",
-    "webAccess": "Accesso web",
-    "webAccessTooltip": "Permette agli strumenti web, browser e indirizzi di raggiungere internet. Il Codice dell'assistente accede a internet solo se l'opzione accanto è attiva.",
     "voiceChat": "Chat vocale",
     "voiceChatTooltip": "Parla con l'assistente e ascolta le risposte. Salvato in questo browser.",
     "retrieval": "Recupero",
@@ -403,7 +389,14 @@
     "voice": "Voce",
     "audio": "Audio",
     "trainingTooltip": "Librerie Python opzionali di cui la pagina Addestramento ha bisogno per il fine-tuning; installate solo quando clicchi su Installa",
-    "training": "Librerie di Addestramento"
+    "training": "Librerie di Addestramento",
+    "files": "File generati",
+    "filesHelp": "Cosa contiene un'immagine o un clip creato qui all'interno del file.",
+    "embedRecipe": "Salva le impostazioni all'interno dei file generati",
+    "embedRecipeTooltip": "Attivo: ogni immagine (PNG) e clip (MP4) generata contiene il prompt, il modello, il seed e le impostazioni all'interno del file, con una nota \"Creato con Guaardvark\", così trascinandola di nuovo su Gen Immagini, Gen Video o nella chat, verranno ricaricati. Chiunque riceva il file può leggerli. Disattivato: i nuovi file vengono scritti senza di essi. Nulla viene inviato in nessuna direzione.",
+    "embedRecipeOn": "Le nuove immagini e i clip porteranno le loro impostazioni all'interno del file.",
+    "embedRecipeOff": "Le nuove immagini e i clip verranno scritti senza le loro impostazioni.",
+    "embedRecipeNotConfirmed": "il server non ha confermato l'impostazione"
   },
   "knowledgePanel": {
     "title": "Conoscenza",
@@ -432,6 +425,8 @@
     "pending": "Indice in sospeso",
     "reranker": "Reranker di ricerca",
     "rerankerHelp": "Un secondo modello che rilegge i passaggi trovati da una ricerca e mette per primi quelli più rilevanti. Le ricerche funzionano anche senza di esso.",
+    "libraryFolders": "Cartelle della Libreria",
+    "libraryFoldersHelp": "Cartelle su questo computer che la chat può leggere dove si trovano, con tutto ciò che contengono. Aggiungere una cartella è la tua autorizzazione per tutto il contenuto. Nulla viene copiato, caricato o indicizzato; la chat trova i file per nome, li cerca all'interno e li legge quando lo chiedi.",
     "doclingModels": "Modelli di layout PDF",
     "doclingModelsHelp": "Leggono titoli, ordine di lettura e tabelle di un PDF, così un passaggio può citare la sua sezione e pagina. Senza di essi i PDF vengono indicizzati come testo semplice.",
     "autoresearch": "Ricerca Automatica",
@@ -550,7 +545,7 @@
     "database": "Database",
     "databaseValue": "{{documents}} documenti · {{folders}} cartelle · {{jobs}} righe della cronologia lavori",
     "title": "Elimina cronologia generazione",
-    "description": "Elimina permanentemente ogni immagine, video, infografica e file audio generato, inclusi i batch spostati in altre cartelle della Libreria: i file, le loro voci nella Libreria e nella Cronologia Lavori, e le cartelle di output e input di ComfyUI.",
+    "description": "Elimina permanentemente ogni immagine, video, infografica e file audio generato, inclusi i batch spostati in altre cartelle della Libreria: i file, le loro voci nella Libreria e nella Cronologia Lavori, e i render e i file caricati che i generatori hanno lasciato nelle cartelle di output e input di ComfyUI. Le cartelle che hai creato al loro interno e i file di output che nessun generatore ha nominato restano.",
     "runningSkipped": "I batch ancora in fase di generazione vengono saltati e lasciati in posizione.",
     "comfyRendering": "ComfyUI sta ancora renderizzando; le sue cartelle non vengono toccate questa volta.",
     "upscaleRunning": "Un upscaling è ancora in corso; i suoi file per ora restano dove sono.",

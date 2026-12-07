@@ -61,7 +61,9 @@
     "reject": "Rechazar",
     "cancel": "Cancelar",
     "goingOutNext": "Aprobado — se enviará a continuación ({{count}})",
-    "savedWaiting": "Guardado. Aún espera tu aprobación."
+    "savedWaiting": "Guardado. Aún espera tu aprobación.",
+    "clearHistory": "Limpiar",
+    "clearHistoryTooltip": "Oculta todo lo listado aquí en este navegador. No se borra nada."
   },
   "chatTools": {
     "loadFailed": "No se pudo cargar la lista",
@@ -69,7 +71,11 @@
     "updateFailed": "No se pudo actualizar la lista",
     "empty": "Chat pregunta antes de cada herramienta que requiere aprobación. Seleccionar \"Aprobar siempre\" en una tarjeta de herramienta, o \"Crear siempre\" en una tarjeta de archivo, la incluye aquí.",
     "intro": "Chat ejecuta estas sin preguntar.",
-    "askAgain": "Preguntar de nuevo"
+    "askAgain": "Preguntar de nuevo",
+    "taintLabel": "Preguntar antes de cada cambio una vez que un chat haya leído contenido externo",
+    "taintHelp": "Desactivado: las herramientas preguntan solo cuando siempre lo hacen. Activado: después de que un turno de chat haya leído una página web, un archivo, un documento indexado, el portapapeles, la pantalla, la salida de comandos u otra respuesta de un servidor MCP, cada paso posterior en ese turno que cambie algo (escriba, mueva, elimine, envíe, haga clic, escriba, ejecute Código) mostrará primero una tarjeta de aprobación, incluso para las herramientas configuradas para ejecutarse siempre. Los pasos que solo leen seguirán ejecutándose.",
+    "taintOn": "El chat ahora pregunta antes de cada cambio una vez que un turno haya leído contenido externo",
+    "taintOff": "El chat solo pregunta para las herramientas que siempre preguntan"
   },
   "held": {
     "kindEdit": "editar",
@@ -160,6 +166,12 @@
       "reviewNothing": "No hay borradores esperando aprobación.",
       "reviewNeedsChat": "Una revisión requiere una sesión de chat; envía un mensaje primero y vuelve a intentarlo.",
       "reviewFailed": "No se pudo acceder a la revisión: {{reason}}"
-    }
+    },
+    "queueHeading": "Cola de publicación ({{count}})",
+    "queueNote": "En la cola de publicación. Los borradores aprobados se publican por sí solos, del más antiguo al más reciente y uno a la vez, según permitan los límites de publicación: el agente abre la página de arriba en su navegador, escribe este texto y lo envía. No hay nada que presionar ni nada que vigilar.",
+    "queueApiNote": "En la cola de publicación. Los borradores aprobados se publican por sí solos, del más antiguo al más reciente, según permitan los límites de publicación. Este se envía a través de la API oficial de YouTube como tu canal conectado; YouTube puede retenerlo para revisión.",
+    "queueHeld": "Aún no se publica: {{reason}}",
+    "postingInQueue": "Publicando ahora. La Pantalla del agente lo muestra.",
+    "approveQueueNote": "Un borrador de Reddit, YouTube o Facebook aprobado se une a la cola de publicación y se publica por sí solo; el bot de Discord envía un borrador de Discord."
   }
 }

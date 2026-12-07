@@ -507,15 +507,20 @@ def build_tool_handlers(config: MCPConfig) -> tuple[Any, Any, int]:
             key = arguments.pop(IDEMPOTENCY_KEY, None)
             key = str(key) if key not in (None, "") else None
 
-            # Defaults first, so validation and the guard see the call that will run.
-            for default_key, value in (config.tools.argument_defaults or {}).get(name, {}).items():
-                arguments.setdefault(default_key, value)
+            # Check caller-supplied arguments before applying server-configured
+            # defaults so an adapter default never triggers an unknown-argument
+            # error against the caller; defaults still feed schema validation.
             published = mcp_tool.input_schema.get("properties") or {}
             problem = unknown_argument_error(base_tool, arguments, published)
+            defaults = (config.tools.argument_defaults or {}).get(name, {})
+            for default_key, value in defaults.items():
+                arguments.setdefault(default_key, value)
             if problem is None:
                 extra = set(getattr(base_tool, "extra_arguments", ()) or ())
+                undeclared_defaults = {k for k in defaults if k not in published}
+                skip_validation = extra | undeclared_defaults
                 problem = _argument_error(
-                    validators.get(name), {k: v for k, v in arguments.items() if k not in extra})
+                    validators.get(name), {k: v for k, v in arguments.items() if k not in skip_validation})
             if problem:
                 rec["outcome"] = "error"
                 rec["error_code"] = "invalid_arguments"

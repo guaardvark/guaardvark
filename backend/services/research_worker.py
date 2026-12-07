@@ -72,6 +72,7 @@ def worker_argv(root: Path) -> list[str]:
         f"--queues={QUEUE}",
         "--pool=solo",
         "--concurrency=1",
+        "--without-gossip",
         "--loglevel=info",
         f"--logfile={root / 'logs' / LOG_NAME}",
     ]

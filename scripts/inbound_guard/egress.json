@@ -18,6 +18,13 @@
       "sends": "requests for the files being installed"
     },
     {
+      "id": "update-check",
+      "title": "Update check and release download: Settings → Updates → Check for updates, or guaardvark update. Manual only, with no timer and no check at startup; refused while web access is off, the codebase is locked, or an outbound policy refuses the host. Approved by the project owner 2026-12-02",
+      "hosts": ["api.github.com", "github.com"],
+      "switch": {"person": true},
+      "sends": "one request for this project's newest release and a git fetch of that one tag; a fixed user agent, nothing about the install"
+    },
+    {
       "id": "installer",
       "title": "Installer and dependency reconcile (start.sh, plugin install)",
       "hosts": ["pypi.org", "files.pythonhosted.org", "download.pytorch.org", "registry.npmjs.org", "nodejs.org", "ollama.com", "registry.ollama.ai", "github.com"],
@@ -96,7 +103,7 @@
       "hosts": ["www.googleapis.com", "oauth2.googleapis.com", "youtube.googleapis.com", "bsky.social", "*.bsky.network", "api.telegram.org", "discord.com", "discordapp.com"],
       "any_host": true,
       "switch": {"check": "publish_connections"},
-      "sends": "posts a person approves or publishes, at once or at the time scheduled for them, deletes a person asks for on Social Posts, and YouTube comments a person approves and starts with Post now, from an account they switched on for it"
+      "sends": "posts a person approves or publishes, at once or at the time scheduled for them, deletes a person asks for on Social Posts, and YouTube comments a person approves, from an account they switched on for it"
     },
     {
       "id": "publish-linkedin",

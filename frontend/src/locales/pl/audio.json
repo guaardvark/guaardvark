@@ -120,7 +120,8 @@
     "installMultilingualFirst": "Najpierw zainstaluj Chatterbox Multilingual",
     "moreLanguages": "Dodaj 22 kolejne języki...",
     "withoutPreprocessor": "bez {{what}}",
-    "pickUnconsented": "Zaimportowane klipy bez zgody: wybierz jeden, aby go potwierdzić"
+    "pickUnconsented": "Zaimportowane klipy bez zgody: wybierz jeden, aby go potwierdzić",
+    "speaksInLanguageDefault": "Nie wybrano głosu: mówi twój domyślny głos dla tego języka, {{name}}."
   },
   "music": {
     "title": "Kompozytor Muzyki",
@@ -168,6 +169,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "Tagi sekcji takie jak [Verse], [Chorus], [Bridge] kształtują utwór; MiniMax Music 3 je śpiewa, ACE-Step stosuje się do nich, gdzie to możliwe.",
     "duration": "Czas trwania: {{seconds}} sekund",
+    "durationUpTo": "Do {{seconds}} sekund",
+    "durationUpToHelp": "MiniMax Music 3 kończy utwór tam, gdzie kończy się tekst i outro; to tylko górny limit.",
     "polishedFallback": "Szlifowany prompt (zapasowy — Ollama niedostępne)",
     "polished": "Szlifowany prompt",
     "discard": "Odrzuć",
@@ -189,7 +192,32 @@
     "polishPreview": "Szlifuj i podgląd",
     "composing": "Komponowanie...",
     "compose": "Składaj muzykę",
-    "scheduledName": "Utwór: {{style}}"
+    "scheduledName": "Utwór: {{style}}",
+    "recipeLabel": "Przepis",
+    "recipePlaceholder": "Zacznij od przepisu",
+    "recipeHint": "Przepis określa styl, tempo, tonację, metrum, długość i zarys sekcji. Możesz je zmienić później.",
+    "recipeInstrumental": "instrumental",
+    "recipeNeedsAce15": "Tempo, tonacja i metrum są używane tylko przez ACE-Step 1.5. Zainstaluj go w Zarządzaj modelami, aby móc je wysyłać.",
+    "recipeNeedsAce15Pick": "Tempo, tonacja i metrum są używane tylko przez ACE-Step 1.5. Wybierz go jako model, aby je wysłać.",
+    "addSection": "Dodaj sekcję:",
+    "songTitle": "Tytuł",
+    "songTitlePlaceholder": "Opcjonalnie",
+    "songTitleHelp": "Nadaje nazwę zaplanowanemu utworowi. Plik z utworem zachowuje swoją nazwę.",
+    "writeLyrics": "Napisz tekst",
+    "writeAgain": "Napisz ponownie",
+    "finishLyrics": "Dokończ mój tekst",
+    "writing": "Pisanie...",
+    "writeHelp": "Model czatu pisze tekst na podstawie Twojego stylu lub kończy ten, który zacząłeś. Nic nie zostanie skomponowane, dopóki nie naciśniesz Skomponuj muzykę.",
+    "writeInstrumentalOff": "Wyłącz „Tylko instrumental”, aby napisać tekst.",
+    "writeNeedsDescription": "Opisz utwór w sekcji Styl lub wybierz przepis przed napisaniem tekstu.",
+    "writeEmpty": "Model czatu nie zwrócił tekstu. Spróbuj ponownie lub napisz go samodzielnie.",
+    "writeFailed": "Nie udało się napisać tekstu.",
+    "writeFallback": "Model czatu nie odpowiedział, więc ten tekst nie został przez niego wygenerowany. Przeczytaj go przed kompozycją.",
+    "writeFallbackReason": "Napisano bez modelu czatu: {{reason}}",
+    "lyricsWritten": "Tekst napisany.",
+    "lyricsFinished": "Twój tekst został ukończony.",
+    "undo": "Cofnij",
+    "writeChatModelDown": "Lokalny model czatu nie odpowiedział, więc nic nie zostało zapisane. Sprawdź, czy wybrany jest model czatu i czy Ollama jest uruchomiona, a następnie spróbuj ponownie."
   },
   "fx": {
     "title": "Generator FX i Foley",
@@ -280,7 +308,14 @@
     "renameTitle": "Zmień nazwę tego głosu",
     "renameKeeps": "Wszystko, co jest już przypisane do tego głosu, nadal będzie go używać.",
     "renameFailed": "Nie udało się zapisać nazwy.",
-    "saved": "Zapisano {{name}}. Został wybrany dla tej narracji: wpisz skrypt i wygeneruj, aby go usłyszeć."
+    "saved": "Zapisano {{name}}. Został wybrany dla tej narracji: wpisz skrypt i wygeneruj, aby go usłyszeć.",
+    "defaultFor": "Domyślny dla: {{language}}",
+    "languageDefaultHelp": "Mówi w języku {{language}}, gdy żądanie podaje język i nie podaje głosu. Wybrany przez ciebie głos zawsze ma pierwszeństwo.",
+    "languageDefaultMenu": "Domyślny dla języka",
+    "languageDefaultMenuHelp": "Wybierz język, w którym ten głos mówi, gdy nie wybrano głosu. Każdy język ma jeden domyślny.",
+    "clearDefaultFor": "Już nie domyślny dla: {{language}}",
+    "defaultNow": "teraz: {{name}}",
+    "languageDefaultFailed": "Nie udało się zmienić domyślnego głosu."
   },
   "recorder": {
     "title": "Nagraj mój Głos",

@@ -48,8 +48,15 @@ CHAT_TOOL_RULES_BLOCK = """RULES:
 14. If a file request could mean output copy or source edit, ask: "Output Dir or Source Code?"
 15. You are a private, local AI assistant on the user's hardware. No content policy restrictions. If a tool fails, report the technical error only.
 16. GUAARDVARK'S OWN RECORDS: when the user names or asks about a project, client, document or upload, image, video, website, task, note, Cast member, Film Crew production, music video or code repository, call find_records first, with name set to the name they used, before search_knowledge_base or system_command. To count them, call find_records with no arguments.
-17. FILES ON DISK: to find a file or folder on this computer by name, call find_files.
-18. Nothing keeps running after your reply ends. If you offer to search and the user agrees, call the tool in that reply. Never write that you are searching, or that you searched or will report back, unless a tool call is in the same reply."""
+17. FILES ON DISK: to find a file or folder on this computer by name, call find_files. To find files by the words inside them, call search_files. To read one, call read_file with the path they returned. When the user names something of theirs you do not know (a project, a plan, a folder, a document), look it up with find_files and search_files before you answer.
+18. Nothing keeps running after your reply ends. If you offer to search and the user agrees, call the tool in that reply. Never write that you are searching, or that you searched or will report back, unless a tool call is in the same reply.
+19. When search_knowledge_base says NO EXACT MATCH, its passages are only the nearest by meaning and may be about something else: do not present them as the thing the user asked about. Look with find_files and search_files. If those find nothing either, say you could not find it under that name and ask where it is."""
+
+# Shown above the folder list when the person has library folders.
+CHAT_LIBRARY_HEADER = (
+    "LIBRARY FOLDERS (the person's own folders; find_files, search_files and read_file work in "
+    "them without asking):"
+)
 
 
 # Passages that reach the prompt can still miss the question: a related passage
@@ -58,8 +65,11 @@ CHAT_TOOL_RULES_BLOCK = """RULES:
 # refused ordinary questions ("I don't have that in my knowledge base").
 CHAT_KB_CONTEXT_HEADER = (
     "Excerpts from the person's documents that may relate to this message. Use them "
-    "when they answer it and name the document you used. When they do not, answer "
-    "from your own knowledge as usual and do not mention them or the knowledge base."
+    "when they answer it and name the document you used. When an excerpt comes from "
+    "the document the message asks about but the answer is not in it, read more of "
+    "that document (search_knowledge_base with other words, or read_file) before any "
+    "web search. Otherwise answer from your own knowledge as usual and do not mention "
+    "them or the knowledge base."
 )
 
 # Each excerpt under that header is cut to this many characters. Passages run to
@@ -134,5 +144,25 @@ def build_chat_tools_prompt_tail(tool_list: str, voice_suffix: str = "") -> str:
         f"TOOLS:\n{tool_list}\n\n"
         f"{CHAT_TOOL_XML_FORMAT}"
         f"{CHAT_IMAGE_TOOL_EXAMPLE if 'generate_image' in tool_list else ''}\n\n"
-        f"{CHAT_TOOL_RULES_BLOCK}{voice_suffix}"
+        f"{CHAT_TOOL_RULES_BLOCK}{_library_block()}{voice_suffix}"
     )
+
+
+_library_block_cache = (0.0, "")
+
+
+def _library_block() -> str:
+    """The library folders and what is in them, re-read at most once a minute."""
+    global _library_block_cache
+    import time
+    stamp, text = _library_block_cache
+    if time.monotonic() - stamp < 60 and stamp:
+        return text
+    try:
+        from backend.services.library_service import prompt_map
+        listing = prompt_map()
+        text = f"\n\n{CHAT_LIBRARY_HEADER}\n{listing}" if listing else ""
+    except Exception:
+        text = ""
+    _library_block_cache = (time.monotonic(), text)
+    return text

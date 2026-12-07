@@ -31,7 +31,8 @@ Read `setup` first if the backend or the `comfyui` plugin state is unknown.
   `get_generation_status(batch_id=...)` every few seconds until `completed`; it returns the
   file URL. Pass `wait_for_result: true` to block for the render instead (allowed up to 30
   minutes). A call that exceeds the server's timeout answers with an error that says the
-  render is still running; it is not lost.
+  render is still running; it is not lost. When the user wants it stopped,
+  `cancel_generation(batch_id=...)` cancels the batch; the image already rendering finishes.
 - A failed call carries the backend's reason (plugin off, out of memory, bad model). Read it
   and act on it; `inspect_gpu` and `GET /api/plugins/status` are the two checks that resolve most.
 
@@ -59,12 +60,18 @@ about three minutes on a 16 GB card, and a job waits its turn while another rend
 - Same canvas, same pose. For a brand-new picture use `generate_image`. For a **new scene
   that keeps a face** use `generate_identity`.
 
-## New scene from a face: MCP `generate_identity` (off by default)
+## New scene from a face: `generate_identity` (chat only)
 
-- Not exposed unless the server runs with `GUAARDVARK_IDENTITY_TOOL=1`: the likeness it keeps
-  has not passed verification yet. If the tool is absent, say so and offer `edit_image` instead.
-- Attach a likeness the user has the right to use (their photo or a Cast subject they uploaded).
-  `consented` must be `true`. Refuse if they have not confirmed that.
+- Always registered in Guaardvark's chat, not offered over MCP: the tool requires approval and
+  the MCP server hides approval-gated tools by default (`server.tools.hide_approval_required`
+  in `data/config/mcp.json`; an operator can list it under `server.tools.allow`). If it is
+  absent from your tool list, say so and offer `edit_image` instead, or point the user to the
+  Studio chat.
+- It runs only when a consent record exists for the reference image, and only the chat
+  consent card writes one; `consented: true` from a caller is not proof, and without the
+  record the tool refuses with `needs_consent` in its metadata. Attach a likeness the user has
+  the right to use (their photo or a Cast subject they uploaded). Refuse if they have not
+  confirmed that.
 - `prompt` is the new scene. Needs the PuLID identity pack (`pulid-flux`; Manage Image Models →
   Image editing installs it with its face files, EVA02-CLIP and `flux-dev`). Comfy must have
   been restarted after the PuLID-Flux custom node was added.
@@ -74,8 +81,8 @@ about three minutes on a 16 GB card, and a job waits its turn while another rend
 
 - Cuts the subject out of the attached photo (transparent PNG). ONNX matting, no diffusion;
   needs a background-removal model from Manage Image Models → Image editing.
-- For a new background, remove first then `edit_image` / `generate_identity`, or describe the
-  new scene in `edit_image` if Qwen-Image-Edit is installed.
+- For a new background, remove first then `edit_image` (or `generate_identity` in chat), or
+  describe the new scene in `edit_image` if Qwen-Image-Edit is installed.
 
 ## Change part of a photo / outpaint
 

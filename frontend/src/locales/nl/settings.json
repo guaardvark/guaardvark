@@ -127,12 +127,6 @@
     "advancedEnableFailed": "Fout bij inschakelen van Geavanceerde RAG: {{error}}",
     "advancedDisableFailed": "Fout bij uitschakelen van Geavanceerde RAG: {{error}}"
   },
-  "web": {
-    "saveFailedWithError": "Webtoegang kon niet worden opgeslagen; de instelling is niet gewijzigd. {{error}}",
-    "saveFailed": "Webtoegang kon niet worden opgeslagen; de instelling is niet gewijzigd.",
-    "enabled": "Webtoegang ingeschakeld: tools kunnen pagina's ophalen en het web doorzoeken, en de browser van de agent kan externe sites Openen.",
-    "disabled": "Webtoegang uitgeschakeld: webtools zijn geblokkeerd en de browser van de agent opent alleen lokale pagina's (elke actieve agenttaak is gestopt)."
-  },
   "toggles": {
     "saveFailed": "Kon niet opslaan: {{error}}. De instelling is niet gewijzigd.",
     "verboseOn": "Uitgebreide logging ingeschakeld.",
@@ -182,10 +176,7 @@
     "thinkingFailed": "Fout bij het bijwerken van de Chat-denkinstelling",
     "planModeOn": "Nieuwe chats beginnen in planmodus",
     "planModeOff": "Nieuwe chats beginnen zonder planmodus",
-    "planModeFailed": "Kon de instelling voor planmodus niet opslaan",
-    "modelCodeNetworkOn": "Code die de assistent uitvoert kan verbinding maken met het internet",
-    "modelCodeNetworkOff": "Code die de assistent uitvoert heeft geen toegang tot het internet",
-    "modelCodeNetworkFailed": "Instelling voor code die de assistent uitvoert kon niet worden opgeslagen"
+    "planModeFailed": "Kon de instelling voor planmodus niet opslaan"
   },
   "embedding": {
     "notRebuilt": "Niet automatisch herbouwd: {{items}}",
@@ -338,11 +329,6 @@
     "thinkingTooltip": "Standaard voor denkmodellen. Per chat: /thinking aan of uit.",
     "planMode": "Planmodus",
     "planModeTooltip": "Start nieuwe chats in planmodus: bekijk elke aanvraag eerst en verander niets totdat je een plan goedkeurt. /plan schakelt dit per chat om.",
-    "modelCodeNetwork": "+ Code die het uitvoert",
-    "modelCodeNetworkTooltip": "Onderdeel van Web-toegang: zorgt ervoor dat de Python- en JavaScript-code die de assistent schrijft en uitvoert, ook het internet kan bereiken. Uit: de code wordt uitgevoerd zonder netwerk, dus kan het niets buiten deze machine verzenden. Het uitschakelen van Web-toegang schakelt dit ook uit.",
-    "modelCodeNetworkNeedsWeb": "Schakel eerst Web-toegang in. Deze optie zorgt ervoor dat de code die de assistent uitvoert ook het internet kan gebruiken, en gaat uit wanneer Web-toegang wordt uitgeschakeld.",
-    "webAccess": "Webtoegang",
-    "webAccessTooltip": "Zorgt ervoor dat web-, browser- en adres-tools het internet kunnen bereiken. De code die de assistent uitvoert krijgt pas toegang tot het internet als de optie ernaast ook aan staat.",
     "voiceChat": "Stemchat",
     "voiceChatTooltip": "Praat tegen de assistent en hoor antwoorden. Opgeslagen in deze browser.",
     "retrieval": "Ophalen",
@@ -403,7 +389,14 @@
     "voice": "Stem",
     "audio": "Audio",
     "trainingTooltip": "Optionele Python-bibliotheken die de Trainingspagina nodig heeft voor fine-tuning; alleen geïnstalleerd wanneer je op Install klikt",
-    "training": "Trainingsbibliotheken"
+    "training": "Trainingsbibliotheken",
+    "files": "Gegenereerde Bestanden",
+    "filesHelp": "Wat een afbeelding of clip gemaakt hier bevat in het bestand.",
+    "embedRecipe": "Instellingen opslaan in gegenereerde Bestanden",
+    "embedRecipeTooltip": "Aan: elke gegenereerde afbeelding (PNG) en clip (MP4) bevat zijn prompt, model, seed en instellingen in het bestand, met een \"Gemaakt met Guaardvark\" notitie, zodat het terugslepen naar Afbeelding Gen, Video Gen of de chat ze opnieuw laadt. Iedereen naar wie je het bestand stuurt kan ze lezen. Uit: nieuwe Bestanden worden zonder deze gegevens geschreven. Er wordt aan geen kant iets verzonden.",
+    "embedRecipeOn": "Nieuwe afbeeldingen en clips zullen hun instellingen in het bestand bevatten.",
+    "embedRecipeOff": "Nieuwe afbeeldingen en clips worden zonder hun instellingen geschreven.",
+    "embedRecipeNotConfirmed": "de server bevestigde de instelling niet"
   },
   "knowledgePanel": {
     "title": "Kennis",
@@ -432,6 +425,8 @@
     "pending": "Index openstaand",
     "reranker": "Zoek-reranker",
     "rerankerHelp": "Een tweede model dat de passages die een zoekopdracht heeft gevonden opnieuw leest en de meest relevante als eerste zet. Zoekopdrachten werken ook zonder dit.",
+    "libraryFolders": "Bibliotheekmappen",
+    "libraryFoldersHelp": "Mappen op deze computer die de chat kan lezen waar ze staan, inclusief alles wat erin zit. Het toevoegen van een map is je toestemming voor alles daarin. Niets wordt gekopieerd, geüpload of geïndexeerd; de chat vindt Bestanden op naam, zoekt erin en leest ze wanneer je daarom vraagt.",
     "doclingModels": "PDF-lay-outmodellen",
     "doclingModelsHelp": "Lezen de koppen, leesvolgorde en tabellen van een PDF, zodat een passage zijn sectie en pagina kan vermelden. Zonder deze modellen worden PDF's als platte tekst geïndexeerd.",
     "autoresearch": "Autoresearch",
@@ -550,7 +545,7 @@
     "database": "Database",
     "databaseValue": "{{documents}} documenten · {{folders}} mappen · {{jobs}} rijen in de takenhistorie",
     "title": "Generatiegeschiedenis verwijderen",
-    "description": "Verwijdert permanent elke gegenereerde afbeelding, video, infographic en audiobestand, inclusief batches die naar andere Bibliotheek-mappen zijn verplaatst: de bestanden, hun vermeldingen in de Bibliotheek en Job History, en de eigen output- en inputmappen van ComfyUI.",
+    "description": "Verwijdert permanent elke gegenereerde afbeelding, video, infographic en audiobestand, inclusief batches die naar andere Bibliotheek-mappen zijn verplaatst: de bestanden, hun vermeldingen in de Bibliotheek en Job History, en de renders en uploads die de generators in de output- en inputmappen van ComfyUI hebben achtergelaten. Mappen die u daarin zelf hebt gemaakt en outputbestanden die geen generator een naam gaf, blijven staan.",
     "runningSkipped": "Batch's die nog worden gegenereerd, worden overgeslagen en blijven staan.",
     "comfyRendering": "ComfyUI is nog aan het renderen; de mappen worden deze keer niet aangeraakt.",
     "upscaleRunning": "Er loopt nog een upscale; de bestanden daarvan blijven deze keer staan.",

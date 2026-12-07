@@ -45,7 +45,7 @@ import { translate, uiLocale, useUiTranslation } from "../../i18n";
 
 const HANDOFF_KINDS = new Set([
   "infographic", "cast_lora", "model_training", "music_video", "music", "upscale", "swarm", "lesson_replay",
-  "film_crew",
+  "film_crew", "varkvid",
   "tool_call",
 ]);
 

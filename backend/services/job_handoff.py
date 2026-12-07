@@ -247,6 +247,14 @@ HANDOFFS: dict[str, Handoff] = {
         id_keys=("id", "production_id"), id_from_path="prod_id", empty_body=True,
         status="/api/production/{id}", read=_read_film_crew,
     ),
+    # A brief planned and rendered in one job, or the VarkVid page's plan rendered as it is.
+    "varkvid": Handoff(
+        label="VarkVid", page="/varkvid",
+        starts={"make": "/api/varkvid/make", "render": "/api/varkvid/render"},
+        id_keys=("job_id",), always={"review": False},
+        status="/api/tools/jobs/{id}", cancel="/api/varkvid/jobs/{id}/stop",
+        read=_read_tool_job,
+    ),
     "swarm": Handoff(
         label="Coding swarm", page="/swarm",
         starts={"launch": "/api/swarm/launch"},
@@ -496,7 +504,46 @@ def _read_fields(kind: Handoff, data: dict) -> dict:
     else:
         summary = f"{kind.label} finished" if ended == "completed" else f"{kind.label} ended"
     error = next((_dig(data, k) for k in kind.error if _dig(data, k)), None)
-    return {"ended": ended, "percent": percent, "summary": summary, "error": error, "paused": word == "paused"}
+    return {"ended": ended, "percent": percent, "summary": summary, "error": error, "paused": word == "paused",
+            "failure_kind": _dig(data, "failure.kind")}
+
+
+# Off by default: a night-shift job whose render ComfyUI stopped, when nothing in
+# this install asked for that, goes back in line once.
+RETRY_INTERRUPTED_SETTING = "night_shift_retry_interrupted"
+RETRY_INTERRUPTED_LIMIT = 1
+INTERRUPTED_KIND = "interrupted"
+
+
+def _retry_interrupted_enabled() -> bool:
+    try:
+        from backend.utils.settings_utils import get_setting
+        return str(get_setting(RETRY_INTERRUPTED_SETTING, default="false")).strip().lower() in ("1", "true", "yes", "on")
+    except Exception:  # noqa: BLE001 - an unreadable setting is "off"
+        return False
+
+
+def _requeue_interrupted(s, task_id: int, summary: str, utc) -> bool:
+    """Put a night-shift job stopped from outside back in tonight's line, once.
+
+    Only a row scheduled for the night shift that has not been put back before.
+    The claim is one UPDATE guarded on status and retry_count, so two sync
+    passes cannot both take it. Returns True when the row went back to waiting.
+    """
+    note = (f"ComfyUI's render was stopped from outside this job ({summary}); "
+            f"it is back in line and will be tried once more")[:1000]
+    changed = s.execute(
+        text(
+            "UPDATE tasks SET status = 'waiting', job_id = NULL, handler_config = NULL, progress = 0, "
+            "retry_count = COALESCE(retry_count, 0) + 1, error_message = :err, updated_at = :utc, "
+            "queue_rank = COALESCE((SELECT MAX(t2.queue_rank) FROM tasks t2 "
+            "WHERE t2.status = 'waiting' AND t2.schedule_type = 'night_shift'), 0) + 1 "
+            "WHERE id = :id AND status IN ('in-progress', 'paused') AND schedule_type = 'night_shift' "
+            "AND COALESCE(retry_count, 0) < :limit"
+        ),
+        {"err": note, "utc": utc, "id": task_id, "limit": RETRY_INTERRUPTED_LIMIT},
+    ).rowcount
+    return changed == 1
 
 
 def sync(session_factory) -> dict:
@@ -570,6 +617,12 @@ def sync(session_factory) -> dict:
                 s.commit()
                 continue
             summary = str(state.get("summary") or f"{kind.label} ended")
+            if (ended == "failed" and state.get("failure_kind") == INTERRUPTED_KIND
+                    and _retry_interrupted_enabled()
+                    and _requeue_interrupted(s, task_id, f"{kind.label} {ref['batch_id']}", update["utc"])):
+                s.commit()
+                out["requeued"] = out.get("requeued", 0) + 1
+                continue
             update.update(
                 st=ended, res=f"{summary} ({kind.label} {ref['batch_id']})"[:4000],
                 err=None if ended == "completed" else str(state.get("error") or summary)[:1000],

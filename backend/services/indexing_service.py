@@ -10,7 +10,7 @@ import time
 import threading
 from contextlib import contextmanager
 from pathlib import Path
-from typing import List, NamedTuple, Optional, Dict, Any
+from typing import List, NamedTuple, Optional, Dict, Any, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,9 @@ os.environ['MKL_NUM_THREADS'] = '2'
 os.environ['NUMEXPR_NUM_THREADS'] = '2'
 
 if os.environ.get('CELERY_WORKER_MODE', 'false').lower() != 'true':
-    os.environ['PYTORCH_CUDA_ALLOC_CONF'] = 'max_split_size_mb:512,expandable_segments:True,roundup_power2_divisions:16'
+    # expandable_segments only off ROCm, where it corrupts results (backend/utils/alloc_conf.py).
+    from backend.utils.alloc_conf import apply as _apply_alloc_conf
+    _apply_alloc_conf('max_split_size_mb:512,expandable_segments:True,roundup_power2_divisions:16', override=True)
     os.environ['CUDA_LAUNCH_BLOCKING'] = '0'
     logger.info("CUDA memory management optimized for GPU acceleration")
 
@@ -138,7 +140,7 @@ def _lazy_load_optional_components():
     try:
         from llama_index.readers.file import PDFReader
         PDFReaderClass = PDFReader
-        logger.info("Successfully imported PDFReader from llama_index.readers.file")
+        logger.debug("Successfully imported PDFReader from llama_index.readers.file")
     except ImportError:
         logger.warning("Could not import PDFReader. PDF parsing will use SimpleDirectoryReader if available.")
 
@@ -269,6 +271,11 @@ def _safe_persist(ctx, persist_dir: str) -> bool:
     return True
 
 
+def _is_pgvector_store(vstore) -> bool:
+    """True for the pgvector store and anything derived from it."""
+    return any(cls.__name__ == "PGVectorStore" for cls in type(vstore).__mro__)
+
+
 def _needs_docstore_nodes(vstore) -> bool:
     """Whether the docstore must hold node copies for retrieval to work.
 
@@ -282,7 +289,7 @@ def _needs_docstore_nodes(vstore) -> bool:
     serialised again. Returning False here is what stops the per-document rewrite
     from growing with the corpus.
     """
-    return type(vstore).__name__ != "PGVectorStore"
+    return not _is_pgvector_store(vstore)
 
 
 class PostgresSparseRetriever:
@@ -401,11 +408,14 @@ class PostgresSparseRetriever:
         from psycopg2 import sql as pgsql
         # The table name is the one non-parameter piece; it goes through
         # Identifier so it is quoted as an identifier, never spliced as text.
+        # One row per distinct text: copies of a file would otherwise fill the
+        # limit with the same passage.
         stmt = pgsql.SQL(
-            "SELECT node_id, text, metadata_, "
+            "SELECT node_id, text, metadata_, rank FROM ("
+            "SELECT DISTINCT ON (md5(text)) node_id, text, metadata_, "
             f"ts_rank_cd(text_search_tsv, {rank_fn}, 34) AS rank "
             "FROM {} WHERE " + " AND ".join(where) +
-            " ORDER BY rank DESC LIMIT %s"
+            " ORDER BY md5(text), rank DESC) AS matched ORDER BY rank DESC LIMIT %s"
         ).format(pgsql.Identifier(f"data_{self.table}"))
         conn = _pg_connect()
         try:
@@ -436,16 +446,48 @@ class PostgresSparseRetriever:
         rows = self._run("text_search_tsv @@ websearch_to_tsquery('english', %s)", query)
         if rows:
             return rows
+        named = self._named_rows(query)
         or_query = self._tsquery_or(query)
         if not or_query:
-            return rows
+            return named
         try:
             broadened = self._run("text_search_tsv @@ to_tsquery('english', %s)", or_query)
         except Exception as e:
             logger.debug("Sparse OR broadening failed (%s); keeping strict results", e)
-            return rows
-        # Prefer the broader set only if it genuinely found more.
-        return broadened if len(broadened) > len(rows) else rows
+            return named
+        if not named:
+            return broadened
+        # Passages holding a name from the question rank above the loose matches.
+        top = max((float(r[3] or 0.0) for r in broadened), default=0.0)
+        seen = {r[0] for r in named}
+        merged = [(nid, text, meta, top + float(rank or 0.0)) for nid, text, meta, rank in named]
+        merged += [r for r in broadened if r[0] not in seen]
+        return merged[:self.top_k]
+
+    def _named_rows(self, query: str):
+        """Passages that contain, word for word, a name the question uses: quoted
+        text, a run of capitalised words, a file- or site-like token. A question
+        is rarely matched whole ("What does AV Rule 189 restrict?"), while the
+        name inside it ("AV Rule 189") is exactly what the passage says."""
+        try:
+            from backend.services.library_service import named_things
+            names = named_things(query)
+        except Exception:
+            return []
+        found: Dict[str, list] = {}
+        for name in names:
+            try:
+                rows = self._run("text_search_tsv @@ phraseto_tsquery('english', %s)", name)
+            except Exception as e:
+                logger.debug("Name lookup failed for %r (%s)", name, e)
+                continue
+            for node_id, text, meta, rank in rows:
+                entry = found.setdefault(node_id, [node_id, text, meta, 0.0, 0])
+                entry[3] = max(entry[3], float(rank or 0.0))
+                entry[4] += 1
+        # A passage holding two of the names beats one holding either.
+        ordered = sorted(found.values(), key=lambda e: (e[4], e[3]), reverse=True)
+        return [(e[0], e[1], e[2], e[4] - 1 + e[3]) for e in ordered[:self.top_k]]
 
     def retrieve(self, query) -> List[Any]:
         from llama_index.core.schema import NodeWithScore, TextNode
@@ -985,13 +1027,12 @@ def _make_vector_store(project_id=None, profile: Optional[str] = None):
         )
 
     try:
-        from llama_index.vector_stores.postgres import PGVectorStore
         from backend.config import DATABASE_URL
         m = re.match(r"postgresql(?:\+\w+)?://([^:]+):([^@]+)@([^:/]+):(\d+)/(.+)", DATABASE_URL)
         if not m:
             raise ValueError("DATABASE_URL is not a parseable postgresql:// URL")
         user, password, host, port, database = m.groups()
-        store = PGVectorStore.from_params(
+        store = _pgvector_store_class().from_params(
             host=host, port=port, database=database, user=user, password=password,
             table_name=table,
             embed_dim=dim,
@@ -1012,6 +1053,7 @@ def _make_vector_store(project_id=None, profile: Optional[str] = None):
         )
         logger.info("Vector store: pgvector table data_%s (dim=%d)", table, dim)
         _ensure_document_id_index(table)
+        _ensure_lookup_indexes(table)
         _vector_store_fallback_reason = None
         return store
     except Exception as e:
@@ -1055,6 +1097,129 @@ def _ensure_document_id_index(table: str) -> None:
             logger.debug("data_%s is not created yet; its document_id index waits for the first document", table)
         else:
             logger.warning("Could not ensure document_id index on data_%s: %s", table, e)
+
+
+# pgvector 0.8.0 added iterative index scans. Without one an HNSW scan stops after
+# ef_search candidates and the filter runs on those, so a filtered search, or one
+# asking for more rows than ef_search, comes back short. Measured on 476k rows,
+# ef_search 40, content_type = 'table', LIMIT 20: 3 rows without it, 20 with it
+# in 30 ms. relaxed_order may return rows slightly out of distance order; the
+# reranker and the fusion step reorder them anyway.
+HNSW_ITERATIVE_SCAN = "relaxed_order"
+
+_pgvector_store_cls = None
+
+
+def _set_iterative_scan(dbapi_connection, _record=None) -> None:
+    """Turn iterative HNSW scans on for one new connection; a pgvector older
+    than 0.8.0 rejects the setting and is left as it was."""
+    try:
+        cur = dbapi_connection.cursor()
+        try:
+            cur.execute(f"SET hnsw.iterative_scan = '{HNSW_ITERATIVE_SCAN}'")
+        finally:
+            cur.close()
+        dbapi_connection.commit()
+    except Exception as e:
+        try:
+            dbapi_connection.rollback()
+        except Exception:
+            pass
+        logger.debug("hnsw.iterative_scan not set (%s)", str(e)[:120])
+
+
+_FILTER_KEY_RE = re.compile(r"[A-Za-z0-9_.\-]+")
+
+
+def _sql_safe_filter(filter_):
+    """A copy of a metadata filter that is safe to place in SQL text.
+
+    The library writes a filter's key and value straight into the statement
+    between quotes. A value arrives from a tool parameter (the content type a
+    model or an MCP client asks for), so a quote in it could close the string
+    and add SQL of its own. Quotes are doubled, colons are escaped so they are
+    not read as bind parameters, and a key that is not a plain name is refused.
+    """
+    key = str(filter_.key)
+    if not _FILTER_KEY_RE.fullmatch(key):
+        raise ValueError(f"Unsupported metadata filter key: {key!r}")
+
+    def clean(value):
+        if isinstance(value, str):
+            return value.replace("'", "''").replace(":", "\\:")
+        if isinstance(value, (list, tuple)):
+            return [clean(v) for v in value]
+        return value
+
+    return filter_.model_copy(update={"value": clean(filter_.value)})
+
+
+def _pgvector_store_class():
+    """PGVectorStore whose connections use iterative HNSW scans."""
+    global _pgvector_store_cls
+    if _pgvector_store_cls is None:
+        from llama_index.vector_stores.postgres import PGVectorStore as _LibraryStore
+        from sqlalchemy import event
+
+        # Keeps the library's class name: _needs_docstore_nodes and
+        # unified_index_manager recognise the pgvector store by it, and under
+        # any other name every chunk is mirrored into docstore.json again.
+        class PGVectorStore(_LibraryStore):
+            def _build_filter_clause(self, filter_):
+                return super()._build_filter_clause(_sql_safe_filter(filter_))
+
+            def _connect(self):
+                fresh = self._engine is None
+                super()._connect()
+                if fresh:
+                    event.listen(self._engine, "connect", _set_iterative_scan)
+                    event.listen(self._async_engine.sync_engine, "connect", _set_iterative_scan)
+
+        _pgvector_store_cls = PGVectorStore
+    return _pgvector_store_cls
+
+
+def _ensure_lookup_indexes(table: str) -> None:
+    """Index what the retrieval and stats paths look rows up by.
+
+    node_id: the keyword leg fetches stored vectors by node id; unindexed, each
+    lookup was a sequential scan (292 ms at 476k rows). The partial index holds
+    only corpus-summary rows, so counting them does not parse every row's
+    metadata. Built CONCURRENTLY so indexing can go on meanwhile.
+    """
+    from psycopg2 import sql as pgsql
+    tbl = pgsql.Identifier(f"data_{table}")
+    ddls = {
+        f"{table}_node_id": pgsql.SQL("CREATE INDEX CONCURRENTLY IF NOT EXISTS {} ON {} (node_id)"),
+        # Finds a chunk by its exact text, for _reuse_stored_embeddings.
+        f"{table}_text_md5": pgsql.SQL("CREATE INDEX CONCURRENTLY IF NOT EXISTS {} ON {} (md5(text))"),
+        f"{table}_summaries": pgsql.SQL(
+            "CREATE INDEX CONCURRENTLY IF NOT EXISTS {} ON {} ((1)) "
+            "WHERE metadata_->>'content_type' = 'raptor_summary'"),
+    }
+    try:
+        conn = _pg_connect()
+        try:
+            conn.autocommit = True
+            with conn.cursor() as cur:
+                for name, ddl in ddls.items():
+                    # A concurrent build that was interrupted leaves an invalid
+                    # index behind, which IF NOT EXISTS would then keep.
+                    cur.execute(
+                        "SELECT i.indisvalid FROM pg_class c JOIN pg_index i ON i.indexrelid = c.oid "
+                        "WHERE c.relname = %s", (name,))
+                    row = cur.fetchone()
+                    if row is not None and not row[0]:
+                        cur.execute(pgsql.SQL("DROP INDEX CONCURRENTLY IF EXISTS {}").format(pgsql.Identifier(name)))
+                    if row is None or not row[0]:
+                        cur.execute(ddl.format(pgsql.Identifier(name), tbl))
+        finally:
+            conn.close()
+    except Exception as e:
+        if "does not exist" in str(e):
+            logger.debug("data_%s is not created yet; its lookup indexes wait for the first document", table)
+        else:
+            logger.warning("Could not ensure lookup indexes on data_%s: %s", table, e)
 
 
 def _pg_connect():
@@ -1572,15 +1737,33 @@ def find_orphaned_vectors(project_id=None, profile: Optional[str] = None,
     return {"backend": "pgvector", "table": f"data_{table}", "orphans": n, "removed": removed}
 
 
-# One pass over a vector table: all rows, chunks, RAPTOR summaries, and the
-# documents (doc_<id>_ sources) that have rows.
-_COUNT_SQL = (
-    "SELECT count(*), "
-    "count(*) FILTER (WHERE COALESCE(metadata_->>'content_type', '') <> 'raptor_summary'), "
-    "count(*) FILTER (WHERE metadata_->>'content_type' = 'raptor_summary'), "
-    "count(DISTINCT substring(metadata_->>'document_id' from '^doc_([0-9]+)_')) "
-    'FROM "{table}"'
+# Counting a vector table without parsing metadata_ on every row. A single pass
+# with JSON filters took 15.6 s at 476k rows (the JSON is TOASTed, so each row is
+# fetched and parsed); these three take about 1.2 s the first time and the result
+# is then served from _stats_cache.
+_ROWS_SQL = 'SELECT count(*) FROM "{table}"'
+# Served by the partial index _ensure_lookup_indexes builds.
+_SUMMARIES_SQL = 'SELECT count(*) FROM "{table}" WHERE metadata_->>\'content_type\' = \'raptor_summary\''
+# Distinct documents (doc_<id>_ sources) by hopping through the document_id
+# index one distinct value at a time, instead of reading every row.
+_DOCUMENTS_SQL = (
+    "WITH RECURSIVE ids AS ("
+    " (SELECT metadata_->>'document_id' AS d FROM \"{table}\""
+    "  ORDER BY (metadata_->>'document_id') USING ~<~ LIMIT 1)"
+    " UNION ALL"
+    " SELECT (SELECT metadata_->>'document_id' FROM \"{table}\""
+    "         WHERE (metadata_->>'document_id') ~>~ ids.d"
+    "         ORDER BY (metadata_->>'document_id') USING ~<~ LIMIT 1)"
+    " FROM ids WHERE ids.d IS NOT NULL) "
+    "SELECT count(DISTINCT substring(d from '^doc_([0-9]+)_')) FROM ids"
 )
+
+# How long a table's counts are served before they are counted again. The page
+# that shows them asks on every load, and two routes ask at once.
+STATS_CACHE_SECONDS = 30.0
+_stats_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_stats_locks: Dict[str, threading.Lock] = {}
+_stats_guard = threading.Lock()
 
 
 def document_vector_stats(document_id, project_id=None, profile: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -1611,15 +1794,7 @@ def document_vector_stats(document_id, project_id=None, profile: Optional[str] =
         return None
 
 
-def vector_store_stats(project_id=None, profile: Optional[str] = None) -> Dict[str, Any]:
-    """Row counts (all rows, chunks, RAPTOR summaries, documents) and on-disk size
-    of the backing vector store."""
-    if _vector_backend() != "pgvector":
-        return {"backend": "simple"}
-    table = _pg_table_name(project_id, profile)
-    if not table:
-        return {"backend": "pgvector", "error": "dimension unknown"}
-    full = f"data_{table}"
+def _count_vector_table(full: str) -> Dict[str, Any]:
     try:
         conn = _pg_connect()
         try:
@@ -1628,21 +1803,62 @@ def vector_store_stats(project_id=None, profile: Optional[str] = None) -> Dict[s
                 if cur.fetchone()[0] is None:
                     return {"backend": "pgvector", "table": full, "exists": False,
                             "rows": 0, "size_bytes": 0}
-                cur.execute(_COUNT_SQL.format(table=full))
-                rows, chunks, summaries, documents = cur.fetchone()
+                cur.execute(_ROWS_SQL.format(table=full))
+                rows = cur.fetchone()[0]
+                cur.execute(_SUMMARIES_SQL.format(table=full))
+                summaries = cur.fetchone()[0]
+                cur.execute(_DOCUMENTS_SQL.format(table=full))
+                documents = cur.fetchone()[0]
                 cur.execute("SELECT pg_total_relation_size(%s)", (f"public.{full}",))
                 size = cur.fetchone()[0]
             # rows: everything in the table; chunks: passages of documents and other
             # indexed text; summaries: RAPTOR corpus summaries, which are not
             # chunks of anything; documents: files with at least one chunk.
             return {"backend": "pgvector", "table": full, "exists": True,
-                    "rows": int(rows), "chunks": int(chunks), "summaries": int(summaries),
+                    "rows": int(rows), "chunks": int(rows) - int(summaries), "summaries": int(summaries),
                     "documents": int(documents), "size_bytes": int(size or 0),
                     "embed_dim": _active_embed_dim()}
         finally:
             conn.close()
     except Exception as e:
         return {"backend": "pgvector", "table": full, "error": str(e)[:200]}
+
+
+def vector_store_stats(project_id=None, profile: Optional[str] = None, fresh: bool = False) -> Dict[str, Any]:
+    """Row counts (all rows, chunks, RAPTOR summaries, documents) and on-disk size
+    of the backing vector store.
+
+    Counts are kept for STATS_CACHE_SECONDS; `fresh=True` counts now. Callers that
+    arrive while a count is running wait for it and share its answer.
+    """
+    if _vector_backend() != "pgvector":
+        return {"backend": "simple"}
+    table = _pg_table_name(project_id, profile)
+    if not table:
+        return {"backend": "pgvector", "error": "dimension unknown"}
+    full = f"data_{table}"
+
+    def cached():
+        hit = _stats_cache.get(full)
+        if hit and time.monotonic() - hit[0] <= STATS_CACHE_SECONDS:
+            return dict(hit[1])
+        return None
+
+    if not fresh:
+        hit = cached()
+        if hit:
+            return hit
+    with _stats_guard:
+        lock = _stats_locks.setdefault(full, threading.Lock())
+    with lock:
+        if not fresh:
+            hit = cached()
+            if hit:
+                return hit
+        stats = _count_vector_table(full)
+        if "error" not in stats:
+            _stats_cache[full] = (time.monotonic(), stats)
+        return dict(stats)
 
 
 def _index_embedding_meta_path(persist_dir: str) -> str:
@@ -2224,6 +2440,14 @@ def _expand_query(query: str) -> Optional[str]:
     return None
 
 
+# The second, deeper look of the vector leg when duplicates crowded the first:
+# this many times the candidate count, up to the cap. Measured 2026-12-03 on an
+# index holding five copies of a 971-file set: 12 to 20 candidates came back as
+# 3 to 10 distinct passages.
+WIDE_VECTOR_PASS_FACTOR = 5
+WIDE_VECTOR_PASS_MAX = 100
+
+
 class _VectorScores:
     """The vector leg, keeping each node's own similarity to the query.
 
@@ -2282,6 +2506,147 @@ def _stored_similarity(table: str, query: str, node_ids: List[str]) -> Dict[str,
     except Exception as e:
         logger.debug("Stored similarity unavailable (%s)", e)
         return {}
+
+
+def _reuse_stored_embeddings(nodes: list, project_id=None) -> int:
+    """Give each node the vector already stored for the same text, so identical
+    content is embedded once. Returns how many nodes were filled.
+
+    A copy of a file, or a boilerplate section shared by many files, produces
+    chunks whose text is byte-for-byte one already in the table: 45.5% of the
+    chunks of one 476k-chunk index. The stored text is exactly what was embedded
+    (re-embedding it gives cosine 1.0000 against the stored vector), so the
+    vector can be copied. Only rows written by the current embedding model are
+    used: every node is stamped with the model, and rows without the stamp, or
+    with another model's, are ignored. Nodes left without a vector are embedded
+    by the insert as before.
+    """
+    if _vector_backend() != "pgvector" or not nodes:
+        return 0
+    try:
+        from backend.config import get_active_embedding_model
+        model = str(get_active_embedding_model() or "")
+        table = _pg_table_name(_store_scope(project_id), None)
+        if not model or not table:
+            return 0
+        by_hash: Dict[str, list] = {}
+        for node in nodes:
+            node.metadata["embed_model"] = model
+            for attr in ("excluded_embed_metadata_keys", "excluded_llm_metadata_keys"):
+                keys = getattr(node, attr, None)
+                if isinstance(keys, list) and "embed_model" not in keys:
+                    keys.append("embed_model")
+            if getattr(node, "embedding", None) is None:
+                text = getattr(node, "text", None) or ""
+                if text:
+                    by_hash.setdefault(hashlib.md5(text.encode("utf-8")).hexdigest(), []).append(node)
+        if not by_hash:
+            return 0
+        from psycopg2 import sql as pgsql
+        filled = 0
+        conn = _pg_connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(pgsql.SQL(
+                    "SELECT DISTINCT ON (md5(text)) md5(text), embedding::text FROM {} "
+                    "WHERE md5(text) = ANY(%s) AND metadata_->>'embed_model' = %s"
+                ).format(pgsql.Identifier(f"data_{table}")), (list(by_hash), model))
+                for digest, vector in cur.fetchall():
+                    values = [float(x) for x in vector.strip("[]").split(",")]
+                    for node in by_hash.get(digest, ()):
+                        node.embedding = list(values)
+                        filled += 1
+        finally:
+            conn.close()
+        if filled:
+            logger.debug("Reused stored vectors for %d of %d chunk(s)", filled, len(nodes))
+        return filled
+    except Exception as e:
+        logger.debug("Stored vectors not reused (%s)", e)
+        return 0
+
+
+# No chunk of a document goes in larger than this, whichever chunker made it.
+# An embedding model reads the first couple of thousand tokens of what it is
+# given and drops the rest without a word, so the tail of a larger chunk is in
+# the table but not in its vector. Source code kept whole on purpose is exempt.
+MAX_NODE_CHARS = 8000
+
+
+def _split_oversized_nodes(nodes: list) -> list:
+    """Replace each node over MAX_NODE_CHARS with pieces at the data-chunk size,
+    same metadata and source, each carrying the node's contextual prefix."""
+    from backend.utils.enhanced_rag_chunking import DATA_CHUNK_CHARS, DATA_LANGUAGES, split_to_cap
+    out, split = [], 0
+    for node in nodes:
+        text = node.get_content() if hasattr(node, "get_content") else getattr(node, "text", "")
+        meta = getattr(node, "metadata", None) or {}
+        language = str(meta.get("programming_language") or meta.get("language") or "").lower()
+        source_code = meta.get("content_type") == "code" and language not in DATA_LANGUAGES and language not in ("", "text")
+        if len(text) <= MAX_NODE_CHARS or source_code:
+            out.append(node)
+            continue
+        try:
+            from llama_index.core.schema import TextNode
+            raw = meta.get("original_text")
+            prefix = text[:len(text) - len(raw)] if isinstance(raw, str) and raw and text.endswith(raw) else ""
+            base = getattr(node, "ref_doc_id", None) or getattr(node, "node_id", "node")
+            for piece in split_to_cap(raw if prefix else text, DATA_CHUNK_CHARS):
+                if not piece.strip():
+                    continue
+                piece_meta = dict(meta)
+                if "original_text" in piece_meta:
+                    piece_meta["original_text"] = piece
+                out.append(TextNode(
+                    text=prefix + piece,
+                    id_=f"{base}_{hashlib.md5(piece.encode('utf-8', 'replace')).hexdigest()[:8]}",
+                    metadata=piece_meta,
+                    relationships=dict(getattr(node, "relationships", {}) or {}),
+                    excluded_embed_metadata_keys=list(getattr(node, "excluded_embed_metadata_keys", []) or []),
+                    excluded_llm_metadata_keys=list(getattr(node, "excluded_llm_metadata_keys", []) or []),
+                ))
+            split += 1
+        except Exception as e:
+            logger.warning("Could not split an oversized chunk (%d chars): %s", len(text), e)
+            out.append(node)
+    if split:
+        logger.info("Split %d oversized chunk(s) into %d", split, len(out) - (len(nodes) - split))
+    return out
+
+
+def exact_words_count(query: str, project_id=None, cap: int = 1000) -> Optional[int]:
+    """How many indexed passages hold the query's words together, in order
+    (English stems, stop words aside), up to `cap`; None when that cannot be
+    told: not pgvector, no table, or a query that is a question rather than a
+    name or short phrase (more than four content words), where a miss means
+    nothing: "Apollo 13 oxygen tank failure cause" appears nowhere as a phrase
+    and its answer was still the first passage returned.
+    """
+    if _vector_backend() != "pgvector" or not (query or "").strip():
+        return None
+    table = _pg_table_name(_store_scope(project_id), None)
+    if not table:
+        return None
+    try:
+        from psycopg2 import sql as pgsql
+        conn = _pg_connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT numnode(phraseto_tsquery('english', %s))", (query,))
+                nodes = cur.fetchone()[0]
+                # numnode counts operators too: n words joined in a phrase make 2n-1 nodes.
+                if nodes == 0 or nodes > 7:
+                    return None
+                cur.execute(pgsql.SQL(
+                    "SELECT count(*) FROM (SELECT 1 FROM {} WHERE text_search_tsv @@ "
+                    "phraseto_tsquery('english', %s) LIMIT %s) s"
+                ).format(pgsql.Identifier(f"data_{table}")), (query, cap))
+                return int(cur.fetchone()[0])
+        finally:
+            conn.close()
+    except Exception as e:
+        logger.debug("Exact-words count unavailable (%s)", e)
+        return None
 
 
 def _passages_sharing_rare_words(table: str, query: str, node_ids: List[str]) -> Optional[set]:
@@ -2730,26 +3095,24 @@ def search_with_llamaindex(
             trace["filtered_out"] = _pre_filter - len(nodes)
             trace["filters_applied"] = True
 
-        results = []
-        for node_with_score in nodes:
+        def _as_result(node_with_score):
             node = node_with_score.node if hasattr(node_with_score, 'node') else node_with_score
             score = node_with_score.score if hasattr(node_with_score, 'score') else 0.0
-            
             result = {
                 'text': node.get_content(),
                 'score': score,
                 'metadata': node.metadata if hasattr(node, 'metadata') else {},
                 'node_id': node.node_id if hasattr(node, 'node_id') else None
             }
-            
             if 'source_filename' not in result['metadata']:
                 result['metadata']['source_filename'] = result['metadata'].get('filename', 'Unknown')
             if "vector" in trace["legs"]:
                 # None: only the keyword leg found it.
                 result["vector_score"] = vector_scores.scores.get(result["node_id"])
+            return result
 
-            results.append(result)
-            
+        results = [_as_result(n) for n in nodes]
+
         logger.info(
             f"search_with_llamaindex retrieved {len(results)} results "
             f"(query_len={len(query)}, project_id={project_id})"
@@ -2757,8 +3120,40 @@ def search_with_llamaindex(
 
         # Deduplicate near-identical chunks
         _pre_dedup = len(results)
+        _fetched = {r["node_id"] for r in results}
         results = deduplicate_chunks(results)
         trace["dedup_removed"] = _pre_dedup - len(results)
+
+        # Copies of the same files fill the candidate list with one passage many
+        # times over. When half or more were duplicates, the vector leg looks
+        # once more, further down, and what it adds is deduplicated again.
+        if ("vector" in trace["legs"] and _pre_dedup >= 4
+                and trace["dedup_removed"] * 2 >= _pre_dedup):
+            try:
+                _inner = vector_scores._retriever
+                _narrow = _inner.similarity_top_k
+                _inner.similarity_top_k = min(WIDE_VECTOR_PASS_MAX, candidate_top_k * WIDE_VECTOR_PASS_FACTOR)
+                try:
+                    _more = vector_scores.retrieve(query_bundle)
+                finally:
+                    _inner.similarity_top_k = _narrow
+                if _filter_pairs:
+                    _more = [n for n in _more if _passes(n)]
+                _floor = min((r["score"] or 0.0 for r in results), default=0.0)
+                _added = []
+                for n in _more:
+                    r = _as_result(n)
+                    if r["node_id"] not in _fetched:
+                        # Below the fused candidates: its score is a raw cosine,
+                        # not comparable with theirs.
+                        r["score"] = _floor
+                        _added.append(r)
+                if _added:
+                    _before = len(results)
+                    results = deduplicate_chunks(results + _added)
+                    trace["wide_vector_pass"] = {"fetched": len(_more), "added": len(results) - _before}
+            except Exception as e:
+                logger.debug("Wider vector pass skipped: %s", e)
 
         # Cross-encoder rerank: re-score query+passage together, which the bi-encoder
         # and BM25 legs cannot do. When it runs, its order is final. Never raises; if it
@@ -3109,6 +3504,15 @@ def _docling_load(file_path: str, filename: str, doc_cls):
         return None
 
 
+def _ocr_scanned_pdf(file_path: str, filename: str, doc_cls):
+    try:
+        from backend.utils.page_ocr import load_scanned_pdf
+        return load_scanned_pdf(file_path, filename, doc_cls)
+    except Exception as e:
+        logger.warning("OCR unavailable for %s: %s", filename, e)
+        return None
+
+
 # Files the code loader branch below chunks as source (it maps each to a CodeSplitter language).
 _CODE_LOADER_EXTENSIONS = frozenset({'.py', '.js', '.jsx', '.ts', '.tsx', '.html', '.htm', '.css', '.php', '.java', '.c', '.cpp', '.h', '.hpp', '.go', '.rs', '.rb', '.sql', '.json', '.xml', '.yml', '.yaml'})
 
@@ -3185,6 +3589,17 @@ def get_documents_from_file(file_path: str, client: Optional[str] = None, upload
         if not path_obj.is_file():
             logger.error(f"Path is not a file: {file_path}")
             return []
+
+        # A PDF that is scanned images throughout has no text for any reader
+        # below, and nothing for the layout models to work on. It is read by
+        # OCR, whether or not the Docling models are installed.
+        if file_extension == ".pdf":
+            _ocr_docs = _ocr_scanned_pdf(str(path_obj), filename, LlamaDocument)
+            if _ocr_docs:
+                for _d in _ocr_docs:
+                    _d.metadata.setdefault("client", client)
+                    _d.metadata.setdefault("upload_date", upload_date)
+                return _ocr_docs
 
         # Docling runs ahead of EnhancedFileProcessor for the layout-bearing formats.
         # The adapter also claims .pdf/.docx, but it returns flat text; Docling returns
@@ -3880,13 +4295,13 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
                 try:
                     from backend.utils.contextual_prepender import prepend_context_to_document_nodes
                     _ctx_n = prepend_context_to_document_nodes(nodes)
-                    logger.info(f"Contextual prefix applied to {_ctx_n}/{len(nodes)} prose nodes")
+                    logger.debug(f"Contextual prefix applied to {_ctx_n}/{len(nodes)} prose nodes")
                 except Exception as e:
                     logger.warning(f"Document context prepending skipped: {e}")
 
                 try:
                     stats = rag_chunker.get_chunking_stats()
-                    logger.info(f"Chunking stats: {stats}")
+                    logger.debug(f"Chunking stats: {stats}")
                 except Exception:
                     pass
 
@@ -3907,6 +4322,8 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
                 purge_document_vectors(getattr(db_document, "id", None),
                                        getattr(db_document, "project_id", None))
 
+            nodes = _split_oversized_nodes(nodes)
+
             # Collapse duplicate node ids before inserting. Node ids are derived from
             # (document, section, chunk text), so a document that genuinely repeats
             # content -- a code inventory full of ``` fences, say -- yields several
@@ -3923,7 +4340,7 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
                     _seen_ids.add(_nid)
                 _deduped.append(_n)
             if len(_deduped) != len(nodes):
-                logger.info("Collapsed %d duplicate node id(s) before insert",
+                logger.debug("Collapsed %d duplicate node id(s) before insert",
                             len(nodes) - len(_deduped))
                 nodes = _deduped
 
@@ -3937,6 +4354,9 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
                     pass
                 _paths_before = _embedding_path_counts()
                 try:
+                    with _phase("reuse_ms", timings):
+                        timings["embeddings_reused"] = _reuse_stored_embeddings(
+                            nodes, getattr(db_document, "project_id", None))
                     with _phase("insert_ms", timings):
                         index.insert_nodes(nodes)
                 finally:

@@ -16,7 +16,7 @@ from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
 from backend.utils.backend_http import BackendError
 from backend.utils.backend_http import backend_base_url as _backend_base_url
 from backend.utils.backend_http import http_json as _http_json
-from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend
+from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend, ui_url
 from backend.services.job_types import (
     RenderErrorKind, batch_failure, describe_failure, failure_kind, failure_text, record_text,
 )
@@ -315,6 +315,17 @@ class ImageGeneratorTool(BaseTool):
             required=False,
             default=True,
         ),
+        "rewrite_prompt": ToolParameter(
+            name="rewrite_prompt",
+            type="bool",
+            description=(
+                "Optional, default false: the prompt is rendered as given. true has the local chat "
+                "model first rewrite it into a fuller description for the model. Only when the user "
+                "asks for the prompt to be improved or expanded; not used with subject_ids."
+            ),
+            required=False,
+            default=False,
+        ),
     }
 
     STUDIO_URL = "/images"
@@ -360,8 +371,10 @@ class ImageGeneratorTool(BaseTool):
                 )
                 width, height = 1024, 1024
 
-        enhance = kwargs.get("enhance")  # none | offline | director | auto
-        director = bool(kwargs.get("director") or kwargs.get("director_mode"))
+        enhance = kwargs.get("enhance")  # none | picks | offline | director | auto
+        # The chat-model rewrite runs only when the caller asks for it.
+        director = any(str(kwargs.get(k)).lower() in ("1", "true", "yes")
+                       for k in ("rewrite_prompt", "director", "director_mode"))
         negative = kwargs.get("negative_prompt") or kwargs.get("negative") or ""
         seed = kwargs.get("seed")
         if seed is not None:
@@ -383,6 +396,7 @@ class ImageGeneratorTool(BaseTool):
                 steps=kwargs.get("steps"),
                 guidance=kwargs.get("guidance") or kwargs.get("guidance_scale"),
                 via_http=remote, wait=wait_for_result and remote,
+                rewrite_prompt=director, enhance=enhance,
             )
 
         # Inside a chat turn, Stop ends this render: only the one this call
@@ -548,7 +562,8 @@ class ImageGeneratorTool(BaseTool):
 
     def _queue(self, prompt: str, *, style: str, width: int, height: int, model: str,
                subject_ids: list, negative_prompt: str, steps=None, guidance=None,
-               via_http: bool = False, wait: bool = False) -> ToolResult:
+               via_http: bool = False, wait: bool = False,
+               rewrite_prompt: bool = False, enhance: Optional[str] = None) -> ToolResult:
         """Enqueue one prompt on the batch image generator: in-process inside the
         backend, over HTTP from anywhere else. Returns at once unless ``wait``."""
         from backend.services.stills_defaults import resolve_stills_defaults
@@ -568,6 +583,11 @@ class ImageGeneratorTool(BaseTool):
             params["guidance"] = guidance
         if subject_ids:
             params["subject_ids"] = list(subject_ids)
+        if rewrite_prompt:
+            params["director_mode"] = True
+        # The rungs the batch route takes; director goes as director_mode above.
+        if str(enhance or "").strip().lower() in ("none", "picks", "offline"):
+            params["enhance"] = str(enhance).strip().lower()
         notes: list = []
         try:
             if via_http:
@@ -716,6 +736,14 @@ _TOOL_JOB_KINDS = {
     "outpaint_image": "outpaint",
     "remove_background": "background removal",
     "generate_animation": "animation",
+    "generate_3d_model": "3D model",
+    "generate_varkvid": "VarkVid",
+    "varkvid_make": "VarkVid",
+    "varkvid_plan": "VarkVid plan",
+    "varkvid_render": "VarkVid render",
+    "varkvid_revise": "VarkVid revision",
+    "render_varkvid": "VarkVid render",
+    "revise_varkvid": "VarkVid revision",
 }
 
 # Sentence for the descriptions of the tools that run as tool jobs over MCP.
@@ -863,7 +891,9 @@ class GenerationStatusTool(BaseTool):
         "generate_image with wait_for_result=false or started in the Studio, a video batch "
         "from generate_video, a bulk CSV job (bulk_gen_...) from generate_bulk_csv, a song "
         "(a 32-character job id) from generate_music, or a tool job (tooljob_...) from edit_image, "
-        "outpaint_image, remove_background or generate_animation called over MCP, "
+        "outpaint_image, remove_background or generate_animation called over MCP, or from generate_varkvid, render_varkvid or revise_varkvid "
+        "(over MCP a finished VarkVid job carries a picture: every planned shot while the plan waits for review, "
+        "frames of the video once it is made), "
         "a style analysis (a 12-character job id) from analyze_video_style, "
         "a music video (music_video:<id>) from generate_music_video, or a Film Crew production "
         "(production:<id>) from start_film_crew. "
@@ -1280,7 +1310,7 @@ class GenerationStatusTool(BaseTool):
         if status == "failed":
             # Every tool job is an image render (an edit, a cut-out, animation frames).
             failure = describe_failure(meta.get("error_kind"), result.get("error"), "image")
-        return {
+        info = {
             "kind": _TOOL_JOB_KINDS.get(tool, tool), "noun": "job", "tool": tool,
             "batch_id": snapshot.get("job_id"), "status": status, "note": snapshot.get("note"),
             "elapsed_s": snapshot.get("elapsed_s"),
@@ -1289,6 +1319,27 @@ class GenerationStatusTool(BaseTool):
             "errors": [], "files": files, "studio_url": None,
             "failure": failure, "failures": [] if failure else None,
         }
+        if "varkvid" in tool and meta.get("run_id"):
+            # Which picture of the run to show: the plan while it waits for review, else the video.
+            info["varkvid"] = {"run_id": meta["run_id"], "review": bool(meta.get("review")),
+                               "rendered": bool(meta.get("videos"))}
+            info["studio_url"] = f"/varkvid?run={meta['run_id']}"
+        return info
+
+    @staticmethod
+    def _varkvid_sheet(info: dict) -> Optional[dict]:
+        """The finished VarkVid job's run as one picture, for an MCP client to show the person:
+        every planned shot while the plan waits for review, frames of the video once it is made.
+        Fetched from the backend (GET /api/varkvid/runs/<id>/sheet); None when it cannot be."""
+        run = info.get("varkvid") or {}
+        if info.get("status") != "done" or not (run.get("review") or run.get("rendered")):
+            return None
+        kind = "video" if run.get("rendered") else "plan"
+        try:
+            return _http_json("GET", f"/api/varkvid/runs/{run['run_id']}/sheet?kind={kind}&encoding=base64")
+        except Exception as e:  # noqa: BLE001 - the text answer stands without the picture
+            logger.info("VarkVid sheet for %s not fetched: %s", run.get("run_id"), e)
+            return None
 
     @classmethod
     def _tool_job_status(cls, job_id: str):
@@ -1490,9 +1541,142 @@ class GenerationStatusTool(BaseTool):
             lines.append(f"About {int(info['eta_seconds']) // 60} min {int(info['eta_seconds']) % 60} s left (estimate)")
         if info["status"] in ("queued", "pending", "running"):
             lines.append("Still running; poll again in a few seconds, or pass wait_seconds to wait here.")
-        if info.get("studio_url"):
+        if info.get("varkvid") and is_mcp_transport(self):
+            sheet = self._varkvid_sheet(info)
+            if sheet and sheet.get("image_base64"):
+                info["image_base64"], info["format"] = sheet["image_base64"], sheet.get("format") or "jpeg"
+                lines.append("Attached: a picture of every planned shot, numbered. Show it to the user and ask "
+                             "whether to render it." if sheet.get("kind") == "plan" else
+                             "Attached: frames from the finished video, with their times. Show it to the user "
+                             "with the link to play it.")
+            lines.append(f"Open in the browser to {'play' if info['varkvid']['rendered'] else 'edit'} it: "
+                         f"{ui_url(info['studio_url'])}")
+        elif info.get("studio_url"):
             lines.append(f"Open Studio: {info['studio_url']}")
         return ToolResult(success=True, output="\n".join(lines), metadata=info)
+
+
+_VIDEO_STYLE_JOB_ID = re.compile(r"^[0-9a-f]{12}$")
+
+
+class CancelGenerationTool(BaseTool):
+    """Stop a queued or running generation through the backend's own cancel routes."""
+
+    name = "cancel_generation"
+    read_only = False
+    destructive = True
+    repeat_safe = True
+    open_world = False
+    description = (
+        "Stop a queued or running generation by the id a generate tool returned, the id "
+        "get_generation_status reads: an image batch (ImageBatch_...) from generate_image, a video "
+        "batch from generate_video, a bulk CSV job (bulk_gen_...) from generate_bulk_csv, a song or "
+        "speech job (a 32-character id) from generate_music or generate_speech, a style analysis "
+        "(a 12-character id) from analyze_video_style, or a music video (music_video:<id>) from "
+        "generate_music_video. It sends the cancel the Studio's Cancel button sends: a video batch "
+        "stops its clip at once, while an image or music-video clip already rendering finishes "
+        "first; files already made are kept. Returns 'Cancelled <kind> <id>.'; a job that already "
+        "ended, or an id nothing knows, is an error that says so. Film Crew productions "
+        "(production:<id>) and tool jobs (tooljob_...) from edit_image, outpaint_image, "
+        "remove_background and generate_animation have no cancel and are refused with the reason. "
+        "Needs the Guaardvark backend running."
+    )
+    parameters = {
+        "batch_id": ToolParameter(
+            name="batch_id",
+            type="string",
+            description=("The id a generate tool returned, e.g. ImageBatch_09-11-2026_132620_013, "
+                         "bulk_gen_1790556697_3fa2c1, a song's job id or music_video:12."),
+            required=True,
+        ),
+    }
+
+    @staticmethod
+    def _post(path: str):
+        """(status, body) of one cancel route; a 4xx is an answer, not a failure."""
+        from backend.utils.backend_http import request_json
+        try:
+            reply = request_json("POST", path)
+        except BackendError as e:
+            if e.kind != "http" or e.status is None or e.status >= 500:
+                raise
+            return e.status, e.body if isinstance(e.body, dict) else {}
+        return reply.status, reply.body if isinstance(reply.body, dict) else {}
+
+    @staticmethod
+    def _said(body: dict) -> str:
+        return str(body.get("error") or body.get("detail") or body.get("message") or body.get("reason") or "")
+
+    def _cancel(self, batch_id: str):
+        """(cancelled, message) for one id, or raises BackendError when the backend cannot answer."""
+        from urllib.parse import quote
+
+        from backend.services.pipeline_status import parse_pipeline_id
+        ref = quote(batch_id, safe="")
+        pipeline = parse_pipeline_id(batch_id)
+        if pipeline:
+            kind, row_id = pipeline
+            if kind != "music_video":
+                return False, f"{batch_id} is a Film Crew production; Guaardvark has no cancel for one."
+            status, body = self._post(f"/api/music-video/{row_id}/cancel")
+            if status == 200:
+                return True, f"Cancelled music video {batch_id}. A clip already rendering finishes first."
+            if status == 404:
+                return False, f"No music video {batch_id}."
+            return False, f"Music video {batch_id} was not cancelled: {self._said(body) or f'HTTP {status}'}."
+        if _tool_jobs.is_job_id(batch_id):
+            return False, (f"{batch_id} is a tool job, which cannot be cancelled; it ends on its own, and "
+                           "get_generation_status reports it.")
+        if batch_id.startswith("bulk_gen_"):
+            status, body = self._post(f"/api/jobs/unified:{ref}/cancel")
+            if status == 200 and body.get("cancelled"):
+                return True, f"Cancelled bulk CSV job {batch_id}. It stops before its next round of rows."
+            return False, (f"No running bulk CSV job {batch_id}: it has ended or the id is wrong "
+                           "(get_generation_status shows which).")
+        if GenerationStatusTool._AUDIO_JOB_ID.match(batch_id):
+            status, body = self._post(f"/api/audio-foundry/jobs/{ref}/cancel")
+            if status == 200:
+                return True, f"Cancelled audio job {batch_id}."
+            if status == 404:
+                return False, (f"Audio Foundry has no running job {batch_id}: it has ended, or it is a MiniMax "
+                               "Music song rendered through ComfyUI, which cannot be cancelled.")
+            return False, f"Audio job {batch_id} was not cancelled: {self._said(body) or f'HTTP {status}'}."
+        if _VIDEO_STYLE_JOB_ID.match(batch_id):
+            status, body = self._post(f"/api/video-style/{ref}/cancel")
+            if status == 200:
+                return True, f"Cancelled style analysis {batch_id}; it stops before its next stage."
+            return False, f"No running style analysis {batch_id}; it may have finished."
+        image_down = None
+        if not batch_id.startswith("VideoBatch_"):
+            try:
+                status, body = self._post(f"/api/batch-image/cancel/{ref}")
+            except BackendError as e:
+                # A stopped image service must not keep a video batch from being cancelled.
+                if e.status != 503:
+                    raise
+                status, image_down = 503, e
+            if status == 200:
+                return True, f"Cancelled image batch {batch_id}. An image already rendering finishes first."
+        if not batch_id.startswith(("ImageBatch_", "InfographicBatch_")):
+            status, body = self._post(f"/api/batch-video/batch/{ref}/cancel")
+            if status == 200:
+                return True, f"Cancelled video batch {batch_id}."
+        if image_down is not None:
+            raise image_down
+        return False, (f"No queued or running image or video batch named {batch_id}: it has ended "
+                       "(get_generation_status shows how), or the id is wrong.")
+
+    def execute(self, batch_id: str = "", **kwargs) -> ToolResult:
+        batch_id = (batch_id or "").strip()
+        if not batch_id:
+            return ToolResult(success=False, error="batch_id is required")
+        try:
+            cancelled, message = self._cancel(batch_id)
+        except BackendError as e:
+            return ToolResult(success=False, error=f"Could not cancel {batch_id}: {e}")
+        if not cancelled:
+            return ToolResult(success=False, error=message, metadata={"batch_id": batch_id})
+        return ToolResult(success=True, output=message, metadata={"batch_id": batch_id, "cancelled": True})
 
 
 class AnimationGeneratorTool(BaseTool):
@@ -2164,7 +2348,9 @@ class VideoGeneratorTool(BaseTool):
             from backend.services.batch_video_generator import get_batch_video_generator
             from backend.services.video_model_registry import prepare_video_model
 
-            ready, preflight_err = prepare_video_model(model_id)
+            # The batch generator interpolates 2x unless the params say otherwise.
+            ready, preflight_err = prepare_video_model(
+                model_id, interpolation=params.get("interpolation_multiplier", 2))
             if not ready:
                 kind = failure_kind(preflight_err, RenderErrorKind.MODEL_NOT_INSTALLED)
                 return ToolResult(success=False, error=failure_text(kind, preflight_err),
@@ -2572,8 +2758,12 @@ class EditImageTool(BaseTool):
         backend = self._edit_backend(self._effective_model(model), len(extra))
         if isinstance(backend, ToolResult):
             return backend
+        # The Image Edit page's LoRA picks, already resolved to library files.
+        loras = kwargs.get("_loras") or None
+        # The area painted on that page, as the two mask files the graph reads.
+        mask = kwargs.get("_mask") or None
         return _run_or_queue(self, lambda: self._edit(
-            src, extra, instruction=instruction, steps=steps, model=model, seed=seed,
+            src, extra, instruction=instruction, steps=steps, model=model, seed=seed, loras=loras, mask=mask,
         ))
 
     def _edit_inputs(self, image: str, reference_image_2: str = "", reference_image_3: str = ""):
@@ -2595,7 +2785,8 @@ class EditImageTool(BaseTool):
             extra.append(ref.path)
         return found.path, extra
 
-    def _edit(self, src: str, extra: list, *, instruction: str, steps, model: str, seed=None) -> ToolResult:
+    def _edit(self, src: str, extra: list, *, instruction: str, steps, model: str, seed=None,
+              loras: list | None = None, mask: dict | None = None) -> ToolResult:
         gpu_wait = None
         try:
             from backend.config import OUTPUT_DIR
@@ -2618,20 +2809,30 @@ class EditImageTool(BaseTool):
             # is used as given unless the model's registry entry declares a floor.
             # No seed keeps each model's fixed default.
             seeded = {} if seed in (None, "") else {"seed": int(seed)}
+            if loras and backend == "img2img":
+                return ToolResult(success=False, error=(
+                    "LoRAs stack on the editing packs (Qwen-Image-Edit, FLUX.1 Kontext, MOSS-Image Edit), "
+                    "not on an img2img pass. Name one of those, or take the LoRAs off."))
+            if mask and backend != "qwen":
+                return ToolResult(success=False, error=(
+                    "Changing only a painted area runs on Qwen-Image-Edit. Pick it as the editing model, "
+                    "or clear the painted area to edit the whole picture."))
+            stacked = {"loras": loras} if loras else {}
             if backend == "qwen":
                 gen.edit_image_qwen(
                     image_paths=[src, *extra], instruction=instruction,
-                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded,
+                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded, **stacked,
+                    **({"mask": mask} if mask else {}),
                 )
             elif backend == "kontext":
                 gen.edit_image(
                     image_path=src, instruction=instruction,
-                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded,
+                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded, **stacked,
                 )
             elif backend == "moss":
                 gen.edit_image_moss(
                     image_path=src, instruction=instruction,
-                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded,
+                    output_path=output_path, steps=steps, gpu_wait=gpu_wait, **seeded, **stacked,
                 )
             else:
                 img2img_result = self._edit_via_img2img(
@@ -2662,10 +2863,15 @@ class EditImageTool(BaseTool):
                     "model": effective_model,
                     "backend": backend,
                     "seed": seeded.get("seed"),
+                    "loras": len(loras or []),
+                    "masked": bool(mask),
                     **_steps_metadata(gen),
                 },
             )
         except Exception as e:
+            stopped = _stopped_result(e)
+            if stopped:
+                return stopped
             refusal = _gpu_refusal(e, gpu_wait)
             if refusal:
                 return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})
@@ -2703,7 +2909,7 @@ def _job_gpu_wait() -> dict | None:
     if not _tool_jobs.in_job():
         return None
     return {"wait_s": _image_vram_wait_s(), "on_wait": _tool_jobs.note_gpu_wait,
-            "should_stop": None, "still_busy": _JOB_GPU_STILL_BUSY}
+            "should_stop": _tool_jobs.stop_requested, "still_busy": _JOB_GPU_STILL_BUSY}
 
 
 _RENDER_STOPPED = (
@@ -2739,6 +2945,14 @@ def _chat_gpu_wait() -> dict | None:
             emit("chat:thinking", {"status": _GPU_WAIT_STATUS})
 
     return {"wait_s": wait_s, "on_wait": on_wait, "should_stop": stop}
+
+
+def _stopped_result(e: Exception) -> ToolResult | None:
+    """The result of a render the person stopped, or None when ``e`` is not a stop."""
+    from backend.services.gpu_resource_policy import GpuWaitStopped, RenderStopped
+    if isinstance(e, (RenderStopped, GpuWaitStopped)):
+        return ToolResult(success=False, error=_RENDER_STOPPED, metadata={"stopped": True})
+    return None
 
 
 def _gpu_refusal(e: Exception, gpu_wait: dict | None) -> str | None:
@@ -2865,6 +3079,114 @@ class RemoveBackgroundTool(BaseTool):
             return _failed("Background removal failed", e)
 
 
+class GenerateModel3DTool(BaseTool):
+    """Turn one picture into a textured 3D model (.glb) with TRELLIS.2."""
+
+    name = "generate_3d_model"
+    read_only = False
+    destructive = False
+    description = (
+        "Turn one picture into a textured 3D model (.glb) on this machine's GPU with TRELLIS.2: the "
+        "subject is cut out, given a full shape (the back is invented) and textured. Takes about "
+        "2-2.5 minutes and about 9.5 GB of GPU memory. Works best with one subject on a plain "
+        "background in even light, a full figure for characters; faces are approximate. Returns the "
+        "GLB link, a vertex-colour GLB and a front preview. In chat the attached image is used when "
+        "`image` is omitted; an MCP client passes `image`, or `cast_subject_id` and `cast_sample_id` "
+        "for an approved Cast Library sample." + _TOOL_JOB_NOTE
+    )
+    parameters = {
+        "image": ToolParameter(
+            name="image", type="string",
+            description=f"The picture. In chat, omit it to use the attached image; otherwise {_IMAGE_INPUT_FORMS}",
+            required=False, default="",
+        ),
+        "seed": ToolParameter(
+            name="seed", type="int", required=False, default=None,
+            description="Seed for a repeatable result; omit for a new take.",
+        ),
+        "cast_subject_id": ToolParameter(
+            name="cast_subject_id", type="int", required=False, default=None,
+            description="A Cast Library member's id, with cast_sample_id: use that approved sample as the picture.",
+        ),
+        "cast_sample_id": ToolParameter(
+            name="cast_sample_id", type="int", required=False, default=None,
+            description="The approved Cast sample to use, with cast_subject_id.",
+        ),
+        "wait_for_result": _wait_for_result_param(),
+    }
+
+    def execute(self, image: str = "", seed=None, cast_subject_id=None, cast_sample_id=None,
+                wait_for_result: bool = False, **kwargs) -> ToolResult:
+        if is_mcp_transport(self):
+            return _forward_tool_job(self, {
+                "image": image, "seed": seed, "cast_subject_id": cast_subject_id,
+                "cast_sample_id": cast_sample_id,
+            }, wait_for_result)
+        cast = None
+        if cast_subject_id not in (None, "") or cast_sample_id not in (None, ""):
+            from backend.services.image_to_3d import CastSampleRefused, resolve_cast_sample
+            try:
+                src, cast = resolve_cast_sample(int(cast_subject_id), int(cast_sample_id))
+            except (CastSampleRefused, TypeError, ValueError) as e:
+                return ToolResult(success=False, error=str(e) if isinstance(e, CastSampleRefused)
+                                  else "Give both cast_subject_id and cast_sample_id as numbers.")
+            source = {"kind": "cast", "name": os.path.basename(src)}
+        else:
+            found = _edit_tool_for(self)._resolve_image_ref(image)
+            if not found.path:
+                return ToolResult(success=False, error=found.error or "Attach the picture to turn into a 3D model.")
+            src, source = found.path, {"kind": "image", "name": os.path.basename(found.path)}
+        if seed not in (None, ""):
+            try:
+                seed = int(seed)
+            except (TypeError, ValueError):
+                return ToolResult(success=False, error="seed must be a whole number.")
+        return _run_or_queue(self, lambda: run_model_3d(src, seed=seed, source=source, cast=cast))
+
+
+def run_model_3d(src: str, *, seed=None, source: Optional[dict] = None,
+                 cast: Optional[dict] = None) -> ToolResult:
+    """Make one 3D model and describe it as a tool result (the tool, the
+    image-to-3D page's job and MCP all end here)."""
+    gpu_wait = None
+    try:
+        from backend.services.image_to_3d import make_model
+        gpu_wait = _chat_gpu_wait()
+        record = make_model(src, seed=seed, source=source, cast=cast, gpu_wait=gpu_wait,
+                            should_stop=(gpu_wait or {}).get("should_stop"))
+        urls = record.get("urls") or {}
+        lines = [
+            f"3D model ready (.glb): {urls.get('glb')}",
+            f"{record.get('triangles', 0):,} triangles, {record.get('seconds')} s, seed {record.get('seed')}.",
+        ]
+        if urls.get("glb_vertexcolor"):
+            lines.append(f"Vertex-colour model (.glb): {urls['glb_vertexcolor']}")
+        if urls.get("preview_png"):
+            lines.append(f"Preview: {urls['preview_png']}")
+        lines.append("Open Studio > 3D to turn it around in the viewer.")
+        return ToolResult(
+            success=True,
+            output="\n".join(lines),
+            metadata={
+                "stem": record.get("stem"),
+                "glb_url": urls.get("glb"),
+                "glb_vertexcolor_url": urls.get("glb_vertexcolor"),
+                # The chat shows the front preview inline.
+                "image_url": urls.get("preview_png"),
+                "seed": record.get("seed"),
+                "triangles": record.get("triangles"),
+                "seconds": record.get("seconds"),
+                "cast": record.get("cast"),
+            },
+        )
+    except Exception as e:
+        refusal = _gpu_refusal(e, gpu_wait)
+        if refusal:
+            return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})
+        logger.error("generate_3d_model failed: %s", e, exc_info=True)
+        return _failed("3D model failed", e)
+
+
 class InpaintImageTool(BaseTool):
     """Describe what to change or remove in an attached photo."""
 
@@ -2954,16 +3276,20 @@ class OutpaintImageTool(BaseTool):
             description=("Diffusion steps. Omit to render at the editing model's own count. Outpainting "
                          f"raises a lower value to at least {_KONTEXT_OUTPAINT_MIN_STEPS}."),
         ),
+        "seed": ToolParameter(
+            name="seed", type="int", required=False, default=None,
+            description="Seed for the fill. Omit for the model's fixed default (42); another seed gives another take.",
+        ),
         "wait_for_result": _wait_for_result_param(),
     }
 
     def execute(self, image: str = "", instruction: str = "", left: int = 0, right: int = 0,
                 top: int = 0, bottom: int = 0, steps=None, wait_for_result: bool = False,
-                **kwargs) -> ToolResult:
+                seed=None, **kwargs) -> ToolResult:
         if is_mcp_transport(self):
             return _forward_tool_job(self, {
                 "image": image, "instruction": instruction, "left": left, "right": right,
-                "top": top, "bottom": bottom, "steps": steps,
+                "top": top, "bottom": bottom, "steps": steps, "seed": seed,
             }, wait_for_result)
         found = _edit_tool_for(self)._resolve_image_ref(image)
         if not found.path:
@@ -2985,20 +3311,26 @@ class OutpaintImageTool(BaseTool):
             "Show the same scene in a wider shot, continuing it past the edges with matching "
             "lighting, perspective and style. Keep everything already in the picture unchanged."
         )
-        return _run_or_queue(self, lambda: self._outpaint(src, pad, fill, steps))
+        # The Image Edit page's LoRA picks, already resolved to library files.
+        loras = kwargs.get("_loras") or None
+        return _run_or_queue(self, lambda: self._outpaint(src, pad, fill, steps, seed=seed, loras=loras))
 
     @staticmethod
-    def _outpaint(src: str, pad: dict, fill: str, steps) -> ToolResult:
+    def _outpaint(src: str, pad: dict, fill: str, steps, seed=None, loras: list | None = None) -> ToolResult:
         gpu_wait = None
         try:
             from backend.services.comfyui_image_generator import ComfyUIImageGenerator
             gen = ComfyUIImageGenerator()
             output_path, filename = _chat_png_path("outpaint")
             gpu_wait = _chat_gpu_wait()
+            # No seed keeps each model's fixed default.
+            extras = {} if seed in (None, "") else {"seed": int(seed)}
+            if loras:
+                extras["loras"] = loras
             if gen.qwen_edit_installed():
                 gen.edit_image_qwen(
                     image_paths=[src], instruction=fill, output_path=output_path,
-                    steps=steps, pad=pad, gpu_wait=gpu_wait,
+                    steps=steps, pad=pad, gpu_wait=gpu_wait, **extras,
                 )
                 backend = "qwen"
             elif gen._kontext_installed():
@@ -3009,7 +3341,7 @@ class OutpaintImageTool(BaseTool):
                     instruction=f"Outpaint: {fill}",
                     output_path=output_path,
                     steps=max(int(steps), _KONTEXT_OUTPAINT_MIN_STEPS) if steps else None,
-                    gpu_wait=gpu_wait,
+                    gpu_wait=gpu_wait, **extras,
                 )
                 backend = "kontext"
             else:
@@ -3024,9 +3356,13 @@ class OutpaintImageTool(BaseTool):
                 success=True,
                 output="\n".join([done, f"Image URL: {image_url}", *_steps_lines(gen)]),
                 metadata={"image_url": image_url, "filename": filename, "backend": backend,
-                          "pad": pad if backend == "qwen" else None, **_steps_metadata(gen)},
+                          "pad": pad if backend == "qwen" else None, "seed": extras.get("seed"),
+                          "loras": len(loras or []), **_steps_metadata(gen)},
             )
         except Exception as e:
+            stopped = _stopped_result(e)
+            if stopped:
+                return stopped
             refusal = _gpu_refusal(e, gpu_wait)
             if refusal:
                 return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})
@@ -3270,6 +3606,9 @@ class GenerateIdentityTool(BaseTool):
             if record is not None and record.get("weight") is not None and "weight" not in overrides:
                 overrides["weight"] = record["weight"]
             seed = 42 if seed in (None, "") else int(seed)
+            # The Image Edit page's LoRA picks, already resolved to library files.
+            if kwargs.get("_loras"):
+                overrides["loras"] = kwargs["_loras"]
             gpu_wait = _chat_gpu_wait()
             ComfyUIImageGenerator().generate_with_identity(
                 image_path=src, prompt=prompt, output_path=output_path,
@@ -3315,6 +3654,9 @@ class GenerateIdentityTool(BaseTool):
                 },
             )
         except Exception as e:
+            stopped = _stopped_result(e)
+            if stopped:
+                return stopped
             refusal = _gpu_refusal(e, gpu_wait)
             if refusal:
                 return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})

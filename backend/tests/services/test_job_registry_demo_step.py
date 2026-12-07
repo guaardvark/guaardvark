@@ -56,8 +56,10 @@ def test_step_of_unfinished_demonstration_is_still_completed():
 
 def test_times_and_duration_come_from_the_demonstration():
     job = adapt_demo_step(_step())
-    assert job.started_at == datetime(2026, 10, 10, 9, 0, 0)
-    assert job.finished_at == datetime(2026, 10, 10, 9, 5, 0)
+    # Demonstration times are local wall time; the job carries them aware.
+    assert job.started_at == datetime(2026, 10, 10, 9, 0, 0).astimezone()
+    assert job.finished_at == datetime(2026, 10, 10, 9, 5, 0).astimezone()
+    assert job.started_at.tzinfo is not None
     assert job.duration_s == 300.0
 
 
@@ -94,4 +96,4 @@ def test_to_dict_is_json_safe():
     d = adapt_demo_step(_step()).to_dict()
     assert d["kind"] == "demo"
     assert d["status"] == "completed"
-    assert d["started_at"] == "2026-10-10T09:00:00"
+    assert d["started_at"] == datetime(2026, 10, 10, 9, 0, 0).astimezone().isoformat(timespec="milliseconds")

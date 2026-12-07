@@ -149,7 +149,7 @@ class TrackingAnalyzer:
             'model_name': job_params.get('model_name'),
             'client': job_params.get('client', 'Professional Services'),
             'project': job_params.get('project', 'Content Generation'),
-            'website': job_params.get('website', 'website.com'),
+            'website': job_params.get('website', 'example.com'),
             'client_notes': job_params.get('client_notes', ''),
             'target_word_count': job_params.get('target_word_count', 500),
             'concurrent_workers': job_params.get('concurrent_workers', 10),

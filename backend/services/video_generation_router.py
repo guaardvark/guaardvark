@@ -326,6 +326,13 @@ class VideoGenerationRouter:
         if mode not in ("offline", "private", "public"):
             logger.warning(f"Invalid GUAARDVARK_COMFYUI_NETWORK_MODE='{mode}' — using offline")
             mode = "offline"
+        if mode != "offline":
+            from backend.utils import network_access as na
+
+            if na.get_mode() != na.INTERNET:
+                logger.info(f"GUAARDVARK_COMFYUI_NETWORK_MODE={mode} ignored: Network Access is not "
+                            "set to Internet, so ComfyUI-Manager stays offline")
+                mode = "offline"
 
         # Manager v3.x layout + legacy 2.x layout; the unused one is inert.
         for rel in ("user/__manager/config.ini", "user/default/ComfyUI-Manager/config.ini"):
@@ -368,7 +375,8 @@ class VideoGenerationRouter:
         try:
             log_file = open(str(log_path), "a")
             # Mirror plugins/comfyui/scripts/start.sh: loopback bind, the
-            # local-only settings, and the memory flags the #13109 patch
+            # local-only settings, Network Access's environment for nodes that
+            # download on their own, and the memory flags the #13109 patch
             # depends on.
             listen = os.environ.get("GUAARDVARK_COMFYUI_LISTEN", "127.0.0.1")
             from backend.services.comfyui_launch_flags import (
@@ -377,6 +385,7 @@ class VideoGenerationRouter:
                 model_paths_launch,
                 preview_cli_args,
             )
+            from backend.utils.child_network import offline_env
             args = [
                 str(venv_python), str(main_py), "--listen", listen, "--port", "8188",
                 *LOCAL_ONLY_CLI_ARGS,
@@ -387,13 +396,17 @@ class VideoGenerationRouter:
             args.extend(preview_cli_args())
             paths_args, paths_env = model_paths_launch(GUAARDVARK_ROOT)
             args.extend(paths_args)
+            # The plugin start links installed RIFE weights through install_deps.sh;
+            # this launch skips that script, and the node cannot fetch through the proxy.
+            from backend.services.video_model_registry import link_rife_weights
+            link_rife_weights()
             proc = subprocess.Popen(
                 args,
                 cwd=str(comfyui_dir),
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
-                env={**os.environ, **LOCAL_ONLY_ENV, **paths_env},
+                env={**os.environ, **LOCAL_ONLY_ENV, **paths_env, **offline_env()},
             )
             self._comfyui_process = proc
 

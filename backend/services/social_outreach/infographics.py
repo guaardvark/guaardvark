@@ -29,6 +29,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from backend.utils.clock import iso_any, iso_local
+
 logger = logging.getLogger(__name__)
 
 SOURCE = "infographic"
@@ -229,6 +231,10 @@ def _item(doc, meta: dict[str, Any]) -> dict[str, Any]:
     lines = expected_text(meta)
     width, height = _size(meta)
     curation = _curation(meta)
+    readback = dict(curation["readback"])
+    for key in ("started_at", "checked_at"):
+        if readback.get(key):
+            readback[key] = iso_any(readback[key])
     return {
         "document_id": doc.id,
         "image_url": image_url(doc.id),
@@ -238,10 +244,10 @@ def _item(doc, meta: dict[str, Any]) -> dict[str, Any]:
         "width": width,
         "height": height,
         "model": meta.get("model") or meta.get("model_used"),
-        "created_at": doc.uploaded_at.isoformat() if doc.uploaded_at else None,
+        "created_at": iso_local(doc.uploaded_at),
         "keeper": curation["keeper"],
         "topics": curation["topics"],
-        "readback": curation["readback"],
+        "readback": readback,
         "usable": curation["keeper"] and curation["readback"]["status"] == "passed",
     }
 

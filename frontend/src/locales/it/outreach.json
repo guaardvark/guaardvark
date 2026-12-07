@@ -87,7 +87,7 @@
     "lastPass": "Ultimo passaggio: <jobLink>Lavoro n. {{id}}</jobLink>",
     "refresh": "Aggiorna",
     "postingStoppedAlert": "Tutta la pubblicazione pubblica è ferma: outreach e Connessioni non pubblicano nulla finché non riprendi. Le bozze di outreach approvate restano approvate; le pubblicazioni di Connessioni in coda attendono sulla pagina delle Approvazioni.",
-    "howItWorks": "Scout/draft esegue la coda dei commenti qui e nulla viene pubblicato finché non lo approvi. Le bozze approvate di Reddit, YouTube e Facebook vengono pubblicate una alla volta dalla pagina delle Approvazioni, con Pubblica ora, mentre osservi la Schermata Agente; il bot Discord invia le bozze Discord."
+    "howItWorks": "Le code di commenti di Scout/draft vengono eseguite qui e nulla viene pubblicato finché non lo approvi. I draft di Reddit, YouTube e Facebook approvati vengono poi pubblicati autonomamente, uno alla volta, entro i limiti di pubblicazione; il bot di Discord invia i draft di Discord."
   },
   "profile": {
     "title": "Cosa promuovi",
@@ -117,12 +117,14 @@
     "passTopicsHelp": "Separati da virgola. Usati dal rilevamento parole chiave YouTube e dal filtro thread di Reddit.",
     "passTopicsLabel": "Argomenti passaggi",
     "youtubePassNote": "Il passaggio YouTube analizza le parole chiave delle funzionalità del tuo profilo e crea bozze di commenti con il link del tuo repository per la tua approvazione.",
-    "approvedWaiting": "Approvato — in attesa ({{count}})",
-    "approvedNote": "Avvia i post per Reddit, YouTube e Facebook dalla pagina <approvalsLink>Approvazioni</approvalsLink> con \"Pubblica ora\"; il bot di Discord invia le bozze di Discord.",
+    "approvedWaiting": "Coda di pubblicazione ({{count}})",
+    "approvedNote": "I draft di Reddit, YouTube e Facebook vengono pubblicati autonomamente, dal più vecchio al più recente e uno alla volta, entro i limiti di pubblicazione. La pagina <approvalsLink>Approvazioni</approvalsLink> mostra la coda; il bot di Discord invia i draft di Discord.",
     "askInChat": "Chiedi in chat",
     "empty": "Nessuna bozza in attesa. Aggiungi un passaggio Outreach alla Job Queue, oppure attendi i cicli programmati, quindi Aggiorna per vedere le nuove voci.",
     "grade": "valuta {{grade}}",
-    "emptyDraft": "(bozza vuota)"
+    "emptyDraft": "(bozza vuota)",
+    "rejectAll": "Rifiuta tutto ({{count}})",
+    "rejectAllTooltip": "Rifiuta ogni draft qui, in attesa o approvato, in modo che nessuno di essi venga pubblicato"
   },
   "source": {
     "title": "Sorgente",
@@ -176,7 +178,7 @@
     "fixWarnings": "Correggi gli avvisi di pre-volo (lunghezza / grado / bozza vuota) prima di approvare.",
     "saveEdits": "Salva modifiche",
     "reject": "Rifiuta",
-    "note": "Approvare non pubblica nulla. Una bozza di Reddit, YouTube o Facebook approvata viene pubblicata dalla pagina Approvals tramite Post now mentre osservi la Schermata Agente; il bot di Discord invia le bozze di Discord. Rifiuta la rimuove dalla coda."
+    "note": "Un draft approvato di Reddit, YouTube o Facebook entra nella coda di pubblicazione e viene pubblicato autonomamente; il bot di Discord invia i draft di Discord. Rifiuta lo rimuove dalla coda."
   },
   "selected": {
     "title": "Bozza selezionata",
@@ -187,7 +189,11 @@
     "title": "Cronologia",
     "refresh": "Aggiorna ora",
     "empty": "Niente in questa visualizzazione. Le bozze approvate e pubblicate con successo appariranno sotto 'pubblicate'; i fallimenti del server finiranno sotto 'abbandonati'; quelle che rifiuti nella coda finiranno sotto 'rifiutate'; le bozze approvate che nulla qui può pubblicare sulla loro piattaforma (una risposta fuori da YouTube, per esempio) finiranno sotto 'non supportate'.",
-    "noTarget": "(nessun URL)"
+    "noTarget": "(nessun URL)",
+    "clear": "Cancella",
+    "clearTooltip": "Nascondi tutto nella Cronologia in modo che la scheda sia vuota. Nulla viene eliminato.",
+    "cleared": "Elementi cancellati dalla Cronologia: {{count}}.",
+    "clearFailed": "Cancellamento fallito: {{error}}"
   },
   "newDraft": {
     "title": "Nuova bozza di contatto",
@@ -248,7 +254,7 @@
   "postingDialog": {
     "resumeTitle": "Riprendere la pubblicazione pubblica?",
     "stopTitle": "Interrompere tutte le pubblicazioni pubbliche?",
-    "resumeBody": "I post possono essere inviati di nuovo. Le pubblicazioni di Connessioni trattenute rimangono sulla pagina delle Approvazioni finché qualcuno non le approva; le bozze di outreach approvate possono essere pubblicate di nuovo mentre l'outreach è abilitato (Reddit, YouTube e Facebook con Post ora sulla pagina delle Approvazioni).",
+    "resumeBody": "I post possono essere inviati di nuovo. Le pubblicazioni di Connessioni trattenute rimangono sulla pagina Approvazioni finché qualcuno non le approva; i draft di outreach approvati vengono pubblicati di nuovo dalla coda mentre l'outreach è abilitato.",
     "stopBody": "Nulla verrà pubblicato pubblicamente da questa installazione finché non riprenderai: nessuna risposta o condivisione di outreach, e nessuna pubblicazione di Connessioni, incluse quelle pianificate, chat e richieste MCP. Le pubblicazioni di Connessioni in coda sono trattenute sulla pagina delle Approvazioni e devono essere approvate di nuovo; le bozze di outreach approvate rimangono approvate. Un post già in fase di invio potrebbe comunque essere pubblicato. Questo è separato dall'interruttore di attivazione dell'outreach.",
     "cancel": "Annulla",
     "resume": "Riprendi pubblicazione",
@@ -258,14 +264,14 @@
     "disableTitle": "Disattiva outreach?",
     "enableTitle": "Attiva outreach?",
     "disableBody": "Questo disattiva l'interruttore di emergenza: i tick pianificati e i nuovi passaggi si fermano. Le bozze approvate non verranno pubblicate finché non lo riattiverai.",
-    "enableBody": "Questo attiva outreach. Ogni bozza aspetterà comunque la tua approvazione, e i post su Reddit, YouTube e Facebook inizieranno solo da \"Pubblica ora\" nella pagina delle Approvazioni.",
+    "enableBody": "Questo attiva l'outreach. Ogni bozza attende ancora la tua approvazione. Le bozze di Reddit, YouTube e Facebook approvate, incluse quelle approvate in precedenza, vengono poi pubblicate autonomamente, una alla volta, entro i limiti di pubblicazione.",
     "cancel": "Annulla",
     "disable": "Disattiva",
     "enable": "Attiva"
   },
   "typing": {
     "title": "Ritmo di digitazione",
-    "explain": "I post che passano attraverso il browser monitorato vengono digitati una tastiera alla volta. Digita qui alcune frasi nel tuo modo abituale e verranno scritte seguendo il tuo ritmo. Viene mantenuto solo il tempo tra i tasti, non ciò che scrivi.",
+    "explain": "I post che passano attraverso il browser dell'agente vengono digitati una tastiera alla volta. Digita qui alcune frasi nel tuo modo abituale e verranno scritte al tuo ritmo. Viene mantenuto solo il tempo tra i tasti, non ciò che digiti.",
     "recorded": "Uso il tuo ritmo: appreso da {{keys}} tasti, circa {{ms}} ms tra le lettere.",
     "notRecorded": "Uso il ritmo predefinito (circa {{ms}} ms tra le lettere). È una stima, non la digitazione reale di nessuno.",
     "boxLabel": "Digita qui",
@@ -319,5 +325,48 @@
     "reference": "Riferimento",
     "records": "Cronologia e infografiche",
     "setup": "Configurazione"
+  },
+  "rejectAllDialog": {
+    "title": "Rifiuta tutte le {{count}} bozze",
+    "description": "Ogni bozza in attesa di approvazione e ogni bozza approvata ancora nella coda di pubblicazione vengono rifiutate. Nessuna di esse verrà pubblicata.",
+    "waiting": "In attesa di approvazione",
+    "approved": "Approvata, in coda di pubblicazione",
+    "keeps": "ciò che è già stato pubblicato, un post che viene inviato proprio ora, e il tuo profilo e i frammenti",
+    "confirm": "Rifiuta tutto",
+    "done": "Rifiutata/i {{count}} bozza/e. Nessuna di esse verrà pubblicata.",
+    "doneLeft": "Rifiutata/i {{count}} bozza/e; {{left}} non è stata/o rifiutata/o perché era già in fase di invio.",
+    "failed": "Rifiuto di tutto fallito: {{error}}"
+  },
+  "clearHistoryDialog": {
+    "title": "Cancella Cronologia",
+    "description": "Ogni elemento pubblicato, interrotto, rifiutato e non supportato viene nascosto da questa scheda. I nuovi appariranno qui non appena terminano.",
+    "keeps": "i post stessi e il loro registro: nulla viene eliminato, i limiti di pubblicazione li contano ancora e l'outreach sa ancora a quali thread ha risposto",
+    "confirm": "Cancella"
+  },
+  "cards": {
+    "drafts": "Bozze",
+    "draft": "Bozza",
+    "tools": "Trova post e configurazione"
+  },
+  "tabs": {
+    "find": "Trova post"
+  },
+  "views": {
+    "waiting": "In attesa ({{count}})",
+    "queue": "Coda pubblicazione ({{count}})",
+    "history": "Cronologia",
+    "waitingHelp": "In attesa della tua approvazione.",
+    "queueHelp": "Approvati. Questi vengono pubblicati automaticamente, dal più vecchio al più recente.",
+    "queueEmpty": "La coda di pubblicazione è vuota.",
+    "historyEmpty": "Nulla qui per ora."
+  },
+  "draft": {
+    "empty": "Seleziona una bozza a sinistra per leggerla, modificarla e approvarla o rifiutarla. Nulla viene pubblicato finché non lo approvi; le bozze approvate per Reddit, YouTube e Facebook vengono poi pubblicate automaticamente, una alla volta, e il bot di Discord invia le bozze di Discord.",
+    "draftedAgo": "Bozza di {{age}}",
+    "insert": "Inserisci…",
+    "rewrite": "Riscrivi…"
+  },
+  "find": {
+    "help": "Cerca post che meritano una risposta. Le bozze finiscono in 'In attesa' quando un passaggio è completato."
   }
 }

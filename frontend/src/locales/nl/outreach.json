@@ -87,7 +87,7 @@
     "lastPass": "Laatste doorloop: <jobLink>Job #{{id}}</jobLink>",
     "refresh": "Vernieuwen",
     "postingStoppedAlert": "Alle openbare publicatie is gestopt: outreach en Verbindingen publiceren niets totdat je hervat. Goedgekeurde outreach-concepten blijven goedgekeurd; wachtrij-Verbindingen wachten op de pagina Goedkeuringen.",
-    "howItWorks": "Scout/draft draait de wachtrij met opmerkingen hier en niets wordt geplaatst totdat je het goedkeurt. Goedgekeurde Reddit-, YouTube- en Facebook-concepten worden één voor één geplaatst vanaf de pagina Goedkeuringen, met 'Nu publiceren', terwijl je het Agenten-scherm in de gaten houdt; de Discord-bot verzendt Discord-concepten."
+    "howItWorks": "Scout/draft runs plaatsen hier hun opmerkingen en niets wordt geplaatst totdat je het goedkeurt. Goedgekeurde Reddit-, YouTube- en Facebook-concepten worden vervolgens automatisch geplaatst, één voor één, binnen de limieten van het platform; de Discord-bot verzendt Discord-concepten."
   },
   "profile": {
     "title": "Wat je promoot",
@@ -117,12 +117,14 @@
     "passTopicsHelp": "Gescheiden door komma's. Gebruikt door YouTube keyword scout en Reddit thread filter.",
     "passTopicsLabel": "Pass onderwerpen",
     "youtubePassNote": "YouTube pass zoekt naar de feature-keywords van je profiel en maakt vervolgens reacties met je repo-link voor jouw goedkeuring.",
-    "approvedWaiting": "Goedgekeurd — wachtend ({{count}})",
-    "approvedNote": "Start Reddit-, YouTube- en Facebookberichten vanaf de <approvalsLink>Goedkeuringen pagina</approvalsLink> met 'Nu plaatsen'; de Discord-bot verzendt de Discord-concepten.",
+    "approvedWaiting": "Postingswachtrij ({{count}})",
+    "approvedNote": "Reddit-, YouTube- en Facebook-concepten worden automatisch geplaatst, eerst de oudste en één voor één, binnen de limieten van het platform. De <approvalsLink>Goedkeuringen pagina</approvalsLink> toont de wachtrij; de Discord-bot verzendt Discord-concepten.",
     "askInChat": "Vraag in chat",
     "empty": "Geen concepten in afwachting. Voeg een Outreach-pas toe aan de Job Queue, of wacht op de geplande ticks en klik daarna op Vernieuwen om nieuwe items te zien.",
     "grade": "grade {{grade}}",
-    "emptyDraft": "(leeg concept)"
+    "emptyDraft": "(leeg concept)",
+    "rejectAll": "Alles weigeren ({{count}})",
+    "rejectAllTooltip": "Weiger elk concept hier, wachtend of goedgekeurd, zodat geen van deze wordt geplaatst"
   },
   "source": {
     "title": "Bron",
@@ -176,7 +178,7 @@
     "fixWarnings": "Corrigeer pre-flight waarschuwingen (lengte / beoordeling / leeg concept) voordat je goedkeurt.",
     "saveEdits": "Wijzigingen opslaan",
     "reject": "Weigeren",
-    "note": "Goedkeuren doet niets. Een goedgekeurd Reddit-, YouTube- of Facebook-concept wordt geplaatst vanaf de pagina Goedkeuringen met 'Nu plaatsen' terwijl je naar het Agenten-scherm kijkt; de Discord-bot verzendt Discord-concepten. Weigeren verwijdert het uit de wachtrij."
+    "note": "Een goedgekeurd Reddit-, YouTube- of Facebook-concept komt in de wachtrij en wordt automatisch geplaatst; de Discord-bot verzendt Discord-concepten. Weigeren verwijdert het uit de wachtrij."
   },
   "selected": {
     "title": "Geselecteerd concept",
@@ -187,7 +189,11 @@
     "title": "Geschiedenis",
     "refresh": "Nu vernieuwen",
     "empty": "Nog niets in dit overzicht. Concepten die worden goedgekeurd en succesvol worden geplaatst, verschijnen onder 'geplaatst'; servo-fouten komen onder 'geabonneerd'; die je in de wachtrij weigert, komen onder 'geweigerd'; goedgekeurde concepten die nergens hier op hun platform geplaatst kunnen worden (een reactie buiten YouTube, bijvoorbeeld), komen onder 'niet ondersteund'.",
-    "noTarget": "(geen doel-URL)"
+    "noTarget": "(geen doel-URL)",
+    "clear": "Wissen",
+    "clearTooltip": "Verberg alles in de Geschiedenis zodat de kaart leeg is. Niets wordt verwijderd.",
+    "cleared": "{{count}} item(s) gewist uit de Geschiedenis.",
+    "clearFailed": "Wissen mislukte: {{error}}"
   },
   "newDraft": {
     "title": "Nieuw outreach-concept",
@@ -248,7 +254,7 @@
   "postingDialog": {
     "resumeTitle": "Openbare publicatie hervatten?",
     "stopTitle": "Alle openbare publicatie stoppen?",
-    "resumeBody": "Berichten kunnen weer worden verzonden. Vastgehouden publicaties van Verbindingen blijven op de pagina Goedkeuringen staan tot iemand ze goedkeurt; goedgekeurde outreach-concepten kunnen opnieuw worden geplaatst zolang outreach is ingeschakeld (Reddit, YouTube en Facebook met Post staan nu op de pagina Goedkeuringen).",
+    "resumeBody": "Posts kunnen weer worden verzonden. Vastgehouden Verbindingen blijven gepubliceerd op de Goedkeuringen pagina totdat iemand ze goedkeurt; goedgekeurde outreach-concepten worden weer uit de wachtrij geplaatst terwijl outreach is ingeschakeld.",
     "stopBody": "Er wordt niets meer openbaar geplaatst vanuit deze installatie totdat je de publicatie hervat: geen outreach-reacties of shares, en geen publicaties van Verbindingen, inclusief geplande, chat en MCP-verzoeken. In de wachtrij staande publicaties van Verbindingen worden vastgehouden op de pagina Goedkeuringen en moeten opnieuw worden goedgekeurd; goedgekeurde outreach-concepten blijven goedgekeurd. Een bericht dat al wordt verzonden, kan nog steeds worden verzonden. Dit is apart van de schakelaar voor het inschakelen van outreach.",
     "cancel": "Annuleren",
     "resume": "Publicatie hervatten",
@@ -258,14 +264,14 @@
     "disableTitle": "Bereik uitschakelen?",
     "enableTitle": "Bereik inschakelen?",
     "disableBody": "Dit zet de kill switch uit: geplande ticks en nieuwe doorlopen stoppen. Goedgekeurde concepten worden niet geplaatst totdat je het weer inschakelt.",
-    "enableBody": "Dit zet bereik in. Elk concept wacht nog steeds op jouw Goedkeuringen, en berichten op Reddit, YouTube en Facebook starten alleen vanaf 'Nu plaatsen' op de pagina Goedkeuringen.",
+    "enableBody": "Dit zet outreach aan. Elke conceptversie wacht nog steeds op jouw goedkeuring. Goedgekeurde Reddit-, YouTube- en Facebook-concepten, inclusief die die eerder zijn goedgekeurd, worden vervolgens één voor één geplaatst, zover de limieten voor het plaatsen het toelaten.",
     "cancel": "Annuleren",
     "disable": "Uitschakelen",
     "enable": "Inschakelen"
   },
   "typing": {
     "title": "Typingritme",
-    "explain": "Berichten die via de gemonitorde browser gaan, worden toets voor toets getypt. Typ hier een paar zinnen op je normale manier en ze worden getypt volgens jouw ritme. Alleen de tijd tussen de toetsen wordt bewaard, niet wat je typt.",
+    "explain": "Berichten die via de browser van de agent gaan, worden toets voor toets getypt. Typ hier een paar zinnen op je normale manier en ze worden getypt in jouw ritme. Alleen de tijd tussen de toetsen wordt bijgehouden, niet wat je typt.",
     "recorded": "Gebruik jouw ritme: geleerd van {{keys}} toetsen, ongeveer {{ms}} ms tussen letters.",
     "notRecorded": "Gebruik het ingebouwde ritme (ongeveer {{ms}} ms tussen letters). Dit is een schatting, geen echt typritme.",
     "boxLabel": "Typ hier",
@@ -319,5 +325,48 @@
     "reference": "Referentie",
     "records": "Geschiedenis en infographics",
     "setup": "Instellingen"
+  },
+  "rejectAllDialog": {
+    "title": "Weerwijs van alle {{count}} concepten",
+    "description": "Elk concept dat wacht op goedkeuring en elk goedgekeurd concept dat nog in de wachtrij voor plaatsing staat, wordt afgewezen. Geen van deze zal worden geplaatst.",
+    "waiting": "Wacht op goedkeuring",
+    "approved": "Goedgekeurd, in de wachtrij voor plaatsing",
+    "keeps": "wat al is geplaatst, een bericht dat op dit moment wordt verzonden, en je profiel en fragmenten",
+    "confirm": "Alles weigeren",
+    "done": "{{count}} concept(en) geweigerd. Geen van deze zal worden geplaatst.",
+    "doneLeft": "{{count}} concept(en) geweigerd; {{left}} kon niet worden geweigerd omdat het al werd verzonden.",
+    "failed": "Alles weigeren mislukte: {{error}}"
+  },
+  "clearHistoryDialog": {
+    "title": "Geschiedenis wissen",
+    "description": "Elk geplaatst, afgebroken, geweigerd en niet ondersteund item wordt verborgen van deze kaart. Nieuwe items verschijnen hier zodra ze klaar zijn.",
+    "keeps": "de berichten zelf en de registratie ervan: niets wordt verwijderd, de limieten voor het plaatsen tellen ze nog mee, en outreach weet nog steeds welke threads het heeft beantwoord",
+    "confirm": "Wissen"
+  },
+  "cards": {
+    "drafts": "Concepten",
+    "draft": "Concept",
+    "tools": "Berichten zoeken en instellen"
+  },
+  "tabs": {
+    "find": "Berichten zoeken"
+  },
+  "views": {
+    "waiting": "Wachten ({{count}})",
+    "queue": "Postingschacht ({{count}})",
+    "history": "Geschiedenis",
+    "waitingHelp": "Wachten op jouw goedkeuring.",
+    "queueHelp": "Goedgekeurd. Deze worden automatisch geplaatst, eerst de oudste.",
+    "queueEmpty": "Er staat niets in de postingschacht.",
+    "historyEmpty": "Nog niets hier."
+  },
+  "draft": {
+    "empty": "Kies een concept links om het te lezen, te bewerken en goed te keuren of te weigeren. Niets wordt geplaatst totdat je het goedkeurt; goedgekeurde Reddit, YouTube en Facebook-concepten worden daarna automatisch één voor één geplaatst, en de Discord-bot verzendt de Discord-concepten.",
+    "draftedAgo": "Concept van {{age}}",
+    "insert": "Invoegen…",
+    "rewrite": "Herschrijven…"
+  },
+  "find": {
+    "help": "Zoek naar berichten die het waard zijn om te beantwoorden. Concepten komen in 'Wachten' zodra een doorloop is voltooid."
   }
 }

@@ -435,6 +435,7 @@ def fill_clip_to_duration(
     height: int = 1920,
     method: str = "forward",
     max_stretch: float = 2.0,
+    trim_start_s: float = 0.0,
 ) -> str:
     """Fill/trim a short generated clip to EXACTLY ``target_s`` seconds.
 
@@ -459,9 +460,16 @@ def fill_clip_to_duration(
 
     A ``-t target_s`` hard-trims so the output is EXACT for any case — the
     assembler contract (music_video_tasks: source_out == cut_len) depends on it.
+    ``trim_start_s`` drops that much of the source's start first (a singing
+    clip's pre-roll), so frame 0 of the output is the cut's first frame.
     Pure ffmpeg — zero GPU; the caller runs it OUTSIDE the GPU gate.
     """
     src_len = probe_duration(src_clip) or 5.0
+    if trim_start_s > 0:
+        src_len = max(src_len - trim_start_s, 0.1)
+        input_opts_trim = ["-ss", f"{trim_start_s:.4f}"]
+    else:
+        input_opts_trim = []
     cover = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1"
     input_opts: list[str] = []
 
@@ -491,7 +499,7 @@ def fill_clip_to_duration(
         graph += "[v]"
 
     cmd = [
-        "ffmpeg", "-y", "-loglevel", "error", *input_opts, "-i", src_clip,
+        "ffmpeg", "-y", "-loglevel", "error", *input_opts, *input_opts_trim, "-i", src_clip,
         "-filter_complex", graph, "-map", "[v]",
         "-t", f"{target_s:.4f}", "-r", str(fps), "-an",
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "fast", output_path,
@@ -560,9 +568,29 @@ def clip_input_hash(clip: dict, settings: dict | None, fallback_prompt: str | No
         "rerenders": int(clip.get("rerenders") or 0),
         "settings": {k: s.get(k) for k in CLIP_RENDER_SETTING_KEYS},
     }
+    # Only when set, so clips rendered before render speeds keep their digest.
+    if s.get("render_speed"):
+        payload["render_speed"] = s.get("render_speed")
     # Only when set, so clips rendered before per-cut cast keep their digest.
     if "subject_ids" in clip:
         payload["subject_ids"] = clip.get("subject_ids")
+    # Only when the video stars a photo, so every other clip keeps its digest.
+    if s.get("source_photos"):
+        from backend.services.music_video_photos import photo_signature
+        payload["photos"] = photo_signature(s)
+        if clip.get("photo_as_is"):
+            payload["photo_as_is"] = True
+    # A singing cut also renders from the vocal stem and the singer settings.
+    # Only for those, so every other clip keeps the digest it had before.
+    if clip.get("kind") == "performance":
+        from backend.services.music_video_performance import PERFORMANCE_DEFAULTS, PERFORMANCE_RENDER_KEYS
+        payload["kind"] = "performance"
+        payload["stem"] = (s.get("vocal_stem") or {}).get("song_signature")
+        payload["perf"] = {k: s.get(k, PERFORMANCE_DEFAULTS[k]) for k in PERFORMANCE_RENDER_KEYS}
+        if s.get("singer_pronoun"):
+            payload["singer_pronoun"] = s.get("singer_pronoun")
+        if s.get("performance_long_takes"):
+            payload["long_takes"] = True
     raw = _json.dumps(payload, sort_keys=True, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
@@ -764,6 +792,8 @@ class MusicVideoService(PipelineService):
             raise ValueError(lora_problem)
         if not settings.get("keyframe_model"):
             settings["keyframe_model"] = default_keyframe_model()
+        from backend.services.music_video_performance import NEW_VIDEO_RENDER_SPEED
+        settings.setdefault("render_speed", NEW_VIDEO_RENDER_SPEED)
         mv = MusicVideo(
             name=name,
             song_document_id=song_document_id,

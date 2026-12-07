@@ -67,11 +67,11 @@ class Toolset(NamedTuple):
 # stays at or under MAX_TOOLSET_SIZE; a tool may sit in more than one.
 TOOLSETS: Dict[str, Toolset] = {
     "media": Toolset(
-        "images, video, songs, speech and Film Crew productions rendered on this machine",
+        "images, 3D models, video, songs, speech and Film Crew productions rendered on this machine",
         ("generate_image", "edit_image", "outpaint_image", "remove_background",
-         "generate_animation", "generate_video", "generate_music_video", "analyze_video_style",
+         "generate_3d_model", "generate_animation", "generate_video", "generate_music_video", "analyze_video_style",
          "start_film_crew", "generate_music", "generate_speech", "get_generation_status",
-         "schedule_job", "scheduled_jobs"),
+         "cancel_generation", "schedule_job", "scheduled_jobs"),
     ),
     "knowledge": Toolset(
         "the user's indexed documents, Guaardvark's records and memory",
@@ -97,9 +97,9 @@ TOOLSETS: Dict[str, Toolset] = {
          "outreach_draft_post", "outreach_reject_draft", "request_publish"),
     ),
     "ops": Toolset(
-        "GPU state, logs, render status, scheduled jobs, swarms and self-improvement status",
-        ("inspect_gpu", "read_logs", "get_generation_status", "schedule_job", "scheduled_jobs",
-         "swarm_status", "self_improvement_status"),
+        "GPU state, logs, render status and cancel, scheduled jobs, swarms and self-improvement status",
+        ("inspect_gpu", "read_logs", "get_generation_status", "cancel_generation", "schedule_job",
+         "scheduled_jobs", "swarm_status", "self_improvement_status"),
     ),
     "desktop": Toolset(
         "the media player and, where mcp.json allows them, desktop and app control",
@@ -274,6 +274,8 @@ SERVER_ENABLED_ENV = "GUAARDVARK_MCP_SERVER_ENABLED"
 SERVER_TIMEOUT_ENV = "GUAARDVARK_MCP_SERVER_TIMEOUT"
 # Read by the backend's MCP client too; the server falls back to it.
 SHARED_TIMEOUT_ENV = "GUAARDVARK_MCP_TIMEOUT"
+# Optional path to mcp.json; "none" or "" skips loading any file (useful in tests).
+CONFIG_ENV = "GUAARDVARK_MCP_CONFIG"
 
 
 def _as_bool(value: Any) -> bool | None:
@@ -392,6 +394,16 @@ def _apply_file(cfg: MCPConfig, raw: Any) -> None:
             names = _names(tools[key], f"server.tools.{key}")
             if names is not None:
                 setattr(cfg.tools, key, names)
+    for key, target in (
+        ("deny_categories_extra", "deny_categories"),
+        ("allow_extra", "allow"),
+        ("deny_extra", "deny"),
+    ):
+        if key in tools:
+            names = _names(tools[key], f"server.tools.{key}")
+            if names is not None:
+                existing = getattr(cfg.tools, target)
+                setattr(cfg.tools, target, list(dict.fromkeys([*existing, *names])))
     for key in ("hide_dangerous", "hide_approval_required"):
         if key in tools:
             flag = _flag(tools[key], f"server.tools.{key} in mcp.json")
@@ -443,9 +455,15 @@ def load_config(toolset: str | None = None) -> MCPConfig:
     Missing keys are fine; we fill with defaults.
     """
     cfg = MCPConfig()
-    path = _config_path()
+    env_config = os.environ.get(CONFIG_ENV)
+    if env_config is None:
+        path: Path | None = _config_path()
+    elif env_config.strip().lower() in ("", "none"):
+        path = None
+    else:
+        path = Path(env_config).expanduser()
 
-    if path.exists():
+    if path is not None and path.exists():
         # A broken config file must not stop the server: whatever cannot be
         # read falls back to its default, with a warning that names it.
         try:

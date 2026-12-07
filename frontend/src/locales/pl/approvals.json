@@ -61,7 +61,9 @@
     "reject": "Odrzuć",
     "cancel": "Anuluj",
     "goingOutNext": "Zatwierdzono — wyjdzie w następnej kolejności ({{count}})",
-    "savedWaiting": "Zapisano. Nadal oczekuje na Twoje zatwierdzenie."
+    "savedWaiting": "Zapisano. Nadal oczekuje na Twoje zatwierdzenie.",
+    "clearHistory": "Wyczyść",
+    "clearHistoryTooltip": "Ukryj wszystko, co znajduje się na liście w tej przeglądarce. Nic nie zostanie usunięte."
   },
   "chatTools": {
     "loadFailed": "Nie można załadować listy",
@@ -69,7 +71,11 @@
     "updateFailed": "Nie można zaktualizować listy",
     "empty": "Czat pyta przed każdym narzędziem wymagającym zatwierdzenia. Wybranie \"Zawsze zatwierdzaj\" na karcie narzędzia lub \"Zawsze twórz\" na karcie pliku powoduje wyświetlenie go tutaj.",
     "intro": "Czat uruchamia te elementy bez pytania.",
-    "askAgain": "Zapytaj ponownie"
+    "askAgain": "Zapytaj ponownie",
+    "taintLabel": "Pytaj przed każdą zmianą, gdy Czat przeczytał treści zewnętrzne",
+    "taintHelp": "Wyłączone: narzędzia pytają tylko wtedy, gdy zawsze o to proszą. Włączone: po tym, jak krok w czacie przeczyta stronę internetową, plik, zaindeksowany dokument, schowek, ekran, wynik komendy lub odpowiedź innego serwera MCP, każdy późniejszy krok w tym kroku, który coś zmienia (zapisuje, przesuwa, usuwa, wysyła, klika, wpisuje, uruchamia Kod), najpierw wyświetla kartę zatwierdzenia, nawet dla narzędzi ustawionych na zawsze uruchamiane. Kroki, które tylko czytają, nadal działają.",
+    "taintOn": "Czat teraz pyta przed każdą zmianą, gdy krok przeczytał treści zewnętrzne",
+    "taintOff": "Czat pyta tylko dla narzędzi, które zawsze o to proszą"
   },
   "held": {
     "kindEdit": "edycja",
@@ -161,6 +167,12 @@
       "reviewNothing": "Brak projektów oczekujących na zatwierdzenie.",
       "reviewNeedsChat": "Przegląd wymaga sesji czatu; wyślij wiadomość, a następnie spróbuj ponownie.",
       "reviewFailed": "Nie można dotrzeć do przeglądu: {{reason}}"
-    }
+    },
+    "queueHeading": "Kolejka publikowania ({{count}})",
+    "queueNote": "W kolejce publikowania. Zatwierdzone szkice są publikowane automatycznie, od najstarszych, po kolei, zgodnie z limitami publikowania: agent otwiera powyższą stronę w swojej przeglądarce, wpisuje ten tekst i go wysyła. Nic nie trzeba naciskać ani obserwować.",
+    "queueApiNote": "W kolejce publikowania. Zatwierdzone szkice są publikowane automatycznie, od najstarszych, zgodnie z limitami publikowania. Ten jest przesyłany przez oficjalne API YouTube jako Twój połączony kanał; YouTube może wstrzymać go do weryfikacji.",
+    "queueHeld": "Jeszcze nie publikowane: {{reason}}",
+    "postingInQueue": "Publikowanie w toku. Ekran agenta pokazuje to.",
+    "approveQueueNote": "Zatwierdzony szkic na Reddit, YouTube lub Facebooka trafia do kolejki publikacji i jest publikowany automatycznie; bot na Discordzie wysyła szkic na Discorda."
   }
 }

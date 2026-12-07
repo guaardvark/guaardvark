@@ -41,13 +41,14 @@ from backend.services.job_registry import (
     adapt_experiment,
     adapt_demo_step,
     adapt_unified_progress,
-    adapt_video_gen,
+    adapt_video_gen_live,
     adapt_music_video,
+    adapt_image_batch,
+    adapt_video_render_live,
     get_job,
     parse_job_id,
 )
-from backend.services.job_types import Job, JobKind, JobStatus
-from backend.utils.clock import utcnow
+from backend.services.job_types import Job, JobKind, JobStatus, wire_time
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,7 @@ def _collect_tasks(*, since: datetime | None, limit: int) -> Iterable[Job]:
         )
     )
     if since:
-        q = q.filter(DBTask.updated_at >= since)
+        q = q.filter(DBTask.updated_at >= _naive_utc(since))
     for row in q.limit(limit).all():
         yield adapt_task(row)
 
@@ -90,7 +91,7 @@ def _collect_website(*, since: datetime | None, limit: int) -> Iterable[Job]:
         .order_by(DBTask.updated_at.desc())
     )
     if since:
-        q = q.filter(DBTask.updated_at >= since)
+        q = q.filter(DBTask.updated_at >= _naive_utc(since))
     for row in q.limit(limit).all():
         yield adapt_website_task(row)
 
@@ -103,7 +104,7 @@ def _collect_outreach(*, since: datetime | None, limit: int) -> Iterable[Job]:
         .order_by(DBTask.updated_at.desc())
     )
     if since:
-        q = q.filter(DBTask.updated_at >= since)
+        q = q.filter(DBTask.updated_at >= _naive_utc(since))
     for row in q.limit(limit).all():
         yield adapt_outreach_task(row)
 
@@ -116,7 +117,7 @@ def _collect_publish(*, since: datetime | None, limit: int) -> Iterable[Job]:
         .order_by(DBTask.updated_at.desc())
     )
     if since:
-        q = q.filter(DBTask.updated_at >= since)
+        q = q.filter(DBTask.updated_at >= _naive_utc(since))
     for row in q.limit(limit).all():
         yield adapt_publish_task(row)
 
@@ -126,9 +127,9 @@ def _collect_training(*, since: datetime | None, limit: int) -> Iterable[Job]:
     q = db.session.query(TrainingJob).order_by(TrainingJob.id.desc())
     if since:
         q = q.filter(
-            (TrainingJob.completed_at >= since) |
-            (TrainingJob.started_at >= since) |
-            (TrainingJob.created_at >= since)
+            (TrainingJob.completed_at >= _naive_utc(since)) |
+            (TrainingJob.started_at >= _naive_utc(since)) |
+            (TrainingJob.created_at >= _naive_local(since))
         )
     for row in q.limit(limit).all():
         yield adapt_training_job(row)
@@ -199,7 +200,59 @@ def _collect_unified_progress(*, since, limit) -> Iterable[Job]:
         payload = event if isinstance(event, dict) else getattr(event, "__dict__", {})
         if not payload.get("process_id"):
             payload = {**payload, "process_id": process_id}
+        # Editor renders have their own kind. Leaving them here would list the
+        # same render twice, once as a generic progress row.
+        if _event_process_type(payload) == "video_render":
+            continue
         yield adapt_unified_progress(payload)
+        count += 1
+
+
+def _event_process_type(payload: dict) -> str:
+    process_type = payload.get("process_type") or payload.get("processType") or ""
+    return getattr(process_type, "value", process_type) or ""
+
+
+def _progress_snapshot() -> dict:
+    try:
+        from backend.utils.unified_progress_system import get_unified_progress
+    except ImportError:
+        return {}
+    ups = get_unified_progress()
+    if not hasattr(ups, "get_active_processes"):
+        return {}
+    return ups.get_active_processes() or {}
+
+
+def _collect_video_render(*, since, limit) -> Iterable[Job]:
+    """Editor renders that are still in the progress map. Finished ones are not stored."""
+    count = 0
+    for process_id, event in _progress_snapshot().items():
+        if count >= limit:
+            break
+        payload = event if isinstance(event, dict) else getattr(event, "__dict__", {})
+        if not payload.get("process_id"):
+            payload = {**payload, "process_id": process_id}
+        if _event_process_type(payload) != "video_render":
+            continue
+        yield adapt_video_render_live(payload)
+        count += 1
+
+
+def _collect_image_batch(*, since, limit) -> Iterable[Job]:
+    """Image and infographic batches, active ones and recent finished ones."""
+    try:
+        from backend.services.batch_image_generator import get_batch_image_generator
+    except ImportError:
+        return
+    rows = get_batch_image_generator().list_batches_for_jobs(limit=limit)
+    count = 0
+    for row in rows:
+        if count >= limit:
+            break
+        if since and _row_before(row, since):
+            continue
+        yield adapt_image_batch(row)
         count += 1
 
 
@@ -211,7 +264,7 @@ def _collect_music_video(*, since, limit) -> Iterable[Job]:
         return
     q = db.session.query(MusicVideo).order_by(MusicVideo.updated_at.desc())
     if since and hasattr(MusicVideo, "updated_at"):
-        q = q.filter(MusicVideo.updated_at >= since)
+        q = q.filter(MusicVideo.updated_at >= _naive_local(since))
     count = 0
     for row in q.limit(limit).all():
         if count >= limit:
@@ -233,7 +286,7 @@ def _collect_video_analysis(*, since, limit) -> Iterable[Job]:
             break
         if since:
             ts = _parse_iso(job.get("updated_at") or job.get("created_at"))
-            if ts and ts < since.replace(tzinfo=None):
+            if ts and ts < since:
                 continue
         yield adapt_video_analysis(job)
         count += 1
@@ -251,16 +304,9 @@ def _collect_video_gen(*, since, limit) -> Iterable[Job]:
     for row in rows:
         if count >= limit:
             break
-        if since:
-            raw_ts = row.get("start_time") or row.get("end_time")
-            if raw_ts:
-                try:
-                    ts = datetime.fromisoformat(str(raw_ts).replace("Z", "+00:00"))
-                    if ts.replace(tzinfo=None) < since.replace(tzinfo=None):
-                        continue
-                except ValueError:
-                    pass
-        yield adapt_video_gen(row)
+        if since and _row_before(row, since):
+            continue
+        yield adapt_video_gen_live(row)
         count += 1
 
 
@@ -278,16 +324,42 @@ _COLLECTORS = {
     JobKind.UNIFIED_PROGRESS: _collect_unified_progress,
     JobKind.VIDEO_GEN: _collect_video_gen,
     JobKind.MUSIC_VIDEO: _collect_music_video,
+    JobKind.VIDEO_RENDER: _collect_video_render,
+    JobKind.IMAGE_BATCH: _collect_image_batch,
     JobKind.VIDEO_ANALYSIS: _collect_video_analysis,
 }
 
 
+_EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
+
+
 def _sortable_time(ts: datetime | None) -> datetime:
-    """A time every job can be sorted on. Collectors mix naive and aware
-    timestamps, which cannot be compared, and a job with none sorts last."""
+    """A time every job can be sorted on; a job with none sorts last. Adapters
+    return aware times; a naive one is read as local wall time."""
     if ts is None:
-        return datetime.min
-    return ts.replace(tzinfo=None) if ts.tzinfo else ts
+        return _EARLIEST
+    return ts.astimezone(timezone.utc)
+
+
+def _naive_utc(since: datetime) -> datetime:
+    """``since`` for a column stored as naive UTC (clock.utcnow)."""
+    return since.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _naive_local(since: datetime) -> datetime:
+    """``since`` for a column stored as naive local wall time (datetime.now(), Postgres now())."""
+    return since.astimezone().replace(tzinfo=None)
+
+
+def _row_before(row: dict, since: datetime) -> bool:
+    """True when a batch row (naive local start_time/end_time strings) started before ``since``."""
+    raw_ts = row.get("start_time") or row.get("end_time")
+    if not raw_ts:
+        return False
+    try:
+        return datetime.fromisoformat(str(raw_ts).replace("Z", "+00:00")).astimezone() < since
+    except ValueError:
+        return False
 
 
 def _parse_kinds(raw: str | None) -> set[JobKind]:
@@ -323,10 +395,11 @@ def _parse_statuses(raw: str | None) -> set[JobStatus] | None:
 
 
 def _parse_since(raw: str | None) -> datetime | None:
+    """?since= as an aware time; one without an offset is read as local wall time."""
     if not raw:
         return None
     try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        return datetime.fromisoformat(raw.replace("Z", "+00:00")).astimezone()
     except ValueError:
         logger.warning("/api/jobs: bad since %r — ignoring", raw)
         return None
@@ -380,7 +453,7 @@ def list_jobs():
         "applied_filters": {
             "kind": sorted(k.value for k in kinds),
             "status": sorted(s.value for s in status_filter) if status_filter else None,
-            "since": since.isoformat() if since else None,
+            "since": wire_time(since),
             "limit": limit,
         },
     }), 200
@@ -432,7 +505,7 @@ def jobs_summary():
     counts: dict[str, dict[str, int]] = {}
     total_active = 0
     total_terminal_24h = 0
-    cutoff = utcnow().replace(tzinfo=None)
+    now = datetime.now(timezone.utc)
 
     for kind, collector in _COLLECTORS.items():
         try:
@@ -441,7 +514,7 @@ def jobs_summary():
                 bucket[job.status.value] = bucket.get(job.status.value, 0) + 1
                 if job.status.is_active:
                     total_active += 1
-                elif job.finished_at and (cutoff - job.finished_at.replace(tzinfo=None)).total_seconds() < 86400:
+                elif job.finished_at and (now - job.finished_at.astimezone(timezone.utc)).total_seconds() < 86400:
                     total_terminal_24h += 1
         except Exception as e:
             logger.exception("/api/jobs/summary: collector %s failed: %s", kind.value, e)
@@ -638,6 +711,14 @@ def job_detail(job_id: str):
 
     job = get_job(kind, native_id)
     if job is None:
+        # A progress-map job is dropped a minute after it ends; its terminal
+        # record stays in job_history, under unified:<id> for a render.
+        if kind in (JobKind.VIDEO_RENDER, JobKind.UNIFIED_PROGRESS):
+            from backend.services.job_history_service import history_job
+            record = history_job(f"{JobKind.UNIFIED_PROGRESS.value}:{native_id}", as_kind=kind)
+            is_render = (record or {}).get("metadata", {}).get("process_type") == "video_render"
+            if record is not None and is_render == (kind == JobKind.VIDEO_RENDER):
+                return jsonify(record), 200
         return jsonify({"error": f"Job not found: {job_id}"}), 404
 
     return jsonify(job.to_dict()), 200

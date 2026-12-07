@@ -2,12 +2,20 @@
 
 Enhance ladder (single source of truth):
   * verbatim ON  → always ``none`` (exact user text after sanitize)
-  * explicit enhance in {none, offline, director} → honor it
-  * director_mode / enhance=director → ``director``
+  * explicit enhance in {none, picks, offline, director} → honor it
+  * director_mode / enhance=director → ``director`` (chat-model rewrite, only
+    when a caller asks for it by name)
   * auto_enhance False → ``none``
-  * default (auto), tags family → ``offline`` (generator style/anatomy stuffing)
-  * default (auto), natural family (Z-Image) → ``director`` (LLM prose rewrite;
-    falls back to the exact prompt when no chat model answers — never stuffing)
+  * default → ``picks``: the prompt plus only what the person picked in a
+    visible control, which for stills is the Style (tag families: the style's
+    words; natural families such as Z-Image: one style sentence, nothing for
+    realistic). Nothing else is added.
+  * ``offline`` is asked for by name only: tag families also get the content
+    type's quality words, anatomy phrasing and the coherence guards.
+
+No chat model rewrites a prompt by default: the prompt wand (``prompt_wand``)
+does that on request, in the prompt box, where the person sees what is sent.
+``picks`` and ``offline`` build the same negative prompt.
 
 Which families are "natural" is declared in ``stills_defaults._FAMILY_DEFAULTS``.
 Chat and batch share this ladder.
@@ -19,7 +27,9 @@ from typing import Any, Literal, Optional
 
 logger = logging.getLogger(__name__)
 
-EnhanceMode = Literal["none", "offline", "director"]
+EnhanceMode = Literal["none", "picks", "offline", "director"]
+
+ENHANCE_MODES = ("none", "picks", "offline", "director")
 
 # Shared base negative used when enhance is on (chat used this; batch often empty).
 BASE_QUALITY_NEGATIVE = (
@@ -37,8 +47,8 @@ def resolve_enhance_mode(
 ) -> EnhanceMode:
     """Return the effective enhance mode for one stills request.
 
-    ``model`` (catalog key / HF id / auto) picks the default rung: natural-language
-    families default to the director rewrite, tag families to offline stuffing.
+    The default rung is ``picks`` for every family; ``model`` is accepted so
+    callers keep one signature, and decides nothing here.
     """
     if verbatim is None:
         try:
@@ -50,7 +60,7 @@ def resolve_enhance_mode(
         return "none"
 
     e = (enhance or "").strip().lower() if enhance is not None else ""
-    if e in ("none", "offline", "director"):
+    if e in ENHANCE_MODES:
         return e  # type: ignore[return-value]
     if e in ("auto", ""):
         pass
@@ -61,10 +71,9 @@ def resolve_enhance_mode(
         return "director"
     if auto_enhance is False:
         return "none"
-    if model is not None and prompt_style_for_model(model) == "natural":
-        return "director"
-    # Default product ladder for tag families: offline stuffing so chat == batch.
-    return "offline"
+    # auto_enhance True is what every page and dataclass sent by default, so it
+    # does not ask for the content-type words; only enhance="offline" does.
+    return "picks"
 
 
 def prompt_style_for_model(model: str | None) -> str:
@@ -103,7 +112,7 @@ def resolve_stills_negative(
 
     - enhance ``none`` (incl. verbatim): user negative only (may be empty)
     - a ComfyUI prose model (``_comfy_prose_model``): user negative only
-    - offline/director: user + base quality + style negatives (deduped lightly)
+    - picks/offline/director: user + base quality + style negatives (deduped lightly)
     """
     user = (user_negative or "").strip()
     if enhance_mode == "none" or _comfy_prose_model(model):
@@ -150,7 +159,8 @@ def apply_enhance_to_prompts(
 ) -> list[str]:
     """Apply director rewrite when mode is director; otherwise return prompts as-is.
 
-    Offline stuffing happens inside OfflineImageGenerator when auto_enhance=True.
+    The picks and offline words are added inside OfflineImageGenerator
+    (ImageGenerationRequest.auto_enhance with its enhance_mode).
     ``model`` selects the rewrite contract (prose for natural families).
     """
     if not prompts:
@@ -172,7 +182,7 @@ def apply_enhance_to_prompts(
 
 def auto_enhance_flag(enhance_mode: EnhanceMode) -> bool:
     """Map enhance mode → ImageGenerationRequest.auto_enhance."""
-    return enhance_mode == "offline"
+    return enhance_mode in ("picks", "offline")
 
 
 def policy_snapshot(

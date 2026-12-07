@@ -1,10 +1,11 @@
 """The Image Edit page: photo uploads, face checks, likeness consent, and runs.
 
 Every run is one of the photo tools chat and MCP use (generate_identity,
-edit_image, outpaint_image, remove_background) with the page's typed settings,
-started as a tool job (backend/services/tool_jobs.py) and polled over
-GET /api/tools/jobs/<id>. The page chooses the mode; nothing here guesses it
-from wording.
+edit_image, outpaint_image, remove_background) with the page's typed settings.
+Runs wait in line and render one at a time, and each is kept with what was
+asked and what came out (backend/services/image_edit_runs.py), so the page can
+list them, cancel them, run one again or load it back into the form. The page
+chooses the mode; nothing here guesses it from wording.
 
 Pictures are named, not pathed: a photo uploaded here lives in
 outputs/edit_inputs and a result in outputs/generated_images, and the page
@@ -76,6 +77,23 @@ IDENTITY_SIZES = {
     "vertical": (1088, 1920),
 }
 EXPAND_MAX_PX = 1024
+# The family of user LoRA (user_model_families) each engine's graph stacks.
+# PuLID renders on FLUX.1 dev and Kontext is a FLUX.1 dev model, so both take
+# FLUX.1 LoRAs; MOSS-Image Edit is MOSS-Image with its edit LoRA.
+ENGINE_LORA_FAMILY = {
+    "qwen-image-edit": "qwen-image-edit",
+    "flux-kontext-dev": "flux",
+    "moss-image-edit": "moss-image",
+}
+IDENTITY_LORA_FAMILY = "flux"
+# Editing models whose graph can keep an edit to a painted area.
+MASK_ENGINES = ("qwen-image-edit",)
+MASK_PREFIX = "page_mask_"
+# A painted area is read as painted where the stroke is at least this opaque.
+MASK_THRESHOLD = 32
+MAX_LORAS = 4
+MAX_TAKES = 4
+LORA_STRENGTH_RANGE = (0.0, 2.0)
 # "New scene, same face" can restage the photo with FLUX.1 Kontext instead of
 # drawing a new picture with PuLID. Measured 2026-10-31 on three made-up faces,
 # three seeds each, scored with likeness_score: put in a new place (full body on
@@ -141,6 +159,137 @@ def _picture_row(path: str, folder: str, *, check_faces: bool) -> Dict[str, Any]
     return row
 
 
+def _user_models():
+    """The generator that holds the person's own models and LoRAs, or None."""
+    try:
+        from backend.services.batch_image_generator import get_batch_image_generator
+        return get_batch_image_generator().image_generator
+    except Exception:  # noqa: BLE001 - the page works without LoRAs
+        logger.warning("image edit: the user model catalog could not be read", exc_info=True)
+        return None
+
+
+def _lora_rows() -> List[Dict[str, Any]]:
+    """The LoRAs added in Manage Image Models, as the page lists them."""
+    gen = _user_models()
+    if gen is None:
+        return []
+    from backend.services.user_image_models import catalog_rows
+    keep = ("id", "name", "family", "applies_to", "strength", "trigger_words",
+            "is_downloaded", "commercial_blocked")
+    return [{k: row.get(k) for k in keep} for row in catalog_rows(gen)]
+
+
+def _lora_family_labels() -> Dict[str, str]:
+    """The display name of each LoRA family an engine here stacks."""
+    from backend.services.user_image_models import GENERATION_FAMILIES
+    families = {*ENGINE_LORA_FAMILY.values(), IDENTITY_LORA_FAMILY}
+    return {f: (GENERATION_FAMILIES.get(f) or {}).get("label", f) for f in sorted(families)}
+
+
+def _run_lora_family(mode: str, body: Dict[str, Any]) -> Optional[str]:
+    """The LoRA family the graph of this run stacks, or None when it takes none."""
+    if _restage(mode, body):
+        return ENGINE_LORA_FAMILY[RESTAGE_ENGINE]
+    if mode == "identity":
+        return IDENTITY_LORA_FAMILY
+    if mode == "edit":
+        return ENGINE_LORA_FAMILY.get(_edit_engine(body))
+    if mode == "expand":
+        return _expand_lora_family()
+    return None
+
+
+def _expand_lora_family() -> Optional[str]:
+    """Expand renders on Qwen-Image-Edit when installed, else on Kontext."""
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+    gen = ComfyUIImageGenerator()
+    if gen.qwen_edit_installed():
+        return ENGINE_LORA_FAMILY["qwen-image-edit"]
+    if gen._kontext_installed():
+        return ENGINE_LORA_FAMILY["flux-kontext-dev"]
+    return None
+
+
+def _resolve_loras(mode: str, body: Dict[str, Any]):
+    """(LoRAs as ``{"path", "strength"}``, None) for the run's picks, or (None, (message, status))."""
+    picks = body.get("adapters") if isinstance(body.get("adapters"), list) else []
+    picks = [p for p in picks if (p.get("id") if isinstance(p, dict) else p)]
+    if not picks:
+        return [], None
+    if len(picks) > MAX_LORAS:
+        return None, (f"At most {MAX_LORAS} LoRAs stack on one edit.", 400)
+    family = _run_lora_family(mode, body)
+    if not family:
+        return None, ("This edit does not take LoRAs. Switch them off and run it again.", 400)
+    gen = _user_models()
+    if gen is None:
+        return None, ("Your LoRAs could not be read on this install.", 503)
+    from backend.services.user_image_models import lora_strength, resolve_user_loras
+    paths, _scale, problem = resolve_user_loras(gen, "", picks, family=family)
+    if problem:
+        return None, (problem, 400)
+    entries = getattr(gen, "user_entries", {}) or {}
+    low, high = LORA_STRENGTH_RANGE
+    loras = []
+    for pick, path in zip(picks, paths):
+        lora_id = (pick.get("id") if isinstance(pick, dict) else pick).strip()
+        strength = float(lora_strength(entries.get(lora_id), pick))
+        loras.append({"path": path, "strength": min(high, max(low, strength))})
+    return loras, None
+
+
+def _edit_engine(body: Dict[str, Any]) -> str:
+    """The editing model an edit run uses: the one named, or the one Automatic picks."""
+    engine = str((body.get("settings") or {}).get("engine") or "auto")
+    if engine != "auto":
+        return engine
+    from backend.tools.image_tools import EditImageTool
+    backend = EditImageTool._pick_edit_backend("auto")
+    return {"qwen": "qwen-image-edit", "kontext": "flux-kontext-dev", "moss": "moss-image-edit"}.get(backend, "")
+
+
+def edit_area_masks(mask_path: str, source: str) -> Dict[str, str]:
+    """The two masks a painted-area edit reads, at the photo's size.
+
+    ``noise`` is the painted area grown a little, so the model has room to
+    join its work to the picture; ``blend`` is that area with a soft edge, used
+    to lay the result over the photo. Grow and feather scale with the picture
+    (1.5% of its longer side, at least 8 px).
+    """
+    from PIL import Image, ImageFilter
+    with Image.open(source) as photo:
+        size = photo.size
+    with Image.open(mask_path) as painted:
+        area = painted.convert("L").resize(size, Image.BILINEAR).point(lambda v: 255 if v >= 128 else 0)
+    grow = max(8, round(max(size) * 0.015))
+    noise = area.filter(ImageFilter.MaxFilter(2 * grow + 1))
+    blend = noise.filter(ImageFilter.GaussianBlur(radius=grow / 2))
+    folder = os.path.join(_outputs_dir(), UPLOAD_DIR_NAME)
+    stem = uuid.uuid4().hex[:12]
+    paths = {}
+    for key, picture in (("noise", noise), ("blend", blend)):
+        paths[key] = os.path.join(folder, f"edit_mask_{key}_{stem}.png")
+        picture.convert("RGB").save(paths[key])
+    return paths
+
+
+def _resolve_mask(mode: str, body: Dict[str, Any], source: str):
+    """(mask files, None) for the run's painted area, (None, None) without one, or (None, (message, status))."""
+    ref = body.get("mask")
+    if not ref:
+        return None, None
+    if mode != "edit":
+        return None, ("A painted area is used by Edit the photo only.", 400)
+    path = _resolve(ref)
+    if not path or not os.path.basename(path).startswith(MASK_PREFIX):
+        return None, ("The painted area is no longer on this machine; paint it again.", 400)
+    if _edit_engine(body) not in MASK_ENGINES:
+        return None, ("Changing only a painted area runs on Qwen-Image-Edit. Pick it as the editing "
+                      "model, or clear the painted area to edit the whole picture.", 400)
+    return edit_area_masks(path, source), None
+
+
 def _pack_state(pack_id: str) -> Dict[str, Any]:
     from backend.services.image_editing_packs import pack_by_id, pack_installed
     pack = pack_by_id(pack_id)
@@ -160,7 +309,9 @@ def capabilities():
 
         pulid = _pack_state("pulid-flux")
         engines = [dict(_pack_state(pack_id), model=model) for pack_id, model in EDIT_ENGINES]
-        engines = [dict(e, auto=auto_pick(e["id"])) for e in engines if e.get("enabled")]
+        engines = [dict(e, auto=auto_pick(e["id"]), lora_family=ENGINE_LORA_FAMILY.get(e["id"]),
+                        mask=e["id"] in MASK_ENGINES)
+                   for e in engines if e.get("enabled")]
         restage = next((e for e in engines if e["model"] == RESTAGE_ENGINE), {"installed": False})
         qwen = next((e for e in engines if e["id"] == "qwen-image-edit"), {"installed": False})
         any_engine = any(e["installed"] for e in engines)
@@ -171,13 +322,20 @@ def capabilities():
         expand_ready = qwen["installed"] or any(
             e["installed"] for e in engines if e["id"] == "flux-kontext-dev")
 
+        expand_family = (ENGINE_LORA_FAMILY["qwen-image-edit"] if qwen["installed"]
+                         else ENGINE_LORA_FAMILY["flux-kontext-dev"] if expand_ready else None)
         data = {
+            "loras": _lora_rows(),
+            "lora_families": _lora_family_labels(),
+            "max_loras": MAX_LORAS,
+            "lora_strength": {"min": LORA_STRENGTH_RANGE[0], "max": LORA_STRENGTH_RANGE[1]},
             "modes": {
                 "identity": {
                     "available": pulid["installed"] or restage["installed"],
                     "reason": None if pulid["installed"] or restage["installed"]
                     else missing_message("generate_identity"),
                     "engines": {"pulid": pulid["installed"], "kontext": restage["installed"]},
+                    "lora_family": IDENTITY_LORA_FAMILY,
                     "install": "pulid-flux",
                     "max_references": MAX_REFERENCES,
                     "face_check": detector_path() is not None,
@@ -205,6 +363,7 @@ def capabilities():
                     "reason": None if expand_ready else missing_message("outpaint_image"),
                     "install": "qwen-image-edit",
                     "adds_canvas": bool(qwen["installed"]),
+                    "lora_family": expand_family,
                     "max_px": EXPAND_MAX_PX,
                 },
                 "background": {
@@ -254,15 +413,56 @@ def upload():
                             message="Photo stored", status_code=201)
 
 
+@image_edit_bp.route("/masks", methods=["POST"])
+def mask():
+    """Store the area painted over a photo: the strokes' picture, white where the edit goes.
+
+    The strokes arrive on a transparent canvas of any size; their opacity is
+    the mask, stretched to the photo's size.
+    """
+    from PIL import Image, UnidentifiedImageError
+    import io
+
+    photo = _resolve(request.form.get("image"))
+    if not photo:
+        return error_response("That picture is not one this page uploaded or made.", 404)
+    file = request.files.get("file")
+    if file is None:
+        return error_response("Send the painted area as the 'file' field.", 400)
+    raw = file.read(UPLOAD_MAX_BYTES + 1)
+    if len(raw) > UPLOAD_MAX_BYTES:
+        return error_response("The painted area is too large a file.", 413)
+    try:
+        with Image.open(io.BytesIO(raw)) as opened:
+            strokes = opened.convert("RGBA").getchannel("A") if "A" in opened.getbands() else opened.convert("L")
+            strokes.load()
+        with Image.open(photo) as picture:
+            size = picture.size
+    except (UnidentifiedImageError, OSError) as e:
+        return error_response(f"The painted area could not be read: {e}", 400)
+    area = strokes.resize(size, Image.BILINEAR).point(lambda v: 255 if v >= MASK_THRESHOLD else 0)
+    covered = area.histogram()[255] / float(size[0] * size[1])
+    if covered <= 0:
+        return error_response("Nothing is painted yet. Brush over the part to change.", 400)
+    folder = os.path.join(_outputs_dir(), UPLOAD_DIR_NAME)
+    os.makedirs(folder, exist_ok=True)
+    name = f"{MASK_PREFIX}{uuid.uuid4().hex[:12]}.png"
+    area.save(os.path.join(folder, name))
+    return success_response(data={"url": _served_url(UPLOAD_DIR_NAME, name), "coverage": round(covered, 4)},
+                            message="Painted area stored", status_code=201)
+
+
 @image_edit_bp.route("/faces", methods=["POST"])
 def faces():
-    """Run the face check on a picture already on the page."""
+    """A picture already on the page as the page lists it, with the face check
+    unless ``check_faces`` is false."""
     body = request.get_json(silent=True) or {}
     path = _resolve(body.get("image"))
     if not path:
         return error_response("That picture is not one this page uploaded or made.", 404)
     folder = os.path.basename(os.path.dirname(path))
-    return success_response(data=_picture_row(path, folder, check_faces=True), message="Face check")
+    check = body.get("check_faces") is not False
+    return success_response(data=_picture_row(path, folder, check_faces=check), message="Picture")
 
 
 @image_edit_bp.route("/consent", methods=["POST"])
@@ -378,10 +578,47 @@ def _params_for(mode: str, body: Dict[str, Any], source: str, refs: List[str]):
         pad = {side: _int(settings.get(side), 0, low=0, high=EXPAND_MAX_PX) for side in ("left", "right", "top", "bottom")}
         if not any(pad.values()):
             return None, ("Choose how far to extend at least one side.", 400)
-        return {"image": source, "instruction": text, **{k: v - v % 8 for k, v in pad.items()}}, None
+        params = {"image": source, "instruction": text, **{k: v - v % 8 for k, v in pad.items()}}
+        steps = _int(settings.get("steps"))
+        if steps:
+            params["steps"] = steps
+        seed = _int(settings.get("seed"), low=0, high=2**32 - 1)
+        if seed is not None:
+            params["seed"] = seed
+        return params, None
     if mode == "background":
+        if _backdrop(settings) is False:
+            return None, ("The background color must look like #1a2b3c.", 400)
         return {"image": source}, None
     return None, (f"Unknown mode '{mode}'.", 400)
+
+
+def _backdrop(settings: Dict[str, Any]):
+    """The color to put behind a cut-out: (r, g, b), None for transparent, False when unreadable."""
+    raw = str(settings.get("background") or "").strip().lower()
+    if raw in ("", "transparent"):
+        return None
+    if len(raw) == 7 and raw.startswith("#"):
+        try:
+            return tuple(int(raw[i:i + 2], 16) for i in (1, 3, 5))
+        except ValueError:
+            return False
+    return False
+
+
+def _fill_backdrop(result, color) -> None:
+    """Put ``color`` behind the cut-out a remove_background run saved."""
+    meta = getattr(result, "metadata", None) or {}
+    if not getattr(result, "success", False) or not meta.get("filename"):
+        return
+    from PIL import Image
+    path = os.path.join(_outputs_dir(), RESULT_DIR_NAME, meta["filename"])
+    with Image.open(path) as cut:
+        cut = cut.convert("RGBA")
+        filled = Image.new("RGBA", cut.size, (*color, 255))
+        filled.alpha_composite(cut)
+    filled.convert("RGB").save(path)
+    result.metadata = {**meta, "background": "#%02x%02x%02x" % color}
 
 
 def _restage(mode: str, body: Dict[str, Any]) -> bool:
@@ -412,62 +649,217 @@ def _score_restage(result, photos: List[str]) -> None:
         result.output = f"{result.output or ''}\n{line}"
 
 
-@image_edit_bp.route("/run", methods=["POST"])
-def run():
-    """Start one edit as a tool job; answer with the job to poll."""
-    body = request.get_json(silent=True) or {}
+class _Refused(Exception):
+    """A run the page asked for is turned away: ``message`` and the HTTP ``status``."""
+
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.message, self.status = message, status
+
+
+def _checked(found):
+    """The value of a (value, refusal) pair, or the refusal raised."""
+    value, refusal = found
+    if refusal:
+        raise _Refused(*refusal)
+    return value
+
+
+def _enqueue(body: Dict[str, Any], takes: int = 1) -> List[Dict[str, Any]]:
+    """Check one request and put it in line, once per take. Raises _Refused."""
+    import random
+
     mode = str(body.get("mode") or "")
     tool_name = MODE_TOOLS.get(mode)
     if tool_name is None:
-        return error_response(f"Unknown mode '{mode}'.", 400)
+        raise _Refused(f"Unknown mode '{mode}'.")
     restage = _restage(mode, body)
     if restage:
         tool_name = MODE_TOOLS["edit"]
     source = _resolve(body.get("image"))
     if not source:
-        return error_response("Add a photo first.", 400)
+        raise _Refused("Add a photo first.")
     refs = []
     for ref in (body.get("references") or [])[:2]:
         path = _resolve(ref)
         if not path:
-            return error_response("A reference photo is no longer on this machine; add it again.", 400)
+            raise _Refused("A reference photo is no longer on this machine; add it again.")
         refs.append(path)
     try:
-        params, refusal = _params_for(mode, body, source, refs)
+        params = _checked(_params_for(mode, body, source, refs))
     except (TypeError, ValueError) as e:
-        return error_response(f"A setting is not a number: {e}", 400)
-    if refusal:
-        message, status = refusal
-        return error_response(message, status)
+        raise _Refused(f"A setting is not a number: {e}") from None
+    try:
+        loras = _checked(_resolve_loras(mode, body))
+    except (TypeError, ValueError) as e:
+        raise _Refused(f"A LoRA strength is not a number: {e}") from None
+    if loras:
+        params["_loras"] = loras
+    try:
+        masks = _checked(_resolve_mask(mode, body, source))
+    except OSError as e:
+        raise _Refused(f"The painted area could not be read: {e}") from None
+    if masks:
+        params["_mask"] = masks
+    backdrop = _backdrop(body.get("settings") or {}) if mode == "background" else None
 
     registry = getattr(current_app, "tool_registry", None)
     if registry is None:
         from backend.tools import initialize_all_tools
         registry = initialize_all_tools()
     if registry is None or not registry.get_tool(tool_name):
-        return error_response(f"The {tool_name} tool is not available on this install.", 503)
+        raise _Refused(f"The {tool_name} tool is not available on this install.", 503)
 
-    from backend.services import tool_jobs
+    from backend.services import image_edit_runs
     from backend.services.tool_confirmation import trusted_caller
 
-    def _run():
-        # The person pressed the button on this page; that is the approval.
-        with trusted_caller("rest:image_edit"):
-            result = registry.execute_tool(tool_name, **params)
-        if restage:
-            _score_restage(result, [source])
-        return result
+    def work_for(run_params):
+        def _run():
+            # The person pressed the button on this page; that is the approval.
+            with trusted_caller("rest:image_edit"):
+                result = registry.execute_tool(tool_name, **run_params)
+            if restage:
+                _score_restage(result, [source])
+            if backdrop:
+                _fill_backdrop(result, backdrop)
+            return result
+        return _run
 
+    title = MODE_TITLES[mode]
+    if restage:
+        title = "Image Edit: restage the photo (Kontext)"
+    elif mode == "identity" and params.get("others"):
+        title = "Image Edit: scene for the faces"
+    elif mode == "identity" and params.get("scene"):
+        title = "Image Edit: putting the faces on"
+    # One scene at a time: its second step is chosen by hand. A cut-out has no seed to vary.
+    if "seed" not in params or params.get("others") or params.get("scene"):
+        takes = 1
+    kept = {k: body[k] for k in ("mode", "image", "references", "person2", "prompt", "settings",
+                                 "adapters", "loraNames", "mask", "scene") if body.get(k) not in (None, "", [])}
+    sources = [u for u in (body.get("image"), *(body.get("references") or [])[:2], *(body.get("person2") or [])[:2]) if u]
+    records = []
+    for take in range(max(1, takes)):
+        run_params, asked = dict(params), dict(kept)
+        if take:
+            # Every take after the first is the same request on a seed of its own.
+            run_params["seed"] = random.randrange(2**32)
+            asked["settings"] = {**(kept.get("settings") or {}), "seed": run_params["seed"]}
+        try:
+            records.append(image_edit_runs.create(
+                mode=mode, request=asked, sources=sources, title=title, tool=tool_name, work=work_for(run_params)))
+        except image_edit_runs.RunsBusy as e:
+            if records:
+                break
+            raise _Refused(str(e), 429) from None
+    logger.info("Image Edit page: %d %s run(s) queued", len(records), tool_name)
+    return records
+
+
+@image_edit_bp.route("/run", methods=["POST"])
+def run():
+    """Put one edit in line (``takes`` of it, each on its own seed); answer with the runs."""
+    body = request.get_json(silent=True) or {}
     try:
-        title = MODE_TITLES[mode]
-        if restage:
-            title = "Image Edit: restage the photo (Kontext)"
-        elif mode == "identity" and params.get("others"):
-            title = "Image Edit: scene for the faces"
-        elif mode == "identity" and params.get("scene"):
-            title = "Image Edit: putting the faces on"
-        snapshot = tool_jobs.submit(tool_name, _run, for_mcp=False, title=title)
-    except tool_jobs.ToolJobsBusy as e:
-        return error_response(str(e), 429)
-    logger.info("Image Edit page: %s started as %s", tool_name, snapshot["job_id"])
-    return success_response(data={**snapshot, "mode": mode}, message="Started", status_code=202)
+        takes = _int(body.get("takes"), 1, low=1, high=MAX_TAKES)
+        records = _enqueue(body, takes)
+    except _Refused as e:
+        return error_response(e.message, e.status)
+    except (TypeError, ValueError):
+        return error_response("Takes must be a number.", 400)
+    return success_response(data={"runs": records}, message="Queued", status_code=202)
+
+
+@image_edit_bp.route("/runs", methods=["GET"])
+def runs():
+    """The page's runs, newest first: those waiting or rendering, and the earlier ones."""
+    from backend.services import image_edit_runs
+    try:
+        limit = _int(request.args.get("limit"), 200, low=1, high=1000)
+    except (TypeError, ValueError):
+        limit = 200
+    return success_response(data={"runs": image_edit_runs.list_runs(limit)}, message="Image Edit runs")
+
+
+@image_edit_bp.route("/runs/<run_id>/cancel", methods=["POST"])
+def cancel_run(run_id: str):
+    """Take a waiting run out of line, or stop the one rendering."""
+    from backend.services import image_edit_runs
+    record = image_edit_runs.cancel(run_id)
+    if record is None:
+        return error_response("That edit is not in the list any more.", 404)
+    return success_response(data=record, message="Cancelled" if record["status"] == "cancelled" else "Stopping")
+
+
+@image_edit_bp.route("/runs/<run_id>/retry", methods=["POST"])
+def retry_run(run_id: str):
+    """Put an earlier run in line again, exactly as it was asked."""
+    from backend.services import image_edit_runs
+    record = image_edit_runs.get(run_id)
+    if record is None:
+        return error_response("That edit is not in the list any more.", 404)
+    try:
+        records = _enqueue(dict(record.get("request") or {}))
+    except _Refused as e:
+        return error_response(e.message, e.status)
+    return success_response(data={"runs": records}, message="Queued", status_code=202)
+
+
+def _remove_result(record: Dict[str, Any]) -> None:
+    """Delete the picture a run made (and nothing else: its photos may be in other runs)."""
+    path = _resolve((record.get("result") or {}).get("image_url"))
+    if path and os.path.basename(os.path.dirname(path)) == RESULT_DIR_NAME:
+        os.remove(path)
+
+
+@image_edit_bp.route("/runs/<run_id>", methods=["DELETE"])
+def delete_run(run_id: str):
+    """Delete a finished run: its record and the picture it made."""
+    from backend.services import image_edit_runs
+    try:
+        problem = image_edit_runs.delete(run_id, _remove_result)
+    except OSError as e:
+        return error_response(f"The picture could not be deleted: {e}", 500)
+    if problem == "unknown":
+        return error_response("That edit is not in the list any more.", 404)
+    if problem == "active":
+        return error_response("Cancel this edit before deleting it.", 409)
+    return success_response(data={"id": run_id}, message="Deleted")
+
+
+@image_edit_bp.route("/runs/clear", methods=["POST"])
+def clear_runs():
+    """Forget the failed and cancelled runs. None of them made a picture."""
+    from backend.services import image_edit_runs
+    return success_response(data={"cleared": image_edit_runs.clear_unfinished()}, message="Cleared")
+
+
+@image_edit_bp.route("/runs/import", methods=["POST"])
+def import_runs():
+    """Take in the results the page used to list in the browser, so they are kept with the rest."""
+    from backend.services import image_edit_runs
+    body = request.get_json(silent=True) or {}
+    known = {(r.get("result") or {}).get("image_url") for r in image_edit_runs.list_runs(1000)}
+    added = 0
+    for entry in (body.get("entries") or [])[:100]:
+        if not isinstance(entry, dict) or entry.get("mode") not in MODE_TOOLS:
+            continue
+        url = entry.get("url")
+        if url in known or not _resolve(url):
+            continue
+        sources = [u for u in (entry.get("sources") or []) if isinstance(u, str)][:5]
+        asked = {"mode": entry["mode"], "prompt": str(entry.get("prompt") or ""),
+                 "image": sources[0] if sources else None, "references": sources[1:3],
+                 "settings": {k: v for k, v in (("seed", entry.get("seed")), ("engine", entry.get("engine")))
+                              if v is not None}}
+        try:
+            created = float(entry.get("created") or 0) / 1000.0
+        except (TypeError, ValueError):
+            created = 0.0
+        image_edit_runs.add_finished(
+            mode=entry["mode"], request=asked, sources=sources,
+            result={"image_url": url, "seed": entry.get("seed"), "likeness": entry.get("likeness")},
+            created=created or os.path.getmtime(_resolve(url)))
+        known.add(url)
+        added += 1
+    return success_response(data={"added": added}, message="Imported")

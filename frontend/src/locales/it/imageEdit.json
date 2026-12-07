@@ -9,7 +9,7 @@
     "identity": "Mantiene il volto delle tue foto e inserisce la persona in una scena che descrivi.",
     "edit": "Modifica qualcosa nella foto mantenendo il resto: stessa immagine, stessa posa.",
     "expand": "Estende l'immagine oltre i bordi e riempie la nuova area per adattarla.",
-    "background": "Taglia il soggetto e lascia uno sfondo trasparente."
+    "background": "Rimuove il soggetto, su uno sfondo trasparente o su un colore scelto da te."
   },
   "unavailable": "Non installato",
   "install": "Installa",
@@ -25,7 +25,7 @@
     "add": "Aggiungi foto",
     "addAnother": "Aggiungi un'altra",
     "addReference": "Aggiungi una foto di riferimento",
-    "drop": "Trascina una foto qui o clicca per sceglierne una",
+    "drop": "Trascina una foto qui, incollane una o clicca per sceglierne una",
     "uploading": "Caricamento in corso...",
     "remove": "Rimuovi foto",
     "uploadFailed": "La foto non è stata aggiunta: {{message}}",
@@ -110,7 +110,10 @@
     "presetAll": "Tutti i lati",
     "presetWider": "Più largo",
     "presetTaller": "Più alto",
-    "insideFrame": "Solo FLUX.1 Kontext è installato, quindi l'immagine mantiene la sua dimensione e la visuale si allarga all'interno. Qwen-Image-Edit aggiunge una tela reale."
+    "insideFrame": "Solo FLUX.1 Kontext è installato, quindi l'immagine mantiene la sua dimensione e la visuale si allarga all'interno. Qwen-Image-Edit aggiunge una tela reale.",
+    "takes": "Versioni",
+    "takesHelp": "Quante versioni mette in coda una singola esecuzione. Ogni presa dopo la prima riceve un nuovo seed.",
+    "takesTwoStep": "Con altre persone crea una scena alla volta."
   },
   "run": {
     "identity": "Genera",
@@ -126,10 +129,7 @@
     "identityScene": "Crea la scena"
   },
   "job": {
-    "queued": "In coda",
-    "running": "Lavoro in corso… {{seconds}} s",
-    "lost": "Il backend è stato riavviato, quindi questa esecuzione è andata persa. Avviala di nuovo.",
-    "pollFailed": "Perdita di tracciamento dell'esecuzione: {{message}}"
+    "running": "Lavoro in corso… {{seconds}} s"
   },
   "result": {
     "title": "Risultato",
@@ -144,8 +144,8 @@
     "again": "Esegui di nuovo",
     "reuseSeed": "Mantieni seed {{seed}}",
     "seed": "Seed {{seed}}",
-    "history": "Risultati recenti",
-    "clearHistory": "Cancella lista"
+    "loras": "LoRAs: {{names}}",
+    "masked": "solo area dipinta"
   },
   "likeness": {
     "strong": "Somiglianza {{score}}: forte",
@@ -163,5 +163,71 @@
     "kontext": "Rimettere in scena la foto (Kontext)",
     "pulidHelp": "Disegna una nuova immagine attorno al viso. Ideale per costumi e personaggi.",
     "kontextHelp": "Trasforma la tua foto nella nuova scena. Ideale per collocare la persona in un posto nuovo o accanto ad altre persone. Usa la prima foto; descrivi chiunque altro nella scena."
+  },
+  "loras": {
+    "title": "LoRAs",
+    "help": "Le tue LoRAs {{family}}. Ognuna è spenta finché non la attivi; lo slider ne indica la forza.",
+    "none": "Nessuna LoRA {{family}} è installata, ed è il tipo che richiede questo modello di editing.",
+    "add": "Aggiungi una LoRA",
+    "strengthOf": "Forza di {{name}}",
+    "max_one": "Al massimo {{count}} LoRA per un singolo editing.",
+    "max_other": "Al massimo {{count}} LoRAs per un singolo editing.",
+    "forOtherModels_one": "Altre {{count}} LoRA sono per un altro modello, non {{family}}.",
+    "forOtherModels_other": "Altre {{count}} LoRAs sono per altri modelli, non {{family}}."
+  },
+  "backdrop": {
+    "title": "Sfondo",
+    "transparent": "Trasparente",
+    "white": "Bianco",
+    "black": "Nero",
+    "custom": "Colore",
+    "pick": "Colore dello sfondo",
+    "help": "Trasparente salva un PNG senza sfondo. Un colore riempie lo spazio dietro il soggetto."
+  },
+  "area": {
+    "paint": "Dipingi l'area da modificare",
+    "change": "Ripittura l'area",
+    "remove": "Cancella l'area",
+    "off": "Senza un'area dipinta, la modifica potrebbe cambiare qualsiasi cosa nella foto.",
+    "on": "Cambia solo l'area dipinta. Il resto della foto rimane esattamente com'è.",
+    "notThisModel": "L'area dipinta non è utilizzata da questo modello di editing, quindi viene modificata l'intera foto. Qwen-Image-Edit la utilizza.",
+    "title": "Dipingi l'area da modificare",
+    "help": "Passa il pennello sulla parte che la modifica potrebbe cambiare, leggermente oltre i suoi bordi. Indica cosa cambiare nella casella come al solito.",
+    "brush": "Pennello",
+    "eraser": "Gomma",
+    "size": "Dimensione pennello",
+    "undo": "Annulla",
+    "clear": "Cancella",
+    "cancel": "Annulla",
+    "done": "Usa quest'area",
+    "canvas": "La foto su cui dipingere",
+    "failed": "L'area dipinta non è stata salvata: {{message}}"
+  },
+  "queue": {
+    "title": "Coda",
+    "active_one": "{{count}} attiva",
+    "active_other": "{{count}} attive",
+    "waiting": "In attesa, posizione {{position}} in coda",
+    "stopping": "Arresto in corso…",
+    "failed": "Fallito",
+    "cancelled": "Annullato",
+    "retry": "Riprova",
+    "cancel": "Rimuovi dalla coda",
+    "stop": "Ferma questa modifica",
+    "dismiss": "Rimuovi dall'elenco",
+    "clear": "Cancella falliti e annullati",
+    "listFailed": "L'elenco delle modifiche non è stato letto: {{message}}",
+    "cancelFailed": "Impossibile annullare: {{message}}"
+  },
+  "history": {
+    "title": "Modifiche precedenti",
+    "help": "Clicca su una per visualizzarla. «Regola e riprova» riporta le sue foto, parole e impostazioni nel modulo.",
+    "adjust": "Regola e riprova",
+    "delete": "Elimina questa modifica",
+    "deleteConfirm": "Eliminare questa modifica? La sua immagine verrà rimossa dal disco.",
+    "deleteAction": "Elimina",
+    "scene": "Scena",
+    "loaded": "Le foto, le parole e le impostazioni di quella modifica sono tornate nel modulo. Cambia ciò che desideri, poi eseguila.",
+    "loadFailed": "Quella modifica non è stata caricata: {{message}}"
   }
 }

@@ -175,10 +175,28 @@ def test_node_error_names_the_node(comfy):
     assert result.error.startswith("ComfyUI failed in WanImageToVideo (node 7): mat1 and mat2 shapes")
 
 
-def test_interrupt_is_a_cancel(comfy):
-    comfy.fake.history_entry = {"status": {"status_str": "error", "completed": False, "messages": [
-        ["execution_interrupted", {"prompt_id": "p", "node_id": "10", "node_type": "KSampler", "executed": []}]]}}
+_INTERRUPTED = {"status": {"status_str": "error", "completed": False, "messages": [
+    ["execution_interrupted", {"prompt_id": "p", "node_id": "10", "node_type": "KSampler", "executed": []}]]}}
+
+
+@pytest.fixture
+def interrupt_notes(tmp_path, monkeypatch):
+    from backend.services import interrupt_requests
+    monkeypatch.setattr(interrupt_requests, "_path", lambda: tmp_path / interrupt_requests.FILE_NAME)
+    return interrupt_requests
+
+
+def test_an_interrupt_this_install_asked_for_is_a_cancel(comfy, interrupt_notes):
+    interrupt_notes.note(None, reason="cancel")
+    comfy.fake.history_entry = _INTERRUPTED
     assert _render(comfy).error_kind == "cancelled"
+
+
+def test_an_interrupt_from_outside_is_not_a_cancel(comfy, interrupt_notes):
+    comfy.fake.history_entry = _INTERRUPTED
+    result = _render(comfy)
+    assert result.error_kind == "interrupted"
+    assert "not cancelled here" in result.error
 
 
 class _Clock:

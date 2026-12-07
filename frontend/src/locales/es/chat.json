@@ -164,13 +164,6 @@
     "label": "Ensamblado desde resultados de herramientas",
     "tooltip": "El modelo usó todo su presupuesto de herramientas y respondió con lo que encontró."
   },
-  "webSearchOffer": {
-    "search": "Buscar en la web esto",
-    "searchTooltip": "Envía tu pregunta al motor de búsqueda, una vez.",
-    "searchSent": "Búsqueda enviada.",
-    "enable": "Activar acceso web para buscar esto",
-    "enableHint": "El acceso web está desactivado, por lo que no se envió nada. Actívalo en Ajustes > Chat > Acceso web y vuelve a preguntar."
-  },
   "agentNote": {
     "sending": "Nota al agente — enviando…",
     "sent": "Nota al agente mientras trabajaba",
@@ -386,7 +379,7 @@
     "webSearch": {
       "label": "Búsqueda web",
       "hint": "Busca en la web y responde basándote en lo que encuentre",
-      "off": "El acceso a la web está desactivado. Actívalo en Ajustes para buscar en la web"
+      "off": "La búsqueda web está desactivada. Para buscar en la web, pon el Acceso a la red en Internet con Búsqueda web activada, en Ajustes"
     },
     "code": {
       "label": "Explora mi Código",

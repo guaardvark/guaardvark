@@ -4,8 +4,8 @@
 // is approved, except one a person starts from the app to a Discord webhook set
 // to post without approval; anything an agent queues (chat, MCP, a schedule)
 // waits whatever that switch says. A waiting publish can be edited here first;
-// Approve sends the revision on screen. Outreach: drafts to approve, then approved
-// Reddit/YouTube/Facebook drafts to start with "Post now, I'm watching".
+// Approve sends the revision on screen. Outreach: drafts to approve, then the
+// queue of approved Reddit/YouTube/Facebook drafts, which post on their own.
 // Code changes: what the inbound guard holds before it lands in this checkout.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -41,6 +41,7 @@ import EditPublishDialog from "../components/connections/EditPublishDialog";
 import { draftedBy, editedFieldWords } from "../components/connections/publishEdit";
 import HeldChangesPanel from "../components/approvals/HeldChangesPanel";
 import OutreachDraftsPanel from "../components/approvals/OutreachDraftsPanel";
+import { onDataChanged } from "../api/liveChanges";
 import AlwaysApprovedToolsPanel from "../components/approvals/AlwaysApprovedToolsPanel";
 import { useSnackbar } from "../components/common/SnackbarProvider";
 import {
@@ -58,6 +59,7 @@ import {
 } from "../hooks/usePendingApprovals";
 import { CardWorkspace } from "../components/board";
 import { translate, uiLocale, useUiTranslation } from "../i18n";
+import { fullDateTime, relativeAge } from "../utils/relativeAge";
 
 // status → chip colour, so a publish reads the same wherever it appears.
 const STATUS_COLOR = {
@@ -131,6 +133,17 @@ const editedLine = (record) => {
   return translate("approvals.publishes.edited", { when });
 };
 
+// Clear on the History card hides what is listed now. The mark is the time of
+// the click, kept in this browser; nothing on the server changes.
+const HISTORY_CLEARED_KEY = "guaardvark-approvals-history-cleared-at";
+const readHistoryCleared = () => {
+  try {
+    return Number(window.localStorage.getItem(HISTORY_CLEARED_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+
 // Cards a link may bring into view (?tab=outreach).
 const CARDS = ["pending", "outreach", "code", "chat_tools", "history"];
 
@@ -142,6 +155,16 @@ const ApprovalsPage = () => {
   const [queued, setQueued] = useState([]);
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyClearedAt, setHistoryClearedAt] = useState(readHistoryCleared);
+  const clearHistory = useCallback(() => {
+    const mark = Date.now();
+    try {
+      window.localStorage.setItem(HISTORY_CLEARED_KEY, String(mark));
+    } catch {
+      // Without storage the list is hidden until the page is reloaded.
+    }
+    setHistoryClearedAt(mark);
+  }, []);
   // The waiting publishes and the history are separate cards, each with its own selection.
   const [selectedIds, setSelectedIds] = useState({ pending: null, history: null });
   const select = (kind, id) => setSelectedIds((current) => ({ ...current, [kind]: id }));
@@ -179,8 +202,9 @@ const ApprovalsPage = () => {
     }
   }, []);
 
-  const loadHistory = useCallback(async () => {
-    setHistoryLoading(true);
+  // quiet: a reload the person did not ask for keeps the list on screen.
+  const loadHistory = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) setHistoryLoading(true);
     try {
       const rows = await Promise.all(
         HISTORY_STATUSES.map((status) => fetchPublishes({ status, limit: 50 })),
@@ -205,6 +229,18 @@ const ApprovalsPage = () => {
     loadHistory();
   }, [loadHistory]);
 
+  // A publish queued, sent or decided anywhere moves between these lists; the
+  // backend announces it and they load again (the pending list is the shared
+  // store's, which listens for itself).
+  useEffect(
+    () =>
+      onDataChanged(["publishes"], () => {
+        loadSupporting();
+        loadHistory({ quiet: true });
+      }),
+    [loadSupporting, loadHistory],
+  );
+
   // A link that names a card (?tab=outreach) brings that card into view once the board has drawn.
   const linkedCard = searchParams.get("tab");
   useEffect(() => {
@@ -215,7 +251,11 @@ const ApprovalsPage = () => {
     return () => clearTimeout(timer);
   }, [linkedCard]);
 
-  const rowsOf = useMemo(() => ({ pending, history }), [pending, history]);
+  const shownHistory = useMemo(
+    () => (historyClearedAt ? history.filter((r) => new Date(r.created_at).getTime() > historyClearedAt) : history),
+    [history, historyClearedAt],
+  );
+  const rowsOf = useMemo(() => ({ pending, history: shownHistory }), [pending, shownHistory]);
 
   const runAction = async (record, action, verb) => {
     setBusyId(record.id);
@@ -281,6 +321,15 @@ const ApprovalsPage = () => {
     }
     return (
       <List dense disablePadding sx={{ maxHeight: 520, overflowY: "auto" }}>
+        {kind === "history" && (
+          <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 0.5 }}>
+            <Tooltip title={t("approvals.publishes.clearHistoryTooltip")}>
+              <Button size="small" onClick={clearHistory} sx={{ textTransform: "none" }}>
+                {t("approvals.publishes.clearHistory")}
+              </Button>
+            </Tooltip>
+          </Box>
+        )}
         {rows.map((record) => (
           <ListItemButton
             key={record.id}
@@ -297,6 +346,12 @@ const ApprovalsPage = () => {
                     <Chip label={record.requested_by} size="small" variant="outlined" />
                   )}
                   {record.edited_at && <Chip label={t("approvals.publishes.editedChip")} size="small" variant="outlined" />}
+                  <Box sx={{ flex: 1 }} />
+                  <Tooltip title={fullDateTime(record.created_at)}>
+                    <Typography variant="caption" noWrap sx={{ fontWeight: 600, flexShrink: 0 }}>
+                      {relativeAge(record.created_at)}
+                    </Typography>
+                  </Tooltip>
                 </Stack>
               }
               secondary={
@@ -310,7 +365,7 @@ const ApprovalsPage = () => {
                     overflow: "hidden"
                   }}
                 >
-                  {record.title || record.body || t("approvals.noText")} · {formatWhen(record.created_at)}
+                  {record.title || record.body || t("approvals.noText")}
                 </Typography>
               }
             />

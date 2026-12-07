@@ -71,6 +71,16 @@ export const inboundGuardService = {
     return post(`${ROOT}/scans/reject-batch`, { ids, git_digests: gitDigests, note });
   },
 
+  // Open source-watch holds the watch no longer tracks for their file: count and ids.
+  async stale() {
+    return handleResponse(await fetch(`${ROOT}/stale`));
+  },
+
+  // Closes every stale hold as cleared (not approved); one ledger line names the batch.
+  async clearStale(note = "") {
+    return post(`${ROOT}/stale/clear`, { note });
+  },
+
   // What clearing the decided records would remove and keep, counted now.
   async history() {
     return handleResponse(await fetch(`${ROOT}/history`));

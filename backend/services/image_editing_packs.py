@@ -12,6 +12,7 @@ import os
 from typing import Dict, Iterable, List, Optional
 
 INSTALL_HINT = "Open Manage Image Models, Image editing, and install it."
+INSTALL_HINT_3D = "Open Manage Image Models, 3D models, and install it."
 
 # id doubles as the registry entry the Install button starts; `requires` on that
 # entry pulls the companions (Qwen's encoder and VAE, PuLID's face files).
@@ -71,6 +72,18 @@ PACKS = (
                        "Apache-2.0.",
         "tools": ("remove_background",),
     },
+    # Image-to-3D: listed in the modal's own "3D models" section (group "3d").
+    {
+        "id": "trellis2-int8",
+        "name": "TRELLIS.2 image-to-3D",
+        "short": "TRELLIS.2 image-to-3D",
+        "description": "One picture in, a textured 3D model (.glb) out, on this GPU in about "
+                       "2-2.5 minutes. Works best with one subject on a plain background; faces "
+                       "are approximate. TRELLIS.2 and BiRefNet are MIT; the image encoder is "
+                       "under the DINOv3 License.",
+        "tools": ("generate_3d_model",),
+        "group": "3d",
+    },
 )
 
 TOOL_LABELS = {
@@ -79,6 +92,7 @@ TOOL_LABELS = {
     "outpaint_image": "Outpainting",
     "generate_identity": "Identity generation",
     "remove_background": "Background removal",
+    "generate_3d_model": "Image-to-3D",
 }
 
 
@@ -131,6 +145,24 @@ def commercial_block_reason(pack_id: str) -> Optional[str]:
     return vmr.commercial_block_reason(pack_id)
 
 
+def _plan_notices(plan: List[str]) -> List[Dict]:
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, license_notice
+
+    notices = []
+    for eid in plan:
+        entry = VIDEO_MODEL_REGISTRY.get(eid) or {}
+        lic = license_notice(entry)
+        if lic and not any(n["name"] == lic.get("name") for n in notices):
+            notices.append({
+                "model": entry.get("name") or eid,
+                "name": lic.get("name"),
+                "attribution": lic.get("attribution"),
+                "condition": lic.get("condition") or lic.get("note"),
+                "url": lic.get("url"),
+            })
+    return notices
+
+
 def pack_rows() -> List[Dict]:
     """Rows for the modal's Image editing section, in table order."""
     from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, license_fields
@@ -161,7 +193,10 @@ def pack_rows() -> List[Dict]:
             "incomplete_files": {} if installed else api._incomplete_check_files(pack["id"]),
             "tools": list(pack["tools"]),
             "entries": plan,
-            "group": "editing",
+            "group": pack.get("group", "editing"),
+            # Licences in the plan that ask for a credit (DINOv3 under
+            # TRELLIS.2), shown in full beside the Install button.
+            "notices": _plan_notices(plan),
             **license_fields(pack["id"]),
         })
     return rows
@@ -186,7 +221,8 @@ def missing_message(tool: str, installed: Iterable[str] = ()) -> str:
     by_name = [p for p in packs if p["id"] in present and not auto_pick(p["id"])]
     wanted = [p for p in packs if p not in by_name] or packs
     names = " or ".join(p["short"] for p in wanted)
-    message = f"{label} needs {names}, which is not installed. {INSTALL_HINT}"
+    hint = INSTALL_HINT_3D if all(p.get("group") == "3d" for p in wanted) else INSTALL_HINT
+    message = f"{label} needs {names}, which is not installed. {hint}"
     for pack in by_name:
         message += (f" {pack['short']} is installed and runs when it is chosen by name"
                     f" ('{pack['id']}').")

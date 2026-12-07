@@ -9,6 +9,8 @@ from llx import output
 from llx.global_opts import get_global_json, set_global_opts
 from llx.commands.system import health, status, doctor, start, stop, init as setup_wizard, models_app
 from llx.commands.chat import chat
+from llx.commands.update import update
+from llx.commands.report import report as report_command
 from llx.commands.search import search
 from llx.commands.dashboard import dashboard
 from llx.commands.files import files_app
@@ -31,6 +33,8 @@ from llx.commands.videos import videos_app
 from llx.commands.music_video import music_video_app
 from llx.commands.style import style_app
 from llx.commands.film_crew import film_crew_app
+from llx.commands.varkvid import varkvid_app
+from llx.commands.gif import gif
 from llx.commands.launch import launch
 from llx.commands.quality import quality_app
 from llx.commands.outreach import outreach_app
@@ -169,6 +173,8 @@ app.command("status", rich_help_panel=_SYSTEM)(status)
 app.command("doctor", rich_help_panel=_SYSTEM)(doctor)
 app.command("start", rich_help_panel=_SYSTEM)(start)
 app.command("stop", rich_help_panel=_SYSTEM)(stop)
+app.command("update", rich_help_panel=_SYSTEM)(update)
+app.command("report", rich_help_panel=_SYSTEM)(report_command)
 app.command("chat", rich_help_panel=_CHAT)(chat)
 app.command("search", rich_help_panel=_CHAT)(search)
 app.command("dashboard", rich_help_panel=_SYSTEM)(dashboard)
@@ -224,6 +230,8 @@ app.add_typer(videos_app, name="videos", rich_help_panel=_CREATE)
 app.add_typer(music_video_app, name="music-video", rich_help_panel=_CREATE)
 app.add_typer(style_app, name="style", rich_help_panel=_CREATE)
 app.add_typer(film_crew_app, name="film-crew", rich_help_panel=_CREATE)
+app.add_typer(varkvid_app, name="varkvid", rich_help_panel=_CREATE)
+app.command("gif", rich_help_panel=_CREATE)(gif)
 app.add_typer(quality_app, name="quality", rich_help_panel=_SYSTEM)
 app.add_typer(outreach_app, name="outreach", rich_help_panel=_AGENTS)
 app.add_typer(recipes_app, name="recipes", rich_help_panel=_KNOWLEDGE)

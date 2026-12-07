@@ -22,6 +22,8 @@ import { isMinimaxModel } from "../../../constants/videoGeneratorPresets";
 import { previewLabel } from "../../../utils/videoPreviewPrompts";
 import ReferenceBoard from "../ReferenceBoard";
 import FrameSlot from "../FrameSlot";
+import PromptWandButton from "../../common/PromptWandButton";
+import { rewriteVideoPrompts } from "../../../api/promptWandService";
 import {
   Close as CloseIcon,
   InfoOutlined,
@@ -43,13 +45,22 @@ const fillFieldSx = {
 
 const shrinkLabel = { inputLabel: { shrink: true } };
 
+// The wand's words for a motion prompt (layoutCommon.promptWand.*).
+const MOTION_WAND_LABELS = {
+  rewrite: "layoutCommon.promptWand.rewriteMotion",
+  detail: "layoutCommon.promptWand.detailMotion",
+  detailHelp: "layoutCommon.promptWand.detailMotionHelp",
+  shorterHelp: "layoutCommon.promptWand.shorterMotionHelp",
+  cinematic: "layoutCommon.promptWand.cinematicMotion",
+  cinematicHelp: "layoutCommon.promptWand.cinematicMotionHelp",
+};
+
 function VideoPromptCard({
   applyPromptPreset,
   controlsDisabled,
   dragActive,
   endFrame,
   endFrameModes,
-  enhancePrompt,
   fetchPromptPreview,
   fidelityMode,
   fileInputRef,
@@ -70,13 +81,13 @@ function VideoPromptCard({
   openGallery,
   parsedPrompts,
   previewCounts,
-  previewEnhanceOff,
   previewEnhanced,
   previewLoading,
   previewVerbatim,
   promptGallery,
   promptInputRef,
   promptPresets,
+  promptStyle,
   promptsText,
   refBoard,
   refFit,
@@ -87,7 +98,6 @@ function VideoPromptCard({
   selectedImages,
   selectedPromptPreset,
   setEndFrame,
-  setEnhancePrompt,
   setError,
   setFidelityMode,
   setInputMode,
@@ -110,9 +120,7 @@ function VideoPromptCard({
   // The count or the rule for what was typed, on the line under the prompt.
   const promptNote =
     inputMode === "references"
-      ? enhancePrompt
-        ? t("videoGenerator.prompt.referencesHelp")
-        : t("videoGenerator.prompt.referencesHelpVerbatim")
+      ? t("videoGenerator.prompt.referencesHelp")
       : inputMode === "text"
         ? storyboardMode
           ? t("videoGenerator.prompt.storyboardHelp", { count: storyboardShots })
@@ -120,6 +128,9 @@ function VideoPromptCard({
             ? t("videoGenerator.prompt.clipsHelp", { count: parsedPrompts.length })
             : ""
         : "";
+
+  // Only an end frame, on a model that renders toward it: the prompt describes that picture.
+  const endFrameOnly = selectedImages.length === 0 && Boolean(endFrame) && endFrameModes.includes("l2v");
 
   const promptField =
     inputMode === "references" ? (
@@ -151,7 +162,7 @@ function VideoPromptCard({
       />
     ) : (
       <TextField
-        label={selectedImages.length === 0 && endFrame && endFrameModes.includes("l2v")
+        label={endFrameOnly
           ? t("videoGenerator.prompt.describeEndFrame")
           : t("videoGenerator.prompt.describeMotion")}
         multiline
@@ -321,6 +332,7 @@ function VideoPromptCard({
         <SettingChip
           label={t("videoGenerator.prompt.exactText")}
           on={fidelityMode}
+          note={fidelityMode && verbatimPrompts ? t("videoGenerator.prompt.exactTextSkipped") : undefined}
           tooltip={t("videoGenerator.prompt.exactTextTooltip")}
           onToggle={(next) => {
             setFidelityMode(next);
@@ -328,23 +340,39 @@ function VideoPromptCard({
             setShowPreview(false);
           }}
         />
-        <SettingChip
-          label={t("videoGenerator.prompt.enhance")}
-          on={enhancePrompt}
-          note={enhancePrompt && verbatimPrompts && inputMode !== "references" ? t("videoGenerator.prompt.enhanceSkipped") : undefined}
-          tooltip={verbatimPrompts && inputMode !== "references"
-            ? t("videoGenerator.prompt.enhanceVerbatim")
-            : t("videoGenerator.prompt.enhanceTooltip")}
-          onToggle={setEnhancePrompt}
-        />
         <Box sx={{ flex: 1 }} />
-        <Tooltip arrow title={t("videoGenerator.prompt.previewEnhanced")}>
+        {/* /batch-video/rewrite-prompt: the Video Director's rewrite, written
+            into the box; the render sends the box as it is. Text mode rewrites
+            scenes. Image mode rewrites the motion only (what moves, the camera),
+            since the start frame already holds the scene; an end-frame-only
+            prompt describes a picture, so it gets no wand. References keep
+            their board tags as typed. */}
+        {(inputMode === "text" || (inputMode === "image" && !endFrameOnly)) && (
+          <PromptWandButton
+            value={promptsText}
+            onChange={(next) => {
+              setPromptsText(next);
+              setPreviewEnhanced("");
+              setShowPreview(false);
+            }}
+            perLine={inputMode === "text" && !storyboardMode}
+            labels={inputMode === "image" ? MOTION_WAND_LABELS : undefined}
+            rewrite={(prompts, opts) => rewriteVideoPrompts(prompts, {
+              // The render appends the look to each line; the rewrite honors it
+              // as style so the box does not get it twice.
+              style: [promptStyle, lookAndFeel.trim()].filter(Boolean).join(", "),
+              motion: inputMode === "image",
+              ...opts,
+            })}
+          />
+        )}
+        <Tooltip arrow title={t("videoGenerator.prompt.previewSent")}>
           <span>
             <IconButton
               size="small"
               onClick={fetchPromptPreview}
               disabled={previewLoading || !(promptCount > 0)}
-              aria-label={t("videoGenerator.prompt.previewEnhanced")}
+              aria-label={t("videoGenerator.prompt.previewSent")}
             >
               {previewLoading ? <CircularProgress size={16} /> : <PreviewIcon fontSize="small" />}
             </IconButton>
@@ -392,7 +420,6 @@ function VideoPromptCard({
             shown: previewCounts.shown,
             total: previewCounts.total,
             verbatim: previewVerbatim,
-            enhanceOff: previewEnhanceOff,
             storyboard: previewCounts.storyboard,
           })}
           value={previewEnhanced}

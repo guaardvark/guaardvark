@@ -9,7 +9,7 @@ import { isImageJob, readImageJob } from "./imageJob";
 
 const HANDOFF_KINDS = new Set([
   "infographic", "cast_lora", "model_training", "music_video", "music", "upscale", "swarm", "lesson_replay",
-  "film_crew", "tool_call",
+  "film_crew", "varkvid", "tool_call",
 ]);
 
 /** The kind a job is filed under: the filter chip it answers to and its label. */

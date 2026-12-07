@@ -65,3 +65,16 @@ def test_an_unwritable_log_folder_does_not_fail_the_call(tmp_path, monkeypatch, 
     monkeypatch.setattr(audit, "audit_log_path", lambda: blocker / "sub" / "mcp_audit.log")
     with audit.audit_call("tools/call", "inspect_gpu"):
         pass
+
+
+def test_secrets_in_arguments_are_redacted(audit_file):
+    with audit.audit_call(
+        "tools/call",
+        "fetch_url",
+        arguments={"url": "https://example.com", "api_key": "super-secret-value", "header": "Bearer tok123456789"},
+    ):
+        pass
+    record = json.loads(audit_file.read_text())
+    assert "super-secret-value" not in record["arguments"]
+    assert "tok123456789" not in record["arguments"]
+    assert "***" in record["arguments"]

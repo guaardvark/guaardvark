@@ -36,6 +36,7 @@ import {
   useModelDownloadsStore,
   useModelsChanged,
 } from "../../stores/useModelDownloadsStore";
+import { offerNetworkAccess } from "../../api/networkAccess";
 
 const IDLE_DOWNLOAD = {
   is_downloading: false,
@@ -162,6 +163,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
         showMessage?.(res.data.error || t("models.shared.failedToStartDownload"), "error");
       }
     } catch (err) {
+      if (offerNetworkAccess(err, () => handleDownload(model))) return;
       if (err.response?.status === 409) {
         showMessage?.(t("models.shared.downloadInProgress"), "warning");
       } else {
@@ -180,7 +182,9 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
   // already running shows its progress instead of being started twice.
   useEffect(() => {
     if (!open || !installModelId || loading || !statusRead || installStartedRef.current) return;
-    const target = models.find((m) => m.id === installModelId);
+    // A page may name an image model or a pack (Image editing, 3D models).
+    const target =
+      models.find((m) => m.id === installModelId) || editing.find((p) => p.id === installModelId);
     if (!target) return;
     installStartedRef.current = true;
     installRowRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -192,7 +196,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
       return;
     }
     requestInstall(target);
-  }, [open, installModelId, loading, statusRead, models, downloadStatus]);
+  }, [open, installModelId, loading, statusRead, models, editing, downloadStatus]);
 
   const handleRemove = async () => {
     if (!removeTarget) return;
@@ -217,7 +221,11 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
   const familyName = familyNamer(families);
   const currentModel = downloadStatus.current_model;
 
-  const editingMissing = editing.filter((p) => !p.installed && !isCommercialBlocked(p));
+  // Image-to-3D packs list under their own heading and stay out of
+  // "Install all editing tools".
+  const editingPacks = editing.filter((p) => p.group !== "3d");
+  const packs3d = editing.filter((p) => p.group === "3d");
+  const editingMissing = editingPacks.filter((p) => !p.installed && !isCommercialBlocked(p));
   const editingMissingGb = editingMissing.reduce((sum, p) => sum + (p.download_gb || 0), 0);
 
   // One pack after another: the downloader takes one plan at a time. The
@@ -235,6 +243,73 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
       }),
     );
   };
+
+  // One row of the Image editing or 3D models section.
+  const renderPackRow = (pack) => (
+    <ListItem
+      key={pack.id}
+      divider
+      ref={installModelId && pack.id === installModelId ? installRowRef : undefined}
+      sx={{
+        py: 1.5,
+        ...(installModelId && pack.id === installModelId && { border: 2, borderColor: "warning.main", borderRadius: 1 }),
+      }}
+    >
+      <ListItemIcon>
+        <ImageIcon color={pack.installed ? "primary" : "action"} />
+      </ListItemIcon>
+      <ListItemText
+        primary={
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+            <Typography variant="body1" sx={{ fontWeight: 500 }}>
+              {pack.name}
+            </Typography>
+            {(pack.installed ? pack.size_gb : pack.download_gb) > 0 && (
+              <Chip
+                label={`${pack.installed ? pack.size_gb : pack.download_gb} GB`}
+                size="small"
+                variant="outlined"
+              />
+            )}
+          </Box>
+        }
+        secondary={
+          <>
+            <Typography
+              variant="body2"
+              component="span"
+              sx={{ color: "text.secondary", display: "block" }}
+            >
+              {pack.description}
+            </Typography>
+            <Typography
+              variant="caption"
+              component="span"
+              sx={{ color: "text.secondary", display: "block" }}
+            >
+              {t("models.imageModels.chatTools", { tools: (pack.tools || []).join(", ") })}
+            </Typography>
+            {(pack.notices || []).map((n) => (
+              <Typography
+                key={n.name}
+                variant="caption"
+                component="span"
+                sx={{ color: "text.secondary", display: "block", mt: 0.5 }}
+              >
+                {t("models.imageModels.licenceNotice", {
+                  model: n.model,
+                  licence: n.name,
+                  attribution: n.attribution || "",
+                  condition: n.condition || "",
+                })}
+              </Typography>
+            ))}
+          </>
+        }
+      />
+      <Box sx={{ ml: 2, minWidth: 120, textAlign: "right" }}>{renderInstallCell(pack)}</Box>
+    </ListItem>
+  );
 
   // Install / Installed / progress cell, shared by model rows and LoRA rows.
   const renderInstallCell = (model) => {
@@ -504,7 +579,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
                 <Box sx={{ ml: 2, minWidth: 120, textAlign: "right" }}>{renderInstallCell(e)}</Box>
               </ListItem>
             ))}
-            {editing.length > 0 && (
+            {editingPacks.length > 0 && (
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mt: 2 }}>
                 <Typography variant="overline" sx={{ color: "text.secondary" }}>
                   {t("models.imageModels.imageEditing")}
@@ -521,48 +596,13 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
                 )}
               </Box>
             )}
-            {editing.map((pack) => (
-              <ListItem key={pack.id} divider sx={{ py: 1.5 }}>
-                <ListItemIcon>
-                  <ImageIcon color={pack.installed ? "primary" : "action"} />
-                </ListItemIcon>
-                <ListItemText
-                  primary={
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-                      <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                        {pack.name}
-                      </Typography>
-                      {(pack.installed ? pack.size_gb : pack.download_gb) > 0 && (
-                        <Chip
-                          label={`${pack.installed ? pack.size_gb : pack.download_gb} GB`}
-                          size="small"
-                          variant="outlined"
-                        />
-                      )}
-                    </Box>
-                  }
-                  secondary={
-                    <>
-                      <Typography
-                        variant="body2"
-                        component="span"
-                        sx={{ color: "text.secondary", display: "block" }}
-                      >
-                        {pack.description}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        component="span"
-                        sx={{ color: "text.secondary", display: "block" }}
-                      >
-                        {t("models.imageModels.chatTools", { tools: (pack.tools || []).join(", ") })}
-                      </Typography>
-                    </>
-                  }
-                />
-                <Box sx={{ ml: 2, minWidth: 120, textAlign: "right" }}>{renderInstallCell(pack)}</Box>
-              </ListItem>
-            ))}
+            {editingPacks.map(renderPackRow)}
+            {packs3d.length > 0 && (
+              <Typography variant="overline" sx={{ color: "text.secondary", display: "block", mt: 2 }}>
+                {t("models.imageModels.models3d")}
+              </Typography>
+            )}
+            {packs3d.map(renderPackRow)}
             {models.length === 0 && !loading && (
               <Typography variant="body2" color="textSecondary" align="center" sx={{ py: 3 }}>
                 {t("models.imageModels.noModels")}
