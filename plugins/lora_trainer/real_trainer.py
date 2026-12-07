@@ -648,6 +648,7 @@ class RealLoraTrainer:
                                 last_step = step
                                 if step % 10 == 0 or step == steps:
                                     log.write(line + "\n")
+                                    log.flush()
                                 if on_step is not None:
                                     try:
                                         on_step(step, steps)
