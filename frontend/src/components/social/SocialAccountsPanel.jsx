@@ -1,11 +1,10 @@
-// frontend/src/pages/SocialAccountsPage.jsx
-//
 // The person's social accounts, one panel per platform, built on Connections
-// the way WordPress Sites is built on its sites. Add and Edit reuse
-// ConnectionModal. Each platform's rules (rate limits, AI disclosure, how an
-// account declares automation, scheduling, delete) come from its provider
-// spec; nothing here knows a platform by name. Social Posts lists what went out.
-// No per-account switch lives here: the one exception to per-post approval (an
+// the way WordPress Sites is built on its sites. Shown in a dialog
+// (SocialAccountsDialog) that the Outreach page and Settings both open. Add
+// and Edit reuse ConnectionModal. Each platform's rules (rate limits, AI
+// disclosure, how an account declares automation, scheduling, delete) come
+// from its provider spec; nothing here knows a platform by name. No
+// per-account switch lives here: the one exception to per-post approval (an
 // owned-channel connection) and a provider's public opt-in are set on the
 // Connections page and only shown here.
 // Platforms that post through the agent browser (Reddit, Facebook) have no
@@ -28,9 +27,8 @@ import AddIcon from "@mui/icons-material/Add";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { useNavigate } from "react-router-dom";
 
-import PageLayout from "../components/layout/PageLayout";
-import ConnectionModal from "../components/modals/ConnectionModal";
-import { useSnackbar } from "../components/common/SnackbarProvider";
+import ConnectionModal from "../modals/ConnectionModal";
+import { useSnackbar } from "../common/SnackbarProvider";
 import {
   ActionButton,
   Cluster,
@@ -40,7 +38,7 @@ import {
   SettingChip,
   SettingsPanel,
   StatusPill,
-} from "../components/settings/ui";
+} from "../settings/ui";
 import {
   deleteConnection,
   fetchConnectionUsage,
@@ -51,16 +49,16 @@ import {
   fetchStoreHealth,
   testConnection,
   updatePublishSettings,
-} from "../api/connectionsService";
-import { fetchBrowserAccounts, openBrowserSignIn } from "../api/outreachService";
-import { useAppStore } from "../stores/useAppStore";
+} from "../../api/connectionsService";
+import { fetchBrowserAccounts, openBrowserSignIn } from "../../api/outreachService";
+import { useAppStore } from "../../stores/useAppStore";
 import {
   describeDelete,
   describeDisclosure,
   describeRateLimit,
   describeScheduling,
-} from "../components/social/platformRules";
-import { translate, uiLocale, useUiTranslation } from "../i18n";
+} from "./platformRules";
+import { translate, uiLocale, useUiTranslation } from "../../i18n";
 
 const STATUS_TONE = {
   connected: "ok",
@@ -179,7 +177,7 @@ const RulesBlock = ({ capabilities }) => {
   );
 };
 
-const SocialAccountsPage = () => {
+const SocialAccountsPanel = ({ onNavigate }) => {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   const { showMessage } = useSnackbar();
@@ -306,7 +304,7 @@ const SocialAccountsPage = () => {
             <ActionButton kind="link" onClick={() => setAgentScreenOpen(true)}>
               {t("social.accounts.browser.openAgentScreen")}
             </ActionButton>
-            <ActionButton kind="link" onClick={() => navigate("/outreach")}>
+            <ActionButton kind="link" onClick={() => go("/outreach")}>
               {t("social.accounts.browser.outreach")}
             </ActionButton>
             <ActionButton loading={signingIn === account.platform} onClick={() => handleBrowserSignIn(account)}>
@@ -352,8 +350,11 @@ const SocialAccountsPage = () => {
     }
   };
 
-  const openPosts = (connection) =>
-    navigate(connection ? `/social/posts?connection_id=${connection.id}` : "/social/posts");
+  // Leaving for another page closes the dialog this panel sits in.
+  const go = (path) => {
+    onNavigate?.();
+    navigate(path);
+  };
 
   const renderAccount = (conn, spec) => {
     const stats = usage[String(conn.id)] || {};
@@ -440,7 +441,6 @@ const SocialAccountsPage = () => {
             <ActionButton onClick={() => setModal({ open: true, connection: conn, spec })} disabled={!spec}>
               {t("social.accounts.edit")}
             </ActionButton>
-            <ActionButton onClick={() => openPosts(conn)}>{t("social.accounts.posts")}</ActionButton>
             <ActionButton kind="destructive" onClick={() => setRemoving(conn)}>
               {t("social.accounts.remove")}
             </ActionButton>
@@ -451,30 +451,20 @@ const SocialAccountsPage = () => {
   };
 
   return (
-    <PageLayout
-      title={t("social.accounts.title")}
-      actions={
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-          <ActionButton kind="link" onClick={() => openPosts(null)}>
-            {t("social.accounts.socialPosts")}
-          </ActionButton>
-          <ActionButton kind="link" onClick={() => navigate("/approvals")}>
-            {t("social.accounts.approvals")}
-          </ActionButton>
-          <ActionButton kind="link" onClick={() => navigate("/connections")}>
-            {t("social.accounts.connections")}
-          </ActionButton>
-          <ActionButton startIcon={<AddIcon />} onClick={(e) => setAddAnchor(e.currentTarget)} disabled={!platformList.length}>
-            {t("social.accounts.addAccount")}
-          </ActionButton>
-          <Tooltip title={t("social.accounts.refresh")}>
-            <IconButton onClick={load} size="small">
-              <RefreshIcon />
-            </IconButton>
-          </Tooltip>
-        </Stack>
-      }
-    >
+    <Box>
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "flex-end", mb: 2 }}>
+        <ActionButton kind="link" onClick={() => go("/connections")}>
+          {t("social.accounts.connections")}
+        </ActionButton>
+        <ActionButton startIcon={<AddIcon />} onClick={(e) => setAddAnchor(e.currentTarget)} disabled={!platformList.length}>
+          {t("social.accounts.addAccount")}
+        </ActionButton>
+        <Tooltip title={t("social.accounts.refresh")}>
+          <IconButton onClick={load} size="small">
+            <RefreshIcon />
+          </IconButton>
+        </Tooltip>
+      </Stack>
       <Menu anchorEl={addAnchor} open={Boolean(addAnchor)} onClose={() => setAddAnchor(null)}>
         {platformList.map(({ label, spec, account }) => (
           <MenuItem
@@ -630,8 +620,8 @@ const SocialAccountsPage = () => {
         onConfirm={handleRemove}
         onClose={() => setRemoving(null)}
       />
-    </PageLayout>
+    </Box>
   );
 };
 
-export default SocialAccountsPage;
+export default SocialAccountsPanel;

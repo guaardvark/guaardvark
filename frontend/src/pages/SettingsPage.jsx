@@ -58,6 +58,7 @@ import StarIcon from "@mui/icons-material/Star";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { useLocation, useNavigate } from "react-router-dom";
 import ApiKeySection, { API_KEY_SECTION_ID } from "../components/settings/ApiKeySection";
+import SocialAccountsDialog from "../components/social/SocialAccountsDialog";
 import { onSessionChanged } from "../api/apiAuth";
 import {
   getBranding,
@@ -416,6 +417,7 @@ const SettingsPage = () => {
   const [clearMemoriesOpen, setClearMemoriesOpen] = useState(false);
   const [clearMemoriesBusy, setClearMemoriesBusy] = useState(false);
   const [memoryCount, setMemoryCount] = useState(null);
+  const [socialAccountsOpen, setSocialAccountsOpen] = useState(false);
   const [mcpStatus, setMcpStatus] = useState(null);
   const [confineToolPaths, setConfineToolPaths] = useState(false);
   // "Save settings inside generated files": on unless the server says otherwise.
@@ -3735,6 +3737,16 @@ const SettingsPage = () => {
         </Line>
       </Cluster>
       <Cluster
+        label={t("settings.agentsPanel.socialAccounts")}
+        help={t("settings.agentsPanel.socialAccountsHelp")}
+      >
+        <Line>
+          <ActionButton onClick={() => setSocialAccountsOpen(true)}>
+            {t("settings.agentsPanel.manageSocialAccounts")}
+          </ActionButton>
+        </Line>
+      </Cluster>
+      <Cluster
         label={t("settings.agentsPanel.display")}
         help={t("settings.agentsPanel.displayHelp")}
       >
@@ -4443,6 +4455,7 @@ const SettingsPage = () => {
         confirmLabel={t("settings.dialogs.rebootConfirm")}
         busy={rebootInProgress}
       />
+      <SocialAccountsDialog open={socialAccountsOpen} onClose={() => setSocialAccountsOpen(false)} />
       <ConfirmActionDialog
         open={deleteHistoryDialogOpen}
         onClose={handleCancelDeleteHistory}

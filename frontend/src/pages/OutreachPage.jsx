@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -20,6 +20,7 @@ import {
   List,
   ListItemButton,
   ListItemText,
+  Menu,
   MenuItem,
   Paper,
   Popover,
@@ -50,6 +51,13 @@ import * as outreachApi from "../api/outreachService";
 import TypingRhythmCard from "../components/outreach/TypingRhythmCard";
 import MaterialsCard from "../components/outreach/MaterialsCard";
 import OutreachDraftImage from "../components/outreach/OutreachDraftImage";
+import PostDetail from "../components/outreach/PostDetail";
+import QueuedDraftState from "../components/outreach/QueuedDraftState";
+import { POST_HISTORY_FILTER, postKey, usePosts } from "../components/outreach/usePosts";
+import SocialAccountsDialog from "../components/social/SocialAccountsDialog";
+import PublishModal from "../components/modals/PublishModal";
+import { StatusPill } from "../components/settings/ui";
+import { STATUS_TONE as POST_STATUS_TONE, statusLabel as postStatusLabel } from "../components/social/platformRules";
 import { CardWorkspace, groupCards } from "../components/board";
 import ChoiceChips from "../components/settings/ui/ChoiceChips";
 import ConfirmActionDialog from "../components/settings/ui/ConfirmActionDialog";
@@ -97,6 +105,20 @@ const platformOptions = () => [
 
 // Terminal statuses the History panel lists ("all" shows these together).
 const HISTORY_STATUSES = ["posted", "aborted", "rejected", "unsupported"];
+
+const VIEWS = ["waiting", "queue", "history"];
+
+// When Clear was last pressed on the History view; posts to connected accounts
+// finished before it stay hidden in this browser. (Outreach rows are hidden by
+// the server.) The key predates the move of these posts from the Approvals page.
+const POSTS_CLEARED_KEY = "guaardvark-approvals-history-cleared-at";
+const readPostsCleared = () => {
+  try {
+    return Number(window.localStorage.getItem(POSTS_CLEARED_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
 
 const STATUS_COLORS = { posted: "success", approved: "success", aborted: "error", unsupported: "warning" };
 
@@ -193,7 +215,24 @@ const OutreachPage = () => {
   const [draftTitle, setDraftTitle] = useState("");
   // Which drafts the list shows: "waiting" (for approval), "queue" (approved,
   // posting on their own) or "history".
-  const [view, setView] = useState("waiting");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [view, setView] = useState(() => (VIEWS.includes(searchParams.get("view")) ? searchParams.get("view") : "waiting"));
+  // Posts to connected accounts share these lists with the outreach drafts.
+  const posts = usePosts();
+  const [selectedPostId, setSelectedPostId] = useState(null);
+  const selectedPost = posts.records.find((r) => r.id === selectedPostId) || null;
+  const [newAnchor, setNewAnchor] = useState(null);
+  const [composingPost, setComposingPost] = useState(false);
+  // ?accounts=1 opens the accounts dialog, so a link from elsewhere can.
+  const accountsOpen = searchParams.get("accounts") === "1";
+  const setAccountsOpen = (open) => {
+    const next = new URLSearchParams(searchParams);
+    if (open) next.set("accounts", "1");
+    else next.delete("accounts");
+    setSearchParams(next, { replace: true });
+  };
+  // Clear on the History view also hides the posts finished before it, in this browser.
+  const [postsClearedAt, setPostsClearedAt] = useState(readPostsCleared);
   // The materials bin, and the item this draft shares when a person changed
   // the picker's choice: undefined = as picked, null = no link, else the item.
   const [bin, setBin] = useState([]);
@@ -404,6 +443,7 @@ const OutreachPage = () => {
 
   const selectQueueItem = (row) => {
     const parts = shareParts(row);
+    setSelectedPostId(null);
     setSelected(row);
     setDraftTitle(parts ? parts.title : "");
     setDraft(parts ? parts.body : draftWords(row));
@@ -519,6 +559,13 @@ const OutreachPage = () => {
     setError(null); setInfo(null);
     try {
       const out = await outreachApi.clearHistory();
+      const mark = Date.now();
+      try {
+        window.localStorage.setItem(POSTS_CLEARED_KEY, String(mark));
+      } catch {
+        // Without storage the posts are hidden until the page is reloaded.
+      }
+      setPostsClearedAt(mark);
       setInfo(t("outreach.history.cleared", { count: out?.cleared ?? 0 }));
     } catch (e) {
       setError(t("outreach.history.clearFailed", { error: e.message }));
@@ -870,7 +917,19 @@ const OutreachPage = () => {
 
   const historyRows = history.filter((r) =>
     historyFilter === "all" ? HISTORY_STATUSES.includes(r.status) : r.status === historyFilter);
-  const listRows = view === "waiting" ? queue : view === "queue" ? approved : historyRows;
+  const draftRows = view === "waiting" ? queue : view === "queue" ? approved : historyRows;
+  const postRows =
+    view === "history"
+      ? posts.byView.history.filter(
+          (r) =>
+            new Date(r.created_at).getTime() > postsClearedAt &&
+            (historyFilter === "all" || POST_HISTORY_FILTER[r.status] === historyFilter),
+        )
+      : posts.byView[view];
+  // One list, in the order each view reads: the posting queue oldest first, the rest newest first.
+  const listRows = [...draftRows, ...postRows.map((record) => ({ post: record, created_at: record.created_at }))].sort(
+    (a, b) => (view === "queue" ? 1 : -1) * (a.created_at || "").localeCompare(b.created_at || ""),
+  );
   // An approved draft can still be rewritten until a poster picks it up.
   const queued = selected?.status === "approved";
   const editable = selected?.status === "drafted" || queued;
@@ -885,7 +944,48 @@ const OutreachPage = () => {
         .join("   ·   ")
     : "";
 
-  const renderRow = (row) => (
+  const renderPostRow = (record) => (
+    <ListItemButton
+      key={postKey(record)}
+      selected={selectedPostId === record.id}
+      onClick={() => { setSelected(null); setSelectedPostId(record.id); }}
+      sx={{ borderRadius: 1, mb: 0.5, alignItems: "flex-start" }}
+    >
+      <ListItemText
+        disableTypography
+        primary={
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", minWidth: 0 }}>
+            <Chip size="small" label={posts.specs[record.platform]?.label || record.platform} sx={{ height: 18, fontSize: "0.65rem" }} />
+            <Typography variant="caption" noWrap sx={{ color: "text.secondary" }}>
+              {t("outreach.queue.postTo", { account: posts.accountName(record) })}
+            </Typography>
+            {view !== "waiting" && (
+              <StatusPill
+                label={postStatusLabel(record, posts.specs[record.platform]?.label || record.platform)}
+                tone={POST_STATUS_TONE[record.status] || "neutral"}
+              />
+            )}
+            <Box sx={{ flex: 1 }} />
+            <Tooltip title={fullDateTime(record.created_at)}>
+              <Typography variant="caption" noWrap sx={{ fontWeight: 600, flexShrink: 0 }}>
+                {relativeAge(record.created_at)}
+              </Typography>
+            </Tooltip>
+          </Stack>
+        }
+        secondary={
+          <Typography
+            variant="caption"
+            sx={{ color: "text.secondary", mt: 0.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+          >
+            {record.title || record.body || t("social.posts.noText")}
+          </Typography>
+        }
+      />
+    </ListItemButton>
+  );
+
+  const renderRow = (row) => row.post ? renderPostRow(row.post) : (
     <ListItemButton
       key={row.id}
       selected={selected?.id === row.id}
@@ -985,10 +1085,13 @@ const OutreachPage = () => {
               {status.posting_stopped ? t("outreach.header.resumePosting") : t("outreach.header.stopPosting")}
             </Button>
           )}
+          <Button size="small" variant="outlined" onClick={() => setAccountsOpen(true)} sx={{ textTransform: "none" }}>
+            {t("outreach.header.accounts")}
+          </Button>
           <Tooltip title={t("outreach.header.refresh")}>
             <IconButton
               size="small"
-              onClick={() => { fetchStatus(); fetchQueue(); fetchApproved(); fetchHistory(); fetchSnippets(); fetchProfile(); }}
+              onClick={() => { fetchStatus(); fetchQueue(); fetchApproved(); fetchHistory(); fetchSnippets(); fetchProfile(); posts.reload(); }}
             >
               <RefreshIcon />
             </IconButton>
@@ -1021,8 +1124,8 @@ const OutreachPage = () => {
               <Box sx={{ p: 1.5, display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
                 <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap", rowGap: 0.5 }}>
                   {[
-                    ["waiting", t("outreach.views.waiting", { count: queue.length })],
-                    ["queue", t("outreach.views.queue", { count: approved.length })],
+                    ["waiting", t("outreach.views.waiting", { count: queue.length + posts.byView.waiting.length })],
+                    ["queue", t("outreach.views.queue", { count: approved.length + posts.byView.queue.length })],
                     ["history", t("outreach.views.history")],
                   ].map(([id, label]) => (
                     <Chip
@@ -1036,10 +1139,14 @@ const OutreachPage = () => {
                   ))}
                   <Box sx={{ flex: 1 }} />
                   <Tooltip title={t("outreach.queue.newTooltip")}>
-                    <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={openNewDraft} sx={{ textTransform: "none", py: 0.25 }}>
+                    <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={(e) => setNewAnchor(e.currentTarget)} sx={{ textTransform: "none", py: 0.25 }}>
                       {t("outreach.queue.new")}
                     </Button>
                   </Tooltip>
+                  <Menu anchorEl={newAnchor} open={Boolean(newAnchor)} onClose={() => setNewAnchor(null)}>
+                    <MenuItem onClick={() => { setNewAnchor(null); openNewDraft(); }}>{t("outreach.queue.newDraft")}</MenuItem>
+                    <MenuItem onClick={() => { setNewAnchor(null); setComposingPost(true); }}>{t("outreach.queue.newPost")}</MenuItem>
+                  </Menu>
                 </Stack>
                 {view === "history" ? (
                   <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap", rowGap: 0.5 }}>
@@ -1054,7 +1161,7 @@ const OutreachPage = () => {
                       />
                     ))}
                     <Box sx={{ flex: 1 }} />
-                    {history.some((r) => HISTORY_STATUSES.includes(r.status)) && (
+                    {(history.some((r) => HISTORY_STATUSES.includes(r.status)) || postRows.length > 0) && (
                       <Tooltip title={t("outreach.history.clearTooltip")}>
                         <span>
                           <Button size="small" disabled={busy} onClick={() => setConfirmBulk("clearHistory")} sx={{ textTransform: "none", py: 0 }}>
@@ -1101,7 +1208,18 @@ const OutreachPage = () => {
           {
             id: "draft",
             title: t("outreach.cards.draft"),
-            body: !selected ? (
+            body: selectedPost ? (
+              <PostDetail
+                key={postKey(selectedPost)}
+                record={selectedPost}
+                spec={posts.specs[selectedPost.platform] || null}
+                connection={posts.connections.find((c) => c.id === selectedPost.connection_id) || null}
+                accountLabel={posts.accountName(selectedPost)}
+                onChanged={posts.reload}
+                onInfo={(message) => { setError(null); setInfo(message); }}
+                onError={(message) => setError(message)}
+              />
+            ) : !selected ? (
               <Box sx={{ p: 3 }}>
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
                   {t("outreach.draft.empty")}
@@ -1268,9 +1386,17 @@ const OutreachPage = () => {
                       </Typography>
                     )}
                     {queued && (
-                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                        {t("outreach.queue.approvedEditNote")}
-                      </Typography>
+                      <>
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                          {t("outreach.queue.approvedEditNote")}
+                        </Typography>
+                        <QueuedDraftState
+                          draft={selected}
+                          disabled={busy}
+                          onInfo={(message) => { setError(null); setInfo(message); }}
+                          onError={(message) => setError(message)}
+                        />
+                      </>
                     )}
                     {moreOpen && (
                       <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
@@ -1974,6 +2100,13 @@ const OutreachPage = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <SocialAccountsDialog open={accountsOpen} onClose={() => setAccountsOpen(false)} />
+      <PublishModal
+        open={composingPost}
+        onClose={() => { setComposingPost(false); posts.reload(); }}
+        onFeedback={(feedback) => (feedback.severity === "error" ? setError(feedback.message) : setInfo(feedback.message))}
+      />
 
       <ConfirmActionDialog
         open={confirmBulk === "rejectAll"}

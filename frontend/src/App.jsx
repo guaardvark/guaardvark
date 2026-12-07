@@ -69,8 +69,6 @@ const DevToolsPage = lazyWithReload(() => import("./pages/DevToolsPage"));
 const PluginsPage = lazyWithReload(() => import("./pages/PluginsPage"));
 const RemoteAccessPage = lazyWithReload(() => import("./pages/RemoteAccessPage"));
 const ConnectionsPage = lazyWithReload(() => import("./pages/ConnectionsPage"));
-const SocialAccountsPage = lazyWithReload(() => import("./pages/SocialAccountsPage"));
-const SocialPostsPage = lazyWithReload(() => import("./pages/SocialPostsPage"));
 const ApprovalsPage = lazyWithReload(() => import("./pages/ApprovalsPage"));
 const SwarmPage = lazyWithReload(() => import("./pages/SwarmPage"));
 const AutoresearchPage = lazyWithReload(() => import("./pages/AutoresearchPage"));
@@ -662,26 +660,9 @@ const AppContainer = () => {
                           </AppLayout>
                         }
                       />
-                      <Route
-                        path="/social/accounts"
-                        element={
-                          <AppLayout>
-                            <ErrorBoundary>
-                              <SocialAccountsPage />
-                            </ErrorBoundary>
-                          </AppLayout>
-                        }
-                      />
-                      <Route
-                        path="/social/posts"
-                        element={
-                          <AppLayout>
-                            <ErrorBoundary>
-                              <SocialPostsPage />
-                            </ErrorBoundary>
-                          </AppLayout>
-                        }
-                      />
+                      {/* Accounts and posts moved into the Outreach page; old links still land. */}
+                      <Route path="/social/accounts" element={<Navigate to="/outreach?accounts=1" replace />} />
+                      <Route path="/social/posts" element={<Navigate to="/outreach?view=history" replace />} />
                       <Route
                         path="/approvals"
                         element={

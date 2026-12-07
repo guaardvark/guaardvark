@@ -89,7 +89,8 @@
     "lastPass": "Last pass: <jobLink>Job #{{id}}</jobLink>",
     "refresh": "Refresh",
     "postingStoppedAlert": "All public posting is stopped: outreach and Connections publish nothing until you resume. Approved outreach drafts stay approved; queued Connections publishes wait on the Approvals page.",
-    "howItWorks": "Scout/draft runs queue comments here and nothing posts until you approve it. Approved Reddit, YouTube and Facebook drafts then post on their own, one at a time, as the posting limits allow; the Discord bot sends Discord drafts."
+    "howItWorks": "Scout/draft runs queue comments here and nothing posts until you approve it. Approved Reddit, YouTube and Facebook drafts then post on their own, one at a time, as the posting limits allow; the Discord bot sends Discord drafts.",
+    "accounts": "Accounts"
   },
   "profile": {
     "title": "What you promote",
@@ -126,7 +127,10 @@
     "emptyDraft": "(empty draft)",
     "rejectAll": "Reject all ({{count}})",
     "rejectAllTooltip": "Reject every draft here, waiting or approved, so none of them posts",
-    "approvedEditNote": "Approved and in the posting queue. It can still be rewritten here until posting starts; Save edits keeps its place in the queue."
+    "approvedEditNote": "Approved and in the posting queue. It can still be rewritten here until posting starts; Save edits keeps its place in the queue.",
+    "postTo": "post to {{account}}",
+    "newDraft": "Reply or share draft",
+    "newPost": "Post to an account"
   },
   "source": {
     "title": "Source",

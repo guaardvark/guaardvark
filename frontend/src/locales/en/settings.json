@@ -458,7 +458,10 @@
     "accessLink": "Settings → Access",
     "manageMcp": "Manage MCP servers",
     "display": "Display",
-    "displayHelp": "A virtual screen where agents open apps and click, separate from your own desktop."
+    "displayHelp": "A virtual screen where agents open apps and click, separate from your own desktop.",
+    "socialAccounts": "Social accounts",
+    "socialAccountsHelp": "The accounts Outreach posts from: connected platforms and the agent browser's sign-ins.",
+    "manageSocialAccounts": "Manage accounts"
   },
   "syncPanel": {
     "title": "Sync",

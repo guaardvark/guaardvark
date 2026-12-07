@@ -51,8 +51,6 @@ describe("catalogToNavGroups", () => {
       ["Work", "Clients", "/clients", null],
       ["Work", "Projects", "/projects", null],
       ["Work", "Websites", "/websites", null],
-      ["Work", "Social Accounts", "/social/accounts", null],
-      ["Work", "Social Posts", "/social/posts", null],
       ["Work", "Outreach", "/outreach", null],
       ["Work", "File Gen", "/file-generation", null],
       ["Work", "Content Output", "/content-library", null],
@@ -273,15 +271,13 @@ describe("workspaces", () => {
     ]);
   });
 
-  it("puts the social pages next to WordPress in Work", () => {
+  it("lists the Work bar in order", () => {
     expect(toolsForWorkspace(CORE_NAV_CATALOG, "work").map((item) => item.id)).toEqual([
       "clients",
       "projects",
       "websites",
       "wordpress-sites",
       "wordpress-pages",
-      "social-accounts",
-      "social-posts",
       "jobs",
       "activity",
       "outreach",

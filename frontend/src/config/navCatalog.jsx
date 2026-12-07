@@ -51,8 +51,6 @@ import SchoolIcon from "@mui/icons-material/School";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import DriveFolderUploadIcon from "@mui/icons-material/DriveFolderUpload";
 import WebAssetIcon from "@mui/icons-material/WebAsset";
-import AlternateEmailIcon from "@mui/icons-material/AlternateEmail";
-import DynamicFeedIcon from "@mui/icons-material/DynamicFeed";
 import DescriptionIcon from "@mui/icons-material/Description";
 import BugReportIcon from "@mui/icons-material/BugReport";
 import BarChartIcon from "@mui/icons-material/BarChart";
@@ -331,28 +329,6 @@ export const CORE_NAV_CATALOG = Object.freeze([
     menu: "Work",
     workspace: "work",
     stripOrder: 30,
-  }),
-  // Next to WordPress Sites and Pages (40, 50) in the Work bar; listed in the
-  // sidebar too, which has no WordPress entries.
-  page({
-    id: "social-accounts",
-    path: "/social/accounts",
-    label: "Social Accounts",
-    icon: <AlternateEmailIcon />,
-    sidebarGroup: "Work",
-    menu: "Work",
-    workspace: "work",
-    stripOrder: 52,
-  }),
-  page({
-    id: "social-posts",
-    path: "/social/posts",
-    label: "Social Posts",
-    icon: <DynamicFeedIcon />,
-    sidebarGroup: "Work",
-    menu: "Work",
-    workspace: "work",
-    stripOrder: 54,
   }),
   page({
     id: "outreach",
