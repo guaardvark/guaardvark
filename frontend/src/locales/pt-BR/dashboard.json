@@ -96,7 +96,7 @@
     "empty": "Nada está aguardando você.",
     "showAll": "Clique para ler o rascunho completo",
     "more": "{{count}} a mais na página de Aprovações",
-    "openOn": "Abrir na página de Aprovações, aba {{tab}}",
+    "openOn": "Abrir na página {{page}}",
     "sections": {
       "outreach": "Rascunhos de Alcance",
       "ready": "Aprovados, prontos para postar",

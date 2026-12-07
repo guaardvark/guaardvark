@@ -96,7 +96,7 @@
     "empty": "Nulla è in attesa di te.",
     "showAll": "Clicca per leggere la bozza completa",
     "more": "{{count}} in più nella pagina Approvazioni",
-    "openOn": "Apri nella pagina Approvazioni, scheda {{tab}}",
+    "openOn": "Apri nella pagina {{page}}",
     "sections": {
       "outreach": "Bozze di Outreach",
       "ready": "Approvati, pronti per la pubblicazione",

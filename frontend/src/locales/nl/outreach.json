@@ -118,7 +118,6 @@
     "passTopicsLabel": "Pass onderwerpen",
     "youtubePassNote": "YouTube pass zoekt naar de feature-keywords van je profiel en maakt vervolgens reacties met je repo-link voor jouw goedkeuring.",
     "approvedWaiting": "Postingswachtrij ({{count}})",
-    "approvedNote": "Reddit-, YouTube- en Facebook-concepten worden automatisch geplaatst, eerst de oudste en één voor één, binnen de limieten van het platform. De <approvalsLink>Goedkeuringen pagina</approvalsLink> toont de wachtrij; de Discord-bot verzendt Discord-concepten.",
     "askInChat": "Vraag in chat",
     "empty": "Geen concepten in afwachting. Voeg een Outreach-pas toe aan de Job Queue, of wacht op de geplande ticks en klik daarna op Vernieuwen om nieuwe items te zien.",
     "grade": "grade {{grade}}",

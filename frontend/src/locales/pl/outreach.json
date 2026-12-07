@@ -123,7 +123,6 @@
     "passTopicsLabel": "Tematy etapów",
     "youtubePassNote": "Etap YouTube przeszukuje słowa kluczowe funkcji Twojego profilu, a następnie przygotowuje szkice komentarzy z linkiem do repozytorium do Twojej akceptacji.",
     "approvedWaiting": "Kolejka publikacji ({{count}})",
-    "approvedNote": "Szkice Reddit, YouTube i Facebook są publikowane automatycznie, od najstarszych, jeden po drugim, zgodnie z limitami publikowania. Strona <approvalsLink>Zatwierdzenia</approvalsLink> pokazuje kolejkę; bot Discord wysyła szkice Discord.",
     "askInChat": "Zapytaj w Czat",
     "empty": "Brak oczekujących szkiców. Dodaj przejście Outreach do Kolejki Zadań lub poczekaj na zaplanowane cykle, a następnie Odśwież, aby zobaczyć nowe wpisy.",
     "grade": "ocena {{grade}}",

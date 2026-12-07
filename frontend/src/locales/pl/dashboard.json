@@ -97,7 +97,7 @@
     "empty": "Nic nie oczekuje na Twoją decyzję.",
     "showAll": "Kliknij, aby przeczytać cały szkic",
     "more": "Jeszcze {{count}} na stronie Zatwierdzenia",
-    "openOn": "Otwórz na stronie Zatwierdzenia, karta {{tab}}",
+    "openOn": "Otwórz na stronie {{page}}",
     "sections": {
       "outreach": "Szkice outreach",
       "ready": "Zatwierdzone, gotowe do publikacji",

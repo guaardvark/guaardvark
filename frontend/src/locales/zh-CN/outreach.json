@@ -113,7 +113,6 @@
     "passTopicsLabel": "任务主题",
     "youtubePassNote": "YouTube 任务将搜索您个人资料中的特征关键词，并为您生成包含仓库链接的评论草稿以供审批。",
     "approvedWaiting": "发布队列 ({{count}})",
-    "approvedNote": "Reddit、YouTube 和 Facebook 草稿将根据发布限制，按最早优先顺序逐一自动发布。<approvalsLink>审批页面</approvalsLink>显示队列；Discord 机器人负责发送 Discord 草稿。",
     "askInChat": "在对话中提问",
     "empty": "暂无待处理草稿。请在任务队列中添加外联任务，或等待定时任务触发，然后点击刷新以查看新条目。",
     "grade": "等级 {{grade}}",

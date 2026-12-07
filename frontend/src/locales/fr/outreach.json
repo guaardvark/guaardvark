@@ -118,7 +118,6 @@
     "passTopicsLabel": "Sujets de passage",
     "youtubePassNote": "Le passage YouTube explore les mots-clés de votre profil puis crée des brouillons de commentaires avec votre lien de dépôt pour votre approbation.",
     "approvedWaiting": "File d'attente de publication ({{count}})",
-    "approvedNote": "Les brouillons Reddit, YouTube et Facebook sont publiés automatiquement, du plus ancien au plus récent et un par un, selon les limites de publication. La page <approvalsLink>Approbations</approvalsLink> affiche la file d'attente ; le bot Discord envoie les brouillons Discord.",
     "askInChat": "Demander dans le chat",
     "empty": "Aucun brouillon en attente. Ajoutez un passage de Prospection à la file d'attente des Tâches, ou attendez les cycles programmés, puis actualisez pour voir les nouvelles entrées.",
     "grade": "note {{grade}}",

@@ -118,7 +118,6 @@
     "passTopicsLabel": "Argomenti passaggi",
     "youtubePassNote": "Il passaggio YouTube analizza le parole chiave delle funzionalità del tuo profilo e crea bozze di commenti con il link del tuo repository per la tua approvazione.",
     "approvedWaiting": "Coda di pubblicazione ({{count}})",
-    "approvedNote": "I draft di Reddit, YouTube e Facebook vengono pubblicati autonomamente, dal più vecchio al più recente e uno alla volta, entro i limiti di pubblicazione. La pagina <approvalsLink>Approvazioni</approvalsLink> mostra la coda; il bot di Discord invia i draft di Discord.",
     "askInChat": "Chiedi in chat",
     "empty": "Nessuna bozza in attesa. Aggiungi un passaggio Outreach alla Job Queue, oppure attendi i cicli programmati, quindi Aggiorna per vedere le nuove voci.",
     "grade": "valuta {{grade}}",

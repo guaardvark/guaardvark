@@ -96,7 +96,7 @@
     "empty": "Er wacht niets op je.",
     "showAll": "Klik om het hele concept te lezen",
     "more": "{{count}} meer op de Goedkeuringen pagina",
-    "openOn": "Openen op de Goedkeuringen pagina, {{tab}} tab",
+    "openOn": "Openen op de pagina {{page}}",
     "sections": {
       "outreach": "Outreach concepten",
       "ready": "Goedgekeurd, klaar om te plaatsen",

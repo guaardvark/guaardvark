@@ -118,7 +118,6 @@
     "passTopicsLabel": "Temas de paso",
     "youtubePassNote": "El paso de YouTube busca las palabras clave de funciones de tu perfil y luego crea borradores de comentarios con el enlace de tu repositorio para tu aprobación.",
     "approvedWaiting": "Cola de publicación ({{count}})",
-    "approvedNote": "Los borradores de Reddit, YouTube y Facebook se publican solos, del más antiguo al más reciente y uno a la vez, según los límites de publicación. La página de <approvalsLink>Aprobaciones</approvalsLink> muestra la cola; el bot de Discord envía los borradores de Discord.",
     "askInChat": "Preguntar en chat",
     "empty": "No hay borradores pendientes. Añade una pasada de Difusión a la Cola de Tareas, o espera a los ciclos programados, y luego actualiza para ver nuevas entradas.",
     "grade": "calificar {{grade}}",
