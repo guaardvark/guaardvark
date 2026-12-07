@@ -44,6 +44,7 @@
     "removeTooltip": "Deletes {{location}}; Install brings it back.",
     "remove": "Remove",
     "installHint": "Install downloads {{what}}. Nothing is downloaded until you click it.",
+    "problem": "The files in {{location}} do not pass as an install: {{problem}}.",
     "now": "Now: {{checks}}",
     "installFailed": "Install failed: {{error}}",
     "removeTitle": "Remove {{name}}?",

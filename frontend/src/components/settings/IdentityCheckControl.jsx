@@ -36,7 +36,7 @@ const IdentityCheckControl = ({ showMessage }) => {
     try {
       setStatus(await getIdentityCheck());
     } catch {
-      setStatus(null);
+      // A failed read keeps what was last known.
     }
   }, []);
 
@@ -109,6 +109,9 @@ const IdentityCheckControl = ({ showMessage }) => {
           </ActionButton>
         )}
       </Line>
+      {!status.installed && status.problem && (
+        <Hint>{t("settingsAccess.identityCheck.problem", { location: status.location, problem: status.problem })}</Hint>
+      )}
       {!status.installed && (
         <Hint>{t("settingsAccess.identityCheck.installHint", { what })}</Hint>
       )}

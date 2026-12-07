@@ -397,6 +397,10 @@ def file_problem(path: Union[str, Path]) -> Optional[str]:
         if hit is not None and hit[0] == stamp:
             return hit[1]
     problem = _examine(key, st.st_size)
+    if problem is not None and problem.startswith("unreadable"):
+        # A read that failed says nothing about the file (no free file handle,
+        # a busy disk); kept, it would condemn a whole file until the app restarts.
+        return problem
     with _cache_lock:
         if len(_cache) >= _CACHE_LIMIT:
             _cache.clear()
