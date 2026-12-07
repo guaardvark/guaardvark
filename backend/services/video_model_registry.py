@@ -2635,6 +2635,59 @@ VIDEO_MODEL_REGISTRY = {
         "vram_mb": 0,
         "type": "vae",
     },
+    # ── Stable Audio 3 through ComfyUI ────────────────────────────────────────
+    # Comfy-Org's single-file repackage (checkpoint with the audio VAE inside,
+    # plus the T5Gemma text encoder), run by ComfyUI's own nodes: no separate
+    # Python environment and no gated repo. The checkpoint is the same bytes as
+    # model.safetensors in stabilityai/stable-audio-3-medium (sha256 below).
+    # Roles and graph: backend/services/audio_engines.py.
+    "stable-audio-3-medium-comfyui": {
+        "name": "Stable Audio 3 Medium (ComfyUI)",
+        "description": "Sound effects, ambience and instrumentals from a text description, "
+                       "44.1 kHz stereo. Runs in ComfyUI; 10.4 GB with its text encoder.",
+        "hf_repo": "Comfy-Org/stable-audio-3",
+        "local_subdir": "checkpoints",
+        "files": [
+            {"src": "checkpoints/stable_audio_3_medium.safetensors",
+             "dst": "stable_audio_3_medium.safetensors",
+             "revision": "75aad8836271cb5a5123fb58304fae5d3bb4b0f9",
+             "sha256": "48d9c65e290e7bcd5194e0633bfc2424a59ee9683f5c2d58762d997b7d8ce0b5"},
+        ],
+        "requires": ["stable-audio-3-t5gemma"],
+        "size_gb": 9.22,
+        # 2026-12-07, 16 GB card, nvidia-smi sampled every 0.2 s over one render:
+        # +9.3 GB above the idle card at 120 s, +8.2 GB at 240 s (the larger is booked).
+        "vram_mb": 9400,
+        "min_vram_gb": 12,
+        "type": "audio",
+        "audio_graph": "stable_audio_3",
+        # ComfyUI's template values (8 steps, cfg 1, lcm/simple): the checkpoint is
+        # post-trained for 8 steps and ignores cfg (stable_audio3_files.json, 2026-10-04).
+        "min_steps": 8,
+        "default_steps": 8,
+        "cfg": False,
+        # 240 s is the longest single take measured on the vendor runtime
+        # (stable_audio3_files.json) and rendered here in 16 s (2026-12-07);
+        # longer needs a continuation this graph lacks.
+        "max_clip_s": 240.0,
+        "min_comfyui": "0.46",
+        "license": model_license.STABILITY_COMMUNITY,
+    },
+    "stable-audio-3-t5gemma": {
+        "name": "Stable Audio 3 text encoder (T5Gemma)",
+        "description": "Required by Stable Audio 3 (CLIPLoader, type 'stable_audio').",
+        "hf_repo": "Comfy-Org/stable-audio-3",
+        "local_subdir": "text_encoders",
+        "files": [
+            {"src": "text_encoders/t5gemma_b_b_ul2.safetensors", "dst": "t5gemma_b_b_ul2.safetensors",
+             "revision": "75aad8836271cb5a5123fb58304fae5d3bb4b0f9",
+             "sha256": "1e1eba25be8872edb0d3c6335c6658fd6388e7b14b60da6e454e404cfcd8150e"},
+        ],
+        "size_gb": 1.19,
+        "vram_mb": 0,
+        "type": "encoder",
+        "license": model_license.STABILITY_COMMUNITY,
+    },
     # ── MiniMax H3 ────────────────────────────────────────────────────────────
     # "Which MiniMax": the local-weights H3 release (Comfy-Org/MiniMax-H3), not
     # the Hailuo cloud API nodes that share the template name. Native ComfyUI
@@ -4577,7 +4630,8 @@ def verify_registry() -> list:
                 problems.extend(_verify_capabilities(mid, entry))
             if entry.get("type") == "audio":
                 m = music_comfyui_map().get(mid, {})
-                for k in ("unet", "clip", "vae"):
+                from backend.services.comfyui_audio_workflows import graph_loaders
+                for k in graph_loaders(entry.get("audio_graph")):
                     if not m.get(k):
                         problems.append(f"{mid}: music ComfyUI map missing '{k}'")
                 problems.extend(_verify_capabilities(mid, entry))
