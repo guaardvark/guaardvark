@@ -94,6 +94,11 @@ export function approveDraft(id, draftText) {
   });
 }
 
+// Takes an approved draft out of the posting queue, back to waiting for approval.
+export function unapproveDraft(id) {
+  return request(`/unapprove/${id}`, { method: "POST", body: "{}" });
+}
+
 export function rejectDraft(id) {
   return request(`/reject/${id}`, { method: "POST", body: "{}" });
 }

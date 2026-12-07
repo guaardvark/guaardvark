@@ -56,6 +56,7 @@ import ConfirmActionDialog from "../components/settings/ui/ConfirmActionDialog";
 import { AtTimeDialog } from "../components/jobs/ScheduleButton";
 import { NIGHT_SHIFT_CHANGED_EVENT, WHEN } from "../api/nightShiftService";
 import { translate, uiLocale, useUiTranslation, Trans } from "../i18n";
+import { onDataChanged } from "../api/liveChanges";
 import { draftWords, linkedItem, shareDraftText, shareParts, swapLink } from "../utils/outreachDraftText";
 import { fullDateTime, relativeAge } from "../utils/relativeAge";
 
@@ -343,6 +344,19 @@ const OutreachPage = () => {
     return () => clearInterval(t);
   }, [fetchStatus, fetchQueue, fetchApproved, fetchSnippets, fetchProfile, fetchHistory, fetchBin]);
 
+  // A draft approved, rejected or posted anywhere moves between these lists
+  // at once; the timer above covers a backend that announces nothing.
+  useEffect(
+    () =>
+      onDataChanged(["outreach", "outreach_post"], () => {
+        fetchStatus();
+        fetchQueue();
+        fetchApproved();
+        fetchHistory();
+      }),
+    [fetchStatus, fetchQueue, fetchApproved, fetchHistory],
+  );
+
   const profileConfigured = Boolean(profile?.name && profile?.pitch);
 
   const openProfileDialog = () => {
@@ -559,9 +573,26 @@ const OutreachPage = () => {
       const updated = await outreachApi.patchDraft(selected.id, { draft_text: composedDraft(), platform, ...materialPatch() });
       setSelected(updated);
       setInfo(t("outreach.info.saved", { id: selected.id }));
-      await fetchQueue();
+      await Promise.all([fetchQueue(), fetchApproved()]);
     } catch (e) {
       setError(t("outreach.errors.save", { error: e.message }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUnapprove = async () => {
+    if (!selected) return;
+    setBusy(true);
+    setError(null); setInfo(null);
+    try {
+      const row = await outreachApi.unapproveDraft(selected.id);
+      setInfo(t("outreach.info.backToWaiting", { id: selected.id }));
+      setView("waiting");
+      selectQueueItem(row);
+      await Promise.all([fetchQueue(), fetchApproved()]);
+    } catch (e) {
+      setError(t("outreach.errors.unapprove", { error: e.message }));
     } finally {
       setBusy(false);
     }
@@ -840,7 +871,9 @@ const OutreachPage = () => {
   const historyRows = history.filter((r) =>
     historyFilter === "all" ? HISTORY_STATUSES.includes(r.status) : r.status === historyFilter);
   const listRows = view === "waiting" ? queue : view === "queue" ? approved : historyRows;
-  const editable = selected?.status === "drafted";
+  // An approved draft can still be rewritten until a poster picks it up.
+  const queued = selected?.status === "approved";
+  const editable = selected?.status === "drafted" || queued;
   const source = selected?.source || null;
   const cadenceLine = status?.cadence
     ? Object.entries(status.cadence)
@@ -1200,12 +1233,24 @@ const OutreachPage = () => {
                       </Typography>
                     </Stack>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
-                      <Button variant="contained" startIcon={<SendIcon />} disabled={preflightBlocksApprove || busy} onClick={handleApprove}>
-                        {t("outreach.action.approve")}
-                      </Button>
-                      <Button variant="outlined" startIcon={<SaveIcon />} disabled={!draftPresent || busy} onClick={handleSaveEdit}>
+                      {!queued && (
+                        <Button variant="contained" startIcon={<SendIcon />} disabled={preflightBlocksApprove || busy} onClick={handleApprove}>
+                          {t("outreach.action.approve")}
+                        </Button>
+                      )}
+                      <Button
+                        variant={queued ? "contained" : "outlined"}
+                        startIcon={<SaveIcon />}
+                        disabled={!draftPresent || busy || (queued && preflightBlocksApprove)}
+                        onClick={handleSaveEdit}
+                      >
                         {t("outreach.action.saveEdits")}
                       </Button>
+                      {queued && (
+                        <Button variant="outlined" disabled={busy} onClick={handleUnapprove}>
+                          {t("outreach.action.backToWaiting")}
+                        </Button>
+                      )}
                       <Button color="error" startIcon={<CloseIcon />} disabled={busy} onClick={handleReject}>
                         {t("outreach.action.reject")}
                       </Button>
@@ -1222,11 +1267,16 @@ const OutreachPage = () => {
                         {t("outreach.action.fixWarnings")}
                       </Typography>
                     )}
+                    {queued && (
+                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                        {t("outreach.queue.approvedEditNote")}
+                      </Typography>
+                    )}
                     {moreOpen && (
                       <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
                         <FormControl size="small" sx={{ minWidth: 180 }}>
                           <InputLabel>{t("outreach.drafting.platform")}</InputLabel>
-                          <Select value={platform} label={t("outreach.drafting.platform")} onChange={(e) => setPlatform(e.target.value)}>
+                          <Select value={platform} disabled={queued} label={t("outreach.drafting.platform")} onChange={(e) => setPlatform(e.target.value)}>
                             {platformOptions().map((p) => (<MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>))}
                           </Select>
                         </FormControl>
@@ -1352,19 +1402,6 @@ const OutreachPage = () => {
                         </Typography>
                       )}
                     </Paper>
-                    {selected.status === "approved" && (
-                      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                        <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
-                          <Trans
-                            i18nKey="outreach.queue.approvedNote"
-                            components={{ approvalsLink: <Link component={RouterLink} to="/approvals" underline="hover" /> }}
-                          />
-                        </Typography>
-                        <Button color="error" startIcon={<CloseIcon />} disabled={busy} onClick={handleReject}>
-                          {t("outreach.action.reject")}
-                        </Button>
-                      </Stack>
-                    )}
                   </>
                 )}
               </Box>

@@ -51,7 +51,8 @@
     "toggle": "toggle failed: {{error}}",
     "stop": "stop failed: {{error}}",
     "resume": "resume failed: {{error}}",
-    "citation": "citation fetch failed: {{error}}"
+    "citation": "citation fetch failed: {{error}}",
+    "unapprove": "could not send it back: {{error}}"
   },
   "info": {
     "profileSaved": "Profile saved. Drafts, links and snippets now come from it.",
@@ -59,7 +60,7 @@
     "approved": "Approved draft #{{id}}.",
     "rejected": "Rejected draft #{{id}}.",
     "redrafted": "Redrafted (grade {{grade}}): {{reason}}",
-    "saved": "Saved draft #{{id}}. Still in the queue, not posted.",
+    "saved": "Saved draft #{{id}}. Not posted.",
     "updatedDraft": "Updated draft #{{id}}. It's in the queue waiting for approval.",
     "createdDraft": "Created draft #{{id}}. It's in the queue waiting for approval.",
     "passQueued": "{{platform}} pass added to the Job Queue as task #{{id}}.",
@@ -67,7 +68,8 @@
     "scoutedUrl": "URL",
     "postingStopped": "All public posting stopped. {{count}} queued Connections publish(es) held on the Approvals page.",
     "inFlight": "{{count}} already being sent could not be recalled.",
-    "postingResumed": "Public posting resumed. Held Connections publishes still wait on the Approvals page."
+    "postingResumed": "Public posting resumed. Held Connections publishes still wait on the Approvals page.",
+    "backToWaiting": "Draft #{{id}} is waiting for approval again."
   },
   "header": {
     "title": "Outreach",
@@ -118,13 +120,13 @@
     "passTopicsLabel": "Pass topics",
     "youtubePassNote": "YouTube pass scouts your profile's feature keywords then drafts comments with your repo link for your approval.",
     "approvedWaiting": "Posting queue ({{count}})",
-    "approvedNote": "Reddit, YouTube and Facebook drafts post on their own, oldest first and one at a time, as the posting limits allow. The <approvalsLink>Approvals page</approvalsLink> shows the queue; the Discord bot sends Discord drafts.",
     "askInChat": "Ask in chat",
     "empty": "No drafts pending. Add an Outreach pass to the Job Queue, or wait for the scheduled ticks, then refresh to see new entries.",
     "grade": "grade {{grade}}",
     "emptyDraft": "(empty draft)",
     "rejectAll": "Reject all ({{count}})",
-    "rejectAllTooltip": "Reject every draft here, waiting or approved, so none of them posts"
+    "rejectAllTooltip": "Reject every draft here, waiting or approved, so none of them posts",
+    "approvedEditNote": "Approved and in the posting queue. It can still be rewritten here until posting starts; Save edits keeps its place in the queue."
   },
   "source": {
     "title": "Source",
@@ -178,7 +180,8 @@
     "fixWarnings": "Fix pre-flight warnings (length / grade / empty draft) before approving.",
     "saveEdits": "Save edits",
     "reject": "Reject",
-    "note": "An approved Reddit, YouTube or Facebook draft joins the posting queue and posts on its own; the Discord bot sends Discord drafts. Reject removes it from the queue."
+    "note": "An approved Reddit, YouTube or Facebook draft joins the posting queue and posts on its own; the Discord bot sends Discord drafts. Reject removes it from the queue.",
+    "backToWaiting": "Back to waiting"
   },
   "selected": {
     "title": "Selected draft",

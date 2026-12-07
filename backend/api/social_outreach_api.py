@@ -251,10 +251,13 @@ def create_draft():
 
 @social_outreach_bp.patch("/drafts/<int:event_id>")
 def update_draft(event_id: int):
-    """Save edits to a draft without approving it. Only valid while status='drafted'.
+    """Save edits to a draft. Valid while status is 'drafted', and for the
+    text of an 'approved' draft until a poster claims it.
 
     Body: {draft_text?, target_url?, target_thread_id?, platform?, action?, follow_up?, material_id?}
-    Approved/posted/rejected rows are immutable — edit before you ship.
+    An approved draft keeps its place in the posting queue; only ``draft_text``
+    and ``material_id`` can change there (send it back to waiting to change
+    where it posts). Claimed, posted and rejected rows are immutable.
     ``material_id`` records the materials bin item a person chose for the
     draft in place of the picker's ("" for none); the link itself is part of
     ``draft_text``.
@@ -266,16 +269,19 @@ def update_draft(event_id: int):
     row = SocialOutreachLog.query.get(event_id)
     if row is None:
         return jsonify({"error": "not found"}), 404
-    if row.status != "drafted":
+    from backend.services.social_outreach import transitions
+
+    if row.status not in transitions.EDIT_FROM:
         return jsonify({"error": f"cannot edit a draft in status '{row.status}'"}), 409
 
     body = request.get_json(silent=True) or {}
+    queued = row.status == "approved"
+    if queued and any(body.get(k) and body[k] != getattr(row, k) for k in ("target_url", "target_thread_id", "platform", "action")):
+        return jsonify({"error": "an approved draft's text can be changed; send it back to waiting to change where it posts"}), 409
     refusal = platforms.refusal_for(body.get("platform"))
     if refusal:
         return jsonify({"error": refusal}), 400
     if "draft_text" in body:
-        from backend.services.social_outreach import transitions
-
         link_problems = post_guard.link_problems(
             post_guard.draft_strings(body["draft_text"] or ""),
             thread_url=body.get("target_url") or row.target_url,
@@ -284,8 +290,14 @@ def update_draft(event_id: int):
             refused = post_guard.Refusal(post_guard.LINK_CHECK_FAILED, "; ".join(link_problems))
             return jsonify({"error": refused.message, "abort_reason": refused.reason}), 409
         edited = transitions.edited_fields(event_id, body["draft_text"] or "")
-        for field, value in edited.items():
-            setattr(row, field, value)
+        if queued:
+            if not transitions.edit_queued(event_id, edited):
+                status = transitions.current_status(event_id)
+                return jsonify({"error": f"cannot edit a draft in status '{status}'", "status": status}), 409
+            db.session.refresh(row)
+        else:
+            for field, value in edited.items():
+                setattr(row, field, value)
     if "target_url" in body:
         row.target_url = body["target_url"] or None
     if "target_thread_id" in body:
@@ -513,6 +525,21 @@ def approve(event_id: int):
     row = SocialOutreachLog.query.get(event_id)
     # "next" tells the person what happens now.
     return jsonify({**row.to_dict(), "next": platforms.after_approval(row.platform)})
+
+
+@social_outreach_bp.post("/unapprove/<int:event_id>")
+def unapprove(event_id: int):
+    """Take an approved draft out of the posting queue, back to waiting for
+    approval. 409 once a poster has claimed it."""
+    from backend.models import SocialOutreachLog
+    from backend.services.social_outreach import transitions
+
+    if not transitions.unapprove(event_id):
+        status = transitions.current_status(event_id)
+        if status is None:
+            return jsonify({"error": "not found"}), 404
+        return jsonify({"error": f"cannot send back a draft in status '{status}'", "status": status}), 409
+    return jsonify(SocialOutreachLog.query.get(event_id).to_dict())
 
 
 @social_outreach_bp.post("/reject/<int:event_id>")

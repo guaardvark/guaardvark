@@ -47,6 +47,11 @@ KNOWN_STATUSES = (
 # Approve only from drafted, by a person.
 APPROVE_FROM = frozenset({"drafted"})
 
+# A person can still rewrite a draft, or take the approval back, until a
+# poster claims it.
+EDIT_FROM = frozenset({"drafted", "approved"})
+UNAPPROVE_FROM = frozenset({"approved"})
+
 # Reject cancels work whose publishing step has not started.
 REJECT_FROM = frozenset({"candidate", "drafted", "approved", "processing"})
 
@@ -144,6 +149,12 @@ def _update_where(audit_id: int, status_is, values: dict) -> bool:
     except Exception:
         db.session.rollback()
         raise
+    if changed:
+        # A bulk UPDATE does not pass through the session's flush, so the
+        # model watch in live_changes never sees it.
+        from backend.utils import live_changes
+
+        live_changes.announce("outreach")
     return changed == 1
 
 
@@ -191,6 +202,20 @@ def approve(audit_id: int, draft_text: Optional[str] = None) -> bool:
         & func.lower(func.coalesce(SocialOutreachLog.platform, "")).not_in(refused),
         {"status": "approved", **fields},
     )
+
+
+def unapprove(audit_id: int) -> bool:
+    """approved -> drafted: the person takes the approval back, so the draft
+    waits for them again. False once a poster has claimed the row."""
+    return move(audit_id, "drafted", UNAPPROVE_FROM)
+
+
+def edit_queued(audit_id: int, fields: dict) -> bool:
+    """Write ``fields`` to an approved row that no poster has claimed. False
+    when it was claimed first, so an edit never lands under a post in flight."""
+    from backend.models import SocialOutreachLog
+
+    return _update_where(audit_id, SocialOutreachLog.status.in_(tuple(UNAPPROVE_FROM)), dict(fields))
 
 
 def edited_fields(audit_id: int, text: str) -> dict:
