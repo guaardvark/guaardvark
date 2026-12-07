@@ -2,7 +2,7 @@
 // Full-screen image lightbox with keyboard navigation and edit mode.
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Box, IconButton, Typography, Tooltip } from '@mui/material';
+import { Box, IconButton, Typography, Tooltip as MuiTooltip } from '@mui/material';
 import {
   Close as CloseIcon,
   ArrowBack as PrevIcon,
@@ -19,6 +19,13 @@ import { guardedMediaSrc, isLocalAssetUrl } from '../../utils/assetGuard';
 import { useUiTranslation } from '../../i18n';
 
 const IMAGE_EDIT_PATH = '/image-edit';
+
+// The lightbox covers the page at z-index 9999, above MUI's tooltip layer
+// (1500), so a plain Tooltip opens behind it. Its own tooltips go above.
+const LIGHTBOX_Z = 9999;
+const Tooltip = (props) => (
+  <MuiTooltip {...props} slotProps={{ popper: { sx: { zIndex: LIGHTBOX_Z + 1 } } }} />
+);
 
 /** Opens the picture on the Image Edit page, which copies it in as its photo. */
 const AiEditButton = ({ imageUrl, onClose, label }) => {
@@ -116,7 +123,7 @@ const ImageLightbox = ({
         position: 'fixed',
         top: 0, left: 0, right: 0, bottom: 0,
         backgroundColor: 'rgba(0,0,0,0.92)',
-        zIndex: 9999,
+        zIndex: LIGHTBOX_Z,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
