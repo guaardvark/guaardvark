@@ -75,7 +75,7 @@ CAPS="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | t
 [ -n "$CAPS" ] || die "no NVIDIA driver (nvidia-smi) and no AMD GPU in the ROCm driver (/sys/class/kfd); Stable Audio 3 Medium here needs an NVIDIA or AMD GPU"
 
 # Before the multi-GB fetch: a card no listed build has kernels for is refused here, where
-# every render would fail. A capability nvidia-smi cannot report: the check at the end decides.
+# every render would fail.
 # shellcheck disable=SC2086
 REFUSAL="$("$PY" "$TORCH_BUILD" refusal "$CATALOG" "Stable Audio 3 Medium" $CAPS)" \
     || die "${REFUSAL:-could not check this GPU against the torch builds in the catalog}"
