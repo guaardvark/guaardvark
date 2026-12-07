@@ -49,6 +49,9 @@ exit 0
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     _fake(bin_dir / "rocm-smi", "exit 0\n")
+    # The script takes its Darwin branch before it looks for rocm-smi, so a macOS runner
+    # must see Linux too; bin_dir is first on PATH.
+    _fake(bin_dir / "uname", 'if [ "$1" = "-m" ]; then echo x86_64; else echo Linux; fi\n')
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path), "TMPDIR": str(tmp_path),
            "FAKE_LOG": str(log), "FAKE_FREEZE": freeze}
     if rocm_whl is not None:
