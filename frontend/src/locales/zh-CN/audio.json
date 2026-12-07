@@ -120,7 +120,8 @@
     "installMultilingualFirst": "请先安装 Chatterbox Multilingual",
     "moreLanguages": "再添加 22 种语言...",
     "withoutPreprocessor": "不使用{{what}}",
-    "pickUnconsented": "导入的未授权片段：请选择一个进行确认"
+    "pickUnconsented": "导入的未授权片段：请选择一个进行确认",
+    "speaksInLanguageDefault": "未选择声音：将使用此语言的默认声音 {{name}}。"
   },
   "music": {
     "title": "音乐作曲",
@@ -168,6 +169,8 @@
     "lyricsPlaceholder": "[Verse]\nwe drove all night under a paper moon\n[Chorus]\n...",
     "lyricsHelp": "诸如 [Verse]、[Chorus]、[Bridge] 的段落标签决定歌曲结构；MiniMax Music 3 会演唱这些内容，ACE-Step 会在可能的情况下遵循这些结构。",
     "duration": "时长：{{seconds}} 秒",
+    "durationUpTo": "最长 {{seconds}} 秒",
+    "durationUpToHelp": "MiniMax Music 3 会在歌词和尾奏结束处结束歌曲；这只是上限。",
     "polishedFallback": "润色后的提示词（备选方案 — Ollama 不可用）",
     "polished": "润色后的提示词",
     "discard": "丢弃",
@@ -195,6 +198,7 @@
     "recipeHint": "配方包含风格、速度、调性、拍号、长度和段落大纲。之后可以更改其中任何一项。",
     "recipeInstrumental": "纯乐器",
     "recipeNeedsAce15": "速度、调性和拍号仅由 ACE-Step 1.5 使用。请在“管理模型”中安装它以发送这些参数。",
+    "recipeNeedsAce15Pick": "速度、调性和拍号仅由 ACE-Step 1.5 使用。请将其选为模型以发送这些参数。",
     "addSection": "添加段落：",
     "songTitle": "标题",
     "songTitlePlaceholder": "选填",
@@ -304,7 +308,14 @@
     "renameTitle": "重命名此声音",
     "renameKeeps": "所有已设置为此声音的内容将继续使用它。",
     "renameFailed": "无法保存名称。",
-    "saved": "已保存 {{name}}。它已被选为此配音：输入脚本并生成即可试听。"
+    "saved": "已保存 {{name}}。它已被选为此配音：输入脚本并生成即可试听。",
+    "defaultFor": "{{language}}默认",
+    "languageDefaultHelp": "当请求指定语言但未指定声音时，用此声音说{{language}}。你选择的声音始终优先。",
+    "languageDefaultMenu": "设为某语言的默认",
+    "languageDefaultMenuHelp": "选择未选声音时此声音所说的语言。每种语言只有一个默认声音。",
+    "clearDefaultFor": "不再作为{{language}}默认",
+    "defaultNow": "当前：{{name}}",
+    "languageDefaultFailed": "无法更改默认声音。"
   },
   "recorder": {
     "title": "录制我的语音",

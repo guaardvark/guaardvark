@@ -59,6 +59,7 @@ import SingInMyVoice from "../components/audio/SingInMyVoice";
 import VoiceConsentDialog from "../components/audio/VoiceConsentDialog";
 import VoiceClipManager from "../components/audio/VoiceClipManager";
 import { confirmVoiceClipConsent, voiceClipAudioUrl, writeSong } from "../api/audioFoundryService";
+import { languageDefaultOf } from "../api/savedVoicesService";
 import { SONG_RECIPES } from "../config/songRecipes";
 import SettingsIcon from "@mui/icons-material/Settings";
 import lazyWithReload from "../utils/lazyWithReload";
@@ -345,6 +346,10 @@ const meterLabel = (value) => METERS.find((m) => m.value === String(value))?.lab
 const SECTION_TAGS = ["Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Solo", "Instrumental", "Outro"];
 const SONG_MIN_SECONDS = 10;
 const SONG_MAX_SECONDS = 240;
+// MiniMax Music 3's length is the node's max_duration, an upper limit: the model ends the
+// song where the lyrics and the outro end. Its catalog row names the limit (max_clip_s).
+const MUSIC3_ID = "minimax-music3-int8";
+const MUSIC3_MAX_SECONDS = 300;
 
 // Recipes in picker order: each group together, groups in the order the file first names them.
 const RECIPE_OPTIONS = (() => {
@@ -421,6 +426,8 @@ const SETTING_DEFAULTS = {
   musicModel: "ace-step",
   musicInstrumental: false,
   musicArrange: false,
+  // MiniMax Music 3's limit; null is the model's maximum.
+  music3Limit: null,
   voiceBackend: "auto",
   voiceId: DEFAULT_VOICE,
 };
@@ -443,6 +450,9 @@ const AudioFoundryPage = () => {
   const [voiceText, setVoiceText] = useState("");
   const [fxPrompt, setFxPrompt] = useState("");
   const [duration, setDuration] = useState(opening.duration);
+  const [music3Limit, setMusic3Limit] = useState(
+    Number.isFinite(opening.music3Limit) ? opening.music3Limit : null,
+  );
   // FX Lab has its own length, set by its model: Stable Audio Open stops at 47 s,
   // Stable Audio 3 Medium at its catalog's max_duration_s.
   const [fxDuration, setFxDuration] = useState(opening.fxDuration);
@@ -551,7 +561,9 @@ const AudioFoundryPage = () => {
     next.delete("models");
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
-  const music3Ready = catalog.find((m) => m.id === "minimax-music3-int8")?.installed ?? null;
+  const music3Ready = catalog.find((m) => m.id === MUSIC3_ID)?.installed ?? null;
+  const music3MaxSeconds = catalog.find((m) => m.id === MUSIC3_ID)?.max_duration_s || MUSIC3_MAX_SECONDS;
+  const music3Seconds = Math.min(music3Limit ?? music3MaxSeconds, music3MaxSeconds);
   const ace15Ready = catalog.find((m) => m.id === "ace-step-1.5")?.installed ?? null;
   const aceV1Ready = catalog.find((m) => m.id === "ace-step")?.installed ?? null;
   const saoReady = catalog.find((m) => m.id === FX_SAO)?.installed ?? null;
@@ -604,7 +616,7 @@ const AudioFoundryPage = () => {
   // Saved once the catalog has had its say on a restored music model.
   useSaveSettings(
     SAVED_SETTINGS_PAGE,
-    { activeTab, duration, fxDuration, fxModel, musicModel, musicInstrumental, musicArrange, voiceBackend, voiceId },
+    { activeTab, duration, fxDuration, fxModel, musicModel, musicInstrumental, musicArrange, music3Limit, voiceBackend, voiceId },
     catalogChecked,
   );
   // Reset settings: back to a first visit's values; text, lyrics and tags stay.
@@ -618,6 +630,7 @@ const AudioFoundryPage = () => {
     setMusicModel(defaultMusicModel.current);
     setMusicInstrumental(SETTING_DEFAULTS.musicInstrumental);
     setMusicArrange(SETTING_DEFAULTS.musicArrange);
+    setMusic3Limit(SETTING_DEFAULTS.music3Limit);
     setVoiceBackend(SETTING_DEFAULTS.voiceBackend);
     setVoiceId(SETTING_DEFAULTS.voiceId);
   };
@@ -725,7 +738,9 @@ const AudioFoundryPage = () => {
             setMusicExtra(planned.caption || meta.style_prompt || "");
             setArrangement({ ...planned, caption: planned.caption || meta.style_prompt || "" });
           } else {
-            setMusicModel(meta.source === "music_generation" ? (meta.model || "minimax-music3-int8") : "ace-step");
+            setMusicModel(meta.source === "music_generation" ? (meta.model || MUSIC3_ID) : "ace-step");
+            // A MiniMax song's length was its limit.
+            if (meta.source === "music_generation" && seconds) setMusic3Limit(seconds);
             setMusicExtra(meta.style_prompt || meta.caption || "");
             // The filed prompt is the one already polished and sent.
             setMusicPolish(false);
@@ -959,6 +974,11 @@ const AudioFoundryPage = () => {
   const speaksWithChatterbox = voiceEngine(voiceBackend, voiceId, referenceClip) !== "kokoro";
   const multilingualInstalled = !!catalog.find((m) => m.id === CHATTERBOX_MTL)?.installed;
   const spokenLanguage = speaksWithChatterbox ? chatterboxLanguage : CHATTERBOX_ENGLISH;
+  // The saved voice Audio Foundry speaks this language in when no voice is
+  // picked here (My Voices → Default for a language).
+  const languageDefault = speaksWithChatterbox && !referenceClip && voiceBackend !== "kokoro"
+    ? languageDefaultOf(voiceClipLibrary, spokenLanguage)
+    : undefined;
   // A pack's Manage-models row is refreshed after an Install; /voices is read once.
   const packInstalled = (pack) => catalog.find((m) => m.id === pack.id)?.installed ?? pack.installed !== false;
   const requiredPack = (lang) => (lang?.pack && lang.pack.required !== false ? lang.pack : null);
@@ -1002,8 +1022,9 @@ const AudioFoundryPage = () => {
         } else if (voiceBackend !== "chatterbox" && voiceId !== DEFAULT_VOICE) {
           payload.voice_id = voiceId;
         }
-        // English is left unsaid, so it speaks with the English model as before.
-        if (spokenLanguage !== CHATTERBOX_ENGLISH) payload.language = spokenLanguage;
+        // English is left unsaid, so it speaks with the English model as
+        // before, unless English has a default voice, which the language picks.
+        if (spokenLanguage !== CHATTERBOX_ENGLISH || languageDefault) payload.language = spokenLanguage;
       } else if (type === "fx") {
         endpoint = "/generate/fx";
         payload = { prompt: fxPrompt, duration_s: fxDuration, model: fxModel };
@@ -1462,7 +1483,7 @@ const AudioFoundryPage = () => {
 
     const payload = {
       style_prompt: stylePrompt,
-      duration_s: duration,
+      duration_s: musicModel === MUSIC3_ID ? music3Seconds : duration,
       instrumental_only: instrumental,
     };
     if (isAce15) {
@@ -1807,6 +1828,11 @@ const AudioFoundryPage = () => {
                             );
                           })}
                         </Select>
+                        {languageDefault && (
+                          <Typography variant="caption" sx={{ color: "text.secondary", mt: 0.5 }}>
+                            {t("audio.voice.speaksInLanguageDefault", { name: languageDefault.display_name || languageDefault.filename })}
+                          </Typography>
+                        )}
                         {!multilingualInstalled && (
                           <Button size="small" onClick={() => openModels(CHATTERBOX_MTL)} sx={{ alignSelf: "flex-start", mt: 0.5 }}>
                             {t("audio.voice.moreLanguages")}
@@ -1857,6 +1883,7 @@ const AudioFoundryPage = () => {
                           selected={referenceClip}
                           statement={consentStatement}
                           importing={uploadingClip}
+                          languages={chatterboxLanguages}
                           onUse={handlePickClip}
                           onImportFile={handleClipUpload}
                           onSaved={handleVoiceSaved}
@@ -1947,7 +1974,7 @@ const AudioFoundryPage = () => {
                       </Typography>
                       {recipe && !isAce15 && (
                         <Typography variant="caption" sx={{ display: "block", color: "warning.main" }}>
-                          {t("audio.music.recipeNeedsAce15")}
+                          {t(ace15Ready ? "audio.music.recipeNeedsAce15Pick" : "audio.music.recipeNeedsAce15")}
                         </Typography>
                       )}
                     </Box>
@@ -2176,21 +2203,38 @@ const AudioFoundryPage = () => {
                               label={<Typography variant="caption">{t("audio.music.instrumentalOnly")}</Typography>}
                               sx={{ m: 0 }}
                             />
-                            <Box>
-                              <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("audio.music.duration", { seconds: duration })}</Typography>
-                              <Slider
-                                value={duration}
-                                min={10}
-                                max={240}
-                                step={10}
-                                onChange={(e, v) => {
-                                  setDuration(v);
-                                  setArrangement(null);
-                                  setFieldOwner((prev) => ({ ...prev, duration_s: "you" }));
-                                }}
-                                sx={{ color: "#2196f3" }}
-                              />
-                            </Box>
+                            {musicModel === MUSIC3_ID ? (
+                              <Box>
+                                <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("audio.music.durationUpTo", { seconds: music3Seconds })}</Typography>
+                                <Slider
+                                  value={music3Seconds}
+                                  min={SONG_MIN_SECONDS}
+                                  max={music3MaxSeconds}
+                                  step={10}
+                                  onChange={(e, v) => setMusic3Limit(v)}
+                                  sx={{ color: "#2196f3" }}
+                                />
+                                <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                                  {t("audio.music.durationUpToHelp")}
+                                </Typography>
+                              </Box>
+                            ) : (
+                              <Box>
+                                <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("audio.music.duration", { seconds: duration })}</Typography>
+                                <Slider
+                                  value={duration}
+                                  min={SONG_MIN_SECONDS}
+                                  max={SONG_MAX_SECONDS}
+                                  step={10}
+                                  onChange={(e, v) => {
+                                    setDuration(v);
+                                    setArrangement(null);
+                                    setFieldOwner((prev) => ({ ...prev, duration_s: "you" }));
+                                  }}
+                                  sx={{ color: "#2196f3" }}
+                                />
+                              </Box>
+                            )}
                             {direct && (
                               <>
                                 <Typography variant="caption" sx={{ color: "text.secondary" }}>

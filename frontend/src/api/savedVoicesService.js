@@ -4,7 +4,8 @@ import axios from "axios";
  * Saved voices: reference clips with a consent record, spoken with as
  * `voice_id: "clone:<clip file>"` (plugins/audio_foundry/backends/saved_voices.py).
  * Clip rows come from GET /audio-foundry/voice-clips:
- * `{id, filename, display_name, voice_id, source, path, size_bytes, consented}`.
+ * `{id, filename, display_name, voice_id, source, default_for, path, size_bytes, consented}`.
+ * `default_for`: the languages the voice speaks when a request names one and no voice.
  */
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -47,5 +48,19 @@ export const getSystemVoice = async () => {
 /** Choose the system voice; an empty id clears it. */
 export const setSystemVoice = async (voiceId) => {
   const response = await axios.post(`${API_BASE}/audio-foundry/system-voice`, { voice: voiceId || "" });
+  return response.data;
+};
+
+/** The saved voice that is `language`'s default, or undefined. */
+export const languageDefaultOf = (clips, language) =>
+  savedVoicesOf(clips).find((clip) => (clip.default_for || []).includes(language));
+
+/**
+ * Make a saved voice the default for a language (`isDefault` false: stop it
+ * being that). A language has one default, so this takes it from the voice
+ * that had it. Returns `{defaults: {language: voice id}}`.
+ */
+export const setLanguageDefault = async (clip, language, isDefault) => {
+  const response = await axios.post(`${clipPath(clip)}/language-default`, { language, default: isDefault });
   return response.data;
 };
