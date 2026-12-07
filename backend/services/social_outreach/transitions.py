@@ -316,7 +316,48 @@ def submit_gate(audit_id: int) -> Callable[[], bool]:
 
 def abort_in_flight(audit_id: int, reason: str) -> bool:
     """processing/submitting -> aborted. Leaves a row that was rejected meanwhile alone."""
-    return move(audit_id, "aborted", ABORT_FROM, abort_reason=(reason or "")[:512])
+    aborted = move(audit_id, "aborted", ABORT_FROM, abort_reason=(reason or "")[:512])
+    if aborted:
+        _list_in_activity(audit_id, posted=False, reason=reason)
+    return aborted
+
+
+def _list_in_activity(audit_id: int, *, posted: bool, reason: str = "") -> None:
+    """Record the end of one post in the job history, so the Activity page
+    lists each post that went out (or failed) beside the passes that found
+    the threads. Never raises: the post itself is already decided."""
+    try:
+        from backend.models import SocialOutreachLog, db
+        from backend.services.job_history_service import record_terminal_job
+        from backend.services.job_types import Job, JobKind, JobStatus
+
+        found = (
+            db.session.query(SocialOutreachLog.platform, SocialOutreachLog.action, SocialOutreachLog.target_url)
+            .filter(SocialOutreachLog.id == audit_id)
+            .first()
+        )
+        if not found:
+            return
+        platform, action, target_url = found
+        what = " ".join(part for part in (platform, action) if part) or "post"
+        label = f"{'Posted' if posted else 'Did not post'} {what} #{audit_id}"
+        if target_url:
+            label += f": {target_url}"
+        native_id = f"post-{audit_id}"
+        record_terminal_job(Job(
+            id=f"{JobKind.OUTREACH.value}:{native_id}",
+            kind=JobKind.OUTREACH,
+            native_id=native_id,
+            status=JobStatus.COMPLETED if posted else JobStatus.FAILED,
+            label=label,
+            progress=100.0 if posted else None,
+            error_message=None if posted else (reason or "")[:512] or None,
+            metadata={"outreach_draft_id": audit_id, "platform": platform, "action": action, "target_url": target_url},
+        ))
+    except Exception:  # noqa: BLE001 - listing a post must not undo it
+        import logging
+
+        logging.getLogger(__name__).debug("outreach post %s not listed in activity", audit_id, exc_info=True)
 
 
 def mark_unsupported(audit_id: int, reason: str) -> bool:
@@ -333,10 +374,13 @@ def mark_posted(audit_id: int, posted_text: str) -> bool:
     """
     from backend.models import SocialOutreachLog
 
-    return _update_where(
+    recorded = _update_where(
         audit_id, SocialOutreachLog.status != "rejected",
         {"status": "posted", "posted_text": posted_text},
     )
+    if recorded:
+        _list_in_activity(audit_id, posted=True)
+    return recorded
 
 
 def note_posted_despite_rejection(audit_id: int, posted_text: str) -> bool:

@@ -782,6 +782,9 @@ AdapterFn = Callable[[Any], Job]
 
 def _load_task(native_id):
     from backend.models import Task as DBTask, db
+    # A history-only job (an outreach post, "post-<id>") has no Task row.
+    if not str(native_id).isdigit():
+        return None
     return db.session.get(DBTask, int(native_id))
 
 
