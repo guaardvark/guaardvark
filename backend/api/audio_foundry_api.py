@@ -882,6 +882,8 @@ def list_voice_clips():
                     "display_name": saved.display_name(f),
                     "voice_id": saved.voice_id_for(f),
                     "source": meta.get("source"),
+                    # Languages this voice speaks when a request names one and no voice.
+                    "default_for": saved.default_languages(meta),
                     "path": str(f.resolve()),
                     "size_bytes": f.stat().st_size,
                     "modified_ts": f.stat().st_mtime,
@@ -1022,6 +1024,41 @@ def rename_voice_clip(clip_id):
         return jsonify({"error": f"The name could not be saved: {e}"}), 500
     return {"id": clip.stem, "filename": clip.name, "display_name": name,
             "voice_id": saved.voice_id_for(clip)}, 200
+
+
+@audio_foundry_bp.route("/voice-clips/<clip_id>/language-default", methods=["POST"])
+def set_voice_clip_language_default(clip_id):
+    """Make a saved voice the default for a language, or stop it being that.
+    Body: ``{"language": "de", "default": true}``. A request that names the
+    language and no voice is then spoken in it (backends/saved_voices.py);
+    a language has one default, so this takes it from the voice that had it.
+    Returns ``{"defaults": {language: voice id}}``."""
+    if not _valid_clip_ref(clip_id):
+        return {"error": "Invalid clip id"}, 400
+    body = flask_request.get_json(silent=True) or {}
+    language = str(body.get("language") or "").strip().lower()
+    try:
+        from backend.services.audio_foundry_models import chatterbox_multilingual_voices
+        known = {row["code"] for row in chatterbox_multilingual_voices()["languages"]}
+    except Exception as e:  # noqa: BLE001 - the catalog ships in the checkout
+        logger.warning("Chatterbox language list unreadable: %s", e)
+        return jsonify({"error": "The Chatterbox language list could not be read."}), 500
+    if language not in known:
+        return {"error": f"Chatterbox does not speak language '{language}'."}, 400
+    clip = _clip_file(clip_id)
+    if clip is None:
+        return {"error": "Clip not found"}, 404
+    saved = _saved()
+    consent = _consent()
+    try:
+        defaults = saved.set_language_default(
+            saved.voice_id_for(clip), language, bool(body.get("default", True)), clip.parent)
+    except consent.ConsentRequired:
+        return {"error": "Only a saved voice (a clip with consent) can be a language's default."}, 409
+    except OSError as e:
+        logger.exception("voice language default failed")
+        return jsonify({"error": f"The default could not be saved: {e}"}), 500
+    return {"defaults": defaults}, 200
 
 
 @audio_foundry_bp.route("/voice-clips/<clip_id>/consent", methods=["POST"])

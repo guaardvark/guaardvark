@@ -120,7 +120,8 @@
     "installMultilingualFirst": "Installez d'abord Chatterbox Multilingual",
     "moreLanguages": "Ajouter 22 langues de plus...",
     "withoutPreprocessor": "sans {{what}}",
-    "pickUnconsented": "Extraits importés sans consentement : choisissez-en un pour confirmer"
+    "pickUnconsented": "Extraits importés sans consentement : choisissez-en un pour confirmer",
+    "speaksInLanguageDefault": "Aucune voix choisie : votre voix par défaut pour cette langue parle, {{name}}."
   },
   "music": {
     "title": "Compositeur de musique",
@@ -307,7 +308,14 @@
     "renameTitle": "Renommer cette Voix",
     "renameKeeps": "Tout ce qui est déjà configuré sur cette Voix continuera de l'utiliser.",
     "renameFailed": "Le nom n'a pas pu être enregistré.",
-    "saved": "{{name}} enregistré. Il est sélectionné pour cette voix off : tapez un script et générez pour l'écouter."
+    "saved": "{{name}} enregistré. Il est sélectionné pour cette voix off : tapez un script et générez pour l'écouter.",
+    "defaultFor": "Par défaut pour {{language}}",
+    "languageDefaultHelp": "Parle {{language}} quand une demande nomme la langue et aucune voix. Une voix que vous choisissez l'emporte toujours.",
+    "languageDefaultMenu": "Par défaut pour une langue",
+    "languageDefaultMenuHelp": "Choisissez une langue que cette voix parle quand aucune voix n'est choisie. Chaque langue a une voix par défaut.",
+    "clearDefaultFor": "Plus la voix par défaut pour {{language}}",
+    "defaultNow": "actuellement : {{name}}",
+    "languageDefaultFailed": "La voix par défaut n'a pas pu être modifiée."
   },
   "recorder": {
     "title": "Enregistrer ma Voix",

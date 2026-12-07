@@ -120,7 +120,8 @@
     "installMultilingualFirst": "Installiere zuerst Chatterbox Multilingual",
     "moreLanguages": "22 weitere Sprachen hinzufügen...",
     "withoutPreprocessor": "ohne {{what}}",
-    "pickUnconsented": "Importierte Clips ohne Zustimmung: Wähle einen aus, um ihn zu bestätigen"
+    "pickUnconsented": "Importierte Clips ohne Zustimmung: Wähle einen aus, um ihn zu bestätigen",
+    "speaksInLanguageDefault": "Keine Stimme gewählt: Es spricht deine Standardstimme für diese Sprache, {{name}}."
   },
   "music": {
     "title": "Musikkomponist",
@@ -307,7 +308,14 @@
     "renameTitle": "Diese Stimme umbenennen",
     "renameKeeps": "Alles, was bereits auf diese Stimme eingestellt ist, behält diese bei.",
     "renameFailed": "Der Name konnte nicht gespeichert werden.",
-    "saved": "{{name}} gespeichert. Es wurde für dieses Voiceover ausgewählt: Gib ein Skript ein und generiere es, um es zu hören."
+    "saved": "{{name}} gespeichert. Es wurde für dieses Voiceover ausgewählt: Gib ein Skript ein und generiere es, um es zu hören.",
+    "defaultFor": "Standard für {{language}}",
+    "languageDefaultHelp": "Spricht {{language}}, wenn eine Anfrage die Sprache und keine Stimme nennt. Eine gewählte Stimme hat immer Vorrang.",
+    "languageDefaultMenu": "Standard für eine Sprache",
+    "languageDefaultMenuHelp": "Wähle eine Sprache, die diese Stimme spricht, wenn keine Stimme gewählt ist. Jede Sprache hat eine Standardstimme.",
+    "clearDefaultFor": "Nicht mehr Standard für {{language}}",
+    "defaultNow": "jetzt: {{name}}",
+    "languageDefaultFailed": "Die Standardstimme konnte nicht geändert werden."
   },
   "recorder": {
     "title": "Meine Sprache aufnehmen",

@@ -120,7 +120,8 @@
     "installMultilingualFirst": "Instala primero Chatterbox Multilingual",
     "moreLanguages": "Añadir 22 idiomas más...",
     "withoutPreprocessor": "sin {{what}}",
-    "pickUnconsented": "Clips importados sin consentimiento: elige uno para confirmarlo"
+    "pickUnconsented": "Clips importados sin consentimiento: elige uno para confirmarlo",
+    "speaksInLanguageDefault": "Ninguna voz elegida: habla tu voz predeterminada para este idioma, {{name}}."
   },
   "music": {
     "title": "Compositor de Música",
@@ -307,7 +308,14 @@
     "renameTitle": "Renombrar esta Voz",
     "renameKeeps": "Todo lo que ya esté configurado con esta Voz seguirá usándola.",
     "renameFailed": "No se pudo guardar el nombre.",
-    "saved": "Guardado {{name}}. Está seleccionada para esta locución: escribe un guion y genéralo para escucharla."
+    "saved": "Guardado {{name}}. Está seleccionada para esta locución: escribe un guion y genéralo para escucharla.",
+    "defaultFor": "Predeterminada para {{language}}",
+    "languageDefaultHelp": "Habla {{language}} cuando una solicitud nombra el idioma y ninguna voz. Una voz que elijas siempre tiene prioridad.",
+    "languageDefaultMenu": "Predeterminada para un idioma",
+    "languageDefaultMenuHelp": "Elige un idioma que esta voz hable cuando no se elige ninguna voz. Cada idioma tiene una predeterminada.",
+    "clearDefaultFor": "Ya no es la predeterminada para {{language}}",
+    "defaultNow": "ahora: {{name}}",
+    "languageDefaultFailed": "No se pudo cambiar la voz predeterminada."
   },
   "recorder": {
     "title": "Graba mi Voz",

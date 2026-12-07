@@ -120,7 +120,8 @@
     "installMultilingualFirst": "请先安装 Chatterbox Multilingual",
     "moreLanguages": "再添加 22 种语言...",
     "withoutPreprocessor": "不使用{{what}}",
-    "pickUnconsented": "导入的未授权片段：请选择一个进行确认"
+    "pickUnconsented": "导入的未授权片段：请选择一个进行确认",
+    "speaksInLanguageDefault": "未选择声音：将使用此语言的默认声音 {{name}}。"
   },
   "music": {
     "title": "音乐作曲",
@@ -307,7 +308,14 @@
     "renameTitle": "重命名此声音",
     "renameKeeps": "所有已设置为此声音的内容将继续使用它。",
     "renameFailed": "无法保存名称。",
-    "saved": "已保存 {{name}}。它已被选为此配音：输入脚本并生成即可试听。"
+    "saved": "已保存 {{name}}。它已被选为此配音：输入脚本并生成即可试听。",
+    "defaultFor": "{{language}}默认",
+    "languageDefaultHelp": "当请求指定语言但未指定声音时，用此声音说{{language}}。你选择的声音始终优先。",
+    "languageDefaultMenu": "设为某语言的默认",
+    "languageDefaultMenuHelp": "选择未选声音时此声音所说的语言。每种语言只有一个默认声音。",
+    "clearDefaultFor": "不再作为{{language}}默认",
+    "defaultNow": "当前：{{name}}",
+    "languageDefaultFailed": "无法更改默认声音。"
   },
   "recorder": {
     "title": "录制我的语音",

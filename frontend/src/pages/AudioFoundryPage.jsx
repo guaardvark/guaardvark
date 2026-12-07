@@ -59,6 +59,7 @@ import SingInMyVoice from "../components/audio/SingInMyVoice";
 import VoiceConsentDialog from "../components/audio/VoiceConsentDialog";
 import VoiceClipManager from "../components/audio/VoiceClipManager";
 import { confirmVoiceClipConsent, voiceClipAudioUrl, writeSong } from "../api/audioFoundryService";
+import { languageDefaultOf } from "../api/savedVoicesService";
 import { SONG_RECIPES } from "../config/songRecipes";
 import SettingsIcon from "@mui/icons-material/Settings";
 import lazyWithReload from "../utils/lazyWithReload";
@@ -973,6 +974,11 @@ const AudioFoundryPage = () => {
   const speaksWithChatterbox = voiceEngine(voiceBackend, voiceId, referenceClip) !== "kokoro";
   const multilingualInstalled = !!catalog.find((m) => m.id === CHATTERBOX_MTL)?.installed;
   const spokenLanguage = speaksWithChatterbox ? chatterboxLanguage : CHATTERBOX_ENGLISH;
+  // The saved voice Audio Foundry speaks this language in when no voice is
+  // picked here (My Voices → Default for a language).
+  const languageDefault = speaksWithChatterbox && !referenceClip && voiceBackend !== "kokoro"
+    ? languageDefaultOf(voiceClipLibrary, spokenLanguage)
+    : undefined;
   // A pack's Manage-models row is refreshed after an Install; /voices is read once.
   const packInstalled = (pack) => catalog.find((m) => m.id === pack.id)?.installed ?? pack.installed !== false;
   const requiredPack = (lang) => (lang?.pack && lang.pack.required !== false ? lang.pack : null);
@@ -1016,8 +1022,9 @@ const AudioFoundryPage = () => {
         } else if (voiceBackend !== "chatterbox" && voiceId !== DEFAULT_VOICE) {
           payload.voice_id = voiceId;
         }
-        // English is left unsaid, so it speaks with the English model as before.
-        if (spokenLanguage !== CHATTERBOX_ENGLISH) payload.language = spokenLanguage;
+        // English is left unsaid, so it speaks with the English model as
+        // before, unless English has a default voice, which the language picks.
+        if (spokenLanguage !== CHATTERBOX_ENGLISH || languageDefault) payload.language = spokenLanguage;
       } else if (type === "fx") {
         endpoint = "/generate/fx";
         payload = { prompt: fxPrompt, duration_s: fxDuration, model: fxModel };
@@ -1821,6 +1828,11 @@ const AudioFoundryPage = () => {
                             );
                           })}
                         </Select>
+                        {languageDefault && (
+                          <Typography variant="caption" sx={{ color: "text.secondary", mt: 0.5 }}>
+                            {t("audio.voice.speaksInLanguageDefault", { name: languageDefault.display_name || languageDefault.filename })}
+                          </Typography>
+                        )}
                         {!multilingualInstalled && (
                           <Button size="small" onClick={() => openModels(CHATTERBOX_MTL)} sx={{ alignSelf: "flex-start", mt: 0.5 }}>
                             {t("audio.voice.moreLanguages")}
@@ -1871,6 +1883,7 @@ const AudioFoundryPage = () => {
                           selected={referenceClip}
                           statement={consentStatement}
                           importing={uploadingClip}
+                          languages={chatterboxLanguages}
                           onUse={handlePickClip}
                           onImportFile={handleClipUpload}
                           onSaved={handleVoiceSaved}
