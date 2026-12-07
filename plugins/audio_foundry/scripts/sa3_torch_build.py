@@ -245,9 +245,11 @@ def _visible(gpus: list[str], value: str | None) -> list[str]:
 
 
 def gpu_caps(nvidia_smi: str = "nvidia-smi", timeout: float = 5.0,
-             kfd_nodes: str | None = None) -> list[Card]:
+             kfd_nodes: str | None = None,
+             environ: dict[str, str] | None = None) -> list[Card]:
     """The cards a build has to serve: the compute capability of every card nvidia-smi
-    lists, else the gfx target of the AMD card models render on; [] when neither says."""
+    lists, else the gfx target of the AMD card models render on; [] when neither says.
+    ``environ`` holds the visibility variables (default: this process's environment)."""
     try:
         out = subprocess.run([nvidia_smi, "--query-gpu=compute_cap", "--format=csv,noheader"],
                              capture_output=True, text=True, timeout=timeout, check=False)
@@ -257,7 +259,7 @@ def gpu_caps(nvidia_smi: str = "nvidia-smi", timeout: float = 5.0,
         caps = [parse_cap(c) for c in out.stdout.split() if _CAP.match(c.strip())]
         if caps:
             return caps
-    amd = amd_render_card(kfd_nodes)
+    amd = amd_render_card(kfd_nodes, environ=environ)
     return [amd] if amd else []
 
 

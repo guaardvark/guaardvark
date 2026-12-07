@@ -102,9 +102,14 @@ def test_nvidia_cards_win_and_the_amd_card_is_the_fallback(tmp_path):
     smi = tmp_path / "nvidia-smi"
     smi.write_text("#!/bin/sh\necho 8.9\n")
     smi.chmod(0o755)
-    assert tb.gpu_caps(str(smi), kfd_nodes=nodes) == [(8, 9)]
-    assert tb.gpu_caps(str(tmp_path / "no-nvidia-smi"), kfd_nodes=nodes) == ["gfx1100"]
-    assert tb.gpu_caps(str(tmp_path / "no-nvidia-smi"), kfd_nodes=str(tmp_path / "none")) == []
+    # environ={}: the visibility variables of the test run (CI sets CUDA_VISIBLE_DEVICES="")
+    # must not decide which card this test sees.
+    assert tb.gpu_caps(str(smi), kfd_nodes=nodes, environ={}) == [(8, 9)]
+    assert tb.gpu_caps(str(tmp_path / "no-nvidia-smi"), kfd_nodes=nodes, environ={}) == ["gfx1100"]
+    assert tb.gpu_caps(str(tmp_path / "no-nvidia-smi"), kfd_nodes=str(tmp_path / "none"), environ={}) == []
+    # And the variables still count when they are passed.
+    assert tb.gpu_caps(str(tmp_path / "no-nvidia-smi"), kfd_nodes=nodes,
+                       environ={"CUDA_VISIBLE_DEVICES": ""}) == []
 
 
 # ---- choosing a build -------------------------------------------------------------------
