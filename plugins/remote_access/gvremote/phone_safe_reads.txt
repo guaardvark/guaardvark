@@ -229,7 +229,6 @@ GET /api/long-shot/<>
 GET /api/long-shot/<>/file/<path>
 GET /api/media/audio
 GET /api/media/clip-recipe/<>/<>
-GET /api/media/embedded-recipe/document/<>
 GET /api/media/recipe/<>
 GET /api/media/share/info
 GET /api/memory
@@ -349,7 +348,6 @@ GET /api/settings/chat_tools_always_approved
 GET /api/settings/comfyui_lifecycle
 GET /api/settings/commercial_safe_models
 GET /api/settings/confine_tool_paths
-GET /api/settings/embed_recipe
 GET /api/settings/image_keep_loaded
 GET /api/settings/inbound_guard
 GET /api/settings/inbound_guard/history

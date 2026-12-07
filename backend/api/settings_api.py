@@ -534,26 +534,6 @@ def set_job_priority_route():
     return success_response({"job_priority_enabled": get_job_priority_enabled()})
 
 
-@settings_bp.route("/embed_recipe", methods=["GET"])
-def get_embed_recipe_route():
-    """Whether generated pictures and clips carry their settings inside the
-    file (backend/utils/embedded_recipe.py). On by default."""
-    from backend.utils.settings_utils import get_embed_recipe_enabled
-
-    return success_response({"embed_recipe_in_files": get_embed_recipe_enabled()})
-
-
-@settings_bp.route("/embed_recipe", methods=["POST"])
-def set_embed_recipe_route():
-    payload = request.get_json(silent=True) or {}
-    enabled = payload.get("embed_recipe_in_files")
-    if not isinstance(enabled, bool):
-        return error_response('Send {"embed_recipe_in_files": true} or false.', 400)
-    from backend.utils.settings_utils import set_embed_recipe_enabled
-
-    return success_response({"embed_recipe_in_files": set_embed_recipe_enabled(enabled)})
-
-
 def _commercial_safe_payload() -> dict:
     """The switch and the licences acknowledged so far, newest first."""
     from backend.services import model_license

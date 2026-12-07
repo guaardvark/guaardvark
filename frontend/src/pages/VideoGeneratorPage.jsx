@@ -56,7 +56,6 @@ import {
   canvasDimensions,
   defaultSizeFor,
   parseSeed,
-  MAX_SEED,
   isWanModel,
   isLtxModel,
   isMinimaxModel,
@@ -106,11 +105,7 @@ import { useUiTranslation, uiLocale, Trans } from "../i18n";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { clearSavedSettings, readSavedSettings, savedValue, writeSavedSettings } from "../utils/savedSettings";
 import { restoredImage } from "../components/videogen/restoredImage";
-import usePageFileDrop from "../hooks/usePageFileDrop";
-import RecipeDropOverlay from "../components/share/RecipeDropOverlay";
 import ShareExportDialog from "../components/share/ShareExportDialog";
-import { firstRecipeAmong, takeStashedRecipe } from "../api/embeddedRecipeService";
-import { nearestAspect, nearestDuration, nearestSize, splitLoras } from "../utils/embeddedRecipe";
 
 // Lazy import for VideoModelsModal
 const VideoModelsModal = lazyWithReload(() => import("../components/modals/VideoModelsModal"));
@@ -1397,91 +1392,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     }
   }, [uploadImageDocuments]);
 
-  // Load the settings a clip made here carries inside it
-  // (backend/utils/embedded_recipe.py), the way Adjust & Retry loads a batch's.
-  // The latest state is read through a ref so the drop handlers stay stable.
-  const recipeContextRef = useRef({});
-  recipeContextRef.current = { model, modelMeta, adapterModels };
-  const applyEmbeddedRecipe = useCallback((recipe) => {
-    if (!recipe || recipe.kind !== "video") return false;
-    const ctx = recipeContextRef.current;
-    const known = Boolean(recipe.model && (MODEL_OPTIONS[recipe.model] || ctx.modelMeta[recipe.model]));
-    const target = known ? recipe.model : ctx.model;
-    const meta = ctx.modelMeta[target];
-    const notes = [];
-
-    if (known) setModel(recipe.model);
-    else if (recipe.model) notes.push(t("share.recipe.modelUnknown", { model: recipe.model }));
-    if (recipe.mode === "t2v") setInputMode("text");
-    if (recipe.mode === "i2v" || recipe.mode === "flf2v") {
-      setInputMode("image");
-      notes.push(recipe.start_image
-        ? t("share.recipe.needsStartImageNamed", { name: recipe.start_image })
-        : t("share.recipe.needsStartImage"));
-    }
-    setStoryboardMode(false);
-    if (recipe.prompt) setPromptsText(recipe.prompt);
-    // The prompt in the file already carries the Look & Feel it rendered with.
-    setLookAndFeel("");
-    setNegativePrompt(recipe.negative_prompt || "");
-    if (recipe.prompt_style) setPromptStyle(recipe.prompt_style);
-
-    const aspect = nearestAspect(recipe.width, recipe.height, aspectRatiosFor(target, meta));
-    if (aspect) setAspectRatio(aspect);
-    const size = nearestSize(recipe.width, recipe.height, VIDEO_SIZE_PRESETS);
-    if (size) setVideoSize(size);
-    const length = nearestDuration(recipe.frames, durationPresetsFor(target, meta));
-    if (length) setDurationPreset(length);
-
-    const { found, missing } = splitLoras(recipe, ctx.adapterModels);
-    if (missing.length) notes.push(t("share.recipe.lorasMissing", { names: missing.map((l) => l.name).join(", ") }));
-    const strengths = [...new Set(found.map((l) => l.strength).filter((v) => v != null))];
-    setAdvancedParams((prev) => ({
-      ...prev,
-      seed: recipe.seed != null && recipe.seed <= MAX_SEED ? String(recipe.seed) : "",
-      guidance_scale: recipe.guidance ?? prev.guidance_scale,
-      // Steps a preset or speed profile chose are left to it; typed ones load.
-      num_inference_steps: recipe.steps_typed && recipe.steps ? recipe.steps : null,
-      speed_profile: recipe.speed_profile || "standard",
-      lora_name: "",
-      lora_strength: null,
-      adapters: found.map((l) => l.name),
-      adapter_strength: strengths.length === 1 ? strengths[0] : null,
-    }));
-
-    // Not installed: the same notice Generate gives, with its Install button.
-    if (known && meta && meta.is_ready === false) {
-      setModelNotReady({
-        id: target,
-        name: meta.name || MODEL_OPTIONS[target]?.label || target,
-        missing: meta.missing_files || [],
-      });
-      setHighlightModelId(target);
-    } else {
-      setModelNotReady(null);
-    }
-    setError("");
-    setSuccess([t("share.recipe.loaded"), ...notes].join(" "));
-    return true;
-  }, [t]);
-
-  // A dropped clip that carries its settings loads them; anything else is
-  // taken as start frames, as before.
-  const handleDroppedFiles = useCallback(async (files) => {
-    if (!files || files.length === 0) return;
-    const hit = await firstRecipeAmong(files);
-    if (hit && applyEmbeddedRecipe(hit.recipe)) return;
-    const images = files.filter((f) => (f.type || "").startsWith("image/"));
-    if (images.length === 0) {
-      setError(t("share.recipe.noneInFile"));
-      return;
-    }
-    setInputMode("image");
-    handleFileUpload(images);
-  }, [applyEmbeddedRecipe, handleFileUpload, t]);
-
-  const pageDrop = usePageFileDrop({ onFiles: handleDroppedFiles });
-
   const handleDragOver = useCallback((e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -1500,9 +1410,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     setDragActive(false);
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleDroppedFiles(Array.from(e.dataTransfer.files));
+      handleFileUpload(Array.from(e.dataTransfer.files));
     }
-  }, [handleDroppedFiles]);
+  }, [handleFileUpload]);
 
   const removeSelectedImage = useCallback((imageId) => {
     setSelectedImages(prev => prev.filter(img => img.id !== imageId));
@@ -1940,14 +1850,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  // A recipe handed over from another page (the chat's "Open in Video Gen"),
-  // loaded once the model list is known so its model can be matched.
-  useEffect(() => {
-    if (!modelsChecked) return;
-    const recipe = takeStashedRecipe("video");
-    if (recipe) applyEmbeddedRecipe(recipe);
-  }, [modelsChecked, applyEmbeddedRecipe]);
-
   // ?models=1 (a refused Regenerate's install button) opens Manage Video Models,
   // then is dropped from the address so a reload does not open it again.
   useEffect(() => {
@@ -2203,11 +2105,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
   return (
     <PageLayout title={embedded ? undefined : t("videoGenerator.page.title")} variant={embedded ? "fullscreen" : "standard"} noPadding={embedded}>
-      <RecipeDropOverlay
-        active={pageDrop.isDragActive}
-        label={t("share.recipe.dropVideoLabel")}
-        hint={t("share.recipe.dropVideoHint")}
-      />
 
       {/* Error/Success Messages */}
       {error && (

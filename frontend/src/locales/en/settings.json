@@ -391,14 +391,7 @@
     "voice": "Voice",
     "audio": "Audio",
     "trainingTooltip": "Optional Python libraries the Training page needs for fine-tuning; installed only when you click Install",
-    "training": "Training libraries",
-    "files": "Generated files",
-    "filesHelp": "What a picture or clip made here carries inside the file.",
-    "embedRecipe": "Save settings inside generated files",
-    "embedRecipeTooltip": "On: each generated picture (PNG) and clip (MP4) carries its prompt, model, seed and settings inside the file, with a \"Made with Guaardvark\" note, so dropping it back onto Image Gen, Video Gen or the chat loads them again. Anyone you send the file to can read them. Off: new files are written without them. Nothing is sent anywhere either way.",
-    "embedRecipeOn": "New pictures and clips will carry their settings inside the file.",
-    "embedRecipeOff": "New pictures and clips will be written without their settings.",
-    "embedRecipeNotConfirmed": "the server did not confirm the setting"
+    "training": "Training libraries"
   },
   "knowledgePanel": {
     "title": "Knowledge",

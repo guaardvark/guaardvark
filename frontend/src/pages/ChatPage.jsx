@@ -23,7 +23,6 @@ import ChatInput from "../components/chat/ChatInput";
 import MessageList from "../components/chat/MessageList";
 import FileDropOverlay from "../components/chat/FileDropOverlay";
 import useFileDropZone from "../hooks/useFileDropZone";
-import useRecipeOffer from "../components/share/useRecipeOffer";
 import useProjectMissing from "../hooks/useProjectMissing";
 import UnifiedUploadModal from "../components/modals/UnifiedUploadModal";
 import PageLayout from "../components/layout/PageLayout";
@@ -233,13 +232,8 @@ const ChatPage = () => {
   const chatInputRef = useRef(null);
   // The whole chat (messages and composer) takes dropped files; the composer
   // treats them exactly like the paperclip.
-  // A dropped picture or clip made here also offers its settings.
-  const recipeOffer = useRecipeOffer();
   const chatDrop = useFileDropZone({
-    onFiles: (files) => {
-      chatInputRef.current?.addFiles(files);
-      recipeOffer.check(files);
-    },
+    onFiles: (files) => chatInputRef.current?.addFiles(files),
   });
   const historyLoadedRef = useRef(false); // Track if we've already loaded history
   const historyLoadingRef = useRef(false); // Prevent concurrent history fetches
@@ -2516,7 +2510,6 @@ const ChatPage = () => {
       }}
     >
       <FileDropOverlay active={chatDrop.isDragActive} />
-      {recipeOffer.element}
       <BackgroundWaveform
         isVoiceChatActive={voiceState.isListening}
         isUserSpeaking={voiceState.isUserSpeaking}

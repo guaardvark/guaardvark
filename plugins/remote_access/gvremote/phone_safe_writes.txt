@@ -282,7 +282,6 @@ POST /api/long-shot/<>/keyframes/reorder
 PATCH /api/long-shot/<>/plan
 POST /api/long-shot/<>/replan
 POST /api/long-shot/<>/segments
-POST /api/media/embedded-recipe
 POST /api/media/regenerate
 POST /api/media/share/export
 POST /api/memory
@@ -405,7 +404,6 @@ POST /api/settings/comfyui_lifecycle
 POST /api/settings/commercial_safe_models
 POST /api/settings/commercial_safe_models/acknowledge
 POST /api/settings/commercial_safe_models/revoke
-POST /api/settings/embed_recipe
 POST /api/settings/image_keep_loaded
 POST /api/settings/index_profiles
 POST /api/settings/index_profiles/<>/rebuild
