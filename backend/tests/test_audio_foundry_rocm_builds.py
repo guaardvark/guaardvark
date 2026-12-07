@@ -63,6 +63,31 @@ def test_hip_visible_devices_picks_the_render_card(tmp_path):
     assert tb.amd_render_card(nodes, environ={"ROCR_VISIBLE_DEVICES": "0,1"}) == "gfx1100"
 
 
+# What torch 2.14.1+rocm7.2 reported as its device 0 on a 7900 XTX beside a 780M,
+# with these variables set (2026-12-02).
+MEASURED = [
+    ({}, "gfx1100"),
+    ({"CUDA_VISIBLE_DEVICES": "1"}, "gfx1103"),
+    ({"HIP_VISIBLE_DEVICES": "1"}, "gfx1103"),
+    ({"ROCR_VISIBLE_DEVICES": "1"}, "gfx1103"),
+    ({"HIP_VISIBLE_DEVICES": "0", "CUDA_VISIBLE_DEVICES": "1"}, "gfx1100"),
+    ({"ROCR_VISIBLE_DEVICES": "1", "HIP_VISIBLE_DEVICES": "0"}, "gfx1103"),
+    ({"ROCR_VISIBLE_DEVICES": "1,0", "CUDA_VISIBLE_DEVICES": "1"}, "gfx1100"),
+    ({"ROCR_VISIBLE_DEVICES": "1,0"}, "gfx1103"),
+    ({"CUDA_VISIBLE_DEVICES": ""}, None),
+]
+
+
+@pytest.mark.parametrize("environ,card", MEASURED)
+def test_the_render_card_follows_the_visibility_variables_as_torch_does(tmp_path, environ, card):
+    assert tb.amd_render_card(str(_kfd(tmp_path, XTX_AND_780M)), environ=environ) == card
+
+
+def test_a_lock_package_listed_twice_is_skipped_once():
+    skip = _rocm(ACE)["skip"]
+    assert len(skip) == len(set(skip))
+
+
 def test_the_version_is_decimal_with_hex_minor_and_stepping(tmp_path):
     assert tb.amd_render_card(str(_kfd(tmp_path, {"0": 0, "1": 90010})), environ={}) == "gfx90a"
 
@@ -77,9 +102,14 @@ def test_nvidia_cards_win_and_the_amd_card_is_the_fallback(tmp_path):
     smi = tmp_path / "nvidia-smi"
     smi.write_text("#!/bin/sh\necho 8.9\n")
     smi.chmod(0o755)
-    assert tb.gpu_caps(str(smi), kfd_nodes=nodes) == [(8, 9)]
-    assert tb.gpu_caps(str(tmp_path / "no-nvidia-smi"), kfd_nodes=nodes) == ["gfx1100"]
-    assert tb.gpu_caps(str(tmp_path / "no-nvidia-smi"), kfd_nodes=str(tmp_path / "none")) == []
+    # environ={}: the visibility variables of the test run (CI sets CUDA_VISIBLE_DEVICES="")
+    # must not decide which card this test sees.
+    assert tb.gpu_caps(str(smi), kfd_nodes=nodes, environ={}) == [(8, 9)]
+    assert tb.gpu_caps(str(tmp_path / "no-nvidia-smi"), kfd_nodes=nodes, environ={}) == ["gfx1100"]
+    assert tb.gpu_caps(str(tmp_path / "no-nvidia-smi"), kfd_nodes=str(tmp_path / "none"), environ={}) == []
+    # And the variables still count when they are passed.
+    assert tb.gpu_caps(str(tmp_path / "no-nvidia-smi"), kfd_nodes=nodes,
+                       environ={"CUDA_VISIBLE_DEVICES": ""}) == []
 
 
 # ---- choosing a build -------------------------------------------------------------------
