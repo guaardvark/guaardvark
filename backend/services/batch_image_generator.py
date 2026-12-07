@@ -836,7 +836,7 @@ class BatchImageGenerator:
         "Starting". Returns the message.
         """
         from backend.services.gpu_resource_policy import vram_probe_snapshot
-        from backend.services.job_operation_gate import gpu_wait_message
+        from backend.services.job_operation_gate import gpu_wait_message, ram_wait_idle_services
 
         try:
             snap = vram_probe_snapshot(reserve_mb=reserve_mb)
@@ -855,6 +855,8 @@ class BatchImageGenerator:
                     additional_data={
                         "batch_id": batch_id,
                         "gpu_wait_reason": wait_msg,
+                        # The footer offers a Stop for each (idle_services.py).
+                        "idle_services": ram_wait_idle_services(refusal),
                         "vram_free_mb": snap.get("free_mb"),
                         "vram_need_mb": need_mb,
                     },
@@ -2265,7 +2267,7 @@ class BatchImageGenerator:
                                         process_id=batch_id,
                                         progress=0,
                                         message="Starting generation",
-                                        additional_data={"batch_id": batch_id, "gpu_wait_reason": None},
+                                        additional_data={"batch_id": batch_id, "gpu_wait_reason": None, "idle_services": []},
                                     )
                                 except Exception:
                                     pass

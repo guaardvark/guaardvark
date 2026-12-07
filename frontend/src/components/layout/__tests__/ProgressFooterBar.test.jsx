@@ -12,6 +12,10 @@ vi.mock("../../../contexts/UnifiedProgressContext", () => ({
 vi.mock("../../../api/jobsService", () => ({
   listActiveJobs: (...args) => listActiveJobs(...args),
 }));
+const stopPlugin = vi.fn();
+vi.mock("../../../api/pluginsService", () => ({
+  stopPlugin: (...args) => stopPlugin(...args),
+}));
 vi.mock("../TaskQueueIndicator", () => ({ default: () => null }));
 vi.mock("../../../stores/useAppStore", () => ({
   useAppStore: (select) => select({ sidebarExpanded: false, navChrome: "software" }),
@@ -90,6 +94,28 @@ describe("ProgressFooterBar", () => {
     fireEvent.mouseEnter(screen.getByTestId("footer-jobs"));
     expect(await screen.findByText("Image Gen: Queued behind Video Gen — needs ~11.7 GB, 2.6 GB free")).toBeInTheDocument();
     expect(screen.getByText("Image Gen — waiting")).toBeInTheDocument();
+  });
+
+  it("offers to stop an idle service a RAM wait names, from the pinned list", async () => {
+    stopPlugin.mockReset();
+    stopPlugin.mockResolvedValue({ success: true });
+    const reason = "Waiting for the system: system RAM too low (not VRAM). Idle services holding RAM: Audio Foundry (2.6 GB).";
+    const ramWait = {
+      ...waitingImage,
+      message: reason,
+      additional_data: {
+        batch_id: "ImageBatch_1",
+        gpu_wait_reason: reason,
+        idle_services: [{ id: "audio_foundry", name: "Audio Foundry", rss_mb: 2662 }],
+      },
+    };
+    progress.activeProcesses = new Map([[ramWait.job_id, ramWait]]);
+    renderBar();
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId("footer-jobs"));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop Audio Foundry (2.6 GB)" }));
+    await waitFor(() => expect(stopPlugin).toHaveBeenCalledWith("audio_foundry"));
+    expect(await screen.findByRole("button", { name: "Audio Foundry stopped" })).toBeDisabled();
   });
 
   it("a pinned list closes with its jobs and stays shut when the next job starts", async () => {

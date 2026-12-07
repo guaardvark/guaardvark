@@ -66,7 +66,10 @@
     "downloadProgress": "{{name}} · {{done}} / {{total}}",
     "downloadStarting": "{{name}} · 正在开始",
     "downloadInstalling": "{{name}} · 正在设置",
-    "renderError": "进度条错误 - 请检查控制台"
+    "renderError": "进度条错误 - 请检查控制台",
+    "stopIdleService": "停止 {{name}}",
+    "idleServiceStopped": "{{name}} 已停止",
+    "idleServiceStopFailed": "无法停止 {{name}}"
   },
   "systemMetrics": {
     "fetchFailed": "获取系统指标失败: {{message}}",

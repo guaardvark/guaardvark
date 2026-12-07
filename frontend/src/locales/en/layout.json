@@ -66,7 +66,10 @@
     "downloadProgress": "{{name}} · {{done}} of {{total}}",
     "downloadStarting": "{{name}} · starting",
     "downloadInstalling": "{{name}} · setting up",
-    "renderError": "Progress bar error - check console"
+    "renderError": "Progress bar error - check console",
+    "stopIdleService": "Stop {{name}}",
+    "idleServiceStopped": "{{name}} stopped",
+    "idleServiceStopFailed": "{{name}} could not be stopped"
   },
   "systemMetrics": {
     "fetchFailed": "Failed to fetch system metrics: {{message}}",

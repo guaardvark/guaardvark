@@ -66,7 +66,10 @@
     "downloadProgress": "{{name}} · {{done}} von {{total}}",
     "downloadStarting": "{{name}} · startet",
     "downloadInstalling": "{{name}} · wird eingerichtet",
-    "renderError": "Fortschrittsbalken-Fehler - Konsole prüfen"
+    "renderError": "Fortschrittsbalken-Fehler - Konsole prüfen",
+    "stopIdleService": "{{name}} stoppen",
+    "idleServiceStopped": "{{name}} gestoppt",
+    "idleServiceStopFailed": "{{name}} konnte nicht gestoppt werden"
   },
   "systemMetrics": {
     "fetchFailed": "Fehler beim Abrufen der Systemmetriken: {{message}}",

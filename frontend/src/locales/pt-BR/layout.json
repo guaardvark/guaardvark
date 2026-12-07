@@ -66,7 +66,10 @@
     "downloadProgress": "{{name}} · {{done}} de {{total}}",
     "downloadStarting": "{{name}} · iniciando",
     "downloadInstalling": "{{name}} · configurando",
-    "renderError": "Erro na barra de progresso - verifique o console"
+    "renderError": "Erro na barra de progresso - verifique o console",
+    "stopIdleService": "Parar {{name}}",
+    "idleServiceStopped": "{{name}} parado",
+    "idleServiceStopFailed": "Não foi possível parar {{name}}"
   },
   "systemMetrics": {
     "fetchFailed": "Falha ao buscar Métricas do Sistema: {{message}}",

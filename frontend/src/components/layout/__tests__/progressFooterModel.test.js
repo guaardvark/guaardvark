@@ -249,6 +249,25 @@ describe("footerView and chips", () => {
     expect(statusLine(entry)).toBe("Image Gen: Waiting for the system: RAM low");
     expect(footerView([])).toBe(null);
   });
+
+  it("carries the idle services a RAM wait names, for the Stop buttons", () => {
+    const reason = "Waiting for the system: system RAM too low (not VRAM). Idle services holding RAM: Audio Foundry (2.6 GB).";
+    const services = [{ id: "audio_foundry", name: "Audio Foundry", rss_mb: 2662 }];
+    const sys = { ...imageWaiting, message: reason,
+      additional_data: { gpu_wait_reason: reason, idle_services: services } };
+    expect(buildFooterEntries([sys], [])[0].idleServices).toEqual(services);
+    const video = videoJob();
+    video.status = "pending";
+    video.metadata = { ...video.metadata, stage: "gpu_wait", gpu_wait_reason: reason, idle_services: services };
+    expect(buildFooterEntries([], [video])[0].idleServices).toEqual(services);
+  });
+
+  it("offers no Stop for a GPU wait or a job that is running", () => {
+    const services = [{ id: "audio_foundry", name: "Audio Foundry", rss_mb: 2662 }];
+    const gpu = { ...imageWaiting, additional_data: { gpu_wait_reason: "Queued behind Video Gen", idle_services: services } };
+    expect(buildFooterEntries([gpu], [])[0].idleServices).toEqual([]);
+    expect(buildFooterEntries([denoising()], [])[0].idleServices).toEqual([]);
+  });
 });
 
 describe("model downloads in the footer", () => {

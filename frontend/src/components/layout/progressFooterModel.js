@@ -84,6 +84,13 @@ function waitKind(reason, fallback) {
   return /^waiting for the system/i.test(reason) ? "system" : "gpu";
 }
 
+// The idle plugin services a job waiting for RAM names ({id, name, rss_mb};
+// backend/services/idle_services.py), offered for stopping in the job list.
+function idleServicesOf(data, reason) {
+  if (waitKind(reason, null) !== "system" || !Array.isArray(data?.idle_services)) return [];
+  return data.idle_services.filter((s) => s && s.id);
+}
+
 /**
  * Active video batches: the job:event feed reconciled against the latest
  * /api/jobs/active seed, so a batch whose finishing event was missed drops out.
@@ -120,6 +127,7 @@ function videoJobEntry(job) {
     name: md.display_name || md.batch_id || job.native_id || "",
     waiting,
     waitKind: waiting ? waitKind(reason, stage === "gpu_wait" ? "gpu" : "queue") : null,
+    idleServices: waiting ? idleServicesOf(md, reason) : [],
     text,
     progress: clampPct(job.progress),
     itemCount: total > 1 ? { current: done, total } : null,
@@ -139,6 +147,7 @@ function processEntry(p) {
     name: "",
     waiting,
     waitKind: waiting ? waitKind(reason, "queue") : null,
+    idleServices: waiting ? idleServicesOf(ad, reason) : [],
     text: p.message || translate("layout.progressFooter.processing"),
     progress: clampPct(p.progress) ?? 0,
     itemCount:

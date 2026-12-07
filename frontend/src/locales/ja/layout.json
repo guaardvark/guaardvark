@@ -66,7 +66,10 @@
     "downloadProgress": "{{name}} · {{done}} / {{total}}",
     "downloadStarting": "{{name}} · 開始中",
     "downloadInstalling": "{{name}} · セットアップ中",
-    "renderError": "進捗バーのエラー - コンソールを確認してください"
+    "renderError": "進捗バーのエラー - コンソールを確認してください",
+    "stopIdleService": "{{name}} を停止",
+    "idleServiceStopped": "{{name}} を停止しました",
+    "idleServiceStopFailed": "{{name}} を停止できませんでした"
   },
   "systemMetrics": {
     "fetchFailed": "システムメトリクスの取得に失敗しました: {{message}}",
