@@ -8,7 +8,7 @@
     "bulkRows": "{{quantity}} rows; this can take a few minutes.",
     "bulkRowsSeveral": "Several rows; this can take a few minutes.",
     "create": "Create",
-    "alwaysCreateTooltip": "Create files like this without asking from now on. Undo it on the Approvals page.",
+    "alwaysCreateTooltip": "Create files like this without asking from now on. Undo it on the Agent Tools page.",
     "alwaysCreate": "Always create",
     "notNow": "Not now"
   },

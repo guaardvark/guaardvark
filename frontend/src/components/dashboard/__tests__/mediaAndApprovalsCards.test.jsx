@@ -139,7 +139,7 @@ describe("Waiting for You card", () => {
     expect(approvals.value.refresh).not.toHaveBeenCalled();
   });
 
-  it("sends a publish and a held code change to their tabs on the Approvals page", () => {
+  it("sends a publish and a held code change to the pages that act on them", () => {
     approvals.value = {
       ...approvals.value,
       count: 2,
@@ -148,11 +148,11 @@ describe("Waiting for You card", () => {
     };
     const first = renderCard(<ApprovalsCard id="approvals" />);
     fireEvent.click(screen.getByText("Release note"));
-    expect(screen.getByTestId("where")).toHaveTextContent("/approvals?tab=pending");
+    expect(screen.getByTestId("where")).toHaveTextContent("/outreach");
     first.unmount();
 
     renderCard(<ApprovalsCard id="approvals" />);
     fireEvent.click(screen.getByText("Add a download step"));
-    expect(screen.getByTestId("where")).toHaveTextContent("/approvals?tab=code");
+    expect(screen.getByTestId("where")).toHaveTextContent("/self-improvement");
   });
 });

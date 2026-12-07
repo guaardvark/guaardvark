@@ -564,14 +564,14 @@
     "pickerTitle": "Select Transcript Directory"
   },
   "publish": {
-    "scheduledForApproval": "Scheduled {{count}} publish(es) — review them under Approvals.",
-    "queuedForApproval": "Queued {{count}} publish(es) — review them under Approvals.",
-    "scheduled": "Scheduled {{count}} publish(es); see them under Social Posts.",
+    "scheduledForApproval": "Scheduled {{count}} publish(es) — review them on the Outreach page.",
+    "queuedForApproval": "Queued {{count}} publish(es) — review them on the Outreach page.",
+    "scheduled": "Scheduled {{count}} publish(es); see them on the Outreach page.",
     "publishing": "Publishing to {{count}} destination(s).",
     "publishItems": "Publish {{count}} items",
     "publishAsset": "Publish asset",
     "newPost": "New post",
-    "noAccounts": "No social accounts yet. Add one on the Social Accounts page first.",
+    "noAccounts": "No social accounts yet. Add one under Accounts on the Outreach page first.",
     "destinations": "Destinations",
     "noCredentials": "No credentials configured",
     "disabled": "Connection disabled",

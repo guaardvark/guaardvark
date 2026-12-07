@@ -245,7 +245,7 @@ def test_fresh_database_publishes_with_outreach_off(db_app, monkeypatch):
 
 
 def test_fresh_database_waits_for_approval(db_app):
-    """No settings row: a publish from the UI waits on the Approvals page."""
+    """No settings row: a publish from the UI waits on the Outreach page."""
     assert gates.requires_approval("ui") is True
 
 

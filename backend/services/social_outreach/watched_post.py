@@ -19,7 +19,7 @@ its own. A draft rejected, or posting stopped, before the submit step is not
 published. A post asked for with ``start`` that does not begin within
 ``START_WINDOW_S`` stays in the queue.
 
-The outcome of the last post is kept in Redis for the Approvals page
+The outcome of the last post is kept in Redis for the Outreach page
 (``status``); the row's own status is the record.
 """
 
@@ -290,7 +290,7 @@ def post_next() -> dict:
 
 
 def status() -> dict:
-    """What the Approvals page shows: is a viewer streaming, is a post
+    """What the Outreach page shows: is a viewer streaming, is a post
     running, how the last one ended."""
     watching, why = agent_screen_presence.watching()
     running = last = None

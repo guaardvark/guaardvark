@@ -105,7 +105,7 @@ export async function resumeReview(sessionId, ctx) {
     if (view.waiting) await settle(sessionId, view, ctx);
     else if (view.current && !ctx.hasItem?.(view.current.id)) showItem(ctx, view);
   } catch {
-    // The chat works without the review; the drafts stay on the Approvals page.
+    // The chat works without the review; the drafts stay on the Outreach page.
   } finally {
     resuming.delete(sessionId);
   }

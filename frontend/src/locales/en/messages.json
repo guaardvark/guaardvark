@@ -342,7 +342,9 @@
     "heldWaiting_one": "Code change waiting for approval",
     "heldWaiting_other": "{{count}} code changes waiting for approval",
     "publishWaiting_one": "Publish awaiting approval",
-    "publishWaiting_other": "{{count}} publishes awaiting approval"
+    "publishWaiting_other": "{{count}} publishes awaiting approval",
+    "draftWaiting_one": "Outreach draft waiting for approval",
+    "draftWaiting_other": "{{count}} outreach drafts waiting for approval"
   },
   "slash": {
     "help": "## Available Commands\n\n{{commands}}",

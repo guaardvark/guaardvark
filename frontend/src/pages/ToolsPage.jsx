@@ -62,6 +62,7 @@ import { ApiKeyRefusalAlert } from "../components/common/ApiKeyRefusalNotice";
 import { useStatus } from "../contexts/StatusContext";
 import { ContextualLoader } from "../components/common/LoadingStates";
 import { CardWorkspace } from "../components/board";
+import AlwaysApprovedToolsPanel from "../components/tools/AlwaysApprovedToolsPanel";
 import { useUiTranslation } from "../i18n";
 
 // A parameter the test dialog has no value for yet. A false checkbox or a
@@ -599,6 +600,7 @@ const ToolsPage = () => {
       {/* The three sections are cards on the shared board. */}
       <CardWorkspace
         boardKey="tools"
+        version={2}
         cards={[
           {
             id: "tools",
@@ -674,7 +676,7 @@ const ToolsPage = () => {
           {
             id: "schemas",
             title: t("tools.tabs.schemas"),
-            layout: { x: 110, y: 0, w: 65, h: 45 },
+            layout: { x: 110, y: 0, w: 65, h: 30 },
             body: (
               <Box sx={{ p: 1.5 }}>
         <Box>
@@ -720,7 +722,7 @@ const ToolsPage = () => {
           {
             id: "categories",
             title: t("tools.tabs.categories"),
-            layout: { x: 110, y: 45, w: 65, h: 45 },
+            layout: { x: 110, y: 30, w: 65, h: 30 },
             body: (
               <Box sx={{ p: 1.5 }}>
         <Grid container spacing={3}>
@@ -759,6 +761,16 @@ const ToolsPage = () => {
           ))}
         </Grid>
               </Box>
+            ),
+          },
+          {
+            id: "chat_tools",
+            title: t("approvals.tabs.chatTools"),
+            layout: { x: 110, y: 60, w: 65, h: 30 },
+            body: (
+              <AlwaysApprovedToolsPanel
+                showMessage={(message, severity = "success") => setSnackbar({ open: true, message, severity })}
+              />
             ),
           },
         ]}

@@ -161,7 +161,7 @@ SPEC = ProviderSpec(
                 "public yourself in YouTube Studio. On: an upload can also be public or "
                 "unlisted, and a scheduled upload can be released publicly by YouTube at "
                 "its time (status.publishAt). Every upload still waits for your approval "
-                "on the Approvals page. YouTube's own rules apply: it requires disclosure "
+                "on the Outreach page. YouTube's own rules apply: it requires disclosure "
                 "of realistic content made or meaningfully altered with AI (a generated "
                 "video is uploaded with its altered or synthetic content flag), and its "
                 "developer policies ask for the channel owner's prior, specific consent to "

@@ -680,11 +680,10 @@
     "backend/tools/connection_tools.py",
     "backend/utils/credential_store.py",
     "frontend/src/pages/ConnectionsPage.jsx",
-    "frontend/src/pages/ApprovalsPage.jsx",
-    "frontend/src/pages/SocialAccountsPage.jsx",
-    "frontend/src/pages/SocialPostsPage.jsx",
+    "frontend/src/components/social/*",
+    "frontend/src/components/outreach/PostDetail.jsx",
+    "frontend/src/components/outreach/usePosts.js",
     "frontend/src/components/connections/*",
-    "frontend/src/components/approvals/*",
     "frontend/src/api/connectionsService.js",
     "frontend/src/hooks/usePendingApprovals.js"
    ]

@@ -1,5 +1,5 @@
 // frontend/src/components/social/PostFields.jsx
-// The inputs of one post, shared by the publish composer and the Approvals
+// The inputs of one post, shared by the publish composer and the Outreach
 // edit: title, the platforms' per-post fields, text, link, tags, visibility,
 // the AI label and the time. Limits come from the targets' declared
 // capabilities; the strictest one governs. Visibility is per target, since

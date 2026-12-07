@@ -11,6 +11,8 @@ import SelfImprovementControls from "../components/selfImprovement/SelfImproveme
 import SelfImprovementRuns from "../components/selfImprovement/SelfImprovementRuns";
 import CodeKeepsTable from "../components/selfImprovement/CodeKeepsTable";
 import SelfEditsList from "../components/selfImprovement/SelfEditsList";
+import HeldChangesPanel from "../components/selfImprovement/HeldChangesPanel";
+import { usePendingApprovals } from "../hooks/usePendingApprovals";
 import { ragAutoresearchService } from "../api/ragAutoresearchService";
 import { selfImprovementService } from "../api/selfImprovementService";
 import { useUiTranslation } from "../i18n";
@@ -19,6 +21,7 @@ const SelfImprovementPage = () => {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   const { showMessage } = useSnackbar();
+  const { held, heldLoading, refresh: refreshHeld } = usePendingApprovals();
   const [codeKeeps, setCodeKeeps] = useState([]);
 
   const fetchCodeKeeps = useCallback(async () => {
@@ -84,6 +87,16 @@ const SelfImprovementPage = () => {
           </Typography>
           <SelfEditsList />
         </Paper>
+
+        {/* Code the inbound guard holds before it lands in this checkout; listed only while something is held. */}
+        {held.length > 0 && (
+          <Paper variant="outlined" sx={{ p: 2 }}>
+            <Typography variant="h6" sx={{ mb: 1 }}>
+              {t("approvals.tabs.codeCount", { count: held.length })}
+            </Typography>
+            <HeldChangesPanel held={held} loading={heldLoading} onChanged={refreshHeld} showMessage={showMessage} />
+          </Paper>
+        )}
 
         <Paper variant="outlined" sx={{ p: 2 }}>
           <Typography variant="h6" sx={{ mb: 1 }}>

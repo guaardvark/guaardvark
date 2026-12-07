@@ -1,7 +1,7 @@
 // Outreach drafts shown in the chat that asked for them ("/outreach reply to
 // some posts on Reddit"). While the scout runs this shows what it is doing;
 // when it ends, what it found and one card per draft. A card is the same
-// approval the Approvals page gives: read or edit the text, Approve, Reject,
+// approval the Outreach page gives: read or edit the text, Approve, Reject,
 // and Post now for an approved draft. An approved draft left alone posts from
 // the posting queue on its own.
 import React, { useCallback, useEffect, useRef, useState } from "react";

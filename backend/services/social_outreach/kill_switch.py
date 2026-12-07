@@ -443,7 +443,7 @@ def hold_connection_publishes() -> dict:
     """Cancel Connections publish jobs and hold the publishes they carried.
 
     Each queued publish goes back to awaiting_approval, so it waits on the
-    Approvals page for a person's click once posting resumes. A publish
+    Outreach page for a person's click once posting resumes. A publish
     already being sent is counted in ``in_flight``: it cannot be recalled.
     """
     result = _cancel_task_rows("connections")

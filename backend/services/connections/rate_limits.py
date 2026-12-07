@@ -159,7 +159,7 @@ def check(
 
 
 def usage(connection_id: int, limits: Iterable[RateLimit], now: Optional[datetime] = None) -> List[Dict]:
-    """Posts counted in each declared window ending now, for the Social Accounts page."""
+    """Posts counted in each declared window ending now, for the Accounts dialog."""
     limits = list(limits or ())
     if not limits:
         return []

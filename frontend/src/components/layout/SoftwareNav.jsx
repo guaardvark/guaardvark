@@ -86,9 +86,11 @@ const SoftwareNav = () => {
   const setAgentScreenOpen = useAppStore((state) => state.setAgentScreenOpen);
   const toggleAgentScreen = useAppStore((state) => state.toggleAgentScreen);
   const [metricsModalOpen, setMetricsModalOpen] = useState(false);
-  const { count: pendingApprovals } = usePendingApprovals();
+  const { outreachCount, heldCount } = usePendingApprovals();
   // Core keys first; a distribution's navBadges.js adds its own.
-  const badgeCounts = { pendingApprovals, ...useNavBadgeCounts() };
+  const navCounts = useNavBadgeCounts();
+  // Held code changes are decided on the Self-Improvement page, with its fixes.
+  const badgeCounts = { ...navCounts, pendingOutreach: outreachCount, pendingFixes: (navCounts.pendingFixes || 0) + heldCount };
   const homeRoute = landingRouteFor(profile) || "/dashboard";
 
   const catalog = useMemo(

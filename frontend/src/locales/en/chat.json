@@ -231,7 +231,7 @@
     "decline": "Decline",
     "approvalPrompt": "This action needs your approval. Go ahead?",
     "approve": "Approve",
-    "alwaysApproveTooltip": "Run {{tool}} without asking from now on. Undo it on the Approvals page.",
+    "alwaysApproveTooltip": "Run {{tool}} without asking from now on. Undo it on the Agent Tools page.",
     "alwaysApprove": "Always approve",
     "reject": "Reject",
     "parameters": "Parameters",

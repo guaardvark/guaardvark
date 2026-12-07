@@ -1,7 +1,7 @@
 // frontend/src/components/FileGenPopup.jsx
 // Offer to write a chat request out as a file. A plain card in the corner,
 // worded as the small thing it is; "Always create" stores the tool so later
-// requests of this kind start without the card (undo on the Approvals page).
+// requests of this kind start without the card (undo on the Agent Tools page).
 
 import React from "react";
 import { Box, Fade, Paper, Typography } from "@mui/material";

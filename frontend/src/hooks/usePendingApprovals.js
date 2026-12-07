@@ -7,13 +7,13 @@ import { onDataChanged } from "../api/liveChanges";
 import { translate } from "../i18n";
 
 // A pending publish has no Task row until it is approved, so it is invisible to
-// the jobs API. The queue and the sidebar badge both read the publish records
+// the jobs API. The Outreach page and the nav badges both read the publish records
 // directly, and share this hook so they cannot disagree about the count. Code
 // the inbound guard holds and outreach drafts waiting for approval wait on the
 // same person, so they count here too. Approved outreach drafts post from the
 // queue on their own and are not counted: nothing about them waits on anyone.
 //
-// The sidebar, the top nav, the dashboard card and the Approvals page all show
+// The sidebar, the top nav, the dashboard card and the Outreach page all show
 // these numbers, often at once. They share one store: the first reader mounted
 // fetches and starts listening, the last one unmounted stops. Nothing is asked
 // on a timer: the backend announces a change to publishes, held code or
@@ -40,12 +40,13 @@ let state = {
 };
 const listeners = new Set();
 let stopListening = null;
-// Readers that asked for desktop notifications (the Approvals page, when the
+// Readers that asked for desktop notifications (the Outreach page, when the
 // person turned them on). Notify on a rising edge only: a fetch that finds the
 // same queue is not news, and the first fetch only sets the baseline.
 let notifyReaders = 0;
 let previousCount = null;
 let previousHeld = null;
+let previousDrafts = null;
 // A refresh after an action and one after an announcement can overlap; the
 // answer to the request sent last wins, whichever arrives first.
 const sent = { publishes: 0, held: 0, outreach: 0, watched: 0 };
@@ -83,7 +84,13 @@ async function refreshOutreachQueue() {
   try {
     const rows = await fetchOutreachQueue();
     if (latest("outreach", seq)) {
-      setState({ outreach: Array.isArray(rows) ? rows : [], outreachLoading: false });
+      const drafts = Array.isArray(rows) ? rows : [];
+      setState({ outreach: drafts, outreachLoading: false });
+      const previous = previousDrafts;
+      previousDrafts = drafts.length;
+      if (notifyReaders > 0 && previous !== null && drafts.length > previous) {
+        raiseDraftNotification(drafts.length - previous, drafts);
+      }
     }
     return rows;
   } catch {
@@ -178,7 +185,7 @@ const getSnapshot = () => state;
  *
  * @param {object}  options
  * @param {boolean} options.notify  raise a desktop notification when a count rises
- * @returns {{count: number, pending: object[], held: object[], outreach: object[],
+ * @returns {{count: number, outreachCount: number, heldCount: number, pending: object[], held: object[], outreach: object[],
  *            outreachWaiting: object[], watched: object|null, loading: boolean,
  *            heldLoading: boolean, error: string|null, refresh: function,
  *            refreshWatched: function}}
@@ -196,11 +203,29 @@ export const usePendingApprovals = ({ notify = false } = {}) => {
 
   return {
     count: current.pending.length + current.held.length + current.outreach.length,
+    // The same total, split by the page that acts on it.
+    outreachCount: current.pending.length + current.outreach.length,
+    heldCount: current.held.length,
     ...current,
     refresh,
     refreshWatched,
   };
 };
+
+function raiseDraftNotification(added, rows) {
+  if (typeof window === "undefined" || !("Notification" in window)) return;
+  if (Notification.permission !== "granted") return;
+  // The queue lists the oldest first; the newest draft is the news.
+  const newest = rows[rows.length - 1];
+  try {
+    new Notification(
+      translate("messages.approvals.draftWaiting", { count: added }),
+      { body: newest?.platform || "", tag: "guaardvark-outreach-drafts" },
+    );
+  } catch {
+    // Same as publishes: the badge is the guaranteed signal.
+  }
+}
 
 function raiseHeldNotification(added, rows) {
   if (typeof window === "undefined" || !("Notification" in window)) return;

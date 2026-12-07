@@ -38,7 +38,7 @@ const CARD_ROUTES = {
   codegen: "/code-editor",
   imggen: "/batch-images",
   videogen: "/video",
-  approvals: "/approvals",
+  approvals: "/outreach",
   files: "/documents",
   family: "/settings",
   autoresearch: "/autoresearch",

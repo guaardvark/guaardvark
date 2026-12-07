@@ -11,7 +11,7 @@ guess: a message that is none of them changes nothing and is answered with
 the list. A "yes" does not post by itself either. It marks the draft, and the
 chat then calls ``post`` (at once for a typed answer, after
 ``SPOKEN_DELAY_MS`` for a spoken one, so a misheard "yes" can be cancelled).
-``post`` approves the draft and starts the same post the Approvals page
+``post`` approves the draft and starts the same post the Outreach page
 starts, under the same switches, limits and one-post-at-a-time slot.
 """
 
@@ -300,7 +300,7 @@ def answer(session_id: str, text: str, spoken: bool = False) -> dict[str, Any]:
     if kind == "stop" and not before["pending"]:
         _close(session_id)
         left = _waiting_count()
-        tail = f" {left} draft{'s' if left != 1 else ''} still wait on the Approvals page." if left else ""
+        tail = f" {left} draft{'s' if left != 1 else ''} still wait on the Outreach page." if left else ""
         return {"handled": True, "kind": kind, "say": f"Review closed.{tail}", "open": False}
     if before["waiting"]:
         return reply("Still looking for posts to answer. The first draft shows here when it is ready.")
@@ -439,6 +439,6 @@ def post(session_id: str, draft_id: int) -> dict[str, Any]:
         state["queue"] = [d for d in state["queue"] if d != int(draft_id)]
         _save(session_id, state)
         still_approved = transitions.current_status(int(draft_id)) == "approved"
-        tail = " It is approved and waits on the Approvals page." if still_approved else ""
+        tail = " It is approved and waits on the Outreach page." if still_approved else ""
         return ended(False, f"{outcome.message}{tail}")
     return ended(True, outcome.message)

@@ -1,7 +1,7 @@
 """Tools a person has said may run in chat without asking each time.
 
 Chosen with "Always approve" on a tool's approval card, or "Always create
-without asking" on the chat page's file card, and withdrawn on the Approvals
+without asking" on the chat page's file card, and withdrawn on the Agent Tools
 page. Stored as a JSON list in the ``settings`` table. Consent-gated tools
 (a real person's likeness) never join it: consent belongs to the reference
 image, not the tool.

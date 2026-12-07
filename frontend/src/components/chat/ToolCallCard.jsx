@@ -80,7 +80,7 @@ const ToolCallCard = ({
   const showFeedback = FEEDBACK_TOOLS.has(toolName) && result && !isPending;
 
   // scope "always": run this tool without a card from now on (withdrawn on
-  // the Approvals page). Plain Approve covers this call only.
+  // the Agent Tools page). Plain Approve covers this call only.
   const handleApproval = (approved, scope) => {
     setResponded(true);
     if (onApproval) {

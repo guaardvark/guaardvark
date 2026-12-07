@@ -66,9 +66,9 @@
     "passQueued": "{{platform}} pass added to the Job Queue as task #{{id}}.",
     "scouted": "Scouted {{host}} ({{source}}). Topic prefilled — edit before drafting.",
     "scoutedUrl": "URL",
-    "postingStopped": "All public posting stopped. {{count}} queued Connections publish(es) held on the Approvals page.",
+    "postingStopped": "All public posting stopped. {{count}} queued Connections publish(es) held on the Outreach page.",
     "inFlight": "{{count}} already being sent could not be recalled.",
-    "postingResumed": "Public posting resumed. Held Connections publishes still wait on the Approvals page.",
+    "postingResumed": "Public posting resumed. Held Connections publishes still wait on the Outreach page.",
     "backToWaiting": "Draft #{{id}} is waiting for approval again."
   },
   "header": {
@@ -88,7 +88,7 @@
     "stopPosting": "Stop all public posting",
     "lastPass": "Last pass: <jobLink>Job #{{id}}</jobLink>",
     "refresh": "Refresh",
-    "postingStoppedAlert": "All public posting is stopped: outreach and Connections publish nothing until you resume. Approved outreach drafts stay approved; queued Connections publishes wait on the Approvals page.",
+    "postingStoppedAlert": "All public posting is stopped: outreach and Connections publish nothing until you resume. Approved outreach drafts stay approved; queued Connections publishes wait on the Outreach page.",
     "howItWorks": "Scout/draft runs queue comments here and nothing posts until you approve it. Approved Reddit, YouTube and Facebook drafts then post on their own, one at a time, as the posting limits allow; the Discord bot sends Discord drafts.",
     "accounts": "Accounts"
   },
@@ -261,8 +261,8 @@
   "postingDialog": {
     "resumeTitle": "Resume public posting?",
     "stopTitle": "Stop all public posting?",
-    "resumeBody": "Posts can go out again. Held Connections publishes stay on the Approvals page until someone approves them; approved outreach drafts post from the queue again while outreach is enabled.",
-    "stopBody": "Nothing is posted publicly from this install until you resume: no outreach replies or shares, and no Connections publishes, including scheduled, chat and MCP requests. Queued Connections publishes are held on the Approvals page and need approving again; approved outreach drafts stay approved. A post already being sent may still go out. This is separate from the outreach Enabled switch.",
+    "resumeBody": "Posts can go out again. Held Connections publishes stay on the Outreach page until someone approves them; approved outreach drafts post from the queue again while outreach is enabled.",
+    "stopBody": "Nothing is posted publicly from this install until you resume: no outreach replies or shares, and no Connections publishes, including scheduled, chat and MCP requests. Queued Connections publishes are held on the Outreach page and need approving again; approved outreach drafts stay approved. A post already being sent may still go out. This is separate from the outreach Enabled switch.",
     "cancel": "Cancel",
     "resume": "Resume posting",
     "stop": "Stop posting"

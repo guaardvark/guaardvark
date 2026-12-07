@@ -25,7 +25,6 @@ import SmartToyIcon from "@mui/icons-material/SmartToy";
 import StickyNote2Icon from "@mui/icons-material/StickyNote2";
 import ExtensionIcon from "@mui/icons-material/Extension";
 import HubIcon from "@mui/icons-material/Hub";
-import RuleIcon from "@mui/icons-material/Rule";
 import HiveIcon from "@mui/icons-material/Hive";
 import CampaignIcon from "@mui/icons-material/Campaign";
 import TextFieldsIcon from "@mui/icons-material/TextFields";
@@ -339,6 +338,7 @@ export const CORE_NAV_CATALOG = Object.freeze([
     menu: "Work",
     workspace: "work",
     stripOrder: 80,
+    badge: "pendingOutreach",
   }),
   page({
     id: "filegen",
@@ -472,17 +472,6 @@ export const CORE_NAV_CATALOG = Object.freeze([
     menu: "Agents",
     workspace: "agents",
     stripOrder: 50,
-  }),
-  page({
-    id: "approvals",
-    path: "/approvals",
-    label: "Approvals",
-    icon: <RuleIcon />,
-    sidebarGroup: "Agents",
-    menu: "Agents",
-    workspace: "agents",
-    stripOrder: 70,
-    badge: "pendingApprovals",
   }),
 
   page({

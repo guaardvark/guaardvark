@@ -617,7 +617,7 @@ def clear_history():
 
 @social_outreach_bp.get("/post-now")
 def watched_post_status():
-    """The posting queue as the Approvals page shows it.
+    """The posting queue as the Outreach page shows it.
 
     {watching, watching_reason, running, last, waiting}: whether the Agent
     Screen viewer is streaming, the post running now, how the last one ended,

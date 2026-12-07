@@ -51,7 +51,7 @@ describe("catalogToNavGroups", () => {
       ["Work", "Clients", "/clients", null],
       ["Work", "Projects", "/projects", null],
       ["Work", "Websites", "/websites", null],
-      ["Work", "Outreach", "/outreach", null],
+      ["Work", "Outreach", "/outreach", "pendingOutreach"],
       ["Work", "File Gen", "/file-generation", null],
       ["Work", "Content Output", "/content-library", null],
       ["Work", "Jobs", "/tasks", null],
@@ -65,7 +65,6 @@ describe("catalogToNavGroups", () => {
       ["Agents", "Agent Tools", "/tools", null],
       ["Agents", "Rules & Prompts", "/rules", null],
       ["Agents", "Autoresearch", "/autoresearch", null],
-      ["Agents", "Approvals", "/approvals", "pendingApprovals"],
       ["System", "Plugins", "/plugins", null],
       ["System", "Connections", "/connections", null],
       ["System", "Settings", "/settings", null],
@@ -285,8 +284,8 @@ describe("workspaces", () => {
   });
 
   it("rolls tool badges up to the workspace", () => {
-    expect(workspaceBadge(CORE_NAV_CATALOG, "agents", { pendingApprovals: 3 })).toBe(3);
-    expect(workspaceBadge(CORE_NAV_CATALOG, "home", { pendingApprovals: 3 })).toBe(0);
-    expect(workspaceBadge(CORE_NAV_CATALOG, "code", { pendingFixes: 2, pendingApprovals: 3 })).toBe(2);
+    expect(workspaceBadge(CORE_NAV_CATALOG, "work", { pendingOutreach: 3 })).toBe(3);
+    expect(workspaceBadge(CORE_NAV_CATALOG, "home", { pendingOutreach: 3 })).toBe(0);
+    expect(workspaceBadge(CORE_NAV_CATALOG, "code", { pendingFixes: 2, pendingOutreach: 3 })).toBe(2);
   });
 });

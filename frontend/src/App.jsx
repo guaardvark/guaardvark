@@ -69,7 +69,6 @@ const DevToolsPage = lazyWithReload(() => import("./pages/DevToolsPage"));
 const PluginsPage = lazyWithReload(() => import("./pages/PluginsPage"));
 const RemoteAccessPage = lazyWithReload(() => import("./pages/RemoteAccessPage"));
 const ConnectionsPage = lazyWithReload(() => import("./pages/ConnectionsPage"));
-const ApprovalsPage = lazyWithReload(() => import("./pages/ApprovalsPage"));
 const SwarmPage = lazyWithReload(() => import("./pages/SwarmPage"));
 const AutoresearchPage = lazyWithReload(() => import("./pages/AutoresearchPage"));
 const OutreachPage = lazyWithReload(() => import("./pages/OutreachPage"));
@@ -104,6 +103,13 @@ import FloatingChatProvider from "./components/chat/FloatingChatProvider";
 import KeyboardShortcutsOverlay from "./components/common/KeyboardShortcutsOverlay";
 import DidYouKnowTip from "./components/common/DidYouKnowTip";
 import useUncleNotifications from "./hooks/useUncleNotifications";
+
+// Old links to the Approvals page (?tab=code, ?tab=chat_tools, ?tab=outreach) land where that card went.
+function ApprovalsRedirect() {
+  const tab = new URLSearchParams(useLocation().search).get("tab");
+  const to = { code: "/self-improvement", chat_tools: "/tools" }[tab] || "/outreach";
+  return <Navigate to={to} replace />;
+}
 
 function UncleNotificationListener() {
   useUncleNotifications();
@@ -663,16 +669,8 @@ const AppContainer = () => {
                       {/* Accounts and posts moved into the Outreach page; old links still land. */}
                       <Route path="/social/accounts" element={<Navigate to="/outreach?accounts=1" replace />} />
                       <Route path="/social/posts" element={<Navigate to="/outreach?view=history" replace />} />
-                      <Route
-                        path="/approvals"
-                        element={
-                          <AppLayout>
-                            <ErrorBoundary>
-                              <ApprovalsPage />
-                            </ErrorBoundary>
-                          </AppLayout>
-                        }
-                      />
+                      {/* The Approvals page was split up: outreach and posts on Outreach, held code on Self-Improvement, chat tools on Agent Tools. */}
+                      <Route path="/approvals" element={<ApprovalsRedirect />} />
                       <Route
                         path="/swarm"
                         element={

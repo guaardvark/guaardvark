@@ -799,7 +799,7 @@ def _dispatch_reply_comments(classification: dict[str, Any], *, created_by: str)
             "intent": "refuse",
             "reason": (
                 "Reading the comments on your videos needs your YouTube account: connect it under "
-                "Social Accounts and switch on Outreach comments."
+                "Accounts on the Outreach page and switch on Outreach comments."
             ),
         })
     if not kill_switch.is_enabled():

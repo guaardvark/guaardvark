@@ -267,7 +267,7 @@ class OutreachDraftPostTool(BaseTool):
         "reddit, share_target is the subreddit (e.g. 'r/SideProject') and share_link is "
         "optional (defaults to the site URL in the outreach profile). "
         "The draft lands in the queue at status='drafted' for human approval — nothing "
-        "posts until the user approves it on the Approvals page (Outreach tab). For a post "
+        "posts until the user approves it on the Outreach page. For a post "
         "to the user's own connected accounts (Discord webhook, Bluesky, Mastodon, Telegram, "
         "LinkedIn) use request_publish."
     )
@@ -677,7 +677,7 @@ class OutreachPostDraftTool(BaseTool):
     destructive = True
     description = (
         "Post one approved outreach draft now, ahead of the posting queue, by id: the same "
-        "step as pressing Post now on the Approvals page. The draft must already be "
+        "step as pressing Post now on the Outreach page. The draft must already be "
         "approved. One call posts one draft; the cadence limits and the posting stop still "
         "apply. A YouTube draft goes through the connected account; a Reddit or Facebook "
         "draft is typed by the agent browser."

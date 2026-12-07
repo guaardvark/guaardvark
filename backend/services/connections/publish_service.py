@@ -234,7 +234,7 @@ def schedule_problems(caps, scheduled_at: Optional[datetime]) -> List[str]:
 
 def approved(record, connection) -> bool:
     """Whether a scheduled record may go out: a person approved it on the
-    Approvals page, or it needs no approval (``gates.requires_approval``, asked
+    Outreach page, or it needs no approval (``gates.requires_approval``, asked
     again now, so switching a connection back to approval holds what waits).
 
     Records without a time are not judged here: they reach the queue only
@@ -402,11 +402,11 @@ def queue_publish(
 
         # A person started it from the app, to a connection set to post
         # without approval (gates.posts_without_approval). approved_at stays
-        # empty: it records an Approvals click, and the scheduler re-asks
+        # empty: it records an approval click, and the scheduler re-asks
         # gates.requires_approval when a timer post comes due.
         queued.append(_release(record, connection, spec))
 
-    # True when any target waits on the Approvals page; each entry's status
+    # True when any target waits on the Outreach page; each entry's status
     # says which.
     return {
         "queued": queued,

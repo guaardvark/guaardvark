@@ -2,7 +2,7 @@
 
 Publishing your own asset is a different act from unsolicited outreach, so it
 gets its own enable switch and defaults to on. Each publish waits on the
-Approvals page for a person. The one exception is a connection that can post
+Outreach page for a person. The one exception is a connection that can post
 only into a channel its owner manages (``ProviderSpec.posts_to_owned_channel``,
 a Discord webhook) and that the person switched to post without approval;
 even then a request from chat, MCP or a schedule waits. The two paths share
@@ -147,7 +147,7 @@ def visibility_refusal(provider: str | None, config, visibility: str | None) -> 
 
 
 def requires_approval(requested_by: str, connection=None) -> bool:
-    """Whether this publish waits on the Approvals page.
+    """Whether this publish waits on the Outreach page.
 
     Always, except a publish a person started from the app ("ui") to an
     owned-channel connection set to post without approval. An agent-initiated

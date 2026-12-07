@@ -16,9 +16,9 @@ What happens after the approval depends on the platform's ``mode``:
              there, so outreach never does: a draft is refused when it is
              created or approved, and a URL on them is not scouted. A person's
              own LinkedIn posts go through the official API instead, as a
-             Social Accounts connection (connections/providers/linkedin.py).
+             connection under Accounts (connections/providers/linkedin.py).
 
-A WATCHED platform that declares ``sign_in`` is listed on the Social Accounts
+A WATCHED platform that declares ``sign_in`` is listed in the Accounts dialog
 page: connecting it is signing the agent browser in (browser_accounts.py).
 
 A platform missing from the table (an "internal" note, for one) has no poster;
@@ -56,7 +56,7 @@ class PlatformPolicy:
     hosts: tuple[str, ...] = ()
     # Why nothing posts here, shown wherever a REFUSED draft is turned away.
     refusal: str = ""
-    # Set for a WATCHED platform the Social Accounts page lists.
+    # Set for a WATCHED platform the Accounts dialog lists.
     sign_in: Optional[BrowserSignIn] = None
 
     def to_dict(self) -> dict:
@@ -75,12 +75,12 @@ _X_REFUSAL = (
 _LINKEDIN_REFUSAL = (
     "Outreach does not post to LinkedIn. LinkedIn's terms forbid bots and browser "
     "automation on member accounts, so the agent browser never posts or replies "
-    "there. To post to your own LinkedIn, connect it under Social Accounts: that "
+    "there. To post to your own LinkedIn, connect it under Accounts on the Outreach page: that "
     "uses LinkedIn's official API, and each post waits for your approval."
 )
 
 POLICIES: dict[str, PlatformPolicy] = {
-    # YouTube is left out of sign_in: its panel on Social Accounts is the
+    # YouTube is left out of sign_in: its panel in the Accounts dialog is the
     # official API connection, and a second YouTube panel would read as a duplicate.
     "reddit": PlatformPolicy(
         WATCHED, "Reddit", actions=("comment", "share", "post"),

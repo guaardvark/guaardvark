@@ -100,7 +100,7 @@ def run(task: Dict[str, Any], update_progress: Callable[[int, str], None]) -> Di
 
     refused = service.network_refusal(connection)
     if refused is not None:
-        # Back to Approvals with the reason, not failed: it can go once Network Access allows.
+        # Back to waiting for approval with the reason, not failed: it can go once Network Access allows.
         publish_service.hold(record, refused.message)
         return {"skipped": True, "held": True, "reason": refused.message,
                 "network_access": refused.to_dict()}

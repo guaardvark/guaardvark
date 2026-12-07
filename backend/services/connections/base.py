@@ -1,7 +1,7 @@
 """Contracts shared by every connection provider.
 
 Declaring capabilities as data rather than branching on provider names is what
-keeps the Publish modal, the Social Accounts page and the publish path generic:
+keeps the Publish modal, the Accounts dialog and the publish path generic:
 they read limits, rules and schedules straight from ``SPEC``.
 
 The provider contract

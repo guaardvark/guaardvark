@@ -1,4 +1,4 @@
-"""Accounts the agent browser posts from, as the Social Accounts page lists them.
+"""Accounts the agent browser posts from, as the Accounts dialog lists them.
 
 Reddit and Facebook drafts post through the agent's own Firefox
 (``platforms.WATCHED``), so connecting one of them is signing that browser in.

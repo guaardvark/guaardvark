@@ -1,5 +1,5 @@
 // What "approve" and "reject" mean for a change the inbound guard holds, in one
-// place, so the Approvals page and Settings act the same. The backend lands the
+// place, so the Self-Improvement page and Settings act the same. The backend lands the
 // change before it records the approval; a change that can no longer land as it
 // was held stays open and the reason comes back as the error.
 import { inboundGuardService } from "./inboundGuardService";

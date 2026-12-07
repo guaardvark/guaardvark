@@ -11,7 +11,7 @@ Each tick does at most two things:
    (``gates.requires_approval``, asked again at that moment). A post the rate
    limit or the shared cadence turns away waits for a later tick. A post
    whose time came while public posting was stopped or publishing was off,
-   or that is more than ``LATE_HOLD_SECONDS`` late, goes back to Approvals
+   or that is more than ``LATE_HOLD_SECONDS`` late, goes back to waiting for approval
    for a person's click instead of going out late. So does a post whose
    visibility its connection no longer allows (``Capabilities.public_opt_in``).
 

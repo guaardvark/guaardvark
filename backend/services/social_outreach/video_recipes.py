@@ -1,6 +1,6 @@
 """Video recipes for outreach: a preset from the H3 prompt bundle with slots
 filled from a product or a hook, queued through the same generate_video tool
-the chat uses, so the result lands in the batch pipeline and the Approvals
+the chat uses, so the result lands in the batch pipeline and the Outreach
 page like any other clip. Nothing here posts anything.
 """
 from __future__ import annotations

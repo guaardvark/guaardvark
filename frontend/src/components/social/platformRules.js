@@ -1,6 +1,6 @@
 // frontend/src/components/social/platformRules.js
 // Plain-words readings of a provider's declared capabilities (backend
-// services/connections/base.py), shared by Social Accounts, Social Posts and
+// services/connections/base.py), shared by the Accounts dialog, the Outreach page and
 // the publish composer. Nothing here knows a platform by name.
 import { translate, uiLocale } from "../../i18n";
 

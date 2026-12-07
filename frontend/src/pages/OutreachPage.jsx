@@ -13,6 +13,7 @@ import {
   DialogTitle,
   Divider,
   FormControl,
+  FormControlLabel,
   IconButton,
   InputLabel,
   LinearProgress,
@@ -26,6 +27,7 @@ import {
   Popover,
   Select,
   Stack,
+  Switch,
   TextField,
   Tooltip,
   Typography,
@@ -65,6 +67,12 @@ import { AtTimeDialog } from "../components/jobs/ScheduleButton";
 import { NIGHT_SHIFT_CHANGED_EVENT, WHEN } from "../api/nightShiftService";
 import { translate, uiLocale, useUiTranslation, Trans } from "../i18n";
 import { onDataChanged } from "../api/liveChanges";
+import {
+  desktopNotificationsAvailable,
+  desktopNotificationsGranted,
+  requestDesktopNotifications,
+  usePendingApprovals,
+} from "../hooks/usePendingApprovals";
 import { draftWords, linkedItem, shareDraftText, shareParts, swapLink } from "../utils/outreachDraftText";
 import { fullDateTime, relativeAge } from "../utils/relativeAge";
 
@@ -94,7 +102,7 @@ const toneOptions = () => [
 // agent's browser; "bot" = the Discord bot sends it; null = the
 // queue is the only output, flagged in the modal so that is no surprise. X and
 // LinkedIn are not offered: outreach never posts to them (a person's own
-// LinkedIn posts go through Social Accounts).
+// LinkedIn posts go through a connected account).
 const platformOptions = () => [
   { value: "reddit", label: translate("outreach.platforms.reddit"), posts: "watched" },
   { value: "youtube", label: translate("outreach.platforms.youtube"), posts: "watched" },
@@ -110,7 +118,7 @@ const VIEWS = ["waiting", "queue", "history"];
 
 // When Clear was last pressed on the History view; posts to connected accounts
 // finished before it stay hidden in this browser. (Outreach rows are hidden by
-// the server.) The key predates the move of these posts from the Approvals page.
+// the server.) The key predates the move of these posts from the Outreach page.
 const POSTS_CLEARED_KEY = "guaardvark-approvals-history-cleared-at";
 const readPostsCleared = () => {
   try {
@@ -222,6 +230,18 @@ const OutreachPage = () => {
   const [selectedPostId, setSelectedPostId] = useState(null);
   const selectedPost = posts.records.find((r) => r.id === selectedPostId) || null;
   const [newAnchor, setNewAnchor] = useState(null);
+  // A desktop notification when a draft or a post starts waiting for approval.
+  const [notifyEnabled, setNotifyEnabled] = useState(desktopNotificationsGranted);
+  usePendingApprovals({ notify: notifyEnabled });
+  const handleToggleNotify = async (checked) => {
+    if (!checked) {
+      setNotifyEnabled(false);
+      return;
+    }
+    const granted = await requestDesktopNotifications();
+    setNotifyEnabled(granted);
+    if (!granted) setError(t("approvals.notifyBlocked"));
+  };
   const [composingPost, setComposingPost] = useState(false);
   // ?accounts=1 opens the accounts dialog, so a link from elsewhere can.
   const accountsOpen = searchParams.get("accounts") === "1";
@@ -1084,6 +1104,13 @@ const OutreachPage = () => {
             >
               {status.posting_stopped ? t("outreach.header.resumePosting") : t("outreach.header.stopPosting")}
             </Button>
+          )}
+          {desktopNotificationsAvailable() && (
+            <FormControlLabel
+              sx={{ mr: 0 }}
+              control={<Switch size="small" checked={notifyEnabled} onChange={(e) => handleToggleNotify(e.target.checked)} />}
+              label={<Typography variant="body2">{t("approvals.notifyMe")}</Typography>}
+            />
           )}
           <Button size="small" variant="outlined" onClick={() => setAccountsOpen(true)} sx={{ textTransform: "none" }}>
             {t("outreach.header.accounts")}

@@ -947,7 +947,7 @@ OUTREACH_COMMAND = "/outreach"
 OUTREACH_TOOLS = ["outreach_status", "outreach_list_queue", "outreach_draft_post",
                   "outreach_approve_draft", "outreach_reject_draft", "outreach_post_draft",
                   "outreach_execute_intent"]
-# Publishing to the user's own connections. The tool only queues; the Approvals
+# Publishing to the user's own connections. The tool only queues; the Outreach
 # page holds every chat request until a person approves it.
 PUBLISH_TOOLS = ["request_publish"]
 # Populated dynamically when an MCP server connects — see

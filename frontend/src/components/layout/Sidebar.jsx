@@ -76,8 +76,10 @@ const Sidebar = () => {
   const toggleAgentScreen = useAppStore((s) => s.toggleAgentScreen);
   const isBelowMd = useMediaQuery(theme.breakpoints.down("md"));
   // Live counts for nav items that declare a `badge` key, as the Workspaces bar has them.
-  const { count: pendingApprovals } = usePendingApprovals();
-  const badgeCounts = { pendingApprovals, ...useNavBadgeCounts() };
+  const { outreachCount, heldCount } = usePendingApprovals();
+  const navCounts = useNavBadgeCounts();
+  // Held code changes are decided on the Self-Improvement page, with its fixes.
+  const badgeCounts = { ...navCounts, pendingOutreach: outreachCount, pendingFixes: (navCounts.pendingFixes || 0) + heldCount };
 
   useEffect(() => {
     if (isBelowMd && isExpanded) {

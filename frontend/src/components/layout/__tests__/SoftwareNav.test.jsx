@@ -37,7 +37,7 @@ vi.mock("../../../config/navBadges", () => ({
 }));
 
 vi.mock("../../../hooks/usePendingApprovals", () => ({
-  usePendingApprovals: () => ({ count: 0 }),
+  usePendingApprovals: () => ({ count: 0, outreachCount: 0, heldCount: 0 }),
 }));
 
 vi.mock("../../modals/SystemMetricsModal", () => ({
