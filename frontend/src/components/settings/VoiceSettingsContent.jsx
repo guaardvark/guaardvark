@@ -422,7 +422,7 @@ const VoiceSettingsContent = ({
             </Grid>
           </Grid>
 
-          {/* Speech recognition model (shared with the Voice page); re-read after each status load */}
+          {/* Speech recognition model; re-read after each status load */}
           <Box sx={{ mb: 3 }}>
             <SpeechModelSelect
               reloadKey={voiceStatus}
@@ -431,7 +431,7 @@ const VoiceSettingsContent = ({
             />
           </Box>
 
-          {/* Listening: mic button mode, speech detection, wake phrase (shared with the Voice page) */}
+          {/* Listening: mic button mode, speech detection, wake phrase */}
           <VoiceListeningSettings
             settings={voiceSettings}
             onChange={handleVoiceSettingChange}

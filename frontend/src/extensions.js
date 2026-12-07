@@ -24,6 +24,9 @@
  *                 gets a core card's props and renders the shared card frame; `title` is a string or a
  *                 function returning one; w and h are in default-card units. Ids are prefixed with the
  *                 extension's id, so they cannot collide with core's or another extension's.
+ *   voiceSettings [{ id, label, component }]   tabs added to the Voice Settings dialog (Settings > Chat >
+ *                 Voice, /settings#settings-voice-<id>), so an extension's voice settings sit with core's.
+ *                 `component` gets { showMessage }.
  *
  * Import core from an extension through the `@` alias (`@/api/apiClient`,
  * `@/theme/createTheme`); lazy-import pages so nothing heavy runs at load.
@@ -53,6 +56,7 @@ export const normalizeExtension = (id, mod) => {
     layout: spec.layout || {},
     logo: spec.logo || null,
     landingRoute: spec.landingRoute || null,
+    voiceSettings: (spec.voiceSettings || []).filter((tab) => tab && tab.id && tab.label && tab.component),
     cards: (spec.cards || [])
       .filter((card) => card && card.id && card.component)
       .map((card) => ({ w: 1, h: 1, ...card, id: `${spec.id || id}-${card.id}` })),
@@ -77,6 +81,7 @@ export const extensionPageContext = () => ({
 });
 export const extensionChatSurfaces = () => extensions.flatMap((e) => e.chatSurfaces);
 export const extensionStoreSlices = () => extensions.map((e) => e.storeSlice).filter(Boolean);
+export const extensionVoiceSettings = () => extensions.flatMap((e) => e.voiceSettings);
 export const extensionHeaders = () => extensions.map((e) => e.layout?.header).filter(Boolean);
 export const extensionLogo = () => extensions.map((e) => e.logo).find(Boolean) || null;
 export const extensionCards = () => extensions.flatMap((e) => e.cards);

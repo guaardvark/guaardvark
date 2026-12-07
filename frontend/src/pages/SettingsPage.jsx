@@ -290,6 +290,7 @@ const SettingsPage = () => {
 
   const [themeModalOpen, setThemeModalOpen] = useState(false);
   const [voiceSettingsModalOpen, setVoiceSettingsModalOpen] = useState(false);
+  const [voiceSettingsTab, setVoiceSettingsTab] = useState(null);
   const [interconnectorModalOpen, setInterconnectorModalOpen] = useState(false);
   const [interconnectorEnabled, setInterconnectorEnabled] = useState(false);
   const [interconnectorPendingCount, setInterconnectorPendingCount] =
@@ -472,7 +473,7 @@ const SettingsPage = () => {
     }
   });
 
-  // The mic popover and the Voice page write the same settings; take their
+  // The mic popover writes the same settings; take its
   // changes so this page's next save does not put the old values back.
   useEffect(() => {
     const takeExternalChange = () => {
@@ -2438,8 +2439,12 @@ const SettingsPage = () => {
     const id = decodeURIComponent((location.hash || "").replace(/^#/, ""));
     if (!id) return undefined;
     // Voice settings live in a dialog off the Chat panel; the mic popover links here.
-    const isVoice = id === "settings-voice";
-    if (isVoice) setVoiceSettingsModalOpen(true);
+    // #settings-voice-<tab> opens it on that tab.
+    const isVoice = id === "settings-voice" || id.startsWith("settings-voice-");
+    if (isVoice) {
+      setVoiceSettingsTab(id.slice("settings-voice-".length) || null);
+      setVoiceSettingsModalOpen(true);
+    }
     const timer = window.setTimeout(() => {
       document
         .getElementById(isVoice ? "settings-chat" : id)
@@ -3161,7 +3166,10 @@ const SettingsPage = () => {
             label={t("settings.chatPanel.voiceChat")}
             on={voiceChatEnabled}
             onToggle={setVoiceChatEnabled}
-            onSettings={() => setVoiceSettingsModalOpen(true)}
+            onSettings={() => {
+              setVoiceSettingsTab(null);
+              setVoiceSettingsModalOpen(true);
+            }}
             tooltip={t("settings.chatPanel.voiceChatTooltip")}
           />
         </Line>
@@ -4346,6 +4354,7 @@ const SettingsPage = () => {
       <VoiceSettingsModal
         open={voiceSettingsModalOpen}
         onClose={() => setVoiceSettingsModalOpen(false)}
+        initialTab={voiceSettingsTab}
         voiceSettings={voiceSettings}
         availableVoices={availableVoices}
         voiceStatus={voiceStatus}

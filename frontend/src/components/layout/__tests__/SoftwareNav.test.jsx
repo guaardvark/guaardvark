@@ -169,8 +169,8 @@ describe("SoftwareNav", () => {
   });
 
   it("surfaces pages the sidebar does not list", () => {
-    renderNav("/chat");
-    expect(screen.getByRole("tab", { name: /^Voice$/ })).toBeInTheDocument();
+    renderNav("/agents");
+    expect(screen.getByRole("tab", { name: /^Training$/ })).toBeInTheDocument();
   });
 
   it("puts the global mic immediately left of the floating-chat button", () => {

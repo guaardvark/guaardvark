@@ -108,7 +108,7 @@ Right-click an **empty part of the dashboard** for:
 | Agent Tools | a tool | Test…, Copy tool name |
 | Swarm | a swarm | Expand, Cancel, Merge All, Clean Up, Copy swarm ID |
 | Swarm | a task | View logs, View diff, Copy branch name, Copy task ID |
-| Plugins | a plugin | Turn on or Turn off, Show logs, Settings…, More details |
+| Plugins | a plugin | Turn on or Turn off, Settings… (details, settings and logs) |
 | Cast & LoRA | a subject | Open studio, Remove from cast library |
 | Cast & LoRA | a sample on a subject's page | View larger, Approve, Regenerate…, Remove this generation |
 | Autoresearch | a run | View report, Download ledger (TSV) |
@@ -206,7 +206,7 @@ A chat window that follows you from page to page.
 ## The microphone
 
 The microphone sits at the bottom of the sidebar, or near the right end of the
-Workspaces bar. Every mic button in the app (chat boxes and the Voice page included)
+Workspaces bar. Every mic button in the app (chat boxes included)
 works the same way and shares one microphone.
 
 - **Click** it to talk hands-free: each pause sends what you said as a message, until

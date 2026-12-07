@@ -44,7 +44,6 @@ import VideoCameraBackIcon from "@mui/icons-material/VideoCameraBack";
 import InsertChartOutlinedIcon from "@mui/icons-material/InsertChartOutlined";
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import FaceRetouchingNaturalIcon from "@mui/icons-material/FaceRetouchingNatural";
-import RecordVoiceOverIcon from "@mui/icons-material/RecordVoiceOver";
 import MicNoneIcon from "@mui/icons-material/MicNone";
 import SchoolIcon from "@mui/icons-material/School";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
@@ -504,16 +503,6 @@ export const CORE_NAV_CATALOG = Object.freeze([
     pinned: true,
   }),
 
-  softwarePage({
-    id: "voice-chat",
-    path: "/voice-chat",
-    label: "Voice",
-    icon: <RecordVoiceOverIcon />,
-    sidebarGroup: "Main",
-    menu: "Chat",
-    workspace: "chat",
-    stripOrder: 20,
-  }),
   softwarePage({
     id: "training",
     path: "/training",

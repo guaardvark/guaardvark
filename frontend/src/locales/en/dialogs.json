@@ -1003,7 +1003,11 @@
     "upload": "Upload"
   },
   "voiceSettings": {
-    "title": "Voice Settings"
+    "title": "Voice Settings",
+    "tabs": {
+      "voice": "Voice and listening",
+      "status": "This machine"
+    }
   },
   "websiteAction": {
     "testFieldsRequired": "URL, username, and API key are required for testing",

@@ -1,6 +1,6 @@
 /**
  * Words for the voice session's state, shared by the mic buttons, their
- * popover and the Voice page.
+ * popover and Settings → Voice.
  */
 import { translate } from "../i18n";
 

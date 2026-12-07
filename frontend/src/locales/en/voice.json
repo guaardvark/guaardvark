@@ -57,14 +57,14 @@
     "savedVoiceMissingThisEngine": "Your saved voice is not one of this engine's; replies use {{voice}} until you pick one.",
     "noVoiceInstalled": "No voice is installed: replies cannot be spoken until one is installed in <settingsLink>Voice settings</settingsLink>, or Audio Foundry runs with a Kokoro voice pack installed.",
     "shortcutHint": "Ctrl+Shift+Space: tap to start or stop, hold to talk",
-    "voicePage": "Voice page",
     "voiceSettings": "Voice settings",
     "myVoices": "My voices",
     "builtInVoices": "Built-in voices",
     "ownVoiceStoppedOption": "{{name}} (Audio Foundry is not running)",
     "ownVoiceGoneOption": "{{name}} (no longer saved)",
     "ownVoiceStopped": "{{name}} is spoken by the Audio Foundry plugin, which is not running. Replies are not spoken until it runs or you choose another voice.",
-    "ownVoiceGone": "The saved voice {{name}} was deleted or its consent was withdrawn. Replies are not spoken until you choose another voice."
+    "ownVoiceGone": "The saved voice {{name}} was deleted or its consent was withdrawn. Replies are not spoken until you choose another voice.",
+    "voiceStatus": "This machine"
   },
   "settingsManager": {
     "recordingVolumeRange": "Recording volume must be between 0 and 2",
@@ -80,8 +80,6 @@
       "insecure": "Needs HTTPS or localhost"
     },
     "statusFailed": "Could not read the voice status",
-    "title": "Voice",
-    "intro": "Talk with the mic in the top bar (or the sidebar). What you say goes to the floating chat, or to the Chat page when it is open, and replies are read aloud.",
     "thisMachine": "This machine",
     "refresh": "Refresh",
     "microphone": "Microphone",
@@ -98,11 +96,9 @@
     "installVoice": "Install a voice in Voice settings (below), or start Audio Foundry with a Kokoro voice pack installed.",
     "installed": "Installed",
     "missing": "Missing",
-    "openVoiceSettings": "Open voice settings",
     "rightNow": "Right now: {{state}}",
     "recentlyHeard": "Recently heard",
-    "nothingHeard": "Nothing yet. Click the mic and speak.",
-    "howMicListens": "How the mic listens"
+    "nothingHeard": "Nothing yet. Click the mic and speak."
   },
   "settingsModal": {
     "volumeTestFailed": "Failed to start volume test: {{error}}",
