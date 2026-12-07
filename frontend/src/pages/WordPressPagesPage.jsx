@@ -46,6 +46,7 @@ import ErrorIcon from "@mui/icons-material/Error";
 import * as wordpressService from "../api/wordpressService";
 import { useSearchParams } from "react-router-dom";
 import PageLayout from "../components/layout/PageLayout";
+import WebsitesTabs from "../components/websites/WebsitesTabs";
 import DOMPurify from "dompurify";
 import { ContextualLoader } from "../components/common/LoadingStates";
 import EntityContextMenu from "../components/common/EntityContextMenu";
@@ -462,8 +463,9 @@ function WordPressPagesPage() {
 
   return (
     <PageLayout
-      title={t("wordpress.pages.title")}
+      title={t("websites.list.title")}
       variant="standard"
+      headerContent={<WebsitesTabs />}
       actions={
         selectedSite && (
           <Stack direction="row" spacing={1}>

@@ -30,6 +30,7 @@ import WebsiteActionModal from "../components/modals/WebsiteActionModal";
 import IndexingPanel from "../components/website/IndexingPanel";
 import CrawledPagesPanel from "../components/website/CrawledPagesPanel";
 import PageLayout from "../components/layout/PageLayout";
+import { wordpressPagesPath } from "../components/websites/WebsitesTabs";
 import { useStatus } from "../contexts/StatusContext";
 import { translate, uiLocale, useUiTranslation } from "../i18n";
 
@@ -336,7 +337,7 @@ const WebsiteDetailPage = () => {
                         <Button
                           variant="outlined"
                           startIcon={<AutoAwesomeIcon />}
-                          onClick={() => navigate(`/wordpress/pages?site_id=${wpSite.id}`)}
+                          onClick={() => navigate(wordpressPagesPath(wpSite.id))}
                         >
                           {t("websites.detail.manageWordPress")}
                         </Button>

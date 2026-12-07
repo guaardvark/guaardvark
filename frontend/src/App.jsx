@@ -111,6 +111,10 @@ function ApprovalsRedirect() {
   return <Navigate to={to} replace />;
 }
 
+function RedirectKeepingQuery({ to }) {
+  return <Navigate to={`${to}${useLocation().search}`} replace />;
+}
+
 function UncleNotificationListener() {
   useUncleNotifications();
   return null;
@@ -666,6 +670,9 @@ const AppContainer = () => {
                           </AppLayout>
                         }
                       />
+                      {/* WordPress sites and pages are tabs of the Websites page; old links keep their query. */}
+                      <Route path="/wordpress/sites" element={<RedirectKeepingQuery to="/websites/wordpress" />} />
+                      <Route path="/wordpress/pages" element={<RedirectKeepingQuery to="/websites/wordpress/pages" />} />
                       {/* Accounts and posts moved into the Outreach page; old links still land. */}
                       <Route path="/social/accounts" element={<Navigate to="/outreach?accounts=1" replace />} />
                       <Route path="/social/posts" element={<Navigate to="/outreach?view=history" replace />} />
@@ -778,7 +785,7 @@ const AppContainer = () => {
                         }
                       />
                       <Route
-                        path="/wordpress/sites"
+                        path="/websites/wordpress"
                         element={
                           <AppLayout>
                             <WordPressSitesPage />
@@ -786,7 +793,7 @@ const AppContainer = () => {
                         }
                       />
                       <Route
-                        path="/wordpress/pages"
+                        path="/websites/wordpress/pages"
                         element={
                           <AppLayout>
                             <WordPressPagesPage />

@@ -77,7 +77,6 @@ describe("catalogToNavGroups", () => {
     expect(paths.has("/voice-chat")).toBe(false);
     expect(paths.has("/upload")).toBe(false);
     expect(paths.has("/dev-tools")).toBe(false);
-    expect(paths.has("/wordpress/sites")).toBe(false);
     expect(paths.has("/progress-test")).toBe(false);
   });
 
@@ -250,7 +249,6 @@ describe("workspaces", () => {
     expect(byId.training.workspace).toBe("agents");
     expect(byId.upload.workspace).toBe("library");
     expect(byId["dev-tools"].workspace).toBe("system");
-    expect(byId["wordpress-sites"].workspace).toBe("work");
   });
 
   it("drops empty workspaces after a profile hides their only tools", () => {
@@ -275,11 +273,9 @@ describe("workspaces", () => {
       "clients",
       "projects",
       "websites",
-      "wordpress-sites",
-      "wordpress-pages",
+      "outreach",
       "jobs",
       "activity",
-      "outreach",
     ]);
   });
 

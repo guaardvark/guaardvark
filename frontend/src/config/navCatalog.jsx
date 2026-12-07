@@ -49,8 +49,6 @@ import MicNoneIcon from "@mui/icons-material/MicNone";
 import SchoolIcon from "@mui/icons-material/School";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import DriveFolderUploadIcon from "@mui/icons-material/DriveFolderUpload";
-import WebAssetIcon from "@mui/icons-material/WebAsset";
-import DescriptionIcon from "@mui/icons-material/Description";
 import BugReportIcon from "@mui/icons-material/BugReport";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import DesktopWindowsIcon from "@mui/icons-material/DesktopWindows";
@@ -337,7 +335,7 @@ export const CORE_NAV_CATALOG = Object.freeze([
     sidebarGroup: "Work",
     menu: "Work",
     workspace: "work",
-    stripOrder: 80,
+    stripOrder: 40,
     badge: "pendingOutreach",
   }),
   page({
@@ -544,26 +542,6 @@ export const CORE_NAV_CATALOG = Object.freeze([
     sidebarGroup: "Main",
     menu: "File",
     workspace: "library",
-    stripOrder: 50,
-  }),
-  softwarePage({
-    id: "wordpress-sites",
-    path: "/wordpress/sites",
-    label: "WordPress Sites",
-    icon: <WebAssetIcon />,
-    sidebarGroup: "Work",
-    menu: "Work",
-    workspace: "work",
-    stripOrder: 40,
-  }),
-  softwarePage({
-    id: "wordpress-pages",
-    path: "/wordpress/pages",
-    label: "WordPress Pages",
-    icon: <DescriptionIcon />,
-    sidebarGroup: "Work",
-    menu: "Work",
-    workspace: "work",
     stripOrder: 50,
   }),
   softwarePage({

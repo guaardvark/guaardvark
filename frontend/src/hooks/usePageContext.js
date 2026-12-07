@@ -35,8 +35,8 @@ const CORE_ROUTE_MAP = {
   "/self-improvement":    { page: "Self-improvement", entityType: null },
   "/upload":              { page: "Upload", entityType: null },
   "/content-library":     { page: "Content Library", entityType: "content" },
-  "/wordpress/sites":     { page: "WordPress Sites", entityType: "wordpress" },
-  "/wordpress/pages":     { page: "WordPress Pages", entityType: "wordpress" },
+  "/websites/wordpress": { page: "WordPress Sites", entityType: "wordpress" },
+  "/websites/wordpress/pages": { page: "WordPress Pages", entityType: "wordpress" },
 };
 
 // Parameterized routes that need regex matching

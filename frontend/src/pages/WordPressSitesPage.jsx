@@ -35,6 +35,7 @@ import { getClients, getProjects } from "../api";
 import WordPressSiteModal from "../components/modals/WordPressSiteModal";
 import { useStatus } from "../contexts/StatusContext";
 import PageLayout from "../components/layout/PageLayout";
+import WebsitesTabs from "../components/websites/WebsitesTabs";
 import { ContextualLoader } from "../components/common/LoadingStates";
 import EntityContextMenu from "../components/common/EntityContextMenu";
 import useContextMenu from "../hooks/useContextMenu";
@@ -288,8 +289,9 @@ function WordPressSitesPage() {
 
   return (
     <PageLayout
-      title={t("wordpress.sites.title")}
+      title={t("websites.list.title")}
       variant="standard"
+      headerContent={<WebsitesTabs />}
       viewToggle={{
         mode: viewMode,
         onToggle: (val) => setViewMode(val),
