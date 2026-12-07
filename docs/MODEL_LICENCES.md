@@ -4,8 +4,8 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's licence, and some of those rule out
-paid work. This page lists the 171 models and model files Guaardvark can
-install, the licence each one is under (33 licences in all) and whether
+paid work. This page lists the 178 models and model files Guaardvark can
+install, the licence each one is under (34 licences in all) and whether
 that licence allows commercial use.
 
 The rows are generated from the licence records in the code, the same records
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the licence tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 171 rows, 107 allow commercial use, 47 allow it with conditions, 13 do not, and 4 are not confirmed.
+Of the 178 rows, 107 allow commercial use, 49 allow it with conditions, 18 do not, and 4 are not confirmed.
 
 ## Video
 
@@ -125,6 +125,8 @@ Of the 171 rows, 107 allow commercial use, 47 allow it with conditions, 13 do no
 | MiniMax Music 3 (Int8) | [MiniMax Music 3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE) | Yes, with conditions: commercial products must show 'MiniMax-Music3' and need written authorization above US$20M yearly revenue. | Paid and client work is allowed only while you meet the condition shown. |
 | MiniMax Music 3 text encoder (pruned Int8) | [MiniMax Music 3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE) | Yes, with conditions: commercial products must show 'MiniMax-Music3' and need written authorization above US$20M yearly revenue. | Paid and client work is allowed only while you meet the condition shown. |
 | MiniMax Music 3 audio VAE | [MiniMax Music 3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE) | Yes, with conditions: commercial products must show 'MiniMax-Music3' and need written authorization above US$20M yearly revenue. | Paid and client work is allowed only while you meet the condition shown. |
+| Stable Audio 3 Medium (ComfyUI) | [Stability AI Community License](https://huggingface.co/stabilityai/sdxl-turbo/blob/main/LICENSE.md) | Yes, with conditions: commercial use requires registering with Stability AI and ends once annual revenue passes US$1,000,000, when an Enterprise licence is needed. | Paid and client work is allowed only while you meet the condition shown. |
+| Stable Audio 3 text encoder (T5Gemma) | [Stability AI Community License](https://huggingface.co/stabilityai/sdxl-turbo/blob/main/LICENSE.md) | Yes, with conditions: commercial use requires registering with Stability AI and ends once annual revenue passes US$1,000,000, when an Enterprise licence is needed. | Paid and client work is allowed only while you meet the condition shown. |
 | Chatterbox TTS | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Kokoro-82M | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Kokoro Japanese | MIT, BSD 3-Clause and Apache 2.0 (the packages it installs) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
@@ -206,6 +208,7 @@ Of the 171 rows, 107 allow commercial use, 47 allow it with conditions, 13 do no
 | Z-Image Turbo (LoRA training base) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Z-Image Turbo: Turbo training adapter | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | FLUX.1 Dev (LoRA training base) | [FLUX.1 \[dev\] Non-Commercial License v1.1.1](https://huggingface.co/black-forest-labs/FLUX.1-dev/blob/main/LICENSE.md) | No. The model may be run for non-commercial purposes only; commercial use needs a licence from Black Forest Labs. Pictures already made with it may be used commercially. | Not for paid or client work under this licence. |
+| Ideogram 4 (LoRA training base) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licences for the weights. | Not for paid or client work under this licence. |
 | SDXL (Legacy) (LoRA training base) | [CreativeML Open RAIL++-M](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Qwen2.5 0.5B Instruct | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Qwen2.5 1.5B Instruct | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
@@ -219,6 +222,10 @@ Of the 171 rows, 107 allow commercial use, 47 allow it with conditions, 13 do no
 | wav2vec2 large English audio encoder (fp16) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | Mel-Band RoFormer vocal separator (fp16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | RIFE 4.9 frame interpolation | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
+| FLUX.2 VAE (Ideogram 4) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licences for the weights. | Not for paid or client work under this licence. |
+| Qwen3-VL 8B text encoder (fp8 scaled, Ideogram 4) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licences for the weights. | Not for paid or client work under this licence. |
+| Ideogram 4 unconditional transformer (int8 convrot) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licences for the weights. | Not for paid or client work under this licence. |
+| Ideogram 4 (int8 convrot) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licences for the weights. | Not for paid or client work under this licence. |
 | TRELLIS.2 image-to-3D (int8) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | DINOv3 ViT-L image encoder (TRELLIS.2) | [DINOv3 License](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m/blob/main/LICENSE.md) | Yes. Commercial use is allowed. Redistributing the weights requires a copy of the DINOv3 License; research publications must acknowledge DINO; uses under ITAR or trade controls, and military, nuclear, espionage or weapons uses are excluded. | Paid and client work is allowed; the licence's notice and credit terms still apply. |
 | TRELLIS.2 shape VAE (bf16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the licence's notice and credit terms still apply. |

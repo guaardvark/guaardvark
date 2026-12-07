@@ -118,7 +118,6 @@
     "passTopicsLabel": "Tópicos de passagem",
     "youtubePassNote": "A passagem do YouTube rastreia as palavras-chave de recursos do seu perfil e então cria rascunhos de comentários com o link do seu repositório para sua aprovação.",
     "approvedWaiting": "Fila de postagem ({{count}})",
-    "approvedNote": "Rascunhos de Reddit, YouTube e Facebook são postados automaticamente, do mais antigo primeiro e um por vez, conforme os limites de postagem permitem. A página de <approvalsLink>Aprovações</approvalsLink> mostra a fila; o bot do Discord envia os rascunhos do Discord.",
     "askInChat": "Perguntar no chat",
     "empty": "Nenhum rascunho pendente. Adicione uma passagem de Alcance à Fila de Tarefas, ou aguarde os ciclos agendados, e depois atualize para ver novas entradas.",
     "grade": "nota {{grade}}",

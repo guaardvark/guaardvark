@@ -118,7 +118,6 @@
     "passTopicsLabel": "Pass-Themen",
     "youtubePassNote": "Der YouTube-Pass scannt die Feature-Keywords deines Profils und erstellt dann Entwürfe mit deinem Repo-Link zur Freigabe.",
     "approvedWaiting": "Posting-Warteschlange ({{count}})",
-    "approvedNote": "Reddit-, YouTube- und Facebook-Entwürfe werden von selbst veröffentlicht, der älteste zuerst und nacheinander, je nach Posting-Limits. Die <approvalsLink>Freigaben-Seite</approvalsLink> zeigt die Warteschlange; der Discord-Bot sendet Discord-Entwürfe.",
     "askInChat": "Im Chat fragen",
     "empty": "Keine Entwürfe ausstehend. Füge einen Outreach-Durchgang zur Auftragsliste hinzu oder warte auf die geplanten Ticks, dann aktualisiere die Seite, um neue Einträge zu sehen.",
     "grade": "Stufe {{grade}}",

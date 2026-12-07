@@ -113,7 +113,6 @@
     "passTopicsLabel": "パスのトピック",
     "youtubePassNote": "YouTubeパスは、プロフィールの特長キーワードをスカウトし、承認のためにリポジトリリンクを含むコメントを下書きします。",
     "approvedWaiting": "投稿キュー（{{count}}）",
-    "approvedNote": "Reddit、YouTube、Facebookのドラフトは、投稿制限の範囲内で古いものから一つずつ自動的に投稿されます。<approvalsLink>「承認」ページ</approvalsLink>でキューを確認できます。DiscordボットはDiscordのドラフトを送信します。",
     "askInChat": "チャットで質問",
     "empty": "保留中の下書きはありません。ジョブキューにアウトリーチパスを追加するか、スケジュールされたティックを待ってから更新して新しい項目を確認してください。",
     "grade": "{{grade}}を評価",

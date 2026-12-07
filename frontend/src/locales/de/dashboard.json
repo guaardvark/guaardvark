@@ -96,7 +96,7 @@
     "empty": "Nichts wartet auf dich.",
     "showAll": "Klicke, um den ganzen Entwurf zu lesen",
     "more": "{{count}} weitere auf der Freigaben-Seite",
-    "openOn": "Auf der Freigaben-Seite öffnen, {{tab}}-Tab",
+    "openOn": "Auf der Seite {{page}} öffnen",
     "sections": {
       "outreach": "Kontaktaufnahme-Entwürfe",
       "ready": "Freigegeben, bereit zum Posten",
