@@ -237,7 +237,14 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
                 )}
                 {recipe.rewritten_prompt && recipe.rewritten_prompt !== recipe.prompt && (
                   <Box>
-                    <Typography variant="overline" sx={{ color: "text.secondary" }}>{t('images.details.sentPrompt')}</Typography>
+                    <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+                      <Typography variant="overline" sx={{ color: "text.secondary" }}>{t('images.details.sentPrompt')}</Typography>
+                      <Tooltip title={t('images.details.copy')}>
+                        <IconButton size="small" onClick={() => copyText(recipe.rewritten_prompt)} aria-label={t('images.details.copySentPrompt')}>
+                          <CopyIcon fontSize="inherit" />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
                     <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', maxHeight: 120, overflowY: 'auto', p: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
                       {recipe.rewritten_prompt}
                     </Typography>

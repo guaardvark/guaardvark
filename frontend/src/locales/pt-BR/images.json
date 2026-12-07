@@ -103,7 +103,8 @@
     "aiEdit": "Abrir em Edição de Imagem",
     "publish": "Compartilhar / Publicar (S)",
     "useSeedTooltip": "Usar seed desta imagem ({{seed}})",
-    "useSeed": "Usar seed {{seed}}"
+    "useSeed": "Usar seed {{seed}}",
+    "copied": "Copiado"
   },
   "grid": {
     "name": "Nome",
@@ -289,6 +290,7 @@
     "lyrics": "Letra",
     "copy": "Copiar",
     "copyPrompt": "Copiar prompt",
+    "copySentPrompt": "Copiar o prompt enviado para o modelo",
     "copyLyrics": "Copiar letra",
     "copySeed": "Copiar semente",
     "noSettings": "Nenhuma configuração de geração foi registrada para este arquivo.",

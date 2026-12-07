@@ -103,7 +103,8 @@
     "aiEdit": "Openen in Afbeeldingsbewerking",
     "publish": "Delen / Publiceren (S)",
     "useSeedTooltip": "Gebruik seed van deze afbeelding ({{seed}})",
-    "useSeed": "Gebruik seed {{seed}}"
+    "useSeed": "Gebruik seed {{seed}}",
+    "copied": "Gekopieerd"
   },
   "grid": {
     "name": "Naam",
@@ -289,6 +290,7 @@
     "lyrics": "Songtekst",
     "copy": "Kopiëren",
     "copyPrompt": "Prompt kopiëren",
+    "copySentPrompt": "Naar het model verzonden prompt kopiëren",
     "copyLyrics": "Songtekst kopiëren",
     "copySeed": "Seed kopiëren",
     "noSettings": "Er zijn geen generatie-instellingen geregistreerd voor dit bestand.",

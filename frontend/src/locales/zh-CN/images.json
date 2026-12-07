@@ -99,7 +99,8 @@
     "aiEdit": "在图像编辑中打开",
     "publish": "分享 / 发布 (S)",
     "useSeedTooltip": "使用此图像的种子 ({{seed}})",
-    "useSeed": "使用种子 {{seed}}"
+    "useSeed": "使用种子 {{seed}}",
+    "copied": "已复制"
   },
   "grid": {
     "name": "名称",
@@ -277,6 +278,7 @@
     "lyrics": "歌词",
     "copy": "复制",
     "copyPrompt": "复制提示词",
+    "copySentPrompt": "复制发送给模型的提示词",
     "copyLyrics": "复制歌词",
     "copySeed": "复制种子",
     "noSettings": "此文件未记录生成设置。",

@@ -1681,6 +1681,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     setLightboxImage({
       url,
       name: img.prompt || img.imageFilename || '',
+      prompt: img.prompt || '',
       rewrittenPrompt: img.rewrittenPrompt || '',
       seed: img.metadata?.seed_used ?? null,
       // Steps a floor or Auto's model changed from what was asked for.
@@ -2031,6 +2032,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
             }),
             lightboxImage.rewrittenPrompt && t('imagesBatch.lightbox.sentToModel', { prompt: lightboxImage.rewrittenPrompt }),
           ].filter(Boolean).join(' · ')}
+          prompt={lightboxImage.prompt}
+          sentPrompt={lightboxImage.rewrittenPrompt}
           seed={lightboxImage.seed}
           onUseSeed={(s) => {
             setSeedText(String(s));
