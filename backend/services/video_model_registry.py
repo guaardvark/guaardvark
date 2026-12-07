@@ -2589,7 +2589,7 @@ VIDEO_MODEL_REGISTRY = {
     "minimax-music3-int8": {
         "name": "MiniMax Music 3 (Int8)",
         "description": "Full songs with vocals from a caption and tagged lyrics, up to ~5 "
-                       "minutes, 32 kHz stereo. Int8 DiT plus the pruned int8 text encoder; "
+                       "minutes, 44.1 kHz stereo. Int8 DiT plus the pruned int8 text encoder; "
                        "tiled decode for long songs. Requires ComfyUI ≥ 0.33.",
         "hf_repo": "Comfy-Org/MiniMax-Music-3",
         "local_subdir": "diffusion_models",

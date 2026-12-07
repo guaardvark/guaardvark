@@ -31,3 +31,9 @@ def test_a_set_limit_is_sent_as_max_duration_and_capped_at_the_limit():
     over = m3.build_music_workflow(caption="x", seconds=m3.MAX_SECONDS + 60)
     assert over["4"]["inputs"]["max_duration"] == m3.MAX_SECONDS
 
+
+def test_the_registry_names_the_sample_rate_the_files_have():
+    # Three rendered songs were 44,100 Hz stereo (FLAC STREAMINFO).
+    text = vmr.VIDEO_MODEL_REGISTRY[MODEL]["description"]
+    assert "44.1 kHz stereo" in text
+    assert "32 kHz" not in text
