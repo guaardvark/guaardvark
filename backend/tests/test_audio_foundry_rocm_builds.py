@@ -143,8 +143,8 @@ def test_the_cli_takes_gfx_targets_like_capabilities(tmp_path):
 
 # ---- the ROCm builds in the catalogs ----------------------------------------------------
 
-def test_the_rocm_build_pins_every_wheel_by_hash_and_leaves_out_the_cuda_ones():
-    cat = ACE
+@pytest.mark.parametrize("cat", [ACE, SA3], ids=["ace-step-1.5", "stable-audio-3"])
+def test_the_rocm_build_pins_every_wheel_by_hash_and_leaves_out_the_cuda_ones(cat):
     b = _rocm(cat)
     names = [p["name"] for p in b["packages"]]
     assert "torch" in names and len(set(names)) == len(names)
@@ -163,14 +163,19 @@ def test_the_lock_builds_still_leave_nothing_out():
         assert tb.skip_names(tb.lock_build(cat)) == []
 
 
-def test_stable_audio_3_has_no_rocm_build_and_says_so_on_an_amd_card(monkeypatch):
-    assert not any(b.get("platform") == "rocm" for b in tb.builds(SA3))
-    assert tb.choose(SA3, ["gfx1100"]) is None
+def test_stable_audio_3_gets_its_rocm_build_on_an_rx_7900_and_refuses_a_780m(monkeypatch):
+    assert tb.choose(SA3, ["gfx1100"])["channel"] == "rocm6.3"
+    assert tb.choose(SA3, ["gfx1103"]) is None
+    # The ROCm build leaves flash-attention out: its ROCm backend ignores window_size.
+    assert not tb.uses_flash_attn(_rocm(SA3))
+    assert all(tb.uses_flash_attn(b) for b in tb.builds(SA3) if b.get("platform") != "rocm")
     from backend.services import audio_foundry_models as afm
     entry = next(e for e in afm.AUDIO_FOUNDRY_MODELS if e["id"] == "stable-audio-3-medium")
     monkeypatch.setattr(afm, "_gpu_caps", lambda: ["gfx1100"])
+    assert afm.card_refusal(entry) is None
+    monkeypatch.setattr(afm, "_gpu_caps", lambda: ["gfx1103"])
     assert afm.card_refusal(entry) == (
-        "Stable Audio 3 Medium has no build for the graphics card in this machine (gfx1100).")
+        "Stable Audio 3 Medium has no build for the graphics card in this machine (gfx1103).")
 
 
 # ---- the environment script on an AMD card ---------------------------------------------
@@ -189,7 +194,7 @@ def setup_run(tmp_path):
     plugin = root / "plugins" / "audio_foundry"
     (plugin / "scripts").mkdir(parents=True)
     (plugin / "backends").mkdir()
-    for name in ("setup_music15.sh", "sa3_torch_build.py"):
+    for name in ("setup_music15.sh", "setup_sa3.sh", "sa3_torch_build.py"):
         shutil.copy2(PLUGIN / "scripts" / name, plugin / "scripts" / name)
     for path in (ACE_PATH, SA3_PATH):
         shutil.copy2(path, plugin / "backends" / path.name)
@@ -302,16 +307,40 @@ def test_any_other_mismatch_still_fails_the_build(setup_run):
     assert "FAILED: the environment's dependencies do not agree" in result.stdout
 
 
-def test_an_amd_card_no_build_serves_is_refused_before_anything_is_fetched(setup_run):
-    script, cat = "setup_music15.sh", ACE
+def test_stable_audio_3_on_an_amd_card_installs_the_rocm_wheels_and_no_flash_attention(setup_run):
+    _needs_python(SA3)
+    result, calls = setup_run("setup_sa3.sh", SA3, XTX_AND_780M)
+    assert result.returncode == 0, result.stdout + result.stderr
+    b = _rocm(SA3)
+    venv_py = f"<repo>/plugins/audio_foundry/{SA3['environment']}/bin/python"
+    uv = [c for c in calls if c.startswith("uv ")]
+    assert uv[0].startswith("uv sync") and uv[0].endswith(
+        "".join(f" --no-install-package {n}" for n in tb.skip_names(b)))
+    assert uv[1:] == [
+        f"uv pip install --python {venv_py} --no-deps --require-hashes "
+        f"-r <repo>/data/cache/sa3-build/torch-{b['channel']}.txt",
+        f"uv pip check --python {venv_py}",
+    ]
+    reqs = [c[len("  req: "):] for c in calls if c.startswith("  req:")]
+    assert reqs == tb.requirements(b).splitlines()
+    assert "flash-attn" not in "\n".join(calls)
+    assert f"No flash-attention for torch {b['channel']}" in result.stdout
+    marker = setup_run.root / "plugins" / "audio_foundry" / SA3["environment"] / SA3["environment_marker"]
+    assert marker.read_text() == tb.marker(SA3, b["channel"])
+
+
+@pytest.mark.parametrize("script,cat", [("setup_music15.sh", ACE), ("setup_sa3.sh", SA3)],
+                         ids=["ace-step-1.5", "stable-audio-3"])
+def test_an_amd_card_no_build_serves_is_refused_before_anything_is_fetched(setup_run, script, cat):
     _needs_python(cat)
     result, calls = setup_run(script, cat, UNSERVED)
     assert result.returncode != 0 and calls == []
     assert "FAILED" in result.stdout and "gfx1010" in result.stdout
 
 
-def test_no_gpu_at_all_is_refused_with_both_vendors_named(setup_run):
-    script, cat = "setup_music15.sh", ACE
+@pytest.mark.parametrize("script,cat", [("setup_music15.sh", ACE), ("setup_sa3.sh", SA3)],
+                         ids=["ace-step-1.5", "stable-audio-3"])
+def test_no_gpu_at_all_is_refused_with_both_vendors_named(setup_run, script, cat):
     _needs_python(cat)
     result, calls = setup_run(script, cat, None)
     assert result.returncode != 0 and calls == []

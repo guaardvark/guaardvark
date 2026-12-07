@@ -36,6 +36,9 @@ exists, and the environment checks run it again inside the built venv.
       Exit 2 when no listed build serves every card.
   sa3_torch_build.py skip <catalog> <channel>
       Print the package names `uv sync` must leave out for that build, one per line.
+  sa3_torch_build.py flash-attn <catalog> <channel>
+      Print "yes" when setup installs the catalog's flash-attention wheel for that build,
+      "no" for a build marked "flash_attn": false (Stable Audio 3's ROCm build).
   sa3_torch_build.py requirements <catalog> <channel>
       Print a --require-hashes requirements file for that build's own wheels.
   sa3_torch_build.py check <catalog> <channel>
@@ -137,6 +140,11 @@ def choose(catalog: dict[str, Any], caps: Iterable[Card]) -> dict[str, Any] | No
         if all(serves(b["arch_list"], cap) for cap in caps):
             return b
     return None
+
+
+def uses_flash_attn(b: dict[str, Any]) -> bool:
+    """Whether the catalog's flash-attention wheel goes into this build's environment."""
+    return bool(b.get("flash_attn", True))
 
 
 def skip_names(b: dict[str, Any]) -> list[str]:
@@ -322,6 +330,9 @@ def main(argv: list[str]) -> int:
         return 0
     if command == "skip":
         print("\n".join(skip_names(build(catalog, rest[0]))))
+        return 0
+    if command == "flash-attn":
+        print("yes" if uses_flash_attn(build(catalog, rest[0])) else "no")
         return 0
     if command == "requirements":
         sys.stdout.write(requirements(build(catalog, rest[0])))

@@ -1,8 +1,9 @@
 """Stable Audio 3 Medium subprocess daemon.
 
 Runs INSIDE plugins/audio_foundry/venv-sa3/, which scripts/setup_sa3.sh builds from the
-pinned stable-audio-3 commit (torch 2.7.1 and a flash-attention wheel built for it:
-neither the main plugin venv, on a newer torch, nor the ACE-Step venvs can hold them).
+pinned stable-audio-3 commit (torch 2.7.1 and, on NVIDIA, a flash-attention wheel built
+for it: neither the main plugin venv, on a newer torch, nor the ACE-Step venvs can hold
+them). On AMD the environment has the ROCm build of torch 2.7.1 and no flash-attention.
 backends/audio_fx_sa3.py drives it over the same JSON-line protocol as run_acestep.py.
 
 Commands:
@@ -150,12 +151,16 @@ def _do_load() -> dict[str, Any]:
     import torch
 
     if not torch.cuda.is_available():
-        return {"ok": False, "error": "Stable Audio 3 Medium needs an NVIDIA GPU with CUDA; none is visible here."}
-    try:
-        # Without flash-attention Medium renders a static glitch (stable-audio-3 README).
-        from flash_attn import flash_attn_func  # noqa: F401
-    except Exception as e:
-        return {"ok": False, "error": f"flash-attention is not usable in {cat['environment']} ({e}); Install it again."}
+        return {"ok": False, "error": "Stable Audio 3 Medium needs an NVIDIA or AMD GPU; none is visible here."}
+    if torch.version.hip is None:
+        try:
+            # Without flash-attention Medium renders a static glitch (stable-audio-3 README).
+            from flash_attn import flash_attn_func  # noqa: F401
+        except Exception as e:
+            return {"ok": False, "error": f"flash-attention is not usable in {cat['environment']} ({e}); Install it again."}
+    # ROCm: no flash-attention on purpose. Its ROCm backend ignores the sliding window the
+    # autoencoder needs; stable-audio-3 falls back to its flex_attention path
+    # (backends/stable_audio3_files.json, the rocm6.3 build).
 
     from stable_audio_3.loading_utils import load_diffusion_cond
     from stable_audio_3.model import StableAudioModel

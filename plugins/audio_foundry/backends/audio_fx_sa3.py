@@ -5,8 +5,9 @@ request goes to SAO; once installed the backend's catalog makes it the default
 (backend/services/audio_foundry_models.py). A request picks it with
 ``model: "stable-audio-3-medium"`` (backends/audio_fx.py routes).
 
-stable-audio-3 pins torch 2.7.1 and needs a flash-attention wheel built for that
-torch; the plugin venv runs a newer torch, so it runs in its own venv
+stable-audio-3 pins torch 2.7.1 and, on NVIDIA, needs a flash-attention wheel built for
+that torch (AMD cards get the ROCm build of torch 2.7.1 and no flash-attention); the
+plugin venv runs a newer torch, so it runs in its own venv
 (plugins/audio_foundry/venv-sa3/, built only by Install in Audio Studio → Manage
 models) as a JSON-line subprocess, scripts/run_sa3.py. The subprocess plumbing is
 ACEStepBackend's.
@@ -132,7 +133,7 @@ class StableAudio3Backend(ACEStepBackend):
                 self._availability = (False, f"PyTorch unavailable: {e}")
             else:
                 self._availability = (True, None) if torch.cuda.is_available() else (
-                    False, "Stable Audio 3 Medium requires an NVIDIA GPU with CUDA — none was detected.")
+                    False, "Stable Audio 3 Medium requires an NVIDIA or AMD GPU — none was detected.")
         return self._availability
 
     def load(self) -> None:

@@ -11,7 +11,11 @@
 # Cards the lock's CUDA 12.6 build has no kernels for (Blackwell, sm_100 and sm_120) get the
 # CUDA 12.8 build of the same torch instead: the catalog's "torch" builds, chosen by
 # sa3_torch_build.py from each card's compute capability, every wheel hash-pinned.
-# Linux x86_64 with an NVIDIA GPU of compute capability 8.0 or newer only.
+# AMD cards get the ROCm 6.3 build of the same torch and no flash-attention: its ROCm
+# backend ignores the sliding window Medium's autoencoder needs, and stable-audio-3's own
+# flex_attention path computes it instead (backends/stable_audio3_files.json).
+# Linux x86_64 with an NVIDIA GPU of compute capability 8.0 or newer, or an AMD GPU the
+# ROCm build has kernels for.
 #
 # Usage: setup_sa3.sh
 # Env:   PYTHON_CMD  interpreter to build with (default python3.12)
@@ -31,8 +35,7 @@ log() { echo "  [audio_foundry/setup_sa3] $*"; }
 die() { log "FAILED: $*"; exit 1; }
 
 [ "$(uname -s)" = "Linux" ] && [ "$(uname -m)" = "x86_64" ] \
-    || die "Stable Audio 3 Medium here needs Linux x86_64 with an NVIDIA GPU (this machine is $(uname -s) $(uname -m))"
-command -v nvidia-smi >/dev/null 2>&1 || die "no NVIDIA driver found (nvidia-smi); Stable Audio 3 Medium needs an NVIDIA GPU"
+    || die "Stable Audio 3 Medium here needs Linux x86_64 with an NVIDIA or AMD GPU (this machine is $(uname -s) $(uname -m))"
 command -v git >/dev/null 2>&1 || die "git not found"
 
 PY="${PYTHON_CMD:-python3.12}"
@@ -52,7 +55,7 @@ PYEOF
 
 WANT_PY="$(pin source.python)"
 HAVE_PY="$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
-[ "$HAVE_PY" = "$WANT_PY" ] || die "$PY is Python $HAVE_PY; the flash-attention wheel is built for Python $WANT_PY (set PYTHON_CMD)"
+[ "$HAVE_PY" = "$WANT_PY" ] || die "$PY is Python $HAVE_PY; the lock and the flash-attention wheel are built for Python $WANT_PY (set PYTHON_CMD)"
 
 SRC_URL="${SA3_SOURCE:-$(pin source.repo)}"
 COMMIT="$(pin source.commit)"
@@ -65,12 +68,21 @@ MARKER="$VENV/$(pin environment_marker)"
 BUILD="$REPO_ROOT/data/cache/sa3-build"
 TORCH_BUILD="$PLUGIN_DIR/scripts/sa3_torch_build.py"
 
-# The torch build every card here can run. No capability reported: the lock's build, and the
-# check at the end says whether it fits.
+# The cards to build for: every NVIDIA card's compute capability, else the gfx target of
+# the AMD card models render on. Neither: there is no GPU this model can run on.
 CAPS="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | tr -d ' ' || true)"
+[ -n "$CAPS" ] || CAPS="$("$PY" "$TORCH_BUILD" cards)"
+[ -n "$CAPS" ] || die "no NVIDIA driver (nvidia-smi) and no AMD GPU in the ROCm driver (/sys/class/kfd); Stable Audio 3 Medium here needs an NVIDIA or AMD GPU"
+
+# Before the multi-GB fetch: a card no listed build has kernels for is refused here, where
+# every render would fail.
+# shellcheck disable=SC2086
+REFUSAL="$("$PY" "$TORCH_BUILD" refusal "$CATALOG" "Stable Audio 3 Medium" $CAPS)" \
+    || die "${REFUSAL:-could not check this GPU against the torch builds in the catalog}"
 # shellcheck disable=SC2086
 CHANNEL="$("$PY" "$TORCH_BUILD" choose "$CATALOG" $CAPS)" \
-    || die "no torch build Stable Audio 3 Medium can use serves this GPU (compute capability $(echo $CAPS))"
+    || die "no torch build Stable Audio 3 Medium can use serves this GPU ($(echo $CAPS))"
+FLASH_ATTN="$("$PY" "$TORCH_BUILD" flash-attn "$CATALOG" "$CHANNEL")"
 SYNC_SKIP=()
 while IFS= read -r name; do
     [ -n "$name" ] && SYNC_SKIP+=(--no-install-package "$name")
@@ -118,39 +130,55 @@ if [ ${#SYNC_SKIP[@]} -gt 0 ]; then
         || die "the environment's dependencies do not agree after installing torch $CHANNEL"
 fi
 
-log "Installing flash-attention for torch 2.7 (pinned wheel, sha256 checked)"
-echo "flash-attn @ $FA_URL --hash=sha256:$FA_SHA" > "$BUILD/flash-attn.txt"
-"$UV" pip install --python "$VENV/bin/python" --no-deps --require-hashes -r "$BUILD/flash-attn.txt" \
-    || die "the flash-attention wheel could not be installed (or its sha256 did not match)"
+if [ "$FLASH_ATTN" = yes ]; then
+    log "Installing flash-attention for torch 2.7 (pinned wheel, sha256 checked)"
+    echo "flash-attn @ $FA_URL --hash=sha256:$FA_SHA" > "$BUILD/flash-attn.txt"
+    "$UV" pip install --python "$VENV/bin/python" --no-deps --require-hashes -r "$BUILD/flash-attn.txt" \
+        || die "the flash-attention wheel could not be installed (or its sha256 did not match)"
+else
+    log "No flash-attention for torch $CHANNEL: stable-audio-3 computes attention with its own flex_attention path"
+fi
 
 log "Checking the environment"
 (cd "$BUILD" && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 MIN_CC="$MIN_CC" CHANNEL="$CHANNEL" \
-    TORCH_BUILD_DIR="$(dirname "$TORCH_BUILD")" \
+    FLASH_ATTN="$FLASH_ATTN" TORCH_BUILD_DIR="$(dirname "$TORCH_BUILD")" \
     "$VENV/bin/python" - <<'PYEOF') || die "the built environment cannot run Stable Audio 3 Medium on this GPU"
 import os
 import sys
 import torch
 import stable_audio_3.model  # noqa: F401
-from flash_attn import flash_attn_func
 if not torch.cuda.is_available():
-    raise SystemExit("torch %s reports no usable CUDA device" % torch.__version__)
-major, minor = torch.cuda.get_device_capability(0)
-want = tuple(int(x) for x in os.environ["MIN_CC"].split("."))
-if (major, minor) < want:
-    raise SystemExit("flash-attention needs compute capability %s or newer; %s is sm_%d%d"
-                     % (os.environ["MIN_CC"], torch.cuda.get_device_name(0), major, minor))
-arch = "sm_%d%d" % (major, minor)
+    raise SystemExit("torch %s reports no usable GPU" % torch.__version__)
 if not torch.__version__.endswith("+" + os.environ["CHANNEL"]):
     raise SystemExit("torch %s is installed, not the %s build chosen for %s"
                      % (torch.__version__, os.environ["CHANNEL"], torch.cuda.get_device_name(0)))
 sys.path.insert(0, os.environ["TORCH_BUILD_DIR"])
 from sa3_torch_build import serves
-if not serves(torch.cuda.get_arch_list(), (major, minor)):
+q = torch.randn(1, 16, 2, 64, device="cuda", dtype=torch.float16)
+if torch.version.hip is not None:
+    # AMD: the card models render on (cuda:0); an integrated GPU beside it may have a
+    # target the wheels do not carry (scripts/sa3_torch_build.py).
+    arch = torch.cuda.get_device_properties(0).gcnArchName.split(":")[0]
+    card = arch
+else:
+    major, minor = torch.cuda.get_device_capability(0)
+    arch = "sm_%d%d" % (major, minor)
+    card = (major, minor)
+if not serves(torch.cuda.get_arch_list(), card):
     raise SystemExit("torch %s has no kernels for %s (%s); it is built for %s"
                      % (torch.__version__, arch, torch.cuda.get_device_name(0), ", ".join(torch.cuda.get_arch_list())))
-q = torch.randn(1, 16, 2, 64, device="cuda", dtype=torch.float16)
-flash_attn_func(q, q, q)
-print("torch", torch.__version__, "on", torch.cuda.get_device_name(0), arch, "flash-attention ok")
+if os.environ["FLASH_ATTN"] == "yes":
+    want = tuple(int(x) for x in os.environ["MIN_CC"].split("."))
+    if card < want:
+        raise SystemExit("flash-attention needs compute capability %s or newer; %s is %s"
+                         % (os.environ["MIN_CC"], torch.cuda.get_device_name(0), arch))
+    from flash_attn import flash_attn_func
+    flash_attn_func(q, q, q)
+    print("torch", torch.__version__, "on", torch.cuda.get_device_name(0), arch, "flash-attention ok")
+else:
+    from torch.nn.attention.flex_attention import flex_attention
+    flex_attention(q, q, q)
+    print("torch", torch.__version__, "on", torch.cuda.get_device_name(0), arch, "flex_attention ok")
 PYEOF
 
 # Last, and whole: the source commit, then the torch build and the architectures it serves,

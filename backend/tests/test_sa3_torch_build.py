@@ -144,8 +144,17 @@ def test_the_lock_build_comes_first_and_installs_nothing_of_its_own():
 
 def test_every_build_records_its_architectures_and_when_they_were_measured():
     for b in CATALOG["torch"]["builds"]:
-        assert b["arch_list"] and all(re.fullmatch(r"sm_\d+", a) for a in b["arch_list"])
+        # CUDA builds list sm_ architectures, the ROCm build gfx targets.
+        arch = r"gfx[0-9a-f]+" if b.get("platform") == "rocm" else r"sm_\d+"
+        assert b["arch_list"] and all(re.fullmatch(arch, a) for a in b["arch_list"])
         assert re.match(r"\d{4}-\d{2}-\d{2}", b["measured"])
+
+
+def test_only_the_rocm_build_goes_without_flash_attention():
+    for b in CATALOG["torch"]["builds"]:
+        want = "no" if b.get("platform") == "rocm" else "yes"
+        assert tb.uses_flash_attn(b) is (want == "yes")
+        assert _cli("flash-attn", str(CATALOG_PATH), b["channel"]).stdout.strip() == want
 
 
 def test_the_cuda_12_8_build_pins_torch_and_its_cuda_libraries_by_hash():
