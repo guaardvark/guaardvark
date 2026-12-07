@@ -223,7 +223,8 @@ export GUAARDVARK_ROOT="$SCRIPT_DIR"
 export CELERY_WORKER_MODE=true
 # Must match start.sh: both processes share the card and the allocator policy.
 # backend/utils/alloc_conf.py turns expandable_segments off on ROCm, where it corrupts results.
-export PYTORCH_CUDA_ALLOC_CONF="$(python -m backend.utils.alloc_conf 2>/dev/null \
+# Run as a file with -I, as start.sh does.
+export PYTORCH_CUDA_ALLOC_CONF="$(python -I "$SCRIPT_DIR/backend/utils/alloc_conf.py" 2>/dev/null \
     || echo "expandable_segments:True,max_split_size_mb:512,garbage_collection_threshold:0.8")"
 # Same quiet-library settings as start.sh, for workers started on their own.
 export HF_HUB_DISABLE_TELEMETRY="${HF_HUB_DISABLE_TELEMETRY:-1}"

@@ -73,10 +73,21 @@ def test_no_torch_is_not_rocm(monkeypatch):
     assert ac.torch_is_rocm() is False
 
 
-def test_the_cli_prints_the_setting_for_this_torch():
-    out = subprocess.run([sys.executable, "-m", "backend.utils.alloc_conf"], cwd=ROOT,
-                         capture_output=True, text=True, check=True).stdout.strip()
+def test_the_cli_prints_the_setting_for_this_torch(tmp_path):
+    # As the start scripts run it: as a file, isolated, from any directory.
+    out = subprocess.run([sys.executable, "-I", str(ROOT / "backend" / "utils" / "alloc_conf.py")],
+                         cwd=tmp_path, capture_output=True, text=True, check=True).stdout.strip()
     assert out == ac.for_this_torch(ac.BACKEND_DEFAULT)
+
+
+def test_the_cli_imports_nothing_from_the_backend(tmp_path):
+    # The start scripts pay for every import; the helper needs only the standard library.
+    probe = (f"import runpy, sys; sys.argv = ['alloc_conf.py']; "
+             f"runpy.run_path({str(ROOT / 'backend' / 'utils' / 'alloc_conf.py')!r}, run_name='__main__'); "
+             f"print('BACKEND' if any(m == 'backend' or m.startswith('backend.') for m in sys.modules) else 'CLEAN')")
+    out = subprocess.run([sys.executable, "-I", "-c", probe], cwd=tmp_path,
+                         capture_output=True, text=True, check=True).stdout.split()
+    assert out[-1] == "CLEAN"
 
 
 @pytest.mark.parametrize("script", ["start.sh", "start_celery.sh"])
@@ -84,7 +95,8 @@ def test_both_start_scripts_ask_the_helper_and_fall_back_to_the_backend_default(
     text = (ROOT / script).read_text(encoding="utf-8")
     exports = re.findall(r'export PYTORCH_CUDA_ALLOC_CONF="(.*?)"\n', text, re.S)
     assert len(exports) == 1
-    assert "-m backend.utils.alloc_conf" in exports[0]
+    assert '-I "$SCRIPT_DIR/backend/utils/alloc_conf.py"' in exports[0]
+    assert "-m backend" not in exports[0]
     assert f'echo "{ac.BACKEND_DEFAULT}"' in exports[0]
 
 
