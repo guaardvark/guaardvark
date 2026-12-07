@@ -2,7 +2,7 @@
 # which fills in the version and runs this on Linux without wine.
 appId: com.guaardvark.desktop
 productName: Guaardvark
-copyright: Copyright (c) 2025-2026 Albenze, Inc.
+copyright: Copyright (c) 2025-2026 Dean Albenze
 
 directories:
   output: dist

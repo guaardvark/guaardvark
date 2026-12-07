@@ -1,6 +1,6 @@
 # Guaardvark trademark policy
 
-"Guaardvark" and the Guaardvark logo are trademarks of Albenze, Inc. The code is open source
+"Guaardvark" and the Guaardvark logo are trademarks of Dean Albenze. The code is open source
 under the MIT License; the MIT License covers the code and does not grant any right to use the
 name or the logo. This page says how the marks may be used without asking.
 
@@ -29,7 +29,7 @@ approved.
 
 - Presenting a modified version, fork, or derived product as Guaardvark, or with branding that
   could be confused with it. Forks are welcome under the MIT License; give the fork its own name.
-- Suggesting endorsement by, affiliation with, or origin from Albenze, Inc. where none exists.
+- Suggesting endorsement by, affiliation with, or origin from the Guaardvark project where none exists.
 - Registering or applying to register any mark containing "Guaardvark" or a confusingly similar
   spelling.
 - Altering the logo or combining it with other marks.

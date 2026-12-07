@@ -657,8 +657,8 @@ Questions, install trouble, or feedback: **support@guaardvark.com**. Press, part
 
 ## License
 
-[MIT License](LICENSE) — Copyright (c) 2025-2026 Albenze, Inc.
+[MIT License](LICENSE) — Copyright (c) 2025-2026 Dean Albenze
 
-"Guaardvark"™ and the Guaardvark logo are trademarks of Albenze, Inc. The MIT License covers the code, not the name; see [TRADEMARK.md](TRADEMARK.md) for what you may do with the name without asking.
+"Guaardvark"™ and the Guaardvark logo are trademarks of Dean Albenze. The MIT License covers the code, not the name; see [TRADEMARK.md](TRADEMARK.md) for what you may do with the name without asking.
 
 <!-- mcp-name: io.github.guaardvark/guaardvark -->

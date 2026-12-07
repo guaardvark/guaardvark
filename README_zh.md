@@ -659,8 +659,8 @@ Guaardvark 是开源的（MIT），并且公开开发。无论你是想试试机
 
 ## <a id="license"></a>许可证
 
-[MIT License](LICENSE) — Copyright (c) 2025-2026 Albenze, Inc.
+[MIT License](LICENSE) — Copyright (c) 2025-2026 Dean Albenze
 
-“Guaardvark”™ 和 Guaardvark 标志是 Albenze, Inc. 的商标。MIT 许可证覆盖的是代码，而不是名称；关于无需征得许可即可如何使用这个名称，见 [TRADEMARK.md](TRADEMARK.md)。
+“Guaardvark”™ 和 Guaardvark 标志是 Dean Albenze 的商标。MIT 许可证覆盖的是代码，而不是名称；关于无需征得许可即可如何使用这个名称，见 [TRADEMARK.md](TRADEMARK.md)。
 
 <!-- mcp-name: io.github.guaardvark/guaardvark -->
