@@ -72,4 +72,8 @@ def job(job_id):
     if record is None:
         return jsonify({"success": False, "error": "No such job"}), 404
     record.pop("params", None)
-    return jsonify({"success": True, **{k: v for k, v in record.items() if k != "success"}}), 200
+    # "success" is the render's outcome once it has one; a job still running has none.
+    record.pop("success", None)
+    if record["status"] in ("done", "failed"):
+        record["success"] = record["status"] == "done"
+    return jsonify(record), 200
