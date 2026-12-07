@@ -66,7 +66,10 @@
     "downloadProgress": "{{name}} · {{done}} z {{total}}",
     "downloadStarting": "{{name}} · uruchamianie",
     "downloadInstalling": "{{name}} · konfigurowanie",
-    "renderError": "Błąd paska postępu — sprawdź konsolę"
+    "renderError": "Błąd paska postępu — sprawdź konsolę",
+    "stopIdleService": "Zatrzymaj {{name}}",
+    "idleServiceStopped": "Zatrzymano {{name}}",
+    "idleServiceStopFailed": "Nie udało się zatrzymać {{name}}"
   },
   "systemMetrics": {
     "fetchFailed": "Nie udało się pobrać metryk systemu: {{message}}",

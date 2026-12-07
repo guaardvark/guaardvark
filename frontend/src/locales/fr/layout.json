@@ -66,7 +66,10 @@
     "downloadProgress": "{{name}} · {{done}} sur {{total}}",
     "downloadStarting": "{{name}} · démarrage",
     "downloadInstalling": "{{name}} · configuration",
-    "renderError": "Erreur de barre de progression - vérifier la console"
+    "renderError": "Erreur de barre de progression - vérifier la console",
+    "stopIdleService": "Arrêter {{name}}",
+    "idleServiceStopped": "{{name}} arrêté",
+    "idleServiceStopFailed": "Impossible d'arrêter {{name}}"
   },
   "systemMetrics": {
     "fetchFailed": "Échec de la récupération des Métriques Système : {{message}}",

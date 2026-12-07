@@ -66,7 +66,10 @@
     "downloadProgress": "{{name}} · {{done}} van {{total}}",
     "downloadStarting": "{{name}} · starten",
     "downloadInstalling": "{{name}} · instellen",
-    "renderError": "Voortgangsbalkfout - controleer console"
+    "renderError": "Voortgangsbalkfout - controleer console",
+    "stopIdleService": "{{name}} stoppen",
+    "idleServiceStopped": "{{name}} gestopt",
+    "idleServiceStopFailed": "{{name}} kon niet worden gestopt"
   },
   "systemMetrics": {
     "fetchFailed": "Fout bij ophalen van Systeememetrics: {{message}}",
