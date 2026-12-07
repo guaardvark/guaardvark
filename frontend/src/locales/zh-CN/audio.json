@@ -197,6 +197,7 @@
     "recipeHint": "配方包含风格、速度、调性、拍号、长度和段落大纲。之后可以更改其中任何一项。",
     "recipeInstrumental": "纯乐器",
     "recipeNeedsAce15": "速度、调性和拍号仅由 ACE-Step 1.5 使用。请在“管理模型”中安装它以发送这些参数。",
+    "recipeNeedsAce15Pick": "速度、调性和拍号仅由 ACE-Step 1.5 使用。请将其选为模型以发送这些参数。",
     "addSection": "添加段落：",
     "songTitle": "标题",
     "songTitlePlaceholder": "选填",

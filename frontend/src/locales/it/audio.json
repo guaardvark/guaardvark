@@ -197,6 +197,7 @@
     "recipeHint": "Una ricetta definisce stile, tempo, tonalità, metro, durata e la struttura della sezione. Puoi modificarli in seguito.",
     "recipeInstrumental": "strumentale",
     "recipeNeedsAce15": "Tempo, tonalità e metro sono usati solo da ACE-Step 1.5. Installalo in Gestisci modelli per inviarli.",
+    "recipeNeedsAce15Pick": "Tempo, tonalità e metro sono usati solo da ACE-Step 1.5. Sceglilo come modello per inviarli.",
     "addSection": "Aggiungi una sezione:",
     "songTitle": "Titolo",
     "songTitlePlaceholder": "Opzionale",

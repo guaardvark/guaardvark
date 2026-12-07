@@ -1961,7 +1961,7 @@ const AudioFoundryPage = () => {
                       </Typography>
                       {recipe && !isAce15 && (
                         <Typography variant="caption" sx={{ display: "block", color: "warning.main" }}>
-                          {t("audio.music.recipeNeedsAce15")}
+                          {t(ace15Ready ? "audio.music.recipeNeedsAce15Pick" : "audio.music.recipeNeedsAce15")}
                         </Typography>
                       )}
                     </Box>

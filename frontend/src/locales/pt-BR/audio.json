@@ -197,6 +197,7 @@
     "recipeHint": "Uma receita preenche o estilo, tempo, tom, metro, duração e um esboço de seção. Altere qualquer um deles depois.",
     "recipeInstrumental": "instrumental",
     "recipeNeedsAce15": "Tempo, tom e metro são usados apenas pelo ACE-Step 1.5. Instale-o em Gerenciar modelos para enviá-los.",
+    "recipeNeedsAce15Pick": "Tempo, tom e metro são usados apenas pelo ACE-Step 1.5. Escolha-o como modelo para enviá-los.",
     "addSection": "Adicionar uma seção:",
     "songTitle": "Título",
     "songTitlePlaceholder": "Opcional",

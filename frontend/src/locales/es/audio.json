@@ -197,6 +197,7 @@
     "recipeHint": "Una receta define el estilo, tempo, clave, métrica, duración y un esquema de secciones. Puedes cambiar cualquiera de ellos después.",
     "recipeInstrumental": "instrumental",
     "recipeNeedsAce15": "El tempo, la clave y la métrica solo son usados por ACE-Step 1.5. Instálalo en Gestionar modelos para enviarlos.",
+    "recipeNeedsAce15Pick": "El tempo, la clave y la métrica solo son usados por ACE-Step 1.5. Elígelo como modelo para enviarlos.",
     "addSection": "Añadir sección:",
     "songTitle": "Título",
     "songTitlePlaceholder": "Opcional",

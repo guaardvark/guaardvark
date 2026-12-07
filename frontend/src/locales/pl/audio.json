@@ -197,6 +197,7 @@
     "recipeHint": "Przepis określa styl, tempo, tonację, metrum, długość i zarys sekcji. Możesz je zmienić później.",
     "recipeInstrumental": "instrumental",
     "recipeNeedsAce15": "Tempo, tonacja i metrum są używane tylko przez ACE-Step 1.5. Zainstaluj go w Zarządzaj modelami, aby móc je wysyłać.",
+    "recipeNeedsAce15Pick": "Tempo, tonacja i metrum są używane tylko przez ACE-Step 1.5. Wybierz go jako model, aby je wysłać.",
     "addSection": "Dodaj sekcję:",
     "songTitle": "Tytuł",
     "songTitlePlaceholder": "Opcjonalnie",

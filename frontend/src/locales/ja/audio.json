@@ -197,6 +197,7 @@
     "recipeHint": "レシピはスタイル、テンポ、キー、拍子、長さ、セクション構成を自動入力します。作成後にいつでも変更可能です。",
     "recipeInstrumental": "インストゥルメンタル",
     "recipeNeedsAce15": "テンポ、キー、拍子はACE-Step 1.5でのみ使用されます。送信するには「モデルの管理」からインストールしてください。",
+    "recipeNeedsAce15Pick": "テンポ、キー、拍子はACE-Step 1.5でのみ使用されます。送信するにはモデルとして選択してください。",
     "addSection": "セクションを追加:",
     "songTitle": "タイトル",
     "songTitlePlaceholder": "任意",

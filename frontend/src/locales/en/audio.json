@@ -199,6 +199,7 @@
     "recipeHint": "A recipe fills in the style, tempo, key, meter, length and a section outline. Change any of it after.",
     "recipeInstrumental": "instrumental",
     "recipeNeedsAce15": "Tempo, key and meter are used by ACE-Step 1.5 only. Install it in Manage models to send them.",
+    "recipeNeedsAce15Pick": "Tempo, key and meter are used by ACE-Step 1.5 only. Pick it as the model to send them.",
     "addSection": "Add a section:",
     "songTitle": "Title",
     "songTitlePlaceholder": "Optional",
