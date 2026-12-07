@@ -470,6 +470,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const isQwenImage21 = controlsFamily === 'qwen-image-21';
   const isMossImage = controlsFamily === 'moss-image';
   const isFlux3Klein = controlsFamily === 'flux3-klein';
+  const isIdeogram4 = controlsFamily === 'ideogram4';
   const isH3Still = controlsFamily === 'minimax-h3-t2i';
   // Stills rendered by a ComfyUI graph: one picture at a time, 1K native, and a
   // guidance scale that is not SD-era CFG.
@@ -519,7 +520,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const oneAtATime = generatorDevice === 'cuda' || comfyStills;
   const effectiveWorkers = oneAtATime ? 1 : params.max_workers;
   const oneAtATimeNote = comfyStills && generatorDevice !== 'cuda'
-    ? t('imagesBatch.workers.oneAtATimeModel', { model: isFlux ? 'FLUX' : isMossImage ? 'MOSS-Image' : isFlux3Klein ? 'FLUX 3 Klein' : isH3Still ? 'MiniMax H3' : 'Qwen-Image 2.1' })
+    ? t('imagesBatch.workers.oneAtATimeModel', { model: isFlux ? 'FLUX' : isMossImage ? 'MOSS-Image' : isIdeogram4 ? 'Ideogram 4' : isFlux3Klein ? 'FLUX 3 Klein' : isH3Still ? 'MiniMax H3' : 'Qwen-Image 2.1' })
     : t('imagesBatch.workers.oneAtATimeGpu');
 
   // Generating never downloads a model. A picked model that is not installed
@@ -1956,6 +1957,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 isFlux={isFlux}
                 isFlux3Klein={isFlux3Klein}
                 isH3Still={isH3Still}
+                isIdeogram4={isIdeogram4}
                 isModernDit={isModernDit}
                 isMossImage={isMossImage}
                 isQwenImage21={isQwenImage21}

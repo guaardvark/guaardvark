@@ -72,6 +72,8 @@ _QWEN21_TOKENS = (
 # different model, so every token carries the 3.
 _FLUX3_TOKENS = ("flux3", "flux-3", "flux_3", "flux.3", "flux 3")
 
+# Ideogram 4 spellings seen in repo ids and file names.
+_IDEOGRAM4_TOKENS = ("ideogram4", "ideogram-4", "ideogram_4", "ideogram 4")
 # MOSS-Image spellings seen in repo ids and file names.
 _MOSS_TOKENS = ("moss-image", "moss_image", "mossimage", "moss image")
 
@@ -281,6 +283,32 @@ IMAGE_FAMILIES = (
         "tokens": _MOSS_TOKENS,
         "pipeline_tags": (),
         "index_classes": ("MOSSImagePipeline",),
+    },
+    {
+        "id": "ideogram4",
+        "domain": "image",
+        "wired": True,
+        "label": "Ideogram 4",
+        "engine": "comfy",
+        "like": "ideogram4",
+        "roles": ("generation", "lora"),
+        "layout": "comfy_files",
+        "single_file": True,
+        "lora_engine": "comfy",
+        "local_subdir": "diffusion_models",
+        "comfy_graph": "ideogram4",
+        "weight_suffixes": (".safetensors",),
+        "refused_name_tokens": {
+            **_MLX_REFUSAL,
+            "nvfp4": "is an NVFP4 build, which needs a Blackwell (RTX 50) card. Pick the int8 convrot file.",
+            "unconditional": "is the unconditional transformer, which the Ideogram 4 graph loads beside "
+                             "the model; it is installed with Ideogram 4.",
+            "-of-": "is one shard of a diffusers snapshot, which ComfyUI cannot load. "
+                    "Use the single-file builds in Comfy-Org/Ideogram-4 instead.",
+        },
+        "tokens": _IDEOGRAM4_TOKENS,
+        "pipeline_tags": (),
+        "index_classes": ("Ideogram4Pipeline",),
     },
     {
         # MiniMax H3 stills: the shipped ids only. The files are the H3 video
@@ -999,8 +1027,13 @@ def match_families(
     moss_claim = domain == "image" and (
         any(tok in blob for tok in _MOSS_TOKENS) or cls == "MOSSImagePipeline"
     )
+    # An Ideogram 4 repo ships the FLUX.2 VAE and a Qwen3-VL encoder beside the model.
+    ideogram4_claim = domain == "image" and not moss_claim and (
+        any(tok in blob for tok in _IDEOGRAM4_TOKENS) or cls == "Ideogram4Pipeline"
+    )
     # FLUX 3 names carry "flux" too; FLUX.1's row must not claim them.
-    flux3_claim = domain == "image" and not moss_claim and any(tok in blob for tok in _FLUX3_TOKENS)
+    flux3_claim = (domain == "image" and not moss_claim and not ideogram4_claim
+                   and any(tok in blob for tok in _FLUX3_TOKENS))
     unwired = []
     for row in UNWIRED_FAMILIES:
         if row["domain"] != domain:
@@ -1043,6 +1076,8 @@ def match_families(
             if not row["wired"]:
                 continue
             if moss_claim and row["id"] != "moss-image":
+                continue
+            if ideogram4_claim and row["id"] != "ideogram4":
                 continue
             if flux3_claim and row["id"] != "flux3-klein":
                 continue

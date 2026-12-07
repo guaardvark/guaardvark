@@ -21,6 +21,15 @@ logger = logging.getLogger(__name__)
 
 # The step lines run_zimage_trainer prints to stderr, e.g. "step 451/1500".
 _STEP_LINE = re.compile(r"\bstep (\d+)/(\d+)\b")
+# ai-toolkit's tqdm bar, e.g. "  12%|█▏        | 360/3000 [12:01<1:28:10, ...".
+_AITK_STEP = re.compile(r"\|\s*(\d+)/(\d+)\s*\[")
+
+
+def _new_group_with_pdeathsig():
+    """Own process group (so cancel reaches ai-toolkit's workers), dying with the worker."""
+    import os
+    os.setsid()
+    _set_pdeathsig()
 
 
 def _set_pdeathsig():
@@ -60,6 +69,9 @@ class RealLoraTrainer:
     _ZIMAGE_RUNNER = _PLUGIN_ROOT / "scripts" / "run_zimage_trainer.py"
     _VENV_PYTHON = _PLUGIN_ROOT / "venv-torch" / "bin" / "python"
     _BACKEND_PYTHON = _REPO_ROOT / "backend" / "venv" / "bin" / "python"
+    # ai-toolkit, for bases whose train_backend is "ai_toolkit" (scripts/setup_ai_toolkit.sh).
+    _AITK_DIR = _PLUGIN_ROOT / "ai-toolkit"
+    _AITK_PYTHON = _AITK_DIR / "venv" / "bin" / "python"
     # Time budgets come from backend.utils.platform's one platform flag, so the
     # daemon caps, the Celery task limits, and the reaper cutoff cannot drift
     # apart.
@@ -325,6 +337,9 @@ class RealLoraTrainer:
     @staticmethod
     def _resolve_backend(base_model_id: str | None) -> str:
         mid = (base_model_id or "sdxl-legacy").strip().lower()
+        from backend.services.media_model_registry import get_profile
+        if (get_profile(mid) or {}).get("train_backend") == "ai_toolkit":
+            return "ai_toolkit"
         if mid in ("zimage-turbo", "zimage", "z-image-turbo", "tongyi-mai/z-image-turbo"):
             return "zimage"
         if mid in ("flux-dev", "flux"):
@@ -359,6 +374,14 @@ class RealLoraTrainer:
 
         token = (trigger_word or "").strip() or subject_name
         backend = self._resolve_backend(base_model_id)
+        if backend == "ai_toolkit":
+            from backend.services.media_model_registry import get_profile
+            return self._train_ai_toolkit(
+                registry_base=get_profile(base_model_id)["id"], subject_id=subject_id,
+                subject_name=subject_name, token=token, ref_image_paths=ref_image_paths,
+                image_prompts=image_prompts, output_dir=output_dir, resolution=resolution,
+                rank=rank, alpha=alpha, learning_rate=learning_rate, steps=steps, on_step=on_step,
+            )
         if backend == "flux":
             return {
                 "status": "failed",
@@ -493,8 +516,180 @@ class RealLoraTrainer:
                 "resolution": int(train_resp.get("resolution") or resolution),
             }
 
+    def _train_ai_toolkit(
+        self, *, registry_base: str, subject_id: int, subject_name: str, token: str,
+        ref_image_paths: list[str], image_prompts: list[str] | None, output_dir: str,
+        resolution: int, rank: int, alpha: int, learning_rate: float, steps: int | None,
+        on_step=None,
+    ) -> dict:
+        """Train a character LoRA with ai-toolkit and write it with its sidecar.
+
+        The run reads the installed base from disk with Hugging Face offline, its
+        own sampling off, and each picture captioned as an Ideogram 4 caption
+        (ideogram_caption.to_caption) holding the Cast caption as written. One
+        run at a time; the process is killed on cancel, timeout or shutdown.
+        """
+        import shutil
+
+        import yaml
+
+        from backend.services.ideogram_caption import to_caption
+        from backend.services.media_model_registry import default_train_steps, write_lora_sidecar
+
+        run_py = self._AITK_DIR / "run.py"
+        if not self._AITK_PYTHON.exists() or not run_py.exists():
+            return {"status": "failed", "error": (
+                "ai-toolkit is not installed. Run plugins/lora_trainer/scripts/setup_ai_toolkit.sh, "
+                "then train again.")}
+        try:
+            base = self._installed_base(registry_base)
+        except RuntimeError as e:
+            return {"status": "failed", "error": str(e)}
+        from backend.services.media_model_registry import get_profile, train_text_encoder_path
+        text_encoder = train_text_encoder_path(get_profile(registry_base) or {})
+
+        with self._lock:
+            target_dir = Path(output_dir).resolve()
+            target_dir.mkdir(parents=True, exist_ok=True)
+            safe_name = "".join(c if c.isalnum() else "_" for c in subject_name) or "subject"
+            v = 1
+            while (target_dir / f"{safe_name}_v{v}.safetensors").exists():
+                v += 1
+            output_path = target_dir / f"{safe_name}_v{v}.safetensors"
+            job_name = f"{safe_name}_v{v}"
+            work = target_dir / "_ai_toolkit" / job_name
+            if work.exists():
+                shutil.rmtree(work)
+            dataset = work / "dataset"
+            dataset.mkdir(parents=True)
+
+            prompts = list(image_prompts or [])
+            while len(prompts) < len(ref_image_paths):
+                prompts.append(prompts[-1] if prompts else f"a photo of {token}")
+            for i, (img, caption) in enumerate(zip(ref_image_paths, prompts)):
+                src = Path(img).resolve()
+                (dataset / f"{i:03d}{src.suffix.lower()}").symlink_to(src)
+                (dataset / f"{i:03d}.txt").write_text(to_caption(caption), encoding="utf-8")
+
+            if steps is None:
+                steps = default_train_steps(registry_base, len(ref_image_paths)) or 2000
+            steps = int(steps)
+            buckets = sorted({r for r in (512, 768, int(resolution)) if r <= int(resolution)})
+            config = {"job": "extension", "config": {"name": job_name, "process": [{
+                "type": "sd_trainer",
+                "training_folder": str(work / "output"),
+                "device": "cuda:0",
+                "network": {"type": "lora", "linear": int(rank), "linear_alpha": int(alpha)},
+                "save": {"dtype": "float16", "save_every": steps, "max_step_saves_to_keep": 1},
+                "datasets": [{
+                    "folder_path": str(dataset), "caption_ext": "txt", "caption_dropout_rate": 0.05,
+                    "shuffle_tokens": False, "cache_latents_to_disk": True, "resolution": buckets,
+                }],
+                "train": {
+                    "batch_size": 1, "steps": steps, "gradient_accumulation": 1,
+                    "train_unet": True, "train_text_encoder": False, "gradient_checkpointing": True,
+                    "noise_scheduler": "flowmatch", "optimizer": "adamw8bit", "lr": float(learning_rate),
+                    "dtype": "bf16", "cache_text_embeddings": True, "disable_sampling": True,
+                },
+                "model": {
+                    "name_or_path": base, "arch": "ideogram4",
+                    "quantize": True, "quantize_te": True, "low_vram": True,
+                    **({"model_kwargs": {"text_encoder_path": text_encoder}} if text_encoder else {}),
+                },
+            }]}, "meta": {"name": "[name]", "version": "1.0"}}
+            config_path = work / "config.yaml"
+            config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+
+            env = self._gpu_env()
+            env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
+                        "HF_HUB_DISABLE_TELEMETRY": "1", "DISABLE_TELEMETRY": "1", "WANDB_MODE": "disabled"})
+            log_file = self._REPO_ROOT / "logs" / "lora_trainer_ai_toolkit.log"
+            log_file.parent.mkdir(parents=True, exist_ok=True)
+            logger.info("ai-toolkit LoRA training: %s, %d pictures, %d steps", job_name, len(ref_image_paths), steps)
+            self._proc = subprocess.Popen(
+                [str(self._AITK_PYTHON), "-u", str(run_py), str(config_path)],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+                cwd=str(self._AITK_DIR), env=env, preexec_fn=_new_group_with_pdeathsig,
+            )
+            self._active_backend = "ai_toolkit"
+            proc = self._proc
+            budget = self._train_budget_s(registry_base, steps, int(resolution))
+            timed_out = threading.Event()
+
+            def _watchdog() -> None:
+                if proc.poll() is None:
+                    timed_out.set()
+                    logger.error("ai-toolkit run %s passed its %d s budget; killing it", job_name, budget)
+                    self._kill_proc()
+
+            timer = threading.Timer(budget, _watchdog)
+            timer.daemon = True
+            timer.start()
+            tail: list[str] = []
+            last_step = 0
+            try:
+                with open(log_file, "a", encoding="utf-8") as log:
+                    log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} {job_name} ===\n")
+                    for line in proc.stdout:
+                        line = line.rstrip()
+                        if not line:
+                            continue
+                        m = _AITK_STEP.search(line)
+                        if m and int(m.group(2)) == steps:
+                            step = int(m.group(1))
+                            if step != last_step:
+                                last_step = step
+                                if step % 10 == 0 or step == steps:
+                                    log.write(line + "\n")
+                                if on_step is not None:
+                                    try:
+                                        on_step(step, steps)
+                                    except Exception as e:  # noqa: BLE001 - reporting must not stop the run
+                                        logger.debug("ai-toolkit step report failed: %s", e)
+                            continue
+                        log.write(line + "\n")
+                        log.flush()
+                        tail = (tail + [line])[-20:]
+                rc = proc.wait()
+            finally:
+                timer.cancel()
+                if self._proc is proc:
+                    self._proc = None
+                    self._active_backend = None
+
+            if timed_out.is_set():
+                return {"status": "failed", "error": f"ai-toolkit training passed its {budget // 60} minute budget and was stopped."}
+            if rc != 0:
+                return {"status": "failed", "error": "ai-toolkit training failed: " + " | ".join(tail[-6:])}
+            produced = work / "output" / job_name / f"{job_name}.safetensors"
+            if not produced.is_file() or produced.stat().st_size < 1024:
+                return {"status": "failed", "error": f"ai-toolkit finished but wrote no LoRA at {produced}"}
+            shutil.copy2(produced, output_path)
+            try:
+                commit = (self._AITK_DIR / ".installed_commit").read_text().strip()
+            except OSError:
+                commit = None
+            write_lora_sidecar(
+                output_path, subject_id=subject_id, subject_name=subject_name, trigger_word=token,
+                base_model_id=registry_base, ref_count=len(ref_image_paths), steps=steps, mock=False,
+                extra={"train_backend": "ai_toolkit", "resolution": int(resolution), "resolutions": buckets,
+                       "rank": int(rank), "alpha": int(alpha), "ai_toolkit_commit": commit},
+            )
+            return {
+                "status": "ok",
+                "lora_path": str(output_path),
+                "lora_version": v,
+                "base_model_id": registry_base,
+                "resolution": int(resolution),
+            }
+
     def shutdown(self) -> None:
         if self._proc is None:
+            return
+        if self._active_backend == "ai_toolkit":
+            self._kill_proc()
+            self._active_backend = None
+            logger.info("ai-toolkit training stopped")
             return
         try:
             self._send({"op": "shutdown"}, timeout_s=15)
@@ -512,6 +707,12 @@ class RealLoraTrainer:
     def _kill_proc(self) -> None:
         if self._proc is None:
             return
+        if self._active_backend == "ai_toolkit":
+            import os
+            try:
+                os.killpg(self._proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
         try:
             self._proc.kill()
             self._proc.wait(timeout=5)

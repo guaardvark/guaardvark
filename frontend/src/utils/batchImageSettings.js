@@ -22,6 +22,8 @@ export function modelFamily(model) {
   // Shipped `moss-image` and user `user-moss-image-<slug>`; tested before FLUX
   // because a MOSS repack can carry the FLUX.2 VAE's name.
   if (m.includes('moss-image')) return 'moss-image';
+  // Ideogram 4; tested before FLUX because its repo carries the FLUX.2 VAE.
+  if (m.includes('ideogram4')) return 'ideogram4';
   // MiniMax H3 stills (one frame from the H3 video model).
   if (m.includes('minimax-h3-t2i')) return 'minimax-h3-t2i';
   // FLUX 3 Image Klein; its ids also contain 'flux', so it is tested first.
@@ -86,7 +88,7 @@ export function promptStyleFor(model, modelOptions = [], autoPromptStyle = null)
   const opt = (modelOptions || []).find((o) => o.value === m);
   if (opt?.promptStyle) return opt.promptStyle;
   const fam = modelFamily(m);
-  return ['zimage', 'qwen-image-21', 'moss-image', 'flux3-klein', 'minimax-h3-t2i'].includes(fam) ? 'natural' : 'tags';
+  return ['zimage', 'qwen-image-21', 'moss-image', 'flux3-klein', 'ideogram4', 'minimax-h3-t2i'].includes(fam) ? 'natural' : 'tags';
 }
 
 // Qwen-Image 2.1 guidance range. The official ComfyUI template
@@ -102,6 +104,11 @@ export const QWEN_IMAGE_21_GUIDANCE_MAX = 5;
 // registry's cfg_range for moss-image (media_model_registry.IMAGE_MODEL_LIMITS):
 // compared at 1024x1024, 2.5 to 6 all render clean.
 export const MOSS_IMAGE_GUIDANCE_MAX = 6;
+
+// Ideogram 4 guidance range: the official template runs DualModelGuider at 7.
+// The slider stops at 9, the upper end of the registry's cfg_range for
+// ideogram4 (media_model_registry.IMAGE_MODEL_LIMITS); a typed value still wins.
+export const IDEOGRAM4_GUIDANCE_MAX = 9;
 
 // FLUX 3 Image Klein is step-distilled: the official template samples at cfg 1
 // and the ComfyUI docs say raising it does not help, so guidance is fixed.
@@ -177,6 +184,14 @@ const PRESETS_BY_FAMILY = {
     { value: 'standard', get label() { return translate('options.imagePresets.labels.standard'); }, steps: 25, guidance: 2.5, get description() { return translate('options.imagePresets.descriptions.mossImage.standard'); } },
     { value: 'high', get label() { return translate('options.imagePresets.labels.high'); }, steps: 50, guidance: 3.0, get description() { return translate('options.imagePresets.descriptions.mossImage.high'); } },
   ],
+  // Ideogram 4 numbers are the official ComfyUI template's three presets
+  // (image_ideogram4_t2i_int8.json: Turbo 12, Default 20, Quality 48 steps,
+  // DualModelGuider cfg 7); the scheduler's mu/std follow the step count.
+  ideogram4: [
+    { value: 'fast', get label() { return translate('options.imagePresets.labels.fast'); }, steps: 12, guidance: 7.0, get description() { return translate('options.imagePresets.descriptions.ideogram4.fast'); } },
+    { value: 'standard', get label() { return translate('options.imagePresets.labels.standard'); }, steps: 20, guidance: 7.0, get description() { return translate('options.imagePresets.descriptions.ideogram4.standard'); } },
+    { value: 'high', get label() { return translate('options.imagePresets.labels.high'); }, steps: 48, guidance: 7.0, get description() { return translate('options.imagePresets.descriptions.ideogram4.high'); } },
+  ],
   // FLUX 3 Image Klein numbers come from the official ComfyUI template
   // (image_flux3_klein_distilled_t2i.json: 15 steps, cfg 1, er_sde/simple).
   // MiniMax H3 stills: the official template's 30 steps, no CFG
@@ -216,6 +231,7 @@ const DEFAULT_PRESET_BY_FAMILY = {
   'qwen-image-21': 'standard',
   'moss-image': 'standard',
   'flux3-klein': 'standard',
+  ideogram4: 'standard',
   'minimax-h3-t2i': 'standard',
   sdxl: 'standard',
   sd: 'standard',
@@ -234,7 +250,7 @@ export function resolveQualityPreset(model, current) {
 }
 
 /** Families whose stills render on a ComfyUI graph, one picture at a time. */
-export const COMFY_STILLS_FAMILIES = new Set(['flux', 'qwen-image-21', 'moss-image', 'flux3-klein', 'minimax-h3-t2i']);
+export const COMFY_STILLS_FAMILIES = new Set(['flux', 'qwen-image-21', 'moss-image', 'flux3-klein', 'ideogram4', 'minimax-h3-t2i']);
 
 /** The page's Max Workers where no family renders one picture at a time. */
 export const DEFAULT_MAX_WORKERS = 2;

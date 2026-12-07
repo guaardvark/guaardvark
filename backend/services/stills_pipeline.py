@@ -613,6 +613,8 @@ def _generate_comfy_flux(
             unet_kwargs["moss_unet"] = target["unet"]
         elif target["family"] == "flux3-klein":
             unet_kwargs["flux3_unet"] = target["unet"]
+        elif target["family"] == "ideogram4":
+            unet_kwargs["ideogram4_unet"] = target["unet"]
         elif model_tag == "flux-schnell":
             unet_kwargs["flux_unet"] = target["unet"]
         else:
@@ -717,7 +719,7 @@ def _comfy_admission_mb(model_tag: str | None) -> int | None:
     without a claim."""
     from backend.services.user_model_families import comfy_t2i_family
     family = comfy_t2i_family(model_tag)
-    if family not in ("qwen-image-21", "moss-image", "flux3-klein", "minimax-h3-t2i"):
+    if family not in ("qwen-image-21", "moss-image", "flux3-klein", "ideogram4", "minimax-h3-t2i"):
         return None
     from backend.services.image_render_limits import still_vram_mb
     return still_vram_mb(family, default=11000)

@@ -880,6 +880,14 @@ FLUX_KOMMUNITY_LICENSE = {
         "run it to make pictures it uses commercially, with content filtering and AI disclosure"
     ),
 }
+# The licence named on the model card (license_name
+# ideogram-non-commercial-model-agreement); its text was not read in full here.
+IDEOGRAM_NC_LICENSE = {
+    "name": "Ideogram Non-Commercial Model Agreement",
+    "url": "https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md",
+    "commercial": "no",
+    "condition": "Non-commercial use only; Ideogram sells commercial licences for the weights.",
+}
 # Read 2026-12-02. No territory clause, unlike H3.
 MUSIC3_LICENSE = {
     "name": "MiniMax Music 3 Community License",
@@ -1865,6 +1873,73 @@ VIDEO_MODEL_REGISTRY = {
         "vram_mb": 9500,
         "comfy_nodes": ["Flux3LayoutPrompt", "TextGenerate", "EmptyFlux2LatentImage"],
         "type": "flux3",
+    },
+    # ── Ideogram 4 — text-to-image through ComfyUI ───────────────────────────
+    # Ideogram's 9.3B single-stream DiT, from the Comfy-Org split files (the
+    # official repos are gated; this one is not). ComfyUI 0.46 carries the
+    # model (CLIPLoader type ideogram4, Ideogram4Scheduler). Two transformers:
+    # the conditional one, and an unconditional one that runs the negative pass
+    # of DualModelGuider. Prompts are plain prose or Ideogram's JSON caption.
+    "ideogram4-vae": {
+        "license": IDEOGRAM_NC_LICENSE,
+        "name": "FLUX.2 VAE (Ideogram 4)",
+        "description": "The FLUX.2 autoencoder Ideogram 4 samples in.",
+        "hf_repo": "Comfy-Org/Ideogram-4",
+        "local_subdir": "vae",
+        "files": [{"src": "vae/flux2-vae.safetensors", "dst": "flux2-vae.safetensors"}],
+        "size_gb": 0.34,
+        "vram_mb": 0,
+        "type": "vae",
+    },
+    "ideogram4-clip": {
+        "license": IDEOGRAM_NC_LICENSE,
+        "name": "Qwen3-VL 8B text encoder (fp8 scaled, Ideogram 4)",
+        "description": "CLIPLoader type=ideogram4 for Ideogram 4; the file the official templates load.",
+        "hf_repo": "Comfy-Org/Ideogram-4",
+        "local_subdir": "text_encoders",
+        "files": [{"src": "text_encoders/qwen3vl_8b_fp8_scaled.safetensors",
+                   "dst": "qwen3vl_8b_fp8_scaled.safetensors"}],
+        "size_gb": 10.59,
+        "vram_mb": 0,
+        "type": "encoder",
+    },
+    "ideogram4-uncond": {
+        "license": IDEOGRAM_NC_LICENSE,
+        "name": "Ideogram 4 unconditional transformer (int8 convrot)",
+        "description": "Runs the negative pass of Ideogram 4's guidance; installed with the model.",
+        "hf_repo": "Comfy-Org/Ideogram-4",
+        "local_subdir": "diffusion_models",
+        "files": [{"src": "diffusion_models/ideogram4_unconditional_int8_convrot.safetensors",
+                   "dst": "ideogram4_unconditional_int8_convrot.safetensors"}],
+        "size_gb": 9.58,
+        "vram_mb": 0,
+        "type": "encoder",
+    },
+    "ideogram4": {
+        "license": IDEOGRAM_NC_LICENSE,
+        "name": "Ideogram 4 (int8 convrot)",
+        "description": "Ideogram's open-weights model: lettering, layouts and likeness; takes LoRAs. "
+                       "Non-commercial licence. Needs ComfyUI 0.46 or newer.",
+        # The release this box's graph was checked against; Ideogram4Scheduler is
+        # what tells a server that can load the model.
+        "min_comfyui": "0.46",
+        "hf_repo": "Comfy-Org/Ideogram-4",
+        "local_subdir": "diffusion_models",
+        "files": [{"src": "diffusion_models/ideogram4_int8_convrot.safetensors",
+                   "dst": "ideogram4_int8_convrot.safetensors"}],
+        "requires": ["ideogram4-clip", "ideogram4-uncond", "ideogram4-vae"],
+        "size_gb": 9.58,
+        # Sampling defaults are the official Comfy-Org template's "Default"
+        # preset (image_ideogram4_t2i_int8: 20 steps, mu 0, std 1.75, euler,
+        # DualModelGuider cfg 7 with CFGOverride 3 over the last 30%).
+        "default_steps": 20,
+        "default_cfg": 7.0,
+        # Measured 2026-12-07 on a 16 GB card, ComfyUI 0.46, 1024x1024, 20 steps:
+        # the card peaked at 13.4-13.5 GB with 2.9 GB held by other processes, the
+        # encoder and the two transformers loaded in turn; 28-36 s a render.
+        "vram_mb": 10600,
+        "comfy_nodes": ["Ideogram4Scheduler", "DualModelGuider", "CFGOverride", "EmptyFlux2LatentImage"],
+        "type": "ideogram4",
     },
     # The official MOSS-Image edit LoRA on the SFT transformer: instruction edits
     # of one photo through TextEncodeMOSSImageEdit (ComfyUI 0.43.0 added edit

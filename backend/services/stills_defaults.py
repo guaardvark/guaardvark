@@ -43,7 +43,7 @@ def _build_family_defaults() -> dict[str, dict[str, Any]]:
 
     table: dict[str, dict[str, Any]] = {}
     for key in ("zimage", "krea2-turbo", "krea2-raw", "sdxl", "sd", "flux", "sana", "qwen-image-21",
-                "moss-image", "flux3-klein", "minimax-h3-t2i"):
+                "moss-image", "flux3-klein", "ideogram4", "minimax-h3-t2i"):
         d = defaults_for(key, strict=False)
         entry: dict[str, Any] = {}
         if d["min_steps"] is not None:
@@ -115,6 +115,8 @@ def model_family(model: str | None) -> str:
         return "qwen-image-21"
     if "moss-image" in mid:
         return "moss-image"
+    if "ideogram4" in mid:
+        return "ideogram4"
     if "minimax-h3-t2i" in mid:
         return "minimax-h3-t2i"
     if "flux3" in mid:
@@ -208,7 +210,7 @@ def resolve_stills_defaults(
             "krea2-raw": "Krea 2 Raw", "sdxl": "SDXL",
             "sd": "Stable Diffusion", "flux": "FLUX", "sana": "Sana Sprint",
             "comfyui": "ComfyUI (Z-Image)", "qwen-image-21": "Qwen-Image 2.1",
-            "moss-image": "MOSS-Image", "flux3-klein": "FLUX 3 Image Klein",
+            "moss-image": "MOSS-Image", "flux3-klein": "FLUX 3 Image Klein", "ideogram4": "Ideogram 4",
             "minimax-h3-t2i": "MiniMax H3 Stills",
         }[family]
         notice = f"{label} needs at least {floor} steps; raised {resolved_steps} to {floor}."

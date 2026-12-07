@@ -51,11 +51,15 @@ def family_of(model: Optional[str]) -> str:
         return "krea2"
     # Every Qwen-Image 2.1 spelling the paste matcher knows (repo ids, file
     # names), so this mapper and comfy_t2i_family agree.
-    from backend.services.user_model_families import _FLUX3_TOKENS, _MOSS_TOKENS, _QWEN21_TOKENS
+    from backend.services.user_model_families import (
+        _FLUX3_TOKENS, _IDEOGRAM4_TOKENS, _MOSS_TOKENS, _QWEN21_TOKENS,
+    )
     if any(tok in key for tok in _QWEN21_TOKENS):
         return "qwen-image-21"
     if any(tok in key for tok in _MOSS_TOKENS):
         return "moss-image"
+    if any(tok in key for tok in _IDEOGRAM4_TOKENS):
+        return "ideogram4"
     if "minimax-h3-t2i" in key:
         return "minimax-h3-t2i"
     if any(tok in key for tok in _FLUX3_TOKENS):

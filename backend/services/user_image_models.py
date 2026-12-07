@@ -83,6 +83,7 @@ _FAMILY_MARKERS = {
     "qwen-image-21": ("qwen-image-21",),
     "moss-image": ("moss-image",),
     "flux3-klein": ("flux3",),
+    "ideogram4": ("ideogram4",),
 }
 ROLES = ("generation", "lora", "encoder")
 # Look up reads the headers of a repo's .safetensors files (a few KB each, in

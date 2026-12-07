@@ -30,11 +30,13 @@ export default function TrainAdapterInstall({ baseModelId }) {
 
   if (!status?.needed) return null;
   const name = status.name;
+  // A base trained by ai-toolkit needs its full training weights, not an adapter.
+  const weights = status.kind === 'weights';
 
   if (status.installed) {
     return (
       <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 1 }}>
-        {t('cast.trainingData.adapterInstalled', { name })}
+        {t(weights ? 'cast.trainingData.weightsInstalled' : 'cast.trainingData.adapterInstalled', { name })}
       </Typography>
     );
   }
@@ -59,8 +61,11 @@ export default function TrainAdapterInstall({ baseModelId }) {
     >
       {running
         ? t('cast.trainingData.adapterInstalling', { name, progress: status.install.progress ?? 0 })
-        : t('cast.trainingData.adapterMissing', {
-          name, size: status.size_mb, license: status.license, source: status.source,
+        : t(weights ? 'cast.trainingData.weightsMissing' : 'cast.trainingData.adapterMissing', {
+          name,
+          size: weights ? Math.round((status.size_mb || 0) / 1000) : status.size_mb,
+          license: weights ? (status.license_info?.name || '') : status.license,
+          source: status.source,
         })}
       {running && <LinearProgress variant="determinate" value={status.install.progress ?? 0} sx={{ mt: 1 }} />}
       {status.install?.state === 'failed' && (

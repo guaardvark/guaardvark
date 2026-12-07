@@ -214,6 +214,19 @@ try:
                  or "flux2-vae.safetensors")
     FLUX3_DEFAULT_STEPS = int(_FLUX3.get("default_steps") or 15)
     FLUX3_NODES = tuple(_FLUX3.get("comfy_nodes") or ("Flux3LayoutPrompt", "TextGenerate", "EmptyFlux2LatentImage"))
+    # Ideogram 4: the conditional and unconditional transformers, encoder, VAE.
+    _IDEO4 = _VMR.get("ideogram4") or {}
+    IDEO4_UNET = ((_IDEO4.get("files") or [{}])[0].get("dst") or "ideogram4_int8_convrot.safetensors")
+    IDEO4_UNCOND = (((_VMR.get("ideogram4-uncond") or {}).get("files") or [{}])[0].get("dst")
+                    or "ideogram4_unconditional_int8_convrot.safetensors")
+    IDEO4_CLIP = (((_VMR.get("ideogram4-clip") or {}).get("files") or [{}])[0].get("dst")
+                  or "qwen3vl_8b_fp8_scaled.safetensors")
+    IDEO4_VAE = (((_VMR.get("ideogram4-vae") or {}).get("files") or [{}])[0].get("dst")
+                 or "flux2-vae.safetensors")
+    IDEO4_DEFAULT_STEPS = int(_IDEO4.get("default_steps") or 20)
+    IDEO4_DEFAULT_CFG = float(_IDEO4.get("default_cfg") or 7.0)
+    IDEO4_NODES = tuple(_IDEO4.get("comfy_nodes") or ("Ideogram4Scheduler", "DualModelGuider", "CFGOverride",
+                                                      "EmptyFlux2LatentImage"))
     # MiniMax H3 stills: the H3 video model's files, the template's sampling.
     _H3S = _VMR.get("minimax-h3-t2i") or {}
     H3S_UNET = ((_H3S.get("files") or [{}])[0].get("dst") or "minimax_h3_fl2va_pruned_int8_convrot.safetensors")
@@ -258,6 +271,13 @@ except Exception:  # pragma: no cover - registry import is environment-specific
     FLUX3_VAE = "flux2-vae.safetensors"
     FLUX3_DEFAULT_STEPS = 15
     FLUX3_NODES = ("Flux3LayoutPrompt", "TextGenerate", "EmptyFlux2LatentImage")
+    IDEO4_UNET = "ideogram4_int8_convrot.safetensors"
+    IDEO4_UNCOND = "ideogram4_unconditional_int8_convrot.safetensors"
+    IDEO4_CLIP = "qwen3vl_8b_fp8_scaled.safetensors"
+    IDEO4_VAE = "flux2-vae.safetensors"
+    IDEO4_DEFAULT_STEPS = 20
+    IDEO4_DEFAULT_CFG = 7.0
+    IDEO4_NODES = ("Ideogram4Scheduler", "DualModelGuider", "CFGOverride", "EmptyFlux2LatentImage")
     H3S_UNET = "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
     H3S_CLIP = "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
     H3S_VAE = "minimax_h3_video_vae_fp16.safetensors"
@@ -297,6 +317,14 @@ FLUX3_UPSAMPLE_MAX_TOKENS = 3584
 # a 1024x1024 render took 16 s; on torch 2.6, where comfy-kitchen's decode kernel
 # does not run, it wrote 1.1 s per token and a render took more than 5 minutes.
 FLUX3_MIN_TORCH = (2, 7)
+# The model tag the Ideogram 4 graph dispatches on (shipped id and the prefix of
+# every user id of the family).
+IDEO4_TAG = "ideogram4"
+# The official template's sampler presets (image_ideogram4_t2i_int8): the
+# logit-normal schedule's mu and std per step count. Default is 20 steps.
+IDEO4_PRESETS = {"quality": (48, 0.0, 1.5), "default": (20, 0.0, 1.75), "turbo": (12, 0.5, 1.75)}
+# CFGOverride in the template: cfg 3 over the last 30% of the steps.
+IDEO4_LATE_CFG = (3.0, 0.7, 1.0)
 # The model tag the MiniMax H3 stills graph dispatches on.
 H3S_TAG = "minimax-h3-t2i"
 # H3 samples on a 32 px grid (the template's ResolutionSelector).
@@ -304,7 +332,8 @@ H3S_SIDE_ALIGNMENT = 32
 # Each ComfyUI-only graph's name and the registry entry that declares its
 # ComfyUI floor (min_comfyui in video_model_registry). Matched in this order.
 _GRAPHS = {H3S_TAG: ("MiniMax H3 Stills", "minimax-h3-t2i"), MOSS_TAG: ("MOSS-Image", "moss-image"),
-           FLUX3_TAG: ("FLUX 3 Image Klein", "flux3-klein"), QWEN21_TAG: ("Qwen-Image 2.1", "qwen-image-21")}
+           FLUX3_TAG: ("FLUX 3 Image Klein", "flux3-klein"), QWEN21_TAG: ("Qwen-Image 2.1", "qwen-image-21"),
+           IDEO4_TAG: ("Ideogram 4", "ideogram4")}
 
 
 def _graph_tag(model: str | None) -> str | None:
@@ -691,7 +720,7 @@ class ComfyUIImageGenerator:
                  flux_dev_unet: str | None = None, qwen21_unet: str | None = None,
                  flux_dev_t5: str | None = None, text_encoders: dict | None = None,
                  moss_unet: str | None = None, flux3_unet: str | None = None,
-                 sdxl_model: str | None = None):
+                 ideogram4_unet: str | None = None, sdxl_model: str | None = None):
         self.comfy_url = (comfy_url or _COMFY_URL).rstrip("/")
         # The catalog key an SDXL LoRA render was asked for (sdxl_diffusers_folder).
         self.sdxl_model = sdxl_model
@@ -709,6 +738,7 @@ class ComfyUIImageGenerator:
         # A user-added MOSS-Image UNET; the shipped registry file otherwise.
         self.moss_unet = moss_unet or MOSS_UNET
         self.flux3_unet = flux3_unet or FLUX3_UNET
+        self.ideogram4_unet = ideogram4_unet or IDEO4_UNET
         # Text encoders picked for this render, {slot: loader filename}
         # (user_image_models.resolve_user_encoders; slots from the FLUX family
         # row). A T5-XXL fills the T5 slot of whichever FLUX graph renders, a
@@ -919,6 +949,12 @@ class ComfyUIImageGenerator:
             return self._build_moss_workflow(
                 prompt=prompt, negative=negative, width=width, height=height,
                 seed=seed, steps=steps, cfg=cfg, lora_names=lora_names,
+            )
+
+        if IDEO4_TAG in ml:
+            return self._build_ideogram4_workflow(
+                prompt=prompt, width=width, height=height, seed=seed, steps=steps,
+                cfg=cfg, lora_names=lora_names,
             )
 
         if FLUX3_TAG in ml:
@@ -1774,6 +1810,72 @@ class ComfyUIImageGenerator:
             "save": {"class_type": "SaveImage", "inputs": {"filename_prefix": "guaardvark-flux3-klein", "images": ["vae", 0]}},
         }
 
+    def _build_ideogram4_workflow(
+        self, *, prompt: str, width: int, height: int, seed: int, steps: int,
+        cfg: float, lora_names: list[str] | None = None,
+    ) -> dict:
+        """The official Comfy-Org Ideogram 4 text-to-image graph
+        (image_ideogram4_t2i_int8): the conditional transformer through
+        CFGOverride, the unconditional transformer on the negative pass of
+        DualModelGuider, the negative being the prompt's conditioning zeroed,
+        Ideogram4Scheduler's logit-normal sigmas, euler, EmptyFlux2LatentImage.
+
+        Steps default to the template's Default preset (20); 12 and 48 use the
+        Turbo and Quality presets' mu/std, other counts the nearest preset's.
+        cfg defaults to the template's 7. A prompt that is an Ideogram caption
+        goes to the encoder as given; any other is laid out as one by the local
+        chat model first (ideogram_caption.write_caption), since the model's
+        safety filter blocks most plain prompts. LoRAs chain model-only on the
+        conditional transformer, which is the one ai-toolkit trains. Sides snap
+        to multiples of 16, at least 256."""
+        from backend.services.ideogram_caption import CaptionUnavailable, write_caption
+        n = int(steps) if steps and int(steps) > 0 else IDEO4_DEFAULT_STEPS
+        _, mu, std = min(IDEO4_PRESETS.values(), key=lambda p: abs(p[0] - n))
+        guidance = float(cfg) if cfg is not None and float(cfg) > 0 else IDEO4_DEFAULT_CFG
+        w = max(256, (int(width) // 16) * 16)
+        h = max(256, (int(height) // 16) * 16)
+        try:
+            caption = write_caption(prompt, w, h)
+        except CaptionUnavailable as e:
+            raise RuntimeError(
+                f"Ideogram 4 needs its prompt written as a caption, and that failed: {e} "
+                "Paste a JSON caption as the prompt, or check that the chat model runs."
+            ) from e
+        model_src = ["unet", 0]
+        loras = {}
+        for i, name in enumerate(lora_names or []):
+            nid = f"lora_{i}"
+            loras[nid] = {
+                "class_type": "LoraLoaderModelOnly",
+                "inputs": {"model": model_src, "lora_name": name, "strength_model": self.lora_strength},
+            }
+            model_src = [nid, 0]
+        late_cfg, late_start, late_end = IDEO4_LATE_CFG
+        return {
+            "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": self.ideogram4_unet, "weight_dtype": "default"}},
+            "uncond_unet": {"class_type": "UNETLoader", "inputs": {"unet_name": IDEO4_UNCOND, "weight_dtype": "default"}},
+            **loras,
+            "late_cfg": {"class_type": "CFGOverride", "inputs": {
+                "model": model_src, "cfg": late_cfg, "start_percent": late_start, "end_percent": late_end}},
+            "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": IDEO4_CLIP, "type": "ideogram4", "device": "default"}},
+            "vae_loader": {"class_type": "VAELoader", "inputs": {"vae_name": IDEO4_VAE}},
+            "positive": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": caption}},
+            "negative": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["positive", 0]}},
+            "guider": {"class_type": "DualModelGuider", "inputs": {
+                "model": ["late_cfg", 0], "model_negative": ["uncond_unet", 0],
+                "positive": ["positive", 0], "negative": ["negative", 0], "cfg": guidance}},
+            "latent": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": w, "height": h, "batch_size": 1}},
+            "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": int(seed) % (2 ** 63)}},
+            "sampler_select": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+            "scheduler": {"class_type": "Ideogram4Scheduler", "inputs": {
+                "steps": n, "width": w, "height": h, "mu": mu, "std": std}},
+            "sampler": {"class_type": "SamplerCustomAdvanced", "inputs": {
+                "noise": ["noise", 0], "guider": ["guider", 0], "sampler": ["sampler_select", 0],
+                "sigmas": ["scheduler", 0], "latent_image": ["latent", 0]}},
+            "vae": {"class_type": "VAEDecode", "inputs": {"samples": ["sampler", 0], "vae": ["vae_loader", 0]}},
+            "save": {"class_type": "SaveImage", "inputs": {"filename_prefix": "guaardvark-ideogram4", "images": ["vae", 0]}},
+        }
+
     def _build_moss_edit_workflow(
         self, *, src_name: str, instruction: str, steps: int, cfg: float, seed: int,
         lora_stack: list | None = None,
@@ -1889,6 +1991,8 @@ class ComfyUIImageGenerator:
             return tuple(H3S_NODES)
         if MOSS_TAG in ml:
             return tuple(MOSS_NODES)
+        if IDEO4_TAG in ml:
+            return tuple(IDEO4_NODES)
         if FLUX3_TAG in ml:
             return tuple(FLUX3_NODES)
         if QWEN21_TAG in ml:

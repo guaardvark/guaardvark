@@ -72,6 +72,12 @@ _MODEL_NOTES = {
                            "MiniMax H3 Community License: the USA, EU, UK and South Korea are Excluded Territories; "
                            "commercial products must display 'MiniMax H3'.",
                        ]},
+    "ideogram4": {"best_for": ["text", "prompt_adherence", "high_res"],
+                  "warnings": [
+                      "Runs through ComfyUI 0.46 or newer (needs Comfy up + the Ideogram 4 weights).",
+                      "Heavy VRAM — batch max_workers forced to 1.",
+                      "Ideogram Non-Commercial Model Agreement: non-commercial use only.",
+                  ]},
     "moss-image": {"best_for": ["text", "prompt_adherence", "high_res"],
                    "warnings": [
                        "Runs through ComfyUI 0.42 or newer (needs Comfy up + the MOSS-Image weights).",

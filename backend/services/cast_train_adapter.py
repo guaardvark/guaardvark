@@ -1,10 +1,11 @@
-"""The training adapter a Cast train base declares: where it is, and Install.
+"""What a Cast train base needs downloaded before it trains: where it is, and Install.
 
 A distilled base (Z-Image Turbo) needs a de-distillation adapter fused in while
-a LoRA trains on it. The adapter is declared on the base's entry in
-media_model_registry (``train_adapter``). Training uses it whenever it is on
-this machine and never fetches it; the download happens only from Install on
-the Cast page.
+a LoRA trains on it (``train_adapter`` on its media_model_registry entry). A
+base trained by ai-toolkit (Ideogram 4) needs its full training weights
+(``train_downloads``), which are not the files it renders from. Training uses
+them whenever they are on this machine and never fetches them; the download
+happens only from Install on the Cast page.
 """
 from __future__ import annotations
 
@@ -24,19 +25,41 @@ _installs: Dict[str, Dict[str, Any]] = {}
 
 
 def declared(base_model_id: str | None) -> Optional[dict[str, Any]]:
-    """The base's ``train_adapter`` entry, or None when it needs no adapter."""
+    """What the base needs downloaded to train, or None when it needs nothing.
+
+    The ``train_adapter`` entry as declared, or for ``train_downloads`` one spec
+    of kind "weights" covering every repo in it."""
     from backend.services.media_model_registry import get_profile
-    return (get_profile(base_model_id) or {}).get("train_adapter") or None
+    profile = get_profile(base_model_id) or {}
+    downloads = profile.get("train_downloads")
+    if downloads:
+        return {
+            "kind": "weights",
+            "name": f"{profile.get('name')} training weights",
+            "hf_repo": downloads[0]["hf_repo"],
+            "sources": [d["hf_repo"] for d in downloads],
+            "downloads": [dict(d) for d in downloads],
+            "size_mb": int(sum(float(d.get("size_gb") or 0) for d in downloads) * 1000),
+            "license": profile.get("license"),
+        }
+    return profile.get("train_adapter") or None
 
 
 def adapter_path(base_model_id: str | None) -> Optional[str]:
-    """The adapter file on this machine, or None. Never touches the network.
+    """The adapter file (or, for training weights, the base folder) on this
+    machine, or None. Never touches the network.
 
     A path set in the entry's environment variable wins over the installed copy.
     """
     spec = declared(base_model_id)
     if not spec:
         return None
+    if spec.get("kind") == "weights":
+        from backend.services.media_model_registry import (
+            get_profile, train_base_missing_message, train_base_path,
+        )
+        profile = get_profile(base_model_id) or {}
+        return None if train_base_missing_message(profile) else train_base_path(profile)
     from backend.utils.model_file_integrity import file_complete
     explicit = os.environ.get(spec.get("env") or "", "").strip()
     if explicit:
@@ -55,10 +78,11 @@ def status(base_model_id: str | None) -> dict[str, Any]:
         job = dict(_installs.get(spec["hf_repo"]) or {"state": "idle"})
     return {
         "needed": True,
+        "kind": spec.get("kind") or "adapter",
         "installed": adapter_path(base_model_id) is not None,
         "base_model_id": base_model_id,
         "name": spec.get("name"),
-        "source": spec["hf_repo"],
+        "source": ", ".join(spec.get("sources") or [spec["hf_repo"]]),
         "size_mb": spec.get("size_mb"),
         "license": spec.get("license"),
         "install": job,
@@ -87,7 +111,62 @@ def start_install(base_model_id: str | None) -> dict[str, Any]:
     return status(base_model_id)
 
 
+def _run_weights_install(spec: dict[str, Any]) -> None:
+    """Fetch each repo of a base's ``train_downloads`` into the image models directory."""
+    from huggingface_hub import snapshot_download
+    from backend.services.media_model_registry import _models_dir
+
+    repo = spec["hf_repo"]
+    root = _models_dir()
+    folders = [root / d["dir"] for d in spec["downloads"]]
+    total = int(spec.get("size_mb") or 0) * 1000 ** 2
+    stop = threading.Event()
+
+    def _bytes() -> int:
+        n = 0
+        for folder in folders:
+            for dirpath, _dirs, files in os.walk(folder):
+                for f in files:
+                    try:
+                        n += os.path.getsize(os.path.join(dirpath, f))
+                    except OSError:
+                        pass
+        return n
+
+    def _watch() -> None:
+        while not stop.wait(2.0):
+            with _lock:
+                job = _installs.get(repo)
+                if not job or job.get("state") != "running":
+                    return
+                if total:
+                    job["progress"] = min(99, int(100 * _bytes() / total))
+
+    threading.Thread(target=_watch, daemon=True, name="cast-train-weights-progress").start()
+    try:
+        for d, folder in zip(spec["downloads"], folders):
+            logger.info("Cast training weights: installing %s into %s", d["hf_repo"], folder)
+            # A gated repo reads the token saved by `hf auth login`; the others need none.
+            snapshot_download(repo_id=d["hf_repo"], local_dir=str(folder),
+                              ignore_patterns=d.get("ignore") or None,
+                              token=None if d.get("gated") else False)
+        with _lock:
+            _installs[repo] = {"state": "done", "progress": 100, "error": None, "finished_at": time.time()}
+        logger.info("Cast training weights: %s installed", spec.get("name"))
+    except Exception as e:  # noqa: BLE001 — shown on the Cast page
+        logger.error("Cast training weights install failed: %s", e)
+        with _lock:
+            _installs[repo] = {"state": "failed", "progress": None,
+                               "error": f"{e.__class__.__name__}: {str(e)[:200]}",
+                               "finished_at": time.time()}
+    finally:
+        stop.set()
+
+
 def _run_install(spec: dict[str, Any]) -> None:
+    if spec.get("kind") == "weights":
+        _run_weights_install(spec)
+        return
     from huggingface_hub import hf_hub_download
     from backend.services.local_weights import cached_path, hf_repo_cache_dir
 

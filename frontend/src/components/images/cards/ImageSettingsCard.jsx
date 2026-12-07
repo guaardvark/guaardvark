@@ -31,6 +31,7 @@ import ChangedDot from '../../settings/ui/ChangedDot';
 import {
   QWEN_IMAGE_21_GUIDANCE_MAX,
   MOSS_IMAGE_GUIDANCE_MAX,
+  IDEOGRAM4_GUIDANCE_MAX,
   FLUX3_KLEIN_GUIDANCE,
   H3_STILL_GUIDANCE,
   ZIMAGE_GUIDANCE,
@@ -95,6 +96,7 @@ function ImageSettingsCard({
   isFlux,
   isFlux3Klein,
   isH3Still,
+  isIdeogram4,
   isModernDit,
   isMossImage,
   isQwenImage21,
@@ -156,7 +158,9 @@ function ImageSettingsCard({
             ? t('imagesBatch.guidance.h3StillHelp')
             : isMossImage
               ? t('imagesBatch.guidance.mossHelp')
-              : family === 'auto'
+              : isIdeogram4
+                ? t('imagesBatch.guidance.ideogram4Help')
+                : family === 'auto'
                 ? t('imagesBatch.guidance.autoHelp')
                 : '';
   // Something under More options differs from what a fresh page sends.
@@ -367,7 +371,7 @@ function ImageSettingsCard({
           value={isZimage ? ZIMAGE_GUIDANCE : isFlux3Klein ? FLUX3_KLEIN_GUIDANCE : isH3Still ? H3_STILL_GUIDANCE : params.guidance}
           onChange={(e, value) => setParams({ ...params, guidance: value })}
           min={0}
-          max={isFlux ? 6 : isQwenImage21 ? QWEN_IMAGE_21_GUIDANCE_MAX : isMossImage ? MOSS_IMAGE_GUIDANCE_MAX : 20}
+          max={isFlux ? 6 : isQwenImage21 ? QWEN_IMAGE_21_GUIDANCE_MAX : isMossImage ? MOSS_IMAGE_GUIDANCE_MAX : isIdeogram4 ? IDEOGRAM4_GUIDANCE_MAX : 20}
           step={0.5}
           disabled={isZimage || isFlux3Klein || isH3Still || castLocked}
           valueLabelDisplay="auto"

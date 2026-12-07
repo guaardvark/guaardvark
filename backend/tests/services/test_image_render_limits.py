@@ -43,6 +43,8 @@ OLD_STILLS_DEFAULTS = {
     # MOSS-Image and FLUX 3 Klein (distilled): their official templates' values.
     "moss-image": {"width": 1024, "height": 1024, "steps": 25, "guidance": 2.5, "prompt_style": "natural"},
     "flux3-klein": {"width": 1024, "height": 1024, "steps": 15, "guidance": 1.0, "prompt_style": "natural"},
+    # Ideogram 4: the official template's Default preset.
+    "ideogram4": {"width": 1024, "height": 1024, "steps": 20, "guidance": 7.0, "prompt_style": "natural"},
     # MiniMax H3 stills: the template's 30 steps is also the floor, no CFG.
     "minimax-h3-t2i": {"min_steps": 30, "width": 1024, "height": 1024, "steps": 30, "guidance": 0.0, "prompt_style": "natural"},
 }
@@ -115,6 +117,21 @@ OLD_MODEL_SETTINGS = {'epic-realism': {'best_for': ['faces', 'portraits', 'cinem
                      'warnings': ['Runs through ComfyUI 0.41 or newer (needs Comfy up + the FLUX 3 Klein weights).',
                                   'Heavy VRAM — batch max_workers forced to 1.',
                                   'FLUX Kommunity Licence: commercial use only under US$5M annual revenue.']},
+     'ideogram4': {'best_for': ['text', 'prompt_adherence', 'high_res'],
+                   'engine': 'comfy',
+                   'force_max_workers': 1,
+                   'guidance_range': (3.0, 9.0),
+                   'hard_clamp': False,
+                   'max_dimensions': (2048, 2048),
+                   'max_pixels': 2097152,
+                   'min_dimensions': (512, 512),
+                   'recommended_dimensions': (1024, 1024),
+                   'recommended_guidance': 7.0,
+                   'recommended_steps': 20,
+                   'steps_range': (12, 48),
+                   'warnings': ['Runs through ComfyUI 0.46 or newer (needs Comfy up + the Ideogram 4 weights).',
+                                'Heavy VRAM — batch max_workers forced to 1.',
+                                'Ideogram Non-Commercial Model Agreement: non-commercial use only.']},
      'krea2-raw': {'best_for': ['creative', 'photorealism', 'versatile', 'high_res', 'mature', 'fine_tune_base'],
                    'guidance_range': (1.0, 7.0),
                    'hard_clamp': False,

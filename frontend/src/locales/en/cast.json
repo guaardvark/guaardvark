@@ -139,6 +139,8 @@
     "adapterInstalling": "Installing {{name}}: {{progress}}%",
     "adapterInstalled": "{{name}} installed. Training uses it.",
     "adapterFailed": "Install failed: {{error}}",
+    "weightsMissing": "{{name}} are not installed. Training on this base reads them, not the files it renders from. About {{size}} GB, {{license}}, from {{source}} on Hugging Face; a gated repo needs its licence accepted and a Hugging Face login first.",
+    "weightsInstalled": "{{name}} installed. Training uses them.",
     "poolPending": "{{images}} (uploads + previously trained) + {{count}} approved generated pending promotion.",
     "pool": "{{images}} (uploads + previously trained).",
     "noUploads_one": "No uploads yet — will train on {{count}} approved generated sample; they promote here after train success.",

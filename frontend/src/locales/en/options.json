@@ -365,6 +365,11 @@
       "flux3Klein": {
         "standard": "Official ComfyUI template (15 steps, cfg 1, prompt upsampler on)"
       },
+      "ideogram4": {
+        "fast": "The official template's Turbo preset (12 steps, cfg 7)",
+        "standard": "Official ComfyUI template (20 steps, cfg 7, unconditional model on)",
+        "high": "The official template's Quality preset (48 steps), slower"
+      },
       "mossImage": {
         "fast": "Fewer steps (16), lettering still exact",
         "standard": "Official ComfyUI template (25 steps, cfg 2.5)",

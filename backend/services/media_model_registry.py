@@ -30,6 +30,7 @@ ZIMAGE_TURBO = "zimage-turbo"
 FLUX_DEV = "flux-dev"
 SDXL_LEGACY = "sdxl-legacy"
 KREA2_TURBO = "krea2-turbo"
+IDEOGRAM4 = "ideogram4"
 AUTO = "auto"
 
 DEFAULT_STILLS_MODEL = ZIMAGE_TURBO
@@ -165,6 +166,67 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         "vram_train_mb": 0,
         "vram_infer_mb": 14000,
         "order": 2,
+    },
+    IDEOGRAM4: {
+        "id": IDEOGRAM4,
+        "license": model_license.IDEOGRAM_NON_COMMERCIAL,
+        "name": "Ideogram 4",
+        "description": (
+            "Character LoRA base with the best measured likeness on a 16 GB card. "
+            "Trains with ai-toolkit (about 4 to 5 hours); renders through ComfyUI."
+        ),
+        "family": "ideogram4",
+        "roles": ["stills_t2i", "lora_train"],
+        "recommended": False,
+        "tier": "optional",
+        # Training reads Ideogram's official fp8 diffusers weights (gated: accept
+        # the licence on Hugging Face) from this folder under the image models
+        # directory; renders use the Comfy-Org split files (video registry
+        # "ideogram4").
+        "offline_model_key": None,
+        "train_base_dir": "ideogram-ai--ideogram-4-fp8",
+        "hf_id": "ideogram-ai/ideogram-4-fp8",
+        # ai-toolkit encodes the captions with the stock bf16 Qwen3-VL-8B-Instruct
+        # (Apache 2.0): the fp8 copy in Ideogram's repo is scaled in a format its
+        # text-encoder loader does not read.
+        "train_text_encoder_dir": "Qwen--Qwen3-VL-8B-Instruct",
+        "train_text_encoder_hf_id": "Qwen/Qwen3-VL-8B-Instruct",
+        # What Install on the Cast page fetches (cast_train_adapter), into the
+        # image models directory. The second transformer is for rendering only.
+        "train_downloads": [
+            {"hf_repo": "ideogram-ai/ideogram-4-fp8", "dir": "ideogram-ai--ideogram-4-fp8",
+             "ignore": ["unconditional_transformer/*", "assets/*"], "size_gb": 20.0, "gated": True},
+            {"hf_repo": "Qwen/Qwen3-VL-8B-Instruct", "dir": "Qwen--Qwen3-VL-8B-Instruct", "size_gb": 17.5},
+        ],
+        "lora_format": "ideogram4",
+        "inference_engine": "comfy",
+        "comfy_model_tag": "ideogram4",
+        "train_backend": "ai_toolkit",
+        "train_ready": True,
+        "train_status_note": (
+            "ai-toolkit LoRA on Ideogram 4 (fp8 base, quantized, low-VRAM mode). "
+            "Needs plugins/lora_trainer/scripts/setup_ai_toolkit.sh and the base weights."
+        ),
+        # Steps from the comparison this base was chosen on (mesmer.tools, a
+        # 16 GB NVIDIA card, fp8): best likeness at about 2,700 of 3,000 steps.
+        # Pace measured 2026-12-07 on a 16 GB NVIDIA card, 27 pictures, buckets
+        # 512/768/1024, rank 32, text embeddings cached: 3.3-3.5 s a step.
+        "train_recipe": {
+            "resolution": 1024,
+            "rank": 32,
+            "alpha": 32,
+            "steps_per_image": 100,
+            "steps_min": 1500,
+            "steps_max": 3000,
+            "seconds_per_step": 3.5,
+        },
+        # Measured 2026-12-07, same run: the card peaked at 15920 MB with 2919 MB
+        # held by other processes before it started, so ~13000 MB for the trainer,
+        # reached when the 1024 bucket came up.
+        "vram_train_mb": 13000,
+        "vram_train_measured": "~13000 MB trainer peak (15920 MB card, 2919 MB others), 1024 px, rank 32, 2026-12-07",
+        "vram_infer_mb": 13500,
+        "order": 3,
     },
     SDXL_LEGACY: {
         "id": SDXL_LEGACY,
@@ -353,6 +415,16 @@ IMAGE_FAMILY_SPECS: dict[str, dict[str, Any]] = {
         "prompt_style": "natural", "engine": "comfy",
         "vram_mb": _registry_vram_mb("flux3-klein", 9500), "ram_gb": 16.0,
     },
+    # Ideogram 4 through ComfyUI. Steps and cfg are the official template's
+    # Default preset (image_ideogram4_t2i_int8: 20 steps, DualModelGuider cfg 7,
+    # 1024x1024); its scheduler accepts sides of 256 to 8192 in steps of 16 and
+    # the model card gives 256-2048 px. vram_mb is the registry entry's figure.
+    "ideogram4": {
+        "max_side": 2048, "max_pixel_area": 2048 * 1024, "min_side": 256, "dimension_alignment": 16,
+        "width": 1024, "height": 1024, "default_steps": 20, "cfg_when_unset": 7.0,
+        "prompt_style": "natural", "engine": "comfy",
+        "vram_mb": _registry_vram_mb("ideogram4", 9500), "ram_gb": 24.0,
+    },
     # MiniMax H3 stills through ComfyUI (video_model_registry "minimax-h3-t2i",
     # where the measurements are). No CFG; sides in multiples of 32. The area is
     # capped at the largest canvas rendered (1024x1024; 1344x768 also measured)
@@ -435,6 +507,9 @@ IMAGE_MODEL_LIMITS: dict[str, dict[str, Any]] = {
     "flux3-klein": {"family": "flux3-klein", "steps_range": (4, 16), "cfg_range": (1.0, 1.0),
                     "min_dimensions": (512, 512), "hard_clamp": False, "force_max_workers": 1,
                     "distilled": True},
+    # The template's presets: Turbo 12, Default 20, Quality 48 steps; cfg 7.
+    "ideogram4": {"family": "ideogram4", "steps_range": (12, 48), "cfg_range": (3.0, 9.0),
+                  "min_dimensions": (512, 512), "hard_clamp": False, "force_max_workers": 1},
     "moss-image": {"family": "moss-image", "steps_range": (12, 50), "cfg_range": (2.5, 6.0),
                    "min_dimensions": (512, 512), "hard_clamp": False, "force_max_workers": 1},
     # MiniMax H3 stills: 30 steps is the template's default and the only count
@@ -674,8 +749,26 @@ def assert_train_ready(base_model_id: str) -> dict[str, Any]:
     return p
 
 
+def _models_dir() -> Path:
+    from backend.services.offline_image_generator import get_image_generator
+    return Path(get_image_generator().models_dir)
+
+
+def train_text_encoder_path(profile: dict[str, Any]) -> Optional[str]:
+    """The folder of a base's separate training text encoder, or None when it is not installed."""
+    te_dir = profile.get("train_text_encoder_dir")
+    if not te_dir:
+        return None
+    folder = _models_dir() / te_dir
+    return str(folder) if (folder / "config.json").is_file() and any(folder.glob("*.safetensors")) else None
+
+
 def train_base_path(profile: dict[str, Any]) -> Optional[str]:
     """The folder holding an installed train base, or None when it is not installed."""
+    base_dir = profile.get("train_base_dir")
+    if base_dir:
+        folder = _models_dir() / base_dir
+        return str(folder) if (folder / "model_index.json").is_file() else None
     key = profile.get("offline_model_key")
     if not key:
         return None
@@ -693,6 +786,20 @@ def train_base_missing_message(profile: dict[str, Any]) -> Optional[str]:
     Training loads the installed copy only and never downloads a base model, so
     a base that is not installed is refused before any work starts.
     """
+    if profile.get("train_base_dir"):
+        if not train_base_path(profile):
+            return (
+                f"{profile.get('name')} training weights are not installed. Accept the licence at "
+                f"huggingface.co/{profile.get('hf_id')}, then install them, and train again. "
+                "Training never downloads a base model on its own."
+            )
+        if profile.get("train_text_encoder_dir") and not train_text_encoder_path(profile):
+            return (
+                f"{profile.get('name')} training also needs the text encoder "
+                f"{profile.get('train_text_encoder_hf_id')}, which is not installed. Install it and "
+                "train again. Training never downloads a model on its own."
+            )
+        return None
     key = profile.get("offline_model_key")
     if not key or train_base_path(profile):
         return None

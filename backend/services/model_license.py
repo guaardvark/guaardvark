@@ -93,6 +93,12 @@ KREA2_COMMUNITY = _record(
     "Krea 2 Community License v1", None, "https://huggingface.co/krea/Krea-2-Turbo", "conditional",
     "commercial use only while company-wide revenue over the last twelve months is under "
     "US$1,000,000; above that an Enterprise licence is needed")
+# The licence named on the model card (license_name
+# ideogram-non-commercial-model-agreement); its text was not read in full here.
+IDEOGRAM_NON_COMMERCIAL = _record(
+    "Ideogram Non-Commercial Model Agreement", None,
+    "https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md", "no",
+    "Non-commercial use only; Ideogram sells commercial licences for the weights.")
 # Read 2026-12-02 (github.com/deepinsight/insightface README, "License").
 INSIGHTFACE_MODELS = _record(
     "InsightFace model licence", None, "https://github.com/deepinsight/insightface#license", "no",
