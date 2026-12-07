@@ -8,6 +8,9 @@
 // No per-account switch lives here: the one exception to per-post approval (an
 // owned-channel connection) and a provider's public opt-in are set on the
 // Connections page and only shown here.
+// Platforms that post through the agent browser (Reddit, Facebook) have no
+// connection: their panels show whether that browser is signed in and open the
+// platform's sign-in page on the Agent Screen (backend browser_accounts.py).
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -49,6 +52,8 @@ import {
   testConnection,
   updatePublishSettings,
 } from "../api/connectionsService";
+import { fetchBrowserAccounts, openBrowserSignIn } from "../api/outreachService";
+import { useAppStore } from "../stores/useAppStore";
 import {
   describeDelete,
   describeDisclosure,
@@ -75,6 +80,14 @@ const statusLabels = () => ({
 
 const formatWhen = (iso) =>
   iso ? new Date(iso).toLocaleString(uiLocale()) : translate("social.accounts.never");
+
+const BROWSER_TONE = { signed_in: "ok", signed_out: "neutral", unknown: "warn" };
+
+const browserStateLabels = () => ({
+  signed_in: translate("social.accounts.browser.signedIn"),
+  signed_out: translate("social.accounts.browser.signedOut"),
+  unknown: translate("social.accounts.browser.unknown"),
+});
 
 const usageTone = (used, posts) => (used >= posts ? "error" : used >= posts * 0.8 ? "warn" : "ok");
 
@@ -185,10 +198,17 @@ const SocialAccountsPage = () => {
   const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(false);
   const [rulesOpen, setRulesOpen] = useState({});
+  const [browserAccounts, setBrowserAccounts] = useState([]);
+  const [signingIn, setSigningIn] = useState(null);
+  const setAgentScreenOpen = useAppStore((s) => s.setAgentScreenOpen);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    // Its own request: an outreach route that fails must not hide the connected accounts.
+    fetchBrowserAccounts()
+      .then((body) => setBrowserAccounts(body?.accounts || []))
+      .catch(() => setBrowserAccounts([]));
     try {
       const [conns, specs, use, publishSettings, env, health] = await Promise.all([
         fetchConnections("social"),
@@ -223,6 +243,16 @@ const SocialAccountsPage = () => {
     return groups;
   }, [connections]);
 
+  // Connection providers and agent-browser platforms, one alphabetical list.
+  const platformList = useMemo(
+    () =>
+      [
+        ...providers.map((spec) => ({ label: spec.label, spec })),
+        ...browserAccounts.map((account) => ({ label: account.label, account })),
+      ].sort((a, b) => a.label.localeCompare(b.label)),
+    [providers, browserAccounts]
+  );
+
   const handleTest = async (connection) => {
     setTestingId(connection.id);
     try {
@@ -249,6 +279,69 @@ const SocialAccountsPage = () => {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleBrowserSignIn = async (account) => {
+    setSigningIn(account.platform);
+    try {
+      await openBrowserSignIn(account.platform);
+      showMessage(t("social.accounts.browser.opened", { label: account.label }), "success");
+      setAgentScreenOpen(true);
+    } catch (e) {
+      showMessage(e.message, "error");
+    } finally {
+      setSigningIn(null);
+    }
+  };
+
+  const renderBrowserAccount = (account) => {
+    const label = account.label;
+    return (
+      <SettingsPanel
+        key={`browser-${account.platform}`}
+        title={label}
+        description={t("social.accounts.browser.description")}
+        actions={
+          <>
+            <ActionButton kind="link" onClick={() => setAgentScreenOpen(true)}>
+              {t("social.accounts.browser.openAgentScreen")}
+            </ActionButton>
+            <ActionButton kind="link" onClick={() => navigate("/outreach")}>
+              {t("social.accounts.browser.outreach")}
+            </ActionButton>
+            <ActionButton loading={signingIn === account.platform} onClick={() => handleBrowserSignIn(account)}>
+              {account.state === "signed_in" ? t("social.accounts.browser.signInAgain") : t("social.accounts.browser.signIn")}
+            </ActionButton>
+          </>
+        }
+      >
+        <Stack spacing={0.75}>
+          <Line>
+            <StatusPill
+              label={browserStateLabels()[account.state] || account.state}
+              tone={BROWSER_TONE[account.state] || "neutral"}
+            />
+            {account.actions?.length > 0 && (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {t("social.accounts.browser.actions", { actions: account.actions.join(", ") })}
+              </Typography>
+            )}
+          </Line>
+          {account.state === "signed_in" && <Hint>{t("social.accounts.browser.signedInHint", { label })}</Hint>}
+          {account.state === "unknown" && <Hint>{t("social.accounts.browser.unknownHint")}</Hint>}
+          {account.state === "signed_in" && account.session_expires_at && (
+            <Hint>{t("social.accounts.browser.sessionLasts", { label, when: formatWhen(account.session_expires_at) })}</Hint>
+          )}
+          {account.posts_as && (
+            <Hint>
+              {t("social.accounts.browser.postsAs", { name: account.posts_as.name, setting: account.posts_as.setting })}
+            </Hint>
+          )}
+          <Hint>{t("social.accounts.browser.how", { label })}</Hint>
+          <Hint>{t("social.accounts.browser.reopenNote")}</Hint>
+        </Stack>
+      </SettingsPanel>
+    );
   };
 
   const handleSetting = async (key, value) => {
@@ -371,7 +464,7 @@ const SocialAccountsPage = () => {
           <ActionButton kind="link" onClick={() => navigate("/connections")}>
             {t("social.accounts.connections")}
           </ActionButton>
-          <ActionButton startIcon={<AddIcon />} onClick={(e) => setAddAnchor(e.currentTarget)} disabled={!providers.length}>
+          <ActionButton startIcon={<AddIcon />} onClick={(e) => setAddAnchor(e.currentTarget)} disabled={!platformList.length}>
             {t("social.accounts.addAccount")}
           </ActionButton>
           <Tooltip title={t("social.accounts.refresh")}>
@@ -383,15 +476,16 @@ const SocialAccountsPage = () => {
       }
     >
       <Menu anchorEl={addAnchor} open={Boolean(addAnchor)} onClose={() => setAddAnchor(null)}>
-        {providers.map((spec) => (
+        {platformList.map(({ label, spec, account }) => (
           <MenuItem
-            key={spec.provider}
+            key={spec ? spec.provider : `browser-${account.platform}`}
             onClick={() => {
-              setModal({ open: true, connection: null, spec });
               setAddAnchor(null);
+              if (spec) setModal({ open: true, connection: null, spec });
+              else handleBrowserSignIn(account);
             }}
           >
-            {spec.label}
+            {label}
           </MenuItem>
         ))}
       </Menu>
@@ -431,10 +525,11 @@ const SocialAccountsPage = () => {
           </SettingsPanel>
         )}
 
-        {loading && !providers.length ? (
+        {loading && !platformList.length ? (
           <Hint>{t("social.accounts.loading")}</Hint>
         ) : (
-          providers.map((spec) => {
+          platformList.map(({ spec, account }) => {
+            if (account) return renderBrowserAccount(account);
             const accounts = byProvider[spec.provider] || [];
             const open = Boolean(rulesOpen[spec.provider]);
             return (

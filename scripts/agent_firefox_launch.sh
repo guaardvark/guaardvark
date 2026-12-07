@@ -7,12 +7,16 @@
 # Behavior:
 #   - If a Firefox process is already running on our profile, raise its window and exit.
 #   - Otherwise, clear any stale lock files, launch fresh on :99 with the agent profile.
+#   - Arguments are addresses to open in the new browser (a sign-in page, say);
+#     a browser already running ignores them.
 #
 # Race protection: flock on a fixed lockfile so two near-simultaneous launches
 # (e.g. auto-launch at display-start vs an early click) can't both grab the
 # profile and fight over the lock.
 
 set -u
+
+OPEN_URLS=("$@")
 
 GUAARDVARK_ROOT="${GUAARDVARK_ROOT:-$(dirname $(dirname $(readlink -f "$0")))}"
 DISPLAY_NUM="${GUAARDVARK_AGENT_DISPLAY:-99}"
@@ -130,11 +134,13 @@ if [ "$use_snap" = true ]; then
         --no-remote \
         "${CDP_ARGS[@]}" \
         --profile "$PROFILE_DIR" \
+        "${OPEN_URLS[@]}" \
         >/dev/null 2>&1 9>&- &
 else
     MOZ_REMOTE_SETTINGS_DEVTOOLS=1 nohup firefox \
         --no-remote \
         "${CDP_ARGS[@]}" \
         --profile "$PROFILE_DIR" \
+        "${OPEN_URLS[@]}" \
         >/dev/null 2>&1 9>&- &
 fi

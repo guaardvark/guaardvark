@@ -423,6 +423,7 @@ POST /api/settings/verbatim_prompts
 POST /api/simple-chat
 POST /api/simple-chat/health
 POST /api/social-outreach/approve/<>
+POST /api/social-outreach/browser-accounts/<>/sign-in
 POST /api/social-outreach/claim/<>
 POST /api/social-outreach/clear-history
 POST /api/social-outreach/draft-comment

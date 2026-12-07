@@ -23,6 +23,8 @@ POST /api/social-outreach/approve/<id>        — approve a queued draft (409 wi
 POST /api/social-outreach/reject/<id>         — reject and mark won't-post (409 once the post is being submitted)
 GET  /api/social-outreach/post-now            — the posting queue: the post running, the last outcome, approved drafts in line
 POST /api/social-outreach/post-now/<id>       — "Post now": post one approved draft ahead of the queue
+GET  /api/social-outreach/browser-accounts    — platforms posted through the agent browser and whether it is signed in
+POST /api/social-outreach/browser-accounts/<platform>/sign-in — open that platform's sign-in page in the agent browser
 POST /api/social-outreach/claim/<id>          — the Discord bot takes an approved Discord draft (approved → processing)
 POST /api/social-outreach/submit/<id>         — the Discord bot is about to send (processing → submitting); 409 means do not send
 POST /api/social-outreach/thread-fit          — internal: ask the thread-fit judge whether a message is worth a reply
@@ -647,6 +649,31 @@ def post_now(event_id: int):
     if not outcome.started:
         return jsonify({"error": outcome.message, "status": outcome.status}), 409
     return jsonify({"started": True, "event_id": event_id, "message": outcome.message}), 202
+
+
+@social_outreach_bp.get("/browser-accounts")
+def browser_accounts_list():
+    """The platforms that post through the agent browser and whether it is
+    signed in to each, read from its own cookie store."""
+    from backend.services.social_outreach import browser_accounts
+
+    return jsonify({"accounts": browser_accounts.accounts()})
+
+
+@social_outreach_bp.post("/browser-accounts/<platform>/sign-in")
+def browser_account_sign_in(platform: str):
+    """Open the platform's sign-in page in the agent browser; the person signs
+    in on the Agent Screen. 409 with the reason when the browser is busy or
+    Network Access does not reach the platform."""
+    from backend.services.social_outreach import browser_accounts
+
+    try:
+        opened = browser_accounts.open_sign_in(platform)
+    except KeyError:
+        return jsonify({"error": f"{platform} does not post through the agent browser"}), 404
+    except browser_accounts.SignInRefused as e:
+        return jsonify({"error": str(e)}), 409
+    return jsonify({"opened": True, **opened})
 
 
 def _bot_only_refusal(event_id: int) -> Optional[str]:

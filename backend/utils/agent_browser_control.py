@@ -111,19 +111,19 @@ def _launch_env(control_port: bool) -> dict:
     return env
 
 
-def _launch(control_port: bool) -> bool:
+def _launch(control_port: bool, urls: tuple[str, ...] = ()) -> bool:
     """Start the agent Firefox through its launcher; True when the launcher ran.
 
-    The launcher backgrounds the browser and returns at once. It starts
-    nothing when an agent Firefox is already listed, so callers wait for the
-    old one to be gone first.
+    ``urls`` are opened in the new browser. The launcher backgrounds the
+    browser and returns at once. It starts nothing when an agent Firefox is
+    already listed, so callers wait for the old one to be gone first.
     """
     from backend.config import GUAARDVARK_ROOT as root
 
     script = os.path.join(root, "scripts", "agent_firefox_launch.sh")
     try:
         result = subprocess.run(
-            ["bash", script],
+            ["bash", script, *urls],
             env=_launch_env(control_port),
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -228,5 +228,32 @@ def agent_browser_control() -> Iterator[Optional[str]]:
             yield None
         finally:
             _restore(was_running)
+    finally:
+        clear_display_in_use()
+
+
+def open_for_person(url: str) -> Optional[str]:
+    """Reopen the agent browser on ``url`` for a person to use on the Agent
+    Screen, such as a sign-in page. None once it is opening, else why not.
+
+    Runs in the backend, where the agent's own state is in-process. The
+    browser is opened without its control port, so sign-in pages that refuse
+    automated browsers accept it. Nothing is touched while the agent runs a
+    task or a post holds the browser; a browser the person left open is
+    closed first, because a running agent Firefox ignores new addresses.
+    """
+    if is_display_idle_blocker_active():
+        return "the agent is busy with a task or a post"
+    if _port_open():
+        return "a post is using the agent browser"
+    mark_display_in_use()
+    try:
+        if not start_agent_display_if_needed():
+            return "the agent display could not be started"
+        if not _close():
+            return "the agent browser did not close"
+        if not _launch(control_port=False, urls=(url,)):
+            return "the agent browser could not be started"
+        return None
     finally:
         clear_display_in_use()

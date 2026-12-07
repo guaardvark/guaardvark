@@ -188,6 +188,24 @@
     "factAccount": "Account",
     "factPlatform": "Platform",
     "removeKeeps": "the account itself and its posts on the platform; the post history here",
-    "removeConfirm": "Remove"
+    "removeConfirm": "Remove",
+    "browser": {
+      "signedIn": "Signed in",
+      "signedOut": "Not signed in",
+      "unknown": "Sign-in state unreadable",
+      "description": "Posts through the agent browser",
+      "how": "Approved {{label}} drafts from the Outreach page post through the agent browser, which you can watch on the Agent Screen. Connecting {{label}} means signing that browser in: Sign in opens {{label}}'s own sign-in page on the Agent Screen, and you sign in there with the account the drafts should post from.",
+      "signedInHint": "The agent browser holds a {{label}} sign-in. If {{label}} signs it out, sign in again here.",
+      "unknownHint": "The agent browser's cookie store could not be read just now. Refresh to try again.",
+      "sessionLasts": "Sign-in lasts until {{when}} unless {{label}} ends it sooner.",
+      "postsAs": "Posts only as {{name}} ({{setting}}); a comment box that would post as anyone else is refused.",
+      "actions": "Posts here: {{actions}}",
+      "signIn": "Sign in",
+      "signInAgain": "Sign in again",
+      "opened": "{{label}}'s sign-in page is open in the agent browser. Sign in there on the Agent Screen.",
+      "reopenNote": "Sign in closes the agent browser if it is open and reopens it on the sign-in page. It waits while the agent is working or posting.",
+      "openAgentScreen": "Open Agent Screen",
+      "outreach": "Outreach"
+    }
   }
 }

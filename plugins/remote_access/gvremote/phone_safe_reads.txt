@@ -374,6 +374,7 @@ GET /api/settings/verbatim_prompts
 GET /api/settings/web_access
 GET /api/social-outreach/approved
 GET /api/social-outreach/audit
+GET /api/social-outreach/browser-accounts
 GET /api/social-outreach/drafts
 GET /api/social-outreach/infographics
 GET /api/social-outreach/infographics/<>/image

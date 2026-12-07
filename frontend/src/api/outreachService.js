@@ -121,6 +121,16 @@ export function postNow(id) {
   return request(`/post-now/${id}`, { method: "POST", body: "{}" });
 }
 
+// Platforms that post through the agent browser and whether it is signed in to each.
+export function fetchBrowserAccounts() {
+  return request("/browser-accounts");
+}
+
+// Opens the platform's sign-in page in the agent browser, for the Agent Screen.
+export function openBrowserSignIn(platform) {
+  return request(`/browser-accounts/${encodeURIComponent(platform)}/sign-in`, { method: "POST", body: "{}" });
+}
+
 // The rows with these ids as a person reads them: `text` is what would post.
 export function fetchDraftsByIds(ids) {
   return request(`/drafts?ids=${(ids || []).join(",")}`);

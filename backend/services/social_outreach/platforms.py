@@ -18,6 +18,9 @@ What happens after the approval depends on the platform's ``mode``:
              own LinkedIn posts go through the official API instead, as a
              Social Accounts connection (connections/providers/linkedin.py).
 
+A WATCHED platform that declares ``sign_in`` is listed on the Social Accounts
+page: connecting it is signing the agent browser in (browser_accounts.py).
+
 A platform missing from the table (an "internal" note, for one) has no poster;
 its approved drafts are left alone. Platform names are compared lowercased.
 """
@@ -34,6 +37,16 @@ REFUSED = "refused"
 
 
 @dataclass(frozen=True)
+class BrowserSignIn:
+    """How the agent browser signs in to a platform, and how to tell it is."""
+    # The page the person signs in on, opened in the agent browser.
+    url: str
+    # The cookie domain and the cookies that exist only while signed in.
+    cookie_host: str
+    session_cookies: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class PlatformPolicy:
     mode: str
     label: str
@@ -43,6 +56,8 @@ class PlatformPolicy:
     hosts: tuple[str, ...] = ()
     # Why nothing posts here, shown wherever a REFUSED draft is turned away.
     refusal: str = ""
+    # Set for a WATCHED platform the Social Accounts page lists.
+    sign_in: Optional[BrowserSignIn] = None
 
     def to_dict(self) -> dict:
         return {
@@ -65,9 +80,17 @@ _LINKEDIN_REFUSAL = (
 )
 
 POLICIES: dict[str, PlatformPolicy] = {
-    "reddit": PlatformPolicy(WATCHED, "Reddit", actions=("comment", "share", "post")),
+    # YouTube is left out of sign_in: its panel on Social Accounts is the
+    # official API connection, and a second YouTube panel would read as a duplicate.
+    "reddit": PlatformPolicy(
+        WATCHED, "Reddit", actions=("comment", "share", "post"),
+        sign_in=BrowserSignIn("https://www.reddit.com/login/", "reddit.com", ("reddit_session",)),
+    ),
     "youtube": PlatformPolicy(WATCHED, "YouTube", actions=("comment", "reply")),
-    "facebook": PlatformPolicy(WATCHED, "Facebook", actions=("comment", "post")),
+    "facebook": PlatformPolicy(
+        WATCHED, "Facebook", actions=("comment", "post"),
+        sign_in=BrowserSignIn("https://www.facebook.com/login/", "facebook.com", ("c_user", "xs")),
+    ),
     "discord": PlatformPolicy(BOT, "Discord", actions=("comment",)),
     "x": PlatformPolicy(REFUSED, "X", hosts=("x.com", "twitter.com"), refusal=_X_REFUSAL),
     "twitter": PlatformPolicy(REFUSED, "X", hosts=("x.com", "twitter.com"), refusal=_X_REFUSAL),
