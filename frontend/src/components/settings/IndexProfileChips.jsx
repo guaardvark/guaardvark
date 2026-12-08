@@ -73,9 +73,10 @@ export const profileStatusNote = (p) => {
   const readers = readerNames(p?.reader_of);
   if (!p?.active) return translate("settingsSections.indexProfiles.offNote", { readers });
   if (build.status === "building") {
-    return build.waiting
-      ? translate("settingsSections.indexProfiles.buildingPausedNote", { readers })
-      : translate("settingsSections.indexProfiles.buildingNote", { readers });
+    if (!build.waiting) return translate("settingsSections.indexProfiles.buildingNote", { readers });
+    return build.waiting === "gpu_busy"
+      ? translate("settingsSections.indexProfiles.waitingGpuNote", { readers })
+      : translate("settingsSections.indexProfiles.buildingPausedNote", { readers });
   }
   if (build.status === "failed") {
     return translate("settingsSections.indexProfiles.failedNote", { error: build.error || "" });

@@ -135,7 +135,7 @@
     "rerankOff": "off",
     "off": "off",
     "building": "building {{done}} / {{total}}",
-    "buildingPaused": "paused at {{done}} / {{total}}",
+    "buildingPaused": "waiting at {{done}} / {{total}}",
     "buildFailed": "build failed",
     "reader": {
       "chat": "chat",
@@ -147,7 +147,8 @@
     "buildingNote": "Being built from every indexed document. {{readers}} read the default profile until it is done.",
     "buildingPausedNote": "Its build waits while indexing is paused. {{readers}} read the default profile until it is done.",
     "failedNote": "The build stopped: {{error}} Switch it off and on to build it again.",
-    "builtNote": "Built and kept current: {{readers}} read it."
+    "builtNote": "Built and kept current: {{readers}} read it.",
+    "waitingGpuNote": "Its build waits while the GPU is short of memory (a chat model or a render is using it) and goes on by itself. {{readers}} read the default profile until it is done."
   },
   "indexProfileEdit": {
     "saved": "Profile \"{{name}}\" saved. Applies to the next query; no rebuild needed.",

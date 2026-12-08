@@ -1444,6 +1444,53 @@ def profile_index(profile: str, project_id=None):
     return idx
 
 
+# The embedding model reads at most 2,048 tokens of one passage. Dense JSON
+# measured at about 1.4 characters a token (a 4,000-character passage reached
+# 2,843 tokens, 2026-12-08), and every over-long input made Ollama reload the
+# embedder on a full card while chat waited. 2,400 characters of embed text
+# (metadata included) stays inside the window whatever the text is.
+PROFILE_EMBED_MAX_CHARS = 2400
+
+
+def _fit_embedding_window(nodes: list, max_chars: int = PROFILE_EMBED_MAX_CHARS) -> list:
+    """Split every passage whose embed text (metadata included) is over ``max_chars``,
+    source code too; each piece keeps the passage's metadata and contextual prefix."""
+    from llama_index.core.schema import MetadataMode, TextNode
+    from backend.utils.enhanced_rag_chunking import split_to_cap
+    out = []
+    for node in nodes:
+        try:
+            embed_text = node.get_content(metadata_mode=MetadataMode.EMBED)
+        except Exception:
+            out.append(node)
+            continue
+        if len(embed_text) <= max_chars:
+            out.append(node)
+            continue
+        text = node.get_content()
+        meta = getattr(node, "metadata", None) or {}
+        raw = meta.get("original_text")
+        prefix = text[:len(text) - len(raw)] if isinstance(raw, str) and raw and text.endswith(raw) else ""
+        body = raw if prefix else text
+        room = max(400, max_chars - (len(embed_text) - len(text)) - len(prefix))
+        base = getattr(node, "ref_doc_id", None) or getattr(node, "node_id", "node")
+        for piece in split_to_cap(body, room):
+            if not piece.strip():
+                continue
+            piece_meta = dict(meta)
+            if "original_text" in piece_meta:
+                piece_meta["original_text"] = piece
+            out.append(TextNode(
+                text=prefix + piece,
+                id_=f"{base}_{hashlib.md5(piece.encode('utf-8', 'replace')).hexdigest()[:8]}",
+                metadata=piece_meta,
+                relationships=dict(getattr(node, "relationships", {}) or {}),
+                excluded_embed_metadata_keys=list(getattr(node, "excluded_embed_metadata_keys", []) or []),
+                excluded_llm_metadata_keys=list(getattr(node, "excluded_llm_metadata_keys", []) or []),
+            ))
+    return out
+
+
 def _dedupe_node_ids(nodes: list) -> list:
     seen, out = set(), []
     for n in nodes:
@@ -1480,7 +1527,7 @@ def index_document_into_profile(profile, documents: list, db_document, code_node
             prepend_context_to_document_nodes(nodes)
         except Exception as e:  # noqa: BLE001 - same as the base ingest
             logger.warning("Document context prepending skipped for profile %s: %s", profile.name, e)
-    nodes = _dedupe_node_ids(_split_oversized_nodes(nodes))
+    nodes = _dedupe_node_ids(_fit_embedding_window(_split_oversized_nodes(nodes)))
     if not nodes:
         return 0
     before = vector_row_watermark(project_id, profile.name)

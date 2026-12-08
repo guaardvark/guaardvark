@@ -17,10 +17,16 @@ logger = logging.getLogger(__name__)
 
 BATCH = 10
 PAUSED_RETRY_S = 60
+GPU_RETRY_S = 120
 # Stop instead of grinding on when most documents fail: the cause is then the
 # machine (embedding service down, database refusing writes), not the files.
 FAIL_STOP_MIN = 50
 FAIL_STOP_RATIO = 0.5
+
+
+def _gpu_short() -> bool:
+    from backend.services.indexing_service import _under_resource_pressure
+    return _under_resource_pressure()
 
 
 def _current(name: str, generation: str, chain: str) -> bool:
@@ -97,8 +103,14 @@ def _build_batch(name: str, generation: str, after_id: int, chain: str) -> dict:
         return {"stopped": "switched off or superseded"}
     if is_indexing_paused():
         build_profile.apply_async((name, generation, after_id, chain), queue="indexing", countdown=PAUSED_RETRY_S)
-        _report(update_build(name, waiting="indexing paused"), "Waiting: indexing is paused")
+        _report(update_build(name, waiting="indexing_paused"), "Waiting: indexing is paused")
         return {"waiting": "indexing paused"}
+    if _gpu_short():
+        # The same rule as catch-up indexing: embed only while the card has room,
+        # so a build never pushes the embedder out beside a loaded chat model.
+        build_profile.apply_async((name, generation, after_id, chain), queue="indexing", countdown=GPU_RETRY_S)
+        _report(update_build(name, waiting="gpu_busy"), "Waiting: the GPU is busy")
+        return {"waiting": "gpu busy"}
     if _database_disk_free() < DISK_FLOOR_BYTES:
         return _finish(name, error="the disk is nearly full; the build stopped before filling it")
     profile = get_profile(name)
@@ -116,6 +128,11 @@ def _build_batch(name: str, generation: str, after_id: int, chain: str) -> dict:
     for doc in docs:
         if not _current(name, generation, chain):
             return {"stopped": "switched off or superseded"}
+        if _gpu_short():
+            # Stop mid-batch when a chat model or a render takes the card back.
+            build_profile.apply_async((name, generation, cursor, chain), queue="indexing", countdown=GPU_RETRY_S)
+            _report(update_build(name, waiting="gpu_busy"), "Waiting: the GPU is busy")
+            return {"waiting": "gpu busy"}
         job_arbiter.yield_point("indexing", doc.id, label=f"Building the {name} index profile")
         # Counted per document: the record is the build's progress and its
         # heartbeat (resume_profile_builds restarts a build whose record went quiet).
