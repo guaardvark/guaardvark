@@ -258,6 +258,7 @@ class Tailscale:
             "serving": False,
             "steps": [],
             "device_name": self.settings().get("device_name"),
+            "account": None,
         }
         if not version or not self.running():
             return out
@@ -267,7 +268,7 @@ class Tailscale:
         dns_name = (me.get("DNSName") or "").rstrip(".")
         cert_domains = st.get("CertDomains") or []
         magic = (st.get("CurrentTailnet") or {}).get("MagicDNSEnabled")
-        out.update(running=True, magic_dns=magic)
+        out.update(running=True, magic_dns=magic, account=_account(st))
         if backend == "Running":
             out["state"] = "connected"
             out["dns_name"] = dns_name or None
@@ -295,9 +296,16 @@ class Tailscale:
             out["login_url"] = st.get("AuthURL") or None
         elif backend == "NeedsMachineAuth":
             out["state"] = "needs_approval"
+            # A browser already signed in to another account picks that one, which lands the machine in a
+            # tailnet the phone is not in; naming the account is how the person notices.
+            who = out["account"]
             out["steps"].append({
-                "text": "Your Tailscale network asks an admin to approve new devices. Approve this machine on the "
-                        "Machines page of the Tailscale admin console.",
+                "text": (f"This machine is signed in to the Tailscale network of {who}, which asks an admin to "
+                         f"approve new devices. Approve it on the Machines page while signed in to Tailscale as "
+                         f"{who}. If your phone uses a different Tailscale account, sign out below and sign in "
+                         f"with that account instead.") if who else
+                        ("Your Tailscale network asks an admin to approve new devices. Approve this machine on the "
+                         "Machines page of the Tailscale admin console."),
                 "url": "https://login.tailscale.com/admin/machines",
             })
         elif backend == "Stopped":
@@ -305,6 +313,13 @@ class Tailscale:
         else:
             out["state"] = backend.lower()
         return out
+
+
+def _account(st: dict) -> Optional[str]:
+    """The Tailscale login this daemon is signed in with, or the tailnet's name when the login is not listed."""
+    uid = (st.get("Self") or {}).get("UserID")
+    profile = ((st.get("User") or {}).get(str(uid)) or {}) if uid is not None else {}
+    return profile.get("LoginName") or (st.get("CurrentTailnet") or {}).get("Name") or None
 
 
 def device_hostname(name: str) -> str:
