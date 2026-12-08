@@ -59,6 +59,16 @@ def face_restoration_dir() -> Path:
     return Path(root) / "data" / "models" / "face_restoration"
 
 
+def _comfyui_external() -> bool:
+    """Whether ComfyUI runs outside this backend (GUAARDVARK_COMFYUI_EXTERNAL)."""
+    try:
+        from backend.plugins.plugin_manager import comfyui_is_external
+        return bool(comfyui_is_external())
+    except Exception:  # noqa: BLE001 - treat as a managed ComfyUI
+        logger.debug("ComfyUI external switch not read", exc_info=True)
+        return False
+
+
 def facexlib_weight_dirs() -> list:
     """Every facexlib weights folder a loader on this machine reads, the shared one first.
 
@@ -76,14 +86,8 @@ def facexlib_weight_dirs() -> list:
     listed: the pack does not count as incomplete when a recreated backend
     container comes back without a package-folder copy.
     """
-    try:
-        from backend.plugins.plugin_manager import comfyui_is_external
-        external = comfyui_is_external()
-    except Exception:  # noqa: BLE001 - treat as a managed ComfyUI
-        logger.debug("ComfyUI external switch not read", exc_info=True)
-        external = False
     shared = comfyui_models_dir() / "facedetection"
-    if external:
+    if _comfyui_external():
         return [shared]
     dirs: list = [shared]
     try:
@@ -203,11 +207,77 @@ def _entry_file_paths(entry: dict) -> list:
 
 def entry_files_present(entry: dict) -> bool:
     """True when every file the entry declares is on this machine and whole
-    (backend.utils.model_file_integrity)."""
+    (backend.utils.model_file_integrity), and so is every Python package it
+    needs in the backend (missing_backend_packages)."""
     if not entry:
         return False
     paths = _entry_file_paths(entry)
-    return bool(paths) and all(path is not None and file_complete(path) for _, path in paths)
+    return (bool(paths) and all(path is not None and file_complete(path) for _, path in paths)
+            and not missing_backend_packages(entry))
+
+
+def missing_backend_packages(entry: dict) -> list:
+    """The entry's ``backend_packages`` the backend cannot import.
+
+    Only with an external ComfyUI: a local one lends the backend its own Python
+    for the face check (face_reference._detect_in_comfyui), an external one is
+    out of reach, so the backend needs the packages itself. [] otherwise.
+    """
+    specs = (entry or {}).get("backend_packages") or []
+    if not specs or not _comfyui_external():
+        return []
+    return [spec for spec in specs if not _importable(spec["module"])]
+
+
+def _importable(module: str) -> bool:
+    """Whether the backend's Python can import ``module`` (without importing it)."""
+    import importlib
+    import importlib.util
+    import sys
+    if sys.modules.get(module) is not None:
+        return True
+    importlib.invalidate_caches()
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def install_backend_packages(entry: dict) -> None:
+    """pip-install the entry's missing ``backend_packages`` into the backend's own
+    environment: pinned, hash-checked and with --no-deps, so the resolver moves
+    nothing else (torch, opencv and numpy are settled by start.sh)."""
+    missing = missing_backend_packages(entry)
+    if not missing:
+        return
+    import subprocess
+    import sys
+    import tempfile
+
+    na.require_mode(na.INTERNET, "model-install")
+    names = ", ".join(spec["module"] for spec in missing)
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", prefix="backend-packages-", delete=False) as fh:
+        fh.write("".join(spec["requirement"] + "\n" for spec in missing))
+        requirements = fh.name
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--no-deps", "--require-hashes",
+             "--disable-pip-version-check", "--no-input", "-r", requirements],
+            capture_output=True, text=True, timeout=600, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise RuntimeError(f"pip could not run to install {names} into the backend: {e}") from e
+    finally:
+        try:
+            os.unlink(requirements)
+        except OSError:
+            pass
+    if done.returncode != 0:
+        tail = (done.stderr or done.stdout or "").strip()[-400:]
+        raise RuntimeError(f"pip could not install {names} into the backend: {tail}")
+    left = missing_backend_packages(entry)
+    if left:
+        raise RuntimeError(f"pip finished but {left[0]['module']} is still not importable in the backend")
 
 
 def is_model_installed(model_id: str) -> bool:
@@ -378,12 +448,19 @@ def graph_block_reason(workflow: dict) -> Optional[str]:
 
 def missing_plan_files(model_id: str) -> list:
     """``"<entry>:<file>"`` for every file of the plan Install still has to
-    fetch: absent on disk, or there but not whole (see incomplete_plan_files)."""
+    fetch: absent on disk, or there but not whole (see incomplete_plan_files),
+    and every Python package it still has to add to the backend
+    (missing_backend_packages)."""
     missing: list = []
     for eid in install_plan(model_id):
-        for name, path in _entry_file_paths(VIDEO_MODEL_REGISTRY.get(eid, {})):
+        entry = VIDEO_MODEL_REGISTRY.get(eid, {})
+        for name, path in _entry_file_paths(entry):
             label = f"{eid}:{name}"
             if (path is None or not file_complete(path)) and label not in missing:
+                missing.append(label)
+        for spec in missing_backend_packages(entry):
+            label = f"{eid}:{spec['module']} (Python package in the backend)"
+            if label not in missing:
                 missing.append(label)
     return missing
 
@@ -584,6 +661,8 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
         for check_file in entry.get("check_files", []):
             _discard_incomplete(local_dir / check_file)
         snapshot_download(repo_id=entry["hf_repo"], local_dir=str(local_dir))
+    _check()
+    install_backend_packages(entry)
 
 
 # ── MiniMax H3 shared capability data ────────────────────────────────────
@@ -2113,6 +2192,17 @@ VIDEO_MODEL_REGISTRY = {
         ],
         # Published sizes in bytes (Content-Length of each file's URL, read 2026-11-23).
         "file_bytes": {"detection_Resnet50_Final.pth": 109497761, "parsing_parsenet.pth": 85331193, "parsing_bisenet.pth": 53289463},
+        # The PuLID face check (face_reference.find_faces) imports facexlib, and
+        # facexlib imports filterpy. An external ComfyUI cannot lend the backend
+        # its Python for the check, so with one Install adds both to the backend
+        # (issue #345): --no-deps, pinned, sha256 from PyPI (read 2026-12-08).
+        "backend_packages": [
+            {"module": "facexlib", "requirement": "facexlib==0.3.0"
+             " --hash=sha256:245d58861537b820c616e8b3ef618ccfad2a24724a2d74be2b0542643c01a878"
+             " --hash=sha256:7ae784a520eb52e05583e8bf9f68f77f45083239ac754d646d635017b49e7763"},
+            {"module": "filterpy", "requirement": "filterpy==1.4.5"
+             " --hash=sha256:4f2a4d39e4ea601b9ab42b2db08b5918a9538c168cff1c6895ae26646f3d73b1"},
+        ],
         "size_gb": 0.25,
         "vram_mb": 0,
         "type": "encoder",
