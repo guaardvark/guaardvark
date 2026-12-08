@@ -1495,6 +1495,67 @@ def index_document_into_profile(profile, documents: list, db_document, code_node
     return len(nodes)
 
 
+def _reads_as_text(value: str) -> bool:
+    """True when ``value`` is text rather than a binary file decoded as text."""
+    if not value or not value.strip():
+        return False
+    sample = value[:20000]
+    if sample.lstrip().startswith(("%PDF", "PK\x03\x04", "\x89PNG", "GIF8")):
+        return False
+    bad = sum(1 for ch in sample if ch == "\ufffd" or (ord(ch) < 32 and ch not in "\n\r\t\f"))
+    return bad / len(sample) < 0.01
+
+
+def _join_passages(texts: List[str]) -> str:
+    """Consecutive passages joined into one text, the overlap between neighbours kept once."""
+    out = ""
+    for text in texts:
+        if not out:
+            out = text
+            continue
+        overlap = 0
+        for k in range(min(len(out), len(text), 800), 19, -1):
+            if out.endswith(text[:k]):
+                overlap = k
+                break
+        out = out + ("" if overlap else "\n\n") + text[overlap:]
+    return out
+
+
+def _documents_from_base_passages(db_document) -> list:
+    """A document's text, part by part (a page, for a PDF), rebuilt from its base passages."""
+    project_id = getattr(db_document, "project_id", None)
+    table = resolve_existing_vector_table(_store_scope(project_id), None)
+    if not table:
+        return []
+    pattern = "doc\\_{}\\_%".format(int(db_document.id))
+    conn = _pg_connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"SELECT COALESCE(metadata_->>'original_text', text), metadata_->>'doc_id', "
+                f"metadata_->>'page_label', metadata_->>'heading_path' "
+                f'FROM "data_{table}" WHERE metadata_->>\'document_id\' LIKE %s ESCAPE \'\\\' ORDER BY id',
+                (pattern,),
+            )
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+    parts: Dict[str, Dict[str, Any]] = {}
+    for text, part, page, heading in rows:
+        if not text:
+            continue
+        entry = parts.setdefault(part or "", {"texts": [], "page": page, "heading": heading})
+        entry["texts"].append(text)
+    documents = []
+    for entry in parts.values():
+        metadata = {"parsed_by": "base_index_passages"}
+        if entry["page"]:
+            metadata["page_label"] = entry["page"]
+        documents.append(LlamaDocument(text=_join_passages(entry["texts"]), metadata=metadata))
+    return documents
+
+
 def build_document_into_profile(profile, db_document) -> Tuple[int, Optional[str]]:
     """One step of a profile build: read a registered document the way ingest
     does and write it into ``profile``. Returns (rows written, why it was skipped).
@@ -1518,8 +1579,16 @@ def build_document_into_profile(profile, db_document) -> Tuple[int, Optional[str
         )
         documents = [d for d in (documents or []) if not is_placeholder_document(d)
                      and (d.text or "").strip()]
-    if not documents and (getattr(db_document, "content", None) or "").strip():
-        documents = [LlamaDocument(text=db_document.content)]
+    if not documents:
+        # The file is gone or unreadable now. The registry's stored copy is used
+        # only when it is text: for a PDF it can be the file's bytes decoded as
+        # text, which would index as noise. Otherwise the document is cut again
+        # from the passages the base index holds for it.
+        stored = getattr(db_document, "content", None) or ""
+        if _reads_as_text(stored):
+            documents = [LlamaDocument(text=stored)]
+        else:
+            documents = _documents_from_base_passages(db_document)
     if not documents:
         return 0, "file not found and no stored text" if not os.path.exists(file_path) else "no text"
     stamp_document_metadata(documents, db_document, file_path)
