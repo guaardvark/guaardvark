@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS pages (
     content_hash TEXT NOT NULL,
     updated_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE INDEX IF NOT EXISTS pages_kind_date ON pages(kind, date);
 CREATE INDEX IF NOT EXISTS pages_project ON pages(project_id);
 CREATE INDEX IF NOT EXISTS pages_client ON pages(client_id);
@@ -140,6 +141,18 @@ def connect() -> sqlite3.Connection:
     conn.executescript(SCHEMA)
     _local.conn, _local.path = conn, str(path)
     return conn
+
+
+def get_meta(key: str) -> Optional[str]:
+    row = connect().execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def set_meta(key: str, value: str) -> None:
+    conn = connect()
+    conn.execute("INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                 (key, value))
+    conn.commit()
 
 
 # --- writing -----------------------------------------------------------------------------------------------

@@ -277,16 +277,20 @@ def _bulk_statement(orm_execute_state):
 
 
 BOOTSTRAP_DELAY_S = 60.0
+BUILT_KEY = "full_build_finished"
+REBUILT_KINDS = ("chat", "session", "memory", "rule", "project", "client", "doc", "output")
 
 
 def _bootstrap() -> None:
-    """Fill an empty store once the app has started, so turning the setting on does not wait for the
-    nightly sweep. Checked every few minutes, so it also runs when the setting is turned on later."""
+    """Build the store once the app has started, so turning the setting on does not wait for the nightly
+    sweep. Checked every few minutes, so it also runs when the setting is turned on later. The test is
+    whether a full build ever finished, not whether the store is empty: pages written live by the first
+    messages after the setting is turned on would otherwise stop the backfill."""
     time.sleep(BOOTSTRAP_DELAY_S)
     while True:
         try:
-            if page_store.enabled() and page_store.stats()["total"] == 0:
-                logger.info("page store is empty: building it from the database")
+            if page_store.enabled() and not page_store.get_meta(BUILT_KEY):
+                logger.info("page store has never been built: building it from the database")
                 result = rebuild()
                 logger.info("page store built: %s pages in %s s", result.get("stats", {}).get("total"),
                             result.get("seconds"))
@@ -511,7 +515,7 @@ def rebuild(kinds: Optional[Iterable[str]] = None) -> dict:
         return {"skipped": "the page store is off"}
     from sqlalchemy import text
 
-    wanted = set(kinds or ("chat", "session", "memory", "rule", "project", "client", "doc", "output"))
+    wanted = set(kinds or REBUILT_KINDS)
     started = time.time()
     report: Dict[str, Any] = {}
     store = page_store.connect()
@@ -564,6 +568,8 @@ def rebuild(kinds: Optional[Iterable[str]] = None) -> dict:
         store.isolation_level = ""
     report["seconds"] = round(time.time() - started, 1)
     report["stats"] = page_store.stats()
+    if wanted >= set(REBUILT_KINDS):
+        page_store.set_meta(BUILT_KEY, time.strftime("%Y-%m-%dT%H:%M:%S"))
     return report
 
 
