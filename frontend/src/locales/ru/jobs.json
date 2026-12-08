@@ -122,7 +122,8 @@
       "lesson_replay": "Повтор урока",
       "tool_call": "Инструмент",
       "music": "Песня",
-      "film_crew": "Film Crew"
+      "film_crew": "Film Crew",
+      "varkvid": "VarkVid"
     },
     "when": {
       "night": "Ночная смена",

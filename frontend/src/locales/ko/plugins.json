@@ -78,31 +78,30 @@
     "id": "ID: {{id}}",
     "path": "경로: {{path}}",
     "coolingDownTooltip": "쿨링 중 — 다시 켜기 전 {{seconds}}초 대기",
-    "disabledTooltip": "현재 비활성화됨. 켜기를 선택하면 활성화와 동시에 재시작 시에도 유지됩니다.",
     "savedTooltip": "재시작 시에도 설정 유지",
-    "on": "켜기",
-    "off": "끄기",
     "cooling": "{{state}} (쿨링 {{seconds}}초)",
     "stopCamera": "카메라 중지",
     "startCamera": "카메라 시작",
-    "logs": "로그",
     "settings": "설정",
-    "less": "간략히",
-    "more": "상세히",
     "lifecycle": "생명주기",
     "menu": {
       "turnOff": "끄기",
       "turnOn": "켜기",
-      "stopCamera": "카메라 중지",
-      "startCamera": "카메라 시작",
       "updateComfy": "ComfyUI를 {{version}} 버전으로 업데이트…",
       "hideLogs": "로그 숨기기",
       "showLogs": "로그 표시",
-      "settings": "설정…",
-      "fewerDetails": "간략한 정보",
-      "moreDetails": "상세 정보"
+      "settings": "설정…"
     },
-    "manageChatModels": "채팅 모델 관리"
+    "manageChatModels": "채팅 모델 관리",
+    "details": "상세 정보, 설정 및 로그",
+    "detailsFor": "{{name}} 상세 정보",
+    "close": "닫기",
+    "clickToTurnOn": "클릭하여 켜기",
+    "clickToTurnOff": "클릭하여 끄기",
+    "clickToInstall": "아직 설치되지 않음. 클릭하여 설치.",
+    "needsInstall": "설치 필요",
+    "updateAvailable": "업데이트 가능",
+    "seeDetails": "상세 정보 보기"
   },
   "config": {
     "tokenConfigured": "설정됨 ({{hint}}). 빈칸으로 두면 유지되며, 새 토큰을 입력할 수도 있습니다.",
@@ -149,10 +148,11 @@
     "configSaveFailed": "설정 저장 실패",
     "title": "플러그인",
     "refresh": "새로고침",
-    "intro": "GPU 서비스 및 선택적 기능을 관리합니다. 플러그인을 켜거나 꺼서 VRAM 사용량을 조절하세요.",
+    "intro": "카드를 클릭하여 플러그인을 켜거나 끌 수 있습니다. 밝은 카드는 실행 중, 흐린 카드는 정지됨, 어두운 카드는 꺼진 상태를 의미합니다. 톱니바퀴 아이콘은 상세 정보, 설정 및 로그를 엽니다. GPU 서비스는 GPU 카드에 표시된 VRAM을 공유합니다.",
     "loading": "플러그인 로딩 중...",
     "emptyTitle": "플러그인을 찾을 수 없음",
-    "emptyBody": "/plugins/ 디렉토리에 플러그인을 추가하고 새로고침을 클릭하세요."
+    "emptyBody": "/plugins/ 디렉토리에 플러그인을 추가하고 새로고침을 클릭하세요.",
+    "help": "이 페이지에 대하여"
   },
   "install": {
     "notInstalled": "아직 설치되지 않았습니다. 설치를 클릭하면 이 플러그인에 필요한 항목을 한 번 다운로드합니다.",

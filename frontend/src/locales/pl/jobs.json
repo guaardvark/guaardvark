@@ -122,7 +122,8 @@
       "lesson_replay": "Odtworzenie lekcji",
       "tool_call": "Narzędzie",
       "music": "Utwór",
-      "film_crew": "Film Crew"
+      "film_crew": "Film Crew",
+      "varkvid": "VarkVid"
     },
     "when": {
       "night": "Nocna zmiana",

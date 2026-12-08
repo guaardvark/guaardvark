@@ -223,7 +223,7 @@
     "decline": "拒绝",
     "approvalPrompt": "此操作需要您的审批。继续执行？",
     "approve": "批准",
-    "alwaysApproveTooltip": "从现在起不再询问即运行 {{tool}}。您可以在“审批”页面撤销此操作。",
+    "alwaysApproveTooltip": "从现在起自动运行 {{tool}}。可以在智能体工具页面撤销此操作。",
     "alwaysApprove": "始终批准",
     "reject": "拒绝",
     "parameters": "参数",
@@ -359,6 +359,10 @@
       "label": "Film Crew",
       "hint": "将创意转化为短片"
     },
+    "varkvid": {
+      "label": "VarkVid",
+      "hint": "将简报或脚本转换为带旁白的视频"
+    },
     "file": {
       "label": "文件",
       "hint": "编写文档、电子表格或代码文件",
@@ -390,6 +394,37 @@
     "plan": {
       "label": "计划",
       "hint": "先查看内容，在您批准计划之前不进行任何更改"
+    }
+  },
+  "agentUndo": {
+    "kept": "此步骤更改了 {{files}}。已保留原内容的副本。",
+    "undone": "已撤销对 {{files}} 的更改。",
+    "expired": "此步骤更改了 {{files}}。撤销副本已不再保留（仅保留最近 50 次更改）。",
+    "notKept": "此步骤更改了 {{files}}。无法撤销：{{reason}}。",
+    "conflicts": "自 {{files}} 更改以来：现在撤销也将丢失之后的更改。",
+    "undo": "撤销",
+    "undoAnyway": "仍要撤销",
+    "keep": "保留"
+  },
+  "camera": {
+    "start": "开启摄像头：助手可以看到你展示的内容",
+    "stop": "关闭摄像头",
+    "on": "摄像头已开启",
+    "device": "摄像头",
+    "deviceN": "摄像头 {{n}}",
+    "useFrame": "使用此帧",
+    "frameAttached": "帧已附加到你的下一条消息。",
+    "noComposer": "“打开”对话页面以附加帧。",
+    "seenAt": "于 {{time}} 查看",
+    "privacyNote": "每条消息占用一帧。帧在内存中保留数秒且永不保存；回复将像普通对话消息一样保留。",
+    "errors": {
+      "blocked": "摄像头访问被拦截。请在浏览器中允许此网站访问，然后重试。",
+      "noCamera": "未找到摄像头。",
+      "busy": "摄像头正被另一个应用程序占用。",
+      "insecure": "摄像头需要 HTTPS 或 localhost 环境。",
+      "unsupported": "此浏览器无法打开摄像头。",
+      "startFailed": "无法启动摄像头：{{reason}}",
+      "ended": "摄像头已停止（已拔出或被其他应用程序占用）。"
     }
   }
 }

@@ -231,7 +231,7 @@
     "decline": "Recusar",
     "approvalPrompt": "Esta ação precisa da sua aprovação. Pode prosseguir?",
     "approve": "Aprovar",
-    "alwaysApproveTooltip": "Executar {{tool}} sem perguntar de agora em diante. Desfaça na página de Aprovações.",
+    "alwaysApproveTooltip": "Executar {{tool}} sem perguntar a partir de agora. Desfaça na página Ferramentas do Agente.",
     "alwaysApprove": "Sempre aprovar",
     "reject": "Rejeitar",
     "parameters": "Parâmetros",
@@ -367,6 +367,10 @@
       "label": "Film Crew",
       "hint": "Transforme uma ideia em um curta-metragem"
     },
+    "varkvid": {
+      "label": "VarkVid",
+      "hint": "Transforme um breve resumo ou roteiro em um vídeo narrado"
+    },
     "file": {
       "label": "Arquivo",
       "hint": "Escreva um documento, planilha ou arquivo de Código",
@@ -398,6 +402,37 @@
     "plan": {
       "label": "Plano",
       "hint": "Analise primeiro e não mude nada até que você aprove um plano"
+    }
+  },
+  "agentUndo": {
+    "kept": "Este passo alterou {{files}}. Uma cópia do que estava lá é mantida.",
+    "undone": "A alteração em {{files}} foi desfeita.",
+    "expired": "Este passo alterou {{files}}. A cópia para desfazer não é mais mantida (apenas as últimas 50 alterações são).",
+    "notKept": "Este passo alterou {{files}}. Não pode ser desfeito: {{reason}}.",
+    "conflicts": "Alterado desde: {{files}}. Desfazer agora também perderá essas alterações posteriores.",
+    "undo": "Desfazer",
+    "undoAnyway": "Desfazer assim mesmo",
+    "keep": "Manter"
+  },
+  "camera": {
+    "start": "Câmera ligada: o assistente vê o que você mostra a ele",
+    "stop": "Desligar a câmera",
+    "on": "Câmera ligada",
+    "device": "Câmera",
+    "deviceN": "Câmera {{n}}",
+    "useFrame": "Usar este quadro",
+    "frameAttached": "Quadro anexado à sua próxima mensagem.",
+    "noComposer": "Abra a página de Chat para anexar um quadro.",
+    "seenAt": "Visto em {{time}}",
+    "privacyNote": "Cada mensagem captura um quadro. Os quadros ficam na memória por segundos e nunca são salvos; a resposta é mantida como qualquer mensagem de chat.",
+    "errors": {
+      "blocked": "O acesso à câmera está bloqueado. Permita para este site no navegador e tente novamente.",
+      "noCamera": "Nenhuma câmera foi encontrada.",
+      "busy": "A câmera está sendo usada por outro aplicativo.",
+      "insecure": "A câmera precisa de HTTPS ou localhost.",
+      "unsupported": "Este navegador não pode abrir uma câmera.",
+      "startFailed": "A câmera não pôde iniciar: {{reason}}",
+      "ended": "A câmera parou (desconectada ou ocupada por outro aplicativo)."
     }
   }
 }

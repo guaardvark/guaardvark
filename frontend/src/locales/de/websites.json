@@ -163,5 +163,10 @@
     "scheduleTask": "Aufgabe planen",
     "manageWordPress": "WordPress-Seiten verwalten",
     "wordPressConnected": "WordPress verbunden"
+  },
+  "tabs": {
+    "websites": "Websites",
+    "wordpressSites": "WordPress-Seiten",
+    "wordpressPages": "WordPress-Unterseiten"
   }
 }

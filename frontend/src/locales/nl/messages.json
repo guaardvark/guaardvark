@@ -342,7 +342,9 @@
     "heldWaiting_one": "Code wijziging wacht op goedkeuring",
     "heldWaiting_other": "{{count}} code wijzigingen wachten op goedkeuring",
     "publishWaiting_one": "Publicatie wacht op goedkeuring",
-    "publishWaiting_other": "{{count}} publicaties wachten op goedkeuring"
+    "publishWaiting_other": "{{count}} publicaties wachten op goedkeuring",
+    "draftWaiting_one": "Outreach-concept wacht op goedkeuring",
+    "draftWaiting_other": "{{count}} outreach-concepten wachten op goedkeuring"
   },
   "slash": {
     "help": "## Beschikbare opdrachten\n\n{{commands}}",
@@ -382,6 +384,7 @@
       "video": "Gebruik: `/video <prompt>`",
       "musicVideo": "Gebruik: `/music-video <song-path-or-id> <style>` — start een plan; keur goed in Studio voordat de clips worden gerenderd.",
       "filmCrew": "Gebruik: `/film-crew <screenplay>` — start de scenarist; rendering wacht in Studio.",
+      "varkvid": "Gebruik: `/varkvid <waar de video over gaat, of het script>` — schrijft een plan en toont het hier; Render maakt de genarrede video, Edit in VarkVid opent het plan op de VarkVid-pagina.",
       "websearch": "Gebruik: `/websearch <query>`, `/websearch site:<address>` (audit één pagina) of `/websearch sitemap:<url>` (lijst de pagina's van een sitemap op)",
       "plan": "Gebruik: `/plan [on|off|<request>]`",
       "training": "Gebruik: `/training <task>` — bijv. `/training Werk de Comments Trainer — volg de banner, klik op Start Over als klaar, stop niet.`",
@@ -576,10 +579,10 @@
   "videoPreview": {
     "conceptVerbatim": "Concept zoals getypt (Verbatim prompts staat aan in Instellingen); de Storyboard-stap schrijft de shots nog steeds",
     "conceptEnhanceOff": "Concept zoals getypt (Enhance prompt staat uit); de Storyboard-stap schrijft de shots nog steeds",
-    "conceptEnhanced": "Concept zoals het wordt verzonden; de Storyboard-stap schrijft er de shots uit, dus de clips krijgen verschillende prompts",
+    "conceptEnhanced": "Concept zoals verzonden; de Storyboard-stap schrijft de shots daaruit, dus krijgen de clips verschillende prompts",
     "promptVerbatim": "Prompt zoals getypt (Verbatim prompts staat aan in Instellingen)",
     "promptEnhanceOff": "Prompt zoals getypt (Enhance prompt staat uit)",
-    "promptEnhanced": "Prompt zoals hij wordt verzonden",
+    "promptEnhanced": "Prompt zoals verzonden, met jouw Prompt-stijl en Motion",
     "promptsVerbatimFirst_one": "Prompts zoals getypt (Verbatim prompts staat aan in Instellingen): eerste {{shown}} van {{count}} clips",
     "promptsVerbatimFirst_other": "Prompts zoals getypt (Verbatim prompts staat aan in Instellingen): eerste {{shown}} van {{count}} clips",
     "promptsVerbatimAll_one": "Prompts zoals getypt (Verbatim prompts staat aan in Instellingen): {{count}} clips, één voor elk",
@@ -588,10 +591,10 @@
     "promptsEnhanceOffFirst_other": "Prompts zoals getypt (Enhance prompt staat uit): eerste {{shown}} van {{count}} clips",
     "promptsEnhanceOffAll_one": "Prompts zoals getypt (Enhance prompt staat uit): {{count}} clips, één voor elk",
     "promptsEnhanceOffAll_other": "Prompts zoals getypt (Enhance prompt staat uit): {{count}} clips, één voor elk",
-    "promptsEnhancedFirst_one": "Prompts zoals ze worden verzonden: eerste {{shown}} van {{count}} clips",
-    "promptsEnhancedFirst_other": "Prompts zoals ze worden verzonden: eerste {{shown}} van {{count}} clips",
-    "promptsEnhancedAll_one": "Prompts zoals ze worden verzonden: {{count}} clips, één per clip",
-    "promptsEnhancedAll_other": "Prompts zoals ze worden verzonden: {{count}} clips, één per clip"
+    "promptsEnhancedFirst_one": "Prompts zoals verzonden: eerste {{shown}} van {{count}} clips",
+    "promptsEnhancedFirst_other": "Prompts zoals verzonden: eerste {{shown}} van {{count}} clips",
+    "promptsEnhancedAll_one": "Prompts zoals verzonden: {{count}} clips, elk één",
+    "promptsEnhancedAll_other": "Prompts zoals verzonden: {{count}} clips, elk één"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} stappen)",

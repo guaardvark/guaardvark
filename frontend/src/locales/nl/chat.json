@@ -231,7 +231,7 @@
     "decline": "Weigeren",
     "approvalPrompt": "Deze actie vereist jouw goedkeuring. Doorgaan?",
     "approve": "Goedkeuren",
-    "alwaysApproveTooltip": "Voer {{tool}} voortaan uit zonder te vragen. Annuleer dit op de Goedkeuringen-pagina.",
+    "alwaysApproveTooltip": "Voer {{tool}} voortaan uit zonder te vragen. Herroep dit op de Agent-tools pagina.",
     "alwaysApprove": "Altijd goedkeuren",
     "reject": "Weigeren",
     "parameters": "Parameters",
@@ -367,6 +367,10 @@
       "label": "Film Crew",
       "hint": "Maak van een idee een korte film"
     },
+    "varkvid": {
+      "label": "VarkVid",
+      "hint": "Maak van een korte tekst of script een genarrede video"
+    },
     "file": {
       "label": "Bestand",
       "hint": "Schrijf een document, spreadsheet of codebestand",
@@ -398,6 +402,37 @@
     "plan": {
       "label": "Plan",
       "hint": "Bekijk het eerst en verander niets totdat je een plan goedkeurt"
+    }
+  },
+  "agentUndo": {
+    "kept": "Deze stap heeft {{files}} gewijzigd. Een kopie van de oorspronkelijke versie is bewaard.",
+    "undone": "De wijziging aan {{files}} is ongedaan gemaakt.",
+    "expired": "Deze stap heeft {{files}} gewijzigd. De kopie om het ongedaan te maken is niet meer bewaard (alleen de laatste 50 wijzigingen worden bewaard).",
+    "notKept": "Deze stap heeft {{files}} gewijzigd. Het kan niet worden ongedaan gemaakt: {{reason}}.",
+    "conflicts": "Gewijzigd sinds: {{files}}. Het nu ongedaan maken zorgt er ook voor dat die latere wijzigingen verloren gaan.",
+    "undo": "Ongedaan maken",
+    "undoAnyway": "Toch ongedaan maken",
+    "keep": "Behouden"
+  },
+  "camera": {
+    "start": "Camera aan: de assistent ziet wat je laat zien",
+    "stop": "Camera uitzetten",
+    "on": "Camera aan",
+    "device": "Camera",
+    "deviceN": "Camera {{n}}",
+    "useFrame": "Gebruik dit frame",
+    "frameAttached": "Frame toegevoegd aan je volgende bericht.",
+    "noComposer": "Open de Chat-pagina om een frame toe te voegen.",
+    "seenAt": "Gezien om {{time}}",
+    "privacyNote": "Elk bericht neemt één frame op. Frames blijven enkele seconden in het geheugen en worden nooit opgeslagen; het antwoord wordt bewaard zoals elk ander chatbericht.",
+    "errors": {
+      "blocked": "Toegang tot de camera is geblokkeerd. Sta dit toe voor deze site in je browser en probeer het opnieuw.",
+      "noCamera": "Er is geen camera gevonden.",
+      "busy": "De camera wordt gebruikt door een andere applicatie.",
+      "insecure": "De camera vereist HTTPS of localhost.",
+      "unsupported": "Deze browser kan geen camera openen.",
+      "startFailed": "De camera kon niet starten: {{reason}}",
+      "ended": "De camera is gestopt (ontkoppeld of ingenomen door een andere applicatie)."
     }
   }
 }

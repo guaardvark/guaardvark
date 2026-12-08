@@ -78,31 +78,30 @@
     "id": "ID : {{id}}",
     "path": "Chemin : {{path}}",
     "coolingDownTooltip": "Refroidissement — attendez {{seconds}}s avant de basculer à nouveau",
-    "disabledTooltip": "Actuellement désactivé. L'activer le démarrerara ET le réactivera lors des redémarrages.",
     "savedTooltip": "Préférence enregistrée pour les redémarrages",
-    "on": "Activé",
-    "off": "Désactivé",
     "cooling": "{{state}} (refroidissement {{seconds}}s)",
     "stopCamera": "Arrêter la caméra",
     "startCamera": "Démarrer la caméra",
-    "logs": "Logs",
     "settings": "Paramètres",
-    "less": "Moins",
-    "more": "Plus",
     "lifecycle": "Cycle de vie",
     "menu": {
       "turnOff": "Éteindre",
       "turnOn": "Allumer",
-      "stopCamera": "Arrêter la caméra",
-      "startCamera": "Démarrer la caméra",
       "updateComfy": "Mettre à jour ComfyUI vers {{version}}…",
       "hideLogs": "Masquer les logs",
       "showLogs": "Afficher les logs",
-      "settings": "Paramètres…",
-      "fewerDetails": "Moins de détails",
-      "moreDetails": "Plus de détails"
+      "settings": "Paramètres…"
     },
-    "manageChatModels": "Gérer les modèles de chat"
+    "manageChatModels": "Gérer les modèles de chat",
+    "details": "Détails, paramètres et journaux",
+    "detailsFor": "Détails pour {{name}}",
+    "close": "Fermer",
+    "clickToTurnOn": "Cliquez pour activer",
+    "clickToTurnOff": "Cliquez pour désactiver",
+    "clickToInstall": "Pas encore installé. Cliquez pour installer.",
+    "needsInstall": "Installation requise",
+    "updateAvailable": "Mise à jour disponible",
+    "seeDetails": "Voir les détails"
   },
   "config": {
     "tokenConfigured": "Configuré ({{hint}}). Laissez vide pour conserver, ou entrez un nouveau token.",
@@ -149,10 +148,11 @@
     "configSaveFailed": "Échec de l'enregistrement de la configuration",
     "title": "Plugins",
     "refresh": "Actualiser",
-    "intro": "Gérez les services GPU et les fonctionnalités optionnelles. Activez ou désactivez les plugins pour contrôler l'utilisation de la VRAM.",
+    "intro": "Cliquez sur une carte pour activer ou désactiver son plugin. Une carte allumée est en cours d'exécution, une carte tamisée est arrêtée, une carte sombre est désactivée. L'engrenage ouvre ses détails, paramètres et journaux. Les services GPU partagent la VRAM affichée sur la carte GPU.",
     "loading": "Chargement des plugins...",
     "emptyTitle": "Aucun plugin trouvé",
-    "emptyBody": "Ajoutez des plugins au répertoire /plugins/ et cliquez sur Actualiser."
+    "emptyBody": "Ajoutez des plugins au répertoire /plugins/ et cliquez sur Actualiser.",
+    "help": "À propos de cette page"
   },
   "install": {
     "notInstalled": "Pas encore installé. Installer télécharge ce dont ce plugin a besoin, une seule fois.",

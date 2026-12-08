@@ -8,7 +8,7 @@
     "bulkRows": "{{quantity}} 行の処理に数分かかる場合があります。",
     "bulkRowsSeveral": "複数の行の処理に数分かかる場合があります。",
     "create": "作成",
-    "alwaysCreateTooltip": "今後、確認なしでこのようなファイルを作成します。設定は承認ページで変更可能です。",
+    "alwaysCreateTooltip": "今後、確認なしでこのようなファイルを作成します。Agent Toolsページで元に戻せます。",
     "alwaysCreate": "常に作成",
     "notNow": "今はしない"
   },

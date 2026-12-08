@@ -76,7 +76,11 @@
     "regenerate": "重新生成",
     "tip": "提示：指导词首先塑造“视觉处理”（即符合你特定风格的创意故事弧线），随后从其中推导出每段分镜的提示词。示例：“一名孤独的吸血鬼枪手寻求复仇；城镇在落日中苏醒，死者复生；结尾处展现出悲剧性的静谧之美”。导演使用一个专门的轻量/快速模型（默认为 gemma4:e4b，可通过设置中的 director_model 更改）——独立于你的主要对话/大脑模型——以确保生成可靠的结构化 JSON 输出。手动点击“重新生成此分镜”现在会为种子添加随机变化，因此相同的提示词通常会生成视觉上不同的图像。",
     "locked": "计划已锁定（生成中或已完成）。上方的提示词是导演生成的，并用于生成静态图和动态效果。",
-    "unlabeled": "未标记"
+    "unlabeled": "未标记",
+    "sings": "演唱",
+    "singsTooltip": "点击将此镜头设为演唱镜头或普通镜头",
+    "singsCoverage": "此镜头中 {{pct}}% 的片段包含人声。点击可在演唱和普通镜头之间切换。",
+    "singsAria": "镜头 {{index}} 的演唱镜头"
   },
   "versions": {
     "loadFailed": "无法加载版本",
@@ -197,7 +201,20 @@
     "keyframeModelHelp": "MOSS-Image 通过其 Images 页面的设置通过 ComfyUI 渲染静态图，使用 Images 页面的模型进行 Z-Image Turbo 离线渲染；FLUX-schnell 和 SDXL 通过 ComfyUI 渲染。",
     "addToQueue": "添加到队列",
     "submit": "创建并分析",
-    "queueHint": "生成正在进行中 —— 额外的创建将进入队列（GPU 工作将自动串行化）。"
+    "queueHint": "生成正在进行中 —— 额外的创建将进入队列（GPU 工作将自动串行化）。",
+    "singer": "镜头中的歌手",
+    "singerHint": "演员在部分镜头中演唱歌曲，嘴型与主唱同步。人声会先与歌曲分离；生成的视频将播放完整歌曲。",
+    "singerInstall": "安装 ({{size}} GB, {{license}})",
+    "singerNeedsInstall": "镜头中的歌手需要模型。请使用开关旁的“安装”，然后创建视频。",
+    "addPhoto": "添加视频中人物的照片（可选）",
+    "addAnotherPhoto": "添加同一人的另一张照片",
+    "photoHelp": "每个镜头都由照片生成，因此屏幕上的人物就是照片中的人物。一张照片即可。",
+    "photoAlt": "视频中人物的照片",
+    "removePhoto": "移除此照片",
+    "whoSings": "谁在演唱",
+    "whoSingsAuto": "从照片中读取",
+    "whoSingsWoman": "女性",
+    "whoSingsMan": "男性"
   },
   "list": {
     "title": "您的音乐视频",

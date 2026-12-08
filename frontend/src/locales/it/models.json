@@ -148,11 +148,13 @@
     "ramWarnNeedsValue": "{{need}} di RAM più una soglia di {{floor}}",
     "ramWarnHas": "Questo sistema ha",
     "ramWarnHasWsl": "Ubuntu vede",
-    "installAnyway": "Installa comunque"
+    "installAnyway": "Installa comunque",
+    "models3d": "Modelli 3D",
+    "licenceNotice": "{{model}} è sotto la {{licence}} ({{attribution}}). {{condition}}"
   },
   "infographicModels": {
     "title": "Modelli Infografica",
-    "intro": "Le Infografiche vengono renderizzate con Krea 2 Turbo se installato, altrimenti con Z-Image Turbo. Qwen-Image 2.1 può essere selezionato nella scheda. Krea 2 è limitato su Hugging Face: accetta la sua licenza sulla pagina del modello e imposta HF_TOKEN prima di installarlo.",
+    "intro": "Le infografiche vengono renderizzate con Krea 2 Turbo se installato, altrimenti con Z-Image Turbo. Qwen-Image 2.1 può essere selezionato nella scheda. Krea 2 è protetto su Hugging Face: accetta la sua licenza sulla pagina del modello e imposta HF_TOKEN prima di installarlo.",
     "noAssets": "Nessun modello Infografica è configurato.",
     "chooseOnTab": "Seleziona nella scheda"
   },
@@ -179,7 +181,8 @@
       "music": "Musica",
       "imageEditing": "Modifica immagine",
       "imageGeneration": "Generazione immagine",
-      "textEncoder": "Encoder testo"
+      "textEncoder": "Encoder testo",
+      "singer": "Cantante"
     },
     "failedToLoad": "Caricamento modelli video fallito",
     "errorFetching": "Errore durante il recupero dei modelli video",
@@ -287,8 +290,8 @@
     "review": "Revisiona licenza",
     "title": "{{name}}",
     "titleUnknown": "Nessuna licenza registrata",
-    "body": "Questa licenza consente l'uso commerciale a queste condizioni:",
-    "bodyUnknown": "Nessuna licenza che consenta l'uso commerciale è registrata per questo modello. Leggi la licenza dove l'hai ottenuto e confermala qui una volta fatto.",
+    "body": "Questa licenza consente l'uso commerciale sotto queste condizioni:",
+    "bodyUnknown": "Nessuna licenza che consenta l'uso commerciale è registrata per questo modello. Leggi la sua licenza dove l'hai ottenuto e confermala qui una volta fatto.",
     "readLicence": "Leggi la licenza",
     "scope": "La conferma copre ogni modello sotto questa licenza. Puoi revocarla in Impostazioni > Generazione > Modelli sicuri per uso commerciale.",
     "scopeUnknown": "La conferma copre solo questo modello. Puoi revocarla in Impostazioni > Generazione > Modelli sicuri per uso commerciale.",

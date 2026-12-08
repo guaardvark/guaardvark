@@ -106,7 +106,16 @@
   "gpuGate": {
     "queued": "{{reason}}. Nieuwe taken wachten in de wachtrij en starten automatisch wanneer de GPU vrij is.",
     "blocked": "{{reason}}. Knoppen worden ontgrendigd wanneer de GPU vrij is.",
-    "job": "Taak: {{detail}}"
+    "job": "Taak: {{detail}}",
+    "noGpu": {
+      "images": "Deze machine heeft geen GPU, en voor het genereren van afbeeldingen is er een nodig: de beeldmodellen zijn te groot of te traag om op de processor te draaien.",
+      "imageEdit": "Deze machine heeft geen GPU, en voor het bewerken van foto's is er een nodig: de bewerkingsmodellen draaien in ComfyUI op een videokaart.",
+      "video": "Deze machine heeft geen GPU, en voor het genereren van video is er een nodig: de videomodellen draaien alleen op een videokaart.",
+      "musicVideo": "Deze machine heeft geen GPU, en voor muziekvideo's is er een nodig: elke scène wordt gerenderd door een beeld- en videomodel.",
+      "filmCrew": "Deze machine heeft geen GPU, en Film Crew heeft er een nodig om zijn storyboards en shots te renderen.",
+      "upscaling": "Deze machine heeft geen GPU, en voor upscaling is er een nodig: de upscaling-service draait zijn modellen op een videokaart.",
+      "works": "Chat, documentzoekopzoek, Stem en de coding Swarm werken zonder GPU (docs/HARDWARE.md)."
+    }
   },
   "shortcuts": {
     "groups": {
@@ -247,5 +256,37 @@
     "changeElsewhere": "Netwerktoegang kan worden ingeschakeld op {{machine}} zelf, of vanaf dit apparaat nadat je bent ingelogd met de API-sleutel in Instellingen → Toegang.",
     "failed": "Kon Netwerktoegang niet wijzigen.",
     "failedWithError": "Kon Netwerktoegang niet wijzigen: {{error}}"
+  },
+  "promptWand": {
+    "rewrite": "Herschrijf deze prompt met je chatmodel. Het resultaat gaat in het vak zodat je het kunt lezen en bewerken; het genereren herschrijft nooit zelfstandig een prompt.",
+    "rewriteMotion": "Herschrijf deze bewegingsprompt met je chatmodel: wat beweegt en hoe de camera zich gedraagt, nooit een nieuwe scène. Het resultaat gaat in het vak zodat je het kunt lezen en bewerken.",
+    "rewriteMusic": "Herschrijf deze beschrijving, inclusief de genre-, sfeer- en instrument-chips die je hebt gekozen, naar stijltags met je chatmodel. De tags komen in het vak zodat je ze kunt lezen en bewerken, en de chips worden gewist omdat ze nu in de tags staan.",
+    "rewriting": "Herschrijven met je chatmodel...",
+    "more": "Meer manieren om te herschrijven",
+    "back": "Vorige versie ({{n}} van {{count}})",
+    "forward": "Volgende versie ({{n}} van {{count}})",
+    "detail": "Meer detail",
+    "detailHelp": "Voegt materialen, licht, achtergrond en kleine details toe",
+    "detailMotion": "Meer bewegingsdetails",
+    "detailMotionHelp": "Beschrijft hoe elk deel beweegt en het tempo van de camera",
+    "detailMusicHelp": "Noemt meer instrumenten, tempo-gevoel en productie",
+    "shorter": "Korter",
+    "shorterHelp": "Behoudt het onderwerp, de actie en de setting, laat de rest weg",
+    "shorterMotionHelp": "Eén zin: de Hoofd beweging en de camera",
+    "shorterMusicHelp": "Vier tot zes tags: genre, hoofd instrumenten, sfeer",
+    "cinematic": "Meer cinematisch",
+    "cinematicHelp": "Camerapunt, dramatisch licht, diepte en kleurcorrectie",
+    "cinematicMotion": "Stoerdere camerabeweging",
+    "cinematicMotionHelp": "Eén bewuste camerabeweging; de beweging blijft",
+    "variations": "Variaties",
+    "variationsHelp": "Drie verschillende versies om uit te kiezen",
+    "variationsOne": "Eén prompt tegelijk",
+    "instruction": "Vertel de wand wat er moet veranderen",
+    "instructionPlaceholder": "Vertel wat er moet veranderen, bijv. maak het nacht",
+    "instructionSend": "Herschrijf met deze wijziging",
+    "pick": "Kies een variatie om in de box te plaatsen:",
+    "pickClose": "Sluiten van de variaties",
+    "unchanged": "Geen chatmodel heeft het herschreven. Controleer of Ollama draait met een geïnstalleerd chatmodel.",
+    "failed": "Herschrijven mislukte: {{error}}"
   }
 }

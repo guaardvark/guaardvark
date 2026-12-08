@@ -1,20 +1,4 @@
 {
-  "recipe": {
-    "loaded": "Configurações carregadas com as quais este arquivo foi criado. Ajuste o que precisar e depois Gere.",
-    "modelUnknown": "Foi criado com \"{{model}}\", que esta instalação não lista, então o modelo foi mantido como está.",
-    "lorasMissing": "LoRA não encontrado aqui: {{names}}.",
-    "needsStartImage": "Foi criado a partir de uma imagem inicial: adicione uma para corresponder.",
-    "needsStartImageNamed": "Foi criado a partir de uma imagem inicial ({{name}}): adicione-a para corresponder.",
-    "noneInFile": "Esse arquivo não contém configurações do Guaardvark.",
-    "videoOnImagePage": "Esse arquivo contém configurações de vídeo. Arraste-o para Geração de Vídeo para carregá-las.",
-    "dropImageLabel": "Arraste uma imagem criada aqui para carregar suas configurações",
-    "dropImageHint": "O prompt, modelo, seed e configurações salvos dentro do arquivo voltam para o formulário.",
-    "dropVideoLabel": "Arraste um clipe criado aqui para carregar suas configurações",
-    "dropVideoHint": "O prompt, modelo, seed e configurações salvos do clipe voltam para o formulário. Uma imagem torna-se um quadro inicial.",
-    "carriesSettings": "Este arquivo contém as configurações com as quais foi criado: {{label}}",
-    "openInImage": "Abrir em Geração de Imagem",
-    "openInVideo": "Abrir em Geração de Vídeo"
-  },
   "export": {
     "open": "Exportar para Shorts, TikTok, Reels",
     "openShort": "Exportação vertical",

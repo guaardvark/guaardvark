@@ -43,17 +43,54 @@
     "resumeHelp": "Passe en fin de file d'attente et rend les clips qu'il n'a pas terminés.",
     "keepGoingHelp": "Annule la pause ; le lot continue."
   },
+  "media": {
+    "title": "Tâches Médias",
+    "intro": "Lots de vidéos, vidéos musicales, lots d'images et un rendu d'éditeur pendant son exécution. Les lots terminés restent dans cette liste.",
+    "refresh": "Actualiser les tâches Médias",
+    "empty": "Aucune tâche Médias pour le moment.",
+    "emptyFiltered": "Aucune tâche Médias ne correspond.",
+    "showAll": "Tout afficher",
+    "kind": "Type",
+    "kinds": {
+      "all": "Tout",
+      "video": "Vidéo",
+      "musicVideo": "Vidéo musicale",
+      "render": "Rendu",
+      "image": "Lot d'images"
+    },
+    "state": {
+      "label": "État",
+      "all": "Tout",
+      "active": "Actif",
+      "finished": "Terminé"
+    },
+    "label": "Étiquette",
+    "status": "Statut",
+    "progress": "Progression",
+    "actions": "Actions",
+    "cancel": "Annuler",
+    "cancelTitle": "Annuler {{label}}",
+    "cancelDescription": "Cette tâche s'arrête. Une image ou un clip en cours de rendu est interrompu.",
+    "keeps": {
+      "clips": "clips déjà écrits",
+      "images": "images déjà écrites"
+    },
+    "cancelled": "Tâche Médias annulée",
+    "cancelRefused": "Impossible d'annuler cette tâche",
+    "cancelFailed": "Échec de l'annulation",
+    "loadFailed": "Impossible de charger les tâches Médias"
+  },
   "notFound": "La tâche {{id}} n'a pas été trouvée",
   "queue": {
-    "started": "Traitement de la file d'attente commencé",
-    "failed": "Échec du traitement de la file d'attente : {{error}}"
+    "started": "Traitement de la file d'attente des tâches démarré",
+    "failed": "Échec du traitement de la file d'attente des tâches : {{error}}"
   },
-  "created": "Tâche créée avec succès",
-  "updated": "Tâche mise à jour avec succès",
+  "created": "Tâche créée",
+  "updated": "Tâche mise à jour",
   "saveFailed": "Échec de l'enregistrement de la tâche : {{error}}",
-  "deleted": "Tâche supprimée avec succès",
-  "duplicatedWithId": "Tâche dupliquée avec succès (ID : {{id}})",
-  "duplicated": "Tâche dupliquée avec succès",
+  "deleted": "Tâche supprimée",
+  "duplicatedWithId": "Tâche dupliquée (ID : {{id}})",
+  "duplicated": "Tâche dupliquée",
   "duplicateFailed": "Échec de la duplication de la tâche : {{error}}",
   "delete": {
     "title": "Supprimer cette tâche",
@@ -68,19 +105,19 @@
     "starting": "Démarrage de la tâche : {{name}}",
     "unnamed": "Tâche sans nom",
     "failed": "Échec du démarrage de la tâche : {{error}}",
-    "started": "La tâche \"{{name}}\" a été démarrée avec succès"
+    "started": "Tâche «{{name}}» démarrée"
   },
   "clear": {
-    "none": "Aucune tâche à effacer",
+    "none": "Aucune tâche à supprimer",
     "title": "Supprimer toutes les tâches",
     "description": "Toutes les tâches sont supprimées, y compris celles masquées par un filtre.",
     "keeps": "les fichiers de sortie déjà écrits",
     "tasksFact": "Tâches",
     "onScreen": "À l'écran",
     "confirm": "Tout supprimer",
-    "clearing": "Effacement de toutes les tâches...",
-    "done": "Succès : {{count}} tâches supprimées",
-    "failed": "Échec de l'effacement des tâches : {{error}}"
+    "clearing": "Suppression de toutes les tâches...",
+    "done": "Supprimé {{count}} tâches",
+    "failed": "Échec de la suppression des tâches : {{error}}"
   },
   "title": "Tâches",
   "counts": {
@@ -93,7 +130,8 @@
   "clearAll": "Tout effacer",
   "newJob": "Nouvelle Tâche",
   "newMenu": {
-    "code": "Génération de code",
+    "text": "Texte",
+    "code": "Fichier de code",
     "csv": "Fichier CSV",
     "content": "Génération de contenu",
     "analysis": "Analyse de données",
@@ -102,9 +140,9 @@
   "typeFilter": {
     "label": "Type",
     "all": "Tous les types",
-    "code": "Gén. Code",
+    "code": "Fichier de code",
     "csv": "Fichier CSV",
-    "content": "Contenu",
+    "content": "Texte",
     "analysis": "Analyse",
     "bulk": "Contenu en masse",
     "website": "Site Web",
@@ -112,8 +150,8 @@
   },
   "types": {
     "file_generation": "Fichier CSV",
-    "code_generation": "Code",
-    "content_generation": "Contenu",
+    "code_generation": "Fichier de code",
+    "content_generation": "Texte",
     "bulk_content_generation": "Contenu en masse",
     "data_analysis": "Analyse",
     "website_analysis": "Site Web",
@@ -135,10 +173,11 @@
     "cancel": "Annuler",
     "edit": "Modifier",
     "duplicate": "Dupliquer",
-    "newCode": "Nouvelle Génération de Code",
-    "newCsv": "Nouveau fichier CSV",
+    "newCode": "Nouvelle tâche de fichier de code",
+    "newCsv": "Nouvelle tâche de fichier CSV",
     "newContent": "Nouvelle Génération de Contenu",
     "newAnalysis": "Nouvelle Analyse de Données",
-    "newCustom": "Nouvelle Tâche Personnalisée"
+    "newCustom": "Nouvelle Tâche Personnalisée",
+    "newText": "Nouvelle tâche de texte"
   }
 }

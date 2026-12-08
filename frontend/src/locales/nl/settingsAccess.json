@@ -44,6 +44,7 @@
     "removeTooltip": "Verwijdert {{location}}; Install brengt het terug.",
     "remove": "Verwijder",
     "installHint": "Install downloadt {{what}}. Er wordt niets gedownload totdat je erop klikt.",
+    "problem": "De Bestanden in {{location}} worden niet herkend als een installatie: {{problem}}.",
     "now": "Nu: {{checks}}",
     "installFailed": "Install mislukt: {{error}}",
     "removeTitle": "Verwijder {{name}}?",

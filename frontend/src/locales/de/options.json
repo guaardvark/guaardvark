@@ -107,7 +107,8 @@
     "imageEdit": "Bildbearbeitung",
     "infographic": "Infografik",
     "videoGen": "Videogenerierung",
-    "upscaling": "Hochskalierung"
+    "upscaling": "Hochskalierung",
+    "imageTo3d": "3D"
   },
   "videoPresets": {
     "quality": {
@@ -364,6 +365,11 @@
       "flux3Klein": {
         "standard": "Offizielles ComfyUI-Template (15 Schritte, cfg 1, Prompt-Upsampler an)"
       },
+      "ideogram4": {
+        "fast": "Das Turbo-Preset der offiziellen Vorlage (12 Schritte, cfg 7)",
+        "standard": "Offizielle ComfyUI-Vorlage (20 Schritte, cfg 7, bedingungsloses Modell an)",
+        "high": "Das Qualitäts-Preset der offiziellen Vorlage (48 Schritte), langsamer"
+      },
       "mossImage": {
         "fast": "Weniger Schritte (16), Beschriftung weiterhin präzise",
         "standard": "Offizielles ComfyUI-Template (25 Schritte, cfg 2.5)",
@@ -384,11 +390,13 @@
   "slashCommands": {
     "imagine": "Erzeuge ein Bild aus einem Text-Prompt",
     "removebg": "Entferne den Hintergrund vom angehängten Foto (transparentes PNG)",
+    "model3d": "Verwandle das angefügte Bild in ein 3D-Modell (.glb)",
     "inpaint": "Ändere oder entferne etwas im angehängten Foto",
     "outpaint": "Erweitere das angefügte Foto und fülle die neue Leinwand",
     "video": "Einen Videoclip aus einem Text-Prompt in die Warteschlange stellen",
     "musicVideo": "Einen Musikvideo-Plan aus einem Song starten (Freigabe im Studio vor dem Rendern der Clips)",
     "filmCrew": "Eine Film Crew Produktion aus einem Drehbuch starten (Renderings warten im Studio)",
+    "varkvid": "Erstelle aus einem Briefing oder Skript ein erklärendes Video mit Erzählung (VarkVid)",
     "imagemodel": "Chat-Bildmodell (Generierung + Bearbeitung) wechseln oder aktuelles anzeigen",
     "model": "LLM-Chatmodell wechseln oder aktuelles anzeigen",
     "websearch": "Websuche, eine Seite prüfen (site:<address>) oder eine Sitemap auflisten (sitemap:<url>)",

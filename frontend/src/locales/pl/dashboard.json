@@ -96,8 +96,8 @@
     "summary_one": "1 element oczekuje na Twoją decyzję.",
     "empty": "Nic nie oczekuje na Twoją decyzję.",
     "showAll": "Kliknij, aby przeczytać cały szkic",
-    "more": "Jeszcze {{count}} na stronie Zatwierdzenia",
-    "openOn": "Otwórz na stronie Zatwierdzenia, karta {{tab}}",
+    "more": "{{count}} więcej",
+    "openOn": "Otwórz na stronie {{page}}",
     "sections": {
       "outreach": "Szkice outreach",
       "ready": "Zatwierdzone, gotowe do publikacji",

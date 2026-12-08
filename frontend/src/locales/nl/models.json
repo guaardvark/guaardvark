@@ -148,11 +148,13 @@
     "ramWarnNeedsValue": "{{need}} RAM plus een marge van {{floor}}",
     "ramWarnHas": "Dit systeem heeft",
     "ramWarnHasWsl": "Ubuntu ziet",
-    "installAnyway": "Toch installeren"
+    "installAnyway": "Toch installeren",
+    "models3d": "3D-modellen",
+    "licenceNotice": "{{model}} valt onder de {{licence}} ({{attribution}}). {{condition}}"
   },
   "infographicModels": {
     "title": "Infographic-modellen",
-    "intro": "Infographics worden gerenderd met Krea 2 Turbo als deze is geïnstalleerd, anders met Z-Image Turbo. Qwen-Image 2.1 kan worden geselecteerd in het tabblad. Krea 2 is beperkt op Hugging Face: accepteer de licentie op de modelpagina en stel HF_TOKEN in voordat je het installeert.",
+    "intro": "Infographics worden gerenderd met Krea 2 Turbo wanneer deze is geïnstalleerd, anders met Z-Image Turbo. Qwen-Image 2.1 kan worden geselecteerd in het tabblad. Krea 2 is beveiligd op Hugging Face: accepteer de licentie op de modelpagina en stel HF_TOKEN in voordat je het installeert.",
     "noAssets": "Er zijn geen infographic-modellen geconfigureerd.",
     "chooseOnTab": "Selecteer in het tabblad"
   },
@@ -179,7 +181,8 @@
       "music": "Muziek",
       "imageEditing": "Beeldbewerking",
       "imageGeneration": "Beeldgeneratie",
-      "textEncoder": "Tekstencoder"
+      "textEncoder": "Tekstencoder",
+      "singer": "Zanger"
     },
     "failedToLoad": "Video-modellen laden mislukt",
     "errorFetching": "Fout bij ophalen van video-modellen",
@@ -287,7 +290,7 @@
     "review": "Licentie bekijken",
     "title": "{{name}}",
     "titleUnknown": "Geen licentie geregistreerd",
-    "body": "Deze licentie staat commercieel gebruik toe onder deze voorwaarden:",
+    "body": "Deze licentie staat commercieel gebruik toe onder de volgende voorwaarden:",
     "bodyUnknown": "Er is geen licentie geregistreerd voor dit model die commercieel gebruik toestaat. Lees de licentie waar je het model hebt verkregen en bevestig het hier zodra je dat gedaan hebt.",
     "readLicence": "Lees de licentie",
     "scope": "Bevestiging geldt voor elk model onder deze licentie. Je kunt dit intrekken in Instellingen > Generatie > Commercieel-veilige modellen.",

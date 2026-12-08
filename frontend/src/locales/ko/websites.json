@@ -163,5 +163,10 @@
     "scheduleTask": "작업 예약",
     "manageWordPress": "WordPress 페이지 관리",
     "wordPressConnected": "WordPress 연결됨"
+  },
+  "tabs": {
+    "websites": "웹사이트",
+    "wordpressSites": "WordPress 사이트",
+    "wordpressPages": "WordPress 페이지"
   }
 }

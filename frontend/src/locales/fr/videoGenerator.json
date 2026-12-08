@@ -173,7 +173,7 @@
     "lowVramTooltip": "Réduit les trames, la résolution et les étapes pour CogVideoX et Wan, pour une carte qui manque de mémoire. Désactivé par défaut.",
     "lowVramOtherModel": "Limite les trames, la résolution et les étapes pour CogVideoX et Wan uniquement ; ce modèle est rendu avec les paramètres affichés.",
     "highConsistency": "Haute cohérence",
-    "highConsistencyTooltip": "Directeur, keyframe→I2V, post-production cinéma, restauration de visage si disponible. Désactive le mode VRAM faible.",
+    "highConsistencyTooltip": "Image clé→I2V, post-production cinématographique, restauration de visage si disponible. Désactive la faible VRAM.",
     "needPrompt": "Saisissez d'abord un prompt.",
     "needPromptAndReference": "Saisissez d'abord un prompt et ajoutez au moins une référence.",
     "needImage": "Choisissez d'abord une image.",
@@ -222,7 +222,8 @@
     "enhanceSkipped": "ignoré : Prompts verbatim",
     "enhanceVerbatim": "Prompts verbatim activé dans Paramètres : le prompt est envoyé tel quel et cela ne fait rien.",
     "enhanceTooltip": "Ajoute des descripteurs de qualité et de mouvement. Les puces de mouvement et le style de prompt ne font rien si ceci est désactivé.",
-    "previewEnhanced": "Prévisualiser amélioré"
+    "previewEnhanced": "Prévisualiser amélioré",
+    "exactTextSkipped": "ignoré : Prompts textuels exacts"
   },
   "common": {
     "none": "Aucun"
@@ -238,7 +239,7 @@
     "storyboard": "Storyboard",
     "storyboardTooltip": "Un concept devient N plans connectés.",
     "shots": "Plans",
-    "guidancePlaceholder": "Direction du réalisateur (caméra à l'épaule 35mm, zooms lents…)",
+    "guidancePlaceholder": "Directives du storyboard (caméra à l'épaule 35mm, zooms lents…)",
     "keyframeFromCast": "Le modèle de Keyframe est la base d'entraînement du personnage. Les images d'entraînement ne sont jamais des images de départ.",
     "keyframeModel": "Modèle d'image Keyframe",
     "cast": "Troupe",

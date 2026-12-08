@@ -342,7 +342,9 @@
     "heldWaiting_one": "Modification de code en attente d'approbation",
     "heldWaiting_other": "{{count}} modifications de code en attente d'approbation",
     "publishWaiting_one": "Publication en attente d'approbation",
-    "publishWaiting_other": "{{count}} publications en attente d'approbation"
+    "publishWaiting_other": "{{count}} publications en attente d'approbation",
+    "draftWaiting_one": "Brouillon de prospection en attente d'approbation",
+    "draftWaiting_other": "{{count}} brouillons de prospection en attente d'approbation"
   },
   "slash": {
     "help": "## Commandes disponibles\n\n{{commands}}",
@@ -382,6 +384,7 @@
       "video": "Utilisation : `/video <prompt>`",
       "musicVideo": "Utilisation : `/music-video <song-path-or-id> <style>` — lance un plan ; approuvez dans le Studio avant le rendu des clips.",
       "filmCrew": "Utilisation : `/film-crew <screenplay>` — lance le scénariste ; le rendu attend dans le Studio.",
+      "varkvid": "Usage : `/varkvid <sujet de la vidéo, ou son script>` — écrit un plan et l'affiche ici ; Render crée la vidéo narrée, Edit in VarkVid ouvre le plan sur la page VarkVid.",
       "websearch": "Utilisation : `/websearch <query>`, `/websearch site:<address>` (audit d'une page) ou `/websearch sitemap:<url>` (liste des pages d'un sitemap)",
       "plan": "Utilisation : `/plan [on|off|<request>]`",
       "training": "Utilisation : `/training <task>` — ex: `/training Work the Comments Trainer — follow the banner, click Start Over when done, don't stop.`",
@@ -576,10 +579,10 @@
   "videoPreview": {
     "conceptVerbatim": "Concept tel que saisi (les prompts verbatim sont activés dans les Paramètres) ; l'étape Storyboard écrit toujours les plans",
     "conceptEnhanceOff": "Concept tel que saisi (l'amélioration du prompt est désactivée) ; l'étape Storyboard écrit toujours les plans",
-    "conceptEnhanced": "Concept tel qu'il sera envoyé ; l'étape Storyboard en tire les plans, les clips reçoivent ainsi des prompts différents",
+    "conceptEnhanced": "Concept tel qu'envoyé ; l'étape Storyboard en tire les plans, les clips reçoivent donc des prompts différents",
     "promptVerbatim": "Prompt tel que saisi (Prompts verbatim activé dans les Paramètres)",
     "promptEnhanceOff": "Prompt tel que saisi (Amélioration de prompt désactivée)",
-    "promptEnhanced": "Prompt tel qu'il sera envoyé",
+    "promptEnhanced": "Prompt tel qu'envoyé, avec votre style de Prompt et Motion",
     "promptsVerbatimFirst_one": "Prompts tels que saisis (Prompts verbatim activé dans les Paramètres) : premier {{shown}} sur {{count}} clips",
     "promptsVerbatimFirst_other": "Prompts tels que saisis (Prompts verbatim activé dans les Paramètres) : premier {{shown}} sur {{count}} clips",
     "promptsVerbatimAll_one": "Prompts tels que saisis (Prompts verbatim activé dans les Paramètres) : {{count}} clips, un pour chaque",
@@ -588,10 +591,10 @@
     "promptsEnhanceOffFirst_other": "Prompts tels que saisis (Amélioration de prompt désactivée) : premier {{shown}} sur {{count}} clips",
     "promptsEnhanceOffAll_one": "Prompts tels que saisis (Amélioration de prompt désactivée) : {{count}} clips, un pour chaque",
     "promptsEnhanceOffAll_other": "Prompts tels que saisis (Amélioration de prompt désactivée) : {{count}} clips, un pour chaque",
-    "promptsEnhancedFirst_one": "Prompts tels qu'ils seront envoyés : les {{shown}} premiers sur {{count}} clips",
-    "promptsEnhancedFirst_other": "Prompts tels qu'ils seront envoyés : les {{shown}} premiers sur {{count}} clips",
-    "promptsEnhancedAll_one": "Prompts tels qu'ils seront envoyés : {{count}} clips, un par clip",
-    "promptsEnhancedAll_other": "Prompts tels qu'ils seront envoyés : {{count}} clips, un par clip"
+    "promptsEnhancedFirst_one": "Prompts tels qu'envoyés : premier {{shown}} sur {{count}} clip",
+    "promptsEnhancedFirst_other": "Prompts tels qu'envoyés : premiers {{shown}} sur {{count}} clips",
+    "promptsEnhancedAll_one": "Prompts tels qu'envoyés : {{count}} clip, un pour chacun",
+    "promptsEnhancedAll_other": "Prompts tels qu'envoyés : {{count}} clips, un pour chacun"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} étapes)",

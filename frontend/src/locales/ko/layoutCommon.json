@@ -104,7 +104,16 @@
   "gpuGate": {
     "queued": "{{reason}}. 새로운 작업은 대기열에 추가되며, GPU가 사용 가능해지면 자동으로 시작됩니다.",
     "blocked": "{{reason}}. 그래픽 카드가 사용 가능해지면 버튼이 해제됩니다.",
-    "job": "작업: {{detail}}"
+    "job": "작업: {{detail}}",
+    "noGpu": {
+      "images": "이 기기에는 GPU가 없으며, 이미지 생성에는 GPU가 필요합니다: 이미지 모델은 프로세서에서 실행하기에 너무 크거나 느립니다.",
+      "imageEdit": "이 기기에는 GPU가 없으며, 사진 편집에는 GPU가 필요합니다: 편집 모델은 그래픽 카드의 ComfyUI에서 실행됩니다.",
+      "video": "이 기기에는 GPU가 없으며, 비디오 생성에는 GPU가 필요합니다: 비디오 모델은 그래픽 카드에서만 실행됩니다.",
+      "musicVideo": "이 기기에는 GPU가 없으며, 뮤직비디오에는 GPU가 필요합니다: 모든 장면은 이미지 및 비디오 모델에 의해 렌더링됩니다.",
+      "filmCrew": "이 기기에는 GPU가 없으며, Film Crew가 스토리보드와 장면을 렌더링하려면 GPU가 필요합니다.",
+      "upscaling": "이 기기에는 GPU가 없으며, 업스케일링에는 GPU가 필요합니다: 업스케일링 서비스는 그래픽 카드에서 모델을 실행합니다.",
+      "works": "채팅, 문서 검색, 음성 및 코딩 Swarm은 GPU 없이도 작동합니다 (docs/HARDWARE.md)."
+    }
   },
   "shortcuts": {
     "groups": {
@@ -243,5 +252,37 @@
     "changeElsewhere": "네트워크 액세스는 {{machine}} 본체에서 켜거나, 이 기기에서 설정 → 액세스에 API 키를 입력해 로그인한 후 켤 수 있습니다.",
     "failed": "네트워크 액세스를 변경할 수 없습니다.",
     "failedWithError": "네트워크 액세스를 변경할 수 없습니다: {{error}}"
+  },
+  "promptWand": {
+    "rewrite": "채팅 모델을 사용하여 이 프롬프트를 다시 작성하세요. 결과는 읽고 편집할 수 있는 상자에 표시되며, 생성 과정에서 프롬프트가 자동으로 다시 작성되지는 않습니다.",
+    "rewriteMotion": "채팅 모델을 사용하여 이 모션 프롬프트를 다시 작성하세요: 무엇이 움직이고 카메라가 어떻게 작동하는지에 대한 내용이며, 새로운 장면은 포함되지 않습니다. 결과는 읽고 편집할 수 있는 상자에 표시됩니다.",
+    "rewriteMusic": "선택하신 장르, 분위기, 악기 칩을 포함하여 이 설명을 채팅 모델을 통해 스타일 태그로 다시 작성합니다. 태그는 읽고 편집할 수 있는 상자에 표시되며, 태그에 포함되었으므로 칩은 제거됩니다.",
+    "rewriting": "채팅 모델로 다시 작성 중...",
+    "more": "더 많은 재작성 방식",
+    "back": "이전 버전 ({{n}} / {{count}})",
+    "forward": "다음 버전 ({{n}} / {{count}})",
+    "detail": "더 상세하게",
+    "detailHelp": "소재, 조명, 배경 및 세부 사항을 추가합니다",
+    "detailMotion": "더 상세한 움직임",
+    "detailMotionHelp": "각 부분의 움직임과 카메라 속도를 설명합니다",
+    "detailMusicHelp": "더 많은 악기, 템포 느낌 및 프로덕션을 명시합니다",
+    "shorter": "더 짧게",
+    "shorterHelp": "주제, 동작, 설정을 유지하고 나머지는 생략합니다",
+    "shorterMotionHelp": "한 문장: 주요 동작과 카메라",
+    "shorterMusicHelp": "4~6개 태그: 장르, 주요 악기, 분위기",
+    "cinematic": "더 영화처럼",
+    "cinematicHelp": "카메라 앵글, 극적인 조명, 깊이 및 컬러 그레이딩",
+    "cinematicMotion": "더 과감한 카메라 움직임",
+    "cinematicMotionHelp": "의도적인 카메라 움직임 하나 추가; 움직임은 유지됩니다",
+    "variations": "변형",
+    "variationsHelp": "선택 가능한 세 가지 다른 버전",
+    "variationsOne": "한 번에 하나의 프롬프트",
+    "instruction": "수정할 내용을 입력하세요",
+    "instructionPlaceholder": "수정할 내용을 입력하세요. 예: 밤으로 변경",
+    "instructionSend": "이 변경 사항으로 다시 쓰기",
+    "pick": "박스에 넣을 변형을 선택하세요:",
+    "pickClose": "변형 목록 닫기",
+    "unchanged": "채팅 모델이 재작성하지 않았습니다. Ollama가 채팅 모델이 설치된 상태로 실행 중인지 확인하세요.",
+    "failed": "재작성 실패: {{error}}"
   }
 }

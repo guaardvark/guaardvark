@@ -163,5 +163,10 @@
     "scheduleTask": "Pianifica attività",
     "manageWordPress": "Gestisci Pagine WordPress",
     "wordPressConnected": "WordPress Connesso"
+  },
+  "tabs": {
+    "websites": "Siti Web",
+    "wordpressSites": "Siti WordPress",
+    "wordpressPages": "Pagine WordPress"
   }
 }

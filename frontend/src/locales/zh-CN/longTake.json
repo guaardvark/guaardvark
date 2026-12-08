@@ -1,0 +1,110 @@
+{
+  "title": "长镜头",
+  "subtitle": "单次渲染的连续镜头，位于固定的关键帧之间",
+  "cards": {
+    "take": "镜头",
+    "player": "已完成镜头",
+    "filmstrip": "关键帧"
+  },
+  "picker": {
+    "label": "镜头",
+    "new": "新镜头",
+    "untitled": "未命名镜头",
+    "seconds": "{{seconds}} 秒"
+  },
+  "form": {
+    "brief": "简介",
+    "briefHelp": "描述镜头从第一帧到最后一帧的内容",
+    "duration": "长度 (秒)",
+    "durationHelp": "{{min}} 至 {{max}} 秒；每隔 {{step}} 秒一个关键帧",
+    "look": "视觉风格",
+    "lookHelp": "可选：光影、调色板、艺术风格",
+    "camera": "摄像机",
+    "plan": "规划镜头",
+    "planning": "规划中…",
+    "replan": "重新规划"
+  },
+  "facts": "{{seconds}} 秒 · {{keyframes}} 个关键帧 · {{width}}×{{height}}",
+  "speed": {
+    "label": "渲染速度",
+    "lightning": "Lightning",
+    "standard": "标准",
+    "lightningMissing": "未安装 Lightning LoRA，因此 Lightning 镜头将以标准步数渲染。"
+  },
+  "actions": {
+    "makeKeyframes": "生成关键帧",
+    "renderTake": "渲染镜头",
+    "keyframesNeeded_other": "仍有 {{count}} 个关键帧需要生成图像。",
+    "keyframesReady": "所有关键帧均已生成图像。",
+    "download": "下载"
+  },
+  "status": {
+    "new": "尚未规划",
+    "planned": "已规划",
+    "keyframes_ready": "关键帧就绪",
+    "ready": "就绪",
+    "done": "镜头已渲染",
+    "failed": "失败",
+    "running": "运行中"
+  },
+  "progress": {
+    "plan": "正在规划镜头 · {{elapsed}}",
+    "keyframes": "正在制作关键帧：已完成 {{done}} / {{total}} 包含图像 · {{elapsed}}",
+    "segments": "正在渲染镜头 · {{elapsed}}",
+    "join": "正在合并片段 · {{elapsed}}"
+  },
+  "player": {
+    "empty": "渲染完成后，镜头将在此播放。",
+    "cleared": "自上次渲染以来计划已更改。请重新渲染镜头以查看。"
+  },
+  "strip": {
+    "empty": "规划或选择一个镜头以查看其关键帧。",
+    "noPlan": "此镜头尚未规划。",
+    "noPicture": "暂无图像",
+    "at": "{{seconds}} 秒",
+    "stretch": "{{seconds}} 秒",
+    "noMotion": "未写入运动",
+    "editMotion": "点击编辑此片段中的运动内容",
+    "menu": "关键帧操作",
+    "hint": "拖动关键帧以移动它。右键点击以查看更多。"
+  },
+  "keyframeStatus": {
+    "done": "就绪",
+    "pending": "需要图像",
+    "stale": "已过期",
+    "running": "制作中",
+    "failed": "失败"
+  },
+  "source": {
+    "file": "您的图像",
+    "render": "已生成",
+    "nest": "围绕邻近元素生成"
+  },
+  "menu": {
+    "changePicture": "更改图像…",
+    "editDescription": "编辑描述…",
+    "regenerate": "重新生成",
+    "generate": "根据描述生成",
+    "insertBefore": "在…之前插入关键帧",
+    "insertAfter": "在…之后插入关键帧",
+    "delete": "删除…"
+  },
+  "dialogs": {
+    "pickPicture": "为关键帧 {{number}} 选择一张图像",
+    "descriptionTitle": "{{number}} 关键帧描述",
+    "descriptionLabel": "画面在此刻展示的内容",
+    "motionTitle": "从 {{from}} 秒到 {{to}} 秒的动作",
+    "motionLabel": "此片段中的运动内容，相机优先",
+    "insertTitle": "在 {{seconds}} 秒处插入新关键帧",
+    "insertNote": "该镜头长度将变为 {{seconds}} 秒。",
+    "save": "保存",
+    "insert": "插入",
+    "deleteWithFile": "删除关键帧 {{number}}？其图片文件将从磁盘删除，且镜头长度将变为 {{seconds}} 秒。",
+    "deleteNoFile": "删除关键帧 {{number}}？镜头长度将变为 {{seconds}} 秒。",
+    "deleteConfirm": "删除关键帧"
+  },
+  "errors": {
+    "list": "无法加载镜头",
+    "load": "无法加载此镜头"
+  }
+}

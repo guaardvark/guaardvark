@@ -43,44 +43,81 @@
     "resumeHelp": "Stellt sich ans Ende der Warteschlange und rendert die Clips, die noch nicht fertig sind.",
     "keepGoingHelp": "Hebt die Pause auf; der Stapel läuft weiter."
   },
-  "notFound": "Aufgabe {{id}} wurde nicht gefunden",
-  "queue": {
-    "started": "Verarbeitung der Aufgabenwarteschlange gestartet",
-    "failed": "Verarbeitung der Warteschlange fehlgeschlagen: {{error}}"
+  "media": {
+    "title": "Medien-Aufträge",
+    "intro": "Video-Batches, Musikvideos, Bild-Batches und ein Editor-Render während des laufenden Vorgangs. Abgeschlossene Batches bleiben in dieser Liste.",
+    "refresh": "Medien-Aufträge aktualisieren",
+    "empty": "Noch keine Medien-Aufträge.",
+    "emptyFiltered": "Keine Medien-Aufträge entsprechen der Auswahl.",
+    "showAll": "Alle anzeigen",
+    "kind": "Typ",
+    "kinds": {
+      "all": "Alle",
+      "video": "Video",
+      "musicVideo": "Musikvideo",
+      "render": "Render",
+      "image": "Bild-Batch"
+    },
+    "state": {
+      "label": "Status",
+      "all": "Alle",
+      "active": "Aktiv",
+      "finished": "Abgeschlossen"
+    },
+    "label": "Label",
+    "status": "Status",
+    "progress": "Fortschritt",
+    "actions": "Aktionen",
+    "cancel": "Abbrechen",
+    "cancelTitle": "{{label}} abbrechen",
+    "cancelDescription": "Dieser Auftrag wird gestoppt. Ein Bild oder Clip, das gerade gerendert wird, wird unterbrochen.",
+    "keeps": {
+      "clips": "Clips bereits geschrieben",
+      "images": "Bilder bereits geschrieben"
+    },
+    "cancelled": "Medien-Auftrag abgebrochen",
+    "cancelRefused": "Auftrag konnte nicht abgebrochen werden",
+    "cancelFailed": "Abbrechen fehlgeschlagen",
+    "loadFailed": "Medien-Aufträge konnten nicht geladen werden"
   },
-  "created": "Aufgabe erfolgreich erstellt",
-  "updated": "Aufgabe erfolgreich aktualisiert",
-  "saveFailed": "Fehler beim Speichern der Aufgabe: {{error}}",
-  "deleted": "Aufgabe erfolgreich gelöscht",
-  "duplicatedWithId": "Aufgabe erfolgreich dupliziert (ID: {{id}})",
-  "duplicated": "Aufgabe erfolgreich dupliziert",
-  "duplicateFailed": "Fehler beim Duplizieren der Aufgabe: {{error}}",
+  "notFound": "Auftrag {{id}} wurde nicht gefunden",
+  "queue": {
+    "started": "Verarbeitung der Auftragswarteschlange gestartet",
+    "failed": "Fehler bei der Verarbeitung der Auftragswarteschlange: {{error}}"
+  },
+  "created": "Auftrag erstellt",
+  "updated": "Auftrag aktualisiert",
+  "saveFailed": "Fehler beim Speichern des Auftrags: {{error}}",
+  "deleted": "Auftrag gelöscht",
+  "duplicatedWithId": "Auftrag dupliziert (ID: {{id}})",
+  "duplicated": "Auftrag dupliziert",
+  "duplicateFailed": "Fehler beim Duplizieren des Auftrags: {{error}}",
   "delete": {
-    "title": "Diese Aufgabe löschen",
+    "title": "Diesen Auftrag löschen",
     "description": "\"{{name}}\" wurde gelöscht.",
-    "thisTask": "diese Aufgabe",
-    "confirm": "Aufgabe löschen",
+    "thisTask": "diesen Auftrag",
+    "confirm": "Auftrag löschen",
     "keeps": "die bereits geschriebene Ausgabedatei"
   },
-  "deleteFailed": "Fehler beim Löschen der Aufgabe: {{error}}",
+  "deleteFailed": "Fehler beim Löschen des Auftrags: {{error}}",
   "start": {
-    "invalid": "Ungültige Aufgabendaten",
-    "starting": "Aufgabe wird gestartet: {{name}}",
-    "unnamed": "Unbenannte Aufgabe",
-    "failed": "Fehler beim Starten der Aufgabe: {{error}}",
-    "started": "Aufgabe \"{{name}}\" erfolgreich gestartet"
+    "invalid": "Ungültige Auftragsdaten",
+    "starting": "Auftrag wird gestartet: {{name}}",
+    "unnamed": "Unbenannter Auftrag",
+    "failed": "Fehler beim Starten des Auftrags: {{error}}",
+    "started": "Auftrag „{{name}}“ gestartet"
   },
   "clear": {
-    "none": "Keine Aufgaben zum Löschen",
+    "none": "Keine Aufträge zum Löschen",
     "title": "Alle Aufträge löschen",
     "description": "Jeder Auftrag wird gelöscht, auch die, die ein Filter ausblendet.",
     "keeps": "bereits geschriebene Ausgabedateien",
-    "tasksFact": "Aufgaben",
+    "tasksFact": "Aufträge",
     "onScreen": "Auf dem Bildschirm",
     "confirm": "Alle löschen",
-    "clearing": "Alle Aufgaben werden gelöscht...",
-    "done": "Erfolgreich {{count}} Aufgaben gelöscht",
-    "failed": "Fehler beim Löschen der Aufgaben: {{error}}"
+    "clearing": "Alle Aufträge werden gelöscht...",
+    "done": "{{count}} Aufträge gelöscht",
+    "failed": "Fehler beim Löschen der Aufträge: {{error}}"
   },
   "title": "Aufträge",
   "counts": {
@@ -88,12 +125,13 @@
     "queued": "{{count}} In Warteschlange",
     "running": "{{count}} Läuft"
   },
-  "runQueue_one": "Führe {{count}} Aufgabe aus",
-  "runQueue_other": "{{count}} Aufgaben ausführen",
+  "runQueue_one": "{{count}} Auftrag ausführen",
+  "runQueue_other": "{{count}} Aufträge ausführen",
   "clearAll": "Alles leeren",
   "newJob": "Neuer Auftrag",
   "newMenu": {
-    "code": "Code-Generierung",
+    "text": "Text",
+    "code": "Code-Datei",
     "csv": "CSV-Datei",
     "content": "Content-Generierung",
     "analysis": "Datenanalyse",
@@ -102,9 +140,9 @@
   "typeFilter": {
     "label": "Typ",
     "all": "Alle Typen",
-    "code": "Code-Gen",
+    "code": "Code-Datei",
     "csv": "CSV-Datei",
-    "content": "Inhalt",
+    "content": "Text",
     "analysis": "Analyse",
     "bulk": "Masseninhalt",
     "website": "Website",
@@ -112,14 +150,14 @@
   },
   "types": {
     "file_generation": "CSV-Datei",
-    "code_generation": "Code",
-    "content_generation": "Inhalt",
+    "code_generation": "Code-Datei",
+    "content_generation": "Text",
     "bulk_content_generation": "Masseninhalt",
     "data_analysis": "Analyse",
     "website_analysis": "Website",
     "custom": "Eigener"
   },
-  "loading": "Aufgaben werden geladen...",
+  "loading": "Aufträge werden geladen...",
   "emptyTitle": "Noch keine Aufträge",
   "emptyDescription": "Nutze „Neuer Auftrag“, um einen hinzuzufügen.",
   "emptyFilteredTitle": "Keine passenden Aufträge",
@@ -135,10 +173,11 @@
     "cancel": "Abbrechen",
     "edit": "Bearbeiten",
     "duplicate": "Duplizieren",
-    "newCode": "Neue Code-Generierung",
-    "newCsv": "Neue CSV-Datei",
+    "newCode": "Neuer Code-Datei-Auftrag",
+    "newCsv": "Neuer CSV-Datei-Auftrag",
     "newContent": "Neue Content-Generierung",
     "newAnalysis": "Neue Datenanalyse",
-    "newCustom": "Neuer benutzerdefinierter Auftrag"
+    "newCustom": "Neuer benutzerdefinierter Auftrag",
+    "newText": "Neuer Text-Auftrag"
   }
 }

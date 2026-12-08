@@ -84,7 +84,8 @@
     "backupNote": "변경 사항이 적용되기 전에 모든 기존 파일이 백업됩니다.",
     "completed": "업데이트가 성공적으로 완료되었습니다",
     "applied": "파일 {{applied}}개 적용됨 (새로 생성된 파일 {{created}}, 수정된 파일 {{updated}})",
-    "backupsSaved": "백업이 다음 경로에 저장됨: {{path}}"
+    "backupsSaved": "백업이 다음 경로에 저장됨: {{path}}",
+    "networkPaused": "네트워크 접속: {{mode}} · 업데이트 확인 일시 중지됨"
   },
   "fleet": {
     "thisKey": "이 기기의 키: {{key}}",
@@ -109,6 +110,8 @@
     "disabled": "네트워크 Interconnector 비활성화됨",
     "disableFailed": "비활성화 실패: {{error}}",
     "saved": "설정이 성공적으로 저장되었습니다",
+    "enabledSaved": "네트워크 Interconnector가 켜지고 저장되었습니다",
+    "enableNeedsFields": "아직 활성화되지 않았습니다. {{fields}}를 입력한 후 '설정 저장'을 누르세요.",
     "savedNotEnrolled": "설정이 저장되었으나, 마스터가 이 기기를 등록하지 않았습니다: {{reason}}",
     "savedPending": "설정이 저장되었습니다. 마스터에서 이 기기를 승인하십시오 (키 {{fingerprint}}).",
     "savedInFleet": "설정이 저장되었습니다. 이 기기는 플릿의 일부입니다.",
@@ -158,6 +161,8 @@
     "disable": "네트워크 Interconnector 비활성화",
     "enable": "네트워크 Interconnector 활성화",
     "statusHelp": "이 인스턴스가 다른 Guaardvark 노드와 연결할 수 있도록 허용합니다",
+    "enabledNotSaved": "아직 활성화되지 않음: 이 설정은 저장되지 않았습니다. '설정 저장'을 눌러 활성화하세요.",
+    "enabledNotSavedMissing": "아직 활성화되지 않았습니다. {{fields}}를 입력한 후 '설정 저장'을 누르세요.",
     "configuration": "설정",
     "nodeMode": "노드 모드",
     "modeMaster": "마스터 (서버)",
@@ -283,5 +288,34 @@
     "disconnectNode": "노드 연결 해제",
     "broadcastStartedId": "브로드캐스트 시작: {{id}}",
     "pending": "대기 중"
+  },
+  "preflight": {
+    "titleOk": "동기화 준비 완료: 이 기기에서 {{n}}개의 파일이 전송됩니다",
+    "titleWarn": "동기화 전 확인: {{n}}개의 파일이 전송되지만, 상대 기기에서 시작에 필요한 파일이 누락될 수 있습니다",
+    "details": "상세 정보",
+    "hide": "숨기기",
+    "recheck": "다시 확인",
+    "retry": "재시도",
+    "failed": "동기화 확인을 읽을 수 없습니다: {{error}}",
+    "uncommittedNotSent": "커밋되지 않았으며 동기화 경로 외부에 있음 (전송되지 않음)",
+    "uncommittedSent": "커밋되지 않았으며, 이 디스크에서만 전송됨",
+    "trackedNotSent": "동기화 시 전송되지 않는 추적 파일",
+    "modified": "커밋되지 않은 변경 사항이 있는 추적 파일 (이 디스크의 버전이 전송됨)",
+    "ignoredSent": "git에서 무시됨, 동기화 경로 내부에 있음 (이 디스크에서 전송됨)",
+    "codes": {
+      "startup_files_left_out": "상대 기기가 시작 시 백엔드 또는 개발 서버에서 로드하는 {{n}}개의 패키지 또는 파일이 누락됩니다: {{names}}. 이를 default_sync_paths에 추가하지 않으면 다음 시작 시 오류가 발생합니다.",
+      "no_repository": "이 설치본에는 git 체크아웃과 파일 매니페스트가 없어, 동기화 경로에 지정된 폴더만 전송됩니다.",
+      "inventory_off": "동기화 경로 외부에 있는 {{n}}개의 추적 파일(문서, 패키징, 컨테이너 및 데스크톱 파일)은 전송되지 않습니다. 기본 동기화는 의도적으로 이를 제외하며, 다른 기기에서는 이를 로드하지 않습니다.",
+      "uncommitted_not_sent": "{{n}}개의 파일이 커밋되지 않았으며 동기화 경로 외부에 있어 전송되지 않습니다. 다른 기기에서는 이를 로드하지 않습니다.",
+      "uncommitted_sent_from_disk": "{{n}}개의 파일이 커밋되지 않았습니다. 이 디스크에서 전송되지만, 저장소에는 포함되어 있지 않습니다.",
+      "too_large": "파일당 크기 제한을 초과하여 {{n}}개의 추적 파일이 전송되지 않고 남았습니다.",
+      "missing_on_disk": "{{n}}개의 추적 파일이 이 디스크에서 누락되어, 다른 기기에는 기존 복사본이 유지됩니다.",
+      "over_bulk_limit": "동기화 세트({{n}}개 파일)가 단일 요청 제한을 초과하여, 단일 요청 파일 풀이 중단되었습니다. '지금 업데이트'는 영향을 받지 않습니다.",
+      "kept_back_by_rule": "제외 규칙, 절대 동기화 금지 목록 또는 개인 폴더 보호(데이터, 비밀 정보, 저장소 유지 관리, 이 설치본의 자체 확장 프로그램)에 의해 {{n}}개의 추적 파일이 제외되었습니다.",
+      "too_large_media": "파일당 크기 제한을 초과하여 {{n}}개의 추적 미디어 파일이 전송되지 않고 남았습니다.",
+      "links": "{{n}}개의 추적된 폴더 심볼릭 링크가 다른 기기에서 재생성되지 않습니다. 대신 해당 링크가 가리키는 파일들이 전송됩니다.",
+      "modified_not_committed": "{{n}}개의 추적된 파일에 커밋되지 않은 변경 사항이 있습니다. 현재 디스크에 있는 버전이 전송됩니다.",
+      "ignored_sent_from_disk": "git이 무시하는 {{n}}개의 파일이 동기화 경로 내에 있으며, 현재 디스크에서 전송됩니다."
+    }
   }
 }

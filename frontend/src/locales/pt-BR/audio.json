@@ -121,6 +121,8 @@
     "moreLanguages": "Adicionar mais 22 idiomas...",
     "withoutPreprocessor": "sem {{what}}",
     "pickUnconsented": "Clipes importados sem consentimento: escolha um para confirmar",
+    "installPackFirst": "Instalar {{name}}: adiciona {{adds}}",
+    "languagePacks": "Adicionar pacotes de idiomas...",
     "speaksInLanguageDefault": "Nenhuma voz escolhida: fala sua voz padrão para este idioma, {{name}}."
   },
   "music": {
@@ -343,6 +345,39 @@
       "denied": "O navegador não teve permissão para usar o microfone. Permita para esta página e grave novamente.",
       "no-microphone": "Nenhum microfone foi encontrado.",
       "failed": "O microfone não pôde ser iniciado."
+    }
+  },
+  "sing": {
+    "button": "Cantar na minha Voz",
+    "buttonRunning": "Cantando na sua Voz…",
+    "buttonTooltip": "Experimental: cante novamente o vocal de uma música em uma de suas Vozes salvas.",
+    "title": "Cantar na minha Voz",
+    "experimental": "Experimental. O vocal da música é separado, cantado novamente na sua Voz salva e colocado de volta sobre a música. Quão próximo fica depende da música e do clipe de Voz. Uma música de três minutos leva um minuto ou dois.",
+    "song": "Música: {{name}}",
+    "songJustMade": "a música recém criada",
+    "noSong": "Nenhuma música escolhida ainda.",
+    "choose": "Escolher uma música",
+    "chooseAnother": "Escolher outra",
+    "pickerTitle": "Escolha a música para cantar novamente",
+    "voice": "Voz",
+    "noVoices": "Você ainda não tem nenhuma Voz salva. Grave ou importe uma na aba Voz, depois volte aqui.",
+    "keepMelody": "Manter a melodia original",
+    "keepMelodyHelp": "Ligado, a nova Voz canta as próprias notas da música. Desligado, ela mantém as palavras e o tempo, mas não a melodia, e termina mais cedo.",
+    "start": "Iniciar",
+    "again": "Cantar novamente",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "failed": "A música não pôde ser cantada novamente.",
+    "resultPlayer": "A música na sua Voz",
+    "saved": "Salvo em Arquivos, na pasta Audio.",
+    "stages": {
+      "queued": "Aguardando para iniciar",
+      "waiting_for_gpu": "Aguardando outro trabalho terminar na GPU",
+      "separate": "Separando a Voz da música",
+      "convert": "Alterando a Voz",
+      "melody": "Reintegrando a melodia. Este é o passo mais longo e não mostra porcentagem.",
+      "done": "Finalizando",
+      "working": "Trabalhando"
     }
   }
 }

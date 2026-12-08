@@ -43,44 +43,81 @@
     "resumeHelp": "キューの最後尾に入り、まだ完成していないクリップをレンダリングします。",
     "keepGoingHelp": "一時停止を取り消し、バッチをそのまま続行します。"
   },
-  "notFound": "タスク {{id}} が見つかりませんでした",
-  "queue": {
-    "started": "タスクキューの処理を開始しました",
-    "failed": "キューの処理に失敗しました: {{error}}"
+  "media": {
+    "title": "メディアのジョブ",
+    "intro": "ビデオのバッチ、ミュージックビデオ、画像のバッチ、および実行中のエディターレンダリングが表示されます。完了したバッチはこのリストに残ります。",
+    "refresh": "メディアのジョブを更新",
+    "empty": "メディアのジョブはまだありません。",
+    "emptyFiltered": "一致するメディアのジョブはありません。",
+    "showAll": "すべて表示",
+    "kind": "種類",
+    "kinds": {
+      "all": "すべて",
+      "video": "ビデオ",
+      "musicVideo": "ミュージックビデオ",
+      "render": "レンダリング",
+      "image": "画像バッチ"
+    },
+    "state": {
+      "label": "状態",
+      "all": "すべて",
+      "active": "アクティブ",
+      "finished": "完了"
+    },
+    "label": "ラベル",
+    "status": "ステータス",
+    "progress": "進捗",
+    "actions": "アクション",
+    "cancel": "キャンセル",
+    "cancelTitle": "{{label}} をキャンセル",
+    "cancelDescription": "このジョブを停止します。現在レンダリング中の画像またはクリップは中断されます。",
+    "keeps": {
+      "clips": "書き込み済みのクリップ",
+      "images": "書き込み済みの画像"
+    },
+    "cancelled": "メディアのジョブがキャンセルされました",
+    "cancelRefused": "このジョブをキャンセルできませんでした",
+    "cancelFailed": "キャンセルに失敗しました",
+    "loadFailed": "メディアのジョブを読み込めませんでした"
   },
-  "created": "タスクを作成しました",
-  "updated": "タスクを更新しました",
-  "saveFailed": "タスクの保存に失敗しました: {{error}}",
-  "deleted": "タスクを削除しました",
-  "duplicatedWithId": "タスクを複製しました（ID: {{id}}）",
-  "duplicated": "タスクを複製しました",
-  "duplicateFailed": "タスクの複製に失敗しました: {{error}}",
+  "notFound": "ジョブ {{id}} が見つかりませんでした",
+  "queue": {
+    "started": "ジョブキューの処理を開始しました",
+    "failed": "ジョブキューの処理に失敗しました: {{error}}"
+  },
+  "created": "ジョブを作成しました",
+  "updated": "ジョブを更新しました",
+  "saveFailed": "ジョブの保存に失敗しました: {{error}}",
+  "deleted": "ジョブを削除しました",
+  "duplicatedWithId": "ジョブを複製しました (ID: {{id}})",
+  "duplicated": "ジョブを複製しました",
+  "duplicateFailed": "ジョブの複製に失敗しました: {{error}}",
   "delete": {
-    "title": "このタスクを削除",
+    "title": "このジョブを削除しますか",
     "description": "「{{name}}」を削除します。",
-    "thisTask": "このタスク",
-    "confirm": "タスクを削除",
+    "thisTask": "このジョブ",
+    "confirm": "ジョブを削除",
     "keeps": "すでに書き出された出力ファイル"
   },
-  "deleteFailed": "タスクの削除に失敗しました: {{error}}",
+  "deleteFailed": "ジョブの削除に失敗しました: {{error}}",
   "start": {
-    "invalid": "無効なタスクデータです",
-    "starting": "タスクを開始中: {{name}}",
-    "unnamed": "名前のないタスク",
-    "failed": "タスクの開始に失敗しました: {{error}}",
-    "started": "タスク「{{name}}」を開始しました"
+    "invalid": "無効なジョブデータ",
+    "starting": "ジョブを開始中: {{name}}",
+    "unnamed": "名前のないジョブ",
+    "failed": "ジョブの開始に失敗しました: {{error}}",
+    "started": "ジョブ \"{{name}}\" が開始されました"
   },
   "clear": {
-    "none": "削除するタスクはありません",
+    "none": "削除するジョブはありません",
     "title": "すべてのジョブを削除",
     "description": "フィルターで非表示になっているものも含め、すべてのジョブを削除します。",
     "keeps": "すでに書き出された出力ファイル",
-    "tasksFact": "タスク",
+    "tasksFact": "ジョブ",
     "onScreen": "画面上",
     "confirm": "すべて削除",
-    "clearing": "すべてのタスクを削除中...",
-    "done": "タスクを{{count}}件削除しました",
-    "failed": "タスクの削除に失敗しました: {{error}}"
+    "clearing": "すべてのジョブを削除中...",
+    "done": "{{count}} 個のジョブを削除しました",
+    "failed": "ジョブの削除に失敗しました: {{error}}"
   },
   "title": "ジョブ",
   "counts": {
@@ -88,11 +125,12 @@
     "queued": "待機中: {{count}}",
     "running": "実行中: {{count}}"
   },
-  "runQueue_other": "タスクを{{count}}件実行",
+  "runQueue_other": "{{count}} 個のジョブを実行",
   "clearAll": "すべてクリア",
   "newJob": "新規ジョブ",
   "newMenu": {
-    "code": "コード生成",
+    "text": "テキスト",
+    "code": "コードファイル",
     "csv": "CSVファイル",
     "content": "コンテンツ生成",
     "analysis": "データ分析",
@@ -101,9 +139,9 @@
   "typeFilter": {
     "label": "タイプ",
     "all": "すべてのタイプ",
-    "code": "コード生成",
+    "code": "コードファイル",
     "csv": "CSVファイル",
-    "content": "コンテンツ",
+    "content": "テキスト",
     "analysis": "分析",
     "bulk": "一括コンテンツ",
     "website": "ウェブサイト",
@@ -111,14 +149,14 @@
   },
   "types": {
     "file_generation": "CSVファイル",
-    "code_generation": "コード",
-    "content_generation": "コンテンツ",
+    "code_generation": "コードファイル",
+    "content_generation": "テキスト",
     "bulk_content_generation": "一括コンテンツ",
     "data_analysis": "分析",
     "website_analysis": "ウェブサイト",
     "custom": "カスタム"
   },
-  "loading": "タスクを読み込み中...",
+  "loading": "ジョブを読み込み中...",
   "emptyTitle": "ジョブはまだありません",
   "emptyDescription": "「新規ジョブ」から追加してください。",
   "emptyFilteredTitle": "一致するジョブはありません",
@@ -134,10 +172,11 @@
     "cancel": "キャンセル",
     "edit": "編集",
     "duplicate": "複製",
-    "newCode": "新規コード生成",
-    "newCsv": "新規CSVファイル",
+    "newCode": "新しいコードファイルジョブ",
+    "newCsv": "新しいCSVファイルジョブ",
     "newContent": "新規コンテンツ生成",
     "newAnalysis": "新規データ分析",
-    "newCustom": "新規カスタムジョブ"
+    "newCustom": "新規カスタムジョブ",
+    "newText": "新しいテキストジョブ"
   }
 }

@@ -51,7 +51,8 @@
     "toggle": "toggle nieudane: {{error}}",
     "stop": "stop nieudane: {{error}}",
     "resume": "resume nieudane: {{error}}",
-    "citation": "pobieranie cytatów nieudane: {{error}}"
+    "citation": "pobieranie cytatów nieudane: {{error}}",
+    "unapprove": "nie można było odesłać: {{error}}"
   },
   "info": {
     "profileSaved": "Profil zapisany. Szkice, linki i fragmenty będą teraz pobierane z niego.",
@@ -59,15 +60,16 @@
     "approved": "Zatwierdzono szkic nr {{id}}.",
     "rejected": "Odrzucono szkic nr {{id}}.",
     "redrafted": "Ponownie przygotowany szkic (ocena {{grade}}): {{reason}}",
-    "saved": "Zapisano szkic nr {{id}}. Nadal w kolejce, nie został opublikowany.",
+    "saved": "Zapisano szkic nr {{id}}. Nie opublikowano.",
     "updatedDraft": "Zaktualizowano szkic nr {{id}}. Jest w kolejce oczekujący na Zatwierdzenia.",
     "createdDraft": "Utworzono szkic nr {{id}}. Jest w kolejce oczekujący na Zatwierdzenia.",
     "passQueued": "Przekaz {{platform}} dodano do Kolejki Zadań jako zadanie nr {{id}}.",
     "scouted": "Znaleziono {{host}} ({{source}}). Temat wstępnie wypełniony — edytuj przed przygotowaniem szkicu.",
     "scoutedUrl": "URL",
-    "postingStopped": "Wszystkie publiczne publikacje zostały wstrzymane. {{count}} oczekujących publikacji Połączeń zatrzymanych na stronie Zatwierdzenia.",
+    "postingStopped": "Wstrzymano wszystkie publiczne publikacje. {{count}} publikacji Połączeń wstrzymanych na stronie Outreach.",
     "inFlight": "{{count}} przesyłanych treści nie można było wycofać.",
-    "postingResumed": "Wznowiono publiczne publikowanie. Wstrzymane Połączenia nadal czekają na stronie Zatwierdzenia."
+    "postingResumed": "Wznowiono publiczne publikacje. Wstrzymane publikacje Połączeń nadal czekają na stronie Outreach.",
+    "backToWaiting": "Szkic nr {{id}} ponownie czeka na zatwierdzenie."
   },
   "header": {
     "title": "Outreach",
@@ -89,8 +91,9 @@
     "stopPosting": "Zatrzymaj całe publiczne publikowanie",
     "lastPass": "Ostatni przebieg: <jobLink>Zadanie nr {{id}}</jobLink>",
     "refresh": "Odśwież",
-    "postingStoppedAlert": "Całe publiczne publikowanie jest zatrzymane: outreach i Połączenia niczego nie publikują, dopóki nie wznowisz działań. Zatwierdzone szkice outreach pozostają zatwierdzone; oczekujące publikacje Połączeń czekają na stronie Zatwierdzenia.",
-    "howItWorks": "Scout/draft runs queue comments here i nic nie zostanie opublikowane, dopóki nie zatwierdzisz tego. Zatwierdzone szkice Reddit, YouTube i Facebook zostaną opublikowane automatycznie, jeden po drugim, zgodnie z limitami publikowania; bot Discord wysyła szkice Discord."
+    "postingStoppedAlert": "Wstrzymano wszystkie publiczne publikacje: outreach i Połączenia nie publikują niczego, dopóki nie wznowisz działań. Zatwierdzone szkice outreach pozostają zatwierdzone; wstrzymane publikacje Połączeń czekają na stronie Outreach.",
+    "howItWorks": "Scout/draft runs queue comments here i nic nie zostanie opublikowane, dopóki nie zatwierdzisz tego. Zatwierdzone szkice Reddit, YouTube i Facebook zostaną opublikowane automatycznie, jeden po drugim, zgodnie z limitami publikowania; bot Discord wysyła szkice Discord.",
+    "accounts": "Konta"
   },
   "profile": {
     "title": "Co promujesz",
@@ -123,13 +126,16 @@
     "passTopicsLabel": "Tematy etapów",
     "youtubePassNote": "Etap YouTube przeszukuje słowa kluczowe funkcji Twojego profilu, a następnie przygotowuje szkice komentarzy z linkiem do repozytorium do Twojej akceptacji.",
     "approvedWaiting": "Kolejka publikacji ({{count}})",
-    "approvedNote": "Szkice Reddit, YouTube i Facebook są publikowane automatycznie, od najstarszych, jeden po drugim, zgodnie z limitami publikowania. Strona <approvalsLink>Zatwierdzenia</approvalsLink> pokazuje kolejkę; bot Discord wysyła szkice Discord.",
     "askInChat": "Zapytaj w Czat",
     "empty": "Brak oczekujących szkiców. Dodaj przejście Outreach do Kolejki Zadań lub poczekaj na zaplanowane cykle, a następnie Odśwież, aby zobaczyć nowe wpisy.",
     "grade": "ocena {{grade}}",
     "emptyDraft": "(pusty szkic)",
     "rejectAll": "Odrzuć wszystkie ({{count}})",
-    "rejectAllTooltip": "Odrzuć wszystkie szkice tutaj, czekające lub zatwierdzone, aby żadna z nich nie została opublikowana"
+    "rejectAllTooltip": "Odrzuć wszystkie szkice tutaj, czekające lub zatwierdzone, aby żadna z nich nie została opublikowana",
+    "approvedEditNote": "Zatwierdzone i w kolejce publikacji. Można je tutaj jeszcze przeredagować przed rozpoczęciem publikacji; zapisy zmian zachowują swoje miejsce w kolejce.",
+    "postTo": "opublikuj w {{account}}",
+    "newDraft": "Odpowiedz lub udostępnij szkic",
+    "newPost": "Opublikuj na koncie"
   },
   "source": {
     "title": "Źródło",
@@ -184,7 +190,8 @@
     "fixWarnings": "Napraw ostrzeżenia przedlotu (długość / ocena / pusta wersja robocza) przed zatwierdzeniem.",
     "saveEdits": "Zapisz edycje",
     "reject": "Odrzuć",
-    "note": "Zatwierdzony szkic Reddit, YouTube lub Facebook trafia do kolejki publikacji i jest publikowany automatycznie; bot Discord wysyła szkice Discord. Odrzucenie usuwa go z kolejki."
+    "note": "Zatwierdzony szkic Reddit, YouTube lub Facebook trafia do kolejki publikacji i jest publikowany automatycznie; bot Discord wysyła szkice Discord. Odrzucenie usuwa go z kolejki.",
+    "backToWaiting": "Powrót do oczekiwania"
   },
   "selected": {
     "title": "Wybrana wersja robocza",
@@ -260,8 +267,8 @@
   "postingDialog": {
     "resumeTitle": "Wznowić publiczne publikowanie?",
     "stopTitle": "Zatrzymać całe publiczne publikowanie?",
-    "resumeBody": "Posty mogą zostać ponownie opublikowane. Publikacje z wstrzymanych Połączeń pozostają na stronie Zatwierdzenia, dopóki ktoś ich nie zatwierdzi; zatwierdzone szkice outreach są ponownie publikowane z kolejki, gdy outreach jest włączony.",
-    "stopBody": "Nic nie zostanie opublikowane publicznie z tej instalacji, dopóki nie wznowisz działań: brak odpowiedzi lub udostępnień outreach, brak publikacji Połączeń, w tym zaplanowanych, czat oraz żądań MCP. Kolejkowe publikacje Połączeń są wstrzymywane na stronie Zatwierdzenia i wymagają ponownego zatwierdzenia; zatwierdzone szkice outreach pozostają zatwierdzone. Post, który jest już w trakcie wysyłania, może zostać dostarczony. Jest to oddzielne od przełącznika włączania outreach.",
+    "resumeBody": "Publikacje mogą zostać ponownie wysłane. Wstrzymane publikacje Połączeń pozostają na stronie Outreach, dopóki ktoś ich nie zatwierdzi; zatwierdzone szkice outreach są ponownie publikowane z kolejki, gdy outreach jest włączony.",
+    "stopBody": "Do czasu wznowienia nic nie zostanie opublikowane publicznie z tej instalacji: brak odpowiedzi ani udostępnień Outreach, brak publikacji Connections (w tym zaplanowanych, czatowych i zapytań MCP). Kolejkowe publikacje Connections zostaną wstrzymane na stronie Outreach i wymagają ponownego zatwierdzenia; zatwierdzone szkice Outreach pozostają zatwierdzone. Post przesyłany w danej chwili może zostać wysłany. Jest to oddzielone od przełącznika włączania Outreach.",
     "cancel": "Anuluj",
     "resume": "Wznów publikowanie",
     "stop": "Zatrzymaj publikowanie"
@@ -374,5 +381,41 @@
   },
   "find": {
     "help": "Szukaj postów, na które warto odpowiedzieć. Szkice trafiają do sekcji Oczekiwanie po zakończeniu przejścia."
+  },
+  "materials": {
+    "tab": "Materiały",
+    "help": "Linki i filmy, którymi może dzielić się szkic. Dla każdej dyskusji wybierany jest ten, który pasuje, lub żaden. Określ, co pokazuje każdy element: z tego dokonywany jest wybór.",
+    "add": "Dodaj",
+    "url": "Link",
+    "fill": "Wypełnij",
+    "fillTooltip": "Przeczytaj tytuł i opis strony z linku",
+    "title": "Tytuł",
+    "description": "Co pokazuje",
+    "topics": "Pasujące tematy",
+    "topicsHelp": "Oddzielone przecinkami, np.: generowanie wideo, ComfyUI",
+    "empty": "Jeszcze nic do udostępnienia. Dodaj link lub wypełnij swoją stronę, repozytorium i filmy w sekcji „Co promujesz”.",
+    "noDescription": "brak opisu",
+    "needsDescription": "Bez opisu tego, co pokazuje, ten element jest rzadko wybierany",
+    "enabled": "Użyj {{title}}",
+    "used_few": "W {{count}} szkicach, ostatnio {{when}}",
+    "used_many": "W {{count}} szkicach, ostatnio {{when}}",
+    "used_one": "W {{count}} szkicu, ostatnio {{when}}",
+    "neverUsed": "Jeszcze nie użyte w żadnym szkicu",
+    "restingToday": "odpoczywa do jutra",
+    "useIn": "Użyj w",
+    "uses": {
+      "comment": "komentarze",
+      "share": "posty z linkami"
+    },
+    "fromProfile": "Z sekcji „To, co promujesz”",
+    "remove": "Usuń z kosza",
+    "picked": "Udostępienia: {{title}}",
+    "linksHeading": "Linki i filmy",
+    "imagesHeading": "Obrazy",
+    "imagesHelp": "Infografiki przeznaczone do własnych postów outreachu. Picker nie wybiera ich jeszcze do komentarzy.",
+    "sharesNothing": "Nic nie udostępnia z kosza",
+    "change": "Zmień",
+    "noLink": "Brak linku",
+    "changedUnsaved": "Zmieniono. Zapisz zmiany lub zatwierdź, aby zachować je."
   }
 }

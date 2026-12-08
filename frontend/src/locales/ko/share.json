@@ -1,20 +1,4 @@
 {
-  "recipe": {
-    "loaded": "이 파일이 생성될 때 사용된 설정이 로드되었습니다. 필요한 내용을 조정한 후 생성하세요.",
-    "modelUnknown": "이 설치 버전에는 포함되지 않은 \"{{model}}\"로 제작되었습니다. 모델은 그대로 유지됩니다.",
-    "lorasMissing": "다음 LoRA를 찾을 수 없습니다: {{names}}.",
-    "needsStartImage": "시작 이미지를 사용하여 제작되었습니다: 일치하도록 이미지를 추가하세요.",
-    "needsStartImageNamed": "시작 이미지({{name}})를 사용하여 제작되었습니다: 일치하도록 추가하세요.",
-    "noneInFile": "해당 파일에는 Guaardvark 설정이 포함되어 있지 않습니다.",
-    "videoOnImagePage": "해당 파일에는 비디오 설정이 포함되어 있습니다. 비디오 생성에 드래그하여 로드하세요.",
-    "dropImageLabel": "여기에서 제작된 사진을 드래그하여 설정을 로드하세요",
-    "dropImageHint": "파일에 저장된 프롬프트, 모델, 시드 및 설정이 양식으로 다시 불러와집니다.",
-    "dropVideoLabel": "여기에서 제작된 클립을 드래그하여 설정을 로드하세요",
-    "dropVideoHint": "클립에 저장된 프롬프트, 모델, 시드 및 설정이 양식으로 다시 불러와집니다. 사진은 시작 프레임이 됩니다.",
-    "carriesSettings": "이 파일은 제작 시 사용된 설정을 포함하고 있습니다: {{label}}",
-    "openInImage": "이미지 생성에서 열기",
-    "openInVideo": "비디오 생성에서 열기"
-  },
   "export": {
     "open": "Shorts, TikTok, Reels용 내보내기",
     "openShort": "세로형 내보내기",

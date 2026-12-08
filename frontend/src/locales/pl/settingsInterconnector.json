@@ -88,7 +88,8 @@
     "backupNote": "Wszystkie istniejące Pliki zostanąi zarchiwizowane przed zastosowaniem zmian.",
     "completed": "Aktualizacja zakończona sukcesem",
     "applied": "Zastosowano {{applied}} plików ({{created}} nowych, {{updated}} zmodyfikowanych)",
-    "backupsSaved": "Kopie zapasowe zapisane w: {{path}}"
+    "backupsSaved": "Kopie zapasowe zapisane w: {{path}}",
+    "networkPaused": "Dostęp do sieci: {{mode}} · wstrzymano sprawdzanie aktualizacji"
   },
   "fleet": {
     "thisKey": "Klucz tej maszyny: {{key}}",
@@ -113,6 +114,8 @@
     "disabled": "Sieciowy Interconnector wyłączony",
     "disableFailed": "Błąd wyłączania: {{error}}",
     "saved": "Konfiguracja zapisana pomyślnie",
+    "enabledSaved": "Interconnector sieciowy włączony i zapisany",
+    "enableNeedsFields": "Nie jest jeszcze włączony. Wypełnij {{fields}}, a następnie naciśnij Zapisz konfigurację.",
     "savedNotEnrolled": "Konfiguracja zapisana, ale główny węzeł nie zarejestrował tej maszyny: {{reason}}",
     "savedPending": "Konfiguracja zapisana. Zatwierdź tę maszynę na głównym węźle (klucz {{fingerprint}}).",
     "savedInFleet": "Konfiguracja zapisana; ta maszyna jest częścią floty",
@@ -162,6 +165,8 @@
     "disable": "Wyłącz Interconnector Sieci",
     "enable": "Włącz Interconnector Sieci",
     "statusHelp": "Zezwól tej instancji na łączenie się z innymi węzłami Guaardvark",
+    "enabledNotSaved": "Nie jest jeszcze włączony: te ustawienia nie są zapisane. Naciśnij Zapisz konfigurację, aby go włączyć.",
+    "enabledNotSavedMissing": "Nie jest jeszcze włączony. Wypełnij {{fields}}, a następnie naciśnij Zapisz konfigurację.",
     "configuration": "Konfiguracja",
     "nodeMode": "Tryb Węzła",
     "modeMaster": "Master (Serwer)",
@@ -287,5 +292,34 @@
     "disconnectNode": "Rozłącz węzeł",
     "broadcastStartedId": "Rozgłaszanie rozpoczęte: {{id}}",
     "pending": "oczekujące"
+  },
+  "preflight": {
+    "titleOk": "Gotowy do synchronizacji: {{n}} plików zostanie wysłanych z tej maszyny",
+    "titleWarn": "Sprawdź przed synchronizacją: {{n}} plików zostanie wysłanych, ale druga maszyna może nie otrzymać plików niezbędnych do uruchomienia",
+    "details": "Szczegóły",
+    "hide": "Ukryj",
+    "recheck": "Sprawdź ponownie",
+    "retry": "Powtórz",
+    "failed": "Nie można odczytać sprawdzenia synchronizacji: {{error}}",
+    "uncommittedNotSent": "Niezapisane i poza ścieżkami synchronizacji (nie wysłane)",
+    "uncommittedSent": "Niezapisane, wysłane tylko z tego dysku",
+    "trackedNotSent": "Śledzone pliki, których synchronizacja nie wyśle",
+    "modified": "Śledzone pliki z niezapisanymi zmianami (wersja na tym dysku jest wysyłana)",
+    "ignoredSent": "Ignorowane przez git, wewnątrz ścieżek synchronizacji (wysłane z tego dysku)",
+    "codes": {
+      "startup_files_left_out": "Druga maszyna nie otrzyma {{n}} pakietu(ów) lub pliku(ów), które jej backend lub serwer deweloperski ładuje przy starcie: {{names}}. Dodaj je do default_sync_paths, w przeciwnym razie wystąpi błąd przy następnym starcie.",
+      "no_repository": "Ta instalacja nie posiada git checkout ani manifestu plików, więc przesyłane są tylko foldery nazwane w ścieżkach synchronizacji.",
+      "inventory_off": "{{n}} śledzonego/ych pliku/ów poza ścieżkami synchronizacji nie jest przesyłanych (dokumenty, opakowania, kontenery i pliki pulpitu). Synchronizacja zapasowa celowo je pomija; inny komputer ich nie ładuje.",
+      "uncommitted_not_sent": "{{n}} pliku/ów nie jest zatwierdzonych (committed) i znajdują się poza ścieżkami synchronizacji, więc nie są przesyłane; inny komputer ich nie ładuje.",
+      "uncommitted_sent_from_disk": "{{n}} pliku/ów nie jest zatwierdzonych. Są przesyłane z tego dysku, ale repozytorium ich nie posiada.",
+      "too_large": "{{n}} śledzonego/ych pliku/ów zostaje z tyłu, ponieważ przekraczają limit rozmiaru pojedynczego pliku.",
+      "missing_on_disk": "{{n}} śledzonego/ych pliku/ów brakuje na tym dysku, więc inny komputer zachowuje kopię, którą posiada.",
+      "over_bulk_limit": "Zestaw synchronizacji ({{n}} plików) przekracza limit pojedynczego żądania; pobieranie plików w jednym żądaniu zostało przerwane. Update Now nie jest na to narażony.",
+      "kept_back_by_rule": "{{n}} śledzonego/ych pliku/ów jest zatrzymywanych przez regułę wykluczenia, listę nigdy nie synchronizowanych lub ochronę prywatnych folderów (dane, sekrety, porządkowanie repozytorium, własne rozszerzenia tej instalacji).",
+      "too_large_media": "{{n}} śledzonego/ych pliku/ów multimedialnych zostaje z tyłu, ponieważ przekraczają limit rozmiaru pojedynczego pliku.",
+      "links": "{{n}} śledzonych linków symbolicznych do folderów nie odtworzy na drugiej maszynie; wysyłane są pliki, do których prowadzą.",
+      "modified_not_committed": "{{n}} śledzonego pliku(ów) ma zmiany, które nie zostały zatwierdzone; wysyłana jest wersja z tego dysku.",
+      "ignored_sent_from_disk": "{{n}} pliku(ów), które git ignoruje, znajduje się w ścieżkach synchronizacji i są wysyłane z tego dysku."
+    }
   }
 }

@@ -95,8 +95,8 @@
     "summary_other": "{{count}} elementos están esperando tu decisión.",
     "empty": "Nada está esperando por ti.",
     "showAll": "Haz clic para leer el borrador completo",
-    "more": "{{count}} más en la página de Aprobaciones",
-    "openOn": "Abrir en la página de Aprobaciones, pestaña {{tab}}",
+    "more": "{{count}} más",
+    "openOn": "Abrir en la página {{page}}",
     "sections": {
       "outreach": "Borradores de Difusión",
       "ready": "Aprobados, listos para publicar",

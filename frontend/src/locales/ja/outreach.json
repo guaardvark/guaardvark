@@ -51,7 +51,8 @@
     "toggle": "toggleに失敗しました: {{error}}",
     "stop": "stopに失敗しました: {{error}}",
     "resume": "resumeに失敗しました: {{error}}",
-    "citation": "citationの取得に失敗しました: {{error}}"
+    "citation": "citationの取得に失敗しました: {{error}}",
+    "unapprove": "返送できませんでした: {{error}}"
   },
   "info": {
     "profileSaved": "プロフィールを保存しました。下書き、リンク、スニペットはこれらから取得されます。",
@@ -59,15 +60,16 @@
     "approved": "下書き #{{id}} を承認しました。",
     "rejected": "下書き #{{id}} を却下しました。",
     "redrafted": "再下書き済み（評価 {{grade}}）: {{reason}}",
-    "saved": "下書き #{{id}} を保存しました。まだキュー内にあり、投稿はされていません。",
+    "saved": "下書き #{{id}} を保存しました。投稿は行われません。",
     "updatedDraft": "下書き #{{id}} を更新しました。承認待ちのキューに入っています。",
     "createdDraft": "下書き #{{id}} を作成しました。承認待ちのキューに入っています。",
     "passQueued": "{{platform}} パスがジョブキューにタスク #{{id}} として追加されました。",
     "scouted": "{{host}} をスカウトしました（{{source}}）。トピックは事前入力されています。下書きの前に編集してください。",
     "scoutedUrl": "URL",
-    "postingStopped": "すべての公開投稿を停止しました。{{count}} 件のキュー内の接続の公開が承認ページで保留されています。",
+    "postingStopped": "すべての公開投稿を停止しました。{{count}} 件の Connections 投稿が Outreach ページで保留されています。",
     "inFlight": "{{count}} 件の送信中のメッセージは取り消せませんでした。",
-    "postingResumed": "公開投稿を再開しました。保留中の接続の公開は、まだ承認ページで待機中です。"
+    "postingResumed": "公開投稿を再開しました。保留中の Connections 投稿は引き続き Outreach ページで待機します。",
+    "backToWaiting": "下書き #{{id}} が再度承認待ちに戻りました。"
   },
   "header": {
     "title": "アウトリーチ",
@@ -83,8 +85,9 @@
     "stopPosting": "すべての公開投稿を停止",
     "lastPass": "最終パス: <jobLink>ジョブ #{{id}}</jobLink>",
     "refresh": "更新",
-    "postingStoppedAlert": "すべての公開投稿が停止しています。再開するまで、アウトリーチおよび接続の公開は行われません。承認済みのアウトリーチ下書きは承認されたままとなり、キュー内の接続の公開は承認ページで待機します。",
-    "howItWorks": "Scout/draft runsはここにコメントをキューに追加します。承認するまで何も投稿されません。承認されたReddit、YouTube、Facebookのドラフトは、投稿制限の範囲内で一つずつ自動的に投稿されます。DiscordボットはDiscordのドラフトを送信します。"
+    "postingStoppedAlert": "すべての公開投稿が停止中：再開するまで Outreach と Connections は何も投稿しません。承認済みの Outreach 下書きは承認されたまま維持され、保留中の Connections 投稿は Outreach ページで待機します。",
+    "howItWorks": "Scout/draft runsはここにコメントをキューに追加します。承認するまで何も投稿されません。承認されたReddit、YouTube、Facebookのドラフトは、投稿制限の範囲内で一つずつ自動的に投稿されます。DiscordボットはDiscordのドラフトを送信します。",
+    "accounts": "アカウント"
   },
   "profile": {
     "title": "プロモーション内容",
@@ -113,13 +116,16 @@
     "passTopicsLabel": "パスのトピック",
     "youtubePassNote": "YouTubeパスは、プロフィールの特長キーワードをスカウトし、承認のためにリポジトリリンクを含むコメントを下書きします。",
     "approvedWaiting": "投稿キュー（{{count}}）",
-    "approvedNote": "Reddit、YouTube、Facebookのドラフトは、投稿制限の範囲内で古いものから一つずつ自動的に投稿されます。<approvalsLink>「承認」ページ</approvalsLink>でキューを確認できます。DiscordボットはDiscordのドラフトを送信します。",
     "askInChat": "チャットで質問",
     "empty": "保留中の下書きはありません。ジョブキューにアウトリーチパスを追加するか、スケジュールされたティックを待ってから更新して新しい項目を確認してください。",
     "grade": "{{grade}}を評価",
     "emptyDraft": "（空の下書き）",
     "rejectAll": "すべて拒否（{{count}}）",
-    "rejectAllTooltip": "待機中または承認済みのすべてのドラフトを拒否し、すべてを未投稿にします"
+    "rejectAllTooltip": "待機中または承認済みのすべてのドラフトを拒否し、すべてを未投稿にします",
+    "approvedEditNote": "承認済みで投稿キューに入っています。投稿開始まではここで再編集可能です。編集を保存してもキュー内の順序は維持されます。",
+    "postTo": "{{account}} に投稿",
+    "newDraft": "返信または共有の下書き",
+    "newPost": "アカウントに投稿"
   },
   "source": {
     "title": "ソース",
@@ -172,7 +178,8 @@
     "fixWarnings": "承認前にプリフライトの警告（長さ / 評価 / 空の下書き）を修正してください。",
     "saveEdits": "編集を保存",
     "reject": "拒否",
-    "note": "承認されたReddit、YouTube、またはFacebookのドラフトは投稿キューに追加され、自動的に投稿されます。DiscordボットはDiscordのドラフトを送信します。「拒否」を選択するとキューから削除されます。"
+    "note": "承認されたReddit、YouTube、またはFacebookのドラフトは投稿キューに追加され、自動的に投稿されます。DiscordボットはDiscordのドラフトを送信します。「拒否」を選択するとキューから削除されます。",
+    "backToWaiting": "待機に戻す"
   },
   "selected": {
     "title": "選択された下書き",
@@ -248,8 +255,8 @@
   "postingDialog": {
     "resumeTitle": "公開投稿を再開しますか？",
     "stopTitle": "すべての公開投稿を停止しますか？",
-    "resumeBody": "投稿を再開できます。保留中のConnectionsの公開内容は、誰かが承認するまで「承認」ページに留まります。アウトリーチが有効な間、承認されたアウトリーチのドラフトは再びキューから投稿されます。",
-    "stopBody": "再開するまで、このインストールからの公開は一切行われません。アウトリーチの返信やシェア、および予約済み、チャット、MCPリクエストを含むConnectionsの公開も停止します。キューにあるConnectionsの公開は承認ページで保留され、再度承認が必要になります。承認済みのアウトリーチ下書きは承認されたまま維持されます。送信中の投稿は、まだ送信される可能性があります。これはアウトリーチの有効スイッチとは別の設定です。",
+    "resumeBody": "投稿を再開できます。保留中の Connections 投稿は承認されるまで Outreach ページに留まります。Outreach が有効な間、承認済みの Outreach 下書きはキューから再度投稿されます。",
+    "stopBody": "再開するまで、このインストールから公開されるものはありません。アウトリーチの返信や共有、およびスケジュール済み、チャット、MCPリクエストを含む接続の公開は行われません。キューにある接続の公開はアウトリーチページに保持され、再度承認が必要です。承認済みのアウトリーチ下書きは承認されたままです。送信中の投稿は送信される可能性があります。これはアウトリーチの有効化スイッチとは別個のものです。",
     "cancel": "キャンセル",
     "resume": "投稿を再開",
     "stop": "投稿を停止"
@@ -362,5 +369,39 @@
   },
   "find": {
     "help": "回答する価値のある投稿を探します。パスが完了すると、下書きは「待機中」に入ります。"
+  },
+  "materials": {
+    "tab": "素材",
+    "help": "下書きで共有可能なリンクと動画。各ディスカッションに対し、最適なものが選択されるか、何も選択されません。各アイテムが何を示すかを入力してください。それが選択の基準となります。",
+    "add": "追加",
+    "url": "リンク",
+    "fill": "入力",
+    "fillTooltip": "リンク先のページのタイトルと説明を読み取ります",
+    "title": "タイトル",
+    "description": "内容",
+    "topics": "適合するトピック",
+    "topicsHelp": "カンマ区切りで入力してください。例：video generation, ComfyUI",
+    "empty": "まだ共有できるものはありません。リンクを追加するか、「宣伝内容」の下にサイト、リポジトリ、動画を入力してください。",
+    "noDescription": "説明なし",
+    "needsDescription": "内容の説明がない場合、このアイテムが選択されることはほとんどありません",
+    "enabled": "{{title}} を使用",
+    "used_other": "{{count}} 個の下書きで使用、最終更新：{{when}}",
+    "neverUsed": "まだ下書きで使用されていません",
+    "restingToday": "明日まで休止中",
+    "useIn": "次で使用",
+    "uses": {
+      "comment": "コメント",
+      "share": "リンク投稿"
+    },
+    "fromProfile": "プロモーション内容から",
+    "remove": "ゴミ箱から削除",
+    "picked": "シェア: {{title}}",
+    "linksHeading": "リンクと動画",
+    "imagesHeading": "画像",
+    "imagesHelp": "アウトリーチの投稿用に保持されるインフォグラフィックです。現在はコメント用に選択されません。",
+    "sharesNothing": "ゴミ箱から何もシェアしません",
+    "change": "変更",
+    "noLink": "リンクなし",
+    "changedUnsaved": "変更されました。保存するか、承認して保持してください。"
   }
 }

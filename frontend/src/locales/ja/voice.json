@@ -57,14 +57,14 @@
     "savedVoiceMissingThisEngine": "保存された音声はこのエンジンのリストに含まれていません。選択するまで、返答には{{voice}}が使用されます。",
     "noVoiceInstalled": "音声がインストールされていません：<settingsLink>音声設定</settingsLink>でインストールするか、Audio FoundryをKokoro音声パックをインストールした状態で実行するまで、返答を読み上げることはできません。",
     "shortcutHint": "Ctrl+Shift+Space：タップで開始または停止、長押しで発話",
-    "voicePage": "音声ページ",
     "voiceSettings": "音声設定",
     "myVoices": "マイ音声",
     "builtInVoices": "内蔵音声",
     "ownVoiceStoppedOption": "{{name}} (Audio Foundryは実行されていません)",
     "ownVoiceGoneOption": "{{name}} (保存されていません)",
     "ownVoiceStopped": "{{name}} は実行されていない Audio Foundry プラグインによって話されます。プラグインを実行するか、別の音声を選択するまで、返答は読み上げられません。",
-    "ownVoiceGone": "保存された音声 {{name}} は削除されたか、同意が撤回されました。別の音声を選択するまで、返答は読み上げられません。"
+    "ownVoiceGone": "保存された音声 {{name}} は削除されたか、同意が撤回されました。別の音声を選択するまで、返答は読み上げられません。",
+    "voiceStatus": "このマシン"
   },
   "settingsManager": {
     "recordingVolumeRange": "録音音量は0から2の間である必要があります",
@@ -80,8 +80,6 @@
       "insecure": "HTTPSまたはlocalhostが必要です"
     },
     "statusFailed": "音声の状態を読み取れませんでした",
-    "title": "音声",
-    "intro": "上部バー（またはサイドバー）のマイクで話しかけてください。発言内容はフローティングチャット、または開いている場合はチャットページに送信され、返答が読み上げられます。",
     "thisMachine": "このマシン",
     "refresh": "更新",
     "microphone": "マイク",
@@ -97,11 +95,9 @@
     "installVoice": "音声設定（以下）で音声をインストールするか、Kokoroの音声パックをインストールした状態でAudio Foundryを開始してください。",
     "installed": "インストール済み",
     "missing": "未インストール",
-    "openVoiceSettings": "音声設定を開く",
     "rightNow": "現在: {{state}}",
     "recentlyHeard": "最近聴いたもの",
-    "nothingHeard": "まだ何もありません。マイクをクリックして話してください。",
-    "howMicListens": "マイクの聞き取り設定"
+    "nothingHeard": "まだ何もありません。マイクをクリックして話してください。"
   },
   "settingsModal": {
     "volumeTestFailed": "音量テストの開始に失敗しました: {{error}}",

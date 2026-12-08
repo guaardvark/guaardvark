@@ -1,0 +1,111 @@
+{
+  "title": "Lungo Piano",
+  "subtitle": "Un'unica ripresa continua, renderizzata in un unico passaggio tra i keyframe fissati",
+  "cards": {
+    "take": "Piano",
+    "player": "Piano completato",
+    "filmstrip": "Keyframes"
+  },
+  "picker": {
+    "label": "Piano",
+    "new": "Nuovo piano",
+    "untitled": "Piano senza titolo",
+    "seconds": "{{seconds}} s"
+  },
+  "form": {
+    "brief": "Breve descrizione",
+    "briefHelp": "Cosa mostra la ripresa dal primo all'ultimo fotogramma",
+    "duration": "Durata (s)",
+    "durationHelp": "{{min}} a {{max}} s; un keyframe ogni {{step}} s",
+    "look": "Look",
+    "lookHelp": "Opzionale: luce, palette, stile artistico",
+    "camera": "Camera",
+    "plan": "Pianifica piano",
+    "planning": "Pianificazione…",
+    "replan": "Pianifica di nuovo"
+  },
+  "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
+  "speed": {
+    "label": "Velocità di rendering",
+    "lightning": "Lightning",
+    "standard": "Standard",
+    "lightningMissing": "I LoRA Lightning non sono installati, quindi un piano Lightning viene renderizzato con i passi standard."
+  },
+  "actions": {
+    "makeKeyframes": "Crea keyframes",
+    "renderTake": "Renderizza piano",
+    "keyframesNeeded_one": "Il keyframe {{count}} ha ancora bisogno della sua immagine.",
+    "keyframesNeeded_other": "I keyframe {{count}} hanno ancora bisogno delle loro immagini.",
+    "keyframesReady": "Ogni keyframe ha la sua immagine.",
+    "download": "Scarica"
+  },
+  "status": {
+    "new": "Non ancora pianificato",
+    "planned": "Pianificato",
+    "keyframes_ready": "Keyframes pronti",
+    "ready": "Pronto",
+    "done": "Piano renderizzato",
+    "failed": "Fallito",
+    "running": "In corso"
+  },
+  "progress": {
+    "plan": "Pianificazione della ripresa · {{elapsed}}",
+    "keyframes": "Creazione dei keyframe: {{done}} di {{total}} hanno un'immagine · {{elapsed}}",
+    "segments": "Rendering della ripresa · {{elapsed}}",
+    "join": "Unione delle clip · {{elapsed}}"
+  },
+  "player": {
+    "empty": "La ripresa verrà riprodotta qui una volta renderizzata.",
+    "cleared": "Il piano è cambiato dall'ultimo rendering. Renderizza di nuovo la ripresa per vederla."
+  },
+  "strip": {
+    "empty": "Pianifica una ripresa, o scegline una, per vedere i suoi keyframe.",
+    "noPlan": "Questa ripresa non ha ancora un piano.",
+    "noPicture": "Nessuna immagine ancora",
+    "at": "{{seconds}} s",
+    "stretch": "{{seconds}} s",
+    "noMotion": "Nessun movimento registrato",
+    "editMotion": "Clicca per modificare ciò che si muove in questo segmento",
+    "menu": "Azioni keyframe",
+    "hint": "Trascina un keyframe per spostarlo. Clicca con il tasto destro su uno per altre opzioni."
+  },
+  "keyframeStatus": {
+    "done": "Pronto",
+    "pending": "Manca immagine",
+    "stale": "Non aggiornato",
+    "running": "In creazione",
+    "failed": "Fallito"
+  },
+  "source": {
+    "file": "La tua immagine",
+    "render": "Generata",
+    "nest": "Generata intorno al vicino"
+  },
+  "menu": {
+    "changePicture": "Cambia immagine…",
+    "editDescription": "Modifica descrizione…",
+    "regenerate": "Rigenera",
+    "generate": "Genera dalla descrizione",
+    "insertBefore": "Inserisci keyframe prima di…",
+    "insertAfter": "Inserisci keyframe dopo…",
+    "delete": "Elimina…"
+  },
+  "dialogs": {
+    "pickPicture": "Scegli un'immagine per il fotogramma chiave {{number}}",
+    "descriptionTitle": "Descrizione fotogramma chiave {{number}}",
+    "descriptionLabel": "Cosa mostra l'immagine in questo momento",
+    "motionTitle": "Movimento da {{from}} s a {{to}} s",
+    "motionLabel": "Cosa si muove in questo intervallo, prima la telecamera",
+    "insertTitle": "Nuovo fotogramma chiave a {{seconds}} s",
+    "insertNote": "La ripresa diventa lunga {{seconds}} s.",
+    "save": "Salva",
+    "insert": "Inserisci",
+    "deleteWithFile": "Elimina il fotogramma chiave {{number}}? Il suo file immagine verrà eliminato dal disco e la ripresa diventerà lunga {{seconds}} s.",
+    "deleteNoFile": "Elimina il fotogramma chiave {{number}}? La ripresa diventerà lunga {{seconds}} s.",
+    "deleteConfirm": "Elimina fotogramma chiave"
+  },
+  "errors": {
+    "list": "Impossibile caricare le riprese",
+    "load": "Impossibile caricare questa ripresa"
+  }
+}

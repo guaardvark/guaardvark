@@ -76,7 +76,11 @@
     "regenerate": "Regenerar",
     "tip": "Consejo: La guía da forma al TRATAMIENTO VISUAL primero (el arco narrativo creativo en tu estilo exacto), y luego los prompts por toma se derivan de él. Ejemplo: “un pistolero vampiro solitario busca venganza; el pueblo despierta con no muertos en el drop; belleza tranquila y trágica en el outro”. El Director usa un modelo pequeño/rápido dedicado (gemma4:e4b por defecto, sustituible vía director_model en los Ajustes) — separado de tu modelo principal de chat/cerebro — para una salida JSON estructurada y fiable. El botón manual \"Regen this storyboard\" ahora añade una variación aleatoria a la semilla para que el mismo prompt produzca normalmente una imagen visiblemente diferente.",
     "locked": "El plan está bloqueado (la generación ha comenzado o finalizado). Los prompts de arriba son los que produjo el Director y los que se usaron para las imágenes fijas + movimiento.",
-    "unlabeled": "sin etiqueta"
+    "unlabeled": "sin etiqueta",
+    "sings": "Canta",
+    "singsTooltip": "Haz clic para que este corte sea una toma cantada o una simple",
+    "singsCoverage": "La voz se escucha en el {{pct}}% de este corte. Haz clic para alternar entre cantado y simple.",
+    "singsAria": "Toma cantada para el corte {{index}}"
   },
   "versions": {
     "loadFailed": "No se pudieron cargar las versiones",
@@ -197,7 +201,20 @@
     "keyframeModelHelp": "MOSS-Image renderiza las imágenes fijas a través de ComfyUI en sus Ajustes de la página de Imágenes, Z-Image Turbo offline con el modelo de la página de Imágenes; FLUX-schnell y SDXL se renderizan a través de ComfyUI.",
     "addToQueue": "Añadir otro a la cola",
     "submit": "Crear y Analizar",
-    "queueHint": "Hay una generación en curso; las creaciones adicionales se añadirán a la cola (el trabajo de la GPU se serializa automáticamente)."
+    "queueHint": "Hay una generación en curso; las creaciones adicionales se añadirán a la cola (el trabajo de la GPU se serializa automáticamente).",
+    "singer": "Cantante en cámara",
+    "singerHint": "El personaje del elenco canta la canción en algunos cortes, con los labios sincronizados con la voz principal. La voz se separa de la canción primero; el video final reproduce la canción completa.",
+    "singerInstall": "Instalar ({{size}} GB, {{license}})",
+    "singerNeedsInstall": "El cantante en cámara necesita su modelo. Usa Instalar junto al interruptor y luego crea el video.",
+    "addPhoto": "Añadir una foto de quién aparece en el video (opcional)",
+    "addAnotherPhoto": "Añadir otra foto de la misma persona",
+    "photoHelp": "Cada toma se crea a partir de la foto, por lo que la persona en pantalla es la de tu imagen. Una foto es suficiente.",
+    "photoAlt": "Foto de la persona en el video",
+    "removePhoto": "Eliminar esta foto",
+    "whoSings": "¿Quién canta?",
+    "whoSingsAuto": "Leer de la foto",
+    "whoSingsWoman": "Una mujer",
+    "whoSingsMan": "Un hombre"
   },
   "list": {
     "title": "Tus videos musicales",

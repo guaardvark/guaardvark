@@ -57,14 +57,14 @@
     "savedVoiceMissingThisEngine": "Twój zapisany Głos nie jest jednym z głosów tego silnika; odpowiedzi używają {{voice}}, aż wybierzesz inny.",
     "noVoiceInstalled": "Nie zainstalowano Głosu: odpowiedzi nie mogą być wypowiadane, dopóki nie zostanie zainstalowany w <settingsLink>Ustawieniach Głosu</settingsLink> lub gdy Audio Foundry będzie działać z zainstalowanym pakietem głosu Kokoro.",
     "shortcutHint": "Ctrl+Shift+Space: dotknij, aby rozpocząć lub zatrzymać, przytrzymaj, aby mówić",
-    "voicePage": "Strona Głos",
     "voiceSettings": "Ustawienia Głosu",
     "myVoices": "Moje głosy",
     "builtInVoices": "Wbudowane głosy",
     "ownVoiceStoppedOption": "{{name}} (Audio Foundry nie jest uruchomione)",
     "ownVoiceGoneOption": "{{name}} (już nie zapisane)",
     "ownVoiceStopped": "{{name}} jest obsługiwane przez wtyczkę Audio Foundry, która nie jest uruchomiona. Odpowiedzi nie będą wypowiadane, dopóki nie zostanie ona uruchomiona lub nie wybierzesz innego głosu.",
-    "ownVoiceGone": "Zapisany głos {{name}} został usunięty lub wycofano zgodę na jego użycie. Odpowiedzi nie będą wypowiadane, dopóki nie wybierzesz innego głosu."
+    "ownVoiceGone": "Zapisany głos {{name}} został usunięty lub wycofano zgodę na jego użycie. Odpowiedzi nie będą wypowiadane, dopóki nie wybierzesz innego głosu.",
+    "voiceStatus": "Ta maszyna"
   },
   "settingsManager": {
     "recordingVolumeRange": "Głośność nagrywania musi być w zakresie od 0 do 2",
@@ -80,8 +80,6 @@
       "insecure": "Wymagane HTTPS lub localhost"
     },
     "statusFailed": "Nie można odczytać statusu Głosu",
-    "title": "Głos",
-    "intro": "Mów do mikrofonu w górnym pasku (lub w pasku bocznym). To, co powiesz, trafi do Pływającego czatu lub do strony Czat, gdy jest ona otwarta, a odpowiedzi będą odczytywane na głos.",
     "thisMachine": "Ta maszyna",
     "refresh": "Odśwież",
     "microphone": "Mikrofon",
@@ -99,11 +97,9 @@
     "installVoice": "Zainstaluj głos w Ustawieniach Głos (poniżej) lub uruchom Audio Foundry z zainstalowanym pakietem głosu Kokoro.",
     "installed": "Zainstalowane",
     "missing": "Brak",
-    "openVoiceSettings": "Otwórz Ustawienia Głos",
     "rightNow": "Obecnie: {{state}}",
     "recentlyHeard": "Ostatnio usłyszane",
-    "nothingHeard": "Nic jeszcze. Kliknij mikrofon i mów.",
-    "howMicListens": "Jak mikrofon nasłuchuje"
+    "nothingHeard": "Nic jeszcze. Kliknij mikrofon i mów."
   },
   "settingsModal": {
     "volumeTestFailed": "Nie udało się uruchomić testu głośności: {{error}}",

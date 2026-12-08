@@ -184,15 +184,17 @@
     "approvedOne": "已批准 1 项",
     "rejectedOne": "已拒绝 1 项",
     "cleared": "已删除 {{total}} 条已决定记录（{{rejected}} 条已拒绝，{{cleared}} 条已关闭）。{{approved}} 条批准记录和 {{open}} 个待处理项未受影响。",
-    "reason": "{{item}}：{{reason}}"
+    "reason": "{{item}}：{{reason}}",
+    "batch": "批次 {{batch}}：每条记录都记录了名称。",
+    "staleCleared_other": "已关闭 {{count}} 个过期保留。"
   },
   "confirm": {
     "approveTitle_other": "批准 {{count}} 项？",
     "rejectTitle_other": "拒绝 {{count}} 项？",
-    "approveText": "每一项都会按顺序单独批准，并各自生成一条附带您备注的批准记录。无法批准的项将保持待处理状态，并显示原因。",
+    "approveText": "每项都将独立按顺序批准，并生成独立的批准记录。记录中的备注将注明这是批量批准，并包含批次 ID 和您的备注。无法批准的一项将保持打开状态，并显示原因。",
     "approveNothing": "这里没有可以批量批准的项：每一项都已被拦截或涉及离开本机的路径。勾选下方选项以包含已拦截的项，或取消。",
     "approveNothingOwn": "这里没有可以批量批准的项：每一项都涉及离开本机的路径。请逐一打开，单独批准并附上备注。",
-    "rejectText": "每一项都会单独拒绝，并各自生成一条附带您备注的记录。git 记录不在此列表中：它们无法在此拒绝。",
+    "rejectText": "每项都将独立被拒绝并生成独立的记录，备注为批量拒绝，包含批次 ID 和您的备注。Git 记录不在此列表中：它们无法在此处被拒绝。",
     "items": "条目",
     "itemsShown": "显示 {{count}} / {{total}} 项",
     "itemsSelected": "已选 {{count}} / {{total}} 项",
@@ -213,7 +215,10 @@
     "keepsShown": "此标签页或筛选条件下未显示的行",
     "keepsSelected": "您未选中的行",
     "approveLabel": "批准 {{count}} 项",
-    "rejectLabel": "拒绝 {{count}} 项"
+    "rejectLabel": "拒绝 {{count}} 项",
+    "typeLabel": "输入 {{phrase}} 以确认",
+    "typeHelp": "批准显示的每一行（包括被阻止的项目）需要输入指定的短语。",
+    "typePhrase": "approve {{count}}"
   },
   "history": {
     "clear": "清除历史…",
@@ -237,5 +242,17 @@
     "quotedPosture": "变更内容（引用）",
     "quoted": "{{label}}：",
     "more": "还有 {{count}} 个发现项未在此显示。"
+  },
+  "stale": {
+    "clear": "正在清除过期记录 ({{count}})…",
+    "clearTooltip": "关闭源监控不再跟踪的保留：文件再次更改且有更新的保留覆盖它，或者文件已丢失。没有任何内容被批准。",
+    "chip": "过期",
+    "chipTooltip": "监控不再为该项目保留此文件：同一文件上的更新保留已覆盖当前的保留，或者文件已丢失。批准它将不接受任何内容。清除过期将关闭它。",
+    "title_other": "关闭 {{count}} 个过期保留？",
+    "text": "每一项都将作为“已清除”而非“已批准”被关闭，并附带备注说明这是批量清除过期保留。同一文件上的更新保留将保持打开，供您决定。",
+    "count": "已关闭过期保留",
+    "why": "为什么它们已过期",
+    "keeps": "所有仍被监控的持有项、所有其他打开的项目以及所有已决定的记录",
+    "confirm": "关闭 {{count}}"
   }
 }

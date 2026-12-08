@@ -44,6 +44,7 @@
     "removeTooltip": "删除 {{location}}；安装后将重新出现。",
     "remove": "移除",
     "installHint": "安装将下载 {{what}}。点击之前不会下载任何内容。",
+    "problem": "{{location}} 中的文件不符合安装要求：{{problem}}。",
     "now": "当前：{{checks}}",
     "installFailed": "安装失败：{{error}}",
     "removeTitle": "移除 {{name}}？",

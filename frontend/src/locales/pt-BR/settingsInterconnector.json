@@ -86,7 +86,8 @@
     "backupNote": "Todos os arquivos existentes serão salvos em backup antes de as alterações serem aplicadas.",
     "completed": "Atualização concluída com sucesso",
     "applied": "Arquivos {{applied}} aplicados ({{created}} novos, {{updated}} modificados)",
-    "backupsSaved": "Backups salvos em: {{path}}"
+    "backupsSaved": "Backups salvos em: {{path}}",
+    "networkPaused": "Acesso à Rede: {{mode}} · verificações de atualização pausadas"
   },
   "fleet": {
     "thisKey": "Chave desta máquina: {{key}}",
@@ -111,6 +112,8 @@
     "disabled": "Interconector de Rede desativado",
     "disableFailed": "Falha ao desativar: {{error}}",
     "saved": "Configuração salva com sucesso",
+    "enabledSaved": "Interconnector de Rede ativado e salvo",
+    "enableNeedsFields": "Ainda não está ativo. Preencha {{fields}} e pressione Salvar Configuração.",
     "savedNotEnrolled": "Configuração salva, mas o mestre não inscreveu esta máquina: {{reason}}",
     "savedPending": "Configuração salva. Aprove esta máquina no mestre (chave {{fingerprint}}).",
     "savedInFleet": "Configuração salva; esta máquina faz parte da frota",
@@ -160,6 +163,8 @@
     "disable": "Desativar Interconnector de Rede",
     "enable": "Ativar Interconnector de Rede",
     "statusHelp": "Permitir que esta instância se conecte a outros nós do Guaardvark",
+    "enabledNotSaved": "Ainda não está ativo: estas configurações não foram salvas. Pressione Salvar Configuração para ativá-lo.",
+    "enabledNotSavedMissing": "Ainda não está ativo. Preencha {{fields}} e pressione Salvar Configuração.",
     "configuration": "Configuração",
     "nodeMode": "Modo do Nó",
     "modeMaster": "Mestre (Servidor)",
@@ -285,5 +290,34 @@
     "disconnectNode": "Desconectar nó",
     "broadcastStartedId": "Transmissão iniciada: {{id}}",
     "pending": "pendente"
+  },
+  "preflight": {
+    "titleOk": "Pronto para sincronizar: {{n}} Arquivos serão enviados desta máquina",
+    "titleWarn": "Verifique antes de sincronizar: {{n}} Arquivos serão enviados, mas a outra máquina pode perder Arquivos necessários para iniciar",
+    "details": "Detalhes",
+    "hide": "Ocultar",
+    "recheck": "Verificar novamente",
+    "retry": "Tentar novamente",
+    "failed": "A verificação de sincronização não pôde ser lida: {{error}}",
+    "uncommittedNotSent": "Não commitado e fora dos caminhos de sincronização (não enviado)",
+    "uncommittedSent": "Não commitado, enviado apenas deste disco",
+    "trackedNotSent": "Arquivos rastreados que a sincronização não enviará",
+    "modified": "Arquivos rastreados com alterações não commitadas (a versão neste disco é enviada)",
+    "ignoredSent": "Ignorado pelo git, dentro dos caminhos de sincronização (enviado deste disco)",
+    "codes": {
+      "startup_files_left_out": "A outra máquina não receberá {{n}} pacote(s) ou arquivo(s) que seu backend ou servidor de desenvolvimento carrega ao iniciar: {{names}}. Adicione-os ao default_sync_paths, ou falhará no próximo início.",
+      "no_repository": "Esta instalação não possui git checkout nem manifesto de arquivos, portanto apenas as pastas nomeadas nos caminhos de sincronização são enviadas.",
+      "inventory_off": "{{n}} arquivo(s) rastreado(s) fora dos caminhos de sincronização não são enviados (documentos, embalagem, contêiner e arquivos de desktop). Uma sincronização de estoque os exclui propositalmente; a outra máquina não os carrega.",
+      "uncommitted_not_sent": "{{n}} arquivo(s) não estão commitados e estão fora dos caminhos de sincronização, portanto não são enviados; a outra máquina não os carrega.",
+      "uncommitted_sent_from_disk": "{{n}} arquivo(s) não estão commitados. Eles são enviados a partir deste disco, mas o repositório não os possui.",
+      "too_large": "{{n}} arquivo(s) rastreado(s) ficam para trás porque excedem o limite de tamanho por arquivo.",
+      "missing_on_disk": "{{n}} arquivo(s) rastreado(s) estão ausentes neste disco, portanto a outra máquina mantém qualquer cópia que possua.",
+      "over_bulk_limit": "O conjunto de sincronização ({{n}} arquivos) excede o limite de solicitação única; uma extração de arquivo de solicitação única foi interrompida. O 'Atualizar Agora' não é afetado.",
+      "kept_back_by_rule": "{{n}} arquivo(s) rastreado(s) são retidos por uma regra de exclusão, a lista de nunca sincronizar ou a proteção de pasta privada (dados, segredos, manutenção do repositório, extensões próprias desta instalação).",
+      "too_large_media": "{{n}} arquivo(s) de Mídia rastreado(s) ficam para trás porque excedem o limite de tamanho por arquivo.",
+      "links": "{{n}} link(s) simbólico(s) rastreado(s) para pastas não são recriados na outra máquina; os Arquivos para os quais eles levam são enviados.",
+      "modified_not_committed": "{{n}} Arquivo(s) rastreado(s) possuem alterações não commitadas; a versão neste disco é a que será enviada.",
+      "ignored_sent_from_disk": "{{n}} Arquivo(s) que o git ignora estão dentro dos caminhos de sincronização e são enviados deste disco."
+    }
   }
 }

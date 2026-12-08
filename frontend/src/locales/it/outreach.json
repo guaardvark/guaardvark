@@ -51,7 +51,8 @@
     "toggle": "toggle fallito: {{error}}",
     "stop": "stop fallito: {{error}}",
     "resume": "resume fallito: {{error}}",
-    "citation": "recupero citazione fallito: {{error}}"
+    "citation": "recupero citazione fallito: {{error}}",
+    "unapprove": "impossibile rispedirlo: {{error}}"
   },
   "info": {
     "profileSaved": "Profilo salvato. Bozze, link e snippet ora provengono da esso.",
@@ -59,15 +60,16 @@
     "approved": "Bozza #{{id}} approvata.",
     "rejected": "Bozza #{{id}} rifiutata.",
     "redrafted": "Bozza riscritta (grado {{grade}}): {{reason}}",
-    "saved": "Bozza #{{id}} salvata. Ancora in coda, non pubblicata.",
+    "saved": "Bozza #{{id}} salvata. Non pubblicata.",
     "updatedDraft": "Bozza #{{id}} aggiornata. È in coda in attesa di approvazione.",
     "createdDraft": "Bozza #{{id}} creata. È in coda in attesa di approvazione.",
     "passQueued": "pass di {{platform}} aggiunto alla Job Queue come task #{{id}}.",
     "scouted": "Scout di {{host}} ({{source}}). Argomento precompilato — modifica prima di bozzare.",
     "scoutedUrl": "URL",
-    "postingStopped": "Tutte le pubblicazioni pubbliche sono state interrotte. {{count}} pubblicazione(i) di Connessioni in coda sono trattenute nella pagina delle Approvazioni.",
+    "postingStopped": "Tutte le pubblicazioni pubbliche sono interrotte. {{count}} pubblicazione(i) di Connessioni in coda sono trattenute sulla pagina Outreach.",
     "inFlight": "{{count}} già in fase di invio non possono essere richiamati.",
-    "postingResumed": "Pubblicazione pubblica ripresa. Le Connessioni trattenute vengono pubblicate ancora nella pagina delle Approvazioni."
+    "postingResumed": "Pubblicazioni pubbliche riprese. Le pubblicazioni di Connessioni trattenute attendono ancora sulla pagina Outreach.",
+    "backToWaiting": "La bozza #{{id}} è di nuovo in attesa di approvazione."
   },
   "header": {
     "title": "Outreach",
@@ -86,8 +88,9 @@
     "stopPosting": "Ferma tutta la pubblicazione pubblica",
     "lastPass": "Ultimo passaggio: <jobLink>Lavoro n. {{id}}</jobLink>",
     "refresh": "Aggiorna",
-    "postingStoppedAlert": "Tutta la pubblicazione pubblica è ferma: outreach e Connessioni non pubblicano nulla finché non riprendi. Le bozze di outreach approvate restano approvate; le pubblicazioni di Connessioni in coda attendono sulla pagina delle Approvazioni.",
-    "howItWorks": "Le code di commenti di Scout/draft vengono eseguite qui e nulla viene pubblicato finché non lo approvi. I draft di Reddit, YouTube e Facebook approvati vengono poi pubblicati autonomamente, uno alla volta, entro i limiti di pubblicazione; il bot di Discord invia i draft di Discord."
+    "postingStoppedAlert": "Tutte le pubblicazioni pubbliche sono interrotte: outreach e Connessioni non pubblicano nulla finché non riprendi. Le bozze outreach approvate restano approvate; le pubblicazioni di Connessioni in coda attendono sulla pagina Outreach.",
+    "howItWorks": "Le code di commenti di Scout/draft vengono eseguite qui e nulla viene pubblicato finché non lo approvi. I draft di Reddit, YouTube e Facebook approvati vengono poi pubblicati autonomamente, uno alla volta, entro i limiti di pubblicazione; il bot di Discord invia i draft di Discord.",
+    "accounts": "Account"
   },
   "profile": {
     "title": "Cosa promuovi",
@@ -118,13 +121,16 @@
     "passTopicsLabel": "Argomenti passaggi",
     "youtubePassNote": "Il passaggio YouTube analizza le parole chiave delle funzionalità del tuo profilo e crea bozze di commenti con il link del tuo repository per la tua approvazione.",
     "approvedWaiting": "Coda di pubblicazione ({{count}})",
-    "approvedNote": "I draft di Reddit, YouTube e Facebook vengono pubblicati autonomamente, dal più vecchio al più recente e uno alla volta, entro i limiti di pubblicazione. La pagina <approvalsLink>Approvazioni</approvalsLink> mostra la coda; il bot di Discord invia i draft di Discord.",
     "askInChat": "Chiedi in chat",
     "empty": "Nessuna bozza in attesa. Aggiungi un passaggio Outreach alla Job Queue, oppure attendi i cicli programmati, quindi Aggiorna per vedere le nuove voci.",
     "grade": "valuta {{grade}}",
     "emptyDraft": "(bozza vuota)",
     "rejectAll": "Rifiuta tutto ({{count}})",
-    "rejectAllTooltip": "Rifiuta ogni draft qui, in attesa o approvato, in modo che nessuno di essi venga pubblicato"
+    "rejectAllTooltip": "Rifiuta ogni draft qui, in attesa o approvato, in modo che nessuno di essi venga pubblicato",
+    "approvedEditNote": "Approvata e in coda per la pubblicazione. Può ancora essere riscritta qui finché la pubblicazione non inizia; il salvataggio delle modifiche mantiene il suo posto in coda.",
+    "postTo": "pubblica su {{account}}",
+    "newDraft": "Rispondi o condividi bozza",
+    "newPost": "Pubblica su un account"
   },
   "source": {
     "title": "Sorgente",
@@ -178,7 +184,8 @@
     "fixWarnings": "Correggi gli avvisi di pre-volo (lunghezza / grado / bozza vuota) prima di approvare.",
     "saveEdits": "Salva modifiche",
     "reject": "Rifiuta",
-    "note": "Un draft approvato di Reddit, YouTube o Facebook entra nella coda di pubblicazione e viene pubblicato autonomamente; il bot di Discord invia i draft di Discord. Rifiuta lo rimuove dalla coda."
+    "note": "Un draft approvato di Reddit, YouTube o Facebook entra nella coda di pubblicazione e viene pubblicato autonomamente; il bot di Discord invia i draft di Discord. Rifiuta lo rimuove dalla coda.",
+    "backToWaiting": "Torna in attesa"
   },
   "selected": {
     "title": "Bozza selezionata",
@@ -254,8 +261,8 @@
   "postingDialog": {
     "resumeTitle": "Riprendere la pubblicazione pubblica?",
     "stopTitle": "Interrompere tutte le pubblicazioni pubbliche?",
-    "resumeBody": "I post possono essere inviati di nuovo. Le pubblicazioni di Connessioni trattenute rimangono sulla pagina Approvazioni finché qualcuno non le approva; i draft di outreach approvati vengono pubblicati di nuovo dalla coda mentre l'outreach è abilitato.",
-    "stopBody": "Nulla verrà pubblicato pubblicamente da questa installazione finché non riprenderai: nessuna risposta o condivisione di outreach, e nessuna pubblicazione di Connessioni, incluse quelle pianificate, chat e richieste MCP. Le pubblicazioni di Connessioni in coda sono trattenute sulla pagina delle Approvazioni e devono essere approvate di nuovo; le bozze di outreach approvate rimangono approvate. Un post già in fase di invio potrebbe comunque essere pubblicato. Questo è separato dall'interruttore di attivazione dell'outreach.",
+    "resumeBody": "I post possono essere inviati di nuovo. Le pubblicazioni di Connessioni trattenute restano sulla pagina Outreach finché qualcuno non le approva; le bozze outreach approvate vengono pubblicate di nuovo dalla coda mentre l'outreach è abilitato.",
+    "stopBody": "Nulla viene pubblicato pubblicamente da questa installazione finché non riprendi: nessuna risposta o condivisione di Outreach, e nessuna pubblicazione di Connessioni, incluse quelle pianificate, di chat e richieste MCP. Le pubblicazioni di Connessioni in coda vengono trattenute sulla pagina Outreach e devono essere approvate di nuovo; le bozze di outreach approvate rimangono approvate. Un post già in fase di invio potrebbe comunque essere pubblicato. Questo è separato dall'interruttore di attivazione di Outreach.",
     "cancel": "Annulla",
     "resume": "Riprendi pubblicazione",
     "stop": "Interrompi pubblicazione"
@@ -368,5 +375,40 @@
   },
   "find": {
     "help": "Cerca post che meritano una risposta. Le bozze finiscono in 'In attesa' quando un passaggio è completato."
+  },
+  "materials": {
+    "tab": "Materiali",
+    "help": "I link e i video che una bozza può condividere. Per ogni discussione viene scelto quello più adatto, o nessuno. Indica cosa mostra ogni elemento: è da quello che viene fatta la scelta.",
+    "add": "Aggiungi",
+    "url": "Link",
+    "fill": "Compila",
+    "fillTooltip": "Leggi il titolo e la descrizione della pagina dal link",
+    "title": "Titolo",
+    "description": "Cosa mostra",
+    "topics": "Argomenti pertinenti",
+    "topicsHelp": "Separati da virgola, ad esempio: generazione video, ComfyUI",
+    "empty": "Nulla da condividere ancora. Aggiungi un link, oppure compila il tuo sito, repo e video sotto \"Cosa promuovi\".",
+    "noDescription": "nessuna descrizione",
+    "needsDescription": "Senza una descrizione di cosa mostra, questo elemento viene raramente scelto",
+    "enabled": "Usa {{title}}",
+    "used_one": "In {{count}} bozza, ultima {{when}}",
+    "used_other": "In {{count}} bozze, ultima {{when}}",
+    "neverUsed": "Non ancora usato in una bozza",
+    "restingToday": "in riposo fino a domani",
+    "useIn": "Usa in",
+    "uses": {
+      "comment": "commenti",
+      "share": "post link"
+    },
+    "fromProfile": "Da Ciò che promuovi",
+    "remove": "Rimuovi dal cestino",
+    "picked": "Condivisioni: {{title}}",
+    "linksHeading": "Link e video",
+    "imagesHeading": "Immagini",
+    "imagesHelp": "Infografiche conservate per i post propri dell'outreach. Il selettore non le sceglie ancora per i commenti.",
+    "sharesNothing": "Non condivide nulla dal cestino",
+    "change": "Cambia",
+    "noLink": "Nessun link",
+    "changedUnsaved": "Modificato. Salva le modifiche o approva per mantenerlo."
   }
 }

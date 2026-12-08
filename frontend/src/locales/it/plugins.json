@@ -78,31 +78,30 @@
     "id": "ID: {{id}}",
     "path": "Percorso: {{path}}",
     "coolingDownTooltip": "In raffreddamento — attendi {{seconds}}s prima di attivare di nuovo",
-    "disabledTooltip": "Attualmente disattivato. L'attivazione lo avvierà ED abiliterà tra i riavvii.",
     "savedTooltip": "Preferenza salvata tra i riavvi",
-    "on": "Attivo",
-    "off": "Spento",
     "cooling": "{{state}} (raffreddamento {{seconds}}s)",
     "stopCamera": "Ferma Camera",
     "startCamera": "Avvia Camera",
-    "logs": "Log",
     "settings": "Impostazioni",
-    "less": "Meno",
-    "more": "Altro",
     "lifecycle": "Ciclo di vita",
     "menu": {
       "turnOff": "Spegni",
       "turnOn": "Accendi",
-      "stopCamera": "Ferma camera",
-      "startCamera": "Avvia camera",
       "updateComfy": "Aggiorna ComfyUI a {{version}}…",
       "hideLogs": "Nascondi log",
       "showLogs": "Mostra log",
-      "settings": "Impostazioni…",
-      "fewerDetails": "Meno dettagli",
-      "moreDetails": "Più dettagli"
+      "settings": "Impostazioni…"
     },
-    "manageChatModels": "Gestisci modelli di chat"
+    "manageChatModels": "Gestisci modelli di chat",
+    "details": "Dettagli, impostazioni e log",
+    "detailsFor": "Dettagli per {{name}}",
+    "close": "Chiudi",
+    "clickToTurnOn": "Clicca per attivare",
+    "clickToTurnOff": "Clicca per disattivare",
+    "clickToInstall": "Non installato ancora. Clicca per Installare.",
+    "needsInstall": "Richiede installazione",
+    "updateAvailable": "Aggiornamento disponibile",
+    "seeDetails": "Vedi dettagli"
   },
   "config": {
     "tokenConfigured": "Configurato ({{hint}}). Lascia vuoto per mantenere, o inserisci un nuovo token.",
@@ -149,10 +148,11 @@
     "configSaveFailed": "Impossibile salvare la Configurazione",
     "title": "Plugin",
     "refresh": "Aggiorna",
-    "intro": "Gestisci i servizi GPU e le funzioni opzionali. Attiva o disattiva i Plugin per controllare l'uso della VRAM.",
+    "intro": "Clicca su una scheda per attivare o disattivare il suo plugin. Una scheda accesa è in esecuzione, una fioca è ferma, una scura è spenta. L'ingranaggio apre i suoi dettagli, impostazioni e log. I servizi GPU condividono la VRAM mostrata sulla scheda GPU.",
     "loading": "Caricamento Plugin...",
     "emptyTitle": "Nessun Plugin Trovato",
-    "emptyBody": "Aggiungi i Plugin alla cartella /plugins/ e clicca su Aggiorna."
+    "emptyBody": "Aggiungi i Plugin alla cartella /plugins/ e clicca su Aggiorna.",
+    "help": "Informazioni su questa pagina"
   },
   "install": {
     "notInstalled": "Non ancora installato. Installa scarica ciò di cui questo plugin ha bisogno, una sola volta.",

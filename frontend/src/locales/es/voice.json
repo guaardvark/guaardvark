@@ -57,14 +57,14 @@
     "savedVoiceMissingThisEngine": "Tu voz guardada no es una de las de este motor; las respuestas usan {{voice}} hasta que elijas una.",
     "noVoiceInstalled": "No hay una Voz instalada: las respuestas no pueden hablarse hasta que se instale una en <settingsLink>Ajustes de Voz</settingsLink>, o Audio Foundry se ejecuta con un paquete de voz Kokoro instalado.",
     "shortcutHint": "Ctrl+Shift+Espacio: pulsa para empezar o parar, mantén pulsado para hablar",
-    "voicePage": "Página de Voz",
     "voiceSettings": "Ajustes de Voz",
     "myVoices": "Mis voces",
     "builtInVoices": "Voces integradas",
     "ownVoiceStoppedOption": "{{name}} (Audio Foundry no se está ejecutando)",
     "ownVoiceGoneOption": "{{name}} (ya no está guardada)",
     "ownVoiceStopped": "{{name}} es hablada por el plugin Audio Foundry, que no se está ejecutando. Las respuestas no se hablarán hasta que se ejecute o elijas otra voz.",
-    "ownVoiceGone": "La voz guardada {{name}} fue eliminada o se retiró su consentimiento. Las respuestas no se hablarán hasta que elijas otra voz."
+    "ownVoiceGone": "La voz guardada {{name}} fue eliminada o se retiró su consentimiento. Las respuestas no se hablarán hasta que elijas otra voz.",
+    "voiceStatus": "Esta máquina"
   },
   "settingsManager": {
     "recordingVolumeRange": "El volumen de grabación debe estar entre 0 y 2",
@@ -80,8 +80,6 @@
       "insecure": "Requiere HTTPS o localhost"
     },
     "statusFailed": "No se pudo leer el estado de la voz",
-    "title": "Voz",
-    "intro": "Habla con el micro en la barra superior (o en la barra lateral). Lo que digas irá al chat flotante, o a la página de Chat cuando esté abierta, y las respuestas se leerán en voz alta.",
     "thisMachine": "Esta máquina",
     "refresh": "Actualizar",
     "microphone": "Micrófono",
@@ -98,11 +96,9 @@
     "installVoice": "Instala una voz en los ajustes de Voz (abajo), o inicia Audio Foundry con un paquete de voz Kokoro instalado.",
     "installed": "Instalado",
     "missing": "Falta",
-    "openVoiceSettings": "Abrir ajustes de voz",
     "rightNow": "Ahora mismo: {{state}}",
     "recentlyHeard": "Escuchado recientemente",
-    "nothingHeard": "Nada aún. Haz clic en el micro y habla.",
-    "howMicListens": "Cómo escucha el micro"
+    "nothingHeard": "Nada aún. Haz clic en el micro y habla."
   },
   "settingsModal": {
     "volumeTestFailed": "Error al iniciar la prueba de volumen: {{error}}",

@@ -44,6 +44,7 @@
     "removeTooltip": "Usuwa {{location}}; Instalacja przywraca go.",
     "remove": "Usuń",
     "installHint": "Instalacja pobiera {{what}}. Nic nie zostanie pobrane, dopóki nie klikniesz.",
+    "problem": "Pliki w {{location}} nie przechodzą jako instalacja: {{problem}}.",
     "now": "Teraz: {{checks}}",
     "installFailed": "Instalacja nieudana: {{error}}",
     "removeTitle": "Usuń {{name}}?",

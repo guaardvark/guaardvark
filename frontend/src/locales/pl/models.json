@@ -149,11 +149,13 @@
     "ramWarnNeedsValue": "{{need}} RAM plus rezerwa {{floor}}",
     "ramWarnHas": "Ten system ma",
     "ramWarnHasWsl": "Ubuntu widzi",
-    "installAnyway": "Zainstaluj mimo to"
+    "installAnyway": "Zainstaluj mimo to",
+    "models3d": "Modele 3D",
+    "licenceNotice": "{{model}} jest objęte licencją {{licence}} ({{attribution}}). {{condition}}"
   },
   "infographicModels": {
     "title": "Modele Infografik",
-    "intro": "Infografiki renderują za pomocą Krea 2 Turbo, jeśli jest zainstalowane, w przeciwnym razie Z-Image Turbo. Qwen-Image 2.1 można wybrać na karcie. Krea 2 jest ograniczone na Hugging Face: zaakceptuj jego licencję na stronie modelu i ustaw HF_TOKEN przed instalacją.",
+    "intro": "Infografiki są renderowane za pomocą Krea 2 Turbo, jeśli jest zainstalowane, w przeciwnym razie Z-Image Turbo. W zakładce można wybrać Qwen-Image 2.1. Krea 2 jest ograniczane na Hugging Face: zaakceptuj jego licencję na stronie modelu i ustaw HF_TOKEN przed instalacją.",
     "noAssets": "Nie skonfigurowano żadnych modeli infografik.",
     "chooseOnTab": "Wybierz na karcie"
   },
@@ -180,7 +182,8 @@
       "music": "Muzyka",
       "imageEditing": "Edycja obrazu",
       "imageGeneration": "Generowanie obrazów",
-      "textEncoder": "Kodowanie tekstu"
+      "textEncoder": "Kodowanie tekstu",
+      "singer": "Wokalista"
     },
     "failedToLoad": "Nie udało się załadować modeli wideo",
     "errorFetching": "Błąd podczas pobierania modeli wideo",
@@ -290,10 +293,10 @@
     "review": "Przejrzyj licencję",
     "title": "{{name}}",
     "titleUnknown": "Brak licencji w rejestrze",
-    "body": "Ta licencja zezwala na użytek komercyjny na następujących warunkach:",
+    "body": "Ta licencja zezwala na użytek komercyjny pod następującymi warunkami:",
     "bodyUnknown": "Dla tego modelu nie zarejestrowano licencji zezwalającej na użytek komercyjny. Przeczytaj licencję w miejscu, z którego ją pobrałeś, i potwierdź to tutaj.",
     "readLicence": "Przeczytaj licencję",
-    "scope": "Potwierdzenie obejmuje wszystkie modele objęte tą licencją. Możesz to cofnąć w Ustawienia > Generowanie > Modele bezpieczne komercyjnie.",
+    "scope": "Potwierdzenie obejmuje każdy model objęty tą licencją. Możesz je wycofać w Ustawienia > Generowanie > Modele bezpieczne komercyjnie.",
     "scopeUnknown": "Potwierdzenie obejmuje tylko ten model. Możesz to cofnąć w Ustawienia > Generowanie > Modele bezpieczne komercyjnie.",
     "confirm": "Spełniam te warunki",
     "confirmUnknown": "Sprawdziłem tę licencję",

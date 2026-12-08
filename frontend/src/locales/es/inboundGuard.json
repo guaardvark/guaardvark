@@ -187,17 +187,20 @@
     "approvedOne": "1 elemento aprobado",
     "rejectedOne": "1 elemento rechazado",
     "cleared": "Se eliminaron {{total}} registros decididos ({{rejected}} rechazados, {{cleared}} cerrados). No se tocaron {{approved}} aprobaciones ni {{open}} elementos abiertos.",
-    "reason": "{{item}}: {{reason}}"
+    "reason": "{{item}}: {{reason}}",
+    "batch": "Lote {{batch}}: cada registro que escribió lo nombra.",
+    "staleCleared_one": "Cerrado {{count}} retención obsoleta.",
+    "staleCleared_other": "Cerradas {{count}} retenciones obsoletas."
   },
   "confirm": {
     "approveTitle_one": "¿Aprobar {{count}} elemento?",
     "approveTitle_other": "¿Aprobar {{count}} elementos?",
     "rejectTitle_one": "¿Rechazar {{count}} elemento?",
     "rejectTitle_other": "¿Rechazar {{count}} elementos?",
-    "approveText": "Cada elemento se aprueba por separado, en orden, y recibe su propio registro de aprobación con tu nota. Si alguno no se puede aprobar, queda abierto y se muestra el motivo.",
+    "approveText": "Cada elemento se aprueba individualmente, en orden, y obtiene su propio registro de aprobación. La nota del registro indica que fue una aprobación masiva, con el ID del lote y tu nota. Aquel que no pueda aprobarse permanece en Abrir, y se muestra el motivo.",
     "approveNothing": "Aquí no se puede aprobar nada en lote: todos los elementos están bloqueados o tocan una vía de salida de la máquina. Marca abajo para incluir los bloqueados, o cancela.",
     "approveNothingOwn": "Aquí no se puede aprobar nada en lote: todos los elementos tocan una vía de salida de la máquina. Abre cada uno y apruébalo por separado, con una nota.",
-    "rejectText": "Cada elemento se rechaza por separado y recibe su propio registro con tu nota. Los registros de git no están en esta lista: no se pueden rechazar aquí.",
+    "rejectText": "Cada elemento se rechaza individualmente y obtiene su propio registro, anotado como un rechazo masivo con el ID del lote y tu nota. Los registros de Git no están en esta lista: no pueden rechazarse aquí.",
     "items": "Elementos",
     "itemsShown": "{{count}} de {{total}} mostrados",
     "itemsSelected": "{{count}} de {{total}} seleccionados",
@@ -218,7 +221,10 @@
     "keepsShown": "filas que no se muestran en esta pestaña o filtro",
     "keepsSelected": "filas que no seleccionaste",
     "approveLabel": "Aprobar {{count}}",
-    "rejectLabel": "Rechazar {{count}}"
+    "rejectLabel": "Rechazar {{count}}",
+    "typeLabel": "Escribe {{phrase}} para confirmar",
+    "typeHelp": "Aprobar cada fila mostrada, o incluir elementos bloqueados, requiere que se escriba la frase.",
+    "typePhrase": "aprobar {{count}}"
   },
   "history": {
     "clear": "Borrar historial…",
@@ -242,5 +248,18 @@
     "quotedPosture": "Qué cambió (citado)",
     "quoted": "{{label}}:",
     "more": "{{count}} hallazgo(s) más que no se muestran aquí."
+  },
+  "stale": {
+    "clear": "Limpiar obsoletas ({{count}})…",
+    "clearTooltip": "Cerrar retenciones de vigilancia de origen que ya no se rastrean: el archivo cambió de nuevo y una retención más reciente lo cubre, o el archivo ha desaparecido. No se aprueba nada.",
+    "chip": "Obsoleta",
+    "chipTooltip": "La vigilancia ya no retiene este archivo para este elemento: una retención más reciente en el mismo archivo cubre lo que retiene ahora, o el archivo ha desaparecido. Aprobarlo no aceptaría nada. Limpiar obsoleta lo cierra.",
+    "title_one": "¿Cerrar {{count}} retención obsoleta?",
+    "title_other": "¿Cerrar {{count}} retenciones obsoletas?",
+    "text": "Cada uno se cierra como despejado, no aprobado, con una nota indicando que fue un despeje masivo de retenciones obsoletas. La retención más reciente en el mismo archivo permanece abierta para que tú decidas.",
+    "count": "Retenciones obsoletas cerradas",
+    "why": "Por qué son obsoletas",
+    "keeps": "cada retención que el reloj aún rastrea, cada otro elemento abierto y cada registro decidido",
+    "confirm": "Cerrar {{count}}"
   }
 }

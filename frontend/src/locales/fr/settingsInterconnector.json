@@ -86,7 +86,8 @@
     "backupNote": "Tous les fichiers existants seront sauvegardés avant l'application des changements.",
     "completed": "Mise à jour terminée avec succès",
     "applied": "Fichiers appliqués {{applied}} ({{created}} nouveaux, {{updated}} modifiés)",
-    "backupsSaved": "Sauvegardes enregistrées dans : {{path}}"
+    "backupsSaved": "Sauvegardes enregistrées dans : {{path}}",
+    "networkPaused": "Accès réseau : {{mode}} · vérifications mises en pause"
   },
   "fleet": {
     "thisKey": "Clé de cette machine : {{key}}",
@@ -111,6 +112,8 @@
     "disabled": "Interconnecteur réseau désactivé",
     "disableFailed": "Échec de la désactivation : {{error}}",
     "saved": "Configuration enregistrée avec succès",
+    "enabledSaved": "Interconnecteur réseau activé et enregistré",
+    "enableNeedsFields": "Pas encore activé. Remplissez {{fields}}, puis appuyez sur Enregistrer la configuration.",
     "savedNotEnrolled": "Configuration enregistrée, mais le maître n'a pas inscrit cette machine : {{reason}}",
     "savedPending": "Configuration enregistrée. Approuvez cette machine sur le maître (clé {{fingerprint}}).",
     "savedInFleet": "Configuration enregistrée ; cette machine fait partie de la flotte",
@@ -160,6 +163,8 @@
     "disable": "Désactiver l'Interconnector de réseau",
     "enable": "Activer l'Interconnector Réseau",
     "statusHelp": "Autoriser cette instance à se connecter à d'autres nœuds Guaardvark",
+    "enabledNotSaved": "Pas encore activé : ces paramètres ne sont pas enregistrés. Appuyez sur Enregistrer la configuration pour l'activer.",
+    "enabledNotSavedMissing": "Pas encore activé. Remplissez {{fields}}, puis appuyez sur Enregistrer la configuration.",
     "configuration": "Configuration",
     "nodeMode": "Mode Nœud",
     "modeMaster": "Maître (Serveur)",
@@ -285,5 +290,34 @@
     "disconnectNode": "Déconnecter le nœud",
     "broadcastStartedId": "Diffusion démarrée : {{id}}",
     "pending": "en attente"
+  },
+  "preflight": {
+    "titleOk": "Prêt pour la synchronisation : {{n}} Fichiers seront envoyés depuis cette machine",
+    "titleWarn": "Vérifier avant la synchronisation : {{n}} Fichiers seront envoyés, mais l'autre machine pourrait manquer des fichiers nécessaires au démarrage",
+    "details": "Détails",
+    "hide": "Masquer",
+    "recheck": "Vérifier à nouveau",
+    "retry": "Réessayer",
+    "failed": "Le contrôle de synchronisation n'a pu être lu : {{error}}",
+    "uncommittedNotSent": "Non commité et hors des chemins de synchronisation (non envoyé)",
+    "uncommittedSent": "Non commité, envoyé uniquement depuis ce disque",
+    "trackedNotSent": "Fichiers suivis qu'une synchronisation n'enverra pas",
+    "modified": "Fichiers suivis avec des modifications non committées (la version sur ce disque est envoyée)",
+    "ignoredSent": "Ignoré par git, à l'intérieur des chemins de synchronisation (envoyé depuis ce disque)",
+    "codes": {
+      "startup_files_left_out": "L'autre machine ne recevra pas {{n}} paquet(s) ou fichier(s) que son backend ou serveur de dev charge au démarrage : {{names}}. Ajoutez-les à default_sync_paths, sinon cela échouera au prochain démarrage.",
+      "no_repository": "Cette installation n'a pas de git checkout ni de manifeste de fichiers, donc seuls les dossiers nommés dans les chemins de synchronisation sont envoyés.",
+      "inventory_off": "{{n}} fichier(s) suivi(s) en dehors des chemins de synchronisation ne sont pas envoyés (documents, emballages, conteneurs et fichiers de bureau). Une synchronisation de stock les exclut volontairement ; l'autre machine ne les charge pas.",
+      "uncommitted_not_sent": "{{n}} fichier(s) ne sont pas commités et se trouvent en dehors des chemins de synchronisation, ils ne sont donc pas envoyés ; l'autre machine ne les charge pas.",
+      "uncommitted_sent_from_disk": "{{n}} fichier(s) ne sont pas commités. Ils sont envoyés depuis ce disque, mais le dépôt ne les possède pas.",
+      "too_large": "{{n}} fichier(s) suivi(s) restent ici car ils dépassent la limite de taille par fichier.",
+      "missing_on_disk": "{{n}} fichier(s) suivi(s) sont absents de ce disque, donc l'autre machine conserve la copie qu'elle possède.",
+      "over_bulk_limit": "L'ensemble de synchronisation ({{n}} fichiers) dépasse la limite d'une seule requête ; un téléchargement de fichier en une requête est interrompu. « Mettre à jour maintenant » n'est pas affecté.",
+      "kept_back_by_rule": "{{n}} fichier(s) suivi(s) sont retenus par une règle d'exclusion, la liste « jamais synchronisé » ou la protection des dossiers privés (données, secrets, maintenance du dépôt, extensions propres à cette installation).",
+      "too_large_media": "{{n}} fichier(s) de Médias suivi(s) restent ici car ils dépassent la limite de taille par fichier.",
+      "links": "{{n}} lien(s) symbolique(s) vers des dossiers ne sont pas recréés sur l'autre machine ; les Fichiers qu'ils pointent sont envoyés.",
+      "modified_not_committed": "{{n}} fichier(s) suivi(s) ont des modifications non validées ; la version sur ce disque est celle qui est envoyée.",
+      "ignored_sent_from_disk": "{{n}} fichier(s) ignoré(s) par git se trouvent dans les chemins de synchronisation et sont envoyés depuis ce disque."
+    }
   }
 }

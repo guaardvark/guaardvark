@@ -44,6 +44,7 @@
     "removeTooltip": "{{location}}을(를) 삭제합니다. 설치하면 다시 나타납니다.",
     "remove": "삭제",
     "installHint": "설치 시 {{what}}을(를) 다운로드합니다. 클릭하기 전까지는 아무것도 다운로드되지 않습니다.",
+    "problem": "{{location}}의 파일이 설치 파일로 인식되지 않습니다: {{problem}}.",
     "now": "현재: {{checks}}",
     "installFailed": "설치 실패: {{error}}",
     "removeTitle": "{{name}}을(를) 삭제하시겠습니까?",

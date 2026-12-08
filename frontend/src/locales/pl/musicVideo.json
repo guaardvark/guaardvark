@@ -76,7 +76,11 @@
     "regenerate": "Regeneruj",
     "tip": "Wskazówka: Wytyczne kształtują najpierw WARSTWĘ WIZUALNĄ (twórczy łuk fabularny w Twoim stylu), a następnie na tej podstawie generowane są prompty dla każdego ujęcia. Przykład: „samotny wampirz-rewolwerowiec szuka zemsty; miasto budzi się z nieumarłymi w dropie; tragiczne, ciche piękno w outro”. Reżyser używa dedykowanego, małego i szybkiego modelu (domyślnie gemma4:e4b, można go zmienić przez director_model w Ustawieniach) — oddzielonego od Twojego głównego modelu Czat/mózgu — w celu uzyskania niezawodnego, ustrukturyzowanego wyjścia JSON. Ręczne „Regen this storyboard” dodaje teraz losową wariację do ziarna (seed), dzięki czemu ten sam prompt zazwyczaj generuje widocznie inny obraz.",
     "locked": "Plan jest zablokowany (generowanie rozpoczęte lub zakończone). Prompty powyżej to te, które wygenerował Reżyser i które zostały użyte do klatek statycznych + ruchu.",
-    "unlabeled": "bez etykiety"
+    "unlabeled": "bez etykiety",
+    "sings": "Śpiewa",
+    "singsTooltip": "Kliknij, aby zmienić ten kadr na śpiewany lub zwykły",
+    "singsCoverage": "Wokal jest słyszalny przez {{pct}}% tego kadru. Kliknij, aby przełączyć między śpiewaniem a zwykłym ujęciem.",
+    "singsAria": "Kadr śpiewany dla ujęcia {{index}}"
   },
   "versions": {
     "loadFailed": "Nie można załadować wersji",
@@ -197,7 +201,20 @@
     "keyframeModelHelp": "MOSS-Image renderuje klatki statyczne przez ComfyUI w ustawieniach strony Images, Z-Image Turbo offline z modelem strony Images; FLUX-schnell i SDXL renderują przez ComfyUI.",
     "addToQueue": "Dodaj kolejny do kolejki",
     "submit": "Utwórz i przeanalizuj",
-    "queueHint": "Trwa generowanie — dodatkowe utwory trafią do kolejki (praca GPU jest szeregowana automatycznie)."
+    "queueHint": "Trwa generowanie — dodatkowe utwory trafią do kolejki (praca GPU jest szeregowana automatycznie).",
+    "singer": "Śpiewak w kadrze",
+    "singerHint": "Postać z obsady śpiewa utwór w niektórych kadrach, poruszając wargami w rytmie wokalu. Wokal jest najpierw oddzielany od utworu; gotowe wideo odtwarza pełną piosenkę.",
+    "singerInstall": "Zainstaluj ({{size}} GB, {{license}})",
+    "singerNeedsInstall": "Śpiewak w kadrze wymaga modelu. Użyj Instaluj obok przełącznika, a następnie utwórz wideo.",
+    "addPhoto": "Dodaj zdjęcie osoby w wideo (opcjonalnie)",
+    "addAnotherPhoto": "Dodaj kolejne zdjęcie tej samej osoby",
+    "photoHelp": "Każdy kadr jest tworzony na podstawie zdjęcia, więc osoba na ekranie to osoba z Twojego zdjęcia. Jedno zdjęcie wystarczy.",
+    "photoAlt": "Zdjęcie osoby w wideo",
+    "removePhoto": "Usuń to zdjęcie",
+    "whoSings": "Kto śpiewa",
+    "whoSingsAuto": "Odczytaj ze zdjęcia",
+    "whoSingsWoman": "Kobieta",
+    "whoSingsMan": "Mężczyzna"
   },
   "list": {
     "title": "Twoje teledyski",

@@ -84,7 +84,8 @@
     "backupNote": "在应用更改之前，所有现有文件都将进行备份。",
     "completed": "更新成功完成",
     "applied": "已应用 {{applied}} 个文件（{{created}} 个新文件，{{updated}} 个已修改文件）",
-    "backupsSaved": "备份已保存至：{{path}}"
+    "backupsSaved": "备份已保存至：{{path}}",
+    "networkPaused": "网络访问：{{mode}} · 已暂停更新检查"
   },
   "fleet": {
     "thisKey": "本机器密钥：{{key}}",
@@ -109,6 +110,8 @@
     "disabled": "网络 Interconnector 已禁用",
     "disableFailed": "禁用失败：{{error}}",
     "saved": "配置保存成功",
+    "enabledSaved": "网络 Interconnector 已开启并保存",
+    "enableNeedsFields": "尚未开启。请填写 {{fields}}，然后点击“保存配置”。",
     "savedNotEnrolled": "配置已保存，但主控端尚未注册此机器：{{reason}}",
     "savedPending": "配置已保存。请在主控端批准此机器（密钥 {{fingerprint}}）。",
     "savedInFleet": "配置已保存；此机器属于集群",
@@ -158,6 +161,8 @@
     "disable": "禁用网络 Interconnector",
     "enable": "启用网络 Interconnector",
     "statusHelp": "允许此实例与其他 Guaardvark 节点连接",
+    "enabledNotSaved": "尚未开启：这些设置尚未保存。点击“保存配置”以开启。",
+    "enabledNotSavedMissing": "尚未开启。请填写 {{fields}}，然后点击“保存配置”。",
     "configuration": "配置",
     "nodeMode": "节点模式",
     "modeMaster": "主站 (服务器)",
@@ -283,5 +288,34 @@
     "disconnectNode": "断开节点",
     "broadcastStartedId": "广播已开始：{{id}}",
     "pending": "待处理"
+  },
+  "preflight": {
+    "titleOk": "准备就绪：将从本机器发送 {{n}} 个文件",
+    "titleWarn": "同步前检查：将发送 {{n}} 个文件，但另一台机器可能会缺失启动所需的文件",
+    "details": "详情",
+    "hide": "隐藏",
+    "recheck": "重新检查",
+    "retry": "重试",
+    "failed": "无法读取同步检查：{{error}}",
+    "uncommittedNotSent": "未提交且位于同步路径之外（未发送）",
+    "uncommittedSent": "未提交，仅从本磁盘发送",
+    "trackedNotSent": "同步将不发送的已追踪文件",
+    "modified": "包含未提交更改的已追踪文件（发送本磁盘上的版本）",
+    "ignoredSent": "被 git 忽略，但位于同步路径内（从本磁盘发送）",
+    "codes": {
+      "startup_files_left_out": "另一台机器将无法获取其后端或开发服务器在启动时加载的 {{n}} 个包或文件：{{names}}。请将它们添加到 default_sync_paths 中，否则它将在下次启动时失败。",
+      "no_repository": "此安装未进行 git checkout 且无文件清单，因此仅发送同步路径中指定的文件夹。",
+      "inventory_off": "{{n}} 个位于同步路径外的受追踪文件未被发送（文档、打包、容器和桌面文件）。库存同步故意排除这些文件；另一台机器不会加载它们。",
+      "uncommitted_not_sent": "{{n}} 个文件未提交且位于同步路径外，因此未被发送；另一台机器不会加载它们。",
+      "uncommitted_sent_from_disk": "{{n}} 个文件未提交。它们从此磁盘发送，但仓库中并不包含它们。",
+      "too_large": "{{n}} 个受追踪文件因超过单文件大小限制而未被发送。",
+      "missing_on_disk": "{{n}} 个受追踪文件在此磁盘上缺失，因此另一台机器将保留其现有的副本。",
+      "over_bulk_limit": "同步集（{{n}} 个文件）超过单次请求限制；单次请求的文件拉取被中断。更新现在不受影响。",
+      "kept_back_by_rule": "{{n}} 个受追踪文件因排除规则、永不同步列表或私有文件夹保护而被保留（数据、密钥、仓库维护、此安装自身的扩展）。",
+      "too_large_media": "{{n}} 个受追踪媒体文件因超过单文件大小限制而未被发送。",
+      "links": "{{n}} 个已跟踪的文件夹符号链接未在另一台机器上重建；已发送它们指向的“文件”。",
+      "modified_not_committed": "{{n}} 个已跟踪的“文件”有未提交的更改；发送的是当前磁盘上的版本。",
+      "ignored_sent_from_disk": "{{n}} 个 Git 忽略的“文件”位于同步路径中，并从当前磁盘发送。"
+    }
   }
 }

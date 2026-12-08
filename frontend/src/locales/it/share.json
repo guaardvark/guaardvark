@@ -1,20 +1,4 @@
 {
-  "recipe": {
-    "loaded": "Caricate le impostazioni con cui è stato creato questo file. Regola qualsiasi cosa, poi Genera.",
-    "modelUnknown": "È stato creato con \"{{model}}\", che questa installazione non elenca, quindi il modello è rimasto invariato.",
-    "lorasMissing": "LoRA non trovati qui: {{names}}.",
-    "needsStartImage": "È stato creato da un'immagine di partenza: aggiungine una per corrispondergli.",
-    "needsStartImageNamed": "È stato creato da un'immagine di partenza ({{name}}): aggiungila per corrispondergli.",
-    "noneInFile": "Quel file non contiene impostazioni di Guaardvark.",
-    "videoOnImagePage": "Quel file contiene impostazioni video. Trascinalo su Gen Video per caricarle.",
-    "dropImageLabel": "Trascina un'immagine creata qui per caricare le sue impostazioni",
-    "dropImageHint": "Il prompt, il modello, il seed e le impostazioni salvati all'interno del file torneranno nel modulo.",
-    "dropVideoLabel": "Trascina una clip creata qui per caricare le sue impostazioni",
-    "dropVideoHint": "Il prompt, il modello, il seed e le impostazioni salvati di una clip torneranno nel modulo. Un'immagine diventa un frame di partenza.",
-    "carriesSettings": "Questo file contiene le impostazioni con cui è stato creato: {{label}}",
-    "openInImage": "Apri in Gen Immagini",
-    "openInVideo": "Apri in Gen Video"
-  },
   "export": {
     "open": "Esporta per Shorts, TikTok, Reels",
     "openShort": "Esportazione verticale",

@@ -13,6 +13,7 @@
     "factsToggle": "사실 또는 수치 추가",
     "facts": "영상에서 사용할 수 있는 사실",
     "factsHelp": "노트나 숫자를 붙여넣으세요. 숫자는 여기에 있거나 브리프에 포함된 경우에만 통계나 차트에 표시됩니다.",
+    "count": "{{used}} / {{limit}}자",
     "length": "길이",
     "shape": "형태",
     "look": "룩",
@@ -140,7 +141,8 @@
     "voice": "스크립트 낭독 중",
     "draw": "샷 그리는 중",
     "render": "비디오 렌더링 중",
-    "done": "완료"
+    "done": "완료",
+    "planning": "계획 작성 중"
   },
   "stageOf": "{{shape}} ({{count}}개 중 {{position}}): {{stage}}",
   "cards": {
@@ -185,5 +187,17 @@
     "replanText": "이 계획을 수동으로 수정하셨습니다. 플래너가 그 자리에 새 계획을 작성합니다.",
     "replan": "계획 작성",
     "keeps": "완성된 비디오를 유지합니다"
-  }
+  },
+  "chatCard": {
+    "render": "렌더링",
+    "edit": "VarkVid에서 편집",
+    "open": "VarkVid에서 열기",
+    "gone": "이 VarkVid는 더 이상 이 기기에 없습니다.",
+    "sheetAlt": "순서대로 번호가 매겨진 계획의 {{count}}개 샷"
+  },
+  "schedule": {
+    "name": "VarkVid: {{title}}",
+    "noPlan": "먼저 계획을 작성하세요."
+  },
+  "runMissing": "해당 VarkVid 실행 파일이 이 기기에 없습니다."
 }

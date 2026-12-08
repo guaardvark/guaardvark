@@ -147,11 +147,13 @@
     "ramWarnNeedsValue": "RAM {{need}} + 여유분 {{floor}}",
     "ramWarnHas": "이 시스템의 RAM",
     "ramWarnHasWsl": "Ubuntu가 보는 RAM",
-    "installAnyway": "그래도 설치"
+    "installAnyway": "그래도 설치",
+    "models3d": "3D 모델",
+    "licenceNotice": "{{model}}은(는) {{licence}} ({{attribution}}) 하에 있습니다. {{condition}}"
   },
   "infographicModels": {
     "title": "인포그래픽 모델",
-    "intro": "인포그래픽은 설치된 경우 Krea 2 Turbo로 렌더링되며, 그렇지 않으면 Z-Image Turbo를 사용합니다. 탭에서 Qwen-Image 2.1을 선택할 수 있습니다. Krea 2는 Hugging Face에서 제한되어 있으므로, 설치 전 모델 페이지에서 라이선스에 동의하고 HF_TOKEN을 설정해야 합니다.",
+    "intro": "Krea 2 Turbo가 설치되어 있으면 인포그래픽을 렌더링하며, 없으면 Z-Image Turbo를 사용합니다. 탭에서 Qwen-Image 2.1을 선택할 수 있습니다. Krea 2는 Hugging Face에서 제한되어 있으므로, 모델 페이지에서 라이선스에 동의하고 설치 전 HF_TOKEN을 설정하십시오.",
     "noAssets": "설정된 인포그래픽 모델이 없습니다.",
     "chooseOnTab": "탭에서 선택"
   },
@@ -178,7 +180,8 @@
       "music": "음악",
       "imageEditing": "이미지 편집",
       "imageGeneration": "이미지 생성",
-      "textEncoder": "텍스트 인코더"
+      "textEncoder": "텍스트 인코더",
+      "singer": "가수"
     },
     "failedToLoad": "비디오 모델을 불러오지 못했습니다",
     "errorFetching": "비디오 모델을 가져오는 중 오류 발생",
@@ -283,14 +286,14 @@
   "commercialAck": {
     "review": "라이선스 검토",
     "title": "{{name}}",
-    "titleUnknown": "등록된 라이선스 없음",
+    "titleUnknown": "기록된 라이선스 없음",
     "body": "이 라이선스는 다음 조건 하에 상업적 이용을 허용합니다:",
-    "bodyUnknown": "이 모델에 대해 상업적 이용이 가능한 라이선스가 기록되어 있지 않습니다. 라이선스를 획득한 곳에서 확인한 후 여기서 승인해 주세요.",
+    "bodyUnknown": "이 모델에 대해 상업적 이용을 허용하는 라이선스가 기록되어 있지 않습니다. 라이선스를 확인한 후 여기서 확인해 주세요.",
     "readLicence": "라이선스 읽기",
-    "scope": "승인 시 이 라이선스가 적용되는 모든 모델이 포함됩니다. 설정 > 생성 > 상업적 이용 가능 모델에서 취소할 수 있습니다.",
+    "scope": "확인 시 이 라이선스 하의 모든 모델이 포함됩니다. 설정 > 생성 > 상업적 이용 가능 모델에서 취소할 수 있습니다.",
     "scopeUnknown": "승인 시 이 모델만 포함됩니다. 설정 > 생성 > 상업적 이용 가능 모델에서 취소할 수 있습니다.",
     "confirm": "조건을 충족합니다",
-    "confirmUnknown": "라이선스를 확인했습니다",
+    "confirmUnknown": "이 라이선스를 확인했습니다",
     "notSaved": "저장되지 않았습니다. 다시 시도해 주세요."
   }
 }

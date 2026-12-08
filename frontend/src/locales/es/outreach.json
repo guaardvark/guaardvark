@@ -51,7 +51,8 @@
     "toggle": "toggle fallido: {{error}}",
     "stop": "stop fallido: {{error}}",
     "resume": "resume fallido: {{error}}",
-    "citation": "obtención de cita fallida: {{error}}"
+    "citation": "obtención de cita fallida: {{error}}",
+    "unapprove": "no se pudo devolver: {{error}}"
   },
   "info": {
     "profileSaved": "Perfil guardado. Los borradores, enlaces y fragmentos ahora se obtendrán de él.",
@@ -59,15 +60,16 @@
     "approved": "Borrador #{{id}} aprobado.",
     "rejected": "Borrador #{{id}} rechazado.",
     "redrafted": "Redactado de nuevo (calificación {{grade}}): {{reason}}",
-    "saved": "Borrador #{{id}} guardado. Sigue en la cola, no publicado.",
+    "saved": "Borrador #{{id}} guardado. No publicado.",
     "updatedDraft": "Borrador #{{id}} actualizado. Está en la cola esperando aprobación.",
     "createdDraft": "Borrador #{{id}} creado. Está en la cola esperando aprobación.",
     "passQueued": "Pase de {{platform}} añadido a la Cola de Tareas como tarea #{{id}}.",
     "scouted": "Scouteado {{host}} ({{source}}). Tema precargado: edítalo antes de redactar.",
     "scoutedUrl": "URL",
-    "postingStopped": "Todas las publicaciones públicas detenidas. {{count}} publicación(es) de Conexiones en cola en la página de Aprobaciones.",
+    "postingStopped": "Publicaciones públicas detenidas. {{count}} publicación(es) de Conexiones retenidas en la página de Difusión.",
     "inFlight": "Ya se están enviando {{count}} y no pueden ser cancelados.",
-    "postingResumed": "Publicación pública reanudada. Las Conexiones retenidas aún esperan en la página de Aprobaciones."
+    "postingResumed": "Publicaciones públicas reanudadas. Las publicaciones de Conexiones retenidas siguen esperando en la página de Difusión.",
+    "backToWaiting": "El borrador #{{id}} está esperando aprobación de nuevo."
   },
   "header": {
     "title": "Difusión",
@@ -86,8 +88,9 @@
     "stopPosting": "Detener toda la publicación pública",
     "lastPass": "Última pasada: <jobLink>Tarea #{{id}}</jobLink>",
     "refresh": "Actualizar",
-    "postingStoppedAlert": "Toda la publicación pública está detenida: la difusión y las Conexiones no publican nada hasta que reanudes. Los borradores de difusión aprobados permanecen aprobados; las Conexiones en cola esperan en la página de Aprobaciones.",
-    "howItWorks": "Las publicaciones/borradores de Scout se encolan aquí y nada se publica hasta que lo apruebes. Los borradores de Reddit, YouTube y Facebook aprobados se publican solos, uno a la vez, según los límites de publicación; el bot de Discord envía los borradores de Discord."
+    "postingStoppedAlert": "Toda la publicación pública está detenida: Difusión y Conexiones no publican nada hasta que reanudes. Los borradores de Difusión aprobados permanecen aprobados; las publicaciones de Conexiones en cola esperan en la página de Difusión.",
+    "howItWorks": "Las publicaciones/borradores de Scout se encolan aquí y nada se publica hasta que lo apruebes. Los borradores de Reddit, YouTube y Facebook aprobados se publican solos, uno a la vez, según los límites de publicación; el bot de Discord envía los borradores de Discord.",
+    "accounts": "Cuentas"
   },
   "profile": {
     "title": "Qué promocionas",
@@ -118,13 +121,16 @@
     "passTopicsLabel": "Temas de paso",
     "youtubePassNote": "El paso de YouTube busca las palabras clave de funciones de tu perfil y luego crea borradores de comentarios con el enlace de tu repositorio para tu aprobación.",
     "approvedWaiting": "Cola de publicación ({{count}})",
-    "approvedNote": "Los borradores de Reddit, YouTube y Facebook se publican solos, del más antiguo al más reciente y uno a la vez, según los límites de publicación. La página de <approvalsLink>Aprobaciones</approvalsLink> muestra la cola; el bot de Discord envía los borradores de Discord.",
     "askInChat": "Preguntar en chat",
     "empty": "No hay borradores pendientes. Añade una pasada de Difusión a la Cola de Tareas, o espera a los ciclos programados, y luego actualiza para ver nuevas entradas.",
     "grade": "calificar {{grade}}",
     "emptyDraft": "(borrador vacío)",
     "rejectAll": "Rechazar todo ({{count}})",
-    "rejectAllTooltip": "Rechaza todos los borradores aquí, ya sea en espera o aprobados, para que ninguno se publique."
+    "rejectAllTooltip": "Rechaza todos los borradores aquí, ya sea en espera o aprobados, para que ninguno se publique.",
+    "approvedEditNote": "Aprobado y en la cola de publicación. Aún se puede reescribir aquí hasta que comience la publicación; Guardar ediciones mantiene su lugar en la cola.",
+    "postTo": "publicar en {{account}}",
+    "newDraft": "Borrador de respuesta o compartir",
+    "newPost": "Publicar en una cuenta"
   },
   "source": {
     "title": "Origen",
@@ -178,7 +184,8 @@
     "fixWarnings": "Corrige las advertencias de pre-vuelo (longitud / grado / borrador vacío) antes de aprobar.",
     "saveEdits": "Guardar ediciones",
     "reject": "Rechazar",
-    "note": "Un borrador de Reddit, YouTube o Facebook aprobado se une a la cola de publicación y se publica solo; el bot de Discord envía los borradores de Discord. Rechazarlo lo elimina de la cola."
+    "note": "Un borrador de Reddit, YouTube o Facebook aprobado se une a la cola de publicación y se publica solo; el bot de Discord envía los borradores de Discord. Rechazarlo lo elimina de la cola.",
+    "backToWaiting": "Volver a espera"
   },
   "selected": {
     "title": "Borrador seleccionado",
@@ -254,8 +261,8 @@
   "postingDialog": {
     "resumeTitle": "¿Reanudar publicaciones públicas?",
     "stopTitle": "¿Detener todas las publicaciones públicas?",
-    "resumeBody": "Las publicaciones pueden salir de nuevo. Las publicaciones de Connections retenidas permanecen en la página de Aprobaciones hasta que alguien las apruebe; los borradores de difusión aprobados vuelven a publicarse desde la cola mientras la difusión esté activada.",
-    "stopBody": "No se publicará nada públicamente desde esta instalación hasta que reanudes: ni respuestas o compartidos de Difusión, ni publicaciones de Conexiones, incluyendo las programadas, de chat y solicitudes MCP. Las publicaciones de Conexiones en cola se retienen en la página de Aprobaciones y necesitan ser aprobadas de nuevo; los borradores de Difusión aprobados permanecen aprobados. Una publicación que ya se esté enviando podría salir igualmente. Esto es independiente del interruptor de Difusión Habilitado.",
+    "resumeBody": "Las publicaciones pueden salir de nuevo. Las publicaciones de Conexiones retenidas permanecen en la página de Difusión hasta que alguien las apruebe; los borradores de Difusión aprobados se publican de nuevo desde la cola mientras la Difusión esté activada.",
+    "stopBody": "No se publica nada públicamente desde esta instalación hasta que reanudes: no hay respuestas ni compartidos de Difusión, y no hay publicaciones de Conexiones, incluyendo las programadas, de chat y solicitudes MCP. Las publicaciones de Conexiones en cola se retienen en la página de Difusión y necesitan ser aprobadas de nuevo; los borradores de Difusión aprobados permanecen aprobados. Una publicación que ya se esté enviando aún podría salir. Esto es independiente del interruptor de Difusión activada.",
     "cancel": "Cancelar",
     "resume": "Reanudar publicación",
     "stop": "Detener publicación"
@@ -264,7 +271,7 @@
     "disableTitle": "¿Desactivar difusión?",
     "enableTitle": "¿Activar difusión?",
     "disableBody": "Esto apaga el interruptor de apagado: los ciclos programados y las nuevas pasadas se detendrán. Los borradores aprobados no se publicarán hasta que lo actives de nuevo.",
-    "enableBody": "Esto activa la difusión. Cada borrador seguirá esperando tu aprobación. Los borradores aprobados de Reddit, YouTube y Facebook, incluidos los aprobados antes, se publican después por sí solos, de uno en uno, según lo permitan los límites de publicación.",
+    "enableBody": "Esto activa la Difusión. Cada borrador sigue esperando tu aprobación. Los borradores de Reddit, YouTube y Facebook aprobados, incluyendo cualquier borrador aprobado anteriormente, se publican por sí solos, uno a la vez, según permitan los límites de publicación.",
     "cancel": "Cancelar",
     "disable": "Desactivar",
     "enable": "Activar"
@@ -368,5 +375,40 @@
   },
   "find": {
     "help": "Busca publicaciones que valga la pena responder. Los borradores pasan a Esperando cuando se completa una pasada."
+  },
+  "materials": {
+    "tab": "Materiales",
+    "help": "Los enlaces y vídeos que un borrador puede compartir. Para cada discusión se elige el que mejor encaje, o ninguno. Indica qué muestra cada elemento: de eso se elige.",
+    "add": "Añadir",
+    "url": "Enlace",
+    "fill": "Rellenar",
+    "fillTooltip": "Leer el título y la descripción de la página desde el enlace",
+    "title": "Título",
+    "description": "Qué muestra",
+    "topics": "Temas que encaja",
+    "topicsHelp": "Separados por comas, por ejemplo: generación de vídeo, ComfyUI",
+    "empty": "Nada para compartir todavía. Añade un enlace, o rellena tu sitio, repositorio y vídeos en «Qué promocionas».",
+    "noDescription": "sin descripción",
+    "needsDescription": "Sin una descripción de lo que muestra, este elemento rara vez es seleccionado",
+    "enabled": "Usar {{title}}",
+    "used_one": "En {{count}} borrador, último {{when}}",
+    "used_other": "En {{count}} borradores, último {{when}}",
+    "neverUsed": "Aún no se ha usado en ningún borrador",
+    "restingToday": "descansando hasta mañana",
+    "useIn": "Usar en",
+    "uses": {
+      "comment": "comentarios",
+      "share": "publicaciones de enlace"
+    },
+    "fromProfile": "De lo que promocionas",
+    "remove": "Eliminar de la papelera",
+    "picked": "Compartidos: {{title}}",
+    "linksHeading": "Enlaces y videos",
+    "imagesHeading": "Imágenes",
+    "imagesHelp": "Infografías reservadas para las publicaciones propias de Difusión. El selector aún no elige estas para comentarios.",
+    "sharesNothing": "No comparte nada de la papelera",
+    "change": "Cambiar",
+    "noLink": "Sin enlace",
+    "changedUnsaved": "Cambiado. Guarda los cambios o aprueba para conservarlo."
   }
 }

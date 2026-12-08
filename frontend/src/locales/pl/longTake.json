@@ -1,0 +1,112 @@
+{
+  "title": "Długie ujęcie",
+  "subtitle": "Jedno ciągłe ujęcie, renderowane w jednym przejściu między przypiętymi kluczowymi klatkami",
+  "cards": {
+    "take": "Ujęcie",
+    "player": "Zakończone ujęcie",
+    "filmstrip": "Kluczowe klatki"
+  },
+  "picker": {
+    "label": "Ujęcie",
+    "new": "Nowe ujęcie",
+    "untitled": "Bez tytułu",
+    "seconds": "{{seconds}} s"
+  },
+  "form": {
+    "brief": "Opis",
+    "briefHelp": "Co pokazuje ujęcie od pierwszej do ostatniej klatki",
+    "duration": "Długość (s)",
+    "durationHelp": "{{min}} do {{max}} s; jedna kluczowa klatka co {{step}} s",
+    "look": "Styl",
+    "lookHelp": "Opcjonalnie: światło, paleta, styl artystyczny",
+    "camera": "Kamera",
+    "plan": "Planuj ujęcie",
+    "planning": "Planowanie…",
+    "replan": "Zaplanuj ponownie"
+  },
+  "facts": "{{seconds}} s · {{keyframes}} kluczowych klatek · {{width}}×{{height}}",
+  "speed": {
+    "label": "Prędkość renderowania",
+    "lightning": "Lightning",
+    "standard": "Standard",
+    "lightningMissing": "LoRAs Lightning nie są zainstalowane, więc ujęcie Lightning renderuje się w standardowej liczbie kroków."
+  },
+  "actions": {
+    "makeKeyframes": "Utwórz kluczowe klatki",
+    "renderTake": "Renderuj ujęcie",
+    "keyframesNeeded_few": "{{count}} kluczowych klatek wciąż wymaga obrazów.",
+    "keyframesNeeded_many": "{{count}} kluczowych klatek wciąż wymaga obrazów.",
+    "keyframesNeeded_one": "1 kluczowa klatka wciąż wymaga obrazu.",
+    "keyframesReady": "Każda kluczowa klatka ma swój obraz.",
+    "download": "Pobierz"
+  },
+  "status": {
+    "new": "Jeszcze nie zaplanowane",
+    "planned": "Zaplanowane",
+    "keyframes_ready": "Klatki kluczowe gotowe",
+    "ready": "Gotowe",
+    "done": "Ujęcie wyrenderowane",
+    "failed": "Błąd",
+    "running": "W trakcie"
+  },
+  "progress": {
+    "plan": "Planowanie ujęcia · {{elapsed}}",
+    "keyframes": "Tworzenie klatek kluczowych: {{done}} z {{total}} ma obraz · {{elapsed}}",
+    "segments": "Renderowanie ujęcia · {{elapsed}}",
+    "join": "Łączenie klipów · {{elapsed}}"
+  },
+  "player": {
+    "empty": "Ujęcie zostanie tu odtworzone po wyrenderowaniu.",
+    "cleared": "Plan zmienił się od ostatniego renderowania. Wyrenderuj ujęcie ponownie, aby je zobaczyć."
+  },
+  "strip": {
+    "empty": "Zaplanuj ujęcie lub wybierz istniejące, aby zobaczyć jego klatki kluczowe.",
+    "noPlan": "To ujęcie nie ma jeszcze planu.",
+    "noPicture": "Brak obrazu",
+    "at": "{{seconds}} s",
+    "stretch": "{{seconds}} s",
+    "noMotion": "Brak ruchu",
+    "editMotion": "Kliknij, aby edytować ruch w tym fragmencie",
+    "menu": "Akcje klatek kluczowych",
+    "hint": "Przeciągnij klatkę kluczową, aby ją przesunąć. Kliknij prawym przyciskiem myszy, aby uzyskać więcej opcji."
+  },
+  "keyframeStatus": {
+    "done": "Gotowe",
+    "pending": "Wymaga obrazu",
+    "stale": "Nieaktualne",
+    "running": "Tworzenie",
+    "failed": "Błąd"
+  },
+  "source": {
+    "file": "Twój obraz",
+    "render": "Wygenerowany",
+    "nest": "Wygenerowany wokół sąsiada"
+  },
+  "menu": {
+    "changePicture": "Zmień obraz…",
+    "editDescription": "Edytuj opis…",
+    "regenerate": "Regeneruj",
+    "generate": "Generuj z opisu",
+    "insertBefore": "Wstaw klatkę kluczową przed…",
+    "insertAfter": "Wstaw kluczowy klatkę po…",
+    "delete": "Usuń…"
+  },
+  "dialogs": {
+    "pickPicture": "Wybierz obraz dla kluczowej klatki {{number}}",
+    "descriptionTitle": "Opis kluczowej klatki {{number}}",
+    "descriptionLabel": "Co obraz przedstawia w tym momencie",
+    "motionTitle": "Ruch od {{from}} s do {{to}} s",
+    "motionLabel": "Co porusza się w tym przedziale, najpierw kamera",
+    "insertTitle": "Nowa kluczowa klatka w {{seconds}} s",
+    "insertNote": "Ujęcie będzie miało długość {{seconds}} s.",
+    "save": "Zapisz",
+    "insert": "Wstaw",
+    "deleteWithFile": "Usuń kluczową klatkę {{number}}? Jej plik obrazu zostanie usunięty z dysku, a ujęcie będzie miało długość {{seconds}} s.",
+    "deleteNoFile": "Usuń kluczową klatkę {{number}}? Ujęcie będzie miało długość {{seconds}} s.",
+    "deleteConfirm": "Usuń kluczową klatkę"
+  },
+  "errors": {
+    "list": "Nie można załadować ujęć",
+    "load": "Nie można załadować tego ujęcia"
+  }
+}

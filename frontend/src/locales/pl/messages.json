@@ -344,7 +344,10 @@
     "heldWaiting_one": "Zmiana w Kodzie czeka na Zatwierdzenie",
     "publishWaiting_few": "{{count}} publikacje czekają na Zatwierdzenie",
     "publishWaiting_many": "{{count}} publikacje czekają na Zatwierdzenie",
-    "publishWaiting_one": "Publikacja czeka na Zatwierdzenie"
+    "publishWaiting_one": "Publikacja czeka na Zatwierdzenie",
+    "draftWaiting_few": "{{count}} szkiców outreach oczekujących na zatwierdzenie",
+    "draftWaiting_many": "{{count}} szkiców outreach oczekujących na zatwierdzenie",
+    "draftWaiting_one": "Szkic outreach oczekujący na zatwierdzenie"
   },
   "slash": {
     "help": "## Dostępne komendy\n\n{{commands}}",
@@ -384,6 +387,7 @@
       "video": "Użycie: `/video <prompt>`",
       "musicVideo": "Użycie: `/music-video <song-path-or-id> <style>` — rozpoczyna plan; zatwierdź w Studio przed renderowaniem klipów.",
       "filmCrew": "Użycie: `/film-crew <screenplay>` — uruchamia scenarzystę; renderowanie czeka w Studio.",
+      "varkvid": "Użycie: `/varkvid <o czym jest wideo lub jego scenariusz>` — tworzy plan i wyświetla go tutaj; Render generuje nagrane wideo, a Edit in VarkVid otwiera plan na stronie VarkVid.",
       "websearch": "Użycie: `/websearch <query>`, `/websearch site:<address>` (audyt jednej strony) lub `/websearch sitemap:<url>` (lista stron z mapy witryny)",
       "plan": "Użycie: `/plan [on|off|<request>]`",
       "training": "Użycie: `/training <task>` — np. `/training Work Trener Komentarzy — podążaj za banerem, kliknij Start Over po zakończeniu, nie przerywaj.`",
@@ -576,7 +580,7 @@
     "enhanceOff": "brak efektu, gdy Enhance prompt jest wyłączone",
     "verbatim": "brak efektu, gdy Verbatim prompts jest włączone w Ustawieniach",
     "viaReferenceCompiler": "poprzez kompilator referencyjny",
-    "viaPromptEnhancer": "dodane do promptu",
+    "viaPromptEnhancer": "dodano do promptu",
     "styleVerbatim": "Styl promptu: brak efektu, gdy Verbatim prompts jest włączone w Ustawieniach",
     "styleEnhanceOff": "Styl promptu: brak efektu, gdy Enhance prompt jest wyłączony",
     "styleExactText": "Styl promptu: brak efektu, gdy Exact text jest włączony"
@@ -584,10 +588,10 @@
   "videoPreview": {
     "conceptVerbatim": "Koncept wpisany ręcznie (Verbatim prompts jest włączone w Ustawieniach); etap Storyboard nadal generuje ujęcia",
     "conceptEnhanceOff": "Koncept wpisany ręcznie (Enhance prompt jest wyłączony); etap Storyboard nadal generuje ujęcia",
-    "conceptEnhanced": "Koncepcja w wysyłanej postaci; krok Storyboard pisze z niej ujęcia, więc klipy dostają różne prompty",
+    "conceptEnhanced": "Koncept przesłany; etap Storyboardu generuje z niego ujęcia, więc klipy otrzymują różne prompty",
     "promptVerbatim": "Prompt wpisany ręcznie (Verbatim prompts jest włączone w Ustawieniach)",
     "promptEnhanceOff": "Prompt wpisany ręczny (Enhance prompt jest wyłączony)",
-    "promptEnhanced": "Prompt w wysyłanej postaci",
+    "promptEnhanced": "Prompt przesłany, z Twoim stylem Prompt i Motion",
     "promptsVerbatimFirst_few": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): pierwsze {{shown}} z {{count}} klipów",
     "promptsVerbatimFirst_many": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): pierwsze {{shown}} z {{count}} klipów",
     "promptsVerbatimFirst_one": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): pierwszy {{shown}} z {{count}} klipów",
@@ -600,12 +604,12 @@
     "promptsEnhanceOffAll_few": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): {{count}} klipów, po jednym na każdy",
     "promptsEnhanceOffAll_many": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): {{count}} klipów, po jednym na każdy",
     "promptsEnhanceOffAll_one": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): {{count}} klipów, po jednym na każdy",
-    "promptsEnhancedFirst_few": "Prompty w wysyłanej postaci: pierwsze {{shown}} z {{count}} klipów",
-    "promptsEnhancedFirst_many": "Prompty w wysyłanej postaci: pierwsze {{shown}} z {{count}} klipów",
-    "promptsEnhancedFirst_one": "Prompty w wysyłanej postaci: pierwsze {{shown}} z {{count}} klipów",
-    "promptsEnhancedAll_few": "Prompty w wysyłanej postaci: {{count}} klipów, po jednym",
-    "promptsEnhancedAll_many": "Prompty w wysyłanej postaci: {{count}} klipów, po jednym",
-    "promptsEnhancedAll_one": "Prompty w wysyłanej postaci: {{count}} klipów, po jednym"
+    "promptsEnhancedFirst_few": "Prompty przesłane: pierwsze {{shown}} z {{count}} klipów",
+    "promptsEnhancedFirst_many": "Prompty przesłane: pierwsze {{shown}} z {{count}} klipów",
+    "promptsEnhancedFirst_one": "Prompt przesłany: pierwszy {{shown}} z {{count}} klipów",
+    "promptsEnhancedAll_few": "Prompty przesłane: {{count}} klipów, po jednym",
+    "promptsEnhancedAll_many": "Prompty przesłane: {{count}} klipów, po jednym",
+    "promptsEnhancedAll_one": "Prompt przesłany: {{count}} klip, jeden"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} kroków)",

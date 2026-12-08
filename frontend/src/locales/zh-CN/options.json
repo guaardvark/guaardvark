@@ -107,7 +107,8 @@
     "imageEdit": "图像编辑",
     "infographic": "信息图",
     "videoGen": "视频生成",
-    "upscaling": "超分辨率"
+    "upscaling": "超分辨率",
+    "imageTo3d": "3D"
   },
   "videoPresets": {
     "quality": {
@@ -362,6 +363,11 @@
       "flux3Klein": {
         "standard": "官方 ComfyUI 模板（15 步，cfg 1，开启提示词上采样）"
       },
+      "ideogram4": {
+        "fast": "官方模板的 Turbo 预设 (12 步, cfg 7)",
+        "standard": "官方 ComfyUI 模板 (20 步, cfg 7, 开启无条件模型)",
+        "high": "官方模板的 Quality 预设 (48 步)，速度较慢"
+      },
       "mossImage": {
         "fast": "更少步数 (16)，文字依然精准",
         "standard": "官方 ComfyUI 模板 (25 步，cfg 2.5)",
@@ -382,11 +388,13 @@
   "slashCommands": {
     "imagine": "根据文本提示词生成图像",
     "removebg": "移除附带照片的背景 (透明 PNG)",
+    "model3d": "将附带的图片转换为 3D 模型 (.glb)",
     "inpaint": "修改或移除附带照片中的内容",
     "outpaint": "扩展附带的照片并填充新画布",
     "video": "根据文本提示词排队生成视频片段",
     "musicVideo": "从歌曲开始音乐视频计划（在片段渲染前于 Studio 中确认）",
     "filmCrew": "从剧本开始 Film Crew 制作（渲染将在 Studio 中排队）",
+    "varkvid": "根据简报或脚本制作带旁白的讲解视频 (VarkVid)",
     "imagemodel": "切换对话图像模型（生成 + 编辑）或显示当前模型",
     "model": "切换 LLM 对话模型或显示当前模型",
     "websearch": "搜索网络，审计单页 (site:<address>) 或列出站点地图 (sitemap:<url>)",

@@ -106,7 +106,16 @@
   "gpuGate": {
     "queued": "{{reason}}. Las nuevas tareas esperan en cola y comienzan automáticamente cuando la GPU está libre.",
     "blocked": "{{reason}}. Los botones se desbloquean cuando la GPU está libre.",
-    "job": "Tarea: {{detail}}"
+    "job": "Tarea: {{detail}}",
+    "noGpu": {
+      "images": "Esta máquina no tiene GPU y la generación de imágenes necesita una: los modelos de imagen son demasiado grandes o lentos para ejecutarse en el procesador.",
+      "imageEdit": "Esta máquina no tiene GPU y la edición de fotos necesita una: los modelos de edición se ejecutan en ComfyUI en una tarjeta gráfica.",
+      "video": "Esta máquina no tiene GPU y la generación de vídeo necesita una: los modelos de vídeo solo se ejecutan en una tarjeta gráfica.",
+      "musicVideo": "Esta máquina no tiene GPU y los vídeos musicales necesitan una: cada toma es renderizada por un modelo de imagen y uno de vídeo.",
+      "filmCrew": "Esta máquina no tiene GPU y Film Crew necesita una para renderizar sus storyboards y tomas.",
+      "upscaling": "Esta máquina no tiene GPU y el Escalado necesita una: el servicio de Escalado ejecuta sus modelos en una tarjeta gráfica.",
+      "works": "El chat, la búsqueda de documentos, la Voz y el Swarm de programación funcionan sin GPU (docs/HARDWARE.md)."
+    }
   },
   "shortcuts": {
     "groups": {
@@ -247,5 +256,37 @@
     "changeElsewhere": "El Acceso a la red se puede activar directamente en {{machine}}, o desde este dispositivo tras iniciar sesión con la clave API en Ajustes → Acceso.",
     "failed": "No se pudo cambiar el Acceso a la red.",
     "failedWithError": "No se pudo cambiar el Acceso a la red: {{error}}"
+  },
+  "promptWand": {
+    "rewrite": "Reescribe este prompt con tu modelo de chat. El resultado va en el cuadro para que lo leas y edites; la generación nunca reescribe un prompt por sí sola.",
+    "rewriteMotion": "Reescribe este prompt de movimiento con tu modelo de chat: qué se mueve y cómo se comporta la cámara, nunca una escena nueva. El resultado va en el cuadro para que lo leas y edites.",
+    "rewriteMusic": "Reescribe esta descripción, con los chips de género, estado de ánimo e instrumentos que elegiste, en etiquetas de estilo con tu modelo de chat. Las etiquetas van en el cuadro para que las leas y edites, y los chips se limpian porque ya están en las etiquetas.",
+    "rewriting": "Reescribiendo con tu modelo de chat...",
+    "more": "Más formas de reescribir",
+    "back": "Versión anterior ({{n}} de {{count}})",
+    "forward": "Siguiente versión ({{n}} de {{count}})",
+    "detail": "Más detalle",
+    "detailHelp": "Añade materiales, luz, fondo y pequeños detalles",
+    "detailMotion": "Más detalle de movimiento",
+    "detailMotionHelp": "Describe cómo se mueve cada parte y el ritmo de la cámara",
+    "detailMusicHelp": "Nombra más instrumentos, sensación de tempo y producción",
+    "shorter": "Más corto",
+    "shorterHelp": "Mantiene el sujeto, la acción y el entorno, elimina el resto",
+    "shorterMotionHelp": "Una frase: el movimiento principal y la cámara",
+    "shorterMusicHelp": "De cuatro a seis etiquetas: género, instrumentos principales, estado de ánimo",
+    "cinematic": "Más cinematográfico",
+    "cinematicHelp": "Ángulo de cámara, luz dramática, profundidad y gradación de color",
+    "cinematicMotion": "Movimiento de cámara más audaz",
+    "cinematicMotionHelp": "Un movimiento de cámara deliberado; el movimiento se mantiene",
+    "variations": "Variaciones",
+    "variationsHelp": "Tres tomas diferentes para elegir",
+    "variationsOne": "Un prompt a la vez",
+    "instruction": "Dile a la varita qué cambiar",
+    "instructionPlaceholder": "Dile qué cambiar, ej. haz que sea de noche",
+    "instructionSend": "Reescribir con este cambio",
+    "pick": "Elige una variación para ponerla en la caja:",
+    "pickClose": "Cerrar las variaciones",
+    "unchanged": "Ningún modelo de chat lo reescribió. Comprueba que Ollama esté ejecutándose con un modelo de chat instalado.",
+    "failed": "Error al reescribir: {{error}}"
   }
 }

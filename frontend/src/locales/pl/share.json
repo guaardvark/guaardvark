@@ -1,20 +1,4 @@
 {
-  "recipe": {
-    "loaded": "Załadowano ustawienia, z których powstał ten plik. Dostosuj cokolwiek, a następnie kliknij Generuj.",
-    "modelUnknown": "Zostało stworzone z \"{{model}}\", którego ta instalacja nie wymienia, więc model pozostawiono bez zmian.",
-    "lorasMissing": "Nie znaleziono LoRA: {{names}}.",
-    "needsStartImage": "Zostało stworzone na podstawie obrazu początkowego: dodaj jeden, aby go dopasować.",
-    "needsStartImageNamed": "Zostało stworzone na podstawie obrazu początkowego ({{name}}): dodaj go, aby dopasować.",
-    "noneInFile": "Ten plik nie zawiera ustawień Guaardvark.",
-    "videoOnImagePage": "Ten plik zawiera ustawienia wideo. Przeciągnij go do Generowania wideo, aby je załadować.",
-    "dropImageLabel": "Przeciągnij tutaj obraz, aby załadować jego ustawienia",
-    "dropImageHint": "Prompt, model, seed i ustawienia zapisane w pliku zostaną przeniesione do formularza.",
-    "dropVideoLabel": "Przeciągnij tutaj klip, aby załadować jego ustawienia",
-    "dropVideoHint": "Zapisany prompt, model, seed i ustawienia klipu zostaną przeniesione do formularza. Obraz stanie się klatką początkową.",
-    "carriesSettings": "Ten plik zawiera ustawienia, z których został stworzony: {{label}}",
-    "openInImage": "Otwórz w Generowaniu obrazów",
-    "openInVideo": "Otwórz w Generowaniu wideo"
-  },
   "export": {
     "open": "Eksportuj do Shorts, TikTok, Reels",
     "openShort": "Eksport pionowy",

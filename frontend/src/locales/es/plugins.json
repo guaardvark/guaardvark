@@ -78,31 +78,30 @@
     "id": "ID: {{id}}",
     "path": "Ruta: {{path}}",
     "coolingDownTooltip": "Enfriando — espera {{seconds}}s antes de alternar de nuevo",
-    "disabledTooltip": "Actualmente desactivado. Al activarlo, se iniciará y se volverá a habilitar en los reinicios.",
     "savedTooltip": "Preferencia guardada para los reinicios",
-    "on": "Encendido",
-    "off": "Apagado",
     "cooling": "{{state}} (enfriando {{seconds}}s)",
     "stopCamera": "Detener cámara",
     "startCamera": "Iniciar cámara",
-    "logs": "Registros",
     "settings": "Ajustes",
-    "less": "Menos",
-    "more": "Más",
     "lifecycle": "Ciclo de vida",
     "menu": {
       "turnOff": "Apagar",
       "turnOn": "Encender",
-      "stopCamera": "Detener cámara",
-      "startCamera": "Iniciar cámara",
       "updateComfy": "Actualizar ComfyUI a {{version}}…",
       "hideLogs": "Ocultar registros",
       "showLogs": "Mostrar registros",
-      "settings": "Ajustes…",
-      "fewerDetails": "Menos detalles",
-      "moreDetails": "Más detalles"
+      "settings": "Ajustes…"
     },
-    "manageChatModels": "Gestionar modelos de chat"
+    "manageChatModels": "Gestionar modelos de chat",
+    "details": "Detalles, Ajustes y registros",
+    "detailsFor": "Detalles para {{name}}",
+    "close": "Cerrar",
+    "clickToTurnOn": "Haz clic para activar",
+    "clickToTurnOff": "Haz clic para desactivar",
+    "clickToInstall": "Aún no instalado. Haz clic para instalar.",
+    "needsInstall": "Requiere instalación",
+    "updateAvailable": "Actualización disponible",
+    "seeDetails": "Ver detalles"
   },
   "config": {
     "tokenConfigured": "Configurado ({{hint}}). Déjalo en blanco para mantenerlo o introduce un nuevo token.",
@@ -149,10 +148,11 @@
     "configSaveFailed": "Error al guardar la configuración",
     "title": "Plugins",
     "refresh": "Actualizar",
-    "intro": "Gestiona los servicios de GPU y las funciones opcionales. Activa o desactiva los plugins para controlar el uso de VRAM.",
+    "intro": "Haz clic en una tarjeta para activar o desactivar su plugin. Una tarjeta iluminada está en ejecución, una tenue está detenida y una oscura está desactivada. El engranaje abre sus detalles, Ajustes y registros. Los servicios de GPU comparten la VRAM que se muestra en la tarjeta GPU.",
     "loading": "Cargando plugins...",
     "emptyTitle": "No se encontraron plugins",
-    "emptyBody": "Añade plugins al directorio /plugins/ y haz clic en Actualizar."
+    "emptyBody": "Añade plugins al directorio /plugins/ y haz clic en Actualizar.",
+    "help": "Sobre esta página"
   },
   "install": {
     "notInstalled": "Aún no está instalado. Instala las descargas que este plugin necesita, una sola vez.",

@@ -108,7 +108,7 @@
   },
   "history": {
     "cleared": "Jeder Batch wird aus dieser Liste ausgeblendet. Nichts wurde gelöscht.",
-    "clear": "Batch-Liste löschen",
+    "clear": "Alle aus Liste ausblenden",
     "hideAll": "Alle Batches aus dieser Liste ausblenden (nichts wird gelöscht)",
     "viewRows": "Zeilen",
     "viewGrid": "Miniaturansichten",
@@ -269,12 +269,12 @@
     "lorasNotInstalled_other": "{{count}} LoRAs sind hinzugefügt, aber nicht installiert, daher werden sie nicht aufgelistet."
   },
   "enhance": {
-    "label": "Prompts automatisch verbessern",
-    "off": "Aus – Prompts werden so gesendet, wie sie geschrieben wurden.",
+    "label": "Stil- und Qualitätsbegriffe hinzufügen",
+    "off": "Aus: Jeder Prompt wird exakt so gesendet, wie er geschrieben wurde.",
     "prose": "Schreibt jeden Prompt vor dem Rendern mit dem Chat-Modell in eine ausführlichere Beschreibung um. Wenn kein Chat-Modell antwortet, wird der Prompt so übernommen, wie er eingegeben wurde. Schritte und Anleitungen werden nicht geändert.",
-    "proseStyle": "Schreibt jeden Prompt vor dem Rendern mit dem Chat-Modell in eine ausführlichere Beschreibung um. Wenn kein Chat-Modell antwortet, wird der Prompt so übernommen, wie er eingegeben wurde, plus einem Satz, der nach dem {{style}}-Look fragt. Schritte und Anleitungen werden nicht geändert.",
-    "tagsNoNegative": "Fügt der Qualität und der Anatomie-Formulierung des Inhaltstyps zu jedem Prompt hinzu. Dieses Modell igniert negative Prompts. Schritte und Anleitungen werden nicht geändert.",
-    "tags": "Fügt der Qualität und der Anatomie-Formulierung des Inhaltstyps (und Negativen) zu jedem Prompt hinzu. Schritte und Anleitungen werden nicht geändert.",
+    "proseStyle": "Fügt nach jedem Prompt einen Satz hinzu, der nach dem {{style}}-Look fragt. Deine Wörter werden so gesendet, wie sie geschrieben wurden; um sie umzuschreiben, nutze den Zauberstab neben dem Prompt.",
+    "tagsNoNegative": "Fügt nach jedem Prompt die Qualitäts- und Anatomiebegriffe des Inhaltstyps hinzu. Dieses Modell ignoriert negative Prompts. Deine Wörter werden so gesendet, wie sie geschrieben wurden; um sie umzuschreiben, nutze den Zauberstab neben dem Prompt.",
+    "tags": "Fügt nach jedem Prompt die Qualitäts- und Anatomiebegriffe (und Negatives) des Inhaltstyps hinzu. Deine Wörter werden so gesendet, wie sie geschrieben wurden; um sie umzuschreiben, nutze den Zauberstab neben dem Prompt.",
     "proseLoras": "Ein LoRA ist aktiv, daher schreibt das Chat-Modell Prompts nicht um: Jeder wird so an das Modell gesendet, wie er eingegeben wurde, um die Trigger-Wörter des LoRA beizubehalten.",
     "proseStyleLoras": "Ein LoRA ist aktiv, daher schreibt das Chat-Modell Prompts nicht um: Jeder wird so gesendet, wie er eingegeben wurde, plus ein Satz, der nach dem {{style}}-Look fragt, um die Trigger-Wörter des LoRA beizubehalten.",
     "notWithLoras": "nicht mit LoRAs"
@@ -292,6 +292,7 @@
     "zimageHelp": "Z-Image läuft ohne CFG – die Guidance ist auf 0 festgesetzt. Nutze Schritte für die Qualität.",
     "qwenHelp": "Qwen-Image 2.1 läuft auf dem offiziellen Pfad bei einer Guidance von 1. Erhöhe sie nur zusammen mit einem negativen Prompt.",
     "h3StillHelp": "MiniMax-H3-Standbilder werden ohne Guidance gesampelt (offizielle Vorlage); die Schritte bestimmen die Detailtiefe.",
+    "ideogram4Help": "Ideogram 4 nutzt seine eigene bedingungslose Modellführung; die offizielle Vorlage läuft auf 7 und sinkt in den letzten Schritten auf 3.",
     "flux3KleinHelp": "FLUX 3 Klein ist destilliert: Die Guidance bleibt auf 1 im offiziellen Pfad, und sein Prompt-Upsampler schreibt die vollständige Bildunterschrift.",
     "mossHelp": "MOSS-Image läuft auf der offiziellen Vorlage mit einem Guidance von 2,5. Bis zu 6 wird ebenfalls sauber gerendert, mit etwas mehr Kontrast.",
     "autoHelp": "Automatische Routen pro Prompt. Die übliche Auswahl (Z-Image) ist CFG-frei – belasse es bei 0, sofern du keinen SDXL-Pfad erwartest."
@@ -311,7 +312,7 @@
   },
   "queue": {
     "title": "Batch-Warteschlange",
-    "clearCompleted": "Abgeschlossene löschen",
+    "clearCompleted": "Abgeschlossene ausblenden",
     "active": "{{count}} aktiv",
     "progressFailed": "{{done}}/{{total}} Bilder ({{failed}} fehlgeschlagen)",
     "progress": "{{done}}/{{total}} Bilder",
@@ -360,5 +361,10 @@
   "more": {
     "title": "Weitere Optionen",
     "changed": "Etwas hier wurde von seinem Standardwert geändert und wird noch angewendet."
+  },
+  "styleWords": {
+    "tags": "Fügt nach jedem Prompt nur die Begriffe des {{style}}-Stils hinzu. Um einen Prompt umzuschreiben, nutze den Zauberstab neben dem Prompt.",
+    "prose": "Fügt nach jedem Prompt nur einen Satz hinzu, der nach dem {{style}}-Look fragt. Um einen Prompt umzuschreiben, nutze den Zauberstab neben dem Prompt.",
+    "proseRealistic": "Realistic fügt bei diesem Modell nichts hinzu: Jeder Prompt wird so gesendet, wie er geschrieben wurde. Um einen umzuschreiben, nutze den Zauberstab neben dem Prompt."
   }
 }

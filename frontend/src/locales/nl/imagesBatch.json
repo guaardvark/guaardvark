@@ -108,7 +108,7 @@
   },
   "history": {
     "cleared": "Elke batch is verborgen in deze lijst. Er is niets verwijderd.",
-    "clear": "Batchlijst wissen",
+    "clear": "Verberg alles uit lijst",
     "hideAll": "Verberg elke batch in deze lijst (niets wordt verwijderd)",
     "viewRows": "Rijen",
     "viewGrid": "Miniaturen",
@@ -269,12 +269,12 @@
     "lorasNotInstalled_other": "{{count}} LoRAs zijn toegevoegd maar niet geïnstalleerd, dus worden deze niet vermeld."
   },
   "enhance": {
-    "label": "Prompts automatisch verbeteren",
-    "off": "Uit — prompts worden verzonden zoals geschreven.",
+    "label": "Voeg stijl- en kwaliteitswoorden toe",
+    "off": "Uit: elke prompt wordt precies zoals geschreven verzonden.",
     "prose": "Herschrijft elke prompt naar een uitgebreidere beschrijving met het chatmodel voordat het wordt gerenderd. Als het chatmodel niet antwoordt, wordt de prompt zoals getypt verzonden. Stappen en richtlijnen worden niet gewijzigd.",
-    "proseStyle": "Herschrijft elke prompt naar een uitgebreidere beschrijving met het chatmodel voordat het wordt gerenderd. Als het chatmodel niet antwoordt, wordt de prompt zoals getypt verzonden plus één zin die vraagt om de {{style}} look. Stappen en richtlijnen worden niet gewijzigd.",
-    "tagsNoNegative": "Voegt de kwaliteits- en anatomie-formuleringen van het contenttype toe aan elke prompt. Dit model negeert negatieve prompts. Stappen en richtlijnen worden niet gewijzigd.",
-    "tags": "Voegt de kwaliteits- en anatomie-formuleringen (en negatieven) van het contenttype toe aan elke prompt. Stappen en richtlijnen worden niet gewijzigd.",
+    "proseStyle": "Voegt na elke prompt één zin toe die vraagt om de {{style}} look. Jouw woorden worden zoals geschreven verzonden; om ze te herschrijven, gebruik je de toverstaf bij de prompt.",
+    "tagsNoNegative": "Voegt na elke prompt de kwaliteits- en anatomiewoorden van het type inhoud toe. Dit model negeert negatieve prompts. Jouw woorden worden zoals geschreven verzonden; om ze te herschrijven, gebruik je de toverstaf bij de prompt.",
+    "tags": "Voegt na elke prompt de kwaliteits- en anatomiewoorden (en negatieven) van het type inhoud toe. Jouw woorden worden zoals geschreven verzonden; om ze te herschrijven, gebruik je de toverstaf bij de prompt.",
     "proseLoras": "Een LoRA staat aan, dus het chatmodel herschrijft geen prompts: elke prompt gaat naar het model zoals getypt, wat de triggerwoorden van de LoRA behoudt.",
     "proseStyleLoras": "Een LoRA staat aan, dus het chatmodel herschrijft geen prompts: elke prompt gaat zoals getypt plus één zin die vraagt om de {{style}} look, wat de triggerwoorden van de LoRA behoudt.",
     "notWithLoras": "niet met LoRAs"
@@ -292,6 +292,7 @@
     "zimageHelp": "Z-Image draait CFG-vrij — guidance is vastgezet op 0. Gebruik Stappen voor de kwaliteit.",
     "qwenHelp": "Qwen-Image 2.1 draait op guidance 1 op het officiële pad. Verhoog dit alleen in combinatie met een negatieve prompt.",
     "h3StillHelp": "MiniMax H3-stills samplen zonder guidance (officiële template); het aantal stappen bepaalt het detail.",
+    "ideogram4Help": "Ideogram 4 stuurt met zijn eigen onvoorwaardelijke model; het officiële sjabloon draait op 7, wat in de laatste stappen afneemt naar 3.",
     "flux3KleinHelp": "FLUX 3 Klein is gedistilleerd: guidance blijft op 1 op het officiële pad, en de prompt upsampler schrijft de volledige beschrijving.",
     "mossHelp": "MOSS-Image draait op guidance 2.5 op het officiële sjabloon. Tot 6 geeft ook een schoon resultaat, met iets meer contrast.",
     "autoHelp": "Automatische routes per prompt. De gebruikelijke keuze (Z-Image) is CFG-vrij — houd het op 0, tenzij je een SDXL-route verwacht."
@@ -311,7 +312,7 @@
   },
   "queue": {
     "title": "Batchwachtrij",
-    "clearCompleted": "Voltooide wissen",
+    "clearCompleted": "Verberg voltooid",
     "active": "{{count}} actief",
     "progressFailed": "{{done}}/{{total}} afbeeldingen ({{failed}} mislukt)",
     "progress": "{{done}}/{{total}} afbeeldingen",
@@ -360,5 +361,10 @@
   "more": {
     "title": "Meer opties",
     "changed": "Iets hier is gewijzigd ten opzichte van de standaard en is nog van kracht."
+  },
+  "styleWords": {
+    "tags": "Voegt na elke prompt alleen de woorden van de {{style}} stijl toe. Om een prompt te herschrijven, gebruik je de toverstaf bij de prompt.",
+    "prose": "Voegt na elke prompt alleen één zin toe die vraagt om de {{style}} look. Om een prompt te herschrijven, gebruik je de toverstaf bij de prompt.",
+    "proseRealistic": "Realistic voegt niets toe op dit model: elke prompt wordt zoals geschreven verzonden. Om er een te herschrijven, gebruik je de toverstaf bij de prompt."
   }
 }

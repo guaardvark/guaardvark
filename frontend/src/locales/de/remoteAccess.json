@@ -1,0 +1,34 @@
+{
+  "title": "Fernzugriff",
+  "settings": {
+    "help": "Ermöglicht der Guaardvark-App auf deinem Telefon die Nutzung dieser Maschine, egal ob zu Hause oder unterwegs. Aus: Nichts läuft und nichts hört zu. Ein: Ein Dienst startet auf dieser Maschine: Telefone in deinem Heimnetzwerk erreichen ihn auf Port 8211 mit einem Schlüssel, den sie durch das Scannen eines QR-Codes hier erhalten. Unterwegs erfolgt der Zugriff über Tailscale, das nur heruntergeladen wird, wenn du auf der Seite Fernzugriff auf Install klickst. Netzwerkzugriff entscheidet, von wo aus sich Telefone verbinden dürfen.",
+    "switch": "Fernzugriff",
+    "switchTooltip": "Startet oder stoppt den Fernzugriff-Dienst auf dieser Maschine. Deine gekoppelten Telefone bleiben gekoppelt, während er ausgeschaltet ist.",
+    "reading": "Fernzugriff wird gelesen…",
+    "off": "Aus. Nichts läuft oder hört auf Telefone.",
+    "on": "Ein. Der Dienst antwortet auf dieser Maschine.",
+    "turningOn": "Wird eingeschaltet…",
+    "turningOff": "Wird ausgeschaltet…",
+    "pair": "Telefon koppeln",
+    "atMachineOnly": "Fernzugriff ist eingeschaltet und Telefone werden direkt an der Maschine gekoppelt. Öffne die Einstellungen in einem Browser auf {{machine}}.",
+    "atMachineOnlyUnnamed": "Fernzugriff ist eingeschaltet und Telefone werden direkt an der Maschine gekoppelt. Öffne die Einstellungen in einem Browser auf dieser Maschine.",
+    "turnedOn": "Fernzugriff ist an.",
+    "turnedOff": "Fernzugriff ist aus."
+  },
+  "page": {
+    "notAtMachine": "Telefone werden direkt an der Maschine gekoppelt. Öffne diese Seite in einem Browser auf {{machine}}, um den Kopplungs-QR-Code anzuzeigen und gekoppelte Telefone zu verwalten.",
+    "notAtMachineUnnamed": "Telefone werden direkt an der Maschine gekoppelt. Öffnen diese Seite in einem Browser auf dieser Maschine, um den Kopplungs-QR-Code anzuzeigen und gekoppelte Telefone zu verwalten.",
+    "off": "Der Fernzugriff ist ausgeschaltet. Schalte ihn ein, um die Guaardvark-App auf deinem Telefon mit dieser Maschine zu koppeln.",
+    "turnOn": "Fernzugriff einschalten",
+    "tryAgain": "Erneut versuchen",
+    "turningOn": "Schalte ein…",
+    "frameTitle": "Fernzugriff"
+  },
+  "errors": {
+    "noAnswer": "Guaardvark hat nicht geantwortet. Überprüfe, ob es läuft, und versuche es dann erneut.",
+    "didNotTurnOn": "Fernzugriff konnte nicht eingeschaltet werden: {{reason}}",
+    "didNotTurnOff": "Fernzugriff konnte nicht ausgeschaltet werden: {{reason}}",
+    "startRefused": "Der Dienst konnte nicht gestartet werden.",
+    "startTimedOut": "Der Fernzugriff wurde gestartet, hat aber innerhalb von 20 Sekunden nicht geantwortet. Das Log findest du unter logs/remote_access.log im Guaardvark-Ordner."
+  }
+}

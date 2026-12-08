@@ -44,6 +44,7 @@
     "removeTooltip": "Supprime {{location}} ; l'installation le rétablit.",
     "remove": "Supprimer",
     "installHint": "L'installation télécharge {{what}}. Rien n'est téléchargé tant que vous ne cliquez pas dessus.",
+    "problem": "Les Fichiers dans {{location}} ne sont pas reconnus comme une installation : {{problem}}.",
     "now": "Maintenant : {{checks}}",
     "installFailed": "Échec de l'installation : {{error}}",
     "removeTitle": "Supprimer {{name}} ?",

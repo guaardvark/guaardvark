@@ -95,8 +95,8 @@
     "summary_other": "{{count}} Elemente warten auf deine Entscheidung.",
     "empty": "Nichts wartet auf dich.",
     "showAll": "Klicke, um den ganzen Entwurf zu lesen",
-    "more": "{{count}} weitere auf der Freigaben-Seite",
-    "openOn": "Auf der Freigaben-Seite öffnen, {{tab}}-Tab",
+    "more": "{{count}} weitere",
+    "openOn": "Auf Seite {{page}} Öffnen",
     "sections": {
       "outreach": "Kontaktaufnahme-Entwürfe",
       "ready": "Freigegeben, bereit zum Posten",

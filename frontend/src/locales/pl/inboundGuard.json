@@ -190,7 +190,11 @@
     "approvedOne": "Zatwierdzono 1 element",
     "rejectedOne": "Odrzucono 1 element",
     "cleared": "Usunięto rozstrzygnięte rekordy: {{total}} (odrzucone: {{rejected}}, zamknięte: {{cleared}}). Zatwierdzenia ({{approved}}) i otwarte elementy ({{open}}) pozostały nietknięte.",
-    "reason": "{{item}}: {{reason}}"
+    "reason": "{{item}}: {{reason}}",
+    "batch": "Partia {{batch}}: każdy zapis otrzymał nazwę.",
+    "staleCleared_few": "Zamknięto {{count}} nieaktualnych blokad.",
+    "staleCleared_many": "Zamknięto {{count}} nieaktualnych blokad.",
+    "staleCleared_one": "Zamknięto {{count}} nieaktualną blokadę."
   },
   "confirm": {
     "approveTitle_few": "Zatwierdzić {{count}} elementy?",
@@ -199,10 +203,10 @@
     "rejectTitle_few": "Odrzucić {{count}} elementy?",
     "rejectTitle_many": "Odrzucić {{count}} elementów?",
     "rejectTitle_one": "Odrzucić {{count}} element?",
-    "approveText": "Każdy element jest zatwierdzany osobno, po kolei, i otrzymuje własny zapis zatwierdzenia z Twoją notatką. Element, którego nie da się zatwierdzić, pozostaje otwarty, a powód jest wyświetlany.",
+    "approveText": "Każdy element jest zatwierdzany osobno, w kolejności, i otrzymuje własny rekord zatwierdzenia. Notatka w rekordzie informuje, że była to akceptacja masowa, wraz z identyfikatorem partii i Twoją notatką. Element, którego nie można zatwierdzić, pozostaje otwarty, a powód jest wyświetlany.",
     "approveNothing": "Nic tutaj nie może zostać zatwierdzone zbiorczo: każdy element jest zablokowany lub dotyka drogi poza ten komputer. Zaznacz poniżej, aby uwzględnić zablokowane, albo anuluj.",
     "approveNothingOwn": "Nic tutaj nie może zostać zatwierdzone zbiorczo: każdy element dotyka drogi poza ten komputer. Otwórz każdy z nich i zatwierdź go osobno, z notatką.",
-    "rejectText": "Każdy element jest odrzucany osobno i otrzymuje własny zapis z Twoją notatką. Rekordów git nie ma na tej liście: nie można ich tu odrzucić.",
+    "rejectText": "Każdy element jest odrzucany osobno i otrzymuje własny rekord, oznaczony jako masowe odrzucenie z identyfikatorem partii i Twoją notatką. Zapisy Git nie znajdują się na tej liście: nie można ich tutaj odrzucić.",
     "items": "Elementy",
     "itemsShown": "Widoczne: {{count}} z {{total}}",
     "itemsSelected": "Zaznaczone: {{count}} z {{total}}",
@@ -223,7 +227,10 @@
     "keepsShown": "wiersze niewidoczne w tej karcie lub przy tym filtrze",
     "keepsSelected": "wiersze, których nie zaznaczono",
     "approveLabel": "Zatwierdź {{count}}",
-    "rejectLabel": "Odrzuć {{count}}"
+    "rejectLabel": "Odrzuć {{count}}",
+    "typeLabel": "Wpisz {{phrase}}, aby potwierdzić",
+    "typeHelp": "Zatwierdzenie każdego widocznego wiersza, w tym zablokowanych elementów, wymaga wpisania frazy.",
+    "typePhrase": "zatwierdź {{count}}"
   },
   "history": {
     "clear": "Wyczyść historię…",
@@ -247,5 +254,19 @@
     "quotedPosture": "Co się zmieniło (cytat)",
     "quoted": "{{label}}:",
     "more": "Pozostałe znaleziska, niepokazane tutaj: {{count}}."
+  },
+  "stale": {
+    "clear": "Czyść nieaktualne ({{count}})...",
+    "clearTooltip": "Zamknij blokady źródła, których obserwowanie nie jest już śledzone: plik zmienił się ponownie i nowsza blokada go pokrywa lub plik zniknął. Nic nie zostanie zatwierdzone.",
+    "chip": "Nieaktualne",
+    "chipTooltip": "Obserwowanie nie obejmuje już tego pliku dla tego elementu: nowsza blokada na tym samym pliku pokrywa to, co obejmowało wcześniej, lub plik zniknął. Zatwierdzenie go nie spowoduje żadnej akcji. Czyszczenie nieaktualnych zamyka je.",
+    "title_few": "Zamknij {{count}} nieaktualnych blokad?",
+    "title_many": "Zamknij {{count}} nieaktualnych blokad?",
+    "title_one": "Zamknij {{count}} nieaktualne wstrzymanie?",
+    "text": "Każde zostanie zamknięte jako wyczyszczone, niezatwierdzone, z notatką informującą, że była to masowa czyszczenie nieaktualnych wstrzymań. Nowsze wstrzymanie na tym samym pliku pozostanie otwarte do Twojej decyzji.",
+    "count": "Zamknięte nieaktualne wstrzymania",
+    "why": "Dlaczego są nieaktualne",
+    "keeps": "każde wstrzymanie, które watch nadal śledzi, każdy inny otwarty element oraz każdy rozstrzygnięty rekord",
+    "confirm": "Zamknij {{count}}"
   }
 }

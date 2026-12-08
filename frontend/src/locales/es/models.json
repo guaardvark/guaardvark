@@ -148,11 +148,13 @@
     "ramWarnNeedsValue": "{{need}} de RAM más un margen de {{floor}}",
     "ramWarnHas": "Este sistema tiene",
     "ramWarnHasWsl": "Ubuntu ve",
-    "installAnyway": "Instalar de todos modos"
+    "installAnyway": "Instalar de todos modos",
+    "models3d": "Modelos 3D",
+    "licenceNotice": "{{model}} está bajo la {{licence}} ({{attribution}}). {{condition}}"
   },
   "infographicModels": {
     "title": "Modelos de Infografía",
-    "intro": "Las infografías se renderizan con Krea 2 Turbo si está instalado, de lo contrario con Z-Image Turbo. Puedes elegir Qwen-Image 2.1 en la pestaña. Krea 2 está restringido en Hugging Face: acepta su licencia en la página del modelo y configura HF_TOKEN antes de instalarlo.",
+    "intro": "Las infografías se renderizan con Krea 2 Turbo si está instalado, de lo contrario con Z-Image Turbo. Se puede elegir Qwen-Image 2.1 en la pestaña. Krea 2 está restringido en Hugging Face: acepta su licencia en la página del modelo y configura HF_TOKEN antes de instalarlo.",
     "noAssets": "No hay modelos de infografía configurados.",
     "chooseOnTab": "Seleccionar en la pestaña"
   },
@@ -179,7 +181,8 @@
       "music": "Música",
       "imageEditing": "Edición de imagen",
       "imageGeneration": "Gen. de imagen",
-      "textEncoder": "Codificador de texto"
+      "textEncoder": "Codificador de texto",
+      "singer": "Cantante"
     },
     "failedToLoad": "Error al cargar los modelos de video",
     "errorFetching": "Error al obtener los modelos de video",

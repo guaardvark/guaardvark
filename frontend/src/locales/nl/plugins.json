@@ -78,31 +78,30 @@
     "id": "ID: {{id}}",
     "path": "Pad: {{path}}",
     "coolingDownTooltip": "Afkoelen — wacht {{seconds}}s voordat je opnieuw kunt schakelen",
-    "disabledTooltip": "Momenteel uitgeschakeld. Inschakelen start het én zorgt ervoor dat het bij herstarts ingeschakeld blijft.",
     "savedTooltip": "Voorkeur opgeslagen voor herstarts",
-    "on": "Aan",
-    "off": "Uit",
     "cooling": "{{state}} (afkoelen {{seconds}}s)",
     "stopCamera": "Camera stoppen",
     "startCamera": "Camera starten",
-    "logs": "Logs",
     "settings": "Instellingen",
-    "less": "Minder",
-    "more": "Meer",
     "lifecycle": "Levenscyclus",
     "menu": {
       "turnOff": "Uitzetten",
       "turnOn": "Inschakelen",
-      "stopCamera": "Camera stoppen",
-      "startCamera": "Camera starten",
       "updateComfy": "Update ComfyUI naar {{version}}…",
       "hideLogs": "Logs verbergen",
       "showLogs": "Logs tonen",
-      "settings": "Instellingen…",
-      "fewerDetails": "Minder details",
-      "moreDetails": "Meer details"
+      "settings": "Instellingen…"
     },
-    "manageChatModels": "Chatmodellen beheren"
+    "manageChatModels": "Chatmodellen beheren",
+    "details": "Details, instellingen en logs",
+    "detailsFor": "Details voor {{name}}",
+    "close": "Sluiten",
+    "clickToTurnOn": "Klik om in te schakelen",
+    "clickToTurnOff": "Klik om uit te schakelen",
+    "clickToInstall": "Nog niet geïnstalleerd. Klik om te installeren.",
+    "needsInstall": "Installatie vereist",
+    "updateAvailable": "Update beschikbaar",
+    "seeDetails": "Bekijk details"
   },
   "config": {
     "tokenConfigured": "Geconfigureerd ({{hint}}). Laat leeg om te behouden, of voer een nieuw token in.",
@@ -149,10 +148,11 @@
     "configSaveFailed": "Fout bij opslaan van configuratie",
     "title": "Plugins",
     "refresh": "Vernieuwen",
-    "intro": "Beheer GPU-diensten en optionele functies. Schakel plugins aan of uit om het VRAM-gebruik te beheren.",
+    "intro": "Klik op een kaart om de plugin in of uit te schakelen. Een verlichte kaart is actief, een gedimde is gestopt en een donkere is uitgeschakeld. Het tandwiel opent de details, instellingen en logs. GPU-services delen de VRAM die op de GPU-kaart wordt weergegeven.",
     "loading": "Plugins laden...",
     "emptyTitle": "Geen plugins gevonden",
-    "emptyBody": "Voeg plugins toe aan de /plugins/ map en klik op Vernieuwen."
+    "emptyBody": "Voeg plugins toe aan de /plugins/ map en klik op Vernieuwen.",
+    "help": "Over deze pagina"
   },
   "install": {
     "notInstalled": "Nog niet geïnstalleerd. Install downloadt wat deze plugin nodig heeft, eenmalig.",

@@ -148,7 +148,9 @@
     "ramWarnNeedsValue": "{{need}} de RAM plus une marge de {{floor}}",
     "ramWarnHas": "Ce système dispose de",
     "ramWarnHasWsl": "Ubuntu voit",
-    "installAnyway": "Installer quand même"
+    "installAnyway": "Installer quand même",
+    "models3d": "Modèles 3D",
+    "licenceNotice": "{{model}} est sous la {{licence}} ({{attribution}}). {{condition}}"
   },
   "infographicModels": {
     "title": "Modèles d'Infographie",
@@ -179,7 +181,8 @@
       "music": "Musique",
       "imageEditing": "Édition d'image",
       "imageGeneration": "Génération d'images",
-      "textEncoder": "Encodeur de texte"
+      "textEncoder": "Encodeur de texte",
+      "singer": "Chanteur"
     },
     "failedToLoad": "Échec du chargement des modèles vidéo",
     "errorFetching": "Erreur lors de la récupération des modèles vidéo",
@@ -288,7 +291,7 @@
     "title": "{{name}}",
     "titleUnknown": "Aucune licence enregistrée",
     "body": "Cette licence autorise l'utilisation commerciale sous ces conditions :",
-    "bodyUnknown": "Aucune licence autorisant l'utilisation commerciale n'est enregistrée pour ce modèle. Lisez sa licence là où vous l'avez obtenue, puis confirmez ici une fois que c'est fait.",
+    "bodyUnknown": "Aucune licence autorisant l'utilisation commerciale n'est enregistrée pour ce modèle. Lisez sa licence là où vous l'avez obtenu, et confirmez ici une fois que c'est fait.",
     "readLicence": "Lire la licence",
     "scope": "La confirmation couvre tous les modèles sous cette licence. Vous pouvez la retirer dans Paramètres > Génération > Modèles commercialement sûrs.",
     "scopeUnknown": "La confirmation couvre uniquement ce modèle. Vous pouvez la retirer dans Paramètres > Génération > Modèles commercialement sûrs.",

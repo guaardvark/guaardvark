@@ -8,7 +8,7 @@
     "bulkRows": "{{quantity}} filas; esto puede tardar unos minutos.",
     "bulkRowsSeveral": "Varias filas; esto puede tardar unos minutos.",
     "create": "Crear",
-    "alwaysCreateTooltip": "Crear archivos como este sin preguntar de ahora en adelante. Desactívalo en la página de Aprobaciones.",
+    "alwaysCreateTooltip": "Crea Archivos como este sin preguntar de ahora en adelante. Deshazlo en la página de Herramientas de agente.",
     "alwaysCreate": "Siempre crear",
     "notNow": "No ahora"
   },

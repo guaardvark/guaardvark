@@ -121,6 +121,8 @@
     "moreLanguages": "再添加 22 种语言...",
     "withoutPreprocessor": "不使用{{what}}",
     "pickUnconsented": "导入的未授权片段：请选择一个进行确认",
+    "installPackFirst": "安装 {{name}}：它将添加 {{adds}}",
+    "languagePacks": "添加语言包...",
     "speaksInLanguageDefault": "未选择声音：将使用此语言的默认声音 {{name}}。"
   },
   "music": {
@@ -343,6 +345,39 @@
       "denied": "浏览器未获准使用麦克风。请为当前页面授予权限，然后重新录制。",
       "no-microphone": "未找到麦克风。",
       "failed": "无法启动麦克风。"
+    }
+  },
+  "sing": {
+    "button": "用我的声音演唱",
+    "buttonRunning": "正在用你的声音演唱…",
+    "buttonTooltip": "实验性功能：用你保存的其中一个声音重新演唱歌曲的伴唱。",
+    "title": "用我的声音演唱",
+    "experimental": "实验性功能。系统将分离歌曲的伴唱，用你保存的声音重新演唱，然后重新合成到音乐中。效果的接近程度取决于歌曲和语音片段。一首三分钟的歌曲大约需要一到两分钟。",
+    "song": "歌曲：{{name}}",
+    "songJustMade": "刚刚制作的歌曲",
+    "noSong": "尚未选择歌曲。",
+    "choose": "选择歌曲",
+    "chooseAnother": "选择另一首",
+    "pickerTitle": "选择要重新演唱的歌曲",
+    "voice": "语音",
+    "noVoices": "你还没有保存的语音。请在“语音”标签页中录制或导入一个，然后再回来。",
+    "keepMelody": "保留原始旋律",
+    "keepMelodyHelp": "开启：新声音将按照歌曲本身的音符演唱。关闭：它将保留歌词和节奏但不会保留旋律，且会提前结束。",
+    "start": "开始",
+    "again": "再次演唱",
+    "cancel": "取消",
+    "close": "关闭",
+    "failed": "无法重新演唱该歌曲。",
+    "resultPlayer": "用你的声音演唱的歌曲",
+    "saved": "已保存到“文件”中的“Audio”文件夹。",
+    "stages": {
+      "queued": "等待开始",
+      "waiting_for_gpu": "等待显卡完成其他任务",
+      "separate": "正在从音乐中分离语音",
+      "convert": "正在转换语音",
+      "melody": "正在重新合成旋律。这是最耗时的步骤，不会显示百分比。",
+      "done": "完成",
+      "working": "处理中"
     }
   }
 }

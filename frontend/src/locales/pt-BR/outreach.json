@@ -51,7 +51,8 @@
     "toggle": "toggle falhou: {{error}}",
     "stop": "stop falhou: {{error}}",
     "resume": "resume falhou: {{error}}",
-    "citation": "busca de citação falhou: {{error}}"
+    "citation": "busca de citação falhou: {{error}}",
+    "unapprove": "não foi possível enviar de volta: {{error}}"
   },
   "info": {
     "profileSaved": "Perfil salvo. Rascunhos, links e trechos agora vêm dele.",
@@ -59,15 +60,16 @@
     "approved": "Rascunho #{{id}} aprovado.",
     "rejected": "Rascunho #{{id}} rejeitado.",
     "redrafted": "Redigitado (nota {{grade}}): {{reason}}",
-    "saved": "Rascunho #{{id}} salvo. Ainda na fila, não publicado.",
+    "saved": "Rascunho #{{id}} salvo. Não publicado.",
     "updatedDraft": "Rascunho #{{id}} atualizado. Está na fila aguardando aprovação.",
     "createdDraft": "Rascunho #{{id}} criado. Está na fila aguardando aprovação.",
     "passQueued": "pass de {{platform}} adicionado à Fila de Trabalho como tarefa #{{id}}.",
     "scouted": "Scout em {{host}} ({{source}}). Tópico pré-preenchido — edite antes de redigir.",
     "scoutedUrl": "URL",
-    "postingStopped": "Todas as postagens públicas interrompidas. {{count}} publicações de Conexões na fila retidas na página de Aprovações.",
+    "postingStopped": "Todas as postagens públicas foram interrompidas. {{count}} publicação(ões) de Conexões retidas na página de Alcance.",
     "inFlight": "{{count}} já em envio não puderam ser cancelados.",
-    "postingResumed": "Postagem pública retomada. Publicações de Conexões retidas ainda aguardam na página de Aprovações."
+    "postingResumed": "Postagens públicas retomadas. Publicações de Conexões retidas ainda aguardam na página de Alcance.",
+    "backToWaiting": "O rascunho #{{id}} está aguardando aprovação novamente."
   },
   "header": {
     "title": "Alcance",
@@ -86,8 +88,9 @@
     "stopPosting": "Parar todas as postagens públicas",
     "lastPass": "Última passagem: <jobLink>Tarefa nº {{id}}</jobLink>",
     "refresh": "Atualizar",
-    "postingStoppedAlert": "Todas as postagens públicas estão paradas: alcance e Conexões não publicam nada até você retomar. Rascunhos de alcance aprovados permanecem aprovados; publicações de Conexões na fila aguardam na página de Aprovações.",
-    "howItWorks": "As execuções de Scout/draft enfileiram comentários aqui e nada é postado até que você aprove. Rascunhos de Reddit, YouTube e Facebook aprovados são postados automaticamente, um por vez, conforme os limites de postagem permitem; o bot do Discord envia os rascunhos do Discord."
+    "postingStoppedAlert": "Todas as postagens públicas estão interrompidas: Alcance e Conexões não publicam nada até que você retome. Rascunhos de Alcance aprovados permanecem aprovados; publicações de Conexões retidas aguardam na página de Alcance.",
+    "howItWorks": "As execuções de Scout/draft enfileiram comentários aqui e nada é postado até que você aprove. Rascunhos de Reddit, YouTube e Facebook aprovados são postados automaticamente, um por vez, conforme os limites de postagem permitem; o bot do Discord envia os rascunhos do Discord.",
+    "accounts": "Contas"
   },
   "profile": {
     "title": "O que você promove",
@@ -118,13 +121,16 @@
     "passTopicsLabel": "Tópicos de passagem",
     "youtubePassNote": "A passagem do YouTube rastreia as palavras-chave de recursos do seu perfil e então cria rascunhos de comentários com o link do seu repositório para sua aprovação.",
     "approvedWaiting": "Fila de postagem ({{count}})",
-    "approvedNote": "Rascunhos de Reddit, YouTube e Facebook são postados automaticamente, do mais antigo primeiro e um por vez, conforme os limites de postagem permitem. A página de <approvalsLink>Aprovações</approvalsLink> mostra a fila; o bot do Discord envia os rascunhos do Discord.",
     "askInChat": "Perguntar no chat",
     "empty": "Nenhum rascunho pendente. Adicione uma passagem de Alcance à Fila de Tarefas, ou aguarde os ciclos agendados, e depois atualize para ver novas entradas.",
     "grade": "nota {{grade}}",
     "emptyDraft": "(rascunho vazio)",
     "rejectAll": "Rejeitar tudo ({{count}})",
-    "rejectAllTooltip": "Rejeite todos os rascunhos aqui, em espera ou aprovados, para que nenhum deles seja postado"
+    "rejectAllTooltip": "Rejeite todos os rascunhos aqui, em espera ou aprovados, para que nenhum deles seja postado",
+    "approvedEditNote": "Aprovado e na fila de postagem. Ainda pode ser reescrito aqui até que a postagem comece; Salvar edições mantém seu lugar na fila.",
+    "postTo": "postar em {{account}}",
+    "newDraft": "Rascunho de resposta ou compartilhamento",
+    "newPost": "Postar em uma conta"
   },
   "source": {
     "title": "Fonte",
@@ -178,7 +184,8 @@
     "fixWarnings": "Corrigir avisos de pré-voo (comprimento / nota / rascunho vazio) antes de aprovar.",
     "saveEdits": "Salvar edições",
     "reject": "Rejeitar",
-    "note": "Um rascunho de Reddit, YouTube ou Facebook aprovado entra na fila de postagem e é postado automaticamente; o bot do Discord envia os rascunhos do Discord. Rejeitar o remove da fila."
+    "note": "Um rascunho de Reddit, YouTube ou Facebook aprovado entra na fila de postagem e é postado automaticamente; o bot do Discord envia os rascunhos do Discord. Rejeitar o remove da fila.",
+    "backToWaiting": "Voltar para espera"
   },
   "selected": {
     "title": "Rascunho selecionado",
@@ -254,8 +261,8 @@
   "postingDialog": {
     "resumeTitle": "Retomar postagem pública?",
     "stopTitle": "Interromper todas as postagens públicas?",
-    "resumeBody": "As postagens podem ser enviadas novamente. Conexões retidas publicadas permanecem na página de Aprovações até que alguém as aprove; rascunhos de Alcance aprovados são postados novamente a partir da fila enquanto o Alcance estiver ativado.",
-    "stopBody": "Nada será postado publicamente desta instalação até que você retome: nenhuma resposta ou compartilhamento de Alcance, e nenhuma publicação de Conexões, incluindo agendadas, chat e solicitações MCP. Publicações de Conexões na fila são retidas na página de Aprovações e precisam ser aprovadas novamente; rascunhos de Alcance aprovados permanecem aprovados. Uma postagem que já está sendo enviada ainda pode sair. Isso é separado do interruptor de Alcance Ativado.",
+    "resumeBody": "As postagens podem sair novamente. Publicações de Conexões retidas permanecem na página de Alcance até que alguém as aprove; rascunhos de Alcance aprovados são postados novamente a partir da fila enquanto o Alcance estiver ativado.",
+    "stopBody": "Nada é postado publicamente desta instalação até que você retome: nenhuma resposta ou compartilhamento de Alcance, e nenhuma publicação de Conexões, incluindo agendadas, chat e solicitações MCP. Publicações de Conexões na fila são retidas na página de Alcance e precisam de aprovação novamente; rascunhos de Alcance aprovados permanecem aprovados. Uma postagem que já esteja sendo enviada ainda pode sair. Isso é separado da chave de Ativação do Alcance.",
     "cancel": "Cancelar",
     "resume": "Retomar postagem",
     "stop": "Interromper postagem"
@@ -368,5 +375,40 @@
   },
   "find": {
     "help": "Procure por posts que valham a pena responder. Os rascunhos vão para Aguardando quando uma passagem é concluída."
+  },
+  "materials": {
+    "tab": "Materiais",
+    "help": "Os links e vídeos que um rascunho pode compartilhar. Para cada discussão, o que se encaixa é escolhido, ou nenhum. Diga o que cada item mostra: é a partir disso que a escolha é feita.",
+    "add": "Adicionar",
+    "url": "Link",
+    "fill": "Preencher",
+    "fillTooltip": "Ler o título e a descrição da página a partir do link",
+    "title": "Título",
+    "description": "O que ele mostra",
+    "topics": "Tópicos em que se encaixa",
+    "topicsHelp": "Separados por vírgula, por exemplo: geração de vídeo, ComfyUI",
+    "empty": "Nada para compartilhar ainda. Adicione um link, ou preencha seu site, repositório e vídeos em \"O que você promove\".",
+    "noDescription": "sem descrição",
+    "needsDescription": "Sem uma descrição do que ele mostra, este item raramente é escolhido",
+    "enabled": "Usar {{title}}",
+    "used_one": "Em {{count}} rascunho, último {{when}}",
+    "used_other": "Em {{count}} rascunhos, último {{when}}",
+    "neverUsed": "Ainda não usado em nenhum rascunho",
+    "restingToday": "descansando até amanhã",
+    "useIn": "Usar em",
+    "uses": {
+      "comment": "comentários",
+      "share": "postagens de link"
+    },
+    "fromProfile": "Do que você promove",
+    "remove": "Remover da lixeira",
+    "picked": "Compartilhamentos: {{title}}",
+    "linksHeading": "Links e vídeos",
+    "imagesHeading": "Imagens",
+    "imagesHelp": "Infográficos mantidos para as próprias postagens de Alcance. O seletor ainda não escolhe estes para comentários.",
+    "sharesNothing": "Não compartilha nada da lixeira",
+    "change": "Alterar",
+    "noLink": "Sem link",
+    "changedUnsaved": "Alterado. Salve as edições ou aprove para mantê-lo."
   }
 }

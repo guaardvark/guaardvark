@@ -95,8 +95,8 @@
     "summary_other": "{{count}} elementi sono in attesa della tua decisione.",
     "empty": "Nulla è in attesa di te.",
     "showAll": "Clicca per leggere la bozza completa",
-    "more": "{{count}} in più nella pagina Approvazioni",
-    "openOn": "Apri nella pagina Approvazioni, scheda {{tab}}",
+    "more": "{{count}} in più",
+    "openOn": "Apri sulla pagina {{page}}",
     "sections": {
       "outreach": "Bozze di Outreach",
       "ready": "Approvati, pronti per la pubblicazione",

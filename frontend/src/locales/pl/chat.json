@@ -239,7 +239,7 @@
     "decline": "Odrzuć",
     "approvalPrompt": "Ta akcja wymaga Twojego Zatwierdzenia. Kontynuuj?",
     "approve": "Zatwierdź",
-    "alwaysApproveTooltip": "Uruchamiaj {{tool}} bez pytania od teraz. Możesz to cofnąć na stronie Zatwierdzenia.",
+    "alwaysApproveTooltip": "Uruchamiaj {{tool}} bez pytania od teraz. Cofnij to na stronie Narzędzia agenta.",
     "alwaysApprove": "Zawsze zatwierdzaj",
     "reject": "Odrzuć",
     "parameters": "Parametry",
@@ -375,6 +375,10 @@
       "label": "Film Crew",
       "hint": "Zamień pomysł na krótki film"
     },
+    "varkvid": {
+      "label": "VarkVid",
+      "hint": "Zamień notatkę lub skrypt na nagrane wideo"
+    },
     "file": {
       "label": "Plik",
       "hint": "Napisz dokument, arkusz lub plik z kodem",
@@ -406,6 +410,37 @@
     "plan": {
       "label": "Plan",
       "hint": "Najpierw przeanalizuj, a następnie nie zmieniaj niczego, dopóki nie zatwierdzisz planu"
+    }
+  },
+  "agentUndo": {
+    "kept": "Ten krok zmienił {{files}}. Zachowano kopię poprzedniego stanu.",
+    "undone": "Zmianę w {{files}} cofnięto.",
+    "expired": "Ten krok zmienił {{files}}. Kopia do cofnięcia nie jest już przechowywana (przechowywane są tylko ostatnie 50 zmian).",
+    "notKept": "Ten krok zmienił {{files}}. Nie można go cofnąć: {{reason}}.",
+    "conflicts": "Zmienione od: {{files}}. Cofnięcie teraz spowoduje utratę tych późniejszych zmian.",
+    "undo": "Cofnij",
+    "undoAnyway": "Cofnij mimo wszystko",
+    "keep": "Zostaw"
+  },
+  "camera": {
+    "start": "Kamera włączona: asystent widzi to, co mu pokazujesz",
+    "stop": "Wyłącz kamerę",
+    "on": "Kamera włączona",
+    "device": "Kamera",
+    "deviceN": "Kamera {{n}}",
+    "useFrame": "Użyj tej klatki",
+    "frameAttached": "Klatka dołączona do Twojej następnej wiadomości.",
+    "noComposer": "Otwórz stronę Czat, aby dołączyć klatkę.",
+    "seenAt": "Widoczne o {{time}}",
+    "privacyNote": "Każda wiadomość wykorzystuje jedną klatkę. Klatki pozostają w pamięci przez kilka sekund i nigdy nie są zapisywane; odpowiedź jest przechowywana jak każda inna wiadomość na czacie.",
+    "errors": {
+      "blocked": "Dostęp do kamery jest zablokowany. Zezwól na niego dla tej strony w przeglądarce, a następnie spróbuj ponownie.",
+      "noCamera": "Nie znaleziono kamery.",
+      "busy": "Kamera jest używana przez inną aplikację.",
+      "insecure": "Kamera wymaga HTTPS lub localhost.",
+      "unsupported": "Ta przeglądarka nie może Otworzyć kamery.",
+      "startFailed": "Nie można uruchomić kamery: {{reason}}",
+      "ended": "Kamera została zatrzymana (odłączona lub zajęta przez inną aplikację)."
     }
   }
 }

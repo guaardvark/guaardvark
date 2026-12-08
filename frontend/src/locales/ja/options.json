@@ -107,7 +107,8 @@
     "imageEdit": "画像編集",
     "infographic": "インフォグラフィック",
     "videoGen": "ビデオ生成",
-    "upscaling": "アップスケーリング"
+    "upscaling": "アップスケーリング",
+    "imageTo3d": "3D化"
   },
   "videoPresets": {
     "quality": {
@@ -362,6 +363,11 @@
       "flux3Klein": {
         "standard": "公式ComfyUIテンプレート（15ステップ、cfg 1、プロンプトアップサンプラーオン）"
       },
+      "ideogram4": {
+        "fast": "公式テンプレートのTurboプリセット（12ステップ、cfg 7）",
+        "standard": "公式ComfyUIテンプレート（20ステップ、cfg 7、無条件モデルオン）",
+        "high": "公式テンプレートのQualityプリセット（48ステップ）、低速"
+      },
       "mossImage": {
         "fast": "少ないステップ数（16）、文字の正確性を維持",
         "standard": "公式ComfyUIテンプレート（25ステップ、cfg 2.5）",
@@ -382,11 +388,13 @@
   "slashCommands": {
     "imagine": "テキストプロンプトから画像を生成します",
     "removebg": "添付した写真の背景を削除します (透過PNG)",
+    "model3d": "添付した画像を3Dモデル（.glb）に変換",
     "inpaint": "添付した写真の一部を変更または削除します",
     "outpaint": "添付した写真を拡張し、新しいキャンバスを埋めます",
     "video": "テキストプロンプトからビデオクリップをキューに追加します",
     "musicVideo": "楽曲からミュージックビデオの計画を開始します（クリップのレンダリング前にStudioで承認してください）",
     "filmCrew": "脚本からFilm Crew制作を開始します（レンダリングはStudioで待機します）",
+    "varkvid": "概要またはスクリプトからナレーション付きの解説動画を作成（VarkVid）",
     "imagemodel": "チャットの画像モデルを切り替える（生成＋編集）または現在のモデルを表示",
     "model": "LLMチャットモデルを切り替えるまたは現在のモデルを表示",
     "websearch": "ウェブを検索、ページを監査（site:<address>）、またはサイトマップをリスト表示（sitemap:<url>）",

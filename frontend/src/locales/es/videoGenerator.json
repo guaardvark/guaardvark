@@ -173,7 +173,7 @@
     "lowVramTooltip": "Reduce fotogramas, resolución y pasos para CogVideoX y Wan en tarjetas con poca memoria. Desactivado por defecto.",
     "lowVramOtherModel": "Limita fotogramas, resolución y pasos solo para CogVideoX y Wan; este modelo se renderiza con los ajustes mostrados.",
     "highConsistency": "Alta consistencia",
-    "highConsistencyTooltip": "Director, keyframe→I2V, post de cine, restauración de rostro cuando esté disponible. Desactiva VRAM baja.",
+    "highConsistencyTooltip": "Keyframe→I2V, post de cine, restauración de rostro cuando esté disponible. Desactiva Low VRAM.",
     "needPrompt": "¿Escribe un prompt primero.",
     "needPromptAndReference": "¿Escribe un prompt y añade al menos una referencia primero.",
     "needImage": "¿Selecciona una imagen primero.",
@@ -222,7 +222,8 @@
     "enhanceSkipped": "omitido: Prompts literales",
     "enhanceVerbatim": "Prompts literales está activado en Ajustes: el prompt se envía tal como se escribió y esto no hace nada.",
     "enhanceTooltip": "Añade descriptores de calidad y movimiento. Las etiquetas de movimiento y el estilo de Prompt no hacen nada si esto está desactivado.",
-    "previewEnhanced": "Vista previa mejorada"
+    "previewEnhanced": "Vista previa mejorada",
+    "exactTextSkipped": "omitido: Prompts literales"
   },
   "common": {
     "none": "Ninguno"
@@ -238,7 +239,7 @@
     "storyboard": "Storyboard",
     "storyboardTooltip": "Un concepto se convierte en N tomas conectadas.",
     "shots": "Tomas",
-    "guidancePlaceholder": "Guía del director (35mm portátil, acercamientos lentos…)",
+    "guidancePlaceholder": "Guía del guion gráfico (35mm en mano, zooms lentos…)",
     "keyframeFromCast": "El modelo de fotograma clave es la base de entrenamiento del personaje. Las imágenes de entrenamiento nunca son fotogramas iniciales.",
     "keyframeModel": "Modelo de imagen de fotograma clave",
     "cast": "Reparto",

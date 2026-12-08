@@ -163,5 +163,10 @@
     "scheduleTask": "Taak inplannen",
     "manageWordPress": "Beheer WordPress Pagina's",
     "wordPressConnected": "WordPress Aangesloten"
+  },
+  "tabs": {
+    "websites": "Websites",
+    "wordpressSites": "WordPress-sites",
+    "wordpressPages": "WordPress-pagina's"
   }
 }

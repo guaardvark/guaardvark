@@ -13,6 +13,7 @@
     "factsToggle": "添加事实或数据",
     "facts": "视频可能使用的事实",
     "factsHelp": "粘贴“笔记”或数字。只有在此处或在简报中出现的数字才会显示在统计数据或图表中。",
+    "count": "{{used}} / {{limit}} 字符",
     "length": "长度",
     "shape": "比例",
     "look": "风格",
@@ -140,7 +141,8 @@
     "voice": "正在朗读剧本",
     "draw": "正在绘制镜头",
     "render": "正在渲染视频",
-    "done": "已完成"
+    "done": "已完成",
+    "planning": "正在编写计划"
   },
   "stageOf": "{{shape}} ({{position}} / {{count}}): {{stage}}",
   "cards": {
@@ -185,5 +187,17 @@
     "replanText": "您手动更改了此计划。规划器将用新计划替换它。",
     "replan": "重写计划",
     "keeps": "您的已完成视频"
-  }
+  },
+  "chatCard": {
+    "render": "渲染",
+    "edit": "在 VarkVid 中编辑",
+    "open": "在 VarkVid 中打开",
+    "gone": "此 VarkVid 不再存在于此机器上。",
+    "sheetAlt": "计划中的 {{count}} 个镜头，按顺序编号"
+  },
+  "schedule": {
+    "name": "VarkVid: {{title}}",
+    "noPlan": "请先编写计划。"
+  },
+  "runMissing": "该 VarkVid 运行记录不在此机器上。"
 }

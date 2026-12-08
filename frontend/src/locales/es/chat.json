@@ -231,7 +231,7 @@
     "decline": "Rechazar",
     "approvalPrompt": "Esta acción requiere tu aprobación. ¿Proceder?",
     "approve": "Aprobar",
-    "alwaysApproveTooltip": "Ejecutar {{tool}} sin preguntar de ahora en adelante. Deshazlo en la página de Aprobaciones.",
+    "alwaysApproveTooltip": "Ejecutar {{tool}} sin preguntar de ahora en adelante. Deshazlo en la página de Herramientas de agente.",
     "alwaysApprove": "Aprobar siempre",
     "reject": "Rechazar",
     "parameters": "Parámetros",
@@ -367,6 +367,10 @@
       "label": "Film Crew",
       "hint": "Convierte una idea en un cortometraje"
     },
+    "varkvid": {
+      "label": "VarkVid",
+      "hint": "Convierte un resumen o guion en un vídeo narrado"
+    },
     "file": {
       "label": "Archivo",
       "hint": "Escribe un documento, hoja de cálculo o archivo de Código",
@@ -398,6 +402,37 @@
     "plan": {
       "label": "Plan",
       "hint": "Analízalo primero y no cambies nada hasta que apruebes un plan"
+    }
+  },
+  "agentUndo": {
+    "kept": "Este paso cambió {{files}}. Se conserva una copia de lo que había allí.",
+    "undone": "El cambio en {{files}} se deshizo.",
+    "expired": "Este paso cambió {{files}}. La copia para deshacerlo ya no se conserva (solo se guardan los últimos 50 cambios).",
+    "notKept": "Este paso cambió {{files}}. No se puede deshacer: {{reason}}.",
+    "conflicts": "Cambiado desde: {{files}}. Deshacer ahora también perderá esos cambios posteriores.",
+    "undo": "Deshacer",
+    "undoAnyway": "Deshacer de todos modos",
+    "keep": "Dejarlo"
+  },
+  "camera": {
+    "start": "Cámara encendida: el asistente ve lo que le muestras",
+    "stop": "Apagar la cámara",
+    "on": "Cámara encendida",
+    "device": "Cámara",
+    "deviceN": "Cámara {{n}}",
+    "useFrame": "Usar este fotograma",
+    "frameAttached": "Fotograma adjunto a tu próximo mensaje.",
+    "noComposer": "Abre la página de Chat para adjuntar un fotograma.",
+    "seenAt": "Visto en {{time}}",
+    "privacyNote": "Cada mensaje toma un fotograma. Los fotogramas permanecen en memoria durante segundos y nunca se guardan; la respuesta se conserva como cualquier mensaje de chat.",
+    "errors": {
+      "blocked": "El acceso a la cámara está bloqueado. Permítelo para este sitio en el navegador y vuelve a intentarlo.",
+      "noCamera": "No se encontró ninguna cámara.",
+      "busy": "La cámara está en uso por otra aplicación.",
+      "insecure": "La cámara necesita HTTPS o localhost.",
+      "unsupported": "Este navegador no puede abrir una cámara.",
+      "startFailed": "No se pudo iniciar la cámara: {{reason}}",
+      "ended": "La cámara se detuvo (desconectada o tomada por otra aplicación)."
     }
   }
 }

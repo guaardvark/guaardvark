@@ -148,11 +148,13 @@
     "ramWarnNeedsValue": "{{need}} RAM plus {{floor}} Reserve",
     "ramWarnHas": "Dieses System hat",
     "ramWarnHasWsl": "Ubuntu sieht",
-    "installAnyway": "Trotzdem installieren"
+    "installAnyway": "Trotzdem installieren",
+    "models3d": "3D-Modelle",
+    "licenceNotice": "{{model}} unterliegt der {{licence}} ({{attribution}}). {{condition}}"
   },
   "infographicModels": {
     "title": "Infografik-Modelle",
-    "intro": "Infografiken werden mit Krea 2 Turbo gerendert, sofern es installiert ist, ansonsten mit Z-Image Turbo. Qwen-Image 2.1 kann im Tab ausgewählt werden. Krea 2 ist auf Hugging Face eingeschränkt: Akzeptiere die Lizenz auf der Modellseite und setze den HF_TOKEN, bevor du es installierst.",
+    "intro": "Infografiken werden mit Krea 2 Turbo gerendert, wenn es installiert ist, ansonsten mit Z-Image Turbo. Qwen-Image 2.1 kann im Tab ausgewählt werden. Krea 2 ist auf Hugging Face eingeschränkt: Akzeptiere die Lizenz auf der Modellseite und setze HF_TOKEN, bevor du es installierst.",
     "noAssets": "Keine Infografik-Modelle konfiguriert.",
     "chooseOnTab": "Im Tab auswählen"
   },
@@ -179,7 +181,8 @@
       "music": "Musik",
       "imageEditing": "Bildbearbeitung",
       "imageGeneration": "Bildgenerierung",
-      "textEncoder": "Text-Encoder"
+      "textEncoder": "Text-Encoder",
+      "singer": "Sänger"
     },
     "failedToLoad": "Videomodelle konnten nicht geladen werden",
     "errorFetching": "Fehler beim Abrufen der Videomodelle",
@@ -288,9 +291,9 @@
     "title": "{{name}}",
     "titleUnknown": "Keine Lizenz registriert",
     "body": "Diese Lizenz erlaubt die kommerzielle Nutzung unter diesen Bedingungen:",
-    "bodyUnknown": "Für dieses Modell ist keine Lizenz mit kommerzieller Nutzung registriert. Lies die Lizenz dort, wo du es erhalten hast, und bestätige sie hier, sobald du das getan hast.",
+    "bodyUnknown": "Für dieses Modell ist keine Lizenz registriert, die eine kommerzielle Nutzung erlaubt. Lies die Lizenz dort, wo du sie erhalten hast, und bestätige sie hier, sobald du das getan hast.",
     "readLicence": "Lizenz lesen",
-    "scope": "Die Bestätigung gilt für jedes Modell unter dieser Lizenz. Du kannst sie in Einstellungen > Generation > Commercial-safe models widerrufen.",
+    "scope": "Die Bestätigung gilt für jedes Modell unter dieser Lizenz. Du kannst sie in Einstellungen > Generation > Kommerziell sichere Modelle widerrufen.",
     "scopeUnknown": "Die Bestätigung gilt nur für dieses Modell. Du kannst sie in Einstellungen > Generation > Commercial-safe models widerrufen.",
     "confirm": "Ich erfülle diese Bedingungen",
     "confirmUnknown": "Ich habe diese Lizenz geprüft",

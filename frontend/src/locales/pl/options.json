@@ -107,7 +107,8 @@
     "imageEdit": "Edycja obrazu",
     "infographic": "Infografika",
     "videoGen": "Generowanie wideo",
-    "upscaling": "Upscaling"
+    "upscaling": "Upscaling",
+    "imageTo3d": "3D"
   },
   "videoPresets": {
     "quality": {
@@ -366,6 +367,11 @@
       "flux3Klein": {
         "standard": "Oficjalny szablon ComfyUI (15 kroków, cfg 1, prompt upsampler włączony)"
       },
+      "ideogram4": {
+        "fast": "Preset Turbo oficjalnego szablonu (12 kroków, cfg 7)",
+        "standard": "Oficjalny szablon ComfyUI (20 kroków, cfg 7, model bezwarunkowy włączony)",
+        "high": "Preset Quality oficjalnego szablonu (48 kroków), wolniejszy"
+      },
       "mossImage": {
         "fast": "Mniej kroków (16), napisy nadal dokładne",
         "standard": "Oficjalny szablon ComfyUI (25 kroków, cfg 2.5)",
@@ -386,11 +392,13 @@
   "slashCommands": {
     "imagine": "Wygeneruj obraz z tekstu",
     "removebg": "Usuń tło z załączonego zdjęcia (przezroczyste PNG)",
+    "model3d": "Zamień załączone zdjęcie na model 3D (.glb)",
     "inpaint": "Zmień lub usuń coś na załączonym zdjęciu",
     "outpaint": "Rozszerz załączone zdjęcie i wypełnij nową przestrzeń",
     "video": "Dodaj klip wideo do kolejki z tekstu",
     "musicVideo": "Rozpocznij plan teledysku na podstawie utworu (zatwierdź w Studio przed renderowaniem klipów)",
     "filmCrew": "Rozpocznij produkcję Film Crew na podstawie scenariusza (rendery czekają w Studio)",
+    "varkvid": "Stwórz film wyjaśniający z narracją na podstawie briefu lub scenariusza (VarkVid)",
     "imagemodel": "Zmień model obrazu w Czat (generowanie + edycja) lub wyświetl aktualny",
     "model": "Zmień model LLM w Czat lub wyświetl aktualny",
     "websearch": "Przeszukaj sieć, przeanalizuj jedną stronę (site:<address>) lub wyświetl mapę witryny (sitemap:<url>)",

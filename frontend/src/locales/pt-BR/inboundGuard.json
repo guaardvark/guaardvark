@@ -187,17 +187,20 @@
     "approvedOne": "1 item aprovado",
     "rejectedOne": "1 item rejeitado",
     "cleared": "{{total}} registros decididos removidos ({{rejected}} rejeitados, {{cleared}} encerrados). {{approved}} aprovações e {{open}} itens abertos não foram alterados.",
-    "reason": "{{item}}: {{reason}}"
+    "reason": "{{item}}: {{reason}}",
+    "batch": "Lote {{batch}}: cada registro que ele escreveu o nomeia.",
+    "staleCleared_one": "Fechou {{count}} retenção expirada.",
+    "staleCleared_other": "Fechou {{count}} retenções expiradas."
   },
   "confirm": {
     "approveTitle_one": "Aprovar {{count}} item?",
     "approveTitle_other": "Aprovar {{count}} itens?",
     "rejectTitle_one": "Rejeitar {{count}} item?",
     "rejectTitle_other": "Rejeitar {{count}} itens?",
-    "approveText": "Cada item é aprovado separadamente, em ordem, e recebe seu próprio registro de aprovação com sua nota. Um item que não puder ser aprovado continua aberto, e o motivo é exibido.",
+    "approveText": "Cada item é aprovado individualmente, em ordem, e recebe seu próprio registro de aprovação. A nota do registro diz que foi uma aprovação em lote, com o ID do lote e sua nota. Um que não puder ser aprovado permanece aberto, e o motivo é mostrado.",
     "approveNothing": "Nada aqui pode ser aprovado em lote: todos os itens estão bloqueados ou envolvem uma via para fora da máquina. Marque abaixo para incluir os bloqueados, ou cancele.",
     "approveNothingOwn": "Nada aqui pode ser aprovado em lote: todos os itens envolvem uma via para fora da máquina. Abra cada um e aprove-o separadamente, com uma nota.",
-    "rejectText": "Cada item é rejeitado separadamente e recebe seu próprio registro com sua nota. Registros do git não estão nesta lista: eles não podem ser rejeitados aqui.",
+    "rejectText": "Cada item é rejeitado individualmente e recebe seu próprio registro, anotado como uma rejeição em lote com o ID do lote e sua nota. Registros do Git não estão nesta lista: eles não podem ser rejeitados aqui.",
     "items": "Itens",
     "itemsShown": "{{count}} de {{total}} exibidos",
     "itemsSelected": "{{count}} de {{total}} selecionados",
@@ -218,7 +221,10 @@
     "keepsShown": "linhas não exibidas nesta aba ou filtro",
     "keepsSelected": "linhas que você não selecionou",
     "approveLabel": "Aprovar {{count}}",
-    "rejectLabel": "Rejeitar {{count}}"
+    "rejectLabel": "Rejeitar {{count}}",
+    "typeLabel": "Digite {{phrase}} para confirmar",
+    "typeHelp": "Aprovar todas as linhas exibidas, ou incluindo itens bloqueados, requer que a frase seja digitada.",
+    "typePhrase": "aprovar {{count}}"
   },
   "history": {
     "clear": "Limpar histórico…",
@@ -242,5 +248,18 @@
     "quotedPosture": "O que mudou (citado)",
     "quoted": "{{label}}:",
     "more": "Mais {{count}} achado(s) não exibido(s) aqui."
+  },
+  "stale": {
+    "clear": "Limpar expiradas ({{count}})...",
+    "clearTooltip": "Fechar retenções de monitoramento de origem que o monitoramento não rastreia mais: o arquivo mudou novamente e uma retenção mais recente o cobre, ou o arquivo sumiu. Nada é aprovado.",
+    "chip": "Expirada",
+    "chipTooltip": "O monitoramento não mantém mais este arquivo para este item: uma retenção mais recente no mesmo arquivo cobre o que ele mantém agora, ou o arquivo sumiu. Aprová-lo não aceitaria nada. Limpar expirada o fecha.",
+    "title_one": "Fechar {{count}} retenção expirada?",
+    "title_other": "Fechar {{count}} retenções expiradas?",
+    "text": "Cada um é fechado como limpo, não aprovado, com uma nota dizendo que foi uma limpeza em massa de retenções obsoletas. A retenção mais recente no mesmo arquivo permanece aberta para você decidir.",
+    "count": "Retenções obsoletas fechadas",
+    "why": "Por que estão obsoletas",
+    "keeps": "cada retenção que o watch ainda rastreia, cada outro item aberto e cada registro decidido",
+    "confirm": "Fechar {{count}}"
   }
 }

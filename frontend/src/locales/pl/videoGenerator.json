@@ -175,7 +175,7 @@
     "lowVramTooltip": "Redukuje liczbę klatek, rozdzielczość i kroki dla CogVideoX i Wan na karcie, która może zabraknąć pamięci. Wyłączone domyślnie.",
     "lowVramOtherModel": "Ogranicza klatki, rozdzielczość i kroki tylko dla CogVideoX i Wan; ten model jest renderowany zgodnie z wyświetlanymi ustawieniami.",
     "highConsistency": "Wysoka spójność",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore (jeśli dostępne). Wyłącza tryb Low VRAM.",
+    "highConsistencyTooltip": "Keyframe→I2V, postprodukcja kinowa, rekonstrukcja twarzy (jeśli dostępna). Wyłącza Low VRAM.",
     "needPrompt": "Najpierw wpisz prompt.",
     "needPromptAndReference": "Najpierw wpisz prompt i dodaj przynajmniej jedno źródło.",
     "needImage": "Najpierw wybierz obraz.",
@@ -224,7 +224,8 @@
     "enhanceSkipped": "pominięto: Prompty dosłowne",
     "enhanceVerbatim": "Prompty dosłowne są włączone w Ustawieniach: prompt jest wysyłany w takiej formie, w jakiej został wpisany i ta opcja nic nie zmienia.",
     "enhanceTooltip": "Dodaje deskryptory jakości i ruchu. Znaczniki ruchu i styl Promptu nie działają, gdy ta opcja jest wyłączona.",
-    "previewEnhanced": "Podgląd wzmocnionego"
+    "previewEnhanced": "Podgląd wzmocnionego",
+    "exactTextSkipped": "pominięto: Prompty dosłowne"
   },
   "common": {
     "none": "Brak"
@@ -240,7 +241,7 @@
     "storyboard": "Storyboard",
     "storyboardTooltip": "Jeden koncept staje się N połączonymi ujęciami.",
     "shots": "Ujęcia",
-    "guidancePlaceholder": "Wskazówki reżysera (ręczny 35mm, powolne przybliżenia…)",
+    "guidancePlaceholder": "Wskazówki storyboardu (ręczna kamera 35mm, powolne najazdy…)",
     "keyframeFromCast": "Model klatki kluczowej to baza Treningu postaci. Obrazy Treningowe nigdy nie są klatkami początkowymi.",
     "keyframeModel": "Model obrazu klatki kluczowej",
     "cast": "Obsada",

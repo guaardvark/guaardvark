@@ -57,14 +57,14 @@
     "savedVoiceMissingThisEngine": "您保存的语音不属于此引擎；在您选择之前，回复将使用 {{voice}}。",
     "noVoiceInstalled": "未安装语音：在 <settingsLink>语音设置</settingsLink> 中安装一个，或在 Audio Foundry 中安装 Kokoro 语音包后，回复才能以语音播放。",
     "shortcutHint": "Ctrl+Shift+Space：点击开始或停止，按住说话",
-    "voicePage": "语音页面",
     "voiceSettings": "语音设置",
     "myVoices": "我的语音",
     "builtInVoices": "内置语音",
     "ownVoiceStoppedOption": "{{name}} (Audio Foundry 未运行)",
     "ownVoiceGoneOption": "{{name}} (不再保存)",
     "ownVoiceStopped": "{{name}} 由 Audio Foundry 插件提供，但该插件当前未运行。在插件运行或您选择其他语音之前，回复将不会有语音输出。",
-    "ownVoiceGone": "已保存的语音 {{name}} 已被删除或撤回授权。在您选择其他语音之前，回复将不会有语音输出。"
+    "ownVoiceGone": "已保存的语音 {{name}} 已被删除或撤回授权。在您选择其他语音之前，回复将不会有语音输出。",
+    "voiceStatus": "此设备"
   },
   "settingsManager": {
     "recordingVolumeRange": "录制音量必须在 0 到 2 之间",
@@ -80,8 +80,6 @@
       "insecure": "需要 HTTPS 或 localhost"
     },
     "statusFailed": "无法读取语音状态",
-    "title": "语音",
-    "intro": "使用顶部栏（或侧边栏）的麦克风进行对话。您说的话将发送到悬浮聊天，或在打开时发送到对话页面，回复将被朗读。",
     "thisMachine": "此机器",
     "refresh": "刷新",
     "microphone": "麦克风",
@@ -97,11 +95,9 @@
     "installVoice": "在语音设置（下方）中安装语音，或在安装了 Kokoro 语音包的情况下启动 Audio Foundry。",
     "installed": "已安装",
     "missing": "缺失",
-    "openVoiceSettings": "打开语音设置",
     "rightNow": "当前状态：{{state}}",
     "recentlyHeard": "最近收听",
-    "nothingHeard": "暂无内容。点击麦克风并开始说话。",
-    "howMicListens": "麦克风监听方式"
+    "nothingHeard": "暂无内容。点击麦克风并开始说话。"
   },
   "settingsModal": {
     "volumeTestFailed": "启动音量测试失败：{{error}}",

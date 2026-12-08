@@ -76,7 +76,11 @@
     "regenerate": "Régénérer",
     "tip": "Conseil : Le TRAITEMENT VISUEL est façonné en premier (l'arc narratif créatif dans votre style exact), puis les prompts par plan en sont dérivés. Exemple : « un vampire solitaire cherche la vengeance ; la ville s'éveille avec des morts-vivants au drop ; beauté tragique et calme dans l'outro ». Le Réalisateur utilise un modèle dédié petit/rapide (gemma4:e4b par défaut, modifiable via director_model dans les Paramètres) — distinct de votre modèle de chat/cerveau principal — pour une sortie JSON structurée fiable. L'option manuelle \"Regen this storyboard\" ajoute désormais une variation aléatoire à la graine pour que le même prompt produise généralement une image visiblement différente.",
     "locked": "Le plan est verrouillé (la génération a commencé ou est terminée). Les prompts ci-dessus sont ceux produits par le Réalisateur et utilisés pour les images fixes + le mouvement.",
-    "unlabeled": "non étiqueté"
+    "unlabeled": "non étiqueté",
+    "sings": "Chante",
+    "singsTooltip": "Cliquez pour faire de ce plan un plan chanté ou un plan simple",
+    "singsCoverage": "La voix est entendue sur {{pct}}% de ce plan. Cliquez pour basculer entre chanté et simple.",
+    "singsAria": "Plan chanté pour le plan {{index}}"
   },
   "versions": {
     "loadFailed": "Impossible de charger les versions",
@@ -197,7 +201,20 @@
     "keyframeModelHelp": "MOSS-Image génère les images via ComfyUI dans les Paramètres de la page Images, Z-Image Turbo hors ligne avec le modèle de la page Images ; FLUX-schnell et SDXL sont générés via ComfyUI.",
     "addToQueue": "En ajouter un autre à la file",
     "submit": "Créer & Analyser",
-    "queueHint": "Une génération est en cours — les créations supplémentaires seront mises en file d'attente (le travail GPU est sérialisé automatiquement)."
+    "queueHint": "Une génération est en cours — les créations supplémentaires seront mises en file d'attente (le travail GPU est sérialisé automatiquement).",
+    "singer": "Chanteur à la caméra",
+    "singerHint": "Le personnage de la distribution chante la chanson dans certains plans, les lèvres synchronisées avec la voix principale. La voix est séparée de la chanson au préalable ; la vidéo finale joue la chanson complète.",
+    "singerInstall": "Installer ({{size}} Go, {{license}})",
+    "singerNeedsInstall": "Le chanteur à la caméra nécessite son modèle. Utilisez Installer à côté de l'interrupteur, puis créez la vidéo.",
+    "addPhoto": "Ajouter une photo de la personne dans la vidéo (optionnel)",
+    "addAnotherPhoto": "Ajouter une autre photo de la même personne",
+    "photoHelp": "Chaque plan est créé à partir de la photo, la personne à l'écran est donc celle de votre image. Une photo suffit.",
+    "photoAlt": "Photo de la personne dans la vidéo",
+    "removePhoto": "Supprimer cette photo",
+    "whoSings": "Qui chante",
+    "whoSingsAuto": "Lire à partir de la photo",
+    "whoSingsWoman": "Une femme",
+    "whoSingsMan": "Un homme"
   },
   "list": {
     "title": "Vos vidéos musicales",

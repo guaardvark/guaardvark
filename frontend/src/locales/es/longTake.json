@@ -1,0 +1,111 @@
+{
+  "title": "Toma Larga",
+  "subtitle": "Una toma continua, renderizada en un solo paso entre fotogramas clave fijados",
+  "cards": {
+    "take": "Toma",
+    "player": "Toma finalizada",
+    "filmstrip": "Fotogramas clave"
+  },
+  "picker": {
+    "label": "Toma",
+    "new": "Nueva toma",
+    "untitled": "Toma sin título",
+    "seconds": "{{seconds}} s"
+  },
+  "form": {
+    "brief": "Breve",
+    "briefHelp": "Lo que muestra la toma desde su primer hasta su último fotograma",
+    "duration": "Duración (s)",
+    "durationHelp": "{{min}} a {{max}} s; un fotograma clave cada {{step}} s",
+    "look": "Aspecto",
+    "lookHelp": "Opcional: luz, paleta, estilo artístico",
+    "camera": "Cámara",
+    "plan": "Planificar toma",
+    "planning": "Planificando…",
+    "replan": "Planificar de nuevo"
+  },
+  "facts": "{{seconds}} s · {{keyframes}} fotogramas clave · {{width}}×{{height}}",
+  "speed": {
+    "label": "Velocidad de renderizado",
+    "lightning": "Lightning",
+    "standard": "Estándar",
+    "lightningMissing": "Los LoRA de Lightning no están instalados, por lo que una toma Lightning se renderiza con pasos estándar."
+  },
+  "actions": {
+    "makeKeyframes": "Crear fotogramas clave",
+    "renderTake": "Renderizar toma",
+    "keyframesNeeded_one": "Aún falta la imagen de {{count}} fotograma clave.",
+    "keyframesNeeded_other": "Aún faltan las imágenes de {{count}} fotogramas clave.",
+    "keyframesReady": "Cada fotograma clave tiene su imagen.",
+    "download": "Descargar"
+  },
+  "status": {
+    "new": "Aún no planificada",
+    "planned": "Planificada",
+    "keyframes_ready": "Fotogramas clave listos",
+    "ready": "Listo",
+    "done": "Toma renderizada",
+    "failed": "Fallido",
+    "running": "Ejecutando"
+  },
+  "progress": {
+    "plan": "Planificando la toma · {{elapsed}}",
+    "keyframes": "Creando keyframes: {{done}} de {{total}} tienen imagen · {{elapsed}}",
+    "segments": "Renderizando la toma · {{elapsed}}",
+    "join": "Uniendo los clips · {{elapsed}}"
+  },
+  "player": {
+    "empty": "La toma se reproducirá aquí una vez que esté renderizada.",
+    "cleared": "El plan cambió desde el último render. Renderiza la toma de nuevo para verla."
+  },
+  "strip": {
+    "empty": "Planifica una toma, o elige una, para ver sus keyframes.",
+    "noPlan": "Esta toma aún no tiene plan.",
+    "noPicture": "Sin imagen aún",
+    "at": "{{seconds}} s",
+    "stretch": "{{seconds}} s",
+    "noMotion": "Sin movimiento escrito",
+    "editMotion": "Haz clic para editar qué se mueve en este tramo",
+    "menu": "Acciones de keyframe",
+    "hint": "Arrastra un keyframe para moverlo. Haz clic derecho en uno para más opciones."
+  },
+  "keyframeStatus": {
+    "done": "Listo",
+    "pending": "Necesita imagen",
+    "stale": "Desactualizado",
+    "running": "Creando",
+    "failed": "Fallido"
+  },
+  "source": {
+    "file": "Tu imagen",
+    "render": "Generada",
+    "nest": "Generada alrededor de su vecina"
+  },
+  "menu": {
+    "changePicture": "Cambiar imagen…",
+    "editDescription": "Editar descripción…",
+    "regenerate": "Regenerar",
+    "generate": "Generar desde descripción",
+    "insertBefore": "Insertar keyframe antes de…",
+    "insertAfter": "Insertar keyframe después de…",
+    "delete": "Eliminar…"
+  },
+  "dialogs": {
+    "pickPicture": "Elige una imagen para el fotograma clave {{number}}",
+    "descriptionTitle": "Descripción del fotograma clave {{number}}",
+    "descriptionLabel": "Qué muestra la imagen en este momento",
+    "motionTitle": "Movimiento de {{from}} s a {{to}} s",
+    "motionLabel": "Qué se mueve en este tramo, primero la cámara",
+    "insertTitle": "Nuevo fotograma clave a los {{seconds}} s",
+    "insertNote": "La toma pasará a medir {{seconds}} s.",
+    "save": "Guardar",
+    "insert": "Insertar",
+    "deleteWithFile": "¿Eliminar el fotograma clave {{number}}? Su archivo de imagen se borrará del disco y la toma pasará a medir {{seconds}} s.",
+    "deleteNoFile": "¿Eliminar el fotograma clave {{number}}? La toma pasará a medir {{seconds}} s.",
+    "deleteConfirm": "Eliminar fotograma clave"
+  },
+  "errors": {
+    "list": "No se pudieron cargar las tomas",
+    "load": "No se pudo cargar esta toma"
+  }
+}
