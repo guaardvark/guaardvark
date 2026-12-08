@@ -716,6 +716,26 @@ export const PluginCard = ({ plugin, onAction, onConfigSave, showMessage }) => {
                 ? t('plugins.card.cooling', { state: statusConfig.label(), seconds: Math.ceil(plugin.cooldown_remaining) })
                 : statusConfig.label()}
             </Typography>
+            {!changing && !actionLoading && (
+              <Typography
+                component="span"
+                data-testid={`plugin-action-${plugin.id}`}
+                sx={{
+                  fontSize: '0.66rem',
+                  fontWeight: 600,
+                  letterSpacing: '0.04em',
+                  textTransform: 'uppercase',
+                  color: lit ? 'text.secondary' : 'primary.main',
+                  opacity: coolingDown ? 0.5 : 1,
+                }}
+              >
+                {needsInstall && !lit
+                  ? t('plugins.card.actionInstall')
+                  : lit
+                    ? t('plugins.card.actionStop')
+                    : t('plugins.card.actionStart')}
+              </Typography>
+            )}
             <Tooltip title={t('plugins.card.details')}>
               <IconButton
                 size="small"

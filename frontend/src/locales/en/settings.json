@@ -10,7 +10,11 @@
       "cannotUndo": "This cannot be undone.",
       "cancel": "Cancel"
     },
-    "chipSettings": "{{label}} settings"
+    "chipSettings": "{{label}} settings",
+    "enable": "Enable",
+    "disable": "Disable",
+    "pause": "Pause",
+    "resume": "Resume"
   },
   "interconnector": {
     "confirmApply": "Apply all interconnector updates? Existing files will be backed up automatically.",
@@ -429,7 +433,8 @@
     "nightly": "Nightly auto-start",
     "nightlyTooltip": "Runs one research pass in the nightly window when the machine is idle.",
     "autoresearchLink": "Autoresearch",
-    "retrievalHealth": "Retrieval health"
+    "retrievalHealth": "Retrieval health",
+    "running": "Indexing on"
   },
   "agentsPanel": {
     "title": "Agents",

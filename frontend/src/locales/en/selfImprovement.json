@@ -50,7 +50,10 @@
     "pendingFixes": "Pending fixes",
     "pendingFixesHelp": "Fixes the self-check proposed, waiting for you to review or apply. Nothing reaches the code until you approve and apply it.",
     "waiting": "{{count}} waiting",
-    "reviewFixes": "Review fixes"
+    "reviewFixes": "Review fixes",
+    "unlockedChip": "Codebase unlocked",
+    "lock": "Lock",
+    "unlock": "Unlock"
   },
   "runStatus": {
     "running": "running",

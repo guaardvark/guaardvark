@@ -3509,8 +3509,10 @@ const SettingsPage = () => {
       >
         <Line>
           <SettingChip
-            label={t("settings.knowledgePanel.paused")}
+            label={indexingPaused ? t("settings.knowledgePanel.paused") : t("settings.knowledgePanel.running")}
             on={indexingPaused}
+            actionOn={t("settings.ui.resume")}
+            actionOff={t("settings.ui.pause")}
             onToggle={handleIndexingPausedToggle}
             tooltip={t("settings.knowledgePanel.pausedTooltip")}
           />

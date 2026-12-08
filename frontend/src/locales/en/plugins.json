@@ -101,7 +101,10 @@
     "clickToInstall": "Not installed yet. Click for Install.",
     "needsInstall": "Needs install",
     "updateAvailable": "Update available",
-    "seeDetails": "See details"
+    "seeDetails": "See details",
+    "actionStart": "Start",
+    "actionStop": "Stop",
+    "actionInstall": "Install"
   },
   "config": {
     "tokenConfigured": "Configured ({{hint}}). Leave blank to keep, or enter a new token.",

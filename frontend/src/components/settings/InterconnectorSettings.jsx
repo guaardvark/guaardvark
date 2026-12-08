@@ -54,6 +54,7 @@ import { NetworkAccessAlert } from "../common/NetworkAccessNotice";
 import ClientUpdatePanel from "./ClientUpdatePanel";
 import InterconnectorEnrolments from "./InterconnectorEnrolments";
 import SyncPreflightNotice from "./SyncPreflightNotice";
+import { SettingChip } from "./ui";
 import { uiLocale, useUiTranslation } from "../../i18n";
 
 const debugLog = (...args) => {
@@ -1478,17 +1479,10 @@ const InterconnectorSettings = ({ startConnecting = false }) => {
                   {t("settingsInterconnector.ui.syncOptions")}
                 </Typography>
                 <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 1 }}>
-                  <Chip
-                    label={t("settingsInterconnector.ui.enableAutoSync")}
-                    color={config.auto_sync_enabled ? 'primary' : 'default'}
-                    onClick={(_e) => setConfig({ ...config, auto_sync_enabled: !config.auto_sync_enabled })}
-                    variant={config.auto_sync_enabled ? 'filled' : 'outlined'}
-                    size="small"
-                    sx={{
-                      '& .MuiChip-label': {
-                        color: config.auto_sync_enabled ? 'inherit' : 'text.secondary'
-                      }
-                    }}
+                  <SettingChip
+                    label={t("settingsInterconnector.ui.autoSync")}
+                    on={Boolean(config.auto_sync_enabled)}
+                    onToggle={(next) => setConfig({ ...config, auto_sync_enabled: next })}
                   />
                 </Box>
                 <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>

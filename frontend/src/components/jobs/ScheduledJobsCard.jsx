@@ -371,8 +371,10 @@ const ScheduledJobsCard = ({ status, error, refresh, onEdit, canEdit, describe, 
           {t("jobs.nightShift.scheduleJob")}
         </ActionButton>
         <SettingChip
-          label={t("jobs.nightShift.pauseChip")}
+          label={paused ? t("jobs.nightShift.pauseChip") : t("jobs.nightShift.runningChip")}
           on={Boolean(paused)}
+          actionOn={t("settings.ui.resume")}
+          actionOff={t("settings.ui.pause")}
           onToggle={(next) => act(() => setNightShiftPaused(next))}
           tooltip={t("jobs.nightShift.pauseHelp")}
           testId="night-shift-pause"
