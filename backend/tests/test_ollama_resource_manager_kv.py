@@ -285,11 +285,20 @@ class TestSmallMachine:
             assert orm.decide_num_ctx("qwen3.5:4b").num_ctx == orm.MIN_NUM_CTX
 
     def test_memory_freed_elsewhere_still_grows_a_loaded_model(self, monkeypatch):
+        """Loaded below the usable minimum: one reload is worth it."""
         self._loaded(monkeypatch, 3004, 320, ctx=4096)
         roomy = dict(CPU8_RESOURCES, ram_free_mb=6000.0)
         with patch.object(orm, "get_model_info", return_value=QWEN35_4B_INFO), \
              patch.object(orm, "get_system_resources", return_value=roomy):
-            assert orm.decide_num_ctx("qwen3.5:4b").num_ctx == orm.DEFAULT_TEXT_NUM_CTX
+            assert orm.decide_num_ctx("qwen3.5:4b").num_ctx > orm.USABLE_NUM_CTX
+
+    def test_a_usable_loaded_window_does_not_grow_while_loaded(self, monkeypatch):
+        """A larger window is a reload, a pause mid-conversation; it waits for the next load."""
+        self._loaded(monkeypatch, 3004, 320, ctx=8192)
+        roomy = dict(CPU8_RESOURCES, ram_free_mb=6000.0)
+        with patch.object(orm, "get_model_info", return_value=QWEN35_4B_INFO), \
+             patch.object(orm, "get_system_resources", return_value=roomy):
+            assert orm.decide_num_ctx("qwen3.5:4b").num_ctx == 8192
 
     def test_a_shrinking_budget_still_shrinks_a_loaded_model(self, monkeypatch):
         self._loaded(monkeypatch, 3004, 320, ctx=8192)
@@ -342,11 +351,13 @@ class TestLoadedOnGpu:
 
     def test_an_oversized_load_is_capped(self, monkeypatch):
         self._loaded(monkeypatch, 262144)
-        assert self._decide() == orm.MAX_NUM_CTX
+        assert self._decide() == orm.CHAT_WINDOW_CEILING
 
-    def test_a_model_split_with_the_cpu_is_sized_as_before(self, monkeypatch):
+    def test_a_model_split_with_the_cpu_is_sized_from_memory(self, monkeypatch):
+        """Split with the CPU, its window comes from the memory left (its own RAM
+        counted back), never above the window it is loaded with."""
         self._loaded(monkeypatch, 32768, size=9000 * MIB, size_vram=6000 * MIB)
-        assert self._decide() == orm.DEFAULT_TEXT_NUM_CTX
+        assert orm.USABLE_NUM_CTX <= self._decide() < 32768
 
     def test_validation_recommends_the_same_window(self, monkeypatch):
         self._loaded(monkeypatch, 32768)
@@ -373,14 +384,17 @@ class TestLoadInFlight:
         with orm.load_in_flight("gemma4:12b", 32768):
             assert self._decide(monkeypatch) == 32768
 
+    def _measured(self):
+        return orm._size_num_ctx("gemma4:12b", GEMMA4_12B_INFO, self.MID_LOAD, log=False)
+
     def test_after_the_load_sizing_measures_again(self, monkeypatch):
         with orm.load_in_flight("gemma4:12b", 32768):
             pass
-        assert self._decide(monkeypatch) == orm.DEFAULT_TEXT_NUM_CTX
+        assert self._decide(monkeypatch) == self._measured() != 32768
 
     def test_another_model_is_not_affected(self, monkeypatch):
         with orm.load_in_flight("qwen3.5:9b", 32768):
-            assert self._decide(monkeypatch) == orm.DEFAULT_TEXT_NUM_CTX
+            assert self._decide(monkeypatch) == self._measured() != 32768
 
     def test_the_mark_is_cleared_when_the_request_fails(self, monkeypatch):
         try:
@@ -440,7 +454,7 @@ class TestFollowLoadedWindow:
 
     def test_an_oversized_load_is_capped(self, monkeypatch):
         self._loaded(monkeypatch, 262144)
-        assert self._follow(self._llm(8192)) == orm.MAX_NUM_CTX
+        assert self._follow(self._llm(8192)) == orm.CHAT_WINDOW_CEILING
 
     def test_a_size_set_in_the_environment_wins(self, monkeypatch):
         self._loaded(monkeypatch, 32768)
@@ -466,20 +480,20 @@ class _Weakrefable(SimpleNamespace):
 
 
 class TestDecideNumCtx:
-    def test_gemma4_12b_reaches_max_on_16gb_card(self):
+    def test_gemma4_12b_reaches_the_ceiling_on_16gb_card(self):
         with patch.object(orm, "get_model_info", return_value=GEMMA4_12B_INFO), \
              patch.object(orm, "get_system_resources", return_value=GPU16_RESOURCES):
             decision = orm.decide_num_ctx("gemma4:12b")
         assert decision.resolved is True
-        assert decision.num_ctx == orm.MAX_NUM_CTX == 32768
+        assert decision.num_ctx == orm.CHAT_WINDOW_CEILING == 131072
 
-    def test_gemma4_e4b_reaches_max_on_16gb_card(self):
+    def test_gemma4_e4b_reaches_the_ceiling_on_16gb_card(self):
         # Measured at 32768: 6826 MiB of 16376 in use, far inside the 2 GiB reserve.
         with patch.object(orm, "get_model_info", return_value=GEMMA4_E4B_INFO), \
              patch.object(orm, "get_system_resources", return_value=GPU16_RESOURCES):
             decision = orm.decide_num_ctx("gemma4:e4b")
         assert decision.resolved is True
-        assert decision.num_ctx == orm.MAX_NUM_CTX
+        assert decision.num_ctx == orm.CHAT_WINDOW_CEILING
 
     def test_unmeasured_family_same_size_stays_capped(self):
         info = dict(GEMMA4_12B_INFO, architecture="llama", families=["llama"])
@@ -590,9 +604,9 @@ class TestRefreshContextWindow:
 
         with patch.object(orm, "get_model_info", return_value=GEMMA4_12B_INFO), \
              patch.object(orm, "get_system_resources", return_value=GPU16_RESOURCES):
-            assert orm.refresh_context_window(llm) == 32768
-        assert llm.context_window == 32768
-        assert llm.additional_kwargs["num_ctx"] == 32768
+            assert orm.refresh_context_window(llm) == orm.CHAT_WINDOW_CEILING
+        assert llm.context_window == orm.CHAT_WINDOW_CEILING
+        assert llm.additional_kwargs["num_ctx"] == orm.CHAT_WINDOW_CEILING
         assert not orm.is_provisional(llm)
 
     def test_first_successful_show_refreshes_waiting_instances(self):
@@ -607,8 +621,8 @@ class TestRefreshContextWindow:
             assert orm.get_model_info("gemma4:12b") is not None
         # The refresh sized from the cache: one /api/show request in total.
         assert post.call_count == 1
-        assert waiting.context_window == 32768
-        assert waiting.additional_kwargs["num_ctx"] == 32768
+        assert waiting.context_window == orm.CHAT_WINDOW_CEILING
+        assert waiting.additional_kwargs["num_ctx"] == orm.CHAT_WINDOW_CEILING
         assert not orm.is_provisional(waiting)
         assert other.context_window == orm.DEFAULT_TEXT_NUM_CTX
         assert orm.is_provisional(other)
@@ -645,9 +659,9 @@ class TestRefreshContextWindow:
 
         with patch.object(orm, "get_model_info", return_value=GEMMA4_12B_INFO), \
              patch.object(orm, "get_system_resources", return_value=GPU16_RESOURCES):
-            assert orm.refresh_context_window(llm) == 32768
-        assert llm.context_window == 32768
-        assert llm.additional_kwargs["num_ctx"] == 32768
+            assert orm.refresh_context_window(llm) == orm.CHAT_WINDOW_CEILING
+        assert llm.context_window == orm.CHAT_WINDOW_CEILING
+        assert llm.additional_kwargs["num_ctx"] == orm.CHAT_WINDOW_CEILING
 
     def test_build_ollama_explicit_context_window_is_final(self):
         with patch.object(orm, "get_model_info", return_value=None):
