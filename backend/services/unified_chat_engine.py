@@ -3072,8 +3072,6 @@ class UnifiedChatEngine:
         # layer or the brain) and reused here, so the ack, chat:complete and
         # the saved row all agree. Feedback resolves a reply by this id.
         request_id = str((options or {}).get("request_id") or "") or str(uuid.uuid4())
-        from backend.services import chat_memory
-        chat_memory.note_turn_started()
         self._last_call_window = None
         clear_task_scoped_tool_grants(session_id)
         steps = []
