@@ -148,6 +148,11 @@ def read_status(subject_id: int) -> Optional[dict]:
     return _public(state) if state else None
 
 
+def forget(subject_id: int) -> None:
+    """Drop a deleted subject's record."""
+    _record_path(subject_id).unlink(missing_ok=True)
+
+
 def enqueue(subject_id: int, count: int, job_id: Optional[str]) -> dict:
     """Count an upload of ``count`` photos that a task is about to process."""
     with _locked(subject_id) as st:

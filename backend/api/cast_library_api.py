@@ -497,6 +497,10 @@ def delete_subject(subject_id):
 
     db.session.delete(s)
     db.session.commit()
+    try:
+        cast_ref_processing.forget(subject_id)
+    except OSError:
+        log.warning("could not remove the photo-reading record of subject %s", subject_id, exc_info=True)
     return "", 204
 
 
