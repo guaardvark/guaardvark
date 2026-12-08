@@ -84,7 +84,7 @@ def test_refuses_a_run_the_disk_cannot_hold(tmp_path, monkeypatch):
 
 def test_names_a_missing_ai_toolkit_before_the_run(tmp_path, monkeypatch):
     monkeypatch.setattr(rt.RealLoraTrainer, "_AITK_PYTHON", tmp_path / "venv" / "bin" / "python")
-    assert "setup_ai_toolkit.sh" in rt.RealLoraTrainer.trainer_missing_message("ideogram4")
+    assert "Install on the Cast page" in rt.RealLoraTrainer.trainer_missing_message("ideogram4")
     assert rt.RealLoraTrainer.trainer_missing_message("zimage-turbo") is None
 
 

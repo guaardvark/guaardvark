@@ -244,8 +244,8 @@ class RealLoraTrainer:
         backend = cls._resolve_backend(base_model_id)
         if backend == "ai_toolkit":
             if not cls._AITK_PYTHON.exists() or not (cls._AITK_DIR / "run.py").exists():
-                return ("ai-toolkit is not installed. Run "
-                        "plugins/lora_trainer/scripts/setup_ai_toolkit.sh, then train again.")
+                return ("ai-toolkit, the program that trains on this base, is not installed. "
+                        "Press Install on the Cast page, then train again.")
         return None
 
     @staticmethod

@@ -213,7 +213,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         "train_ready": True,
         "train_status_note": (
             "ai-toolkit LoRA on Ideogram 4 (fp8 base, quantized, low-VRAM mode). "
-            "Needs plugins/lora_trainer/scripts/setup_ai_toolkit.sh and the base weights."
+            "Install on the Cast page fetches the training weights and ai-toolkit."
         ),
         # Steps from the comparison this base was chosen on (mesmer.tools, a
         # 16 GB NVIDIA card, fp8): best likeness at about 2,700 of 3,000 steps.
