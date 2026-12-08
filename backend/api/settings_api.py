@@ -1478,7 +1478,8 @@ def rebuild_index_profile(name):
             "profile": name,
             "dropped": result.get("dropped", False),
             "table": result.get("table"),
-            "note": "Projection cleared. Re-index documents to rebuild it.",
+            "note": ("Projection cleared. Re-index documents to rebuild it." if name == BASE_PROFILE
+                     else "Projection cleared. Switch the profile on to build it again."),
         })
     except Exception as e:
         current_app.logger.error(f"Failed to rebuild profile {name}: {e}", exc_info=True)
