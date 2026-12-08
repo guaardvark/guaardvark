@@ -150,7 +150,9 @@ def read_status(subject_id: int) -> Optional[dict]:
 
 def forget(subject_id: int) -> None:
     """Drop a deleted subject's record."""
-    _record_path(subject_id).unlink(missing_ok=True)
+    path = _record_path(subject_id)
+    path.unlink(missing_ok=True)
+    path.with_suffix(".lock").unlink(missing_ok=True)
 
 
 def enqueue(subject_id: int, count: int, job_id: Optional[str]) -> dict:
