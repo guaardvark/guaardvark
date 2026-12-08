@@ -132,9 +132,7 @@
     "deactivated": "\"{{name}}\" is inactief: bewaard op schijf, niet gebruikt voor zoekopdrachten.",
     "settingsSummary": "top_k {{topK}} · venster {{window}} · rerank {{rerank}}.",
     "rerankOn": "aan",
-    "rerankOff": "uit",
-    "activeNote": "Actief: bijgewerkt en gebruikt voor zoekopdrachten.",
-    "inactiveNote": "Inactief: door het aan te zetten wordt het gemarkeerd voor de volgende indexeringsronde; er wordt nu niets gebouwd."
+    "rerankOff": "uit"
   },
   "indexProfileEdit": {
     "saved": "Profiel \"{{name}}\" opgeslagen. Geldig voor de volgende query; geen herbouw nodig.",

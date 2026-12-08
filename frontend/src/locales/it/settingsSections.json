@@ -132,9 +132,7 @@
     "deactivated": "\"{{name}}\" è inattivo: conservato su disco, non interrogato.",
     "settingsSummary": "top_k {{topK}} · finestra {{window}} · rerank {{rerank}}.",
     "rerankOn": "on",
-    "rerankOff": "off",
-    "activeNote": "Attivo: mantenuto aggiornato e interrogato.",
-    "inactiveNote": "Inattivo: attivandolo verrà contrassegnato per la prossima indicizzazione; non viene costruito nulla ora."
+    "rerankOff": "off"
   },
   "indexProfileEdit": {
     "saved": "Profilo \"{{name}}\" salvato. Si applica alla prossima query; nessuna ricostruzione necessaria.",

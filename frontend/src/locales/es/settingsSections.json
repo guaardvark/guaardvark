@@ -132,9 +132,7 @@
     "deactivated": "\"{{name}}\" está inactivo: se mantiene en disco, no se consulta.",
     "settingsSummary": "top_k {{topK}} · ventana {{window}} · rerank {{rerank}}.",
     "rerankOn": "activado",
-    "rerankOff": "desactivado",
-    "activeNote": "Activo: se mantiene actualizado y se consulta.",
-    "inactiveNote": "Inactivo: activarlo lo marcará para la próxima ejecución de indexación; no se construye nada ahora."
+    "rerankOff": "desactivado"
   },
   "indexProfileEdit": {
     "saved": "Perfil \"{{name}}\" guardado. Se aplica a la próxima consulta; no es necesario reconstruir.",

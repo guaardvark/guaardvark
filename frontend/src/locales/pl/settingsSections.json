@@ -133,9 +133,7 @@
     "deactivated": "\"{{name}}\" jest nieaktywne: przechowywane na dysku, nieużywane w zapytaniach.",
     "settingsSummary": "top_k {{topK}} · okno {{window}} · rerank {{rerank}}.",
     "rerankOn": "włącz.",
-    "rerankOff": "wyłącz.",
-    "activeNote": "Aktywne: aktualizowane i używane w zapytaniach.",
-    "inactiveNote": "Nieaktywne: włączenie go oznaczy je do następnego indeksowania; obecnie nic nie jest budowane."
+    "rerankOff": "wyłącz."
   },
   "indexProfileEdit": {
     "saved": "Profil \"{{name}}\" zapisany. Zastosuje się przy następnym zapytaniu; ponowne budowanie nie jest wymagane.",

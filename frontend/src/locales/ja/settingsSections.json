@@ -131,9 +131,7 @@
     "deactivated": "\"{{name}}\" は無効です。ディスクに保持されますが、クエリには使用されません。",
     "settingsSummary": "top_k {{topK}} ・ ウィンドウ {{window}} ・ リランク {{rerank}}。",
     "rerankOn": "オン",
-    "rerankOff": "オフ",
-    "activeNote": "有効：最新の状態に保たれ、クエリに使用されます。",
-    "inactiveNote": "無効：オンにすると次回のインデックス実行時に対象となります。現在は構築されません。"
+    "rerankOff": "オフ"
   },
   "indexProfileEdit": {
     "saved": "プロファイル \"{{name}}\" を保存しました。次回のクエリに適用されます。再構築は不要です。",

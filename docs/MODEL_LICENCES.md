@@ -4,7 +4,7 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's license, and some of those rule out
-paid work. This page lists the 178 models and model files Guaardvark can
+paid work. This page lists the 182 models and model files Guaardvark can
 install, the license each one is under (34 licenses in all) and whether
 that license allows commercial use.
 
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the license tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 178 rows, 107 allow commercial use, 49 allow it with conditions, 18 do not, and 4 are not confirmed.
+Of the 182 rows, 111 allow commercial use, 49 allow it with conditions, 18 do not, and 4 are not confirmed.
 
 ## Video
 
@@ -209,6 +209,7 @@ Of the 178 rows, 107 allow commercial use, 49 allow it with conditions, 18 do no
 | Z-Image Turbo: Turbo training adapter | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | FLUX.1 Dev (LoRA training base) | [FLUX.1 \[dev\] Non-Commercial License v1.1.1](https://huggingface.co/black-forest-labs/FLUX.1-dev/blob/main/LICENSE.md) | No. The model may be run for non-commercial purposes only; commercial use needs a license from Black Forest Labs. Pictures already made with it may be used commercially. | Not for paid or client work under this license. |
 | Ideogram 4 (LoRA training base) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licenses for the weights. | Not for paid or client work under this license. |
+| MOSS-Image (LoRA training base) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | SDXL (Legacy) (LoRA training base) | [CreativeML Open RAIL++-M](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | Qwen2.5 0.5B Instruct | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | Qwen2.5 1.5B Instruct | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
@@ -222,6 +223,9 @@ Of the 178 rows, 107 allow commercial use, 49 allow it with conditions, 18 do no
 | wav2vec2 large English audio encoder (fp16) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | Mel-Band RoFormer vocal separator (fp16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | RIFE 4.9 frame interpolation | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| Qwen3.5 9B text encoder (int8 convrot, MOSS-Image training) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| MOSS-Image tokenizer (training) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| Qwen3.5 9B configuration (MOSS-Image training) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | FLUX.2 VAE (Ideogram 4) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licenses for the weights. | Not for paid or client work under this license. |
 | Qwen3-VL 8B text encoder (fp8 scaled, Ideogram 4) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licenses for the weights. | Not for paid or client work under this license. |
 | Ideogram 4 unconditional transformer (int8 convrot) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licenses for the weights. | Not for paid or client work under this license. |

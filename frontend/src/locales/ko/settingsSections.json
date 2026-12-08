@@ -131,9 +131,7 @@
     "deactivated": "\"{{name}}\"이(가) 비활성 상태: 디스크에 보관되며 쿼리에 사용되지 않습니다.",
     "settingsSummary": "top_k {{topK}} · 윈도우 {{window}} · 리랭크 {{rerank}}.",
     "rerankOn": "켜짐",
-    "rerankOff": "꺼짐",
-    "activeNote": "활성: 최신 상태로 유지되며 쿼리에 사용됨.",
-    "inactiveNote": "비활성: 켜면 다음 인덱싱 실행 시 포함됩니다. 현재는 빌드되지 않습니다."
+    "rerankOff": "꺼짐"
   },
   "indexProfileEdit": {
     "saved": "\"{{name}}\" 프로필이 저장되었습니다. 다음 쿼리에 적용되며, 재빌드가 필요하지 않습니다.",

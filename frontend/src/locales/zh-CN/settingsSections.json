@@ -131,9 +131,7 @@
     "deactivated": "\"{{name}}\" 已禁用：保留在磁盘上，不用于查询。",
     "settingsSummary": "top_k {{topK}} · 窗口 {{window}} · 重排序 {{rerank}}。",
     "rerankOn": "开启",
-    "rerankOff": "关闭",
-    "activeNote": "已激活：保持更新并用于查询。",
-    "inactiveNote": "未激活：开启后将在下次索引运行中标记；当前不会进行构建。"
+    "rerankOff": "关闭"
   },
   "indexProfileEdit": {
     "saved": "已保存配置文件 \"{{name}}\"。适用于下次查询；无需重新构建。",
