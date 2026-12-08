@@ -6809,9 +6809,15 @@ class UnifiedChatEngine:
                 session = db.session.get(LLMSession, session_id)
                 if not session:
                     return []
+                # The message this turn is answering was saved on arrival; the
+                # turn sends it as the new message, so history leaves it out.
+                from backend.services.chat_turn import arrived_question
+                query = LLMMessage.query.filter_by(session_id=session_id)
+                arrived = arrived_question(session_id)
+                if arrived is not None:
+                    query = query.filter(LLMMessage.id != arrived)
                 messages = (
-                    LLMMessage.query
-                    .filter_by(session_id=session_id)
+                    query
                     .order_by(LLMMessage.timestamp.desc())
                     .limit(limit)
                     .all()
@@ -7614,6 +7620,11 @@ You are a private, local AI assistant running on the user's own hardware. There 
         thumb refers to (chat:complete fires before the row exists).
         Returns the new row id, or None when the save failed.
         """
+        if role == "user":
+            from backend.services.chat_turn import arrived_question
+            arrived = arrived_question(session_id, content)
+            if arrived is not None:
+                return arrived
         if role == "assistant":
             content = self._strip_remote_image_urls(content)
             try:

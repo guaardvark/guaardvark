@@ -296,6 +296,11 @@ def _persist_turn(app, session_id: str, role: str, content: str, extra: Optional
     """
     if not app or not content:
         return None
+    if role == "user":
+        from backend.services.chat_turn import arrived_question
+        arrived = arrived_question(session_id, content)
+        if arrived is not None:
+            return arrived
     new_id = None
     try:
         with app.app_context():
@@ -758,12 +763,16 @@ class AgentBrain:
                         from backend.models import LLMSession, LLMMessage, db
                         from sqlalchemy import select
                         from datetime import datetime as _dt
-                        
-                        # Fetch recent history BEFORE saving the new message
-                        # so we get clean context for short commands like "try again"
+                        from backend.services.chat_turn import arrived_question
+
+                        # Recent history without this turn's message (saved on
+                        # arrival), so short commands like "try again" read cleanly.
+                        arrived = arrived_question(session_id)
+                        prev_query = select(LLMMessage).filter_by(session_id=session_id)
+                        if arrived is not None:
+                            prev_query = prev_query.filter(LLMMessage.id != arrived)
                         prev_msgs = db.session.execute(
-                            select(LLMMessage)
-                            .filter_by(session_id=session_id)
+                            prev_query
                             .order_by(LLMMessage.timestamp.desc())
                             .limit(4)
                         ).scalars().all()
@@ -790,14 +799,15 @@ class AgentBrain:
                                 "imageUrl": image_url,
                                 "messageType": "image_upload",
                             }
-                        db.session.add(LLMMessage(
-                            session_id=session_id,
-                            role="user",
-                            content=message,
-                            extra_data=user_extra,
-                            project_id=project_id,
-                            timestamp=_dt.now(),
-                        ))
+                        if arrived_question(session_id, message) is None:
+                            db.session.add(LLMMessage(
+                                session_id=session_id,
+                                role="user",
+                                content=message,
+                                extra_data=user_extra,
+                                project_id=project_id,
+                                timestamp=_dt.now(),
+                            ))
                         db.session.commit()
                     except Exception:
                         logger.exception("Failed to persist user message in gemma4_direct")

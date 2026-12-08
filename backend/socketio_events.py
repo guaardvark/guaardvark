@@ -641,6 +641,14 @@ def _handle_chat_send_local(payload):
         emit_fn("chat:error", {"error": router_error})
         return
 
+    # Saved before the turn can stall, as POST /api/chat/unified does.
+    from backend.services.chat_turn import forget_arrived_question, save_question_on_arrival
+    save_question_on_arrival(
+        app, session_id=session_id, turn_mark=turn_mark, message=message, options=options,
+        project_id=project_id, image_url=image_url, image_urls=image_urls,
+        has_image=bool(image_data),
+    )
+
     def _run():
         run_chat_turn(
             session_id=session_id,
@@ -661,6 +669,7 @@ def _handle_chat_send_local(payload):
     # turn (stopped by begin_new_turn above) gets a moment to exit first.
     from backend.api.unified_chat_api import start_turn_thread
     if start_turn_thread(session_id, _run, f"bridge-chat-{session_id[:8]}") is None:
+        forget_arrived_question(session_id, turn_mark)
         logger.warning("[BRIDGE-LOCAL] session %s: previous turn still running; refused", session_id)
         try:
             _sio.emit("chat:error", {
