@@ -36,6 +36,11 @@ def create_minimal_celery_flask_app():
 
     from backend.models import db
     db.init_app(minimal_app)
+    try:
+        from backend.services import page_sync
+        page_sync.install()
+    except Exception as e:  # noqa: BLE001 - the page store is optional
+        logging.getLogger(__name__).warning("Page store sync not installed in the worker: %s", e)
 
     return minimal_app
 
@@ -549,6 +554,17 @@ def create_celery_app():
         logger.info("Scheduled publish task imported successfully")
     except ImportError as e:
         logger.warning(f"Could not import scheduled publish task: {e}")
+
+    try:
+        from backend.tasks.page_store_tasks import sweep_pages  # noqa: F401
+        celery_app.conf.beat_schedule['pages-sweep'] = {
+            'task': 'pages.sweep',
+            'schedule': 86400.0,  # daily
+            'options': {'queue': 'default'},
+        }
+        gate_beat_entries(celery_app, {'pages-sweep': 'context_page_store'})
+    except ImportError as e:
+        logger.warning(f"Could not import page store tasks: {e}")
 
     try:
         from backend.tasks.memory_maintenance_tasks import cleanup_old_session_memory  # noqa: F401

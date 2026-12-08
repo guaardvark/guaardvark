@@ -1100,6 +1100,12 @@ def _initialize_app_components(app):
         raise
 
     db.init_app(app)
+    # Keeps the page store in step with chats, memories, rules and documents; inert while its setting is off.
+    try:
+        from backend.services import page_sync
+        page_sync.install()
+    except Exception as e:  # noqa: BLE001 - the page store is optional
+        app.logger.warning(f"Page store sync not installed: {e}")
 
     # Extensions (extensions/<id>/): models must exist before create_all(),
     # so this is the first of their hook points. See backend/extensions.

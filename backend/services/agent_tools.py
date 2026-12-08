@@ -53,6 +53,16 @@ _TOOL_CONTEXTS: contextvars.ContextVar[Dict[int, Dict[str, Any]]] = contextvars.
 _CONTEXT_KEYS = itertools.count(1)
 
 
+def current_tool_context() -> Dict[str, Any]:
+    """The context of the tool call running in this thread or task (the latest one set), or {}.
+
+    For code a tool calls into that has no handle on the tool (output registration, the page store):
+    it carries the chat session, project and transport of the call.
+    """
+    contexts = _TOOL_CONTEXTS.get()
+    return dict(list(contexts.values())[-1]) if contexts else {}
+
+
 def _context_key(tool: Any) -> int:
     # setdefault keeps the first key when two threads ask at once.
     return tool.__dict__.setdefault("_tool_context_key", next(_CONTEXT_KEYS))
@@ -887,6 +897,13 @@ class ToolRegistry:
                 tool, params, result, effects=watch.get("effects"), started=watch.get("started")))
         except Exception:
             logger.warning("Outcome check for %s could not run", tool_name, exc_info=True)
+        if result.success:
+            try:
+                from backend.services import page_sync
+                page_sync.record_tool_output(tool_name, {k: v for k, v in kwargs.items() if k != "_agent_context"},
+                                             result.metadata or {}, getattr(tool, "_context", None) or {})
+            except Exception:
+                logger.debug("Output page for %s not written", tool_name, exc_info=True)
         return result
     
     def __len__(self) -> int:
