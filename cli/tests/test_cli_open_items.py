@@ -149,3 +149,34 @@ def test_no_note_when_saved_server_is_the_one_found(monkeypatch, tmp_path):
     c = _saved(monkeypatch, tmp_path, "http://127.0.0.1:5000/")
     monkeypatch.setattr(c, "_discover_runtime_server", lambda: "http://localhost:5000")
     assert c.server_choice_note() is None
+
+
+# ---- long request timeouts -------------------------------------------------
+
+def test_long_timeout_rises_above_default_and_yields_to_explicit(monkeypatch):
+    import llx.client as client_mod
+
+    monkeypatch.setattr(client_mod, "get_global_timeout", lambda: None)
+    monkeypatch.setattr(client_mod, "resolve_timeout", lambda: (60.0, "default"))
+    assert client_mod.long_request_timeout("backup") == client_mod.LONG_REQUEST_SECONDS["backup"]
+    monkeypatch.setattr(client_mod, "resolve_timeout", lambda: (7200.0, "saved file (x)"))
+    assert client_mod.long_request_timeout("backup") == 7200.0
+    monkeypatch.setattr(client_mod, "resolve_timeout", lambda: (30.0, "env GUAARDVARK_TIMEOUT"))
+    assert client_mod.long_request_timeout("agent_run") == 30.0
+    monkeypatch.setattr(client_mod, "get_global_timeout", lambda: 5.0)
+    assert client_mod.long_request_timeout("generate_csv") == 5.0
+
+
+def test_backup_create_sends_long_timeout(monkeypatch):
+    sent = {}
+
+    class _Client:
+        def post(self, path, json=None, **kwargs):
+            sent.update(kwargs)
+            return {"file": "b.zip"}
+
+    monkeypatch.setattr("llx.commands.backup.get_client", lambda server=None: _Client())
+    monkeypatch.setattr("llx.commands.backup.long_request_timeout", lambda kind: 1234.0)
+    result = runner.invoke(app, ["backup", "create", "--json"])
+    assert result.exit_code == 0
+    assert sent["timeout"] == 1234.0

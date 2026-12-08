@@ -4,7 +4,7 @@ from typing import Any
 
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
 
-from llx.config import get_server_url, get_api_key, get_timeout
+from llx.config import get_server_url, get_api_key, get_timeout, resolve_timeout
 from llx.global_opts import get_global_timeout
 
 
@@ -26,6 +26,31 @@ def _safe_to_retry(exc: BaseException) -> bool:
         except RuntimeError:
             return False
     return False
+
+
+# Requests that run the whole job before they answer. Measured against nothing
+# finer than "minutes, not seconds": a full backup copies the database and
+# media, an agent run makes many model calls, a CSV is written by the model.
+LONG_REQUEST_SECONDS = {
+    "backup": 3600.0,
+    "agent_run": 1800.0,
+    "generate_csv": 1800.0,
+}
+
+
+def long_request_timeout(kind: str) -> float:
+    """Timeout for a request that waits on a long job, without slowing quick ones.
+
+    A --timeout or GUAARDVARK_TIMEOUT a person gave wins, shorter or not. The
+    saved and default timeouts are for quick requests, so they only raise this.
+    """
+    explicit = get_global_timeout()
+    if explicit:
+        return float(explicit)
+    value, source = resolve_timeout()
+    if source.startswith("env"):
+        return value
+    return max(value, LONG_REQUEST_SECONDS[kind])
 
 
 class LlxError(Exception):
@@ -119,12 +144,15 @@ class LlxClient:
     def delete(self, path: str) -> dict:
         return self._request("DELETE", path)
 
-    def upload(self, path: str, file_path: Path, **extra_fields) -> dict:
+    def upload(self, path: str, file_path: Path, timeout: float | None = None, **extra_fields) -> dict:
         with open(file_path, "rb") as f:
             files = {"file": (file_path.name, f)}
             data = {k: str(v) for k, v in extra_fields.items() if v is not None}
             try:
-                resp = self.http.post(path, files=files, data=data)
+                if timeout is not None:
+                    resp = self.http.post(path, files=files, data=data, timeout=timeout)
+                else:
+                    resp = self.http.post(path, files=files, data=data)
                 return self._handle_response(resp)
             except httpx.TimeoutException:
                 raise LlxError(f"Upload of {file_path.name} timed out. Try a longer --timeout.", 408)
