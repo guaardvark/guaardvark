@@ -113,3 +113,39 @@ def test_path_completion_uses_repl_cwd(tmp_path):
     completer = SlashCompleter(get_cwd=lambda: tmp_path)
     names = [c.text for c in completer.get_completions(Document("/read zz_"), None)]
     assert "zz_only_here.py" in names
+
+
+# ---- saved server ----------------------------------------------------------
+
+def _saved(monkeypatch, tmp_path, url):
+    import llx.config as c
+
+    cfg = tmp_path / "cli.json"
+    cfg.write_text(json.dumps({"server": url}), encoding="utf-8")
+    monkeypatch.setattr(c, "CONFIG_FILE", cfg)
+    monkeypatch.setattr(c, "LEGACY_CONFIG_FILE", tmp_path / "absent.json")
+    monkeypatch.delenv(c.ENV_SERVER, raising=False)
+    monkeypatch.delenv(c.ENV_SERVER_ALT, raising=False)
+    return c
+
+
+def test_saved_remote_server_wins_over_discovery(monkeypatch, tmp_path):
+    c = _saved(monkeypatch, tmp_path, "http://studio.lan:5000")
+    monkeypatch.setattr(c, "_discover_runtime_server", lambda: "http://localhost:5000")
+    url, source = c.resolve_server_url()
+    assert url == "http://studio.lan:5000" and source.startswith("saved")
+    assert c.server_choice_note() is None
+
+
+def test_passed_over_local_server_is_named(monkeypatch, tmp_path):
+    c = _saved(monkeypatch, tmp_path, "http://127.0.0.1:5999")
+    monkeypatch.setattr(c, "_discover_runtime_server", lambda: "http://localhost:5000")
+    assert c.resolve_server_url()[0] == "http://localhost:5000"
+    note = c.server_choice_note()
+    assert "http://localhost:5000" in note and "http://127.0.0.1:5999" in note
+
+
+def test_no_note_when_saved_server_is_the_one_found(monkeypatch, tmp_path):
+    c = _saved(monkeypatch, tmp_path, "http://127.0.0.1:5000/")
+    monkeypatch.setattr(c, "_discover_runtime_server", lambda: "http://localhost:5000")
+    assert c.server_choice_note() is None
