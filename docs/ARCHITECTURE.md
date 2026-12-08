@@ -180,7 +180,7 @@ overrun the smallest hierarchical tier and silently drop the document to a fallb
 Only **leaf** nodes are indexed. `HierarchicalNodeParser` emits every tier and a parent repeats its
 children's text verbatim, so indexing all tiers embeds the same prose two or three times and lets
 one query match both a parent and its own child. `GUAARDVARK_INDEX_LEAF_NODES_ONLY=false` restores
-the old behaviour.
+the old behavior.
 
 **One entry point.** `add_file_to_index()` is the pipeline; `add_file_to_index_by_id()` is the same
 thing for callers that cannot hold an ORM object (the Celery worker avoids Flask by design).

@@ -30,7 +30,7 @@
     "off": "Job order off: each queue keeps its own order",
     "label": "Job order",
     "help": "Off: each queue runs its jobs first come, first served, as it always has. On: jobs waiting for the graphics card go in class order: chat and voice first, then the renders and batches you started, then background work (indexing, autoresearch, self-improvement, scheduled tasks). Background work also pauses while you chat and moves up the longer it waits; the nightly autoresearch run waits for an idle machine; a running job is never stopped; a render that would unload a swarm agent's model waits for the agent unless you press Run now. The Activity page shows the line and lets you move items up or down. Other parts of the app pick the change up within 30 seconds.",
-    "chip": "Prioritise interactive work",
+    "chip": "Prioritize interactive work",
     "chipTooltip": "Rank waiting jobs by class: interactive, then yours, then background"
   },
   "commercialSafe": {
@@ -145,7 +145,7 @@
     "retrievalNote": "applies at query time; change freely",
     "topKHelp": "passages retrieved per query",
     "contextWindow": "Context window",
-    "contextWindowHelp": "neighbouring chunks added around each hit",
+    "contextWindowHelp": "neighboring chunks added around each hit",
     "rerank": "Rerank",
     "rerankTooltip": "Re-orders the retrieved passages with a cross-encoder before answering",
     "recorded": "Recorded at build time",

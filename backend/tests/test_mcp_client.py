@@ -1,7 +1,7 @@
 """Tests for the MCP client service, config, policy and tool proxies.
 
 Uses a real stdio MCP server (tests/fixtures/mcp_echo_server.py) so protocol
-behaviour (handshake, concurrency, timeouts, crashes) is exercised end to end.
+behavior (handshake, concurrency, timeouts, crashes) is exercised end to end.
 """
 
 import json

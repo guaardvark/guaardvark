@@ -2,7 +2,7 @@
 
 The research registry must make action tools impossible to run, not merely
 unlisted; the compose fallbacks and the validator are code a small model
-leans on, so their behaviour is pinned here.
+leans on, so their behavior is pinned here.
 """
 import types
 

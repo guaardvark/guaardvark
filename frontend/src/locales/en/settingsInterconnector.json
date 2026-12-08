@@ -91,13 +91,13 @@
   },
   "fleet": {
     "thisKey": "This machine's key: {{key}}",
-    "keyMadeAtEnrolment": "This machine's key is made at its first enrolment.",
+    "keyMadeAtEnrolment": "This machine's key is made at its first enrollment.",
     "approved": "This machine is part of the fleet.",
     "masterKey": "Master's key: {{fingerprint}}.",
     "pending": "Waiting for approval on the master (Settings → Interconnector, machines joining the fleet). Approve it there only if it shows the same key.",
-    "refusedWithReason": "The master did not enrol this machine: {{reason}}",
-    "refused": "The master did not enrol this machine.",
-    "notEnrolled": "Save to ask the master to enrol this machine; the operator approves it there."
+    "refusedWithReason": "The master did not enroll this machine: {{reason}}",
+    "refused": "The master did not enroll this machine.",
+    "notEnrolled": "Save to ask the master to enroll this machine; the operator approves it there."
   },
   "unknownError": "Unknown error",
   "requestFailed": "the request failed",
@@ -114,7 +114,7 @@
     "saved": "Configuration saved successfully",
     "enabledSaved": "Network Interconnector turned on and saved",
     "enableNeedsFields": "Not on yet. Fill in {{fields}}, then press Save Configuration.",
-    "savedNotEnrolled": "Configuration saved, but the master did not enrol this machine: {{reason}}",
+    "savedNotEnrolled": "Configuration saved, but the master did not enroll this machine: {{reason}}",
     "savedPending": "Configuration saved. Approve this machine on the master (key {{fingerprint}}).",
     "savedInFleet": "Configuration saved; this machine is part of the fleet",
     "saveFailed": "Failed to save configuration: {{error}}",

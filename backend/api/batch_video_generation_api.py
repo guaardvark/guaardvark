@@ -542,7 +542,7 @@ def generate_image_to_video_batch():
     """
     Start an image-to-video batch generation. Expects image paths or IDs provided by client.
 
-    Same queueing behaviour as the text endpoint — returns immediately with
+    Same queueing behavior as the text endpoint — returns immediately with
     status='queued' and stacks behind any in-flight batch.
     """
     try:

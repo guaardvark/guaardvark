@@ -11,7 +11,7 @@
 #       training, an image batch) holds the GPU, the render goes on the image
 #       batch queue instead and the reply is 202 {queued: true, batch_id,
 #       total_images, model, holder, status_url}; the batch starts when that
-#       job finishes. queue_if_busy: false keeps the old behaviour (wait up to
+#       job finishes. queue_if_busy: false keeps the old behavior (wait up to
 #       10 minutes in the request, then 503).
 #
 #   POST /api/infographic/batch

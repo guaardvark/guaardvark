@@ -967,7 +967,7 @@ def test_text_index_replace_key_is_opt_in_and_defensive():
 
     src = inspect.getsource(isvc.add_text_to_index)
     assert "replace_where" in src
-    # Opt-in: callers that pass nothing keep the old append behaviour.
+    # Opt-in: callers that pass nothing keep the old append behavior.
     assert "if replace_where:" in src
     # Callers do not all pass dicts.
     assert "getattr(metadata, key, None)" in src

@@ -58,7 +58,7 @@ def api_key() -> Optional[str]:
     exception carries — into the log. Nothing on this path logs at all, and the
     value is returned to the caller and nowhere else.
 
-    Behaviour is identical to the shared getter for this key: it has no
+    Behavior is identical to the shared getter for this key: it has no
     ENV_VAR_MAP entry, so that helper would resolve it from the database or
     fall through to the default exactly as this does.
     """

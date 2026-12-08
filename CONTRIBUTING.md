@@ -29,7 +29,9 @@ Thanks for your interest in contributing to Guaardvark! Whether it's a bug repor
 
 If your change touches high-risk paths, describe the approach in an issue first. Smaller, reviewable PRs merge faster.
 
-### Agent behaviour is maintainer-written
+<a id="agent-behaviour-is-maintainer-written"></a>
+
+### Agent behavior is maintainer-written
 
 Some files tell the agents what to do rather than describing code: the recipes and
 knowledge in `data/agent/`, rule and lesson bundles, seed rules, skills, and agent
@@ -38,7 +40,7 @@ any model reads a request: when a request matches its trigger, its keys and text
 straight to the agent's browser, which may be signed in to the user's accounts.
 
 Maintainers write these files. A pull request from a fork that changes one fails the
-inbound check and is closed. To get a new behaviour, open an issue with the phrase, what
+inbound check and is closed. To get a new behavior, open an issue with the phrase, what
 should happen, and on which site, and a maintainer will write it.
 
 Every recipe, wherever it comes from (including the ones the agent learns), must also stay
@@ -321,7 +323,7 @@ The portability guard watches what leaves a clone. `scripts/check_inbound.py` re
 arrives: every pull request is checked by the base branch's copy of it, which annotates
 the lines a maintainer should read before merging. It reads only the lines you add, so
 existing code never trips it. The check reports, and fails a pull request only when the
-policy blocks it (see [Agent behaviour is maintainer-written](#agent-behaviour-is-maintainer-written)).
+policy blocks it (see [Agent behavior is maintainer-written](#agent-behaviour-is-maintainer-written)).
 
 What it points out, so nothing in a review is a surprise:
 

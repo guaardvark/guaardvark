@@ -785,7 +785,7 @@ class PluginManager:
         so a process whose cwd lies elsewhere was not started by this install:
         a second checkout sharing the ports, or a service run by hand. When the
         cwd cannot be read (no /proc, or a non-dumpable process) the answer is
-        False and the caller keeps its old behaviour.
+        False and the caller keeps its old behavior.
         """
         try:
             cwd = os.path.realpath(os.readlink(f"/proc/{pid}/cwd"))

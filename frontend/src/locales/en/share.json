@@ -17,7 +17,7 @@
     "reframes": {
       "blur": "Blurred background",
       "blurHint": "The whole frame, over a blurred copy of itself. Nothing is cut off.",
-      "crop": "Centre crop",
+      "crop": "Center crop",
       "cropHint": "Fills the frame from the middle. The sides are cut off."
     },
     "sameShape": "This video already has this shape, so it is only resized.",

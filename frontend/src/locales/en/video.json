@@ -17,12 +17,12 @@
   "keyframeMatch": {
     "atFrame": "at frame {{frame}} of {{frames}}",
     "label": "Keyframe {{percent}}%",
-    "tooltip": "Image-encoder match between the keyframe and the clip{{where}}. Reacts to what is in the shot changing, not only its colours{{hold}}.",
+    "tooltip": "Image-encoder match between the keyframe and the clip{{where}}. Reacts to what is in the shot changing, not only its colors{{hold}}.",
     "holdBelow": "; under {{percent}}% the clip is held for a look"
   },
   "colourMatch": {
-    "label": "Colour {{percent}}%",
-    "tooltip": "Colour match with the keyframe{{where}}. Compares colours only, not who is in the shot."
+    "label": "Color {{percent}}%",
+    "tooltip": "Color match with the keyframe{{where}}. Compares colors only, not who is in the shot."
   },
   "vlmReview": {
     "score": "QA {{score}}/10",
@@ -41,13 +41,13 @@
     "clippedHighlights": "Blown out",
     "crushedShadows": "Crushed shadows",
     "washedOut": "Washed out",
-    "desaturated": "No colour",
+    "desaturated": "No color",
     "oversaturated": "Oversaturated",
     "frozen": "Frozen",
     "flashes": "Flashing",
     "wrongSize": "Wrong size",
     "wrongFrameCount": "Wrong length",
-    "colourDrift": "Colour drift",
+    "colourDrift": "Color drift",
     "keyframeDrift": "Keyframe drift",
     "lowReviewScore": "Low review score",
     "review": "Review",

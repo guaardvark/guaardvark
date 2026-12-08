@@ -80,7 +80,7 @@ def _flux_keys_with_text_encoder() -> list[str]:
     """FLUX keys plus a text-encoder component (lora_te1_*), which _SDXL_RE
     also matches since it starts with "lora_te". A real CLIP-L text encoder
     has enough layers that this pushes the flux match ratio below the 90%
-    threshold. Pins today's behaviour: the file is turned away rather than
+    threshold. Pins today's behavior: the file is turned away rather than
     accepted as FLUX with the text-encoder component ignored (see the
     docstring note on _detect_lora_family)."""
     te_keys = []
@@ -223,7 +223,7 @@ def test_import_rejects_flux_with_text_encoder_keys(client):
         content_type="multipart/form-data",
     )
     assert resp.status_code == 400
-    # Still rejected (pinned behaviour), but with a message that points at the
+    # Still rejected (pinned behavior), but with a message that points at the
     # actual cause instead of the generic SDXL rejection — see the maintainer's
     # review on PR #253.
     assert "text encoder" in resp.get_json()["error"]

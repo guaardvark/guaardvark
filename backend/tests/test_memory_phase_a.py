@@ -9,7 +9,7 @@ Covers two surgical changes:
      when the signal is set.
 
 Tests that need a live database are skipped in the unit suite — the structured
-behaviour we care about (phrase detection, shim delegation) doesn't need one.
+behavior we care about (phrase detection, shim delegation) doesn't need one.
 """
 
 import importlib
@@ -80,7 +80,7 @@ class TestStrongPositiveDetection(unittest.TestCase):
         # NB: "excellence" does match because of \b\w\b boundaries — that's a
         # known false-positive cost we accept (and would surface in feedback
         # comments only, which the user wrote intentionally anyway). Document
-        # the expected behaviour rather than fight the regex.
+        # the expected behavior rather than fight the regex.
         self.assertTrue(_detect_strong_positive("excellent answer", session_id=None))
 
 

@@ -422,7 +422,7 @@ const SettingsPage = () => {
   const [mcpStatus, setMcpStatus] = useState(null);
   const [confineToolPaths, setConfineToolPaths] = useState(false);
   const [musicDirectorySaved, setMusicDirectorySaved] = useState("");
-  // "rules" clears rules marked LEARNED; "log" empties the behaviour log file.
+  // "rules" clears rules marked LEARNED; "log" empties the behavior log file.
   const [learningClear, setLearningClear] = useState(null);
   const [learningBusy, setLearningBusy] = useState(false);
   const [editProfile, setEditProfile] = useState(null);

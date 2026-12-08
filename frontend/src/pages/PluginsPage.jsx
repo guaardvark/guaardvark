@@ -563,7 +563,7 @@ const PluginDetailsDialog = ({ open, onClose, plugin, comfy, lit, toggleDisabled
           <LogViewer pluginId={plugin.id} open={open && logsOpen} />
         </Collapse>
 
-        {/* Ollama and ComfyUI keep their start/stop behaviour in .env. */}
+        {/* Ollama and ComfyUI keep their start/stop behavior in .env. */}
         {plugin.id === 'ollama' && (
           <>
             <Divider sx={{ my: 2 }} />

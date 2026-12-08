@@ -615,7 +615,7 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
             # Skip freeing ComfyUI's resident models only for the Z-Image route
             # (this PR's opt-in path): freeing them would force a full Z-Image
             # reload (and apparent "restart") on every generation. Existing
-            # FLUX/SDXL Comfy paths keep their historic eviction behaviour.
+            # FLUX/SDXL Comfy paths keep their historic eviction behavior.
             free_comfyui=not (use_comfy and route.get("family") == "zimage"),
             vram_estimate_mb=int(route.get("vram_estimate_mb") or 11000),
             require_fit=True,

@@ -95,7 +95,7 @@ _pt_stage_wheels() {  # usage: _pt_stage_wheels <index-url|""> <pkg...>
 }
 
 # Installs from the staged dir when staging succeeded, else falls back to the
-# original network install so behaviour is unchanged if staging was skipped.
+# original network install so behavior is unchanged if staging was skipped.
 _pt_repin_pillow() {
     # torch/torchvision depend on pillow, and --force-reinstall re-resolves it from
     # download.pytorch.org, whose index tops out at Pillow 12.2.0. Every 12.x release
@@ -168,7 +168,7 @@ _pt_purge_cuda_libs() {
 # macOS), every pinned package is at its pinned release, and the accelerator the
 # tag promises is reachable.
 # Anything short of that falls through to the full swap unchanged.
-# GUAARDVARK_TORCH_FORCE=1 restores the old always-reinstall behaviour.
+# GUAARDVARK_TORCH_FORCE=1 restores the old always-reinstall behavior.
 _pt_already_correct() {  # usage: _pt_already_correct <tag-substring|""> <cuda|none> [pins]; prints version on hit
     if [ "${GUAARDVARK_TORCH_FORCE:-0}" = "1" ] || [ -n "${USE_PRE:-}" ]; then
         return 1

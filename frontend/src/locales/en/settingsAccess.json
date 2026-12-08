@@ -29,7 +29,7 @@
     "smokeVlm": "identity from the vision model after LoRA training",
     "smokeNone": "no identity score after LoRA training",
     "clipsEmbed": "clips held for review when the middle frame matches the keyframe under {{floor}}",
-    "clipsColour": "clips compared with their keyframe by colour only",
+    "clipsColour": "clips compared with their keyframe by color only",
     "checks": "{{smoke}}; {{clips}}.",
     "actionFailedInstall": "Could not start the install: {{error}}",
     "actionFailedRemove": "Could not remove it: {{error}}",
@@ -48,7 +48,7 @@
     "now": "Now: {{checks}}",
     "installFailed": "Install failed: {{error}}",
     "removeTitle": "Remove {{name}}?",
-    "removeDescription": "The identity check goes back to what it did before the encoder: no identity score after LoRA training, and clips compared with their keyframe by colour. Scores already stored stay as they are.",
+    "removeDescription": "The identity check goes back to what it did before the encoder: no identity score after LoRA training, and clips compared with their keyframe by color. Scores already stored stay as they are.",
     "deletes": "Deletes",
     "size": "Size"
   },

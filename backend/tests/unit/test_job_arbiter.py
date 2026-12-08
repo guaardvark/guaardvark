@@ -61,7 +61,7 @@ def _tickets():
     return job_arbiter._LEDGER.peek()["tickets"]
 
 
-# --- Job order off: today's behaviour --------------------------------------
+# --- Job order off: today's behavior --------------------------------------
 
 def test_off_every_entry_point_is_a_pass_through(ledger):
     def no_sleep(_s):

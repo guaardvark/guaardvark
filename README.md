@@ -631,7 +631,7 @@ We aim to review serious PRs within **24–48 hours**.
 | Tests for pure helpers | Core GPU fork/CUDA plugin runner |
 | Bug reports with steps and logs | Production auth / credential handling |
 
-Agent recipes, rule and lesson bundles, skills and agent instruction files are maintainer-written; to get a new behaviour, open an issue describing it. Full setup, style, and PR expectations: **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+Agent recipes, rule and lesson bundles, skills and agent instruction files are maintainer-written; to get a new behavior, open an issue describing it. Full setup, style, and PR expectations: **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 **Coding agents that use Guaardvark** start at [AGENTS.md](AGENTS.md) and its operating contract, [AGENT_GUIDE.md](AGENT_GUIDE.md). **Contributors**, human or agent, follow [CONTRIBUTING.md](CONTRIBUTING.md); inside the product, every AI code write goes through one verified gate, `guarded_code_service.py::apply_exact_replacement`.
 

@@ -3,7 +3,7 @@
 Before: Format and Debug shelled out to black/prettier/flake8/eslint whether or
 not they were installed and reported success with the code unchanged, and
 /validate sent the file to the model, discarded the answer and returned empty
-error lists. These tests pin the honest behaviour: a missing tool is a 501 with
+error lists. These tests pin the honest behavior: a missing tool is a 501 with
 an install hint, JSON formats through the standard library, and syntax errors
 come from a real parser with a line number.
 """

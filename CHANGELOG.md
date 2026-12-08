@@ -832,7 +832,7 @@ on a freshly installed Ubuntu and fixed where a new user would have stopped.
 - **Running tools and automation needs the Guaardvark machine or the API key.**
   `/api/tools/execute`, `/api/tools/jobs/` and `/api/automation/*` answered every device on the
   network. They now answer the Guaardvark machine itself, or a client that sends
-  `GUAARDVARK_API_KEY`. `GUAARDVARK_PROTECT_TOOL_ENDPOINTS=false` brings back the old behaviour.
+  `GUAARDVARK_API_KEY`. `GUAARDVARK_PROTECT_TOOL_ENDPOINTS=false` brings back the old behavior.
 - **API key in Settings.** Pasting this install's key into Settings → API key signs the browser in:
   the backend answers with an HttpOnly, SameSite=Strict cookie holding a token derived from the key,
   so the page never keeps the key and a script in it cannot read the sign-in. On the Guaardvark
@@ -1143,7 +1143,7 @@ on a freshly installed Ubuntu and fixed where a new user would have stopped.
   `has_model_index` and file list are no longer trusted, and a file path cannot leave the
   repo), the same repo and files twice answers 409 with the existing id, and a catalog add
   succeeds even when the Install could not start. Image installs gained the video downloader's
-  behaviour: persisted status, stall detection that keeps its lock, progress from the real
+  behavior: persisted status, stall detection that keeps its lock, progress from the real
   destination folder, already-installed short-circuit. The dialogs share one look-up hook,
   clear a stale preview when the paste changes, use a radio for a single file, offer a filter
   for long file lists, show name, family, size and license before Install, and can add without
@@ -1597,7 +1597,7 @@ across a corpus growing from 0 to 703 documents and 36,000 chunks.
 #### Keyword search moved into PostgreSQL
 
 The keyword half of hybrid search now queries the full-text index PostgreSQL was already
-maintaining, instead of an in-memory index rebuilt from a JSON file. Retrieval behaviour
+maintaining, instead of an in-memory index rebuilt from a JSON file. Retrieval behavior
 is unchanged in shape — same fusion, same adaptive weighting, same reranking — but it no
 longer depends on a file that had to be rewritten constantly, and it can filter by project
 in SQL rather than after the fact.

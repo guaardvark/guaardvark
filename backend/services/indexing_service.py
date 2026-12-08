@@ -3356,7 +3356,7 @@ def add_text_to_index(text: str, metadata: Dict[str, Any], project_id: Optional[
     re-running a producer replaces its previous output instead of leaving a rival
     copy behind. Without it, re-analysing a repository left the old architectural
     summary in the index, still retrievable and still competing with the new one.
-    Omitted, behaviour is unchanged and the text is simply appended.
+    Omitted, behavior is unchanged and the text is simply appended.
 
     Returns: True = indexed; False = a real failure (no index / exception);
     None = nothing to index (content produced no chunkable text — a benign skip,

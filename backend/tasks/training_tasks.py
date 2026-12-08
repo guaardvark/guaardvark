@@ -1200,7 +1200,7 @@ def ollama_server_version():
         import requests
         from backend.utils.ollama_resource_manager import get_ollama_base_url
         version = requests.get(f"{get_ollama_base_url()}/api/version", timeout=3).json().get("version")
-    except Exception as e:  # noqa: BLE001 — an unknown version keeps today's behaviour
+    except Exception as e:  # noqa: BLE001 — an unknown version keeps today's behavior
         logger.debug(f"Ollama version not read: {e}")
     _ollama_version.update(at=now, version=version)
     return version

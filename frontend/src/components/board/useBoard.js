@@ -1,4 +1,4 @@
-// Behaviour every card board shares: measuring itself, stacking the card that
+// Behavior every card board shares: measuring itself, stacking the card that
 // was touched last on top, and turning what the grid reports after a drag or
 // resize into the layout to store.
 

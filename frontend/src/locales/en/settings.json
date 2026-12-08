@@ -138,8 +138,8 @@
     "verbatimFailed": "Could not save Verbatim prompts: {{error}}",
     "llmDebugOn": "LLM debug logging enabled.",
     "llmDebugOff": "LLM debug logging disabled.",
-    "behaviourOn": "Behaviour learning enabled.",
-    "behaviourOff": "Behaviour learning disabled."
+    "behaviourOn": "Behavior learning enabled.",
+    "behaviourOff": "Behavior learning disabled."
   },
   "rules": {
     "exporting": "Exporting rules...",
@@ -211,7 +211,7 @@
   },
   "learning": {
     "rulesCleared": "Learned rules cleared.",
-    "logCleared": "Behaviour log cleared.",
+    "logCleared": "Behavior log cleared.",
     "clearFailed": "Failed to clear: {{error}}"
   },
   "memory": {
@@ -324,7 +324,7 @@
     "capabilities": "Capabilities",
     "capabilitiesHelp": "Features every chat can use. The gear on a chip opens that feature's settings.",
     "rules": "Rules",
-    "rulesTooltip": "Persona and behaviour rules from the Rules page. Off swaps them for a plain built-in prompt.",
+    "rulesTooltip": "Persona and behavior rules from the Rules page. Off swaps them for a plain built-in prompt.",
     "thinking": "Chat thinking",
     "thinkingTooltip": "Default for thinking models. Per chat: /thinking on or off.",
     "planMode": "Plan mode",
@@ -339,7 +339,7 @@
     "enhancedContextTooltip": "Adds conversation and document context to every prompt. Applies from the next message.",
     "advancedRag": "Advanced RAG",
     "advancedRagTooltip": "Query rewriting and reranking before retrieval. Applies from the next message.",
-    "behaviourLearning": "Behaviour learning",
+    "behaviourLearning": "Behavior learning",
     "behaviourLearningTooltip": "Learns from corrections and preferences across chats."
   },
   "generationPanel": {
@@ -379,7 +379,7 @@
     "notSaved": "not saved",
     "unsaved": "unsaved",
     "identityCheck": "Cast identity check",
-    "identityCheckHelp": "An image encoder that compares a character's post-training test picture with its reference photos, and each cinematic clip's middle frame with its keyframe. Optional: without it there is no identity score and clips are compared by colour.",
+    "identityCheckHelp": "An image encoder that compares a character's post-training test picture with its reference photos, and each cinematic clip's middle frame with its keyframe. Optional: without it there is no identity score and clips are compared by color.",
     "libraries": "Model libraries",
     "librariesHelp": "Download and manage the models behind each studio.",
     "imageChecking": "Image generation: checking",
@@ -502,8 +502,8 @@
     "rebuildIndex": "Rebuild index",
     "clearLearnedTooltip": "Deletes every rule marked as learned; rules you wrote stay",
     "clearLearned": "Clear learned rules",
-    "clearLogTooltip": "Empties the behaviour log that Behaviour learning reads from",
-    "clearLog": "Clear behaviour log",
+    "clearLogTooltip": "Empties the behavior log that Behavior learning reads from",
+    "clearLog": "Clear behavior log",
     "reboot": "Reboot",
     "killSwitch": "Kill switch"
   },
@@ -589,9 +589,9 @@
     "clearMemoryKeeps": "rules, chats and documents.",
     "clearMemoryConfirm": "Clear memory",
     "clearRulesTitle": "Clear learned rules",
-    "clearLogTitle": "Clear behaviour log",
+    "clearLogTitle": "Clear behavior log",
     "clearRulesDescription": "Deletes every rule marked as learned: the ones shipped in the rule bundle, and any saved by the /saverule command. The chat does not add rules on its own.",
-    "clearLogDescription": "Empties the behaviour log file that Behaviour learning reads to adapt replies. Learning starts again from nothing.",
+    "clearLogDescription": "Empties the behavior log file that Behavior learning reads to adapt replies. Learning starts again from nothing.",
     "clearRulesKeeps": "rules you wrote or imported, chats, memories.",
     "clearLogKeeps": "learned rules, chats, memories.",
     "clearRulesConfirm": "Clear learned rules",

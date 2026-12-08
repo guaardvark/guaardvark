@@ -3,7 +3,7 @@
 `create_session_summary` was dead code for ages — defined and never called.
 We added `maybe_summarize_session` (which only summarises the *new* tail)
 and wired it into `enhanced_chat_api`'s post-turn hook. These tests pin the
-behaviour: idempotent, threshold-gated, indices-aware.
+behavior: idempotent, threshold-gated, indices-aware.
 """
 
 from __future__ import annotations

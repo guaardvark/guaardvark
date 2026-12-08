@@ -54,12 +54,12 @@ class IndexProfile:
         return cls(**{k: v for k, v in (d or {}).items() if k in known})
 
 
-# Shipped defaults. `default` reproduces current behaviour exactly, so an
+# Shipped defaults. `default` reproduces current behavior exactly, so an
 # installation that never opens Settings is unaffected by this feature existing.
 BUILTIN_PROFILES: List[IndexProfile] = [
     IndexProfile(
         name="default",
-        description="Balanced retrieval. Matches behaviour before profiles existed.",
+        description="Balanced retrieval. Matches behavior before profiles existed.",
         active=True,
     ),
     IndexProfile(

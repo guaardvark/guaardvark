@@ -53,6 +53,6 @@ jobs:
             | python3 -c 'import json, sys; print(json.load(sys.stdin)["verdict"])')
           echo "Inbound verdict for a ${SOURCE} pull request: ${verdict}"
           if [ "$verdict" = "block" ]; then
-            echo "::error::Blocked by the inbound policy; see the annotations above and CONTRIBUTING.md (Agent behaviour is maintainer-written)."
+            echo "::error::Blocked by the inbound policy; see the annotations above and CONTRIBUTING.md (Agent behavior is maintainer-written)."
             exit 1
           fi

@@ -267,7 +267,7 @@ def run_tool_in_backend(tool_name: str, arguments: Mapping[str, Any], read_timeo
 
     For tools whose work belongs to the backend: its database session, Flask
     config, Celery dispatch or GPU queue. POST /api/tools/execute runs the
-    same tool through the backend's registry, so behaviour matches chat,
+    same tool through the backend's registry, so behavior matches chat,
     except where a tool is stricter with MCP clients: the call is marked as
     coming from one (``CALLER_TRANSPORT_FIELD``), and ``is_mcp_caller`` is
     true while the backend runs it. Arguments starting with ``_`` are

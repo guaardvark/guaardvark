@@ -40,7 +40,7 @@
     "regen": "Regen",
     "directorTreatment": "THE DIRECTOR'S TREATMENT (written from your story)",
     "visualTreatment": "VISUAL TREATMENT (screenwriter-style story arc)",
-    "arcTitle": "The song left to right: one segment per cut, as wide as the cut is long, coloured by energy (cool blue = calm, warm red = loud). Matches the song analysis the Director uses.",
+    "arcTitle": "The song left to right: one segment per cut, as wide as the cut is long, colored by energy (cool blue = calm, warm red = loud). Matches the song analysis the Director uses.",
     "segmentTitle": "cut {{index}}: {{start}}–{{end}}s, {{section}}, energy {{energy}}",
     "energy": "energy {{energy}}",
     "seed": "Seed",

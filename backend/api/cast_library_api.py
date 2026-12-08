@@ -1233,7 +1233,7 @@ def _detect_lora_family(keys: list[str]) -> str | None:
     lora_te1_* keys, which _SDXL_RE matches (it starts with "lora_te"). Today
     that turns the whole file away as unrecognised/SDXL rather than accepting
     it as FLUX with an ignored text-encoder component — see
-    test_import_rejects_flux_with_text_encoder_keys for the pinned behaviour.
+    test_import_rejects_flux_with_text_encoder_keys for the pinned behavior.
     """
     tensor_keys = [k for k in keys if k != "__metadata__"]
     if not tensor_keys:
