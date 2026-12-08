@@ -377,12 +377,15 @@ def shotcut_compose(req: ShotcutComposeRequest) -> dict[str, Any]:
     mlt_dir = Path(_paths["mlt_projects"])
     mlt_dir.mkdir(parents=True, exist_ok=True)
     mlt_path = mlt_dir / f"timeline_{uuid.uuid4().hex[:12]}.mlt"
-    compose_timeline(
-        timeline,
-        mlt_path,
-        profile,
-        video_source_duration_seconds=req.video_source_duration_seconds,
-    )
+    try:
+        compose_timeline(
+            timeline,
+            mlt_path,
+            profile,
+            video_source_duration_seconds=req.video_source_duration_seconds,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
     response: dict[str, Any] = {
         "mlt_path": str(mlt_path),
