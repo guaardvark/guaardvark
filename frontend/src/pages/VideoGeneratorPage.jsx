@@ -434,7 +434,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState("");
-  // Set with an error that Commercial-safe models can lift once a licence is confirmed.
+  // Set with an error that Commercial-safe models can lift once a license is confirmed.
   const [licenceAsk, setLicenceAsk] = useState(null);
   const [success, setSuccess] = useState("");
   // Confirmations go to the app's toast, so they do not push the cards down.
@@ -560,7 +560,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
             capabilities: m.capabilities || null,
             tier_defaults: m.tier_defaults || null,
             license: m.license || null,
-            // Set while Commercial-safe models (Settings) refuses the licence.
+            // Set while Commercial-safe models (Settings) refuses the license.
             commercial_blocked: Boolean(m.commercial_blocked),
             commercial_block_reason: m.commercial_block_reason || null,
             commercial_ack: m.commercial_ack || null,
@@ -1684,7 +1684,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         const errorData = await res.json().catch(() => ({}));
         const refusal = refusalText(errorData) || t("videoGenerator.errors.queueFailedHttp", { status: res.status });
         setError(refusal);
-        // A licence the person can confirm: the alert offers it and sends this request again.
+        // A license the person can confirm: the alert offers it and sends this request again.
         const ack = licenseAckFrom(errorData);
         setLicenceAsk(ack ? { ack, forError: refusal, retry: () => submitBatch(schedule) } : null);
         return;

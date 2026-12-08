@@ -8,7 +8,7 @@
   "license": {
     "name": "MIT (model code)",
     "url": "https://github.com/facebookresearch/demucs/",
-    "note": "torchaudio ships the Hybrid Demucs model code under the MIT licence (Facebook, Inc. and its affiliates; the header of torchaudio/models/_hdemucs.py). Its documentation names no separate licence for the trained weights. It says they were trained in the original Demucs repository on the training and test sets of MUSDB-HQ and 150 extra songs from an internal database produced for Meta."
+    "note": "torchaudio ships the Hybrid Demucs model code under the MIT license (Facebook, Inc. and its affiliates; the header of torchaudio/models/_hdemucs.py). Its documentation names no separate license for the trained weights. It says they were trained in the original Demucs repository on the training and test sets of MUSDB-HQ and 150 extra songs from an internal database produced for Meta."
   },
   "license_source": "Read 2026-11-30 from the installed torchaudio 2.11.1 package: models/_hdemucs.py and the HDEMUCS_HIGH_MUSDB_PLUS docstring in pipelines/_source_separation_pipeline.py.",
   "sample_rate": 44100,

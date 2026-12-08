@@ -48,7 +48,7 @@ def _contained(root, *parts) -> Path:
 # precisions: the only precisions the model may be loaded at, for one that is
 # wrong at some of them. A model without the field runs at whatever spandrel
 # says its architecture supports (allowed_precisions).
-# license: the licence of the weights and whether it allows commercial use
+# license: the license of the weights and whether it allows commercial use
 # ("yes", "no", "conditional" or "unknown"), read 2026-12-02 from the
 # author's repository and, for the community ESRGAN models, their OpenModelDB
 # entries. The backend reads it from the model list; with its Commercial-safe
@@ -158,7 +158,7 @@ MODEL_REGISTRY: List[Dict[str, Any]] = [
         # realesr-general-x4v3 smoothed bark and cloth to a waxy look.
         "name": "4x_foolhardy_Remacri",
         # OpenModelDB lists it as CC BY-NC-SA 4.0; the Hugging Face copy this
-        # url serves declares no licence.
+        # url serves declares no license.
         "license": _CC_BY_NC_SA_4,
         "scale": 4,
         "size_mb": 67,
@@ -230,12 +230,12 @@ FACE_ENHANCE_FILES: List[Dict[str, Any]] = [
         "file": GFPGAN_FILE,
         "size_mb": 332,
         # The repository is Apache 2.0 "except for the third-party components"
-        # (StyleGAN2 code under NVIDIA's non-commercial licence, DFDNet under
+        # (StyleGAN2 code under NVIDIA's non-commercial license, DFDNet under
         # CC BY-NC-SA); nothing published says which terms cover the weights.
         "license": {
             "name": "Apache License 2.0 with non-commercial third-party components",
             "url": "https://github.com/TencentARC/GFPGAN/blob/master/LICENSE", "commercial": "unknown",
-            "condition": "the licence excepts third-party components that are non-commercial",
+            "condition": "the license excepts third-party components that are non-commercial",
         },
         "url": "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth",
     },

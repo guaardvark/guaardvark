@@ -74,7 +74,7 @@
       "license": {
         "name": "CC BY 4.0 (model)",
         "url": "https://huggingface.co/dicta-il/dictabert-large-char-menaked",
-        "note": "Dicta's dictabert-large-char-menaked, CC BY 4.0, as dicta-onnx's int8 ONNX export. The dicta-onnx package publishes no licence of its own."
+        "note": "Dicta's dictabert-large-char-menaked, CC BY 4.0, as dicta-onnx's int8 ONNX export. The dicta-onnx package publishes no license of its own."
       },
       "download_mb": 336,
       "measured": "2026-11-29, CPU, chatterbox-tts 0.1.7, stock voice, two sentences x four seeds, transcribed by faster-whisper large-v3-turbo and scored as the share of characters matched (vowel marks and punctuation ignored). Without the pack: 0 of 8 takes at 0.95 or better, mean 0.70, one heard as English words. With it: 11 of 16 takes at 0.95 or better over two runs, mean 0.84; one take spoken correctly but transcribed in Latin letters, two with a babbled tail. chatterbox-tts 0.1.7 itself never adds the marks: it calls Dicta() without the model path dicta-onnx 1.0.9 requires, and drops the error."

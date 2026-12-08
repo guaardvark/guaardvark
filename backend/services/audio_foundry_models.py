@@ -65,7 +65,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PLUGIN_SOURCE_DIR = REPO_ROOT / "plugins" / "audio_foundry"
 PLUGIN_DIR = PLUGIN_SOURCE_DIR
 
-# Stable Audio 3 Medium's file list, limits and licence (shared with the sidecar).
+# Stable Audio 3 Medium's file list, limits and license (shared with the sidecar).
 SA3_CATALOG = "backends/stable_audio3_files.json"
 # Chatterbox Multilingual's pinned files, languages and memory estimate (shared with the sidecar).
 CHATTERBOX_MTL_CATALOG = "backends/chatterbox_mtl_files.json"
@@ -83,9 +83,9 @@ def _plugin_catalog(relpath: str) -> Dict[str, Any]:
 # click here forwards to that downloader so Audio Studio is self-contained.
 MINIMAX_MUSIC3_ID = "minimax-music3-int8"
 
-# ``license``: the model's licence (backend/services/model_license.py), read
+# ``license``: the model's license (backend/services/model_license.py), read
 # 2026-12-02. A plain id ("MIT") is also what the model list prints; a record
-# is for a licence with terms or one the list has never printed. An entry
+# is for a license with terms or one the list has never printed. An entry
 # without one takes the ``license`` block of its files catalog.
 # Sizes are the sum of the files Install fetches, from the Hugging Face file
 # listings read 2026-09-15. ``allow_patterns`` / ``ignore_patterns`` go to
@@ -280,7 +280,7 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "hf_repo": "stabilityai/stable-audio-3-medium",
         "probe_file": "model_config.json",
         # The catalog names the files, the pinned revision, the folder under the repo
-        # root the weights go to, the environment Install builds, the licence and the limits.
+        # root the weights go to, the environment Install builds, the license and the limits.
         "required_files_catalog": SA3_CATALOG,
         "allow_patterns": _plugin_catalog(SA3_CATALOG)["files"],
         "local_weights": True,
@@ -1175,7 +1175,7 @@ def _catalog_license(entry: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def license_info(entry: Dict[str, Any]) -> Dict[str, Optional[str]]:
-    """{name, url, note} of the licence the model list prints: the entry's
+    """{name, url, note} of the license the model list prints: the entry's
     plain name, or its catalog's block."""
     block = _catalog_license(entry)
     named = entry.get("license") if isinstance(entry.get("license"), str) else None
@@ -1187,7 +1187,7 @@ def license_info(entry: Dict[str, Any]) -> Dict[str, Optional[str]]:
 
 
 def license_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
-    """``entry`` as model_license reads it: its name and its licence, the
+    """``entry`` as model_license reads it: its name and its license, the
     entry's own or its files catalog's block."""
     licence = entry.get("license") or _catalog_license(entry) or None
     return {"name": entry.get("name") or entry.get("id"), "license": licence}
@@ -1195,7 +1195,7 @@ def license_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
 
 def license_entries():
     """``(entry, name)`` for every Audio Foundry model and language pack, as the Commercial-safe models gates
-    hand them to model_license. model_license builds its index of licences
+    hand them to model_license. model_license builds its index of licenses
     that can be acknowledged from this."""
     for entry in AUDIO_FOUNDRY_MODELS:
         yield license_entry(entry), entry["name"]

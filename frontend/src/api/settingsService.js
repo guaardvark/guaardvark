@@ -932,8 +932,8 @@ export const setCommercialSafeModels = async (enabled) => {
   }
 };
 
-// "I meet these conditions" for one licence, by the key a refusal or a model row
-// names it with; revoke withdraws it. The server describes the licence from its own
+// "I meet these conditions" for one license, by the key a refusal or a model row
+// names it with; revoke withdraws it. The server describes the license from its own
 // records. Both answer with the switch and the list.
 export const acknowledgeCommercialLicense = async (ack) => {
   try {
@@ -944,7 +944,7 @@ export const acknowledgeCommercialLicense = async (ack) => {
     });
     return await handleResponse(response);
   } catch (err) {
-    console.error("settingsService: Error acknowledging a licence:", err.message);
+    console.error("settingsService: Error acknowledging a license:", err.message);
     return { error: err.message };
   }
 };
@@ -958,7 +958,7 @@ export const revokeCommercialLicense = async (key) => {
     });
     return await handleResponse(response);
   } catch (err) {
-    console.error("settingsService: Error withdrawing a licence acknowledgement:", err.message);
+    console.error("settingsService: Error withdrawing a license acknowledgement:", err.message);
     return { error: err.message };
   }
 };

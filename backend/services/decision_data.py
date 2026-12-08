@@ -156,7 +156,7 @@ INDEPENDENCE = {
 # confidence is not (it reports 1.0 on its misses), so no threshold applies to it.
 DECISION_MODEL_THRESHOLD = {"nimble": 0.95, "tev1": 0.8}
 
-# What a decision model's licence lets Guaardvark do with it, by model family.
+# What a decision model's license lets Guaardvark do with it, by model family.
 #   recommendable  may be suggested, offered for install or made a default
 #   measure_only   never suggested, offered for install or made a default;
 #                  measured, and used on that evidence, only when the person
@@ -168,7 +168,7 @@ LICENCE_STATUSES = ("recommendable", "measure_only", "blocked")
 DECISION_MODEL_LICENCE = {
     # Bespoke Labs Nimble 9B: Apache-2.0 (model card and LICENSE file).
     "nimble": "recommendable",
-    # Together AI Tev1: the model card says the licence for the fine-tuned
+    # Together AI Tev1: the model card says the license for the fine-tuned
     # weights is still being finalized (checked 2026-10-06).
     "tev1": "measure_only",
     # Cloudflare Clef: Apache-2.0. Not measured: clef-flash did not run on

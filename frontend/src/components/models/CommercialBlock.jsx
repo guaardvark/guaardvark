@@ -22,18 +22,18 @@ import { useUiTranslation } from "../../i18n";
  * setting is off: the backend marks no row and refuses nothing.
  *
  * A row carries `commercial_blocked`, the sentence `commercial_block_reason`
- * and, when the licence can be acknowledged, `commercial_ack`
+ * and, when the license can be acknowledged, `commercial_ack`
  * ({key, kind, name, condition, url}; kind "conditional" or "unknown"). A
  * refused request carries the same object (licenseAckFrom). With it the chip
- * is a button: it opens the licence's conditions and "I meet these
+ * is a button: it opens the license's conditions and "I meet these
  * conditions" records the acknowledgement for every model under that
- * licence. Without it (a non-commercial licence) the chip only explains.
+ * license. Without it (a non-commercial license) the chip only explains.
  */
 export const isCommercialBlocked = (row) => Boolean(row?.commercial_blocked);
 
 const ACKNOWLEDGED_EVENT = "guaardvark:commercial-licence-acknowledged";
 
-/** Refetch a model list when a licence is acknowledged anywhere on the page. */
+/** Refetch a model list when a license is acknowledged anywhere on the page. */
 export const useCommercialAckRefresh = (refresh) => {
   useEffect(() => {
     if (typeof refresh !== "function") return undefined;
@@ -182,7 +182,7 @@ export const CommercialBlockNote = ({ row, sx }) => {
 };
 
 /**
- * The action on a refused generation's error: opens the licence and, once it
+ * The action on a refused generation's error: opens the license and, once it
  * is acknowledged, runs `retry` (the same request again).
  */
 export const CommercialAckAction = ({ ack, retry }) => {

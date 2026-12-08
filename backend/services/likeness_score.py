@@ -69,7 +69,7 @@ def _model_root() -> Optional[str]:
     entry = VIDEO_MODEL_REGISTRY.get("pulid-antelopev2")
     if not entry:
         return None
-    # No score while Commercial-safe models refuses the face model's licence.
+    # No score while Commercial-safe models refuses the face model's license.
     if commercial_block_reason("pulid-antelopev2"):
         return None
     folder = resolve_entry_dir(entry)

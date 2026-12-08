@@ -59,7 +59,7 @@
   or the internet), and offers a one-click way through when something asks; with web search on, chat searches in
   the same turn; the Music tab has song recipes, section tags and Write lyrics; Film Crew can start from a Trailer
   script; files an agent writes over, moves or deletes keep an undo copy; and a Commercial-safe models switch, off
-  by default, with a generated Model licences page, serves businesses that need one.
+  by default, with a generated Model licenses page, serves businesses that need one.
 
 ## 3.8.0 — VarkVid: narrated videos with no GPU, and chat that keeps answering during a render
 
@@ -89,7 +89,7 @@
   four cards: the plan reads as a storyboard of stills, each row opens into its editor, and a finished video's
   plan opens again to change and re-render.
 - **Manage Chat Models.** Settings → Models and the Ollama card open a model manager like the video and image ones:
-  curated picks with download size, the memory each needs against this machine, context and licence, plus a field
+  curated picks with download size, the memory each needs against this machine, context and license, plus a field
   for any Ollama name or ollama.com / huggingface.co link. Downloads keep going when the dialog closes.
 - **Krea 2 LoRAs.** A LoRA added from a Hugging Face link can be stacked on Krea 2 Turbo and Raw renders. Kohya and
   bare Diffusers files are converted on load, files that cannot load are named before the download, Regenerate
@@ -1137,7 +1137,7 @@ on a freshly installed Ubuntu and fixed where a new user would have stopped.
   shared by the Image and Video Add dialogs: Z-Image, Krea 2, SDXL, SD 1.5 and FLUX stills for
   images (FLUX UNETs and SDXL/FLUX LoRAs install into ComfyUI), Wan, MiniMax, LTX, Hunyuan and
   CogVideoX for video. A repo the product cannot load (Qwen-Image, SD3, HiDream) is refused by
-  name instead of being filed under SDXL. Look-up reads the licence, gated state, pipeline tag
+  name instead of being filed under SDXL. Look-up reads the license, gated state, pipeline tag
   and `model_index.json` class; `hf.co` and `refs/pr/N` revisions parse; dataset and Space
   URLs are refused. Registering re-inspects the repo on the server (the client's
   `has_model_index` and file list are no longer trusted, and a file path cannot leave the
@@ -1146,7 +1146,7 @@ on a freshly installed Ubuntu and fixed where a new user would have stopped.
   behaviour: persisted status, stall detection that keeps its lock, progress from the real
   destination folder, already-installed short-circuit. The dialogs share one look-up hook,
   clear a stale preview when the paste changes, use a radio for a single file, offer a filter
-  for long file lists, show name, family, size and licence before Install, and can add without
+  for long file lists, show name, family, size and license before Install, and can add without
   installing. Remove asks whether to delete the files on both modals; Batch Image has Manage
   models.
 - **Audio Studio has a Manage models modal, and Generate never downloads weights.** Audio

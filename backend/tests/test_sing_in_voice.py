@@ -234,7 +234,7 @@ def test_manage_models_lists_it_only_while_the_feature_is_on(settings, small, mo
     rows = {m["id"]: m for m in afm.list_models()["models"]}
     row = rows[SEPARATOR]
     assert row["installed"] is False and row["optional"] is True and row["missing_files"] == [WEIGHTS]
-    assert row["license"] == "MIT (model code)" and "no separate licence" in row["license_note"]
+    assert row["license"] == "MIT (model code)" and "no separate license" in row["license_note"]
     assert row["vram_note"] == "Holds on the GPU while loaded: 2.9 GB at peak, measured on a 16 GB card."
 
 

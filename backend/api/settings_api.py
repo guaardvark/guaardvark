@@ -535,7 +535,7 @@ def set_job_priority_route():
 
 
 def _commercial_safe_payload() -> dict:
-    """The switch and the licences acknowledged so far, newest first."""
+    """The switch and the licenses acknowledged so far, newest first."""
     from backend.services import model_license
 
     acks = [{"key": key, **value} for key, value in model_license.acknowledged().items()]
@@ -546,7 +546,7 @@ def _commercial_safe_payload() -> dict:
 @settings_bp.route("/commercial_safe_models", methods=["GET"])
 def get_commercial_safe_models_route():
     """Commercial-safe models: whether only commercially licensed models install and run,
-    and which licences with conditions the person has acknowledged (services/model_license.py)."""
+    and which licenses with conditions the person has acknowledged (services/model_license.py)."""
     return success_response(_commercial_safe_payload())
 
 
@@ -564,10 +564,10 @@ def set_commercial_safe_models_route():
 
 @settings_bp.route("/commercial_safe_models/acknowledge", methods=["POST"])
 def acknowledge_commercial_license_route():
-    """Record "I meet these conditions" (or "I've checked this licence") for one
-    licence. Body: {key}, as a refusal or a model row names it. The key must be
-    one a model on this install carries with a licence that can be acknowledged;
-    what is stored about it is the server's own licence record."""
+    """Record "I meet these conditions" (or "I've checked this license") for one
+    license. Body: {key}, as a refusal or a model row names it. The key must be
+    one a model on this install carries with a license that can be acknowledged;
+    what is stored about it is the server's own license record."""
     payload = request.get_json(silent=True) or {}
     from backend.services import model_license
 
@@ -584,7 +584,7 @@ def revoke_commercial_license_route():
     payload = request.get_json(silent=True) or {}
     key = payload.get("key")
     if not isinstance(key, str) or not key.strip():
-        return error_response("A licence key is required.", 400)
+        return error_response("A license key is required.", 400)
     from backend.services import model_license
 
     model_license.revoke(key)

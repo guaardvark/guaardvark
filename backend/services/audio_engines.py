@@ -2,7 +2,7 @@
 
 A caller asks for a role ("a spot effect, 2 s, 'cartoon spring boing'"), never
 for a model. Each engine below says which roles it fills, what it takes and
-which runner drives it; the model's files, limits, licence and Install live
+which runner drives it; the model's files, limits, license and Install live
 where they already do (the model registry for ComfyUI engines, the Audio
 Foundry catalog for sidecar engines). Swapping or adding a model changes this
 table and nothing that calls it.

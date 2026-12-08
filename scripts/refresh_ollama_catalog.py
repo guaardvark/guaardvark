@@ -169,10 +169,10 @@ def refresh_entry(entry: dict, timeout: float) -> dict:
         "context_length": tag_info.get("context_length"),
         "inputs": tag_info.get("inputs") or ["text"],
         "capabilities": page["capabilities"],
-        "license": entry.get("license_override") or license_name(license_text) or ("see licence" if license_text else None),
+        "license": entry.get("license_override") or license_name(license_text) or ("see license" if license_text else None),
     })
-    # Curated like license_override: whether the licence allows commercial use,
-    # read by a person from the licence text (backend/services/model_license.py).
+    # Curated like license_override: whether the license allows commercial use,
+    # read by a person from the license text (backend/services/model_license.py).
     if "license_terms" in entry:
         out["license_terms"] = entry["license_terms"]
     return out

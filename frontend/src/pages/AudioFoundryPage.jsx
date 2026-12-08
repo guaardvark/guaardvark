@@ -438,7 +438,7 @@ const AudioFoundryPage = () => {
   const [activeTab, setActiveTab] = useState([0, 1, 2].includes(opening.activeTab) ? opening.activeTab : 0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  // Set with an error that Commercial-safe models can lift once a licence is confirmed.
+  // Set with an error that Commercial-safe models can lift once a license is confirmed.
   const [licenceAsk, setLicenceAsk] = useState(null);
   const [result, setResult] = useState(null);
   // Async-job state: a long transcript returns 202 + job_id and we poll.
@@ -1046,7 +1046,7 @@ const AudioFoundryPage = () => {
         formatUiError(err.response?.data?.detail || err.response?.data?.error) ||
         t("audio.page.generationFailed");
       setError(failure);
-      // A licence the person can confirm: the alert offers it and sends this request again.
+      // A license the person can confirm: the alert offers it and sends this request again.
       const ack = licenseAckFrom(err.response?.data);
       setLicenceAsk(ack ? { ack, forError: failure, retry: () => generateAudio(type) } : null);
       setLoading(false);

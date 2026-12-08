@@ -209,7 +209,7 @@ def piper_models() -> List[Path]:
 
 
 def _licence_allows(filename: str) -> bool:
-    """False for a Piper voice Commercial-safe models refuses (the voice table's licence)."""
+    """False for a Piper voice Commercial-safe models refuses (the voice table's license)."""
     from backend.api.voice_api import piper_file_block_reason
     return not piper_file_block_reason(filename)
 

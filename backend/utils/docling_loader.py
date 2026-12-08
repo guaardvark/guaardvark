@@ -45,7 +45,7 @@ REPLACEMENT_CHAR = "�"
 # TableFormer in accurate mode), and the files it opens from each. Install
 # fetches exactly these files. If a Docling upgrade changes its defaults, the
 # PDF fails to load with the missing repo named, and the caller falls back.
-# ``license`` is each repo's licence tag, read 2026-12-02 (docling-models is
+# ``license`` is each repo's license tag, read 2026-12-02 (docling-models is
 # tagged both CDLA-Permissive-2.0 and Apache-2.0).
 PDF_MODELS = (
     {"repo_id": "docling-project/docling-layout-heron", "revision": "main",

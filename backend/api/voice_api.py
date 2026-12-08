@@ -50,7 +50,7 @@ logger = logging.getLogger(__name__)
 
 
 def _license_details(refusal):
-    """error.details for a Commercial-safe models refusal: the licence the
+    """error.details for a Commercial-safe models refusal: the license the
     person can acknowledge to go ahead, when there is one."""
     from backend.services.model_license import refusal_details
     ack = refusal_details(refusal)
@@ -871,10 +871,10 @@ WHISPER_ENHANCED_PARAMS = {
 }
 
 # Configuration for Piper TTS voices
-# ``license``: a Piper voice takes the licence of the recordings it was
+# ``license``: a Piper voice takes the license of the recordings it was
 # trained on, named in its MODEL_CARD (rhasspy/piper-voices, read 2026-12-02).
 _LESSAC_LICENSE = {
-    "name": "Blizzard Challenge 2013 (Lessac) data licence",
+    "name": "Blizzard Challenge 2013 (Lessac) data license",
     "url": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html",
     "commercial": "no",
     "condition": "The recordings are licensed for research purposes only.",
@@ -947,7 +947,7 @@ def _whisper_label(config: dict) -> str:
 
 def license_entries():
     """``(entry, name)`` for every Piper voice and Whisper model, as the Commercial-safe models gates
-    hand them to model_license. model_license builds its index of licences
+    hand them to model_license. model_license builds its index of licenses
     that can be acknowledged from this."""
     for config in PIPER_VOICES.values():
         yield config, _piper_label(config)
@@ -965,7 +965,7 @@ def piper_block_reason(voice_id: str) -> Optional[str]:
 
 def piper_file_block_reason(filename: str) -> Optional[str]:
     """piper_block_reason for a voice named by its .onnx file. A file the
-    table does not list has no licence on record here and is not refused."""
+    table does not list has no license on record here and is not refused."""
     for voice_id, config in PIPER_VOICES.items():
         if os.path.basename(config["model"]) == os.path.basename(filename):
             return piper_block_reason(voice_id)
@@ -2153,7 +2153,7 @@ def _piper_reply_voices():
             "id": voice_id,
             "name": voice_config["name"],
             "description": voice_config["description"],
-            # Not available while Commercial-safe models refuses the voice's licence.
+            # Not available while Commercial-safe models refuses the voice's license.
             "available": not blocked and file_complete(os.path.join(backend_path, voice_config["model"])),
             "engine": "piper-tts",
             **model_license.block_fields(blocked),

@@ -233,7 +233,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const [lightboxImage, setLightboxImage] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  // Set with an error that Commercial-safe models can lift once a licence is confirmed.
+  // Set with an error that Commercial-safe models can lift once a license is confirmed.
   const [licenceAsk, setLicenceAsk] = useState(null);
   const [success, setSuccess] = useState('');
   // Confirmations go to the app's toast, so they do not push the cards down.
@@ -1326,7 +1326,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           // Non-JSON body: keep the HTTP status text.
         }
         setError(errorMessage);
-        // A licence the person can confirm: the alert offers it and sends this request again.
+        // A license the person can confirm: the alert offers it and sends this request again.
         setLicenceAsk(ack ? { ack, forError: errorMessage, retry: () => submitBatch(schedule) } : null);
         setLoading(false);
         return;

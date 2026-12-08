@@ -170,7 +170,7 @@ def _job_snapshot() -> Dict[str, Any]:
 
 def license_entries():
     """``(entry, name)`` for every identity image encoder, as the Commercial-safe models gates
-    hand them to model_license. model_license builds its index of licences
+    hand them to model_license. model_license builds its index of licenses
     that can be acknowledged from this."""
     for entry in IMAGE_ENCODERS.values():
         yield entry, entry["name"]

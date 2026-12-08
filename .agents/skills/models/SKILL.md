@@ -10,7 +10,7 @@ description: >-
 # Models and LoRAs with Guaardvark
 
 `B=${GUAARDVARK_URL:-http://localhost:5000}`. Nothing downloads without an explicit Install;
-the product never phones home on its own. Always confirm the size and the licence with the user first.
+the product never phones home on its own. Always confirm the size and the license with the user first.
 
 ## What is there
 
@@ -24,7 +24,7 @@ the product never phones home on its own. Always confirm the size and the licenc
   EVA02-CLIP and `flux-dev`), `bgremove-birefnet` / `bgremove-u2net`. The rows come back as
   `editing` in `GET $B/api/batch-image/models`; Install with
   `POST $B/api/batch-image/models/download {"model_path": "comfy:<pack id>"}`. Confirm size and
-  licence; never start those downloads unless the user asked.
+  license; never start those downloads unless the user asked.
 
 ## Add from a Hugging Face URL (the "paste a link" path)
 
@@ -32,13 +32,13 @@ the product never phones home on its own. Always confirm the size and the licenc
    (or the `batch-image` twin). The server reads the repo and returns what it found: files,
    revision, the likely `role` (checkpoint, LoRA, VAE, text encoder), `family`, whether a
    `model_index` exists, and a proposed catalog entry.
-2. Show that to the user: which file(s), role, family, size, licence.
+2. Show that to the user: which file(s), role, family, size, license.
 3. Register (and optionally install) with `POST $B/api/batch-video/models/user` (or `batch-image`)
    sending the entry back. Send `"install": true` to start the download (only once the user has
-   said yes to the size and licence) or `"install": false` to register it without downloading;
+   said yes to the size and license) or `"install": false` to register it without downloading;
    always send the flag. `role` and `family` (image) or `like` (video) decide where the Studio
    offers it. The server re-inspects the repo; do not send `has_model_index` from the client.
-   Gated repos need `HF_TOKEN`; confirm size and licence from the Look-up response first.
+   Gated repos need `HF_TOKEN`; confirm size and license from the Look-up response first.
 4. Remove: `DELETE .../models/user/<model_id>` with `{"delete_files": true|false}`.
 
 ## Using a user LoRA

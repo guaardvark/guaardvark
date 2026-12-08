@@ -5,7 +5,7 @@ the database. This module is the opt-in second source, and it stays inert until
 an operator both turns on web access and stores a provider key.
 
 Geoapify is the default because its data is OpenStreetMap under ODbL, so a
-suggestion may be stored on a client record. Providers that licence results as
+suggestion may be stored on a client record. Providers that license results as
 "temporary" (results may be displayed but not persisted) are not usable here.
 """
 

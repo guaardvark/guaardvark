@@ -370,7 +370,7 @@ it has seen.
 - **Sign the CLA.** On your first PR a bot will ask you to read the
   [Contributor License Agreement](CLA.md) and post one line as a comment. It takes a minute
   and you only do it once. You keep the copyright to your work — the CLA grants the project a
-  licence to use it and to relicense the project later, which is impossible to do retroactively
+  license to use it and to relicense the project later, which is impossible to do retroactively
   once contributions accumulate. Say `recheck` in a comment if the bot needs another look.
 
 ---

@@ -31,7 +31,7 @@ PACKS = (
         "name": "FLUX.1 Kontext [dev]",
         "short": "FLUX.1 Kontext",
         "description": "Instruction edits; the fallback when Qwen-Image-Edit is not "
-                       "installed. FLUX.1 non-commercial licence.",
+                       "installed. FLUX.1 non-commercial license.",
         "tools": ("edit_image", "inpaint_image", "outpaint_image"),
     },
     {
@@ -194,7 +194,7 @@ def pack_rows() -> List[Dict]:
             "tools": list(pack["tools"]),
             "entries": plan,
             "group": pack.get("group", "editing"),
-            # Licences in the plan that ask for a credit (DINOv3 under
+            # Licenses in the plan that ask for a credit (DINOv3 under
             # TRELLIS.2), shown in full beside the Install button.
             "notices": _plan_notices(plan),
             **license_fields(pack["id"]),

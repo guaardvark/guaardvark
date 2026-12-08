@@ -73,7 +73,7 @@ IDENTITY_METHODS: Dict[str, Dict[str, Any]] = {
             "Cosine of self-supervised image features (the pooled CLS token of "
             "the default 224 px centre crop), which separate subjects without being "
             "trained on faces — so no face-recognition weights and no non-commercial "
-            "research licence. It reads the whole picture, not only the face: outfit, "
+            "research license. It reads the whole picture, not only the face: outfit, "
             "hair and framing weigh as much as features, so someone else dressed and "
             "framed like the character can come close to the pass mark. "
             "0.34 was measured 2026-10-16 at the pinned revision, on the shape the "

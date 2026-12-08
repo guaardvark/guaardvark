@@ -51,7 +51,7 @@
     "filterFiles": "Filter files",
     "noWeightFiles": "No weight files listed. Paste a URL that includes the filename.",
     "unnamed": "Unnamed",
-    "licence": "licence {{licence}}",
+    "licence": "license {{licence}}",
     "agreeAndAccess": "Agree and access",
     "addOnly": "Add only",
     "addAndInstall": "Add and install"
@@ -100,7 +100,7 @@
     "pluginStartFailed": "Could not start Audio Foundry. Check Plugins and audio_foundry.log.",
     "gated": "Gated",
     "acceptTerms": "Accept terms at <anchor>{{repo}}</anchor>, then set HF_TOKEN in .env.",
-    "licenseNote": "Licence: <anchor>{{name}}</anchor>. {{note}}",
+    "licenseNote": "License: <anchor>{{name}}</anchor>. {{note}}",
     "buildingEnvironment": "Building its environment…",
     "title": "Audio Studio models",
     "intro": "Voice, music and FX weights install into the shared Hugging Face cache (ACE-Step 1.5 into data/models, with its own Python environment). Generation will not download them on its own.",
@@ -154,7 +154,7 @@
   },
   "infographicModels": {
     "title": "Infographic Models",
-    "intro": "Infographics render with Krea 2 Turbo when it is installed, otherwise Z-Image Turbo. Qwen-Image 2.1 can be picked on the tab. Krea 2 is gated on Hugging Face: accept its licence on the model page and set HF_TOKEN before you install it.",
+    "intro": "Infographics render with Krea 2 Turbo when it is installed, otherwise Z-Image Turbo. Qwen-Image 2.1 can be picked on the tab. Krea 2 is gated on Hugging Face: accept its license on the model page and set HF_TOKEN before you install it.",
     "noAssets": "No infographic models are configured.",
     "chooseOnTab": "Pick on the tab"
   },
@@ -287,16 +287,16 @@
     "deleteKeeps": "your chats, documents and other models"
   },
   "commercialAck": {
-    "review": "Review licence",
+    "review": "Review license",
     "title": "{{name}}",
-    "titleUnknown": "No licence on record",
-    "body": "This licence allows commercial use under these conditions:",
-    "bodyUnknown": "No licence that allows commercial use is on record for this model. Read its licence where you got it, and confirm here once you have.",
-    "readLicence": "Read the licence",
-    "scope": "Confirming covers every model under this licence. You can withdraw it in Settings > Generation > Commercial-safe models.",
+    "titleUnknown": "No license on record",
+    "body": "This license allows commercial use under these conditions:",
+    "bodyUnknown": "No license that allows commercial use is on record for this model. Read its license where you got it, and confirm here once you have.",
+    "readLicence": "Read the license",
+    "scope": "Confirming covers every model under this license. You can withdraw it in Settings > Generation > Commercial-safe models.",
     "scopeUnknown": "Confirming covers this model only. You can withdraw it in Settings > Generation > Commercial-safe models.",
     "confirm": "I meet these conditions",
-    "confirmUnknown": "I've checked this licence",
+    "confirmUnknown": "I've checked this license",
     "notSaved": "That was not saved. Try again."
   }
 }

@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 def _license_details(refusal):
-    """error.details for a Commercial-safe models refusal: the licence the
+    """error.details for a Commercial-safe models refusal: the license the
     person can acknowledge to go ahead, when there is one."""
     from backend.services.model_license import refusal_details
     ack = refusal_details(refusal)
@@ -1634,7 +1634,7 @@ def add_user_image_model():
     if not generator.image_generator:
         return error_response("Image generator not initialized", 503)
     # Commercial-safe models: a non-commercial repo is not added. One whose
-    # licence can be acknowledged is, so its row can offer that; its Install
+    # license can be acknowledged is, so its row can offer that; its Install
     # is refused until then.
     from backend.services.model_license import card_license_fields
     card = card_license_fields((inspected or {}).get("license"), hf_repo)

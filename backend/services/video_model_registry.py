@@ -279,7 +279,7 @@ def interpolation_refusal(multiplier) -> Optional[str]:
 
 
 def license_notice(entry: dict) -> Optional[dict]:
-    """The entry's licence when it asks for something a person must see
+    """The entry's license when it asks for something a person must see
     (a credit in the product, a form); None for the rest.
 
     The pickers print this beside the model. The full record, for every
@@ -291,7 +291,7 @@ def license_notice(entry: dict) -> Optional[dict]:
 
 def license_entries():
     """``(entry, name)`` for every registry entry, user-added ones included, as the Commercial-safe models gates
-    hand them to model_license. model_license builds its index of licences
+    hand them to model_license. model_license builds its index of licenses
     that can be acknowledged from this."""
     for model_id, entry in list(VIDEO_MODEL_REGISTRY.items()):
         yield entry, entry.get("name") or model_id
@@ -348,7 +348,7 @@ def graph_block_reason(workflow: dict) -> Optional[str]:
     The last check before a graph is queued, whatever built it: every weights
     file a node names is matched to the registry entries that install it, and
     a file that only blocked entries install refuses the graph. A file no
-    entry names (a checkpoint dropped into ComfyUI by hand) has no licence
+    entry names (a checkpoint dropped into ComfyUI by hand) has no license
     record here and is let through.
     """
     if not model_license.commercial_safe_enabled() or not isinstance(workflow, dict):
@@ -606,7 +606,7 @@ H3_LICENSE = {
     # Read 2026-12-02 (agreement dated 2026-08-02).
     "commercial": "conditional",
     "condition": (
-        "it grants no licence in the EU, the UK, South Korea or the USA without MiniMax's "
+        "it grants no license in the EU, the UK, South Korea or the USA without MiniMax's "
         "application form; elsewhere commercial products must show 'MiniMax H3' and need "
         "written authorization above US$20M yearly revenue"
     ),
@@ -811,11 +811,11 @@ _PAN2_COMMON = {
     "license": PAN2_LICENSE,
 }
 
-# ── Licence records ──────────────────────────────────────────────────────
+# ── License records ──────────────────────────────────────────────────────
 # Every entry below carries a ``license`` record (backend/services/model_license.py):
 # whether the weights it downloads may be used commercially, read from the
-# licence text on the date given. A repackaged file (Comfy-Org, city96,
-# QuantStack, Kijai) is under the original model's licence; where the repo
+# license text on the date given. A repackaged file (Comfy-Org, city96,
+# QuantStack, Kijai) is under the original model's license; where the repo
 # it is fetched from is tagged with a stricter one, the stricter one is
 # recorded unless the entry says why not. Commercial-safe models (Settings)
 # installs and renders only the entries whose record says "yes".
@@ -828,7 +828,7 @@ COGVIDEOX_LICENSE = {
     "url": "https://huggingface.co/zai-org/CogVideoX-5b/blob/main/LICENSE",
     "commercial": "conditional",
     "condition": (
-        "commercial use needs the registered basic commercial licence from Zhipu AI and "
+        "commercial use needs the registered basic commercial license from Zhipu AI and "
         "is capped at 1 million visits a month"
     ),
 }
@@ -839,7 +839,7 @@ LTX2_LICENSE = {
     "commercial": "conditional",
     "condition": (
         "free only for organisations under US$10,000,000 annual revenue; at or above that "
-        "a paid licence from Lightricks is required"
+        "a paid license from Lightricks is required"
     ),
 }
 # Read 2026-12-02 (Lightricks/LTX-2 LICENSE-2_x, amended 2026-11-11).
@@ -848,7 +848,7 @@ LTX2X_LICENSE = {
     "url": "https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x",
     "commercial": "conditional",
     "condition": (
-        "organisations with US$10,000,000 or more annual revenue need a paid licence from "
+        "organisations with US$10,000,000 or more annual revenue need a paid license from "
         "Lightricks; below that the model's watermark and provenance features must stay on"
     ),
 }
@@ -867,7 +867,7 @@ QWEN_RESEARCH_LICENSE = {
     "name": "Qwen Research License",
     "url": "https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE",
     "commercial": "no",
-    "condition": "Research and evaluation only; commercial use needs a licence from Tongyi Lab.",
+    "condition": "Research and evaluation only; commercial use needs a license from Tongyi Lab.",
 }
 # Read 2026-12-02 (black-forest-labs/flux-3-image-klein-comfy LICENSE.md). The
 # model card puts the text encoder and the prompt upsampler under Apache 2.0.
@@ -880,13 +880,13 @@ FLUX_KOMMUNITY_LICENSE = {
         "run it to make pictures it uses commercially, with content filtering and AI disclosure"
     ),
 }
-# The licence named on the model card (license_name
+# The license named on the model card (license_name
 # ideogram-non-commercial-model-agreement); its text was not read in full here.
 IDEOGRAM_NC_LICENSE = {
     "name": "Ideogram Non-Commercial Model Agreement",
     "url": "https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md",
     "commercial": "no",
-    "condition": "Non-commercial use only; Ideogram sells commercial licences for the weights.",
+    "condition": "Non-commercial use only; Ideogram sells commercial licenses for the weights.",
 }
 # Read 2026-12-02. No territory clause, unlike H3.
 MUSIC3_LICENSE = {
@@ -1268,7 +1268,7 @@ VIDEO_MODEL_REGISTRY = {
     # Wan 2.2 S2V: a singing (or speaking) performer from one still and a voice
     # track. Its own family ("wan_s2v", not "wan") so no text- or
     # image-to-video picker offers it; the Music Video Director calls it for
-    # the cuts it marks as singing. Licence: Apache-2.0 per the Wan-AI/Wan2.2-
+    # the cuts it marks as singing. License: Apache-2.0 per the Wan-AI/Wan2.2-
     # S2V-14B model card (re-read 2026-12-03), no territory or disclosure clause;
     # the GGUF repack inherits it.
     "wan22-s2v-14b": {
@@ -1623,7 +1623,7 @@ VIDEO_MODEL_REGISTRY = {
         "type": "vae",
     },
     "qwen-image-clip": {
-        # The repo this is fetched from is tagged with the Tencent Hunyuan licence. The
+        # The repo this is fetched from is tagged with the Tencent Hunyuan license. The
         # file is Qwen2.5-VL 7B (Apache 2.0) and is byte-identical (sha256 cb5636d8...c5c0b4,
         # compared 2026-12-02) to the copy the Apache-2.0 Comfy-Org/Qwen-Image repo serves.
         "license": _APACHE,
@@ -1677,7 +1677,7 @@ VIDEO_MODEL_REGISTRY = {
     # Official Comfy-Org split files. The graph needs the TextEncodeQwenImage21
     # and QwenImage21Cache nodes (ComfyUI 0.37+); `comfy_nodes` is checked
     # against the running server's /object_info before a render is queued.
-    # Licence: Qwen Research License, non-commercial research and evaluation
+    # License: Qwen Research License, non-commercial research and evaluation
     # only (huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE).
     "qwen-image-21-vae": {
         "license": QWEN_RESEARCH_LICENSE,
@@ -1747,7 +1747,7 @@ VIDEO_MODEL_REGISTRY = {
     # OpenMOSS's 5B single-stream DiT, from the Comfy-Org split files. ComfyUI
     # 0.42.0 added the model (CLIPLoader type moss_image, EmptyFlux2LatentImage);
     # `comfy_nodes` is checked against the running server before a render is
-    # queued. Licence: Apache 2.0 (huggingface.co/OpenMOSS-Team/MOSS-Image-SFT).
+    # queued. License: Apache 2.0 (huggingface.co/OpenMOSS-Team/MOSS-Image-SFT).
     "moss-image-vae": {
         "license": _APACHE,
         "name": "FLUX.2 small VAE (MOSS-Image)",
@@ -1814,11 +1814,11 @@ VIDEO_MODEL_REGISTRY = {
     },
     # ── FLUX 3 Image Klein — text-to-image through ComfyUI ───────────────────
     # BFL's 5.6B open-weights FLUX 3 model, the step-distilled checkpoint, from
-    # the gated Comfy split (accept the licence on Hugging Face and log in with
+    # the gated Comfy split (accept the license on Hugging Face and log in with
     # `hf auth login` first). ComfyUI 0.41.0 added the model (CLIPLoader type
     # flux3). The model card says to run it with a prompt upsampler; the graph
-    # runs BFL's Qwen3.5 upsampler through TextGenerate. Licence: FLUX Kommunity
-    # Licence v1.0, commercial use only under US$5M annual revenue.
+    # runs BFL's Qwen3.5 upsampler through TextGenerate. License: FLUX Kommunity
+    # License v1.0, commercial use only under US$5M annual revenue.
     "flux3-klein-vae": {
         "license": FLUX_KOMMUNITY_LICENSE,
         "name": "FLUX.2 VAE (FLUX 3 Klein)",
@@ -1858,7 +1858,7 @@ VIDEO_MODEL_REGISTRY = {
         "license": FLUX_KOMMUNITY_LICENSE,
         "name": "FLUX 3 Image Klein (distilled, int8 convrot)",
         "description": "BFL's FLUX 3 open-weights model, step-distilled: text, layouts and native 4K. "
-                       "FLUX Kommunity Licence: commercial use only under US$5M annual revenue. "
+                       "FLUX Kommunity License: commercial use only under US$5M annual revenue. "
                        "Needs ComfyUI 0.41 or newer and a Hugging Face login.",
         # The first ComfyUI release carrying the graph's nodes.
         "min_comfyui": "0.41",
@@ -1919,7 +1919,7 @@ VIDEO_MODEL_REGISTRY = {
         "license": IDEOGRAM_NC_LICENSE,
         "name": "Ideogram 4 (int8 convrot)",
         "description": "Ideogram's open-weights model: lettering, layouts and likeness; takes LoRAs. "
-                       "Non-commercial licence. Needs ComfyUI 0.46 or newer.",
+                       "Non-commercial license. Needs ComfyUI 0.46 or newer.",
         # The release this box's graph was checked against; Ideogram4Scheduler is
         # what tells a server that can load the model.
         "min_comfyui": "0.46",
@@ -2069,7 +2069,7 @@ VIDEO_MODEL_REGISTRY = {
     # Image face restoration (the restore_faces option of image generation,
     # backend/services/face_restoration_service.py) runs GFPGAN with Real-ESRGAN
     # x2plus as the background upscaler and reads both from
-    # data/models/face_restoration; it never fetches them itself. GFPGAN's licence
+    # data/models/face_restoration; it never fetches them itself. GFPGAN's license
     # is the least permissive of the two (Real-ESRGAN is BSD-3), so it is the one
     # recorded.
     "gfpgan-face-restore": {

@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 def _license_refusal_body(blocked) -> dict:
     """The body of a Commercial-safe models refusal; ``license`` is what the
-    person can acknowledge to go ahead, None for a non-commercial licence."""
+    person can acknowledge to go ahead, None for a non-commercial license."""
     from backend.services.model_license import refusal_details
     return {"success": False, "error": str(blocked), "error_kind": "license_not_commercial",
             "license": refusal_details(blocked)}
