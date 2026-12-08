@@ -1103,7 +1103,7 @@ def _initialize_app_components(app):
     # Keeps the page store in step with chats, memories, rules and documents; inert while its setting is off.
     try:
         from backend.services import page_sync
-        page_sync.install()
+        page_sync.install(bootstrap=True)
     except Exception as e:  # noqa: BLE001 - the page store is optional
         app.logger.warning(f"Page store sync not installed: {e}")
 

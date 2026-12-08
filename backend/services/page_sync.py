@@ -276,11 +276,33 @@ def _bulk_statement(orm_execute_state):
         logger.debug("bulk statement not tracked: %s", e)
 
 
-def install() -> bool:
-    """Hook the listeners once per process (Flask app and Celery workers both write rows)."""
+BOOTSTRAP_DELAY_S = 60.0
+
+
+def _bootstrap() -> None:
+    """Fill an empty store once the app has started, so turning the setting on does not wait for the
+    nightly sweep. Checked every few minutes, so it also runs when the setting is turned on later."""
+    time.sleep(BOOTSTRAP_DELAY_S)
+    while True:
+        try:
+            if page_store.enabled() and page_store.stats()["total"] == 0:
+                logger.info("page store is empty: building it from the database")
+                result = rebuild()
+                logger.info("page store built: %s pages in %s s", result.get("stats", {}).get("total"),
+                            result.get("seconds"))
+        except Exception as e:  # noqa: BLE001
+            logger.warning("page store bootstrap failed: %s", e)
+        time.sleep(300.0)
+
+
+def install(bootstrap: bool = False) -> bool:
+    """Hook the listeners once per process (Flask app and Celery workers both write rows). ``bootstrap``
+    (the app process only) also fills the store when it is on and empty."""
     global _installed
     if _installed:
         return False
+    if bootstrap:
+        threading.Thread(target=_bootstrap, name="page-store-bootstrap", daemon=True).start()
     from sqlalchemy import event
     from sqlalchemy.orm import Session
 
