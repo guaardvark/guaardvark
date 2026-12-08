@@ -437,9 +437,9 @@ def register_research_tools() -> List[str]:
     category = "research"
 
     try:
-        from backend.tools.research_tools import NoteTool, ReadResultTool, ScanTool
+        from backend.tools.research_tools import NoteTool, ReadResultTool, RecallConversationTool, ScanTool
 
-        for tool in (ReadResultTool(), NoteTool(), ScanTool()):
+        for tool in (ReadResultTool(), NoteTool(), ScanTool(), RecallConversationTool()):
             register_tool(tool)
             registered.append(tool.name)
             _tool_categories[tool.name] = category

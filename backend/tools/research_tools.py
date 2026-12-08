@@ -105,6 +105,39 @@ class ReadResultTool(BaseTool):
                                     "total": page["total"]})
 
 
+class RecallConversationTool(BaseTool):
+    name = "recall_conversation"
+    reads_outside = "earlier messages of this chat"
+    description = (
+        "Search the earlier messages of this conversation, word for word. The prompt holds a summary of "
+        "older messages; when the user refers to something said before and the summary lacks the detail "
+        "(a number, a name, a file, exact wording), pass the words to look for and read the messages that "
+        "contain them."
+    )
+    chat_summary = "Search this chat's earlier messages word for word: query='the words to find'."
+    read_only = True
+    idempotent = True
+    observation_chars = 4500
+    parameters = {
+        "query": ToolParameter(name="query", type="string", required=True,
+                               description="Words that the earlier message would contain."),
+    }
+
+    def execute(self, query: str = "", _agent_context: Optional[Dict[str, Any]] = None, **_ignored) -> ToolResult:
+        from backend.services import chat_memory
+
+        session_id = _session_of(_agent_context or self._context)
+        if not session_id:
+            return ToolResult(success=False, output=None, error="No conversation to search.")
+        found = chat_memory.search(session_id, query)
+        if not found:
+            return ToolResult(success=True, output=f"No earlier message of this chat contains '{query}'.")
+        lines = [f"{len(found)} earlier message(s) matching '{query}', oldest first:"]
+        for item in found:
+            lines.append(f"[{item['when'] or '?'} {item['role']} #{item['id']}] {item['excerpt']}")
+        return ToolResult(success=True, output="\n".join(lines), metadata={"matches": len(found)})
+
+
 class NoteTool(BaseTool):
     name = "note"
     description = (

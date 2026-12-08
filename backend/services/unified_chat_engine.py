@@ -3072,6 +3072,9 @@ class UnifiedChatEngine:
         # layer or the brain) and reused here, so the ack, chat:complete and
         # the saved row all agree. Feedback resolves a reply by this id.
         request_id = str((options or {}).get("request_id") or "") or str(uuid.uuid4())
+        from backend.services import chat_memory
+        chat_memory.note_turn_started()
+        self._last_call_window = None
         clear_task_scoped_tool_grants(session_id)
         steps = []
         self._request_id = request_id
@@ -3347,14 +3350,15 @@ class UnifiedChatEngine:
 
         _t = self._stage_done("intercepts", _t)
         # 1. Load conversation history
-        from backend.config import AGENTIC_HISTORY_LIMIT
         if isinstance(options.get("history"), list):
             history = [
                 {"role": m.get("role", "user"), "content": m.get("content", "")}
                 for m in options["history"] if isinstance(m, dict)
             ]
         else:
-            history = self._load_history(session_id, limit=AGENTIC_HISTORY_LIMIT)
+            # The whole conversation: its running summary, then every message
+            # after it; the prompt budget trims the oldest of those if needed.
+            history = self._load_history(session_id, limit=None)
         _t = self._stage_done("history", _t)
 
         # 2. RAG context (optional, skipped for action-oriented, conversational, and image messages)
@@ -3408,6 +3412,9 @@ class UnifiedChatEngine:
                         merged.append(t)
                 selected_tools = merged
 
+            if getattr(self, "_older_history", False) and "recall_conversation" in self.registry.list_tools() \
+                    and "recall_conversation" not in selected_tools:
+                selected_tools = selected_tools + ["recall_conversation"]
             selected_tools = _pin_repo_intel_tools(selection_text, selected_tools, self.registry.list_tools())
             selected_tools = _pin_code_search_tools(selection_text, selected_tools, self.registry.list_tools())
             selected_tools = _pin_knowledge_nav_tools(selection_text, selected_tools, self.registry.list_tools())
@@ -3503,7 +3510,11 @@ class UnifiedChatEngine:
                 session_id=session_id,
                 project_id=getattr(self, "_project_id", None),
                 cli_working_memory=cli_memory,
-                budget=getattr(self, "_brain_budget", None),
+                # The step budget is agent mode's: in a plain chat its line only
+                # drew the model's attention (qwen4 reasoned about "18/20 steps
+                # left" before greeting the user, 2026-12-08).
+                budget=getattr(self, "_brain_budget", None) if (
+                    options.get("agent_mode") or options.get("session_mode") == "agent") else None,
                 skip_tools=_skip_tools,
                 tool_list=tool_list,
                 is_voice_message=getattr(self, "_is_voice_message", False),
@@ -3578,10 +3589,10 @@ class UnifiedChatEngine:
             f"rag={'yes' if rag_context else 'no'} msg={message[:60]!r}"
         )
 
-        # 4. Compact history if approaching context window limit
+        # 4. Older history is summarized after replies (chat_memory), never
+        # inside a turn: a summary call here made the user wait, and at a
+        # window other than the loaded one it reloaded the model.
         _t = self._stage_done("other", _t)
-        history = self._compact_history(history, context_window=self._compaction_window())
-        _t = self._stage_done("compaction", _t)
 
         # 5. Build Ollama messages array — static content first for prefix cache
         ollama_messages = [{"role": "system", "content": system_prompt}]
@@ -4803,6 +4814,14 @@ class UnifiedChatEngine:
                 logger.debug("self-analysis reference check skipped", exc_info=True)
 
         # 7. Emit complete
+        # The window the turn ran in and how much of it its last prompt used,
+        # for the chat header and the saved message.
+        _last_window = getattr(self, "_last_call_window", None) or {}
+        context_used = {
+            "model": getattr(self.llm, "model", None),
+            "num_ctx": _last_window.get("num_ctx"),
+            "prompt_tokens": _last_window.get("prompt_tokens"),
+        } if _last_window else None
         emit_fn("chat:complete", {
             "response": accumulated_response,
             "iterations": iteration,
@@ -4815,6 +4834,7 @@ class UnifiedChatEngine:
             "thinking": final_thinking,
             "truncated": final_truncated,
             "synthesized": synthesized,
+            "context": context_used,
             **{k: v for k, v in complete_extra.items() if k in ("plan", "findings", "plan_kind", "self_analysis")},
         })
 
@@ -4834,6 +4854,12 @@ class UnifiedChatEngine:
                 extra_data["pendingMedia"] = pending_media
             if final_thinking:
                 extra_data["thinking"] = final_thinking
+            if final_truncated:
+                extra_data["truncated"] = True
+            if token_usage.get("input_tokens") or token_usage.get("output_tokens"):
+                extra_data["token_usage"] = dict(token_usage)
+            if context_used:
+                extra_data["context"] = context_used
             extra_data.update(complete_extra)
             # Pull agent-loop thinking steps emitted during this turn so they
             # survive hard refresh. Empty list if no agent task ran. Drains the
@@ -6021,6 +6047,7 @@ class UnifiedChatEngine:
     def _call_llm_streaming(self, messages: List[Dict[str, str]], emit_fn: Callable,
                              session_id: str, emit_tokens: bool = True,
                              max_tokens: int = 768, iteration: int = 1,
+                             _full_window_retry: bool = False,
                              ) -> tuple:
         """Call the LLM with streaming via Ollama client directly.
 
@@ -6194,32 +6221,39 @@ class UnifiedChatEngine:
             # re-resolved here on first use instead of pinning the process.
             ctx_window = self._chat_context_window()
 
-            # Validate context window before sending.  Prune if the estimated
-            # token count exceeds 85 % of the window so Ollama never receives a
-            # prompt it will reject with "available context size -N".
-            estimated = self._estimate_tokens(messages)
-            if estimated > int(ctx_window * 0.85):
-                logger.warning(
-                    f"Estimated {estimated} tokens exceeds 85% of "
-                    f"{ctx_window}-token window. Pruning messages..."
-                )
-                messages = self._prune_messages_to_fit(messages, ctx_window)
-                estimated = self._estimate_tokens(messages)
-
-            # Ollama counts reasoning tokens against num_predict, so a thinking
-            # call gets the extra budget on top of the answer budget. The cap
-            # keeps prompt + generation inside the context window but never
-            # drops below max_tokens: the cap only removes thinking headroom.
+            # The reply's room is set aside first (answer, plus reasoning on a
+            # thinking turn: Ollama counts both against num_predict), then the
+            # prompt is fitted into the rest with a token count learned from
+            # this model's real prompts (context_budget).
+            from backend.services import context_budget
+            thinking_tokens = 0
             if think_on or reasons_anyway:
                 from backend.config import AGENTIC_THINKING_TOKEN_BUDGET
-                num_predict = max_tokens + AGENTIC_THINKING_TOKEN_BUDGET
-                room = max(int(ctx_window) - estimated, max_tokens)
-                if num_predict > room:
-                    logger.info(
-                        f"Thinking budget capped: num_predict {num_predict} -> {room} "
-                        f"(ctx={ctx_window}, prompt~{estimated}, answer={max_tokens})"
-                    )
-                    num_predict = room
+                thinking_tokens = AGENTIC_THINKING_TOKEN_BUDGET
+            _schema_for_count = getattr(self, "_native_tools_schema", None) \
+                if getattr(self, "_native_toolcalls_active", False) else None
+            tool_schema_chars = len(json.dumps(_schema_for_count)) if _schema_for_count else 0
+            reserve = context_budget.reply_reserve(ctx_window, max_tokens, thinking_tokens)
+            prompt_target = int(ctx_window) - reserve
+
+            def _count(msgs: List[Dict[str, str]]) -> int:
+                return context_budget.estimate(model_name, msgs, extra_chars=tool_schema_chars)
+
+            estimated = _count(messages)
+            if estimated > prompt_target:
+                logger.warning(
+                    f"Prompt ~{estimated} tokens exceeds the {prompt_target} left of the "
+                    f"{ctx_window}-token window after {reserve} for the reply. Pruning messages..."
+                )
+                messages = self._prune_messages_to_fit(messages, ctx_window, target=prompt_target, count=_count)
+                estimated = _count(messages)
+            raw_estimate = context_budget.raw_tokens(messages) + int(tool_schema_chars / context_budget.CHARS_PER_TOKEN)
+            num_predict = max(1, min(max_tokens + thinking_tokens, int(ctx_window) - estimated))
+            if num_predict < max_tokens + thinking_tokens:
+                logger.info(
+                    f"Reply budget capped: num_predict {max_tokens + thinking_tokens} -> {num_predict} "
+                    f"(ctx={ctx_window}, prompt~{estimated})"
+                )
 
             # Sampling knobs come from services.sampling_profiles (single source
             # of truth) so runtime chat matches what get_default_llm builds and
@@ -6421,7 +6455,7 @@ class UnifiedChatEngine:
                 retry_kwargs["options"] = sampling_profiles.profile_options(
                     sampling_profiles.DEFAULT_PROFILE,
                     num_ctx=ctx_window,
-                    num_predict=num_predict if reasons_anyway else max_tokens,
+                    num_predict=num_predict if reasons_anyway else min(max_tokens, num_predict),
                     extra={"num_keep": -1, **placement},
                 )
                 accumulated.clear()
@@ -6435,6 +6469,42 @@ class UnifiedChatEngine:
                     content = _REASONING_ONLY_FALLBACK_TEXT
                     if emit_tokens:
                         emit_fn("chat:token", {"content": content, "session_id": session_id})
+
+            context_budget.observe(model_name, raw_estimate, input_tokens)
+            self._last_call_window = {"num_ctx": int(ctx_window), "prompt_tokens": int(input_tokens or 0)}
+            context_budget.record(
+                model=model_name, session=session_id, iteration=iteration, num_ctx=int(ctx_window),
+                estimated=estimated, raw=raw_estimate, prompt_tokens=input_tokens, output_tokens=output_tokens,
+                num_predict=num_predict, thinking=bool(think_on or reasons_anyway), done_reason=done_reason,
+                retry=_full_window_retry,
+            )
+
+            # The window filled before the reply could be written because the
+            # prompt counted more than its estimate: fit it again at this
+            # call's own measured tokens-per-estimate and ask once more. What
+            # streamed so far is cleared from the page (chat:token reset).
+            if (
+                done_reason == "length" and not _full_window_retry
+                and int(input_tokens or 0) > prompt_target
+                and context_budget.filled_window(int(ctx_window), int(input_tokens or 0), int(output_tokens or 0))
+                and not _native_tool_calls_acc and not is_aborted(session_id)
+            ):
+                logger.warning(
+                    f"Window filled at {input_tokens}+{output_tokens}/{ctx_window} tokens "
+                    f"(estimated {estimated}); refitting the prompt and asking again"
+                )
+                if emit_tokens:
+                    emit_fn("chat:token", {"content": "", "reset": True, "session_id": session_id})
+                measured = int(input_tokens) / max(1, raw_estimate)
+                refit = self._prune_messages_to_fit(
+                    messages, ctx_window, target=prompt_target,
+                    count=lambda msgs: int((context_budget.raw_tokens(msgs)
+                                            + tool_schema_chars / context_budget.CHARS_PER_TOKEN) * measured) + 1,
+                )
+                return self._call_llm_streaming(
+                    refit, emit_fn, session_id, emit_tokens=emit_tokens,
+                    max_tokens=max_tokens, iteration=iteration, _full_window_retry=True,
+                )
 
             # Hand the collected structured tool_calls back to the ReACT loop
             # out-of-band (the return signature is fixed at (text, in_tok,
@@ -6797,43 +6867,49 @@ class UnifiedChatEngine:
             logger.debug("previous reply's tools unavailable for %s", session_id, exc_info=True)
             return True
 
-    def _load_history(self, session_id: str, limit: int = 20) -> List[Dict[str, str]]:
-        """Load conversation history from DB (thread-safe with app context)."""
+    def _load_history(self, session_id: str, limit: Optional[int] = 20) -> List[Dict[str, str]]:
+        """Load conversation history from DB (thread-safe with app context).
+
+        ``limit=None``: the running summary and every message after it
+        (chat_memory); a number: the summary and that many latest messages.
+        """
+        self._older_history = False
         try:
             from backend.models import LLMSession, LLMMessage, db
             ctx = self.app.app_context() if self.app else None
             if ctx:
                 ctx.push()
             try:
-                from backend.models import LLMSessionSummary
                 session = db.session.get(LLMSession, session_id)
                 if not session:
                     return []
                 # The message this turn is answering was saved on arrival; the
                 # turn sends it as the new message, so history leaves it out.
+                from backend.services import chat_memory
                 from backend.services.chat_turn import arrived_question
-                query = LLMMessage.query.filter_by(session_id=session_id)
                 arrived = arrived_question(session_id)
-                if arrived is not None:
-                    query = query.filter(LLMMessage.id != arrived)
-                messages = (
-                    query
-                    .order_by(LLMMessage.timestamp.desc())
-                    .limit(limit)
-                    .all()
-                )
-                messages.reverse()
+                summary = chat_memory.latest_summary(session_id)
+                if limit is None:
+                    messages, more = chat_memory.tail_messages(
+                        session_id, summary.end_message_id if summary else None, exclude_id=arrived,
+                    )
+                    self._older_history = bool(summary) or more or len(messages) > chat_memory.KEEP_RECENT_MESSAGES
+                else:
+                    query = LLMMessage.query.filter_by(session_id=session_id)
+                    if arrived is not None:
+                        query = query.filter(LLMMessage.id != arrived)
+                    messages = (
+                        query
+                        .order_by(LLMMessage.timestamp.desc())
+                        .limit(limit)
+                        .all()
+                    )
+                    messages.reverse()
                 result = []
-                summary = (
-                    LLMSessionSummary.query
-                    .filter_by(session_id=session_id)
-                    .order_by(LLMSessionSummary.created_at.desc())
-                    .first()
-                )
                 if summary and summary.summary:
                     result.append({
                         "role": "assistant",
-                        "content": "Earlier conversation summary:\n" + summary.summary[:1800],
+                        "content": "Earlier conversation summary:\n" + summary.summary,
                     })
                 last_reply = next((m for m in reversed(messages) if m.role == "assistant"), None)
                 for m in messages:
@@ -7439,9 +7515,12 @@ You are a private, local AI assistant running on the user's own hardware. There 
         return sum(len(m.get("content", "")) // 3 + 4 for m in messages)
 
     def _prune_messages_to_fit(
-        self, messages: List[Dict[str, str]], ctx_window: int
+        self, messages: List[Dict[str, str]], ctx_window: int,
+        target: Optional[int] = None, count: Optional[Callable] = None,
     ) -> List[Dict[str, str]]:
-        """Shrink the message list to fit within 85 % of *ctx_window*.
+        """Shrink the message list to fit within *target* tokens (85 % of
+        *ctx_window* when not given), counted with *count* (the static
+        estimate when not given).
 
         Pruning tiers — oldest message within each tier is dropped first:
 
@@ -7461,9 +7540,12 @@ You are a private, local AI assistant running on the user's own hardware. There 
           • messages[-2:] — the two most-recent messages (current user message
                             and the immediately preceding assistant turn if any)
         """
-        target = int(ctx_window * 0.85)
+        if target is None:
+            target = int(ctx_window * 0.85)
+        if count is None:
+            count = self._estimate_tokens
 
-        if self._estimate_tokens(messages) <= target:
+        if count(messages) <= target:
             return messages
 
         n = len(messages)
@@ -7497,7 +7579,7 @@ You are a private, local AI assistant running on the user's own hardware. There 
         pruned: set = set()
         for idx in candidates:
             remaining = [m for j, m in enumerate(messages) if j not in pruned]
-            if self._estimate_tokens(remaining) <= target:
+            if count(remaining) <= target:
                 break
             pruned.add(idx)
             logger.debug(
@@ -7518,10 +7600,14 @@ You are a private, local AI assistant running on the user's own hardware. There 
             notice += (f"; the whole results {', '.join(kept)} can be reopened with read_result."
                        if kept else ".")
             result.insert(1, {"role": "system", "content": notice})
+        if any(_tier(j) == 2 for j in pruned):
+            result.insert(1, {"role": "system", "content": (
+                "Older messages of this conversation are not shown here to fit the context window. "
+                "They are saved: recall_conversation searches them by words.")})
         if pruned:
             logger.info(
                 f"Context pruning: {n} → {len(result)} messages "
-                f"(~{self._estimate_tokens(result)} estimated tokens, "
+                f"(~{count(result)} estimated tokens, "
                 f"window={ctx_window}, target={target})"
             )
         return result
@@ -7686,76 +7772,18 @@ You are a private, local AI assistant running on the user's own hardware. There 
         return new_id
 
     def _maybe_summarize_session(self, session_id: str, keep_recent: int = 24, chunk_size: int = 24):
-        """Persist a compact summary for older messages in active chat sessions."""
+        """Fold older messages into the conversation's running summary, in the
+        background after the reply (chat_memory). Not while a job holds the GPU:
+        the summary would load the chat model onto the card the job is using."""
         try:
-            from flask import has_app_context
-            from backend.models import LLMMessage, LLMSessionSummary, db
-
-            has_context = has_app_context()
-            ctx = None
-            if not has_context and self.app:
-                ctx = self.app.app_context()
-                ctx.push()
-            try:
-                total = LLMMessage.query.filter_by(session_id=session_id).count()
-                if total <= keep_recent + chunk_size:
-                    return
-
-                cutoff_messages = (
-                    LLMMessage.query
-                    .filter_by(session_id=session_id)
-                    .order_by(LLMMessage.timestamp.asc())
-                    .limit(max(1, total - keep_recent))
-                    .all()
-                )
-                if not cutoff_messages:
-                    return
-
-                last_summary = (
-                    LLMSessionSummary.query
-                    .filter_by(session_id=session_id)
-                    .order_by(LLMSessionSummary.created_at.desc())
-                    .first()
-                )
-                last_summarized_id = last_summary.end_message_id if last_summary else None
-                unsummarized = [
-                    msg for msg in cutoff_messages
-                    if last_summarized_id is None or msg.id > last_summarized_id
-                ][:chunk_size]
-                if len(unsummarized) < chunk_size:
-                    return
-
-                previous = (last_summary.summary + "\n") if last_summary else ""
-                lines = []
-                for msg in unsummarized:
-                    content = re.sub(r"\s+", " ", msg.content or "").strip()
-                    if content:
-                        lines.append(f"{msg.role}: {content[:220]}")
-                if not lines:
-                    return
-
-                summary_text = (previous + "\n".join(lines)).strip()
-                if len(summary_text) > 5000:
-                    summary_text = summary_text[-5000:]
-
-                db.session.add(LLMSessionSummary(
-                    session_id=session_id,
-                    start_message_id=unsummarized[0].id,
-                    end_message_id=unsummarized[-1].id,
-                    summary=summary_text,
-                    message_count=len(unsummarized),
-                ))
-                db.session.commit()
-            finally:
-                if ctx:
-                    ctx.pop()
+            from backend.services import chat_memory
+            from backend.utils.ollama_resource_manager import gpu_job_running
+            if getattr(self, "_render_time", None) is not None or gpu_job_running():
+                return
+            from backend.config import get_chat_keep_alive
+            chat_memory.schedule(self.app, session_id, self.llm, keep_alive=get_chat_keep_alive())
         except Exception as e:
-            logger.debug(f"Session summary update skipped for {session_id}: {e}")
-            try:
-                from backend.models import db
-                db.session.rollback()
-            except Exception:
-                pass
+            logger.debug(f"Conversation summary not scheduled for {session_id}: {e}")
 
     def _normalize_parameters(self, params: Dict[str, Any], tool_name: Optional[str] = None) -> Dict[str, Any]:
         """Normalize tool parameters - coerce string values using tool schema when available."""
