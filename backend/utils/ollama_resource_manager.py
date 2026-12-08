@@ -109,15 +109,29 @@ class OverheadProfile(NamedTuple):
 # floor covers 0.8b and 2b, whose cache does not shrink with their size. The
 # /api/tags file size charged as weights covered every CPU total; on the card
 # the ~0.6 GB above it is the runner's CUDA context, inside GPU_RESERVE_MB.
+#
+# qwen4exp (Qwen 4, 35b-a3b: 56.4B total, MoE, full attention on 10 of 41
+# layers, 2 KV heads). Measured 2026-12-08 on Ollama's llamacpp runner, f16
+# cache, 16 GiB card, from the runner's own llama_kv_cache lines: main + indexer
+# + draft-head caches 110 MiB @4096, 440 @16384, 1760 @65536, 7040 @262144,
+# i.e. 0.0269 MiB (0.0282 MB) per token at every size; compute buffers grew
+# ~240 MiB across the whole range. The fallback charged 4.5 MB/token and sized
+# the model at the 4096 floor, where a tool turn's prompt left ~35 tokens for
+# the reply. The slope below carries ~20% margin; the floor holds that for
+# smaller variants, whose cache does not shrink with their parameter count.
+# Ollama's /api/ps size is no use here: it fell as num_ctx rose, because the
+# runner trades weight layers for cache to keep the card full.
 OVERHEAD_PROFILES: Dict[str, OverheadProfile] = {
     "gemma4": OverheadProfile(mb_per_b_per_ctx=0.0015, fixed_mb_per_b=110.0),
     "qwen35": OverheadProfile(mb_per_b_per_ctx=0.0087, fixed_mb_per_b=0.0, min_mb_per_ctx=0.019),
+    "qwen4exp": OverheadProfile(mb_per_b_per_ctx=0.0006, fixed_mb_per_b=0.0, min_mb_per_ctx=0.034),
 }
 
 # Name patterns for families whose /api/show "family" may be missing or generic.
 _FAMILY_NAME_PATTERNS = {
     "gemma4": r"gemma[\-_]?4",
     "qwen35": r"qwen[\-_]?3[\.\-_]?5(?!\d)",
+    "qwen4exp": r"qwen[\-_]?4(?![\d.])",
 }
 
 # Unmeasured families: 0.08 MB per billion params per context token, the top of
