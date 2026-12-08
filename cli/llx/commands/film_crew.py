@@ -47,7 +47,7 @@ def film_crew_list(
         if not isinstance(rows, list):
             rows = []
         if json_out or output.is_pipe():
-            output.print_json(rows)
+            output.print_json({"status": "success", "data": {"productions": rows}})
             return
         table = [{
             "id": r.get("id", ""),
@@ -83,7 +83,7 @@ def film_crew_create(
         data = _client(server).post("/api/production", json=body)
         result = _unwrap(data)
         if json_out or output.is_pipe():
-            output.print_json(result)
+            output.print_json({"status": "success", "data": result})
             return
         prod_id = result.get("id", "")
         stage = result.get("current_stage", "")
@@ -110,7 +110,7 @@ def film_crew_status(
     try:
         data = _unwrap(_client(server).get(f"/api/production/{prod_id}"))
         if json_out or output.is_pipe():
-            output.print_json(data)
+            output.print_json({"status": "success", "data": data})
             return
         shots = data.get("shots") or []
         output.print_kv({
@@ -134,11 +134,17 @@ def film_crew_delete(
     prod_id: int = typer.Argument(..., help="Production id"),
     force: bool = typer.Option(False, "--force", "-f", help="Skip confirmation"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+    json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Delete a production and its shots. Subjects are kept."""
+    json_out = json_out or get_global_json()
+    output.set_json_mode(json_out)
     output.confirm_destructive(f"Delete Film Crew production {prod_id}?", force)
     try:
         _client(server).delete(f"/api/production/{prod_id}")
-        output.print_success(f"Deleted production {prod_id}")
+        if json_out or output.is_pipe():
+            output.print_json({"status": "success", "data": {"id": prod_id, "deleted": True}})
+        else:
+            output.print_success(f"Deleted production {prod_id}")
     except LlxError as e:
         raise output.fail(e)

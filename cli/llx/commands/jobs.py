@@ -216,7 +216,7 @@ def jobs_cancel(
             data = client.post(f"/api/jobs/{unified_id}/cancel")
             if not data.get("cancelled"):
                 reason = data.get("reason") or f"Job {job_id} was not cancelled"
-                if json_out or output.is_pipe():
+                if json_out:
                     output.print_json({"status": "error", "data": data,
                                        "error": {"code": "CANCEL_FAILED", "message": reason}})
                 else:

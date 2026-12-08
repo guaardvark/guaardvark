@@ -180,3 +180,58 @@ def test_backup_create_sends_long_timeout(monkeypatch):
     result = runner.invoke(app, ["backup", "create", "--json"])
     assert result.exit_code == 0
     assert sent["timeout"] == 1234.0
+
+
+# ---- JSON envelopes --------------------------------------------------------
+
+class _DeleteClient:
+    server_url = "http://localhost:5002"
+
+    def __init__(self):
+        self.deleted = []
+
+    def get(self, endpoint, **params):
+        if endpoint == "/api/production":
+            return {"data": {"productions": [{"id": 3, "name": "Short", "current_stage": "script"}]}}
+        if endpoint.startswith("/api/production/"):
+            return {"data": {"id": 3, "name": "Short", "shots": []}}
+        return {}
+
+    def delete(self, path):
+        self.deleted.append(path)
+        return {}
+
+
+def test_film_crew_list_and_status_are_wrapped(monkeypatch):
+    monkeypatch.setattr("llx.commands.film_crew.get_client", lambda server=None: _DeleteClient())
+    listed = json.loads(runner.invoke(app, ["film-crew", "list", "--json"]).stdout)
+    assert listed["status"] == "success" and listed["data"]["productions"][0]["id"] == 3
+    status = json.loads(runner.invoke(app, ["film-crew", "status", "3", "--json"]).stdout)
+    assert status == {"status": "success", "data": {"id": 3, "name": "Short", "shots": []}}
+
+
+def test_logs_stats_and_search_are_wrapped(monkeypatch, tmp_path):
+    (tmp_path / "backend.log").write_text("ok\nERROR boom\n", encoding="utf-8")
+    monkeypatch.setattr("llx.commands.logs._log_dir", lambda: str(tmp_path))
+    monkeypatch.setattr("llx.commands.logs.SERVICE_LOGS", {"backend": "backend.log"})
+    stats = json.loads(runner.invoke(app, ["logs", "stats", "--json"]).stdout)
+    assert stats["status"] == "success" and stats["data"]["services"]["backend"]["errors"] == 1
+    found = json.loads(runner.invoke(app, ["logs", "search", "boom", "--json"]).stdout)
+    assert found["status"] == "success" and found["data"]["matches"][0]["line_number"] == 2
+
+
+def test_delete_commands_take_json(monkeypatch):
+    fake = _DeleteClient()
+    for module in ("projects", "videos", "music_video", "film_crew", "backup"):
+        monkeypatch.setattr(f"llx.commands.{module}.get_client", lambda server=None: fake)
+    cases = [
+        (["projects", "delete", "7"], {"id": 7, "deleted": True}),
+        (["videos", "delete", "VideoBatch_x"], {"batch_id": "VideoBatch_x", "deleted": True}),
+        (["music-video", "delete", "8"], {"id": 8, "deleted": True}),
+        (["film-crew", "delete", "9"], {"id": 9, "deleted": True}),
+        (["backup", "delete", "b.zip"], {"file": "b.zip", "deleted": True}),
+    ]
+    for argv, data in cases:
+        result = runner.invoke(app, argv + ["--force", "--json"])
+        assert result.exit_code == 0, (argv, result.output)
+        assert json.loads(result.stdout) == {"status": "success", "data": data}

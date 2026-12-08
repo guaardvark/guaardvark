@@ -104,13 +104,19 @@ def projects_delete(
     project_id: int = typer.Argument(..., help="Project ID"),
     force: bool = typer.Option(False, "--force", "-f", help="Skip confirmation"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+    json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Delete a project."""
     server = server or get_global_server()
+    json_out = json_out or get_global_json()
+    output.set_json_mode(json_out)
     output.confirm_destructive(f"Delete project {project_id}?", force)
     try:
         client = get_client(server)
         client.delete(f"/api/projects/{project_id}")
-        output.print_success(f"Deleted project {project_id}")
+        if json_out or output.is_pipe():
+            output.print_json({"status": "success", "data": {"id": project_id, "deleted": True}})
+        else:
+            output.print_success(f"Deleted project {project_id}")
     except LlxError as e:
         raise output.fail(e)
