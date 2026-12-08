@@ -20,6 +20,7 @@ from pathlib import Path
 import ollama
 import pytest
 
+from backend.services import decision_families
 from backend.services import nl_control_plane as ncp
 from backend.services.decision_data import DECISIONS
 from backend.services.decision_prompt import wording_sha
@@ -36,7 +37,8 @@ def _replies():
         for run in data["runs"]:
             for reply in run["replies"]:
                 if reply["reason"] not in NOT_REPLAYABLE:
-                    yield pytest.param(data["decision"], reply, id=f"{data['decision']}-{run['digest']}-{reply['id']}")
+                    yield pytest.param(data["decision"], reply, run.get("backend", "chat"),
+                                       id=f"{data['decision']}-{run['digest']}-{reply['id']}")
 
 
 def test_there_are_recordings():
@@ -75,12 +77,24 @@ def replay(monkeypatch):
     return text
 
 
-@pytest.mark.parametrize("decision_id, reply", list(_replies()))
-def test_a_recorded_reply_reads_the_same_today(replay, decision_id, reply):
+@pytest.mark.parametrize("decision_id, reply, backend", list(_replies()))
+def test_a_recorded_reply_reads_the_same_today(replay, monkeypatch, decision_id, reply, backend):
     entry = DECISIONS[decision_id]
     item = next(i for i in load_set(entry["set"])["items"] if i["id"] == reply["id"])
     replay["raw"] = reply["raw"]
-    asked = ncp.ask_question(entry, item["state"], model="recorded:replay", timeout_s=5.0, num_ctx=8192)
+    if backend == "systemone":
+        # A decision model's reply is the /v1/systemone response body.
+        class Response:
+            status_code = 200
+            text = reply["raw"]
+
+            def json(self):
+                return json.loads(reply["raw"])
+
+        monkeypatch.setattr("requests.post", lambda *a, **k: Response())
+        asked = decision_families.ask_systemone(entry, item["state"], model="recorded:replay", timeout_s=5.0)
+    else:
+        asked = ncp.ask_question(entry, item["state"], model="recorded:replay", timeout_s=5.0, num_ctx=8192)
     assert asked.reason == reply["reason"]
     if asked.reason == "ok":
         assert asked.answer == reply["answer"]

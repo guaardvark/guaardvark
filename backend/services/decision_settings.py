@@ -165,3 +165,30 @@ def clear_cache() -> None:
     with _lock:
         _cache.clear()
         _env_seen.update(raw=None, modes={})
+
+
+DECIDER_SETTING = "decision_model"
+_decider_cache: dict = {}
+
+
+def get_decision_model() -> str:
+    """The model decide() asks instead of the chat model ("" = the chat model, the default).
+
+    One settings row, ``decision_model``: the Ollama name of a decision model (one Ollama lists with the
+    "decision" capability) or of another chat model. It is used only while it is loaded and staying loaded;
+    decide() never loads it. Never raises.
+    """
+    now = time.monotonic()
+    with _lock:
+        hit = _decider_cache.get("value")
+    if hit is not None and now - hit[1] < CACHE_TTL_S:
+        return hit[0]
+    try:
+        value = _read_row(DECIDER_SETTING)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("decision model setting: %s", e)
+        value = None
+    name = value.strip() if isinstance(value, str) else ""
+    with _lock:
+        _decider_cache["value"] = (name, now)
+    return name

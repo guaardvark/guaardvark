@@ -503,16 +503,22 @@ def decide(
     2. ``state`` has exactly the declared fields, each within its max_chars;
        an oversized field is refused ("too_long"), never truncated;
     3. no GPU job is running and the exclusive GPU lock is free;
-    4. the turn's chat model is loaded on the GPU and staying loaded;
+    4. the model to ask is loaded on the GPU and staying loaded: the
+       decision_model setting's model when it is loaded, else the turn's
+       chat model;
     5. it is not one of ``exclude_models`` and shares no build or family
        with them (decision_data.INDEPENDENCE);
     6. a MEASURED_ACCURACY row for that build's digest, with the current
        wording and labelled set, reaches the decision's floor at its lower
-       bound (decision_evidence.qualifies); without one, on acts as shadow
-       ("below_floor").
+       bound (decision_evidence.qualifies), or a row measured on another
+       build of the same family that a canary carried over to this one
+       (decision_families); without one, on acts as shadow ("below_floor")
+       and a canary for this build is queued when a family row exists.
 
-    The model then gets the measured prompt at temperature 0, with the
-    context length it is loaded with and ``timeout_s`` as the limit.
+    The model is asked through its adapter (decision_families.adapter_for):
+    a chat model gets the measured prompt at temperature 0, with the context
+    length it is loaded with; a decision model is asked through
+    /v1/systemone; ``timeout_s`` is the limit either way.
 
     What the answer may do is limited in data, whatever the model says. An
     answer in the entry's ``unlocks`` is refused ("third_party_unlock", the
@@ -565,7 +571,7 @@ def decide(
             return result
         _record({
             "ts": time.time(), "decision": decision, "layer": entry["layer"], "mode": mode, "run": run,
-            "backend": "chat", "model": result.model, "digest": result.digest,
+            "backend": _backend_of(result.model), "model": result.model, "digest": result.digest,
             "state_sha256": sha, "state_chars": chars,
             "llm_answer": asked.answer if asked and asked.reason == "ok" else None,
             "llm_confidence": asked.confidence if asked else None,
@@ -579,6 +585,15 @@ def decide(
         if mode == "on" and entry is not None and _fails_closed(entry):
             return DecisionResult(decision, entry["safe_side"], "safe_side", "error", latency_ms=_ms(started))
         return DecisionResult(decision, fallback, "fallback", "error", latency_ms=_ms(started))
+
+
+def _backend_of(model: Optional[str]) -> Optional[str]:
+    """How ``model`` is asked, for the record ("chat" or "systemone"); None when no model was."""
+    if not model:
+        return None
+    from backend.services.decision_families import adapter_for
+
+    return adapter_for(model)
 
 
 def _live_model(ctx: Optional[Mapping[str, Any]], authors: Optional[tuple]):
@@ -595,7 +610,14 @@ def _live_model(ctx: Optional[Mapping[str, Any]], authors: Optional[tuple]):
     if busy:
         return "gpu_busy", None, None, None
     model = _chat_model(ctx)
-    resident = _resident(model) if model else None
+    from backend.services.decision_settings import get_decision_model
+
+    decider = get_decision_model()
+    resident = _resident(decider) if decider else None
+    if resident:
+        model = decider
+    else:
+        resident = _resident(model) if model else None
     if not resident:
         return "not_resident", model, None, None
     digest = _short_digest(resident.get("digest")) or None
@@ -661,15 +683,23 @@ def _queue_shadow(entry, decision, state, fallback, timeout_s, ctx, run, authors
             if not reason:
                 reason, model, digest, num_ctx = _live_model(turn, authors)
             if not reason:
-                asked = ask_question(entry, state, model=model,
-                                     timeout_s=max(float(timeout_s), SHADOW_TIMEOUT_S), num_ctx=num_ctx)
+                from backend.services import decision_families
+
+                from backend.services.decision_evidence import qualifies
+
+                backend = decision_families.adapter_for(model)
+                if not qualifies(decision, digest, backend=backend, model=model):
+                    decision_families.request_canary(decision, model, digest, num_ctx)
+                asked = decision_families.ask(entry, state, model=model,
+                                              timeout_s=max(float(timeout_s), SHADOW_TIMEOUT_S), num_ctx=num_ctx,
+                                              adapter=backend)
                 reason = "shadow" if asked.reason == "ok" else asked.reason
         except Exception as e:  # noqa: BLE001 - a shadow question never reaches the turn
             logger.warning("decide(%s) shadow question failed: %s", decision, e)
             reason = "error"
         _record({
             "ts": time.time(), "decision": decision, "layer": entry["layer"], "mode": "shadow", "run": run,
-            "backend": "chat", "model": model, "digest": digest,
+            "backend": _backend_of(model), "model": model, "digest": digest,
             "state_sha256": sha, "state_chars": chars,
             "llm_answer": asked.answer if asked and asked.reason == "ok" else None,
             "llm_confidence": asked.confidence if asked else None,
@@ -719,7 +749,7 @@ def _decide_live(entry, decision, state, fallback, mode, timeout_s, ctx, run, au
     if run not in RUN_KINDS:
         logger.error("decide(%s): unknown run kind %r", decision, run)
         return refuse("error")
-    if run not in policy["runs"] or "chat" not in policy["backends"]:
+    if run not in policy["runs"] or not {"chat", "systemone"} & set(policy["backends"]):
         return refuse("batch_only")
     if run in policy["author_must_differ"] and authors is None:
         return refuse("author_unknown")
@@ -732,10 +762,18 @@ def _decide_live(entry, decision, state, fallback, mode, timeout_s, ctx, run, au
     problem, model, digest, num_ctx = _live_model(ctx, authors)
     if problem:
         return refuse(problem, model, digest)
-    if not qualifies(decision, digest):
+    from backend.services import decision_families
+
+    backend = decision_families.adapter_for(model)
+    if backend not in policy["backends"]:
+        return refuse("batch_only", model, digest)
+    if not qualifies(decision, digest, backend=backend, model=model):
+        # A new build of a measured family: check it in the background, off the person's wait.
+        decision_families.request_canary(decision, model, digest, num_ctx)
         return refuse("below_floor", model, digest)
 
-    asked = ask_question(entry, state, model=model, timeout_s=max(0.1, float(timeout_s)), num_ctx=num_ctx)
+    asked = decision_families.ask(entry, state, model=model, timeout_s=max(0.1, float(timeout_s)),
+                                  num_ctx=num_ctx, adapter=backend)
     if asked.reason != "ok":
         return refuse(asked.reason, model, digest)
     if asked.answer in entry["unlocks"] and any(src == "third_party" for src, _ in entry["state"].values()):

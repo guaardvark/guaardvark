@@ -35,6 +35,8 @@ data/video_editor_session.json.migrated
 data/ab_tests/
 data/autoresearch/
 data/active_model.json
+data/decisions/
+data/pages/
 data/rag_experiment_config.json
 data/rag_experiment_config.json.tmp
 

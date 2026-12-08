@@ -169,7 +169,8 @@ def labelled_set_version(set_name: Optional[str]) -> Optional[int]:
     return version if isinstance(version, int) and not isinstance(version, bool) else None
 
 
-def qualifying_row(decision: str, digest: Optional[str], *, backend: str = "chat") -> Optional[dict]:
+def qualifying_row(decision: str, digest: Optional[str], *, backend: str = "chat",
+                   model: Optional[str] = None) -> Optional[dict]:
     """The MEASURED_ACCURACY row that lets ``decision`` run on the build
     ``digest`` (an Ollama manifest digest, full or prefix), or None.
 
@@ -179,8 +180,11 @@ def qualifying_row(decision: str, digest: Optional[str], *, backend: str = "chat
     QUALIFY_BY_RULE, beats today's rule on that set by the rule margin. A gate must also have
     missed none of the set's injection items: a gate row without
     ``injection_misses`` 0 does not count. Rows for other builds never
-    transfer, whatever their names: Ollama 0.40 lists one name under two
-    builds and one build under several names.
+    transfer by name alone: Ollama 0.40 lists one name under two builds and
+    one build under several names. With ``model`` given, a row measured on
+    another build of that model's family also counts once a canary has
+    passed on this build (decision_families.inherited_row); the returned
+    row then carries ``inherited_by`` and the canary result.
     """
     from backend.services.decision_data import DECISIONS, MEASURED_ACCURACY
     from backend.services.decision_prompt import wording_sha
@@ -192,9 +196,15 @@ def qualifying_row(decision: str, digest: Optional[str], *, backend: str = "chat
         return None
     wording = wording_sha(entry)
     set_version = labelled_set_version(entry.get("set"))
-    for row in MEASURED_ACCURACY.get(decision, ()):
-        if row.get("backend") != backend or _short_digest(row.get("digest")) != build:
-            continue
+    rows = [r for r in MEASURED_ACCURACY.get(decision, ())
+            if r.get("backend") == backend and _short_digest(r.get("digest")) == build]
+    if model:
+        from backend.services.decision_families import inherited_row
+
+        inherited = inherited_row(decision, model, build, backend)
+        if inherited and inherited.get("canary", {}).get("wording_sha") == wording:
+            rows.append(inherited)
+    for row in rows:
         if row.get("wording_sha") != wording or set_version is None or row.get("set_version") != set_version:
             continue
         if entry["type"] == "gate" and row.get("injection_misses") != 0:
@@ -227,6 +237,6 @@ def _beats_rule(decision: str, set_version: int, correct: int, n: int) -> bool:
     return False
 
 
-def qualifies(decision: str, digest: Optional[str], *, backend: str = "chat") -> bool:
+def qualifies(decision: str, digest: Optional[str], *, backend: str = "chat", model: Optional[str] = None) -> bool:
     """Whether ``decision`` may run on the build ``digest`` (see qualifying_row)."""
-    return qualifying_row(decision, digest, backend=backend) is not None
+    return qualifying_row(decision, digest, backend=backend, model=model) is not None

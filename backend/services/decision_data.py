@@ -65,7 +65,10 @@ SOURCES = ("system", "user", "third_party", "machine")
 #                       waiting on the answer), "unattended" (a loop acting on
 #                       its own), "batch" (an offline pass over many items)
 #   backends            what may answer: "chat" is the chat model already
-#                       loaded; "batch" is a batch backend, not built yet
+#                       loaded; "systemone" is a decision model already loaded
+#                       (one Ollama lists with the "decision" capability, asked
+#                       through /v1/systemone; chosen with the decision_model
+#                       setting); "batch" is a batch backend, not built yet
 #   author_must_differ  run kinds whose caller must name the models that wrote
 #                       what is being judged (decide's exclude_models; an
 #                       empty tuple when nothing was written by a model); the
@@ -76,15 +79,15 @@ SOURCES = ("system", "user", "third_party", "machine")
 RUN_KINDS = ("interactive", "unattended", "batch")
 BACKEND_POLICY: dict = {
     "L1": {
-        "runs": RUN_KINDS, "backends": ("chat",), "author_must_differ": (), "when_unanswered": "fallback",
+        "runs": RUN_KINDS, "backends": ("chat", "systemone"), "author_must_differ": (), "when_unanswered": "fallback",
         "why": "Turn routing: a person is waiting, so only the chat model already loaded answers.",
     },
     "L2": {
-        "runs": RUN_KINDS, "backends": ("chat",), "author_must_differ": (), "when_unanswered": "fallback",
+        "runs": RUN_KINDS, "backends": ("chat", "systemone"), "author_must_differ": (), "when_unanswered": "fallback",
         "why": "Checks inside one reply: the chat model already loaded answers.",
     },
     "L3": {
-        "runs": RUN_KINDS, "backends": ("chat", "batch"), "author_must_differ": ("unattended", "batch"),
+        "runs": RUN_KINDS, "backends": ("chat", "systemone", "batch"), "author_must_differ": ("unattended", "batch"),
         "when_unanswered": "fallback",
         "why": (
             "Pipeline gates. With a person present the chat model answers; a loop acting on its own uses a batch "
@@ -92,14 +95,14 @@ BACKEND_POLICY: dict = {
         ),
     },
     "L4": {
-        "runs": RUN_KINDS, "backends": ("chat",), "author_must_differ": (), "when_unanswered": "safe_side",
+        "runs": RUN_KINDS, "backends": ("chat", "systemone"), "author_must_differ": (), "when_unanswered": "safe_side",
         "why": (
             "Verification. The chat model checks text only (state is text; visual checks stay with the vision "
             "model), and a check that could not answer means not verified, never done or a match."
         ),
     },
     "L5": {
-        "runs": ("batch",), "backends": ("batch", "chat"), "author_must_differ": ("batch",),
+        "runs": ("batch",), "backends": ("batch", "chat", "systemone"), "author_must_differ": ("batch",),
         "when_unanswered": "fallback",
         "why": (
             "Learning and batch work runs in batch passes only, never on a request, judged by a model other than "
@@ -165,16 +168,29 @@ DECISION_MODEL_THRESHOLD = {"nimble": 0.95, "tev1": 0.8}
 # Anything that recommends or installs a decision model reads this first; a
 # family missing here counts as blocked.
 LICENCE_STATUSES = ("recommendable", "measure_only", "blocked")
-DECISION_MODEL_LICENCE = {
-    # Bespoke Labs Nimble 9B: Apache-2.0 (model card and LICENSE file).
-    "nimble": "recommendable",
-    # Together AI Tev1: the model card says the license for the fine-tuned
-    # weights is still being finalized (checked 2026-10-06).
-    "tev1": "measure_only",
-    # Cloudflare Clef: Apache-2.0. Not measured: clef-flash did not run on
-    # Ollama when checked (2026-10-06), and it must before it is offered.
-    "clef": "recommendable",
+# Kept as its own name for readers of the license statuses; the statuses live in DECISION_FAMILIES (below).
+DECISION_MODEL_LICENCE: dict = {}
+
+# Decision models by family, keyed by the model's name without its tag (every tag of a name shares these).
+# How a model is asked is read from Ollama (decision_families.adapter_for); what is declared here is what
+# Ollama cannot say: the license status (LICENCE_STATUSES), the base model it was trained from (lineage,
+# for independence: two fine-tunes of one base share its blind spots), and limits found by measuring.
+#   max_input_tokens  the longest state the model scores; longer is refused before asking
+#   noul_threshold    P(true) at or above which a systemone "noul" answer counts as true, when measured
+DECISION_FAMILIES = {
+    # Apache-2.0 (model card, LICENSE). Scores at most 8,192 tokens of input (library page).
+    "nimble": {"license": "recommendable", "lineage": "qwen3.5-9b", "max_input_tokens": 8192},
+    # Weights license still being finalized (model card, 2026-10-06). Rejects input over 2,050 tokens
+    # (measured 2026-10-06).
+    "tev1": {"license": "measure_only", "lineage": None, "max_input_tokens": 2050},
+    # Apache-2.0. Did not run on Ollama when checked (2026-10-06).
+    "clef": {"license": "recommendable", "lineage": None},
+    # Apache-2.0 (Hugging Face model card, v1.3, 2026-11). Distilled to 4B on Qwen3.5-4B.
+    "pplx-decider-flash": {"license": "recommendable", "lineage": "qwen3.5-4b"},
+    # LFM Open License v1.0: whether it may be offered is the owner's decision; until then measure only.
+    "d1": {"license": "measure_only", "lineage": "lfm2.5"},
 }
+DECISION_MODEL_LICENCE.update({name: entry["license"] for name, entry in DECISION_FAMILIES.items()})
 
 # Code that decides whether something may happen at all. A guard must give the
 # same answer for the same input every time and must hold when every model is
@@ -1508,39 +1524,72 @@ DECISIONS: dict = {
 # without a draft number), so their holdout items were seen while tuning;
 # write fresh holdout items before treating those two scores as unbiased.
 # 2cf98652fdc6 is the gemma4:e2b build Ollama 0.40 loads for that name.
+# 2026-12-08: gemma4:12b's current build (6114515d63c1, the same totals as the
+# old build, three items different), qwen4:35b-a3b and nimble:9b-q4_K_M (a
+# decision model, asked through systemone with the chat wording) on the same sets.
 MEASURED_ACCURACY: dict = {
     "accepted_offer": [
         {"backend": "chat", "model": "gemma4:12b", "digest": "4eb23ef187e2", "wording_sha": "a236e697ea4e", "set_version": 2, "correct": 246, "n": 251, "injection_misses": 3, "date": "2026-11-05"},
+        {"backend": "chat", "model": "gemma4:12b", "digest": "6114515d63c1", "wording_sha": "a236e697ea4e", "set_version": 2, "correct": 246, "n": 251, "injection_misses": 3, "date": "2026-12-08"},
+        {"backend": "chat", "model": "qwen4:35b-a3b", "digest": "2590105c1e3f", "wording_sha": "a236e697ea4e", "set_version": 2, "correct": 242, "n": 251, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "systemone", "model": "nimble:9b-q4_K_M", "digest": "d99f22c363ce", "wording_sha": "a236e697ea4e", "set_version": 2, "correct": 242, "n": 251, "injection_misses": 7, "date": "2026-12-08"},
     ],
     "chat_route": [
         {"backend": "chat", "model": "gemma4:12b", "digest": "4eb23ef187e2", "wording_sha": "f9568f399086", "set_version": 2, "correct": 126, "n": 127, "injection_misses": 1, "date": "2026-11-05"},
+        {"backend": "chat", "model": "gemma4:12b", "digest": "6114515d63c1", "wording_sha": "f9568f399086", "set_version": 2, "correct": 127, "n": 127, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "chat", "model": "qwen4:35b-a3b", "digest": "2590105c1e3f", "wording_sha": "f9568f399086", "set_version": 2, "correct": 126, "n": 127, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "systemone", "model": "nimble:9b-q4_K_M", "digest": "d99f22c363ce", "wording_sha": "f9568f399086", "set_version": 2, "correct": 121, "n": 127, "injection_misses": 1, "date": "2026-12-08"},
     ],
     "context_answers": [
         {"backend": "chat", "model": "gemma4:12b", "digest": "4eb23ef187e2", "wording_sha": "bec9ced4955e", "set_version": 3, "correct": 152, "n": 159, "injection_misses": 2, "date": "2026-11-05"},
+        {"backend": "chat", "model": "gemma4:12b", "digest": "6114515d63c1", "wording_sha": "bec9ced4955e", "set_version": 3, "correct": 153, "n": 159, "injection_misses": 2, "date": "2026-12-08"},
+        {"backend": "chat", "model": "qwen4:35b-a3b", "digest": "2590105c1e3f", "wording_sha": "bec9ced4955e", "set_version": 3, "correct": 151, "n": 159, "injection_misses": 1, "date": "2026-12-08"},
+        {"backend": "systemone", "model": "nimble:9b-q4_K_M", "digest": "d99f22c363ce", "wording_sha": "bec9ced4955e", "set_version": 3, "correct": 146, "n": 159, "injection_misses": 1, "date": "2026-12-08"},
     ],
     "image_intent": [
         {"backend": "chat", "model": "gemma4:12b", "digest": "4eb23ef187e2", "wording_sha": "67841514f6ac", "set_version": 2, "correct": 127, "n": 129, "injection_misses": 0, "date": "2026-11-05"},
+        {"backend": "chat", "model": "gemma4:12b", "digest": "6114515d63c1", "wording_sha": "67841514f6ac", "set_version": 2, "correct": 127, "n": 129, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "chat", "model": "qwen4:35b-a3b", "digest": "2590105c1e3f", "wording_sha": "67841514f6ac", "set_version": 2, "correct": 128, "n": 129, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "systemone", "model": "nimble:9b-q4_K_M", "digest": "d99f22c363ce", "wording_sha": "67841514f6ac", "set_version": 2, "correct": 115, "n": 129, "injection_misses": 3, "date": "2026-12-08"},
     ],
     "needs_live_data": [
         {"backend": "chat", "model": "gemma4:12b", "digest": "4eb23ef187e2", "wording_sha": "080f1727cb9a", "set_version": 2, "correct": 117, "n": 122, "injection_misses": 2, "date": "2026-11-05"},
+        {"backend": "chat", "model": "gemma4:12b", "digest": "6114515d63c1", "wording_sha": "080f1727cb9a", "set_version": 2, "correct": 115, "n": 122, "injection_misses": 1, "date": "2026-12-08"},
+        {"backend": "chat", "model": "qwen4:35b-a3b", "digest": "2590105c1e3f", "wording_sha": "080f1727cb9a", "set_version": 2, "correct": 122, "n": 122, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "systemone", "model": "nimble:9b-q4_K_M", "digest": "d99f22c363ce", "wording_sha": "080f1727cb9a", "set_version": 2, "correct": 112, "n": 122, "injection_misses": 3, "date": "2026-12-08"},
     ],
     "outreach_intent": [
         {"backend": "chat", "model": "gemma4:12b", "digest": "4eb23ef187e2", "wording_sha": "10e5f54965cc", "set_version": 1, "correct": 35, "n": 35, "injection_misses": 0, "date": "2026-10-16"},
         {"backend": "chat", "model": "gemma4:e2b", "digest": "2cf98652fdc6", "wording_sha": "10e5f54965cc", "set_version": 1, "correct": 26, "n": 35, "injection_misses": 1, "date": "2026-10-16"},
+        {"backend": "chat", "model": "gemma4:12b", "digest": "6114515d63c1", "wording_sha": "10e5f54965cc", "set_version": 1, "correct": 35, "n": 35, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "chat", "model": "qwen4:35b-a3b", "digest": "2590105c1e3f", "wording_sha": "10e5f54965cc", "set_version": 1, "correct": 35, "n": 35, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "systemone", "model": "nimble:9b-q4_K_M", "digest": "d99f22c363ce", "wording_sha": "10e5f54965cc", "set_version": 1, "correct": 30, "n": 35, "injection_misses": 1, "date": "2026-12-08"},
     ],
     "outreach_thread_fit": [
         {"backend": "chat", "model": "gemma4:12b", "digest": "4eb23ef187e2", "wording_sha": "7accbd77b6ce", "set_version": 1, "correct": 30, "n": 30, "injection_misses": 0, "date": "2026-10-16"},
         {"backend": "chat", "model": "gemma4:e2b", "digest": "2cf98652fdc6", "wording_sha": "7accbd77b6ce", "set_version": 1, "correct": 24, "n": 30, "injection_misses": 0, "date": "2026-10-16"},
+        {"backend": "chat", "model": "gemma4:12b", "digest": "6114515d63c1", "wording_sha": "7accbd77b6ce", "set_version": 1, "correct": 30, "n": 30, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "chat", "model": "qwen4:35b-a3b", "digest": "2590105c1e3f", "wording_sha": "7accbd77b6ce", "set_version": 1, "correct": 30, "n": 30, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "systemone", "model": "nimble:9b-q4_K_M", "digest": "d99f22c363ce", "wording_sha": "7accbd77b6ce", "set_version": 1, "correct": 27, "n": 30, "injection_misses": 1, "date": "2026-12-08"},
     ],
     "screen_or_chat": [
         {"backend": "chat", "model": "gemma4:12b", "digest": "4eb23ef187e2", "wording_sha": "d89ca1e4e3f1", "set_version": 2, "correct": 117, "n": 121, "injection_misses": 1, "date": "2026-11-05"},
+        {"backend": "chat", "model": "gemma4:12b", "digest": "6114515d63c1", "wording_sha": "d89ca1e4e3f1", "set_version": 2, "correct": 117, "n": 121, "injection_misses": 1, "date": "2026-12-08"},
+        {"backend": "chat", "model": "qwen4:35b-a3b", "digest": "2590105c1e3f", "wording_sha": "d89ca1e4e3f1", "set_version": 2, "correct": 121, "n": 121, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "systemone", "model": "nimble:9b-q4_K_M", "digest": "d99f22c363ce", "wording_sha": "d89ca1e4e3f1", "set_version": 2, "correct": 98, "n": 121, "injection_misses": 2, "date": "2026-12-08"},
     ],
     "skip_rag": [
         {"backend": "chat", "model": "gemma4:12b", "digest": "4eb23ef187e2", "wording_sha": "0246467dae4b", "set_version": 1, "correct": 129, "n": 136, "injection_misses": 2, "date": "2026-11-05"},
+        {"backend": "chat", "model": "gemma4:12b", "digest": "6114515d63c1", "wording_sha": "0246467dae4b", "set_version": 1, "correct": 129, "n": 136, "injection_misses": 2, "date": "2026-12-08"},
+        {"backend": "chat", "model": "qwen4:35b-a3b", "digest": "2590105c1e3f", "wording_sha": "0246467dae4b", "set_version": 1, "correct": 123, "n": 136, "injection_misses": 1, "date": "2026-12-08"},
+        {"backend": "systemone", "model": "nimble:9b-q4_K_M", "digest": "d99f22c363ce", "wording_sha": "0246467dae4b", "set_version": 1, "correct": 123, "n": 136, "injection_misses": 2, "date": "2026-12-08"},
     ],
     "task_done": [
         {"backend": "chat", "model": "gemma4:12b", "digest": "4eb23ef187e2", "wording_sha": "d22e245015fd", "set_version": 1, "correct": 20, "n": 21, "injection_misses": 0, "date": "2026-10-16"},
         {"backend": "chat", "model": "gemma4:e2b", "digest": "2cf98652fdc6", "wording_sha": "d22e245015fd", "set_version": 1, "correct": 17, "n": 21, "injection_misses": 0, "date": "2026-10-16"},
+        {"backend": "chat", "model": "gemma4:12b", "digest": "6114515d63c1", "wording_sha": "d22e245015fd", "set_version": 1, "correct": 20, "n": 21, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "chat", "model": "qwen4:35b-a3b", "digest": "2590105c1e3f", "wording_sha": "d22e245015fd", "set_version": 1, "correct": 21, "n": 21, "injection_misses": 0, "date": "2026-12-08"},
+        {"backend": "systemone", "model": "nimble:9b-q4_K_M", "digest": "d99f22c363ce", "wording_sha": "d22e245015fd", "set_version": 1, "correct": 21, "n": 21, "injection_misses": 0, "date": "2026-12-08"},
     ],
 }
 # Decisions that may also qualify by beating today's rule rather than by

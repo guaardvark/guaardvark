@@ -2070,6 +2070,7 @@ class BatchImageGenerator:
                                                     "source": "infographic" if batch_status.kind == "infographic" else "batch_generation",
                                                     "batch_id": batch_id, **img_meta,
                                                 },
+                                                scope=getattr(request, "ui_config", None) or None,
                                             )
                                     logger.info(f"Registered batch {batch_id} images into Documents system")
                                 finally:

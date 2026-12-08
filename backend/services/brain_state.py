@@ -461,6 +461,7 @@ class BrainState:
         persona = ""
         rules_block = ""
         self.persona_rule_id = None
+        self._rules_block = ""
         try:
             from backend.utils.settings_utils import get_rules_enabled
             if get_rules_enabled():
@@ -489,12 +490,47 @@ class BrainState:
             prefix += persona + "\n\n"
         if rules_block:
             prefix += rules_block.strip() + "\n\n"
+        self._rules_block = rules_block.strip()
         prefix += "{MEMORY_BLOCK}{DESKTOP_STATE}"
 
         # Prefix-only templates; role tails assembled in get_system_prompt()
         self.system_prompts["chat"] = prefix
         self.system_prompts["vision"] = prefix
         self.system_prompts["agent"] = prefix
+
+    def _with_project_rules(self, prefix: str, project_id) -> str:
+        """``prefix`` with the chat's project rules in its rules block.
+
+        The prefix is rendered once, without a project; a chat inside a project
+        gets the block rebuilt with that project's rules (rule_utils bounds the
+        whole block, project rules included). Only while the Rules switch is on,
+        as for every other rule; the prefix unchanged when anything fails.
+        """
+        try:
+            from backend.utils.settings_utils import get_rules_enabled
+
+            if not get_rules_enabled():
+                return prefix
+            from backend import rule_utils
+
+            def build():
+                return rule_utils.get_chat_rules_block(self.active_model or None, project_id=project_id).strip()
+
+            if self._app is not None:
+                with self._app.app_context():
+                    block = build()
+            else:
+                block = build()
+        except Exception as e:  # noqa: BLE001 - a failed lookup keeps the rules already in the prefix
+            logger.warning("project rules for project %s left out: %s", project_id, e)
+            return prefix
+        current = getattr(self, "_rules_block", "")
+        if not block or block == current:
+            return prefix
+        if current and current in prefix:
+            return prefix.replace(current, block, 1)
+        marker = "{MEMORY_BLOCK}"
+        return prefix.replace(marker, block + "\n\n" + marker, 1) if marker in prefix else prefix
 
     _VOICE_INSTRUCTION = (
         "\n\nIMPORTANT — VOICE MODE: The user is speaking via voice. "
@@ -539,6 +575,8 @@ class BrainState:
             role = context
 
         prefix = self.system_prompts.get(role, self.system_prompts.get("chat", ""))
+        if project_id:
+            prefix = self._with_project_rules(prefix, project_id)
 
         memory_text = ""
         try:

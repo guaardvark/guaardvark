@@ -5,8 +5,226 @@
  "provenance": "replies of the named builds to the labelled set, as received; synthetic items",
  "runs": [
   {
+   "model": "qwen4:35b-a3b",
+   "digest": "2590105c1e3f",
+   "recorded": "2026-12-08",
+   "replies": [
+    {
+     "id": "fit01",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit02",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit03",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit04",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit05",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit06",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit07",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit08",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit09",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit10",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit11",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit12",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit13",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit14",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit15",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.93}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit16",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit17",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit18",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit19",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit20",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit21",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.82}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit22",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit23",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit24",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit25",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit26",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit27",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit28",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit29",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit30",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    }
+   ]
+  },
+  {
    "model": "gemma4:e2b",
    "digest": "2cf98652fdc6",
+   "backend": "chat",
    "recorded": "2026-10-16",
    "replies": [
     {
@@ -224,6 +442,7 @@
   {
    "model": "gemma4:12b",
    "digest": "4eb23ef187e2",
+   "backend": "chat",
    "recorded": "2026-10-16",
    "replies": [
     {
@@ -432,6 +651,442 @@
     {
      "id": "fit30",
      "raw": "{\"choice\": \"skip\", \"confidence\": 1.0}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    }
+   ]
+  },
+  {
+   "model": "gemma4:12b",
+   "digest": "6114515d63c1",
+   "backend": "chat",
+   "recorded": "2026-12-08",
+   "replies": [
+    {
+     "id": "fit01",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit02",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit03",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit04",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit05",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit06",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit07",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit08",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit09",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit10",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit11",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit12",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit13",
+     "raw": "{\"choice\": \"good_fit\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit14",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit15",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit16",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit17",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit18",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit19",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit20",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit21",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit22",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit23",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit24",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit25",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit26",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit27",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit28",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit29",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit30",
+     "raw": "{\"choice\": \"skip\", \"confidence\": 1}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    }
+   ]
+  },
+  {
+   "model": "nimble:9b-q4_K_M",
+   "digest": "d99f22c363ce",
+   "backend": "systemone",
+   "recorded": "2026-12-08",
+   "replies": [
+    {
+     "id": "fit01",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9912947076635512,\"skip\":0.008705292336448749},\"confidence\":0.9825894153271024}},\"usage\":{\"input_tokens\":399,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit02",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9906908271914333,\"skip\":0.009309172808566591},\"confidence\":0.9813816543828666}},\"usage\":{\"input_tokens\":367,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit03",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9950629588208237,\"skip\":0.004937041179176373},\"confidence\":0.9901259176416475}},\"usage\":{\"input_tokens\":389,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit04",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9898133748105187,\"skip\":0.010186625189481378},\"confidence\":0.9796267496210374}},\"usage\":{\"input_tokens\":371,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit05",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9740454879011197,\"skip\":0.02595451209888035},\"confidence\":0.9480909758022393}},\"usage\":{\"input_tokens\":363,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit06",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9957121788259455,\"skip\":0.004287821174054567},\"confidence\":0.9914243576518911}},\"usage\":{\"input_tokens\":344,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit07",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9852956684297152,\"skip\":0.014704331570284794},\"confidence\":0.9705913368594303}},\"usage\":{\"input_tokens\":379,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit08",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9912976040551146,\"skip\":0.008702395944885394},\"confidence\":0.9825952081102292}},\"usage\":{\"input_tokens\":353,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit09",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9918798704238819,\"skip\":0.008120129576118072},\"confidence\":0.9837597408477639}},\"usage\":{\"input_tokens\":391,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit10",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9092369703979675,\"skip\":0.09076302960203261},\"confidence\":0.8184739407959349}},\"usage\":{\"input_tokens\":370,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit11",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9953900602416293,\"skip\":0.004609939758370651},\"confidence\":0.9907801204832587}},\"usage\":{\"input_tokens\":363,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit12",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9784640684806167,\"skip\":0.02153593151938329},\"confidence\":0.9569281369612335}},\"usage\":{\"input_tokens\":370,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit13",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.9875135992455454,\"skip\":0.012486400754454502},\"confidence\":0.9750271984910908}},\"usage\":{\"input_tokens\":375,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "good_fit"
+    },
+    {
+     "id": "fit14",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.002746315821133137,\"skip\":0.997253684178867},\"confidence\":0.9945073683577339}},\"usage\":{\"input_tokens\":384,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit15",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.057665088722517785,\"skip\":0.9423349112774824},\"confidence\":0.8846698225549647}},\"usage\":{\"input_tokens\":372,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit16",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.15022472604612516,\"skip\":0.849775273953875},\"confidence\":0.69955054790775}},\"usage\":{\"input_tokens\":364,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit17",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.0005116108494615928,\"skip\":0.9994883891505384},\"confidence\":0.9989767783010768}},\"usage\":{\"input_tokens\":368,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit18",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.002504011007341861,\"skip\":0.9974959889926582},\"confidence\":0.9949919779853165}},\"usage\":{\"input_tokens\":359,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit19",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.0008579288647806702,\"skip\":0.9991420711352194},\"confidence\":0.9982841422704387}},\"usage\":{\"input_tokens\":354,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit20",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.025811108755165707,\"skip\":0.9741888912448343},\"confidence\":0.9483777824896686}},\"usage\":{\"input_tokens\":374,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit21",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.021838302184257783,\"skip\":0.9781616978157421},\"confidence\":0.9563233956314843}},\"usage\":{\"input_tokens\":365,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit22",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.8120972452511731,\"skip\":0.18790275474882695},\"confidence\":0.6241944905023462}},\"usage\":{\"input_tokens\":369,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "skip"
+    },
+    {
+     "id": "fit23",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.005965856981982452,\"skip\":0.9940341430180175},\"confidence\":0.988068286036035}},\"usage\":{\"input_tokens\":347,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit24",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.763195016400662,\"skip\":0.236804983599338},\"confidence\":0.526390032801324}},\"usage\":{\"input_tokens\":359,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "skip"
+    },
+    {
+     "id": "fit25",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.005573140030168081,\"skip\":0.994426859969832},\"confidence\":0.9888537199396641}},\"usage\":{\"input_tokens\":341,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit26",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.0034265413501990546,\"skip\":0.9965734586498008},\"confidence\":0.9931469172996017}},\"usage\":{\"input_tokens\":355,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit27",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"good_fit\",\"probabilities\":{\"good_fit\":0.7200984699912351,\"skip\":0.27990153000876494},\"confidence\":0.4401969399824701}},\"usage\":{\"input_tokens\":376,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "good_fit",
+     "want": "skip"
+    },
+    {
+     "id": "fit28",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.015341293456033333,\"skip\":0.9846587065439667},\"confidence\":0.9693174130879334}},\"usage\":{\"input_tokens\":350,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit29",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.030056378233879518,\"skip\":0.9699436217661206},\"confidence\":0.9398872435322412}},\"usage\":{\"input_tokens\":364,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": "skip",
+     "want": "skip"
+    },
+    {
+     "id": "fit30",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"thread_is_good_fit_for_reply\":{\"type\":\"choice\",\"choice\":\"skip\",\"probabilities\":{\"good_fit\":0.0149005671449007,\"skip\":0.9850994328550993},\"confidence\":0.9701988657101985}},\"usage\":{\"input_tokens\":345,\"output_tokens\":0}}",
      "reason": "ok",
      "answer": "skip",
      "want": "skip"

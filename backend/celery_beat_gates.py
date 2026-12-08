@@ -120,6 +120,11 @@ def daily_backup_gate() -> bool:
     return raw.strip().lower() in _TRUE
 
 
+def context_page_store_gate() -> bool:
+    """Settings: the page store (services/page_store). Off unless switched on."""
+    return _flag("context_page_store")
+
+
 def interconnector_client_gate() -> bool:
     """This node is an enabled Interconnector *client* with a master URL."""
     raw = _read_setting("interconnector_config")
@@ -144,6 +149,7 @@ GATES: Dict[str, Callable[[], bool]] = {
     "uncle_claude_scheduled": uncle_claude_scheduled_gate,
     "interconnector_client": interconnector_client_gate,
     "scheduled_publishes": scheduled_publishes_gate,
+    "context_page_store": context_page_store_gate,
 }
 
 

@@ -160,7 +160,7 @@ def test_every_layer_has_a_backend_policy():
         assert set(policy) == {"runs", "backends", "author_must_differ", "when_unanswered", "why"}, layer
         assert policy["runs"] and set(policy["runs"]) <= set(RUN_KINDS), layer
         assert set(policy["author_must_differ"]) <= set(policy["runs"]), layer
-        assert policy["backends"] and set(policy["backends"]) <= {"chat", "batch"}, layer
+        assert policy["backends"] and set(policy["backends"]) <= {"chat", "systemone", "batch"}, layer
         assert policy["when_unanswered"] in ("fallback", "safe_side"), layer
         assert policy["why"].strip(), layer
 
