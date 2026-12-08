@@ -235,3 +235,56 @@ def test_delete_commands_take_json(monkeypatch):
         result = runner.invoke(app, argv + ["--force", "--json"])
         assert result.exit_code == 0, (argv, result.output)
         assert json.loads(result.stdout) == {"status": "success", "data": data}
+
+
+# ---- audio sfx -------------------------------------------------------------
+
+class _SfxClient:
+    server_url = "http://localhost:5002"
+
+    def __init__(self, answer):
+        self.answer = answer
+        self.posted = []
+
+    def post(self, path, json=None, **kwargs):
+        self.posted.append((path, json))
+        return self.answer
+
+    def get(self, endpoint, **params):
+        # Audio Foundry's job record, as GET /api/audio-foundry/jobs/<id> returns it.
+        return {"id": "a" * 32, "intent": "fx", "status": "done", "progress": {},
+                "result": {"path": "/out/rain.wav", "duration_s": 10.0, "sample_rate": 44100,
+                           "meta": {}, "document_id": 5}}
+
+
+def test_sfx_inline_answer_is_a_finished_file(monkeypatch):
+    fake = _SfxClient({"path": "/out/rain.wav", "duration_s": 3.0, "sample_rate": 44100,
+                       "meta": {}, "document_id": 4})
+    monkeypatch.setattr("llx.commands.audio.get_client", lambda server=None: fake)
+    played = []
+    monkeypatch.setattr("llx.commands.audio.play_audio", lambda path, no_play=False: played.append(path))
+    monkeypatch.setattr("llx.output.is_pipe", lambda: False)
+    result = runner.invoke(app, ["audio", "sfx", "rain", "--seconds", "3"])
+    assert result.exit_code == 0, result.output
+    assert "Sound ready: rain.wav" in result.output and "started" not in result.output
+    assert played == ["/out/rain.wav"]
+    assert fake.posted[0][1] == {"prompt": "rain", "duration_s": 3.0, "async": True}
+
+
+def test_sfx_queued_answer_and_wait(monkeypatch):
+    queued = {"mode": "async", "job_id": "a" * 32, "status": "queued", "estimate_s": 12.0,
+              "poll_url": "/jobs/" + "a" * 32}
+    monkeypatch.setattr("llx.commands.audio.get_client", lambda server=None: _SfxClient(queued))
+    listed = json.loads(runner.invoke(app, ["audio", "sfx", "rain", "--json"]).stdout)
+    assert listed["data"]["job_id"] == "a" * 32
+    waited = json.loads(runner.invoke(app, ["audio", "sfx", "rain", "--wait", "--json"]).stdout)
+    assert waited["status"] == "success" and waited["data"]["path"] == "/out/rain.wav"
+
+
+def test_fastapi_detail_becomes_the_error_message():
+    from llx.client import _detail_text
+
+    assert _detail_text("Audio Foundry is not running") == "Audio Foundry is not running"
+    assert _detail_text([{"loc": ["body", "duration_s"], "msg": "Input should be less than or equal to 330"}]) \
+        == "Input should be less than or equal to 330"
+    assert _detail_text(None) is None

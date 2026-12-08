@@ -35,6 +35,8 @@ LONG_REQUEST_SECONDS = {
     "backup": 3600.0,
     "agent_run": 1800.0,
     "generate_csv": 1800.0,
+    # Above the backend's own 600 s wait on Audio Foundry, so its answer arrives.
+    "generate_audio": 660.0,
 }
 
 
@@ -51,6 +53,17 @@ def long_request_timeout(kind: str) -> float:
     if source.startswith("env"):
         return value
     return max(value, LONG_REQUEST_SECONDS[kind])
+
+
+def _detail_text(detail) -> str | None:
+    """FastAPI's error body ({"detail": ...}, which plugins such as Audio
+    Foundry pass through) as one line: a string, or validation errors' messages."""
+    if isinstance(detail, str):
+        return detail or None
+    if isinstance(detail, list):
+        msgs = [str(d.get("msg")) for d in detail if isinstance(d, dict) and d.get("msg")]
+        return "; ".join(msgs) or None
+    return None
 
 
 class LlxError(Exception):
@@ -99,7 +112,9 @@ class LlxClient:
             if isinstance(err, dict):
                 code = code or err.get("code")
                 err = err.get("message") or err.get("code")
-            msg = err or (data.get("message") if isinstance(data, dict) else None) or f"HTTP {resp.status_code}"
+            msg = err or (data.get("message") if isinstance(data, dict) else None) \
+                or (_detail_text(data.get("detail")) if isinstance(data, dict) else None) \
+                or f"HTTP {resp.status_code}"
             raise LlxError(str(msg), resp.status_code, code=code if isinstance(code, str) else None,
                            data=data if isinstance(data, dict) else None)
 
