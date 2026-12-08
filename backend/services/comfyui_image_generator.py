@@ -1273,11 +1273,22 @@ class ComfyUIImageGenerator:
         resp.raise_for_status()
         return resp.json().get("prompt_id")
 
-    def _wait(self, prompt_id: str, timeout: int = 300, should_stop=None) -> Optional[dict]:
-        """Poll for the prompt's outputs; None on timeout. When ``should_stop``
-        answers True the prompt is cancelled and RenderStopped is raised."""
+    # Seconds an image prompt may run once ComfyUI has started it. Z-Image
+    # Turbo at 1536x1024 on an 8 GB card runs 380 to 460 s, past the 300 s
+    # this used to be, and such renders were cancelled near their end.
+    RENDER_TIMEOUT_S = 900
+    # Seconds a prompt may sit behind other prompts before it starts.
+    QUEUE_TIMEOUT_S = 3600
+
+    def _wait(self, prompt_id: str, timeout: int = RENDER_TIMEOUT_S, should_stop=None) -> Optional[dict]:
+        """Poll for the prompt's outputs; None on timeout. ``timeout`` counts
+        only while the prompt runs: time spent waiting behind other prompts in
+        ComfyUI's queue does not use it up. When ``should_stop`` answers True
+        the prompt is cancelled and RenderStopped is raised."""
         start = time.time()
-        while time.time() - start < timeout:
+        queued_s = 0.0
+        last = start
+        while time.time() - start - queued_s < timeout:
             if should_stop is not None and should_stop():
                 self._cancel(prompt_id)
                 from backend.services.gpu_resource_policy import RenderStopped
@@ -1297,10 +1308,30 @@ class ComfyUIImageGenerator:
                     return hist[prompt_id].get("outputs", {})
             except requests.exceptions.RequestException as e:
                 logger.warning("ComfyUI history poll error: %s", e)
+            now = time.time()
+            if self._prompt_pending(prompt_id) and queued_s < self.QUEUE_TIMEOUT_S:
+                queued_s += now - last
+            last = now
             time.sleep(2)
         # The caller gives up and releases the GPU; the prompt must not keep rendering.
         self._cancel(prompt_id)
         return None
+
+    def _prompt_pending(self, prompt_id: str) -> bool:
+        """True while the prompt waits in ComfyUI's queue behind others, not yet
+        started. False when it runs, has finished, or the queue can't be read."""
+        try:
+            resp = requests.get(f"{self.comfy_url}/queue", timeout=5)
+            resp.raise_for_status()
+            pending = resp.json().get("queue_pending") or []
+        except (requests.exceptions.RequestException, ValueError):
+            return False
+        for entry in pending:
+            if isinstance(entry, (list, tuple)) and len(entry) > 1 and str(entry[1]) == prompt_id:
+                return True
+            if isinstance(entry, dict) and str(entry.get("prompt_id")) == prompt_id:
+                return True
+        return False
 
     def _cancel(self, prompt_id: str) -> None:
         """Drop one prompt from ComfyUI, pending or running, and nothing else.
@@ -2868,7 +2899,7 @@ class ComfyUIImageGenerator:
         if admit_vram_mb:
             self._place_sdxl_model(workflow)
             result = self._run_edit_graph(
-                workflow, output_path, job="stills_comfy", vram_mb=int(admit_vram_mb), timeout=300,
+                workflow, output_path, job="stills_comfy", vram_mb=int(admit_vram_mb), timeout=self.RENDER_TIMEOUT_S,
                 should_stop=should_stop,
             )
         else:
