@@ -173,7 +173,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         "name": "Ideogram 4",
         "description": (
             "Character LoRA base with the best measured likeness on a 16 GB card. "
-            "Trains with ai-toolkit (about 4 to 5 hours); renders through ComfyUI."
+            "Trains with ai-toolkit (about 3 hours for 27 pictures); renders through ComfyUI."
         ),
         "family": "ideogram4",
         "roles": ["stills_t2i", "lora_train"],
@@ -210,7 +210,10 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         # Steps from the comparison this base was chosen on (mesmer.tools, a
         # 16 GB NVIDIA card, fp8): best likeness at about 2,700 of 3,000 steps.
         # Pace measured 2026-12-07 on a 16 GB NVIDIA card, 27 pictures, buckets
-        # 512/768/1024, rank 32, text embeddings cached: 3.3-3.5 s a step.
+        # 512/768/1024, rank 32, text embeddings cached: 2,700 steps in 2 h 50 min,
+        # 3.8 s a step (3.3-3.5 s over the first 30).
+        # A save is 212 MB at rank 32 and the optimizer state 215 MB; the same run
+        # left 782 MB of saves and caches with one save kept, and two are kept now.
         "train_recipe": {
             "resolution": 1024,
             "rank": 32,
@@ -218,7 +221,9 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
             "steps_per_image": 100,
             "steps_min": 1500,
             "steps_max": 3000,
-            "seconds_per_step": 3.5,
+            "seconds_per_step": 3.8,
+            "save_every_steps": 250,
+            "scratch_mb": 2000,
         },
         # Measured 2026-12-07, same run: the card peaked at 15920 MB with 2919 MB
         # held by other processes before it started, so ~13000 MB for the trainer,

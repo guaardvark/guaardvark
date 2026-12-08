@@ -961,6 +961,23 @@ def dispatch_train(subject_id: int):
             "train_status_note": prof.get("train_status_note"),
         }), 400
 
+    # Refused here, before the member is put in training and a job is queued.
+    try:
+        from backend.tasks.lora_trainer_tasks import _output_dir
+        from plugins.lora_trainer.real_trainer import RealLoraTrainer
+        cannot_start = (RealLoraTrainer.trainer_missing_message(base_id)
+                        or RealLoraTrainer.scratch_space_message(base_id, _output_dir()))
+    except Exception:
+        log.debug("train pre-check skipped", exc_info=True)
+        cannot_start = None
+    if cannot_start:
+        return jsonify({
+            "error": "trainer_not_ready",
+            "message": cannot_start,
+            "base_model_id": base_id,
+            "base_model_name": (get_profile(base_id) or {}).get("name"),
+        }), 400
+
     # Persist resolved base onto the subject so serialize/UI stay honest.
     merged = dict(s.training_settings_json or {})
     merged.update(train_cfg)

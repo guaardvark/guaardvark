@@ -733,10 +733,12 @@ const CastMemberPage = () => {
       if (data?.error === 'train_base_not_ready') {
         setError(data.message || data.train_status_note || t('cast.errors.trainBaseNotReady'));
       } else {
+        // The message is the sentence for a person; error is often a code.
         setError(
-          (typeof data?.error === 'string' ? data.error : null)
-          || data?.message
-          || (e.response?.status === 409 ? t('cast.errors.alreadyTraining') : t('cast.errors.trainFailed')),
+          data?.message
+          || (e.response?.status === 409 ? t('cast.errors.alreadyTraining') : null)
+          || (typeof data?.error === 'string' ? data.error : null)
+          || t('cast.errors.trainFailed'),
         );
       }
     } finally {
