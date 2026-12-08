@@ -37,20 +37,20 @@ export const markVersionSeen = (version, storage = window.localStorage) => {
 };
 
 /**
- * The version to announce, or null. A browser that has never seen a version
- * (a new install, a new browser) records the current one and announces
- * nothing: nothing was updated as far as this person can tell.
+ * The version to announce, or null. Two records must agree: the backend's
+ * `updatedFrom` (the version this install ran before, null on a first install)
+ * and this browser's last seen version. A browser that has seen no version (a
+ * new browser) records the current one and announces nothing; so does an
+ * install that was never updated, whatever an older browser record says (the
+ * Windows app keeps its storage across an uninstall and reinstall).
  */
-export const versionToAnnounce = (installed, storage = window.localStorage) => {
+export const versionToAnnounce = (installed, updatedFrom, storage = window.localStorage) => {
   if (!parse(installed)) return null;
   const seen = read(storage);
-  if (!seen) {
-    markVersionSeen(installed, storage);
+  if (!seen || !isNewer(installed, updatedFrom)) {
+    // Also follows a rollback down quietly, so the next real update is announced.
+    if (seen !== installed) markVersionSeen(installed, storage);
     return null;
   }
-  if (isNewer(installed, seen)) return installed;
-  // A rollback or a reinstall of an older version: follow it down quietly so
-  // the next real update is announced.
-  if (seen !== installed) markVersionSeen(installed, storage);
-  return null;
+  return isNewer(installed, seen) ? installed : null;
 };

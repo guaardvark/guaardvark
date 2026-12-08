@@ -1,7 +1,8 @@
 // frontend/src/components/common/UpdateNotice.jsx
 // Mounted once in App. The first page load after the installed version went
 // up says "Updated to X.Y.Z. See what's new." and opens that version's
-// changelog section. Shown once per browser: the version seen is kept in
+// changelog section. Shown only when the backend says this install ran an
+// older version before, and once per browser: the version seen is kept in
 // localStorage (utils/updateNotice.js). Reads only this install's own backend.
 /* eslint-env browser */
 
@@ -24,7 +25,7 @@ const UpdateNotice = () => {
   useEffect(() => {
     let alive = true;
     getUpdateStatus().then((result) => {
-      const announce = versionToAnnounce(result?.data?.installed_version);
+      const announce = versionToAnnounce(result?.data?.installed_version, result?.data?.updated_from);
       if (alive && announce) setVersion(announce);
     });
     return () => {
