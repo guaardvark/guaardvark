@@ -151,6 +151,20 @@ def _block_downloads() -> None:
     model_downloader._smart_download = _refuse
 
 
+def _skip_miopen(torch: Any) -> bool:
+    """On ROCm, run convolutions on PyTorch's own kernels instead of MIOpen's.
+
+    The VAE is a stack of 1-D convolutions. Through MIOpen, on an RX 7900 XTX, it took
+    102 s to encode and 76 s to decode 20 s of audio in a fresh process, and 5.6 s each
+    after that. PyTorch's kernels took 0.3 s, with the same result (relative
+    difference 8e-5). A 60 s song went from 115 s to 18 s. CUDA keeps cuDNN.
+    """
+    if getattr(torch.version, "hip", None):
+        torch.backends.cudnn.enabled = False
+        return True
+    return False
+
+
 def _do_load() -> dict[str, Any]:
     global _dit, _lm
     if _dit is not None:
@@ -170,6 +184,8 @@ def _do_load() -> dict[str, Any]:
     if not torch.cuda.is_available():
         return {"ok": False, "error": "No GPU available to torch; ACE-Step 1.5 here needs an NVIDIA or AMD (ROCm) GPU"}
 
+    if _skip_miopen(torch):
+        _eprint("[run_acestep15] ROCm: convolutions use PyTorch's kernels, not MIOpen")
     _block_downloads()
     from acestep.handler import AceStepHandler
     from acestep.llm_inference import LLMHandler
