@@ -574,13 +574,7 @@ class OfflineImageGenerator:
 
         self._device = "cpu"
         if torch.cuda.is_available():
-            try:
-                dummy = torch.zeros(1, device='cuda')
-                _ = dummy + dummy
-                torch.cuda.synchronize()
-                self._device = "cuda"
-            except Exception as e:
-                logger.warning(f"CUDA is available but not usable (e.g., PyTorch compatibility issue), falling back to CPU: {e}")
+            self._probe_cuda()
         elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
             # Apple Silicon: Metal shares system memory with the CPU, so there is no
             # separate VRAM pool. Probe with a tiny op so a broken MPS build degrades
@@ -614,6 +608,20 @@ class OfflineImageGenerator:
             logger.error("user image catalog failed to load: %s", e)
 
         logger.info(f"OfflineImageGenerator initialized - Device: {self._device}, Models dir: {self.models_dir}")
+
+    def _probe_cuda(self) -> bool:
+        """Run a tiny CUDA op and use the GPU if it works. A full card makes the probe fail at startup
+        (no room for a CUDA context while a chat model is resident), so a generation that finds the
+        generator on CPU probes again once the GPU admission has made room."""
+        try:
+            dummy = torch.zeros(1, device="cuda")
+            _ = dummy + dummy
+            torch.cuda.synchronize()
+            self._device = "cuda"
+            return True
+        except Exception as e:
+            logger.warning(f"CUDA is available but not usable, using CPU for now: {e}")
+            return False
 
     def _get_model_path(self, model_id: str) -> Path:
         uf = self.user_files.get(model_id)
@@ -3259,6 +3267,9 @@ Negative Prompt: {negative_prompt}""",
                         torch.cuda.reset_peak_memory_stats()
                 except Exception:
                     pass
+
+                if self._device == "cpu" and torch.cuda.is_available() and self._probe_cuda():
+                    self._unload_pipeline(wait=True)  # a pipeline loaded while on CPU stays on CPU
 
                 # 2026-08-04: refuse to run multi-billion-param DiT families on CPU.
                 # __init__ silently falls back to CPU when the CUDA kernel probe fails
