@@ -13,6 +13,8 @@ import re
 from pathlib import Path
 from typing import Any, Optional
 
+from backend.services.character_identity_prompt import strip_transient_marks
+
 log = logging.getLogger(__name__)
 
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
@@ -26,6 +28,7 @@ _PER_IMAGE_PROMPT = (
     "should stay the same in every shot.\n"
     "Do NOT invent anything not visible. "
     "Do NOT mention camera angle, shot framing, or background unless it is part of the costume. "
+    "Do NOT mention the facial expression, mood or pose in this photo: they change from shot to shot. "
     "Do NOT fill empty categories. Plain prose only."
 )
 
@@ -34,7 +37,8 @@ _CONSENSUS_PROMPT = (
     "Label (may be wrong — trust the photos/descriptions): {name}\n\n"
     "Descriptions:\n{block}\n\n"
     "Synthesize ONE identity record. Prefer traits that appear in multiple descriptions; "
-    "drop one-off {noise} noise; do not invent traits unsupported by the descriptions.\n"
+    "drop one-off {noise} noise; do not invent traits unsupported by the descriptions. "
+    "{leave_out}\n"
     "Return ONLY valid JSON (no markdown fences):\n"
     '{{\n'
     '  "class_token": "what it IS — short noun phrase, e.g. {examples} (not a proper name)",\n'
@@ -75,15 +79,19 @@ _CONSENSUS_WORDING = {
     "character": {
         "what": "cast character", "noise": "pose/background",
         "examples": "man, woman, white wolf, dog, robot, costumed man",
+        # An expression in the record is drawn on every render of the character.
+        "leave_out": "Leave out facial expression and mood, even when every description names one.",
     },
     "prop": {
         "what": "prop (one object)", "noise": "angle/background",
         "examples": "sports car, sword, desk lamp, guitar",
+        "leave_out": "",
     },
     "environment": {
         "what": "place (one environment, seen in different views)",
         "noise": "passer-by/vehicle",
         "examples": "harbor city, pine forest, desert town, recording studio",
+        "leave_out": "",
     },
 }
 
@@ -163,7 +171,7 @@ def _parse_consensus_json(raw: str) -> dict[str, str]:
         if not isinstance(data, dict):
             continue
         bible = (data.get("bible") or data.get("identity") or "").strip()
-        marks = (data.get("marks") or data.get("identity_marks") or "").strip()
+        marks = strip_transient_marks(data.get("marks") or data.get("identity_marks"))
         cls = (data.get("class_token") or data.get("class") or data.get("species") or "").strip()
         if bible:
             return {"bible": bible, "marks": marks, "class_token": cls}
