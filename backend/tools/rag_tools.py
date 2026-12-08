@@ -4,7 +4,7 @@ from typing import Any, Dict, List
 
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
 from backend.services.indexing_service import search_with_llamaindex
-from backend.utils.backend_http import is_mcp_transport, run_tool_in_backend
+from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend
 from backend.utils.page_ocr import OCR_NOTE
 
 logger = logging.getLogger(__name__)
@@ -194,12 +194,15 @@ class KnowledgeSearchTool(BaseTool):
             # (indexing/chunking), and it is what repository_analysis_service writes
             # for repo summaries. A bare "type" key exists only on those summaries.
             filters = {"content_type": filter_type} if filter_type else None
+            # MCP clients read the mcp profile and chat the local one, each once built.
+            from backend.services.index_profiles import profile_for
             payload = search_with_llamaindex(
                 query,
                 max_chunks=top_k,
                 project_id=project_id,
                 filters=filters,
                 with_trace=True,
+                profile=profile_for("mcp" if is_mcp_caller(self) else "chat"),
             )
             results = payload["results"]
             trace = payload["trace"]

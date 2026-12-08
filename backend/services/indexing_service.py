@@ -1027,39 +1027,45 @@ def _make_vector_store(project_id=None, profile: Optional[str] = None):
         )
 
     try:
-        from backend.config import DATABASE_URL
-        m = re.match(r"postgresql(?:\+\w+)?://([^:]+):([^@]+)@([^:/]+):(\d+)/(.+)", DATABASE_URL)
-        if not m:
-            raise ValueError("DATABASE_URL is not a parseable postgresql:// URL")
-        user, password, host, port, database = m.groups()
-        store = _pgvector_store_class().from_params(
-            host=host, port=port, database=database, user=user, password=password,
-            table_name=table,
-            embed_dim=dim,
-            hybrid_search=True,
-            text_search_config="english",
-            # pgvector's hnsw index rejects vector columns above 2000 dimensions.
-            # halfvec (16-bit) raises the ceiling to 4000 and indexes fine at 2560.
-            # The precision loss is immaterial for cosine ranking; being unindexed
-            # is not -- it would mean a sequential scan of every row per query.
-            use_halfvec=(dim > 2000),
-            hnsw_kwargs={
-                "hnsw_m": 16,
-                "hnsw_ef_construction": 64,
-                "hnsw_ef_search": 40,
-                # halfvec columns need the halfvec opclass; the vector one is rejected.
-                "hnsw_dist_method": "halfvec_cosine_ops" if dim > 2000 else "vector_cosine_ops",
-            },
-        )
-        logger.info("Vector store: pgvector table data_%s (dim=%d)", table, dim)
-        _ensure_document_id_index(table)
-        _ensure_lookup_indexes(table)
+        store = _pgvector_store(table, dim)
         _vector_store_fallback_reason = None
         return store
     except Exception as e:
         return _fall_back_to_simple(
             f"it is unavailable ({e.__class__.__name__}: {str(e)[:180]})"
         )
+
+
+def _pgvector_store(table: str, dim: int):
+    """A pgvector store over ``data_<table>``, its lookup indexes in place. Raises on failure."""
+    from backend.config import DATABASE_URL
+    m = re.match(r"postgresql(?:\+\w+)?://([^:]+):([^@]+)@([^:/]+):(\d+)/(.+)", DATABASE_URL)
+    if not m:
+        raise ValueError("DATABASE_URL is not a parseable postgresql:// URL")
+    user, password, host, port, database = m.groups()
+    store = _pgvector_store_class().from_params(
+        host=host, port=port, database=database, user=user, password=password,
+        table_name=table,
+        embed_dim=dim,
+        hybrid_search=True,
+        text_search_config="english",
+        # pgvector's hnsw index rejects vector columns above 2000 dimensions.
+        # halfvec (16-bit) raises the ceiling to 4000 and indexes fine at 2560.
+        # The precision loss is immaterial for cosine ranking; being unindexed
+        # is not -- it would mean a sequential scan of every row per query.
+        use_halfvec=(dim > 2000),
+        hnsw_kwargs={
+            "hnsw_m": 16,
+            "hnsw_ef_construction": 64,
+            "hnsw_ef_search": 40,
+            # halfvec columns need the halfvec opclass; the vector one is rejected.
+            "hnsw_dist_method": "halfvec_cosine_ops" if dim > 2000 else "vector_cosine_ops",
+        },
+    )
+    logger.info("Vector store: pgvector table data_%s (dim=%d)", table, dim)
+    _ensure_document_id_index(table)
+    _ensure_lookup_indexes(table)
+    return store
 
 
 
@@ -1343,10 +1349,251 @@ def purge_document_vectors(document_id, project_id=None, profile: Optional[str] 
         if removed:
             logger.info("Re-index: removed %d existing vector(s) for document %s",
                         removed, document_id)
-        return PurgeResult(removed)
     except Exception as e:
         logger.warning("Could not purge existing vectors for document %s: %s", document_id, e)
         return PurgeResult(0, f"error: {e.__class__.__name__}: {str(e)[:200]}")
+    # A purge of the whole document (not the bounded one a re-index runs) is a
+    # delete: it leaves every projection, so no profile answers from a file
+    # that is gone.
+    if profile is None and up_to_row is None:
+        _purge_from_profile_tables(document_id, project_id)
+    return PurgeResult(removed)
+
+
+def _purge_from_profile_tables(document_id, project_id=None) -> None:
+    try:
+        from backend.services.index_profiles import BASE_PROFILE, load_profiles
+        names = [p.name for p in load_profiles() if p.name != BASE_PROFILE]
+    except Exception:
+        return
+    scope = _store_scope(project_id)
+    for name in names:
+        try:
+            if resolve_existing_vector_table(scope, name):
+                purge_document_vectors(document_id, project_id, profile=name)
+        except Exception as e:  # noqa: BLE001 - the base purge already ran
+            logger.warning("Could not purge document %s from profile %s: %s", document_id, name, e)
+
+
+# --- Profile projections ------------------------------------------------------
+#
+# Each profile other than the base has its own table, cut with its own chunk
+# size and embedded with the same model and prompt as the base. They are written
+# here: by every ingest while a profile is on (update_profile_projections) and by
+# a profile's build job (backend/tasks/index_profile_tasks.py).
+
+class ProfileUnavailable(RuntimeError):
+    """A profile's table cannot be used here; the message says why."""
+
+
+_profile_indexes: Dict[str, Any] = {}
+_profile_chunkers: Dict[int, Any] = {}
+_profile_lock = threading.Lock()
+
+
+def profile_chunk_tokens(chunk_chars: int) -> int:
+    """Top-tier token size that cuts prose into passages of about ``chunk_chars``.
+
+    The standard chunker's 1000-token top tier yields hierarchical leaves that
+    average BASE_CHUNK_CHARS characters (measured), so the tier scales with the
+    ratio.
+    """
+    from backend.services.index_profiles import BASE_CHUNK_CHARS
+    return max(200, int(round(int(chunk_chars) * 1000 / BASE_CHUNK_CHARS)))
+
+
+def _profile_chunker(chunk_chars: int):
+    from backend.utils.enhanced_rag_chunking import ChunkingStrategy, EnhancedRAGChunker
+    tokens = profile_chunk_tokens(chunk_chars)
+    with _profile_lock:
+        chunker = _profile_chunkers.get(tokens)
+        if chunker is None:
+            chunker = EnhancedRAGChunker(default_strategy=ChunkingStrategy(
+                name=f"profile_{chunk_chars}",
+                max_chunk_size=tokens,
+                overlap_size=max(20, tokens // 5),
+                use_semantic_splitting=True,
+                use_hierarchical_splitting=True,
+            ))
+            _profile_chunkers[tokens] = chunker
+    return chunker
+
+
+def profile_index(profile: str, project_id=None):
+    """A VectorStoreIndex over ``profile``'s own table. Raises ProfileUnavailable."""
+    if _vector_backend() != "pgvector":
+        raise ProfileUnavailable("index profiles need the pgvector store")
+    _lazy_load_llamaindex()
+    _sync_embed_model()
+    from backend.config import get_active_embedding_model
+    table = _pg_table_name(_store_scope(project_id), profile)
+    dim = _active_embed_dim()
+    if not table or not dim:
+        raise ProfileUnavailable("the embedding model's dimension is unknown")
+    key = f"{table}|{get_active_embedding_model()}"
+    with _profile_lock:
+        idx = _profile_indexes.get(key)
+    if idx is None:
+        try:
+            store = _pgvector_store(table, dim)
+        except Exception as e:
+            raise ProfileUnavailable(f"its table could not be opened ({e.__class__.__name__}: {str(e)[:160]})")
+        idx = VectorStoreIndex.from_vector_store(store)
+        with _profile_lock:
+            idx = _profile_indexes.setdefault(key, idx)
+    return idx
+
+
+def _dedupe_node_ids(nodes: list) -> list:
+    seen, out = set(), []
+    for n in nodes:
+        nid = getattr(n, "node_id", None)
+        if nid is not None and nid in seen:
+            continue
+        if nid is not None:
+            seen.add(nid)
+        out.append(n)
+    return out
+
+
+def index_document_into_profile(profile, documents: list, db_document, code_nodes: Optional[list] = None) -> int:
+    """Write one document into ``profile``'s table, replacing its previous rows.
+
+    ``documents`` are the parsed documents carrying the ingest metadata. Code
+    files pass ``code_nodes``, the AST chunks the base index got: a profile
+    changes how prose is cut, not how source is, and those nodes already carry
+    their vectors. Returns the rows written; raises on failure.
+    """
+    import copy
+    project_id = getattr(db_document, "project_id", None)
+    idx = profile_index(profile.name, project_id)
+    if code_nodes is not None:
+        nodes = [copy.deepcopy(n) for n in code_nodes]
+    else:
+        errors: List[str] = []
+        nodes = _profile_chunker(profile.chunk_chars).chunk_documents(
+            documents, strategy_name="auto", errors=errors)
+        if errors:
+            raise RuntimeError(f"chunking failed: {errors[0]}")
+        try:
+            from backend.utils.contextual_prepender import prepend_context_to_document_nodes
+            prepend_context_to_document_nodes(nodes)
+        except Exception as e:  # noqa: BLE001 - same as the base ingest
+            logger.warning("Document context prepending skipped for profile %s: %s", profile.name, e)
+    nodes = _dedupe_node_ids(_split_oversized_nodes(nodes))
+    if not nodes:
+        return 0
+    before = vector_row_watermark(project_id, profile.name)
+    if before is None:
+        purge_document_vectors(getattr(db_document, "id", None), project_id, profile=profile.name)
+    # Passages whose text the base index already embedded keep that vector.
+    _reuse_stored_embeddings(nodes, project_id)
+    idx.insert_nodes(nodes)
+    if before is not None:
+        purge_document_vectors(getattr(db_document, "id", None), project_id,
+                               profile=profile.name, up_to_row=before)
+    return len(nodes)
+
+
+def build_document_into_profile(profile, db_document) -> Tuple[int, Optional[str]]:
+    """One step of a profile build: read a registered document the way ingest
+    does and write it into ``profile``. Returns (rows written, why it was skipped).
+
+    The file is read through the same loader as ingest. A file that is gone is
+    rebuilt from the text the registry kept for it, when it kept any.
+    """
+    from backend.config import UPLOAD_DIR
+    from backend.utils.code_chunker import CodeAwareChunker
+    _lazy_load_llamaindex()
+    rel = getattr(db_document, "path", None) or ""
+    file_path = rel if os.path.isabs(rel) else os.path.join(UPLOAD_DIR, rel)
+    if rel and reads_on_demand(file_path):
+        return 0, "read on demand, not indexed"
+    documents = None
+    if rel and os.path.exists(file_path):
+        documents = get_documents_from_file(
+            file_path=file_path,
+            client=db_document.project.client_ref.name if db_document.project and db_document.project.client_ref else None,
+            upload_date=db_document.uploaded_at.isoformat() if db_document.uploaded_at else None,
+        )
+        documents = [d for d in (documents or []) if not is_placeholder_document(d)
+                     and (d.text or "").strip()]
+    if not documents and (getattr(db_document, "content", None) or "").strip():
+        documents = [LlamaDocument(text=db_document.content)]
+    if not documents:
+        return 0, "file not found and no stored text" if not os.path.exists(file_path) else "no text"
+    stamp_document_metadata(documents, db_document, file_path)
+    language = CodeAwareChunker().get_language(db_document.filename)
+    code_nodes = None
+    if language:
+        code_nodes, _symbols, _imports = code_chunk_nodes(documents, db_document, file_path, language)
+        code_nodes = _split_oversized_nodes(code_nodes)
+    return index_document_into_profile(profile, documents, db_document, code_nodes), None
+
+
+def _copy_text_record_to_profiles(nodes: list, project_id=None, identity: Optional[Dict[str, Any]] = None) -> None:
+    """A record indexed from text (an entity summary, a repository analysis) is
+    one passage whatever a profile's chunk size; profiles on and building or
+    built get the same nodes, vectors included."""
+    import copy
+    try:
+        from backend.services.index_profiles import write_targets
+        targets = write_targets()
+    except Exception:
+        return
+    for profile in targets:
+        try:
+            if identity:
+                purge_nodes_by_metadata(identity, profile=profile.name, project_id=project_id)
+            profile_index(profile.name, project_id).insert_nodes([copy.deepcopy(n) for n in nodes])
+        except Exception as e:  # noqa: BLE001 - the base copy stands
+            logger.warning("Profile %s: text record not copied: %s", profile.name, e)
+
+
+def copy_text_records_into_profile(profile: str, project_id=None) -> int:
+    """Copy the base table's text records (rows of no registry document) into a
+    profile's table, vectors included. Run when a build finishes."""
+    base = resolve_existing_vector_table(_store_scope(project_id), None)
+    target = resolve_existing_vector_table(_store_scope(project_id), profile)
+    if not base or not target:
+        return 0
+    conn = _pg_connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f'INSERT INTO "data_{target}" (text, metadata_, node_id, embedding) '
+                f'SELECT text, metadata_, node_id, embedding FROM "data_{base}" '
+                f"WHERE COALESCE(metadata_->>'document_id', '') NOT LIKE 'doc\\_%%' ESCAPE '\\'"
+            )
+            copied = cur.rowcount or 0
+        conn.commit()
+    finally:
+        conn.close()
+    return copied
+
+
+def update_profile_projections(documents: list, db_document, code_nodes: Optional[list] = None) -> None:
+    """After a base ingest: write the document into every profile that is on and
+    building or built. A failure is counted on that profile's build record and
+    never fails the base ingest."""
+    try:
+        from backend.services.index_profiles import update_build, write_targets
+        targets = write_targets()
+    except Exception as e:
+        logger.debug("profile projections skipped: %s", e)
+        return
+    for profile in targets:
+        try:
+            n = index_document_into_profile(profile, documents, db_document, code_nodes)
+            logger.info("Profile %s: %d passage(s) for %s", profile.name, n,
+                        getattr(db_document, "filename", "?"))
+        except Exception as e:  # noqa: BLE001
+            logger.warning("Profile %s: could not index document %s: %s",
+                           profile.name, getattr(db_document, "id", None), e)
+            try:
+                update_build(profile.name, last_error=f"{getattr(db_document, 'filename', '')}: {e}"[:300])
+            except Exception:
+                pass
 
 
 def retag_document_vectors(document_ids, project_id) -> int:
@@ -1364,18 +1611,33 @@ def retag_document_vectors(document_ids, project_id) -> int:
         return 0
     patterns = ["doc\\_{}\\_%".format(int(d)) for d in document_ids]
     pid = None if project_id in (None, "") else str(project_id)
+    # Every projection carries the tag, so a project's chat finds these
+    # documents whichever profile it reads.
+    tables = [table]
+    try:
+        from backend.services.index_profiles import BASE_PROFILE, load_profiles
+        for p in load_profiles():
+            if p.name != BASE_PROFILE:
+                extra = resolve_existing_vector_table(None, p.name)
+                if extra:
+                    tables.append(extra)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("profile tables not re-tagged: %s", e)
     try:
         conn = _pg_connect()
         try:
+            updated = 0
             with conn.cursor() as cur:
-                cur.execute(
-                    f'UPDATE "data_{table}" SET metadata_ = (CASE WHEN %(pid)s::text IS NULL '
-                    f"THEN metadata_::jsonb - 'project_id' "
-                    f"ELSE jsonb_set(metadata_::jsonb, '{{project_id}}', to_jsonb(%(pid)s::text)) END)::json "
-                    f"WHERE metadata_->>'document_id' LIKE ANY(%(patterns)s)",
-                    {"pid": pid, "patterns": patterns},
-                )
-                updated = cur.rowcount or 0
+                for i, name in enumerate(tables):
+                    cur.execute(
+                        f'UPDATE "data_{name}" SET metadata_ = (CASE WHEN %(pid)s::text IS NULL '
+                        f"THEN metadata_::jsonb - 'project_id' "
+                        f"ELSE jsonb_set(metadata_::jsonb, '{{project_id}}', to_jsonb(%(pid)s::text)) END)::json "
+                        f"WHERE metadata_->>'document_id' LIKE ANY(%(patterns)s)",
+                        {"pid": pid, "patterns": patterns},
+                    )
+                    if i == 0:
+                        updated = cur.rowcount or 0
             conn.commit()
         finally:
             conn.close()
@@ -2790,6 +3052,19 @@ def search_with_llamaindex(
             trace["error"] = "index_unavailable"
             return _out([])
 
+        # A named profile is read from its own table; every leg below (vector,
+        # keyword, the shared-word check) then reads the same projection.
+        from backend.services.index_profiles import BASE_PROFILE
+        if profile and profile != BASE_PROFILE:
+            try:
+                local_index = profile_index(profile, project_id)
+                trace["projection"] = profile
+            except ProfileUnavailable as e:
+                logger.warning("Profile %s unavailable, searching the base index: %s", profile, e)
+                trace["projection"] = BASE_PROFILE
+                trace["profile_unavailable"] = str(e)
+                profile = None
+
         if not query or not isinstance(query, str):
             logger.warning("search_with_llamaindex: Invalid query input")
             trace["error"] = "invalid_query"
@@ -3374,6 +3649,7 @@ def add_text_to_index(text: str, metadata: Dict[str, Any], project_id: Optional[
         logger.error("add_text_to_index: not writing; the persisted vector store is not in use (%s)", _fallback)
         return False
 
+    _identity = None
     try:
         if replace_where:
             # Not every caller passes a plain dict -- metadata_indexing_service builds a
@@ -3432,6 +3708,8 @@ def add_text_to_index(text: str, metadata: Dict[str, Any], project_id: Optional[
 
             local_index.insert_nodes(valid_nodes)
             _record_index_embedding_model(project_id)  # stamp the model the index was built with
+            _copy_text_record_to_profiles(valid_nodes, project_id,
+                                          _identity if replace_where and _identity else None)
 
             with _persistence_lock:
                 persist_dir = getattr(storage_context, "persist_dir", None)
@@ -4057,6 +4335,96 @@ def _store_code_on_demand(db_document: DBDocument) -> str:
     return STORED_ON_DEMAND
 
 
+def code_chunk_nodes(documents: list, db_document, file_path: str, language: str):
+    """AST chunks of a code file, as ingest makes them: (nodes, file_symbols, import_names)."""
+    from backend.utils.code_chunker import CodeAwareChunker, bind_chunks_to_document
+    from backend.utils.contextual_prepender import prepend_context_to_nodes
+    code_chunker = CodeAwareChunker()
+    # AST-aware chunking for code files
+    logger.info(f"Using AST code chunker for {db_document.filename} (language: {language})")
+    nodes = []
+    for doc in documents:
+        doc_nodes = code_chunker.chunk_code(doc.text, language, file_path)
+        # Same ids and source link as prose chunks, so a re-index or a
+        # delete finds these rows (purge_document_vectors).
+        bind_chunks_to_document(doc_nodes, doc)
+        # Carry over document-level metadata to each node
+        for node in doc_nodes:
+            node.metadata.update(doc.metadata or {})
+            node.metadata["language"] = language
+            node.metadata["content_type"] = "code"
+            node.metadata["is_code_file"] = True
+        nodes.extend(doc_nodes)
+
+    # Extract symbols for the entire file
+    from backend.utils.code_symbol_extractor import extract_symbols
+    file_text = documents[0].text if documents else ""
+    file_symbols = extract_symbols(file_text, language)
+
+    # Attach per-file symbol summary to each node
+    symbol_names = [s["name"] for s in file_symbols if s["type"] in ("function", "class", "method")]
+    import_names = [s["name"] for s in file_symbols if s["type"] == "import"]
+
+    for node in nodes:
+        node.metadata["file_symbols"] = ",".join(symbol_names[:50])
+        node.metadata["file_imports"] = ",".join(import_names[:50])
+
+        # Try to identify which symbol this specific chunk belongs to
+        chunk_text = node.metadata.get("original_text", node.text)
+        for sym in file_symbols:
+            if sym["type"] in ("function", "class", "method"):
+                if (f"def {sym['name']}" in chunk_text or
+                    f"function {sym['name']}" in chunk_text or
+                    f"class {sym['name']}" in chunk_text or
+                    f"func {sym['name']}" in chunk_text or
+                    f"fn {sym['name']}" in chunk_text):
+                    node.metadata["symbol_name"] = sym["name"]
+                    node.metadata["symbol_type"] = sym["type"]
+                    break
+
+    # Determine repo name from folder hierarchy
+    repo_name = None
+    try:
+        if db_document.folder and db_document.folder.is_repository:
+            repo_name = db_document.folder.name
+        elif db_document.folder and db_document.folder.parent and getattr(db_document.folder.parent, 'is_repository', False):
+            repo_name = db_document.folder.parent.name
+    except Exception:
+        pass  # Folder relationship may not be loaded
+
+    prepend_context_to_nodes(nodes, repo_name=repo_name)
+    logger.info(f"AST code chunking produced {len(nodes)} nodes from {db_document.filename}")
+    return nodes, file_symbols, import_names
+
+
+def stamp_document_metadata(documents: list, db_document, file_path: str) -> None:
+    """Stamp the registry's metadata and the stable id on parsed documents, as ingest does."""
+    for doc in documents:
+        if not doc.metadata:
+            doc.metadata = {}
+        
+        doc.metadata.update({
+            "source_filename": db_document.filename,
+            "file_path": file_path,
+            "document_id": str(db_document.id),
+            "upload_date": db_document.uploaded_at.isoformat() if db_document.uploaded_at else None,
+        })
+        
+        if db_document.project_id:
+            doc.metadata["project_id"] = str(db_document.project_id)
+            doc.metadata["project_id_str"] = str(db_document.project_id)
+            if hasattr(db_document, 'project') and db_document.project:
+                doc.metadata["project_name"] = db_document.project.name
+        
+        if db_document.tags:
+            doc.metadata["tags"] = db_document.tags
+
+        if db_document.notes:
+            doc.metadata["notes"] = db_document.notes
+
+        doc.id_ = f"doc_{db_document.id}_{hashlib.sha256((doc.text or '').encode('utf-8')).hexdigest()[:16]}"
+
+
 def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback=None) -> bool:
     if db_document is not None and reads_on_demand(file_path):
         return _store_code_on_demand(db_document)
@@ -4179,30 +4547,7 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
         if progress_callback:
             progress_callback(50, f"Processing text: {db_document.filename}")
         
-        for doc in documents:
-            if not doc.metadata:
-                doc.metadata = {}
-            
-            doc.metadata.update({
-                "source_filename": db_document.filename,
-                "file_path": file_path,
-                "document_id": str(db_document.id),
-                "upload_date": db_document.uploaded_at.isoformat() if db_document.uploaded_at else None,
-            })
-            
-            if db_document.project_id:
-                doc.metadata["project_id"] = str(db_document.project_id)
-                doc.metadata["project_id_str"] = str(db_document.project_id)
-                if hasattr(db_document, 'project') and db_document.project:
-                    doc.metadata["project_name"] = db_document.project.name
-            
-            if db_document.tags:
-                doc.metadata["tags"] = db_document.tags
-
-            if db_document.notes:
-                doc.metadata["notes"] = db_document.notes
-
-            doc.id_ = f"doc_{db_document.id}_{hashlib.sha256((doc.text or '').encode('utf-8')).hexdigest()[:16]}"
+        stamp_document_metadata(documents, db_document, file_path)
         
         logger.info(f"Adding documents to index for {db_document.filename}")
         progress_system.update_process(process_id, 70, f"Adding to vector index: {db_document.filename}")
@@ -4211,67 +4556,13 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
         
         try:
             # Determine if this is a code file and route to appropriate chunker
-            from backend.utils.code_chunker import CodeAwareChunker, bind_chunks_to_document
-            from backend.utils.contextual_prepender import prepend_context_to_nodes
+            from backend.utils.code_chunker import CodeAwareChunker
 
-            code_chunker = CodeAwareChunker()
-            language = code_chunker.get_language(db_document.filename)
+            language = CodeAwareChunker().get_language(db_document.filename)
 
             if language and documents:
-                # AST-aware chunking for code files
-                logger.info(f"Using AST code chunker for {db_document.filename} (language: {language})")
-                nodes = []
-                for doc in documents:
-                    doc_nodes = code_chunker.chunk_code(doc.text, language, file_path)
-                    # Same ids and source link as prose chunks, so a re-index or a
-                    # delete finds these rows (purge_document_vectors).
-                    bind_chunks_to_document(doc_nodes, doc)
-                    # Carry over document-level metadata to each node
-                    for node in doc_nodes:
-                        node.metadata.update(doc.metadata or {})
-                        node.metadata["language"] = language
-                        node.metadata["content_type"] = "code"
-                        node.metadata["is_code_file"] = True
-                    nodes.extend(doc_nodes)
-
-                # Extract symbols for the entire file
-                from backend.utils.code_symbol_extractor import extract_symbols
-                file_text = documents[0].text if documents else ""
-                file_symbols = extract_symbols(file_text, language)
-
-                # Attach per-file symbol summary to each node
-                symbol_names = [s["name"] for s in file_symbols if s["type"] in ("function", "class", "method")]
-                import_names = [s["name"] for s in file_symbols if s["type"] == "import"]
-
-                for node in nodes:
-                    node.metadata["file_symbols"] = ",".join(symbol_names[:50])
-                    node.metadata["file_imports"] = ",".join(import_names[:50])
-
-                    # Try to identify which symbol this specific chunk belongs to
-                    chunk_text = node.metadata.get("original_text", node.text)
-                    for sym in file_symbols:
-                        if sym["type"] in ("function", "class", "method"):
-                            if (f"def {sym['name']}" in chunk_text or
-                                f"function {sym['name']}" in chunk_text or
-                                f"class {sym['name']}" in chunk_text or
-                                f"func {sym['name']}" in chunk_text or
-                                f"fn {sym['name']}" in chunk_text):
-                                node.metadata["symbol_name"] = sym["name"]
-                                node.metadata["symbol_type"] = sym["type"]
-                                break
-
-                # Determine repo name from folder hierarchy
-                repo_name = None
-                try:
-                    if db_document.folder and db_document.folder.is_repository:
-                        repo_name = db_document.folder.name
-                    elif db_document.folder and db_document.folder.parent and getattr(db_document.folder.parent, 'is_repository', False):
-                        repo_name = db_document.folder.parent.name
-                except Exception:
-                    pass  # Folder relationship may not be loaded
-
-                prepend_context_to_nodes(nodes, repo_name=repo_name)
-                logger.info(f"AST code chunking produced {len(nodes)} nodes from {db_document.filename}")
+                nodes, file_symbols, import_names = code_chunk_nodes(
+                    documents, db_document, file_path, language)
             else:
                 # Standard chunking for non-code files
                 from backend.utils.enhanced_rag_chunking import get_shared_chunker
@@ -4419,7 +4710,9 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
                                         for k, v in timings.items()})
 
             logger.info(f"Successfully indexed {file_path} with {len(nodes)} nodes")
-            
+
+            update_profile_projections(documents, db_document, nodes if language else None)
+
         except Exception as e:
             logger.error(f"Error adding document to index: {e}", exc_info=True)
             logger.error(f"Failed to add to index: {str(e)}")

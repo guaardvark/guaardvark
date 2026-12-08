@@ -6879,7 +6879,9 @@ class UnifiedChatEngine:
         try:
             from backend.services.indexing_service import search_with_llamaindex
             project_id = getattr(self, '_project_id', None)
-            out = search_with_llamaindex(query, project_id=project_id, with_trace=True)
+            from backend.services.index_profiles import profile_for
+            out = search_with_llamaindex(query, project_id=project_id, with_trace=True,
+                                         profile=profile_for("chat"))
             if isinstance(out, dict):
                 results, trace = out.get("results") or [], out.get("trace") or {}
             else:  # an older or substituted search that returns the bare list

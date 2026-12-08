@@ -1355,15 +1355,18 @@ def set_music_directory():
 def get_index_profiles():
     """List index profiles, their activation state, and each projection's real size."""
     try:
-        from backend.services.index_profiles import load_profiles
+        from backend.services.index_profiles import load_profiles, retire_unbuilt
+        retire_unbuilt()
         profiles = load_profiles()
     except Exception as e:
         current_app.logger.error(f"Failed to load index profiles: {e}")
         return error_response("Failed to load index profiles", status_code=500)
 
+    from backend.services.index_profiles import BASE_PROFILE, CONSUMERS, build_state, profile_for
     out = []
     for p in profiles:
         entry = p.to_dict()
+        entry["base"] = p.name == BASE_PROFILE
         # Report what the projection actually holds rather than whether it is
         # configured: a profile can be active and still have nothing indexed.
         try:
@@ -1371,6 +1374,13 @@ def get_index_profiles():
             entry["projection"] = vector_store_stats(profile=p.name)
         except Exception as e:
             entry["projection"] = {"error": str(e)[:160]}
+        build = build_state(p.name)
+        entry["build"] = {k: v for k, v in build.items() if k not in ("generation", "chain")}
+        # Who reads this projection right now (chat, mcp); the base serves
+        # every consumer whose own profile is off or not built yet.
+        entry["read_by"] = [c for c, name in CONSUMERS.items()
+                            if (profile_for(c) or BASE_PROFILE) == p.name]
+        entry["reader_of"] = [c for c, name in CONSUMERS.items() if name == p.name]
         out.append(entry)
     return success_response({"profiles": out})
 
@@ -1407,11 +1417,29 @@ def set_index_profiles():
                 profiles.append(incoming)
             save_profiles(profiles)
 
+        refused = {}
         if isinstance(data.get("active"), list):
-            set_active([str(n) for n in data["active"]])
+            from backend.services.index_profile_builds import BuildRefused, start_build, stop_build
+            known = {p.name for p in load_profiles()}
+            before = {p.name for p in load_profiles() if p.active}
+            wanted = {str(n) for n in data["active"]} & known
+            # Switching a profile on builds it (its build record exists before
+            # the profile reads as on); switching it off stops keeping it.
+            for name in sorted(wanted - before):
+                try:
+                    start_build(name)
+                except BuildRefused as e:
+                    refused[name] = str(e)
+            set_active(sorted(wanted - set(refused)))
+            after = {p.name for p in load_profiles() if p.active}
+            for name in sorted(before - after):
+                stop_build(name)
 
         from backend.services.index_profiles import load_profiles as reload_profiles
-        return success_response({"profiles": [p.to_dict() for p in reload_profiles()]})
+        body = {"profiles": [p.to_dict() for p in reload_profiles()]}
+        if refused:
+            return error_response(" ".join(refused.values()), status_code=409, data={**body, "refused": refused})
+        return success_response(body)
     except Exception as e:
         db.session.rollback()
         current_app.logger.error(f"Failed to update index profiles: {e}", exc_info=True)
@@ -1426,11 +1454,24 @@ def rebuild_index_profile(name):
     source of truth and dropping a derived table must not remove a document.
     """
     try:
-        from backend.services.index_profiles import get_profile
-        if get_profile(name) is None:
+        from backend.services.index_profiles import BASE_PROFILE, get_profile
+        profile = get_profile(name)
+        if profile is None:
             return error_response(f"Unknown profile '{name}'", status_code=404)
+        if name != BASE_PROFILE and profile.active:
+            # A profile that is on is rebuilt from the registry at once.
+            from backend.services.index_profile_builds import BuildRefused, start_build
+            try:
+                start_build(name)
+            except BuildRefused as e:
+                return error_response(str(e), status_code=409)
+            return success_response({"profile": name, "dropped": True, "building": True,
+                                     "note": "Projection cleared and being rebuilt from the registry."})
         from backend.services.indexing_service import drop_vector_store
         result = drop_vector_store(profile=name)
+        if name != BASE_PROFILE:
+            from backend.services.index_profiles import update_build
+            update_build(name, status="off", generation=None)
         if result.get("error"):
             return error_response(f"Could not drop projection: {result['error']}", status_code=500)
         return success_response({
