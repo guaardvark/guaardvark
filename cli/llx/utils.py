@@ -10,10 +10,11 @@ SENSITIVE_FILENAMES = {"id_dsa", "id_ecdsa", "id_ed25519", "id_rsa"}
 TRAILING_PUNCTUATION = ".,;:!?)］]}'\""
 
 
-def _resolve_candidate(path_str: str) -> Path:
+def _resolve_candidate(path_str: str, cwd: Path | str | None = None) -> Path:
+    """Resolve a mentioned path against `cwd` (the REPL's /cd folder) or the process cwd."""
     path = Path(path_str).expanduser()
     if not path.is_absolute():
-        path = Path.cwd() / path
+        path = Path(cwd or Path.cwd()) / path
     return path.resolve()
 
 
@@ -98,8 +99,11 @@ def _read_mention(path: Path) -> tuple[str, dict]:
     return f"\n\n--- File: {path} ---\n{content}", metadata
 
 
-def parse_file_mentions_with_metadata(message: str) -> tuple[str, list[dict]]:
-    """Return the message with file contents appended plus structured attachments."""
+def parse_file_mentions_with_metadata(message: str, cwd: Path | str | None = None) -> tuple[str, list[dict]]:
+    """Return the message with file contents appended plus structured attachments.
+
+    Relative paths resolve against `cwd` when given, else the process cwd.
+    """
     candidates: list[tuple[str, str]] = []
 
     # Explicit @ mentions. Quoted forms can include spaces; bare forms stop at whitespace.
@@ -132,7 +136,7 @@ def parse_file_mentions_with_metadata(message: str) -> tuple[str, list[dict]]:
     for path_str, source in candidates:
         if not path_str:
             continue
-        path = _resolve_candidate(path_str)
+        path = _resolve_candidate(path_str, cwd)
         if path in seen:
             continue
         # Only @path is a request to attach whatever is there. Quotes and

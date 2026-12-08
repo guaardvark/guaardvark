@@ -43,9 +43,15 @@ MAX_RUN_OUTPUT = 64 * 1024
 
 # Conservative protected + skip sets
 PROTECTED_BASENAMES: set[str] = {
-    "config.py", "killswitch.sh", "start.sh", "stop.sh",
+    "killswitch.sh", "start.sh", "stop.sh",
     ".env", "CLAUDE.md", "GROK.md", "AGENTS.md", "GUAARDVARK.md",
 }
+# Matched as a path ending, not a file name: "config.py" alone would refuse
+# every project's config module. Used when backend.config's PROTECTED_FILES
+# cannot be imported (a CLI installed on its own).
+PROTECTED_PATH_SUFFIXES: tuple[str, ...] = (
+    "backend/config.py", "backend/app.py", "backend/models.py",
+)
 SKIP_DIRS = {
     ".git", ".svn", ".hg", "__pycache__", "node_modules", "venv", ".venv",
     "dist", "build", ".pytest_cache", ".swarm-worktrees", "logs", "data/cache",
@@ -99,6 +105,10 @@ def _is_protected(path: Path) -> tuple[bool, str | None]:
     # Built-in basenames
     if path.name in PROTECTED_BASENAMES:
         return True, f"'{path.name}' is protected (kill-switch / critical config)"
+    posix = path.as_posix()
+    for suffix in PROTECTED_PATH_SUFFIXES:
+        if posix == suffix or posix.endswith("/" + suffix):
+            return True, f"'{suffix}' is protected (kill-switch / critical config)"
 
     # Try to load the real list from the installed backend (graceful)
     try:
@@ -361,7 +371,7 @@ def apply_search_replace(
             "matches once")}
 
     # Create backup (even for new files, the "original" is empty)
-    bak_path = target.with_name(target.name + f".bak-{int(time.time())}")
+    bak_path = new_backup_path(target)
     try:
         if target.exists():
             bak_path.write_text(original, encoding="utf-8")
@@ -399,6 +409,59 @@ def apply_search_replace(
         except Exception:
             pass
         return {"success": False, "path": str(target), "error": str(ex)}
+
+
+def _backup_key(bak: Path, target: Path) -> tuple[int, int]:
+    """Sort key for `<name>.bak-<epoch>[-<n>]`: by time, then by counter."""
+    tail = bak.name[len(target.name) + len(".bak-"):]
+    stamp, _, n = tail.partition("-")
+    try:
+        return int(stamp), int(n or 0)
+    except ValueError:
+        return int(bak.stat().st_mtime), 0
+
+
+def list_backups(target: Path) -> list[Path]:
+    """Backups of `target` written by apply_search_replace or undo_edit, oldest first."""
+    found = [p for p in target.parent.glob(target.name + ".bak-*") if p.is_file()]
+    return sorted(found, key=lambda p: _backup_key(p, target))
+
+
+def new_backup_path(target: Path) -> Path:
+    """A backup name no earlier backup uses, so two edits in one second keep both originals."""
+    stamp = int(time.time())
+    bak = target.with_name(f"{target.name}.bak-{stamp}")
+    n = 1
+    while bak.exists():
+        bak = target.with_name(f"{target.name}.bak-{stamp}-{n}")
+        n += 1
+    return bak
+
+
+def undo_edit(path: str | Path, cwd: Path | None = None) -> dict[str, Any]:
+    """Restore `path` from its newest backup, backing up the current text first.
+
+    The current text becomes the newest backup, so a second undo puts it back.
+    """
+    target = _resolve_path(path, cwd)
+    blocked = _blocked_reason(target)
+    if blocked:
+        return {"success": False, "path": str(target), "error": blocked}
+    backups = list_backups(target)
+    if not backups:
+        return {"success": False, "path": str(target), "error": f"no .bak-* backup found next to {target}"}
+    source = backups[-1]
+    try:
+        restored = source.read_text(encoding="utf-8")
+        saved = None
+        if target.exists():
+            saved = new_backup_path(target)
+            saved.write_text(target.read_text(encoding="utf-8"), encoding="utf-8")
+        target.write_text(restored, encoding="utf-8")
+    except Exception as ex:
+        return {"success": False, "path": str(target), "error": f"undo failed: {ex}"}
+    return {"success": True, "path": str(target), "restored_from": str(source),
+            "backup": str(saved) if saved else None}
 
 
 def get_git_info(cwd: Path | None = None) -> dict[str, Any]:

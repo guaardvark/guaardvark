@@ -54,3 +54,62 @@ def test_cancel_refused_batch_fails_with_json_error(monkeypatch):
     assert result.exit_code == 1
     assert fake.posted == ["/api/jobs/image_batch:ImageBatch_x/cancel"]
     assert json.loads(result.stdout)["error"]["code"] == "CANCEL_FAILED"
+
+
+# ---- /undo -----------------------------------------------------------------
+
+def test_undo_backs_up_current_text_and_can_be_undone(tmp_path):
+    from llx.local_tools import apply_search_replace, list_backups, undo_edit
+
+    f = tmp_path / "a.txt"
+    f.write_text("one\n", encoding="utf-8")
+    assert apply_search_replace("a.txt", "one", "two", cwd=tmp_path)["success"]
+    assert apply_search_replace("a.txt", "two", "three", cwd=tmp_path)["success"]
+    # Two edits in the same second keep separate backups.
+    assert len(list_backups(f)) == 2
+
+    first = undo_edit("a.txt", cwd=tmp_path)
+    assert first["success"] and f.read_text(encoding="utf-8") == "two\n"
+    assert first["backup"] and (tmp_path / first["backup"]).read_text(encoding="utf-8") == "three\n"
+
+    again = undo_edit("a.txt", cwd=tmp_path)
+    assert again["success"] and f.read_text(encoding="utf-8") == "three\n"
+
+
+def test_undo_without_backup_fails(tmp_path):
+    from llx.local_tools import undo_edit
+
+    (tmp_path / "b.txt").write_text("x", encoding="utf-8")
+    res = undo_edit("b.txt", cwd=tmp_path)
+    assert res["success"] is False and "backup" in res["error"]
+
+
+# ---- /edit guard -----------------------------------------------------------
+
+def test_edit_guard_allows_other_projects_config_py(tmp_path):
+    from llx.local_tools import _is_protected
+
+    assert _is_protected(tmp_path / "myapp" / "config.py") == (False, None)
+    assert _is_protected(tmp_path / "backend" / "config.py")[0] is True
+    assert _is_protected(tmp_path / "start.sh")[0] is True
+
+
+# ---- /cd-relative paths ----------------------------------------------------
+
+def test_mentions_resolve_against_given_cwd(tmp_path):
+    from llx.utils import parse_file_mentions_with_metadata
+
+    (tmp_path / "notes.txt").write_text("hello from cwd", encoding="utf-8")
+    text, attachments = parse_file_mentions_with_metadata("look at @notes.txt", cwd=tmp_path)
+    assert "hello from cwd" in text
+    assert attachments[0]["path"] == str(tmp_path / "notes.txt")
+
+
+def test_path_completion_uses_repl_cwd(tmp_path):
+    from prompt_toolkit.document import Document
+    from llx.completer import SlashCompleter
+
+    (tmp_path / "zz_only_here.py").write_text("", encoding="utf-8")
+    completer = SlashCompleter(get_cwd=lambda: tmp_path)
+    names = [c.text for c in completer.get_completions(Document("/read zz_"), None)]
+    assert "zz_only_here.py" in names
