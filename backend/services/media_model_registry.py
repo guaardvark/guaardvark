@@ -50,7 +50,7 @@ ENV_MAX_QUALITY = "GUAARDVARK_MAX_QUALITY_MODEL"
 MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
     ZIMAGE_TURBO: {
         "id": ZIMAGE_TURBO,
-        # The base model's licence (backend/services/model_license.py), read 2026-12-02.
+        # The base model's license (backend/services/model_license.py), read 2026-12-02.
         "license": model_license.APACHE_2,
         "name": "Z-Image Turbo",
         "description": (
@@ -119,7 +119,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
     },
     FLUX_DEV: {
         "id": FLUX_DEV,
-        # The base model's licence (backend/services/model_license.py), read 2026-12-02.
+        # The base model's license (backend/services/model_license.py), read 2026-12-02.
         "license": model_license.FLUX_DEV_NON_COMMERCIAL,
         "name": "FLUX.1 Dev",
         "description": (
@@ -147,7 +147,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
     },
     KREA2_TURBO: {
         "id": KREA2_TURBO,
-        # The base model's licence (backend/services/model_license.py), read 2026-12-02.
+        # The base model's license (backend/services/model_license.py), read 2026-12-02.
         "license": model_license.KREA2_COMMUNITY,
         "name": "Krea 2 Turbo",
         "description": "Optional stills model. High quality but much slower than Z-Image on this box.",
@@ -180,7 +180,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         "recommended": False,
         "tier": "optional",
         # Training reads Ideogram's official fp8 diffusers weights (gated: accept
-        # the licence on Hugging Face) from this folder under the image models
+        # the license on Hugging Face) from this folder under the image models
         # directory; renders use the Comfy-Org split files (video registry
         # "ideogram4").
         "offline_model_key": None,
@@ -235,7 +235,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
     },
     SDXL_LEGACY: {
         "id": SDXL_LEGACY,
-        # The base model's licence (backend/services/model_license.py), read 2026-12-02.
+        # The base model's license (backend/services/model_license.py), read 2026-12-02.
         "license": model_license.OPENRAIL_PP_M,
         "name": "SDXL (Legacy)",
         "description": (
@@ -794,7 +794,7 @@ def train_base_missing_message(profile: dict[str, Any]) -> Optional[str]:
     if profile.get("train_base_dir"):
         if not train_base_path(profile):
             return (
-                f"{profile.get('name')} training weights are not installed. Accept the licence at "
+                f"{profile.get('name')} training weights are not installed. Accept the license at "
                 f"huggingface.co/{profile.get('hf_id')}, then install them, and train again. "
                 "Training never downloads a base model on its own."
             )
