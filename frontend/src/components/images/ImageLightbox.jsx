@@ -2,7 +2,7 @@
 // Full-screen image lightbox with keyboard navigation and edit mode.
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Box, IconButton, Typography, Tooltip } from '@mui/material';
+import { Box, IconButton, Typography, Tooltip as MuiTooltip } from '@mui/material';
 import {
   Close as CloseIcon,
   ArrowBack as PrevIcon,
@@ -12,13 +12,45 @@ import {
   IosShare as ShareIcon,
   Casino as SeedIcon,
   AutoFixHigh as AiEditIcon,
+  ContentCopy as CopyIcon,
+  Check as CheckIcon,
 } from '@mui/icons-material';
 import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import ImageEditor from './ImageEditor';
 import { guardedMediaSrc, isLocalAssetUrl } from '../../utils/assetGuard';
+import copyText from '../../utils/copyText';
 import { useUiTranslation } from '../../i18n';
 
 const IMAGE_EDIT_PATH = '/image-edit';
+
+// The lightbox covers the page at z-index 9999, above MUI's tooltip layer
+// (1500), so a plain Tooltip opens behind it. Its own tooltips go above.
+const LIGHTBOX_Z = 9999;
+const Tooltip = (props) => (
+  <MuiTooltip {...props} slotProps={{ popper: { sx: { zIndex: LIGHTBOX_Z + 1 } } }} />
+);
+
+/** Copies a prompt so it can be pasted into a new job; a tick says it worked. */
+const CopyPromptButton = ({ text, label, copiedLabel }) => {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <Tooltip title={copied ? copiedLabel : label}>
+      <IconButton
+        size="small"
+        aria-label={label}
+        onClick={async () => setCopied(await copyText(text))}
+        sx={{ color: 'white', opacity: 0.8, p: 0.25, ml: 0.5, flexShrink: 0 }}
+      >
+        {copied ? <CheckIcon sx={{ fontSize: 16 }} /> : <CopyIcon sx={{ fontSize: 16 }} />}
+      </IconButton>
+    </Tooltip>
+  );
+};
 
 /** Opens the picture on the Image Edit page, which copies it in as its photo. */
 const AiEditButton = ({ imageUrl, onClose, label }) => {
@@ -48,6 +80,10 @@ const ImageLightbox = ({
   imageName = '',
   // Small line under the name, e.g. the prompt a rewrite sent to the model.
   caption = '',
+  // The prompt the image was made from, and the one a rewrite sent to the
+  // model; each one given gets a Copy button.
+  prompt = '',
+  sentPrompt = '',
   documentId,
   onClose,
   onPrev,
@@ -116,7 +152,7 @@ const ImageLightbox = ({
         position: 'fixed',
         top: 0, left: 0, right: 0, bottom: 0,
         backgroundColor: 'rgba(0,0,0,0.92)',
-        zIndex: 9999,
+        zIndex: LIGHTBOX_Z,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -134,20 +170,30 @@ const ImageLightbox = ({
         }}
       >
         <Box sx={{ minWidth: 0, flex: 1, mr: 1 }}>
-          <Typography variant="body2" sx={{ color: 'white', ml: 1, opacity: 0.8 }} noWrap>
-            {imageName}
-          </Typography>
-          {caption && (
-            <Typography
-              variant="caption"
-              title={caption}
-              sx={{
-                color: 'white', ml: 1, opacity: 0.6, display: '-webkit-box',
-                WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-              }}
-            >
-              {caption}
+          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+            <Typography variant="body2" sx={{ color: 'white', ml: 1, opacity: 0.8, minWidth: 0 }} noWrap>
+              {imageName}
             </Typography>
+            {prompt && (
+              <CopyPromptButton text={prompt} label={t('images.details.copyPrompt')} copiedLabel={t('images.lightbox.copied')} />
+            )}
+          </Box>
+          {caption && (
+            <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+              <Typography
+                variant="caption"
+                title={caption}
+                sx={{
+                  color: 'white', ml: 1, opacity: 0.6, display: '-webkit-box',
+                  WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minWidth: 0,
+                }}
+              >
+                {caption}
+              </Typography>
+              {sentPrompt && (
+                <CopyPromptButton text={sentPrompt} label={t('images.details.copySentPrompt')} copiedLabel={t('images.lightbox.copied')} />
+              )}
+            </Box>
           )}
         </Box>
         <Box sx={{ flexShrink: 0 }}>

@@ -99,7 +99,8 @@
     "aiEdit": "画像編集で開く",
     "publish": "共有 / 公開 (S)",
     "useSeedTooltip": "この画像のシードを使用 ({{seed}})",
-    "useSeed": "シード {{seed}} を使用"
+    "useSeed": "シード {{seed}} を使用",
+    "copied": "コピーしました"
   },
   "grid": {
     "name": "名前",
@@ -277,6 +278,7 @@
     "lyrics": "歌詞",
     "copy": "コピー",
     "copyPrompt": "プロンプトをコピー",
+    "copySentPrompt": "モデルに送信したプロンプトをコピー",
     "copyLyrics": "歌詞をコピー",
     "copySeed": "シードをコピー",
     "noSettings": "このファイルには生成設定が記録されていません。",

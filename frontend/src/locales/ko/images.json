@@ -99,7 +99,8 @@
     "aiEdit": "이미지 편집에서 열기",
     "publish": "공유 / 게시 (S)",
     "useSeedTooltip": "이 이미지의 시드 사용 ({{seed}})",
-    "useSeed": "시드 {{seed}} 사용"
+    "useSeed": "시드 {{seed}} 사용",
+    "copied": "복사됨"
   },
   "grid": {
     "name": "이름",
@@ -277,6 +278,7 @@
     "lyrics": "가사",
     "copy": "복사",
     "copyPrompt": "프롬프트 복사",
+    "copySentPrompt": "모델로 전송한 프롬프트 복사",
     "copyLyrics": "가사 복사",
     "copySeed": "시드 복사",
     "noSettings": "이 파일에 기록된 생성 설정이 없습니다.",

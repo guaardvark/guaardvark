@@ -107,7 +107,8 @@
     "aiEdit": "Otwórz w Edycji obrazu",
     "publish": "Udostępnij / Opublikuj (S)",
     "useSeedTooltip": "Użyj ziarna tego obrazu ({{seed}})",
-    "useSeed": "Użyj ziarna {{seed}}"
+    "useSeed": "Użyj ziarna {{seed}}",
+    "copied": "Skopiowano"
   },
   "grid": {
     "name": "Nazwa",
@@ -301,6 +302,7 @@
     "lyrics": "Tekst piosenki",
     "copy": "Kopiuj",
     "copyPrompt": "Kopiuj prompt",
+    "copySentPrompt": "Kopiuj prompt wysłany do modelu",
     "copyLyrics": "Kopiuj tekst piosenki",
     "copySeed": "Kopiuj ziarno",
     "noSettings": "Dla tego pliku nie zarejestrowano ustawień generowania.",

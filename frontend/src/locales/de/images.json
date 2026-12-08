@@ -103,7 +103,8 @@
     "aiEdit": "In Bildbearbeitung öffnen",
     "publish": "Teilen / Veröffentlichen (S)",
     "useSeedTooltip": "Seed dieses Bildes verwenden ({{seed}})",
-    "useSeed": "Seed {{seed}} verwenden"
+    "useSeed": "Seed {{seed}} verwenden",
+    "copied": "Kopiert"
   },
   "grid": {
     "name": "Name",
@@ -289,6 +290,7 @@
     "lyrics": "Songtext",
     "copy": "Kopieren",
     "copyPrompt": "Prompt kopieren",
+    "copySentPrompt": "Gesendeten Prompt kopieren",
     "copyLyrics": "Liedtext kopieren",
     "copySeed": "Seed kopieren",
     "noSettings": "Für diese Datei wurden keine Generierungseinstellungen aufgezeichnet.",
