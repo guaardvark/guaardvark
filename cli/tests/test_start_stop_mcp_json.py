@@ -112,6 +112,15 @@ def test_health_wait_spends_every_try_on_a_failing_server(health_server, sleeps)
     assert sleeps == [0.25] * 4
 
 
+def _install_port_is(monkeypatch, url):
+    """The install's FLASK_PORT is the test server's; the CLI config is not written."""
+    from llx import backend_bootstrap
+
+    port = int(url.rsplit(":", 1)[1])
+    monkeypatch.setattr(backend_bootstrap, "resolve_flask_port", lambda root=None: port)
+    monkeypatch.setattr(backend_bootstrap, "_sync_server_config", lambda server_url: None)
+
+
 def test_full_stack_waits_through_500_then_reports_ready(health_server, sleeps, tmp_path, monkeypatch):
     from llx.commands import launch
 
@@ -123,7 +132,8 @@ def test_full_stack_waits_through_500_then_reports_ready(health_server, sleeps, 
     monkeypatch.setattr(launch, "resolve_guaardvark_root", lambda: root)
     monkeypatch.setattr(launch.subprocess, "Popen", lambda cmd, **k: None)
     monkeypatch.setattr(launch, "save_launch_config", lambda cfg: None)
-    started = launch._start_full_stack(None, {"server_url": url}, quiet=True)
+    _install_port_is(monkeypatch, url)
+    started = launch._start_full_stack(None, {}, quiet=True)
     assert started == {"root": str(root), "server_url": url, "ready": True}
     assert hits == [500, 503, 500, 200]
     assert sleeps == [1, 1, 1]
@@ -368,10 +378,29 @@ def test_full_stack_ignores_the_backend_start_sh_replaces(health_server, sleeps,
     monkeypatch.setattr(launch, "resolve_guaardvark_root", lambda: root)
     monkeypatch.setattr(launch.subprocess, "Popen", lambda cmd, **k: None)
     monkeypatch.setattr(launch, "save_launch_config", lambda cfg: None)
-    started = launch._start_full_stack(None, {"server_url": url}, quiet=True)
+    _install_port_is(monkeypatch, url)
+    started = launch._start_full_stack(None, {}, quiet=True)
     assert started["ready"] is True
     assert hits == [200, 200, 200]
     assert sleeps == [1, 1]
+
+
+def test_full_stack_after_lite_waits_on_the_install_port(health_server, sleeps, tmp_path, monkeypatch):
+    """A lite launch leaves the lite URL in the launch config; --full must not wait on it."""
+    from llx.commands import launch
+
+    url, statuses, hits, uptimes = health_server
+    root = tmp_path / "install"
+    root.mkdir()
+    (root / "start.sh").write_text("#!/bin/sh\nexit 0\n")
+    monkeypatch.setattr(launch, "resolve_guaardvark_root", lambda: root)
+    monkeypatch.setattr(launch.subprocess, "Popen", lambda cmd, **k: None)
+    saved = {}
+    monkeypatch.setattr(launch, "save_launch_config", lambda cfg: saved.update(cfg))
+    _install_port_is(monkeypatch, url)
+    started = launch._start_full_stack(None, {"mode": "lite", "server_url": "http://127.0.0.1:9"}, quiet=True)
+    assert started == {"root": str(root), "server_url": url, "ready": True}
+    assert saved["server_url"] == url and saved["mode"] == "full"
 
 
 def test_full_stack_with_only_the_old_backend_is_not_ready(health_server, sleeps, tmp_path, monkeypatch):
@@ -385,7 +414,8 @@ def test_full_stack_with_only_the_old_backend_is_not_ready(health_server, sleeps
     monkeypatch.setattr(launch, "resolve_guaardvark_root", lambda: root)
     monkeypatch.setattr(launch.subprocess, "Popen", lambda cmd, **k: None)
     monkeypatch.setattr(launch, "save_launch_config", lambda cfg: None)
-    assert launch._start_full_stack(None, {"server_url": url}, quiet=True)["ready"] is False
+    _install_port_is(monkeypatch, url)
+    assert launch._start_full_stack(None, {}, quiet=True)["ready"] is False
     assert len(hits) == 60 and len(sleeps) == 59
 
 
