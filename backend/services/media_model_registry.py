@@ -31,6 +31,7 @@ FLUX_DEV = "flux-dev"
 SDXL_LEGACY = "sdxl-legacy"
 KREA2_TURBO = "krea2-turbo"
 IDEOGRAM4 = "ideogram4"
+MOSS_IMAGE = "moss-image"
 AUTO = "auto"
 
 DEFAULT_STILLS_MODEL = ZIMAGE_TURBO
@@ -202,6 +203,13 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         "inference_engine": "comfy",
         "comfy_model_tag": "ideogram4",
         "train_backend": "ai_toolkit",
+        # The run's ai-toolkit settings (RealLoraTrainer._train_ai_toolkit): its
+        # model class, the model block, and how each caption is written.
+        "ai_toolkit": {
+            "arch": "ideogram4",
+            "model": {"quantize": True, "quantize_te": True, "low_vram": True},
+            "caption_format": "ideogram4",
+        },
         "train_ready": True,
         "train_status_note": (
             "ai-toolkit LoRA on Ideogram 4 (fp8 base, quantized, low-VRAM mode). "
@@ -232,6 +240,61 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         "vram_train_measured": "~13000 MB trainer peak (15920 MB card, 2919 MB others), 1024 px, rank 32, 2026-12-07",
         "vram_infer_mb": 13500,
         "order": 3,
+    },
+    MOSS_IMAGE: {
+        "id": MOSS_IMAGE,
+        "license": model_license.APACHE_2,
+        "name": "MOSS-Image",
+        "description": (
+            "Character LoRA base for the model that letters posters and layouts exactly. "
+            "Trains with ai-toolkit on the files MOSS-Image renders with; renders through ComfyUI."
+        ),
+        "family": "moss-image",
+        "roles": ["lora_train"],
+        "recommended": False,
+        "tier": "optional",
+        "offline_model_key": None,
+        "hf_id": "OpenMOSS-Team/MOSS-Image-SFT",
+        # Training reads ComfyUI's own files (video registry ids): the int8
+        # transformer and the VAE the render graph loads, the int8 Qwen3.5
+        # encoder and the tokenizer. Install on the Cast page fetches the ones
+        # that are missing.
+        "train_comfy_models": ["moss-image", "moss-image-vae", "moss-image-clip-int8",
+                               "moss-image-tokenizer"],
+        "lora_format": "moss_image",
+        "inference_engine": "comfy",
+        "comfy_model_tag": "moss-image",
+        "train_backend": "ai_toolkit",
+        # ai-toolkit's own defaults for this model (its UI and load test at the
+        # pinned commit): 8-bit convrot for the transformer and the encoder,
+        # shifted timesteps, and the LoRA kept off block 22, which the render's
+        # negative pass skips.
+        "ai_toolkit": {
+            "arch": "moss_image",
+            "model": {"quantize": True, "qtype": "convrot8", "quantize_te": True,
+                      "qtype_te": "convrot8", "low_vram": True,
+                      "model_kwargs": {"uncond_skip_layers": [22]}},
+            "network_kwargs": {"ignore_if_contains": ["layers.22."]},
+            "train": {"timestep_type": "shift"},
+            "caption_format": "plain",
+        },
+        # Not offered until a run on this base has been measured.
+        "train_ready": False,
+        "train_status_note": "MOSS-Image character training is being measured.",
+        "train_recipe": {
+            "resolution": 1024,
+            "rank": 32,
+            "alpha": 32,
+            "steps_per_image": 100,
+            "steps_min": 1500,
+            "steps_max": 3000,
+            "save_every_steps": 250,
+            "scratch_mb": 2000,
+        },
+        "vram_train_mb": 13000,
+        "vram_train_measured": "not measured",
+        "vram_infer_mb": 8200,
+        "order": 4,
     },
     SDXL_LEGACY: {
         "id": SDXL_LEGACY,
@@ -768,8 +831,52 @@ def train_text_encoder_path(profile: dict[str, Any]) -> Optional[str]:
     return str(folder) if (folder / "config.json").is_file() and any(folder.glob("*.safetensors")) else None
 
 
+def _comfy_train_files(profile: dict[str, Any]) -> dict[str, Optional[str]]:
+    """Registry id -> the first file of each ComfyUI model a base trains from, or
+    None for one that is not installed whole."""
+    from backend.services.video_model_registry import (
+        VIDEO_MODEL_REGISTRY, _entry_file_paths, is_model_installed,
+    )
+    out: dict[str, Optional[str]] = {}
+    for mid in profile.get("train_comfy_models") or []:
+        entry = VIDEO_MODEL_REGISTRY.get(mid)
+        if not entry or not is_model_installed(mid):
+            out[mid] = None
+            continue
+        out[mid] = str(_entry_file_paths(entry)[0][1])
+    return out
+
+
+def ai_toolkit_model(profile: dict[str, Any]) -> dict[str, Any]:
+    """The ``model`` block of an ai-toolkit run on this base: its declared
+    settings plus where the installed weights are. Call only once
+    train_base_missing_message() is None."""
+    spec = profile.get("ai_toolkit") or {}
+    model = {k: (dict(v) if isinstance(v, dict) else v) for k, v in (spec.get("model") or {}).items()}
+    model["arch"] = spec.get("arch")
+    kwargs = dict(model.get("model_kwargs") or {})
+    comfy = profile.get("train_comfy_models")
+    if comfy:
+        files = _comfy_train_files(profile)
+        transformer, vae, encoder = (files.get(mid) for mid in comfy[:3])
+        model["name_or_path"] = transformer
+        model["vae_path"] = vae
+        kwargs["text_encoder_path"] = encoder
+    else:
+        model["name_or_path"] = train_base_path(profile)
+        text_encoder = train_text_encoder_path(profile)
+        if text_encoder:
+            kwargs["text_encoder_path"] = text_encoder
+    if kwargs:
+        model["model_kwargs"] = kwargs
+    return model
+
+
 def train_base_path(profile: dict[str, Any]) -> Optional[str]:
     """The folder holding an installed train base, or None when it is not installed."""
+    if profile.get("train_comfy_models"):
+        files = _comfy_train_files(profile)
+        return None if None in files.values() else next(iter(files.values()), None)
     base_dir = profile.get("train_base_dir")
     if base_dir:
         folder = _models_dir() / base_dir
@@ -791,6 +898,17 @@ def train_base_missing_message(profile: dict[str, Any]) -> Optional[str]:
     Training loads the installed copy only and never downloads a base model, so
     a base that is not installed is refused before any work starts.
     """
+    if profile.get("train_comfy_models"):
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+        missing = [(VIDEO_MODEL_REGISTRY.get(mid) or {}).get("name") or mid
+                   for mid, path in _comfy_train_files(profile).items() if path is None]
+        if not missing:
+            return None
+        return (
+            f"{profile.get('name')} training needs files that are not installed: "
+            f"{', '.join(missing)}. Install them on the Cast page, then train again. "
+            "Training never downloads a model on its own."
+        )
     if profile.get("train_base_dir"):
         if not train_base_path(profile):
             return (

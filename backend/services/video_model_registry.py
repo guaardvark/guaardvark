@@ -1778,6 +1778,44 @@ VIDEO_MODEL_REGISTRY = {
         "vram_mb": 0,
         "type": "encoder",
     },
+    # What Cast character training on MOSS-Image reads besides the render files
+    # (media_model_registry "moss-image", through ai-toolkit): the int8 Qwen3.5
+    # encoder, because the trainer does not read the w4a8 file the render graph
+    # loads, and the tokenizer, which the trainer looks up in the Hugging Face
+    # cache under the model's own repo.
+    "moss-image-clip-int8": {
+        "license": _APACHE,
+        "name": "Qwen3.5 9B text encoder (int8 convrot, MOSS-Image training)",
+        "description": "The text encoder character training on MOSS-Image reads. Apache 2.0.",
+        "hf_repo": "Comfy-Org/MOSS-Image",
+        "local_subdir": "text_encoders",
+        "files": [
+            {
+                "src": "text_encoders/qwen3.5_9b_int8_convrot.safetensors",
+                "dst": "qwen3.5_9b_int8_convrot.safetensors",
+            },
+        ],
+        "size_gb": 9.75,
+        "vram_mb": 0,
+        "type": "encoder",
+    },
+    "moss-image-tokenizer": {
+        "license": _APACHE,
+        "name": "MOSS-Image tokenizer (training)",
+        "description": "The tokenizer character training on MOSS-Image reads. Lands in the "
+                       "Hugging Face cache, where the trainer looks for it. Apache 2.0.",
+        "hf_repo": "OpenMOSS-Team/MOSS-Image-SFT",
+        "dest": "hf_cache",
+        "local_subdir": "tokenizer",
+        "files": [
+            {"src": "tokenizer/tokenizer.json", "dst": "tokenizer.json"},
+            {"src": "tokenizer/tokenizer_config.json", "dst": "tokenizer_config.json"},
+            {"src": "tokenizer/chat_template.jinja", "dst": "chat_template.jinja"},
+        ],
+        "size_gb": 0.02,
+        "vram_mb": 0,
+        "type": "encoder",
+    },
     "moss-image": {
         "license": _APACHE,
         "name": "MOSS-Image SFT (int8 convrot)",

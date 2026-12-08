@@ -31,6 +31,23 @@ def declared(base_model_id: str | None) -> Optional[dict[str, Any]]:
     of kind "weights" covering every repo in it."""
     from backend.services.media_model_registry import get_profile
     profile = get_profile(base_model_id) or {}
+    comfy_models = profile.get("train_comfy_models")
+    if comfy_models:
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_model_installed
+        entries = [VIDEO_MODEL_REGISTRY[mid] for mid in comfy_models if mid in VIDEO_MODEL_REGISTRY]
+        # The size left to fetch; the whole set once everything is installed.
+        missing = [VIDEO_MODEL_REGISTRY[mid] for mid in comfy_models
+                   if mid in VIDEO_MODEL_REGISTRY and not is_model_installed(mid)]
+        repos = list(dict.fromkeys(e["hf_repo"] for e in entries))
+        return {
+            "kind": "weights",
+            "name": f"{profile.get('name')} training files",
+            "hf_repo": repos[0],
+            "sources": repos,
+            "comfy_models": list(comfy_models),
+            "size_mb": int(sum(float(e.get("size_gb") or 0) for e in (missing or entries)) * 1000),
+            "license": profile.get("license"),
+        }
     downloads = profile.get("train_downloads")
     if downloads:
         return {
@@ -163,7 +180,46 @@ def _run_weights_install(spec: dict[str, Any]) -> None:
         stop.set()
 
 
+def _run_comfy_models_install(spec: dict[str, Any]) -> None:
+    """Fetch the ComfyUI registry models a base trains from that are not installed,
+    each to where its registry entry puts it."""
+    from backend.services.video_model_registry import (
+        VIDEO_MODEL_REGISTRY, download_entry_files, is_model_installed, resolve_entry_dir,
+    )
+
+    repo = spec["hf_repo"]
+    todo = [mid for mid in spec["comfy_models"] if not is_model_installed(mid)]
+    total_gb = sum(float(VIDEO_MODEL_REGISTRY[mid].get("size_gb") or 0) for mid in todo) or 1.0
+    done_gb = 0.0
+    try:
+        for mid in todo:
+            entry = VIDEO_MODEL_REGISTRY[mid]
+            logger.info("Cast training files: installing %s", entry.get("name") or mid)
+            folder = resolve_entry_dir(entry)
+            folder.mkdir(parents=True, exist_ok=True)
+            download_entry_files(entry, folder)
+            if not is_model_installed(mid):
+                raise RuntimeError(f"the download finished without {entry.get('name') or mid}")
+            done_gb += float(entry.get("size_gb") or 0)
+            with _lock:
+                job = _installs.get(repo)
+                if job and job.get("state") == "running":
+                    job["progress"] = min(99, int(100 * done_gb / total_gb))
+        with _lock:
+            _installs[repo] = {"state": "done", "progress": 100, "error": None, "finished_at": time.time()}
+        logger.info("Cast training files: %s installed", spec.get("name"))
+    except Exception as e:  # noqa: BLE001 — shown on the Cast page
+        logger.error("Cast training files install failed: %s", e)
+        with _lock:
+            _installs[repo] = {"state": "failed", "progress": None,
+                               "error": f"{e.__class__.__name__}: {str(e)[:200]}",
+                               "finished_at": time.time()}
+
+
 def _run_install(spec: dict[str, Any]) -> None:
+    if spec.get("comfy_models"):
+        _run_comfy_models_install(spec)
+        return
     if spec.get("kind") == "weights":
         _run_weights_install(spec)
         return

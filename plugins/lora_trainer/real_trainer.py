@@ -637,10 +637,12 @@ class RealLoraTrainer:
     ) -> dict:
         """Train a character LoRA with ai-toolkit and write it with its sidecar.
 
-        The run reads the installed base from disk with Hugging Face offline, its
-        own sampling off, and each picture captioned as an Ideogram 4 caption
-        (ideogram_caption.to_caption) holding the Cast caption as written. One
-        run at a time; the process is killed on cancel, timeout or shutdown.
+        The base's registry entry declares the run (``ai_toolkit``): the model
+        class and its settings, and how captions are written (an Ideogram 4
+        caption holding the Cast caption as written, or the Cast caption as it
+        is). The run reads the installed weights from disk with Hugging Face
+        offline and its own sampling off. One run at a time; its process is
+        ended on cancel or timeout.
 
         The run saves every ``save_every_steps`` of the base's recipe. A run that
         was interrupted continues from its last save when the pictures, captions
@@ -659,11 +661,13 @@ class RealLoraTrainer:
         if not_installed:
             return {"status": "failed", "error": not_installed}
         try:
-            base = self._installed_base(registry_base)
+            self._installed_base(registry_base)
         except RuntimeError as e:
             return {"status": "failed", "error": str(e)}
-        from backend.services.media_model_registry import get_profile, train_recipe, train_text_encoder_path
-        text_encoder = train_text_encoder_path(get_profile(registry_base) or {})
+        from backend.services.media_model_registry import ai_toolkit_model, get_profile, train_recipe
+        profile = get_profile(registry_base) or {}
+        spec = profile.get("ai_toolkit") or {}
+        model_block = ai_toolkit_model(profile)
         recipe = train_recipe(registry_base)
         # Share of the transformer's layers kept in system RAM and streamed in.
         offload = float(recipe.get("layer_offloading_percent") or 0)
@@ -692,7 +696,9 @@ class RealLoraTrainer:
             prompts = list(image_prompts or [])
             while len(prompts) < len(images):
                 prompts.append(prompts[-1] if prompts else f"a photo of {token}")
-            captions = [to_caption(c) for c in prompts[: len(images)]]
+            captions = prompts[: len(images)]
+            if spec.get("caption_format") == "ideogram4":
+                captions = [to_caption(c) for c in captions]
 
             if steps is None:
                 steps = default_train_steps(registry_base, len(images)) or 2000
@@ -705,7 +711,8 @@ class RealLoraTrainer:
                 "type": "sd_trainer",
                 "training_folder": str(work / "output"),
                 "device": "cuda:0",
-                "network": {"type": "lora", "linear": int(rank), "linear_alpha": int(alpha)},
+                "network": {"type": "lora", "linear": int(rank), "linear_alpha": int(alpha),
+                            **({"network_kwargs": spec["network_kwargs"]} if spec.get("network_kwargs") else {})},
                 "save": {"dtype": "float16", "save_every": save_every, "max_step_saves_to_keep": 2},
                 "datasets": [{
                     "folder_path": str(dataset), "caption_ext": "txt", "caption_dropout_rate": 0.05,
@@ -716,11 +723,10 @@ class RealLoraTrainer:
                     "train_unet": True, "train_text_encoder": False, "gradient_checkpointing": True,
                     "noise_scheduler": "flowmatch", "optimizer": "adamw8bit", "lr": float(learning_rate),
                     "dtype": "bf16", "cache_text_embeddings": True, "disable_sampling": True,
+                    **(spec.get("train") or {}),
                 },
                 "model": {
-                    "name_or_path": base, "arch": "ideogram4",
-                    "quantize": True, "quantize_te": True, "low_vram": True,
-                    **({"model_kwargs": {"text_encoder_path": text_encoder}} if text_encoder else {}),
+                    **model_block,
                     **({"layer_offloading": True, "layer_offloading_transformer_percent": offload,
                         "layer_offloading_text_encoder_percent": 1.0} if offload else {}),
                 },
@@ -787,7 +793,7 @@ class RealLoraTrainer:
                 logger.warning("write_lora_sidecar failed (%s); writing minimal sidecar", e)
                 output_path.with_suffix(".json").write_text(json.dumps({
                     "subject_id": subject_id, "subject_name": subject_name, "trigger_word": token,
-                    "base_model_id": registry_base, "lora_format": "ideogram4",
+                    "base_model_id": registry_base, "lora_format": profile.get("lora_format"),
                     "ref_count": len(images), "mock": False, "steps": steps, "schema_version": 2,
                 }))
             _clear_run_scratch(work)
