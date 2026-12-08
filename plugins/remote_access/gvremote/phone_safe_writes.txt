@@ -21,6 +21,8 @@ POST /api/agents/<>/reset
 POST /api/agents/<>/toggle
 POST /api/agents/match
 PATCH /api/agents/settings
+POST /api/audio-engines/generate
+POST /api/audio-engines/roles/<>
 POST /api/audio-foundry/generate/fx
 POST /api/audio-foundry/generate/music
 POST /api/audio-foundry/generate/voice
@@ -39,6 +41,7 @@ DELETE /api/audio-foundry/voice-clips/<>
 PATCH /api/audio-foundry/voice-clips/<>
 DELETE /api/audio-foundry/voice-clips/<>/consent
 POST /api/audio-foundry/voice-clips/<>/consent
+POST /api/audio-foundry/voice-clips/<>/language-default
 POST /api/audio-foundry/voice-clips/upload
 POST /api/audio-foundry/write-song
 DELETE /api/auth/session
@@ -451,6 +454,7 @@ POST /api/social-outreach/submit/<>
 POST /api/social-outreach/thread-fit
 DELETE /api/social-outreach/typing-rhythm
 POST /api/social-outreach/typing-rhythm
+POST /api/social-outreach/unapprove/<>
 POST /api/state/board/<>
 POST /api/state/code-editor
 POST /api/state/code-editor/session

@@ -26,6 +26,8 @@ GET /api/agents
 GET /api/agents/<>
 GET /api/agents/settings
 GET /api/api-docs
+GET /api/audio-engines
+GET /api/audio-engines/jobs/<>
 GET /api/audio-foundry/config
 GET /api/audio-foundry/generate/music/status/<>
 GET /api/audio-foundry/health
