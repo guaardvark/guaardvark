@@ -284,9 +284,10 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
             "Install on the Cast page fetches the training files and ai-toolkit."
         ),
         # Steps as for Ideogram 4, the other ai-toolkit base, until a comparison
-        # on this base says otherwise. Pace measured 2026-12-07 on a 16 GB NVIDIA
+        # on this base says otherwise. Pace measured 2026-12-08 on a 16 GB NVIDIA
         # card, 27 pictures, buckets 512/768/1024, rank 32, text embeddings
-        # cached: 1.75 s a step over a 30-step run.
+        # cached: steps 250 to 2,700 in 73 minutes with the load, 1.8 s a step
+        # (1.65 s once running). That LoRA scored 0.74 on the identity check.
         "train_recipe": {
             "resolution": 1024,
             "rank": 32,
@@ -294,13 +295,14 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
             "steps_per_image": 100,
             "steps_min": 1500,
             "steps_max": 3000,
-            "seconds_per_step": 1.75,
+            "seconds_per_step": 1.8,
             "save_every_steps": 250,
             "scratch_mb": 2000,
         },
-        # Same run: the card peaked at 11654 MB with 1957 MB held by other
-        # processes before it started, so about 9700 MB for the trainer; 800 MB
-        # is added because 30 steps may not have reached the largest bucket's peak.
+        # A 30-step run on 2026-12-07: the card peaked at 11654 MB with 1957 MB
+        # held by other processes before it started, so about 9700 MB for the
+        # trainer, reached while it loads. The full run held about 9800 MB on the
+        # card in its steps. 800 MB is kept above the measured peak.
         "vram_train_mb": 10500,
         "vram_train_measured": "9697 MB trainer peak (11654 MB card, 1957 MB others), 1024 px, rank 32, 30 steps, 2026-12-07",
         "vram_infer_mb": 8200,
