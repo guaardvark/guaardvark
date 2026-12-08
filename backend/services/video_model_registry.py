@@ -1816,6 +1816,19 @@ VIDEO_MODEL_REGISTRY = {
         "vram_mb": 0,
         "type": "encoder",
     },
+    "moss-image-encoder-config": {
+        "license": _APACHE,
+        "name": "Qwen3.5 9B configuration (MOSS-Image training)",
+        "description": "The text encoder's configuration file, which the trainer reads from the "
+                       "Hugging Face cache next to the single-file encoder. Apache 2.0.",
+        "hf_repo": "Qwen/Qwen3.5-9B",
+        "dest": "hf_cache",
+        "local_subdir": "",
+        "files": [{"src": "config.json", "dst": "config.json"}],
+        "size_gb": 0.0,
+        "vram_mb": 0,
+        "type": "encoder",
+    },
     "moss-image": {
         "license": _APACHE,
         "name": "MOSS-Image SFT (int8 convrot)",

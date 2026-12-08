@@ -260,7 +260,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         # encoder and the tokenizer. Install on the Cast page fetches the ones
         # that are missing.
         "train_comfy_models": ["moss-image", "moss-image-vae", "moss-image-clip-int8",
-                               "moss-image-tokenizer"],
+                               "moss-image-tokenizer", "moss-image-encoder-config"],
         "lora_format": "moss_image",
         "inference_engine": "comfy",
         "comfy_model_tag": "moss-image",
@@ -278,9 +278,15 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
             "train": {"timestep_type": "shift"},
             "caption_format": "plain",
         },
-        # Not offered until a run on this base has been measured.
-        "train_ready": False,
-        "train_status_note": "MOSS-Image character training is being measured.",
+        "train_ready": True,
+        "train_status_note": (
+            "ai-toolkit LoRA on MOSS-Image (int8 files, low-VRAM mode). "
+            "Install on the Cast page fetches the training files and ai-toolkit."
+        ),
+        # Steps as for Ideogram 4, the other ai-toolkit base, until a comparison
+        # on this base says otherwise. Pace measured 2026-12-07 on a 16 GB NVIDIA
+        # card, 27 pictures, buckets 512/768/1024, rank 32, text embeddings
+        # cached: 1.75 s a step over a 30-step run.
         "train_recipe": {
             "resolution": 1024,
             "rank": 32,
@@ -288,11 +294,15 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
             "steps_per_image": 100,
             "steps_min": 1500,
             "steps_max": 3000,
+            "seconds_per_step": 1.75,
             "save_every_steps": 250,
             "scratch_mb": 2000,
         },
-        "vram_train_mb": 13000,
-        "vram_train_measured": "not measured",
+        # Same run: the card peaked at 11654 MB with 1957 MB held by other
+        # processes before it started, so about 9700 MB for the trainer; 800 MB
+        # is added because 30 steps may not have reached the largest bucket's peak.
+        "vram_train_mb": 10500,
+        "vram_train_measured": "9697 MB trainer peak (11654 MB card, 1957 MB others), 1024 px, rank 32, 30 steps, 2026-12-07",
         "vram_infer_mb": 8200,
         "order": 4,
     },
