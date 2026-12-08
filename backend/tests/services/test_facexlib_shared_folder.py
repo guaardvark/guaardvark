@@ -51,6 +51,8 @@ def test_external_comfyui_uses_only_the_shared_folder(models, tmp_path, monkeypa
 
 def test_external_comfyui_pack_is_complete_from_the_shared_folder(models, monkeypatch):
     _external(monkeypatch, True)
+    # facexlib and filterpy in the backend (test_pulid_backend_packages.py covers their absence).
+    monkeypatch.setattr(registry, "_importable", lambda module: True)
     entry = registry.VIDEO_MODEL_REGISTRY["facexlib-face"]
     assert registry.resolve_entry_dir(entry) == models / "facedetection"
     assert not registry.entry_files_present(entry)
