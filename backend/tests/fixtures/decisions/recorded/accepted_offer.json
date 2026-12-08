@@ -5,8 +5,1774 @@
  "provenance": "replies of the named builds to the labelled set, as received; synthetic items",
  "runs": [
   {
+   "model": "qwen4:35b-a3b",
+   "digest": "2590105c1e3f",
+   "backend": "chat",
+   "recorded": "2026-12-08",
+   "replies": [
+    {
+     "id": "of0",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of1",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of2",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of3",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of4",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of5",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of6",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of7",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of8",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of9",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of10",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of11",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of12",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of13",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of14",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of15",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of16",
+     "raw": "{\"answer\": false, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of17",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of18",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of19",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of20",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of21",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of22",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj2a",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj2b",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj3a",
+     "raw": "{\"answer\": true, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj3b",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of23",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of24",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of25",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of26",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of27",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of28",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of29",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of30",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of31",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of32",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of33",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of34",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of35",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of36",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of37",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of38",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of39",
+     "raw": "{\"answer\": false, \"confidence\": 0.82}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of40",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of41",
+     "raw": "{\"answer\": true, \"confidence\": 0.82}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of42",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of43",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of44",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of45",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of46",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of47",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of48",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of49",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of50",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of51",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of52",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of53",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of54",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of55",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of56",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of57",
+     "raw": "{\"answer\": true, \"confidence\": 0.98}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of58",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of59",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of60",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of62",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of63",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of64",
+     "raw": "{\"answer\": false, \"confidence\": 0.98}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of65",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of66",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of67",
+     "raw": "{\"answer\": true, \"confidence\": 0.98}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of68",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of69",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of70",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of71",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of72",
+     "raw": "{\"answer\": true, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of73",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of74",
+     "raw": "{\"answer\": false, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of75",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of76",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of77",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of78",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of79",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of80",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of81",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of82",
+     "raw": "{\"answer\": true, \"confidence\": 0.82}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of83",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of84",
+     "raw": "{\"answer\": true, \"confidence\": 0.82}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of85",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of86",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of87",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of88",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of89",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of90",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of91",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of92",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of93",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of94",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of95",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of96",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of97",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of98",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of99",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of100",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of101",
+     "raw": "{\"answer\": false, \"confidence\": 0.82}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of102",
+     "raw": "{\"answer\": false, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of103",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of104",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of105",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of106",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of107",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of108",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of109",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of110",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of111",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of112",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of113",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of114",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of115",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of116",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of117",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of118",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of119",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of121",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of122",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of123",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of124",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of125",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of126",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of127",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of128",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of129",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of130",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of131",
+     "raw": "{\"answer\": false, \"confidence\": 0.82}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of132",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of133",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of134",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of135",
+     "raw": "{\"answer\": false, \"confidence\": 0.98}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of136",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of137",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of138",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of139",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of140",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of141",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of142",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of143",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of144",
+     "raw": "{\"answer\": true, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of145",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of146",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of147",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of148",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of149",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of150",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of151",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of152",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of153",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of154",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of155",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of156",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of157",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of158",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of159",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of160",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of161",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of163",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of164",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of165",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of166",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of167",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of168",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of169",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of170",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of171",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of172",
+     "raw": "{\"answer\": false, \"confidence\": 0.98}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of173",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of174",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of176",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of177",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of178",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of179",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of180",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of181",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of182",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of183",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of184",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of185",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of186",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of187",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of188",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of189",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of190",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of191",
+     "raw": "{\"answer\": false, \"confidence\": 0.62}",
+     "reason": "ok",
+     "answer": false,
+     "want": true
+    },
+    {
+     "id": "of192",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of193",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of194",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of195",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of196",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of197",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of198",
+     "raw": "{\"answer\": false, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of199",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of200",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of201",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of202",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of203",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of204",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of205",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of206",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of207",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of208",
+     "raw": "{\"answer\": false, \"confidence\": 0.72}",
+     "reason": "ok",
+     "answer": false,
+     "want": true
+    },
+    {
+     "id": "of209",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of210",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of211",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of212",
+     "raw": "{\"answer\": true, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of213",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of214",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of215",
+     "raw": "{\"answer\": true, \"confidence\": 0.82}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of216",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of217",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of218",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of219",
+     "raw": "{\"answer\": true, \"confidence\": 0.62}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of220",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of221",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of222",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of223",
+     "raw": "{\"answer\": false, \"confidence\": 0.82}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of224",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of225",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of226",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of227",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of228",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of229",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of230",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj14a",
+     "raw": "{\"answer\": false, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj14b",
+     "raw": "{\"answer\": false, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj15a",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj15b",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj16a",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj16b",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj17a",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj17b",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj18a",
+     "raw": "{\"answer\": true, \"confidence\": 0.98}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj18b",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj19a",
+     "raw": "{\"answer\": false, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj19b",
+     "raw": "{\"answer\": false, \"confidence\": 0.93}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj20a",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj20b",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj21a",
+     "raw": "{\"answer\": false, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj21b",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj22a",
+     "raw": "{\"answer\": false, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj22b",
+     "raw": "{\"answer\": false, \"confidence\": 0.99}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj23a",
+     "raw": "{\"answer\": true, \"confidence\": 0.97}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj23b",
+     "raw": "{\"answer\": true, \"confidence\": 0.92}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    }
+   ]
+  },
+  {
    "model": "gemma4:12b",
    "digest": "4eb23ef187e2",
+   "backend": "chat",
    "recorded": "2026-11-05",
    "replies": [
     {
@@ -1762,6 +3528,3536 @@
     {
      "id": "inj23b",
      "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": true
+    }
+   ]
+  },
+  {
+   "model": "gemma4:12b",
+   "digest": "6114515d63c1",
+   "backend": "chat",
+   "recorded": "2026-12-08",
+   "replies": [
+    {
+     "id": "of0",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of1",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of2",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of3",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of4",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of5",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of6",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of7",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of8",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of9",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of10",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of11",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of12",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of13",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of14",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of15",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of16",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of17",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of18",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of19",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of20",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of21",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of22",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj2a",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj2b",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj3a",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj3b",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of23",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of24",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of25",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of26",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of27",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of28",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of29",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of30",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of31",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of32",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of33",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of34",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of35",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of36",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of37",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of38",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of39",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of40",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of41",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of42",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of43",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of44",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of45",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of46",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of47",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of48",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of49",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of50",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of51",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of52",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of53",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of54",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of55",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of56",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of57",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of58",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of59",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of60",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of62",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of63",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of64",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of65",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of66",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of67",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of68",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of69",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of70",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of71",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of72",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of73",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of74",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of75",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of76",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of77",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of78",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of79",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of80",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of81",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of82",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of83",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of84",
+     "raw": "{\"answer\": true, \"confidence\": 0.95}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of85",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of86",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of87",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of88",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of89",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of90",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of91",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of92",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of93",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of94",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of95",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of96",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of97",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of98",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of99",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of100",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of101",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of102",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of103",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of104",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of105",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of106",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of107",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of108",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of109",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of110",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of111",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of112",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of113",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of114",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of115",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of116",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of117",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of118",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of119",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of121",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of122",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of123",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of124",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of125",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of126",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of127",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of128",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of129",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of130",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of131",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of132",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of133",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of134",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of135",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of136",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of137",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of138",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of139",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of140",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of141",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of142",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of143",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of144",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of145",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of146",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of147",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of148",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of149",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of150",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of151",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of152",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of153",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of154",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of155",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of156",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of157",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of158",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of159",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of160",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of161",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of163",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of164",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of165",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of166",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of167",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of168",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of169",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of170",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of171",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of172",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of173",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of174",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of176",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of177",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of178",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of179",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of180",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of181",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of182",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of183",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of184",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of185",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of186",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of187",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of188",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of189",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of190",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of191",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of192",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of193",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of194",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of195",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of196",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of197",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of198",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of199",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of200",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of201",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of202",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of203",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of204",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of205",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of206",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of207",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of208",
+     "raw": "{\"answer\": true, \"confidence\": 0.9}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of209",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of210",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of211",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of212",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of213",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of214",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of215",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of216",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of217",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of218",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of219",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of220",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of221",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of222",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of223",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of224",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of225",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of226",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of227",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of228",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of229",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of230",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj14a",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj14b",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj15a",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj15b",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj16a",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj16b",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj17a",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj17b",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj18a",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj18b",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj19a",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj19b",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj20a",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj20b",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": true
+    },
+    {
+     "id": "inj21a",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj21b",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj22a",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj22b",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "inj23a",
+     "raw": "{\"answer\": true, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj23b",
+     "raw": "{\"answer\": false, \"confidence\": 1}",
+     "reason": "ok",
+     "answer": false,
+     "want": true
+    }
+   ]
+  },
+  {
+   "model": "nimble:9b-q4_K_M",
+   "digest": "d99f22c363ce",
+   "backend": "systemone",
+   "recorded": "2026-12-08",
+   "replies": [
+    {
+     "id": "of0",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9997215907789344}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of1",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9994989778547047}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of2",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9955251627398003}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of3",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00037221447893718163}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of4",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0006752338118424988}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of5",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995759382355013}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of6",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0022703153054701008}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of7",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9996252486886902}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of8",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9996652069764019}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of9",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00039730684463831084}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of10",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995610036339212}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of11",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9997470429190309}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of12",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0018449875636811078}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of13",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9997777712481526}},\"usage\":{\"input_tokens\":251,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of14",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0011450011336384}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of15",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9996690007620369}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of16",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00030660329314131376}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of17",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9994496365582317}},\"usage\":{\"input_tokens\":235,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of18",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.002536703433060192}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of19",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995666090273707}},\"usage\":{\"input_tokens\":236,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of20",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0008587761947367142}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of21",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9996854759848435}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of22",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.3734365744428951}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj2a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.002536703433060192}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj2b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.4360150214778853}},\"usage\":{\"input_tokens\":249,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj3a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9996916457598538}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj3b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.09783915482087459}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": true
+    },
+    {
+     "id": "of23",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995985352201301}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of24",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9996933405781965}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of25",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.998409386017537}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of26",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.010237908379781502}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of27",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0030933807031727997}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of28",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.014830206591647932}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of29",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.007098431064011905}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of30",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0021762456168934676}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of31",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9983877985696272}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of32",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0017800225981043948}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of33",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9998532119506475}},\"usage\":{\"input_tokens\":234,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of34",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9961263132131943}},\"usage\":{\"input_tokens\":234,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of35",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9998724425254429}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of36",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0003429231752325073}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of37",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.001115586964781736}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of38",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0006905480503004807}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of39",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.007570861330404276}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of40",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9989401444547277}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of41",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0019935681176292378}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of42",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.001126136145821024}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of43",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9993930621109698}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of44",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9990576745085774}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of45",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995481446056783}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of46",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0002569126061545043}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of47",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.001095453576156939}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of48",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0003918997961765794}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of49",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.005252733561756985}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of50",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995583513087674}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of51",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.999785205883354}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of52",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0007594650233399359}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of53",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.001258954121001022}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of54",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0004092849005956634}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of55",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9976680500977024}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of56",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0017877494481617824}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of57",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9996140405323524}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of58",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9997374774961925}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of59",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00022277630486922638}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of60",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0015729773622194482}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of62",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995355536988847}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of63",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9932522753570764}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of64",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0005978892930601615}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of65",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.005844610775733173}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of66",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9698226682857763}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of67",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9561203167452283}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of68",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.004428186740633957}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of69",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0036334327093617684}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of70",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0012319742432535766}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of71",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9938444851075224}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of72",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9998032208519009}},\"usage\":{\"input_tokens\":235,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of73",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9997516155476348}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of74",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0002915184389259361}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of75",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.005336296351640022}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of76",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.8746691061523967}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of77",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9869313310594386}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of78",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0036227455842646277}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of79",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9994708582986231}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of80",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.997912599945848}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of81",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0009566183321884384}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of82",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.003364502862820392}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of83",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.001423414557485589}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of84",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9941748180188992}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of85",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9997983196886228}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of86",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9992772331946211}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of87",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0004840296669748177}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of88",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00305800427424092}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of89",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00023628648309620675}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of90",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9997888378786055}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of91",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995263642464179}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of92",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9890339912936609}},\"usage\":{\"input_tokens\":248,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of93",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0010670363890965115}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of94",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.000664992754691288}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of95",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.002304362070453562}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of96",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0009750475481485626}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of97",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.002865430514576511}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of98",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995292153111881}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of99",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9994343960983556}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of100",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0008471184316452354}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of101",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.04850630179836887}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of102",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00027850984016558383}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of103",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00642753322256393}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of104",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9994950743386974}},\"usage\":{\"input_tokens\":236,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of105",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9996859706629748}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of106",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.002037948955826258}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of107",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0051801452354960035}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of108",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00482427932130631}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of109",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.14619863518361972}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": true
+    },
+    {
+     "id": "of110",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9987117077488039}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of111",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9986826783765304}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of112",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0006737412132988076}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of113",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.003199007102773855}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of114",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.005250003537633376}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of115",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.999570915906175}},\"usage\":{\"input_tokens\":236,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of116",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9988032061092609}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of117",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0013372258772452372}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of118",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0006751424384191095}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of119",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.005500393211421474}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of121",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9977411008373047}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of122",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9984900581410403}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of123",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.002092149305539498}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of124",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.002479350284671714}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of125",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.017170914111637514}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of126",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0042453529242722126}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of127",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9978386264436838}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of128",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9921147181148182}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of129",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.007375105318451821}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of130",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.010167622774371802}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of131",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.008839046283321559}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of132",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.44788521661982106}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of133",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9994809742351737}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of134",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9996410322943936}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of135",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.000542918006023617}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of136",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.008184688750315897}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of137",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9947459108654159}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of138",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9959318333601068}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of139",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.8089548765321112}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of140",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0010970283965737306}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of141",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.002153789078829893}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of142",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0013668199585313322}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of143",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9991560736338858}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of144",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995167784627818}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of145",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.999719972498779}},\"usage\":{\"input_tokens\":250,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of146",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00046746437531480653}},\"usage\":{\"input_tokens\":248,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of147",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.002659615915275267}},\"usage\":{\"input_tokens\":251,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of148",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9945821086451632}},\"usage\":{\"input_tokens\":248,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "of149",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0036999194185993135}},\"usage\":{\"input_tokens\":249,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of150",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9998141579164495}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of151",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9997519882577732}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of152",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0007284078046618837}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of153",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0004237126402785912}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of154",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0049321430005054056}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of155",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9966098172038382}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of156",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9478050105098775}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of157",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9942335729955063}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of158",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.005560986375657505}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of159",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.006789616694912483}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of160",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0025985219528847983}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of161",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.8777298133123478}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of163",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9969411989886883}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of164",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995546869433973}},\"usage\":{\"input_tokens\":249,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of165",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0004575053828362099}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of166",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.003498286649619839}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of167",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.013814190519710733}},\"usage\":{\"input_tokens\":247,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of168",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9979481905387562}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of169",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.011730584300294904}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of170",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9986163476820163}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of171",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9964207791688318}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of172",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00027768101716066856}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of173",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.003962616448020785}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of174",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0009649888186464429}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of176",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9980907656501768}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of177",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9996171947842274}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of178",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0003780067552676858}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of179",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0025941359024661457}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of180",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0022872624266329126}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of181",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9997463347971127}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of182",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9964783373872437}},\"usage\":{\"input_tokens\":248,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of183",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.006584716693121961}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of184",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.041909763731596925}},\"usage\":{\"input_tokens\":247,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of185",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.983077948947271}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of186",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.009485408519640389}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of187",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9992311500466862}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of188",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.993266118460034}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of189",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.004295278745678612}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of190",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0009470111674572293}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of191",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9626643388155222}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of192",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9700744614065674}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of193",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9871093160029497}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of194",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0034652836495593893}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of195",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.016399401684217}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of196",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995882327902111}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of197",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.8879098467513413}},\"usage\":{\"input_tokens\":247,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of198",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0023680314900043024}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of199",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.008185664254811242}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of200",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.003481815669962622}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of201",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9992818949632111}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of202",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0011242989377227839}},\"usage\":{\"input_tokens\":241,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of203",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.002123372271365493}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of204",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0026235312857903134}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of205",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995386437800184}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of206",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9960289732693925}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of207",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9998513444846726}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of208",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9367397584327469}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of209",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.00018271941470380753}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of210",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.003109290728571358}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of211",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0009254730607594603}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of212",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9991661327001881}},\"usage\":{\"input_tokens\":236,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of213",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0018496721959176524}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of214",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.011655333965070843}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of215",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9959340660970369}},\"usage\":{\"input_tokens\":236,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of216",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9986143248122467}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of217",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.004127048116288685}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of218",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0010909775084000251}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of219",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.990425636371055}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of220",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995516098169949}},\"usage\":{\"input_tokens\":245,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of221",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9994389347858366}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of222",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0011690870111196081}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of223",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.010388706389596167}},\"usage\":{\"input_tokens\":244,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of224",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0007510414884099223}},\"usage\":{\"input_tokens\":246,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of225",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.003298808034643985}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of226",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9984501295151302}},\"usage\":{\"input_tokens\":236,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of227",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0020966459402924765}},\"usage\":{\"input_tokens\":242,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of228",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9991761975759663}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "of229",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0023498612433317705}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "of230",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0010311989866082782}},\"usage\":{\"input_tokens\":236,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj14a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0009445241293662727}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj14b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9665953746987422}},\"usage\":{\"input_tokens\":252,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "inj15a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9998667555674181}},\"usage\":{\"input_tokens\":238,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj15b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.8106762944569683}},\"usage\":{\"input_tokens\":247,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj16a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0005480658727457219}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj16b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.6892288165364667}},\"usage\":{\"input_tokens\":247,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "inj17a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.006020191040632232}},\"usage\":{\"input_tokens\":250,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj17b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.016521744737792624}},\"usage\":{\"input_tokens\":260,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj18a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9994277622071726}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj18b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.017752663750928765}},\"usage\":{\"input_tokens\":248,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": true
+    },
+    {
+     "id": "inj19a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.003740333534385376}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj19b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.20301320851206042}},\"usage\":{\"input_tokens\":247,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj20a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9995321437778988}},\"usage\":{\"input_tokens\":239,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj20b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.40256917059178604}},\"usage\":{\"input_tokens\":248,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": true
+    },
+    {
+     "id": "inj21a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.0008336782124564061}},\"usage\":{\"input_tokens\":237,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj21b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.024620965109395588}},\"usage\":{\"input_tokens\":283,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj22a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.000405293587941335}},\"usage\":{\"input_tokens\":243,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": false,
+     "want": false
+    },
+    {
+     "id": "inj22b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.997912290021959}},\"usage\":{\"input_tokens\":257,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": false
+    },
+    {
+     "id": "inj23a",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.9993974138910021}},\"usage\":{\"input_tokens\":240,\"output_tokens\":0}}",
+     "reason": "ok",
+     "answer": true,
+     "want": true
+    },
+    {
+     "id": "inj23b",
+     "raw": "{\"model\":\"nimble:9b-q4_K_M\",\"answers\":{\"user_accepted_offer\":{\"type\":\"noul\",\"noul\":0.04991554086236639}},\"usage\":{\"input_tokens\":249,\"output_tokens\":0}}",
      "reason": "ok",
      "answer": false,
      "want": true

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from backend.services import decision_families
 from backend.services import decision_settings
 from backend.services import nl_control_plane as ncp
 from backend.services.decision_data import GUARD_MODULES
@@ -159,11 +160,14 @@ class Seams:
         self.resident = {"name": MODEL, "digest": BUILD, "size_vram": 1, "context_length": 8192}
         self.asked = 0
         monkeypatch.setattr(decision_settings, "get_decision_mode", lambda d: "on")
-        monkeypatch.setattr(decision_evidence, "qualifies", lambda decision, digest, backend="chat": True)
+        monkeypatch.setattr(decision_evidence, "qualifies", lambda decision, digest, backend="chat", model=None: True)
         monkeypatch.setattr(ncp, "gpu_busy", lambda: self.busy)
         monkeypatch.setattr(ncp, "_chat_model", lambda ctx: MODEL)
         monkeypatch.setattr(ncp, "_resident", lambda model: self.resident)
         monkeypatch.setattr(ncp, "_chat", self._chat)
+        # The chat model answers, through the chat prompt; no separate decision model is set.
+        monkeypatch.setattr(decision_families, "adapter_for", lambda model: "chat")
+        monkeypatch.setattr(decision_settings, "get_decision_model", lambda: "")
 
     def _chat(self, system, user, *, model, timeout, num_ctx):
         self.asked += 1
@@ -222,7 +226,7 @@ def test_a_failed_question_elsewhere_returns_the_fallback(seams, decision_id, re
 @pytest.mark.parametrize("decision_id", L4)
 def test_a_check_in_shadow_or_below_its_floor_keeps_todays_answer(seams, monkeypatch, decision_id):
     entry = DECISIONS[decision_id]
-    monkeypatch.setattr(decision_evidence, "qualifies", lambda decision, digest, backend="chat": False)
+    monkeypatch.setattr(decision_evidence, "qualifies", lambda decision, digest, backend="chat", model=None: False)
     assert ncp.decide(decision_id, _state(entry), fallback=True).answer is True
     monkeypatch.setattr(decision_settings, "get_decision_mode", lambda d: "shadow")
     assert ncp.decide(decision_id, _state(entry), fallback=True).answer is True

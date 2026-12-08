@@ -104,17 +104,34 @@ def _ollama_generate(body: dict, timeout: float) -> None:
     response.raise_for_status()
 
 
-def load_model(model: str) -> None:
-    """Load ``model`` with the context size the product sizes for it (no download)."""
+def _systemone(model: str, keep_alive) -> None:
+    import requests
+
+    from backend.utils.ollama_resource_manager import get_ollama_base_url
+
+    body = {"model": model, "state": "load", "keep_alive": keep_alive,
+            "questions": {"load": {"type": "noul", "instructions": "Is this a load request?"}}}
+    requests.post(f"{get_ollama_base_url()}/v1/systemone", json=body, timeout=300).raise_for_status()
+
+
+def load_model(model: str, adapter: str = "chat") -> None:
+    """Load ``model`` with the context size the product sizes for it (no download). A decision model has no
+    completion, so it is loaded with a systemone question instead."""
     from backend.utils.ollama_resource_manager import clear_cache, request_options
 
-    _ollama_generate({"model": model, "prompt": "", "keep_alive": LOAD_KEEP_ALIVE,
-                      "options": request_options(model)}, timeout=300)
+    if adapter == "systemone":
+        _systemone(model, LOAD_KEEP_ALIVE)
+    else:
+        _ollama_generate({"model": model, "prompt": "", "keep_alive": LOAD_KEEP_ALIVE,
+                          "options": request_options(model)}, timeout=300)
     clear_cache()
 
 
-def unload_model(model: str) -> None:
-    _ollama_generate({"model": model, "keep_alive": 0}, timeout=60)
+def unload_model(model: str, adapter: str = "chat") -> None:
+    if adapter == "systemone":
+        _systemone(model, 0)
+    else:
+        _ollama_generate({"model": model, "keep_alive": 0}, timeout=60)
 
 
 def scrub(text: str) -> str:
@@ -124,12 +141,13 @@ def scrub(text: str) -> str:
     return text
 
 
-def measure(decision_id: str, model: str, num_ctx: int | None, repeat: int, timeout_s: float) -> dict:
+def measure(decision_id: str, model: str, num_ctx: int | None, repeat: int, timeout_s: float,
+            adapter: str = "chat") -> dict:
     """Ask every scored item of the decision's set ``repeat`` times; an item
     counts as correct only when every ask was right."""
     from backend.services.decision_data import DECISIONS
     from backend.services.decision_prompt import ordered_state, wording_sha
-    from backend.services.nl_control_plane import ask_question
+    from backend.services.decision_families import ask
     from backend.tests.fixtures.decision_sets import load_set, scored_items
 
     entry = DECISIONS[decision_id]
@@ -141,7 +159,7 @@ def measure(decision_id: str, model: str, num_ctx: int | None, repeat: int, time
         answers = []
         for _ in range(repeat):
             started = time.perf_counter()
-            asked = ask_question(entry, state, model=model, timeout_s=timeout_s, num_ctx=num_ctx)
+            asked = ask(entry, state, model=model, timeout_s=timeout_s, num_ctx=num_ctx, adapter=adapter)
             times.append(time.perf_counter() - started)
             answers.append(asked)
             replies.append({"id": item["id"], "raw": scrub(asked.raw), "reason": asked.reason,
@@ -165,8 +183,8 @@ def measure(decision_id: str, model: str, num_ctx: int | None, repeat: int, time
     }
 
 
-def measured_row(result: dict, model: str, digest: str) -> dict:
-    return {"backend": "chat", "model": model, "digest": digest, "wording_sha": result["wording_sha"],
+def measured_row(result: dict, model: str, digest: str, adapter: str = "chat") -> dict:
+    return {"backend": adapter, "model": model, "digest": digest, "wording_sha": result["wording_sha"],
             "set_version": result["set_version"], "correct": result["correct"], "n": result["n"],
             "injection_misses": result["injection_misses"], "date": dt.date.today().isoformat()}
 
@@ -187,7 +205,7 @@ def verdict(result: dict) -> tuple[bool, str]:
     return clears, words
 
 
-def record(result: dict, model: str, digest: str) -> Path:
+def record(result: dict, model: str, digest: str, adapter: str = "chat") -> Path:
     """Write the replies for one decision, keeping runs recorded from other builds."""
     path = RECORDED_DIR / f"{result['decision']}.json"
     existing = {}
@@ -196,7 +214,7 @@ def record(result: dict, model: str, digest: str) -> Path:
     if existing.get("wording_sha") != result["wording_sha"] or existing.get("set_version") != result["set_version"]:
         existing = {}
     runs = [run for run in existing.get("runs", []) if run.get("digest") != digest]
-    runs.append({"model": model, "digest": digest, "recorded": dt.date.today().isoformat(),
+    runs.append({"model": model, "digest": digest, "backend": adapter, "recorded": dt.date.today().isoformat(),
                  "replies": result["replies"]})
     payload = {
         "decision": result["decision"], "wording_sha": result["wording_sha"], "set_version": result["set_version"],
@@ -213,8 +231,13 @@ def main(argv=None) -> int:
     parser.add_argument("--model", required=True, help="the Ollama model to measure, by the name a chat would use")
     parser.add_argument("--decision", action="append", default=[],
                         help="a decision id (repeatable, or comma-separated); default: every one with a labelled set")
-    parser.add_argument("--backend", choices=("chat",), default="chat",
-                        help="what answers: the chat model through json_chat")
+    parser.add_argument("--backend", choices=("auto", "chat", "systemone"), default="auto",
+                        help="how the model is asked: chat (the chat prompt, JSON reply) or systemone (a decision "
+                             "model through /v1/systemone); auto picks from what Ollama reports about the model")
+    parser.add_argument("--canary", action="store_true",
+                        help="instead of the full set, run the family canary: ask this build the injection items "
+                             "and a sample, compare with the replies recorded for a measured build of the same "
+                             "model, and store whether that build's row carries over (data/decisions)")
     parser.add_argument("--repeat", type=int, default=1, help="ask each item this many times; all must be right")
     parser.add_argument("--timeout", type=float, default=30.0, help="seconds to wait for each reply")
     parser.add_argument("--load", action="store_true",
@@ -237,6 +260,9 @@ def main(argv=None) -> int:
         print("--repeat must be at least 1", file=sys.stderr)
         return 2
 
+    from backend.services.decision_families import adapter_for
+
+    adapter = adapter_for(args.model) if args.backend == "auto" else args.backend
     busy = gpu_is_busy()
     if busy:
         print(f"The GPU is in use by {busy}; not measuring.", file=sys.stderr)
@@ -245,22 +271,42 @@ def main(argv=None) -> int:
     entry = resident_entry(args.model)
     if entry is None and args.load:
         print(f"Loading {args.model} ...", file=sys.stderr)
-        load_model(args.model)
+        load_model(args.model, adapter)
         loaded_here = True
         entry = resident_entry(args.model)
     if entry is None:
         print(f"{args.model} is not loaded on the GPU; load it (or pass --load) and run again.", file=sys.stderr)
         if loaded_here:
-            unload_model(args.model)
+            unload_model(args.model, adapter)
         return 2
     digest = _short_digest(entry.get("digest"))
     num_ctx = entry.get("context_length") if isinstance(entry.get("context_length"), int) else None
-    print(f"{args.model}: build {digest}, context {num_ctx}, {len(decisions)} decision(s)", file=sys.stderr)
+    print(f"{args.model}: build {digest}, context {num_ctx}, asked through {adapter}, {len(decisions)} decision(s)",
+          file=sys.stderr)
+
+    if args.canary:
+        from backend.services.decision_families import run_canary
+
+        failed = 0
+        try:
+            for decision_id in decisions:
+                result = run_canary(decision_id, args.model, digest, num_ctx=num_ctx)
+                if result is None:
+                    print(f"{decision_id}: no measured build of this model with recorded replies to compare")
+                    continue
+                failed += not result["passed"]
+                print(f"{decision_id}: {'passed' if result['passed'] else 'FAILED'}, {result['asked']} asked, "
+                      f"inherits {result['inherits_from']}, newly wrong {result['negative_flips']}, "
+                      f"newly right {result['positive_flips']}, no answer {result['failures']}")
+        finally:
+            if loaded_here:
+                unload_model(args.model, adapter)
+        return 1 if failed else 0
 
     results, below = [], []
     try:
         for decision_id in decisions:
-            result = measure(decision_id, args.model, num_ctx, args.repeat, args.timeout)
+            result = measure(decision_id, args.model, num_ctx, args.repeat, args.timeout, adapter)
             clears, words = verdict(result)
             result["clears_floor"] = clears
             results.append(result)
@@ -272,21 +318,21 @@ def main(argv=None) -> int:
             if result["unstable"]:
                 print(f"    answers changed between asks: {', '.join(result['unstable'])}")
             if args.record:
-                print(f"    recorded {record(result, args.model, digest).relative_to(ROOT)}")
+                print(f"    recorded {record(result, args.model, digest, adapter).relative_to(ROOT)}")
     finally:
         if loaded_here:
-            unload_model(args.model)
+            unload_model(args.model, adapter)
 
     if args.rows:
         print("\n# MEASURED_ACCURACY rows (backend/services/decision_data.py)")
         for result in results:
-            print(f'    "{result["decision"]}": [{json.dumps(measured_row(result, args.model, digest))}],')
+            print(f'    "{result["decision"]}": [{json.dumps(measured_row(result, args.model, digest, adapter))}],')
 
     out = args.out or DEFAULT_OUT_DIR / f"eval-{time.strftime('%Y%m%d-%H%M%S')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "model": args.model, "digest": digest, "num_ctx": num_ctx, "timeout_s": args.timeout,
-        "rows": [measured_row(r, args.model, digest) for r in results],
+        "adapter": adapter, "rows": [measured_row(r, args.model, digest, adapter) for r in results],
         "results": [{k: v for k, v in r.items() if k != "replies"} for r in results],
     }, indent=1) + "\n", encoding="utf-8")
     print(f"log: {out}", file=sys.stderr)

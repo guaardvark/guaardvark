@@ -15,6 +15,7 @@ import ollama
 import pytest
 import requests
 
+from backend.services import decision_families
 from backend.services import decision_settings
 from backend.services import nl_control_plane as ncp
 from backend.services.decision_data import DECISIONS
@@ -163,6 +164,9 @@ class Model:
         monkeypatch.setattr(ncp, "_chat_model", lambda ctx: (ctx or {}).get("model") or MODEL)
         monkeypatch.setattr(ncp, "_resident", lambda model: self.resident)
         monkeypatch.setattr(ncp, "_chat", self._chat)
+        # The chat model answers, through the chat prompt; no separate decision model is set.
+        monkeypatch.setattr(decision_families, "adapter_for", lambda model: "chat")
+        monkeypatch.setattr(decision_settings, "get_decision_model", lambda: "")
 
     def _chat(self, system, user, *, model, timeout, num_ctx):
         self.asked.append({"system": system, "user": user, "model": model, "timeout": timeout, "num_ctx": num_ctx})
