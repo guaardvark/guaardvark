@@ -24,18 +24,24 @@ logger = logging.getLogger(__name__)
 # The most recent messages always go to the prompt word for word.
 KEEP_RECENT_MESSAGES = 12
 # The not-yet-summarized messages older than those are folded into the
-# summary once they would take this share of the window.
+# memory once they would take this share of the window.
 SUMMARIZE_AT_WINDOW_SHARE = 0.15
 SUMMARIZE_AT_LEAST_TOKENS = 1500
-# A summary is kept to this share of the window, within these bounds (tokens).
+# The memory is kept to this share of the window, within these bounds
+# (tokens); past it, one call rewrites it shorter.
 SUMMARY_WINDOW_SHARE = 0.06
 SUMMARY_TOKENS_BOUNDS = (400, 2000)
+# Each fold writes a segment of about this share of what it reads, within
+# these bounds (words). Generation is the slow part of a fold (qwen4:35b-a3b
+# writes ~46 tokens/s here), so segments stay short.
+SEGMENT_SHARE = 0.08
+SEGMENT_WORDS_BOUNDS = (60, 300)
 # Messages loaded after the summary; the prompt budget trims beyond this.
 MAX_TAIL_MESSAGES = 400
 # The most one summary call reads, so it holds the model a few seconds, not
 # minutes (qwen4:35b-a3b reads ~700 tokens/s here); a longer backlog folds
 # over the next replies.
-MAX_FOLD_TOKENS = 6000
+MAX_FOLD_TOKENS = 4000
 
 _turn_generation = 0
 _turn_lock = threading.Lock()
@@ -79,9 +85,8 @@ def tail_messages(session_id: str, after_id: Optional[int], exclude_id: Optional
     return rows, more
 
 
-def _summary_words(window: int) -> int:
-    tokens = min(max(int(window * SUMMARY_WINDOW_SHARE), SUMMARY_TOKENS_BOUNDS[0]), SUMMARY_TOKENS_BOUNDS[1])
-    return int(tokens * 0.75)
+def _memory_tokens(window: int) -> int:
+    return min(max(int(window * SUMMARY_WINDOW_SHARE), SUMMARY_TOKENS_BOUNDS[0]), SUMMARY_TOKENS_BOUNDS[1])
 
 
 def _line(message) -> str:
@@ -89,20 +94,55 @@ def _line(message) -> str:
     return f"{message.role}: {content}"
 
 
-_PROMPT = (
-    "You keep the running memory of a conversation between a user and an assistant. "
-    "Rewrite the memory so it also covers the new messages below. Keep what a reader would "
-    "need to continue the conversation: names, numbers, dates, file paths, decisions, what "
-    "the user asked for and prefers, what was done and what came of it, and open questions. "
-    "Drop greetings and repetition. Write plain sentences in the order things happened, at most "
-    "{words} words. Reply with the memory only.\n\n"
-    "Memory so far:\n{previous}\n\nNew messages:\n{lines}"
+_SEGMENT_PROMPT = (
+    "You keep the running memory of a conversation between a user and an assistant. Below are the "
+    "most recent lines of that memory, for context, and then messages that are not in it yet. Write "
+    "the memory for the new messages only: names, numbers, dates, codes, file paths, decisions, what "
+    "the user asked for and prefers, what was done and what came of it, and open questions. Skip "
+    "greetings and repetition. Plain sentences, at most {words} words. Reply with the new memory only.\n\n"
+    "End of the memory so far:\n{previous}\n\nNew messages:\n{lines}"
+)
+
+_COMPRESS_PROMPT = (
+    "Rewrite this running memory of a conversation in at most {words} words. Keep every name, number, "
+    "date, code, file path and decision; merge repeats; keep the order things happened. Reply with "
+    "the memory only.\n\n{memory}"
 )
 
 
+def _generate(model: str, num_ctx: int, prompt: str, max_words: int, generation: int, keep_alive=None) -> Optional[str]:
+    """One streamed call to the chat model; None when a new turn started or it
+    did not finish cleanly."""
+    from backend.utils.ollama_resource_manager import request_options, think_payload
+    import ollama
+    kwargs = {"keep_alive": keep_alive} if keep_alive is not None else {}
+    stream = ollama.chat(
+        model=model, messages=[{"role": "user", "content": prompt}], stream=True,
+        options=request_options(model, num_ctx=num_ctx, num_predict=int(max_words * 2), temperature=0.2),
+        **think_payload(model), **kwargs,
+    )
+    parts: List[str] = []
+    done_reason = None
+    try:
+        for chunk in stream:
+            if _generation() != generation:
+                return None
+            piece = (chunk.get("message") or {}).get("content") or ""
+            if piece:
+                parts.append(piece)
+            if chunk.get("done"):
+                done_reason = chunk.get("done_reason")
+    finally:
+        close = getattr(stream, "close", None)
+        if close:
+            close()
+    text = "".join(parts).strip()
+    return text if text and done_reason in (None, "stop") else None
+
+
 def summarize_if_due(app, session_id: str, model: str, num_ctx: int, keep_alive=None) -> bool:
-    """Fold the oldest unsummarized messages into the summary when they have
-    grown past the threshold. Returns True when a new summary was saved."""
+    """Fold the oldest unsummarized messages into the memory when they have
+    grown past the threshold. Returns True when a new memory was saved."""
     from backend.services import context_budget
     from backend.models import LLMSessionSummary, db
 
@@ -115,18 +155,13 @@ def summarize_if_due(app, session_id: str, model: str, num_ctx: int, keep_alive=
             return False
         lines = [_line(m) for m in older]
         threshold = max(SUMMARIZE_AT_LEAST_TOKENS, int(num_ctx * SUMMARIZE_AT_WINDOW_SHARE))
-        pending = context_budget.estimate(model, [{"content": "\n".join(lines)}])
-        if pending < threshold:
+        if context_budget.estimate(model, [{"content": "\n".join(lines)}]) < threshold:
             return False
-        previous = (summary.summary if summary else "").strip() or "(nothing yet)"
-        words = _summary_words(num_ctx)
-        # The call must fit the loaded window: previous memory, the new lines
-        # and the reply. Lines beyond that wait for the next round.
-        room = min(MAX_FOLD_TOKENS,
-                   int(num_ctx * 0.7) - context_budget.estimate(model, [{"content": previous}]) - words * 2)
+        previous = (summary.summary if summary else "").strip()
+        room = min(MAX_FOLD_TOKENS, int(num_ctx * 0.6))
         chosen, used = [], 0
         for message, line in zip(older, lines):
-            cost = context_budget.estimate(model, [{"content": line}])
+            cost = context_budget.estimate(model, [{"content": line[:6000]}])
             if chosen and used + cost > room:
                 break
             chosen.append(message)
@@ -135,46 +170,32 @@ def summarize_if_due(app, session_id: str, model: str, num_ctx: int, keep_alive=
         text_lines = "\n".join(_line(m)[:6000] for m in chosen)
 
     generation = _generation()
-    prompt = _PROMPT.format(words=words, previous=previous, lines=text_lines)
-    from backend.utils.ollama_resource_manager import request_options, think_payload
-    import ollama
-    kwargs = {"keep_alive": keep_alive} if keep_alive is not None else {}
     started = time.time()
-    stream = ollama.chat(
-        model=model, messages=[{"role": "user", "content": prompt}], stream=True,
-        options=request_options(model, num_ctx=num_ctx, num_predict=words * 2, temperature=0.2),
-        **think_payload(model), **kwargs,
-    )
-    parts: List[str] = []
-    done_reason = None
-    try:
-        for chunk in stream:
-            if _generation() != generation:
-                logger.info(f"Conversation summary for {session_id} gave way to a new turn")
-                return False
-            piece = (chunk.get("message") or {}).get("content") or ""
-            if piece:
-                parts.append(piece)
-            if chunk.get("done"):
-                done_reason = chunk.get("done_reason")
-    finally:
-        close = getattr(stream, "close", None)
-        if close:
-            close()
-    new_summary = "".join(parts).strip()
-    if not new_summary or done_reason not in (None, "stop"):
-        logger.info(f"Conversation summary for {session_id} not saved (done_reason={done_reason})")
+    words = int(min(max(used * SEGMENT_SHARE * 0.75, SEGMENT_WORDS_BOUNDS[0]), SEGMENT_WORDS_BOUNDS[1]))
+    segment = _generate(model, num_ctx, _SEGMENT_PROMPT.format(
+        words=words, previous=previous[-1500:] or "(nothing yet)", lines=text_lines,
+    ), words, generation, keep_alive)
+    if segment is None:
+        logger.info(f"Conversation memory for {session_id}: fold gave way or did not finish")
         return False
+    memory = f"{previous}\n\n{segment}".strip() if previous else segment
+    cap = _memory_tokens(num_ctx)
+    if context_budget.estimate(model, [{"content": memory}]) > cap:
+        cap_words = int(cap * 0.6 * 0.75)
+        shorter = _generate(model, num_ctx, _COMPRESS_PROMPT.format(words=cap_words, memory=memory),
+                            cap_words, generation, keep_alive)
+        if shorter:
+            memory = shorter
 
     with app.app_context():
         db.session.add(LLMSessionSummary(
             session_id=session_id, start_message_id=start_id, end_message_id=end_id,
-            summary=new_summary, message_count=len(chosen),
+            summary=memory, message_count=len(chosen),
         ))
         db.session.commit()
     logger.info(
-        f"Conversation summary for {session_id}: folded {len(chosen)} messages "
-        f"(ids {start_id}-{end_id}) in {time.time() - started:.1f}s, {len(new_summary)} chars"
+        f"Conversation memory for {session_id}: folded {len(chosen)} messages "
+        f"(ids {start_id}-{end_id}) in {time.time() - started:.1f}s, memory {len(memory)} chars"
     )
     return True
 
