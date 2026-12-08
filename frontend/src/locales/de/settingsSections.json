@@ -306,8 +306,8 @@
     "systemVoiceUse": "{{name}} verwenden",
     "systemVoiceClear": "Löschen",
     "systemVoiceSaveFailed": "Die Systemstimme wurde nicht geändert: {{error}}",
-    "singChip": "In meiner Sprache singen (experimentell)",
-    "singHelp": "Experimentell. Fügt „In meiner Sprache singen“ zum Musik-Tab des Audio Studios hinzu: Der Gesang eines Songs wird in einer deiner gespeicherten Stimmen neu gesungen. Es benötigt das Hybrid Demucs Modell, eine 335 MB Installation über „Modelle verwalten“ im Audio Studio.",
+    "singChip": "In meiner Stimme singen (experimentell)",
+    "singHelp": "Experimentell. Fügt „In meiner Stimme singen“ zum Musik-Tab des Audio Studios hinzu: Der Gesang eines Songs wird in einer deiner gespeicherten Stimmen neu gesungen. Es benötigt das Hybrid Demucs Modell, eine 335 MB Installation über „Modelle verwalten“ im Audio Studio.",
     "singNotSaved": "Der Schalter wurde nicht gespeichert."
   },
   "agentDisplay": {

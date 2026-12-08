@@ -359,7 +359,7 @@
     "choose": "Song wählen",
     "chooseAnother": "Anderen wählen",
     "pickerTitle": "Wähle den Song zum Neusingen",
-    "voice": "Sprache",
+    "voice": "Stimme",
     "noVoices": "Du hast noch keine gespeicherte Stimme. Nimm eine auf oder importiere eine im Sprach-Tab und komm dann zurück.",
     "keepMelody": "Originalmelodie beibehalten",
     "keepMelodyHelp": "An: Die neue Stimme singt die eigenen Noten des Songs. Aus: Sie behält die Wörter und das Timing, aber nicht die Melodie, und endet früher.",
