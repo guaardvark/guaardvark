@@ -309,6 +309,42 @@ def _ensure_folder_path(child_path: str) -> Folder:
     return new_folder
 
 
+def _output_scope(scope: Optional[dict], file_metadata: Optional[dict]):
+    """(project_id, client_id, file_metadata) for a new output: the chat's project and that project's
+    client, and the chat session in the metadata, so the output can be found by the chat and project it
+    was made for. Nothing is recorded while the page store (context_page_store) is off."""
+    try:
+        from backend.services import page_store
+
+        if not page_store.enabled():
+            return None, None, file_metadata
+        if not scope:
+            from backend.services.agent_tools import current_tool_context
+
+            scope = current_tool_context()
+        project_id = scope.get("project_id") if scope else None
+        session_id = (scope or {}).get("chat_session_id") or (scope or {}).get("session_id")
+        try:
+            project_id = int(project_id) if project_id not in (None, "") else None
+        except (TypeError, ValueError):
+            project_id = None
+        client_id = None
+        if project_id is not None:
+            from backend.models import Project
+
+            project = db.session.get(Project, project_id)
+            if project is None:
+                project_id = None
+            else:
+                client_id = project.client_id
+        if session_id:
+            file_metadata = dict(file_metadata or {}, chat_session_id=str(session_id))
+        return project_id, client_id, file_metadata
+    except Exception as e:  # noqa: BLE001 - a scope that cannot be read is left out, never a failed save
+        logger.debug("output scope not recorded: %s", e)
+        return None, None, file_metadata
+
+
 def register_file(
     physical_path: str,
     folder_name: str,
@@ -316,6 +352,7 @@ def register_file(
     subfolder_name: Optional[str] = None,
     file_type: Optional[str] = None,
     file_metadata: Optional[dict] = None,
+    scope: Optional[dict] = None,
 ) -> Optional[DBDocument]:
     """
     Register a generated file in the database so DocumentsPage can see it.
@@ -327,6 +364,8 @@ def register_file(
         subfolder_name: Optional subfolder (e.g. "ImageBatch_04-02-2026_001")
         file_type: File extension (e.g. ".png"). Auto-detected if None.
         file_metadata: Optional JSON metadata dict.
+        scope: The chat the file was made for: ``chat_session_id`` and ``project_id``. Defaults to the
+            running tool call's context. Recorded only while the page store is on (_output_scope).
 
     Returns:
         The created Document record, or None on failure.
@@ -402,6 +441,7 @@ def register_file(
         file_size = None
 
     import json
+    project_id, client_id, file_metadata = _output_scope(scope, file_metadata)
     metadata_str = json.dumps(file_metadata) if file_metadata else None
 
     # The filename collision resolver picks a name no sibling Document in the
@@ -420,6 +460,8 @@ def register_file(
             size=file_size,
             index_status="STORED",
             file_metadata=metadata_str,
+            project_id=project_id,
+            client_id=client_id,
             uploaded_at=datetime.now(),
         )
         db.session.add(doc)

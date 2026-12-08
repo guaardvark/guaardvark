@@ -575,7 +575,9 @@ class ImageGeneratorTool(BaseTool):
             "width": width,
             "height": height,
             "negative_prompt": negative_prompt or "",
-            "ui_config": {"source": "chat", "tool": self.name},
+            "ui_config": {"source": "chat", "tool": self.name,
+                          **{k: self._context[k] for k in ("chat_session_id", "project_id")
+                             if self._context.get(k) not in (None, "")}},
         }
         if steps is not None:
             params["steps"] = steps
