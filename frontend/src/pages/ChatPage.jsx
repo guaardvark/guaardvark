@@ -640,6 +640,16 @@ const ChatPage = () => {
   }, []);
 
   const { activeModel, isLoadingModel, modelError } = useStatus();
+  // How much of the model's window this conversation's last prompt used,
+  // from the newest reply that recorded it.
+  const contextUse = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const c = messages[i]?.role === "assistant" ? messages[i].context : null;
+      if (c && c.num_ctx) return c;
+    }
+    return null;
+  }, [messages]);
+  const kTokens = (n) => (n >= 1024 ? `${Math.round(n / 1024)}K` : `${n}`);
 
   // Cold start: poll model readiness so first message isn't slow
   const [llmReady, setLlmReady] = useState(false);
@@ -838,6 +848,7 @@ const ChatPage = () => {
                   imageUrls: msg.imageUrls ?? msg.extra_data?.imageUrls,
                   thinking: msg.thinking ?? msg.extra_data?.thinking,
                   truncated: msg.truncated ?? msg.extra_data?.truncated,
+                  context: msg.context ?? msg.extra_data?.context,
                   verified: msg.verified ?? msg.extra_data?.verified,
                   isUnifiedChat: msg.isUnifiedChat || Boolean(hydratedSteps && hydratedSteps.length),
                   // extra_data does not currently store a top-level synthesized
@@ -2639,6 +2650,21 @@ const ChatPage = () => {
               </Typography>
             </span>
           </Tooltip>
+          {contextUse && (!activeModel || !contextUse.model || contextUse.model === activeModel) && (
+            <Tooltip
+              title={t("chatPage.header.contextUseTip", {
+                used: (contextUse.prompt_tokens || 0).toLocaleString(),
+                window: contextUse.num_ctx.toLocaleString(),
+              })}
+            >
+              <Typography variant="caption" sx={{ color: "text.secondary", ml: 1 }}>
+                {t("chatPage.header.contextUse", {
+                  used: kTokens(contextUse.prompt_tokens || 0),
+                  window: kTokens(contextUse.num_ctx),
+                })}
+              </Typography>
+            </Tooltip>
+          )}
         </Box>
       </Box>
 

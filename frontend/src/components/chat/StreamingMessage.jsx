@@ -199,6 +199,8 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
         // once the reply is written, which is what a thumb refers to.
         requestId: data.request_id || null,
         tokenUsage: data.token_usage || null,
+        // The model's window and how much of it the turn's last prompt used.
+        context: data.context || null,
         generatedImages: mergedImages,
         // Clips still rendering; chat:media_ready swaps each for its video.
         pendingMedia: data.pending_media || [],

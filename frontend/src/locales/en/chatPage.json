@@ -49,7 +49,9 @@
     "modelUnknown": "N/A",
     "model": "Model: {{model}}",
     "modelError": "Error",
-    "modelDefault": "Default"
+    "modelDefault": "Default",
+    "contextUse": "· {{used}} of {{window}} context",
+    "contextUseTip": "The last prompt of this chat used {{used}} tokens of the model's {{window}}-token window. Older messages are summarized, so the conversation can keep going."
   },
   "status": {
     "modelWarmingUp": "Model is loading into GPU memory... Chat will be ready in a moment.",
