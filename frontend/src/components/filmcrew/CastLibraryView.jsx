@@ -23,6 +23,7 @@ import AddIcon from '@mui/icons-material/Add';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { listCastLibrary, createCastSubject, deleteCastSubject } from '../../api/productionService';
 import DragDropImageUpload from './DragDropImageUpload';
+import RefProcessingStatus, { refProcessingActive, useRefProcessing } from './RefProcessingStatus';
 import EntityContextMenu from '../common/EntityContextMenu';
 import useContextMenu from '../../hooks/useContextMenu';
 import { CardWorkspace } from '../board';
@@ -59,6 +60,16 @@ export const SubjectThumb = ({ subject }) => {
       )}
     </Box>
   );
+};
+
+// How often the library re-reads itself while a member's photos are being read,
+// for when live progress events do not arrive.
+const REF_PROCESSING_POLL_MS = 8000;
+
+// A card's "Reading photos 12 / 82" line; reloads the library when the job ends.
+const SubjectRefProcessing = ({ subject, onSettled }) => {
+  const record = useRefProcessing(subject, onSettled);
+  return <RefProcessingStatus record={record} dense />;
 };
 
 const KINDS = ['character', 'environment', 'prop'];
@@ -112,24 +123,36 @@ const CastLibraryView = ({ onOpenSubject, asCards = false, intro } = {}) => {
     loadLibrary();
   }, []);
 
-  const loadLibrary = async () => {
-    setLoading(true);
-    setLoadError(null);
+  // `quiet` refreshes in place (progress updates) instead of showing the spinner.
+  const loadLibrary = async ({ quiet = false } = {}) => {
+    if (!quiet) {
+      setLoading(true);
+      setLoadError(null);
+    }
     try {
       const data = await listCastLibrary();
       setSubjects(data.subjects || []);
     } catch (err) {
-      setLoadError(t('filmCrew.castLibrary.loadFailed', { reason: reason(err) }));
+      if (!quiet) setLoadError(t('filmCrew.castLibrary.loadFailed', { reason: reason(err) }));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   };
+  const reloadQuietly = () => loadLibrary({ quiet: true });
+
+  const anyProcessing = subjects.some((s) => refProcessingActive(s.ref_processing));
+  useEffect(() => {
+    if (!anyProcessing) return undefined;
+    const id = setInterval(() => { loadLibrary({ quiet: true }); }, REF_PROCESSING_POLL_MS);
+    return () => clearInterval(id);
+  }, [anyProcessing]);
 
   const handleCreate = async () => {
     setSubmitting(true);
     try {
       // Two-phase: create the row first, then flush any staged drag-drop
-      // images straight into /upload-refs against the new id.
+      // images straight into /upload-refs against the new id. The server
+      // answers once the files are saved; the card shows the photos being read.
       const subj = await createCastSubject(form);
       if (uploaderRef.current?.hasStagedFiles()) {
         await uploaderRef.current.flushTo(subj.id);
@@ -210,6 +233,7 @@ const CastLibraryView = ({ onOpenSubject, asCards = false, intro } = {}) => {
                 {s.trigger_word}
               </Typography>
             )}
+            <SubjectRefProcessing subject={s} onSettled={reloadQuietly} />
           </CardContent>
           <CardActions sx={{ pt: 0 }}>
             <Button

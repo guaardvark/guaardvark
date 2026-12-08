@@ -16,6 +16,7 @@ from backend.utils.display_paths import display_path, display_text
 from backend.utils.clock import iso_utc
 from backend.celery_dispatch import TaskNotStarted, mark_progress_not_started
 from backend.models import db, Subject, SubjectSample
+from backend.services import cast_ref_processing
 from backend.services.cast_lora_selection import (
     CastLoraRefusal,
     record_subject_lora,
@@ -200,6 +201,8 @@ def _serialize(s: Subject) -> dict:
         "class_token": (
             (getattr(s, "training_settings_json", None) or {}).get("class_token") or None
         ),
+        # Captioning of uploaded photos in the background (None if never uploaded).
+        "ref_processing": cast_ref_processing.read_status(s.id),
     }
 
 
@@ -266,16 +269,7 @@ def _training_note(s: Subject) -> str | None:
     return note.get("code") or None
 
 
-def _identity_marks_for_captions(s: Subject) -> str:
-    """Short vision marks for captions — never dump a long invented bible."""
-    cfg = getattr(s, "training_settings_json", None) or {}
-    marks = (cfg.get("bible_identity_marks") or "").strip()
-    if marks:
-        return marks[:200]
-    # If vision-grounded bible exists, take a short prefix of tag-like content
-    if cfg.get("bible_vision_grounded") and cfg.get("bible_vision_tags"):
-        return ", ".join(cfg["bible_vision_tags"][:12])[:200]
-    return ""
+_identity_marks_for_captions = cast_ref_processing.identity_marks_for_captions
 
 
 def _caption_coverage_for(s: Subject) -> dict:
@@ -511,7 +505,9 @@ def upload_subject_refs(subject_id):
     """Drag-and-drop receiver for reference images. Accepts one or more
     multipart files under the ``files`` field, saves them under
     ``data/cast_refs/<subject_id>/``, appends the resolved paths onto
-    ``Subject.ref_image_paths``, and returns the updated subject.
+    ``Subject.ref_image_paths``, and returns the updated subject. Captioning
+    and the identity sync run afterwards in ``character.process_refs``; the
+    response's ``ref_processing`` is the subject's progress record.
 
     The user-facing flow expects no path-typing — the frontend drops images
     here and the server owns persistence.
@@ -576,51 +572,58 @@ def upload_subject_refs(subject_id):
     s.ref_image_paths = list(s.ref_image_paths or []) + saved_paths
     db.session.commit()
 
-    # VLM caption new uploads so train is not stuck with bare "a photo of TOKEN".
-    caption_summary = {}
+    # Captioning and the identity sync take seconds per photo, so they run in
+    # the worker; the card and the footer follow ref_processing.
+    processing = cast_ref_processing.read_status(subject_id)
     if saved_paths:
-        try:
-            from backend.services.character_captioner import ensure_subject_image_captions
-            from backend.services.character_identity_prompt import resolve_class_token
-            token = (s.trigger_word or "").strip() or s.name
-            marks = _identity_marks_for_captions(s)
-            caption_summary = ensure_subject_image_captions(
-                saved_paths,
-                trigger=token,
-                identity_marks=marks,
-                class_token=resolve_class_token(s),
-                kind=s.kind or "character",
-            )
-        except Exception as e:
-            caption_summary = {"error": str(e)[:200]}
-
-    # Auto-sync identity when we have enough refs and are not yet vision-grounded.
-    identity_sync = {}
-    refs_now = list(s.ref_image_paths or [])
-    if len(refs_now) >= 3:
-        try:
-            from backend.services.cast_identity_manager import (
-                ensure_vision_identity,
-                subject_is_vision_grounded,
-            )
-            if not subject_is_vision_grounded(s):
-                identity_sync = ensure_vision_identity(s)
-                db.session.refresh(s)
-            else:
-                # Already grounded: still refresh captions for new uploads only
-                # (ensure_subject_image_captions above). Full vision re-scan is
-                # operator-driven via Sync identity from photos.
-                identity_sync = {"ok": True, "synced": False, "skipped": "already_grounded"}
-        except Exception as e:  # noqa: BLE001
-            identity_sync = {"ok": False, "error": str(e)[:200]}
+        processing = _dispatch_ref_processing(s, saved_paths)
 
     return jsonify({
         "subject": _serialize(s),
         "saved": saved_paths,
         "skipped": skipped,
-        "captions": caption_summary,
-        "identity_sync": identity_sync,
+        "ref_processing": processing,
     })
+
+
+def _dispatch_ref_processing(s: Subject, saved_paths: list[str]) -> dict:
+    """Queue character.process_refs for an upload; the returned record says how it went."""
+    from backend.celery_app import celery
+    from backend.utils.unified_progress_system import get_unified_progress, ProcessType
+
+    progress = get_unified_progress()
+    job_id = None
+    try:
+        job_id = progress.create_process(
+            ProcessType.ANALYSIS,
+            f"Reading {len(saved_paths)} reference photo(s) for {s.name}",
+            additional_data={"subject_id": s.id, "operation": "process_refs",
+                             "kind": "cast_ref_processing", "total": len(saved_paths)},
+        )
+    except Exception:  # noqa: BLE001 - the work still runs without a footer entry
+        log.warning("upload-refs: could not open a progress job for subject %s", s.id, exc_info=True)
+
+    try:
+        record = cast_ref_processing.enqueue(s.id, len(saved_paths), job_id)
+    except OSError:
+        # The worker's own updates recreate the record; only this first view is lost.
+        log.warning("upload-refs: could not write the processing record for subject %s", s.id, exc_info=True)
+        record = None
+    try:
+        task = celery.send_task("character.process_refs", args=[s.id, saved_paths, job_id])
+    except Exception as e:  # noqa: BLE001 - the photos are saved; say why they were not read
+        reason = f"The background worker did not take the photos: {e}"[:300]
+        mark_progress_not_started(job_id, e)
+        return cast_ref_processing.not_started(s.id, len(saved_paths), reason)
+    if job_id:
+        try:
+            progress.update_process(job_id, 1, "Waiting for the background worker",
+                                    additional_data={"celery_task_id": task.id,
+                                                     "ref_processing": record})
+            progress.mark_queued(job_id)
+        except Exception:  # noqa: BLE001
+            pass
+    return record
 
 
 # ── Character Generator endpoints ─────────────────────────────────────────────

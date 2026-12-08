@@ -211,7 +211,19 @@
     "deleteText": "This removes the image from this character and deletes the file from disk. This can't be undone.",
     "cancel": "Cancel",
     "deleting": "Deleting…",
-    "delete": "Delete"
+    "delete": "Delete",
+    "uploading": "Uploading photos… {{percent}}%"
+  },
+  "refProcessing": {
+    "queued_one": "Waiting to read {{count}} photo",
+    "queued_other": "Waiting to read {{count}} photos",
+    "reading": "Reading photos {{done}} / {{total}}",
+    "identity": "Learning the look from the photos…",
+    "failed": "Photos could not be read: {{reason}}",
+    "someFailed_one": "{{count}} photo could not be read: {{reason}}",
+    "someFailed_other": "{{count}} photos could not be read: {{reason}}",
+    "identityFailed": "The look could not be learned from the photos: {{reason}}",
+    "unknownReason": "no reason given"
   },
   "schedule": {
     "startName": "Film Crew: {{name}}",

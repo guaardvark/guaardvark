@@ -56,12 +56,7 @@ export const useUnifiedProgressActions = () => {
   return context;
 };
 
-/**
- * A slice of the progress state ({ activeProcesses, unifiedJobs }). The
- * component re-renders only when isEqual says the slice changed.
- */
-export const useProgressSelector = (selector, isEqual = Object.is) => {
-  const { store } = useUnifiedProgressActions();
+const useStoreSelector = (store, selector, isEqual) => {
   const lastRef = useRef(null);
   const getSnapshot = () => {
     const next = selector(store.get());
@@ -71,6 +66,23 @@ export const useProgressSelector = (selector, isEqual = Object.is) => {
   };
   return useSyncExternalStore(store.subscribe, getSnapshot);
 };
+
+/**
+ * A slice of the progress state ({ activeProcesses, unifiedJobs }). The
+ * component re-renders only when isEqual says the slice changed.
+ */
+export const useProgressSelector = (selector, isEqual = Object.is) =>
+  useStoreSelector(useUnifiedProgressActions().store, selector, isEqual);
+
+const EMPTY_PROGRESS_STATE = { activeProcesses: new Map(), unifiedJobs: new Map() };
+const EMPTY_PROGRESS_STORE = { get: () => EMPTY_PROGRESS_STATE, subscribe: () => () => {} };
+
+/**
+ * useProgressSelector for components that also render outside a
+ * UnifiedProgressProvider; there the state is empty instead of an error.
+ */
+export const useOptionalProgressSelector = (selector, isEqual = Object.is) =>
+  useStoreSelector(useContext(UnifiedProgressActionsContext)?.store || EMPTY_PROGRESS_STORE, selector, isEqual);
 
 const sameItems = (a, b) => a.length === b.length && a.every((item, i) => item === b[i]);
 const selectImageProcesses = (state) => Array.from(state.activeProcesses.values()).filter(

@@ -10,6 +10,8 @@ do not OOM the 16GB card.
 Task names:
   character.generate_samples(subject_id)   — full plan + image loop
   character.regen_sample(sample_id, ...)   — single image regen
+  character.process_refs(subject_id, paths) — caption uploaded refs + identity sync
+                                              (backend/services/cast_ref_processing.py)
 
 Registration: call ``create_character_generation_tasks(celery_app)`` from
 ``celery_app.py`` exactly like ``create_production_swarm_tasks``.
@@ -1063,7 +1065,14 @@ def create_character_generation_tasks(celery_app: Celery):
         with current_app.app_context():
             return regen_sample(sample_id, prompt_override=prompt_override, seed=seed, job_id=job_id)
 
+    @celery_app.task(name="character.process_refs")
+    def process_refs_task(subject_id: int, paths: list[str], job_id: str | None = None):
+        from backend.services.cast_ref_processing import process_refs
+        with current_app.app_context():
+            return process_refs(subject_id, paths, job_id=job_id)
+
     return {
         "generate_samples": generate_samples_task,
         "regen_sample": regen_sample_task,
+        "process_refs": process_refs_task,
     }
