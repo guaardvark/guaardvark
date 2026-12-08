@@ -242,7 +242,7 @@
     "indexHelp": "How much of your documents is indexed for search, and how many index profiles are on. Click for the index settings.",
     "indexValue": "{{rows}} vectors · {{size}}",
     "empty": "empty",
-    "profilesActive": "{{active}} of {{total}} profiles active",
+    "profilesActive": "{{active}} of {{total}} profiles in use",
     "paused": "paused",
     "imageGeneration": "Image generation",
     "imageGenerationHelp": "Whether images can be made right now. When they cannot, the line below says why.",

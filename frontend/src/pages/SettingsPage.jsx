@@ -2530,7 +2530,9 @@ const SettingsPage = () => {
         acc.rows += proj.rows || 0;
         acc.bytes += proj.size_bytes || 0;
       }
-      if (p.active) acc.active += 1;
+      // In use: the base, and any other profile that is on and fully built
+      // (a profile still building is not read yet).
+      if (p.active && (p.base || p.build?.status === "built")) acc.active += 1;
       return acc;
     },
     { rows: 0, bytes: 0, active: 0 },

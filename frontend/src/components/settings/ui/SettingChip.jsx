@@ -44,10 +44,11 @@ export const chipSx = (theme, on, disabled) => ({
  * @param {function} [onSettings]   shows a gear that opens the feature's own settings
  * @param {string}   [actionOn]     the word for a click while on (default "Disable")
  * @param {string}   [actionOff]    the word for a click while off (default "Enable")
+ * @param {boolean}  [locked]       always on: shown as on, not clickable, no action word
  * @param {string}   [testId]
  */
 const SettingChip = ({
-  label, on, onToggle, disabled = false, tooltip = "", note, onSettings, actionOn, actionOff, testId, sx,
+  label, on, onToggle, disabled = false, tooltip = "", note, onSettings, actionOn, actionOff, locked = false, testId, sx,
 }) => {
   const { t } = useUiTranslation();
   const action = on ? actionOn || t("settings.ui.disable") : actionOff || t("settings.ui.enable");
@@ -57,9 +58,14 @@ const SettingChip = ({
       aria-checked={Boolean(on)}
       aria-label={label}
       disabled={disabled}
-      onClick={() => !disabled && onToggle?.(!on)}
+      onClick={() => !disabled && !locked && onToggle?.(!on)}
       data-testid={testId}
-      sx={(theme) => ({ ...chipSx(theme, on, disabled), ...(onSettings ? { pr: 0.5 } : {}), ...(typeof sx === "function" ? sx(theme) : sx) })}
+      sx={(theme) => ({
+        ...chipSx(theme, on, disabled),
+        ...(onSettings ? { pr: 0.5 } : {}),
+        ...(locked ? { cursor: "default", "&:hover": {} } : {}),
+        ...(typeof sx === "function" ? sx(theme) : sx),
+      })}
     >
       <span>{label}</span>
       {note && (
@@ -67,7 +73,7 @@ const SettingChip = ({
           {note}
         </Typography>
       )}
-      <Typography
+      {!locked && <Typography
         component="span"
         data-testid={testId ? `${testId}-action` : undefined}
         sx={(theme) => ({
@@ -83,7 +89,7 @@ const SettingChip = ({
         })}
       >
         {action}
-      </Typography>
+      </Typography>}
       {onSettings && (
         <Box
           component="span"

@@ -128,13 +128,26 @@
     "loadIndexFailed": "Failed to load index profiles",
     "updateFailed": "Failed to update",
     "updateProfilesFailed": "Failed to update profiles",
-    "activated": "\"{{name}}\" is active: it will be built by the next indexing run and used for queries.",
-    "deactivated": "\"{{name}}\" is inactive: kept on disk, not queried.",
+    "activated": "\"{{name}}\" is on and is being built from every indexed document; the footer shows the build.",
+    "deactivated": "\"{{name}}\" is off: it is no longer kept current or read. Switching it on again rebuilds it.",
     "settingsSummary": "top_k {{topK}} · window {{window}} · rerank {{rerank}}.",
     "rerankOn": "on",
     "rerankOff": "off",
-    "activeNote": "Active: kept up to date and queried.",
-    "inactiveNote": "Inactive: turning it on marks it for the next indexing run; nothing is built now."
+    "off": "off",
+    "building": "building {{done}} / {{total}}",
+    "buildingPaused": "paused at {{done}} / {{total}}",
+    "buildFailed": "build failed",
+    "reader": {
+      "chat": "chat",
+      "mcp": "MCP clients"
+    },
+    "baseNote": "Always on, kept by indexing itself. Read now by {{readers}}, and by everything that names no other profile.",
+    "baseNoteAll": "Always on, kept by indexing itself. Read by everything that names no other profile.",
+    "offNote": "Off: nothing builds or reads it. Switching it on builds its own index from every indexed document, and {{readers}} read it once that is done.",
+    "buildingNote": "Being built from every indexed document. {{readers}} read the default profile until it is done.",
+    "buildingPausedNote": "Its build waits while indexing is paused. {{readers}} read the default profile until it is done.",
+    "failedNote": "The build stopped: {{error}} Switch it off and on to build it again.",
+    "builtNote": "Built and kept current: {{readers}} read it."
   },
   "indexProfileEdit": {
     "saved": "Profile \"{{name}}\" saved. Applies to the next query; no rebuild needed.",
@@ -155,7 +168,7 @@
     "vectorWidth": "Vector width",
     "notBuiltYet": "not built yet",
     "chunking": "Chunking",
-    "chunkChars": "{{chars}} chars",
+    "chunkChars": "about {{chars}} characters per passage",
     "cancel": "Cancel",
     "save": "Save"
   },
