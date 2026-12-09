@@ -75,7 +75,7 @@ dnspython>=2.9.2
 soupsieve>=4.0
 Mako>=1.4.2
 multidict>=6.9.1
-opentelemetry-api>=1.45.2
+opentelemetry-api>=1.46.1
 banks>=2.5.1
 google-auth==2.62.0
 # Interconnector machine keys and request signatures (backend/utils/node_auth.py,
