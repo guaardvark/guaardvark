@@ -32,7 +32,9 @@
     "endsOnHelp": "推入镜头是基于结束图片反向构建的，因此推入镜头能与该图片完美衔接。",
     "opensOnHelp": "拉出镜头是基于起始图片正向构建的。",
     "pickOpening": "选择镜头起始的图片",
-    "pickClosing": "选择镜头结束的图片"
+    "pickClosing": "选择镜头结束的图片",
+    "shape": "形状",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}} 秒 · {{keyframes}} 个关键帧 · {{width}}×{{height}}",
   "speed": {
@@ -62,7 +64,9 @@
     "stop": "停止",
     "replan": "重新规划",
     "replanConfirm": "根据简述重新规划？当前的规划及其生成的关键帧将被替换。您在开头或结尾放置的图片将予以保留。",
-    "replanConfirmLabel": "重新规划"
+    "replanConfirmLabel": "重新规划",
+    "deleteTake": "删除片段",
+    "deleteTakeConfirm": "确定删除此片段吗？其计划、关键帧和渲染后的视频将从磁盘中删除。"
   },
   "status": {
     "new": "尚未规划",
@@ -175,5 +179,9 @@
       "bottomRight": "右下",
       "custom": "自定义 ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "每帧位移（帧占比）",
+    "help": "该片段的 {{total}}× 帧。仅已渲染 {{default}}。"
   }
 }

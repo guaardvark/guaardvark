@@ -32,7 +32,9 @@
     "endsOnHelp": "A push-in is built backward from the picture it ends on, so a take that pushes in joins it cleanly.",
     "opensOnHelp": "A pull-back is built forward from the picture it opens on.",
     "pickOpening": "Choose the picture the take opens on",
-    "pickClosing": "Choose the picture the take ends on"
+    "pickClosing": "Choose the picture the take ends on",
+    "shape": "Shape",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -63,7 +65,9 @@
     "stop": "Stop",
     "replan": "Plan again",
     "replanConfirm": "Plan again from the brief? The plan and its generated keyframes are replaced. Pictures you put at the start or end are kept.",
-    "replanConfirmLabel": "Plan again"
+    "replanConfirmLabel": "Plan again",
+    "deleteTake": "Delete take",
+    "deleteTakeConfirm": "Delete this take? Its plan, keyframes and rendered video are deleted from disk."
   },
   "status": {
     "new": "Not planned yet",
@@ -177,5 +181,9 @@
       "bottomRight": "Bottom right",
       "custom": "Custom ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "Travel per keyframe (share of the frame)",
+    "help": "{{total}}× the frame over this take. Only {{default}} has been rendered."
   }
 }

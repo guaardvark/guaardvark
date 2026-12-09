@@ -96,6 +96,8 @@ STEP_KINDS: Dict[str, Dict[str, Any]] = {
         "tools": {"generate_video": "a clip", "generate_animation": "a short loop",
                   "generate_music_video": "a music video for a song", "start_film_crew": "a short film",
                   "generate_varkvid": "a narrated explainer video from a brief",
+                  "generate_long_take": "one continuous camera move of up to a minute",
+                  "long_take_step": "read a long take, make its keyframes or render it",
                   "make_gif": "an animated GIF from an existing video",
                   "render_varkvid": "render a checked explainer plan",
                   "revise_varkvid": "change an explainer plan"},

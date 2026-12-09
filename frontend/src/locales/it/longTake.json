@@ -32,7 +32,9 @@
     "endsOnHelp": "Un push-in è costruito all'indietro dall'immagine su cui finisce, così una ripresa che fa un push-in si unisce perfettamente.",
     "opensOnHelp": "Un pull-back è costruito in avanti dall'immagine su cui inizia.",
     "pickOpening": "Scegli l'immagine su cui inizia la ripresa",
-    "pickClosing": "Scegli l'immagine su cui finisce la ripresa"
+    "pickClosing": "Scegli l'immagine su cui finisce la ripresa",
+    "shape": "Forma",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -63,7 +65,9 @@
     "stop": "Ferma",
     "replan": "Riprogetta",
     "replanConfirm": "Riprogetta dal brief? Il piano e i suoi keyframe generati vengono sostituiti. Le immagini che hai inserito all'inizio o alla fine vengono mantenute.",
-    "replanConfirmLabel": "Riprogetta"
+    "replanConfirmLabel": "Riprogetta",
+    "deleteTake": "Elimina take",
+    "deleteTakeConfirm": "Elimina questo take? Il suo piano, i keyframe e il video renderizzato vengono eliminati dal disco."
   },
   "status": {
     "new": "Non ancora pianificato",
@@ -177,5 +181,9 @@
       "bottomRight": "Basso a destra",
       "custom": "Personalizzato ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "Spostamento per keyframe (quota del frame)",
+    "help": "{{total}}× il frame su questo take. Solo {{default}} è stato renderizzato."
   }
 }

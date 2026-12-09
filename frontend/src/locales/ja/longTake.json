@@ -32,7 +32,9 @@
     "endsOnHelp": "プッシュインは終了時の画像から逆方向に構築されるため、プッシュインするテイクをスムーズに結合できます。",
     "opensOnHelp": "プルバックは開始時の画像から順方向に構築されます。",
     "pickOpening": "テイクの開始時の画像を選択",
-    "pickClosing": "テイクの終了時の画像を選択"
+    "pickClosing": "テイクの終了時の画像を選択",
+    "shape": "形状",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}} 秒 · {{keyframes}} キーフレーム · {{width}}×{{height}}",
   "speed": {
@@ -62,7 +64,9 @@
     "stop": "停止",
     "replan": "再計画",
     "replanConfirm": "ブリーフから再計画しますか？計画と生成されたキーフレームは置き換えられます。最初または最後に配置した画像は保持されます。",
-    "replanConfirmLabel": "再計画"
+    "replanConfirmLabel": "再計画",
+    "deleteTake": "テイクを削除",
+    "deleteTakeConfirm": "このテイクを削除しますか？計画、キーフレーム、およびレンダリングされたビデオがディスクから削除されます。"
   },
   "status": {
     "new": "未計画",
@@ -175,5 +179,9 @@
       "bottomRight": "右下",
       "custom": "カスタム ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "キーフレームあたりの移動（フレームの割合）",
+    "help": "このテイクのフレームの{{total}}倍。{{default}}のみがレンダリングされています。"
   }
 }

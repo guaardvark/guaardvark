@@ -32,7 +32,9 @@
     "endsOnHelp": "Een push-in wordt achterwaarts opgebouwd vanaf de afbeelding waarop het eindigt, zodat een take die naar binnen zoomt er naadloos aansluit.",
     "opensOnHelp": "Een pull-back wordt voorwaarts opgebouwd vanaf de afbeelding waarop het begint.",
     "pickOpening": "Kies de afbeelding waarop de take begint",
-    "pickClosing": "Kies de afbeelding waarop de take eindigt"
+    "pickClosing": "Kies de afbeelding waarop de take eindigt",
+    "shape": "Vorm",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -63,7 +65,9 @@
     "stop": "Stop",
     "replan": "Opnieuw plannen",
     "replanConfirm": "Opnieuw plannen vanaf de brief? Het plan en de gegenereerde keyframes worden vervangen. Afbeeldingen die je aan het begin of einde hebt geplaatst, blijven behouden.",
-    "replanConfirmLabel": "Opnieuw plannen"
+    "replanConfirmLabel": "Opnieuw plannen",
+    "deleteTake": "Take verwijderen",
+    "deleteTakeConfirm": "Deze take verwijderen? Het plan, de keyframes en de gerenderde video worden van de schijf verwijderd."
   },
   "status": {
     "new": "Nog niet gepland",
@@ -177,5 +181,9 @@
       "bottomRight": "Rechtsonder",
       "custom": "Aangepast ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "Verplaatsing per keyframe (deel van het frame)",
+    "help": "{{total}}× het frame over deze take. Alleen {{default}} is gerenderd."
   }
 }

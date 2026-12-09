@@ -29,4 +29,9 @@ def create_long_shot_tasks(celery_app: Celery):
         with current_app.app_context():
             long_shot.run_join(project_id, blend_frames=blend_frames)
 
-    return {"plan": plan_task, "keyframes": keyframes_task, "segments": segments_task, "join": join_task}
+    @celery_app.task(name="long_shot.make")
+    def make_task(project_id: str):
+        with current_app.app_context():
+            long_shot.run_all(project_id)
+
+    return {"make": make_task, "plan": plan_task, "keyframes": keyframes_task, "segments": segments_task, "join": join_task}

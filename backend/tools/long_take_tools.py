@@ -1,0 +1,267 @@
+"""Chat / MCP tools for a long take: one unbroken camera move, up to a minute.
+
+generate_long_take starts what POST /api/long-shot starts (backend/services/long_shot.py):
+a local chat model plans the shot, a still is made at each keyframe, and the video
+model renders the whole take in one pass with those stills pinned. long_take_step
+reads a take and starts its next stage. Every take is on the Long Take page, where
+/long-take?take=<id> opens it.
+
+By default the tool stops at the plan, so the person can read it and change it
+before the GPU is spent; review=false runs the keyframes and the render as well.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any, Dict, Optional
+
+from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
+from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend, ui_url
+
+logger = logging.getLogger(__name__)
+
+SPEEDS = {"lightning": "lightx2v-4", "standard": "standard"}
+ACTIONS = ("status", "keyframes", "render", "replan", "stop")
+
+
+def _flag(value) -> Optional[bool]:
+    if value is None or str(value).strip() == "":
+        return None
+    return str(value).strip().lower() not in ("0", "false", "no", "off")
+
+
+def _link(tool: BaseTool, path: str) -> str:
+    """A full link for an MCP client, the app's own path in chat."""
+    return ui_url(path) if is_mcp_caller(tool) else path
+
+
+def _span(seconds: float) -> str:
+    minutes = max(1, round(seconds / 60))
+    return f"{minutes} min" if minutes < 90 else f"{minutes // 60} h {minutes % 60} min"
+
+
+def _estimate_line(estimate: Optional[Dict[str, Any]]) -> str:
+    if not estimate:
+        return ""
+    line = f"The render takes about {_span(estimate['seconds'])} on a {estimate['card_vram_gb']} GB card"
+    if estimate["measured"]:
+        return line + " (this length was rendered at this speed)."
+    if estimate["speed_profile"] != estimate["basis"]["speed_profile"]:
+        return line + " (no take has been rendered at Standard; the figure is scaled from single clips)."
+    return line + " (scaled from rendered takes)."
+
+
+def describe(tool: BaseTool, p: Dict[str, Any]) -> str:
+    """A take as text: where it stands, its plan, and its video when there is one."""
+    from backend.services import long_shot
+
+    pid, layout, plan = p["id"], p.get("layout") or {}, p.get("plan") or {}
+    lines = [f"Long take {p['id']}: {p.get('title') or p.get('brief', '')[:80]}",
+             f"Status: {p.get('status')}" + (f" ({p.get('stage')} stage)" if p.get("status") == "running" else "")
+             + f" · {layout.get('total_s')} s · {layout.get('keyframes')} keyframes · "
+             f"{p['settings'].get('width')}x{p['settings'].get('height')}"]
+    if p.get("status") == "running":
+        beat = long_shot.heartbeat(p)
+        lines.append(f"Working: {beat.get('phase')}" if beat else "Waiting for a worker.")
+    if p.get("error"):
+        lines.append(f"Error: {p['error']}")
+    if plan:
+        lines.append(f"Camera move: {plan.get('move', '').replace('_', ' ')}. {plan.get('camera', '')}")
+        lines.append(f"Motion: {long_shot._take_motion(plan)}")
+        if plan.get("look"):
+            lines.append(f"Look: {plan['look']}")
+        lines += [f"Note: {note}" for note in plan.get("notes") or []]
+        lines.append("Keyframes:")
+        lines += [f"  {k.get('t', 0):g} s [{k.get('status')}] {k.get('frame', '')}" for k in plan.get("keyframes") or []]
+        waiting = [k for k in plan["keyframes"] if k.get("status") != "done" or not k.get("path")]
+        if p.get("status") != "running":
+            if waiting:
+                lines.append(f"Next: long_take_step(take_id=\"{p['id']}\", action=\"keyframes\") makes "
+                             f"the {len(waiting)} keyframe picture(s) still needed.")
+            elif not p.get("final_path") or p.get("final_stale"):
+                estimate = long_shot.render_estimate(p["settings"], int(layout.get("total_frames") or 0))
+                lines.append(f"Next: long_take_step(take_id=\"{p['id']}\", action=\"render\") renders the take. "
+                             + _estimate_line(estimate))
+    if p.get("final_path"):
+        rel = long_shot.Path(p["final_path"]).resolve().relative_to(long_shot.project_dir(p["id"]).resolve())
+        stale = " (rendered before the plan last changed)" if p.get("final_stale") else ""
+        lines.append(f"Video{stale}: {_link(tool, f'/api/long-shot/{pid}/file/{rel.as_posix()}')}")
+        jumps = [j for j in (p.get("seams") or {}).get("hardest_jumps") or [] if j.get("flagged")]
+        if jumps:
+            lines.append("Hardest jumps, at frame: " + ", ".join(f"{j['frame']} ({j['ratio']}x)" for j in jumps))
+    lines.append(f"Open it: {_link(tool, f'/long-take?take={pid}')}")
+    return "\n".join(lines)
+
+
+class LongTakeTool(BaseTool):
+    """Plan a long take from a brief. Runs as a background job."""
+
+    name = "generate_long_take"
+    title = "Long Take"
+    read_only = False
+    destructive = False
+    description = (
+        "Make a long take: one unbroken camera move of 5 to 60 seconds (a slow push-in, pull-back, "
+        "pan or crane), rendered by the video model in a single pass through a picture pinned every "
+        "5 seconds. Use when the user asks for a long continuous shot, a one-take opening, or a slow "
+        "push or pan longer than a single clip. Pass the user's own words as the brief: what the shot "
+        "shows from its first frame to its last. A local chat model plans the camera move and the "
+        "keyframes; by default the tool stops there (review) so the user can read the plan, because "
+        "the render holds the GPU for a long time (a 30 s take takes about an hour on a 16 GB card). "
+        "Then long_take_step makes the keyframe pictures and renders. Pass review=false only when the "
+        "user said to just make it: the keyframes and the render then follow on their own. ends_on "
+        "and opens_on take a picture from the user's library; a push-in is built backward from the "
+        "picture it ends on. Returns the take id at once; follow it with long_take_step(action="
+        "\"status\"). For a clip of a few seconds use generate_video; for a film from a script use "
+        "start_film_crew."
+    )
+    chat_summary = (
+        "Plan one continuous camera move of 5-60 s from a brief (push-in, pull-back, pan, crane). "
+        "Stops at the plan for the user to check unless review=false; long_take_step continues it."
+    )
+    parameters = {
+        "brief": ToolParameter(
+            name="brief", type="string", required=True,
+            description="What the shot shows from its first frame to its last, in the user's words.",
+        ),
+        "seconds": ToolParameter(
+            name="seconds", type="int", required=False, default=30,
+            description="Length in seconds, 5 to 60 in steps of 5 (default 30, the length that has been rendered).",
+        ),
+        "look": ToolParameter(
+            name="look", type="string", required=False,
+            description="Optional: light, palette, art style.",
+        ),
+        "opens_on": ToolParameter(
+            name="opens_on", type="string", required=False,
+            description="A picture the take opens on: a library document id or filename.",
+        ),
+        "ends_on": ToolParameter(
+            name="ends_on", type="string", required=False,
+            description="A picture the take ends on: a library document id or filename.",
+        ),
+        "speed": ToolParameter(
+            name="speed", type="string", required=False, default="lightning", enum=list(SPEEDS),
+            description="lightning (default, 4 steps) or standard (25 steps, about five times longer).",
+        ),
+        "review": ToolParameter(
+            name="review", type="bool", required=False,
+            description=("true (default): plan and stop, for the user to check. false: make the keyframes "
+                         "and render straight away, only when the user said to just make it."),
+        ),
+    }
+
+    def execute(self, brief: str = "", seconds=30, look: Optional[str] = None, opens_on: Optional[str] = None,
+                ends_on: Optional[str] = None, speed: Optional[str] = "lightning", review=None, **kwargs) -> ToolResult:
+        if is_mcp_transport(self):
+            # The take, the planner model and the render queue belong to the backend process.
+            arguments = {"brief": brief, "seconds": seconds, "look": look, "opens_on": opens_on,
+                         "ends_on": ends_on, "speed": speed, "review": review}
+            return run_tool_in_backend(self.name, {k: v for k, v in arguments.items() if v is not None})
+        try:
+            return self._start(brief, seconds, look, opens_on, ends_on, speed, _flag(review) is not False)
+        except Exception as e:  # noqa: BLE001
+            logger.exception("generate_long_take failed")
+            return ToolResult(success=False, error=str(e))
+
+    def _start(self, brief, seconds, look, opens_on, ends_on, speed, review: bool) -> ToolResult:
+        from backend.api.long_shot_api import _resolve_image
+        from backend.services import long_shot
+
+        profile = SPEEDS.get(str(speed or "lightning").strip().lower())
+        if profile is None:
+            return ToolResult(success=False, error=f"speed must be one of {', '.join(SPEEDS)}")
+        mcp = is_mcp_caller(self)
+        start, err = _resolve_image(opens_on, mcp=mcp)
+        if err:
+            return ToolResult(success=False, error=f"opens_on: {err}")
+        end, err = _resolve_image(ends_on, mcp=mcp)
+        if err:
+            return ToolResult(success=False, error=f"ends_on: {err}")
+        try:
+            p = long_shot.create(str(brief or ""), float(seconds or 30), style=look, start_image=start,
+                                 end_image=end, settings={"speed_profile": profile})
+            long_shot.start_stage(p["id"], "plan", "long_shot.plan" if review else "long_shot.make", p["id"])
+        except (long_shot.LongShotError, ValueError) as e:
+            return ToolResult(success=False, error=str(e))
+        pid, layout = p["id"], p["layout"]
+        estimate = long_shot.render_estimate(p["settings"], layout["total_frames"])
+        after = (f"When the plan is written, read it with long_take_step(take_id=\"{p['id']}\", action=\"status\") "
+                 "and show it to the user; action=\"keyframes\" then makes the pictures and action=\"render\" "
+                 "renders the take." if review else
+                 f"The keyframes and the render follow on their own. Follow it with long_take_step(take_id=\"{p['id']}\", "
+                 "action=\"status\"); action=\"stop\" stops it.")
+        return ToolResult(
+            success=True,
+            output="\n".join(x for x in [
+                f"Long take {p['id']} is being planned ({layout['total_s']} s, {layout['keyframes']} keyframes).",
+                after,
+                _estimate_line(estimate),
+                f"Open it: {_link(self, f'/long-take?take={pid}')}",
+            ] if x),
+            metadata={"take_id": p["id"], "status_tool": "long_take_step", "studio_url": f"/long-take?take={p['id']}",
+                      "review": review},
+        )
+
+
+class LongTakeStepTool(BaseTool):
+    """Read a long take, or start its next stage."""
+
+    name = "long_take_step"
+    title = "Long Take step"
+    read_only = False
+    destructive = False
+    description = (
+        "Read a long take or move it on. action=\"status\" (default) returns where the take stands, its "
+        "plan (camera move, motion, each keyframe) and the link to its video once rendered. "
+        "action=\"keyframes\" makes the keyframe pictures still needed (GPU, about half a minute each). "
+        "action=\"render\" renders the take (GPU; the status says how long it is expected to take), only "
+        "after the user has agreed to the plan. action=\"replan\" writes a new plan from the brief. "
+        "action=\"stop\" stops the stage that is running. The take id comes from generate_long_take."
+    )
+    chat_summary = "Read a long take's plan and status, make its keyframes, render it, plan it again or stop it."
+    parameters = {
+        "take_id": ToolParameter(
+            name="take_id", type="string", required=True,
+            description="The take id generate_long_take returned, e.g. ls_0123456789ab.",
+        ),
+        "action": ToolParameter(
+            name="action", type="string", required=False, default="status", enum=list(ACTIONS),
+            description="status (default), keyframes, render, replan or stop.",
+        ),
+    }
+
+    def execute(self, take_id: str = "", action: Optional[str] = "status", **kwargs) -> ToolResult:
+        if is_mcp_transport(self):
+            return run_tool_in_backend(self.name, {"take_id": take_id, "action": action or "status"})
+        from backend.services import long_shot
+
+        action = str(action or "status").strip().lower()
+        if action not in ACTIONS:
+            return ToolResult(success=False, error=f"action must be one of {', '.join(ACTIONS)}")
+        try:
+            if action == "stop":
+                p = long_shot.stop(take_id)
+            elif action == "status":
+                p = long_shot.current(take_id)
+            else:
+                stage, task, args = {
+                    "keyframes": ("keyframes", "long_shot.keyframes", (take_id, None)),
+                    "render": ("segments", "long_shot.segments", (take_id, None, True)),
+                    "replan": ("plan", "long_shot.plan", (take_id,)),
+                }[action]
+                if action == "render":
+                    plan = long_shot.current(take_id).get("plan") or {}
+                    waiting = [k for k in plan.get("keyframes") or [] if k.get("status") != "done" or not k.get("path")]
+                    if waiting:
+                        return ToolResult(success=False, error=f"{len(waiting)} keyframe(s) still need a picture; "
+                                                               "run action=\"keyframes\" first.")
+                long_shot.start_stage(take_id, stage, task, *args)
+                p = long_shot.load(take_id)
+        except long_shot.LongShotError as e:
+            return ToolResult(success=False, error=str(e))
+        except Exception as e:  # noqa: BLE001
+            logger.exception("long_take_step failed")
+            return ToolResult(success=False, error=str(e))
+        return ToolResult(success=True, output=describe(self, p),
+                          metadata={"take_id": p["id"], "status": p.get("status"), "stage": p.get("stage"),
+                                    "studio_url": f"/long-take?take={p['id']}"})

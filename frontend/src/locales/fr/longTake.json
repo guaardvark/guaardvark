@@ -32,7 +32,9 @@
     "endsOnHelp": "Un zoom avant est construit à rebours à partir de l'image sur laquelle il se termine, ainsi une prise en zoom avant s'y lie proprement.",
     "opensOnHelp": "Un zoom arrière est construit vers l'avant à partir de l'image sur laquelle il s'ouvre.",
     "pickOpening": "Choisir l'image sur laquelle la prise s'ouvre",
-    "pickClosing": "Choisir l'image sur laquelle la prise se termine"
+    "pickClosing": "Choisir l'image sur laquelle la prise se termine",
+    "shape": "Forme",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}} s · {{keyframes}} images clés · {{width}}×{{height}}",
   "speed": {
@@ -63,7 +65,9 @@
     "stop": "Arrêter",
     "replan": "Planifier à nouveau",
     "replanConfirm": "Planifier à nouveau à partir du brief ? Le plan et ses images clés générées sont remplacés. Les images placées au début ou à la fin sont conservées.",
-    "replanConfirmLabel": "Planifier à nouveau"
+    "replanConfirmLabel": "Planifier à nouveau",
+    "deleteTake": "Supprimer la prise",
+    "deleteTakeConfirm": "Supprimer cette prise ? Son plan, ses images clés et sa vidéo rendue seront supprimés du disque."
   },
   "status": {
     "new": "Pas encore planifié",
@@ -177,5 +181,9 @@
       "bottomRight": "Bas droite",
       "custom": "Personnalisé ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "Déplacement par image clé (part de l'image)",
+    "help": "{{total}}× l'image sur cette prise. Seul {{default}} a été rendu."
   }
 }

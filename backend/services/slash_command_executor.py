@@ -19,6 +19,7 @@ SLASH_COMMAND_TOOL_MAP: Dict[str, str] = {
     "music-video": "generate_music_video",
     "film-crew": "start_film_crew",
     "varkvid": "generate_varkvid",
+    "long-take": "generate_long_take",
     "remember": "save_memory",
     "gpu": "inspect_gpu",
     "logs": "read_logs",
@@ -108,7 +109,7 @@ def resolve_slash_direct_tool(
         if params.get("video_model"):
             out["video_model"] = params["video_model"]
         return mapped, out
-    if slash == "varkvid":
+    if slash in ("varkvid", "long-take"):
         brief = params.get("brief") or args
         if not brief:
             return None, {}

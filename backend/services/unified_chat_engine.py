@@ -1082,6 +1082,8 @@ TOOL_CONTEXT_KEYWORDS = {
     "film_crew": (["film crew", "film-crew", "film this script"], ["start_film_crew"]),
     "varkvid": (["varkvid", "explainer video", "narrated video", "script to video", "script-to-video"],
                 ["generate_varkvid", "render_varkvid", "revise_varkvid"]),
+    "long_take": (["long take", "long-take", "one continuous shot", "one-take shot", "unbroken shot"],
+                  ["generate_long_take", "long_take_step"]),
     # Offered on any GIF mention; the model picks it or generate_animation from their descriptions.
     "gif": (["gif", "gifs", "video to gif"], ["make_gif"]),
     "agent_control": (["virtual screen", "virtual display", "virtual computer", "virtual browser",
@@ -1181,7 +1183,8 @@ def _wants_image_tools(message: str) -> bool:
 # Tools that create new media. A turn that turns them down, or asks for writing
 # without asking for a render, neither offers nor runs them.
 _MEDIA_CREATE_TOOLS = frozenset(IMAGE_TOOLS) | {"generate_music_video", "start_film_crew", "generate_varkvid",
-                                                 "make_gif", "render_varkvid", "revise_varkvid"}
+                                                 "make_gif", "render_varkvid", "revise_varkvid",
+                                                 "generate_long_take", "long_take_step"}
 # "Write a prompt for Z-Image and render it": the render is asked for without
 # an image noun. "Make it" is left out, as in "make it 300 words".
 _RENDER_IT_RE = re.compile(r"\b(?:generate|render)\s+(?:it|that|this|one|them)\b", re.IGNORECASE)

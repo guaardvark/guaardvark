@@ -32,7 +32,9 @@
     "endsOnHelp": "푸시인(Push-in)은 종료 장면 사진을 기준으로 역방향으로 생성되므로, 푸시인 테이크가 매끄럽게 연결됩니다.",
     "opensOnHelp": "풀백(Pull-back)은 시작 장면 사진을 기준으로 정방향으로 생성됩니다.",
     "pickOpening": "테이크가 시작되는 사진 선택",
-    "pickClosing": "테이크가 종료되는 사진 선택"
+    "pickClosing": "테이크가 종료되는 사진 선택",
+    "shape": "모양",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}}초 · {{keyframes}}개 키프레임 · {{width}}×{{height}}",
   "speed": {
@@ -62,7 +64,9 @@
     "stop": "중지",
     "replan": "다시 계획",
     "replanConfirm": "브리프를 바탕으로 다시 계획하시겠습니까? 계획과 생성된 키프레임이 교체됩니다. 시작이나 끝에 배치한 사진은 유지됩니다.",
-    "replanConfirmLabel": "다시 계획"
+    "replanConfirmLabel": "다시 계획",
+    "deleteTake": "테이크 삭제",
+    "deleteTakeConfirm": "이 테이크를 삭제하시겠습니까? 해당 계획, 키프레임 및 렌더링된 비디오가 디스크에서 삭제됩니다."
   },
   "status": {
     "new": "아직 계획되지 않음",
@@ -175,5 +179,9 @@
       "bottomRight": "오른쪽 하단",
       "custom": "사용자 지정 ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "키프레임당 이동 (프레임 비율)",
+    "help": "이 테이크에서 {{total}}× 프레임만큼 이동합니다. 현재 {{default}}만 렌더링되었습니다."
   }
 }

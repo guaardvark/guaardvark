@@ -32,7 +32,9 @@
     "endsOnHelp": "Zoom w głąb (push-in) jest budowany wstecz od obrazu, na którym kończy, więc ujęcie z zoomem w głąb łączy się z nim płynnie.",
     "opensOnHelp": "Zoom w tył (pull-back) jest budowany w przód od obrazu, na którym się otwiera.",
     "pickOpening": "Wybierz obraz, na którym otwiera się ujęcie",
-    "pickClosing": "Wybierz obraz, na którym kończy się ujęcie"
+    "pickClosing": "Wybierz obraz, na którym kończy się ujęcie",
+    "shape": "Kształt",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}} s · {{keyframes}} kluczowych klatek · {{width}}×{{height}}",
   "speed": {
@@ -64,7 +66,9 @@
     "stop": "Zatrzymaj",
     "replan": "Zaplanuj ponownie",
     "replanConfirm": "Zaplanuj ponownie na podstawie briefu? Plan i wygenerowane kluczowe klatki zostaną zastąpione. Obrazy dodane na początku lub końcu zostaną zachowane.",
-    "replanConfirmLabel": "Zaplanuj ponownie"
+    "replanConfirmLabel": "Zaplanuj ponownie",
+    "deleteTake": "Usuń take",
+    "deleteTakeConfirm": "Usuń ten take? Jego plan, klatki kluczowe i wyrenderowane wideo zostaną usunięte z dysku."
   },
   "status": {
     "new": "Jeszcze nie zaplanowane",
@@ -179,5 +183,9 @@
       "bottomRight": "Prawy dolny róg",
       "custom": "Własny ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "Przesunięcie na klatkę kluczową (udział klatki)",
+    "help": "{{total}}× klatki w tym take. Wyrenderowano tylko {{default}}."
   }
 }

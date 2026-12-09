@@ -32,7 +32,9 @@
     "endsOnHelp": "Ein Push-in wird rückwärts vom Bild aufgebaut, auf dem es endet, sodass eine Einstellung, die hineinzoomt, sauber ansetzt.",
     "opensOnHelp": "Ein Pull-back wird vorwärts vom Bild aufgebaut, auf dem es öffnet.",
     "pickOpening": "Wähle das Bild, auf dem die Einstellung öffnet",
-    "pickClosing": "Wähle das Bild, auf dem die Einstellung endet"
+    "pickClosing": "Wähle das Bild, auf dem die Einstellung endet",
+    "shape": "Form",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}} s · {{keyframes}} Keyframes · {{width}}×{{height}}",
   "speed": {
@@ -63,7 +65,9 @@
     "stop": "Stopp",
     "replan": "Neu planen",
     "replanConfirm": "Noch einmal vom Brief aus planen? Der Plan und seine generierten Keyframes werden ersetzt. Bilder, die du am Anfang oder Ende platziert hast, bleiben erhalten.",
-    "replanConfirmLabel": "Neu planen"
+    "replanConfirmLabel": "Neu planen",
+    "deleteTake": "Take löschen",
+    "deleteTakeConfirm": "Diesen Take löschen? Sein Plan, die Keyframes und das gerenderte Video werden von der Festplatte gelöscht."
   },
   "status": {
     "new": "Noch nicht geplant",
@@ -177,5 +181,9 @@
       "bottomRight": "Unten rechts",
       "custom": "Benutzerdefiniert ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "Fortschritt pro Keyframe (Anteil des Frames)",
+    "help": "{{total}}× der Frame über diesen Take. Nur {{default}} wurde gerendert."
   }
 }

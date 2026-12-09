@@ -1,13 +1,16 @@
 """Long shots: one continuous camera move built from first/last-frame clips.
 
-POST  /api/long-shot                      {brief, duration_s, style?, start_image?, end_image?, settings?} -> plans it
+POST  /api/long-shot                      {brief, duration_s, style?, start_image?, end_image?, settings?, run_through?}
+                                          -> plans it; with run_through the keyframes and the render follow on their own
 GET   /api/long-shot                      recent long shots, the length limits with a render estimate per length and speed,
                                           whether the Lightning LoRAs are installed, the zoom range, the image models and
                                           Cast Library members keyframes can render with
 GET   /api/long-shot/<id>                 the project, with file URLs, its render estimate and the running stage's heartbeat
 PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyframes[], segments[],
-                                          settings.{speed_profile, keyframe_model, subject_ids, nest_zoom, nest_anchor}
+                                          settings.{speed_profile, keyframe_model, subject_ids, nest_zoom, nest_anchor,
+                                          shift_step, prompt_schedule}
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
+DELETE /api/long-shot/<id>                delete the take and its folder
 POST  /api/long-shot/<id>/keyframes/reorder   {order: [i]} current indices in their new order
 POST  /api/long-shot/<id>/keyframes/insert    {at, frame?, image?} a new keyframe in slot at
 DELETE /api/long-shot/<id>/keyframes/<i>  remove a keyframe and its picture file
@@ -25,7 +28,6 @@ from __future__ import annotations
 
 import logging
 import time
-import uuid
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -40,14 +42,16 @@ bp = Blueprint("long_shot_api", __name__, url_prefix="/api/long-shot")
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 
 
-def _resolve_image(ref: Any) -> Tuple[Optional[str], Optional[str]]:
+def _resolve_image(ref: Any, mcp: bool = False) -> Tuple[Optional[str], Optional[str]]:
+    """(path, error) for a picture given as a library document id, a filename
+    or a path; ``mcp`` applies the rules for files an MCP client names."""
     from backend.utils.media_inputs import accepted_forms, document_file, resolve_media_ref
     text = str(ref or "").strip()
     if not text:
         return None, None
     found = resolve_media_ref(
-        text, mcp=False, label="image", document_path=document_file, within_install=True,
-        accepted=accepted_forms(mcp=False, documents=True, within_install=True),
+        text, mcp=mcp, label="image", document_path=document_file, within_install=True,
+        accepted=accepted_forms(mcp=mcp, documents=True, within_install=True),
     )
     if not found.path:
         return None, found.error or "image not found"
@@ -119,18 +123,10 @@ def _error(e: Exception, status: int = 400):
 
 
 def _dispatch(pid: str, stage: str, task: str, *args):
-    from backend.celery_app import celery
-    # The id is chosen here so the claim records it before the worker can start.
-    task_id = uuid.uuid4().hex
     try:
-        long_shot.mark_running(pid, stage, task_id)
+        task_id = long_shot.start_stage(pid, stage, task, *args)
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
-    try:
-        celery.send_task(task, args=list(args), task_id=task_id)
-    except Exception as e:  # noqa: BLE001 — the claim must not outlive a failed dispatch
-        long_shot.release(pid, f"could not start the {stage} stage: {e}")
-        raise
     return jsonify({"task_id": task_id, **_view(long_shot.load(pid))}), 202
 
 
@@ -160,7 +156,8 @@ def create():
         )
     except (long_shot.LongShotError, ValueError) as e:
         return _error(e)
-    return _dispatch(p["id"], "plan", "long_shot.plan", p["id"])
+    task = "long_shot.make" if body.get("run_through") else "long_shot.plan"
+    return _dispatch(p["id"], "plan", task, p["id"])
 
 
 @bp.get("")
@@ -178,7 +175,13 @@ def list_all():
     return jsonify({"long_shots": long_shot.list_projects(), "limits": limits,
                     "lightning_installed": _lightning_installed(),
                     "nest": {"default_zoom": long_shot.DEFAULT_NEST_ZOOM, "min_zoom": lo, "max_zoom": hi,
-                             "moves": sorted(long_shot.KEYFRAME_BUILDERS)},
+                             "moves": sorted(m for m, b in long_shot.KEYFRAME_BUILDERS.items() if b.startswith("nest"))},
+                    # default_steps: the travel per keyframe each pan and crane move uses unless one is typed.
+                    "shift": {"default_steps": long_shot.DEFAULT_SHIFT_STEPS, "min_step": long_shot.SHIFT_STEP_RANGE[0],
+                              "max_step": long_shot.SHIFT_STEP_RANGE[1],
+                              "moves": sorted(m for m, b in long_shot.KEYFRAME_BUILDERS.items() if b.startswith("shift"))},
+                    # Aspect ratios a take is offered at, with the video size of each.
+                    "canvases": long_shot.canvases(),
                     "default_keyframe_model": long_shot.KEYFRAME_MODEL,
                     "keyframe_models": choices["models"], "cast": choices["cast"]})
 
@@ -189,6 +192,15 @@ def get_one(pid):
         return jsonify(_view(long_shot.current(pid)))
     except long_shot.LongShotError as e:
         return _error(e, 404)
+
+
+@bp.delete("/<pid>")
+def delete(pid):
+    try:
+        long_shot.delete(pid)
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409)
+    return jsonify({"deleted": pid})
 
 
 @bp.post("/<pid>/stop")

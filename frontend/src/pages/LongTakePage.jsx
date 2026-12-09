@@ -43,6 +43,7 @@ import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import useContextMenu from "../hooks/useContextMenu";
 import {
   createLongTake,
+  deleteLongTake,
   deleteLongTakeKeyframe,
   getLongTake,
   insertLongTakeKeyframe,
@@ -64,6 +65,7 @@ const POLL_MS = 2500;
 // Used until GET /long-shot answers with the backend's own limits.
 const FALLBACK_LIMITS = { min_s: 4, max_s: 60, segment_s: 5, lengths: [] };
 const FALLBACK_NEST = { default_zoom: 1.63, min_zoom: 1.1, max_zoom: 4, moves: ["pull_back", "push_in"] };
+const FALLBACK_SHIFT = { default_steps: {}, min_step: 0.1, max_step: 0.9, moves: [] };
 // Where a nested zoom travels toward, as fractions of the frame across and down.
 const ANCHORS = [
   ["topLeft", 0.25, 0.25], ["top", 0.5, 0.25], ["topRight", 0.75, 0.25],
@@ -202,6 +204,10 @@ const LongTakePage = () => {
   const [takes, setTakes] = useState([]);
   const [limits, setLimits] = useState(FALLBACK_LIMITS);
   const [nest, setNest] = useState(FALLBACK_NEST);
+  const [shift, setShift] = useState(FALLBACK_SHIFT);
+  // Aspect ratios a take is offered at; the choice shows once there is more than one.
+  const [canvases, setCanvases] = useState({});
+  const [newRatio, setNewRatio] = useState("");
   // null until the backend says whether the Lightning LoRAs are on disk.
   const [lightningInstalled, setLightningInstalled] = useState(null);
   const [take, setTake] = useState(null);
@@ -227,7 +233,9 @@ const LongTakePage = () => {
   const [cameraDraft, setCameraDraft] = useState("");
   const [lookDraft, setLookDraft] = useState("");
   const [zoomDraft, setZoomDraft] = useState("");
+  const [stepDraft, setStepDraft] = useState("");
   const [replanAnchor, setReplanAnchor] = useState(null);
+  const [deleteTakeAnchor, setDeleteTakeAnchor] = useState(null);
   const videoRef = useRef(null);
   const [videoDuration, setVideoDuration] = useState(null);
   const [now, setNow] = useState(() => Date.now());
@@ -251,6 +259,8 @@ const LongTakePage = () => {
       setTakes(data.long_shots || []);
       if (data.limits) setLimits(data.limits);
       if (data.nest) setNest(data.nest);
+      if (data.shift) setShift(data.shift);
+      if (data.canvases) setCanvases(data.canvases);
       if (typeof data.lightning_installed === "boolean") setLightningInstalled(data.lightning_installed);
       setKeyframeModels(data.keyframe_models || []);
       setCast(data.cast || []);
@@ -308,7 +318,8 @@ const LongTakePage = () => {
     setCameraDraft(plan?.camera || "");
     setLookDraft(plan?.look || "");
     setZoomDraft(take?.settings?.nest_zoom != null ? String(take.settings.nest_zoom) : "");
-  }, [take?.id, take?.brief, plan?.motion, plan?.camera, plan?.look, take?.settings?.nest_zoom]);
+    setStepDraft(String(take?.settings?.shift_step ?? shift.default_steps?.[plan?.move] ?? ""));
+  }, [take?.id, take?.brief, plan?.motion, plan?.camera, plan?.look, plan?.move, take?.settings?.nest_zoom, take?.settings?.shift_step, shift.default_steps]);
 
   const openTake = (id) => {
     setError(null);
@@ -339,6 +350,7 @@ const LongTakePage = () => {
       brief: brief.trim(), durationS: durationNumber, style: look.trim(), speedProfile: newSpeed,
       keyframeModel: newModel, subjectIds: newCast,
       startImage: startPicture ? String(startPicture.id) : null, endImage: endPicture ? String(endPicture.id) : null,
+      aspectRatio: newRatio,
     }));
     if (data?.id) {
       openTake(data.id);
@@ -389,6 +401,22 @@ const LongTakePage = () => {
     }
     apply(() => patchLongTakePlan(take.id, { settings: { nest_zoom: zoomNumber } }));
   };
+  // Pans and cranes travel a share of the frame between keyframes.
+  const shifts = Boolean(plan && shift.moves.includes(plan.move));
+  const stepNumber = Number(stepDraft);
+  const stepValid = Number.isFinite(stepNumber) && stepNumber >= shift.min_step && stepNumber <= shift.max_step;
+  const defaultStep = shift.default_steps?.[plan?.move] ?? 0.5;
+  const currentStep = Number(take?.settings?.shift_step ?? defaultStep);
+  const saveStep = () => {
+    if (!take || locked) return;
+    if (!stepValid || stepNumber === currentStep) {
+      setStepDraft(String(currentStep));
+      return;
+    }
+    apply(() => patchLongTakePlan(take.id, { settings: { shift_step: stepNumber } }));
+  };
+  // The notes between keyframes are prompts only when the render reads them one by one.
+  const notesArePrompts = (take?.settings?.engine || "single_pass") !== "single_pass" || take?.settings?.prompt_schedule === "stretches";
   const anchor = take?.settings?.nest_anchor || [0.5, 0.5];
   const anchorName = ANCHORS.find(([, x, y]) => x === Number(anchor[0]) && y === Number(anchor[1]))?.[0] || "custom";
   const changeAnchor = (e) => {
@@ -711,6 +739,16 @@ const LongTakePage = () => {
                 onChange={(e) => setDuration(e.target.value)}
                 slotProps={{ htmlInput: { min: limits.min_s, max: limits.max_s, step: limits.segment_s } }}
               />
+              {Object.keys(canvases).length > 1 && (
+                <FormControl variant="filled" size="small" fullWidth>
+                  <InputLabel>{t("longTake.form.shape")}</InputLabel>
+                  <Select value={newRatio || Object.keys(canvases)[0]} onChange={(e) => setNewRatio(e.target.value)}>
+                    {Object.entries(canvases).map(([ratio, size]) => (
+                      <MenuItem key={ratio} value={ratio}>{t("longTake.form.shapeOption", { ratio, width: size[0], height: size[1] })}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              )}
               {keyframeChoice}
               {speedSwitch}
               {formEstimate && (
@@ -849,6 +887,26 @@ const LongTakePage = () => {
                   </Box>
                 )}
 
+                {shifts && (
+                  <TextField
+                    variant="filled"
+                    size="small"
+                    type="number"
+                    fullWidth
+                    label={t("longTake.shift.label")}
+                    helperText={t("longTake.shift.help", {
+                      total: stepValid ? Math.round(stepNumber * segments.length * 10) / 10 : "–",
+                      default: defaultStep,
+                    })}
+                    error={!stepValid}
+                    value={stepDraft}
+                    disabled={locked}
+                    onChange={(e) => setStepDraft(e.target.value)}
+                    onBlur={saveStep}
+                    slotProps={{ htmlInput: { min: shift.min_step, max: shift.max_step, step: 0.05 } }}
+                  />
+                )}
+
                 {plan && keyframeChoice}
                 {plan && speedSwitch}
 
@@ -873,6 +931,9 @@ const LongTakePage = () => {
 
                 {plan ? (
                   <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, "& .MuiButton-root": { whiteSpace: "nowrap", px: 1.25 } }}>
+                    <Button color="inherit" disabled={locked} startIcon={<CloseIcon fontSize="small" />} onClick={(e) => setDeleteTakeAnchor(e.currentTarget)} sx={{ mr: "auto" }}>
+                      {t("longTake.actions.deleteTake")}
+                    </Button>
                     <Button color="inherit" disabled={locked} onClick={(e) => setReplanAnchor(e.currentTarget)}>
                       {t("longTake.actions.replan")}
                     </Button>
@@ -885,7 +946,10 @@ const LongTakePage = () => {
                   </Box>
                 ) : (
                   !running && (
-                    <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+                    <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
+                      <Button color="inherit" disabled={saving} startIcon={<CloseIcon fontSize="small" />} onClick={(e) => setDeleteTakeAnchor(e.currentTarget)} sx={{ mr: "auto" }}>
+                        {t("longTake.actions.deleteTake")}
+                      </Button>
                       <Button variant="contained" disabled={saving} onClick={() => apply(() => replanLongTake(take.id))}>
                         {t("longTake.form.replan")}
                       </Button>
@@ -954,7 +1018,7 @@ const LongTakePage = () => {
           disabled={locked}
           onReorder={(order) => apply(() => reorderLongTakeKeyframes(take.id, order))}
           onMenu={(e, index) => menu.open(e, index)}
-          onEditMotion={(take?.settings?.engine || "single_pass") === "single_pass" ? undefined : editMotion}
+          onEditMotion={notesArePrompts ? editMotion : undefined}
           cardRef={(index, el) => { cardEls.current[index] = el; }}
         />
       </Box>
@@ -1001,6 +1065,21 @@ const LongTakePage = () => {
           else apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: target, image: String(doc.id) }] }));
         }}
         onClose={() => setPickerFor(null)}
+      />
+      <ConfirmPopover
+        anchorEl={deleteTakeAnchor}
+        message={t("longTake.actions.deleteTakeConfirm")}
+        confirmLabel={t("longTake.actions.deleteTake")}
+        onConfirm={async () => {
+          try {
+            await deleteLongTake(take.id);
+          } catch (e) {
+            throw new Error(apiError(e));
+          }
+          openTake("");
+          refreshList();
+        }}
+        onClose={() => setDeleteTakeAnchor(null)}
       />
       <ConfirmPopover
         anchorEl={replanAnchor}

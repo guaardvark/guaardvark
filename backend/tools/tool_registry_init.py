@@ -714,6 +714,16 @@ def register_image_tools() -> List[str]:
         logger.warning(f"Failed to register VarkVid tools: {e}")
 
     try:
+        from backend.tools.long_take_tools import LongTakeStepTool, LongTakeTool
+        for tool in (LongTakeTool(), LongTakeStepTool()):
+            register_tool(tool)
+            registered.append(tool.name)
+            _tool_categories[tool.name] = "image"
+        logger.debug("Registered: long take tools")
+    except Exception as e:
+        logger.warning(f"Failed to register long take tools: {e}")
+
+    try:
         from backend.tools.gif_tools import MakeGifTool
         register_tool(MakeGifTool())
         registered.append("make_gif")

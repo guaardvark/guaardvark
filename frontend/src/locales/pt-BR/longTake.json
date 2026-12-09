@@ -32,7 +32,9 @@
     "endsOnHelp": "Um push-in é construído de trás para frente a partir da imagem em que termina, então uma tomada que faz push-in se une a ele perfeitamente.",
     "opensOnHelp": "Um pull-back é construído para frente a partir da imagem em que abre.",
     "pickOpening": "Escolha a imagem em que a tomada abre",
-    "pickClosing": "Escolha a imagem em que a tomada termina"
+    "pickClosing": "Escolha a imagem em que a tomada termina",
+    "shape": "Formato",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -63,7 +65,9 @@
     "stop": "Parar",
     "replan": "Planejar novamente",
     "replanConfirm": "Planejar novamente a partir do briefing? O plano e seus keyframes gerados serão substituídos. As imagens que você colocou no início ou no fim serão mantidas.",
-    "replanConfirmLabel": "Planejar novamente"
+    "replanConfirmLabel": "Planejar novamente",
+    "deleteTake": "Excluir take",
+    "deleteTakeConfirm": "Excluir este take? Seu plano, keyframes e vídeo renderizado serão excluídos do disco."
   },
   "status": {
     "new": "Ainda não planejado",
@@ -177,5 +181,9 @@
       "bottomRight": "Inferior direito",
       "custom": "Personalizado ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "Deslocamento por keyframe (fração do frame)",
+    "help": "{{total}}× o frame sobre este take. Apenas {{default}} foi renderizado."
   }
 }

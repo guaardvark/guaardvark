@@ -760,9 +760,29 @@ class ComfyUIVideoWorkflowMixin:
                 "fuse_method": str(window.get("fuse", "pyramid")),
                 "freenoise": bool(window.get("freenoise", True)),
                 "retain_first_frame": False,
-                "split_conds_to_windows": False,
+                # With several prompts (window["prompts"]) each window takes
+                # the one its middle falls in; otherwise one prompt covers all.
+                "split_conds_to_windows": len(window.get("prompts") or []) > 1,
             },
         }
+
+    @staticmethod
+    def _schedule_wan_prompts(workflow: dict, prompts: list, clip_ref: list, cond_node: str = "7") -> None:
+        """Give ``cond_node`` one positive conditioning per entry of
+        ``prompts``, in order, for context windows that split them."""
+        next_id = max(int(k) for k in workflow if k.isdigit()) + 1
+        combined = None
+        for text in prompts:
+            workflow[str(next_id)] = {"class_type": "CLIPTextEncode", "inputs": {"clip": clip_ref, "text": text}}
+            ref = [str(next_id), 0]
+            next_id += 1
+            if combined is not None:
+                workflow[str(next_id)] = {"class_type": "ConditioningCombine",
+                                          "inputs": {"conditioning_1": combined, "conditioning_2": ref}}
+                ref = [str(next_id), 0]
+                next_id += 1
+            combined = ref
+        workflow[cond_node]["inputs"]["positive"] = combined
 
     def _create_wan22_i2v_workflow(
         self,
@@ -951,6 +971,8 @@ class ComfyUIVideoWorkflowMixin:
         if pinned_frames:
             self._pin_wan_frames(workflow, pinned_frames)
         if context_window:
+            if len(context_window.get("prompts") or []) > 1:
+                self._schedule_wan_prompts(workflow, context_window["prompts"], ["3", 0])
             next_id = max(int(k) for k in workflow if k.isdigit()) + 1
             for sampling_node in ("8", "9"):
                 workflow[str(next_id)] = self._wan_context_window_node(

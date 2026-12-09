@@ -15,7 +15,9 @@ Stages, each started on its own so a person can look before the GPU is spent:
               earlier keyframe is the next one shrunk into the frame with the
               new border painted around it, so every keyframe holds the next
               and nothing is ever enlarged. A pull-back nests forwards from its
-              first keyframe. Other moves render each keyframe on its own.
+              first keyframe. A pan or crane is built forwards too: each
+              keyframe is the one before slid along, with the strip that came
+              into view painted. Other moves render each keyframe on its own.
               Any keyframe may be a supplied picture.
 3. render     the take (render_take): by default one pass of the video model
               over the whole take with every keyframe pinned at its frame,
@@ -56,11 +58,18 @@ NEST_MODEL = "moss-image"
 # Measured 2026-12-04 on a 30 s push-in (dead forest to faces on a tree):
 # MOSS-Image Edit asked to "move the viewpoint forward" painted a new scene
 # from the first keyframe on, and crop-and-refine kept the world but blurred
-# and never changed the subject; nesting from the destination held both. So
-# only the zoom moves nest; the rest render keyframes independently until a
-# builder for them is measured.
+# and never changed the subject; nesting from the destination held both. A
+# pan or crane is built forward from its opening: each keyframe keeps the part
+# of the one before that is still in view and paints the strip that came into
+# view (10 s pan and crane, 832x480, 2026-12-09: one world from end to end).
+# Static and other moves render keyframes independently until a builder for
+# them is measured.
 MOVES = ("push_in", "pull_back", "pan_left", "pan_right", "crane_up", "crane_down", "static", "other")
-KEYFRAME_BUILDERS = {"push_in": "nest_from_last", "pull_back": "nest_from_first"}
+KEYFRAME_BUILDERS = {
+    "push_in": "nest_from_last", "pull_back": "nest_from_first",
+    "pan_left": "shift_from_first", "pan_right": "shift_from_first",
+    "crane_up": "shift_from_first", "crane_down": "shift_from_first",
+}
 # Scale between neighbouring nested keyframes: 1.63 per 5 s took the measured
 # push from a forest to a close-up of the tree's faces in six steps
 # (2026-12-04). It is the only rate that has been rendered.
@@ -73,8 +82,19 @@ NEST_FEATHER = 48
 # HD canvas a 16 GB card rendered cleanly for flf2v on this model
 # (1280x736, 81 frames, Lightning, 2026-10-17).
 DEFAULT_CANVAS = (1280, 736)
-# Keyframe canvas: the MOSS-Image settings the Tree of Faces stills were made at.
-DEFAULT_KEYFRAME_CANVAS = (1344, 768)
+# How far the frame travels over the world between the keyframes of a pan or
+# crane, as a fraction of the frame. Measured 2026-12-09 on 10 s takes: a pan
+# at half a frame kept one world from end to end. A crane at half a frame did
+# not: the painter stacked a second scene above the first, with its own
+# horizon; at three tenths it continued the scene upward.
+DEFAULT_SHIFT_STEPS = {"pan_left": 0.5, "pan_right": 0.5, "crane_up": 0.3, "crane_down": 0.3}
+# What the arithmetic allows: under a tenth leaves a painted strip thinner than
+# its feather, and past nine tenths neighbours share almost nothing for the
+# video model to move through.
+SHIFT_STEP_RANGE = (0.1, 0.9)
+# Which way the frame travels for each such move, across and down.
+SHIFT_DIRECTIONS = {"pan_right": (1, 0), "pan_left": (-1, 0), "crane_up": (0, -1), "crane_down": (0, 1)}
+PROMPT_SCHEDULES = ("take", "stretches")
 MIN_DURATION_S = 4.0
 
 # A frame-to-frame change this many times the median change around it is
@@ -391,6 +411,8 @@ def keyframe_sources(move: str, count: int) -> List[str]:
         return ["nest"] * (count - 1) + ["render"]
     if builder == "nest_from_first":
         return ["render"] + ["nest"] * (count - 1)
+    if builder == "shift_from_first":
+        return ["render"] + ["nest"] * (count - 1)
     return ["render"] * count
 
 
@@ -467,18 +489,29 @@ def default_settings() -> Dict[str, Any]:
         # Cast Library members whose LoRAs render the keyframes; each needs a
         # LoRA for keyframe_model (check_keyframe_choice).
         "subject_ids": [],
-        "keyframe_width": DEFAULT_KEYFRAME_CANVAS[0],
-        "keyframe_height": DEFAULT_KEYFRAME_CANVAS[1],
+        # Stills are made at the video canvas: the video model scales a pinned
+        # picture to the clip and crops what does not fit, which cut the edges
+        # off a nested keyframe made at another size.
+        "keyframe_width": DEFAULT_CANVAS[0],
+        "keyframe_height": DEFAULT_CANVAS[1],
         "nest_zoom": DEFAULT_NEST_ZOOM,
         # Where the travelled-to point sits, as fractions of the frame.
         "nest_anchor": [0.5, 0.5],
+        # How far a pan or crane travels between keyframes, as a fraction of
+        # the frame; None is the measured default of the move (shift_step).
+        "shift_step": None,
+        # "take": one prompt for the whole single pass. "stretches": each
+        # context window is given the note of the stretch its middle falls in
+        # (an experiment; not compared with "take" on a full-length take yet).
+        "prompt_schedule": "take",
         # Temporal tone correction after the render, in frames (Gaussian
         # sigma); 0 turns it off. 16 removed the brightness snap at pinned
         # keyframes (56 -> 63 -> 68 became 60 -> 61 -> 61) without adding
         # flicker, measured 2026-12-04 on a single-pass take.
         "tone_sigma": 16,
-        # Nested push-in/pull-back keyframes: add halfway pins up to the model's
-        # long_take.max_pin_gap and retime to one zoom rate (single_pass only).
+        # Keyframes built from their neighbours (zoom, pan, crane): add halfway
+        # pins up to the model's long_take.max_pin_gap, and retime a zoom to
+        # one rate (single_pass only).
         "even_push": True,
         # How the take is made (ENGINES): single_pass samples the whole take at
         # once in overlapping context windows with every keyframe pinned;
@@ -565,6 +598,39 @@ def _nest_zoom(value: Any) -> float:
     return round(zoom, 4)
 
 
+def _shift_step(value: Any) -> float:
+    lo, hi = SHIFT_STEP_RANGE
+    try:
+        step = float(value)
+    except (TypeError, ValueError):
+        raise LongShotError("the travel per keyframe must be a number") from None
+    if not lo <= step <= hi:
+        raise LongShotError(f"the travel per keyframe runs from {lo:g} to {hi:g} of the frame; {step:g} was asked for")
+    return round(step, 3)
+
+
+def shift_step(settings: Dict[str, Any], move: str) -> float:
+    """The travel per keyframe of a pan or crane: as typed, else the move's measured default."""
+    typed = settings.get("shift_step")
+    return float(typed) if typed else DEFAULT_SHIFT_STEPS.get(move, 0.5)
+
+
+def canvases(model: str = SEGMENT_MODEL) -> Dict[str, List[int]]:
+    """The video sizes a long take is offered at, by aspect ratio: the ones
+    the model records a long take at."""
+    from backend.services.video_model_registry import model_capabilities
+    spec = model_capabilities(model).get("long_take") or {}
+    return {ratio: list(size) for ratio, size in (spec.get("canvases") or {}).items()} \
+        or {"16:9": list(DEFAULT_CANVAS)}
+
+
+def canvas_for(ratio: str, model: str = SEGMENT_MODEL) -> List[int]:
+    sizes = canvases(model)
+    if ratio not in sizes:
+        raise LongShotError(f"a long take on this model is offered at {', '.join(sizes)}; {ratio} was asked for")
+    return sizes[ratio]
+
+
 def _nest_anchor(value: Any) -> List[float]:
     try:
         x, y = (float(v) for v in value)
@@ -582,12 +648,22 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
     if not brief:
         raise LongShotError("a brief is required")
     s = default_settings()
-    for k, v in (settings or {}).items():
+    given = settings or {}
+    for k, v in given.items():
         if k in s and v is not None:
             s[k] = v
+    if given.get("aspect_ratio"):
+        s["width"], s["height"] = canvas_for(given["aspect_ratio"], s["segment_model"])
+    # The stills follow the video canvas unless a size was asked for them.
+    if given.get("keyframe_width") is None and given.get("keyframe_height") is None:
+        s["keyframe_width"], s["keyframe_height"] = s["width"], s["height"]
     s["subject_ids"] = _subject_ids(s["subject_ids"])
     s["nest_zoom"] = _nest_zoom(s["nest_zoom"])
     s["nest_anchor"] = _nest_anchor(s["nest_anchor"])
+    if s["shift_step"] is not None:
+        s["shift_step"] = _shift_step(s["shift_step"])
+    if s["prompt_schedule"] not in PROMPT_SCHEDULES:
+        raise LongShotError(f"prompt_schedule is one of {', '.join(PROMPT_SCHEDULES)}")
     if s["keyframe_model"] != KEYFRAME_MODEL or s["subject_ids"]:
         check_keyframe_choice(s["keyframe_model"], s["subject_ids"])
     if s["seed"] is None:
@@ -776,6 +852,31 @@ def mark_running(project_id: str, stage: str, task_id: Optional[str] = None) -> 
     return p
 
 
+def start_stage(project_id: str, stage: str, task: str, *args) -> str:
+    """Claim ``stage`` and queue its Celery task; returns the task id. The id
+    is chosen here so the claim records it before a worker can start."""
+    from backend.celery_app import celery
+    task_id = uuid.uuid4().hex
+    mark_running(project_id, stage, task_id)
+    try:
+        celery.send_task(task, args=list(args), task_id=task_id)
+    except Exception as e:  # noqa: BLE001 — the claim must not outlive a failed dispatch
+        release(project_id, f"could not start the {stage} stage: {e}")
+        raise
+    return task_id
+
+
+def run_all(project_id: str) -> Dict[str, Any]:
+    """Plan, make the keyframes and render, one after the other; stops where
+    a stage fails or is stopped."""
+    p = run_plan(project_id)
+    if p.get("status") == "planned":
+        p = run_keyframes(project_id)
+    if p.get("status") == "keyframes_ready":
+        p = run_segments(project_id)
+    return p
+
+
 def release(project_id: str, error: str) -> None:
     """Undo mark_running when the task could not be dispatched."""
     p = load(project_id)
@@ -803,6 +904,14 @@ def stop(project_id: str) -> Dict[str, Any]:
     if stage in ("segments", "keyframes"):
         _stop_renders(project_id)
     return p
+
+
+def delete(project_id: str) -> None:
+    """Delete the take and its folder: plan, keyframes and rendered video."""
+    p = current(project_id)
+    if p.get("status") == "running":
+        raise LongShotError(f"the {p.get('stage')} stage is running; stop it first")
+    shutil.rmtree(project_dir(project_id))
 
 
 def _out_of_date(project: Dict[str, Any]) -> None:
@@ -856,6 +965,10 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
             plan["end_caption"] = end_caption
             if plan["move"] == "pull_back":
                 notes.append("The supplied closing picture is not nested; a pull-back nests from its opening.")
+            elif KEYFRAME_BUILDERS.get(plan["move"]) == "shift_from_first":
+                notes.append(f"The supplied closing picture is not built from the keyframe before it: a "
+                             f"{plan['move'].replace('_', ' ')} is built forward from its opening, so the last "
+                             "stretch may not join it cleanly.")
         if not KEYFRAME_BUILDERS.get(plan["move"]):
             notes.append(f"A {plan['move'].replace('_', ' ')} has no keyframe builder yet: each keyframe is "
                          "rendered on its own, so the world may differ between them.")
@@ -927,6 +1040,20 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
                     if k["status"] == "done":
                         k["status"] = "stale"
                     stale_kf.add(i)
+    if "shift_step" in asked:
+        step = _shift_step(asked["shift_step"])
+        if step != shift_step(p["settings"], plan.get("move") or ""):
+            p["settings"]["shift_step"] = step
+            for i, k in enumerate(plan["keyframes"]):
+                if k["source"] == "nest":
+                    if k["status"] == "done":
+                        k["status"] = "stale"
+                    stale_kf.add(i)
+    if "prompt_schedule" in asked and asked["prompt_schedule"] != p["settings"].get("prompt_schedule", "take"):
+        if asked["prompt_schedule"] not in PROMPT_SCHEDULES:
+            raise LongShotError(f"prompt_schedule is one of {', '.join(PROMPT_SCHEDULES)}")
+        p["settings"]["prompt_schedule"] = asked["prompt_schedule"]
+        stale_seg.update(range(len(plan["segments"])))
     for row in patch.get("keyframes") or []:
         i = int(row.get("index", -1))
         if not 0 <= i < len(plan["keyframes"]):
@@ -962,7 +1089,7 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
             plan["segments"][i]["seed"] = int(row["seed"]) if row["seed"] not in (None, "") else None
         # A single pass reads the take's motion text; a stretch note reaches the
         # render only where that text is still made from the notes.
-        if p["settings"].get("engine", "single_pass") != "single_pass" or not plan.get("motion") or "seed" in row:
+        if not _one_prompt(p["settings"]) or not plan.get("motion") or "seed" in row:
             stale_seg.add(i)
     # A nested keyframe is built from its neighbour, so it changes when that one does.
     changed = True
@@ -1164,7 +1291,7 @@ def _nest_neighbour(plan: Dict[str, Any], i: int) -> Optional[int]:
     n = len(plan["keyframes"])
     if builder == "nest_from_last" and i < n - 1:
         return i + 1
-    if builder == "nest_from_first" and i > 0:
+    if builder in ("nest_from_first", "shift_from_first") and i > 0:
         return i - 1
     return None
 
@@ -1235,17 +1362,48 @@ def nest_canvas(inner_path: str, size: tuple, zoom: float, anchor, feather: int 
     return canvas, mask.filter(ImageFilter.GaussianBlur(feather / 2))
 
 
+def shift_canvas(prev_path: str, size: tuple, direction, step: float, feather: int = NEST_FEATHER):
+    """The picture ``prev_path`` slid out of the frame by ``step`` of it, the
+    frame travelling in ``direction`` (across, down), over a blur of itself,
+    and the mask of the strip that came into view (white), feathered into the
+    kept part."""
+    from PIL import Image, ImageDraw, ImageFilter
+    w, h = size
+    prev = Image.open(prev_path).convert("RGB").resize((w, h), Image.LANCZOS)
+    ox, oy = int(round(-direction[0] * step * w)), int(round(-direction[1] * step * h))
+    canvas = prev.filter(ImageFilter.GaussianBlur(24))
+    canvas.paste(prev, (ox, oy))
+    x0, x1, y0, y1 = max(ox, 0), min(ox + w, w), max(oy, 0), min(oy + h, h)
+    # Only the edge that faces the new strip is feathered.
+    if ox < 0:
+        x1 -= feather
+    elif ox > 0:
+        x0 += feather
+    if oy < 0:
+        y1 -= feather
+    elif oy > 0:
+        y0 += feather
+    mask = Image.new("L", (w, h), 255)
+    ImageDraw.Draw(mask).rectangle((x0, y0, x1, y1), fill=0)
+    return canvas, mask.filter(ImageFilter.GaussianBlur(feather / 2))
+
+
 def _nest_still(p: Dict[str, Any], inner_path: str, prompt: str, out: str, seed: int) -> str:
-    """A keyframe that holds ``inner_path`` in its middle: the border is
-    painted by the stills model (masked sampling) and the middle is kept
-    pixel for pixel."""
+    """A keyframe built from its neighbour ``inner_path``: for a zoom it holds
+    the neighbour in its middle, for a pan or crane it keeps the part of the
+    neighbour still in view. The rest is painted by the stills model (masked
+    sampling) and the kept part stays pixel for pixel."""
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     from backend.services.stills_defaults import resolve_stills_defaults
     from backend.services.image_render_limits import resolve_canvas
     s = p["settings"]
     w, h, _ = resolve_canvas(int(s["keyframe_width"]), int(s["keyframe_height"]), NEST_MODEL)
-    canvas, mask = nest_canvas(inner_path, (w, h), float(s.get("nest_zoom") or DEFAULT_NEST_ZOOM),
-                               s.get("nest_anchor") or (0.5, 0.5))
+    move = (p.get("plan") or {}).get("move") or ""
+    if KEYFRAME_BUILDERS.get(move) == "shift_from_first":
+        canvas, mask = shift_canvas(inner_path, (w, h), SHIFT_DIRECTIONS[move], shift_step(s, move))
+    else:
+        canvas, mask = nest_canvas(inner_path, (w, h), float(s.get("nest_zoom") or DEFAULT_NEST_ZOOM),
+                                   s.get("nest_anchor") or (0.5, 0.5))
     work = Path(out).with_suffix("")
     canvas_path, mask_path = f"{work}_canvas.png", f"{work}_mask.png"
     canvas.save(canvas_path)
@@ -1467,6 +1625,11 @@ def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str,
         prompt = " ".join(dict.fromkeys(p.strip() for p in prompts if p.strip()))
         interp = int(settings.get("interpolation_multiplier") or 1)
         window = settings.get("window") if isinstance(settings.get("window"), dict) else True
+        if settings.get("prompt_schedule") == "stretches" and len(set(prompts)) > 1:
+            # One prompt per gap, in order: each context window takes the one
+            # its middle falls in.
+            window = {**(window if isinstance(window, dict) else {}), "prompts": [p.strip() for p in prompts]}
+            prompt = " | ".join(dict.fromkeys(p.strip() for p in prompts))
         path = _render_clip(model=model, prompt=prompt, frames=total, pinned=pinned, settings=settings,
                             seed=seed, out_dir=out_dir, owner=owner, label="take", context_window=window,
                             interpolation=interp, on_phase=on_phase, should_stop=should_stop)
@@ -1692,6 +1855,50 @@ def densify_nested(keyframes: List[str], prompts: List[str], frames_per_segment:
             "added": len(kfs) - len(keyframes)}
 
 
+def densify_shifted(keyframes: List[str], prompts: List[str], frames_per_segment: int, max_gap: int,
+                    direction, step: float, out_dir: Path) -> Optional[Dict[str, Any]]:
+    """Halve the gaps between the keyframes of a pan or crane until no gap
+    exceeds ``max_gap`` frames. Each keyframe is its neighbour slid by ``step``
+    of the frame in ``direction``, so the view halfway between two of them is
+    both pictures laid side by side at half that slide; nothing is painted.
+    None when the gaps are already close or the pictures differ in size.
+
+    With a pin only every 80 frames a 10 s pan lurched between pins (one
+    frame-to-frame change 4.0x the motion around it, 2026-12-09, 832x480,
+    Lightning); the same gap that made a nested zoom surge."""
+    from PIL import Image
+    gap = frames_per_segment - 1
+    if not max_gap or gap <= max_gap or len(keyframes) < 2:
+        return None
+    sizes = {Image.open(k).size for k in keyframes}
+    if len(sizes) != 1:
+        return None
+    w, h = sizes.pop()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    kfs, prs = list(keyframes), list(prompts)
+    level = 0
+    while gap > max_gap and gap % 2 == 0:
+        level += 1
+        # The slide between neighbours at this level, in pixels, and half of it.
+        sx, sy = direction[0] * step * w / 2 ** (level - 1), direction[1] * step * h / 2 ** (level - 1)
+        hx, hy = int(round(sx / 2)), int(round(sy / 2))
+        nk, npr = [kfs[0]], []
+        for i in range(len(kfs) - 1):
+            a, b = Image.open(kfs[i]).convert("RGB"), Image.open(kfs[i + 1]).convert("RGB")
+            mid = Image.new("RGB", (w, h))
+            mid.paste(b, (int(round(sx)) - hx, int(round(sy)) - hy))
+            mid.paste(a, (-hx, -hy))
+            path = str(out_dir / f"half{level}_{i:02d}.png")
+            mid.save(path)
+            nk += [path, kfs[i + 1]]
+            npr += [prs[i], prs[i]]
+        kfs, prs, gap = nk, npr, gap // 2
+    if level == 0:
+        return None
+    return {"keyframes": kfs, "prompts": prs, "frames_per_segment": gap + 1, "transforms": None,
+            "added": len(kfs) - len(keyframes)}
+
+
 def retime_even_zoom(src: str, dst: str, pins: List[int], transforms: List[Any]) -> Dict[str, Any]:
     """Retime a nested push-in or pull-back so its zoom changes at one rate.
 
@@ -1791,6 +1998,13 @@ def _prompt(plan: Dict[str, Any], motion: str) -> str:
     return " ".join(x.strip() for x in parts if x and x.strip())
 
 
+def _one_prompt(settings: Dict[str, Any]) -> bool:
+    """Whether the render reads the take's one motion text (a single pass on
+    the "take" prompt schedule) and not the note of each stretch."""
+    return (settings.get("engine", "single_pass") == "single_pass"
+            and settings.get("prompt_schedule", "take") != "stretches")
+
+
 def take_prompt(plan: Dict[str, Any]) -> str:
     """What the video model is given for a single-pass take."""
     return _prompt(plan, _take_motion(plan))
@@ -1836,17 +2050,24 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
         keyframes = [k["path"] for k in plan["keyframes"]]
         # One conditioning covers a single-pass take, so every stretch carries
         # the take's prompt; the segment engines prompt each clip by its note.
-        prompts = [take_prompt(plan) if single else _segment_prompt(plan, seg) for seg in plan["segments"]]
+        prompts = [take_prompt(plan) if _one_prompt(s) else _segment_prompt(plan, seg) for seg in plan["segments"]]
         fps_seg = layout["frames_per_segment"]
         dense = None
         if single and s.get("even_push", True):
             from backend.services.video_model_registry import model_capabilities
             lt = model_capabilities(s.get("segment_model") or SEGMENT_MODEL).get("long_take") or {}
-            dense = densify_nested(keyframes, prompts, fps_seg, int(lt.get("max_pin_gap") or 0),
-                                   project_dir(project_id) / "keyframes" / "halfway")
+            halfway = project_dir(project_id) / "keyframes" / "halfway"
+            max_gap = int(lt.get("max_pin_gap") or 0)
+            shifted = (KEYFRAME_BUILDERS.get(plan.get("move") or "") == "shift_from_first"
+                       and all(k["source"] == "nest" for k in plan["keyframes"][1:]))
+            if shifted:
+                dense = densify_shifted(keyframes, prompts, fps_seg, max_gap, SHIFT_DIRECTIONS[plan["move"]],
+                                        shift_step(s, plan["move"]), halfway)
+            else:
+                dense = densify_nested(keyframes, prompts, fps_seg, max_gap, halfway)
             if dense:
                 keyframes, prompts, fps_seg = dense["keyframes"], dense["prompts"], dense["frames_per_segment"]
-                logger.info("long shot %s: nested keyframes, %d halfway pins added (gap %d frames)",
+                logger.info("long shot %s: keyframes built from their neighbours, %d halfway pins added (gap %d frames)",
                             project_id, dense["added"], fps_seg - 1)
         take = render_take(
             keyframes=keyframes, prompts=prompts,
@@ -1864,7 +2085,7 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
             _set_phase(project_id, "tone")
             take["path"] = stabilise_tone(raw, str(Path(raw).with_name(Path(raw).stem + "_tone.mp4")), sigma)
         retime = None
-        if dense and take["seams"]:
+        if dense and dense["transforms"] and take["seams"]:
             _set_phase(project_id, "retime")
             gap = take["seams"][0]  # frames between pins, after any interpolation
             pins = [i * gap for i in range(len(keyframes))]

@@ -32,7 +32,9 @@
     "endsOnHelp": "Un acercamiento (push-in) se construye hacia atrás desde la imagen en la que termina, por lo que una toma que se acerca se une limpiamente.",
     "opensOnHelp": "Un alejamiento (pull-back) se construye hacia adelante desde la imagen en la que abre.",
     "pickOpening": "Elige la imagen en la que abre la toma",
-    "pickClosing": "Elige la imagen en la que termina la toma"
+    "pickClosing": "Elige la imagen en la que termina la toma",
+    "shape": "Forma",
+    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
   },
   "facts": "{{seconds}} s · {{keyframes}} fotogramas clave · {{width}}×{{height}}",
   "speed": {
@@ -63,7 +65,9 @@
     "stop": "Detener",
     "replan": "Planificar de nuevo",
     "replanConfirm": "¿Planificar de nuevo desde el resumen? El plan y sus fotogramas clave generados serán reemplazados. Las imágenes que pusiste al principio o al final se conservan.",
-    "replanConfirmLabel": "Planificar de nuevo"
+    "replanConfirmLabel": "Planificar de nuevo",
+    "deleteTake": "Eliminar toma",
+    "deleteTakeConfirm": "¿Eliminar esta toma? Su plan, fotogramas clave y video renderizado se eliminarán del disco."
   },
   "status": {
     "new": "Aún no planificada",
@@ -177,5 +181,9 @@
       "bottomRight": "Inferior derecha",
       "custom": "Personalizado ({{x}}, {{y}})"
     }
+  },
+  "shift": {
+    "label": "Desplazamiento por fotograma clave (parte del fotograma)",
+    "help": "{{total}}× el fotograma sobre esta toma. Solo se ha renderizado {{default}}."
   }
 }
