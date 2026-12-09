@@ -24498,10 +24498,6 @@
       "en": "ea5c1a20b7cf",
       "out": "9f67f77985d3"
     },
-    "form.shapeOption": {
-      "en": "a31af400720e",
-      "out": "a31af400720e"
-    },
     "facts": {
       "en": "8879d7a4ec3f",
       "out": "49885ef31f9a"
@@ -24983,12 +24979,12 @@
       "out": "dba89baca548"
     },
     "size.quickHelp": {
-      "en": "66a6c091848c",
-      "out": "70fcbebf4fce"
+      "en": "f76e620c9797",
+      "out": "f6bc9dead05c"
     },
     "size.draftHelp": {
-      "en": "ddfa26c7258a",
-      "out": "5117884f92cc"
+      "en": "35fb312ba0c1",
+      "out": "ec9c08839da4"
     },
     "size.fullHelp": {
       "en": "bafad4f7834e",

@@ -33,8 +33,7 @@
     "opensOnHelp": "Un pull-back è costruito in avanti dall'immagine su cui inizia.",
     "pickOpening": "Scegli l'immagine su cui inizia la ripresa",
     "pickClosing": "Scegli l'immagine su cui finisce la ripresa",
-    "shape": "Forma",
-    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
+    "shape": "Forma"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -191,8 +190,8 @@
     "quick": "Rapida",
     "draft": "Bozza",
     "full": "Completa",
-    "quickHelp": "{{width}}×{{height}}: la visualizzazione più veloce del movimento, circa sei volte più rapida di Completa. Passa a Completa e renderizza di nuovo dagli stessi fotogrammi chiave.",
-    "draftHelp": "{{width}}×{{height}}: circa tre volte più rapida di Completa. Passa a Completa e renderizza di nuovo dagli stessi fotogrammi chiave.",
+    "quickHelp": "{{width}}×{{height}}: la visualizzazione più rapida della mossa. Una presa può essere passata a una dimensione maggiore e renderizzata di nuovo dagli stessi keyframe.",
+    "draftHelp": "{{width}}×{{height}}: una rapida anteprima della mossa. Una presa può essere passata a una dimensione maggiore e renderizzata di nuovo dagli stessi keyframe.",
     "fullHelp": "{{width}}×{{height}}: la dimensione finale."
   }
 }

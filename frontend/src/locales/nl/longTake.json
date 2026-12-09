@@ -33,8 +33,7 @@
     "opensOnHelp": "Een pull-back wordt voorwaarts opgebouwd vanaf de afbeelding waarop het begint.",
     "pickOpening": "Kies de afbeelding waarop de take begint",
     "pickClosing": "Kies de afbeelding waarop de take eindigt",
-    "shape": "Vorm",
-    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
+    "shape": "Vorm"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -191,8 +190,8 @@
     "quick": "Snel",
     "draft": "Concept",
     "full": "Volledig",
-    "quickHelp": "{{width}}×{{height}}: de snelste weergave van de beweging, ongeveer zes keer sneller dan Volledig. Schakel over naar Volledig en render opnieuw vanaf dezelfde keyframes.",
-    "draftHelp": "{{width}}×{{height}}: ongeveer drie keer sneller dan Volledig. Schakel over naar Volledig en render opnieuw vanaf dezelfde keyframes.",
+    "quickHelp": "{{width}}×{{height}}: de snelste blik op de beweging. Een take kan worden omgezet naar een grotere grootte en opnieuw worden gerenderd vanaf dezelfde keyframes.",
+    "draftHelp": "{{width}}×{{height}}: een snelle blik op de beweging. Een take kan worden omgezet naar een grotere grootte en opnieuw worden gerenderd vanaf dezelfde keyframes.",
     "fullHelp": "{{width}}×{{height}}: de definitieve grootte."
   }
 }

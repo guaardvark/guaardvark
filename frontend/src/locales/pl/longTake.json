@@ -33,8 +33,7 @@
     "opensOnHelp": "Zoom w tył (pull-back) jest budowany w przód od obrazu, na którym się otwiera.",
     "pickOpening": "Wybierz obraz, na którym otwiera się ujęcie",
     "pickClosing": "Wybierz obraz, na którym kończy się ujęcie",
-    "shape": "Kształt",
-    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
+    "shape": "Kształt"
   },
   "facts": "{{seconds}} s · {{keyframes}} kluczowych klatek · {{width}}×{{height}}",
   "speed": {
@@ -193,8 +192,8 @@
     "quick": "Szybki",
     "draft": "Szkic",
     "full": "Pełny",
-    "quickHelp": "{{width}}×{{height}}: najszybszy podgląd ruchu, około sześciokrotnie szybszy niż Pełny. Przełącz na Pełny i wyrenderuj ponownie z tych samych klatek kluczowych.",
-    "draftHelp": "{{width}}×{{height}}: około trzy razy szybszy niż Pełny. Przełącz na Pełny i wyrenderuj ponownie z tych samych klatek kluczowych.",
+    "quickHelp": "{{width}}×{{height}}: najszybszy podgląd ruchu. Take można zmienić na większy rozmiar i wyrenderować ponownie z tych samych kluczowych klatek.",
+    "draftHelp": "{{width}}×{{height}}: szybki podgląd ruchu. Take można zmienić na większy rozmiar i wyrenderować ponownie z tych samych kluczowych klatek.",
     "fullHelp": "{{width}}×{{height}}: rozmiar końcowy."
   }
 }

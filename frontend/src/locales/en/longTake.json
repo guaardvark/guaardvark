@@ -33,8 +33,7 @@
     "opensOnHelp": "A pull-back is built forward from the picture it opens on.",
     "pickOpening": "Choose the picture the take opens on",
     "pickClosing": "Choose the picture the take ends on",
-    "shape": "Shape",
-    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
+    "shape": "Shape"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -191,8 +190,8 @@
     "quick": "Quick",
     "draft": "Draft",
     "full": "Full",
-    "quickHelp": "{{width}}×{{height}}: the fastest look at the move, about six times faster than Full. Switch to Full and render again from the same keyframes.",
-    "draftHelp": "{{width}}×{{height}}: about three times faster than Full. Switch to Full and render again from the same keyframes.",
+    "quickHelp": "{{width}}×{{height}}: the fastest look at the move. A take can be switched to a larger size and rendered again from the same keyframes.",
+    "draftHelp": "{{width}}×{{height}}: a fast look at the move. A take can be switched to a larger size and rendered again from the same keyframes.",
     "fullHelp": "{{width}}×{{height}}: the finished size."
   }
 }

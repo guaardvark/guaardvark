@@ -33,8 +33,7 @@
     "opensOnHelp": "Um pull-back é construído para frente a partir da imagem em que abre.",
     "pickOpening": "Escolha a imagem em que a tomada abre",
     "pickClosing": "Escolha a imagem em que a tomada termina",
-    "shape": "Formato",
-    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
+    "shape": "Formato"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -191,8 +190,8 @@
     "quick": "Rápido",
     "draft": "Rascunho",
     "full": "Completo",
-    "quickHelp": "{{width}}×{{height}}: a visualização mais rápida da cena, cerca de seis vezes mais rápida que o Completo. Mude para Completo e renderize novamente a partir dos mesmos keyframes.",
-    "draftHelp": "{{width}}×{{height}}: cerca de três vezes mais rápida que o Completo. Mude para Completo e renderize novamente a partir dos mesmos keyframes.",
+    "quickHelp": "{{width}}×{{height}}: a visualização mais rápida do movimento. Uma tomada pode ser alterada para um tamanho maior e renderizada novamente a partir dos mesmos keyframes.",
+    "draftHelp": "{{width}}×{{height}}: uma visualização rápida do movimento. Uma tomada pode ser alterada para um tamanho maior e renderizada novamente a partir dos mesmos keyframes.",
     "fullHelp": "{{width}}×{{height}}: o tamanho final."
   }
 }

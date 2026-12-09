@@ -33,8 +33,7 @@
     "opensOnHelp": "Ein Pull-back wird vorwärts vom Bild aufgebaut, auf dem es öffnet.",
     "pickOpening": "Wähle das Bild, auf dem die Einstellung öffnet",
     "pickClosing": "Wähle das Bild, auf dem die Einstellung endet",
-    "shape": "Form",
-    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
+    "shape": "Form"
   },
   "facts": "{{seconds}} s · {{keyframes}} Keyframes · {{width}}×{{height}}",
   "speed": {
@@ -191,8 +190,8 @@
     "quick": "Schnell",
     "draft": "Entwurf",
     "full": "Vollständig",
-    "quickHelp": "{{width}}×{{height}}: der schnellste Blick auf die Bewegung, etwa sechsmal schneller als Vollständig. Wechsle zu Vollständig und rendere erneut ab denselben Keyframes.",
-    "draftHelp": "{{width}}×{{height}}: etwa dreimal schneller als Vollständig. Wechsle zu Vollständig und rendere erneut ab denselben Keyframes.",
+    "quickHelp": "{{width}}×{{height}}: der schnellste Blick auf die Bewegung. Ein Take kann auf eine größere Größe umgestellt und von denselben Keyframes erneut gerendert werden.",
+    "draftHelp": "{{width}}×{{height}}: ein schneller Blick auf die Bewegung. Ein Take kann auf eine größere Größe umgestellt und von denselben Keyframes erneut gerendert werden.",
     "fullHelp": "{{width}}×{{height}}: die finale Größe."
   }
 }

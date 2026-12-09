@@ -33,8 +33,7 @@
     "opensOnHelp": "Un zoom arrière est construit vers l'avant à partir de l'image sur laquelle il s'ouvre.",
     "pickOpening": "Choisir l'image sur laquelle la prise s'ouvre",
     "pickClosing": "Choisir l'image sur laquelle la prise se termine",
-    "shape": "Forme",
-    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
+    "shape": "Forme"
   },
   "facts": "{{seconds}} s · {{keyframes}} images clés · {{width}}×{{height}}",
   "speed": {
@@ -191,8 +190,8 @@
     "quick": "Rapide",
     "draft": "Brouillon",
     "full": "Complet",
-    "quickHelp": "{{width}}×{{height}} : le rendu le plus rapide du mouvement, environ six fois plus rapide que Complet. Passez à Complet et rendez à nouveau à partir des mêmes images clés.",
-    "draftHelp": "{{width}}×{{height}} : environ trois fois plus rapide que Complet. Passez à Complet et rendez à nouveau à partir des mêmes images clés.",
+    "quickHelp": "{{width}}×{{height}} : le coup d'œil le plus rapide sur le mouvement. Une prise peut être passée à une taille plus grande et ré-interprétée à partir des mêmes images clés.",
+    "draftHelp": "{{width}}×{{height}} : un aperçu rapide du mouvement. Une prise peut être passée à une taille plus grande et ré-interprétée à partir des mêmes images clés.",
     "fullHelp": "{{width}}×{{height}} : la taille finale."
   }
 }

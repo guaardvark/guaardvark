@@ -33,8 +33,7 @@
     "opensOnHelp": "풀백(Pull-back)은 시작 장면 사진을 기준으로 정방향으로 생성됩니다.",
     "pickOpening": "테이크가 시작되는 사진 선택",
     "pickClosing": "테이크가 종료되는 사진 선택",
-    "shape": "모양",
-    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
+    "shape": "모양"
   },
   "facts": "{{seconds}}초 · {{keyframes}}개 키프레임 · {{width}}×{{height}}",
   "speed": {
@@ -189,8 +188,8 @@
     "quick": "빠름",
     "draft": "초안",
     "full": "전체",
-    "quickHelp": "{{width}}×{{height}}: 움직임을 가장 빠르게 확인하는 모드로, Full보다 약 6배 빠릅니다. Full로 전환 후 동일한 키프레임에서 다시 렌더링하세요.",
-    "draftHelp": "{{width}}×{{height}}: Full보다 약 3배 빠릅니다. Full로 전환 후 동일한 키프레임에서 다시 렌더링하세요.",
+    "quickHelp": "{{width}}×{{height}}: 움직임을 가장 빠르게 확인합니다. 테이크를 더 큰 사이즈로 전환하여 동일한 키프레임에서 다시 렌더링할 수 있습니다.",
+    "draftHelp": "{{width}}×{{height}}: 움직임을 빠르게 확인합니다. 테이크를 더 큰 사이즈로 전환하여 동일한 키프레임에서 다시 렌더링할 수 있습니다.",
     "fullHelp": "{{width}}×{{height}}: 최종 완성 사이즈입니다."
   }
 }

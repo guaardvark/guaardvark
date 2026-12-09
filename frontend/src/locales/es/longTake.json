@@ -33,8 +33,7 @@
     "opensOnHelp": "Un alejamiento (pull-back) se construye hacia adelante desde la imagen en la que abre.",
     "pickOpening": "Elige la imagen en la que abre la toma",
     "pickClosing": "Elige la imagen en la que termina la toma",
-    "shape": "Forma",
-    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
+    "shape": "Forma"
   },
   "facts": "{{seconds}} s · {{keyframes}} fotogramas clave · {{width}}×{{height}}",
   "speed": {
@@ -191,8 +190,8 @@
     "quick": "Rápido",
     "draft": "Borrador",
     "full": "Completo",
-    "quickHelp": "{{width}}×{{height}}: la vista más rápida del movimiento, unas seis veces más rápida que Completo. Cambia a Completo y renderiza de nuevo desde los mismos fotogramas clave.",
-    "draftHelp": "{{width}}×{{height}}: unas tres veces más rápido que Completo. Cambia a Completo y renderiza de nuevo desde los mismos fotogramas clave.",
+    "quickHelp": "{{width}}×{{height}}: la vista más rápida del movimiento. Una toma puede cambiarse a un tamaño mayor y renderizarse de nuevo desde los mismos keyframes.",
+    "draftHelp": "{{width}}×{{height}}: una vista rápida del movimiento. Una toma puede cambiarse a un tamaño mayor y renderizarse de nuevo desde los mismos keyframes.",
     "fullHelp": "{{width}}×{{height}}: el tamaño final."
   }
 }

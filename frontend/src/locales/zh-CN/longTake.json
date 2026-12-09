@@ -33,8 +33,7 @@
     "opensOnHelp": "拉出镜头是基于起始图片正向构建的。",
     "pickOpening": "选择镜头起始的图片",
     "pickClosing": "选择镜头结束的图片",
-    "shape": "形状",
-    "shapeOption": "{{ratio}} ({{width}}×{{height}})"
+    "shape": "形状"
   },
   "facts": "{{seconds}} 秒 · {{keyframes}} 个关键帧 · {{width}}×{{height}}",
   "speed": {
@@ -189,8 +188,8 @@
     "quick": "快速",
     "draft": "草稿",
     "full": "完整",
-    "quickHelp": "{{width}}×{{height}}: 最快的预览模式，速度约为“完整”模式的六倍。可切换至“完整”模式并从相同的关键帧重新渲染。",
-    "draftHelp": "{{width}}×{{height}}: 速度约为“完整”模式的三倍。可切换至“完整”模式并从相同的关键帧重新渲染。",
+    "quickHelp": "{{width}}×{{height}}: 最快速的预览。片段可切换至更大的尺寸，并基于相同的关键帧重新渲染。",
+    "draftHelp": "{{width}}×{{height}}: 快速预览。片段可切换至更大的尺寸，并基于相同的关键帧重新渲染。",
     "fullHelp": "{{width}}×{{height}}: 最终输出尺寸。"
   }
 }

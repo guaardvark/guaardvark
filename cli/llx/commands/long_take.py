@@ -109,7 +109,8 @@ def long_take_make(
     opens_on: str = typer.Option(None, "--opens-on", help="Picture the take opens on (library id, filename or path)"),
     ends_on: str = typer.Option(None, "--ends-on", help="Picture the take ends on (library id, filename or path)"),
     speed: str = typer.Option("lightning", "--speed", help="lightning or standard"),
-    size: str = typer.Option("full", "--size", help="full (1280x736), draft (832x480, about 3x faster) or quick (640x352, about 6x faster)"),
+    shape: str = typer.Option("16:9", "--shape", help="16:9, 9:16 or 1:1"),
+    size: str = typer.Option(None, "--size", help="16:9: full (1280x736), draft (832x480, about 3x faster) or quick (640x352, about 6x faster); 9:16 and 1:1: draft"),
     render: bool = typer.Option(False, "--render", help="Make the keyframes and render without stopping at the plan"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
@@ -118,7 +119,7 @@ def long_take_make(
     if speed not in SPEEDS:
         raise typer.BadParameter(f"speed must be one of {', '.join(SPEEDS)}")
     body = {"brief": brief, "duration_s": seconds, "style": look, "start_image": opens_on, "end_image": ends_on,
-            "settings": {"speed_profile": SPEEDS[speed], "size": size}, "run_through": render}
+            "settings": {"speed_profile": SPEEDS[speed], "aspect_ratio": shape, "size": size}, "run_through": render}
     _run(json_out, lambda: _client(server).post("/api/long-shot", json={k: v for k, v in body.items() if v is not None}))
     if not (json_out or get_global_json() or output.is_pipe()):
         console.print("[llx.dim]The plan is being written. Read it with: guaardvark long-take status <take>[/llx.dim]")

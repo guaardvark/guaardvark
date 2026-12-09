@@ -237,21 +237,20 @@ def render_estimate(settings: Dict[str, Any], total_frames: int) -> Optional[Dic
 
 def duration_choices(settings: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """Every length a take can have on the model, with the render estimate at
-    each offered size and each speed the model declares:
-    ``estimates[size][speed]``. Lightning without its LoRAs renders at
+    each offered shape and size and each speed the model declares:
+    ``estimates[ratio][size][speed]``. Lightning without its LoRAs renders at
     standard steps, and is estimated as such."""
     s = {**default_settings(), **(settings or {})}
     model = s.get("segment_model") or SEGMENT_MODEL
     step_s = segment_layout(MIN_DURATION_S, model)["segment_s"]
-    ratio, _ = _canvas_names(s)
-    sizes = canvases(model).get(ratio) or {"full": [s["width"], s["height"]]}
     rows = []
     for n in range(1, int(round(max_duration_s(model) / step_s)) + 1):
         layout = segment_layout(n * step_s, model)
-        est = {size: {speed: render_estimate({**s, "width": wh[0], "height": wh[1], "speed_profile": speed},
-                                             layout["total_frames"])
-                      for speed in ("lightx2v-4", "standard")}
-               for size, wh in sizes.items()}
+        est = {ratio: {size: {speed: render_estimate({**s, "width": wh[0], "height": wh[1], "speed_profile": speed},
+                                                     layout["total_frames"])
+                              for speed in ("lightx2v-4", "standard")}
+                       for size, wh in sizes.items()}
+               for ratio, sizes in canvases(model).items()}
         rows.append({"segments": n, "duration_s": round(n * step_s, 3), "total_frames": layout["total_frames"],
                      "estimates": est})
     return rows
@@ -635,13 +634,26 @@ def canvases(model: str = SEGMENT_MODEL) -> Dict[str, Dict[str, List[int]]]:
             for ratio, sizes in (spec.get("canvases") or {}).items()} or {"16:9": {"full": list(DEFAULT_CANVAS)}}
 
 
-def canvas_for(ratio: str, size: str = "full", model: str = SEGMENT_MODEL) -> List[int]:
+def canvas_for(ratio: str, size: Optional[str] = None, model: str = SEGMENT_MODEL) -> List[int]:
+    """The video size of ``ratio`` at ``size``; with no size, the largest one
+    the shape is offered at."""
     offered = canvases(model)
     if ratio not in offered:
         raise LongShotError(f"a long take on this model is offered at {', '.join(offered)}; {ratio} was asked for")
+    if size is None:
+        size = next(name for name in SIZES if name in offered[ratio])
     if size not in offered[ratio]:
         raise LongShotError(f"a {ratio} take is offered at {', '.join(offered[ratio])} size; {size} was asked for")
     return offered[ratio][size]
+
+
+def stills_canvas(ratio: str, model: str = SEGMENT_MODEL) -> List[int]:
+    """The size a shape's keyframe stills are made at: the model's recorded
+    size for it, else the largest video size of the shape."""
+    from backend.services.video_model_registry import model_capabilities
+    spec = model_capabilities(model).get("long_take") or {}
+    recorded = (spec.get("stills") or {}).get(ratio)
+    return list(recorded) if recorded else canvas_for(ratio, None, model)
 
 
 def _canvas_names(settings: Dict[str, Any]) -> tuple:
@@ -678,13 +690,13 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
             s[k] = v
     if given.get("aspect_ratio") or given.get("size"):
         ratio = given.get("aspect_ratio") or next(iter(canvases(s["segment_model"])))
-        s["width"], s["height"] = canvas_for(ratio, given.get("size") or "full", s["segment_model"])
-    # The stills are made at the full size of the take's shape, so a draft can
-    # be rendered again at full size from the same pictures; a video size set
-    # by hand is the stills' size too, unless one was asked for them.
+        s["width"], s["height"] = canvas_for(ratio, given.get("size") or None, s["segment_model"])
+    # The stills are made at the size recorded for the take's shape, so a
+    # draft can be rendered again larger from the same pictures; a video size
+    # set by hand is the stills' size too, unless one was asked for them.
     if given.get("keyframe_width") is None and given.get("keyframe_height") is None:
         ratio, _ = _canvas_names(s)
-        s["keyframe_width"], s["keyframe_height"] = canvas_for(ratio, "full", s["segment_model"]) if ratio \
+        s["keyframe_width"], s["keyframe_height"] = stills_canvas(ratio, s["segment_model"]) if ratio \
             else (s["width"], s["height"])
     s["subject_ids"] = _subject_ids(s["subject_ids"])
     s["nest_zoom"] = _nest_zoom(s["nest_zoom"])
@@ -1873,14 +1885,42 @@ def halfway_keyframe(a_path: str, b_path: str, M, dst: str, feather: int = 24) -
     return dst
 
 
+def built_nest_transforms(keyframes: List[str], builder: str, zoom: float, anchor) -> Optional[List[Any]]:
+    """The similarity from each keyframe to the next for a zoom whose every
+    keyframe was nested by nest_canvas: read from how the nest was built, so
+    it does not depend on the pictures having features to match (a dark,
+    foggy pair matched 66 points against the 100 nested_transforms asks for,
+    2026-12-09, which left a 30 s push without halfway pins). None when the
+    pictures differ in size."""
+    import numpy as np
+    from PIL import Image
+    sizes = {Image.open(k).size for k in keyframes}
+    if len(sizes) != 1:
+        return None
+    w, h = sizes.pop()
+    iw, ih = int(round(w / zoom)), int(round(h / zoom))
+    x = min(max(int(round(anchor[0] * w - iw / 2)), 0), w - iw)
+    y = min(max(int(round(anchor[1] * h - ih / 2)), 0), h - ih)
+    zx = w / iw
+    if builder == "nest_from_last":
+        # Each keyframe holds the next one shrunk at (x, y).
+        M = np.float64([[zx, 0, -x * zx], [0, zx, -y * zx]])
+    else:
+        # Each keyframe is held, shrunk at (x, y), by the next one.
+        M = np.float64([[1 / zx, 0, x], [0, 1 / zx, y]])
+    return [M.copy() for _ in keyframes[1:]]
+
+
 def densify_nested(keyframes: List[str], prompts: List[str], frames_per_segment: int, max_gap: int,
-                   out_dir: Path) -> Optional[Dict[str, Any]]:
+                   out_dir: Path, transforms: Optional[List[Any]] = None) -> Optional[Dict[str, Any]]:
     """Halve the gaps between nested keyframes until no gap exceeds ``max_gap``
-    frames. None when the keyframes are not a nested zoom or already close."""
+    frames. ``transforms`` are the keyframe-to-keyframe similarities when the
+    caller knows them; otherwise they are measured from the pictures. None
+    when the keyframes are not a nested zoom or already close."""
     step = frames_per_segment - 1
     if not max_gap or step <= max_gap:
         return None
-    Ms = nested_transforms(keyframes)
+    Ms = transforms or nested_transforms(keyframes)
     if Ms is None:
         return None
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2127,7 +2167,14 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
                 dense = densify_shifted(keyframes, prompts, fps_seg, max_gap, SHIFT_DIRECTIONS[plan["move"]],
                                         shift_step(s, plan["move"]), halfway)
             else:
-                dense = densify_nested(keyframes, prompts, fps_seg, max_gap, halfway)
+                builder = KEYFRAME_BUILDERS.get(plan.get("move") or "") or ""
+                anchor_slot = len(plan["keyframes"]) - 1 if builder == "nest_from_last" else 0
+                known = None
+                if builder.startswith("nest") and all(
+                        k["source"] == "nest" for i, k in enumerate(plan["keyframes"]) if i != anchor_slot):
+                    known = built_nest_transforms(keyframes, builder, float(s.get("nest_zoom") or DEFAULT_NEST_ZOOM),
+                                                  s.get("nest_anchor") or (0.5, 0.5))
+                dense = densify_nested(keyframes, prompts, fps_seg, max_gap, halfway, known)
             if dense:
                 keyframes, prompts, fps_seg = dense["keyframes"], dense["prompts"], dense["frames_per_segment"]
                 logger.info("long shot %s: keyframes built from their neighbours, %d halfway pins added (gap %d frames)",

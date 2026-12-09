@@ -10,10 +10,10 @@ const BASE = `${API_BASE}/long-shot`;
 export const longTakeFileUrl = (url) => (url ? `${API_BASE.replace(/\/api\/?$/, "")}${url}` : null);
 
 // { long_shots: [...], lightning_installed, default_keyframe_model,
-//   limits: {min_s, max_s, segment_s, lengths: [{segments, duration_s, estimates: {<size>: {<speed>: {seconds, measured, ...}}}}]},
+//   limits: {min_s, max_s, segment_s, lengths: [{segments, duration_s, estimates: {<ratio>: {<size>: {<speed>: {seconds, measured, ...}}}}}]},
 //   nest: {default_zoom, min_zoom, max_zoom, moves: [move]},
 //   shift: {default_steps: {<move>: step}, min_step, max_step, moves: [move]},
-//   canvases: {<ratio>: {full: [width, height], draft: [width, height], quick: [width, height]}},
+//   canvases: {<ratio>: {<size>: [width, height]}} with the sizes (full, draft, quick) each shape is offered at,
 //   keyframe_models: [{id, label}], cast: [{id, name, kind, models: [id]}] }
 export const listLongTakes = async () => (await axios.get(BASE)).data;
 

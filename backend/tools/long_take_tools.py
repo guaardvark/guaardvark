@@ -144,10 +144,15 @@ class LongTakeTool(BaseTool):
             description="lightning (default, 4 steps) or standard (25 steps, about five times longer).",
         ),
         "size": ToolParameter(
-            name="size", type="string", required=False, default="full", enum=["full", "draft", "quick"],
-            description=("full (default, 1280x736), draft (832x480, about three times faster) or quick (640x352, "
-                         "about six times faster): a small size shows the move soon, and the take can be rendered "
-                         "again at full size from the same keyframes."),
+            name="size", type="string", required=False, enum=["full", "draft", "quick"],
+            description=("For a 16:9 take: full (default, 1280x736), draft (832x480, about three times faster) or "
+                         "quick (640x352, about six times faster). A small size shows the move soon, and the take "
+                         "can be rendered again at full size from the same keyframes. 9:16 and 1:1 takes are "
+                         "offered at draft size only; leave size out for them."),
+        ),
+        "shape": ToolParameter(
+            name="shape", type="string", required=False, default="16:9", enum=["16:9", "9:16", "1:1"],
+            description="The frame's aspect ratio: 16:9 (default), 9:16 for phones, or 1:1.",
         ),
         "review": ToolParameter(
             name="review", type="bool", required=False,
@@ -157,20 +162,20 @@ class LongTakeTool(BaseTool):
     }
 
     def execute(self, brief: str = "", seconds=30, look: Optional[str] = None, opens_on: Optional[str] = None,
-                ends_on: Optional[str] = None, speed: Optional[str] = "lightning", size: Optional[str] = "full",
-                review=None, **kwargs) -> ToolResult:
+                ends_on: Optional[str] = None, speed: Optional[str] = "lightning", size: Optional[str] = None,
+                shape: Optional[str] = "16:9", review=None, **kwargs) -> ToolResult:
         if is_mcp_transport(self):
             # The take, the planner model and the render queue belong to the backend process.
             arguments = {"brief": brief, "seconds": seconds, "look": look, "opens_on": opens_on,
-                         "ends_on": ends_on, "speed": speed, "size": size, "review": review}
+                         "ends_on": ends_on, "speed": speed, "size": size, "shape": shape, "review": review}
             return run_tool_in_backend(self.name, {k: v for k, v in arguments.items() if v is not None})
         try:
-            return self._start(brief, seconds, look, opens_on, ends_on, speed, size, _flag(review) is not False)
+            return self._start(brief, seconds, look, opens_on, ends_on, speed, size, shape, _flag(review) is not False)
         except Exception as e:  # noqa: BLE001
             logger.exception("generate_long_take failed")
             return ToolResult(success=False, error=str(e))
 
-    def _start(self, brief, seconds, look, opens_on, ends_on, speed, size, review: bool) -> ToolResult:
+    def _start(self, brief, seconds, look, opens_on, ends_on, speed, size, shape, review: bool) -> ToolResult:
         from backend.api.long_shot_api import _resolve_image
         from backend.services import long_shot
 
@@ -187,7 +192,8 @@ class LongTakeTool(BaseTool):
         try:
             p = long_shot.create(str(brief or ""), float(seconds or 30), style=look, start_image=start,
                                  end_image=end, settings={"speed_profile": profile,
-                                                          "size": str(size or "full").strip().lower()})
+                                                          "aspect_ratio": str(shape or "16:9").strip(),
+                                                          "size": str(size).strip().lower() if size else None})
             long_shot.start_stage(p["id"], "plan", "long_shot.plan" if review else "long_shot.make", p["id"])
         except (long_shot.LongShotError, ValueError) as e:
             return ToolResult(success=False, error=str(e))

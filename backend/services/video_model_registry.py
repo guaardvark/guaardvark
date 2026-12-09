@@ -1239,6 +1239,10 @@ VIDEO_MODEL_REGISTRY = {
                  "frames": 161, "pinned": 5, "speed_profile": "lightx2v-4", "seconds": 1172},
                 {"date": "2026-12-09", "card_vram_gb": 16, "width": 640, "height": 352,
                  "frames": 161, "pinned": 5, "speed_profile": "lightx2v-4", "seconds": 196},
+                {"date": "2026-12-09", "card_vram_gb": 16, "width": 640, "height": 640,
+                 "frames": 481, "pinned": 13, "speed_profile": "lightx2v-4", "seconds": 1226},
+                {"date": "2026-12-09", "card_vram_gb": 16, "width": 480, "height": 832,
+                 "frames": 481, "pinned": 13, "speed_profile": "lightx2v-4", "seconds": 1188},
             ],
             # The sizes a long take is offered at, by aspect ratio. "draft" and
             # "quick" are for a fast look at a plan: one 10 s crane take, the
@@ -1246,7 +1250,18 @@ VIDEO_MODEL_REGISTRY = {
             # 1172 s at full, 356 s at draft and 196 s at quick, with the same
             # move and no flagged jump at any of them. A ratio or size is added
             # here once a take at it has been rendered and looked at.
-            "canvases": {"16:9": {"full": [1280, 736], "draft": [832, 480], "quick": [640, 352]}},
+            #
+            # 9:16 and 1:1 are offered at the one size each was rendered at:
+            # a 30 s push-in, 481 frames, Lightning (2026-12-09), 9:16 at
+            # 480x832 and 1:1 at 640x640, each one continuous push with no
+            # jump above 1.6x the motion around it.
+            "canvases": {
+                "16:9": {"full": [1280, 736], "draft": [832, 480], "quick": [640, 352]},
+                "9:16": {"draft": [480, 832]},
+                "1:1": {"draft": [640, 640]},
+            },
+            # The size each shape's keyframe stills are made at.
+            "stills": {"16:9": [1280, 736], "9:16": [736, 1280], "1:1": [960, 960]},
             # How much longer the Standard profile takes than Lightning, for a
             # time estimate only. No long take has been rendered at Standard;
             # this is the ratio of one 81-frame clip at each speed (793 s
