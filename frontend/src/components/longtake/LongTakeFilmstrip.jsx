@@ -1,7 +1,9 @@
 // The keyframe row of a long take: one card per keyframe in shot order, and
-// between each pair the stretch the video model fills (its length and motion
-// prompt). Cards are dragged to reorder; the owner supplies the right-click
-// menu and what the edits do.
+// between each pair the stretch the video model fills (its length and the
+// planner's note on what moves there). The note is a button only when the
+// owner passes onEditMotion, which it does for engines that prompt each
+// stretch on its own. Cards are dragged to reorder; the owner supplies the
+// right-click menu and what the edits do.
 
 import React, { useState } from "react";
 import PropTypes from "prop-types";
@@ -151,9 +153,9 @@ const LongTakeFilmstrip = ({ keyframes, segments, segmentSeconds, disabled, onRe
             {i === keyframes.length - 1 && <Box sx={bar(dragIndex != null && dropSlot === keyframes.length)} />}
             {segment && (
               <ButtonBase
-                  disabled={disabled}
-                  title={t("longTake.strip.editMotion")}
-                  onClick={() => onEditMotion(segment.index)}
+                  disabled={disabled || !onEditMotion}
+                  title={t(onEditMotion ? "longTake.strip.editMotion" : "longTake.strip.note")}
+                  onClick={() => onEditMotion?.(segment.index)}
                   sx={{
                     width: GAP_WIDTH,
                     flexShrink: 0,
@@ -164,6 +166,8 @@ const LongTakeFilmstrip = ({ keyframes, segments, segmentSeconds, disabled, onRe
                     borderRadius: 1.5,
                     p: 0.75,
                     "&:hover": { bgcolor: "action.hover" },
+                    // The note stays readable when it is not a button.
+                    "&.Mui-disabled": { pointerEvents: "auto", cursor: "default" },
                   }}
                 >
                   <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, opacity: 0.7 }}>
@@ -192,7 +196,7 @@ LongTakeFilmstrip.propTypes = {
   disabled: PropTypes.bool,
   onReorder: PropTypes.func.isRequired,
   onMenu: PropTypes.func.isRequired,
-  onEditMotion: PropTypes.func.isRequired,
+  onEditMotion: PropTypes.func,
   cardRef: PropTypes.func.isRequired,
 };
 

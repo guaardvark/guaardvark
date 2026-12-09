@@ -1,10 +1,13 @@
 """Long shots: one continuous camera move built from first/last-frame clips.
 
 POST  /api/long-shot                      {brief, duration_s, style?, start_image?, end_image?, settings?} -> plans it
-GET   /api/long-shot                      recent long shots, the length limits, whether the Lightning LoRAs are installed,
-                                          the image models and Cast Library members keyframes can render with
-GET   /api/long-shot/<id>                 the project, with file URLs
-PATCH /api/long-shot/<id>/plan            edit camera, look, keyframes[], segments[], settings.{speed_profile, keyframe_model, subject_ids}
+GET   /api/long-shot                      recent long shots, the length limits with a render estimate per length and speed,
+                                          whether the Lightning LoRAs are installed, the zoom range, the image models and
+                                          Cast Library members keyframes can render with
+GET   /api/long-shot/<id>                 the project, with file URLs, its render estimate and the running stage's heartbeat
+PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyframes[], segments[],
+                                          settings.{speed_profile, keyframe_model, subject_ids, nest_zoom, nest_anchor}
+POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 POST  /api/long-shot/<id>/keyframes/reorder   {order: [i]} current indices in their new order
 POST  /api/long-shot/<id>/keyframes/insert    {at, frame?, image?} a new keyframe in slot at
 DELETE /api/long-shot/<id>/keyframes/<i>  remove a keyframe and its picture file
@@ -21,6 +24,8 @@ and changed before any clip is rendered. See backend/services/long_shot.py.
 from __future__ import annotations
 
 import logging
+import time
+import uuid
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -68,9 +73,17 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     view["start_image_url"] = _url(pid, p.get("start_image"))
     view["end_image_url"] = _url(pid, p.get("end_image"))
     view["raw_url"] = _url(pid, p.get("raw_path"))
+    view["final_stale"] = bool(p.get("final_path") and p.get("final_stale"))
+    layout = p.get("layout") or {}
+    view["estimate"] = long_shot.render_estimate(p.get("settings") or {}, int(layout.get("total_frames") or 0)) \
+        if layout.get("total_frames") else None
+    beat = long_shot.heartbeat(p)
+    view["heartbeat"] = {"phase": beat.get("phase"), "age_s": round(max(0.0, time.time() - float(beat.get("at") or 0)), 1)} \
+        if beat else None
     plan = p.get("plan")
     if plan:
         plan = dict(plan)
+        plan["motion"] = long_shot._take_motion(p["plan"])
         plan["keyframes"] = [
             {**k, "url": _url(pid, k.get("path")), "can_nest": long_shot._nest_neighbour(p["plan"], i) is not None}
             for i, k in enumerate(plan["keyframes"])
@@ -107,16 +120,18 @@ def _error(e: Exception, status: int = 400):
 
 def _dispatch(pid: str, stage: str, task: str, *args):
     from backend.celery_app import celery
+    # The id is chosen here so the claim records it before the worker can start.
+    task_id = uuid.uuid4().hex
     try:
-        long_shot.mark_running(pid, stage)
+        long_shot.mark_running(pid, stage, task_id)
     except long_shot.LongShotError as e:
-        return _error(e, 409)
+        return _error(e, 404 if str(e) == "unknown long shot" else 409)
     try:
-        t = celery.send_task(task, args=list(args))
+        celery.send_task(task, args=list(args), task_id=task_id)
     except Exception as e:  # noqa: BLE001 — the claim must not outlive a failed dispatch
         long_shot.release(pid, f"could not start the {stage} stage: {e}")
         raise
-    return jsonify({"task_id": t.id, **_view(long_shot.load(pid))}), 202
+    return jsonify({"task_id": task_id, **_view(long_shot.load(pid))}), 202
 
 
 def _only(body: Dict[str, Any]):
@@ -150,8 +165,11 @@ def create():
 
 @bp.get("")
 def list_all():
-    limits = {"min_s": long_shot.MIN_DURATION_S, "max_s": long_shot.MAX_DURATION_S,
-              "segment_s": long_shot.segment_layout(long_shot.MIN_DURATION_S)["segment_s"]}
+    # lengths: every length a take can have, with the render estimate at each speed.
+    limits = {"min_s": long_shot.MIN_DURATION_S, "max_s": long_shot.max_duration_s(),
+              "segment_s": long_shot.segment_layout(long_shot.MIN_DURATION_S)["segment_s"],
+              "lengths": long_shot.duration_choices()}
+    lo, hi = long_shot.NEST_ZOOM_RANGE
     try:
         choices = long_shot.keyframe_choices()
     except Exception as e:  # noqa: BLE001 — the takes still list; the page keeps the default model
@@ -159,6 +177,8 @@ def list_all():
         choices = {"models": [], "cast": []}
     return jsonify({"long_shots": long_shot.list_projects(), "limits": limits,
                     "lightning_installed": _lightning_installed(),
+                    "nest": {"default_zoom": long_shot.DEFAULT_NEST_ZOOM, "min_zoom": lo, "max_zoom": hi,
+                             "moves": sorted(long_shot.KEYFRAME_BUILDERS)},
                     "default_keyframe_model": long_shot.KEYFRAME_MODEL,
                     "keyframe_models": choices["models"], "cast": choices["cast"]})
 
@@ -166,7 +186,15 @@ def list_all():
 @bp.get("/<pid>")
 def get_one(pid):
     try:
-        return jsonify(_view(long_shot.load(pid)))
+        return jsonify(_view(long_shot.current(pid)))
+    except long_shot.LongShotError as e:
+        return _error(e, 404)
+
+
+@bp.post("/<pid>/stop")
+def stop(pid):
+    try:
+        return jsonify(_view(long_shot.stop(pid)))
     except long_shot.LongShotError as e:
         return _error(e, 404)
 

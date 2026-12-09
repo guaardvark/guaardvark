@@ -1229,6 +1229,18 @@ VIDEO_MODEL_REGISTRY = {
                 "note": "experts fully offloaded at this size; card at 11.3 GB while sampling; "
                         "seams after tone correction 0.78-1.31x the motion around them",
             },
+            # A second timing for estimates: short takes at a small canvas keep
+            # more of the experts on the card and run faster per frame than the
+            # take above (342-367 s over four takes, 2026-12-04 to 12-09).
+            "measured_more": [
+                {"date": "2026-12-09", "card_vram_gb": 16, "width": 832, "height": 480,
+                 "frames": 161, "pinned": 5, "speed_profile": "lightx2v-4", "seconds": 367},
+            ],
+            # How much longer the Standard profile takes than Lightning, for a
+            # time estimate only. No long take has been rendered at Standard;
+            # this is the ratio of one 81-frame clip at each speed (793 s
+            # against 155 s, 832x480, 2026-11-23, see below).
+            "standard_slowdown": 5.1,
         },
         # An 8 GB card runs these experts with the weights kept in system memory.
         # Measured 2026-11-23 on ComfyUI 0.46.0 with a second process holding the

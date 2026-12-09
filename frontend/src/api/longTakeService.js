@@ -9,25 +9,33 @@ const BASE = `${API_BASE}/long-shot`;
 // File URLs arrive as /api/long-shot/<id>/file/...; put the API's host in front.
 export const longTakeFileUrl = (url) => (url ? `${API_BASE.replace(/\/api\/?$/, "")}${url}` : null);
 
-// { long_shots: [...], limits, lightning_installed, default_keyframe_model,
+// { long_shots: [...], lightning_installed, default_keyframe_model,
+//   limits: {min_s, max_s, segment_s, lengths: [{segments, duration_s, estimates: {<speed>: {seconds, measured, ...}}}]},
+//   nest: {default_zoom, min_zoom, max_zoom, moves: [move]},
 //   keyframe_models: [{id, label}], cast: [{id, name, kind, models: [id]}] }
 export const listLongTakes = async () => (await axios.get(BASE)).data;
 
 export const getLongTake = async (id) => (await axios.get(`${BASE}/${id}`)).data;
 
 // Starts the plan stage; the take comes back with status "running".
-export const createLongTake = async ({ brief, durationS, style, speedProfile, keyframeModel, subjectIds }) =>
+// startImage and endImage are library document ids: the pictures the take opens and ends on.
+export const createLongTake = async ({ brief, durationS, style, speedProfile, keyframeModel, subjectIds, startImage, endImage }) =>
   (await axios.post(BASE, {
     brief,
     duration_s: durationS,
     style: style || undefined,
+    start_image: startImage || undefined,
+    end_image: endImage || undefined,
     settings: { speed_profile: speedProfile, keyframe_model: keyframeModel || undefined, subject_ids: subjectIds || [] },
   })).data;
 
-// patch: { camera?, look?, keyframes?: [{index, frame?, source?, image?}],
+// patch: { brief?, motion?, camera?, look?, keyframes?: [{index, frame?, source?, image?}],
 //          segments?: [{index, motion}],
-//          settings?: {speed_profile?, keyframe_model?, subject_ids?} }
+//          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y]} }
 export const patchLongTakePlan = async (id, patch) => (await axios.patch(`${BASE}/${id}/plan`, patch)).data;
+
+// Stops the running stage; the take comes back released.
+export const stopLongTake = async (id) => (await axios.post(`${BASE}/${id}/stop`, {})).data;
 
 export const replanLongTake = async (id) => (await axios.post(`${BASE}/${id}/replan`, {})).data;
 

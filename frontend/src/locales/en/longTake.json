@@ -22,7 +22,17 @@
     "camera": "Camera",
     "plan": "Plan take",
     "planning": "Planning…",
-    "replan": "Plan again"
+    "replan": "Plan again",
+    "motion": "Motion, one text for the whole take",
+    "motionHelp": "What moves during the take, camera first. The video model gets this one text for the whole take.",
+    "opensOn": "Opens on",
+    "endsOn": "Ends on",
+    "choosePicture": "Choose a picture…",
+    "clearPicture": "Remove this picture",
+    "endsOnHelp": "A push-in is built backward from the picture it ends on, so a take that pushes in joins it cleanly.",
+    "opensOnHelp": "A pull-back is built forward from the picture it opens on.",
+    "pickOpening": "Choose the picture the take opens on",
+    "pickClosing": "Choose the picture the take ends on"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -40,7 +50,8 @@
     "label": "Cast",
     "none": "None",
     "empty": "No Cast Library member has a trained LoRA",
-    "noSharedModel": "Has no LoRA for a model the chosen cast shares"
+    "noSharedModel": "Has no LoRA for a model the chosen cast shares",
+    "note": "Cast LoRAs shape the keyframes. The video model has no LoRA for a face, so it can drift between keyframes."
   },
   "actions": {
     "makeKeyframes": "Make keyframes",
@@ -48,7 +59,11 @@
     "keyframesNeeded_one": "{{count}} keyframe still needs its picture.",
     "keyframesNeeded_other": "{{count}} keyframes still need their pictures.",
     "keyframesReady": "Every keyframe has its picture.",
-    "download": "Download"
+    "download": "Download",
+    "stop": "Stop",
+    "replan": "Plan again",
+    "replanConfirm": "Plan again from the brief? The plan and its generated keyframes are replaced. Pictures you put at the start or end are kept.",
+    "replanConfirmLabel": "Plan again"
   },
   "status": {
     "new": "Not planned yet",
@@ -57,17 +72,34 @@
     "ready": "Ready",
     "done": "Take rendered",
     "failed": "Failed",
-    "running": "Running"
+    "running": "Running",
+    "stopped": "Stopped"
   },
   "progress": {
     "plan": "Planning the shot · {{elapsed}}",
     "keyframes": "Making keyframes: {{done}} of {{total}} have a picture · {{elapsed}}",
     "segments": "Rendering the take · {{elapsed}}",
-    "join": "Joining the clips · {{elapsed}}"
+    "join": "Joining the clips · {{elapsed}}",
+    "segmentsOf": "Rendering the take · {{elapsed}} of about {{estimate}}",
+    "queued": "Waiting for a worker · {{elapsed}}",
+    "phase": {
+      "gpu_wait": "Waiting for the GPU",
+      "sampling": "The video model is sampling",
+      "tone": "Evening out brightness",
+      "retime": "Evening out the zoom",
+      "measure": "Measuring jumps"
+    }
   },
   "player": {
     "empty": "The take plays here once it is rendered.",
-    "cleared": "The plan changed since the last render. Render the take again to see it."
+    "cleared": "The plan changed since the last render. Render the take again to see it.",
+    "stale": "The plan changed after this render. This is the last rendered take.",
+    "staleChip": "Out of date",
+    "jump": "Jump at {{time}}: {{ratio}}× the motion around it",
+    "join": "Keyframe join at {{time}}: {{ratio}}× the motion around it",
+    "jumpsNone": "Marks show keyframe joins and the hardest jumps measured in this take. None is above {{ratio}}×.",
+    "jumpsSome_one": "Marks show keyframe joins and the hardest jumps measured in this take. {{count}} is above {{ratio}}×.",
+    "jumpsSome_other": "Marks show keyframe joins and the hardest jumps measured in this take. {{count}} are above {{ratio}}×."
   },
   "strip": {
     "empty": "Plan a take, or pick one, to see its keyframes.",
@@ -78,7 +110,8 @@
     "noMotion": "No motion written",
     "editMotion": "Click to edit what moves in this stretch",
     "menu": "Keyframe actions",
-    "hint": "Drag a keyframe to move it. Right-click one for more."
+    "hint": "Drag a keyframe to move it. Right-click one for more.",
+    "note": "The planner's note for this stretch. The take is rendered from the Motion text."
   },
   "keyframeStatus": {
     "done": "Ready",
@@ -118,5 +151,31 @@
   "errors": {
     "list": "Could not load the takes",
     "load": "Could not load this take"
+  },
+  "estimate": {
+    "minutes": "{{count}} min",
+    "hours": "{{hours}} h {{minutes}} min",
+    "measured": "About {{time}} on a {{vram}} GB card: this length was rendered at this speed.",
+    "scaled": "About {{time}} on a {{vram}} GB card, scaled from rendered takes. This length has not been rendered at this size.",
+    "standard": "About {{time}} on a {{vram}} GB card. No take has been rendered at Standard; the figure is scaled from single clips.",
+    "rendered": "{{seconds}} s is the length that has been rendered.",
+    "renderReplaces": "Rendering replaces the whole take."
+  },
+  "zoom": {
+    "label": "Closer per keyframe (×)",
+    "help": "{{total}}× over this take. Only {{default}} has been rendered.",
+    "anchor": "Travels toward",
+    "anchors": {
+      "center": "Center",
+      "top": "Top",
+      "bottom": "Bottom",
+      "left": "Left",
+      "right": "Right",
+      "topLeft": "Top left",
+      "topRight": "Top right",
+      "bottomLeft": "Bottom left",
+      "bottomRight": "Bottom right",
+      "custom": "Custom ({{x}}, {{y}})"
+    }
   }
 }
