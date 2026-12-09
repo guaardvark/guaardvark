@@ -129,6 +129,15 @@ def start(plugin_id: str) -> tuple[Optional[dict], Optional[str]]:
         with _lock:
             _runs[plugin_id].update(state="done" if ok else "failed", exit_code=code, finished_at=time.time())
         logger.info("Install of %s %s (exit %s)", plugin_id, "finished" if ok else "failed", code)
+        if ok:
+            # An Install may rewrite its plugin's entry in mcp_servers.json
+            # (zvec_grep's does when zg's command line changes); read the file
+            # again so the running app starts that server with the new entry.
+            try:
+                from backend.services.mcp_client_service import get_mcp_service
+                get_mcp_service().reload_config()
+            except Exception as e:  # noqa: BLE001
+                logger.warning("MCP config reload after the %s Install failed: %s", plugin_id, e)
 
     threading.Thread(target=run, name=f"install-{plugin_id}", daemon=True).start()
     return status(plugin_id), None
