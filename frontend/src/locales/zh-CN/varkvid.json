@@ -28,12 +28,26 @@
     "tall": "竖屏 9:16"
   },
   "looks": {
-    "midnight": "午夜",
-    "ember": "余烬",
-    "forest": "森林",
-    "paper": "纸张",
-    "signal": "信号",
-    "tide": "潮汐"
+    "high-tech": "高科技",
+    "cool": "酷炫",
+    "calm": "平静",
+    "badass": "狂野",
+    "suave": "优雅",
+    "inspiration": "灵感",
+    "motivation": "激励",
+    "fun": "趣味",
+    "serious": "严肃"
+  },
+  "lookBlurbs": {
+    "high-tech": "网格、HUD 标记，文字逐字打出并闪烁故障",
+    "cool": "霓虹渐变、旋转的弧线、顺滑滑入",
+    "calm": "柔和的山丘、缓慢淡入淡出，没有突变",
+    "badass": "黑、红与粗粝；文字猛然砸入并震动",
+    "suave": "炭灰与金色，文字从遮罩后揭开",
+    "inspiration": "日出、旋转的光线，文字如花绽放",
+    "motivation": "速度线和箭头纹；每个词在说出时落下",
+    "fun": "明亮的形状和圆润的字母落下并弹跳",
+    "serious": "石板灰加一条琥珀线，简洁沉稳"
   },
   "plan": {
     "title": "标题",

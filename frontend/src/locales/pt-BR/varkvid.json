@@ -28,12 +28,26 @@
     "tall": "Alto 9:16"
   },
   "looks": {
-    "midnight": "Meia-noite",
-    "ember": "Brasa",
-    "forest": "Floresta",
-    "paper": "Papel",
-    "signal": "Sinal",
-    "tide": "Maré"
+    "high-tech": "High-Tech",
+    "cool": "Cool",
+    "calm": "Calmo",
+    "badass": "Casca-grossa",
+    "suave": "Elegante",
+    "inspiration": "Inspiração",
+    "motivation": "Motivação",
+    "fun": "Divertido",
+    "serious": "Sério"
+  },
+  "lookBlurbs": {
+    "high-tech": "Grade, marcas de HUD, texto que se digita e falha",
+    "cool": "Degradês neon, arcos girando, deslizes suaves",
+    "calm": "Colinas suaves, transições lentas, nada brusco",
+    "badass": "Preto, vermelho e aspereza; as palavras entram com tudo e tremem",
+    "suave": "Grafite e dourado, linhas reveladas por trás de uma máscara",
+    "inspiration": "Um nascer do sol, raios de luz girando, palavras que desabrocham",
+    "motivation": "Linhas de velocidade e divisas; cada palavra chega quando é dita",
+    "fun": "Formas vivas e letras redondas que caem e quicam",
+    "serious": "Ardósia, uma linha âmbar, simples e firme"
   },
   "plan": {
     "title": "Título",
