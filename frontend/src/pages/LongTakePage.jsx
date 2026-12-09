@@ -346,6 +346,17 @@ const LongTakePage = () => {
   const durationNumber = Number(duration);
   const durationValid = Number.isFinite(durationNumber) && durationNumber >= limits.min_s && durationNumber <= limits.max_s;
 
+  // The video sizes of the take's shape (quick, draft, full); a take whose size was set by hand has no switch.
+  const sizes = canvases[take ? take.aspect_ratio : newRatio || Object.keys(canvases)[0]] || {};
+  // A new take falls back to the largest size its shape is offered at.
+  const formSize = sizes[newSize] ? newSize : ["full", "draft", "quick"].find((name) => sizes[name]) || "";
+  const size = take ? take.size : formSize;
+  const changeSize = (_e, value) => {
+    if (!value || value === size) return;
+    if (take) apply(() => patchLongTakePlan(take.id, { settings: { size: value } }));
+    else setNewSize(value);
+  };
+
   const handleCreate = async () => {
     const data = await apply(() => createLongTake({
       brief: brief.trim(), durationS: durationNumber, style: look.trim(), speedProfile: newSpeed,
@@ -579,17 +590,6 @@ const LongTakePage = () => {
   const finalUrl = longTakeFileUrl(take?.final_url);
   // The list holds the newest takes; one opened by link may be older.
   const pickerRows = take && !takes.some((row) => row.id === take.id) ? [take, ...takes] : takes;
-
-  // The video sizes of the take's shape (quick, draft, full); a take whose size was set by hand has no switch.
-  const sizes = canvases[take ? take.aspect_ratio : newRatio || Object.keys(canvases)[0]] || {};
-  // A new take falls back to the largest size its shape is offered at.
-  const formSize = sizes[newSize] ? newSize : ["full", "draft", "quick"].find((name) => sizes[name]) || "";
-  const size = take ? take.size : formSize;
-  const changeSize = (_e, value) => {
-    if (!value || value === size) return;
-    if (take) apply(() => patchLongTakePlan(take.id, { settings: { size: value } }));
-    else setNewSize(value);
-  };
 
   const speedSwitch = (
     <Box>
