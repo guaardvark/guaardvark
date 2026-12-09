@@ -678,19 +678,32 @@ const LongTakePage = () => {
   const takeCard = (
     <Box sx={{ p: 1.5 }}>
       <Stack spacing={1.25}>
-        <FormControl variant="filled" size="small" fullWidth>
-          <InputLabel shrink>{t("longTake.picker.label")}</InputLabel>
-          <Select value={takeId && !pickerRows.some((row) => row.id === takeId) ? "" : takeId} displayEmpty onChange={(e) => openTake(e.target.value)}>
-            <MenuItem value="">{t("longTake.picker.new")}</MenuItem>
-            {pickerRows.map((row) => (
-              <MenuItem key={row.id} value={row.id}>
-                {(row.title || row.brief || t("longTake.picker.untitled")).slice(0, 80)}
-                {" · "}
-                {t("longTake.picker.seconds", { seconds: trimSeconds(row.duration_s) })}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <FormControl variant="filled" size="small" fullWidth>
+            <InputLabel shrink>{t("longTake.picker.label")}</InputLabel>
+            <Select value={takeId && !pickerRows.some((row) => row.id === takeId) ? "" : takeId} displayEmpty onChange={(e) => openTake(e.target.value)}>
+              <MenuItem value="">{t("longTake.picker.new")}</MenuItem>
+              {pickerRows.map((row) => (
+                <MenuItem key={row.id} value={row.id}>
+                  {(row.title || row.brief || t("longTake.picker.untitled")).slice(0, 80)}
+                  {" · "}
+                  {t("longTake.picker.seconds", { seconds: trimSeconds(row.duration_s) })}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          {take && (
+            <Button
+              color="inherit"
+              disabled={locked}
+              startIcon={<CloseIcon fontSize="small" />}
+              onClick={(e) => setDeleteTakeAnchor(e.currentTarget)}
+              sx={{ whiteSpace: "nowrap", flexShrink: 0 }}
+            >
+              {t("longTake.actions.deleteTake")}
+            </Button>
+          )}
+        </Box>
 
         {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
 
@@ -931,9 +944,6 @@ const LongTakePage = () => {
 
                 {plan ? (
                   <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, "& .MuiButton-root": { whiteSpace: "nowrap", px: 1.25 } }}>
-                    <Button color="inherit" disabled={locked} startIcon={<CloseIcon fontSize="small" />} onClick={(e) => setDeleteTakeAnchor(e.currentTarget)} sx={{ mr: "auto" }}>
-                      {t("longTake.actions.deleteTake")}
-                    </Button>
                     <Button color="inherit" disabled={locked} onClick={(e) => setReplanAnchor(e.currentTarget)}>
                       {t("longTake.actions.replan")}
                     </Button>
@@ -947,9 +957,6 @@ const LongTakePage = () => {
                 ) : (
                   !running && (
                     <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
-                      <Button color="inherit" disabled={saving} startIcon={<CloseIcon fontSize="small" />} onClick={(e) => setDeleteTakeAnchor(e.currentTarget)} sx={{ mr: "auto" }}>
-                        {t("longTake.actions.deleteTake")}
-                      </Button>
                       <Button variant="contained" disabled={saving} onClick={() => apply(() => replanLongTake(take.id))}>
                         {t("longTake.form.replan")}
                       </Button>
