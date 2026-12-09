@@ -256,6 +256,10 @@ def test_launch_json_full_reports_the_started_stack(home, tmp_path, monkeypatch)
     root = tmp_path / "install"
     root.mkdir()
     (root / "start.sh").write_text("#!/bin/sh\nexit 0\n")
+    # The saved URL is the lite server's; --full waits on the port the install serves on.
+    (root / ".env").write_text("FLASK_PORT=5123\n")
+    monkeypatch.delenv("FLASK_PORT", raising=False)
+    monkeypatch.delenv("FLASK_RUN_PORT", raising=False)
     monkeypatch.setattr("llx.commands.launch.resolve_guaardvark_root", lambda: root)
     started = []
     monkeypatch.setattr("llx.commands.launch.subprocess.Popen", lambda cmd, **k: started.append(cmd))
@@ -268,7 +272,7 @@ def test_launch_json_full_reports_the_started_stack(home, tmp_path, monkeypatch)
     result = runner.invoke(app, ["launch", "--full", "--json"])
     assert result.exit_code == 0, result.output
     data = _envelope(result)["data"]
-    assert data["started"] == {"root": str(root), "server_url": "http://127.0.0.1:5999", "ready": True}
+    assert data["started"] == {"root": str(root), "server_url": "http://127.0.0.1:5123", "ready": True}
     assert data["mode"] == "full"
     assert started == [["bash", str(root / "start.sh")]]
 

@@ -303,6 +303,8 @@ jobs:
                 exit 0
               fi
               echo "FAIL chat: the saved reply is not an answer to the message: $(printf '%s' "$reply" | head -c 500)"
+              tail -n 5 logs/context_ledger.jsonl 2>/dev/null
+              grep -hE "Reply budget capped|Pruning messages|context window" logs/*.log 2>/dev/null | tail -n 20
               exit 1
             fi
             sleep 5
@@ -404,6 +406,7 @@ jobs:
             backend/tests/test_audit_batch2_security.py \
             backend/tests/utils/test_media_inputs.py \
             backend/tests/utils/test_alloc_conf.py \
+            backend/tests/test_context_window_rule.py \
             backend/tests/test_mcp_media_tools.py \
             backend/tests/services/test_animation_model_choice.py \
             backend/tests/services/test_connections_safety.py \
