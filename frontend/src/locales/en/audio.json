@@ -348,6 +348,7 @@
     }
   },
   "sing": {
+    "offHint": "Sing it in my voice re-sings a song's vocal in one of your saved voices. It is experimental and turned off; <settingsLink>turn it on in the voice settings</settingsLink>.",
     "button": "Sing it in my voice",
     "buttonRunning": "Singing in your voice…",
     "buttonTooltip": "Experimental: re-sing a song's vocal in one of your saved voices.",
