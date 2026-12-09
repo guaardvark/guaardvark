@@ -49,15 +49,53 @@ def _kinds(kind: Optional[str]):
     return sorted(set(found)) or None
 
 
+def _kind_in(query: str) -> Optional[str]:
+    """The first word of ``query`` that names a kind of item, or None."""
+    for word in re.findall(r"[a-z]+", (query or "").lower()):
+        if word in MEDIA_WORDS or word in ("chat", "chats", "conversation", "memory", "memories", "rule",
+                                           "rules", "lora", "loras"):
+            return "outputs" if word in ("lora", "loras") else word
+    return None
+
+
 def _date(value: Optional[str]) -> Optional[str]:
     value = (value or "").strip()
     return value[:10] if DATE_RE.match(value) else None
 
 
+def _where(ref: str) -> tuple:
+    """(full path on disk, URL the chat opens) for an output, else (None, None): with them in the result the
+    model need not go looking for the file."""
+    import os
+
+    from backend.config import OUTPUT_DIR, STORAGE_DIR, UPLOAD_DIR
+
+    try:
+        if ref.startswith("outfile:"):
+            rel = ref[len("outfile:"):]
+            return os.path.join(OUTPUT_DIR, rel), "/api/outputs/" + rel
+        if ref.startswith("lorafile:"):
+            return os.path.join(STORAGE_DIR, "training", "loras", ref[len("lorafile:"):]), None
+        if ref.startswith("output:") and ref[len("output:"):].isdigit():
+            from sqlalchemy import text
+
+            from backend.services.page_sync import _db
+
+            doc_id = int(ref[len("output:"):])
+            with _db().connect() as conn:
+                row = conn.execute(text("SELECT path FROM documents WHERE id = :id"), {"id": doc_id}).fetchone()
+            if row and row.path:
+                path = row.path if os.path.isabs(row.path) else os.path.join(UPLOAD_DIR, row.path)
+                if row.path.startswith("data/outputs/"):
+                    path = os.path.join(OUTPUT_DIR, row.path[len("data/outputs/"):])
+                return path, f"/api/files/document/{doc_id}/download"
+    except Exception as e:  # noqa: BLE001
+        logger.debug("no location for %s: %s", ref, e)
+    return None, None
+
+
 def _url(ref: str) -> Optional[str]:
-    if ref.startswith("outfile:"):
-        return "/api/outputs/" + ref[len("outfile:"):]
-    return None
+    return _where(ref)[1]
 
 
 def _label(page: dict) -> str:
@@ -68,9 +106,15 @@ class _ContextTool(BaseTool):
     read_only = True
     idempotent = True
 
+    def offered(self) -> bool:
+        from backend.services import context_cards
+
+        return context_cards.enabled()
+
     def _scope(self) -> dict:
         ctx = getattr(self, "_context", None) or {}
-        return {"project_id": ctx.get("project_id"), "request_id": ctx.get("request_id")}
+        return {"project_id": ctx.get("project_id"), "request_id": ctx.get("request_id"),
+                "session_id": ctx.get("chat_session_id")}
 
     @staticmethod
     def _unavailable() -> Optional[ToolResult]:
@@ -125,11 +169,27 @@ class SearchContextTool(_ContextTool):
             limit = max(1, min(int(limit or 5), 10))
         except (TypeError, ValueError):
             limit = 5
-        exts = tuple(e for w in re.split(r"[\s,]+", (kind or "").lower()) for e in MEDIA_WORDS.get(w, ()))
-        hits = page_store.search(query, kinds=_kinds(kind), since=_date(since), until=_date(until),
-                                 project_id=scope["project_id"], limit=limit * 4 if exts else limit)
-        if exts:
-            hits = [h for h in hits if (h.get("title") or h["ref"]).lower().endswith(exts)][:limit]
+        # No kind given: a kind the query names ("the picture of", "that chat about") is searched first.
+        hinted = None if kind else _kind_in(query)
+        hint_words = hinted or kind or ""
+        exts = tuple(e for w in re.split(r"[\s,]+", hint_words.lower()) for e in MEDIA_WORDS.get(w, ()))
+        own = scope["session_id"]
+
+        def find(kinds, n, by_type=True):
+            found = page_store.search(query, kinds=kinds, since=_date(since), until=_date(until),
+                                      project_id=scope["project_id"], limit=n * 4 + 4)
+            # The turn's own question is a page of this chat; it answers nothing.
+            found = [h for h in found if not own or not (h["ref"].startswith(f"chat:{own}:")
+                                                          or h["ref"] == f"session:{own}")]
+            if exts and by_type:
+                kept = [h for h in found if (h.get("title") or h["ref"]).lower().endswith(exts)]
+                found = kept if kept or not hinted else found
+            return found[:n]
+
+        hits = find(_kinds(hint_words), limit)
+        if hinted and len(hits) < limit:
+            seen = {h["ref"] for h in hits}
+            hits += [h for h in find(None, limit, by_type=False) if h["ref"] not in seen][: limit - len(hits)]
         if not hits:
             where = f" {kind}" if kind else ""
             dates = f" between {since or 'the start'} and {until or 'now'}" if (since or until) else ""
@@ -138,9 +198,10 @@ class SearchContextTool(_ContextTool):
         lines = []
         items = []
         for h in hits:
-            lines.append(f"{_label(h)}\n  {h.get('snippet') or ''}")
+            path, url = _where(h["ref"])
+            lines.append(f"{_label(h)}\n  {h.get('snippet') or ''}" + (f"\n  file: {path}" if path else ""))
             items.append({"ref": h["ref"], "kind": h.get("kind"), "title": h.get("title"),
-                          "date": (h.get("date") or "")[:10], "url": _url(h["ref"])})
+                          "date": (h.get("date") or "")[:10], "url": url})
         context_cards.record_used(scope["request_id"], items)
         return ToolResult(success=True, output="\n".join(lines), metadata={"items": items})
 
@@ -176,8 +237,10 @@ class ReadContextTool(_ContextTool):
             return ToolResult(success=False, error="That item belongs to another project.")
         body = page.get("body") or ""
         more = f"\n(cut at {READ_CHARS} of {len(body)} characters)" if len(body) > READ_CHARS else ""
+        path, url = _where(ref)
         item = {"ref": ref, "kind": page.get("kind"), "title": page.get("title"),
-                "date": (page.get("date") or "")[:10], "url": _url(ref)}
+                "date": (page.get("date") or "")[:10], "url": url}
         context_cards.record_used(scope["request_id"], [item])
-        return ToolResult(success=True, output=f"{_label(dict(page, ref=ref))}\n{body[:READ_CHARS]}{more}",
+        where = f"\nfile: {path}" if path else ""
+        return ToolResult(success=True, output=f"{_label(dict(page, ref=ref))}{where}\n{body[:READ_CHARS]}{more}",
                           metadata={"items": [item]})

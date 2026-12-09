@@ -190,7 +190,9 @@ def document_pages(d, extra_prompt: str = "") -> tuple:
         parsed = _json(meta)
         if isinstance(parsed, dict) and parsed.get("chat_session_id"):
             scope["session_id"] = str(parsed["chat_session_id"])
-        prompt = "\n".join(x for x in (_prompt_text(meta), extra_prompt) if x)
+        # The row and the batch file often hold the same prompt; keep each line once.
+        prompt = "\n".join(dict.fromkeys(
+            line.strip() for x in (_prompt_text(meta), extra_prompt) for line in (x or "").splitlines() if line.strip()))
         body = "\n".join(x for x in (prompt, path, (_get(d, "content") or "")[:page_store.PAGE_CHARS]) if x)
         scope["tags"] = " ".join(x for x in (scope["tags"], output_words(path)) if x)
         return "output", [dict(scope, ref=f"output:{did}", title=filename, body=body)]
