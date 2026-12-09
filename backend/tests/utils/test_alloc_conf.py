@@ -26,8 +26,9 @@ def _not_wsl(monkeypatch):
     monkeypatch.setattr(ac, "on_wsl", lambda: False)
 
 
-def test_wsl_gets_the_same_options_with_expandable_segments_off():
+def test_wsl_gets_the_same_options_with_expandable_segments_off(monkeypatch):
     # Issue #506: under WSL2 expandable segments broke CUDA mappings in the VAE decode.
+    monkeypatch.delenv(ac.VARIABLE, raising=False)
     assert ac.for_this_torch(ac.BACKEND_DEFAULT, rocm=False, wsl=True) == (
         "expandable_segments:False,max_split_size_mb:512,garbage_collection_threshold:0.8")
     assert ac.apply("expandable_segments:True", rocm=False, wsl=True) == "expandable_segments:False"

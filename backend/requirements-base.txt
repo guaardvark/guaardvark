@@ -56,7 +56,7 @@ dnspython>=2.9.2
 soupsieve>=4.0
 Mako>=1.4.2
 multidict>=6.9.1
-opentelemetry-api>=1.45.2
+opentelemetry-api>=1.46.1
 banks>=2.5.1
 # Interconnector machine keys and request signatures (backend/utils/node_auth.py,
 # Ed25519); kept in step with requirements.txt.
@@ -111,7 +111,7 @@ Pillow>=13.0.0  # aligned with requirements.txt. 13.0.0 is the fixed release: ev
 
 # ComfyUI / Video Generation Dependencies
 torchsde>=0.2.6
-sentencepiece>=0.2.2
+sentencepiece>=0.2.3
 kornia>=0.7.1
 spandrel>=0.4.2
 av>=18.1.0
@@ -128,7 +128,7 @@ PyYAML>=6.0.4    # transitive dep of transformers/huggingface_hub (always-on)
 
 # Video Processing Dependencies
 imageio==2.38.1
-imageio-ffmpeg==0.6.0
+imageio-ffmpeg==0.8.2
 
 # Voice Processing Dependencies
 piper-tts==1.8.0

@@ -484,13 +484,36 @@ def generate_music():
     MiniMax Music 3 through ComfyUI, which returns a job id to poll at
     /generate/music/status/<id> like the sidecar's own jobs. Without one it is
     the first installed model in MUSIC_DEFAULT_ORDER. Any other value is
-    refused rather than answered by a different model."""
+    refused rather than answered by a different model.
+
+    ``cover_document_id`` names a recording in the library for ACE-Step 1.5 to
+    cover, at the recording's length, in ``style_prompt``; ``cover_strength``
+    (0..1) is how closely it follows the recording."""
     return start_music(flask_request.get_json(silent=True) or {})
+
+
+def _with_cover_source(payload: dict):
+    """``(payload, None)`` with the library recording ``cover_document_id`` names
+    as ``cover_path``, or ``(None, refusal)``. A path the client sends itself is
+    never passed on; the plugin checks this one again where it reads it."""
+    doc_id = payload.get("cover_document_id")
+    payload = {k: v for k, v in payload.items() if k not in ("cover_path", "cover_document_id")}
+    if doc_id is None:
+        return payload, None
+    if str(payload.get("model") or "") != "ace-step-1.5":
+        return None, (jsonify({"success": False, "error": "Only ACE-Step 1.5 can cover a recording."}), 400)
+    found = _library_song(doc_id)
+    if found is None:
+        return None, (jsonify({"success": False, "error": "That recording is not in the library any more."}), 404)
+    return {**payload, "cover_path": str(found[0]), "cover_title": Path(found[1]).stem[:200]}, None
 
 
 def start_music(payload: dict):
     """(response, status) for a music request; shared by the route and the
     Media page's Regenerate (media_recipe_api), so both take the same checks."""
+    payload, refusal = _with_cover_source(payload)
+    if refusal is not None:
+        return refusal
     model = str(payload.get("model") or "").strip()
     if not model:
         from backend.services.audio_foundry_models import MUSIC_CATALOG_DEFAULT, installed_default_music_model

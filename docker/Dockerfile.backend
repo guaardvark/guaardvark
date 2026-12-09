@@ -120,6 +120,14 @@ RUN if [ "$SCREEN_AGENT" = "1" ]; then \
         && rm -rf /var/lib/apt/lists/*; \
     fi
 
+# ROCm: MIOpen searches for its fastest convolution kernels on the first call of
+# each shape and keeps the result in its user database, $HOME/.config/miopen by
+# default. That folder is not a volume, so every recreated container searched
+# again: the first upscale of a 1024 px picture took 260 s instead of 3 s on an
+# RX 7900 XTX. /root/.cache is the cache volume, so the result is kept. Not read
+# on NVIDIA or CPU builds.
+ENV MIOPEN_USER_DB_PATH=/root/.cache/miopen-db
+
 ENV GUAARDVARK_ROOT=/app
 ENV FLASK_APP=backend.app
 ENV PYTHONUNBUFFERED=1

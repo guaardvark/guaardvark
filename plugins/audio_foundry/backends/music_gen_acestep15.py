@@ -48,6 +48,11 @@ _GENERATE_TIMEOUT_S = 600
 _PLAN_TIMEOUT_S = 240
 
 
+# How closely a cover follows the recording when the request names no strength.
+# The middle of the three strengths the cover probe of 2026-12-08 tried (1.0, 0.6, 0.3).
+COVER_STRENGTH = 0.6
+
+
 def load_catalog() -> dict[str, Any]:
     return json.loads(CATALOG.read_text(encoding="utf-8"))
 
@@ -221,6 +226,76 @@ class ACEStep15Backend(ACEStepBackend):
         arrangement["planner"] = self._planner
         return arrangement
 
+    def _cover(self, params: dict[str, Any]) -> GenerationResult:
+        """A new take of the recording at cover_path, at the recording's length,
+        in the style given. The planner does not run."""
+        style_prompt = (params.get("style_prompt") or "").strip()
+        if not style_prompt:
+            raise RuntimeError("ACE-Step 1.5 needs a caption")
+        source = Path(params["cover_path"])
+        strength = min(1.0, max(0.0, float(params.get("cover_strength", COVER_STRENGTH))))
+        lyrics = params.get("lyrics") or ""
+        instrumental_only = bool(params.get("instrumental_only", False))
+        seed = params.get("seed")
+        requested_format = params.get("output_format", "wav")
+        self._output_root.mkdir(parents=True, exist_ok=True)
+        wav_path = self._output_root / f"{uuid.uuid4().hex}.wav"
+
+        t0 = time.monotonic()
+        result = self._send(
+            {
+                "op": "generate",
+                "params": {
+                    "task": "cover",
+                    "src_path": str(source),
+                    "cover_strength": strength,
+                    "style_prompt": style_prompt,
+                    "lyrics": lyrics,
+                    "instrumental_only": instrumental_only,
+                    # The runner takes the length from the recording.
+                    "duration_s": float(params.get("duration_s") or 0.0),
+                    "vocal_language": params.get("vocal_language") or "",
+                    "steps": self.STEPS,
+                    "shift": self.DIRECT_SHIFT,
+                    "seed": seed,
+                    "out_path": str(wav_path),
+                },
+            },
+            timeout_s=_GENERATE_TIMEOUT_S,
+        )
+        gen_seconds = time.monotonic() - t0
+        if not result.get("ok"):
+            if result.get("traceback"):
+                logger.error("ACE-Step 1.5 daemon traceback:\n%s", result["traceback"])
+            raise RuntimeError(f"ACE-Step 1.5 cover failed: {result.get('error', '<no error>')}")
+
+        final_path = self.post_process(wav_path, output_format=requested_format)
+        logger.info("ACE-Step 1.5 cover of %s wrote %s — %.2fs audio in %.1fs wall",
+                    source.name, final_path, float(result["duration_s"]), gen_seconds)
+        return GenerationResult(
+            path=final_path.resolve(),
+            duration_s=float(result["duration_s"]),
+            sample_rate=int(result["sample_rate"]),
+            meta={
+                "backend": self.name,
+                "model": self.MODEL_ID,
+                "license": "MIT",
+                "task": "cover",
+                "cover_of": source.name,
+                "cover_strength": strength,
+                "style_prompt": style_prompt,
+                "lyrics": lyrics,
+                "instrumental_only": instrumental_only,
+                "steps": self.STEPS,
+                "planner": None,
+                "seed": result.get("seed", seed),
+                "requested_seed": seed,
+                "requested_output_format": requested_format,
+                "actual_output_format": final_path.suffix.lstrip(".").lower(),
+                "generation_seconds": round(gen_seconds, 2),
+            },
+        )
+
     def _request_plan(self, params: dict[str, Any]) -> dict[str, Any]:
         # No length given: the planner picks one that fits what it writes (#459).
         duration_s = (min(float(params["duration_s"]), self._max_duration_s)
@@ -263,6 +338,16 @@ class ACEStep15Backend(ACEStepBackend):
     def generate(self, **params: Any) -> GenerationResult:
         if not self.is_loaded:
             raise RuntimeError("ACE-Step 1.5 not loaded; dispatcher should call load() first")
+        if params.get("cover_path"):
+            try:
+                return self._cover(params)
+            finally:
+                # A second 207 s cover in the same runner ran out of memory in its
+                # VAE encode, even after the model was unloaded and loaded again in
+                # that process (RX 7900 XTX, 2026-12-09); from a fresh process it
+                # always fit. Ending the runner hands everything back; the next job
+                # loads again (about 40 s).
+                self.unload()
 
         negative_prompt: str | None = params.get("negative_prompt")
         seed = params.get("seed")

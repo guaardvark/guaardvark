@@ -45,6 +45,12 @@ def spoken_display_name(text: str | None, suffix: str) -> str:
     return f"{name or 'Voice'}{suffix}"
 
 
+def cover_display_name(title: str | None, suffix: str) -> str:
+    """A Files display name for a cover of a recording: "<recording> (cover).wav"."""
+    name = " ".join(_UNSAFE_NAME_CHARS.sub(" ", title or "").split())[:_NAME_MAX_CHARS].strip(" .,;!-")
+    return f"{name or 'Recording'} (cover){suffix}"
+
+
 def sung_display_name(title: str | None, voice: str | None, suffix: str) -> str:
     """A Files display name for a song re-sung in a saved voice:
     "<song> (sung by <voice>).wav"."""

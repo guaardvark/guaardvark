@@ -56,6 +56,7 @@ import { ActionButton, DashboardStrip, DashboardTile } from "../components/setti
 import AlertSnackbar from "../components/common/AlertSnackbar";
 import MyVoices from "../components/audio/MyVoices";
 import SingInMyVoice from "../components/audio/SingInMyVoice";
+import CoverMyRecording from "../components/audio/CoverMyRecording";
 import VoiceConsentDialog from "../components/audio/VoiceConsentDialog";
 import VoiceClipManager from "../components/audio/VoiceClipManager";
 import VoiceMarkupToolbar from "../components/audio/VoiceMarkupToolbar";
@@ -2733,7 +2734,9 @@ const AudioFoundryPage = () => {
                     <Box>
                       <ScheduleRequestButton job={scheduledSong} disabled={loading} />
                     </Box>
-                    {/* Experimental; renders nothing unless its switch in Settings is on. */}
+                    {/* ACE-Step 1.5 plays a library recording again in another style. */}
+                    <CoverMyRecording onOpenModels={openModels} />
+                    {/* Experimental; while its switch in Settings is off, a line links there. */}
                     <SingInMyVoice
                       clips={voiceClipLibrary}
                       madeSong={result?.document_id ? { id: result.document_id } : null}
