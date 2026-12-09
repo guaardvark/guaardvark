@@ -28,12 +28,26 @@
     "tall": "Pionowy 9:16"
   },
   "looks": {
-    "midnight": "Północ",
-    "ember": "Żar",
-    "forest": "Las",
-    "paper": "Papier",
-    "signal": "Sygnał",
-    "tide": "Przypływ"
+    "high-tech": "High-Tech",
+    "cool": "Cool",
+    "calm": "Spokojny",
+    "badass": "Twardy",
+    "suave": "Elegancki",
+    "inspiration": "Inspiracja",
+    "motivation": "Motywacja",
+    "fun": "Zabawny",
+    "serious": "Poważny"
+  },
+  "lookBlurbs": {
+    "high-tech": "Siatka, znaczniki HUD, tekst, który się wpisuje i migocze",
+    "cool": "Neonowe gradienty, obracające się łuki, płynne przesunięcia",
+    "calm": "Łagodne wzgórza, powolne przejścia, nic nagłego",
+    "badass": "Czerń, czerwień i pazur; słowa wpadają z hukiem i drżą",
+    "suave": "Grafit i złoto, wiersze odsłaniane zza maski",
+    "inspiration": "Wschód słońca, obracające się promienie, słowa, które rozkwitają",
+    "motivation": "Linie prędkości i szewrony; każde słowo pojawia się, gdy pada",
+    "fun": "Jaskrawe kształty i okrągłe litery, które spadają i podskakują",
+    "serious": "Łupek, jedna bursztynowa linia, prosto i spokojnie"
   },
   "plan": {
     "title": "Tytuł",

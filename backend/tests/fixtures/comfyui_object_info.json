@@ -4,16 +4,25 @@
   "comfyui_version": "0.34.0",
   "missing": [],
   "source": "scripts/comfyui_object_info_snapshot.py",
-  "added": {
-   "captured": "2026-12-06",
-   "classes": [
-    "ImageFromBatch",
-    "LatentConcat",
-    "LatentCut",
-    "WanSoundImageToVideoExtend"
-   ],
-   "comfyui_version": "0.46.0"
-  }
+  "added": [
+   {
+    "captured": "2026-12-06",
+    "classes": [
+     "ImageFromBatch",
+     "LatentConcat",
+     "LatentCut",
+     "WanSoundImageToVideoExtend"
+    ],
+    "comfyui_version": "0.46.0"
+   },
+   {
+    "captured": "2026-12-09",
+    "classes": [
+     "ConditioningCombine"
+    ],
+    "comfyui_version": "0.46.0"
+   }
+  ]
  },
  "nodes": {
   "AudioEncoderEncode": {
@@ -5430,6 +5439,34 @@
     "latent"
    ],
    "python_module": "comfy_extras.nodes_wan"
+  },
+  "ConditioningCombine": {
+   "input": {
+    "required": {
+     "conditioning_1": [
+      "CONDITIONING"
+     ],
+     "conditioning_2": [
+      "CONDITIONING"
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "conditioning_1",
+     "conditioning_2"
+    ]
+   },
+   "output": [
+    "CONDITIONING"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "CONDITIONING"
+   ],
+   "python_module": "nodes"
   }
  }
 }

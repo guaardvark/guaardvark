@@ -28,12 +28,26 @@
     "tall": "Hoch 9:16"
   },
   "looks": {
-    "midnight": "Mitternacht",
-    "ember": "Glut",
-    "forest": "Wald",
-    "paper": "Papier",
-    "signal": "Signal",
-    "tide": "Gezeiten"
+    "high-tech": "High-Tech",
+    "cool": "Cool",
+    "calm": "Ruhig",
+    "badass": "Knallhart",
+    "suave": "Elegant",
+    "inspiration": "Inspiration",
+    "motivation": "Motivation",
+    "fun": "Verspielt",
+    "serious": "Seriös"
+  },
+  "lookBlurbs": {
+    "high-tech": "Raster, HUD-Markierungen, Text, der sich eintippt und flackert",
+    "cool": "Neonverläufe, kreisende Bögen, sanftes Gleiten",
+    "calm": "Sanfte Hügel, langsame Überblendungen, nichts Abruptes",
+    "badass": "Schwarz, Rot und Biss; Wörter knallen herein und beben",
+    "suave": "Anthrazit und Gold, Zeilen, die hinter einer Maske hervortreten",
+    "inspiration": "Ein Sonnenaufgang, kreisende Lichtstrahlen, Wörter, die aufblühen",
+    "motivation": "Speedlines und Winkel; jedes Wort landet, wenn es gesagt wird",
+    "fun": "Bunte Formen und runde Buchstaben, die fallen und hüpfen",
+    "serious": "Schiefergrau, eine bernsteinfarbene Linie, schlicht und ruhig"
   },
   "plan": {
     "title": "Titel",

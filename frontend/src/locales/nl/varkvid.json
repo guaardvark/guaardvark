@@ -28,12 +28,26 @@
     "tall": "Hoog 9:16"
   },
   "looks": {
-    "midnight": "Midnight",
-    "ember": "Ember",
-    "forest": "Forest",
-    "paper": "Paper",
-    "signal": "Signal",
-    "tide": "Tide"
+    "high-tech": "High-Tech",
+    "cool": "Cool",
+    "calm": "Rustig",
+    "badass": "Stoer",
+    "suave": "Stijlvol",
+    "inspiration": "Inspiratie",
+    "motivation": "Motivatie",
+    "fun": "Vrolijk",
+    "serious": "Serieus"
+  },
+  "lookBlurbs": {
+    "high-tech": "Raster, HUD-tekens, tekst die zich intypt en glitcht",
+    "cool": "Neonverlopen, draaiende bogen, soepel glijden",
+    "calm": "Zachte heuvels, trage overgangen, niets plotseling",
+    "badass": "Zwart, rood en ruw; woorden slaan in en trillen",
+    "suave": "Antraciet en goud, regels die achter een masker tevoorschijn komen",
+    "inspiration": "Een zonsopgang, draaiende lichtstralen, woorden die opbloeien",
+    "motivation": "Snelheidslijnen en chevrons; elk woord landt als het gezegd wordt",
+    "fun": "Felle vormen en ronde letters die vallen en stuiteren",
+    "serious": "Leisteen, één amberkleurige lijn, sober en rustig"
   },
   "plan": {
     "title": "Titel",

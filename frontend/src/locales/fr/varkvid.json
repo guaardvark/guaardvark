@@ -28,12 +28,26 @@
     "tall": "Vertical 9:16"
   },
   "looks": {
-    "midnight": "Minuit",
-    "ember": "Braise",
-    "forest": "Forêt",
-    "paper": "Papier",
-    "signal": "Signal",
-    "tide": "Marée"
+    "high-tech": "High-Tech",
+    "cool": "Cool",
+    "calm": "Calme",
+    "badass": "Badass",
+    "suave": "Raffiné",
+    "inspiration": "Inspiration",
+    "motivation": "Motivation",
+    "fun": "Ludique",
+    "serious": "Sérieux"
+  },
+  "lookBlurbs": {
+    "high-tech": "Grille, repères HUD, texte qui se tape et scintille",
+    "cool": "Dégradés néon, arcs qui tournent, glissements fluides",
+    "calm": "Collines douces, fondus lents, rien de brusque",
+    "badass": "Noir, rouge et grain ; les mots claquent et tremblent",
+    "suave": "Anthracite et or, des lignes dévoilées derrière un masque",
+    "inspiration": "Un lever de soleil, des rayons qui tournent, des mots qui éclosent",
+    "motivation": "Lignes de vitesse et chevrons ; chaque mot arrive quand il est dit",
+    "fun": "Formes vives et lettres rondes qui tombent et rebondissent",
+    "serious": "Ardoise, un filet ambré, sobre et posé"
   },
   "plan": {
     "title": "Titre",
