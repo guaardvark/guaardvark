@@ -538,7 +538,14 @@ class ImageGeneratorTool(BaseTool):
             low = err.lower()
             if "out of memory" in low:
                 kind = RenderErrorKind.OOM
-            if "out of memory" in low or "cuda" in low:
+            if "refusing to run" in low and "on cpu" in low:
+                # The generator found no usable GPU; "out of memory" would send the person after the wrong cause.
+                err = (
+                    "The image model could not use the GPU, and it is too large to run "
+                    "on the CPU. Try again in a moment; if it keeps happening, restart "
+                    "Guaardvark."
+                )
+            elif "out of memory" in low or "cuda" in low:
                 err = (
                     "The GPU ran out of memory generating this image. "
                     "Try a smaller size, a lighter model, or wait for other "

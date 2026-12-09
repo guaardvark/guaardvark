@@ -1997,8 +1997,29 @@ _IMAGE_RETRY_RE = re.compile(
 )
 
 
-def _is_image_retry_message(message: str) -> bool:
-    return bool(_IMAGE_RETRY_RE.fullmatch((message or "").strip()))
+# With a failed prompt waiting, a short message with one of these and no new subject is a retry too
+# ("try that duck again please", "one more try at that picture").
+_IMAGE_RETRY_CUE_RE = re.compile(
+    r"\b(?:again|retry|one\s+more\s+(?:try|time|go|shot|attempt)|another\s+(?:try|go|shot|attempt))\b",
+    re.IGNORECASE,
+)
+_IMAGE_RETRY_WORDS = frozenset("try retry again one more another go shot attempt give at it".split())
+
+
+def _is_image_retry_message(message: str, pending: Optional[str] = None) -> bool:
+    """The whole message is a retry, or, when ``pending`` (the prompt that failed) is given, a short message
+    with a retry cue whose other words are filler or words of that prompt. A message that adds anything
+    ("try again with a hat") is not a retry: the chat model folds the change in."""
+    text = (message or "").strip()
+    if _IMAGE_RETRY_RE.fullmatch(text):
+        return True
+    if not pending or not _IMAGE_RETRY_CUE_RE.search(text):
+        return False
+    words = re.findall(r"[a-z0-9']+", text.lower().replace("\u2019", "'"))
+    if not words or len(words) > 12:
+        return False
+    prompt_words = set(re.findall(r"[a-z0-9']+", pending.lower()))
+    return all(w in _IMAGE_RETRY_WORDS or w in _REFERENCE_ONLY_WORDS or w in prompt_words for w in words)
 
 
 # Identity generate: new scene, same face. Must not steal "put a hat on this person".
@@ -2141,7 +2162,7 @@ def _pin_image_generation_tools(
     keywords, tools = TOOL_CONTEXT_KEYWORDS["image"]
     should_pin = _wants_image_tools(message)
     if not should_pin and session_id and _SESSION_PENDING_IMAGE_PROMPT.get(session_id):
-        if _is_image_retry_message(message):
+        if _is_image_retry_message(message, _SESSION_PENDING_IMAGE_PROMPT.get(session_id)):
             should_pin = True
     if not should_pin:
         return selected
@@ -4962,7 +4983,7 @@ class UnifiedChatEngine:
     ) -> Optional[Dict[str, Any]]:
         """After GPU-busy failure, 'try again' re-invokes generate_image with stored prompt."""
         pending = _SESSION_PENDING_IMAGE_PROMPT.get(session_id)
-        if not pending or not _is_image_retry_message(message):
+        if not pending or not _is_image_retry_message(message, pending):
             return None
         if not self.registry.get_tool("generate_image"):
             return None

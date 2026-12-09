@@ -308,6 +308,7 @@ def compute_facts(
         "last_image": last_image,
         "has_recent_image": has_image or (last_image and image_focus),
         "pending_image_prompt": bool(ue._SESSION_PENDING_IMAGE_PROMPT.get(sid)),
+        "pending_image_text": ue._SESSION_PENDING_IMAGE_PROMPT.get(sid) or "",
         "pending_image_edit": pending_edit_ready,
         "screen_active": screen_active,
         "screen_viewer_open": bool(opts.get("screen_viewer_open", False)),
@@ -449,7 +450,8 @@ def _engine_intercept(msg: str, opts: Mapping[str, Any], facts: Mapping[str, Any
         return Route.DIRECT_TOOL, {"tool": facts["slash_tool"], "registered": facts["slash_tool"] in tools}
 
     retry = ue._is_image_retry_message(msg)
-    if retry and facts["pending_image_prompt"] and "generate_image" in tools:
+    image_retry = ue._is_image_retry_message(msg, facts.get("pending_image_text"))
+    if image_retry and facts["pending_image_prompt"] and "generate_image" in tools:
         return Route.IMAGE_RETRY, {"tool": "generate_image"}
     if retry and facts["pending_image_edit"] and "edit_image" in tools:
         return Route.EDIT_RETRY, {"tool": "edit_image"}
@@ -523,6 +525,7 @@ def compute_triggers(message: str, options: Optional[Mapping[str, Any]], facts: 
     stripped = msg.strip()
     has_picture = facts["has_image"] or facts["last_image"]
     retry = ue._is_image_retry_message(msg)
+    image_retry = ue._is_image_retry_message(msg, facts.get("pending_image_text"))
     fired = []
 
     def check(family: str, hit) -> None:
@@ -537,7 +540,7 @@ def compute_triggers(message: str, options: Optional[Mapping[str, Any]], facts: 
     check("media", facts["reflex"] or any(p.match(stripped) for p, _t, _f in ue.UnifiedChatEngine._MEDIA_PATTERNS))
     check("image", ue._has_explicit_image_gen_intent(lower, draw_anywhere=True)
           or ue._SLASH_IMAGE_RE.match(lower) or ab.is_pure_image_request(msg, opts)
-          or (retry and facts["pending_image_prompt"]))
+          or (image_retry and facts["pending_image_prompt"]))
     check("edit", (has_picture and ue._IMAGE_EDIT_VERB_RE.search(msg))
           or (retry and facts["pending_image_edit"]))
     check("named_image", has_picture and (ue._IDENTITY_INTENT_RE.search(msg) or ue._BG_REMOVE_RE.search(msg)
@@ -561,7 +564,7 @@ def compute_triggers(message: str, options: Optional[Mapping[str, Any]], facts: 
     candidates = [Route.CHAT]
     for family in fired:
         for route in TRIGGER_ROUTES[family]:
-            if route is Route.IMAGE_RETRY and not (retry and facts["pending_image_prompt"]):
+            if route is Route.IMAGE_RETRY and not (image_retry and facts["pending_image_prompt"]):
                 continue
             if route is Route.EDIT_RETRY and not (retry and facts["pending_image_edit"]):
                 continue
@@ -767,6 +770,7 @@ def turn_row(turn: TurnDecision, message: Optional[str] = None, *, llm_debug: bo
     facts.pop("tools", None)
     offer = facts.get("pending_offer")
     urls = facts.get("urls") or ()
+    pending_text = facts.pop("pending_image_text", "")
     facts["pending_offer"] = bool(offer)
     facts["urls"] = len(urls)
     row: Dict[str, Any] = {
@@ -791,6 +795,7 @@ def turn_row(turn: TurnDecision, message: Optional[str] = None, *, llm_debug: bo
     if llm_debug:
         row["message"] = message
         row["pending_offer_text"] = offer
+        row["pending_image_text"] = pending_text
         row["url_list"] = list(urls)
     return row
 
