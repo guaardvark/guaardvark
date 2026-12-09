@@ -199,11 +199,20 @@ def statement(ctx: SceneContext, shot: Dict) -> None:
         font = design.face(block.font, block.size, " ".join(block.lines))
         tracking = block.size * block.font.tracking / 1000
         pad = 34 * u
+        block_pad = block.size * 0.14
+        picked = {design._bare(word) for word in words}
         for i, (picture, line, times) in enumerate(zip(bright, block.lines, ctx.word_times(block.lines))):
             parts = line.split()
             full = design.text_width(line, font, tracking) + pad * 2
-            gap = design.text_width(" ", font, tracking) / 2
-            shares = [min(1.0, (design.text_width(" ".join(parts[:k + 1]), font, tracking) + gap + pad) / full)
+            space = design.text_width(" ", font, tracking)
+            # A marked word's block reaches into the space beside it, so the edge between two
+            # words sits clear of whichever block is there.
+            reach = block_pad if look.marker else 0.0
+            marked = [design._bare(part) in picked for part in parts] + [False]
+            gaps = [space / 2 if marked[k] == marked[k + 1] else
+                    (min(space - 1, reach + 2) if marked[k] else max(1.0, space - reach - 2))
+                    for k in range(len(parts))]
+            shares = [min(1.0, (design.text_width(" ".join(parts[:k + 1]), font, tracking) + gaps[k] + pad) / full)
                       for k in range(len(parts))]
             shares[-1] = 1.0
             ctx.add(picture, f"line{i}", 0.0, enter="none", enter_s=0.0,
