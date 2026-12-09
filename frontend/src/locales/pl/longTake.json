@@ -22,7 +22,17 @@
     "camera": "Kamera",
     "plan": "Planuj ujęcie",
     "planning": "Planowanie…",
-    "replan": "Zaplanuj ponownie"
+    "replan": "Zaplanuj ponownie",
+    "motion": "Ruch, jeden tekst dla całego ujęcia",
+    "motionHelp": "Co porusza się podczas ujęcia, najpierw kamera. Model wideo otrzymuje ten jeden tekst dla całego ujęcia.",
+    "opensOn": "Otwiera na",
+    "endsOn": "Kończy na",
+    "choosePicture": "Wybierz obraz…",
+    "clearPicture": "Usuń ten obraz",
+    "endsOnHelp": "Zoom w głąb (push-in) jest budowany wstecz od obrazu, na którym kończy, więc ujęcie z zoomem w głąb łączy się z nim płynnie.",
+    "opensOnHelp": "Zoom w tył (pull-back) jest budowany w przód od obrazu, na którym się otwiera.",
+    "pickOpening": "Wybierz obraz, na którym otwiera się ujęcie",
+    "pickClosing": "Wybierz obraz, na którym kończy się ujęcie"
   },
   "facts": "{{seconds}} s · {{keyframes}} kluczowych klatek · {{width}}×{{height}}",
   "speed": {
@@ -40,7 +50,8 @@
     "label": "Obsada",
     "none": "Brak",
     "empty": "Żaden członek Biblioteki Obsady nie posiada wytrenowanego LoRA",
-    "noSharedModel": "Nie posiada LoRA dla modelu, który jest współdzielony przez wybraną obsadę"
+    "noSharedModel": "Nie posiada LoRA dla modelu, który jest współdzielony przez wybraną obsadę",
+    "note": "LoRAs obsady kształtują kluczowe klatki. Model wideo nie posiada LoRA dla twarzy, więc może dochodzić do rozbieżności między kluczowymi klatkami."
   },
   "actions": {
     "makeKeyframes": "Utwórz kluczowe klatki",
@@ -49,7 +60,11 @@
     "keyframesNeeded_many": "{{count}} kluczowych klatek wciąż wymaga obrazów.",
     "keyframesNeeded_one": "1 kluczowa klatka wciąż wymaga obrazu.",
     "keyframesReady": "Każda kluczowa klatka ma swój obraz.",
-    "download": "Pobierz"
+    "download": "Pobierz",
+    "stop": "Zatrzymaj",
+    "replan": "Zaplanuj ponownie",
+    "replanConfirm": "Zaplanuj ponownie na podstawie briefu? Plan i wygenerowane kluczowe klatki zostaną zastąpione. Obrazy dodane na początku lub końcu zostaną zachowane.",
+    "replanConfirmLabel": "Zaplanuj ponownie"
   },
   "status": {
     "new": "Jeszcze nie zaplanowane",
@@ -58,17 +73,35 @@
     "ready": "Gotowe",
     "done": "Ujęcie wyrenderowane",
     "failed": "Błąd",
-    "running": "W trakcie"
+    "running": "W trakcie",
+    "stopped": "Zatrzymane"
   },
   "progress": {
     "plan": "Planowanie ujęcia · {{elapsed}}",
     "keyframes": "Tworzenie klatek kluczowych: {{done}} z {{total}} ma obraz · {{elapsed}}",
     "segments": "Renderowanie ujęcia · {{elapsed}}",
-    "join": "Łączenie klipów · {{elapsed}}"
+    "join": "Łączenie klipów · {{elapsed}}",
+    "segmentsOf": "Renderowanie ujęcia · {{elapsed}} z około {{estimate}}",
+    "queued": "Oczekiwanie na wolny procesor · {{elapsed}}",
+    "phase": {
+      "gpu_wait": "Oczekiwanie na GPU",
+      "sampling": "Model wideo generuje próbki",
+      "tone": "Wyrównywanie jasności",
+      "retime": "Wyrównywanie zoomu",
+      "measure": "Mierzenie skoków"
+    }
   },
   "player": {
     "empty": "Ujęcie zostanie tu odtworzone po wyrenderowaniu.",
-    "cleared": "Plan zmienił się od ostatniego renderowania. Wyrenderuj ujęcie ponownie, aby je zobaczyć."
+    "cleared": "Plan zmienił się od ostatniego renderowania. Wyrenderuj ujęcie ponownie, aby je zobaczyć.",
+    "stale": "Plan zmienił się po tym renderze. Jest to ostatni wyrenderowany take.",
+    "staleChip": "Nieaktualne",
+    "jump": "Skok w czasie {{time}}: {{ratio}}× ruchu wokół niego",
+    "join": "Połączenie kluczowych klatek w czasie {{time}}: {{ratio}}× ruchu wokół niego",
+    "jumpsNone": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. Żaden nie przekracza {{ratio}}×.",
+    "jumpsSome_few": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
+    "jumpsSome_many": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
+    "jumpsSome_one": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×."
   },
   "strip": {
     "empty": "Zaplanuj ujęcie lub wybierz istniejące, aby zobaczyć jego klatki kluczowe.",
@@ -79,7 +112,8 @@
     "noMotion": "Brak ruchu",
     "editMotion": "Kliknij, aby edytować ruch w tym fragmencie",
     "menu": "Akcje klatek kluczowych",
-    "hint": "Przeciągnij klatkę kluczową, aby ją przesunąć. Kliknij prawym przyciskiem myszy, aby uzyskać więcej opcji."
+    "hint": "Przeciągnij klatkę kluczową, aby ją przesunąć. Kliknij prawym przyciskiem myszy, aby uzyskać więcej opcji.",
+    "note": "Notatka planisty dla tego odcinka. Take jest renderowany z tekstu Motion."
   },
   "keyframeStatus": {
     "done": "Gotowe",
@@ -119,5 +153,31 @@
   "errors": {
     "list": "Nie można załadować ujęć",
     "load": "Nie można załadować tego ujęcia"
+  },
+  "estimate": {
+    "minutes": "{{count}} min",
+    "hours": "{{hours}} h {{minutes}} min",
+    "measured": "Około {{time}} na karcie {{vram}} GB: ten czas trwania został wyrenderowany z tą prędkością.",
+    "scaled": "Około {{time}} na karcie {{vram}} GB, skalowane z wyrenderowanych take'ów. Ten czas trwania nie był renderowany w tym rozmiarze.",
+    "standard": "Około {{time}} na karcie {{vram}} GB. Żaden take nie był renderowany w Standardzie; wartość jest skalowana z pojedynczych klipów.",
+    "rendered": "{{seconds}} s to czas trwania, który został wyrenderowany.",
+    "renderReplaces": "Renderowanie zastępuje cały take."
+  },
+  "zoom": {
+    "label": "Przybliżenie na klucz klatki (×)",
+    "help": "{{total}}× w tym ujęciu. Wyrenderowano tylko {{default}}.",
+    "anchor": "Przesuwa się w stronę",
+    "anchors": {
+      "center": "Środek",
+      "top": "Góra",
+      "bottom": "Dół",
+      "left": "Lewo",
+      "right": "Prawo",
+      "topLeft": "Lewy górny róg",
+      "topRight": "Prawy górny róg",
+      "bottomLeft": "Lewy dolny róg",
+      "bottomRight": "Prawy dolny róg",
+      "custom": "Własny ({{x}}, {{y}})"
+    }
   }
 }

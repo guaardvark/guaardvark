@@ -22,7 +22,17 @@
     "camera": "Camera",
     "plan": "Plan take",
     "planning": "Plannen…",
-    "replan": "Opnieuw plannen"
+    "replan": "Opnieuw plannen",
+    "motion": "Beweging, één tekst voor de hele take",
+    "motionHelp": "Wat beweegt tijdens de take, eerst de camera. Het videomodel krijgt deze ene tekst voor de hele take.",
+    "opensOn": "Begint bij",
+    "endsOn": "Eindigt bij",
+    "choosePicture": "Kies een afbeelding…",
+    "clearPicture": "Verwijder deze afbeelding",
+    "endsOnHelp": "Een push-in wordt achterwaarts opgebouwd vanaf de afbeelding waarop het eindigt, zodat een take die naar binnen zoomt er naadloos aansluit.",
+    "opensOnHelp": "Een pull-back wordt voorwaarts opgebouwd vanaf de afbeelding waarop het begint.",
+    "pickOpening": "Kies de afbeelding waarop de take begint",
+    "pickClosing": "Kies de afbeelding waarop de take eindigt"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -40,7 +50,8 @@
     "label": "Cast",
     "none": "Geen",
     "empty": "Geen lid van de Cast Bibliotheek heeft een getrainde LoRA",
-    "noSharedModel": "Heeft geen LoRA voor een model dat de gekozen cast deelt"
+    "noSharedModel": "Heeft geen LoRA voor een model dat de gekozen cast deelt",
+    "note": "Cast LoRAs vormen de keyframes. Het videomodel heeft geen LoRA voor een gezicht, dus het kan tussen keyframes door afwijken."
   },
   "actions": {
     "makeKeyframes": "Keyframes maken",
@@ -48,7 +59,11 @@
     "keyframesNeeded_one": "Keyframe {{count}} heeft nog geen afbeelding.",
     "keyframesNeeded_other": "Keyframes {{count}} hebben nog geen afbeeldingen.",
     "keyframesReady": "Elk keyframe heeft een afbeelding.",
-    "download": "Downloaden"
+    "download": "Downloaden",
+    "stop": "Stop",
+    "replan": "Opnieuw plannen",
+    "replanConfirm": "Opnieuw plannen vanaf de brief? Het plan en de gegenereerde keyframes worden vervangen. Afbeeldingen die je aan het begin of einde hebt geplaatst, blijven behouden.",
+    "replanConfirmLabel": "Opnieuw plannen"
   },
   "status": {
     "new": "Nog niet gepland",
@@ -57,17 +72,34 @@
     "ready": "Klaar",
     "done": "Take gerenderd",
     "failed": "Mislukt",
-    "running": "Bezig"
+    "running": "Bezig",
+    "stopped": "Gestopt"
   },
   "progress": {
     "plan": "Shot plannen · {{elapsed}}",
     "keyframes": "Keyframes maken: {{done}} van {{total}} hebben een beeld · {{elapsed}}",
     "segments": "Take renderen · {{elapsed}}",
-    "join": "Clips samenvoegen · {{elapsed}}"
+    "join": "Clips samenvoegen · {{elapsed}}",
+    "segmentsOf": "Renderen van de take · {{elapsed}} van ongeveer {{estimate}}",
+    "queued": "Wachten op een worker · {{elapsed}}",
+    "phase": {
+      "gpu_wait": "Wachten op de GPU",
+      "sampling": "Het videomodel is aan het samplen",
+      "tone": "Helderheid egaliseren",
+      "retime": "Zoom egaliseren",
+      "measure": "Sprongen meten"
+    }
   },
   "player": {
     "empty": "De take wordt hier afgespeeld zodra deze is gerenderd.",
-    "cleared": "Het plan is sinds de laatste render gewijzigd. Render de take opnieuw om deze te zien."
+    "cleared": "Het plan is sinds de laatste render gewijzigd. Render de take opnieuw om deze te zien.",
+    "stale": "Het plan is na deze render veranderd. Dit is de laatste gerenderde take.",
+    "staleChip": "Verouderd",
+    "jump": "Sprong bij {{time}}: {{ratio}}× de beweging eromheen",
+    "join": "Keyframe-verbinding bij {{time}}: {{ratio}}× de beweging eromheen",
+    "jumpsNone": "Markeringen tonen keyframe-verbindingen en de zwaarste sprongen gemeten in deze take. Geen is boven {{ratio}}×.",
+    "jumpsSome_one": "Markeringen tonen keyframe-verbindingen en de zwaarste sprongen gemeten in deze take. {{count}} is boven {{ratio}}×.",
+    "jumpsSome_other": "Markeringen tonen keyframe-verbindingen en de zwaarste sprongen gemeten in deze take. {{count}} zijn boven {{ratio}}×."
   },
   "strip": {
     "empty": "Plan een take, of kies een bestaande, om de keyframes te zien.",
@@ -78,7 +110,8 @@
     "noMotion": "Geen beweging geschreven",
     "editMotion": "Klik om te bewerken wat in dit segment beweegt",
     "menu": "Keyframe acties",
-    "hint": "Sleep een keyframe om het te verplaatsen. Klik met de rechtermuisknop voor meer."
+    "hint": "Sleep een keyframe om het te verplaatsen. Klik met de rechtermuisknop voor meer.",
+    "note": "De notitie van de planner voor dit segment. De take is gerenderd vanuit de Motion-tekst."
   },
   "keyframeStatus": {
     "done": "Klaar",
@@ -118,5 +151,31 @@
   "errors": {
     "list": "Kon de takes niet laden",
     "load": "Kon deze take niet laden"
+  },
+  "estimate": {
+    "minutes": "{{count}} min",
+    "hours": "{{hours}} u {{minutes}} min",
+    "measured": "Ongeveer {{time}} op een {{vram}} GB kaart: deze lengte is met deze snelheid gerenderd.",
+    "scaled": "Ongeveer {{time}} op een {{vram}} GB kaart, geschaald vanuit gerenderde takes. Deze lengte is niet gerenderd in deze grootte.",
+    "standard": "Ongeveer {{time}} op een {{vram}} GB kaart. Geen take is gerenderd in Standard; het getal is geschaald vanuit losse clips.",
+    "rendered": "{{seconds}} s is de lengte die is gerenderd.",
+    "renderReplaces": "Rendering vervangt de hele take."
+  },
+  "zoom": {
+    "label": "Dichter per keyframe (×)",
+    "help": "{{total}}× over deze take. Alleen {{default}} is gerenderd.",
+    "anchor": "Verplaatst naar",
+    "anchors": {
+      "center": "Midden",
+      "top": "Boven",
+      "bottom": "Onder",
+      "left": "Links",
+      "right": "Rechts",
+      "topLeft": "Linksboven",
+      "topRight": "Rechtsboven",
+      "bottomLeft": "Linksonder",
+      "bottomRight": "Rechtsonder",
+      "custom": "Aangepast ({{x}}, {{y}})"
+    }
   }
 }

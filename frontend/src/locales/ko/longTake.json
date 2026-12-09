@@ -22,7 +22,17 @@
     "camera": "카메라",
     "plan": "테이크 계획",
     "planning": "계획 중…",
-    "replan": "다시 계획"
+    "replan": "다시 계획",
+    "motion": "모션, 전체 테이크에 대한 텍스트 하나",
+    "motionHelp": "테이크 중 움직이는 요소(카메라 우선). 비디오 모델이 전체 테이크에 대해 이 텍스트 하나를 사용합니다.",
+    "opensOn": "시작 장면",
+    "endsOn": "종료 장면",
+    "choosePicture": "사진 선택…",
+    "clearPicture": "이 사진 제거",
+    "endsOnHelp": "푸시인(Push-in)은 종료 장면 사진을 기준으로 역방향으로 생성되므로, 푸시인 테이크가 매끄럽게 연결됩니다.",
+    "opensOnHelp": "풀백(Pull-back)은 시작 장면 사진을 기준으로 정방향으로 생성됩니다.",
+    "pickOpening": "테이크가 시작되는 사진 선택",
+    "pickClosing": "테이크가 종료되는 사진 선택"
   },
   "facts": "{{seconds}}초 · {{keyframes}}개 키프레임 · {{width}}×{{height}}",
   "speed": {
@@ -40,14 +50,19 @@
     "label": "캐스트",
     "none": "없음",
     "empty": "학습된 LoRA를 가진 캐스트 라이브러리 멤버가 없습니다",
-    "noSharedModel": "선택한 캐스트가 공유하는 모델에 대한 LoRA가 없습니다"
+    "noSharedModel": "선택한 캐스트가 공유하는 모델에 대한 LoRA가 없습니다",
+    "note": "Cast LoRA가 키프레임을 형성합니다. 비디오 모델은 얼굴에 대한 LoRA가 없으므로 키프레임 사이에서 변형이 발생할 수 있습니다."
   },
   "actions": {
     "makeKeyframes": "키프레임 생성",
     "renderTake": "테이크 렌더링",
     "keyframesNeeded_other": "{{count}}개의 키프레임에 아직 이미지가 없습니다.",
     "keyframesReady": "모든 키프레임에 이미지가 있습니다.",
-    "download": "다운로드"
+    "download": "다운로드",
+    "stop": "중지",
+    "replan": "다시 계획",
+    "replanConfirm": "브리프를 바탕으로 다시 계획하시겠습니까? 계획과 생성된 키프레임이 교체됩니다. 시작이나 끝에 배치한 사진은 유지됩니다.",
+    "replanConfirmLabel": "다시 계획"
   },
   "status": {
     "new": "아직 계획되지 않음",
@@ -56,17 +71,33 @@
     "ready": "준비됨",
     "done": "테이크 렌더링 완료",
     "failed": "실패",
-    "running": "실행 중"
+    "running": "실행 중",
+    "stopped": "중지됨"
   },
   "progress": {
     "plan": "샷 계획 중 · {{elapsed}}",
     "keyframes": "키프레임 생성 중: {{done}} / {{total}} 완료 · {{elapsed}}",
     "segments": "테이크 렌더링 중 · {{elapsed}}",
-    "join": "클립 병합 중 · {{elapsed}}"
+    "join": "클립 병합 중 · {{elapsed}}",
+    "segmentsOf": "테이크 렌더링 중 · {{elapsed}} / 약 {{estimate}}",
+    "queued": "작업자 대기 중 · {{elapsed}}",
+    "phase": {
+      "gpu_wait": "GPU 대기 중",
+      "sampling": "비디오 모델 샘플링 중",
+      "tone": "밝기 균일화",
+      "retime": "줌 균일화",
+      "measure": "점프 측정 중"
+    }
   },
   "player": {
     "empty": "렌더링이 완료되면 테이크가 여기에 재생됩니다.",
-    "cleared": "마지막 렌더링 이후 계획이 변경되었습니다. 테이크를 다시 렌더링하여 확인하세요."
+    "cleared": "마지막 렌더링 이후 계획이 변경되었습니다. 테이크를 다시 렌더링하여 확인하세요.",
+    "stale": "이 렌더링 이후 계획이 변경되었습니다. 이것은 마지막으로 렌더링된 테이크입니다.",
+    "staleChip": "오래됨",
+    "jump": "{{time}}에서 점프: 주변 움직임의 {{ratio}}×",
+    "join": "{{time}}에서 키프레임 결합: 주변 움직임의 {{ratio}}×",
+    "jumpsNone": "마크는 이 테이크에서 측정된 키프레임 결합 및 가장 큰 점프를 표시합니다. {{ratio}}×를 초과하는 항목이 없습니다.",
+    "jumpsSome_other": "마크는 이 테이크에서 측정된 키프레임 결합 및 가장 큰 점프를 표시합니다. {{count}}개가 {{ratio}}×를 초과합니다."
   },
   "strip": {
     "empty": "키프레임을 보려면 테이크를 계획하거나 선택하세요.",
@@ -77,7 +108,8 @@
     "noMotion": "기록된 모션 없음",
     "editMotion": "클릭하여 이 구간의 움직임을 편집하세요",
     "menu": "키프레임 작업",
-    "hint": "키프레임을 드래그하여 이동하세요. 추가 옵션은 우클릭하세요."
+    "hint": "키프레임을 드래그하여 이동하세요. 추가 옵션은 우클릭하세요.",
+    "note": "이 구간에 대한 플래너의 노트입니다. 테이크는 Motion 텍스트로부터 렌더링됩니다."
   },
   "keyframeStatus": {
     "done": "준비됨",
@@ -117,5 +149,31 @@
   "errors": {
     "list": "테이크를 불러올 수 없습니다",
     "load": "이 테이크를 불러올 수 없습니다"
+  },
+  "estimate": {
+    "minutes": "{{count}}분",
+    "hours": "{{hours}}시간 {{minutes}}분",
+    "measured": "{{vram}} GB 카드에서 약 {{time}} 소요: 이 길이는 이 속도로 렌더링되었습니다.",
+    "scaled": "렌더링된 테이크를 기준으로 스케일링된 {{vram}} GB 카드에서의 약 {{time}}입니다. 이 길이는 이 크기로 렌더링된 적이 없습니다.",
+    "standard": "{{vram}} GB 카드에서 약 {{time}}입니다. Standard로 렌더링된 테이크가 없으므로, 이 수치는 단일 클립에서 스케일링된 값입니다.",
+    "rendered": "렌더링된 길이는 {{seconds}}초입니다.",
+    "renderReplaces": "렌더링 시 테이크 전체가 교체됩니다."
+  },
+  "zoom": {
+    "label": "키프레임당 확대 (×)",
+    "help": "이 테이크에서 {{total}}× 확대됨. 현재 {{default}}만 렌더링되었습니다.",
+    "anchor": "이동 방향",
+    "anchors": {
+      "center": "중앙",
+      "top": "상단",
+      "bottom": "하단",
+      "left": "왼쪽",
+      "right": "오른쪽",
+      "topLeft": "왼쪽 상단",
+      "topRight": "오른쪽 상단",
+      "bottomLeft": "왼쪽 하단",
+      "bottomRight": "오른쪽 하단",
+      "custom": "사용자 지정 ({{x}}, {{y}})"
+    }
   }
 }

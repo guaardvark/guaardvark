@@ -22,7 +22,17 @@
     "camera": "Caméra",
     "plan": "Planifier la prise",
     "planning": "Planification…",
-    "replan": "Replanifier"
+    "replan": "Replanifier",
+    "motion": "Mouvement, un texte pour toute la prise",
+    "motionHelp": "Ce qui bouge pendant la prise, la caméra en premier. Le modèle vidéo reçoit ce texte unique pour toute la prise.",
+    "opensOn": "Ouvre sur",
+    "endsOn": "Se termine sur",
+    "choosePicture": "Choisir une image…",
+    "clearPicture": "Supprimer cette image",
+    "endsOnHelp": "Un zoom avant est construit à rebours à partir de l'image sur laquelle il se termine, ainsi une prise en zoom avant s'y lie proprement.",
+    "opensOnHelp": "Un zoom arrière est construit vers l'avant à partir de l'image sur laquelle il s'ouvre.",
+    "pickOpening": "Choisir l'image sur laquelle la prise s'ouvre",
+    "pickClosing": "Choisir l'image sur laquelle la prise se termine"
   },
   "facts": "{{seconds}} s · {{keyframes}} images clés · {{width}}×{{height}}",
   "speed": {
@@ -40,7 +50,8 @@
     "label": "Casting",
     "none": "Aucun",
     "empty": "Aucun membre de la Bibliothèque de casting n'a de LoRA entraîné",
-    "noSharedModel": "N'a pas de LoRA pour un modèle partagé par le casting choisi"
+    "noSharedModel": "N'a pas de LoRA pour un modèle partagé par le casting choisi",
+    "note": "Les LoRAs de casting façonnent les images clés. Le modèle vidéo n'a pas de LoRA pour un visage, il peut donc dériver entre les images clés."
   },
   "actions": {
     "makeKeyframes": "Créer les images clés",
@@ -48,7 +59,11 @@
     "keyframesNeeded_one": "{{count}} image clé a encore besoin de son image.",
     "keyframesNeeded_other": "{{count}} images clés ont encore besoin de leurs images.",
     "keyframesReady": "Chaque image clé possède son image.",
-    "download": "Télécharger"
+    "download": "Télécharger",
+    "stop": "Arrêter",
+    "replan": "Planifier à nouveau",
+    "replanConfirm": "Planifier à nouveau à partir du brief ? Le plan et ses images clés générées sont remplacés. Les images placées au début ou à la fin sont conservées.",
+    "replanConfirmLabel": "Planifier à nouveau"
   },
   "status": {
     "new": "Pas encore planifié",
@@ -57,17 +72,34 @@
     "ready": "Prêt",
     "done": "Prise rendue",
     "failed": "Échec",
-    "running": "En cours"
+    "running": "En cours",
+    "stopped": "Arrêté"
   },
   "progress": {
     "plan": "Planification du plan · {{elapsed}}",
     "keyframes": "Création des images clés : {{done}} sur {{total}} ont une image · {{elapsed}}",
     "segments": "Rendu de la prise · {{elapsed}}",
-    "join": "Jonction des clips · {{elapsed}}"
+    "join": "Jonction des clips · {{elapsed}}",
+    "segmentsOf": "Rendu de la prise · {{elapsed}} sur environ {{estimate}}",
+    "queued": "En attente d'un worker · {{elapsed}}",
+    "phase": {
+      "gpu_wait": "En attente du GPU",
+      "sampling": "Le modèle vidéo échantillonne",
+      "tone": "Équilibrage de la luminosité",
+      "retime": "Équilibrage du zoom",
+      "measure": "Mesure des sauts"
+    }
   },
   "player": {
     "empty": "La prise sera jouée ici une fois rendue.",
-    "cleared": "Le plan a changé depuis le dernier rendu. Rendez la prise à nouveau pour la voir."
+    "cleared": "Le plan a changé depuis le dernier rendu. Rendez la prise à nouveau pour la voir.",
+    "stale": "Le plan a changé après ce rendu. Il s'agit de la dernière prise rendue.",
+    "staleChip": "Périmé",
+    "jump": "Saut à {{time}} : {{ratio}}× le mouvement environnant",
+    "join": "Jonction de clé à {{time}} : {{ratio}}× le mouvement environnant",
+    "jumpsNone": "Les marques indiquent les jonctions de clés et les sauts les plus brusques mesurés dans cette prise. Aucun n'est supérieur à {{ratio}}×.",
+    "jumpsSome_one": "Les marques indiquent les jonctions de clés et les sauts les plus brusques mesurés dans cette prise. {{count}} est supérieur à {{ratio}}×.",
+    "jumpsSome_other": "Les marques indiquent les jonctions de clés et les sauts les plus brusques mesurés dans cette prise. {{count}} sont supérieurs à {{ratio}}×."
   },
   "strip": {
     "empty": "Planifiez une prise, ou choisissez-en une, pour voir ses images clés.",
@@ -78,7 +110,8 @@
     "noMotion": "Aucun mouvement écrit",
     "editMotion": "Cliquez pour modifier ce qui bouge dans cet intervalle",
     "menu": "Actions d'image clé",
-    "hint": "Faites glisser une image clé pour la déplacer. Faites un clic droit sur l'une d'elles pour en savoir plus."
+    "hint": "Faites glisser une image clé pour la déplacer. Faites un clic droit sur l'une d'elles pour en savoir plus.",
+    "note": "La note du planificateur pour ce segment. La prise est rendue à partir du texte Motion."
   },
   "keyframeStatus": {
     "done": "Prêt",
@@ -118,5 +151,31 @@
   "errors": {
     "list": "Impossible de charger les prises",
     "load": "Impossible de charger cette prise"
+  },
+  "estimate": {
+    "minutes": "{{count}} min",
+    "hours": "{{hours}} h {{minutes}} min",
+    "measured": "Environ {{time}} sur une carte de {{vram}} GB : cette durée a été rendue à cette vitesse.",
+    "scaled": "Environ {{time}} sur une carte de {{vram}} GB, calculé à partir des prises rendues. Cette durée n'a pas été rendue à cette taille.",
+    "standard": "Environ {{time}} sur une carte de {{vram}} GB. Aucune prise n'a été rendue en Standard ; le chiffre est calculé à partir de clips individuels.",
+    "rendered": "{{seconds}} s est la durée qui a été rendue.",
+    "renderReplaces": "Le rendu remplace la prise entière."
+  },
+  "zoom": {
+    "label": "Plus proche par clé (×)",
+    "help": "{{total}}× sur cette prise. Seul {{default}} a été rendu.",
+    "anchor": "Se déplace vers",
+    "anchors": {
+      "center": "Centre",
+      "top": "Haut",
+      "bottom": "Bas",
+      "left": "Gauche",
+      "right": "Droite",
+      "topLeft": "Haut gauche",
+      "topRight": "Haut droite",
+      "bottomLeft": "Bas gauche",
+      "bottomRight": "Bas droite",
+      "custom": "Personnalisé ({{x}}, {{y}})"
+    }
   }
 }

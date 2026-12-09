@@ -22,7 +22,17 @@
     "camera": "カメラ",
     "plan": "テイクを計画",
     "planning": "計画中…",
-    "replan": "再計画"
+    "replan": "再計画",
+    "motion": "モーション：テイク全体のテキスト",
+    "motionHelp": "テイク中の動き（カメラを優先）。ビデオモデルはこのテイク全体のテキストを1つ受け取ります。",
+    "opensOn": "開始時",
+    "endsOn": "終了時",
+    "choosePicture": "画像を選択…",
+    "clearPicture": "この画像を削除",
+    "endsOnHelp": "プッシュインは終了時の画像から逆方向に構築されるため、プッシュインするテイクをスムーズに結合できます。",
+    "opensOnHelp": "プルバックは開始時の画像から順方向に構築されます。",
+    "pickOpening": "テイクの開始時の画像を選択",
+    "pickClosing": "テイクの終了時の画像を選択"
   },
   "facts": "{{seconds}} 秒 · {{keyframes}} キーフレーム · {{width}}×{{height}}",
   "speed": {
@@ -40,14 +50,19 @@
     "label": "キャスト",
     "none": "なし",
     "empty": "キャストライブラリのメンバーに学習済みLoRAはありません",
-    "noSharedModel": "選択されたキャストが共有するモデル用のLoRAがありません"
+    "noSharedModel": "選択されたキャストが共有するモデル用のLoRAがありません",
+    "note": "Cast LoRAsはキーフレームを形作ります。ビデオモデルには顔用のLoRAがないため、キーフレーム間で変化が生じることがあります。"
   },
   "actions": {
     "makeKeyframes": "キーフレームを作成",
     "renderTake": "テイクをレンダリング",
     "keyframesNeeded_other": "{{count}} 個のキーフレームの画像がまだ必要です。",
     "keyframesReady": "すべてのキーフレームに画像があります。",
-    "download": "ダウンロード"
+    "download": "ダウンロード",
+    "stop": "停止",
+    "replan": "再計画",
+    "replanConfirm": "ブリーフから再計画しますか？計画と生成されたキーフレームは置き換えられます。最初または最後に配置した画像は保持されます。",
+    "replanConfirmLabel": "再計画"
   },
   "status": {
     "new": "未計画",
@@ -56,17 +71,33 @@
     "ready": "準備完了",
     "done": "テイク完了",
     "failed": "失敗",
-    "running": "実行中"
+    "running": "実行中",
+    "stopped": "停止中"
   },
   "progress": {
     "plan": "ショットの計画中 · {{elapsed}}",
     "keyframes": "キーフレーム作成中: {{done}} / {{total}} が画像あり · {{elapsed}}",
     "segments": "テイクのレンダリング中 · {{elapsed}}",
-    "join": "クリップの結合中 · {{elapsed}}"
+    "join": "クリップの結合中 · {{elapsed}}",
+    "segmentsOf": "テイクをレンダリング中 · {{elapsed}} / 約 {{estimate}}",
+    "queued": "ワーカーの待機中 · {{elapsed}}",
+    "phase": {
+      "gpu_wait": "GPUの待機中",
+      "sampling": "ビデオモデルがサンプリング中",
+      "tone": "明るさを均一化中",
+      "retime": "ズームを均一化中",
+      "measure": "ジャンプを測定中"
+    }
   },
   "player": {
     "empty": "レンダリング完了後にテイクがここに再生されます。",
-    "cleared": "前回のレンダリング以降に計画が変更されました。再度レンダリングして確認してください。"
+    "cleared": "前回のレンダリング以降に計画が変更されました。再度レンダリングして確認してください。",
+    "stale": "このレンダリングの後に計画が変更されました。これは最後のレンダリング済みテイクです。",
+    "staleChip": "古いデータ",
+    "jump": "{{time}}でジャンプ: 周囲の動きの{{ratio}}×",
+    "join": "{{time}}でキーフレーム結合: 周囲の動きの{{ratio}}×",
+    "jumpsNone": "マークは、このテイクで測定されたキーフレーム結合と最大のジャンプを示します。{{ratio}}×を超えるものはありません。",
+    "jumpsSome_other": "マークは、このテイクで測定されたキーフレーム結合と最大のジャンプを示します。{{count}}個が{{ratio}}×を超えています。"
   },
   "strip": {
     "empty": "キーフレームを表示するには、テイクを計画するか選択してください。",
@@ -77,7 +108,8 @@
     "noMotion": "動きのデータなし",
     "editMotion": "クリックしてこの区間の動きを編集",
     "menu": "キーフレーム操作",
-    "hint": "キーフレームをドラッグして移動します。右クリックで詳細を表示。"
+    "hint": "キーフレームをドラッグして移動します。右クリックで詳細を表示。",
+    "note": "この区間のプランナーのメモ。テイクはMotionテキストからレンダリングされます。"
   },
   "keyframeStatus": {
     "done": "準備完了",
@@ -117,5 +149,31 @@
   "errors": {
     "list": "テイクを読み込めませんでした",
     "load": "このテイクを読み込めませんでした"
+  },
+  "estimate": {
+    "minutes": "{{count}} 分",
+    "hours": "{{hours}} 時間 {{minutes}} 分",
+    "measured": "{{vram}} GBのカードで約{{time}}: この長さはこの速度でレンダリングされました。",
+    "scaled": "{{vram}} GBのカードで約{{time}}（レンダリング済みテイクからスケーリング）。この長さはこのサイズではまだレンダリングされていません。",
+    "standard": "{{vram}} GBのカードで約{{time}}。Standardでレンダリングされたテイクはありません。この数値は単一のクリップからスケーリングされたものです。",
+    "rendered": "レンダリング済みの長さは{{seconds}} 秒です。",
+    "renderReplaces": "レンダリングによりテイク全体が置き換えられます。"
+  },
+  "zoom": {
+    "label": "キーフレームごとの拡大（×）",
+    "help": "このテイク全体で{{total}}×。{{default}}のみがレンダリング済みです。",
+    "anchor": "移動先",
+    "anchors": {
+      "center": "中央",
+      "top": "上",
+      "bottom": "下",
+      "left": "左",
+      "right": "右",
+      "topLeft": "左上",
+      "topRight": "右上",
+      "bottomLeft": "左下",
+      "bottomRight": "右下",
+      "custom": "カスタム ({{x}}, {{y}})"
+    }
   }
 }

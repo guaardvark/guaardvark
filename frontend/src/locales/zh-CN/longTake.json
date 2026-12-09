@@ -22,7 +22,17 @@
     "camera": "摄像机",
     "plan": "规划镜头",
     "planning": "规划中…",
-    "replan": "重新规划"
+    "replan": "重新规划",
+    "motion": "动态，整段视频的描述文本",
+    "motionHelp": "描述镜头中的运动，先描述相机。视频模型将以此文本作为整段视频的描述。",
+    "opensOn": "起始于",
+    "endsOn": "结束于",
+    "choosePicture": "选择图片…",
+    "clearPicture": "移除此图片",
+    "endsOnHelp": "推入镜头是基于结束图片反向构建的，因此推入镜头能与该图片完美衔接。",
+    "opensOnHelp": "拉出镜头是基于起始图片正向构建的。",
+    "pickOpening": "选择镜头起始的图片",
+    "pickClosing": "选择镜头结束的图片"
   },
   "facts": "{{seconds}} 秒 · {{keyframes}} 个关键帧 · {{width}}×{{height}}",
   "speed": {
@@ -40,14 +50,19 @@
     "label": "角色",
     "none": "无",
     "empty": "库中没有角色拥有训练好的 LoRA",
-    "noSharedModel": "没有所选角色共用的模型 LoRA"
+    "noSharedModel": "没有所选角色共用的模型 LoRA",
+    "note": "Cast LoRAs 用于塑造关键帧。视频模型没有用于人脸的 LoRA，因此可能会在关键帧之间产生偏移。"
   },
   "actions": {
     "makeKeyframes": "生成关键帧",
     "renderTake": "渲染镜头",
     "keyframesNeeded_other": "仍有 {{count}} 个关键帧需要生成图像。",
     "keyframesReady": "所有关键帧均已生成图像。",
-    "download": "下载"
+    "download": "下载",
+    "stop": "停止",
+    "replan": "重新规划",
+    "replanConfirm": "根据简述重新规划？当前的规划及其生成的关键帧将被替换。您在开头或结尾放置的图片将予以保留。",
+    "replanConfirmLabel": "重新规划"
   },
   "status": {
     "new": "尚未规划",
@@ -56,17 +71,33 @@
     "ready": "就绪",
     "done": "镜头已渲染",
     "failed": "失败",
-    "running": "运行中"
+    "running": "运行中",
+    "stopped": "已停止"
   },
   "progress": {
     "plan": "正在规划镜头 · {{elapsed}}",
     "keyframes": "正在制作关键帧：已完成 {{done}} / {{total}} 包含图像 · {{elapsed}}",
     "segments": "正在渲染镜头 · {{elapsed}}",
-    "join": "正在合并片段 · {{elapsed}}"
+    "join": "正在合并片段 · {{elapsed}}",
+    "segmentsOf": "正在渲染镜头 · {{elapsed}}，预计约 {{estimate}}",
+    "queued": "等待工作节点 · {{elapsed}}",
+    "phase": {
+      "gpu_wait": "等待 GPU",
+      "sampling": "视频模型正在采样",
+      "tone": "平衡亮度",
+      "retime": "平衡缩放",
+      "measure": "测量跳变"
+    }
   },
   "player": {
     "empty": "渲染完成后，镜头将在此播放。",
-    "cleared": "自上次渲染以来计划已更改。请重新渲染镜头以查看。"
+    "cleared": "自上次渲染以来计划已更改。请重新渲染镜头以查看。",
+    "stale": "此渲染后计划已更改。这是最后一次渲染的片段。",
+    "staleChip": "已过期",
+    "jump": "在 {{time}} 处跳转：约为周围动作的 {{ratio}}×",
+    "join": "在 {{time}} 处关键帧合并：约为周围动作的 {{ratio}}×",
+    "jumpsNone": "标记显示此片段中的关键帧合并和最剧烈的跳转。无一超过 {{ratio}}×。",
+    "jumpsSome_other": "标记显示此片段中的关键帧合并和最剧烈的跳转。{{count}} 个超过 {{ratio}}×。"
   },
   "strip": {
     "empty": "规划或选择一个镜头以查看其关键帧。",
@@ -77,7 +108,8 @@
     "noMotion": "未写入运动",
     "editMotion": "点击编辑此片段中的运动内容",
     "menu": "关键帧操作",
-    "hint": "拖动关键帧以移动它。右键点击以查看更多。"
+    "hint": "拖动关键帧以移动它。右键点击以查看更多。",
+    "note": "规划器对该片段的备注。片段根据 Motion 文本渲染。"
   },
   "keyframeStatus": {
     "done": "就绪",
@@ -117,5 +149,31 @@
   "errors": {
     "list": "无法加载镜头",
     "load": "无法加载此镜头"
+  },
+  "estimate": {
+    "minutes": "{{count}} 分钟",
+    "hours": "{{hours}} 小时 {{minutes}} 分钟",
+    "measured": "在 {{vram}} GB 显卡上约需 {{time}}：此长度已以此速度渲染。",
+    "scaled": "在 {{vram}} GB 显卡上约需 {{time}}，根据已渲染片段缩放。此长度尚未以该尺寸渲染。",
+    "standard": "在 {{vram}} GB 显卡上约需 {{time}}。尚无片段以 Standard 模式渲染；此数值根据单个片段缩放。",
+    "rendered": "已渲染长度为 {{seconds}} 秒。",
+    "renderReplaces": "渲染将替换整个片段。"
+  },
+  "zoom": {
+    "label": "每关键帧更近 (×)",
+    "help": "此片段总倍率为 {{total}}×。仅 {{default}} 已渲染。",
+    "anchor": "向...移动",
+    "anchors": {
+      "center": "中心",
+      "top": "顶部",
+      "bottom": "底部",
+      "left": "左侧",
+      "right": "右侧",
+      "topLeft": "左上",
+      "topRight": "右上",
+      "bottomLeft": "左下",
+      "bottomRight": "右下",
+      "custom": "自定义 ({{x}}, {{y}})"
+    }
   }
 }

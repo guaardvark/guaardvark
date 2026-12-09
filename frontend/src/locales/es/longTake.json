@@ -22,7 +22,17 @@
     "camera": "Cámara",
     "plan": "Planificar toma",
     "planning": "Planificando…",
-    "replan": "Planificar de nuevo"
+    "replan": "Planificar de nuevo",
+    "motion": "Movimiento, un texto para toda la toma",
+    "motionHelp": "Qué se mueve durante la toma, primero la cámara. El modelo de vídeo recibe este texto para toda la toma.",
+    "opensOn": "Abre en",
+    "endsOn": "Termina en",
+    "choosePicture": "Elige una imagen…",
+    "clearPicture": "Eliminar esta imagen",
+    "endsOnHelp": "Un acercamiento (push-in) se construye hacia atrás desde la imagen en la que termina, por lo que una toma que se acerca se une limpiamente.",
+    "opensOnHelp": "Un alejamiento (pull-back) se construye hacia adelante desde la imagen en la que abre.",
+    "pickOpening": "Elige la imagen en la que abre la toma",
+    "pickClosing": "Elige la imagen en la que termina la toma"
   },
   "facts": "{{seconds}} s · {{keyframes}} fotogramas clave · {{width}}×{{height}}",
   "speed": {
@@ -40,7 +50,8 @@
     "label": "Elenco",
     "none": "Ninguno",
     "empty": "Ningún miembro de la Biblioteca de elenco tiene un LoRA entrenado",
-    "noSharedModel": "No tiene LoRA para un modelo que comparta el elenco elegido"
+    "noSharedModel": "No tiene LoRA para un modelo que comparta el elenco elegido",
+    "note": "Los LoRAs de reparto dan forma a los fotogramas clave. El modelo de vídeo no tiene un LoRA para un rostro, por lo que puede variar entre los fotogramas clave."
   },
   "actions": {
     "makeKeyframes": "Crear fotogramas clave",
@@ -48,7 +59,11 @@
     "keyframesNeeded_one": "Aún falta la imagen de {{count}} fotograma clave.",
     "keyframesNeeded_other": "Aún faltan las imágenes de {{count}} fotogramas clave.",
     "keyframesReady": "Cada fotograma clave tiene su imagen.",
-    "download": "Descargar"
+    "download": "Descargar",
+    "stop": "Detener",
+    "replan": "Planificar de nuevo",
+    "replanConfirm": "¿Planificar de nuevo desde el resumen? El plan y sus fotogramas clave generados serán reemplazados. Las imágenes que pusiste al principio o al final se conservan.",
+    "replanConfirmLabel": "Planificar de nuevo"
   },
   "status": {
     "new": "Aún no planificada",
@@ -57,17 +72,34 @@
     "ready": "Listo",
     "done": "Toma renderizada",
     "failed": "Fallido",
-    "running": "Ejecutando"
+    "running": "Ejecutando",
+    "stopped": "Detenido"
   },
   "progress": {
     "plan": "Planificando la toma · {{elapsed}}",
     "keyframes": "Creando keyframes: {{done}} de {{total}} tienen imagen · {{elapsed}}",
     "segments": "Renderizando la toma · {{elapsed}}",
-    "join": "Uniendo los clips · {{elapsed}}"
+    "join": "Uniendo los clips · {{elapsed}}",
+    "segmentsOf": "Renderizando la toma · {{elapsed}} de unos {{estimate}} aprox.",
+    "queued": "Esperando a un trabajador · {{elapsed}}",
+    "phase": {
+      "gpu_wait": "Esperando la GPU",
+      "sampling": "El modelo de vídeo está muestreando",
+      "tone": "Equilibrando el brillo",
+      "retime": "Equilibrando el zoom",
+      "measure": "Midiendo saltos"
+    }
   },
   "player": {
     "empty": "La toma se reproducirá aquí una vez que esté renderizada.",
-    "cleared": "El plan cambió desde el último render. Renderiza la toma de nuevo para verla."
+    "cleared": "El plan cambió desde el último render. Renderiza la toma de nuevo para verla.",
+    "stale": "El plan cambió después de este render. Esta es la última toma renderizada.",
+    "staleChip": "Desactualizado",
+    "jump": "Salto en {{time}}: {{ratio}}× el movimiento a su alrededor",
+    "join": "Unión de fotogramas clave en {{time}}: {{ratio}}× el movimiento a su alrededor",
+    "jumpsNone": "Las marcas muestran las uniones de fotogramas clave y los saltos más fuertes medidos en esta toma. Ninguno supera {{ratio}}×.",
+    "jumpsSome_one": "Las marcas muestran las uniones de fotogramas clave y los saltos más fuertes medidos en esta toma. {{count}} supera {{ratio}}×.",
+    "jumpsSome_other": "Las marcas muestran las uniones de fotogramas clave y los saltos más fuertes medidos en esta toma. {{count}} superan {{ratio}}×."
   },
   "strip": {
     "empty": "Planifica una toma, o elige una, para ver sus keyframes.",
@@ -78,7 +110,8 @@
     "noMotion": "Sin movimiento escrito",
     "editMotion": "Haz clic para editar qué se mueve en este tramo",
     "menu": "Acciones de keyframe",
-    "hint": "Arrastra un keyframe para moverlo. Haz clic derecho en uno para más opciones."
+    "hint": "Arrastra un keyframe para moverlo. Haz clic derecho en uno para más opciones.",
+    "note": "La nota del planificador para este tramo. La toma se renderiza desde el texto de Motion."
   },
   "keyframeStatus": {
     "done": "Listo",
@@ -118,5 +151,31 @@
   "errors": {
     "list": "No se pudieron cargar las tomas",
     "load": "No se pudo cargar esta toma"
+  },
+  "estimate": {
+    "minutes": "{{count}} min",
+    "hours": "{{hours}} h {{minutes}} min",
+    "measured": "Aproximadamente {{time}} en una tarjeta de {{vram}} GB: esta longitud se renderizó a esta velocidad.",
+    "scaled": "Aproximadamente {{time}} en una tarjeta de {{vram}} GB, escalado desde tomas renderizadas. Esta longitud no se ha renderizado en este tamaño.",
+    "standard": "Aproximadamente {{time}} en una tarjeta de {{vram}} GB. Ninguna toma se ha renderizado en Standard; la cifra está escalada desde clips individuales.",
+    "rendered": "{{seconds}} s es la longitud que se ha renderizado.",
+    "renderReplaces": "El renderizado reemplaza la toma completa."
+  },
+  "zoom": {
+    "label": "Más cerca por fotograma clave (×)",
+    "help": "{{total}}× en esta toma. Solo {{default}} se ha renderizado.",
+    "anchor": "Se desplaza hacia",
+    "anchors": {
+      "center": "Centro",
+      "top": "Superior",
+      "bottom": "Inferior",
+      "left": "Izquierda",
+      "right": "Derecha",
+      "topLeft": "Superior izquierda",
+      "topRight": "Superior derecha",
+      "bottomLeft": "Inferior izquierda",
+      "bottomRight": "Inferior derecha",
+      "custom": "Personalizado ({{x}}, {{y}})"
+    }
   }
 }
