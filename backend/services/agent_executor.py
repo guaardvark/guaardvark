@@ -28,6 +28,10 @@ from backend.utils.llm_debug_logger import (
 
 logger = logging.getLogger(__name__)
 
+# A registry this small is offered whole; above it a run without its own agent
+# offers the tools the chat's selector picks (see _offered_registry).
+OFFER_ALL_UP_TO = 30
+
 
 def _safe_content(message) -> str:
     """Extract content from a LlamaIndex ChatMessage, handling multi-block (thinking) models."""
@@ -352,6 +356,38 @@ class AgentExecutor:
             logger.error(f"Failed to initialize default LLM for AgentExecutor: {e}", exc_info=True)
             return None
 
+    def _offered_registry(self, query: str):
+        """The tools a run without an agent of its own offers the model: the ones
+        the chat would pick for this task, not the whole registry.
+
+        Every offered tool's schema is in every call. On qwen4:35b-a3b the full
+        registry (123 tools) came to 35,946 prompt tokens, a minute of prefill
+        before the first step, and one 12,000-character file read then ran past
+        the 49,152-token window (2026-12-08). Tools still run from the full
+        registry, so a tool named outside the offer works.
+        """
+        registry = self.tool_registry
+        names = registry.list_tools()
+        if self.agent is not None or len(names) <= OFFER_ALL_UP_TO:
+            return registry
+        try:
+            from backend.services import unified_chat_engine as uce
+            try:
+                picked = uce.get_semantic_selector().select(query, registry)
+            except Exception:  # noqa: BLE001 - the keyword selector is the chat's fallback too
+                picked = uce.select_tools_for_context(query, names)
+            for pin in (uce._pin_repo_intel_tools, uce._pin_code_search_tools,
+                        uce._pin_knowledge_nav_tools, uce._pin_workstation_tools):
+                picked = pin(query, picked, names)
+        except Exception as e:  # noqa: BLE001 - offering everything is slower, not wrong
+            logger.warning("Agent tool selection failed, offering every tool: %s", e)
+            return registry
+        if not picked:
+            return registry
+        subset, _missing = registry.subset(picked)
+        logger.info("Agent run offers %d of %d tools", len(subset), len(names))
+        return subset
+
     def _name_available_tools_on_miss(self, result) -> None:
         """When the model invents a tool name, tell it what exists. A bare
         "not found" left a local model retrying variations until the run
@@ -508,6 +544,8 @@ class AgentExecutor:
             # unconfigured screen run narrows the full registry.
             tool_filter = 'vision' if (is_vision_task and self.agent is None) else None
             self._tool_filter = tool_filter
+            offered = self._offered_registry(user_query) if tool_filter is None else self.tool_registry
+            self._offered = offered
 
             # Check if active model supports native function calling (Gemma 4, etc.)
             self._native_tools_supported = False
@@ -517,14 +555,14 @@ class AgentExecutor:
                 if model_name:
                     from backend.utils.ollama_resource_manager import model_supports_tools
                     if model_supports_tools(model_name):
-                        self._li_tools = self.tool_registry.as_llama_index_tools(tool_filter=tool_filter)
+                        self._li_tools = offered.as_llama_index_tools(tool_filter=tool_filter)
                         if self._li_tools:
                             self._native_tools_supported = True
                             logger.info(f"Native function calling enabled for {model_name} ({len(self._li_tools)} tools)")
             except Exception as e:
                 logger.debug(f"Native tool detection failed, using prompt injection: {e}")
 
-            tool_schemas = self.tool_registry.get_tool_schemas(format='json_prompt', tool_filter=tool_filter)
+            tool_schemas = offered.get_tool_schemas(format='json_prompt', tool_filter=tool_filter)
             system_prompt = self._resolve_system_prompt(tool_schemas)
 
             # Honesty steering already in BrainState prefix when available
@@ -1040,7 +1078,7 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
             logger.warning(f"Native tool calling failed, falling back to prompt injection: {e}")
             self._native_tools_supported = False
             # The prompt path needs the tool list and JSON format in the text.
-            tool_schemas = self.tool_registry.get_tool_schemas(format='json_prompt', tool_filter=self._tool_filter)
+            tool_schemas = getattr(self, '_offered', self.tool_registry).get_tool_schemas(format='json_prompt', tool_filter=self._tool_filter)
             fallback_system = self._resolve_system_prompt(tool_schemas, native=False)
             return self._execute_iteration(prompt, fallback_system, iteration, process_id)
 
