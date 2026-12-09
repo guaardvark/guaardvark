@@ -48,8 +48,8 @@ describe("DashboardCardWrapper right-click menu", () => {
     expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual([
       "Open page",
       "Minimize",
-      "Change colour…",
-      "Reset colour",
+      "Change color…",
+      "Reset color",
       "Hide card",
       "Refresh",
     ]);
@@ -58,7 +58,7 @@ describe("DashboardCardWrapper right-click menu", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
 
     fireEvent.contextMenu(screen.getByText("body"), { clientX: 20, clientY: 20 });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Reset colour" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Reset color" }));
     expect(onCardColorChange).toHaveBeenCalledWith(null);
 
     fireEvent.contextMenu(screen.getByText("body"), { clientX: 20, clientY: 20 });
@@ -70,7 +70,7 @@ describe("DashboardCardWrapper right-click menu", () => {
     expect(navigate).toHaveBeenLastCalledWith("/plugins");
   });
 
-  it("offers Expand on a minimized card and no Reset colour without a colour", () => {
+  it("offers Expand on a minimized card and no Reset color without a color", () => {
     render(
       <DashboardCardWrapper
         id="autoresearch"
@@ -86,7 +86,7 @@ describe("DashboardCardWrapper right-click menu", () => {
     fireEvent.contextMenu(screen.getByText("RAG Autoresearch"), { clientX: 20, clientY: 20 });
     const labels = screen.getAllByRole("menuitem").map((el) => el.textContent);
     expect(labels).toContain("Expand");
-    expect(labels).not.toContain("Reset colour");
+    expect(labels).not.toContain("Reset color");
     expect(labels).not.toContain("Hide card");
     fireEvent.click(screen.getByRole("menuitem", { name: "Open page" }));
     expect(navigate).toHaveBeenLastCalledWith("/autoresearch");
