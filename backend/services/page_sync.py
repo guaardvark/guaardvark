@@ -460,10 +460,14 @@ def batch_prompts() -> Dict[str, str]:
             except Exception:  # noqa: BLE001
                 continue
             batch_text = _prompt_text(meta)
+            # Video batches keep each clip's prompt in retry_data, paired with the item ids.
+            retry = meta.get("retry_data") if isinstance(meta.get("retry_data"), dict) else {}
+            item_prompts = dict(zip(retry.get("item_ids") or [], retry.get("prompts") or []))
             for res in meta.get("results") or []:
                 if not isinstance(res, dict):
                     continue
-                text_ = "\n".join(x for x in (_prompt_text(res), batch_text) if x)
+                own = item_prompts.get(res.get("item_id")) or retry.get("prompt") or ""
+                text_ = "\n".join(x for x in (own, _prompt_text(res), batch_text) if x)
                 for key in ("image_path", "video_path", "output_path", "path", "file_path", "filename"):
                     value = res.get(key)
                     if isinstance(value, str) and value:

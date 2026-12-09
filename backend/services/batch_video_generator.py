@@ -781,6 +781,22 @@ class BatchVideoGenerator:
             if r.video_path and (r.review or {}).get("state") == NEEDS_REVIEW
         }
 
+    @staticmethod
+    def _clip_prompts(status: BatchVideoStatus) -> Dict[str, str]:
+        """The prompt each finished clip was rendered from, by file name, from the batch's retry data
+        (prompts paired with item ids), so its Documents row can be found by what it shows."""
+        data = status.retry_data or {}
+        ids = data.get("item_ids") or []
+        prompts = data.get("prompts") or []
+        by_item = {i: p for i, p in zip(ids, prompts) if p}
+        if data.get("prompt"):
+            by_item.update({i: data["prompt"] for i in ids if i not in by_item})
+        out: Dict[str, str] = {}
+        for r in status.results or []:
+            if r.success and r.video_path and by_item.get(r.item_id):
+                out[Path(r.video_path).name] = by_item[r.item_id]
+        return out
+
     def _register_videos(self, status: BatchVideoStatus, videos: List[Path], model: Optional[str]) -> None:
         """Register clips into the Documents/Files system. Never raises."""
         if not videos:
@@ -815,12 +831,19 @@ class BatchVideoGenerator:
                         Path(r.video_path).name for r in status.results
                         if r.success and r.video_path and (r.metadata or {}).get("has_audio") == "1"
                     }
+                    prompts = self._clip_prompts(status)
+                    meta = status.metadata or {}
+                    scope = {k: meta[k] for k in ("chat_session_id", "project_id") if meta.get(k) not in (None, "")}
                     for vid_file in videos:
+                        clip_meta = {**file_meta, "has_audio": vid_file.name in audio_clips}
+                        if prompts.get(vid_file.name):
+                            clip_meta["prompt"] = prompts[vid_file.name]
                         register_file(
                             physical_path=str(vid_file),
                             folder_name="Videos",
                             subfolder_name=batch_id,
-                            file_metadata={**file_meta, "has_audio": vid_file.name in audio_clips},
+                            file_metadata=clip_meta,
+                            scope=scope or None,
                         )
                     logger.info(f"Registered batch {batch_id} videos into Documents system")
                 finally:

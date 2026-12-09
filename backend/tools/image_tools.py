@@ -2314,6 +2314,9 @@ class VideoGeneratorTool(BaseTool):
         )
         if err:
             return ToolResult(success=False, error=err)
+        # The chat and project the clip is made for travel with the batch to its Documents row.
+        params["metadata"].update({k: self._context[k] for k in ("chat_session_id", "project_id")
+                                   if (self._context or {}).get(k) not in (None, "")})
         model_id = params["model"]
         duration_frames = params["duration_frames"]
         num_inference_steps = params.get("num_inference_steps")
