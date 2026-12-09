@@ -2493,7 +2493,7 @@ const AudioFoundryPage = () => {
                     <Box>
                       <ScheduleRequestButton job={scheduledSong} disabled={loading} />
                     </Box>
-                    {/* Experimental; renders nothing unless its switch in Settings is on. */}
+                    {/* Experimental; while its switch in Settings is off, a line links there. */}
                     <SingInMyVoice
                       clips={voiceClipLibrary}
                       madeSong={result?.document_id ? { id: result.document_id } : null}
