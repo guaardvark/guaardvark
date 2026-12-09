@@ -109,6 +109,7 @@ def long_take_make(
     opens_on: str = typer.Option(None, "--opens-on", help="Picture the take opens on (library id, filename or path)"),
     ends_on: str = typer.Option(None, "--ends-on", help="Picture the take ends on (library id, filename or path)"),
     speed: str = typer.Option("lightning", "--speed", help="lightning or standard"),
+    size: str = typer.Option("full", "--size", help="full (1280x736), draft (832x480, about 3x faster) or quick (640x352, about 6x faster)"),
     render: bool = typer.Option(False, "--render", help="Make the keyframes and render without stopping at the plan"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
@@ -117,7 +118,7 @@ def long_take_make(
     if speed not in SPEEDS:
         raise typer.BadParameter(f"speed must be one of {', '.join(SPEEDS)}")
     body = {"brief": brief, "duration_s": seconds, "style": look, "start_image": opens_on, "end_image": ends_on,
-            "settings": {"speed_profile": SPEEDS[speed]}, "run_through": render}
+            "settings": {"speed_profile": SPEEDS[speed], "size": size}, "run_through": render}
     _run(json_out, lambda: _client(server).post("/api/long-shot", json={k: v for k, v in body.items() if v is not None}))
     if not (json_out or get_global_json() or output.is_pipe()):
         console.print("[llx.dim]The plan is being written. Read it with: guaardvark long-take status <take>[/llx.dim]")
@@ -141,6 +142,17 @@ def long_take_keyframes(
 ):
     """Make the keyframe pictures a take still needs (GPU)."""
     _run(json_out, lambda: _client(server).post(f"/api/long-shot/{take}/keyframes", json={}))
+
+
+@long_take_app.command("size")
+def long_take_size(
+    take: str = typer.Argument(..., help="Take id"),
+    size: str = typer.Argument(..., help="quick, draft or full"),
+    server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+    json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
+):
+    """Switch a take between the quick, draft and full video sizes; the next render uses it."""
+    _run(json_out, lambda: _client(server).patch(f"/api/long-shot/{take}/plan", json={"settings": {"size": size}}))
 
 
 @long_take_app.command("render")

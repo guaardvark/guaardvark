@@ -162,7 +162,7 @@
     "measured": "Environ {{time}} sur une carte de {{vram}} GB : cette durée a été rendue à cette vitesse.",
     "scaled": "Environ {{time}} sur une carte de {{vram}} GB, calculé à partir des prises rendues. Cette durée n'a pas été rendue à cette taille.",
     "standard": "Environ {{time}} sur une carte de {{vram}} GB. Aucune prise n'a été rendue en Standard ; le chiffre est calculé à partir de clips individuels.",
-    "rendered": "{{seconds}} s est la durée qui a été rendue.",
+    "rendered": "{{seconds}} s est la prise la plus longue qui a été rendue",
     "renderReplaces": "Le rendu remplace la prise entière."
   },
   "zoom": {
@@ -185,5 +185,14 @@
   "shift": {
     "label": "Déplacement par image clé (part de l'image)",
     "help": "{{total}}× l'image sur cette prise. Seul {{default}} a été rendu."
+  },
+  "size": {
+    "label": "Taille",
+    "quick": "Rapide",
+    "draft": "Brouillon",
+    "full": "Complet",
+    "quickHelp": "{{width}}×{{height}} : le rendu le plus rapide du mouvement, environ six fois plus rapide que Complet. Passez à Complet et rendez à nouveau à partir des mêmes images clés.",
+    "draftHelp": "{{width}}×{{height}} : environ trois fois plus rapide que Complet. Passez à Complet et rendez à nouveau à partir des mêmes images clés.",
+    "fullHelp": "{{width}}×{{height}} : la taille finale."
   }
 }

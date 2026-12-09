@@ -162,7 +162,7 @@
     "measured": "Etwa {{time}} auf einer {{vram}} GB Karte: Diese Länge wurde mit dieser Geschwindigkeit gerendert.",
     "scaled": "Etwa {{time}} auf einer {{vram}} GB Karte, skaliert von gerenderten Takes. Diese Länge wurde noch nicht in dieser Größe gerendert.",
     "standard": "Etwa {{time}} auf einer {{vram}} GB Karte. Kein Take wurde in Standard gerendert; der Wert ist von Einzelclips skaliert.",
-    "rendered": "{{seconds}} s ist die Länge, die gerendert wurde.",
+    "rendered": "{{seconds}} s ist die längste bereits gerenderte Einstellung",
     "renderReplaces": "Das Rendering ersetzt den gesamten Take."
   },
   "zoom": {
@@ -185,5 +185,14 @@
   "shift": {
     "label": "Fortschritt pro Keyframe (Anteil des Frames)",
     "help": "{{total}}× der Frame über diesen Take. Nur {{default}} wurde gerendert."
+  },
+  "size": {
+    "label": "Größe",
+    "quick": "Schnell",
+    "draft": "Entwurf",
+    "full": "Vollständig",
+    "quickHelp": "{{width}}×{{height}}: der schnellste Blick auf die Bewegung, etwa sechsmal schneller als Vollständig. Wechsle zu Vollständig und rendere erneut ab denselben Keyframes.",
+    "draftHelp": "{{width}}×{{height}}: etwa dreimal schneller als Vollständig. Wechsle zu Vollständig und rendere erneut ab denselben Keyframes.",
+    "fullHelp": "{{width}}×{{height}}: die finale Größe."
   }
 }

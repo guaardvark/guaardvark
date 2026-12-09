@@ -160,7 +160,7 @@
     "measured": "在 {{vram}} GB 显卡上约需 {{time}}：此长度已以此速度渲染。",
     "scaled": "在 {{vram}} GB 显卡上约需 {{time}}，根据已渲染片段缩放。此长度尚未以该尺寸渲染。",
     "standard": "在 {{vram}} GB 显卡上约需 {{time}}。尚无片段以 Standard 模式渲染；此数值根据单个片段缩放。",
-    "rendered": "已渲染长度为 {{seconds}} 秒。",
+    "rendered": "{{seconds}} s 是已渲染的最长片段",
     "renderReplaces": "渲染将替换整个片段。"
   },
   "zoom": {
@@ -183,5 +183,14 @@
   "shift": {
     "label": "每帧位移（帧占比）",
     "help": "该片段的 {{total}}× 帧。仅已渲染 {{default}}。"
+  },
+  "size": {
+    "label": "尺寸",
+    "quick": "快速",
+    "draft": "草稿",
+    "full": "完整",
+    "quickHelp": "{{width}}×{{height}}: 最快的预览模式，速度约为“完整”模式的六倍。可切换至“完整”模式并从相同的关键帧重新渲染。",
+    "draftHelp": "{{width}}×{{height}}: 速度约为“完整”模式的三倍。可切换至“完整”模式并从相同的关键帧重新渲染。",
+    "fullHelp": "{{width}}×{{height}}: 最终输出尺寸。"
   }
 }

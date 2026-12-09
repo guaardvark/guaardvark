@@ -208,6 +208,7 @@ const LongTakePage = () => {
   // Aspect ratios a take is offered at; the choice shows once there is more than one.
   const [canvases, setCanvases] = useState({});
   const [newRatio, setNewRatio] = useState("");
+  const [newSize, setNewSize] = useState("full");
   // null until the backend says whether the Lightning LoRAs are on disk.
   const [lightningInstalled, setLightningInstalled] = useState(null);
   const [take, setTake] = useState(null);
@@ -351,6 +352,7 @@ const LongTakePage = () => {
       keyframeModel: newModel, subjectIds: newCast,
       startImage: startPicture ? String(startPicture.id) : null, endImage: endPicture ? String(endPicture.id) : null,
       aspectRatio: newRatio,
+      size: newSize,
     }));
     if (data?.id) {
       openTake(data.id);
@@ -568,21 +570,43 @@ const LongTakePage = () => {
 
   // The estimate for the length and speed typed into the new-take form.
   const formLength = limits.lengths?.find((row) => row.segments === Math.max(1, Math.ceil(Math.round((durationNumber / limits.segment_s) * 1000) / 1000)));
-  const formEstimate = durationValid ? formLength?.estimates?.[newSpeed] : null;
-  const renderedLength = limits.lengths?.find((row) => Object.values(row.estimates || {}).some((e) => e?.measured));
+  const formEstimate = durationValid ? formLength?.estimates?.[newSize]?.[newSpeed] : null;
+  // The longest length a take has been rendered at.
+  const renderedLength = (limits.lengths || []).filter((row) => Object.values(row.estimates?.full || {}).some((e) => e?.measured)).pop();
 
   const finalUrl = longTakeFileUrl(take?.final_url);
   // The list holds the newest takes; one opened by link may be older.
   const pickerRows = take && !takes.some((row) => row.id === take.id) ? [take, ...takes] : takes;
 
+  // The video sizes of the take's shape (quick, draft, full); a take whose size was set by hand has no switch.
+  const sizes = canvases[take ? take.aspect_ratio : newRatio || Object.keys(canvases)[0]] || {};
+  const size = take ? take.size : newSize;
+  const changeSize = (_e, value) => {
+    if (!value || value === size) return;
+    if (take) apply(() => patchLongTakePlan(take.id, { settings: { size: value } }));
+    else setNewSize(value);
+  };
+
   const speedSwitch = (
     <Box>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
         <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("longTake.speed.label")}</Typography>
         <ToggleButtonGroup size="small" exclusive value={speed} onChange={changeSpeed} disabled={locked}>
           <ToggleButton value={LIGHTNING} sx={{ py: 0.25, textTransform: "none" }}>{t("longTake.speed.lightning")}</ToggleButton>
           <ToggleButton value={STANDARD} sx={{ py: 0.25, textTransform: "none" }}>{t("longTake.speed.standard")}</ToggleButton>
         </ToggleButtonGroup>
+        {size && Object.keys(sizes).length > 1 && (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
+            <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("longTake.size.label")}</Typography>
+            <ToggleButtonGroup size="small" exclusive value={size} onChange={changeSize} disabled={locked}>
+              {["quick", "draft", "full"].filter((name) => sizes[name]).map((name) => (
+                <ToggleButton key={name} value={name} title={t(`longTake.size.${name}Help`, { width: sizes[name][0], height: sizes[name][1] })} sx={{ py: 0.25, textTransform: "none" }}>
+                  {t(`longTake.size.${name}`)}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          </Box>
+        )}
       </Box>
       {speed === LIGHTNING && (take ? take.lightning_installed : lightningInstalled) === false && (
         <Typography variant="caption" color="warning.main" sx={{ display: "block", mt: 0.5 }}>
@@ -757,7 +781,7 @@ const LongTakePage = () => {
                   <InputLabel>{t("longTake.form.shape")}</InputLabel>
                   <Select value={newRatio || Object.keys(canvases)[0]} onChange={(e) => setNewRatio(e.target.value)}>
                     {Object.entries(canvases).map(([ratio, size]) => (
-                      <MenuItem key={ratio} value={ratio}>{t("longTake.form.shapeOption", { ratio, width: size[0], height: size[1] })}</MenuItem>
+                      <MenuItem key={ratio} value={ratio}>{t("longTake.form.shapeOption", { ratio, width: size.full?.[0], height: size.full?.[1] })}</MenuItem>
                     ))}
                   </Select>
                 </FormControl>

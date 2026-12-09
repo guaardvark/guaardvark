@@ -162,7 +162,7 @@
     "measured": "Circa {{time}} su una scheda da {{vram}} GB: questa lunghezza è stata renderizzata a questa velocità.",
     "scaled": "Circa {{time}} su una scheda da {{vram}} GB, scalato dai take renderizzati. Questa lunghezza non è stata renderizzata a questa dimensione.",
     "standard": "Circa {{time}} su una scheda da {{vram}} GB. Nessun take è stato renderizzato in Standard; la cifra è scalata da clip singole.",
-    "rendered": "{{seconds}} s è la lunghezza che è stata renderizzata.",
+    "rendered": "{{seconds}} s è la clip più lunga che è stata renderizzata",
     "renderReplaces": "Il rendering sostituisce l'intero take."
   },
   "zoom": {
@@ -185,5 +185,14 @@
   "shift": {
     "label": "Spostamento per keyframe (quota del frame)",
     "help": "{{total}}× il frame su questo take. Solo {{default}} è stato renderizzato."
+  },
+  "size": {
+    "label": "Dimensione",
+    "quick": "Rapida",
+    "draft": "Bozza",
+    "full": "Completa",
+    "quickHelp": "{{width}}×{{height}}: la visualizzazione più veloce del movimento, circa sei volte più rapida di Completa. Passa a Completa e renderizza di nuovo dagli stessi fotogrammi chiave.",
+    "draftHelp": "{{width}}×{{height}}: circa tre volte più rapida di Completa. Passa a Completa e renderizza di nuovo dagli stessi fotogrammi chiave.",
+    "fullHelp": "{{width}}×{{height}}: la dimensione finale."
   }
 }

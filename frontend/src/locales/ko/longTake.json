@@ -160,7 +160,7 @@
     "measured": "{{vram}} GB 카드에서 약 {{time}} 소요: 이 길이는 이 속도로 렌더링되었습니다.",
     "scaled": "렌더링된 테이크를 기준으로 스케일링된 {{vram}} GB 카드에서의 약 {{time}}입니다. 이 길이는 이 크기로 렌더링된 적이 없습니다.",
     "standard": "{{vram}} GB 카드에서 약 {{time}}입니다. Standard로 렌더링된 테이크가 없으므로, 이 수치는 단일 클립에서 스케일링된 값입니다.",
-    "rendered": "렌더링된 길이는 {{seconds}}초입니다.",
+    "rendered": "{{seconds}} s가 가장 길게 렌더링된 테이크입니다",
     "renderReplaces": "렌더링 시 테이크 전체가 교체됩니다."
   },
   "zoom": {
@@ -183,5 +183,14 @@
   "shift": {
     "label": "키프레임당 이동 (프레임 비율)",
     "help": "이 테이크에서 {{total}}× 프레임만큼 이동합니다. 현재 {{default}}만 렌더링되었습니다."
+  },
+  "size": {
+    "label": "크기",
+    "quick": "빠름",
+    "draft": "초안",
+    "full": "전체",
+    "quickHelp": "{{width}}×{{height}}: 움직임을 가장 빠르게 확인하는 모드로, Full보다 약 6배 빠릅니다. Full로 전환 후 동일한 키프레임에서 다시 렌더링하세요.",
+    "draftHelp": "{{width}}×{{height}}: Full보다 약 3배 빠릅니다. Full로 전환 후 동일한 키프레임에서 다시 렌더링하세요.",
+    "fullHelp": "{{width}}×{{height}}: 최종 완성 사이즈입니다."
   }
 }

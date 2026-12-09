@@ -10,10 +10,10 @@ const BASE = `${API_BASE}/long-shot`;
 export const longTakeFileUrl = (url) => (url ? `${API_BASE.replace(/\/api\/?$/, "")}${url}` : null);
 
 // { long_shots: [...], lightning_installed, default_keyframe_model,
-//   limits: {min_s, max_s, segment_s, lengths: [{segments, duration_s, estimates: {<speed>: {seconds, measured, ...}}}]},
+//   limits: {min_s, max_s, segment_s, lengths: [{segments, duration_s, estimates: {<size>: {<speed>: {seconds, measured, ...}}}}]},
 //   nest: {default_zoom, min_zoom, max_zoom, moves: [move]},
 //   shift: {default_steps: {<move>: step}, min_step, max_step, moves: [move]},
-//   canvases: {<ratio>: [width, height]},
+//   canvases: {<ratio>: {full: [width, height], draft: [width, height], quick: [width, height]}},
 //   keyframe_models: [{id, label}], cast: [{id, name, kind, models: [id]}] }
 export const listLongTakes = async () => (await axios.get(BASE)).data;
 
@@ -21,7 +21,7 @@ export const getLongTake = async (id) => (await axios.get(`${BASE}/${id}`)).data
 
 // Starts the plan stage; the take comes back with status "running".
 // startImage and endImage are library document ids: the pictures the take opens and ends on.
-export const createLongTake = async ({ brief, durationS, style, speedProfile, keyframeModel, subjectIds, startImage, endImage, aspectRatio }) =>
+export const createLongTake = async ({ brief, durationS, style, speedProfile, keyframeModel, subjectIds, startImage, endImage, aspectRatio, size }) =>
   (await axios.post(BASE, {
     brief,
     duration_s: durationS,
@@ -33,12 +33,13 @@ export const createLongTake = async ({ brief, durationS, style, speedProfile, ke
       keyframe_model: keyframeModel || undefined,
       subject_ids: subjectIds || [],
       aspect_ratio: aspectRatio || undefined,
+      size: size || undefined,
     },
   })).data;
 
 // patch: { brief?, motion?, camera?, look?, keyframes?: [{index, frame?, source?, image?}],
 //          segments?: [{index, motion}],
-//          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y], shift_step?} }
+//          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?} }
 export const patchLongTakePlan = async (id, patch) => (await axios.patch(`${BASE}/${id}/plan`, patch)).data;
 
 // Deletes the take and its folder on disk.

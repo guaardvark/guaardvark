@@ -162,7 +162,7 @@
     "measured": "Aproximadamente {{time}} en una tarjeta de {{vram}} GB: esta longitud se renderizó a esta velocidad.",
     "scaled": "Aproximadamente {{time}} en una tarjeta de {{vram}} GB, escalado desde tomas renderizadas. Esta longitud no se ha renderizado en este tamaño.",
     "standard": "Aproximadamente {{time}} en una tarjeta de {{vram}} GB. Ninguna toma se ha renderizado en Standard; la cifra está escalada desde clips individuales.",
-    "rendered": "{{seconds}} s es la longitud que se ha renderizado.",
+    "rendered": "{{seconds}} s es la toma más larga que se ha renderizado",
     "renderReplaces": "El renderizado reemplaza la toma completa."
   },
   "zoom": {
@@ -185,5 +185,14 @@
   "shift": {
     "label": "Desplazamiento por fotograma clave (parte del fotograma)",
     "help": "{{total}}× el fotograma sobre esta toma. Solo se ha renderizado {{default}}."
+  },
+  "size": {
+    "label": "Tamaño",
+    "quick": "Rápido",
+    "draft": "Borrador",
+    "full": "Completo",
+    "quickHelp": "{{width}}×{{height}}: la vista más rápida del movimiento, unas seis veces más rápida que Completo. Cambia a Completo y renderiza de nuevo desde los mismos fotogramas clave.",
+    "draftHelp": "{{width}}×{{height}}: unas tres veces más rápido que Completo. Cambia a Completo y renderiza de nuevo desde los mismos fotogramas clave.",
+    "fullHelp": "{{width}}×{{height}}: el tamaño final."
   }
 }

@@ -81,7 +81,7 @@ COMMAND_TREE: dict[str, list[str]] = OrderedDict(
         ("style", ["analyze", "list", "status", "shots", "recipes", "save-recipe", "compare"]),
         ("film-crew", ["list", "create", "status", "delete"]),
         ("varkvid", ["make", "list", "status"]),
-        ("long-take", ["make", "list", "status", "keyframes", "render", "stop", "delete"]),
+        ("long-take", ["make", "list", "status", "keyframes", "size", "render", "stop", "delete"]),
         ("gif", []),
         ("remember", []),
         ("memory", ["list", "search", "delete", "clear"]),

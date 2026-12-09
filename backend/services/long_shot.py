@@ -237,21 +237,25 @@ def render_estimate(settings: Dict[str, Any], total_frames: int) -> Optional[Dic
 
 def duration_choices(settings: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """Every length a take can have on the model, with the render estimate at
-    each speed the model declares."""
+    each offered size and each speed the model declares:
+    ``estimates[size][speed]``. Lightning without its LoRAs renders at
+    standard steps, and is estimated as such."""
     s = {**default_settings(), **(settings or {})}
     model = s.get("segment_model") or SEGMENT_MODEL
     step_s = segment_layout(MIN_DURATION_S, model)["segment_s"]
+    ratio, _ = _canvas_names(s)
+    sizes = canvases(model).get(ratio) or {"full": [s["width"], s["height"]]}
     rows = []
     for n in range(1, int(round(max_duration_s(model) / step_s)) + 1):
         layout = segment_layout(n * step_s, model)
-        est = {}
-        for speed in ("lightx2v-4", "standard"):
-            # Lightning without its LoRAs renders at standard steps, and is
-            # estimated as such.
-            est[speed] = render_estimate({**s, "speed_profile": speed}, layout["total_frames"])
+        est = {size: {speed: render_estimate({**s, "width": wh[0], "height": wh[1], "speed_profile": speed},
+                                             layout["total_frames"])
+                      for speed in ("lightx2v-4", "standard")}
+               for size, wh in sizes.items()}
         rows.append({"segments": n, "duration_s": round(n * step_s, 3), "total_frames": layout["total_frames"],
                      "estimates": est})
     return rows
+
 
 def segment_layout(duration_s: float, model: str = SEGMENT_MODEL) -> Dict[str, Any]:
     """How many segments a shot of ``duration_s`` takes on ``model``.
@@ -501,8 +505,12 @@ def default_settings() -> Dict[str, Any]:
         # the frame; None is the measured default of the move (shift_step).
         "shift_step": None,
         # "take": one prompt for the whole single pass. "stretches": each
-        # context window is given the note of the stretch its middle falls in
-        # (an experiment; not compared with "take" on a full-length take yet).
+        # context window is given the note of the stretch its middle falls in.
+        # Compared 2026-12-09 on a 20 s push with an event written for each
+        # stretch (832x480, Lightning, same keyframes and seed): the two
+        # renders matched nearly frame for frame, and the events appeared where
+        # the keyframes showed them, not where the notes timed them. "take"
+        # stays the default; "stretches" has shown no gain.
         "prompt_schedule": "take",
         # Temporal tone correction after the render, in frames (Gaussian
         # sigma); 0 turns it off. 16 removed the brightness snap at pinned
@@ -615,20 +623,36 @@ def shift_step(settings: Dict[str, Any], move: str) -> float:
     return float(typed) if typed else DEFAULT_SHIFT_STEPS.get(move, 0.5)
 
 
-def canvases(model: str = SEGMENT_MODEL) -> Dict[str, List[int]]:
-    """The video sizes a long take is offered at, by aspect ratio: the ones
-    the model records a long take at."""
+SIZES = ("full", "draft", "quick")
+
+
+def canvases(model: str = SEGMENT_MODEL) -> Dict[str, Dict[str, List[int]]]:
+    """The video sizes a long take is offered at: {ratio: {"full": [w, h],
+    "draft": [w, h], "quick": [w, h]}}, as the model records them."""
     from backend.services.video_model_registry import model_capabilities
     spec = model_capabilities(model).get("long_take") or {}
-    return {ratio: list(size) for ratio, size in (spec.get("canvases") or {}).items()} \
-        or {"16:9": list(DEFAULT_CANVAS)}
+    return {ratio: {size: list(wh) for size, wh in sizes.items()}
+            for ratio, sizes in (spec.get("canvases") or {}).items()} or {"16:9": {"full": list(DEFAULT_CANVAS)}}
 
 
-def canvas_for(ratio: str, model: str = SEGMENT_MODEL) -> List[int]:
-    sizes = canvases(model)
-    if ratio not in sizes:
-        raise LongShotError(f"a long take on this model is offered at {', '.join(sizes)}; {ratio} was asked for")
-    return sizes[ratio]
+def canvas_for(ratio: str, size: str = "full", model: str = SEGMENT_MODEL) -> List[int]:
+    offered = canvases(model)
+    if ratio not in offered:
+        raise LongShotError(f"a long take on this model is offered at {', '.join(offered)}; {ratio} was asked for")
+    if size not in offered[ratio]:
+        raise LongShotError(f"a {ratio} take is offered at {', '.join(offered[ratio])} size; {size} was asked for")
+    return offered[ratio][size]
+
+
+def _canvas_names(settings: Dict[str, Any]) -> tuple:
+    """(ratio, size) of the take's video canvas among the offered ones, or
+    (None, None) for a size that was set by hand."""
+    wh = [int(settings.get("width") or 0), int(settings.get("height") or 0)]
+    for ratio, sizes in canvases(settings.get("segment_model") or SEGMENT_MODEL).items():
+        for size, canvas in sizes.items():
+            if canvas == wh:
+                return ratio, size
+    return None, None
 
 
 def _nest_anchor(value: Any) -> List[float]:
@@ -652,11 +676,16 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
     for k, v in given.items():
         if k in s and v is not None:
             s[k] = v
-    if given.get("aspect_ratio"):
-        s["width"], s["height"] = canvas_for(given["aspect_ratio"], s["segment_model"])
-    # The stills follow the video canvas unless a size was asked for them.
+    if given.get("aspect_ratio") or given.get("size"):
+        ratio = given.get("aspect_ratio") or next(iter(canvases(s["segment_model"])))
+        s["width"], s["height"] = canvas_for(ratio, given.get("size") or "full", s["segment_model"])
+    # The stills are made at the full size of the take's shape, so a draft can
+    # be rendered again at full size from the same pictures; a video size set
+    # by hand is the stills' size too, unless one was asked for them.
     if given.get("keyframe_width") is None and given.get("keyframe_height") is None:
-        s["keyframe_width"], s["keyframe_height"] = s["width"], s["height"]
+        ratio, _ = _canvas_names(s)
+        s["keyframe_width"], s["keyframe_height"] = canvas_for(ratio, "full", s["segment_model"]) if ratio \
+            else (s["width"], s["height"])
     s["subject_ids"] = _subject_ids(s["subject_ids"])
     s["nest_zoom"] = _nest_zoom(s["nest_zoom"])
     s["nest_anchor"] = _nest_anchor(s["nest_anchor"])
@@ -986,10 +1015,11 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
 
 def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     """Change the brief, plan text, keyframe sources, the keyframe model and
-    cast, the zoom of a nested move, or the speed profile. A changed keyframe
+    cast, the zoom of a nested move, the speed profile or the video size
+    (quick, draft or full). A changed keyframe
     goes back to pending with the segments on both sides of it; a changed
     stretch note sends only its own segment back; a changed motion, camera,
-    look or speed sends every segment back; a changed keyframe model or cast
+    look, speed or size sends every segment back; a changed keyframe model or cast
     sends back every keyframe that is not a supplied picture; a changed zoom
     or travel point sends back every nested keyframe. The brief is what the
     next plan is made from and changes nothing else."""
@@ -1040,6 +1070,23 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
                     if k["status"] == "done":
                         k["status"] = "stale"
                     stale_kf.add(i)
+    if asked.get("size"):
+        ratio, size = _canvas_names(p["settings"])
+        if ratio is None:
+            raise LongShotError("this take's video size was set by hand and has no draft or full size")
+        if asked["size"] != size:
+            p["settings"]["width"], p["settings"]["height"] = canvas_for(
+                ratio, asked["size"], p["settings"].get("segment_model") or SEGMENT_MODEL)
+            stale_seg.update(range(len(plan["segments"])))
+            # Stills made smaller than the new video would be enlarged into it;
+            # they are made again at its size.
+            if int(p["settings"].get("keyframe_width") or 0) < p["settings"]["width"]:
+                p["settings"].update(keyframe_width=p["settings"]["width"], keyframe_height=p["settings"]["height"])
+                for i, k in enumerate(plan["keyframes"]):
+                    if k["source"] != "file":
+                        if k["status"] == "done":
+                            k["status"] = "stale"
+                        stale_kf.add(i)
     if "shift_step" in asked:
         step = _shift_step(asked["shift_step"])
         if step != shift_step(p["settings"], plan.get("move") or ""):
@@ -1899,6 +1946,22 @@ def densify_shifted(keyframes: List[str], prompts: List[str], frames_per_segment
             "added": len(kfs) - len(keyframes)}
 
 
+def _to_video_scale(transforms: List[Any], keyframe: str, video_width: int) -> List[Any]:
+    """Keyframe-to-keyframe transforms, measured in keyframe pixels, with their
+    translation in the pixels of a video ``video_width`` wide."""
+    import cv2
+    img = cv2.imread(keyframe)
+    if img is None or img.shape[1] == video_width:
+        return transforms
+    k = video_width / img.shape[1]
+    out = []
+    for M in transforms:
+        M = M.copy()
+        M[:, 2] *= k
+        out.append(M)
+    return out
+
+
 def retime_even_zoom(src: str, dst: str, pins: List[int], transforms: List[Any]) -> Dict[str, Any]:
     """Retime a nested push-in or pull-back so its zoom changes at one rate.
 
@@ -2091,7 +2154,7 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
             pins = [i * gap for i in range(len(keyframes))]
             if len(pins) == len(dense["transforms"]) + 1:
                 retime = retime_even_zoom(take["path"], str(Path(take["path"]).with_name(Path(raw).stem + "_even.mp4")),
-                                          pins, dense["transforms"])
+                                          pins, _to_video_scale(dense["transforms"], keyframes[0], int(s["width"])))
                 take["path"] = retime["path"]
         _set_phase(project_id, "measure")
         report = continuity_report(take["path"], take["seams"])

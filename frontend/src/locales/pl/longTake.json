@@ -164,7 +164,7 @@
     "measured": "Około {{time}} na karcie {{vram}} GB: ten czas trwania został wyrenderowany z tą prędkością.",
     "scaled": "Około {{time}} na karcie {{vram}} GB, skalowane z wyrenderowanych take'ów. Ten czas trwania nie był renderowany w tym rozmiarze.",
     "standard": "Około {{time}} na karcie {{vram}} GB. Żaden take nie był renderowany w Standardzie; wartość jest skalowana z pojedynczych klipów.",
-    "rendered": "{{seconds}} s to czas trwania, który został wyrenderowany.",
+    "rendered": "{{seconds}} s to jest najdłuższy renderowany ujęcie",
     "renderReplaces": "Renderowanie zastępuje cały take."
   },
   "zoom": {
@@ -187,5 +187,14 @@
   "shift": {
     "label": "Przesunięcie na klatkę kluczową (udział klatki)",
     "help": "{{total}}× klatki w tym take. Wyrenderowano tylko {{default}}."
+  },
+  "size": {
+    "label": "Rozmiar",
+    "quick": "Szybki",
+    "draft": "Szkic",
+    "full": "Pełny",
+    "quickHelp": "{{width}}×{{height}}: najszybszy podgląd ruchu, około sześciokrotnie szybszy niż Pełny. Przełącz na Pełny i wyrenderuj ponownie z tych samych klatek kluczowych.",
+    "draftHelp": "{{width}}×{{height}}: około trzy razy szybszy niż Pełny. Przełącz na Pełny i wyrenderuj ponownie z tych samych klatek kluczowych.",
+    "fullHelp": "{{width}}×{{height}}: rozmiar końcowy."
   }
 }

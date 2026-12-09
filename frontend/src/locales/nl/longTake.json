@@ -162,7 +162,7 @@
     "measured": "Ongeveer {{time}} op een {{vram}} GB kaart: deze lengte is met deze snelheid gerenderd.",
     "scaled": "Ongeveer {{time}} op een {{vram}} GB kaart, geschaald vanuit gerenderde takes. Deze lengte is niet gerenderd in deze grootte.",
     "standard": "Ongeveer {{time}} op een {{vram}} GB kaart. Geen take is gerenderd in Standard; het getal is geschaald vanuit losse clips.",
-    "rendered": "{{seconds}} s is de lengte die is gerenderd.",
+    "rendered": "{{seconds}} s is de langste take die is gerenderd",
     "renderReplaces": "Rendering vervangt de hele take."
   },
   "zoom": {
@@ -185,5 +185,14 @@
   "shift": {
     "label": "Verplaatsing per keyframe (deel van het frame)",
     "help": "{{total}}× het frame over deze take. Alleen {{default}} is gerenderd."
+  },
+  "size": {
+    "label": "Grootte",
+    "quick": "Snel",
+    "draft": "Concept",
+    "full": "Volledig",
+    "quickHelp": "{{width}}×{{height}}: de snelste weergave van de beweging, ongeveer zes keer sneller dan Volledig. Schakel over naar Volledig en render opnieuw vanaf dezelfde keyframes.",
+    "draftHelp": "{{width}}×{{height}}: ongeveer drie keer sneller dan Volledig. Schakel over naar Volledig en render opnieuw vanaf dezelfde keyframes.",
+    "fullHelp": "{{width}}×{{height}}: de definitieve grootte."
   }
 }

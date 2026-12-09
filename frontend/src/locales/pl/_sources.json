@@ -24899,8 +24899,8 @@
       "out": "572eac61ee8c"
     },
     "estimate.rendered": {
-      "en": "8b3769aac1bd",
-      "out": "94c625de20a2"
+      "en": "08286b4ece45",
+      "out": "302b03b51990"
     },
     "estimate.renderReplaces": {
       "en": "cb58946fc9ef",
@@ -24965,6 +24965,34 @@
     "shift.help": {
       "en": "0a3e897dbb09",
       "out": "4f2e33ac0abf"
+    },
+    "size.label": {
+      "en": "b7152342a267",
+      "out": "66179d77f29e"
+    },
+    "size.quick": {
+      "en": "7ef6f2ac8c65",
+      "out": "b63ea68042d1"
+    },
+    "size.draft": {
+      "en": "23d33e22acfc",
+      "out": "b182399d05d6"
+    },
+    "size.full": {
+      "en": "10b28a8c1e44",
+      "out": "dba89baca548"
+    },
+    "size.quickHelp": {
+      "en": "66a6c091848c",
+      "out": "70fcbebf4fce"
+    },
+    "size.draftHelp": {
+      "en": "ddfa26c7258a",
+      "out": "5117884f92cc"
+    },
+    "size.fullHelp": {
+      "en": "bafad4f7834e",
+      "out": "a3776892fd1e"
     }
   },
   "mcp": {

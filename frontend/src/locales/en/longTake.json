@@ -162,7 +162,7 @@
     "measured": "About {{time}} on a {{vram}} GB card: this length was rendered at this speed.",
     "scaled": "About {{time}} on a {{vram}} GB card, scaled from rendered takes. This length has not been rendered at this size.",
     "standard": "About {{time}} on a {{vram}} GB card. No take has been rendered at Standard; the figure is scaled from single clips.",
-    "rendered": "{{seconds}} s is the length that has been rendered.",
+    "rendered": "{{seconds}} s is the longest take that has been rendered",
     "renderReplaces": "Rendering replaces the whole take."
   },
   "zoom": {
@@ -185,5 +185,14 @@
   "shift": {
     "label": "Travel per keyframe (share of the frame)",
     "help": "{{total}}× the frame over this take. Only {{default}} has been rendered."
+  },
+  "size": {
+    "label": "Size",
+    "quick": "Quick",
+    "draft": "Draft",
+    "full": "Full",
+    "quickHelp": "{{width}}×{{height}}: the fastest look at the move, about six times faster than Full. Switch to Full and render again from the same keyframes.",
+    "draftHelp": "{{width}}×{{height}}: about three times faster than Full. Switch to Full and render again from the same keyframes.",
+    "fullHelp": "{{width}}×{{height}}: the finished size."
   }
 }

@@ -162,7 +162,7 @@
     "measured": "Cerca de {{time}} em uma placa de {{vram}} GB: este comprimento foi renderizado nesta velocidade.",
     "scaled": "Cerca de {{time}} em uma placa de {{vram}} GB, escalonado a partir de tomadas renderizadas. Este comprimento não foi renderizado neste tamanho.",
     "standard": "Cerca de {{time}} em uma placa de {{vram}} GB. Nenhuma tomada foi renderizada em Standard; o valor é escalonado a partir de clipes individuais.",
-    "rendered": "{{seconds}} s é o comprimento que foi renderizado.",
+    "rendered": "{{seconds}} s é a maior tomada que foi renderizada",
     "renderReplaces": "A renderização substitui a tomada inteira."
   },
   "zoom": {
@@ -185,5 +185,14 @@
   "shift": {
     "label": "Deslocamento por keyframe (fração do frame)",
     "help": "{{total}}× o frame sobre este take. Apenas {{default}} foi renderizado."
+  },
+  "size": {
+    "label": "Tamanho",
+    "quick": "Rápido",
+    "draft": "Rascunho",
+    "full": "Completo",
+    "quickHelp": "{{width}}×{{height}}: a visualização mais rápida da cena, cerca de seis vezes mais rápida que o Completo. Mude para Completo e renderize novamente a partir dos mesmos keyframes.",
+    "draftHelp": "{{width}}×{{height}}: cerca de três vezes mais rápida que o Completo. Mude para Completo e renderize novamente a partir dos mesmos keyframes.",
+    "fullHelp": "{{width}}×{{height}}: o tamanho final."
   }
 }
