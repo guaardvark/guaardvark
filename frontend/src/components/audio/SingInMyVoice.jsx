@@ -1,9 +1,10 @@
 // "Sing it in my voice" on the Audio Studio's Music tab: take a song from the
 // library (the one just made here, or any other), re-sing its vocal in one of
-// the saved voices, and play the result. Experimental: it renders nothing
-// unless its switch in Settings → Voice is on.
+// the saved voices, and play the result. Experimental: while its switch in the
+// voice settings is off, it shows a line that says so and links there.
 import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
+import { Link as RouterLink } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -14,6 +15,7 @@ import {
   DialogTitle,
   FormControlLabel,
   LinearProgress,
+  Link,
   MenuItem,
   Stack,
   TextField,
@@ -24,7 +26,7 @@ import MediaPickerDialog from "../common/MediaPickerDialog";
 import { ActionButton, Hint } from "../settings/ui";
 import { savedVoicesOf } from "../../api/savedVoicesService";
 import { getSingSetting, singInSavedVoice } from "../../api/singInVoiceService";
-import { useUiTranslation } from "../../i18n";
+import { Trans, useUiTranslation } from "../../i18n";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 
@@ -38,7 +40,8 @@ const OPEN_ENDED = new Set(["", "melody", "waiting_for_gpu"]);
  */
 const SingInMyVoice = ({ clips, madeSong, onOpenModels }) => {
   const { t } = useUiTranslation();
-  const [enabled, setEnabled] = useState(false);
+  // null until the switch is read, and when it cannot be read: nothing shows then.
+  const [enabled, setEnabled] = useState(null);
   const [open, setOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [song, setSong] = useState(null);
@@ -81,7 +84,19 @@ const SingInMyVoice = ({ clips, madeSong, onOpenModels }) => {
     if (!ids.includes(voiceId)) setVoiceId(ids[0] || "");
   }, [voiceIds, voiceId]);
 
-  if (!enabled) return null;
+  if (enabled === null) return null;
+  if (!enabled) {
+    // The switch lives in the voice settings dialog off the Chat panel, which
+    // nobody looks for from here (#511).
+    return (
+      <Typography variant="body2" sx={{ color: "text.secondary" }} data-testid="sing-off-hint">
+        <Trans
+          i18nKey="audio.sing.offHint"
+          components={{ settingsLink: <Link component={RouterLink} to="/settings#settings-voice" /> }}
+        />
+      </Typography>
+    );
+  }
 
   const start = async () => {
     const controller = new AbortController();

@@ -6246,7 +6246,7 @@ class UnifiedChatEngine:
                 messages = self._prune_messages_to_fit(messages, ctx_window, target=prompt_target, count=_count)
                 estimated = _count(messages)
             raw_estimate = context_budget.raw_tokens(messages) + int(tool_schema_chars / context_budget.CHARS_PER_TOKEN)
-            num_predict = max(1, min(max_tokens + thinking_tokens, int(ctx_window) - estimated))
+            num_predict = context_budget.reply_budget(ctx_window, estimated, max_tokens + thinking_tokens, reserve)
             if num_predict < max_tokens + thinking_tokens:
                 logger.info(
                     f"Reply budget capped: num_predict {max_tokens + thinking_tokens} -> {num_predict} "

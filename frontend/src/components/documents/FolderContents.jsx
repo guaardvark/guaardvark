@@ -699,7 +699,9 @@ const FolderContents = ({
           position: 'relative',
           width: '100%',
           height: '100%',
-          minHeight: '200px',
+          // No floor: a window shorter than it pushed the last rows below its
+          // bottom edge, out of reach (see the grid below).
+          minHeight: 0,
           userSelect: isSelecting ? 'none' : 'auto',
           outline: 'none',
           '&:focus': {
@@ -858,7 +860,11 @@ const FolderContents = ({
       sx={{
         position: 'relative',
         height: '100%',
-        minHeight: '200px',
+        // No floor. In a window whose content area was under 200 px the grid
+        // stood out below the window's bottom edge: its last row could never be
+        // scrolled into view, and the window's own scrollbar moved the
+        // overhang back and forth.
+        minHeight: 0,
         cursor: 'default',
         userSelect: isSelecting ? 'none' : 'auto',
         outline: 'none',
