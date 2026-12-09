@@ -32,7 +32,7 @@ from service.config_loader import load_config, resolve_backend_url
 from service.dispatcher import BackendUnavailable, Dispatcher, Intent, NotWired
 from service.jobs import JobManager
 from service.orchestrator_client import OrchestratorClient
-from service.registration import register_output, spoken_display_name, sung_display_name
+from service.registration import cover_display_name, register_output, spoken_display_name, sung_display_name
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +124,8 @@ class MusicRequest(BaseModel):
     cover_path: Optional[str] = Field(None, min_length=1)
     # How closely the cover follows the recording, 0 (loosely) to 1 (closely).
     cover_strength: Optional[float] = Field(None, ge=0.0, le=1.0)
+    # The recording's name in the library, for naming the cover; its file name otherwise.
+    cover_title: Optional[str] = Field(None, max_length=200)
 
 
 class SingRequest(BaseModel):
@@ -270,6 +272,10 @@ def _finalize(result, intent: Intent | None = None, params: dict | None = None, 
         if intent == Intent.VOICE:
             subfolder = _config.get("runtime", {}).get("output", {}).get("voice_subdir", "Voice")
             filename = spoken_display_name((params or {}).get("text"), Path(result.path).suffix)
+        elif (params or {}).get("cover_path") and not filename:
+            # The recording's name in the library, or its file name.
+            title = params.get("cover_title") or Path(params["cover_path"]).stem
+            filename = cover_display_name(title, Path(result.path).suffix)
         doc = register_output(
             result,
             backend_url=backend_url,

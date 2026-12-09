@@ -498,7 +498,7 @@ def _with_cover_source(payload: dict):
     found = _library_song(doc_id)
     if found is None:
         return None, (jsonify({"success": False, "error": "That recording is not in the library any more."}), 404)
-    return {**payload, "cover_path": str(found[0])}, None
+    return {**payload, "cover_path": str(found[0]), "cover_title": Path(found[1]).stem[:200]}, None
 
 
 def start_music(payload: dict):

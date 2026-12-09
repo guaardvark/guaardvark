@@ -45,6 +45,7 @@ def test_the_library_recording_is_forwarded_as_the_cover_source(studio):
     assert path == "/generate/music"
     assert sent["cover_path"] == str(studio["recording"])
     assert sent["cover_strength"] == 0.3
+    assert sent["cover_title"] == "take"
     assert "cover_document_id" not in sent
 
 

@@ -205,3 +205,26 @@ def test_the_dispatcher_forgets_the_slot_of_a_backend_that_ended_its_runner(monk
     assert "evict" in calls
     assert "release" not in calls
     assert Intent.MUSIC not in d._claimed
+
+
+# ---- the name in the library ------------------------------------------------------
+
+def _filed_name(monkeypatch, params):
+    seen = {}
+    monkeypatch.setattr(app_module, "register_output", lambda result, **kw: seen.update(kw) or {"id": 1})
+    result = GenerationResult(path=Path("/out/0f3a9c.wav"), duration_s=207.5, sample_rate=48000, meta={})
+    app_module._finalize(result, Intent.MUSIC, params)
+    return seen["filename"]
+
+
+def test_a_cover_is_filed_under_the_recordings_library_name(monkeypatch):
+    params = {"cover_path": "/up/Audio/5d1e.wav", "cover_title": "Messias"}
+    assert _filed_name(monkeypatch, params) == "Messias (cover).wav"
+
+
+def test_a_cover_without_a_library_name_takes_the_files(monkeypatch):
+    assert _filed_name(monkeypatch, {"cover_path": "/up/Audio/Garage take.wav"}) == "Garage take (cover).wav"
+
+
+def test_a_song_keeps_its_file_name(monkeypatch):
+    assert _filed_name(monkeypatch, {"style_prompt": "rock"}) is None
