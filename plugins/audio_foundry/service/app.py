@@ -32,7 +32,7 @@ from service.config_loader import load_config, resolve_backend_url
 from service.dispatcher import BackendUnavailable, Dispatcher, Intent, NotWired
 from service.jobs import JobManager
 from service.orchestrator_client import OrchestratorClient
-from service.registration import register_output, spoken_display_name, sung_display_name
+from service.registration import cover_display_name, register_output, spoken_display_name, sung_display_name
 
 logger = logging.getLogger(__name__)
 
@@ -119,6 +119,13 @@ class MusicRequest(BaseModel):
     # audio_sketch lets the planner lay out audio codes under that same text.
     direct: bool = False
     audio_sketch: bool = False
+    # ACE-Step 1.5: a new take of this recording, at its length, in style_prompt.
+    # Full path of an audio file in the uploads folder or this service's output folder.
+    cover_path: Optional[str] = Field(None, min_length=1)
+    # How closely the cover follows the recording, 0 (loosely) to 1 (closely).
+    cover_strength: Optional[float] = Field(None, ge=0.0, le=1.0)
+    # The recording's name in the library, for naming the cover; its file name otherwise.
+    cover_title: Optional[str] = Field(None, max_length=200)
 
 
 class SingRequest(BaseModel):
@@ -265,6 +272,10 @@ def _finalize(result, intent: Intent | None = None, params: dict | None = None, 
         if intent == Intent.VOICE:
             subfolder = _config.get("runtime", {}).get("output", {}).get("voice_subdir", "Voice")
             filename = spoken_display_name((params or {}).get("text"), Path(result.path).suffix)
+        elif (params or {}).get("cover_path") and not filename:
+            # The recording's name in the library, or its file name.
+            title = params.get("cover_title") or Path(params["cover_path"]).stem
+            filename = cover_display_name(title, Path(result.path).suffix)
         doc = register_output(
             result,
             backend_url=backend_url,
@@ -677,7 +688,37 @@ def plan_music(req: MusicRequest) -> Any:
 
 @app.post("/generate/music")
 def generate_music(req: MusicRequest) -> Any:
+    if req.cover_path is not None:
+        req = _checked_cover_request(req)
     return _dispatch(Intent.MUSIC, req)
+
+
+# The longest song MusicRequest takes (duration_s). The longest cover measured:
+# 207.5 s, peak 19.84 GiB on a 24 GB card (2026-12-09).
+_COVER_LONGEST_S = 240.0
+
+
+def _checked_cover_request(req: MusicRequest) -> MusicRequest:
+    """A cover names ACE-Step 1.5 and a readable recording in the library no longer
+    than a song may be. Its length becomes the request's, so the job estimate and
+    the result match the recording. Refused with 400 before a job is queued."""
+    if req.model != "ace-step-1.5":
+        raise HTTPException(status_code=400, detail="Only ACE-Step 1.5 can cover a recording.")
+    try:
+        recording = sing_in_voice.locate_song(req.cover_path, _song_roots())
+    except sing_in_voice.SongNotAllowed as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    try:
+        import soundfile
+        info = soundfile.info(str(recording))
+        length = info.frames / info.samplerate
+    except Exception:
+        raise HTTPException(status_code=400, detail=f"'{recording.name}' could not be read as audio.")
+    if length > _COVER_LONGEST_S:
+        raise HTTPException(
+            status_code=400,
+            detail=f"'{recording.name}' is {length:.0f} s long; a cover can be at most {_COVER_LONGEST_S:.0f} s.")
+    return req.model_copy(update={"cover_path": str(recording), "duration_s": length})
 
 
 @app.post("/generate/sing")
