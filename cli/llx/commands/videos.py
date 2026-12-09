@@ -345,14 +345,20 @@ def videos_delete(
     batch_id: str = typer.Argument(..., help="Batch ID to delete"),
     force: bool = typer.Option(False, "--force", "-f", help="Skip confirmation"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+    json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Delete a video batch."""
     server = server or get_global_server()
+    json_out = json_out or get_global_json()
+    output.set_json_mode(json_out)
     output.confirm_destructive(f"Delete video batch {batch_id}?", force)
     try:
         api_client = get_client(server)
         api_client.delete(f"/api/batch-video/delete/{batch_id}")
-        output.print_success(f"Deleted batch {batch_id}")
+        if json_out or output.is_pipe():
+            output.print_json({"status": "success", "data": {"batch_id": batch_id, "deleted": True}})
+        else:
+            output.print_success(f"Deleted batch {batch_id}")
     except LlxError as e:
         raise output.fail(e)
 
@@ -363,9 +369,12 @@ def videos_download(
     video_name: str = typer.Argument(None, help="Specific video filename (omit for full batch ZIP)"),
     output_dir: str = typer.Option(".", "--output", "-o", help="Output directory"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+    json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Download videos from a batch."""
     server = server or get_global_server()
+    json_out = json_out or get_global_json()
+    output.set_json_mode(json_out)
     try:
         api_client = get_client(server)
         out_path = Path(output_dir)
@@ -373,11 +382,13 @@ def videos_download(
         if video_name:
             dest = out_path / video_name
             api_client.download(f"/api/batch-video/video/{batch_id}/{video_name}", dest, console=output.progress_console())
-            output.print_success(f"Downloaded to {dest}")
         else:
             dest = out_path / f"{batch_id}.zip"
             api_client.download(f"/api/batch-video/download/{batch_id}", dest, console=output.progress_console())
-            output.print_success(f"Downloaded batch to {dest}")
+        if json_out or output.is_pipe():
+            output.print_json({"status": "success", "data": {"path": str(dest)}})
+        else:
+            output.print_success(f"Downloaded to {dest}")
 
     except LlxError as e:
         raise output.fail(e)

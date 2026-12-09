@@ -107,7 +107,8 @@
     "imageEdit": "Edição de Imagem",
     "infographic": "Infográfico",
     "videoGen": "Geração de Vídeo",
-    "upscaling": "Upscaling"
+    "upscaling": "Upscaling",
+    "imageTo3d": "3D"
   },
   "videoPresets": {
     "quality": {
@@ -364,6 +365,11 @@
       "flux3Klein": {
         "standard": "Modelo oficial do ComfyUI (15 passos, cfg 1, upsampler de prompt ativado)"
       },
+      "ideogram4": {
+        "fast": "Preset Turbo do modelo oficial (12 passos, cfg 7)",
+        "standard": "Modelo oficial do ComfyUI (20 passos, cfg 7, modelo incondicional ativado)",
+        "high": "Preset de Qualidade do modelo oficial (48 passos), mais lento"
+      },
       "mossImage": {
         "fast": "Menos passos (16), letreiro ainda exato",
         "standard": "Modelo oficial do ComfyUI (25 passos, cfg 2.5)",
@@ -384,11 +390,13 @@
   "slashCommands": {
     "imagine": "Gere uma imagem a partir de um comando de texto",
     "removebg": "Remova o fundo da foto anexada (PNG transparente)",
+    "model3d": "Transforme a imagem anexada em um modelo 3D (.glb)",
     "inpaint": "Altere ou remova algo na foto anexada",
     "outpaint": "Estenda a foto anexada e preencha a nova tela",
     "video": "Coloque na fila um clipe de vídeo a partir de um comando de texto",
     "musicVideo": "Inicie um plano de videoclipe a partir de uma música (aprove no Studio antes da renderização dos clipes)",
     "filmCrew": "Inicie uma produção Film Crew a partir de um roteiro (as renderizações aguardam no Studio)",
+    "varkvid": "Crie um vídeo explicativo narrado a partir de um briefing ou roteiro (VarkVid)",
     "imagemodel": "Alterne o modelo de imagem do chat (geração + edição) ou mostre o atual",
     "model": "Alterne o modelo de chat LLM ou mostre o atual",
     "websearch": "Pesquise na web, audite uma página (site:<address>) ou liste um sitemap (sitemap:<url>)",

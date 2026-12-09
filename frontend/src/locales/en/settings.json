@@ -10,7 +10,11 @@
       "cannotUndo": "This cannot be undone.",
       "cancel": "Cancel"
     },
-    "chipSettings": "{{label}} settings"
+    "chipSettings": "{{label}} settings",
+    "enable": "Enable",
+    "disable": "Disable",
+    "pause": "Pause",
+    "resume": "Resume"
   },
   "interconnector": {
     "confirmApply": "Apply all interconnector updates? Existing files will be backed up automatically.",
@@ -138,8 +142,8 @@
     "verbatimFailed": "Could not save Verbatim prompts: {{error}}",
     "llmDebugOn": "LLM debug logging enabled.",
     "llmDebugOff": "LLM debug logging disabled.",
-    "behaviourOn": "Behaviour learning enabled.",
-    "behaviourOff": "Behaviour learning disabled."
+    "behaviourOn": "Behavior learning enabled.",
+    "behaviourOff": "Behavior learning disabled."
   },
   "rules": {
     "exporting": "Exporting rules...",
@@ -211,7 +215,7 @@
   },
   "learning": {
     "rulesCleared": "Learned rules cleared.",
-    "logCleared": "Behaviour log cleared.",
+    "logCleared": "Behavior log cleared.",
     "clearFailed": "Failed to clear: {{error}}"
   },
   "memory": {
@@ -238,7 +242,7 @@
     "indexHelp": "How much of your documents is indexed for search, and how many index profiles are on. Click for the index settings.",
     "indexValue": "{{rows}} vectors · {{size}}",
     "empty": "empty",
-    "profilesActive": "{{active}} of {{total}} profiles active",
+    "profilesActive": "{{active}} of {{total}} profiles in use",
     "paused": "paused",
     "imageGeneration": "Image generation",
     "imageGenerationHelp": "Whether images can be made right now. When they cannot, the line below says why.",
@@ -324,7 +328,7 @@
     "capabilities": "Capabilities",
     "capabilitiesHelp": "Features every chat can use. The gear on a chip opens that feature's settings.",
     "rules": "Rules",
-    "rulesTooltip": "Persona and behaviour rules from the Rules page. Off swaps them for a plain built-in prompt.",
+    "rulesTooltip": "Persona and behavior rules from the Rules page. Off swaps them for a plain built-in prompt.",
     "thinking": "Chat thinking",
     "thinkingTooltip": "Default for thinking models. Per chat: /thinking on or off.",
     "planMode": "Plan mode",
@@ -339,7 +343,7 @@
     "enhancedContextTooltip": "Adds conversation and document context to every prompt. Applies from the next message.",
     "advancedRag": "Advanced RAG",
     "advancedRagTooltip": "Query rewriting and reranking before retrieval. Applies from the next message.",
-    "behaviourLearning": "Behaviour learning",
+    "behaviourLearning": "Behavior learning",
     "behaviourLearningTooltip": "Learns from corrections and preferences across chats."
   },
   "generationPanel": {
@@ -379,7 +383,7 @@
     "notSaved": "not saved",
     "unsaved": "unsaved",
     "identityCheck": "Cast identity check",
-    "identityCheckHelp": "An image encoder that compares a character's post-training test picture with its reference photos, and each cinematic clip's middle frame with its keyframe. Optional: without it there is no identity score and clips are compared by colour.",
+    "identityCheckHelp": "An image encoder that compares a character's post-training test picture with its reference photos, and each cinematic clip's middle frame with its keyframe. Optional: without it there is no identity score and clips are compared by color.",
     "libraries": "Model libraries",
     "librariesHelp": "Download and manage the models behind each studio.",
     "imageChecking": "Image generation: checking",
@@ -391,14 +395,7 @@
     "voice": "Voice",
     "audio": "Audio",
     "trainingTooltip": "Optional Python libraries the Training page needs for fine-tuning; installed only when you click Install",
-    "training": "Training libraries",
-    "files": "Generated files",
-    "filesHelp": "What a picture or clip made here carries inside the file.",
-    "embedRecipe": "Save settings inside generated files",
-    "embedRecipeTooltip": "On: each generated picture (PNG) and clip (MP4) carries its prompt, model, seed and settings inside the file, with a \"Made with Guaardvark\" note, so dropping it back onto Image Gen, Video Gen or the chat loads them again. Anyone you send the file to can read them. Off: new files are written without them. Nothing is sent anywhere either way.",
-    "embedRecipeOn": "New pictures and clips will carry their settings inside the file.",
-    "embedRecipeOff": "New pictures and clips will be written without their settings.",
-    "embedRecipeNotConfirmed": "the server did not confirm the setting"
+    "training": "Training libraries"
   },
   "knowledgePanel": {
     "title": "Knowledge",
@@ -436,7 +433,8 @@
     "nightly": "Nightly auto-start",
     "nightlyTooltip": "Runs one research pass in the nightly window when the machine is idle.",
     "autoresearchLink": "Autoresearch",
-    "retrievalHealth": "Retrieval health"
+    "retrievalHealth": "Retrieval health",
+    "running": "Indexing on"
   },
   "agentsPanel": {
     "title": "Agents",
@@ -509,8 +507,8 @@
     "rebuildIndex": "Rebuild index",
     "clearLearnedTooltip": "Deletes every rule marked as learned; rules you wrote stay",
     "clearLearned": "Clear learned rules",
-    "clearLogTooltip": "Empties the behaviour log that Behaviour learning reads from",
-    "clearLog": "Clear behaviour log",
+    "clearLogTooltip": "Empties the behavior log that Behavior learning reads from",
+    "clearLog": "Clear behavior log",
     "reboot": "Reboot",
     "killSwitch": "Kill switch"
   },
@@ -596,9 +594,9 @@
     "clearMemoryKeeps": "rules, chats and documents.",
     "clearMemoryConfirm": "Clear memory",
     "clearRulesTitle": "Clear learned rules",
-    "clearLogTitle": "Clear behaviour log",
+    "clearLogTitle": "Clear behavior log",
     "clearRulesDescription": "Deletes every rule marked as learned: the ones shipped in the rule bundle, and any saved by the /saverule command. The chat does not add rules on its own.",
-    "clearLogDescription": "Empties the behaviour log file that Behaviour learning reads to adapt replies. Learning starts again from nothing.",
+    "clearLogDescription": "Empties the behavior log file that Behavior learning reads to adapt replies. Learning starts again from nothing.",
     "clearRulesKeeps": "rules you wrote or imported, chats, memories.",
     "clearLogKeeps": "learned rules, chats, memories.",
     "clearRulesConfirm": "Clear learned rules",

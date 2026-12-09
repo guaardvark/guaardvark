@@ -259,7 +259,7 @@ class RenderErrorKind(str, Enum):
     NODE_MISSING = "node_missing"              # a custom node the graph uses is not loaded
     CARD_TOO_SMALL = "card_too_small"          # the model can never fit this card
     RAM_TOO_SMALL = "ram_too_small"            # the job needs more system RAM than this machine has
-    LICENSE_NOT_COMMERCIAL = "license_not_commercial"  # Commercial-safe models is on and the model's licence is not
+    LICENSE_NOT_COMMERCIAL = "license_not_commercial"  # Commercial-safe models is on and the model's license is not
     VRAM_BUSY = "vram_busy"                    # the card did not free up before the wait ran out
     OOM = "oom"                                # out of memory while rendering
     NODE_ERROR = "node_error"                  # a ComfyUI node raised or rejected its inputs
@@ -310,8 +310,8 @@ RENDER_ERROR_POLICY: dict[RenderErrorKind, dict[str, Any]] = {
         "label": "Not enough system RAM", "retryable": False, "retry_after_s": [],
         "action": "Pick a lighter model; the message says how to give this system more RAM."},
     RenderErrorKind.LICENSE_NOT_COMMERCIAL: {
-        "label": "Licence not commercial", "retryable": False, "retry_after_s": [],
-        "action": "Confirm the licence's conditions when asked, pick another model, or turn Commercial-safe models off in Settings."},
+        "label": "License not commercial", "retryable": False, "retry_after_s": [],
+        "action": "Confirm the license's conditions when asked, pick another model, or turn Commercial-safe models off in Settings."},
     RenderErrorKind.VRAM_BUSY: {
         "label": "GPU busy", "retryable": True, "retry_after_s": [60, 180],
         "action": "Another job holds the GPU; retry when it finishes."},
@@ -394,7 +394,7 @@ def describe_failure(kind: "RenderErrorKind | str | None", message: str | None,
     where the policy has one."""
     k = RenderErrorKind(kind) if kind else RenderErrorKind.UNKNOWN
     policy = RENDER_ERROR_POLICY[k]
-    # A Commercial-safe models refusal names the licence a person can
+    # A Commercial-safe models refusal names the license a person can
     # acknowledge to go ahead (model_license.LicenseRefusal).
     ack = getattr(message, "ack", None)
     return {

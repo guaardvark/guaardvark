@@ -1,0 +1,110 @@
+{
+  "title": "ロングテイク",
+  "subtitle": "固定されたキーフレーム間で1パスでレンダリングされる、連続した1つのショット",
+  "cards": {
+    "take": "テイク",
+    "player": "完了したテイク",
+    "filmstrip": "キーフレーム"
+  },
+  "picker": {
+    "label": "テイク",
+    "new": "新規テイク",
+    "untitled": "無題のテイク",
+    "seconds": "{{seconds}} 秒"
+  },
+  "form": {
+    "brief": "概要",
+    "briefHelp": "最初のフレームから最後のフレームまで、ショットが何を示しているか",
+    "duration": "長さ (秒)",
+    "durationHelp": "{{min}} から {{max}} 秒; {{step}} 秒ごとに1つのキーフレーム",
+    "look": "ルック",
+    "lookHelp": "任意：照明、パレット、アートスタイル",
+    "camera": "カメラ",
+    "plan": "テイクを計画",
+    "planning": "計画中…",
+    "replan": "再計画"
+  },
+  "facts": "{{seconds}} 秒 · {{keyframes}} キーフレーム · {{width}}×{{height}}",
+  "speed": {
+    "label": "レンダリング速度",
+    "lightning": "Lightning",
+    "standard": "Standard",
+    "lightningMissing": "Lightning LoRAがインストールされていないため、LightningテイクはStandardステップでレンダリングされます。"
+  },
+  "actions": {
+    "makeKeyframes": "キーフレームを作成",
+    "renderTake": "テイクをレンダリング",
+    "keyframesNeeded_other": "{{count}} 個のキーフレームの画像がまだ必要です。",
+    "keyframesReady": "すべてのキーフレームに画像があります。",
+    "download": "ダウンロード"
+  },
+  "status": {
+    "new": "未計画",
+    "planned": "計画済み",
+    "keyframes_ready": "キーフレーム準備完了",
+    "ready": "準備完了",
+    "done": "テイク完了",
+    "failed": "失敗",
+    "running": "実行中"
+  },
+  "progress": {
+    "plan": "ショットの計画中 · {{elapsed}}",
+    "keyframes": "キーフレーム作成中: {{done}} / {{total}} が画像あり · {{elapsed}}",
+    "segments": "テイクのレンダリング中 · {{elapsed}}",
+    "join": "クリップの結合中 · {{elapsed}}"
+  },
+  "player": {
+    "empty": "レンダリング完了後にテイクがここに再生されます。",
+    "cleared": "前回のレンダリング以降に計画が変更されました。再度レンダリングして確認してください。"
+  },
+  "strip": {
+    "empty": "キーフレームを表示するには、テイクを計画するか選択してください。",
+    "noPlan": "このテイクにはまだ計画がありません。",
+    "noPicture": "まだ画像がありません",
+    "at": "{{seconds}} 秒",
+    "stretch": "{{seconds}} 秒",
+    "noMotion": "動きのデータなし",
+    "editMotion": "クリックしてこの区間の動きを編集",
+    "menu": "キーフレーム操作",
+    "hint": "キーフレームをドラッグして移動します。右クリックで詳細を表示。"
+  },
+  "keyframeStatus": {
+    "done": "準備完了",
+    "pending": "画像が必要",
+    "stale": "古い",
+    "running": "作成中",
+    "failed": "失敗"
+  },
+  "source": {
+    "file": "あなたの画像",
+    "render": "生成済み",
+    "nest": "隣接要素に基づいて生成"
+  },
+  "menu": {
+    "changePicture": "画像を変更…",
+    "editDescription": "説明を編集…",
+    "regenerate": "再生成",
+    "generate": "説明から生成",
+    "insertBefore": "前にキーフレームを挿入…",
+    "insertAfter": "後にキーフレームを挿入…",
+    "delete": "削除…"
+  },
+  "dialogs": {
+    "pickPicture": "キーフレーム {{number}} 用の画像を選択",
+    "descriptionTitle": "キーフレーム {{number}} の説明",
+    "descriptionLabel": "この瞬間の映像の内容",
+    "motionTitle": "{{from}} 秒から {{to}} 秒までの動き",
+    "motionLabel": "この区間の動き（カメラの動きを優先）",
+    "insertTitle": "{{seconds}} 秒地点に新しいキーフレームを挿入",
+    "insertNote": "テイクの長さは {{seconds}} 秒になります。",
+    "save": "保存",
+    "insert": "挿入",
+    "deleteWithFile": "キーフレーム {{number}} を削除しますか？画像ファイルがディスクから削除され、テイクの長さは {{seconds}} 秒になります。",
+    "deleteNoFile": "キーフレーム {{number}} を削除しますか？テイクの長さは {{seconds}} 秒になります。",
+    "deleteConfirm": "キーフレームを削除"
+  },
+  "errors": {
+    "list": "テイクを読み込めませんでした",
+    "load": "このテイクを読み込めませんでした"
+  }
+}

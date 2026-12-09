@@ -38,12 +38,12 @@
     "on": "Kommerziell sichere Modelle an",
     "off": "Kommerziell sichere Modelle aus: jedes Modell ist verfügbar",
     "label": "Kommerziell sichere Modelle",
-    "help": "Für Unternehmen, die nur Modelle verwenden dürfen, die für kommerzielle Arbeit lizenziert sind. Aus: jedes Modell kann installiert und verwendet werden, wie immer, und nichts wird nach Lizenzen gefragt. An: ein Modell, dessen Lizenz die kommerzielle Nutzung ausdrücklich erlaubt, funktioniert wie bisher. Ein Modell, dessen Lizenz Bedingungen stellt (eine Umsatzbegrenzung, ein unterzeichnetes Formular, ausgeschlossene Länder, ein erforderlicher Quellenachweis) oder keine Lizenz vorliegt, zeigt „Lizenz prüfen“: lies die Bedingungen, bestätige einmal, dass du sie erfüllst, und jedes Modell unter dieser Lizenz ist verfügbar. Eine nicht-kommerzielle Lizenz bleibt deaktiviert, solange dies an ist. Bereits laufende Renderings werden beendet; andere Teile der App übernehmen die Änderung innerhalb weniger Sekunden.",
+    "help": "Für Unternehmen, die nur Modelle verwenden dürfen, die für kommerzielle Arbeit lizenziert sind. Aus: Jedes Modell kann installiert und verwendet werden, wie bisher, und es wird nichts nach Lizenzen gefragt. Ein: Ein Modell, dessen Lizenz die kommerzielle Nutzung eindeutig erlaubt, funktioniert wie bisher. Ein Modell, dessen Lizenz Bedingungen stellt (eine Umsatzgrenze, ein unterzeichnetes Formular, ausgeschlossene Länder, ein erforderlicher Quellennachweis) oder keine Lizenz vorliegt, zeigt „Lizenz prüfen“ an: Lies die Bedingungen, bestätige einmal, dass du sie erfüllst, und jedes Modell unter dieser Lizenz wird verfügbar. Eine nicht-kommerzielle Lizenz bleibt deaktiviert, solange dies eingeschaltet ist. Bereits laufende Renderings werden beendet; andere Teile der App übernehmen die Änderung innerhalb weniger Sekunden.",
     "chip": "Nur kommerzielle Lizenzen",
-    "chipTooltip": "An: ein Modell mit einer nicht-kommerziellen Lizenz wird abgelehnt, und eines mit Bedingungen bittet dich, diese einmal zu bestätigen. Aus: keine Lizenzprüfung.",
-    "acknowledged": "Von dir bestätigte Lizenzen",
-    "acknowledgedNone": "Noch keine. Ein Modell, das eine benötigt, zeigt „Lizenz prüfen“.",
-    "withdraw": "Zurückziehen: Modelle unter dieser Lizenz werden erneut abgefragt",
+    "chipTooltip": "Ein: Ein Modell mit einer nicht-kommerziellen Lizenz wird abgelehnt, und eines mit Bedingungen fordert dich auf, diese einmal zu bestätigen. Aus: Keine Lizenzprüfung.",
+    "acknowledged": "Bestätigte Lizenzen",
+    "acknowledgedNone": "Noch keine. Ein Modell, das eine Bestätigung benötigt, zeigt „Lizenz prüfen“ an.",
+    "withdraw": "Widerrufen: Modelle unter dieser Lizenz werden erneut abgefragt",
     "withdrawn": "Zurückgezogen: {{name}}",
     "checkedByYou": "{{name}} (von dir geprüft)"
   },
@@ -132,9 +132,7 @@
     "deactivated": "\"{{name}}\" ist inaktiv: Bleibt auf der Festplatte, wird nicht abgefragt.",
     "settingsSummary": "top_k {{topK}} · Fenster {{window}} · Rerank {{rerank}}.",
     "rerankOn": "an",
-    "rerankOff": "aus",
-    "activeNote": "Aktiv: wird auf dem neuesten Stand gehalten und abgefragt.",
-    "inactiveNote": "Inaktiv: das Einschalten markiert es für den nächsten Indexierungslauf; es wird jetzt nichts erstellt."
+    "rerankOff": "aus"
   },
   "indexProfileEdit": {
     "saved": "Profil \"{{name}}\" gespeichert. Gilt für die nächste Abfrage; kein Neuaufbau erforderlich.",
@@ -305,7 +303,10 @@
     "systemVoiceHelp": "Wird verwendet, wenn keine Stimme benannt ist, für Tools, den Discord-Bot, die Befehlszeile und geplante Narrationen.",
     "systemVoiceUse": "{{name}} verwenden",
     "systemVoiceClear": "Löschen",
-    "systemVoiceSaveFailed": "Die Systemstimme wurde nicht geändert: {{error}}"
+    "systemVoiceSaveFailed": "Die Systemstimme wurde nicht geändert: {{error}}",
+    "singChip": "In meiner Stimme singen (experimentell)",
+    "singHelp": "Experimentell. Fügt „In meiner Stimme singen“ zum Musik-Tab des Audio Studios hinzu: Der Gesang eines Songs wird in einer deiner gespeicherten Stimmen neu gesungen. Es benötigt das Hybrid Demucs Modell, eine 335 MB Installation über „Modelle verwalten“ im Audio Studio.",
+    "singNotSaved": "Der Schalter wurde nicht gespeichert."
   },
   "agentDisplay": {
     "components": {
@@ -398,7 +399,7 @@
       "failed": "Update nicht abgeschlossen"
     },
     "refusals": {
-      "web_access_off": "Guaardvark hat GitHub nicht kontaktiert: Die Suche nach Updates braucht den Netzwerkzugriff auf Internet. Ändere ihn unter Einstellungen → Netzwerkzugriff und prüfe dann erneut.",
+      "web_access_off": "Guaardvark konnte GitHub nicht kontaktieren: Das Überprüfen auf Updates erfordert, dass der Netzwerkzugriff auf „Internet“ eingestellt ist. Ändere dies in Einstellungen → Netzwerkzugriff und prüfe dann erneut.",
       "kill_switch_on": "Der Kill-Switch ist aktiv (Codebase gesperrt), daher darf sich der Code von Guaardvark nicht ändern. Deaktiviere „Codebase gesperrt“ in den Einstellungen und prüfe erneut.",
       "network_guard": "Dein Netzwerk-Guard hat die Verbindung zu {{host}}{{reason}} blockiert. Erlaube {{host}} dort und prüfe erneut.",
       "not_set_up": "Updates sind auf dieser Installation noch nicht eingerichtet. Diese Version besitzt keinen Release-Key zum Abgleich von Updates; eine neuere Version von Guaardvark wird einen haben.",
@@ -460,5 +461,18 @@
     "addFailed": "Ordner konnte nicht hinzugefügt werden: {{error}}",
     "removeFailed": "Ordner konnte nicht entfernt werden: {{error}}",
     "rescanFailed": "Ordner konnte nicht erneut aufgelistet werden: {{error}}"
+  },
+  "agentBrowser": {
+    "installStartFailed": "Installation konnte nicht gestartet werden: {{error}}",
+    "size": "{{size}} MB",
+    "installed": "Installiert",
+    "installedTooltip": "{{browser}} für Playwright {{version}}",
+    "installingPercent": "Installiere {{percent}}%",
+    "installing": "Installiere",
+    "notInstalled": "Nicht installiert",
+    "unavailable": "Nicht verfügbar",
+    "install": "Installieren ({{size}})",
+    "downloadTooltip": "Lädt {{browser}} für Playwright {{version}} ({{size}}) von {{host}} herunter. Bis dahin können die Browser-Tools keine Seiten Öffnen; Websuche und Seitenabruf funktionieren weiterhin.",
+    "installFailed": "Installation fehlgeschlagen: {{error}}"
   }
 }

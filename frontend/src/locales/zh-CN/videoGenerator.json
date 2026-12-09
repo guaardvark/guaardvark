@@ -171,7 +171,7 @@
     "lowVramTooltip": "针对显存不足的显卡，降低 CogVideoX 和 Wan 的帧数、分辨率和步数。默认关闭。",
     "lowVramOtherModel": "仅限制 CogVideoX 和 Wan 的帧数、分辨率和步数；此模型按当前设置渲染。",
     "highConsistency": "高一致性",
-    "highConsistencyTooltip": "启用导演模式、关键帧→I2V、电影后期处理，以及可用时的面部修复。关闭“低 VRAM”模式。",
+    "highConsistencyTooltip": "关键帧→I2V、电影级后期、可用时进行面部修复。关闭低 VRAM 模式。",
     "needPrompt": "请先输入提示词。",
     "needPromptAndReference": "请先输入提示词并添加至少一个参考。",
     "needImage": "请先选择一张图片。",
@@ -220,7 +220,8 @@
     "enhanceSkipped": "已跳过：原样提示词",
     "enhanceVerbatim": "在“设置”中开启了“原样提示词”：提示词将按输入内容发送，此项将不起作用。",
     "enhanceTooltip": "添加质量和动作描述词。当此项关闭时，动作标签和提示词风格将不起作用。",
-    "previewEnhanced": "预览增强效果"
+    "previewEnhanced": "预览增强效果",
+    "exactTextSkipped": "已跳过：逐字提示词"
   },
   "common": {
     "none": "无"
@@ -236,7 +237,7 @@
     "storyboard": "分镜",
     "storyboardTooltip": "一个概念转化为 N 个连接的镜头。",
     "shots": "镜头",
-    "guidancePlaceholder": "导演指导（手持 35mm，缓慢推入……）",
+    "guidancePlaceholder": "分镜指导（手持 35mm、缓慢推入……）",
     "keyframeFromCast": "关键帧模型是角色的训练基础。训练图像绝不作为起始帧。",
     "keyframeModel": "关键帧图像模型",
     "cast": "角色",

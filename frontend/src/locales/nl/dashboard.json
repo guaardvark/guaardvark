@@ -95,8 +95,8 @@
     "summary_other": "{{count}} items wachten op je beslissing.",
     "empty": "Er wacht niets op je.",
     "showAll": "Klik om het hele concept te lezen",
-    "more": "{{count}} meer op de Goedkeuringen pagina",
-    "openOn": "Openen op de pagina {{page}}",
+    "more": "{{count}} meer",
+    "openOn": "Openen op pagina {{page}}",
     "sections": {
       "outreach": "Outreach concepten",
       "ready": "Goedgekeurd, klaar om te plaatsen",

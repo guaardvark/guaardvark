@@ -43,18 +43,55 @@
     "resumeHelp": "Pasa al final de la cola y renderiza los clips que no ha terminado.",
     "keepGoingHelp": "Cancela la pausa; el lote sigue adelante."
   },
-  "notFound": "La tarea {{id}} no fue encontrada",
-  "queue": {
-    "started": "Iniciado el procesamiento de la cola de tareas",
-    "failed": "Error al procesar la cola: {{error}}"
+  "media": {
+    "title": "Tareas de Multimedia",
+    "intro": "Lotes de video, videos musicales, lotes de imágenes y un renderizado de editor mientras se ejecuta. Los lotes terminados permanecen en esta lista.",
+    "refresh": "Actualizar tareas de Multimedia",
+    "empty": "Aún no hay tareas de Multimedia.",
+    "emptyFiltered": "No hay tareas de Multimedia que coincidan.",
+    "showAll": "Mostrar todo",
+    "kind": "Tipo",
+    "kinds": {
+      "all": "Todo",
+      "video": "Video",
+      "musicVideo": "Video musical",
+      "render": "Renderizado",
+      "image": "Lote de imágenes"
+    },
+    "state": {
+      "label": "Estado",
+      "all": "Todo",
+      "active": "Activo",
+      "finished": "Terminado"
+    },
+    "label": "Etiqueta",
+    "status": "Estado",
+    "progress": "Progreso",
+    "actions": "Acciones",
+    "cancel": "Cancelar",
+    "cancelTitle": "Cancelar {{label}}",
+    "cancelDescription": "Esta tarea se detendrá. Una imagen o clip que se está renderizando ahora será interrumpido.",
+    "keeps": {
+      "clips": "clips ya escritos",
+      "images": "imágenes ya escritas"
+    },
+    "cancelled": "Tarea de Multimedia cancelada",
+    "cancelRefused": "No se pudo cancelar esta tarea",
+    "cancelFailed": "Error al cancelar",
+    "loadFailed": "No se pudieron cargar las tareas de Multimedia"
   },
-  "created": "Tarea creada con éxito",
-  "updated": "Tarea actualizada con éxito",
+  "notFound": "No se encontró la tarea {{id}}",
+  "queue": {
+    "started": "Inicio del procesamiento de la cola de tareas",
+    "failed": "Error al procesar la cola de tareas: {{error}}"
+  },
+  "created": "Tarea creada",
+  "updated": "Tarea actualizada",
   "saveFailed": "Error al guardar la tarea: {{error}}",
-  "deleted": "Tarea eliminada con éxito",
-  "duplicatedWithId": "Tarea duplicada con éxito (ID: {{id}})",
-  "duplicated": "Tarea duplicada con éxito",
-  "duplicateFailed": "Error al duplicar tarea: {{error}}",
+  "deleted": "Tarea eliminada",
+  "duplicatedWithId": "Tarea duplicada (ID: {{id}})",
+  "duplicated": "Tarea duplicada",
+  "duplicateFailed": "Error al duplicar la tarea: {{error}}",
   "delete": {
     "title": "Eliminar esta tarea",
     "description": "\"{{name}}\" ha sido eliminada.",
@@ -62,25 +99,25 @@
     "confirm": "Eliminar tarea",
     "keeps": "el archivo de salida ya escrito"
   },
-  "deleteFailed": "Error al eliminar tarea: {{error}}",
+  "deleteFailed": "Error al eliminar la tarea: {{error}}",
   "start": {
     "invalid": "Datos de tarea no válidos",
     "starting": "Iniciando tarea: {{name}}",
     "unnamed": "Tarea sin nombre",
-    "failed": "Error al iniciar tarea: {{error}}",
-    "started": "Tarea \"{{name}}\" iniciada con éxito"
+    "failed": "Error al iniciar la tarea: {{error}}",
+    "started": "Tarea \"{{name}}\" iniciada"
   },
   "clear": {
-    "none": "No hay tareas para borrar",
+    "none": "No hay tareas para limpiar",
     "title": "Eliminar todas las tareas",
     "description": "Se eliminan todas las tareas, incluidas las que oculta un filtro.",
     "keeps": "los archivos de salida ya escritos",
     "tasksFact": "Tareas",
     "onScreen": "En pantalla",
     "confirm": "Eliminar todo",
-    "clearing": "Borrando todas las tareas...",
-    "done": "Se han eliminado {{count}} tareas",
-    "failed": "Error al borrar tareas: {{error}}"
+    "clearing": "Eliminando todas las tareas...",
+    "done": "Se eliminaron {{count}} tareas",
+    "failed": "Error al eliminar tareas: {{error}}"
   },
   "title": "Tareas",
   "counts": {
@@ -88,12 +125,13 @@
     "queued": "{{count}} En cola",
     "running": "{{count}} Ejecutando"
   },
-  "runQueue_one": "Ejecutar {{count}} Tarea",
-  "runQueue_other": "Ejecutar {{count}} Tareas",
+  "runQueue_one": "Ejecutar {{count}} tarea",
+  "runQueue_other": "Ejecutar {{count}} tareas",
   "clearAll": "Limpiar todo",
   "newJob": "Nueva Tarea",
   "newMenu": {
-    "code": "Generación de Código",
+    "text": "Texto",
+    "code": "Archivo de Código",
     "csv": "Archivo CSV",
     "content": "Generación de Contenido",
     "analysis": "Análisis de Datos",
@@ -102,9 +140,9 @@
   "typeFilter": {
     "label": "Tipo",
     "all": "Todos los tipos",
-    "code": "Gen. de Código",
+    "code": "Archivo de Código",
     "csv": "Archivo CSV",
-    "content": "Contenido",
+    "content": "Texto",
     "analysis": "Análisis",
     "bulk": "Contenido masivo",
     "website": "Sitio web",
@@ -112,8 +150,8 @@
   },
   "types": {
     "file_generation": "Archivo CSV",
-    "code_generation": "Código",
-    "content_generation": "Contenido",
+    "code_generation": "Archivo de Código",
+    "content_generation": "Texto",
     "bulk_content_generation": "Contenido masivo",
     "data_analysis": "Análisis",
     "website_analysis": "Sitio web",
@@ -135,10 +173,11 @@
     "cancel": "Cancelar",
     "edit": "Editar",
     "duplicate": "Duplicar",
-    "newCode": "Nueva generación de código",
-    "newCsv": "Nuevo archivo CSV",
+    "newCode": "Nueva tarea de archivo de Código",
+    "newCsv": "Nueva tarea de archivo CSV",
     "newContent": "Nueva generación de contenido",
     "newAnalysis": "Nuevo análisis de datos",
-    "newCustom": "Nueva tarea personalizada"
+    "newCustom": "Nueva tarea personalizada",
+    "newText": "Nueva tarea de texto"
   }
 }

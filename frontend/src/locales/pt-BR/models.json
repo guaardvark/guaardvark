@@ -148,11 +148,13 @@
     "ramWarnNeedsValue": "{{need}} de RAM mais uma margem de {{floor}}",
     "ramWarnHas": "Este sistema tem",
     "ramWarnHasWsl": "O Ubuntu enxerga",
-    "installAnyway": "Instalar mesmo assim"
+    "installAnyway": "Instalar mesmo assim",
+    "models3d": "Modelos 3D",
+    "licenceNotice": "{{model}} está sob a {{licence}} ({{attribution}}). {{condition}}"
   },
   "infographicModels": {
     "title": "Modelos de Infográfico",
-    "intro": "Infográficos renderizam com Krea 2 Turbo quando instalado, caso contrário, Z-Image Turbo. Qwen-Image 2.1 pode ser selecionado na aba. Krea 2 é restrito no Hugging Face: aceite a licença na página do modelo e configure o HF_TOKEN antes de instalá-lo.",
+    "intro": "Infográficos são renderizados com Krea 2 Turbo quando instalado, caso contrário, Z-Image Turbo. Qwen-Image 2.1 pode ser selecionado na aba. Krea 2 é restrito no Hugging Face: aceite a licença na página do modelo e configure o HF_TOKEN antes de instalá-lo.",
     "noAssets": "Nenhum modelo de infográfico está configurado.",
     "chooseOnTab": "Escolha na aba"
   },
@@ -179,7 +181,8 @@
       "music": "Música",
       "imageEditing": "Edição de imagem",
       "imageGeneration": "Geração de imagem",
-      "textEncoder": "Codificador de texto"
+      "textEncoder": "Codificador de texto",
+      "singer": "Cantor"
     },
     "failedToLoad": "Falha ao carregar modelos de vídeo",
     "errorFetching": "Erro ao buscar modelos de vídeo",
@@ -287,10 +290,10 @@
     "review": "Revisar licença",
     "title": "{{name}}",
     "titleUnknown": "Nenhuma licença registrada",
-    "body": "Esta licença permite o uso comercial sob estas condições:",
-    "bodyUnknown": "Nenhuma licença que permita o uso comercial está registrada para este modelo. Leia a licença onde você o obteve e confirme aqui depois.",
+    "body": "Esta licença permite uso comercial sob estas condições:",
+    "bodyUnknown": "Nenhuma licença que permita uso comercial está registrada para este modelo. Leia a licença onde você a obteve e confirme aqui após ler.",
     "readLicence": "Ler a licença",
-    "scope": "A confirmação abrange todos os modelos sob esta licença. Você pode revogá-la em Configurações > Geração > Modelos seguros para uso comercial.",
+    "scope": "A confirmação cobre todos os modelos sob esta licença. Você pode revogá-la em Configurações > Geração > Modelos seguros para uso comercial.",
     "scopeUnknown": "A confirmação abrange apenas este modelo. Você pode revogá-la em Configurações > Geração > Modelos seguros para uso comercial.",
     "confirm": "Eu cumpro estas condições",
     "confirmUnknown": "Eu verifiquei esta licença",

@@ -57,14 +57,14 @@
     "savedVoiceMissingThisEngine": "Sua voz salva não é uma das vozes deste motor; as respostas usarão {{voice}} até que você escolha uma.",
     "noVoiceInstalled": "Nenhuma Voz instalada: as respostas não podem ser faladas até que uma seja instalada em <settingsLink>Configurações de Voz</settingsLink>, ou o Audio Foundry seja executado com um pacote de voz Kokoro instalado.",
     "shortcutHint": "Ctrl+Shift+Espaço: toque para iniciar ou parar, segure para falar",
-    "voicePage": "Página de Voz",
     "voiceSettings": "Configurações de Voz",
     "myVoices": "Minhas vozes",
     "builtInVoices": "Vozes integradas",
     "ownVoiceStoppedOption": "{{name}} (Audio Foundry não está em execução)",
     "ownVoiceGoneOption": "{{name}} (não está mais salva)",
     "ownVoiceStopped": "{{name}} é falada pelo plugin Audio Foundry, que não está em execução. As respostas não serão faladas até que ele seja executado ou você escolha outra voz.",
-    "ownVoiceGone": "A voz salva {{name}} foi excluída ou seu consentimento foi retirado. As respostas não serão faladas até que você escolha outra voz."
+    "ownVoiceGone": "A voz salva {{name}} foi excluída ou seu consentimento foi retirado. As respostas não serão faladas até que você escolha outra voz.",
+    "voiceStatus": "Esta máquina"
   },
   "settingsManager": {
     "recordingVolumeRange": "O volume de gravação deve estar entre 0 e 2",
@@ -80,8 +80,6 @@
       "insecure": "Necessário HTTPS ou localhost"
     },
     "statusFailed": "Não foi possível ler o status da voz",
-    "title": "Voz",
-    "intro": "Fale com o microfone na barra superior (ou na barra lateral). O que você diz vai para o Chat Flutuante, ou para a página de Chat quando ela estiver aberta, e as respostas são lidas em voz alta.",
     "thisMachine": "Esta máquina",
     "refresh": "Atualizar",
     "microphone": "Microfone",
@@ -98,11 +96,9 @@
     "installVoice": "Instale uma voz em Configurações de Voz (abaixo), ou inicie o Audio Foundry com um pacote de voz Kokoro instalado.",
     "installed": "Instalado",
     "missing": "Ausente",
-    "openVoiceSettings": "Abrir Configurações de Voz",
     "rightNow": "Agora: {{state}}",
     "recentlyHeard": "Ouvido recentemente",
-    "nothingHeard": "Nada ainda. Clique no microfone e fale.",
-    "howMicListens": "Como o microfone escuta"
+    "nothingHeard": "Nada ainda. Clique no microfone e fale."
   },
   "settingsModal": {
     "volumeTestFailed": "Falha ao iniciar teste de volume: {{error}}",

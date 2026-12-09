@@ -173,7 +173,7 @@
     "lowVramTooltip": "Reduziert Frames, Auflösung und Schritte für CogVideoX und Wan bei Karten mit begrenztem Speicher. Standardmäßig ausgeschaltet.",
     "lowVramOtherModel": "Begrenzt Frames, Auflösung und Schritte nur für CogVideoX und Wan; dieses Modell wird mit den angezeigten Einstellungen gerendert.",
     "highConsistency": "Hohe Konsistenz",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore bei Verfügbarkeit. Schaltet Niedriges VRAM aus.",
+    "highConsistencyTooltip": "Keyframe→I2V, Cinema-Post, Face-Restore (falls verfügbar). Schaltet Low VRAM aus.",
     "needPrompt": "Gib zuerst einen Prompt ein.",
     "needPromptAndReference": "Gib zuerst einen Prompt ein und füge mindestens eine Referenz hinzu.",
     "needImage": "Wähle zuerst ein Bild aus.",
@@ -222,7 +222,8 @@
     "enhanceSkipped": "übersprungen: Wortwörtliche Prompts",
     "enhanceVerbatim": "Wortwörtliche Prompts ist in den Einstellungen aktiviert: Der Prompt wird so gesendet, wie er getippt wurde, und dies hat keine Auswirkung.",
     "enhanceTooltip": "Fügt Qualitäts- und Bewegungsbeschreibungen hinzu. Bewegungs-Chips und Prompt-Stil haben keine Wirkung, wenn dies deaktiviert ist.",
-    "previewEnhanced": "Optimierten Vorschau anzeigen"
+    "previewEnhanced": "Optimierten Vorschau anzeigen",
+    "exactTextSkipped": "übersprungen: Wortwörtliche Prompts"
   },
   "common": {
     "none": "Keiner"
@@ -238,7 +239,7 @@
     "storyboard": "Storyboard",
     "storyboardTooltip": "Ein Konzept wird zu N verbundenen Szenen.",
     "shots": "Szenen",
-    "guidancePlaceholder": "Regieanweisungen (Handkamera 35mm, langsames Heranfahren…)",
+    "guidancePlaceholder": "Storyboard-Anweisungen (Handkamera 35mm, langsame Zoom-Einfahrten…)",
     "keyframeFromCast": "Das Keyframe-Modell ist die Trainingsbasis des Charakters. Trainingsbilder sind niemals Startbilder.",
     "keyframeModel": "Keyframe-Bildmodell",
     "cast": "Cast",

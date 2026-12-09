@@ -17,6 +17,7 @@ import VoiceListeningSettings from "../voice/VoiceListeningSettings";
 import SpeechModelSelect from "../voice/SpeechModelSelect";
 import SystemVoiceRow from "./SystemVoiceRow";
 import SingInVoiceSetting from "./SingInVoiceSetting";
+import { SettingChip } from "./ui";
 import { useUiTranslation, Trans } from "../../i18n";
 import {
   groupReplyVoices,
@@ -233,41 +234,20 @@ const VoiceSettingsContent = ({
         <>
           {/* Main Controls */}
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 3 }}>
-            <Chip
+            <SettingChip
               label={t("settingsSections.voice.textToSpeech")}
-              color={voiceSettings.ttsEnabled ? 'primary' : 'default'}
-              onClick={() => handleVoiceSettingChange('ttsEnabled', !voiceSettings.ttsEnabled)}
-              variant={voiceSettings.ttsEnabled ? 'filled' : 'outlined'}
-              size="small"
-              sx={{
-                '& .MuiChip-label': {
-                  color: voiceSettings.ttsEnabled ? 'inherit' : 'text.secondary'
-                }
-              }}
+              on={voiceSettings.ttsEnabled}
+              onToggle={() => handleVoiceSettingChange('ttsEnabled', !voiceSettings.ttsEnabled)}
             />
-            <Chip
+            <SettingChip
               label={t("settingsSections.voice.microphone")}
-              color={voiceSettings.micEnabled ? 'primary' : 'default'}
-              onClick={() => handleVoiceSettingChange('micEnabled', !voiceSettings.micEnabled)}
-              variant={voiceSettings.micEnabled ? 'filled' : 'outlined'}
-              size="small"
-              sx={{
-                '& .MuiChip-label': {
-                  color: voiceSettings.micEnabled ? 'inherit' : 'text.secondary'
-                }
-              }}
+              on={voiceSettings.micEnabled}
+              onToggle={() => handleVoiceSettingChange('micEnabled', !voiceSettings.micEnabled)}
             />
-            <Chip
+            <SettingChip
               label={t("settingsSections.voice.narrateButtons")}
-              color={voiceSettings.showNarrateButtons !== false ? 'primary' : 'default'}
-              onClick={() => handleVoiceSettingChange('showNarrateButtons', voiceSettings.showNarrateButtons === false)}
-              variant={voiceSettings.showNarrateButtons !== false ? 'filled' : 'outlined'}
-              size="small"
-              sx={{
-                '& .MuiChip-label': {
-                  color: voiceSettings.showNarrateButtons !== false ? 'inherit' : 'text.secondary'
-                }
-              }}
+              on={voiceSettings.showNarrateButtons !== false}
+              onToggle={() => handleVoiceSettingChange('showNarrateButtons', voiceSettings.showNarrateButtons === false)}
             />
           </Box>
 
@@ -382,47 +362,26 @@ const VoiceSettingsContent = ({
             <Grid size={6}>
               <Typography variant="body2" sx={{ color: "text.primary", mb: 0.5, fontSize: '0.75rem' }}>{t("settingsSections.voice.audio")}</Typography>
               <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                <Chip
+                <SettingChip
                   label={t("settingsSections.voice.gain")}
-                  size="small"
-                  color={voiceSettings.autoGainControl ? 'primary' : 'default'}
-                  onClick={() => handleVoiceSettingChange('autoGainControl', !voiceSettings.autoGainControl)}
-                  variant={voiceSettings.autoGainControl ? 'filled' : 'outlined'}
-                  sx={{
-                    '& .MuiChip-label': {
-                      color: voiceSettings.autoGainControl ? 'inherit' : 'text.secondary'
-                    }
-                  }}
+                  on={voiceSettings.autoGainControl}
+                  onToggle={() => handleVoiceSettingChange('autoGainControl', !voiceSettings.autoGainControl)}
                 />
-                <Chip
+                <SettingChip
                   label={t("settingsSections.voice.noise")}
-                  size="small"
-                  color={voiceSettings.noiseSuppression ? 'primary' : 'default'}
-                  onClick={() => handleVoiceSettingChange('noiseSuppression', !voiceSettings.noiseSuppression)}
-                  variant={voiceSettings.noiseSuppression ? 'filled' : 'outlined'}
-                  sx={{
-                    '& .MuiChip-label': {
-                      color: voiceSettings.noiseSuppression ? 'inherit' : 'text.secondary'
-                    }
-                  }}
+                  on={voiceSettings.noiseSuppression}
+                  onToggle={() => handleVoiceSettingChange('noiseSuppression', !voiceSettings.noiseSuppression)}
                 />
-                <Chip
+                <SettingChip
                   label={t("settingsSections.voice.echo")}
-                  size="small"
-                  color={voiceSettings.echoCancellation ? 'primary' : 'default'}
-                  onClick={() => handleVoiceSettingChange('echoCancellation', !voiceSettings.echoCancellation)}
-                  variant={voiceSettings.echoCancellation ? 'filled' : 'outlined'}
-                  sx={{
-                    '& .MuiChip-label': {
-                      color: voiceSettings.echoCancellation ? 'inherit' : 'text.secondary'
-                    }
-                  }}
+                  on={voiceSettings.echoCancellation}
+                  onToggle={() => handleVoiceSettingChange('echoCancellation', !voiceSettings.echoCancellation)}
                 />
               </Box>
             </Grid>
           </Grid>
 
-          {/* Speech recognition model (shared with the Voice page); re-read after each status load */}
+          {/* Speech recognition model; re-read after each status load */}
           <Box sx={{ mb: 3 }}>
             <SpeechModelSelect
               reloadKey={voiceStatus}
@@ -431,7 +390,7 @@ const VoiceSettingsContent = ({
             />
           </Box>
 
-          {/* Listening: mic button mode, speech detection, wake phrase (shared with the Voice page) */}
+          {/* Listening: mic button mode, speech detection, wake phrase */}
           <VoiceListeningSettings
             settings={voiceSettings}
             onChange={handleVoiceSettingChange}

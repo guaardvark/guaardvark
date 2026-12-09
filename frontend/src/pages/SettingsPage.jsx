@@ -290,6 +290,7 @@ const SettingsPage = () => {
 
   const [themeModalOpen, setThemeModalOpen] = useState(false);
   const [voiceSettingsModalOpen, setVoiceSettingsModalOpen] = useState(false);
+  const [voiceSettingsTab, setVoiceSettingsTab] = useState(null);
   const [interconnectorModalOpen, setInterconnectorModalOpen] = useState(false);
   const [interconnectorEnabled, setInterconnectorEnabled] = useState(false);
   const [interconnectorPendingCount, setInterconnectorPendingCount] =
@@ -420,10 +421,8 @@ const SettingsPage = () => {
   const [socialAccountsOpen, setSocialAccountsOpen] = useState(false);
   const [mcpStatus, setMcpStatus] = useState(null);
   const [confineToolPaths, setConfineToolPaths] = useState(false);
-  // "Save settings inside generated files": on unless the server says otherwise.
-  const [embedRecipe, setEmbedRecipe] = useState(true);
   const [musicDirectorySaved, setMusicDirectorySaved] = useState("");
-  // "rules" clears rules marked LEARNED; "log" empties the behaviour log file.
+  // "rules" clears rules marked LEARNED; "log" empties the behavior log file.
   const [learningClear, setLearningClear] = useState(null);
   const [learningBusy, setLearningBusy] = useState(false);
   const [editProfile, setEditProfile] = useState(null);
@@ -474,7 +473,7 @@ const SettingsPage = () => {
     }
   });
 
-  // The mic popover and the Voice page write the same settings; take their
+  // The mic popover writes the same settings; take its
   // changes so this page's next save does not put the old values back.
   useEffect(() => {
     const takeExternalChange = () => {
@@ -2429,10 +2428,6 @@ const SettingsPage = () => {
       const on = result?.data?.confine_tool_paths ?? result?.confine_tool_paths;
       if (typeof on === "boolean") setConfineToolPaths(on);
     });
-    apiService.getEmbedRecipe().then((result) => {
-      const on = result?.data?.embed_recipe_in_files ?? result?.embed_recipe_in_files;
-      if (typeof on === "boolean") setEmbedRecipe(on);
-    });
     // Signing in (or creating a key) in the API key panel may unlock it.
     return onSessionChanged(fetchMcpStatus);
   }, [fetchMcpStatus]);
@@ -2444,8 +2439,12 @@ const SettingsPage = () => {
     const id = decodeURIComponent((location.hash || "").replace(/^#/, ""));
     if (!id) return undefined;
     // Voice settings live in a dialog off the Chat panel; the mic popover links here.
-    const isVoice = id === "settings-voice";
-    if (isVoice) setVoiceSettingsModalOpen(true);
+    // #settings-voice-<tab> opens it on that tab.
+    const isVoice = id === "settings-voice" || id.startsWith("settings-voice-");
+    if (isVoice) {
+      setVoiceSettingsTab(id.slice("settings-voice-".length) || null);
+      setVoiceSettingsModalOpen(true);
+    }
     const timer = window.setTimeout(() => {
       document
         .getElementById(isVoice ? "settings-chat" : id)
@@ -2453,26 +2452,6 @@ const SettingsPage = () => {
     }, 150);
     return () => window.clearTimeout(timer);
   }, [location.hash]);
-
-  const handleEmbedRecipeToggle = async (next) => {
-    const previous = embedRecipe;
-    setEmbedRecipe(next);
-    const result = await apiService.setEmbedRecipe(next);
-    const stored = result?.data?.embed_recipe_in_files ?? result?.embed_recipe_in_files;
-    if (result?.error || typeof stored !== "boolean") {
-      setEmbedRecipe(previous);
-      showMessage(
-        t("settings.toggles.saveFailed", { error: result?.error?.message || result?.error || t("settings.generationPanel.embedRecipeNotConfirmed") }),
-        "error",
-      );
-      return;
-    }
-    setEmbedRecipe(stored);
-    showMessage(
-      stored ? t("settings.generationPanel.embedRecipeOn") : t("settings.generationPanel.embedRecipeOff"),
-      "success",
-    );
-  };
 
   const handleConfineToolPathsToggle = async (next) => {
     const previous = confineToolPaths;
@@ -2551,7 +2530,9 @@ const SettingsPage = () => {
         acc.rows += proj.rows || 0;
         acc.bytes += proj.size_bytes || 0;
       }
-      if (p.active) acc.active += 1;
+      // In use: the base, and any other profile that is on and fully built
+      // (a profile still building is not read yet).
+      if (p.active && (p.base || p.build?.status === "built")) acc.active += 1;
       return acc;
     },
     { rows: 0, bytes: 0, active: 0 },
@@ -3187,7 +3168,10 @@ const SettingsPage = () => {
             label={t("settings.chatPanel.voiceChat")}
             on={voiceChatEnabled}
             onToggle={setVoiceChatEnabled}
-            onSettings={() => setVoiceSettingsModalOpen(true)}
+            onSettings={() => {
+              setVoiceSettingsTab(null);
+              setVoiceSettingsModalOpen(true);
+            }}
             tooltip={t("settings.chatPanel.voiceChatTooltip")}
           />
         </Line>
@@ -3248,20 +3232,6 @@ const SettingsPage = () => {
                 ? t("settings.generationPanel.verbatimForcedTooltip")
                 : t("settings.generationPanel.verbatimTooltip")
             }
-          />
-        </Line>
-      </Cluster>
-      <Cluster
-        label={t("settings.generationPanel.files")}
-        help={t("settings.generationPanel.filesHelp")}
-      >
-        <Line>
-          <SettingChip
-            label={t("settings.generationPanel.embedRecipe")}
-            on={embedRecipe}
-            onToggle={handleEmbedRecipeToggle}
-            tooltip={t("settings.generationPanel.embedRecipeTooltip")}
-            testId="setting-embed-recipe"
           />
         </Line>
       </Cluster>
@@ -3541,8 +3511,10 @@ const SettingsPage = () => {
       >
         <Line>
           <SettingChip
-            label={t("settings.knowledgePanel.paused")}
+            label={indexingPaused ? t("settings.knowledgePanel.paused") : t("settings.knowledgePanel.running")}
             on={indexingPaused}
+            actionOn={t("settings.ui.resume")}
+            actionOff={t("settings.ui.pause")}
             onToggle={handleIndexingPausedToggle}
             tooltip={t("settings.knowledgePanel.pausedTooltip")}
           />
@@ -4386,6 +4358,7 @@ const SettingsPage = () => {
       <VoiceSettingsModal
         open={voiceSettingsModalOpen}
         onClose={() => setVoiceSettingsModalOpen(false)}
+        initialTab={voiceSettingsTab}
         voiceSettings={voiceSettings}
         availableVoices={availableVoices}
         voiceStatus={voiceStatus}

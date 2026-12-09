@@ -6,7 +6,7 @@ Auto, the chat tool and the MCP tool (both reach the same façade / batch intake
 ignored that choice and picked by card size. These pin:
 
   1. "chosen" is distinct from "defaulted": nothing saved, or "auto", is no choice,
-     so stock behaviour with no choice is exactly the per-card routing.
+     so stock behavior with no choice is exactly the per-card routing.
   2. A chosen, installed model wins in the offline router, the stills façade and
      batch intake; a choice that is not installed or will not fit falls back to
      the per-card pick (with the reason logged).

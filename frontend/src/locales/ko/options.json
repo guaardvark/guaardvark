@@ -107,7 +107,8 @@
     "imageEdit": "이미지 편집",
     "infographic": "인포그래픽",
     "videoGen": "비디오 생성",
-    "upscaling": "업스케일링"
+    "upscaling": "업스케일링",
+    "imageTo3d": "3D"
   },
   "videoPresets": {
     "quality": {
@@ -362,6 +363,11 @@
       "flux3Klein": {
         "standard": "공식 ComfyUI 템플릿 (15단계, cfg 1, 프롬프트 업샘플러 활성화)"
       },
+      "ideogram4": {
+        "fast": "공식 템플릿의 Turbo 프리셋 (12단계, cfg 7)",
+        "standard": "공식 ComfyUI 템플릿 (20단계, cfg 7, 무조건적 모델 활성화)",
+        "high": "공식 템플릿의 Quality 프리셋 (48단계), 더 느림"
+      },
       "mossImage": {
         "fast": "적은 단계 (16), 정확한 텍스트 표현",
         "standard": "공식 ComfyUI 템플릿 (25 단계, cfg 2.5)",
@@ -382,11 +388,13 @@
   "slashCommands": {
     "imagine": "텍스트 프롬프트로 이미지 생성",
     "removebg": "첨부된 사진의 배경 제거 (투명 PNG)",
+    "model3d": "첨부된 사진을 3D 모델(.glb)로 변환",
     "inpaint": "첨부된 사진의 특정 부분 변경 또는 제거",
     "outpaint": "첨부된 사진을 확장하고 새 캔버스를 채웁니다",
     "video": "텍스트 프롬프트로 비디오 클립을 큐에 추가합니다",
     "musicVideo": "노래로 뮤직비디오 계획을 시작합니다 (클립 렌더링 전 Studio에서 승인)",
     "filmCrew": "시나리오로 Film Crew 제작을 시작합니다 (렌더링은 Studio에서 대기)",
+    "varkvid": "브리프 또는 스크립트로 나레이션이 포함된 설명 영상 제작 (VarkVid)",
     "imagemodel": "채팅 이미지 모델을 전환하거나 현재 모델을 표시합니다",
     "model": "LLM 채팅 모델을 전환하거나 현재 모델을 표시합니다",
     "websearch": "웹 검색, 페이지 감사(site:<address>), 또는 사이트맵 목록(sitemap: <url>)",

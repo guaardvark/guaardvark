@@ -43,18 +43,55 @@
     "resumeHelp": "排到队列末尾，并渲染尚未完成的片段。",
     "keepGoingHelp": "取消暂停；批次继续进行。"
   },
+  "media": {
+    "title": "媒体任务",
+    "intro": "视频批处理、音乐视频、图像批处理以及正在运行的编辑器渲染。已完成的批处理将保留在此列表中。",
+    "refresh": "刷新媒体任务",
+    "empty": "尚无媒体任务。",
+    "emptyFiltered": "没有匹配的媒体任务。",
+    "showAll": "显示全部",
+    "kind": "类型",
+    "kinds": {
+      "all": "全部",
+      "video": "视频",
+      "musicVideo": "音乐视频",
+      "render": "渲染",
+      "image": "图像批处理"
+    },
+    "state": {
+      "label": "状态",
+      "all": "全部",
+      "active": "活跃",
+      "finished": "已完成"
+    },
+    "label": "标签",
+    "status": "状态",
+    "progress": "进度",
+    "actions": "操作",
+    "cancel": "取消",
+    "cancelTitle": "取消 {{label}}",
+    "cancelDescription": "此任务将停止。当前正在渲染的图片或片段将被中断。",
+    "keeps": {
+      "clips": "已写入的片段",
+      "images": "已写入的图像"
+    },
+    "cancelled": "媒体任务已取消",
+    "cancelRefused": "无法取消此任务",
+    "cancelFailed": "取消失败",
+    "loadFailed": "无法加载媒体任务"
+  },
   "notFound": "未找到任务 {{id}}",
   "queue": {
-    "started": "任务队列处理已开始",
-    "failed": "处理队列失败：{{error}}"
+    "started": "任务队列处理已启动",
+    "failed": "处理任务队列失败：{{error}}"
   },
-  "created": "任务创建成功",
-  "updated": "任务更新成功",
+  "created": "任务已创建",
+  "updated": "任务已更新",
   "saveFailed": "保存任务失败：{{error}}",
-  "deleted": "任务删除成功",
-  "duplicatedWithId": "任务复制成功（ID：{{id}}）",
-  "duplicated": "任务复制成功",
-  "duplicateFailed": "复制任务失败：{{error}}",
+  "deleted": "任务已删除",
+  "duplicatedWithId": "任务已复制 (ID: {{id}})",
+  "duplicated": "任务已复制",
+  "duplicateFailed": "复制任务失败: {{error}}",
   "delete": {
     "title": "删除此任务",
     "description": "“{{name}}”已删除。",
@@ -62,25 +99,25 @@
     "confirm": "删除任务",
     "keeps": "已写入的输出文件"
   },
-  "deleteFailed": "删除任务失败：{{error}}",
+  "deleteFailed": "删除任务失败: {{error}}",
   "start": {
     "invalid": "无效的任务数据",
-    "starting": "正在启动任务：{{name}}",
+    "starting": "正在启动任务: {{name}}",
     "unnamed": "未命名任务",
-    "failed": "启动任务失败：{{error}}",
-    "started": "任务“{{name}}”已成功启动"
+    "failed": "启动任务失败: {{error}}",
+    "started": "任务 \"{{name}}\" 已启动"
   },
   "clear": {
-    "none": "无可清除的任务",
+    "none": "没有可清除的任务",
     "title": "删除所有任务",
     "description": "所有任务都将被删除，包括被筛选条件隐藏的任务。",
     "keeps": "已写入的输出文件",
     "tasksFact": "任务",
     "onScreen": "屏幕上",
     "confirm": "全部删除",
-    "clearing": "正在清除所有任务...",
-    "done": "成功删除 {{count}} 个任务",
-    "failed": "清除任务失败：{{error}}"
+    "clearing": "正在删除所有任务...",
+    "done": "已删除 {{count}} 个任务",
+    "failed": "删除任务失败: {{error}}"
   },
   "title": "任务",
   "counts": {
@@ -92,7 +129,8 @@
   "clearAll": "全部清除",
   "newJob": "新任务",
   "newMenu": {
-    "code": "代码生成",
+    "text": "文本",
+    "code": "代码文件",
     "csv": "CSV 文件",
     "content": "内容生成",
     "analysis": "数据分析",
@@ -101,9 +139,9 @@
   "typeFilter": {
     "label": "类型",
     "all": "所有类型",
-    "code": "代码生成",
+    "code": "代码文件",
     "csv": "CSV 文件",
-    "content": "内容",
+    "content": "文本",
     "analysis": "分析",
     "bulk": "批量内容",
     "website": "网站",
@@ -111,8 +149,8 @@
   },
   "types": {
     "file_generation": "CSV 文件",
-    "code_generation": "代码",
-    "content_generation": "内容",
+    "code_generation": "代码文件",
+    "content_generation": "文本",
     "bulk_content_generation": "批量内容",
     "data_analysis": "分析",
     "website_analysis": "网站",
@@ -134,10 +172,11 @@
     "cancel": "取消",
     "edit": "编辑",
     "duplicate": "复制",
-    "newCode": "新建代码生成",
-    "newCsv": "新建 CSV 文件",
+    "newCode": "新建代码文件任务",
+    "newCsv": "新建 CSV 文件任务",
     "newContent": "新建内容生成",
     "newAnalysis": "新建数据分析",
-    "newCustom": "新建自定义任务"
+    "newCustom": "新建自定义任务",
+    "newText": "新建文本任务"
   }
 }

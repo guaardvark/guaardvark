@@ -13,6 +13,7 @@
     "factsToggle": "Añadir datos o cifras",
     "facts": "Datos que el video puede usar",
     "factsHelp": "Pega Notas o números. Un número solo aparece en una estadística o gráfico si está aquí o en tu resumen.",
+    "count": "{{used}} de {{limit}} caracteres",
     "length": "Duración",
     "shape": "Formato",
     "look": "Estilo",
@@ -143,7 +144,8 @@
     "voice": "Leyendo el guion en voz alta",
     "draw": "Dibujando las tomas",
     "render": "Renderizando el video",
-    "done": "Finalizado"
+    "done": "Finalizado",
+    "planning": "Escribiendo el plan"
   },
   "stageOf": "{{shape}} ({{position}} de {{count}}): {{stage}}",
   "cards": {
@@ -188,5 +190,17 @@
     "replanText": "Cambiaste este plan manualmente. El planificador escribirá un plan nuevo en su lugar.",
     "replan": "Escribir el plan",
     "keeps": "tus videos terminados"
-  }
+  },
+  "chatCard": {
+    "render": "Renderizar",
+    "edit": "Editar en VarkVid",
+    "open": "Abrir en VarkVid",
+    "gone": "Este VarkVid ya no está en esta máquina.",
+    "sheetAlt": "Las {{count}} tomas del plan, numeradas en orden"
+  },
+  "schedule": {
+    "name": "VarkVid: {{title}}",
+    "noPlan": "Escribe un plan primero."
+  },
+  "runMissing": "Esa ejecución de VarkVid no está en esta máquina."
 }

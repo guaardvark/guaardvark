@@ -1,8 +1,10 @@
 // frontend/src/components/settings/ui/SettingChip.jsx
 // A setting that is on or off. Pill shape marks it as state, as opposed to the
 // rectangular ActionButton: lit (tonal fill) when on, thin outline when off, no
-// glyph either way. Clicking flips it at once; a deferred effect (next start,
-// nightly) is said in `note`, never implied.
+// glyph either way. Its trailing word names what a click does (Enable when off,
+// Disable when on, or the chip's own pair such as Pause/Resume), so the state
+// and the action are both readable without hovering. Clicking flips it at once;
+// a deferred effect (next start, nightly) is said in `note`, never implied.
 
 import React from "react";
 import { Box, ButtonBase, Tooltip, Typography } from "@mui/material";
@@ -40,19 +42,30 @@ export const chipSx = (theme, on, disabled) => ({
  * @param {string}   [tooltip]      why it is disabled, or what it does
  * @param {string}   [note]         small trailing text: a count, "next start", a size
  * @param {function} [onSettings]   shows a gear that opens the feature's own settings
+ * @param {string}   [actionOn]     the word for a click while on (default "Disable")
+ * @param {string}   [actionOff]    the word for a click while off (default "Enable")
+ * @param {boolean}  [locked]       always on: shown as on, not clickable, no action word
  * @param {string}   [testId]
  */
-const SettingChip = ({ label, on, onToggle, disabled = false, tooltip = "", note, onSettings, testId, sx }) => {
+const SettingChip = ({
+  label, on, onToggle, disabled = false, tooltip = "", note, onSettings, actionOn, actionOff, locked = false, testId, sx,
+}) => {
   const { t } = useUiTranslation();
+  const action = on ? actionOn || t("settings.ui.disable") : actionOff || t("settings.ui.enable");
   const chip = (
     <ButtonBase
       role="switch"
       aria-checked={Boolean(on)}
       aria-label={label}
       disabled={disabled}
-      onClick={() => !disabled && onToggle?.(!on)}
+      onClick={() => !disabled && !locked && onToggle?.(!on)}
       data-testid={testId}
-      sx={(theme) => ({ ...chipSx(theme, on, disabled), ...(onSettings ? { pr: 0.5 } : {}), ...(typeof sx === "function" ? sx(theme) : sx) })}
+      sx={(theme) => ({
+        ...chipSx(theme, on, disabled),
+        ...(onSettings ? { pr: 0.5 } : {}),
+        ...(locked ? { cursor: "default", "&:hover": {} } : {}),
+        ...(typeof sx === "function" ? sx(theme) : sx),
+      })}
     >
       <span>{label}</span>
       {note && (
@@ -60,6 +73,23 @@ const SettingChip = ({ label, on, onToggle, disabled = false, tooltip = "", note
           {note}
         </Typography>
       )}
+      {!locked && <Typography
+        component="span"
+        data-testid={testId ? `${testId}-action` : undefined}
+        sx={(theme) => ({
+          ml: 0.25,
+          pl: 0.75,
+          borderLeft: "1px solid",
+          borderColor: alpha(theme.palette.text.primary, 0.12),
+          fontSize: "0.66rem",
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: on ? "text.secondary" : "primary.main",
+        })}
+      >
+        {action}
+      </Typography>}
       {onSettings && (
         <Box
           component="span"

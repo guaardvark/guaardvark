@@ -78,31 +78,30 @@
     "id": "ID: {{id}}",
     "path": "Ścieżka: {{path}}",
     "coolingDownTooltip": "Chłodzenie — czekaj {{seconds}}s przed ponownym przełączeniem",
-    "disabledTooltip": "Obecnie wyłączone. Włączenie go uruchomi je ORAZ ponownie aktywuje przy ponownych uruchomieniach.",
     "savedTooltip": "Preferencja zapisana na ponowne uruchomienie",
-    "on": "Włącz.",
-    "off": "Wyłącz.",
     "cooling": "{{state}} (chłodzenie {{seconds}}s)",
     "stopCamera": "Zatrzymaj kamerę",
     "startCamera": "Uruchom kamerę",
-    "logs": "Logi",
     "settings": "Ustawienia",
-    "less": "Mniej",
-    "more": "Więcej",
     "lifecycle": "Cykl życia",
     "menu": {
       "turnOff": "Wyłącz",
       "turnOn": "Włącz",
-      "stopCamera": "Zatrzymaj kamerę",
-      "startCamera": "Uruchom kamerę",
       "updateComfy": "Aktualizuj ComfyUI do wersji {{version}}…",
       "hideLogs": "Ukryj logi",
       "showLogs": "Pokaż logi",
-      "settings": "Ustawienia…",
-      "fewerDetails": "Mniej szczegółów",
-      "moreDetails": "Więcej szczegółów"
+      "settings": "Ustawienia…"
     },
-    "manageChatModels": "Zarządzaj modelami czatu"
+    "manageChatModels": "Zarządzaj modelami czatu",
+    "details": "Szczegóły, Ustawienia i logi",
+    "detailsFor": "Szczegóły dla {{name}}",
+    "close": "Zamknij",
+    "clickToTurnOn": "Kliknij, aby włączyć",
+    "clickToTurnOff": "Kliknij, aby wyłączyć",
+    "clickToInstall": "Nie zainstalowano. Kliknij, aby zainstalować.",
+    "needsInstall": "Wymaga instalacji",
+    "updateAvailable": "Dostępna aktualizacja",
+    "seeDetails": "Zobacz szczegóły"
   },
   "config": {
     "tokenConfigured": "Skonfigurowano ({{hint}}). Zostaw puste, aby zachować, lub wprowadź nowy token.",
@@ -149,10 +148,11 @@
     "configSaveFailed": "Nie udało się zapisać Konfiguracji",
     "title": "Wtyczki",
     "refresh": "Odśwież",
-    "intro": "Zarządzaj usługami GPU i opcjonalnymi funkcjami. Włączaj lub wyłączaj Wtyczki, aby kontrolować zużycie VRAM.",
+    "intro": "Kliknij kartę, aby włączyć lub wyłączyć jej wtyczkę. Rozświetlona karta jest uruchomiona, przygaszona jest zatrzymana, a ciemna jest wyłączona. Koło zębate otwiera jej szczegóły, Ustawienia i logi. Usługi GPU współdzielą VRAM pokazany na karcie GPU.",
     "loading": "Ładowanie wtyczek...",
     "emptyTitle": "Nie znaleziono wtyczek",
-    "emptyBody": "Dodaj wtyczki do katalogu /plugins/ i kliknij Odśwież."
+    "emptyBody": "Dodaj wtyczki do katalogu /plugins/ i kliknij Odśwież.",
+    "help": "O tej stronie"
   },
   "install": {
     "notInstalled": "Nie zainstalowano. Instalacja pobierze wymagane elementy tej wtyczki raz.",

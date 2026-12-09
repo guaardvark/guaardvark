@@ -106,8 +106,12 @@ export function standardPresets(defaults, columns, t, rows) {
  * @param {Array<{id: string, label: string, layout: Object<string, {x, y, w, h}>}>} [presets]
  *   ready-made arrangements offered in the board's menus; `layout` maps a card id to its place.
  *   A page that names none gets the standard ones.
+ * @param {number} [rows]  the board's height in rows when that is more than the default arrangement
+ *   uses: the cards stay small and the rows under them are free to move cards into
+ * @param {number} [minCardPx]  for a page of small cards: the narrowest a card may get before the
+ *   cards are stacked, and the least width of a stacked column, instead of the widths a form needs
  */
-const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
+const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 0, minCardPx }) => {
   const { t } = useUiTranslation();
   const { gridSettings } = useLayout();
   const cardInset = useTheme().board?.cardInset ?? 0;
@@ -132,7 +136,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
   );
   // The board is as many rows as the default arrangement, and those rows fill
   // the screen: every card is on screen, overlapped or minimized if need be.
-  const boardRows = useMemo(() => layoutBottom(defaults), [defaults]);
+  const boardRows = useMemo(() => Math.max(layoutBottom(defaults), minRows), [defaults, minRows]);
 
   const [layout, setLayout] = useState(defaults);
   const [minimized, setMinimized] = useState({});
@@ -198,8 +202,8 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets }) => {
   // shrinking; that view is derived and nothing done in it is kept.
   const narrowest = Math.min(...defaults.map((item) => item.w));
   const reflow = {
-    isNarrow: narrowReflow(gridSettings, width, narrowest, NARROW_CARD_PX).isNarrow,
-    cardsPerRow: narrowReflow(gridSettings, width, narrowest, STACKED_CARD_PX).cardsPerRow,
+    isNarrow: narrowReflow(gridSettings, width, narrowest, minCardPx || NARROW_CARD_PX).isNarrow,
+    cardsPerRow: narrowReflow(gridSettings, width, narrowest, minCardPx || STACKED_CARD_PX).cardsPerRow,
   };
   const margin = CARD_MARGIN_PX * SPACING.marginScale;
   const padding = CONTAINER_PADDING_PX * SPACING.paddingScale;
@@ -400,6 +404,8 @@ CardWorkspace.propTypes = {
       layout: PropTypes.object.isRequired,
     }),
   ).isRequired,
+  rows: PropTypes.number,
+  minCardPx: PropTypes.number,
   presets: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.string.isRequired,

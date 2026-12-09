@@ -1,0 +1,34 @@
+{
+  "title": "Accès à distance",
+  "settings": {
+    "help": "Permet à l'application Guaardvark sur votre téléphone d'utiliser cette machine, à la maison comme à l'extérieur. Désactivé, rien ne s'exécute et rien n'écoute. Activé, un service démarre sur cette machine : les téléphones sur votre réseau domestique y accèdent sur le port 8211 avec une clé obtenue en scannant un code QR ici. À l'extérieur, l'accès passe par Tailscale, qui n'est téléchargé que lorsque vous appuyez sur Installer sur la page Accès à distance. L'Accès réseau décide d'où les téléphones peuvent se connecter.",
+    "switch": "Accès à distance",
+    "switchTooltip": "Démarre ou arrête le service d'Accès à distance sur cette machine. Les téléphones que vous avez jumelés restent jumelés lorsqu'il est désactivé.",
+    "reading": "Lecture de l'Accès à distance…",
+    "off": "Désactivé. Rien ne s'exécute ni n'écoute les téléphones.",
+    "on": "Activé. Le service répond sur cette machine.",
+    "turningOn": "Activation en cours…",
+    "turningOff": "Désactivation en cours…",
+    "pair": "Jumeler un téléphone",
+    "atMachineOnly": "L'Accès à distance est activé et les téléphones sont jumelés sur la machine elle-même. Ouvrez les Paramètres dans un navigateur sur {{machine}}.",
+    "atMachineOnlyUnnamed": "L'Accès à distance est activé et les téléphones sont jumelés sur la machine elle-même. Ouvrez les Paramètres dans un navigateur sur cette machine.",
+    "turnedOn": "L'Accès à distance est activé.",
+    "turnedOff": "L'Accès à distance est désactivé."
+  },
+  "page": {
+    "notAtMachine": "Les téléphones sont jumelés sur la machine elle-même. Ouvrez cette page dans un navigateur sur {{machine}} pour afficher le code QR de jumelage et gérer les téléphones jumelés.",
+    "notAtMachineUnnamed": "Les téléphones sont jumelés sur la machine elle-même. Ouvrir cette page dans un navigateur sur cette machine pour afficher le code QR de jumelage et gérer les téléphones jumelés.",
+    "off": "L'accès à distance est désactivé. Activez-le pour jumeler l'application Guaardvark sur votre téléphone avec cette machine.",
+    "turnOn": "Activer l'accès à distance",
+    "tryAgain": "Réessayer",
+    "turningOn": "Activation en cours…",
+    "frameTitle": "Accès à distance"
+  },
+  "errors": {
+    "noAnswer": "Guaardvark n'a pas répondu. Vérifiez qu'il est en cours d'exécution, puis réessayez.",
+    "didNotTurnOn": "L'accès à distance n'a pas pu être activé : {{reason}}",
+    "didNotTurnOff": "L'accès à distance n'a pas pu être désactivé : {{reason}}",
+    "startRefused": "Le service n'a pas démarré.",
+    "startTimedOut": "L'accès à distance a démarré mais n'a pas répondu dans les 20 secondes. Son journal se trouve dans logs/remote_access.log dans le dossier Guaardvark."
+  }
+}

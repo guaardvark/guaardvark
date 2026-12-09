@@ -108,7 +108,7 @@
   },
   "history": {
     "cleared": "Ogni batch è nascosto da questa lista. Nulla è stato eliminato.",
-    "clear": "Cancella Elenco Batch",
+    "clear": "Nascondi Tutto dalla Lista",
     "hideAll": "Nascondi ogni batch da questa lista (nulla viene eliminato)",
     "viewRows": "Righe",
     "viewGrid": "Miniature",
@@ -269,12 +269,12 @@
     "lorasNotInstalled_other": "I {{count}} LoRA sono aggiunti ma non installati, quindi non sono in elenco."
   },
   "enhance": {
-    "label": "Migliora i prompt automaticamente",
-    "off": "Spento — i prompt vengono inviati come scritti.",
+    "label": "Aggiungi parole di stile e qualità",
+    "off": "Spento: ogni prompt viene inviato esattamente come scritto.",
     "prose": "Riscrive ogni prompt in una descrizione più completa con il modello chat prima del rendering. Se nessun modello chat risponde, il prompt viene inviato come digitato. Passaggi e indicazioni non vengono modificati.",
-    "proseStyle": "Riscrive ogni prompt in una descrizione più completa con il modello chat prima del rendering. Se nessun modello chat risponde, il prompt viene inviato come digitato più una frase che richiede il look {{style}}. Passaggi e indicazioni non vengono modificati.",
-    "tagsNoNegative": "Aggiunge la qualità e la terminologia anatomica del tipo di contenuto a ogni prompt. Questo modello ignora i prompt negativi. Passaggi e indicazioni non vengono modificati.",
-    "tags": "Aggiunge la qualità e la terminologia anatomica del tipo di contenuto (e i negativi) a ogni prompt. Passaggi e indicazioni non vengono modificati.",
+    "proseStyle": "Aggiunge una frase che richiede l'aspetto {{style}} dopo ogni prompt. Le tue parole vengono inviate come scritte; per riscriverle, usa la bacchetta accanto al prompt.",
+    "tagsNoNegative": "Aggiunge parole di qualità e anatomia del tipo di contenuto dopo ogni prompt. Questo modello ignora i prompt negativi. Le tue parole vengono inviate come scritte; per riscriverle, usa la bacchetta accanto al prompt.",
+    "tags": "Aggiungi parole di qualità e anatomia del tipo di contenuto (e negativi) dopo ogni prompt. Le tue parole vengono inviate come scritte; per riscriverle, usa la bacchetta accanto al prompt.",
     "proseLoras": "Un LoRA è attivo, quindi il modello di chat non riscrive i prompt: ognuno va al modello come digitato, mantenendo le parole trigger del LoRA.",
     "proseStyleLoras": "Un LoRA è attivo, quindi il modello di chat non riscrive i prompt: ognuno va come digitato più una frase che richiede l'aspetto {{style}}, mantenendo le parole trigger del LoRA.",
     "notWithLoras": "non con LoRA"
@@ -292,6 +292,7 @@
     "zimageHelp": "Z-Image gira senza CFG — la guidance è fissata a 0. Usa i Passaggi per la qualità.",
     "qwenHelp": "Qwen-Image 2.1 gira a guidance 1 sul percorso ufficiale. Aumentala solo insieme a un prompt negativo.",
     "h3StillHelp": "Le immagini MiniMax H3 campionano senza guidance (template ufficiale); i passi determinano il dettaglio.",
+    "ideogram4Help": "Ideogram 4 guida con il proprio modello incondizionato; il template ufficiale esegue 7, scendendo a 3 negli ultimi passaggi.",
     "flux3KleinHelp": "FLUX 3 Klein è distillato: la guidance rimane a 1 sul percorso ufficiale, e il suo upsampler di prompt scrive la didascalia completa.",
     "mossHelp": "MOSS-Image gira a guidance 2.5 sul modello ufficiale. Anche fino a 6 produce risultati puliti, con un po' più di contrasto.",
     "autoHelp": "Instrada automaticamente per ogni prompt. La scelta abituale (Z-Image) è senza CFG — mantieni 0 a meno che non ti aspetti un percorso SDXL."
@@ -311,7 +312,7 @@
   },
   "queue": {
     "title": "Coda Batch",
-    "clearCompleted": "Cancella completati",
+    "clearCompleted": "Nascondi Completati",
     "active": "{{count}} attivi",
     "progressFailed": "{{done}}/{{total}} immagini ({{failed}} fallite)",
     "progress": "{{done}}/{{total}} immagini",
@@ -360,5 +361,10 @@
   "more": {
     "title": "Altre opzioni",
     "changed": "Qualcosa qui è cambiato rispetto al predefinito e è ancora applicato."
+  },
+  "styleWords": {
+    "tags": "Aggiunge le parole dello stile {{style}} dopo ogni prompt, e nient'altro. Per riscrivere un prompt, usa la bacchetta accanto al prompt.",
+    "prose": "Aggiunge una frase che richiede l'aspetto {{style}} dopo ogni prompt, e nient'altro. Per riscrivere un prompt, usa la bacchetta accanto al prompt.",
+    "proseRealistic": "Realistic non aggiunge nulla su questo modello: ogni prompt viene inviato come scritto. Per riscriverne uno, usa la bacchetta accanto al prompt."
   }
 }

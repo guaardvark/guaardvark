@@ -86,7 +86,8 @@
     "backupNote": "Alle vorhandenen Dateien werden vor den Änderungen gesichert.",
     "completed": "Update erfolgreich abgeschlossen",
     "applied": "{{applied}} Dateien angewendet ({{created}} neu, {{updated}} geändert)",
-    "backupsSaved": "Backups gespeichert unter: {{path}}"
+    "backupsSaved": "Backups gespeichert unter: {{path}}",
+    "networkPaused": "Netzzugriff: {{mode}} · Update-Prüfungen pausiert"
   },
   "fleet": {
     "thisKey": "Schlüssel dieser Maschine: {{key}}",
@@ -111,6 +112,8 @@
     "disabled": "Netzwerk-Interconnector deaktiviert",
     "disableFailed": "Deaktivierung fehlgeschlagen: {{error}}",
     "saved": "Konfiguration gespeichert",
+    "enabledSaved": "Netzwerk-Interconnector aktiviert und gespeichert",
+    "enableNeedsFields": "Noch nicht aktiviert. Fülle {{fields}} aus und drücke dann auf Speichern der Konfiguration.",
     "savedNotEnrolled": "Konfiguration gespeichert, aber der Master hat diese Maschine nicht registriert: {{reason}}",
     "savedPending": "Konfiguration gespeichert. Bestätige diese Maschine auf dem Master (Schlüssel {{fingerprint}}).",
     "savedInFleet": "Konfiguration gespeichert; dieser Rechner gehört zur Flotte",
@@ -160,6 +163,8 @@
     "disable": "Netzwerk-Interconnector deaktivieren",
     "enable": "Netzwerk-Interconnector aktivieren",
     "statusHelp": "Verbindung mit anderen Guaardvark-Knoten erlauben",
+    "enabledNotSaved": "Noch nicht aktiviert: Diese Einstellungen sind nicht gespeichert. Drücke auf Speichern der Konfiguration, um es zu aktivieren.",
+    "enabledNotSavedMissing": "Noch nicht aktiviert. Fülle {{fields}} aus und drücke dann auf Speichern der Konfiguration.",
     "configuration": "Konfiguration",
     "nodeMode": "Knotenmodus",
     "modeMaster": "Master (Server)",
@@ -285,5 +290,34 @@
     "disconnectNode": "Knoten trennen",
     "broadcastStartedId": "Broadcast gestartet: {{id}}",
     "pending": "ausstehend"
+  },
+  "preflight": {
+    "titleOk": "Bereit zum Sync: {{n}} Dateien werden von dieser Maschine gesendet",
+    "titleWarn": "Vor dem Sync prüfen: {{n}} Dateien werden gesendet, aber die andere Maschine könnte Dateien vermissen, die sie zum Starten benötigt",
+    "details": "Details",
+    "hide": "Ausblenden",
+    "recheck": "Erneut prüfen",
+    "retry": "Erneut versuchen",
+    "failed": "Der Sync-Check konnte nicht gelesen werden: {{error}}",
+    "uncommittedNotSent": "Nicht committet und außerhalb der Sync-Pfade (nicht gesendet)",
+    "uncommittedSent": "Nicht committet, nur von dieser Disk gesendet",
+    "trackedNotSent": "Tracked-Dateien, die ein Sync nicht senden wird",
+    "modified": "Tracked-Dateien mit Änderungen, die nicht committet sind (die Version auf dieser Disk wird gesendet)",
+    "ignoredSent": "Von Git ignoriert, innerhalb der Sync-Pfade (von dieser Disk gesendet)",
+    "codes": {
+      "startup_files_left_out": "Die andere Maschine wird {{n}} Paket(e) oder Datei(en) nicht erhalten, die ihr Backend oder Dev-Server beim Start lädt: {{names}}. Füge sie zu default_sync_paths hinzu, sonst schlägt der nächste Start fehl.",
+      "no_repository": "Diese Installation hat keinen Git-Checkout und kein Datei-Manifest, daher werden nur die Ordner gesendet, die in den Sync-Pfaden benannt sind.",
+      "inventory_off": "{{n}} verfolgte Datei(en) außerhalb der Sync-Pfade werden nicht gesendet (Dokumente, Verpackung, Container und Desktop-Dateien). Ein Bestands-Sync lässt diese absichtlich weg; die andere Maschine lädt sie nicht.",
+      "uncommitted_not_sent": "{{n}} Datei(en) sind nicht committet und liegen außerhalb der Sync-Pfade, daher werden sie nicht gesendet; die andere Maschine lädt sie nicht.",
+      "uncommitted_sent_from_disk": "{{n}} Datei(en) sind nicht committet. Sie werden von dieser Disk gesendet, aber das Repository hat sie nicht.",
+      "too_large": "{{n}} verfolgte Datei(en) bleiben zurück, da sie das Größenlimit pro Datei überschreiten.",
+      "missing_on_disk": "{{n}} verfolgte Datei(en) fehlen auf dieser Disk, daher behält die andere Maschine die Kopie, die sie hat.",
+      "over_bulk_limit": "Der Sync-Satz ({{n}} Dateien) überschreitet das Limit für Einzelanfragen; ein Datei-Pull mit einer Anfrage wird abgebrochen. „Jetzt aktualisieren“ ist nicht betroffen.",
+      "kept_back_by_rule": "{{n}} verfolgte Datei(en) werden durch eine Ausschlussregel, die Never-Sync-Liste oder den Private-Folder-Guard zurückgehalten (Daten, Geheimnisse, Repository-Hausarbeit, eigene Erweiterungen dieser Installation).",
+      "too_large_media": "{{n}} verfolgte Medien-Datei(en) bleiben zurück, da sie das Größenlimit pro Datei überschreiten.",
+      "links": "{{n}} verfolgter(e)r symbolischer Link(e) zu Ordnern werden auf der anderen Maschine nicht neu erstellt; die Dateien, auf die sie verweisen, werden gesendet.",
+      "modified_not_committed": "{{n}} verfolgte(r) Datei(en) haben Änderungen, die nicht committet wurden; die Version auf dieser Disk wird gesendet.",
+      "ignored_sent_from_disk": "{{n}} Datei(en), die Git ignoriert, befinden sich in den Sync-Pfaden und werden von dieser Disk gesendet."
+    }
   }
 }

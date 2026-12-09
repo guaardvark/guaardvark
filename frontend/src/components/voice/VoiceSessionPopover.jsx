@@ -314,8 +314,8 @@ const VoiceSessionPopover = ({ anchorEl, open, onClose, placement = "below" }) =
         </Typography>
       </Box>
       <Box sx={{ display: "flex", gap: 2, mt: 0.5 }}>
-        <Link component={RouterLink} to="/voice-chat" variant="body2" onClick={onClose}>
-          {t("voice.session.voicePage")}
+        <Link component={RouterLink} to="/settings#settings-voice-status" variant="body2" onClick={onClose}>
+          {t("voice.session.voiceStatus")}
         </Link>
         <Link component={RouterLink} to="/settings#settings-voice" variant="body2" onClick={onClose}>
           {t("voice.session.voiceSettings")}

@@ -1,20 +1,4 @@
 {
-  "recipe": {
-    "loaded": "Die Einstellungen, mit denen diese Datei erstellt wurde, wurden geladen. Passe etwas an und klicke dann auf Generieren.",
-    "modelUnknown": "Es wurde mit \"{{model}}\" erstellt, das in dieser Installation nicht aufgeführt ist, daher wurde das Modell unverändert gelassen.",
-    "lorasMissing": "LoRA nicht hier gefunden: {{names}}.",
-    "needsStartImage": "Es wurde aus einem Startbild erstellt: Füge eines hinzu, um es anzupassen.",
-    "needsStartImageNamed": "Es wurde aus einem Startbild ({{name}}) erstellt: Füge es hinzu, um es anzupassen.",
-    "noneInFile": "Diese Datei enthält keine Guaardvark-Einstellungen.",
-    "videoOnImagePage": "Diese Datei enthält Videoeinstellungen. Ziehe sie auf Videogenerierung, um sie zu laden.",
-    "dropImageLabel": "Ziehe ein hier erstelltes Bild hierher, um seine Einstellungen zu laden",
-    "dropImageHint": "Der Prompt, das Modell, der Seed und die in der Datei gespeicherten Einstellungen werden zurück in das Formular übernommen.",
-    "dropVideoLabel": "Ziehe einen hier erstellten Clip hierher, um seine Einstellungen zu laden",
-    "dropVideoHint": "Der gespeicherte Prompt, das Modell, der Seed und die Einstellungen eines Clips werden zurück in das Formular übernommen. Ein Bild wird zum Startframe.",
-    "carriesSettings": "Diese Datei enthält die Einstellungen, mit denen sie erstellt wurde: {{label}}",
-    "openInImage": "In Bildgenerierung öffnen",
-    "openInVideo": "In Videogenerierung öffnen"
-  },
   "export": {
     "open": "Export für Shorts, TikTok, Reels",
     "openShort": "Vertikaler Export",

@@ -1,0 +1,111 @@
+{
+  "title": "Long Take",
+  "subtitle": "Uma tomada contínua, renderizada em uma única passagem entre keyframes fixados",
+  "cards": {
+    "take": "Tomada",
+    "player": "Tomada finalizada",
+    "filmstrip": "Keyframes"
+  },
+  "picker": {
+    "label": "Tomada",
+    "new": "Nova tomada",
+    "untitled": "Tomada sem título",
+    "seconds": "{{seconds}} s"
+  },
+  "form": {
+    "brief": "Breve",
+    "briefHelp": "O que a tomada mostra do primeiro ao último quadro",
+    "duration": "Duração (s)",
+    "durationHelp": "{{min}} a {{max}} s; um keyframe a cada {{step}} s",
+    "look": "Visual",
+    "lookHelp": "Opcional: luz, paleta, estilo artístico",
+    "camera": "Câmera",
+    "plan": "Planejar tomada",
+    "planning": "Planejando…",
+    "replan": "Planejar novamente"
+  },
+  "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
+  "speed": {
+    "label": "Velocidade de renderização",
+    "lightning": "Lightning",
+    "standard": "Padrão",
+    "lightningMissing": "Os LoRAs Lightning não estão instalados, então uma tomada Lightning será renderizada em passos padrão."
+  },
+  "actions": {
+    "makeKeyframes": "Criar keyframes",
+    "renderTake": "Renderizar tomada",
+    "keyframesNeeded_one": "{{count}} keyframe ainda precisa de sua imagem.",
+    "keyframesNeeded_other": "{{count}} keyframes ainda precisam de suas imagens.",
+    "keyframesReady": "Cada keyframe tem sua imagem.",
+    "download": "Baixar"
+  },
+  "status": {
+    "new": "Ainda não planejado",
+    "planned": "Planejado",
+    "keyframes_ready": "Keyframes prontos",
+    "ready": "Pronto",
+    "done": "Tomada renderizada",
+    "failed": "Falhou",
+    "running": "Executando"
+  },
+  "progress": {
+    "plan": "Planejando a cena · {{elapsed}}",
+    "keyframes": "Criando keyframes: {{done}} de {{total}} têm imagem · {{elapsed}}",
+    "segments": "Renderizando a tomada · {{elapsed}}",
+    "join": "Unindo os clipes · {{elapsed}}"
+  },
+  "player": {
+    "empty": "A tomada será reproduzida aqui após ser renderizada.",
+    "cleared": "O plano mudou desde a última renderização. Renderize a tomada novamente para vê-la."
+  },
+  "strip": {
+    "empty": "Planeje uma tomada ou escolha uma para ver seus keyframes.",
+    "noPlan": "Esta tomada ainda não tem um plano.",
+    "noPicture": "Sem imagem ainda",
+    "at": "{{seconds}} s",
+    "stretch": "{{seconds}} s",
+    "noMotion": "Sem movimento registrado",
+    "editMotion": "Clique para editar o que se move neste trecho",
+    "menu": "Ações de keyframe",
+    "hint": "Arraste um keyframe para movê-lo. Clique com o botão direito em um para mais opções."
+  },
+  "keyframeStatus": {
+    "done": "Pronto",
+    "pending": "Precisa de imagem",
+    "stale": "Desatualizado",
+    "running": "Criando",
+    "failed": "Falhou"
+  },
+  "source": {
+    "file": "Sua imagem",
+    "render": "Gerado",
+    "nest": "Gerado em torno do vizinho"
+  },
+  "menu": {
+    "changePicture": "Alterar imagem…",
+    "editDescription": "Editar descrição…",
+    "regenerate": "Regerar",
+    "generate": "Gerar a partir da descrição",
+    "insertBefore": "Inserir keyframe antes de…",
+    "insertAfter": "Inserir keyframe depois de…",
+    "delete": "Excluir…"
+  },
+  "dialogs": {
+    "pickPicture": "Escolha uma imagem para o keyframe {{number}}",
+    "descriptionTitle": "Descrição do keyframe {{number}}",
+    "descriptionLabel": "O que a imagem mostra neste momento",
+    "motionTitle": "Movimento de {{from}} s a {{to}} s",
+    "motionLabel": "O que se move neste intervalo, câmera primeiro",
+    "insertTitle": "Novo keyframe em {{seconds}} s",
+    "insertNote": "A tomada passará a ter {{seconds}} s de duração.",
+    "save": "Salvar",
+    "insert": "Inserir",
+    "deleteWithFile": "Excluir o keyframe {{number}}? Seu arquivo de imagem será excluído do disco e a tomada passará a ter {{seconds}} s de duração.",
+    "deleteNoFile": "Excluir o keyframe {{number}}? A tomada passará a ter {{seconds}} s de duração.",
+    "deleteConfirm": "Excluir keyframe"
+  },
+  "errors": {
+    "list": "Não foi possível carregar as tomadas",
+    "load": "Não foi possível carregar esta tomada"
+  }
+}

@@ -57,14 +57,14 @@
     "savedVoiceMissingThisEngine": "Deine gespeicherte Stimme gehört nicht zu dieser Engine; Antworten nutzen {{voice}}, bis du eine auswählst.",
     "noVoiceInstalled": "Keine Sprache installiert: Antworten können erst gesprochen werden, wenn eine in <settingsLink>Sprache-Einstellungen</settingsLink> installiert wurde oder Audio Foundry mit einem Kokoro-Sprachpaket läuft.",
     "shortcutHint": "Strg+Umschalt+Leertaste: tippen zum Starten oder Stoppen, gedrückt halten zum Sprechen",
-    "voicePage": "Sprachseite",
     "voiceSettings": "Sprache-Einstellungen",
     "myVoices": "Meine Stimmen",
     "builtInVoices": "Integrierte Stimmen",
     "ownVoiceStoppedOption": "{{name}} (Audio Foundry läuft nicht)",
     "ownVoiceGoneOption": "{{name}} (nicht mehr gespeichert)",
     "ownVoiceStopped": "{{name}} wird vom Audio Foundry-Plugin gesprochen, das momentan nicht läuft. Antworten werden nicht gesprochen, bis es läuft oder du eine andere Stimme auswählst.",
-    "ownVoiceGone": "Die gespeicherte Stimme {{name}} wurde gelöscht oder die Zustimmung wurde widerrufen. Antworten werden nicht gesprochen, bis du eine andere Stimme auswählst."
+    "ownVoiceGone": "Die gespeicherte Stimme {{name}} wurde gelöscht oder die Zustimmung wurde widerrufen. Antworten werden nicht gesprochen, bis du eine andere Stimme auswählst.",
+    "voiceStatus": "Diese Maschine"
   },
   "settingsManager": {
     "recordingVolumeRange": "Aufnahmelautstärke muss zwischen 0 und 2 liegen",
@@ -80,8 +80,6 @@
       "insecure": "Benötigt HTTPS oder localhost"
     },
     "statusFailed": "Sprachstatus konnte nicht gelesen werden",
-    "title": "Sprache",
-    "intro": "Sprich über das Mikrofon in der oberen Leiste (oder der Seitenleiste). Was du sagst, geht in den Schwebenden Chat oder zur Chat-Seite, wenn diese geöffnet ist, und die Antworten werden laut vorgelesen.",
     "thisMachine": "Diese Maschine",
     "refresh": "Aktualisieren",
     "microphone": "Mikrofon",
@@ -98,11 +96,9 @@
     "installVoice": "Installiere eine Stimme in den Sprache-Einstellungen (unten) oder starte Audio Foundry mit einem installierten Kokoro-Stimmpack.",
     "installed": "Installiert",
     "missing": "Fehlt",
-    "openVoiceSettings": "Sprache-Einstellungen öffnen",
     "rightNow": "Jetzt: {{state}}",
     "recentlyHeard": "Kürzlich gehört",
-    "nothingHeard": "Noch nichts gehört. Klicke auf das Mikrofon und sprich.",
-    "howMicListens": "Wie das Mikrofon hört"
+    "nothingHeard": "Noch nichts gehört. Klicke auf das Mikrofon und sprich."
   },
   "settingsModal": {
     "volumeTestFailed": "Lautheitstest konnte nicht gestartet werden: {{error}}",

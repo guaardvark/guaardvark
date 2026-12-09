@@ -43,44 +43,81 @@
     "resumeHelp": "Vai para o fim da fila e renderiza os clipes que ainda não terminou.",
     "keepGoingHelp": "Cancela a pausa; o lote continua."
   },
-  "notFound": "A tarefa {{id}} não foi encontrada",
-  "queue": {
-    "started": "Processamento da fila de tarefas iniciado",
-    "failed": "Falha ao processar a fila: {{error}}"
+  "media": {
+    "title": "Trabalhos de Mídia",
+    "intro": "Lotes de vídeo, vídeos musicais, lotes de imagens e uma renderização de editor enquanto está em execução. Lotes finalizados permanecem nesta lista.",
+    "refresh": "Atualizar trabalhos de Mídia",
+    "empty": "Nenhum trabalho de Mídia ainda.",
+    "emptyFiltered": "Nenhum trabalho de Mídia corresponde.",
+    "showAll": "Mostrar tudo",
+    "kind": "Tipo",
+    "kinds": {
+      "all": "Tudo",
+      "video": "Vídeo",
+      "musicVideo": "Vídeo Musical",
+      "render": "Renderização",
+      "image": "Lote de imagem"
+    },
+    "state": {
+      "label": "Estado",
+      "all": "Tudo",
+      "active": "Ativo",
+      "finished": "Finalizado"
+    },
+    "label": "Rótulo",
+    "status": "Status",
+    "progress": "Progresso",
+    "actions": "Ações",
+    "cancel": "Cancelar",
+    "cancelTitle": "Cancelar {{label}}",
+    "cancelDescription": "Este trabalho será interrompido. Uma imagem ou clipe que está sendo renderizado agora será interrompido.",
+    "keeps": {
+      "clips": "clipes já gravados",
+      "images": "imagens já gravadas"
+    },
+    "cancelled": "Trabalho de Mídia cancelado",
+    "cancelRefused": "Não foi possível cancelar este trabalho",
+    "cancelFailed": "Falha ao cancelar",
+    "loadFailed": "Não foi possível carregar os trabalhos de Mídia"
   },
-  "created": "Tarefa criada com sucesso",
-  "updated": "Tarefa atualizada com sucesso",
-  "saveFailed": "Falha ao salvar a tarefa: {{error}}",
-  "deleted": "Tarefa excluída com sucesso",
-  "duplicatedWithId": "Tarefa duplicada com sucesso (ID: {{id}})",
-  "duplicated": "Tarefa duplicada com sucesso",
-  "duplicateFailed": "Falha ao duplicar tarefa: {{error}}",
+  "notFound": "Trabalho {{id}} não foi encontrado",
+  "queue": {
+    "started": "Processamento da fila de trabalhos iniciado",
+    "failed": "Falha ao processar a fila de trabalhos: {{error}}"
+  },
+  "created": "Trabalho criado",
+  "updated": "Trabalho atualizado",
+  "saveFailed": "Falha ao salvar trabalho: {{error}}",
+  "deleted": "Trabalho excluído",
+  "duplicatedWithId": "Trabalho duplicado (ID: {{id}})",
+  "duplicated": "Trabalho duplicado",
+  "duplicateFailed": "Falha ao duplicar trabalho: {{error}}",
   "delete": {
-    "title": "Excluir esta tarefa",
+    "title": "Excluir este trabalho",
     "description": "\"{{name}}\" foi excluída.",
-    "thisTask": "esta tarefa",
-    "confirm": "Excluir tarefa",
+    "thisTask": "este trabalho",
+    "confirm": "Excluir trabalho",
     "keeps": "o arquivo de saída já gravado"
   },
-  "deleteFailed": "Falha ao excluir tarefa: {{error}}",
+  "deleteFailed": "Falha ao excluir trabalho: {{error}}",
   "start": {
-    "invalid": "Dados de tarefa inválidos",
-    "starting": "Iniciando tarefa: {{name}}",
-    "unnamed": "Tarefa sem nome",
-    "failed": "Falha ao iniciar tarefa: {{error}}",
-    "started": "Tarefa \"{{name}}\" iniciada com sucesso"
+    "invalid": "Dados de trabalho inválidos",
+    "starting": "Iniciando trabalho: {{name}}",
+    "unnamed": "Trabalho sem nome",
+    "failed": "Falha ao iniciar trabalho: {{error}}",
+    "started": "Trabalho \"{{name}}\" iniciado"
   },
   "clear": {
-    "none": "Nenhuma tarefa para limpar",
+    "none": "Nenhum trabalho para limpar",
     "title": "Excluir todos os trabalhos",
     "description": "Todos os trabalhos são excluídos, inclusive os que um filtro está ocultando.",
     "keeps": "arquivos de saída já gravados",
-    "tasksFact": "Tarefas",
+    "tasksFact": "Trabalhos",
     "onScreen": "Na tela",
     "confirm": "Excluir tudo",
-    "clearing": "Limpando todas as tarefas...",
-    "done": "Sucesso ao excluir {{count}} tarefas",
-    "failed": "Falha ao limpar tarefas: {{error}}"
+    "clearing": "Excluindo todos os trabalhos...",
+    "done": "Excluiu {{count}} trabalhos",
+    "failed": "Falha ao excluir trabalhos: {{error}}"
   },
   "title": "Trabalhos",
   "counts": {
@@ -88,12 +125,13 @@
     "queued": "{{count}} Na fila",
     "running": "{{count}} Executando"
   },
-  "runQueue_one": "Executar {{count}} Tarefa",
-  "runQueue_other": "Executar {{count}} Tarefas",
+  "runQueue_one": "Executar {{count}} trabalho",
+  "runQueue_other": "Executar {{count}} trabalhos",
   "clearAll": "Limpar Tudo",
   "newJob": "Nova Tarefa",
   "newMenu": {
-    "code": "Geração de Código",
+    "text": "Texto",
+    "code": "Arquivo de Código",
     "csv": "Arquivo CSV",
     "content": "Geração de Conteúdo",
     "analysis": "Análise de Dados",
@@ -102,9 +140,9 @@
   "typeFilter": {
     "label": "Tipo",
     "all": "Todos os Tipos",
-    "code": "Gen. de Código",
+    "code": "Arquivo de Código",
     "csv": "Arquivo CSV",
-    "content": "Conteúdo",
+    "content": "Texto",
     "analysis": "Análise",
     "bulk": "Conteúdo em massa",
     "website": "Site",
@@ -112,14 +150,14 @@
   },
   "types": {
     "file_generation": "Arquivo CSV",
-    "code_generation": "Código",
-    "content_generation": "Conteúdo",
+    "code_generation": "Arquivo de Código",
+    "content_generation": "Texto",
     "bulk_content_generation": "Conteúdo em massa",
     "data_analysis": "Análise",
     "website_analysis": "Site",
     "custom": "Personalizado"
   },
-  "loading": "Carregando tarefas...",
+  "loading": "Carregando trabalhos...",
   "emptyTitle": "Nenhum trabalho ainda",
   "emptyDescription": "Use Nova Tarefa para adicionar um.",
   "emptyFilteredTitle": "Nenhum trabalho corresponde",
@@ -135,10 +173,11 @@
     "cancel": "Cancelar",
     "edit": "Editar",
     "duplicate": "Duplicar",
-    "newCode": "Nova Geração de Código",
-    "newCsv": "Novo arquivo CSV",
+    "newCode": "Novo trabalho de arquivo de Código",
+    "newCsv": "Novo trabalho de arquivo CSV",
     "newContent": "Nova Geração de Conteúdo",
     "newAnalysis": "Nova Análise de Dados",
-    "newCustom": "Novo Trabalho Personalizado"
+    "newCustom": "Novo Trabalho Personalizado",
+    "newText": "Novo trabalho de texto"
   }
 }

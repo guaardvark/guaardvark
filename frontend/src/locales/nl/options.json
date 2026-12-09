@@ -107,7 +107,8 @@
     "imageEdit": "Afbeeldingsbewerking",
     "infographic": "Infographic",
     "videoGen": "Video Gen",
-    "upscaling": "Upscaling"
+    "upscaling": "Upscaling",
+    "imageTo3d": "3D"
   },
   "videoPresets": {
     "quality": {
@@ -364,6 +365,11 @@
       "flux3Klein": {
         "standard": "Officieel ComfyUI-sjabloon (15 stappen, cfg 1, prompt upsampler aan)"
       },
+      "ideogram4": {
+        "fast": "De Turbo-preset van het officiële sjabloon (12 stappen, cfg 7)",
+        "standard": "Officieel ComfyUI-sjabloon (20 stappen, cfg 7, onvoorwaardelijk model aan)",
+        "high": "De Quality-preset van het officiële sjabloon (48 stappen), trager"
+      },
       "mossImage": {
         "fast": "Minder stappen (16), tekst nog steeds exact",
         "standard": "Officieel ComfyUI-sjabloon (25 stappen, cfg 2.5)",
@@ -384,11 +390,13 @@
   "slashCommands": {
     "imagine": "Genereer een afbeelding uit een tekstprompt",
     "removebg": "Verwijder de achtergrond van de bijgevoegde foto (transparante PNG)",
+    "model3d": "Maak van de bijgevoegde afbeelding een 3D-model (.glb)",
     "inpaint": "Pas iets aan of verwijder iets in de bijgevoegde foto",
     "outpaint": "Breid de bijgevoegde foto uit en vul het nieuwe canvas",
     "video": "Voeg een videoclip toe aan de wachtrij vanuit een tekstprompt",
     "musicVideo": "Start een muziekvideo-plan vanuit een nummer (goedkeuren in Studio voordat clips worden gerenderd)",
     "filmCrew": "Start een Film Crew-productie vanuit een script (renders wachten in Studio)",
+    "varkvid": "Maak een vertelde uitlegvideo van een briefing of script (VarkVid)",
     "imagemodel": "Wissel het chat-afbeeldingsmodel (generatie + bewerking) of toon het huidige",
     "model": "Wissel het LLM-chatmodel of toon het huidige",
     "websearch": "Zoek op het web, controleer één pagina (site:<address>) of toon een sitemap (sitemap:<url>)",

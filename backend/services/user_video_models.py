@@ -374,7 +374,7 @@ def add_user_model(**kwargs) -> tuple[str, dict, list]:
         if dup:
             raise DuplicateUserModel(dup)
         mid, entry = build_user_entry(**kwargs)
-        # The model card's licence tag (inspect_hf_repo), None when the card
+        # The model card's license tag (inspect_hf_repo), None when the card
         # has none; a clone of a shipped repo keeps that entry's record.
         entry.setdefault("license", licence)
         if mid in VIDEO_MODEL_REGISTRY and not is_user_model_id(mid):
@@ -448,6 +448,6 @@ def load_user_catalog() -> list:
 
 
 def _forget_license_index() -> None:
-    """The catalog changed: the licences that can be acknowledged are re-read."""
+    """The catalog changed: the licenses that can be acknowledged are re-read."""
     from backend.services import model_license
     model_license.forget_license_index()

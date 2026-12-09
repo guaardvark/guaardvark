@@ -95,7 +95,7 @@
     "summary_other": "{{count}} éléments attendent votre décision.",
     "empty": "Rien n'est en attente.",
     "showAll": "Cliquez pour lire le brouillon complet",
-    "more": "{{count}} de plus sur la page Approbations",
+    "more": "{{count}} de plus",
     "openOn": "Ouvrir sur la page {{page}}",
     "sections": {
       "outreach": "Brouillons de Prospection",

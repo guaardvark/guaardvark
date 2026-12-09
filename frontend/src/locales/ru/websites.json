@@ -163,5 +163,10 @@
     "scheduleTask": "Запланировать задачу",
     "manageWordPress": "Управлять Страницами WordPress",
     "wordPressConnected": "WordPress подключен"
+  },
+  "tabs": {
+    "websites": "Сайты",
+    "wordpressSites": "Сайты WordPress",
+    "wordpressPages": "Страницы WordPress"
   }
 }

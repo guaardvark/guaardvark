@@ -51,7 +51,8 @@
     "toggle": "toggle 失败：{{error}}",
     "stop": "stop 失败：{{error}}",
     "resume": "resume 失败：{{error}}",
-    "citation": "citation 获取失败：{{error}}"
+    "citation": "citation 获取失败：{{error}}",
+    "unapprove": "无法退回：{{error}}"
   },
   "info": {
     "profileSaved": "个人资料已保存。草稿、链接和片段现在将从其中获取。",
@@ -59,15 +60,16 @@
     "approved": "已审批草稿 #{{id}}。",
     "rejected": "已拒绝草稿 #{{id}}。",
     "redrafted": "已重新草拟（等级 {{grade}}）：{{reason}}",
-    "saved": "已保存草稿 #{{id}}。仍在队列中，尚未发布。",
+    "saved": "已保存草稿 #{{id}}。尚未发布。",
     "updatedDraft": "已更新草稿 #{{id}}。它已进入队列等待审批。",
     "createdDraft": "已创建草稿 #{{id}}。它已进入队列等待审批。",
     "passQueued": "已将 {{platform}} pass 添加到任务队列，任务编号为 #{{id}}。",
     "scouted": "已 scout {{host}} ({{source}})。话题已预填 — 在草拟前请进行编辑。",
     "scoutedUrl": "URL",
-    "postingStopped": "所有公开发布已停止。有 {{count}} 个排队的 连接 发布已保留在审批 页面。",
+    "postingStopped": "所有公开发布已停止。{{count}} 个排队的连接发布已保留在“外联”页面。",
     "inFlight": "{{count}} 个正在发送的内容无法撤回。",
-    "postingResumed": "公共发布已恢复。暂存的连接仍需在“审批”页面等待审批。"
+    "postingResumed": "公开发布已恢复。保留的连接发布仍在“外联”页面等待。",
+    "backToWaiting": "草稿 #{{id}} 再次进入等待审批状态。"
   },
   "header": {
     "title": "外联",
@@ -83,8 +85,9 @@
     "stopPosting": "停止所有公共发布",
     "lastPass": "最后通过：<jobLink>任务 #{{id}}</jobLink>",
     "refresh": "刷新",
-    "postingStoppedAlert": "所有公共发布已停止：在您恢复之前，外联和连接不会发布任何内容。已批准的外联草稿保持已批准状态；排队的连接发布将在“审批”页面等待。",
-    "howItWorks": "Scout/draft 运行队列的评论显示在这里，在您审批之前，任何内容都不会发布。已审批的 Reddit、YouTube 和 Facebook 草稿将根据发布限制，逐一自动发布；Discord 机器人负责发送 Discord 草稿。"
+    "postingStoppedAlert": "所有公开发布已停止：在您恢复之前，外联和连接不会发布任何内容。已批准的外联草稿保持批准状态；排队的连接发布将在“外联”页面等待。",
+    "howItWorks": "Scout/draft 运行队列的评论显示在这里，在您审批之前，任何内容都不会发布。已审批的 Reddit、YouTube 和 Facebook 草稿将根据发布限制，逐一自动发布；Discord 机器人负责发送 Discord 草稿。",
+    "accounts": "账户"
   },
   "profile": {
     "title": "您推广的内容",
@@ -118,7 +121,11 @@
     "grade": "等级 {{grade}}",
     "emptyDraft": "（空草稿）",
     "rejectAll": "全部拒绝 ({{count}})",
-    "rejectAllTooltip": "拒绝此处所有的草稿（无论是等待中还是已审批），使其均不发布"
+    "rejectAllTooltip": "拒绝此处所有的草稿（无论是等待中还是已审批），使其均不发布",
+    "approvedEditNote": "已批准并进入发布队列。在发布开始前，仍可在此重写；保存修改将保留其在队列中的位置。",
+    "postTo": "发布到 {{account}}",
+    "newDraft": "回复或分享草稿",
+    "newPost": "发布到账户"
   },
   "source": {
     "title": "来源",
@@ -171,7 +178,8 @@
     "fixWarnings": "在批准前修复预检警告（长度 / 评分 / 空草稿）。",
     "saveEdits": "保存修改",
     "reject": "拒绝",
-    "note": "已审批的 Reddit、YouTube 或 Facebook 草稿将加入发布队列并自动发布；Discord 机器人负责发送 Discord 草稿。点击“拒绝”可将其从队列中移除。"
+    "note": "已审批的 Reddit、YouTube 或 Facebook 草稿将加入发布队列并自动发布；Discord 机器人负责发送 Discord 草稿。点击“拒绝”可将其从队列中移除。",
+    "backToWaiting": "返回等待"
   },
   "selected": {
     "title": "选中的草稿",
@@ -247,8 +255,8 @@
   "postingDialog": {
     "resumeTitle": "恢复公开发布？",
     "stopTitle": "停止所有公开发布？",
-    "resumeBody": "帖子可以再次发布。被暂停的连接发布内容将保留在审批页面，直到有人审批；当外联功能启用时，已审批的外联草稿将再次从队列中发布。",
-    "stopBody": "在您重新开始之前，此安装实例不会发布任何内容：包括没有“外联”回复或分享，也没有“连接”发布（包括计划中的、对话和 MCP 请求）。排队的“连接”发布内容将保留在“审批”页面并需要重新审批；已批准的“外联”草稿将保持已批准状态。正在发送中的帖子可能仍会发出。此项与“外联”启用开关是独立的。",
+    "resumeBody": "发布可再次发出。保留的连接发布将留在“外联”页面直到有人批准；在启用外联时，已批准的外联草稿将再次从队列中发布。",
+    "stopBody": "在您恢复之前，此安装程序不会发布任何公开内容：包括没有外联回复或分享，也没有 Connections 发布（包括计划中的、对话和 MCP 请求）。排队的 Connections 发布将保留在“外联”页面上，需要重新批准；已批准的外联草稿将保持批准状态。正在发送中的帖子仍可能发出。这与“外联”启用开关是分开的。",
     "cancel": "取消",
     "resume": "恢复发布",
     "stop": "停止发布"
@@ -361,5 +369,39 @@
   },
   "find": {
     "help": "寻找值得回答的帖子。完成审核后，草稿将进入“等待中”。"
+  },
+  "materials": {
+    "tab": "素材",
+    "help": "草稿可能分享的链接和视频。对于每次讨论，系统会选择最合适的一个，或者不选择任何内容。说明每个项目展示的内容：系统将根据此内容进行选择。",
+    "add": "添加",
+    "url": "链接",
+    "fill": "填写",
+    "fillTooltip": "从链接中读取页面的标题和描述",
+    "title": "标题",
+    "description": "展示内容",
+    "topics": "适用主题",
+    "topicsHelp": "用逗号分隔，例如：视频生成, ComfyUI",
+    "empty": "尚无可分享的内容。添加一个链接，或在“您推广的内容”下填写您的网站、仓库和视频。",
+    "noDescription": "无描述",
+    "needsDescription": "如果没有描述展示内容，此项目很少被选中",
+    "enabled": "使用 {{title}}",
+    "used_other": "在 {{count}} 个草稿中使用，最后一次是 {{when}}",
+    "neverUsed": "尚未在任何草稿中使用",
+    "restingToday": "休息到明天",
+    "useIn": "用于",
+    "uses": {
+      "comment": "评论",
+      "share": "链接帖子"
+    },
+    "fromProfile": "来自您推广的内容",
+    "remove": "从回收站移除",
+    "picked": "分享：{{title}}",
+    "linksHeading": "链接与视频",
+    "imagesHeading": "图片",
+    "imagesHelp": "保留用于外联自身发布的图表。选择器目前尚未将这些内容用于评论。",
+    "sharesNothing": "不从回收站分享任何内容",
+    "change": "更改",
+    "noLink": "无链接",
+    "changedUnsaved": "已更改。请保存修改或批准以保留。"
   }
 }

@@ -57,14 +57,14 @@
     "savedVoiceMissingThisEngine": "La tua voce salvata non è una delle voci di questo motore; le risposte useranno {{voice}} finché non ne sceglierai una.",
     "noVoiceInstalled": "Nessuna Voce installata: le risposte non possono essere lette finché non ne installi una in <settingsLink>Impostazioni Voce</settingsLink>, oppure Audio Foundry viene eseguito con un pacchetto vocale Kokoro installato.",
     "shortcutHint": "Ctrl+Shift+Spazio: tocca per avviare o interrompere, tieni premuto per parlare",
-    "voicePage": "Pagina Voce",
     "voiceSettings": "Impostazioni Voce",
     "myVoices": "Le mie voci",
     "builtInVoices": "Voci integrate",
     "ownVoiceStoppedOption": "{{name}} (Audio Foundry non è in esecuzione)",
     "ownVoiceGoneOption": "{{name}} (non più salvata)",
     "ownVoiceStopped": "{{name}} è pronunciata dal plugin Audio Foundry, che non è in esecuzione. Le risposte non saranno pronunciate finché non sarà avviato o finché non sceglierai un'altra voce.",
-    "ownVoiceGone": "La voce salvata {{name}} è stata eliminata o il suo consenso è stato revocato. Le risposte non saranno pronunciate finché non sceglierai un'altra voce."
+    "ownVoiceGone": "La voce salvata {{name}} è stata eliminata o il suo consenso è stato revocato. Le risposte non saranno pronunciate finché non sceglierai un'altra voce.",
+    "voiceStatus": "Questa macchina"
   },
   "settingsManager": {
     "recordingVolumeRange": "Il volume di registrazione deve essere compreso tra 0 e 2",
@@ -80,8 +80,6 @@
       "insecure": "Richiesto HTTPS o localhost"
     },
     "statusFailed": "Impossibile leggere lo stato della Voce",
-    "title": "Voce",
-    "intro": "Parla con il microfono nella barra superiore (o nella barra laterale). Ciò che dici va alla Chat flottante, o alla pagina Chat quando è aperta, e le risposte vengono lette ad alta voce.",
     "thisMachine": "Questa macchina",
     "refresh": "Aggiorna",
     "microphone": "Microfono",
@@ -98,11 +96,9 @@
     "installVoice": "Installa una voce nelle Impostazioni Voce (sotto), oppure avvia Audio Foundry con un pacchetto vocale Kokoro installato.",
     "installed": "Installata",
     "missing": "Mancante",
-    "openVoiceSettings": "Apri le Impostazioni Voce",
     "rightNow": "Ora: {{state}}",
     "recentlyHeard": "Sentite di recente",
-    "nothingHeard": "Nulla ancora. Clicca sul microfono e parla.",
-    "howMicListens": "Come il microfono ascolta"
+    "nothingHeard": "Nulla ancora. Clicca sul microfono e parla."
   },
   "settingsModal": {
     "volumeTestFailed": "Impossibile avviare il test del volume: {{error}}",

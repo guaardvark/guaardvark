@@ -71,7 +71,7 @@ const openModal = async (props = {}) => {
 const rowOf = (name) => screen.getByText(name).closest("li");
 
 describe("Manage Chat Models", () => {
-  it("lists the picks by group with size, memory need and licence", async () => {
+  it("lists the picks by group with size, memory need and license", async () => {
     await openModal();
     expect(screen.getByText("Chat")).toBeInTheDocument();
     expect(screen.getByText("Coding")).toBeInTheDocument();

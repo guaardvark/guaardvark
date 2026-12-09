@@ -108,7 +108,7 @@
   },
   "history": {
     "cleared": "Chaque lot est masqué de cette liste. Rien n'a été supprimé.",
-    "clear": "Effacer la liste des lots",
+    "clear": "Masquer tout de la liste",
     "hideAll": "Masquer tous les lots de cette liste (rien n'est supprimé)",
     "viewRows": "Lignes",
     "viewGrid": "Vignettes",
@@ -269,12 +269,12 @@
     "lorasNotInstalled_other": "{{count}} LoRAs sont ajoutés mais non installés, ils ne sont donc pas listés."
   },
   "enhance": {
-    "label": "Améliorer les prompts automatiquement",
-    "off": "Désactivé — les prompts sont envoyés tels qu'écrits.",
+    "label": "Ajouter des mots de style et de qualité",
+    "off": "Désactivé : chaque prompt est envoyé exactement tel qu'écrit.",
     "prose": "Réécrit chaque prompt en une description plus complète avec le modèle de chat avant le rendu. Si aucun modèle de chat ne répond, le prompt est envoyé tel quel. Les étapes et les directives ne sont pas modifiées.",
-    "proseStyle": "Réécrit chaque prompt en une description plus complète avec le modèle de chat avant le rendu. Si aucun modèle de chat ne répond, le prompt est envoyé tel quel plus une phrase demandant l'aspect {{style}}. Les étapes et les directives ne sont pas modifiées.",
-    "tagsNoNegative": "Ajoute les formulations de qualité et d'anatomie du type de contenu à chaque prompt. Ce modèle ignore les prompts négatifs. Les étapes et les directives ne sont pas modifiées.",
-    "tags": "Ajoute les formulations de qualité et d'anatomie (et les négatifs) du type de contenu à chaque prompt. Les étapes et les directives ne sont pas modifiées.",
+    "proseStyle": "Ajoute une phrase demandant l'aspect {{style}} après chaque prompt. Vos mots sont envoyés tels quels ; pour les réécrire, utilisez la baguette à côté du prompt.",
+    "tagsNoNegative": "Ajoute les mots de qualité et d'anatomie du type de contenu après chaque prompt. Ce modèle ignore les prompts négatifs. Vos mots sont envoyés tels quels ; pour les réécrire, utilisez la baguette à côté du prompt.",
+    "tags": "Ajoute les mots de qualité et d'anatomie (et les négatifs) du type de contenu après chaque prompt. Vos mots sont envoyés tels quels ; pour les réécrire, utilisez la baguette à côté du prompt.",
     "proseLoras": "Un LoRA est actif, donc le modèle de chat ne réécrit pas les prompts : chacun est envoyé au modèle tel qu'il est saisi, ce qui conserve les mots déclencheurs du LoRA.",
     "proseStyleLoras": "Un LoRA est actif, donc le modèle de chat ne réécrit pas les prompts : chacun est envoyé tel qu'il est saisi plus une phrase demandant le look {{style}}, ce qui conserve les mots déclencheurs du LoRA.",
     "notWithLoras": "pas avec LoRAs"
@@ -292,6 +292,7 @@
     "zimageHelp": "Z-Image fonctionne sans CFG — la guidance est fixée à 0. Utilisez les Étapes pour la qualité.",
     "qwenHelp": "Qwen-Image 2.1 fonctionne à une guidance de 1 sur le chemin officiel. Augmentez-la uniquement avec un prompt négatif.",
     "h3StillHelp": "Les images fixes MiniMax H3 sont échantillonnées sans guidance (modèle officiel) ; les étapes règlent le niveau de détail.",
+    "ideogram4Help": "Ideogram 4 se guide avec son propre modèle inconditionnel ; le modèle officiel tourne à 7, passant à 3 sur les dernières étapes.",
     "flux3KleinHelp": "FLUX 3 Klein est distillé : la guidance reste à 1 sur le chemin officiel, et son upsampler de prompt écrit la légende complète.",
     "mossHelp": "MOSS-Image fonctionne avec un guidage de 2.5 sur le modèle officiel. Jusqu'à 6 produit également un rendu propre, avec un peu plus de contraste.",
     "autoHelp": "Routes automatiques par prompt. Le choix habituel (Z-Image) est sans CFG — gardez 0 à moins d'attendre une route SDXL."
@@ -311,7 +312,7 @@
   },
   "queue": {
     "title": "File de lot",
-    "clearCompleted": "Effacer les terminés",
+    "clearCompleted": "Masquer les terminés",
     "active": "{{count}} actif",
     "progressFailed": "{{done}}/{{total}} images ({{failed}} échouées)",
     "progress": "{{done}}/{{total}} images",
@@ -360,5 +361,10 @@
   "more": {
     "title": "Plus d'options",
     "changed": "Quelque chose ici est modifié par rapport à sa valeur par défaut et s'applique toujours."
+  },
+  "styleWords": {
+    "tags": "Ajoute les mots du style {{style}} après chaque prompt, et rien d'autre. Pour réécrire un prompt, utilisez la baguette à côté du prompt.",
+    "prose": "Ajoute une phrase demandant l'aspect {{style}} après chaque prompt, et rien d'autre. Pour réécrire un prompt, utilisez la baguette à côté du prompt.",
+    "proseRealistic": "Realistic n'ajoute rien sur ce modèle : chaque prompt est envoyé tel qu'écrit. Pour en réécrire un, utilisez la baguette à côté du prompt."
   }
 }

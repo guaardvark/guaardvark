@@ -286,6 +286,18 @@ def main(
     ),
 ):
     set_global_opts(server=server, json_out=json_out, timeout=timeout, verbose=verbose, quiet=quiet)
+    # --server given to the subcommand instead of the root also skips the note.
+    server_flag = any(a == "--server" or a.startswith("--server=") for a in sys.argv[1:])
+    if not server and not server_flag and not quiet and not ctx.resilient_parsing:
+        # On stderr, so --json output on stdout stays parseable.
+        try:
+            from llx.config import server_choice_note
+
+            note = server_choice_note()
+        except Exception:
+            note = None
+        if note:
+            typer.echo(note, err=True)
     if theme:
         from llx.theme import set_active_theme, THEMES, _VIRTUAL_THEMES
         if not set_active_theme(theme):

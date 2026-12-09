@@ -44,6 +44,7 @@
     "removeTooltip": "Elimina {{location}}; l'installazione lo ripristina.",
     "remove": "Rimuovi",
     "installHint": "L'installazione scarica {{what}}. Nulla viene scaricato finché non lo clicchi.",
+    "problem": "I File in {{location}} non risultano come un'installazione: {{problem}}.",
     "now": "Ora: {{checks}}",
     "installFailed": "Installazione fallita: {{error}}",
     "removeTitle": "Rimuovi {{name}}?",

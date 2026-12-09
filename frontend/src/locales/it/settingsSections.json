@@ -38,11 +38,11 @@
     "on": "Modelli sicuri per uso commerciale: ON",
     "off": "Modelli sicuri per uso commerciale: OFF (ogni modello è disponibile)",
     "label": "Modelli sicuri per uso commerciale",
-    "help": "Per un'azienda che può utilizzare solo modelli con licenza per Lavoro commerciale. OFF: ogni modello può essere installato e usato, come sempre, e nulla chiede informazioni sulle licenze. ON: un modello la cui licenza permette esplicitamente l'uso commerciale funziona come prima. Uno la cui licenza impone condizioni (un limite di ricavi, un modulo firmato, paesi esclusi, un credito obbligatorio), o non ha alcuna licenza registrata, mostra \"Revisiona licenza\": leggi le condizioni, confermale una volta, e ogni modello sotto quella licenza sarà disponibile. Una licenza non commerciale rimane non disponibile finché questa opzione è attiva. I rendering già in corso terminano; le altre parti dell'app rilevano il cambiamento entro pochi secondi.",
+    "help": "Per un'azienda che può utilizzare solo modelli con licenza per Lavoro commerciale. Spento: ogni modello può essere installato e usato, come sempre, e nulla chiede informazioni sulle licenze. Acceso: un modello la cui licenza permette esplicitamente l'uso commerciale funziona come prima. Uno la cui licenza impone condizioni (un limite di ricavi, un modulo firmato, paesi esclusi, un credito obbligatorio), o non ha alcuna licenza registrata, mostra Revisiona licenza: leggi le condizioni, confermale una volta, e ogni modello sotto quella licenza sarà disponibile. Una licenza non commerciale rimane non disponibile finché questa opzione è attiva. I render già in corso terminano; le altre parti dell'app rilevano la modifica entro pochi secondi.",
     "chip": "Solo licenze commerciali",
-    "chipTooltip": "ON: un modello con licenza non commerciale viene rifiutato, e uno con condizioni ti chiede di confermarle una volta. OFF: nessun controllo della licenza.",
-    "acknowledged": "Licenze confermate da te",
-    "acknowledgedNone": "Nessuna per ora. Un modello che ne ha bisogno mostra \"Revisiona licenza\".",
+    "chipTooltip": "Acceso: un modello con licenza non commerciale viene rifiutato, e uno con condizioni ti chiede di confermarle una volta. Spento: nessuna verifica della licenza.",
+    "acknowledged": "Licenze confermate",
+    "acknowledgedNone": "Nessuna per ora. Un modello che ne ha bisogno mostra Revisiona licenza.",
     "withdraw": "Revoca: i modelli sotto questa licenza chiederanno di nuovo",
     "withdrawn": "Revocato: {{name}}",
     "checkedByYou": "{{name}} (controllato da te)"
@@ -132,9 +132,7 @@
     "deactivated": "\"{{name}}\" è inattivo: conservato su disco, non interrogato.",
     "settingsSummary": "top_k {{topK}} · finestra {{window}} · rerank {{rerank}}.",
     "rerankOn": "on",
-    "rerankOff": "off",
-    "activeNote": "Attivo: mantenuto aggiornato e interrogato.",
-    "inactiveNote": "Inattivo: attivandolo verrà contrassegnato per la prossima indicizzazione; non viene costruito nulla ora."
+    "rerankOff": "off"
   },
   "indexProfileEdit": {
     "saved": "Profilo \"{{name}}\" salvato. Si applica alla prossima query; nessuna ricostruzione necessaria.",
@@ -305,7 +303,10 @@
     "systemVoiceHelp": "La voce utilizzata dagli strumenti, dal bot Discord, dalla riga di comando e dalla narrazione programmata quando non è specificata alcuna voce.",
     "systemVoiceUse": "Usa {{name}}",
     "systemVoiceClear": "Cancella",
-    "systemVoiceSaveFailed": "La voce del Sistema non è stata modificata: {{error}}"
+    "systemVoiceSaveFailed": "La voce del Sistema non è stata modificata: {{error}}",
+    "singChip": "Cantalo con la mia Voce (sperimentale)",
+    "singHelp": "Sperimentale. Aggiunge \"Cantalo con la mia Voce\" alla scheda Musica dello Studio Audio: la parte vocale di una canzone risunguta in una delle tue voci salvate. Richiede il modello Hybrid Demucs, un'installazione da 335 MB da Gestisci modelli dello Studio Audio.",
+    "singNotSaved": "L'interruttore non è stato salvato."
   },
   "agentDisplay": {
     "components": {
@@ -398,7 +399,7 @@
       "failed": "Aggiornamento non completato"
     },
     "refusals": {
-      "web_access_off": "Guaardvark non ha contattato GitHub: la verifica degli aggiornamenti richiede l'Accesso alla rete impostato su Internet. Modificalo in Impostazioni → Accesso alla rete, poi verifica di nuovo.",
+      "web_access_off": "Guaardvark non ha contattato GitHub: la verifica degli aggiornamenti richiede che l'Accesso alla Rete sia impostato su Internet. Modificalo in Impostazioni → Accesso alla Rete, quindi ricontrolla.",
       "kill_switch_on": "L'interruttore di emergenza è attivo (Codice bloccato), quindi nulla può modificare il Codice di Guaardvark. Disattiva Codice bloccato nelle Impostazioni, poi ricontrolla.",
       "network_guard": "Il tuo guardiano di rete ha bloccato la connessione a {{host}}{{reason}}. Consenti {{host}} lì, poi ricontrolla.",
       "not_set_up": "Gli aggiornamenti non sono ancora configurati in questa installazione. Questa versione non contiene una chiave di rilascio per controllare gli aggiornamenti; una versione più recente di Guaardvark la conterrà.",
@@ -460,5 +461,18 @@
     "addFailed": "Impossibile aggiungere la cartella: {{error}}",
     "removeFailed": "Impossibile rimuovere la cartella: {{error}}",
     "rescanFailed": "Impossibile elencare di nuovo la cartella: {{error}}"
+  },
+  "agentBrowser": {
+    "installStartFailed": "Impossibile avviare l'installazione: {{error}}",
+    "size": "{{size}} MB",
+    "installed": "Installato",
+    "installedTooltip": "{{browser}} per Playwright {{version}}",
+    "installingPercent": "Installazione {{percent}}%",
+    "installing": "Installazione in corso",
+    "notInstalled": "Non installato",
+    "unavailable": "Non disponibile",
+    "install": "Installa ({{size}})",
+    "downloadTooltip": "Scarica {{browser}} per Playwright {{version}} ({{size}}) da {{host}}. Fino ad allora gli strumenti del browser non possono Apri pagine; la ricerca web e il recupero delle pagine funzionano ancora.",
+    "installFailed": "Errore di installazione: {{error}}"
   }
 }

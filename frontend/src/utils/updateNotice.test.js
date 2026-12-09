@@ -22,27 +22,33 @@ describe("update notice", () => {
 
   it("says nothing in a browser that has seen no version, and remembers this one", () => {
     const store = storage();
-    expect(versionToAnnounce("3.9.0", store)).toBeNull();
+    expect(versionToAnnounce("3.9.0", "3.8.0", store)).toBeNull();
     expect(store.data[SEEN_VERSION_KEY]).toBe("3.9.0");
   });
 
   it("announces a newer version until it is marked seen", () => {
     const store = storage({ [SEEN_VERSION_KEY]: "3.8.0" });
-    expect(versionToAnnounce("3.9.0", store)).toBe("3.9.0");
-    expect(versionToAnnounce("3.9.0", store)).toBe("3.9.0");
+    expect(versionToAnnounce("3.9.0", "3.8.0", store)).toBe("3.9.0");
+    expect(versionToAnnounce("3.9.0", "3.8.0", store)).toBe("3.9.0");
     markVersionSeen("3.9.0", store);
-    expect(versionToAnnounce("3.9.0", store)).toBeNull();
+    expect(versionToAnnounce("3.9.0", "3.8.0", store)).toBeNull();
+  });
+
+  it("says nothing on a first install, even where an older browser record survived", () => {
+    const store = storage({ [SEEN_VERSION_KEY]: "3.9.0" });
+    expect(versionToAnnounce("3.10.0", null, store)).toBeNull();
+    expect(store.data[SEEN_VERSION_KEY]).toBe("3.10.0");
   });
 
   it("follows a rollback down without a notice, so the next update is announced", () => {
     const store = storage({ [SEEN_VERSION_KEY]: "3.9.0" });
-    expect(versionToAnnounce("3.8.0", store)).toBeNull();
-    expect(versionToAnnounce("3.9.0", store)).toBe("3.9.0");
+    expect(versionToAnnounce("3.8.0", "3.9.0", store)).toBeNull();
+    expect(versionToAnnounce("3.9.0", "3.8.0", store)).toBe("3.9.0");
   });
 
   it("ignores a version it cannot read and survives blocked storage", () => {
-    expect(versionToAnnounce(undefined, storage())).toBeNull();
+    expect(versionToAnnounce(undefined, "3.8.0", storage())).toBeNull();
     const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
-    expect(versionToAnnounce("3.9.0", blocked)).toBeNull();
+    expect(versionToAnnounce("3.9.0", "3.8.0", blocked)).toBeNull();
   });
 });

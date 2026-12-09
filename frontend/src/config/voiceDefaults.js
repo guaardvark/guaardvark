@@ -1,7 +1,7 @@
 /**
  * Voice settings: one set of defaults and one reader/writer.
  *
- * The voice session (global mic), Settings → Voice and the Voice page all read
+ * The voice session (global mic) and Settings → Voice both read
  * from here, so a default cannot differ between the screen that shows it and
  * the code that uses it. Values persist in localStorage under
  * VOICE_SETTINGS_KEY; writers announce changes with VOICE_SETTINGS_EVENT
@@ -34,7 +34,7 @@ export const ACTIVATION_MODE_HELP = Object.freeze({
  * silenceThreshold is the RMS level (0-1) the vad-processor worklet reports.
  * 0.03 sits between the two values in use before (0.02 in the listener code,
  * 0.05 in Settings); it has not been measured against a live microphone, so
- * the Voice page meter draws the line for setting it by ear. silenceTimeout
+ * the Settings → Voice meter draws the line for setting it by ear. silenceTimeout
  * and maxSegmentDuration are on the Settings sliders' 500 ms / 5 s steps; a
  * shorter maximum split long requests into separate chat turns.
  */
@@ -60,7 +60,7 @@ export const VOICE_DEFAULTS = Object.freeze({
   bargeIn: false,
 });
 
-/** Slider bounds shared by Settings → Voice and the Voice page. */
+/** Slider bounds for Settings → Voice. */
 export const VOICE_LIMITS = Object.freeze({
   silenceThreshold: { min: 0.01, max: 0.2, step: 0.01 },
   silenceTimeout: { min: 1000, max: 5000, step: 500 },

@@ -173,7 +173,7 @@
     "lowVramTooltip": "Riduce frame, risoluzione e step per CogVideoX e Wan, per una scheda che va in esaurimento di memoria. Disattivato di default.",
     "lowVramOtherModel": "Limita frame, risoluzione e step solo per CogVideoX e Wan; questo modello viene renderizzato con le impostazioni mostrate.",
     "highConsistency": "Alta coerenza",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore quando disponibile. Disattiva Bassa VRAM.",
+    "highConsistencyTooltip": "Keyframe→I2V, post-produzione cinematografica, ripristino volto quando disponibile. Disattiva Bassa VRAM.",
     "needPrompt": "Scrivi prima un prompt.",
     "needPromptAndReference": "Scrivi un prompt e aggiungi almeno un riferimento prima.",
     "needImage": "Scegli prima un'immagine.",
@@ -222,7 +222,8 @@
     "enhanceSkipped": "saltato: prompt verbali",
     "enhanceVerbatim": "Prompt verbali è attivo nelle Impostazioni: il prompt viene inviato come digitato e questa opzione non ha effetto.",
     "enhanceTooltip": "Aggiunge descrittori di qualità e movimento. I chip di movimento e lo stile del prompt non hanno effetto se disattivato.",
-    "previewEnhanced": "Anteprima migliorata"
+    "previewEnhanced": "Anteprima migliorata",
+    "exactTextSkipped": "saltati: Prompt verbali"
   },
   "common": {
     "none": "Nessuno"
@@ -238,7 +239,7 @@
     "storyboard": "Storyboard",
     "storyboardTooltip": "Un concetto diventa N inquadrature collegate.",
     "shots": "Inquadrature",
-    "guidancePlaceholder": "Istruzioni del regista (portatile 35mm, zoom lenti…)",
+    "guidancePlaceholder": "Guida storyboard (handheld 35mm, slow push-ins…)",
     "keyframeFromCast": "Il modello del keyframe è la base di Addestramento del personaggio. Le immagini di Addestramento non sono mai fotogrammi iniziali.",
     "keyframeModel": "Modello immagine keyframe",
     "cast": "Cast",

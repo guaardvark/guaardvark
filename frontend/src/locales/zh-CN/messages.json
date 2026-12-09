@@ -340,7 +340,8 @@
   "approvals": {
     "loadFailed": "无法加载待审批项",
     "heldWaiting_other": "有 {{count}} 项代码更改等待审批",
-    "publishWaiting_other": "有 {{count}} 项发布等待审批"
+    "publishWaiting_other": "有 {{count}} 项发布等待审批",
+    "draftWaiting_other": "{{count}} 个外联草稿等待审批"
   },
   "slash": {
     "help": "## 可用命令\n\n{{commands}}",
@@ -380,6 +381,7 @@
       "video": "用法：`/video <prompt>`",
       "musicVideo": "用法：`/music-video <song-path-or-id> <style>` — 开始制定计划；在片段渲染前请在工作室中确认。",
       "filmCrew": "用法：`/film-crew <screenplay>` — 启动编剧；渲染将在工作室中等待。",
+      "varkvid": "用法：`/varkvid <视频内容或脚本>` — 生成计划并在此显示；Render 生成配音视频，Edit in VarkVid 在 VarkVid 页面打开计划。",
       "websearch": "用法：`/websearch <query>`，`/websearch site:<address>`（审计单页）或 `/websearch sitemap:<url>`（列出站点地图的页面）",
       "plan": "用法：`/plan [on|off|<request>]`",
       "training": "用法：`/training <task>` — 例如：`/training Work 的评论训练师 — 按照横幅指示，完成后点击 Start Over，不要停止。`",
@@ -560,7 +562,7 @@
     "enhanceOff": "当“增强提示词”关闭时，无效果",
     "verbatim": "当在“设置”中开启“Verbatim 提示词”时，此项无效",
     "viaReferenceCompiler": "通过引用编译器",
-    "viaPromptEnhancer": "已添加到提示词",
+    "viaPromptEnhancer": "添加到提示词",
     "styleVerbatim": "提示词样式：当在“设置”中开启“Verbatim 提示词”时，此项无效",
     "styleEnhanceOff": "提示词样式：当“增强提示词”关闭时，此项无效",
     "styleExactText": "提示词样式：当“精确文本”开启时，此项无效"
@@ -568,16 +570,16 @@
   "videoPreview": {
     "conceptVerbatim": "按输入内容显示（“设置”中开启了“Verbatim 提示词”）；Storyboard 步骤仍将生成镜头",
     "conceptEnhanceOff": "按输入内容显示（“增强提示词”已关闭）；Storyboard 步骤仍将生成镜头",
-    "conceptEnhanced": "将发送的概念；Storyboard 步骤会据此编写镜头，因此各片段会得到不同的提示词",
+    "conceptEnhanced": "按发送的理念生成；Storyboard 步骤将从中生成镜头，因此片段将获得不同的提示词",
     "promptVerbatim": "按输入内容显示（“设置”中开启了“Verbatim 提示词”）",
     "promptEnhanceOff": "按输入内容显示（“增强提示词”已关闭）",
-    "promptEnhanced": "将发送的提示词",
+    "promptEnhanced": "实际发送的提示词，已加入你的提示词风格和动态",
     "promptsVerbatimFirst_other": "按输入内容显示（“设置”中开启了“Verbatim 提示词”）：{{count}} 个片段中的第 {{shown}} 个",
     "promptsVerbatimAll_other": "按输入内容显示（“设置”中开启了“Verbatim 提示词”）：{{count}} 个片段，每个对应一个",
     "promptsEnhanceOffFirst_other": "按输入内容显示（已关闭增强）：前 {{shown}} 个（共 {{count}} 个）片段",
     "promptsEnhanceOffAll_other": "按输入内容显示（已关闭增强）：{{count}} 个片段，各对应一个",
-    "promptsEnhancedFirst_other": "将发送的提示词：{{count}} 个片段中的前 {{shown}} 个",
-    "promptsEnhancedAll_other": "将发送的提示词：{{count}} 个片段，每个一个"
+    "promptsEnhancedFirst_other": "按发送的提示词：{{shown}} / {{count}} 个片段",
+    "promptsEnhancedAll_other": "按发送的提示词：{{count}} 个片段，各一个"
   },
   "videoSteps": {
     "profileSteps": "{{label}}（{{steps}} 步）",

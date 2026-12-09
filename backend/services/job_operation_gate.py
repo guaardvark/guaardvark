@@ -408,7 +408,7 @@ class JobOperationGate:
         This is the single front door every GPU-heavy surface should use so the
         in-memory gate actually serializes work on the shared 16GB card.
 
-        on_busy controls behaviour when the slot can't be claimed:
+        on_busy controls behavior when the slot can't be claimed:
           - "raise"    (default): raise GpuBusyError(reason). Caller fails the
             stage cleanly instead of piling a second job onto the GPU.
           - "register": fall back to register_running() for snapshot visibility

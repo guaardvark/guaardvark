@@ -1,0 +1,111 @@
+{
+  "title": "Long Take",
+  "subtitle": "Un plan continu, rendu en un seul passage entre les images clés épinglées",
+  "cards": {
+    "take": "Prise",
+    "player": "Prise terminée",
+    "filmstrip": "Images clés"
+  },
+  "picker": {
+    "label": "Prise",
+    "new": "Nouvelle prise",
+    "untitled": "Prise sans titre",
+    "seconds": "{{seconds}} s"
+  },
+  "form": {
+    "brief": "Bref",
+    "briefHelp": "Ce que montre le plan de sa première à sa dernière image",
+    "duration": "Durée (s)",
+    "durationHelp": "De {{min}} à {{max}} s ; une image clé toutes les {{step}} s",
+    "look": "Look",
+    "lookHelp": "Optionnel : lumière, palette, style artistique",
+    "camera": "Caméra",
+    "plan": "Planifier la prise",
+    "planning": "Planification…",
+    "replan": "Replanifier"
+  },
+  "facts": "{{seconds}} s · {{keyframes}} images clés · {{width}}×{{height}}",
+  "speed": {
+    "label": "Vitesse de rendu",
+    "lightning": "Lightning",
+    "standard": "Standard",
+    "lightningMissing": "Les LoRAs Lightning ne sont pas installés, une prise Lightning est donc rendue avec des étapes standard."
+  },
+  "actions": {
+    "makeKeyframes": "Créer les images clés",
+    "renderTake": "Rendre la prise",
+    "keyframesNeeded_one": "{{count}} image clé a encore besoin de son image.",
+    "keyframesNeeded_other": "{{count}} images clés ont encore besoin de leurs images.",
+    "keyframesReady": "Chaque image clé possède son image.",
+    "download": "Télécharger"
+  },
+  "status": {
+    "new": "Pas encore planifié",
+    "planned": "Planifié",
+    "keyframes_ready": "Images clés prêtes",
+    "ready": "Prêt",
+    "done": "Prise rendue",
+    "failed": "Échec",
+    "running": "En cours"
+  },
+  "progress": {
+    "plan": "Planification du plan · {{elapsed}}",
+    "keyframes": "Création des images clés : {{done}} sur {{total}} ont une image · {{elapsed}}",
+    "segments": "Rendu de la prise · {{elapsed}}",
+    "join": "Jonction des clips · {{elapsed}}"
+  },
+  "player": {
+    "empty": "La prise sera jouée ici une fois rendue.",
+    "cleared": "Le plan a changé depuis le dernier rendu. Rendez la prise à nouveau pour la voir."
+  },
+  "strip": {
+    "empty": "Planifiez une prise, ou choisissez-en une, pour voir ses images clés.",
+    "noPlan": "Cette prise n'a pas encore de plan.",
+    "noPicture": "Pas encore d'image",
+    "at": "{{seconds}} s",
+    "stretch": "{{seconds}} s",
+    "noMotion": "Aucun mouvement écrit",
+    "editMotion": "Cliquez pour modifier ce qui bouge dans cet intervalle",
+    "menu": "Actions d'image clé",
+    "hint": "Faites glisser une image clé pour la déplacer. Faites un clic droit sur l'une d'elles pour en savoir plus."
+  },
+  "keyframeStatus": {
+    "done": "Prêt",
+    "pending": "Image requise",
+    "stale": "Périmé",
+    "running": "Création",
+    "failed": "Échec"
+  },
+  "source": {
+    "file": "Votre image",
+    "render": "Généré",
+    "nest": "Généré autour de son voisin"
+  },
+  "menu": {
+    "changePicture": "Changer d'image…",
+    "editDescription": "Modifier la description…",
+    "regenerate": "Régénérer",
+    "generate": "Générer à partir de la description",
+    "insertBefore": "Insérer l'image clé avant…",
+    "insertAfter": "Insérer l'image clé après…",
+    "delete": "Supprimer…"
+  },
+  "dialogs": {
+    "pickPicture": "Choisir une image pour l'image clé {{number}}",
+    "descriptionTitle": "Description de l'image clé {{number}}",
+    "descriptionLabel": "Ce que l'image montre à ce moment",
+    "motionTitle": "Mouvement de {{from}} s à {{to}} s",
+    "motionLabel": "Ce qui bouge durant cet intervalle, la caméra en premier",
+    "insertTitle": "Nouvelle image clé à {{seconds}} s",
+    "insertNote": "La prise dure désormais {{seconds}} s.",
+    "save": "Enregistrer",
+    "insert": "Insérer",
+    "deleteWithFile": "Supprimer l'image clé {{number}} ? Son fichier image est supprimé du disque et la prise dure désormais {{seconds}} s.",
+    "deleteNoFile": "Supprimer l'image clé {{number}} ? La prise dure désormais {{seconds}} s.",
+    "deleteConfirm": "Supprimer l'image clé"
+  },
+  "errors": {
+    "list": "Impossible de charger les prises",
+    "load": "Impossible de charger cette prise"
+  }
+}

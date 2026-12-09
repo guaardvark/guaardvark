@@ -8,7 +8,7 @@
     "bulkRows": "{{quantity}} Zeilen; dies kann einige Minuten dauern.",
     "bulkRowsSeveral": "Mehrere Zeilen; dies kann einige Minuten dauern.",
     "create": "Erstellen",
-    "alwaysCreateTooltip": "Erstelle künftig Dateien dieser Art ohne Nachfrage. Du kannst dies auf der Freigaben-Seite rückgängig machen.",
+    "alwaysCreateTooltip": "Erstelle ab jetzt Dateien wie diese ohne Nachfrage. Rückgängig machen auf der Agentenwerkzeuge-Seite.",
     "alwaysCreate": "Immer erstellen",
     "notNow": "Nicht jetzt"
   },

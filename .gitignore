@@ -285,6 +285,7 @@ data/.swarm_internal_secret
 data/.upscaling_internal_secret
 data/.vision_pipeline_internal_secret
 data/cast_refs/
+data/cast_ref_processing/
 
 # Per-clone check_portable.sh lists — the names and patterns they hold must stay
 # out of the public file that enforces them. See CONTRIBUTING.md.

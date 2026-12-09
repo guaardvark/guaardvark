@@ -99,7 +99,7 @@
     "pluginStartFailed": "Audio Foundryを起動できませんでした。プラグインとaudio_foundry.logを確認してください。",
     "gated": "制限あり",
     "acceptTerms": "<anchor>{{repo}}</anchor>で規約に同意した後、.envにHF_TOKENを設定してください。",
-    "licenseNote": "ライセンス：<anchor>{{name}}</anchor>。{{note}}",
+    "licenseNote": "ライセンス: <anchor>{{name}}</anchor>。 {{note}}",
     "buildingEnvironment": "環境を構築中…",
     "title": "オーディオスタジオのモデル",
     "intro": "音声、音楽、FXのウェイトは共有のHugging Faceキャッシュにインストールされます（ACE-Step 1.5は独自のPython環境を伴い、data/modelsに保存されます）。生成時に自動でダウンロードされることはありません。",
@@ -147,11 +147,13 @@
     "ramWarnNeedsValue": "RAM {{need}} + 安全マージン {{floor}}",
     "ramWarnHas": "このシステムの搭載量",
     "ramWarnHasWsl": "Ubuntuから見える量",
-    "installAnyway": "それでもインストール"
+    "installAnyway": "それでもインストール",
+    "models3d": "3D化モデル",
+    "licenceNotice": "{{model}} は {{licence}} ({{attribution}}) の下で提供されています。 {{condition}}"
   },
   "infographicModels": {
     "title": "インフォグラフィックモデル",
-    "intro": "インフォグラフィックは、インストールされている場合はKrea 2 Turbo、それ以外の場合はZ-Image Turboでレンダリングされます。Qwen-Image 2.1はタブから選択可能です。Krea 2はHugging Faceで制限がかかっています。インストール前にモデルページでライセンスに同意し、HF_TOKENを設定してください。",
+    "intro": "インフォグラフィックは、インストールされている場合はKrea 2 Turbo、そうでない場合はZ-Image Turboでレンダリングされます。タブでQwen-Image 2.1を選択することも可能です。Krea 2はHugging Faceで制限されています。インストール前にモデルページでライセンスに同意し、HF_TOKENを設定してください。",
     "noAssets": "インフォグラフィックモデルが設定されていません。",
     "chooseOnTab": "タブで選択"
   },
@@ -178,7 +180,8 @@
       "music": "音楽",
       "imageEditing": "画像編集",
       "imageGeneration": "画像生成",
-      "textEncoder": "テキストエンコーダー"
+      "textEncoder": "テキストエンコーダー",
+      "singer": "シンガー"
     },
     "failedToLoad": "ビデオモデルの読み込みに失敗しました",
     "errorFetching": "ビデオモデルの取得中にエラーが発生しました",
@@ -284,10 +287,10 @@
     "review": "ライセンスを確認",
     "title": "{{name}}",
     "titleUnknown": "記録されたライセンスなし",
-    "body": "このライセンスは、以下の条件で商用利用を許可します：",
-    "bodyUnknown": "このモデルには商用利用を許可するライセンスが記録されていません。入手元のライセンスを確認し、確認後にここで承認してください。",
+    "body": "このライセンスは、以下の条件で商用利用を許可しています：",
+    "bodyUnknown": "このモデルには商用利用を許可するライセンスが記録されていません。入手元でライセンスを確認し、確認後にここで承認してください。",
     "readLicence": "ライセンスを読む",
-    "scope": "この確認は、このライセンス下のすべてのモデルに適用されます。設定 > 生成 > 商用安全モデル から取り消すことができます。",
+    "scope": "この確認は、このライセンスの下にあるすべてのモデルをカバーします。設定 > 生成 > 商用安全モデル から取り消すことができます。",
     "scopeUnknown": "この確認は、このモデルのみに適用されます。設定 > 生成 > 商用安全モデル から取り消すことができます。",
     "confirm": "条件に同意します",
     "confirmUnknown": "このライセンスを確認しました",

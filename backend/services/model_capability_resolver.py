@@ -591,7 +591,7 @@ def resolve(tag: str, surface: str = "agent_screen",
         architecture=record.architecture,
         eyes=eyes,
         coords=coords,
-        # A guessed convention is not a licence to click. Reading a model's
+        # A guessed convention is not a license to click. Reading a model's
         # output with the wrong axis order does not fail loudly — it clicks a
         # plausible wrong place, mirrored across the diagonal, and reports
         # success. Measured on gemma4:e4b: 326px median error read the wrong

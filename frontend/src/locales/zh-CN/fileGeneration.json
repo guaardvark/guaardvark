@@ -8,7 +8,7 @@
     "bulkRows": "共 {{quantity}} 行；这可能需要几分钟。",
     "bulkRowsSeveral": "多行数据；这可能需要几分钟。",
     "create": "创建",
-    "alwaysCreateTooltip": "从现在起不再询问，直接创建此类文件。您可以在审批页面撤销此设置。",
+    "alwaysCreateTooltip": "从现在起不再询问即可创建此类文件。可在智能体工具页面撤销此操作。",
     "alwaysCreate": "始终创建",
     "notNow": "稍后再说"
   },

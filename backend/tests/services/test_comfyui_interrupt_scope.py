@@ -2,7 +2,7 @@
 
 ComfyUI is a shared sidecar: an unscoped ``/interrupt`` stops whatever is
 sampling regardless of who queued it, and ``/queue {"clear": true}`` drops
-other clients' pending work with it. These tests pin the scoped behaviour:
+other clients' pending work with it. These tests pin the scoped behavior:
 with nothing of ours to stop, nothing is sent.
 """
 from __future__ import annotations

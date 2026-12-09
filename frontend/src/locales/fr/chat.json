@@ -231,7 +231,7 @@
     "decline": "Refuser",
     "approvalPrompt": "Cette action nécessite votre approbation. Continuer ?",
     "approve": "Approuver",
-    "alwaysApproveTooltip": "Exécuter {{tool}} sans demander à partir de maintenant. Annulez cela sur la page des Approbations.",
+    "alwaysApproveTooltip": "Exécuter {{tool}} sans demander à partir de maintenant. Annulez sur la page Outils Agent.",
     "alwaysApprove": "Toujours approuver",
     "reject": "Rejeter",
     "parameters": "Paramètres",
@@ -367,6 +367,10 @@
       "label": "Film Crew",
       "hint": "Transformer une idée en court métrage"
     },
+    "varkvid": {
+      "label": "VarkVid",
+      "hint": "Transformez un bref ou un script en vidéo narrée"
+    },
     "file": {
       "label": "Fichier",
       "hint": "Rédiger un document, un tableur ou un fichier de code",
@@ -398,6 +402,37 @@
     "plan": {
       "label": "Plan",
       "hint": "Analysez d'abord, et ne changez rien tant que vous n'avez pas approuvé le plan"
+    }
+  },
+  "agentUndo": {
+    "kept": "Cette étape a modifié {{files}}. Une copie de ce qui s'y trouvait est conservée.",
+    "undone": "La modification de {{files}} a été annulée.",
+    "expired": "Cette étape a modifié {{files}}. La copie pour l'annuler n'est plus conservée (seuls les 50 derniers changements le sont).",
+    "notKept": "Cette étape a modifié {{files}}. Elle ne peut pas être annulée : {{reason}}.",
+    "conflicts": "Modifié depuis : {{files}}. L'annulation maintenant entraînera aussi la perte de ces modifications ultérieures.",
+    "undo": "Annuler",
+    "undoAnyway": "Annuler quand même",
+    "keep": "Laisser tel quel"
+  },
+  "camera": {
+    "start": "Caméra activée : l'assistant voit ce que vous lui montrez",
+    "stop": "Désactiver la caméra",
+    "on": "Caméra activée",
+    "device": "Caméra",
+    "deviceN": "Caméra {{n}}",
+    "useFrame": "Utiliser cette image",
+    "frameAttached": "Image jointe à votre prochain message.",
+    "noComposer": "Ouvrez la page Chat pour joindre une image.",
+    "seenAt": "Vu à {{time}}",
+    "privacyNote": "Chaque message prend une image. Les images restent en mémoire quelques secondes et ne sont jamais enregistrées ; la réponse est conservée comme n'importe quel message de chat.",
+    "errors": {
+      "blocked": "L'accès à la caméra est bloqué. Autorisez-le pour ce site dans le navigateur, puis réessayez.",
+      "noCamera": "Aucune caméra n'a été trouvée.",
+      "busy": "La caméra est utilisée par une autre application.",
+      "insecure": "La caméra nécessite HTTPS ou localhost.",
+      "unsupported": "Ce navigateur ne peut pas Ouvrir une caméra.",
+      "startFailed": "La caméra n'a pas pu démarrer : {{reason}}",
+      "ended": "La caméra s'est arrêtée (débranchée ou utilisée par une autre application)."
     }
   }
 }

@@ -24,8 +24,8 @@ const readAcknowledged = (result) => {
 /**
  * Settings → Generation: the Commercial-safe models switch
  * (backend/services/model_license.py). Off changes nothing. On, the backend
- * refuses a model whose licence is non-commercial, and asks once per licence
- * for one with conditions or none on record; the licences confirmed so far
+ * refuses a model whose license is non-commercial, and asks once per license
+ * for one with conditions or none on record; the licenses confirmed so far
  * are listed here and each can be withdrawn.
  */
 const CommercialSafeSetting = ({ showMessage }) => {

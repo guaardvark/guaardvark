@@ -86,7 +86,8 @@
     "backupNote": "Tutti i file esistenti verranno salvati in backup prima che vengano applicate le modifiche.",
     "completed": "Aggiornamento completato con successo",
     "applied": "Applicati {{applied}} file ({{created}} nuovi, {{updated}} modificati)",
-    "backupsSaved": "Backup salvati in: {{path}}"
+    "backupsSaved": "Backup salvati in: {{path}}",
+    "networkPaused": "Access alla rete: {{mode}} · controlli di aggiornamento in pausa"
   },
   "fleet": {
     "thisKey": "Chiave di questa macchina: {{key}}",
@@ -111,6 +112,8 @@
     "disabled": "Interconnector di rete disabilitato",
     "disableFailed": "Impossibile disabilitare: {{error}}",
     "saved": "Configurazione salvata con successo",
+    "enabledSaved": "Interconnector di rete attivato e salvato",
+    "enableNeedsFields": "Non ancora attivo. Compila {{fields}}, quindi premi Salva Configurazione.",
     "savedNotEnrolled": "Configurazione salvata, ma il master non ha registrato questa macchina: {{reason}}",
     "savedPending": "Configurazione salvata. Approva questa macchina sul master (chiave {{fingerprint}}).",
     "savedInFleet": "Configurazione salvata; questa macchina fa parte della flotta",
@@ -160,6 +163,8 @@
     "disable": "Disabilita Interconnector di Rete",
     "enable": "Abilita Interconnector di Rete",
     "statusHelp": "Consenti a questa istanza di connettersi ad altri nodi Guaardvark",
+    "enabledNotSaved": "Non ancora attivo: queste impostazioni non sono salvate. Premi Salva Configurazione per attivarlo.",
+    "enabledNotSavedMissing": "Non ancora attivo. Compila {{fields}}, quindi premi Salva Configurazione.",
     "configuration": "Configurazione",
     "nodeMode": "Modalità Nodo",
     "modeMaster": "Master (Server)",
@@ -285,5 +290,34 @@
     "disconnectNode": "Disconnetti nodo",
     "broadcastStartedId": "Broadcast avviato: {{id}}",
     "pending": "in attesa"
+  },
+  "preflight": {
+    "titleOk": "Pronto per la sincronizzazione: {{n}} file verranno inviati da questo computer",
+    "titleWarn": "Controlla prima di sincronizzare: {{n}} file verranno inviati, ma l'altra macchina potrebbe mancare di file necessari per avviarsi",
+    "details": "Dettagli",
+    "hide": "Nascondi",
+    "recheck": "Ricontrolla",
+    "retry": "Riprova",
+    "failed": "Il controllo di sincronizzazione non è stato letto: {{error}}",
+    "uncommittedNotSent": "Non committati e fuori dai percorsi di sincronizzazione (non inviati)",
+    "uncommittedSent": "Non committati, inviati solo da questo disco",
+    "trackedNotSent": "File tracciati che la sincronizzazione non invierà",
+    "modified": "File tracciati con modifiche non committate (la versione su questo disco viene inviata)",
+    "ignoredSent": "Ignorati da git, all'interno dei percorsi di sincronizzazione (inviati da questo disco)",
+    "codes": {
+      "startup_files_left_out": "L'altra macchina non riceverà {{n}} pacchetto(i) o file(i) che il suo backend o server di sviluppo carica all'avvio: {{names}}. Aggiungili a default_sync_paths, altrimenti fallirà al prossimo avvio.",
+      "no_repository": "Questa installazione non ha un git checkout e nessun manifesto dei file, quindi vengono inviate solo le cartelle nominate nei percorsi di sincronizzazione.",
+      "inventory_off": "{{n}} File tracciato(i) al di fuori dei percorsi di sincronizzazione non vengono inviati (documenti, pacchetti, container e file desktop). Una sincronizzazione di stock li esclude appositamente; l'altra macchina non li carica.",
+      "uncommitted_not_sent": "{{n}} File non sono stati committati e si trovano al di fuori dei percorsi di sincronizzazione, quindi non vengono inviati; l'altra macchina non li carica.",
+      "uncommitted_sent_from_disk": "{{n}} File non sono stati committati. Vengono inviati da questo disco, ma il repository non li possiede.",
+      "too_large": "{{n}} File tracciato(i) restano indietro perché superano il limite di dimensione per file.",
+      "missing_on_disk": "{{n}} File tracciato(i) mancano da questo disco, quindi l'altra macchina mantiene la copia che possiede.",
+      "over_bulk_limit": "Il set di sincronizzazione ({{n}} File) supera il limite della singola richiesta; il recupero dei file a singola richiesta viene interrotto. Update Now non è influenzato.",
+      "kept_back_by_rule": "{{n}} File tracciato(i) sono trattenuti da una regola di esclusione, dalla lista never-sync o dalla protezione delle cartelle private (dati, segreti, manutenzione del repository, estensioni proprie di questa installazione).",
+      "too_large_media": "{{n}} File multimediali tracciato(i) restano indietro perché superano il limite di dimensione per file.",
+      "links": "{{n}} link(s) simbolici tracciati a cartelle non vengono ricreati sull'altra macchina; i file a cui portano vengono inviati.",
+      "modified_not_committed": "{{n}} file(s) tracciato(i) hanno modifiche non committate; la versione su questo disco è quella inviata.",
+      "ignored_sent_from_disk": "{{n}} file(s) ignorati da git si trovano nelle cartelle di sincronizzazione e vengono inviati da questo disco."
+    }
   }
 }

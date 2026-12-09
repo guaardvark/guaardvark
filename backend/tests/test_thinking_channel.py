@@ -173,6 +173,41 @@ class TestTruncation:
         assert meta["truncated"] is True
 
 
+class TestFullWindowRetry:
+    def test_a_prompt_larger_than_its_estimate_is_refitted_and_asked_again(self, engine):
+        engine._think = False
+        engine.llm = MagicMock(model="gemma4:12b", context_window=4096)
+        calls = []
+
+        def chat(**kw):
+            calls.append(kw)
+            if len(calls) == 1:
+                yield {"message": {"content": "Guaardvark is a"}}
+                yield _done(reason="length", prompt_tokens=4060, eval_tokens=35)
+            else:
+                yield {"message": {"content": ANSWER_TEXT}}
+                yield _done(prompt_tokens=1200, eval_tokens=40)
+
+        (content, _, _), events = _stream(engine, chat, max_tokens=100)
+
+        assert content == ANSWER_TEXT
+        assert len(calls) == 2
+        assert any(t.get("reset") for t in _tokens(events))
+
+    def test_a_long_reply_that_hits_its_own_budget_is_not_retried(self, engine):
+        engine._think = False
+        calls = []
+
+        def chat(**kw):
+            calls.append(kw)
+            yield {"message": {"content": ANSWER_TEXT}}
+            yield _done(reason="length", prompt_tokens=30, eval_tokens=100)
+
+        _stream(engine, chat, max_tokens=100)
+        assert len(calls) == 1
+        assert engine._last_llm_call_meta["truncated"] is True
+
+
 class TestThinkingBudget:
     def test_num_predict_grows_by_thinking_budget(self, engine):
         seen = {}

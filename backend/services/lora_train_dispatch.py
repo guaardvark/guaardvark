@@ -57,7 +57,13 @@ def dispatch_lora_train(subject_id: int) -> dict:
 
 
 def cancel_lora_train(subject_id: int) -> dict:
-    """Best-effort cancel of an in-flight Cast LoRA training run."""
+    """Cancel an in-flight Cast LoRA training run.
+
+    The member's row is what stops the run: the train task watches it and kills
+    its trainer process within a few seconds of the status leaving 'training'
+    (lora_trainer_tasks._watch_for_cancel). The shutdown below only reaches a
+    trainer owned by the calling process.
+    """
     s = db.session.get(Subject, subject_id)
     if s is None:
         return {"cancelled": False, "reason": "not_found"}

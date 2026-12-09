@@ -121,7 +121,8 @@
       "lesson_replay": "Repetição de lição",
       "tool_call": "Ferramenta",
       "music": "Música",
-      "film_crew": "Film Crew"
+      "film_crew": "Film Crew",
+      "varkvid": "VarkVid"
     },
     "when": {
       "night": "Turno da noite",

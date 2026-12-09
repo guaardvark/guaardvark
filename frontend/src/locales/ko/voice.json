@@ -57,14 +57,14 @@
     "savedVoiceMissingThisEngine": "저장된 음성이 이 엔진의 음성이 아닙니다. 선택할 때까지 답변에 {{voice}}를 사용합니다.",
     "noVoiceInstalled": "설치된 음성이 없습니다: <settingsLink>음성 설정</settingsLink>에서 음성을 설치하거나, Kokoro 음성 팩이 설치된 상태로 Audio Foundry를 실행해야 답변을 음성으로 들을 수 있습니다.",
     "shortcutHint": "Ctrl+Shift+Space: 탭하면 시작 또는 중지, 길게 누르면 말하기",
-    "voicePage": "음성 페이지",
     "voiceSettings": "음성 설정",
     "myVoices": "내 음성",
     "builtInVoices": "내장 음성",
     "ownVoiceStoppedOption": "{{name}} (Audio Foundry가 실행 중이 아닙니다)",
     "ownVoiceGoneOption": "{{name}} (더 이상 저장되지 않음)",
     "ownVoiceStopped": "{{name}}은(는) 현재 실행 중이 아닌 Audio Foundry 플러그인에 의해 출력됩니다. 플러그인을 실행하거나 다른 음성을 선택할 때까지 답변이 음성으로 출력되지 않습니다.",
-    "ownVoiceGone": "저장된 음성 {{name}}이 삭제되었거나 동의가 철회되었습니다. 다른 음성을 선택할 때까지 답변이 음성으로 출력되지 않습니다."
+    "ownVoiceGone": "저장된 음성 {{name}}이 삭제되었거나 동의가 철회되었습니다. 다른 음성을 선택할 때까지 답변이 음성으로 출력되지 않습니다.",
+    "voiceStatus": "이 기기"
   },
   "settingsManager": {
     "recordingVolumeRange": "녹음 볼륨은 0에서 2 사이여야 합니다",
@@ -80,8 +80,6 @@
       "insecure": "HTTPS 또는 localhost 필요"
     },
     "statusFailed": "음성 상태를 읽을 수 없습니다",
-    "title": "음성",
-    "intro": "상단 바(또는 사이드바)의 마이크로 대화하세요. 말씀하신 내용은 플로팅 채팅으로 전송되거나, 열려 있는 경우 채팅 페이지로 전송되며 답변은 음성으로 읽어줍니다.",
     "thisMachine": "이 기기",
     "refresh": "새로고침",
     "microphone": "마이크",
@@ -97,11 +95,9 @@
     "installVoice": "아래 음성 설정에서 음성을 설치하거나, Kokoro 음성 팩이 설치된 상태에서 Audio Foundry를 시작하세요.",
     "installed": "설치됨",
     "missing": "누락됨",
-    "openVoiceSettings": "음성 설정 열기",
     "rightNow": "현재: {{state}}",
     "recentlyHeard": "최근 들은 내용",
-    "nothingHeard": "아직 들린 내용이 없습니다. 마이크를 클릭하고 말씀하세요.",
-    "howMicListens": "마이크 수신 방식"
+    "nothingHeard": "아직 들린 내용이 없습니다. 마이크를 클릭하고 말씀하세요."
   },
   "settingsModal": {
     "volumeTestFailed": "볼륨 테스트 시작 실패: {{error}}",

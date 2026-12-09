@@ -106,7 +106,16 @@
   "gpuGate": {
     "queued": "{{reason}}. Les nouvelles tâches attendent en file et démarrent automatiquement dès que la carte graphique est libre.",
     "blocked": "{{reason}}. Les boutons se déverrouillent quand la carte graphique est libre.",
-    "job": "Tâche : {{detail}}"
+    "job": "Tâche : {{detail}}",
+    "noGpu": {
+      "images": "Cette machine n'a pas de GPU, et la génération d'images en nécessite un : les modèles d'images sont trop volumineux ou trop lents pour fonctionner sur le processeur.",
+      "imageEdit": "Cette machine n'a pas de GPU, et la retouche photo en nécessite un : les modèles de retouche s'exécutent dans ComfyUI sur une carte graphique.",
+      "video": "Cette machine n'a pas de GPU, et la génération de vidéo en nécessite un : les modèles vidéo ne s'exécutent que sur une carte graphique.",
+      "musicVideo": "Cette machine n'a pas de GPU, et les clips musicaux en nécessitent un : chaque plan est rendu par un modèle d'image et un modèle vidéo.",
+      "filmCrew": "Cette machine n'a pas de GPU, et Film Crew en nécessite un pour rendre ses storyboards et ses plans.",
+      "upscaling": "Cette machine n'a pas de GPU, et le suréchantillonnage en nécessite un : le service de suréchantillonnage exécute ses modèles sur une carte graphique.",
+      "works": "Le Chat, la recherche de documents, la Voix et le Swarm de codage fonctionnent sans GPU (docs/HARDWARE.md)."
+    }
   },
   "shortcuts": {
     "groups": {
@@ -247,5 +256,37 @@
     "changeElsewhere": "L'Accès réseau peut être activé directement sur {{machine}}, ou depuis cet appareil après connexion avec la clé API dans Paramètres → Accès.",
     "failed": "Impossible de modifier l'Accès réseau.",
     "failedWithError": "Impossible de modifier l'Accès réseau : {{error}}"
+  },
+  "promptWand": {
+    "rewrite": "Réécrivez ce prompt avec votre modèle de chat. Le résultat s'affiche dans la boîte pour que vous puissiez le lire et le modifier ; la génération ne réécrit jamais un prompt d'elle-même.",
+    "rewriteMotion": "Réécrivez ce prompt de mouvement avec votre modèle de chat : ce qui bouge et comment la caméra se comporte, jamais une nouvelle scène. Le résultat s'affiche dans la boîte pour que vous puissiez le lire et le modifier.",
+    "rewriteMusic": "Réécrivez cette description, avec les puces de genre, d'ambiance et d'instruments que vous avez choisies, en tags de style avec votre modèle de chat. Les tags vont dans la zone de lecture et d'édition, et les puces sont effacées car elles sont maintenant dans les tags.",
+    "rewriting": "Réécriture avec votre modèle de chat...",
+    "more": "Plus de façons de réécrire",
+    "back": "Version précédente ({{n}} sur {{count}})",
+    "forward": "Version suivante ({{n}} sur {{count}})",
+    "detail": "Plus de détails",
+    "detailHelp": "Ajoute des matériaux, de la lumière, l'arrière-plan et de petits détails",
+    "detailMotion": "Plus de détails sur le mouvement",
+    "detailMotionHelp": "Décrit comment chaque partie bouge et le rythme de la caméra",
+    "detailMusicHelp": "Nomme plus d'instruments, le ressenti du tempo et la production",
+    "shorter": "Plus court",
+    "shorterHelp": "Conserve le sujet, l'action et le décor, supprime le reste",
+    "shorterMotionHelp": "Une phrase : le mouvement Principal et la caméra",
+    "shorterMusicHelp": "Quatre à six tags : genre, instruments principaux, ambiance",
+    "cinematic": "Plus cinématographique",
+    "cinematicHelp": "Angle de caméra, lumière dramatique, profondeur et étalonnage des couleurs",
+    "cinematicMotion": "Mouvement de caméra plus audacieux",
+    "cinematicMotionHelp": "Un mouvement de caméra délibéré ; le mouvement reste",
+    "variations": "Variations",
+    "variationsHelp": "Trois prises différentes à choisir",
+    "variationsOne": "Un prompt à la fois",
+    "instruction": "Dites à la baguette quoi changer",
+    "instructionPlaceholder": "Dites-lui quoi changer, ex. : faites-le devenir la nuit",
+    "instructionSend": "Réécrire avec ce changement",
+    "pick": "Choisissez une variation à mettre dans la boîte :",
+    "pickClose": "Fermer les variations",
+    "unchanged": "Aucun modèle de chat ne l'a réécrit. Vérifiez qu'Ollama est en cours d'exécution avec un modèle de chat installé.",
+    "failed": "Échec de la réécriture : {{error}}"
   }
 }

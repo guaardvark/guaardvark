@@ -163,5 +163,10 @@
     "scheduleTask": "タスクをスケジュール",
     "manageWordPress": "WordPressページを管理",
     "wordPressConnected": "WordPress接続済み"
+  },
+  "tabs": {
+    "websites": "ウェブサイト",
+    "wordpressSites": "WordPressサイト",
+    "wordpressPages": "WordPressページ"
   }
 }

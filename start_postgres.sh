@@ -371,6 +371,11 @@ if [ "$(uname -s)" = "Darwin" ]; then
     fi
   fi
 
+  # Versioned formulas (postgresql@16) are keg-only: Homebrew does not link
+  # pg_isready and psql into its bin, so put the formula's own bin first.
+  PG_BIN="$(brew --prefix "$PG_FORMULA" 2>/dev/null)/bin"
+  [ -x "$PG_BIN/pg_isready" ] && PATH="$PG_BIN:$PATH" && export PATH
+
   # Start via brew services (launchd) and wait for the socket. Idempotent.
   if ! pg_isready -h "$PG_HOST" -p "$PG_PORT" >/dev/null 2>&1; then
     vader_info "Starting PostgreSQL via brew services ($PG_FORMULA)..."

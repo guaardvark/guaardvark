@@ -4,7 +4,7 @@ Upstream #218 made ``_generate_comfy_flux`` pass the caller's model tag through
 (``flux-dev`` reaches the FLUX-dev graph, plain ``flux`` the schnell GGUF branch).
 The generic ``comfyui`` backend selector resolves an engine from the live server
 and passes it as ``comfy_model``, so dispatch matches the family defaults it was
-resolved from without reverting the stock behaviour.
+resolved from without reverting the stock behavior.
 """
 from pathlib import Path
 

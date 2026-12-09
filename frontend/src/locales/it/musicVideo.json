@@ -76,7 +76,11 @@
     "regenerate": "Rigenera",
     "tip": "Suggerimento: la Guida definisce prima il TRATTAMENTO VISIVO (l'arco narrativo creativo nel tuo stile esatto), quindi i prompt per ogni taglio vengono derivati da esso. Esempio: «un solitario cacciatore di vampiri cerca vendetta; la città si risveglia con i non morti nel drop; tragica bellezza silenziosa nell'outro». Il Director utilizza un modello dedicato piccolo/veloce (gemma4:e4b di default, sovrascrivibile tramite director_model nelle Impostazioni) — separato dal tuo modello principale di chat/cervello — per un output JSON strutturato affidabile. Il comando manuale \"Regen this storyboard\" aggiunge ora una variazione casuale al seed in modo che lo stesso prompt produca solitamente un'immagine visibilmente diversa.",
     "locked": "Il piano è bloccato (la generazione è iniziata o completata). I prompt sopra sono quelli prodotti dal Director e utilizzati per le immagini fisse + il movimento.",
-    "unlabeled": "non etichettato"
+    "unlabeled": "non etichettato",
+    "sings": "Canta",
+    "singsTooltip": "Clicca per rendere questo taglio una ripresa cantata o una semplice",
+    "singsCoverage": "La voce è udibile per il {{pct}}% di questo taglio. Clicca per passare da cantato a semplice.",
+    "singsAria": "Ripresa cantata per il taglio {{index}}"
   },
   "versions": {
     "loadFailed": "Impossibile caricare le versioni",
@@ -197,7 +201,20 @@
     "keyframeModelHelp": "MOSS-Image renderizza le immagini tramite ComfyUI nelle Impostazioni della pagina Immagini, Z-Image Turbo offline con il modello della pagina Immagini; FLUX-schnell e SDXL vengono renderizzati tramite ComfyUI.",
     "addToQueue": "Aggiungine un altro alla coda",
     "submit": "Crea & Analizza",
-    "queueHint": "Una generazione è in corso — le creazioni aggiuntive verranno messe in coda (il lavoro della GPU viene serializzato automaticamente)."
+    "queueHint": "Una generazione è in corso — le creazioni aggiuntive verranno messe in coda (il lavoro della GPU viene serializzato automaticamente).",
+    "singer": "Cantante in camera",
+    "singerHint": "Il personaggio del cast canta la canzone in alcuni tagli, con le labbra a tempo con la voce principale. La voce viene separata dalla canzone inizialmente; il video finale riproduce la canzone completa.",
+    "singerInstall": "Installa ({{size}} GB, {{license}})",
+    "singerNeedsInstall": "Il cantante in camera richiede il suo modello. Usa Installa accanto all'interruttore, poi crea il video.",
+    "addPhoto": "Aggiungi una foto di chi è nel video (opzionale)",
+    "addAnotherPhoto": "Aggiungi un'altra foto della stessa persona",
+    "photoHelp": "Ogni ripresa è creata dalla foto, quindi la persona sullo schermo è la persona nella tua immagine. Una foto è sufficiente.",
+    "photoAlt": "Foto della persona nel video",
+    "removePhoto": "Rimuovi questa foto",
+    "whoSings": "Chi canta",
+    "whoSingsAuto": "Leggi dalla foto",
+    "whoSingsWoman": "Una donna",
+    "whoSingsMan": "Un uomo"
   },
   "list": {
     "title": "I tuoi video musicali",

@@ -43,18 +43,55 @@
     "resumeHelp": "Gaat achteraan in de wachtrij en rendert de clips die nog niet klaar zijn.",
     "keepGoingHelp": "Blaast de pauze af; de batch gaat gewoon verder."
   },
+  "media": {
+    "title": "Media Taken",
+    "intro": "Video batches, Muziekvideo's, afbeeldingbatches en een editor render terwijl deze draait. Voltooide batches blijven in deze lijst staan.",
+    "refresh": "Media Taken vernieuwen",
+    "empty": "Nog geen media Taken.",
+    "emptyFiltered": "Geen media Taken gevonden.",
+    "showAll": "Toon alles",
+    "kind": "Soort",
+    "kinds": {
+      "all": "Alles",
+      "video": "Video",
+      "musicVideo": "Muziekvideo",
+      "render": "Render",
+      "image": "Afbeeldingbatch"
+    },
+    "state": {
+      "label": "Status",
+      "all": "Alles",
+      "active": "Actief",
+      "finished": "Voltooid"
+    },
+    "label": "Label",
+    "status": "Status",
+    "progress": "Voortgang",
+    "actions": "Acties",
+    "cancel": "Annuleren",
+    "cancelTitle": "Annuleren van {{label}}",
+    "cancelDescription": "Deze taak wordt gestopt. Een afbeelding of clip die nu wordt gerenderd, wordt onderbroken.",
+    "keeps": {
+      "clips": "clips die al zijn geschreven",
+      "images": "afbeeldingen die al zijn geschreven"
+    },
+    "cancelled": "Media taak geannuleerd",
+    "cancelRefused": "Kon deze taak niet annuleren",
+    "cancelFailed": "Annuleren mislukte",
+    "loadFailed": "Media Taken konden niet worden geladen"
+  },
   "notFound": "Taak {{id}} is niet gevonden",
   "queue": {
-    "started": "Verwerking van taakwachtrij gestart",
-    "failed": "Fout bij verwerken van wachtrij: {{error}}"
+    "started": "Verwerking van de taakwachtrij is gestart",
+    "failed": "Mislukte verwerking van de taakwachtrij: {{error}}"
   },
-  "created": "Taak succesvol aangemaakt",
-  "updated": "Taak succesvol bijgewerkt",
-  "saveFailed": "Fout bij opslaan van taak: {{error}}",
-  "deleted": "Taak succesvol verwijderd",
-  "duplicatedWithId": "Taak succesvol gedupliceerd (ID: {{id}})",
-  "duplicated": "Taak succesvol gedupliceerd",
-  "duplicateFailed": "Fout bij dupliceren van taak: {{error}}",
+  "created": "Taak aangemaakt",
+  "updated": "Taak bijgewerkt",
+  "saveFailed": "Mislukte opslaan van taak: {{error}}",
+  "deleted": "Taak verwijderd",
+  "duplicatedWithId": "Taak gekopieerd (ID: {{id}})",
+  "duplicated": "Taak gekopieerd",
+  "duplicateFailed": "Fout bij kopiëren van taak: {{error}}",
   "delete": {
     "title": "Verwijder deze taak",
     "description": "\"{{name}}\" wordt verwijderd.",
@@ -65,10 +102,10 @@
   "deleteFailed": "Fout bij verwijderen van taak: {{error}}",
   "start": {
     "invalid": "Ongeldige taakgegevens",
-    "starting": "Starten taak: {{name}}",
-    "unnamed": "Naamloze taak",
+    "starting": "Taak starten: {{name}}",
+    "unnamed": "Taak zonder naam",
     "failed": "Fout bij starten van taak: {{error}}",
-    "started": "Taak \"{{name}}\" succesvol gestart"
+    "started": "Taak \"{{name}}\" gestart"
   },
   "clear": {
     "none": "Geen taken om te wissen",
@@ -78,9 +115,9 @@
     "tasksFact": "Taken",
     "onScreen": "Op het scherm",
     "confirm": "Alles verwijderen",
-    "clearing": "Alle taken wissen...",
-    "done": "Succesvol {{count}} taken verwijderd",
-    "failed": "Fout bij wissen van taken: {{error}}"
+    "clearing": "Alle taken verwijderen...",
+    "done": "{{count}} taken verwijderd",
+    "failed": "Fout bij verwijderen van taken: {{error}}"
   },
   "title": "Taken",
   "counts": {
@@ -88,12 +125,13 @@
     "queued": "{{count}} In wachtrij",
     "running": "{{count}} Draaiende"
   },
-  "runQueue_one": "Voer {{count}} Taak uit",
-  "runQueue_other": "Voer {{count}} Taken uit",
+  "runQueue_one": "Voer {{count}} taak uit",
+  "runQueue_other": "Voer {{count}} taken uit",
   "clearAll": "Alles wissen",
   "newJob": "Nieuwe Job",
   "newMenu": {
-    "code": "Code Generatie",
+    "text": "Tekst",
+    "code": "Codebestand",
     "csv": "CSV-bestand",
     "content": "Content Generatie",
     "analysis": "Data Analyse",
@@ -102,9 +140,9 @@
   "typeFilter": {
     "label": "Type",
     "all": "Alle Typen",
-    "code": "Code Gen",
+    "code": "Codebestand",
     "csv": "CSV-bestand",
-    "content": "Content",
+    "content": "Tekst",
     "analysis": "Analyse",
     "bulk": "Bulkcontent",
     "website": "Website",
@@ -112,14 +150,14 @@
   },
   "types": {
     "file_generation": "CSV-bestand",
-    "code_generation": "Code",
-    "content_generation": "Content",
+    "code_generation": "Codebestand",
+    "content_generation": "Tekst",
     "bulk_content_generation": "Bulkcontent",
     "data_analysis": "Analyse",
     "website_analysis": "Website",
     "custom": "Aangepast"
   },
-  "loading": "Taken worden geladen...",
+  "loading": "Taken laden...",
   "emptyTitle": "Nog geen taken",
   "emptyDescription": "Gebruik Nieuwe Job om er een toe te voegen.",
   "emptyFilteredTitle": "Geen taken gevonden",
@@ -135,10 +173,11 @@
     "cancel": "Annuleren",
     "edit": "Bewerken",
     "duplicate": "Dupliceren",
-    "newCode": "Nieuwe Code Generatie",
-    "newCsv": "Nieuw CSV-bestand",
+    "newCode": "Nieuwe codebestand taak",
+    "newCsv": "Nieuw CSV-bestand taak",
     "newContent": "Nieuwe Content Generatie",
     "newAnalysis": "Nieuwe Data-analyse",
-    "newCustom": "Nieuwe Aangepaste Taak"
+    "newCustom": "Nieuwe Aangepaste Taak",
+    "newText": "Nieuwe tekst taak"
   }
 }

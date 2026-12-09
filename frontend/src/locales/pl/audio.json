@@ -121,6 +121,8 @@
     "moreLanguages": "Dodaj 22 kolejne języki...",
     "withoutPreprocessor": "bez {{what}}",
     "pickUnconsented": "Zaimportowane klipy bez zgody: wybierz jeden, aby go potwierdzić",
+    "installPackFirst": "Zainstaluj {{name}}: dodaje {{adds}}",
+    "languagePacks": "Dodaj pakiety językowe...",
     "speaksInLanguageDefault": "Nie wybrano głosu: mówi twój domyślny głos dla tego języka, {{name}}."
   },
   "music": {
@@ -343,6 +345,39 @@
       "denied": "Przeglądarka nie otrzymała zgody na użycie mikrofonu. Zezwól na to dla tej strony, a następnie nagraj ponownie.",
       "no-microphone": "Nie znaleziono mikrofonu.",
       "failed": "Nie można było uruchomić mikrofonu."
+    }
+  },
+  "sing": {
+    "button": "Śpiewaj moim głosem",
+    "buttonRunning": "Śpiewanie Twoim głosem…",
+    "buttonTooltip": "Eksperymentalne: przespiewaj wokal utworu jednym z Twoich zapisanych głosów.",
+    "title": "Śpiewaj moim głosem",
+    "experimental": "Eksperymentalne. Wokal utworu zostaje oddzielony, przespiewany Twoim zapisanym głosem i nałożony z powrotem na muzykę. Stopień podobieństwa zależy od utworu i klipu głosowego. Trzyminutowy utwór zajmuje minutę lub dwie.",
+    "song": "Utwór: {{name}}",
+    "songJustMade": "utwór właśnie wykonany",
+    "noSong": "Nie wybrano jeszcze utworu.",
+    "choose": "Wybierz utwór",
+    "chooseAnother": "Wybierz inny",
+    "pickerTitle": "Wybierz utwór do przespiewania",
+    "voice": "Głos",
+    "noVoices": "Nie masz jeszcze zapisanego głosu. Nagraj lub zaimportuj go w zakładce Głos, a następnie wróć tutaj.",
+    "keepMelody": "Zachowaj oryginalną melodię",
+    "keepMelodyHelp": "Włączone: nowy głos śpiewa własne nuty utworu. Wyłączone: zachowuje słowa i rytm, ale nie melodię, i kończy wcześniej.",
+    "start": "Start",
+    "again": "Śpiewaj ponownie",
+    "cancel": "Anuluj",
+    "close": "Zamknij",
+    "failed": "Nie udało się przespiewać utworu.",
+    "resultPlayer": "Utwór w Twoim głosie",
+    "saved": "Zapisano w Plikach, w folderze Audio.",
+    "stages": {
+      "queued": "Oczekiwanie na start",
+      "waiting_for_gpu": "Oczekiwanie na zakończenie innego zadania na karcie graficznej",
+      "separate": "Oddzielanie Głosu od muzyki",
+      "convert": "Zmiana Głosu",
+      "melody": "Przywracanie melodii. To najdłuższy etap i nie wyświetla procentów.",
+      "done": "Zakończono",
+      "working": "Przetwarzanie"
     }
   }
 }

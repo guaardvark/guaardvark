@@ -56,6 +56,8 @@ PURPOSE = "update-check"
 CANDIDATE_REF = "refs/guaardvark-update/candidate"
 STATE_DIR = Path("data") / "updater"
 STATE_FILE = "state.json"
+# The last version this install ran and the one before it, so "Updated to X" is said only after a real update.
+VERSIONS_FILE = "versions.json"
 JOB_FILE = "job.json"
 JOURNAL_FILE = "journal.json"
 APPLY_SCRIPT = Path("scripts") / "apply_update.py"
@@ -511,8 +513,10 @@ class UpdateService:
         if phase == "checking" and not self._check_alive(state):
             # The check died with its process; nothing was changed.
             phase = "idle"
+        current = installed_version(self.root)
         payload: Dict[str, Any] = {
-            "installed_version": installed_version(self.root),
+            "installed_version": current,
+            "updated_from": self._updated_from(current),
             "install_kind": kind,
             "set_up": bool(release_verify.signer_keys(release_verify.signers_path(self.root))),
             "phase": phase,
@@ -524,6 +528,25 @@ class UpdateService:
         if kind == "container":
             payload["container_command"] = DOCKER_COMMAND
         return payload
+
+    def _updated_from(self, current: Optional[str]) -> Optional[str]:
+        """The version this install ran before ``current``, or None on a first install.
+
+        A browser's own record cannot tell a fresh install from an update: the Windows app keeps its
+        storage across an uninstall, so a reinstall announced an update that never happened.
+        """
+        if not current:
+            return None
+        path = self._dir / VERSIONS_FILE
+        with self._lock:
+            record = _read_json(path)
+            if record.get("version") != current:
+                record = {"version": current, "previous": record.get("version"), "ts": time.time()}
+                try:
+                    _write_json(path, record)
+                except OSError as e:
+                    logger.warning("Could not record the installed version in %s: %s", path, e)
+        return record.get("previous")
 
     def whats_new(self) -> Optional[Dict[str, Any]]:
         """The installed version's changelog section, for "See what's new"."""

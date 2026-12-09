@@ -115,7 +115,7 @@ PACKAGE_DIRS = {
 }
 PACKAGE_DIR_SUFFIXES = (".egg-info", ".dist-info")
 # Files that sit among notes but are not notes: tokenizer vocabularies,
-# dependency pins, licences and package metadata.
+# dependency pins, licenses and package metadata.
 # Names only: a note called "license notes for the shop" stays.
 NOT_NOTES_NAME = re.compile(
     r"^(?:"

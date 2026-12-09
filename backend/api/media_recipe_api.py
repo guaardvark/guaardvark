@@ -21,14 +21,6 @@
 #       when the queue gave one, and {install: {queue, page}} when the fix is
 #       an install on that page.
 #
-#   POST /api/media/embedded-recipe        multipart: file
-#       The settings a dropped picture or clip carries inside it
-#       (backend/utils/embedded_recipe.py): {recipe} or {recipe: null}. A
-#       large clip may be sent as its first megabytes; the tags sit there.
-#
-#   GET  /api/media/embedded-recipe/document/<document_id>
-#       The same, read from a Library file.
-#
 #   GET  /api/media/share/info?document_id= | ?batch_id=&video=
 #       What the export dialog shows for one finished video: its size and
 #       length, the presets, and a caption to copy.
@@ -343,50 +335,6 @@ def _regenerate_clip(batch_id: str, item_id: str, same_seed: bool) -> Dict[str, 
     return {"queue": "video", "batch_id": new_status.batch_id, "page": "/video"}
 
 
-# -- settings carried inside a file ---------------------------------------------
-
-# A dropped file is read for its tags only; this much of it is kept.
-_EMBEDDED_READ_LIMIT = 64 * 1024 * 1024
-
-
-@media_recipe_bp.route("/embedded-recipe", methods=["POST"])
-def embedded_recipe_of_upload():
-    import os
-    import tempfile
-    from pathlib import Path
-
-    from backend.utils import embedded_recipe
-
-    upload = request.files.get("file")
-    if upload is None:
-        return jsonify({"success": False, "error": "Send the file as `file`."}), 400
-    # The name only picks the reader; the bytes go to a file this route names.
-    suffix = Path(upload.filename or "").suffix.lower()
-    if suffix not in embedded_recipe.IMAGE_SUFFIXES + embedded_recipe.VIDEO_SUFFIXES:
-        return jsonify({"success": True, "recipe": None})
-    fd, tmp = tempfile.mkstemp(prefix="recipe-read-", suffix=suffix)
-    try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(upload.stream.read(_EMBEDDED_READ_LIMIT))
-        recipe = embedded_recipe.read(tmp)
-    finally:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-    return jsonify({"success": True, "recipe": recipe})
-
-
-@media_recipe_bp.route("/embedded-recipe/document/<int:document_id>", methods=["GET"])
-def embedded_recipe_of_document(document_id: int):
-    from backend.utils import embedded_recipe
-
-    path = _document_file(document_id)
-    if path is None:
-        return jsonify({"success": False, "error": "No such file."}), 404
-    return jsonify({"success": True, "recipe": embedded_recipe.read(path)})
-
-
 # -- vertical and square exports -------------------------------------------------
 
 SHARE_FOLDER = ("Videos", "Social Exports")
@@ -438,11 +386,24 @@ def _share_source(args: Dict[str, Any]):
     return path, title
 
 
-def _share_caption(path, title: str) -> str:
-    from backend.utils import embedded_recipe, social_export
+def _share_caption(args, path, title: str) -> str:
+    """The caption offered with an export: what the video was asked for when
+    the Library or its batch recorded that, else its title."""
+    from backend.utils import social_export
 
-    recipe = embedded_recipe.read(path) or {}
-    return social_export.caption(recipe.get("prompt") or title)
+    prompt = ""
+    try:
+        if args.get("document_id") not in (None, ""):
+            from backend.services.media_recipe import recipe_for_document
+
+            prompt = (recipe_for_document(int(args["document_id"])) or {}).get("prompt") or ""
+        elif args.get("batch_id") and path.parent.name == "videos":
+            from backend.services.media_recipe import recipe_for_clip
+
+            prompt = (recipe_for_clip(str(args["batch_id"]), path.parent.parent.name) or {}).get("prompt") or ""
+    except Exception as e:  # noqa: BLE001
+        logger.info("Export caption falls back to the title: %s", e)
+    return social_export.caption(prompt or title)
 
 
 def _end_card_assets():
@@ -481,7 +442,7 @@ def share_info():
                      "end_card": False},
         "short_form_max_seconds": social_export.SHORT_FORM_MAX_SECONDS,
         "end_card": {"available": bool(logo), "seconds": social_export.END_CARD_SECONDS},
-        "caption": _share_caption(path, title),
+        "caption": _share_caption(request.args, path, title),
     })
 
 
@@ -491,8 +452,7 @@ def share_export():
     from datetime import datetime
 
     from backend.services.output_registration import get_output_dir, register_file
-    from backend.utils import embedded_recipe, social_export
-    from backend.utils.settings_utils import get_embed_recipe_enabled
+    from backend.utils import made_with, social_export
 
     body = request.get_json(silent=True) or {}
     preset = str(body.get("preset") or social_export.DEFAULT_PRESET)
@@ -504,13 +464,7 @@ def share_export():
         return jsonify({"success": False, "error": str(e)}), 400
 
     logo, font = _end_card_assets() if end_card else (None, None)
-    # The copy keeps the settings its source carries, when files carry them.
-    tags: Dict[str, str] = {}
-    if get_embed_recipe_enabled():
-        tags["description"] = embedded_recipe.MADE_WITH_TEXT
-        recipe = embedded_recipe.read(source)
-        if recipe:
-            tags["comment"] = embedded_recipe._encode(recipe) or ""
+    tags: Dict[str, str] = {"description": made_with.CREDIT, "comment": made_with.CREDIT}
 
     stem = re.sub(r"[^A-Za-z0-9._-]+", "_", source.stem).strip("._")[:60] or "video"
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -540,5 +494,5 @@ def share_export():
         "url": f"/api/files/document/{doc.id}/download",
         "result": result,
         "end_card_text": bool(end_card and font),
-        "caption": _share_caption(source, title),
+        "caption": _share_caption(body, source, title),
     }), 201

@@ -1,5 +1,5 @@
 // The Whisper model voice transcribes with, chosen on this machine. Used by
-// Settings → Voice and the Voice page. Lists installed models only: choosing
+// Settings → Voice. Lists installed models only: choosing
 // never downloads, and installs happen in Voice models.
 import React, { useCallback, useEffect, useState } from "react";
 import PropTypes from "prop-types";

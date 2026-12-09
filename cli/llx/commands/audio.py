@@ -3,7 +3,7 @@
 import typer
 
 from llx import output
-from llx.client import LlxError, get_client
+from llx.client import LlxError, get_client, long_request_timeout
 from llx.global_opts import get_global_json, get_global_server
 from llx.media_preview import extract_media_path, play_audio
 from llx.theme import make_console
@@ -182,21 +182,73 @@ def audio_music(
 @audio_app.command("sfx")
 def audio_sfx(
     prompt: str = typer.Argument(..., help="SFX / ambience description"),
+    seconds: float = typer.Option(10.0, "--seconds", "-d", help="Length in seconds (Stable Audio Open makes up to 47)"),
+    wait: bool = typer.Option(False, "--wait", "-w", help="Wait for the sound, then play it"),
+    no_play: bool = typer.Option(False, "--no-play", help="Make the file without playing it"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
-    """Generate a sound effect."""
+    """Generate a sound effect (Stable Audio in Audio Foundry).
+
+    Audio Foundry answers a short sound with the finished file ({path,
+    duration_s, ...}) and a longer one with a queued job ({mode: async,
+    job_id, ...}); both are handled.
+    """
+    import time
+    from contextlib import nullcontext
+    from pathlib import Path
+
+    from llx.job_status import TERMINAL, read_job
+
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
+    body = {"prompt": prompt, "duration_s": seconds, "async": True}
     try:
-        data = _client(server).post("/api/audio-foundry/generate/fx", json={"prompt": prompt})
-        result = _unwrap(data)
-        if json_out or output.is_pipe():
+        client = _client(server)
+        result = _unwrap(client.post("/api/audio-foundry/generate/fx", json=body,
+                                     timeout=long_request_timeout("generate_audio")))
+        result = result if isinstance(result, dict) else {}
+        job_id = result.get("job_id")
+        quiet = json_out or output.is_pipe()
+        if job_id and wait:
+            spinner = nullcontext() if quiet else console.status(
+                "[llx.brand]Making the sound…[/llx.brand]", spinner="dots")
+            with spinner:
+                info = read_job(client, job_id)
+                while info["status"] not in TERMINAL:
+                    time.sleep(1)
+                    info = read_job(client, job_id)
+            if info["status"] != "completed" or not info.get("files"):
+                if quiet:
+                    from llx.commands.jobs import job_failure_json
+                    output.print_json(job_failure_json({k: v for k, v in info.items() if k != "raw"}))
+                else:
+                    output.print_error(str(info.get("error") or f"Sound {info['status']}"), code="JOB_FAILED")
+                raise typer.Exit(output.EXIT_JOB_FAILED)
+            # The finished job carries the same {path, duration_s, ...} as an inline answer.
+            result = {**((info.get("raw") or {}).get("result") or {}), "job_id": job_id}
+            result.setdefault("path", info["files"][0])
+            job_id = None
+
+        path = None if job_id else extract_media_path(result, client.server_url)
+        if not job_id and not path:
+            output.print_error("Audio Foundry answered without a file or a job id.", code="UNEXPECTED_RESPONSE")
+            raise typer.Exit(1)
+        if quiet:
             output.print_json({"status": "success", "data": result})
             return
-        output.print_success("SFX generation started")
-        if isinstance(result, dict) and result.get("job_id"):
-            console.print(f"[llx.dim]Job: {result['job_id']}[/llx.dim]")
+        if job_id:
+            output.print_success("Sound effect queued")
+            console.print(f"[llx.dim]Job: {job_id}  →  guaardvark jobs watch {job_id}[/llx.dim]")
+            return
+        output.print_success(f"Sound ready: {Path(str(path)).name}")
+        if result.get("registration_error"):
+            output.print_warning(result["registration_error"])
+        if not str(path).startswith("http"):
+            player = play_audio(path, no_play=no_play)
+            if player:
+                console.print(f"[llx.dim]Playing with {player}[/llx.dim]")
+        console.print(f"[llx.dim]{path}[/llx.dim]")
     except LlxError as e:
         raise output.fail(e)
 

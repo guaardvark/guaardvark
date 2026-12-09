@@ -74,6 +74,13 @@ def test_a_language_chatterbox_does_not_speak_is_refused(studio, language):
     assert _mark(studio.client, "anna.wav", language).status_code == 400
 
 
+def test_the_refusal_does_not_repeat_the_language_sent(studio):
+    _upload(studio.client, "anna.wav")
+    res = _mark(studio.client, "anna.wav", "<script>alert(1)</script>")
+    assert res.status_code == 400
+    assert "<script>" not in res.get_data(as_text=True)
+
+
 def test_a_clip_without_consent_cannot_be_a_default(studio):
     _upload(studio.client, "unasked.wav", consented=False)
     assert _mark(studio.client, "unasked.wav").status_code == 409

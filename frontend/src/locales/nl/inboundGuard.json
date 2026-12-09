@@ -187,17 +187,20 @@
     "approvedOne": "1 item goedgekeurd",
     "rejectedOne": "1 item geweigerd",
     "cleared": "{{total}} besloten records verwijderd ({{rejected}} geweigerd, {{cleared}} gesloten). {{approved}} goedkeuringen en {{open}} openstaande items zijn niet aangeraakt.",
-    "reason": "{{item}}: {{reason}}"
+    "reason": "{{item}}: {{reason}}",
+    "batch": "Batch {{batch}}: elke record die het schrijft, krijgt een naam.",
+    "staleCleared_one": "Gesloten {{count}} verouderde hold.",
+    "staleCleared_other": "Gesloten {{count}} verouderde holds."
   },
   "confirm": {
     "approveTitle_one": "{{count}} item goedkeuren?",
     "approveTitle_other": "{{count}} items goedkeuren?",
     "rejectTitle_one": "{{count}} item weigeren?",
     "rejectTitle_other": "{{count}} items weigeren?",
-    "approveText": "Elk item wordt afzonderlijk en op volgorde goedgekeurd, en krijgt een eigen goedkeuringsrecord met je notitie. Een item dat niet kan worden goedgekeurd, blijft open en de reden wordt getoond.",
+    "approveText": "Elk item wordt afzonderlijk, in volgorde, goedgekeurd en krijgt zijn eigen goedkeuringsrecord. De notitie van het record geeft aan dat het een bulkgoedkeuring was, met de batch-id en jouw notitie. Een item dat niet kan worden goedgekeurd, blijft Open, en de reden wordt getoond.",
     "approveNothing": "Niets hier kan als batch worden goedgekeurd: elk item is geblokkeerd of raakt een weg van de machine af. Vink hieronder aan om de geblokkeerde mee te nemen, of annuleer.",
     "approveNothingOwn": "Niets hier kan als batch worden goedgekeurd: elk item raakt een weg van de machine af. Open ze een voor een en keur ze afzonderlijk goed, met een notitie.",
-    "rejectText": "Elk item wordt afzonderlijk geweigerd en krijgt een eigen record met je notitie. Git-records staan niet in deze lijst: die kunnen hier niet worden geweigerd.",
+    "rejectText": "Elk item wordt afzonderlijk afgewezen en krijgt zijn eigen record, genoteerd als een bulkafwijzing met de batch-id en jouw notitie. Git-records staan niet in deze lijst: deze kunnen hier niet worden afgewezen.",
     "items": "Items",
     "itemsShown": "{{count}} van {{total}} getoond",
     "itemsSelected": "{{count}} van {{total}} geselecteerd",
@@ -218,7 +221,10 @@
     "keepsShown": "rijen die niet onder dit tabblad of filter worden getoond",
     "keepsSelected": "rijen die je niet hebt geselecteerd",
     "approveLabel": "{{count}} goedkeuren",
-    "rejectLabel": "{{count}} weigeren"
+    "rejectLabel": "{{count}} weigeren",
+    "typeLabel": "Typ {{phrase}} om te bevestigen",
+    "typeHelp": "Het goedkeuren van elke getoonde rij, of inclusief geblokkeerde items, vereist dat de zin wordt getypt.",
+    "typePhrase": "approve {{count}}"
   },
   "history": {
     "clear": "Geschiedenis wissen…",
@@ -242,5 +248,18 @@
     "quotedPosture": "Wat er veranderd is (geciteerd)",
     "quoted": "{{label}}:",
     "more": "Nog {{count}} bevinding(en) die hier niet worden getoond."
+  },
+  "stale": {
+    "clear": "Verwijder verouderde ({{count}})…",
+    "clearTooltip": "Sluit bron-watch holds die de watch niet langer bijhoudt: het bestand is opnieuw gewijzigd en een nieuwere hold dekt het af, of het bestand is weg. Niets wordt goedgekeurd.",
+    "chip": "Verouderd",
+    "chipTooltip": "De watch houdt dit bestand niet langer vast voor dit item: een nieuwere hold op hetzelfde bestand dekt wat het nu vasthoudt, of het bestand is weg. Het goedkeuren ervan zou niets accepteren. Verouderde verwijderen sluit het.",
+    "title_one": "Sluiten {{count}} verouderde hold?",
+    "title_other": "Sluiten {{count}} verouderde holds?",
+    "text": "Elk is gesloten als 'gecleard', niet goedgekeurd, met een notitie dat het een bulk-clear was van verouderde holds. De nieuwere hold op hetzelfde bestand blijft open zodat jij kunt beslissen.",
+    "count": "Verouderde holds gesloten",
+    "why": "Waarom ze verouderd zijn",
+    "keeps": "elke hold die de watch nog bijhoudt, elk ander open item en elk besliste record",
+    "confirm": "Sluiten {{count}}"
   }
 }

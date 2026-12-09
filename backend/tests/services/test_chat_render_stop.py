@@ -219,7 +219,7 @@ def test_a_stopped_wait_cancels_only_its_own_prompt(comfy):
     with pytest.raises(RenderStopped):
         comfy._wait("p-1", should_stop=lambda: next(answers))
 
-    assert len(comfy.polls) == 1
+    assert len([u for u in comfy.polls if "/history/" in u]) == 1
     # Delete before interrupt, both scoped to this prompt: no bare /interrupt,
     # no queue clear, so a Studio or batch job on the same ComfyUI keeps running.
     assert comfy.posts == [("queue", {"delete": ["p-1"]}), ("interrupt", {"prompt_id": "p-1"})]

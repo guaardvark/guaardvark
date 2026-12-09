@@ -102,6 +102,24 @@ def resolve_class_token(
     return "person"
 
 
+# Marks ride in every prompt for the member, so a mark that names an expression
+# or mood puts that face on every render whatever the prompt asks for. Seen
+# 2026-12-06 and 12-07 on a duck character whose marks said "grumpy expression"
+# and "weary expression": furious, shocked and joyful prompts all drew the same
+# face until the marks were rewritten without it.
+_TRANSIENT_MARK_RE = re.compile(
+    r"\b(expressions?|demeanou?r|mood|smil(?:e|es|ing)|frown(?:s|ing)?|scowl(?:s|ing)?|"
+    r"grin(?:s|ning)?|smirk(?:s|ing)?|glar(?:e|es|ing)|pout(?:s|ing)?|grimac(?:e|es|ing))\b",
+    re.I,
+)
+
+
+def strip_transient_marks(marks: str | None) -> str:
+    """``marks`` (comma-separated) without the ones that name an expression or mood."""
+    kept = [m.strip() for m in (marks or "").split(",")]
+    return ", ".join(m for m in kept if m and not _TRANSIENT_MARK_RE.search(m))
+
+
 def short_marks_from_subject(subject: Any = None, *, max_chars: int = 120) -> str:
     """Compact identity marks from vision-grounded subject settings (not full bible)."""
     if subject is None:
@@ -110,7 +128,7 @@ def short_marks_from_subject(subject: Any = None, *, max_chars: int = 120) -> st
     marks = (cfg.get("bible_identity_marks") or "").strip()
     if not marks and cfg.get("bible_vision_tags"):
         marks = ", ".join(str(t) for t in cfg["bible_vision_tags"][:12])
-    marks = marks.strip().strip(",")
+    marks = strip_transient_marks(marks)
     if len(marks) > max_chars:
         marks = marks[:max_chars].rsplit(",", 1)[0].strip()
     return marks

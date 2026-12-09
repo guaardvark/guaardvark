@@ -106,7 +106,16 @@
   "gpuGate": {
     "queued": "{{reason}}. Neue Aufträge warten in der Warteschlange und starten automatisch, sobald die GPU frei ist.",
     "blocked": "{{reason}}. Schaltflächen werden freigeschaltet, sobald die GPU frei ist.",
-    "job": "Auftrag: {{detail}}"
+    "job": "Auftrag: {{detail}}",
+    "noGpu": {
+      "images": "Diese Maschine hat keine GPU, und die Bildgenerierung benötigt eine: Die Bildmodelle sind zu groß oder zu langsam, um auf dem Prozessor ausgeführt zu werden.",
+      "imageEdit": "Diese Maschine hat keine GPU, und die Fotobearbeitung benötigt eine: Die Bearbeitungsmodelle laufen in ComfyUI auf einer Grafikkarte.",
+      "video": "Diese Maschine hat keine GPU, und die Videogenerierung benötigt eine: Die Videomodelle laufen nur auf einer Grafikkarte.",
+      "musicVideo": "Diese Maschine hat keine GPU, und Musikvideos benötigen eine: Jeder Shot wird von einem Bild- und einem Videomodell gerendert.",
+      "filmCrew": "Diese Maschine hat keine GPU, und Film Crew benötigt eine, um seine Storyboards und Shots zu rendern.",
+      "upscaling": "Diese Maschine hat keine GPU, und die Hochskalierung benötigt eine: Der Hochskalierungsdienst führt seine Modelle auf einer Grafikkarte aus.",
+      "works": "Chat, Dokumentensuche, Sprache und der Coding Swarm funktionieren ohne GPU (docs/HARDWARE.md)."
+    }
   },
   "shortcuts": {
     "groups": {
@@ -247,5 +256,37 @@
     "changeElsewhere": "Der Netzwerkzugriff lässt sich direkt auf {{machine}} einschalten oder von diesem Gerät aus, nachdem du dich unter Einstellungen → Zugriff mit dem API-Schlüssel angemeldet hast.",
     "failed": "Der Netzwerkzugriff konnte nicht geändert werden.",
     "failedWithError": "Der Netzwerkzugriff konnte nicht geändert werden: {{error}}"
+  },
+  "promptWand": {
+    "rewrite": "Schreibe diesen Prompt mit deinem Chat-Modell um. Das Ergebnis erscheint in dem Feld zum Lesen und Bearbeiten; die Generierung schreibt einen Prompt niemals von selbst um.",
+    "rewriteMotion": "Schreibe diesen Bewegungs-Prompt mit deinem Chat-Modell um: was sich bewegt und wie sich die Kamera verhält, niemals eine neue Szene. Das Ergebnis erscheint in dem Feld zum Lesen und Bearbeiten.",
+    "rewriteMusic": "Schreibe diese Beschreibung zusammen mit den von dir gewählten Genre-, Stimmung- und Instrument-Chips in Style-Tags mit deinem Chat-Modell um. Die Tags erscheinen im Feld zum Lesen und Bearbeiten, und die Chips werden gelöscht, da sie nun in den Tags enthalten sind.",
+    "rewriting": "Schreibe mit deinem Chat-Modell um...",
+    "more": "Weitere Möglichkeiten zum Umschreiben",
+    "back": "Vorherige Version ({{n}} von {{count}})",
+    "forward": "Nächste Version ({{n}} von {{count}})",
+    "detail": "Mehr Details",
+    "detailHelp": "Fügt Materialien, Licht, Hintergrund und kleine Details hinzu",
+    "detailMotion": "Mehr Bewegungsdetails",
+    "detailMotionHelp": "Beschreibt, wie sich jeder Teil bewegt und das Tempo der Kamera",
+    "detailMusicHelp": "Benennt mehr Instrumente, das Tempogefühl und die Produktion",
+    "shorter": "Kürzer",
+    "shorterHelp": "Behält das Motiv, die Aktion und die Umgebung bei, lässt den Rest weg",
+    "shorterMotionHelp": "Ein Satz: die Hauptbewegung und die Kamera",
+    "shorterMusicHelp": "Vier bis sechs Tags: Genre, Hauptinstrumente, Stimmung",
+    "cinematic": "Filmischer",
+    "cinematicHelp": "Kameraperspektive, dramatisches Licht, Tiefe und Farbkorrektur",
+    "cinematicMotion": "Mutigere Kamerabewegung",
+    "cinematicMotionHelp": "Eine gezielte Kamerabewegung; die Bewegung bleibt erhalten",
+    "variations": "Variationen",
+    "variationsHelp": "Drei verschiedene Versionen zur Auswahl",
+    "variationsOne": "Ein Prompt nach dem anderen",
+    "instruction": "Sag dem Zauberstab, was er ändern soll",
+    "instructionPlaceholder": "Sag ihm, was er ändern soll, z. B. „mach es zur Nacht“",
+    "instructionSend": "Mit dieser Änderung umschreiben",
+    "pick": "Wähle eine Variation aus, um sie in die Box zu legen:",
+    "pickClose": "Variationen Schließen",
+    "unchanged": "Kein Chat-Modell hat es umgeschrieben. Überprüfe, ob Ollama mit einem installierten Chat-Modell läuft.",
+    "failed": "Umschreiben fehlgeschlagen: {{error}}"
   }
 }

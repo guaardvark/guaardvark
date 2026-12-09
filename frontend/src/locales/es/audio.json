@@ -121,6 +121,8 @@
     "moreLanguages": "Añadir 22 idiomas más...",
     "withoutPreprocessor": "sin {{what}}",
     "pickUnconsented": "Clips importados sin consentimiento: elige uno para confirmarlo",
+    "installPackFirst": "Instalar {{name}}: añade {{adds}}",
+    "languagePacks": "Añadir paquetes de idioma...",
     "speaksInLanguageDefault": "Ninguna voz elegida: habla tu voz predeterminada para este idioma, {{name}}."
   },
   "music": {
@@ -343,6 +345,39 @@
       "denied": "No se permitió que el navegador usara el micrófono. Permítelo para esta página y luego graba de nuevo.",
       "no-microphone": "No se encontró ningún micrófono.",
       "failed": "No se pudo iniciar el micrófono."
+    }
+  },
+  "sing": {
+    "button": "Cántalo con mi voz",
+    "buttonRunning": "Cantando con tu voz…",
+    "buttonTooltip": "Experimental: vuelve a cantar la voz de una canción con una de tus voces guardadas.",
+    "title": "Cántalo con mi voz",
+    "experimental": "Experimental. La voz de la canción se separa, se vuelve a cantar con tu voz guardada y se vuelve a poner sobre la música. Qué tan parecido quede depende de la canción y del clip de voz. Una canción de tres minutos tarda uno o dos minutos.",
+    "song": "Canción: {{name}}",
+    "songJustMade": "la canción recién creada",
+    "noSong": "Aún no has elegido ninguna canción.",
+    "choose": "Elegir una canción",
+    "chooseAnother": "Elegir otra",
+    "pickerTitle": "Elige la canción para volver a cantar",
+    "voice": "Voz",
+    "noVoices": "Aún no tienes ninguna voz guardada. Graba o importa una en la pestaña Voz y vuelve aquí.",
+    "keepMelody": "Mantener la melodía original",
+    "keepMelodyHelp": "Activado: la nueva voz canta las notas propias de la canción. Desactivado: mantiene las palabras y el ritmo pero no la melodía, y termina antes.",
+    "start": "Iniciar",
+    "again": "Cantar de nuevo",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "failed": "No se pudo volver a cantar la canción.",
+    "resultPlayer": "La canción con tu voz",
+    "saved": "Guardado en Archivos, en la carpeta Audio.",
+    "stages": {
+      "queued": "Esperando para iniciar",
+      "waiting_for_gpu": "Esperando a que termine otro trabajo en la GPU",
+      "separate": "Separando la Voz de la música",
+      "convert": "Cambiando la Voz",
+      "melody": "Volviendo a poner la melodía. Este es el paso más largo y no muestra porcentaje.",
+      "done": "Finalizado",
+      "working": "Trabajando"
     }
   }
 }

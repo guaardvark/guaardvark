@@ -42,6 +42,8 @@ RAM_RESERVE_SHARE = 0.25
 # measured 2,131-2,431 tokens with qwen3.5:4b on 3.4.2 (2026-11-08); at 2,048
 # every reply was cut to one token. 4,096 costs that model 69 MB more than 2,048.
 MIN_NUM_CTX = 4096
+# The most a fixed-window caller (music video director, varkvid writer) asks
+# for. The chat window has its own ceiling, CHAT_WINDOW_CEILING.
 MAX_NUM_CTX = 32768
 DEFAULT_TEXT_NUM_CTX = 8192
 DEFAULT_VISION_NUM_CTX = 4096
@@ -109,21 +111,183 @@ class OverheadProfile(NamedTuple):
 # floor covers 0.8b and 2b, whose cache does not shrink with their size. The
 # /api/tags file size charged as weights covered every CPU total; on the card
 # the ~0.6 GB above it is the runner's CUDA context, inside GPU_RESERVE_MB.
+#
+# qwen4exp (Qwen 4, 35b-a3b: 56.4B total, MoE, full attention on 10 of 41
+# layers, 2 KV heads). Measured 2026-12-08 on Ollama's llamacpp runner, f16
+# cache, 16 GiB card, from the runner's own llama_kv_cache lines: main + indexer
+# + draft-head caches 110 MiB @4096, 440 @16384, 1760 @65536, 7040 @262144,
+# i.e. 0.0269 MiB (0.0282 MB) per token at every size; compute buffers grew
+# ~240 MiB across the whole range. The fallback charged 4.5 MB/token and sized
+# the model at the 4096 floor, where a tool turn's prompt left ~35 tokens for
+# the reply. The slope below carries ~20% margin; the floor holds that for
+# smaller variants, whose cache does not shrink with their parameter count.
+# Ollama's /api/ps size is no use here: it fell as num_ctx rose, because the
+# runner trades weight layers for cache to keep the card full.
 OVERHEAD_PROFILES: Dict[str, OverheadProfile] = {
     "gemma4": OverheadProfile(mb_per_b_per_ctx=0.0015, fixed_mb_per_b=110.0),
     "qwen35": OverheadProfile(mb_per_b_per_ctx=0.0087, fixed_mb_per_b=0.0, min_mb_per_ctx=0.019),
+    "qwen4exp": OverheadProfile(mb_per_b_per_ctx=0.0006, fixed_mb_per_b=0.0, min_mb_per_ctx=0.034),
 }
 
 # Name patterns for families whose /api/show "family" may be missing or generic.
 _FAMILY_NAME_PATTERNS = {
     "gemma4": r"gemma[\-_]?4",
     "qwen35": r"qwen[\-_]?3[\.\-_]?5(?!\d)",
+    "qwen4exp": r"qwen[\-_]?4(?![\d.])",
 }
 
 # Unmeasured families: 0.08 MB per billion params per context token, the top of
 # the 0.019-0.081 range seen across 8B-14B dense models at 32K-262K context.
 # Overestimating costs a little context; underestimating is an OOM.
 FALLBACK_OVERHEAD = OverheadProfile(mb_per_b_per_ctx=0.08, fixed_mb_per_b=0.0)
+
+# Chat window rule: the largest window whose cache costs at most this share of
+# decode speed against the smallest window (operator decision, 2026-12-08).
+WINDOW_SPEED_COST_LIMIT = 0.10
+
+# Decode time model: a token reads every weight once, from the card or from
+# system RAM, and RAM is read about this many times slower (GDDR6X ~670 GB/s
+# against dual-channel DDR5 ~70 GB/s). A bigger cache takes card space and
+# llama.cpp's fit moves that much weight to RAM.
+RAM_READ_SLOWDOWN = 10.0
+# The model's predicted slowdown times this is the charged slowdown.
+# Calibrated on qwen4:35b-a3b, 16 GiB card, 2026-12-08: measured decode
+# 55.9 tok/s at 8K, 52.4 at 32K (6.7% slower), 46.1 at 128K (21%); the bare
+# model predicts 2.6% and 12%, so 1.6 charges 4.2% and 19.6%.
+WINDOW_SLOWDOWN_CALIBRATION = 1.6
+
+# The smallest window a chat turn with tool results fits in. qwen4:35b-a3b at
+# 4096 (2026-12-08): two tool results brought the prompt to 4,060 tokens and
+# the reply stopped after 35. Below it only memory limits the window; the speed
+# rule applies above it.
+USABLE_NUM_CTX = 8192
+
+# The most any chat window is given. A window allocated but unused costs no
+# decode speed (dense models on and off the card, measured 2026-12-08), but its
+# cache is card memory that image and video work share; conversation memory is
+# kept compact by summaries, not by an ever larger window.
+CHAT_WINDOW_CEILING = 131072
+
+# Windows tried when sizing, smallest first; each step is a reload-free size
+# the chat keeps for its session.
+WINDOW_STEPS = (4096, 8192, 12288, 16384, 24576, 32768, 49152, 65536, 98304, 131072)
+
+# Runner compute buffers beside the cache: on qwen4 ~300 MiB up to 64K and
+# ~540 MiB at 262K. The base sits inside GPU_RESERVE_MB on the card and inside
+# the weights file size on a CPU (qwen35 totals, 2026-11-08); only the growth
+# with the window is charged.
+COMPUTE_BASE_MB = 0.0
+COMPUTE_MB_PER_TOKEN = 0.001
+
+# Margin on the layout's cache cost. Families checked against the runner's
+# allocation log (2026-12-08) carry 10% for compute buffers that grow with the
+# window; qwen4exp also has an indexer cache the layout does not name (+25%:
+# 110 MiB measured at 4096 against 88 from the layout). Unchecked families get
+# 25% for caches of that kind.
+LAYOUT_MARGIN = 1.25
+LAYOUT_MARGIN_BY_FAMILY = {"gemma4": 1.1, "qwen35": 1.1, "qwen3vl": 1.1, "qwen4exp": 1.3}
+
+_KV_ELEMENT_BYTES = {"f16": 2.0, "bf16": 2.0, "q8_0": 1.0625, "q4_0": 0.5625}
+
+
+class KvCost(NamedTuple):
+    """Memory (MB) a model's runner needs beside its weights."""
+
+    per_token_mb: float
+    fixed_mb: float
+    source: str  # "layout", "profile" or "fallback"
+
+    def at(self, num_ctx: int) -> float:
+        return self.fixed_mb + self.per_token_mb * num_ctx + COMPUTE_BASE_MB + COMPUTE_MB_PER_TOKEN * num_ctx
+
+
+_LAYOUT_KEYS = (
+    "block_count", "attention.head_count", "attention.head_count_kv", "attention.key_length",
+    "attention.value_length", "attention.key_length_swa", "attention.value_length_swa",
+    "attention.sliding_window", "attention.sliding_window_pattern", "full_attention_interval",
+    "attention.shared_kv_layers", "nextn_predict_layers", "embedding_length",
+)
+
+
+def _extract_kv_layout(model_info_raw: dict) -> Optional[dict]:
+    """The attention fields of /api/show's model_info that set the cache size."""
+    arch = str(model_info_raw.get("general.architecture") or "")
+    if not arch:
+        return None
+    layout = {key: model_info_raw[f"{arch}.{key}"] for key in _LAYOUT_KEYS if f"{arch}.{key}" in model_info_raw}
+    return layout if layout.get("block_count") else None
+
+
+def _kv_element_bytes() -> float:
+    return _KV_ELEMENT_BYTES.get(os.environ.get("OLLAMA_KV_CACHE_TYPE", "f16").strip().lower(), 2.0)
+
+
+def layout_kv_cost(layout: dict) -> Optional[Tuple[float, float]]:
+    """(MB per context token, fixed MB) of a model's attention cache from its layout.
+
+    The same arithmetic llama.cpp uses to allocate it: per layer that keeps a
+    cache, KV heads x (key + value length) x element size. Layers between full
+    attention layers (full_attention_interval) are recurrent and keep none;
+    sliding-window layers keep a fixed window; shared-KV layers reuse another's.
+    Checked against the runner's own allocation log, 2026-12-08: qwen3-vl:8b
+    4608 MiB at 32768, gemma4:12b 512 MiB (full layers) at 32768 plus 480 MiB
+    (sliding layers), qwen4:35b-a3b 80 MiB main + 8 MiB draft head at 4096.
+    """
+    try:
+        n_layers = int(layout["block_count"])
+        heads = layout.get("attention.head_count") or 1
+        heads = max(heads) if isinstance(heads, list) else int(heads)
+        kv_heads = layout.get("attention.head_count_kv", heads)
+        key_len = int(layout.get("attention.key_length") or int(layout.get("embedding_length", 0)) // max(1, heads))
+        value_len = int(layout.get("attention.value_length") or key_len)
+        key_swa = int(layout.get("attention.key_length_swa") or key_len)
+        value_swa = int(layout.get("attention.value_length_swa") or value_len)
+        window = int(layout.get("attention.sliding_window") or 0)
+        pattern = layout.get("attention.sliding_window_pattern")
+        interval = int(layout.get("full_attention_interval") or 0)
+        shared = int(layout.get("attention.shared_kv_layers") or 0)
+        nextn = int(layout.get("nextn_predict_layers") or 0)
+    except (KeyError, TypeError, ValueError):
+        return None
+    if n_layers <= 0 or key_len <= 0:
+        return None
+    elem = _kv_element_bytes()
+    per_token = 0.0
+    fixed = 0.0
+    full_heads = 0
+    for i in range(n_layers - shared):
+        h = int(kv_heads[i]) if isinstance(kv_heads, list) and i < len(kv_heads) else (
+            int(kv_heads) if not isinstance(kv_heads, list) else heads)
+        if isinstance(pattern, list) and i < len(pattern):
+            sliding = bool(pattern[i])
+        else:
+            sliding = False
+        if interval > 0 and (i + 1) % interval != 0:
+            continue
+        if sliding and window > 0:
+            fixed += h * (key_swa + value_swa) * elem * (window + 1024)
+        else:
+            per_token += h * (key_len + value_len) * elem
+            full_heads = h
+    per_token += nextn * full_heads * (key_len + value_len) * elem
+    mb = 1024.0 * 1024.0
+    return per_token / mb, fixed / mb
+
+
+def kv_cost(model_name: str, model_info: dict) -> KvCost:
+    """The cache cost sizing charges a model: its layout with the family's
+    margin; a measured per-parameter profile, then the flat fallback, only
+    when Ollama gives no layout."""
+    layout = model_info.get("kv_layout")
+    from_layout = layout_kv_cost(layout) if layout else None
+    if from_layout:
+        family = str(model_info.get("architecture", "")).lower()
+        margin = LAYOUT_MARGIN_BY_FAMILY.get(family, LAYOUT_MARGIN)
+        return KvCost(from_layout[0] * margin, from_layout[1] * margin, "layout")
+    params_b = (model_info.get("parameter_count") or 7_000_000_000) / 1e9
+    profile = overhead_profile(model_name, model_info)
+    return KvCost(profile.mb_per_ctx_token(params_b), params_b * profile.fixed_mb_per_b,
+                  "fallback" if profile is FALLBACK_OVERHEAD else "profile")
 
 
 class NumCtxDecision(NamedTuple):
@@ -561,6 +725,7 @@ def get_model_info(model_name: str) -> Optional[dict]:
             "is_vision": ("vision" in capabilities
                           or "clip" in str(details.get("families", [])).lower()),
             "capabilities": capabilities,
+            "kv_layout": _extract_kv_layout(model_info_raw),
             "_cached_at": time.time(),
         }
 
@@ -965,10 +1130,7 @@ def chat_booking_mb(model_name: str, num_ctx: int) -> int:
     weights_mb = float((info or {}).get("size_mb") or 0)
     if weights_mb <= 0:
         return CHAT_BOOKING_CEILING_MB
-    overhead_mb = _estimate_total_overhead_mb(
-        int(info.get("parameter_count") or 0), int(num_ctx or FALLBACK_NUM_CTX),
-        overhead_profile(model_name, info),
-    )
+    overhead_mb = kv_cost(model_name, info).at(int(num_ctx or FALLBACK_NUM_CTX))
     return int(min(CHAT_BOOKING_CEILING_MB, weights_mb + overhead_mb))
 
 
@@ -1045,11 +1207,8 @@ def decide_num_ctx(model_name: str) -> NumCtxDecision:
     """
     Compute the optimal num_ctx for a model based on available system resources.
 
-    Strategy:
-    1. If model weights fit entirely in GPU → allow up to MAX_NUM_CTX (GPU-fast inference)
-    2. If model needs CPU offloading → cap at 8192 (CPU KV lookups are slow,
-       more context = more memory = more offloading = slower inference)
-    3. In all cases, verify total estimated memory fits in available budget
+    The window rule is :func:`_size_num_ctx`'s; this adds what a load in
+    flight or an already loaded model means for it.
 
     Without model info the result is a placeholder (``resolved=False``); see
     :func:`refresh_context_window` for picking up the real value later.
@@ -1104,12 +1263,22 @@ def decide_num_ctx(model_name: str) -> NumCtxDecision:
             model_name, on_gpu, num_ctx,
         )
         num_ctx = on_gpu
+    # A loaded model does not grow while it stays loaded: a new window is a
+    # reload, a pause in the middle of a conversation. It gets the larger
+    # window at its next load. Below the usable minimum one reload is worth it.
+    loaded_ctx = int((entry or {}).get("context_length") or 0)
+    if loaded_ctx >= USABLE_NUM_CTX and num_ctx > loaded_ctx:
+        logger.info(
+            "Adaptive context for '%s': num_ctx=%d, kept while loaded (%d at its next load)",
+            model_name, loaded_ctx, num_ctx,
+        )
+        num_ctx = loaded_ctx
     return NumCtxDecision(num_ctx, resolved=True)
 
 
 def _gpu_loaded_window(entry: Optional[dict], model_info: dict) -> int:
     """The window a model loaded entirely on the GPU runs at, capped at
-    MAX_NUM_CTX and its native window; 0 when it is not loaded that way.
+    CHAT_WINDOW_CEILING and its native window; 0 when it is not loaded that way.
 
     Free GPU memory read while the model is loaded counts its own share as
     used, so the same model sized before and after its load got two windows
@@ -1130,7 +1299,7 @@ def _gpu_loaded_window(entry: Optional[dict], model_info: dict) -> int:
     if size <= 0 or size_vram < size or loaded_ctx <= 0:
         return 0
     native_ctx = model_info.get("native_context", 0)
-    ceiling = min(native_ctx, MAX_NUM_CTX) if native_ctx > 0 else MAX_NUM_CTX
+    ceiling = min(native_ctx, CHAT_WINDOW_CEILING) if native_ctx > 0 else CHAT_WINDOW_CEILING
     return min(loaded_ctx, ceiling)
 
 
@@ -1176,8 +1345,7 @@ def _count_resident_model() -> bool:
 # GUAARDVARK_NUM_CTX, as comma-separated name=size pairs:
 #   GUAARDVARK_NUM_CTX=qwen3.8:27b=32768,gemma4:12b=65536
 # A name without a tag means :latest. The size is sent as given, above
-# MAX_NUM_CTX too: sizing estimates from a per-family profile, and on a card
-# with room to spare the estimate sets the limit, not the memory.
+# CHAT_WINDOW_CEILING too.
 NUM_CTX_ENV = "GUAARDVARK_NUM_CTX"
 _num_ctx_overrides_parsed: Dict[str, Dict[str, int]] = {}
 
@@ -1225,10 +1393,21 @@ def _min_num_ctx(model_info: dict) -> int:
 
 
 def _size_num_ctx(model_name: str, model_info: dict, resources: Dict[str, float], log: bool = True) -> int:
+    """The chat window for ``model_name`` on this machine's free memory.
+
+    The largest of WINDOW_STEPS, up to the model's native window and
+    CHAT_WINDOW_CEILING, that fits card plus RAM and costs at most
+    WINDOW_SPEED_COST_LIMIT of decode speed. A window allocated but unused costs
+    speed only by the weights its cache pushes off the card (dense models
+    showed no change from 8K to 32K on or off the card, 2026-12-08), so the
+    slowdown is predicted from where the weights sit: see RAM_READ_SLOWDOWN.
+    A model that fits the card is pushed off it by a few hundred MB at most
+    (qwen3-vl:8b: 101 tok/s on the card, 16 half off it).
+    """
     gpu_free_mb = resources["gpu_free_mb"]
-    gpu_budget_mb = max(0, gpu_free_mb - GPU_RESERVE_MB)
+    gpu_budget_mb = max(0.0, gpu_free_mb - GPU_RESERVE_MB)
     ram_reserve = ram_reserve_mb(resources.get("ram_total_mb", 0.0))
-    ram_budget_mb = max(0, resources["ram_free_mb"] - ram_reserve)
+    ram_budget_mb = max(0.0, resources["ram_free_mb"] - ram_reserve)
     total_budget_mb = gpu_budget_mb + ram_budget_mb
 
     native_ctx = model_info.get("native_context", 0)
@@ -1242,73 +1421,60 @@ def _size_num_ctx(model_name: str, model_info: dict, resources: Dict[str, float]
             )
         return floor
 
-    model_weight_mb = model_info["size_mb"]
-    param_count = model_info["parameter_count"]
-    params_b = param_count / 1e9 if param_count > 0 else 7.0
-    profile = overhead_profile(model_name, model_info)
-
-    if model_weight_mb > total_budget_mb:
+    weights_mb = model_info["size_mb"]
+    if weights_mb > total_budget_mb:
         if log:
             logger.warning(
                 "Model '%s' weights (%.0fMB) exceed available budget (%.0fMB). Using minimum context.",
-                model_name, model_weight_mb, total_budget_mb,
+                model_name, weights_mb, total_budget_mb,
             )
         return floor
 
-    # Strategy: check if model + KV cache at DEFAULT context (8192) fits entirely
-    # in GPU. If yes, allow up to MAX_NUM_CTX (GPU-fast inference). If not, the
-    # model needs CPU offloading — cap at 8192 to keep inference responsive.
-    # (CPU KV cache lookups are slow; more context = more offloading = slower.)
-    def _total_at_ctx(ctx):
-        return model_weight_mb + _estimate_total_overhead_mb(param_count, ctx, profile)
+    cost = kv_cost(model_name, model_info)
+    ceiling = min(native_ctx, CHAT_WINDOW_CEILING) if native_ctx > 0 else CHAT_WINDOW_CEILING
 
-    total_at_default = _total_at_ctx(DEFAULT_TEXT_NUM_CTX)
-    fits_in_gpu = total_at_default <= gpu_budget_mb
+    def in_ram(num_ctx: int) -> float:
+        return max(0.0, weights_mb - max(0.0, gpu_budget_mb - cost.at(num_ctx)))
 
-    if fits_in_gpu:
-        # Model + 8K context fits in GPU — small model, allow large context
-        practical_ceiling = MAX_NUM_CTX
-        logger.debug(
-            "Model '%s' fits in GPU at 8K ctx (%.0fMB <= %.0fMB). Allowing up to %d.",
-            model_name, total_at_default, gpu_budget_mb, practical_ceiling,
+    def decode_time(num_ctx: int) -> float:
+        ram = in_ram(num_ctx)
+        return (weights_mb - ram) / RAM_READ_SLOWDOWN + ram
+
+    base_in_ram = in_ram(floor)
+    base_time = decode_time(floor)
+    chosen = floor
+    stop = "ceiling"
+    for step in WINDOW_STEPS:
+        if step <= floor:
+            continue
+        if step > ceiling:
+            break
+        if weights_mb + cost.at(step) > total_budget_mb:
+            stop = "memory"
+            # Memory, not a step, is the limit: the most whole 1,024s it allows.
+            room = total_budget_mb - weights_mb - cost.at(0)
+            per_token = cost.per_token_mb + COMPUTE_MB_PER_TOKEN
+            by_memory = int(room / per_token) // 1024 * 1024 if per_token > 0 else 0
+            if by_memory > chosen and (by_memory <= USABLE_NUM_CTX or gpu_budget_mb <= 0 or base_time <= 0 or
+                                       WINDOW_SLOWDOWN_CALIBRATION * (decode_time(by_memory) - base_time) / base_time
+                                       <= WINDOW_SPEED_COST_LIMIT):
+                chosen = by_memory
+            break
+        if step > USABLE_NUM_CTX and gpu_budget_mb > 0 and base_time > 0 and \
+                WINDOW_SLOWDOWN_CALIBRATION * (decode_time(step) - base_time) / base_time > WINDOW_SPEED_COST_LIMIT:
+            stop = "speed"
+            break
+        chosen = step
+
+    if log:
+        logger.info(
+            "Adaptive context for '%s': num_ctx=%d (stopped by %s; native=%d, model=%.0fMB, "
+            "cache %.4fMB/token + %.0fMB from %s, weights in RAM %.0fMB at the floor, "
+            "gpu_free=%.0fMB, ram_free=%.0fMB, ram_reserve=%.0fMB)",
+            model_name, chosen, stop, native_ctx, weights_mb, cost.per_token_mb, cost.fixed_mb,
+            cost.source, base_in_ram, gpu_free_mb, resources["ram_free_mb"], ram_reserve,
         )
-    else:
-        # Model needs CPU offloading. Cap at 8192 for responsive inference.
-        practical_ceiling = DEFAULT_TEXT_NUM_CTX
-        logger.debug(
-            "Model '%s' needs CPU offload at 8K ctx (%.0fMB > %.0fMB GPU). Capping at %d.",
-            model_name, total_at_default, gpu_budget_mb, practical_ceiling,
-        )
-
-    ceiling = min(native_ctx, practical_ceiling) if native_ctx > 0 else practical_ceiling
-
-    # Also verify total fits in combined GPU+RAM budget
-    remaining_mb = total_budget_mb - model_weight_mb - params_b * profile.fixed_mb_per_b
-    mb_per_ctx_token = profile.mb_per_ctx_token(params_b)
-    if mb_per_ctx_token > 0:
-        max_ctx_by_memory = int(remaining_mb / mb_per_ctx_token)
-    else:
-        max_ctx_by_memory = ceiling
-
-    # Apply floor, ceiling, memory limit, and round to nearest 1024
-    optimal = min(max_ctx_by_memory, ceiling)
-    optimal = max(optimal, floor)
-    optimal = (optimal // 1024) * 1024
-    optimal = max(optimal, floor)
-
-    if not log:
-        return optimal
-    est_total = _total_at_ctx(optimal)
-    logger.info(
-        "Adaptive context for '%s': num_ctx=%d (native=%d, ceiling=%d, "
-        "model=%.0fMB, est_total=%.0fMB, gpu_only=%s, gpu_free=%.0fMB, ram_free=%.0fMB, "
-        "ram_reserve=%.0fMB)",
-        model_name, optimal, native_ctx, ceiling,
-        model_weight_mb, est_total, fits_in_gpu,
-        gpu_free_mb, resources["ram_free_mb"], ram_reserve,
-    )
-
-    return optimal
+    return chosen
 
 
 def validate_model_before_load(model_name: str) -> Tuple[bool, str, int]:
@@ -1358,9 +1524,7 @@ def validate_model_before_load(model_name: str) -> Tuple[bool, str, int]:
     recommended_ctx = compute_optimal_num_ctx(model_name)
 
     # Check if we can give at least minimum context
-    overhead_at_min = _estimate_total_overhead_mb(
-        model_info["parameter_count"], floor, overhead_profile(model_name, model_info),
-    )
+    overhead_at_min = kv_cost(model_name, model_info).at(floor)
     if model_weight_mb + overhead_at_min > total_available_mb:
         return (
             False,

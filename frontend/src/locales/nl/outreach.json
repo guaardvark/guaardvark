@@ -51,7 +51,8 @@
     "toggle": "toggle mislukt: {{error}}",
     "stop": "stop mislukt: {{error}}",
     "resume": "resume mislukt: {{error}}",
-    "citation": "citation ophalen mislukt: {{error}}"
+    "citation": "citation ophalen mislukt: {{error}}",
+    "unapprove": "kon niet terugsturen: {{error}}"
   },
   "info": {
     "profileSaved": "Profiel opgeslagen. Concepten, links en fragmenten komen nu daaruit.",
@@ -59,15 +60,16 @@
     "approved": "Concept #{{id}} goedgekeurd.",
     "rejected": "Concept #{{id}} afgewezen.",
     "redrafted": "Opnieuw opgesteld (score {{grade}}): {{reason}}",
-    "saved": "Concept #{{id}} opgeslagen. Staat nog in de wachtrij, niet geplaatst.",
+    "saved": "Concept #{{id}} opgeslagen. Niet geplaatst.",
     "updatedDraft": "Concept #{{id}} bijgewerkt. Het staat in de wachtrij voor goedkeuring.",
     "createdDraft": "Concept #{{id}} aangemaakt. Het staat in de wachtrij voor goedkeuring.",
     "passQueued": "{{platform}} pass toegevoegd aan de Job Queue als taak #{{id}}.",
     "scouted": "{{host}} gescout ({{source}}). Onderwerp vooraf ingevuld — bewerk voordat je gaat opstellen.",
     "scoutedUrl": "URL",
-    "postingStopped": "Alle openbare plaatsingen gestopt. {{count}} wachtrij-Verbindingen worden vastgehouden op de Goedkeuringen-pagina.",
+    "postingStopped": "Alle openbare plaatsingen gestopt. {{count}} Verbindingen-publicatie(s) worden vastgehouden op de Outreach-pagina.",
     "inFlight": "{{count}} worden al verzonden en konden niet worden ingetrokken.",
-    "postingResumed": "Openbare publicatie hervat. Vastgehouden Verbindingen worden nog gepubliceerd op de pagina Goedkeuringen."
+    "postingResumed": "Openbare plaatsingen hervat. Vastgehouden Verbindingen-publicaties wachten nog steeds op de Outreach-pagina.",
+    "backToWaiting": "Concept #{{id}} wacht opnieuw op goedkeuring."
   },
   "header": {
     "title": "Outreach",
@@ -86,8 +88,9 @@
     "stopPosting": "Stop alle openbare publicatie",
     "lastPass": "Laatste doorloop: <jobLink>Job #{{id}}</jobLink>",
     "refresh": "Vernieuwen",
-    "postingStoppedAlert": "Alle openbare publicatie is gestopt: outreach en Verbindingen publiceren niets totdat je hervat. Goedgekeurde outreach-concepten blijven goedgekeurd; wachtrij-Verbindingen wachten op de pagina Goedkeuringen.",
-    "howItWorks": "Scout/draft runs plaatsen hier hun opmerkingen en niets wordt geplaatst totdat je het goedkeurt. Goedgekeurde Reddit-, YouTube- en Facebook-concepten worden vervolgens automatisch geplaatst, één voor één, binnen de limieten van het platform; de Discord-bot verzendt Discord-concepten."
+    "postingStoppedAlert": "Alle openbare plaatsingen zijn gestopt: outreach en Verbindingen publiceren niets totdat je hervat. Goedgekeurde outreach-concepten blijven goedgekeurd; wachtrij-Verbindingen-publicaties wachten op de Outreach-pagina.",
+    "howItWorks": "Scout/draft runs plaatsen hier hun opmerkingen en niets wordt geplaatst totdat je het goedkeurt. Goedgekeurde Reddit-, YouTube- en Facebook-concepten worden vervolgens automatisch geplaatst, één voor één, binnen de limieten van het platform; de Discord-bot verzendt Discord-concepten.",
+    "accounts": "Accounts"
   },
   "profile": {
     "title": "Wat je promoot",
@@ -123,7 +126,11 @@
     "grade": "grade {{grade}}",
     "emptyDraft": "(leeg concept)",
     "rejectAll": "Alles weigeren ({{count}})",
-    "rejectAllTooltip": "Weiger elk concept hier, wachtend of goedgekeurd, zodat geen van deze wordt geplaatst"
+    "rejectAllTooltip": "Weiger elk concept hier, wachtend of goedgekeurd, zodat geen van deze wordt geplaatst",
+    "approvedEditNote": "Goedgekeurd en in de plaatsingswachtrij. Het kan hier nog worden herschreven tot de plaatsing begint; 'Bewaar wijzigingen' behoudt zijn plek in de wachtrij.",
+    "postTo": "plaatsen naar {{account}}",
+    "newDraft": "Beantwoorden of delen concept",
+    "newPost": "Plaatsen naar een account"
   },
   "source": {
     "title": "Bron",
@@ -177,7 +184,8 @@
     "fixWarnings": "Corrigeer pre-flight waarschuwingen (lengte / beoordeling / leeg concept) voordat je goedkeurt.",
     "saveEdits": "Wijzigingen opslaan",
     "reject": "Weigeren",
-    "note": "Een goedgekeurd Reddit-, YouTube- of Facebook-concept komt in de wachtrij en wordt automatisch geplaatst; de Discord-bot verzendt Discord-concepten. Weigeren verwijdert het uit de wachtrij."
+    "note": "Een goedgekeurd Reddit-, YouTube- of Facebook-concept komt in de wachtrij en wordt automatisch geplaatst; de Discord-bot verzendt Discord-concepten. Weigeren verwijdert het uit de wachtrij.",
+    "backToWaiting": "Terug naar wachten"
   },
   "selected": {
     "title": "Geselecteerd concept",
@@ -253,8 +261,8 @@
   "postingDialog": {
     "resumeTitle": "Openbare publicatie hervatten?",
     "stopTitle": "Alle openbare publicatie stoppen?",
-    "resumeBody": "Posts kunnen weer worden verzonden. Vastgehouden Verbindingen blijven gepubliceerd op de Goedkeuringen pagina totdat iemand ze goedkeurt; goedgekeurde outreach-concepten worden weer uit de wachtrij geplaatst terwijl outreach is ingeschakeld.",
-    "stopBody": "Er wordt niets meer openbaar geplaatst vanuit deze installatie totdat je de publicatie hervat: geen outreach-reacties of shares, en geen publicaties van Verbindingen, inclusief geplande, chat en MCP-verzoeken. In de wachtrij staande publicaties van Verbindingen worden vastgehouden op de pagina Goedkeuringen en moeten opnieuw worden goedgekeurd; goedgekeurde outreach-concepten blijven goedgekeurd. Een bericht dat al wordt verzonden, kan nog steeds worden verzonden. Dit is apart van de schakelaar voor het inschakelen van outreach.",
+    "resumeBody": "Plaatsingen kunnen weer worden verzonden. Vastgehouden Verbindingen-publicaties blijven op de Outreach-pagina tot iemand ze goedkeurt; goedgekeurde outreach-concepten worden weer uit de wachtrij geplaatst zodra outreach is ingeschakeld.",
+    "stopBody": "Er wordt niets openbaar geplaatst vanuit deze installatie totdat je weer verder gaat: geen Outreach-antwoorden of -shares, en geen Verbindingen-publicaties, inclusief geplande, chat- en MCP-verzoeken. In de wachtrij staande Verbindingen-publicaties worden vastgehouden op de Outreach-pagina en moeten opnieuw worden goedgekeurd; goedgekeurde Outreach-concepten blijven goedgekeurd. Een bericht dat al wordt verzonden, kan nog steeds worden verzonden. Dit is apart van de Outreach-aan/uit-schakelaar.",
     "cancel": "Annuleren",
     "resume": "Publicatie hervatten",
     "stop": "Publicatie stoppen"
@@ -367,5 +375,40 @@
   },
   "find": {
     "help": "Zoek naar berichten die het waard zijn om te beantwoorden. Concepten komen in 'Wachten' zodra een doorloop is voltooid."
+  },
+  "materials": {
+    "tab": "Materialen",
+    "help": "De links en video's die een concept kan delen. Voor elke discussie wordt de meest passende gekozen, of geen. Geef aan wat elk item laat zien: daaruit wordt de keuze gemaakt.",
+    "add": "Toevoegen",
+    "url": "Link",
+    "fill": "Invullen",
+    "fillTooltip": "Lees de titel en beschrijving van de pagina van de link",
+    "title": "Titel",
+    "description": "Wat het laat zien",
+    "topics": "Geschikte onderwerpen",
+    "topicsHelp": "Gescheiden door komma's, bijvoorbeeld: video generatie, ComfyUI",
+    "empty": "Nog niets om te delen. Voeg een link toe, of vul je site, repo en video's in onder 'Wat je promoot'.",
+    "noDescription": "geen beschrijving",
+    "needsDescription": "Zonder een beschrijving van wat het laat zien, wordt dit item zelden gekozen",
+    "enabled": "Gebruik {{title}}",
+    "used_one": "In {{count}} concept, laatst {{when}}",
+    "used_other": "In {{count}} concepten, laatst {{when}}",
+    "neverUsed": "Nog niet gebruikt in een concept",
+    "restingToday": "rusten tot morgen",
+    "useIn": "Gebruik in",
+    "uses": {
+      "comment": "commentaren",
+      "share": "link-berichten"
+    },
+    "fromProfile": "Van wat je promoot",
+    "remove": "Verwijder uit de bin",
+    "picked": "Delingen: {{title}}",
+    "linksHeading": "Links en video's",
+    "imagesHeading": "Afbeeldingen",
+    "imagesHelp": "Infographics bewaard voor eigen posts van outreach. De picker kiest deze nog niet voor commentaren.",
+    "sharesNothing": "Deelt niets uit de bin",
+    "change": "Wijzig",
+    "noLink": "Geen link",
+    "changedUnsaved": "Gewijzigd. Sla wijzigingen op of keur goed om het te behouden."
   }
 }

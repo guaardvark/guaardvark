@@ -1,0 +1,110 @@
+{
+  "title": "롱테이크",
+  "subtitle": "고정된 키프레임 사이를 단일 패스로 렌더링하는 연속 촬영",
+  "cards": {
+    "take": "테이크",
+    "player": "완료된 테이크",
+    "filmstrip": "키프레임"
+  },
+  "picker": {
+    "label": "테이크",
+    "new": "새 테이크",
+    "untitled": "제목 없는 테이크",
+    "seconds": "{{seconds}}초"
+  },
+  "form": {
+    "brief": "개요",
+    "briefHelp": "첫 프레임부터 마지막 프레임까지 샷이 보여주는 내용",
+    "duration": "길이 (초)",
+    "durationHelp": "{{min}}~{{max}}초; {{step}}초마다 키프레임 하나",
+    "look": "룩",
+    "lookHelp": "선택 사항: 조명, 팔레트, 아트 스타일",
+    "camera": "카메라",
+    "plan": "테이크 계획",
+    "planning": "계획 중…",
+    "replan": "다시 계획"
+  },
+  "facts": "{{seconds}}초 · {{keyframes}}개 키프레임 · {{width}}×{{height}}",
+  "speed": {
+    "label": "렌더링 속도",
+    "lightning": "Lightning",
+    "standard": "Standard",
+    "lightningMissing": "Lightning LoRA가 설치되지 않아 Lightning 테이크가 Standard 단계로 렌더링됩니다."
+  },
+  "actions": {
+    "makeKeyframes": "키프레임 생성",
+    "renderTake": "테이크 렌더링",
+    "keyframesNeeded_other": "{{count}}개의 키프레임에 아직 이미지가 없습니다.",
+    "keyframesReady": "모든 키프레임에 이미지가 있습니다.",
+    "download": "다운로드"
+  },
+  "status": {
+    "new": "아직 계획되지 않음",
+    "planned": "계획됨",
+    "keyframes_ready": "키프레임 준비 완료",
+    "ready": "준비됨",
+    "done": "테이크 렌더링 완료",
+    "failed": "실패",
+    "running": "실행 중"
+  },
+  "progress": {
+    "plan": "샷 계획 중 · {{elapsed}}",
+    "keyframes": "키프레임 생성 중: {{done}} / {{total}} 완료 · {{elapsed}}",
+    "segments": "테이크 렌더링 중 · {{elapsed}}",
+    "join": "클립 병합 중 · {{elapsed}}"
+  },
+  "player": {
+    "empty": "렌더링이 완료되면 테이크가 여기에 재생됩니다.",
+    "cleared": "마지막 렌더링 이후 계획이 변경되었습니다. 테이크를 다시 렌더링하여 확인하세요."
+  },
+  "strip": {
+    "empty": "키프레임을 보려면 테이크를 계획하거나 선택하세요.",
+    "noPlan": "이 테이크에는 아직 계획이 없습니다.",
+    "noPicture": "아직 이미지가 없음",
+    "at": "{{seconds}} s",
+    "stretch": "{{seconds}} s",
+    "noMotion": "기록된 모션 없음",
+    "editMotion": "클릭하여 이 구간의 움직임을 편집하세요",
+    "menu": "키프레임 작업",
+    "hint": "키프레임을 드래그하여 이동하세요. 추가 옵션은 우클릭하세요."
+  },
+  "keyframeStatus": {
+    "done": "준비됨",
+    "pending": "이미지 필요",
+    "stale": "업데이트 필요",
+    "running": "생성 중",
+    "failed": "실패"
+  },
+  "source": {
+    "file": "사용자 이미지",
+    "render": "생성됨",
+    "nest": "인접 항목을 기준으로 생성됨"
+  },
+  "menu": {
+    "changePicture": "이미지 변경…",
+    "editDescription": "설명 편집…",
+    "regenerate": "재생성",
+    "generate": "설명에서 생성",
+    "insertBefore": "앞에 키프레임 삽입…",
+    "insertAfter": "뒤에 키프레임 삽입…",
+    "delete": "삭제…"
+  },
+  "dialogs": {
+    "pickPicture": "키프레임 {{number}}에 사용할 이미지를 선택하세요",
+    "descriptionTitle": "키프레임 {{number}} 설명",
+    "descriptionLabel": "이 순간의 장면 설명",
+    "motionTitle": "{{from}}초부터 {{to}}초까지의 움직임",
+    "motionLabel": "이 구간 동안의 움직임 (카메라 우선)",
+    "insertTitle": "{{seconds}}초에 새 키프레임 삽입",
+    "insertNote": "테이크 길이가 {{seconds}}초로 변경됩니다.",
+    "save": "저장",
+    "insert": "삽입",
+    "deleteWithFile": "키프레임 {{number}}을(를) 삭제하시겠습니까? 해당 이미지 파일이 디스크에서 삭제되며 테이크 길이가 {{seconds}}초로 변경됩니다.",
+    "deleteNoFile": "키프레임 {{number}}을(를) 삭제하시겠습니까? 테이크 길이가 {{seconds}}초로 변경됩니다.",
+    "deleteConfirm": "키프레임 삭제"
+  },
+  "errors": {
+    "list": "테이크를 불러올 수 없습니다",
+    "load": "이 테이크를 불러올 수 없습니다"
+  }
+}

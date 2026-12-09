@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 def _license_details(refusal):
-    """error.details for a Commercial-safe models refusal: the licence the
+    """error.details for a Commercial-safe models refusal: the license the
     person can acknowledge to go ahead, when there is one."""
     from backend.services.model_license import refusal_details
     ack = refusal_details(refusal)

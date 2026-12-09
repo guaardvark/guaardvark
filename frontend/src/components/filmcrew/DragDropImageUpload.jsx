@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { formatUiError } from "../../utils/uiError";
 import {
-  Box, Typography, Chip, IconButton, CircularProgress, Alert,
+  Box, Typography, Chip, IconButton, LinearProgress, Alert,
   Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button,
 } from "@mui/material";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
@@ -113,6 +113,8 @@ const DragDropImageUpload = React.forwardRef(function DragDropImageUpload(
   const { t } = useUiTranslation();
   const [staged, setStaged] = useState([]); // [{file, previewUrl}] when no subjectId
   const [uploading, setUploading] = useState(false);
+  // Percent of the upload's bytes sent, or null before the browser reports any.
+  const [uploadPct, setUploadPct] = useState(null);
   const [error, setError] = useState(null);
   const [skipped, setSkipped] = useState([]);
   const [dragOver, setDragOver] = useState(false);
@@ -164,12 +166,20 @@ const DragDropImageUpload = React.forwardRef(function DragDropImageUpload(
       const fd = new FormData();
       files.forEach((f) => fd.append("files", f));
       setUploading(true);
+      setUploadPct(null);
       setError(null);
       try {
+        // The server answers once the files are saved; the photos are read in
+        // the background and the subject's ref_processing follows that.
         const res = await axios.post(
           `${API_BASE}/cast-library/subjects/${targetSubjectId}/upload-refs`,
           fd,
-          { headers: { "Content-Type": "multipart/form-data" } },
+          {
+            headers: { "Content-Type": "multipart/form-data" },
+            onUploadProgress: (e) => {
+              if (e.total) setUploadPct(Math.round((100 * e.loaded) / e.total));
+            },
+          },
         );
         if (res.data?.skipped?.length) setSkipped(res.data.skipped);
         if (onUploaded) onUploaded(res.data?.subject?.ref_image_paths || []);
@@ -260,7 +270,15 @@ const DragDropImageUpload = React.forwardRef(function DragDropImageUpload(
           onChange={(e) => handleFiles(e.target.files)}
         />
         {uploading ? (
-          <CircularProgress size={24} />
+          <Box role="status" sx={{ py: 1 }}>
+            <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
+              {t("filmCrew.upload.uploading", { percent: uploadPct ?? 0 })}
+            </Typography>
+            <LinearProgress
+              variant={uploadPct == null ? "indeterminate" : "determinate"}
+              value={uploadPct ?? undefined}
+            />
+          </Box>
         ) : (
           <>
             <CloudUploadIcon sx={{ fontSize: 36, color: "text.secondary", mb: 1 }} />

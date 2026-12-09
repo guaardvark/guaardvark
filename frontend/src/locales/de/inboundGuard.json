@@ -187,17 +187,20 @@
     "approvedOne": "1 Eintrag freigegeben",
     "rejectedOne": "1 Eintrag abgelehnt",
     "cleared": "{{total}} entschiedene Einträge entfernt ({{rejected}} abgelehnt, {{cleared}} geschlossen). {{approved}} Freigaben und {{open}} offene Einträge blieben unberührt.",
-    "reason": "{{item}}: {{reason}}"
+    "reason": "{{item}}: {{reason}}",
+    "batch": "Batch {{batch}}: Jeder von ihm geschriebene Datensatz wird benannt.",
+    "staleCleared_one": "{{count}} veralteten Halt geschlossen.",
+    "staleCleared_other": "{{count}} veraltete Halte geschlossen."
   },
   "confirm": {
     "approveTitle_one": "Einen Eintrag freigeben?",
     "approveTitle_other": "{{count}} Einträge freigeben?",
     "rejectTitle_one": "Einen Eintrag ablehnen?",
     "rejectTitle_other": "{{count}} Einträge ablehnen?",
-    "approveText": "Jeder Eintrag wird einzeln und der Reihe nach freigegeben und erhält einen eigenen Freigabedatensatz mit deiner Notiz. Ein Eintrag, der nicht freigegeben werden kann, bleibt offen, und der Grund wird angezeigt.",
+    "approveText": "Jeder Artikel wird einzeln, nacheinander genehmigt und erhält seinen eigenen Genehmigungsdatensatz. In der Notiz des Datensatzes steht, dass es eine Massengenehmigung war, zusammen mit der Batch-ID und deiner Notiz. Ein Artikel, der nicht genehmigt werden kann, bleibt offen, und der Grund wird angezeigt.",
     "approveNothing": "Hier kann nichts gesammelt freigegeben werden: Jeder Eintrag ist blockiert oder betrifft einen Weg nach außen. Hake unten an, um die blockierten einzubeziehen, oder brich ab.",
     "approveNothingOwn": "Hier kann nichts gesammelt freigegeben werden: Jeder Eintrag betrifft einen Weg nach außen. Öffne jeden einzeln und gib ihn mit einer Notiz frei.",
-    "rejectText": "Jeder Eintrag wird einzeln abgelehnt und erhält einen eigenen Datensatz mit deiner Notiz. Git-Einträge sind nicht in dieser Liste: Sie können hier nicht abgelehnt werden.",
+    "rejectText": "Jeder Artikel wird einzeln abgelehnt und erhält seinen eigenen Datensatz, der als Massenablehnung mit der Batch-ID und deiner Notiz vermerkt wird. Git-Datensätze sind nicht in dieser Liste: sie können hier nicht abgelehnt werden.",
     "items": "Einträge",
     "itemsShown": "{{count}} von {{total}} angezeigt",
     "itemsSelected": "{{count}} von {{total}} ausgewählt",
@@ -218,7 +221,10 @@
     "keepsShown": "Zeilen, die unter diesem Tab oder Filter nicht angezeigt werden",
     "keepsSelected": "Zeilen, die du nicht ausgewählt hast",
     "approveLabel": "{{count}} freigeben",
-    "rejectLabel": "{{count}} ablehnen"
+    "rejectLabel": "{{count}} ablehnen",
+    "typeLabel": "Gib {{phrase}} ein, um zu bestätigen",
+    "typeHelp": "Das Genehmigen jeder angezeigten Zeile oder das Einschließen blockierter Artikel erfordert die Eingabe der Phrase.",
+    "typePhrase": "approve {{count}}"
   },
   "history": {
     "clear": "Verlauf löschen…",
@@ -242,5 +248,18 @@
     "quotedPosture": "Was sich geändert hat (zitiert)",
     "quoted": "{{label}}:",
     "more": "{{count}} weitere(r) Befund(e) hier nicht angezeigt."
+  },
+  "stale": {
+    "clear": "Veraltete löschen ({{count}})…",
+    "clearTooltip": "Schließe Quell-Überwachungen, die die Überwachung nicht mehr verfolgt: Die Datei hat sich erneut geändert und ein neuerer Halt deckt sie ab, oder die Datei ist weg. Nichts wird genehmigt.",
+    "chip": "Veraltet",
+    "chipTooltip": "Die Überwachung hält diese Datei für diesen Artikel nicht mehr: Ein neuerer Halt auf derselben Datei deckt das ab, was sie jetzt hält, oder die Datei ist weg. Die Genehmigung würde nichts akzeptieren. „Veraltete löschen“ schließt sie.",
+    "title_one": "{{count}} veralteten Halt schließen?",
+    "title_other": "{{count}} veraltete Halte schließen?",
+    "text": "Jeder wird als „gelöscht“, nicht „genehmigt“ geschlossen, mit einer Notiz, dass es sich um eine Massenlöschung veralteter Halte handelt. Die neuere Halte auf derselben Datei bleibt für dich offen, damit du entscheiden kannst.",
+    "count": "Veraltete Halten geschlossen",
+    "why": "Warum sie veraltet sind",
+    "keeps": "jede Halte, die die Watch noch verfolgt, jeden anderen offenen Punkt und jeden entschiedenen Datensatz",
+    "confirm": "Schließen {{count}}"
   }
 }

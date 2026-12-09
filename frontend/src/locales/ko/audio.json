@@ -121,6 +121,8 @@
     "moreLanguages": "22개 언어 더 추가...",
     "withoutPreprocessor": "{{what}} 없이",
     "pickUnconsented": "동의 없이 가져온 클립: 확인을 위해 하나를 선택하세요",
+    "installPackFirst": "{{name}} 설치: {{adds}}를 추가합니다",
+    "languagePacks": "언어 팩 추가...",
     "speaksInLanguageDefault": "선택한 음성 없음: 이 언어의 기본 음성 {{name}}(으)로 말합니다."
   },
   "music": {
@@ -343,6 +345,39 @@
       "denied": "브라우저의 마이크 사용 권한이 거부되었습니다. 이 페이지에 대한 권한을 허용한 후 다시 녹음하세요.",
       "no-microphone": "마이크를 찾을 수 없습니다.",
       "failed": "마이크를 시작할 수 없습니다."
+    }
+  },
+  "sing": {
+    "button": "내 목소리로 노래하기",
+    "buttonRunning": "목소리로 노래하는 중…",
+    "buttonTooltip": "실험적 기능: 저장된 목소리 중 하나로 노래의 보컬을 다시 부릅니다.",
+    "title": "내 목소리로 노래하기",
+    "experimental": "실험적 기능. 노래의 보컬을 분리하여 저장된 목소리로 다시 부른 뒤 음악 위에 얹습니다. 결과의 유사성은 노래와 목소리 클립에 따라 달라집니다. 3분 길이의 노래는 1~2분 정도 소요됩니다.",
+    "song": "노래: {{name}}",
+    "songJustMade": "방금 생성된 노래",
+    "noSong": "선택된 노래가 없습니다.",
+    "choose": "노래 선택",
+    "chooseAnother": "다른 노래 선택",
+    "pickerTitle": "다시 부를 노래 선택",
+    "voice": "음성",
+    "noVoices": "저장된 목소리가 없습니다. 음성 탭에서 녹음하거나 가져온 후 다시 돌아오세요.",
+    "keepMelody": "원본 멜로디 유지",
+    "keepMelodyHelp": "켬: 새 목소리가 노래의 고유 음정을 따라 부릅니다. 끔: 가사와 타이밍은 유지하되 음정은 유지하지 않으며 더 빨리 끝납니다.",
+    "start": "시작",
+    "again": "다시 부르기",
+    "cancel": "취소",
+    "close": "닫기",
+    "failed": "노래를 다시 부를 수 없습니다.",
+    "resultPlayer": "당신의 목소리로 부른 노래",
+    "saved": "파일의 Audio 폴더에 저장되었습니다.",
+    "stages": {
+      "queued": "시작 대기 중",
+      "waiting_for_gpu": "그래픽 카드의 다른 작업이 완료되기를 기다리는 중",
+      "separate": "음성 분리 중",
+      "convert": "음성 변환 중",
+      "melody": "멜로디 재합성 중. 가장 오래 걸리는 단계이며 진행률이 표시되지 않습니다.",
+      "done": "완료",
+      "working": "작업 중"
     }
   }
 }

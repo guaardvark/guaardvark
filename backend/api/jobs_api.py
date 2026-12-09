@@ -426,6 +426,9 @@ def cleanup_stuck_jobs_route():
         logger.error(f"Error cleaning up stuck jobs: {e}", exc_info=True)
         return jsonify({"error": "Failed to clean up stuck jobs."}), 500
 
+_TASK_ENDED = frozenset({"completed", "complete", "failed", "error", "cancelled", "canceled"})
+
+
 @jobs_bp.route("/cancel_job/<string:job_id>", methods=["POST"])
 def cancel_job_route(job_id):
     """Cancel a running job and update any linked Task."""
@@ -440,17 +443,26 @@ def cancel_job_route(job_id):
         )
 
     try:
-        # Use unified progress system to cancel the process
         progress_system = get_unified_progress()
-        progress_system.cancel_process(job_id, "CANCELLED")
+        # A job that already ended is not cancelled again: its record would be
+        # rewritten as cancelled and the caller told it was stopped.
+        state = progress_system.get_job_status(job_id)
+        ended = bool(state and state.get("is_complete"))
+        cancelled = False if ended else progress_system.cancel_process(job_id, "CANCELLED")
 
         if db and Task:
             task_entry = db.session.query(Task).filter_by(job_id=job_id).first()
-            if task_entry:
+            if task_entry and str(task_entry.status or "").lower() not in _TASK_ENDED:
                 task_entry.status = "cancelled"
                 db.session.commit()
+                cancelled = True
 
-        return jsonify({"message": f"Job {job_id} cancelled."}), 200
+        if cancelled:
+            return jsonify({"id": job_id, "cancelled": True, "message": f"Job {job_id} cancelled."}), 200
+        if ended:
+            return jsonify({"id": job_id, "cancelled": False,
+                            "error": f"Job {job_id} already ended ({state.get('status')}); nothing to cancel."}), 409
+        return jsonify({"id": job_id, "cancelled": False, "error": f"No running job with id {job_id}."}), 404
     except Exception as e:
         logger.error(f"Error cancelling job {job_id}: {e}", exc_info=True)
         return jsonify({"error": "Failed to cancel job."}), 500

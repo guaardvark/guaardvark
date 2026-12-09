@@ -480,7 +480,7 @@ def launch_repl():
 
     # Create completer with dynamic completions that can see tool list etc.
     dynamic_getter = _make_dynamic_completions(state)
-    completer = make_completer(get_dynamic=dynamic_getter)
+    completer = make_completer(get_dynamic=dynamic_getter, get_cwd=lambda: state.get("cwd"))
 
     # Brief pause to let background context populate
     time.sleep(0.3)
@@ -629,7 +629,7 @@ def launch_repl():
         # Chat message
         from llx.utils import parse_file_mentions_with_metadata
         raw_line = line
-        line, attachments = parse_file_mentions_with_metadata(line)
+        line, attachments = parse_file_mentions_with_metadata(line, cwd=state.get("cwd"))
         memory = normalize_working_memory(state.get("working_memory"))
         apply_attachments(memory, attachments)
         apply_user_intent(memory, raw_line)

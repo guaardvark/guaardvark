@@ -115,7 +115,7 @@ the user's own words.
 | Film Crew: storyboard approved | `POST /api/production/<id>/storyboard/approve` | shot count, render cost, and any shots the curator flagged |
 | Voice clone | upload via `/api/audio-foundry/voice-clips/upload` | whose voice, and that they consented; refuse public figures |
 | LoRA of a person | `POST /api/cast-library/subjects/<id>/train` | whose face, and that they consented |
-| Model or LoRA download | `/models/download`, `/models/user` with `install` | size and licence |
+| Model or LoRA download | `/models/download`, `/models/user` with `install` | size and license |
 | Swarm launch | `POST /api/swarm/launch` | plan file, agent count, whether the tree is clean, merge mode |
 | Swarm merge | `POST /api/swarm/merge` | diffs reviewed, or the user asked for auto-merge |
 | Any restart of a plugin or the backend | `POST /api/plugins/<id>/restart` | what is running now and will die |

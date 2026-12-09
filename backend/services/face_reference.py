@@ -150,6 +150,13 @@ def find_faces(image_path: str) -> Dict[str, object]:
 
 def _detect_in_comfyui(image_path: str):
     """find_faces's detection, run in ComfyUI's Python: (boxes, width, height)."""
+    from backend.services.video_model_registry import _comfyui_external
+    if _comfyui_external():
+        # An external ComfyUI's Python is on another machine or in another container.
+        raise FaceCheckUnavailable(
+            "The face check needs facexlib in the backend's environment, because ComfyUI is "
+            "external. Install the PuLID-FLUX pack again from Manage Image Models: with an "
+            "external ComfyUI, that adds facexlib and filterpy to the backend.")
     from backend.services.comfyui_update_service import comfyui_python
     job = {"weights": str(detector_path()), "image": os.path.abspath(image_path), "threshold": NODE_THRESHOLD}
     try:

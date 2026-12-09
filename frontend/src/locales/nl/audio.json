@@ -121,6 +121,8 @@
     "moreLanguages": "Nog 22 talen toevoegen...",
     "withoutPreprocessor": "zonder {{what}}",
     "pickUnconsented": "Geïmporteerde clips zonder toestemming: kies er een om deze te bevestigen",
+    "installPackFirst": "Installeer {{name}}: het voegt {{adds}} toe",
+    "languagePacks": "Voeg taalpakketten toe...",
     "speaksInLanguageDefault": "Geen stem gekozen: je standaardstem voor deze taal spreekt, {{name}}."
   },
   "music": {
@@ -343,6 +345,39 @@
       "denied": "De browser kreeg geen toestemming om de microfoon te gebruiken. Geef toestemming voor deze pagina en neem dan opnieuw op.",
       "no-microphone": "Er is geen microfoon gevonden.",
       "failed": "De microfoon kon niet worden gestart."
+    }
+  },
+  "sing": {
+    "button": "Zing het in mijn stem",
+    "buttonRunning": "Zingt in jouw stem…",
+    "buttonTooltip": "Experimenteel: zing de zang van een lied opnieuw in een van je opgeslagen stemmen.",
+    "title": "Zing het in mijn stem",
+    "experimental": "Experimenteel. De zang van het lied wordt gescheiden, opnieuw gezongen in jouw opgeslagen stem en weer over de muziek geplaatst. Hoe dicht het bij het origineel komt, hangt af van het lied en van het stemfragment. Een lied van drie minuten duurt een minuut of twee.",
+    "song": "Lied: {{name}}",
+    "songJustMade": "het zojuist gemaakte lied",
+    "noSong": "Nog geen lied gekozen.",
+    "choose": "Kies een lied",
+    "chooseAnother": "Kies een ander",
+    "pickerTitle": "Kies het lied om opnieuw te zingen",
+    "voice": "Stem",
+    "noVoices": "Je hebt nog geen opgeslagen stem. Neem er een op of importeer er een op het Stem-tabblad, en kom dan terug.",
+    "keepMelody": "Houd de originele melodie",
+    "keepMelodyHelp": "Aan: de nieuwe stem zingt de eigen noten van het lied. Uit: het behoudt de woorden en timing maar niet de melodie, en is eerder klaar.",
+    "start": "Start",
+    "again": "Zing het opnieuw",
+    "cancel": "Annuleren",
+    "close": "Sluiten",
+    "failed": "Het lied kon niet opnieuw worden gezongen.",
+    "resultPlayer": "Het lied in jouw stem",
+    "saved": "Opgeslagen in Bestanden, in de Audio-map.",
+    "stages": {
+      "queued": "Wachten om te starten",
+      "waiting_for_gpu": "Wachten tot een andere taak op de GPU is voltooid",
+      "separate": "Scheiden van de Stem en de muziek",
+      "convert": "De Stem aanpassen",
+      "melody": "De melodie terugplaatsen. Dit is de langste stap en toont geen percentage.",
+      "done": "Voltooid",
+      "working": "Bezig"
     }
   }
 }

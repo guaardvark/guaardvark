@@ -95,7 +95,7 @@
     "summary_other": "{{count}} itens estão aguardando sua decisão.",
     "empty": "Nada está aguardando você.",
     "showAll": "Clique para ler o rascunho completo",
-    "more": "{{count}} a mais na página de Aprovações",
+    "more": "{{count}} a mais",
     "openOn": "Abrir na página {{page}}",
     "sections": {
       "outreach": "Rascunhos de Alcance",

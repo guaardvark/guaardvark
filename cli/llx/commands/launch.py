@@ -284,16 +284,22 @@ def _start_full_stack(console, cfg: dict, quiet: bool = False) -> dict:
         stderr=subprocess.DEVNULL,
     )
 
-    from llx.backend_bootstrap import resolve_flask_port
-    server_url = cfg.get("server_url", f"http://localhost:{resolve_flask_port(root)}")
+    from llx.backend_bootstrap import _sync_server_config, resolve_flask_port, server_url_for_port
+    # The port start.sh serves on, never cfg["server_url"]: after a lite launch
+    # that names the lite server's port.
+    server_url = server_url_for_port(resolve_flask_port(root))
     ready = _wait_for_health(server_url, tries=60, interval=1, timeout=2, started_after=spawned_at)
     if not quiet:
         if ready:
             console.print(f"[llx.success]Full stack ready[/llx.success]")
         else:
             console.print("[llx.warning]Backend may still be starting...[/llx.warning]")
+    if ready:
+        # Replace the lite URL a lite launch saved for the CLI.
+        _sync_server_config(server_url)
 
     cfg["guaardvark_root"] = str(root)
+    cfg["server_url"] = server_url
     cfg["mode"] = "full"
     save_launch_config(cfg)
     return {"root": str(root), "server_url": server_url, "ready": ready}

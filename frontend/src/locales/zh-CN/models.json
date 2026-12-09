@@ -147,11 +147,13 @@
     "ramWarnNeedsValue": "{{need}} 内存，另加 {{floor}} 安全余量",
     "ramWarnHas": "本系统拥有",
     "ramWarnHasWsl": "Ubuntu 可见",
-    "installAnyway": "仍然安装"
+    "installAnyway": "仍然安装",
+    "models3d": "3D 模型",
+    "licenceNotice": "{{model}} 受 {{licence}} 约束（{{attribution}}）。{{condition}}"
   },
   "infographicModels": {
     "title": "信息图模型",
-    "intro": "若已安装，信息图将使用 Krea 2 Turbo 渲染，否则使用 Z-Image Turbo。可在标签页中选择 Qwen-Image 2.1。Krea 2 在 Hugging Face 上有权限限制：请在模型页面接受其许可，并在安装前设置 HF_TOKEN。",
+    "intro": "如果已安装，信息图将使用 Krea 2 Turbo 渲染，否则使用 Z-Image Turbo。可以在标签页中选择 Qwen-Image 2.1。Krea 2 在 Hugging Face 上受限：请在模型页面接受其许可证，并在安装前设置 HF_TOKEN。",
     "noAssets": "未配置任何信息图模型。",
     "chooseOnTab": "在标签页中选择"
   },
@@ -178,7 +180,8 @@
       "music": "音乐",
       "imageEditing": "图像编辑",
       "imageGeneration": "图像生成",
-      "textEncoder": "文本编码器"
+      "textEncoder": "文本编码器",
+      "singer": "歌手"
     },
     "failedToLoad": "加载视频模型失败",
     "errorFetching": "获取视频模型时出现错误",
@@ -281,16 +284,16 @@
     "deleteKeeps": "您的对话、文档和其他模型"
   },
   "commercialAck": {
-    "review": "查看许可",
+    "review": "查看许可证",
     "title": "{{name}}",
-    "titleUnknown": "无记录的许可",
-    "body": "此许可允许在以下条件下进行商业用途：",
-    "bodyUnknown": "此模型没有记录允许商业使用的许可。请阅读您获取该模型时的许可，并在确认后在此处确认。",
-    "readLicence": "阅读许可",
-    "scope": "确认涵盖此许可下的所有模型。您可以在“设置 > 生成 > 商业安全模型”中撤销。",
+    "titleUnknown": "未记录许可证",
+    "body": "此许可证允许在以下条件下进行商业用途：",
+    "bodyUnknown": "未记录允许此模型商业用途的许可证。请阅读您获取该模型时的许可证，并在确认后在此处确认。",
+    "readLicence": "阅读许可证",
+    "scope": "确认涵盖此许可证下的所有模型。您可以在“设置 > 生成 > 商业安全模型”中撤销此确认。",
     "scopeUnknown": "确认仅涵盖此模型。您可以在“设置 > 生成 > 商业安全模型”中撤销。",
     "confirm": "我符合这些条件",
-    "confirmUnknown": "我已检查此许可",
+    "confirmUnknown": "我已检查此许可证",
     "notSaved": "未保存。请重试。"
   }
 }

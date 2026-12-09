@@ -163,5 +163,10 @@
     "scheduleTask": "Zaplanuj zadanie",
     "manageWordPress": "Zarządzaj Stronami WordPress",
     "wordPressConnected": "WordPress Połączony"
+  },
+  "tabs": {
+    "websites": "Witryny",
+    "wordpressSites": "Witryny WordPress",
+    "wordpressPages": "Strony WordPress"
   }
 }

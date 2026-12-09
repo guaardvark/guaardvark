@@ -267,8 +267,11 @@ function renderTailscale(s) {
     out.push(row);
   } else {
     for (const step of ts.steps) out.push(el("div", { className: "step" }, el("div", { textContent: step.text }), step.url ? el("a", { href: step.url, target: "_blank", rel: "noopener", textContent: step.url }) : ""));
-    out.push(el("div", { className: "row" }, button("Turn on", tsAction("start"), "primary"), button("Turn off", tsAction("stop"))));
+    const row = el("div", { className: "row" }, button("Turn on", tsAction("start"), "primary"), button("Turn off", tsAction("stop")));
+    if (ts.state === "needs_approval") row.append(button("Sign out of Tailscale", tsAction("logout")));
+    out.push(row);
   }
+  if (ts.account) out.push(el("p", { className: "dim", textContent: `Tailscale account: ${ts.account}. Your phone must use the same one.` }));
   if (ts.installed) {
     // Update is the same download as Install: current stable from pkgs.tailscale.com, checked against its published checksum.
     const update = button(updating ? "Updating…" : "Update Tailscale", () => act(() => api("/admin/tailscale/update", "POST")));

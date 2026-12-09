@@ -245,7 +245,6 @@ describe("workspaces", () => {
 
   it("places previously unlisted pages in a workspace", () => {
     const byId = Object.fromEntries(CORE_NAV_CATALOG.map((item) => [item.id, item]));
-    expect(byId["voice-chat"].workspace).toBe("chat");
     expect(byId.training.workspace).toBe("agents");
     expect(byId.upload.workspace).toBe("library");
     expect(byId["dev-tools"].workspace).toBe("system");

@@ -8,9 +8,81 @@ runs before any routing.
 
 import contextlib
 import logging
+import threading
 from typing import Any, Callable, Dict, Optional, Tuple
 
 logger = logging.getLogger(__name__)
+
+# The message each session's current turn wrote on arrival, as
+# {session_id: (turn_mark, row_id, text)}. The routes downstream (brain tiers,
+# intercepts, the engine) each used to save the question themselves, late in
+# the turn; they now find it here and do not write it twice, and the engine's
+# history leaves it out because the turn sends it as the new message.
+_ARRIVED: Dict[str, Tuple[int, int, str]] = {}
+_ARRIVED_LOCK = threading.Lock()
+
+
+def save_question_on_arrival(app, *, session_id: str, turn_mark: int, message: str,
+                             options: Optional[Dict[str, Any]] = None, project_id=None,
+                             image_url: Optional[str] = None, image_urls=None,
+                             has_image: bool = False) -> Optional[int]:
+    """Write the person's message before the turn does anything else.
+
+    A turn can stall in retrieval, a model load or a wedged previous turn; the
+    message must survive that, a refresh and a restart, and be in the history
+    the next turn reads. Returns the row id, or None when nothing was saved.
+    """
+    text = (message or "").strip()
+    if not text or (options or {}).get("persist", True) is False:
+        return None
+    extra = None
+    if has_image:
+        extra = {"hasImage": True, "imageUrl": image_url, "messageType": "image_upload"}
+        if isinstance(image_urls, list) and len(image_urls) > 1:
+            extra["imageUrls"] = list(image_urls)
+    try:
+        with app.app_context():
+            from backend.models import LLMMessage, LLMSession, db
+            session = db.session.get(LLMSession, session_id)
+            if session is None:
+                db.session.add(LLMSession(id=session_id, user="default", project_id=project_id))
+                db.session.flush()
+            elif project_id and not session.project_id:
+                session.project_id = project_id
+            row = LLMMessage(session_id=session_id, role="user", content=message,
+                             extra_data=extra, project_id=project_id)
+            db.session.add(row)
+            db.session.commit()
+            row_id = row.id
+    except Exception:
+        logger.exception("Could not save the message for session %s on arrival", session_id)
+        return None
+    with _ARRIVED_LOCK:
+        _ARRIVED[session_id] = (turn_mark, row_id, text)
+    return row_id
+
+
+def arrived_question(session_id: str, text: Optional[str] = None) -> Optional[int]:
+    """Row id of the message the session's current turn saved on arrival.
+
+    With ``text``, only when that is the same message: a save of anything else
+    (a slash command's display line, a plan step) is a different row.
+    """
+    with _ARRIVED_LOCK:
+        entry = _ARRIVED.get(session_id)
+    if not entry:
+        return None
+    if text is not None and (text or "").strip() != entry[2]:
+        return None
+    return entry[1]
+
+
+def forget_arrived_question(session_id: str, turn_mark: int) -> None:
+    """The turn is over (or never started): its message is ordinary history now."""
+    with _ARRIVED_LOCK:
+        entry = _ARRIVED.get(session_id)
+        if entry and entry[0] == turn_mark:
+            _ARRIVED.pop(session_id, None)
 
 
 def build_router(app) -> Tuple[Any, Any, Optional[str]]:
@@ -183,6 +255,7 @@ def run_chat_turn(
     finally:
         interactive_turn.close()
         end_turn(session_id)
+        forget_arrived_question(session_id, turn_mark)
         # The next turn on this thread gets a fresh emitter.
         try:
             set_chat_emit_fn(None)

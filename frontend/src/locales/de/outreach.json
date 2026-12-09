@@ -51,7 +51,8 @@
     "toggle": "toggle fehlgeschlagen: {{error}}",
     "stop": "stop fehlgeschlagen: {{error}}",
     "resume": "resume fehlgeschlagen: {{error}}",
-    "citation": "citation fetch fehlgeschlagen: {{error}}"
+    "citation": "citation fetch fehlgeschlagen: {{error}}",
+    "unapprove": "konnte nicht zurücksenden: {{error}}"
   },
   "info": {
     "profileSaved": "Profil gespeichert. Entwürfe, Links und Snippets werden nun daraus bezogen.",
@@ -59,15 +60,16 @@
     "approved": "Entwurf #{{id}} freigegeben.",
     "rejected": "Entwurf #{{id}} abgelehnt.",
     "redrafted": "Neu entworfen (Note {{grade}}): {{reason}}",
-    "saved": "Entwurf #{{id}} gespeichert. Er ist noch in der Warteschlange und wurde noch nicht gepostet.",
+    "saved": "Entwurf #{{id}} gespeichert. Nicht gepostet.",
     "updatedDraft": "Entwurf #{{id}} aktualisiert. Er befindet sich in der Warteschlange und wartet auf Freigabe.",
     "createdDraft": "Entwurf #{{id}} erstellt. Er befindet sich in der Warteschlange und wartet auf Freigabe.",
     "passQueued": "{{platform}} Pass wurde zur Job-Warteschlange als Aufgabe #{{id}} hinzugefügt.",
     "scouted": "{{host}} ({{source}}) gescoutet. Thema vorausgefüllt – bearbeite es vor dem Entwurf.",
     "scoutedUrl": "URL",
-    "postingStopped": "Alle öffentlichen Posts gestoppt. {{count}} Warteschlangen-Verbindungen werden auf der Freigabenseite zurückgehalten.",
+    "postingStopped": "Alle öffentlichen Posts gestoppt. {{count}} gehaltene Verbindungen-Veröffentlichungen warten auf der Kontaktaufnahme-Seite.",
     "inFlight": "Die {{count}} bereits gesendeten Inhalte konnten nicht zurückgerufen werden.",
-    "postingResumed": "Öffentliches Posten fortgesetzt. Zurückgehaltene Verbindungen werden weiterhin auf der Freigaben-Seite veröffentlicht."
+    "postingResumed": "Öffentliches Posten fortgesetzt. Gehaltene Verbindungen-Veröffentlichungen warten weiterhin auf der Kontaktaufnahme-Seite.",
+    "backToWaiting": "Entwurf #{{id}} wartet erneut auf Genehmigung."
   },
   "header": {
     "title": "Kontaktaufnahme",
@@ -86,8 +88,9 @@
     "stopPosting": "Alles öffentliche Posten stoppen",
     "lastPass": "Letzter Durchgang: <jobLink>Auftrag #{{id}}</jobLink>",
     "refresh": "Aktualisieren",
-    "postingStoppedAlert": "Das gesamte öffentliche Posten ist gestoppt: Die Kontaktaufnahme und Verbindungen veröffentlichen nichts, bis du das Posten fortsetzt. Freigegebene Entwürfe der Kontaktaufnahme bleiben freigegeben; anstehende Veröffentlichungen von Verbindungen warten auf der Freigaben-Seite.",
-    "howItWorks": "Scout/draft runs stellen Kommentare hier in die Warteschlange und nichts wird gepostet, bis du es freigibst. Freigebene Reddit-, YouTube- und Facebook-Entwürfe werden dann von selbst, nacheinander, je nach Posting-Limits veröffentlicht; der Discord-Bot sendet Discord-Entwürfe."
+    "postingStoppedAlert": "Alle öffentlichen Posts sind gestoppt: Kontaktaufnahme und Verbindungen veröffentlichen nichts, bis du fortsetzt. Genehmigte Kontaktaufnahme-Entwürfe bleiben genehmigt; gehaltene Verbindungen-Veröffentlichungen warten auf der Kontaktaufnahme-Seite.",
+    "howItWorks": "Scout/draft runs stellen Kommentare hier in die Warteschlange und nichts wird gepostet, bis du es freigibst. Freigebene Reddit-, YouTube- und Facebook-Entwürfe werden dann von selbst, nacheinander, je nach Posting-Limits veröffentlicht; der Discord-Bot sendet Discord-Entwürfe.",
+    "accounts": "Konten"
   },
   "profile": {
     "title": "Was du bewirbst",
@@ -123,7 +126,11 @@
     "grade": "Stufe {{grade}}",
     "emptyDraft": "(leerer Entwurf)",
     "rejectAll": "Alle ablehnen ({{count}})",
-    "rejectAllTooltip": "Lehne jeden Entwurf hier ab, egal ob wartend oder freigegeben, damit keiner davon gepostet wird"
+    "rejectAllTooltip": "Lehne jeden Entwurf hier ab, egal ob wartend oder freigegeben, damit keiner davon gepostet wird",
+    "approvedEditNote": "Genehmigt und in der Post-Warteschlange. Es kann hier noch umgeschrieben werden, bis das Posten beginnt; Gespeicherte Änderungen behalten ihren Platz in der Warteschlange.",
+    "postTo": "an {{account}} posten",
+    "newDraft": "Antwort- oder Share-Entwurf",
+    "newPost": "An ein Konto posten"
   },
   "source": {
     "title": "Quelle",
@@ -177,7 +184,8 @@
     "fixWarnings": "Prüfungs-Warnungen beheben (Länge / Bewertung / leerer Entwurf), bevor du freigibst.",
     "saveEdits": "Änderungen speichern",
     "reject": "Ablehnen",
-    "note": "Ein freigegebener Reddit-, YouTube- oder Facebook-Entwurf wird der Posting-Warteschlange hinzugefügt und wird von selbst veröffentlicht; der Discord-Bot sendet Discord-Entwürfe. Ablehnen entfernt ihn aus der Warteschlange."
+    "note": "Ein freigegebener Reddit-, YouTube- oder Facebook-Entwurf wird der Posting-Warteschlange hinzugefügt und wird von selbst veröffentlicht; der Discord-Bot sendet Discord-Entwürfe. Ablehnen entfernt ihn aus der Warteschlange.",
+    "backToWaiting": "Zurück auf Warten"
   },
   "selected": {
     "title": "Ausgewählter Entwurf",
@@ -253,8 +261,8 @@
   "postingDialog": {
     "resumeTitle": "Öffentliches Posten fortsetzen?",
     "stopTitle": "Öffentliches Posten stoppen?",
-    "resumeBody": "Posts können wieder veröffentlicht werden. Zurückgehaltene Verbindungen bleiben auf der Freigaben-Seite, bis sie von jemandem freigegeben werden; freigebene Kontaktaufnahme-Entwürfe werden wieder aus der Warteschlange gepostet, solange die Kontaktaufnahme aktiviert ist.",
-    "stopBody": "Nichts wird von dieser Installation öffentlich gepostet, bis du die Funktion wieder aktivierst: keine Antworten oder Shares der Kontaktaufnahme und keine Veröffentlichungen der Verbindungen, einschließlich geplanter, Chat- und MCP-Anfragen. Wartende Veröffentlichungen der Verbindungen werden auf der Freigaben-Seite zurückgehalten und müssen erneut genehmigt werden; genehmigte Entwürfe der Kontaktaufnahme bleiben genehmigt. Ein Beitrag, der bereits gesendet wird, kann dennoch noch veröffentlicht werden. Dies ist unabhängig vom Schalter für die Aktivierung der Kontaktaufnahme.",
+    "resumeBody": "Posts können wieder veröffentlicht werden. Gehaltene Verbindungen-Veröffentlichungen bleiben auf der Kontaktaufnahme-Seite, bis sie von jemandem genehmigt werden; genehmigte Kontaktaufnahme-Entwürfe werden wieder aus der Warteschlange gepostet, während die Kontaktaufnahme aktiviert ist.",
+    "stopBody": "Bis du fortfährst, wird nichts öffentlich von dieser Installation gepostet: keine Antworten oder Shares der Kontaktaufnahme und keine Veröffentlichungen der Verbindungen, einschließlich geplanter, Chat- und MCP-Anfragen. In der Warteschlange befindliche Veröffentlichungen der Verbindungen werden auf der Seite der Kontaktaufnahme zurückgehalten und müssen erneut genehmigt werden; genehmigte Entwürfe der Kontaktaufnahme bleiben genehmigt. Ein Post, der bereits gesendet wird, kann trotzdem noch rausgehen. Dies ist getrennt vom Schalter für die Aktivierung der Kontaktaufnahme.",
     "cancel": "Abbrechen",
     "resume": "Posten fortsetzen",
     "stop": "Posten stoppen"
@@ -367,5 +375,40 @@
   },
   "find": {
     "help": "Suche nach Beiträgen, die eine Antwort verdienen. Entwürfe landen in „Warten“, wenn ein Durchgang abgeschlossen ist."
+  },
+  "materials": {
+    "tab": "Materialien",
+    "help": "Die Links und Videos, die ein Entwurf teilen kann. Für jede Diskussion wird das passende ausgewählt oder keines. Gib an, was jeder Artikel zeigt: daraus wird die Auswahl getroffen.",
+    "add": "Hinzufügen",
+    "url": "Link",
+    "fill": "Ausfüllen",
+    "fillTooltip": "Lies den Titel und die Beschreibung der Seite aus dem Link",
+    "title": "Titel",
+    "description": "Was es zeigt",
+    "topics": "Passende Themen",
+    "topicsHelp": "Kommagetrennt, zum Beispiel: Videogenerierung, ComfyUI",
+    "empty": "Noch nichts zum Teilen. Füge einen Link hinzu oder fülle deine Seite, dein Repo und deine Videos unter „Was du bewirbst“ aus.",
+    "noDescription": "keine Beschreibung",
+    "needsDescription": "Ohne eine Beschreibung dessen, was es zeigt, wird dieser Artikel selten ausgewählt",
+    "enabled": "{{title}} verwenden",
+    "used_one": "In {{count}} Entwurf, zuletzt {{when}}",
+    "used_other": "In {{count}} Entwürfen, zuletzt {{when}}",
+    "neverUsed": "Noch in keinem Entwurf verwendet",
+    "restingToday": "ruht bis morgen",
+    "useIn": "Verwendung in",
+    "uses": {
+      "comment": "Kommentare",
+      "share": "Link-Posts"
+    },
+    "fromProfile": "Aus dem, was du bewirbst",
+    "remove": "Aus dem Bin entfernen",
+    "picked": "Shares: {{title}}",
+    "linksHeading": "Links und Videos",
+    "imagesHeading": "Bilder",
+    "imagesHelp": "Infografiken für die eigenen Posts der Kontaktaufnahme. Der Picker wählt diese noch nicht für Kommentare aus.",
+    "sharesNothing": "Teilt nichts aus dem Bin",
+    "change": "Ändern",
+    "noLink": "Kein Link",
+    "changedUnsaved": "Geändert. Speichere die Änderungen oder bestätige sie, um sie zu behalten."
   }
 }

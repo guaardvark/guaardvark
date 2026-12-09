@@ -980,7 +980,7 @@ def _listed_chat_model(requested: str, available_models) -> "str | None":
 
 def _chat_model_block_reason(model_name: str) -> "str | None":
     """Why Commercial-safe models refuses switching chat to ``model_name``, or
-    None. The licence is the chat model catalog's; a model outside it has none
+    None. The license is the chat model catalog's; a model outside it has none
     on record."""
     from backend.services import ollama_model_catalog
     return ollama_model_catalog.commercial_block_reason(model_name)

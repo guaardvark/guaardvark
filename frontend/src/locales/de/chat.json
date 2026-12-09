@@ -231,7 +231,7 @@
     "decline": "Ablehnen",
     "approvalPrompt": "Diese Aktion benötigt deine Freigabe. Fortfahren?",
     "approve": "Freigeben",
-    "alwaysApproveTooltip": "Führe {{tool}} von nun an ohne Nachfrage aus. Dies kannst du auf der Seite Freigaben rückgängig machen.",
+    "alwaysApproveTooltip": "Führe {{tool}} von nun an ohne Nachfrage aus. Rückgängig machen auf der Agentenwerkzeuge-Seite.",
     "alwaysApprove": "Immer freigeben",
     "reject": "Ablehnen",
     "parameters": "Parameter",
@@ -367,6 +367,10 @@
       "label": "Film Crew",
       "hint": "Verwandle eine Idee in einen Kurzfilm"
     },
+    "varkvid": {
+      "label": "VarkVid",
+      "hint": "Verwandle eine kurze Notiz oder ein Skript in ein erzähltes Video"
+    },
     "file": {
       "label": "Datei",
       "hint": "Schreibe ein Dokument, eine Tabelle oder eine Code-Datei",
@@ -398,6 +402,37 @@
     "plan": {
       "label": "Plan",
       "hint": "Schau es dir zuerst an und ändere nichts, bis du einen Plan genehmigt hast"
+    }
+  },
+  "agentUndo": {
+    "kept": "Dieser Schritt hat {{files}} geändert. Eine Kopie des ursprünglichen Zustands wird aufbewahrt.",
+    "undone": "Die Änderung an {{files}} wurde rückgängig gemacht.",
+    "expired": "Dieser Schritt hat {{files}} geändert. Die Kopie zum Rückgängigmachen wird nicht mehr aufbewahrt (nur die letzten 50 Änderungen werden gespeichert).",
+    "notKept": "Dieser Schritt hat {{files}} geändert. Er kann nicht rückgängig gemacht werden: {{reason}}.",
+    "conflicts": "Geändert seit: {{files}}. Das Rückgängigmachen führt jetzt auch zum Verlust dieser späteren Änderungen.",
+    "undo": "Rückgängig machen",
+    "undoAnyway": "Trotzdem rückgängig machen",
+    "keep": "Beibehalten"
+  },
+  "camera": {
+    "start": "Kamera an: Der Assistent sieht, was du ihm zeigst",
+    "stop": "Kamera ausschalten",
+    "on": "Kamera an",
+    "device": "Kamera",
+    "deviceN": "Kamera {{n}}",
+    "useFrame": "Diesen Frame verwenden",
+    "frameAttached": "Frame an deine nächste Nachricht angehängt.",
+    "noComposer": "Öffne die Chat-Seite, um einen Frame anzuhängen.",
+    "seenAt": "Gesehen um {{time}}",
+    "privacyNote": "Jede Nachricht nimmt einen Frame auf. Frames bleiben für Sekunden im Speicher und werden nie gespeichert; die Antwort wird wie jede Chat-Nachricht aufbewahrt.",
+    "errors": {
+      "blocked": "Der Kamerazugriff ist blockiert. Erlaube ihn für diese Seite im Browser und versuche es erneut.",
+      "noCamera": "Keine Kamera gefunden.",
+      "busy": "Die Kamera wird von einer anderen Anwendung verwendet.",
+      "insecure": "Die Kamera benötigt HTTPS oder localhost.",
+      "unsupported": "Dieser Browser kann keine Kamera öffnen.",
+      "startFailed": "Die Kamera konnte nicht gestartet werden: {{reason}}",
+      "ended": "Die Kamera wurde gestoppt (ausgesteckt oder von einer anderen Anwendung belegt)."
     }
   }
 }

@@ -104,7 +104,16 @@
   "gpuGate": {
     "queued": "{{reason}}。新的任务将排队，并在 GPU 空闲时自动开始。",
     "blocked": "{{reason}}。当显卡空闲时，按钮将解锁。",
-    "job": "任务：{{detail}}"
+    "job": "任务：{{detail}}",
+    "noGpu": {
+      "images": "此机器没有 GPU，而图像生成需要 GPU：图像模型太大或运行速度太慢，无法在处理器上运行。",
+      "imageEdit": "此机器没有 GPU，而照片编辑需要 GPU：编辑模型在 ComfyUI 中通过显卡运行。",
+      "video": "此机器没有 GPU，而视频生成需要 GPU：视频模型只能在显卡上运行。",
+      "musicVideo": "此机器没有 GPU，而音乐视频需要 GPU：每一帧都由图像模型和视频模型渲染。",
+      "filmCrew": "此机器没有 GPU，而 Film Crew 需要 GPU 来渲染其分镜和镜头。",
+      "upscaling": "此机器没有 GPU，而超分辨率需要 GPU：超分辨率服务在显卡上运行其模型。",
+      "works": "对话、文档搜索、语音和代码 Swarm 无需 GPU 即可运行（查看 docs/HARDWARE.md）。"
+    }
   },
   "shortcuts": {
     "groups": {
@@ -243,5 +252,37 @@
     "changeElsewhere": "可以在 {{machine}} 本机上开启网络访问，也可以在本设备的“设置 → 访问”中输入 API 密钥登录后开启。",
     "failed": "无法更改网络访问。",
     "failedWithError": "无法更改网络访问：{{error}}"
+  },
+  "promptWand": {
+    "rewrite": "使用您的对话模型重写此提示词。结果将显示在框中供您阅读和编辑；生成过程本身永远不会重写提示词。",
+    "rewriteMotion": "使用您的对话模型重写此动作提示词：描述什么在移动以及摄像机如何表现，而非新场景。结果将显示在框中供您阅读和编辑。",
+    "rewriteMusic": "根据你选择的流派、情绪和乐器标签，使用你的对话模型将此描述重写为风格标签。标签将放入框中供你阅读和编辑，标签芯片将被清除，因为它们已包含在标签中。",
+    "rewriting": "正在使用你的对话模型重写...",
+    "more": "更多重写方式",
+    "back": "上一个版本（{{n}} / {{count}}）",
+    "forward": "下一个版本（{{n}} / {{count}}）",
+    "detail": "更多细节",
+    "detailHelp": "添加材质、光影、背景和微小细节",
+    "detailMotion": "更多动作细节",
+    "detailMotionHelp": "描述每个部分的运动方式和摄像机节奏",
+    "detailMusicHelp": "列出更多乐器、节奏感和制作风格",
+    "shorter": "更简短",
+    "shorterHelp": "保留主体、动作和场景，去除其余内容",
+    "shorterMotionHelp": "一句话：主要动作和摄像机",
+    "shorterMusicHelp": "四到六个标签：流派、主乐器、情绪",
+    "cinematic": "更具电影感",
+    "cinematicHelp": "摄像机角度、戏剧性光影、深度和调色",
+    "cinematicMotion": "更大胆的镜头移动",
+    "cinematicMotionHelp": "一个刻意的镜头移动；保留原有动作",
+    "variations": "变体",
+    "variationsHelp": "提供三个不同的版本供选择",
+    "variationsOne": "每次一个提示词",
+    "instruction": "告诉魔法棒要修改什么",
+    "instructionPlaceholder": "告诉它要修改什么，例如：改为夜晚",
+    "instructionSend": "应用此修改并重写",
+    "pick": "选择一个变体放入框中：",
+    "pickClose": "关闭变体",
+    "unchanged": "没有对话模型重写内容。请检查 Ollama 是否正在运行且已安装对话模型。",
+    "failed": "重写失败：{{error}}"
   }
 }

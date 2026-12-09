@@ -6,9 +6,16 @@ four-layer fp16 conv stack over 64 channels was clean up to 512x512 and returned
 NaN and garbage from 768x768 on with it, and clean at every size without it.
 The tiled upscale broke the same way (plugins/upscaling/scripts/alloc_conf.sh).
 
+Under WSL2 it breaks CUDA itself: on Windows 11 + WSL2 (RTX 4070, driver 610.60,
+torch 2.14.1+cu132) Realistic Vision failed 3 of 3 renders in the VAE decode with
+"CUDA driver error: device not ready / Failed to create GPU mapping", and every
+job after it hit a CUDACachingAllocator INTERNAL ASSERT until a restart; with
+expandable_segments:False it rendered (issue #506; pytorch/pytorch#192330
+reports expandable segments failing in cuMemSetAccess on WSL2).
+
 start.sh, start_celery.sh and the modules that set the variable in their own
 process (the image and video generators, indexing) all ask here, so they agree:
-on CUDA the options they always had, on ROCm the same options with
+on CUDA the options they always had, on ROCm and under WSL the same options with
 expandable_segments:False.
 
     python -m backend.utils.alloc_conf [options]
@@ -57,31 +64,47 @@ def torch_is_rocm() -> bool:
     return bool(getattr(torch.version, "hip", None))
 
 
-def for_this_torch(options: str = BACKEND_DEFAULT, rocm: Optional[bool] = None) -> str:
-    """``options`` as given on CUDA; on ROCm with expandable_segments turned off."""
+def on_wsl() -> bool:
+    """True inside Windows Subsystem for Linux."""
+    if os.environ.get("WSL_DISTRO_NAME") or os.environ.get("WSL_INTEROP"):
+        return True
+    try:
+        return "microsoft" in Path("/proc/sys/kernel/osrelease").read_text(encoding="utf-8").lower()
+    except OSError:
+        return False
+
+
+def for_this_torch(options: str = BACKEND_DEFAULT, rocm: Optional[bool] = None,
+                   wsl: Optional[bool] = None) -> str:
+    """``options`` as given on CUDA; on ROCm and under WSL with expandable_segments turned off."""
     if rocm is None:
         rocm = torch_is_rocm()
-    if not rocm:
+    if wsl is None:
+        wsl = on_wsl()
+    if not (rocm or wsl):
         return options
     parts = [p.strip() for p in options.split(",") if p.strip()]
     return ",".join(_OFF if p.replace(" ", "") == _ON else p for p in parts)
 
 
 def apply(options: str = BACKEND_DEFAULT, *, override: bool = False,
-          rocm: Optional[bool] = None) -> str:
+          rocm: Optional[bool] = None, wsl: Optional[bool] = None) -> str:
     """Set the variable for this process and return what it now holds.
 
     Unset (or ``override``): ``for_this_torch(options)``. Already set: kept,
-    except that on ROCm expandable_segments:True becomes False, whoever set it
-    (a start script from before this helper, or another module)."""
+    except that on ROCm and under WSL expandable_segments:True becomes False,
+    whoever set it (a start script from before this helper, or another module)."""
     if rocm is None:
         rocm = torch_is_rocm()
+    if wsl is None:
+        wsl = on_wsl()
     current = os.environ.get(VARIABLE)
-    wanted = for_this_torch(options if (override or current is None) else current, rocm=rocm)
+    wanted = for_this_torch(options if (override or current is None) else current, rocm=rocm, wsl=wsl)
     if wanted != current:
         os.environ[VARIABLE] = wanted
         if current is not None and not override:
-            logger.warning("%s: expandable_segments turned off on ROCm (was %s)", VARIABLE, current)
+            logger.warning("%s: expandable_segments turned off on %s (was %s)",
+                           VARIABLE, "ROCm" if rocm else "WSL", current)
     return wanted
 
 

@@ -175,7 +175,7 @@ const TrainingLibrariesModal = ({
       setBaseError(err.message || translate("dialogs.trainingLibraries.baseModelsReadFailed"));
     }
   }, []);
-  // A licence confirmed in a row opens up every row under it.
+  // A license confirmed in a row opens up every row under it.
   useCommercialAckRefresh(fetchBaseModels);
 
   const fetchStatus = useCallback(async () => {

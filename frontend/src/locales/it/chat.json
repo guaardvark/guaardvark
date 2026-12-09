@@ -231,7 +231,7 @@
     "decline": "Rifiuta",
     "approvalPrompt": "Questa azione richiede la tua approvazione. Procedi?",
     "approve": "Approva",
-    "alwaysApproveTooltip": "Esegui {{tool}} senza chiedere d'ora in poi. Annulla nella pagina delle Approvazioni.",
+    "alwaysApproveTooltip": "Esegui {{tool}} senza chiedere d'ora in poi. Annullalo nella pagina Strumenti Agente.",
     "alwaysApprove": "Approva sempre",
     "reject": "Rifiuta",
     "parameters": "Parametri",
@@ -367,6 +367,10 @@
       "label": "Film Crew",
       "hint": "Trasforma un'idea in un corto"
     },
+    "varkvid": {
+      "label": "VarkVid",
+      "hint": "Trasforma un breve o uno script in un video narrato"
+    },
     "file": {
       "label": "File",
       "hint": "Scrivi un documento, un foglio di calcolo o un file di Codice",
@@ -398,6 +402,37 @@
     "plan": {
       "label": "Piano",
       "hint": "Esaminalo prima e non cambiare nulla finché non approvi il piano"
+    }
+  },
+  "agentUndo": {
+    "kept": "Questo passaggio ha modificato {{files}}. Viene conservata una copia di ciò che c'era.",
+    "undone": "La modifica a {{files}} è stata annullata.",
+    "expired": "Questo passaggio ha modificato {{files}}. La copia per l'annullamento non è più conservata (vengono mantenute solo le ultime 50 modifiche).",
+    "notKept": "Questo passaggio ha modificato {{files}}. Non può essere annullato: {{reason}}.",
+    "conflicts": "Modificato da: {{files}}. Annullare ora comporta anche la perdita di quelle modifiche successive.",
+    "undo": "Annulla",
+    "undoAnyway": "Annulla comunque",
+    "keep": "Lascia così"
+  },
+  "camera": {
+    "start": "Fotocamera attiva: l'assistente vede ciò che gli mostri",
+    "stop": "Disattiva la fotocamera",
+    "on": "Fotocamera attiva",
+    "device": "Fotocamera",
+    "deviceN": "Fotocamera {{n}}",
+    "useFrame": "Usa questo fotogramma",
+    "frameAttached": "Fotogramma allegato al tuo prossimo messaggio.",
+    "noComposer": "Apri la pagina Chat per allegare un fotogramma.",
+    "seenAt": "Visto alle {{time}}",
+    "privacyNote": "Ogni messaggio cattura un fotogramma. I fotogrammi restano in memoria per pochi secondi e non vengono mai salvati; la risposta viene conservata come ogni altro messaggio della chat.",
+    "errors": {
+      "blocked": "L'accesso alla fotocamera è bloccato. Autorizzalo per questo sito nel browser, quindi riprova.",
+      "noCamera": "Nessuna fotocamera trovata.",
+      "busy": "La telecamera è in uso da un'altra applicazione.",
+      "insecure": "La telecamera richiede HTTPS o localhost.",
+      "unsupported": "Questo browser non può Apri una telecamera.",
+      "startFailed": "La telecamera non è riuscita ad avviarsi: {{reason}}",
+      "ended": "La telecamera si è interrotta (scollegata o occupata da un'altra applicazione)."
     }
   }
 }

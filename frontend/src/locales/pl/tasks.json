@@ -43,44 +43,81 @@
     "resumeHelp": "Trafia na koniec kolejki i renderuje klipy, których jeszcze nie ukończyła.",
     "keepGoingHelp": "Odwołuje wstrzymanie; seria działa dalej."
   },
-  "notFound": "Zadanie {{id}} nie zostało znalezione",
-  "queue": {
-    "started": "Rozpoczęto przetwarzanie kolejki zadań",
-    "failed": "Błąd przetwarzania kolejki: {{error}}"
+  "media": {
+    "title": "Zlecenia mediów",
+    "intro": "Partie wideo, Teledyski, partie obrazów i renderowanie w edytorze podczas jego działania. Zakończone partie pozostają na tej liście.",
+    "refresh": "Odśwież zlecenia mediów",
+    "empty": "Brak zleceń mediów.",
+    "emptyFiltered": "Brak pasujących zleceń mediów.",
+    "showAll": "Pokaż wszystkie",
+    "kind": "Rodzaj",
+    "kinds": {
+      "all": "Wszystkie",
+      "video": "Wideo",
+      "musicVideo": "Teledysk",
+      "render": "Render",
+      "image": "Partia obrazów"
+    },
+    "state": {
+      "label": "Stan",
+      "all": "Wszystkie",
+      "active": "Aktywne",
+      "finished": "Zakończone"
+    },
+    "label": "Etykieta",
+    "status": "Status",
+    "progress": "Postęp",
+    "actions": "Akcje",
+    "cancel": "Anuluj",
+    "cancelTitle": "Anuluj {{label}}",
+    "cancelDescription": "To zlecenie zostanie przerwane. Obraz lub klip, który jest obecnie renderowany, zostanie przerwany.",
+    "keeps": {
+      "clips": "klipy już zapisane",
+      "images": "obrazy już zapisane"
+    },
+    "cancelled": "Zlecenie mediów anulowane",
+    "cancelRefused": "Nie można anulować tego zlecenia",
+    "cancelFailed": "Anulowanie nie powiodło się",
+    "loadFailed": "Nie można załadować zleceń mediów"
   },
-  "created": "Zadanie utworzone pomyślnie",
-  "updated": "Zadanie zaktualizowane pomyślnie",
-  "saveFailed": "Nie udało się zapisać zadania: {{error}}",
-  "deleted": "Zadanie usunięte pomyślnie",
-  "duplicatedWithId": "Zadanie powielone pomyślnie (ID: {{id}})",
-  "duplicated": "Zadanie zostało pomyślnie zduplikowane",
-  "duplicateFailed": "Nie udało się zduplikować zadania: {{error}}",
+  "notFound": "Zlecenie {{id}} nie zostało znalezione",
+  "queue": {
+    "started": "Rozpoczęto przetwarzanie kolejki zleceń",
+    "failed": "Błąd przetwarzania kolejki zleceń: {{error}}"
+  },
+  "created": "Zlecenie utworzone",
+  "updated": "Zlecenie zaktualizowane",
+  "saveFailed": "Błąd zapisu zlecenia: {{error}}",
+  "deleted": "Zlecenie usunięte",
+  "duplicatedWithId": "Zlecenie skopiowane (ID: {{id}})",
+  "duplicated": "Zlecenie skopiowane",
+  "duplicateFailed": "Nie udało się skopiować zlecenia: {{error}}",
   "delete": {
-    "title": "Usuń to zadanie",
+    "title": "Usuń to zlecenie",
     "description": "\"{{name}}\" zostało usunięte.",
-    "thisTask": "to zadanie",
-    "confirm": "Usuń zadanie",
+    "thisTask": "to zlecenie",
+    "confirm": "Usuń zlecenie",
     "keeps": "już zapisany plik wynikowy"
   },
-  "deleteFailed": "Nie udało się usunąć zadania: {{error}}",
+  "deleteFailed": "Nie udało się usunąć zlecenia: {{error}}",
   "start": {
-    "invalid": "Nieprawidłowe dane zadania",
-    "starting": "Uruchamianie zadania: {{name}}",
-    "unnamed": "Zadanie bez nazwy",
-    "failed": "Nie udało się uruchomić zadania: {{error}}",
-    "started": "Zadanie \"{{name}}\" zostało pomyślnie uruchomione"
+    "invalid": "Nieprawidłowe dane zlecenia",
+    "starting": "Uruchamianie zlecenia: {{name}}",
+    "unnamed": "Zlecenie bez nazwy",
+    "failed": "Nie udało się uruchomić zlecenia: {{error}}",
+    "started": "Zlecenie \"{{name}}\" uruchomione"
   },
   "clear": {
-    "none": "Brak zadań do usunięcia",
+    "none": "Brak zleceń do usunięcia",
     "title": "Usuń wszystkie zlecenia",
     "description": "Każde zlecenie zostanie usunięte, także te ukryte przez filtr.",
     "keeps": "już zapisane pliki wynikowe",
-    "tasksFact": "Zadania",
+    "tasksFact": "Zlecenia",
     "onScreen": "Na ekranie",
     "confirm": "Usuń wszystko",
-    "clearing": "Usuwanie wszystkich zadań...",
-    "done": "Pomyślnie usunięto {{count}} zadań",
-    "failed": "Nie udało się usunąć zadań: {{error}}"
+    "clearing": "Usuwanie wszystkich zleceń...",
+    "done": "Usunięto {{count}} zleceń",
+    "failed": "Nie udało się usunąć zleceń: {{error}}"
   },
   "title": "Zlecenia",
   "counts": {
@@ -88,13 +125,14 @@
     "queued": "{{count}} W kolejce",
     "running": "{{count}} W trakcie"
   },
-  "runQueue_few": "Uruchom {{count}} zadań",
-  "runQueue_many": "Uruchom {{count}} zadań",
-  "runQueue_one": "Uruchom {{count}} zadanie",
+  "runQueue_few": "Uruchom {{count}} zleceń",
+  "runQueue_many": "Uruchom {{count}} zleceń",
+  "runQueue_one": "Uruchom {{count}} zlecenie",
   "clearAll": "Wyczyść wszystko",
   "newJob": "Nowe zadanie",
   "newMenu": {
-    "code": "Generowanie Kodu",
+    "text": "Tekst",
+    "code": "Plik z Kodem",
     "csv": "Plik CSV",
     "content": "Generowanie treści",
     "analysis": "Analiza danych",
@@ -103,9 +141,9 @@
   "typeFilter": {
     "label": "Typ",
     "all": "Wszystkie typy",
-    "code": "Gen. Kodu",
+    "code": "Plik z Kodem",
     "csv": "Plik CSV",
-    "content": "Treść",
+    "content": "Tekst",
     "analysis": "Analiza",
     "bulk": "Treść masowa",
     "website": "Witryna",
@@ -113,14 +151,14 @@
   },
   "types": {
     "file_generation": "Plik CSV",
-    "code_generation": "Kod",
-    "content_generation": "Treść",
+    "code_generation": "Plik z Kodem",
+    "content_generation": "Tekst",
     "bulk_content_generation": "Treść masowa",
     "data_analysis": "Analiza",
     "website_analysis": "Witryna",
     "custom": "Własne"
   },
-  "loading": "Ładowanie zadań...",
+  "loading": "Ładowanie zleceń...",
   "emptyTitle": "Brak zleceń",
   "emptyDescription": "Użyj przycisku Nowe zadanie, aby dodać zlecenie.",
   "emptyFilteredTitle": "Żadne zlecenie nie pasuje",
@@ -136,10 +174,11 @@
     "cancel": "Anuluj",
     "edit": "Edytuj",
     "duplicate": "Duplikuj",
-    "newCode": "Nowa Generacja Kodu",
-    "newCsv": "Nowy plik CSV",
+    "newCode": "Nowe zlecenie pliku z Kodem",
+    "newCsv": "Nowe zlecenie pliku CSV",
     "newContent": "Nowa Generacja Treści",
     "newAnalysis": "Nowa Analiza Danych",
-    "newCustom": "Nowe Zadanie Własne"
+    "newCustom": "Nowe Zadanie Własne",
+    "newText": "Nowe zlecenie tekstowe"
   }
 }

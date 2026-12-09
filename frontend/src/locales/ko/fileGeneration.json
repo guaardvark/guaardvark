@@ -8,7 +8,7 @@
     "bulkRows": "{{quantity}}개 행; 몇 분 정도 소요될 수 있습니다.",
     "bulkRowsSeveral": "여러 개의 행; 몇 분 정도 소요될 수 있습니다.",
     "create": "생성",
-    "alwaysCreateTooltip": "앞으로 물어보지 않고 이와 같이 파일을 생성합니다. 승인 페이지에서 설정을 취소할 수 있습니다.",
+    "alwaysCreateTooltip": "앞으로 묻지 않고 이와 같이 파일을 생성합니다. 에이전트 도구 페이지에서 설정을 취소할 수 있습니다.",
     "alwaysCreate": "항상 생성",
     "notNow": "나중에"
   },

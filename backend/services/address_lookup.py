@@ -5,7 +5,7 @@ the database. This module is the opt-in second source, and it stays inert until
 an operator both turns on web access and stores a provider key.
 
 Geoapify is the default because its data is OpenStreetMap under ODbL, so a
-suggestion may be stored on a client record. Providers that licence results as
+suggestion may be stored on a client record. Providers that license results as
 "temporary" (results may be displayed but not persisted) are not usable here.
 """
 
@@ -58,7 +58,7 @@ def api_key() -> Optional[str]:
     exception carries — into the log. Nothing on this path logs at all, and the
     value is returned to the caller and nowhere else.
 
-    Behaviour is identical to the shared getter for this key: it has no
+    Behavior is identical to the shared getter for this key: it has no
     ENV_VAR_MAP entry, so that helper would resolve it from the database or
     fall through to the default exactly as this does.
     """

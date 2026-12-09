@@ -76,7 +76,11 @@
     "regenerate": "Neu generieren",
     "tip": "Tipp: Die Anleitung prägt zuerst die VISUELLE DARSTELLUNG (den kreativen Storybogen in deinem exakten Stil), woraus dann die Prompts pro Schnitt abgeleitet werden. Beispiel: „ein einsamer Vampir-Gunslinger sucht Rache; die Stadt erwacht mit Untoten beim Drop; tragische, stille Schönheit im Outro“. Der Director nutzt ein spezielles kleines/schnelles Modell (standardmäßig gemma4:e4b, überschreibbar über director_model in den Einstellungen) – getrennt von deinem Haupt-Chat-/Brain-Modell – für eine zuverlässige, strukturierte JSON-Ausgabe. Die manuelle Funktion „Regen this storyboard“ fügt nun eine zufällige Variation zum Seed hinzu, sodass derselbe Prompt normalerweise ein optisch anderes Bild erzeugt.",
     "locked": "Der Plan ist gesperrt (Generierung gestartet oder abgeschlossen). Die Prompts oben sind die vom Director erstellten und für die Standbilder + Bewegungen verwendeten Prompts.",
-    "unlabeled": "nicht beschriftet"
+    "unlabeled": "nicht beschriftet",
+    "sings": "Singt",
+    "singsTooltip": "Klicke, um diesen Schnitt als Gesangsszene oder als einfache Szene festzulegen",
+    "singsCoverage": "Die Stimme ist in {{pct}} % dieses Schnitts zu hören. Klicke, um zwischen Gesang und einfacher Szene zu wechseln.",
+    "singsAria": "Gesangsszene für Schnitt {{index}}"
   },
   "versions": {
     "loadFailed": "Versionen konnten nicht geladen werden",
@@ -197,7 +201,20 @@
     "keyframeModelHelp": "MOSS-Image rendert die Standbilder über ComfyUI in den Einstellungen der Images-Seite, Z-Image Turbo offline mit dem Modell der Images-Seite; FLUX-schnell und SDXL werden über ComfyUI gerendert.",
     "addToQueue": "Weiteres zur Warteschlange hinzufügen",
     "submit": "Erstellen & Analysieren",
-    "queueHint": "Eine Generierung ist im Gange – weitere Erstellungen werden in die Warteschlange aufgenommen (GPU-Arbeit wird automatisch seriell abgearbeitet)."
+    "queueHint": "Eine Generierung ist im Gange – weitere Erstellungen werden in die Warteschlange aufgenommen (GPU-Arbeit wird automatisch seriell abgearbeitet).",
+    "singer": "Sänger vor der Kamera",
+    "singerHint": "Der Charakter singt das Lied in einigen Schnitten, die Lippen bewegen sich im Takt zur Hauptstimme. Die Stimme wird zuerst vom Lied getrennt; das fertige Video spielt das vollständige Lied ab.",
+    "singerInstall": "Installieren ({{size}} GB, {{license}})",
+    "singerNeedsInstall": "Sänger vor der Kamera benötigt sein Modell. Nutze „Installieren“ neben dem Schalter und erstelle dann das Video.",
+    "addPhoto": "Foto der Person im Video hinzufügen (optional)",
+    "addAnotherPhoto": "Weiteres Foto derselben Person hinzufügen",
+    "photoHelp": "Jeder Schnitt wird aus dem Foto erstellt, sodass die Person auf dem Bildschirm die Person in deinem Bild ist. Ein Foto reicht aus.",
+    "photoAlt": "Foto der Person im Video",
+    "removePhoto": "Dieses Foto entfernen",
+    "whoSings": "Wer singt",
+    "whoSingsAuto": "Aus Foto auslesen",
+    "whoSingsWoman": "Eine Frau",
+    "whoSingsMan": "Ein Mann"
   },
   "list": {
     "title": "Deine Musikvideos",

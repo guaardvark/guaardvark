@@ -3,7 +3,7 @@
 import typer
 from pathlib import Path
 
-from llx.client import get_client, LlxError
+from llx.client import get_client, long_request_timeout, LlxError
 from llx.global_opts import get_global_server, get_global_json
 from llx.theme import make_console
 from llx import output
@@ -36,9 +36,9 @@ def create_backup(
 
         if not json_out and not output.is_pipe():
             with Live(Spinner("dots", text="[llx.dim]Creating backup...[/llx.dim]"), console=console, transient=True):
-                data = client.post("/api/backups/create", json=payload)
+                data = client.post("/api/backups/create", json=payload, timeout=long_request_timeout("backup"))
         else:
-            data = client.post("/api/backups/create", json=payload)
+            data = client.post("/api/backups/create", json=payload, timeout=long_request_timeout("backup"))
 
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": data})
@@ -148,9 +148,9 @@ def restore_backup(
 
         if not json_out and not output.is_pipe():
             with Live(Spinner("dots", text="[llx.dim]Restoring backup...[/llx.dim]"), console=console, transient=True):
-                data = client.upload("/api/backups/restore", file)
+                data = client.upload("/api/backups/restore", file, timeout=long_request_timeout("backup"))
         else:
-            data = client.upload("/api/backups/restore", file)
+            data = client.upload("/api/backups/restore", file, timeout=long_request_timeout("backup"))
 
         if json_out or output.is_pipe():
             output.print_json({"status": "success", "data": data})
@@ -170,16 +170,22 @@ def delete_backup(
     filename: str = typer.Argument(..., help="Backup filename to delete"),
     force: bool = typer.Option(False, "--force", "-f", help="Skip confirmation"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+    json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Delete a backup from the server."""
     server = server or get_global_server()
+    json_out = json_out or get_global_json()
+    output.set_json_mode(json_out)
 
     output.confirm_destructive(f"Delete backup {filename}?", force)
 
     try:
         client = get_client(server)
         client.delete(f"/api/backups/{filename}")
-        output.print_success(f"Deleted {filename}")
+        if json_out or output.is_pipe():
+            output.print_json({"status": "success", "data": {"file": filename, "deleted": True}})
+        else:
+            output.print_success(f"Deleted {filename}")
 
     except LlxError as e:
         raise output.fail(e)

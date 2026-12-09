@@ -1,0 +1,34 @@
+{
+  "title": "Remote toegang",
+  "settings": {
+    "help": "Hiermee kan de Guaardvark-app op je telefoon deze machine gebruiken, zowel thuis als onderweg. Uit: niets draait en niets luistert. Aan: een service start op deze machine: telefoons op je thuisnetwerk bereiken deze op poort 8211 met een sleutel die ze krijgen door hier een QR-code te scannen. Onderweg gaat het via Tailscale, wat alleen wordt gedownload wanneer je op Install klikt op de pagina Remote toegang. Netwerktoegang bepaalt waaruit telefoons mogen verbinden.",
+    "switch": "Remote toegang",
+    "switchTooltip": "Startt of stopt de Remote toegang-service op deze machine. Telefoons die je hebt gekoppeld, blijven gekoppeld terwijl deze uit staat.",
+    "reading": "Remote toegang lezen…",
+    "off": "Uit. Niets draait of luistert naar telefoons.",
+    "on": "Aan. De service geeft antwoord op deze machine.",
+    "turningOn": "Aan zetten…",
+    "turningOff": "Uitschakelen…",
+    "pair": "Koppel een telefoon",
+    "atMachineOnly": "Remote toegang staat aan en telefoons zijn gekoppeld op de machine zelf. Open Instellingen in een browser op {{machine}}.",
+    "atMachineOnlyUnnamed": "Remote toegang staat aan en telefoons zijn gekoppeld op de machine zelf. Open Instellingen in een browser op die machine.",
+    "turnedOn": "Remote toegang staat aan.",
+    "turnedOff": "Remote toegang staat uit."
+  },
+  "page": {
+    "notAtMachine": "Telefoons zijn gekoppeld op de machine zelf. Open deze pagina in een browser op {{machine}} om de QR-code voor koppelen te tonen en gekoppelde telefoons te beheren.",
+    "notAtMachineUnnamed": "Telefoons worden gekoppeld op de machine zelf. Openen deze pagina in een browser op die machine om de koppelings-QR-code te tonen en gekoppelde telefoons te beheren.",
+    "off": "Remote Access is uit. Zet het aan om de Guaardvark-app op je telefoon te koppelen met deze machine.",
+    "turnOn": "Remote Access aanzetten",
+    "tryAgain": "Opnieuw proberen",
+    "turningOn": "Aanzetten…",
+    "frameTitle": "Remote Access"
+  },
+  "errors": {
+    "noAnswer": "Guaardvark heeft niet geantwoord. Controleer of het draait en probeer het opnieuw.",
+    "didNotTurnOn": "Remote Access kon niet worden aangezet: {{reason}}",
+    "didNotTurnOff": "Remote Access kon niet worden uitgezet: {{reason}}",
+    "startRefused": "De service is niet gestart.",
+    "startTimedOut": "Remote Access is gestart maar gaf niet binnen 20 seconden antwoord. De log staat in logs/remote_access.log in de Guaardvark-map."
+  }
+}

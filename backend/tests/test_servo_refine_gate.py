@@ -2,7 +2,7 @@
 
 Background: on the 2026-09-21 blind-calibration session the refine pass turned a
 6px median absolute X error into 54px and made the click worse on 10 of 15
-attempts. These tests pin the three behaviours that followed from that
+attempts. These tests pin the three behaviors that followed from that
 measurement — the pass is off by default, a refinement that disagrees wildly with
 the anchor is discarded, and a refine y sitting at the crop's centre is treated as
 an echo of the anchor rather than a measurement.

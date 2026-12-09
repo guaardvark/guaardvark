@@ -129,7 +129,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
       setLoading(false);
     }
   }, []);
-  // A licence confirmed in a row opens up every row under it.
+  // A license confirmed in a row opens up every row under it.
   useCommercialAckRefresh(fetchModels);
 
   useEffect(() => {

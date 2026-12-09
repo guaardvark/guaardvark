@@ -7,7 +7,7 @@ environment, which ``auth_guard`` reads on every request, so a change applies at
 once and survives a restart. It counts only while Network Access is set to
 Local network or Internet. ``GUAARDVARK_NETWORK_ACCESS``, its older name, is
 still read where the new one is unset; saving from Settings writes the new name
-and drops the old line. Off or unset is the stock behaviour.
+and drops the old line. Off or unset is the stock behavior.
 
 Settings changes it only when ``.env`` is where the running value comes from.
 In Docker every request reaches the backend from Docker's own network, so the

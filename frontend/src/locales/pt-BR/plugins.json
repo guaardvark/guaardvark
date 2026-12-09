@@ -78,31 +78,30 @@
     "id": "ID: {{id}}",
     "path": "Caminho: {{path}}",
     "coolingDownTooltip": "Resfriando — aguarde {{seconds}}s antes de alternar novamente",
-    "disabledTooltip": "Atualmente desativado. Ativar irá iniciá-lo E reativá-lo em reinicializações.",
     "savedTooltip": "Preferência salva entre reinicializações",
-    "on": "Ligado",
-    "off": "Desligado",
     "cooling": "{{state}} (resfriando {{seconds}}s)",
     "stopCamera": "Parar Câmera",
     "startCamera": "Iniciar Câmera",
-    "logs": "Logs",
     "settings": "Configurações",
-    "less": "Menos",
-    "more": "Mais",
     "lifecycle": "Ciclo de Vida",
     "menu": {
       "turnOff": "Desligar",
       "turnOn": "Ligar",
-      "stopCamera": "Parar câmera",
-      "startCamera": "Iniciar câmera",
       "updateComfy": "Atualizar ComfyUI para {{version}}…",
       "hideLogs": "Ocultar logs",
       "showLogs": "Mostrar logs",
-      "settings": "Configurações…",
-      "fewerDetails": "Menos detalhes",
-      "moreDetails": "Mais detalhes"
+      "settings": "Configurações…"
     },
-    "manageChatModels": "Gerenciar modelos de chat"
+    "manageChatModels": "Gerenciar modelos de chat",
+    "details": "Detalhes, configurações e logs",
+    "detailsFor": "Detalhes para {{name}}",
+    "close": "Fechar",
+    "clickToTurnOn": "Clique para ligar",
+    "clickToTurnOff": "Clique para desligar",
+    "clickToInstall": "Não instalado ainda. Clique para instalar.",
+    "needsInstall": "Precisa de instalação",
+    "updateAvailable": "Atualização disponível",
+    "seeDetails": "Ver detalhes"
   },
   "config": {
     "tokenConfigured": "Configurado ({{hint}}). Deixe em branco para manter ou insira um novo token.",
@@ -149,10 +148,11 @@
     "configSaveFailed": "Falha ao salvar a configuração",
     "title": "Plugins",
     "refresh": "Atualizar",
-    "intro": "Gerencie serviços de GPU e recursos opcionais. Ative ou desative plugins para controlar o uso de VRAM.",
+    "intro": "Clique em um cartão para ligar ou desligar seu plugin. Um cartão iluminado está rodando, um opaco está parado, um escuro está desligado. A engrenagem abre seus detalhes, configurações e logs. Serviços de GPU compartilham a VRAM mostrada no cartão de GPU.",
     "loading": "Carregando plugins...",
     "emptyTitle": "Nenhum Plugin Encontrado",
-    "emptyBody": "Adicione plugins ao diretório /plugins/ e clique em Atualizar."
+    "emptyBody": "Adicione plugins ao diretório /plugins/ e clique em Atualizar.",
+    "help": "Sobre esta página"
   },
   "install": {
     "notInstalled": "Ainda não instalado. Instalar baixa o que este plugin precisa, uma única vez.",

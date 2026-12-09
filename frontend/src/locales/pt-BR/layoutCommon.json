@@ -106,7 +106,16 @@
   "gpuGate": {
     "queued": "{{reason}}. Novos Trabalhos aguardam na fila e começam sozinhos quando a GPU estiver livre.",
     "blocked": "{{reason}}. Os botões são liberados quando a GPU estiver livre.",
-    "job": "Trabalho: {{detail}}"
+    "job": "Trabalho: {{detail}}",
+    "noGpu": {
+      "images": "Esta máquina não possui GPU, e a geração de imagens precisa de uma: os modelos de imagem são muito grandes ou lentos demais para rodar no processador.",
+      "imageEdit": "Esta máquina não possui GPU, e a edição de fotos precisa de uma: os modelos de edição rodam no ComfyUI em uma placa de vídeo.",
+      "video": "Esta máquina não possui GPU, e a geração de vídeo precisa de uma: os modelos de vídeo só rodam em uma placa de vídeo.",
+      "musicVideo": "Esta máquina não possui GPU, e vídeos musicais precisam de uma: cada cena é renderizada por um modelo de imagem e um modelo de vídeo.",
+      "filmCrew": "Esta máquina não possui GPU, e o Film Crew precisa de uma para renderizar seus storyboards e cenas.",
+      "upscaling": "Esta máquina não possui GPU, e o upscaling precisa de uma: o serviço de upscaling roda seus modelos em uma placa de vídeo.",
+      "works": "Chat, busca de documentos, Voz e o Swarm de codificação funcionam sem GPU (docs/HARDWARE.md)."
+    }
   },
   "shortcuts": {
     "groups": {
@@ -247,5 +256,37 @@
     "changeElsewhere": "O Acesso à rede pode ser ativado na própria {{machine}}, ou deste dispositivo depois de entrar com a chave de API em Configurações → Acesso.",
     "failed": "Não foi possível alterar o Acesso à rede.",
     "failedWithError": "Não foi possível alterar o Acesso à rede: {{error}}"
+  },
+  "promptWand": {
+    "rewrite": "Reescreva este prompt com seu modelo de chat. O resultado vai para a caixa para você ler e editar; a geração nunca reescreve um prompt por conta própria.",
+    "rewriteMotion": "Reescreva este prompt de movimento com seu modelo de chat: o que se move e como a câmera se comporta, nunca uma nova cena. O resultado vai para a caixa para você ler e editar.",
+    "rewriteMusic": "Reescreva esta descrição, com os gêneros, humores e instrumentos que você escolheu, em tags de estilo com seu modelo de chat. As tags vão para a caixa para você ler e editar, e os seletores são limpos porque já estão nas tags.",
+    "rewriting": "Reescrevendo com seu modelo de chat...",
+    "more": "Mais formas de reescrever",
+    "back": "Versão anterior ({{n}} de {{count}})",
+    "forward": "Próxima versão ({{n}} de {{count}})",
+    "detail": "Mais detalhes",
+    "detailHelp": "Adiciona materiais, luz, fundo e pequenos detalhes",
+    "detailMotion": "Mais detalhes de movimento",
+    "detailMotionHelp": "Descreve como cada parte se move e o ritmo da câmera",
+    "detailMusicHelp": "Nomeia mais instrumentos, sensação de tempo e produção",
+    "shorter": "Mais curto",
+    "shorterHelp": "Mantém o assunto, ação e cenário, remove o resto",
+    "shorterMotionHelp": "Uma frase: o movimento principal e a câmera",
+    "shorterMusicHelp": "Quatro a seis tags: gênero, instrumentos principais, humor",
+    "cinematic": "Mais cinematográfico",
+    "cinematicHelp": "Ângulo de câmera, luz dramática, profundidade e gradação de cor",
+    "cinematicMotion": "Movimento de câmera mais ousado",
+    "cinematicMotionHelp": "Um movimento de câmera deliberado; o movimento permanece",
+    "variations": "Variações",
+    "variationsHelp": "Três versões diferentes para escolher",
+    "variationsOne": "Um prompt por vez",
+    "instruction": "Diga à varinha o que mudar",
+    "instructionPlaceholder": "Diga o que mudar, ex: mude para a noite",
+    "instructionSend": "Reescrever com esta mudança",
+    "pick": "Escolha uma variação para colocar na caixa:",
+    "pickClose": "Fechar as variações",
+    "unchanged": "Nenhum modelo de chat o reescreveu. Verifique se o Ollama está rodando com um modelo de chat instalado.",
+    "failed": "Falha ao reescrever: {{error}}"
   }
 }

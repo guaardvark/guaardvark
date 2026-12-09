@@ -44,6 +44,7 @@
     "removeTooltip": "Elimina {{location}}; Instalar lo recupera.",
     "remove": "Eliminar",
     "installHint": "Instalar descarga {{what}}. No se descarga nada hasta que haces clic en él.",
+    "problem": "Los Archivos en {{location}} no pasan como una instalación: {{problem}}.",
     "now": "Ahora: {{checks}}",
     "installFailed": "Error de instalación: {{error}}",
     "removeTitle": "¿Eliminar {{name}}?",

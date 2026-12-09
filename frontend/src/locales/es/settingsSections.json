@@ -38,11 +38,11 @@
     "on": "Modelos seguros para uso comercial activado",
     "off": "Modelos seguros para uso comercial desactivado: todos los modelos están disponibles",
     "label": "Modelos seguros para uso comercial",
-    "help": "Para empresas que solo pueden usar modelos con licencia para Trabajo comercial. Desactivado: todos los modelos pueden instalarse y usarse, como siempre, y no se pregunta nada sobre licencias. Activado: un modelo cuya licencia permite claramente el uso comercial funciona como antes. Uno cuya licencia establece condiciones (un límite de ingresos, un formulario firmado, países excluidos, un crédito obligatorio), o no tiene licencia registrada, muestra Revisar licencia: lee las condiciones, confírmalas una vez, y todos los modelos bajo esa licencia estarán disponibles. Una licencia no comercial permanece no disponible mientras esto esté activado. Los renders que ya están en ejecución terminan; otras partes de la aplicación detectan el cambio en unos segundos.",
+    "help": "Para una empresa que solo puede usar modelos con licencia para trabajo comercial. Desactivado: cualquier modelo puede instalarse y usarse, como siempre, y nada pregunta por las licencias. Activado: un modelo cuya licencia permite claramente el uso comercial funciona como antes. Uno cuya licencia impone condiciones (un límite de ingresos, un formulario firmado, países excluidos, un crédito obligatorio), o que no tiene licencia registrada, muestra Revisar licencia: lee las condiciones, confírmalas una vez, y cada modelo bajo esa licencia estará disponible. Una licencia no comercial permanece no disponible mientras esto esté activado. Los renders en curso terminan; otras partes de la aplicación detectan el cambio en unos segundos.",
     "chip": "Solo licencias comerciales",
-    "chipTooltip": "Activado: se deniega un modelo con licencia no comercial, y uno con condiciones te pide confirmarlas una vez. Desactivado: sin comprobación de licencia.",
-    "acknowledged": "Licencias que confirmaste",
-    "acknowledgedNone": "Ninguna todavía. Un modelo que la necesite mostrará Revisar licencia.",
+    "chipTooltip": "Activado: se deniega un modelo con licencia no comercial, y uno con condiciones te pide confirmarlas una vez. Desactivado: sin verificación de licencia.",
+    "acknowledged": "Licencias confirmadas",
+    "acknowledgedNone": "Ninguna aún. Un modelo que la necesite mostrará Revisar licencia.",
     "withdraw": "Retirar: los modelos bajo esta licencia preguntarán de nuevo",
     "withdrawn": "Retirado: {{name}}",
     "checkedByYou": "{{name}} (verificado por ti)"
@@ -132,9 +132,7 @@
     "deactivated": "\"{{name}}\" está inactivo: se mantiene en disco, no se consulta.",
     "settingsSummary": "top_k {{topK}} · ventana {{window}} · rerank {{rerank}}.",
     "rerankOn": "activado",
-    "rerankOff": "desactivado",
-    "activeNote": "Activo: se mantiene actualizado y se consulta.",
-    "inactiveNote": "Inactivo: activarlo lo marcará para la próxima ejecución de indexación; no se construye nada ahora."
+    "rerankOff": "desactivado"
   },
   "indexProfileEdit": {
     "saved": "Perfil \"{{name}}\" guardado. Se aplica a la próxima consulta; no es necesario reconstruir.",
@@ -305,7 +303,10 @@
     "systemVoiceHelp": "Con qué hablan las herramientas, el bot de Discord, la línea de comandos y la narración programada cuando no hay una voz nombrada.",
     "systemVoiceUse": "Usar {{name}}",
     "systemVoiceClear": "Limpiar",
-    "systemVoiceSaveFailed": "La voz del Sistema no se cambió: {{error}}"
+    "systemVoiceSaveFailed": "La voz del Sistema no se cambió: {{error}}",
+    "singChip": "Cántalo con mi voz (experimental)",
+    "singHelp": "Experimental. Añade \"Cántalo con mi voz\" a la pestaña Música del Estudio de audio: la voz de una canción recreada con una de tus voces guardadas. Necesita el modelo Hybrid Demucs, una instalación de 335 MB desde Gestionar modelos del Estudio de audio.",
+    "singNotSaved": "El interruptor no se guardó."
   },
   "agentDisplay": {
     "components": {
@@ -398,7 +399,7 @@
       "failed": "Actualización no finalizada"
     },
     "refusals": {
-      "web_access_off": "Guaardvark no contactó con GitHub: buscar actualizaciones requiere el Acceso a la red en Internet. Cámbialo en Ajustes → Acceso a la red y vuelve a comprobarlo.",
+      "web_access_off": "Guaardvark no contactó con GitHub: comprobar actualizaciones requiere que el Acceso a la Red esté en Internet. Cámbialo en Ajustes → Acceso a la Red y vuelve a comprobar.",
       "kill_switch_on": "El interruptor de seguridad está activo (Código bloqueado), por lo que nada puede cambiar el Código de Guaardvark. Desactiva Código bloqueado en Ajustes y vuelve a comprobar.",
       "network_guard": "Tu guardián de red bloqueó la conexión a {{host}}{{reason}}. Permite {{host}} allí y vuelve a comprobar.",
       "not_set_up": "Las actualizaciones aún no están configuradas en esta instalación. Esta versión no incluye una clave de lanzamiento para verificar actualizaciones; una versión más reciente de Guaardvark sí la tendrá.",
@@ -460,5 +461,18 @@
     "addFailed": "No se pudo añadir la carpeta: {{error}}",
     "removeFailed": "No se pudo eliminar la carpeta: {{error}}",
     "rescanFailed": "No se pudo listar la carpeta de nuevo: {{error}}"
+  },
+  "agentBrowser": {
+    "installStartFailed": "No se pudo iniciar la instalación: {{error}}",
+    "size": "{{size}} MB",
+    "installed": "Instalado",
+    "installedTooltip": "{{browser}} para Playwright {{version}}",
+    "installingPercent": "Instalando {{percent}}%",
+    "installing": "Instalando",
+    "notInstalled": "No instalado",
+    "unavailable": "No disponible",
+    "install": "Instalar ({{size}})",
+    "downloadTooltip": "Descarga {{browser}} para Playwright {{version}} ({{size}}) desde {{host}}. Hasta entonces, las herramientas del navegador no pueden Abrir páginas; la búsqueda web y la obtención de páginas siguen funcionando.",
+    "installFailed": "Error de instalación: {{error}}"
   }
 }

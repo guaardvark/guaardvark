@@ -5,7 +5,7 @@
 //   <Box {...drop.dropProps}>{drop.isDragActive && <FileDropOverlay />}</Box>
 //
 // Only drags that carry files are taken; text dragged inside the page keeps the
-// browser's behaviour. A taken drop is cancelled and stopped here, so it never
+// browser's behavior. A taken drop is cancelled and stopped here, so it never
 // reaches the browser (which would open the file) or an outer drop target.
 // Only dataTransfer.files is read: a drag from a browser tab also carries the
 // remote URL, and fetching it would break offline-first.

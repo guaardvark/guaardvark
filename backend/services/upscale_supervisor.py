@@ -160,7 +160,7 @@ class UpscaleSupervisor:
         except (requests.RequestException, ValueError):
             models = {}
         if not models:
-            return ("The upscaling service did not list its models, so their licences could "
+            return ("The upscaling service did not list its models, so their licenses could "
                     f"not be checked; {model_license.SETTING_LABEL} is on in Settings.")
         return upscaling_license.request_block_reason(models, payload)
 

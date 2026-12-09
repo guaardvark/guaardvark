@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 def _license_refusal_body(blocked) -> dict:
     """The body of a Commercial-safe models refusal; ``license`` is what the
-    person can acknowledge to go ahead, None for a non-commercial licence."""
+    person can acknowledge to go ahead, None for a non-commercial license."""
     from backend.services.model_license import refusal_details
     return {"success": False, "error": str(blocked), "error_kind": "license_not_commercial",
             "license": refusal_details(blocked)}
@@ -1044,7 +1044,8 @@ def set_voice_clip_language_default(clip_id):
         logger.warning("Chatterbox language list unreadable: %s", e)
         return jsonify({"error": "The Chatterbox language list could not be read."}), 500
     if language not in known:
-        return {"error": f"Chatterbox does not speak language '{language}'."}, 400
+        # Not echoed: the value is the caller's (CodeQL py/reflective-xss).
+        return {"error": "Chatterbox does not speak that language. Use one of its language codes, such as 'de'."}, 400
     clip = _clip_file(clip_id)
     if clip is None:
         return {"error": "Clip not found"}, 404

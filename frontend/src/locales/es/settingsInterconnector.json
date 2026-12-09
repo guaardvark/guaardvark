@@ -86,7 +86,8 @@
     "backupNote": "Todos los archivos existentes se respaldarán antes de aplicar los cambios.",
     "completed": "Actualización completada con éxito",
     "applied": "Archivos aplicados {{applied}} ({{created}} nuevos, {{updated}} modificados)",
-    "backupsSaved": "Copias de seguridad guardadas en: {{path}}"
+    "backupsSaved": "Copias de seguridad guardadas en: {{path}}",
+    "networkPaused": "Acceso a la red: {{mode}} · comprobaciones de actualización pausadas"
   },
   "fleet": {
     "thisKey": "Clave de esta máquina: {{key}}",
@@ -111,6 +112,8 @@
     "disabled": "Interconector de red desactivado",
     "disableFailed": "Error al desactivar: {{error}}",
     "saved": "Configuración guardada correctamente",
+    "enabledSaved": "Interconnector de red activado y guardado",
+    "enableNeedsFields": "Aún no está activo. Rellena {{fields}} y luego pulsa Guardar configuración.",
     "savedNotEnrolled": "Configuración guardada, pero el maestro no inscribió esta máquina: {{reason}}",
     "savedPending": "Configuración guardada. Aprueba esta máquina en el maestro (clave {{fingerprint}}).",
     "savedInFleet": "Configuración guardada; esta máquina es parte de la flota",
@@ -160,6 +163,8 @@
     "disable": "Desactivar Interconector de Red",
     "enable": "Activar Interconnector de red",
     "statusHelp": "Permite que esta instancia se conecte con otros nodos de Guaardvark",
+    "enabledNotSaved": "Aún no está activo: estos ajustes no están guardados. Pulsa Guardar configuración para activarlo.",
+    "enabledNotSavedMissing": "Aún no está activo. Rellena {{fields}} y luego pulsa Guardar configuración.",
     "configuration": "Configuración",
     "nodeMode": "Modo de nodo",
     "modeMaster": "Maestro (Servidor)",
@@ -285,5 +290,34 @@
     "disconnectNode": "Desconectar nodo",
     "broadcastStartedId": "Difusión iniciada: {{id}}",
     "pending": "pendiente"
+  },
+  "preflight": {
+    "titleOk": "Listo para sincronizar: se enviarán {{n}} Archivos desde esta máquina",
+    "titleWarn": "Revisa antes de sincronizar: se enviarán {{n}} Archivos, pero la otra máquina podría echar de menos Archivos necesarios para arrancar",
+    "details": "Detalles",
+    "hide": "Ocultar",
+    "recheck": "Comprobar de nuevo",
+    "retry": "Reintentar",
+    "failed": "No se pudo leer la comprobación de sincronización: {{error}}",
+    "uncommittedNotSent": "No comprometido y fuera de las rutas de sincronización (no enviado)",
+    "uncommittedSent": "No comprometido, enviado solo desde este disco",
+    "trackedNotSent": "Archivos seguidos que la sincronización no enviará",
+    "modified": "Archivos seguidos con cambios no comprometidos (se envía la versión de este disco)",
+    "ignoredSent": "Ignorado por git, dentro de las rutas de sincronización (enviado desde este disco)",
+    "codes": {
+      "startup_files_left_out": "La otra máquina no recibirá {{n}} paquete(s) o archivo(s) que su backend o servidor de desarrollo carga al iniciar: {{names}}. Añádelos a default_sync_paths, o fallará en su próximo inicio.",
+      "no_repository": "Esta instalación no tiene un git checkout ni un manifiesto de archivos, por lo que solo se envían las carpetas nombradas en las rutas de sincronización.",
+      "inventory_off": "{{n}} archivo(s) rastreado(s) fuera de las rutas de sincronización no se envían (archivos de documentos, empaquetado, contenedor y escritorio). Una sincronización de stock los excluye a propósito; la otra máquina no los carga.",
+      "uncommitted_not_sent": "{{n}} archivo(s) no están confirmados y se encuentran fuera de las rutas de sincronización, por lo que no se envían; la otra máquina no los carga.",
+      "uncommitted_sent_from_disk": "{{n}} archivo(s) no están confirmados. Se envían desde este disco, pero el repositorio no los tiene.",
+      "too_large": "{{n}} archivo(s) rastreado(s) se quedan atrás porque superan el límite de tamaño por archivo.",
+      "missing_on_disk": "{{n}} archivo(s) rastreado(s) faltan en este disco, por lo que la otra máquina conserva cualquier copia que tenga.",
+      "over_bulk_limit": "El conjunto de sincronización ({{n}} archivos) supera el límite de solicitud única; la extracción de archivos de una sola solicitud se interrumpe. Actualizar ahora no se ve afectado.",
+      "kept_back_by_rule": "{{n}} archivo(s) rastreado(s) se quedan atrás por una regla de exclusión, la lista de nunca sincronizar o la protección de carpetas privadas (datos, secretos, mantenimiento del repositorio, extensiones propias de esta instalación).",
+      "too_large_media": "{{n}} archivo(s) de Multimedia rastreado(s) se quedan atrás porque superan el límite de tamaño por archivo.",
+      "links": "{{n}} enlace(s) simbólico(s) rastreado(s) a carpetas no se recrean en la otra máquina; se envían los Archivos a los que apuntan.",
+      "modified_not_committed": "{{n}} Archivo(s) rastreado(s) tienen cambios que no están confirmados; la versión en este disco es la que se envía.",
+      "ignored_sent_from_disk": "{{n}} Archivo(s) que git ignora se encuentran dentro de las rutas de sincronización y se envían desde este disco."
+    }
   }
 }

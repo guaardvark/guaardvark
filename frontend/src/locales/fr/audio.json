@@ -121,6 +121,8 @@
     "moreLanguages": "Ajouter 22 langues de plus...",
     "withoutPreprocessor": "sans {{what}}",
     "pickUnconsented": "Extraits importés sans consentement : choisissez-en un pour confirmer",
+    "installPackFirst": "Installer {{name}} : cela ajoute {{adds}}",
+    "languagePacks": "Ajouter des packs de langue...",
     "speaksInLanguageDefault": "Aucune voix choisie : votre voix par défaut pour cette langue parle, {{name}}."
   },
   "music": {
@@ -343,6 +345,39 @@
       "denied": "Le navigateur n'a pas reçu l'autorisation d'utiliser le microphone. Autorisez-le pour cette page, puis enregistrez à nouveau.",
       "no-microphone": "Aucun microphone n'a été trouvé.",
       "failed": "Le microphone n'a pas pu être démarré."
+    }
+  },
+  "sing": {
+    "button": "Chanter avec ma Voix",
+    "buttonRunning": "Chant en cours avec votre Voix…",
+    "buttonTooltip": "Expérimental : rechanter la voix d'une chanson avec l'une de vos Voix enregistrées.",
+    "title": "Chanter avec ma Voix",
+    "experimental": "Expérimental. La voix de la chanson est séparée, rechantée avec votre Voix enregistrée et remise sur la musique. La ressemblance dépend de la chanson et du clip de Voix. Une chanson de trois minutes prend une minute ou deux.",
+    "song": "Chanson : {{name}}",
+    "songJustMade": "la chanson qui vient d'être créée",
+    "noSong": "Aucune chanson choisie pour le moment.",
+    "choose": "Choisir une chanson",
+    "chooseAnother": "En choisir une autre",
+    "pickerTitle": "Choisir la chanson à rechanter",
+    "voice": "Voix",
+    "noVoices": "Vous n'avez pas encore de Voix enregistrée. Enregistrez-en une ou importez-en une dans l'onglet Voix, puis revenez ici.",
+    "keepMelody": "Conserver la mélodie originale",
+    "keepMelodyHelp": "Activé, la nouvelle Voix chante les notes de la chanson. Désactivé, elle garde les mots et le rythme mais pas la mélodie, et se termine plus tôt.",
+    "start": "Démarrer",
+    "again": "Chanter à nouveau",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "failed": "La chanson n'a pas pu être rechantée.",
+    "resultPlayer": "La chanson avec votre Voix",
+    "saved": "Enregistré dans Fichiers, dans le dossier Audio.",
+    "stages": {
+      "queued": "En attente de démarrage",
+      "waiting_for_gpu": "En attente de la fin d'une autre tâche sur le GPU",
+      "separate": "Séparation de la Voix et de la musique",
+      "convert": "Changement de la Voix",
+      "melody": "Réintégration de la mélodie. C'est l'étape la plus longue et elle n'affiche pas de pourcentage.",
+      "done": "Terminé",
+      "working": "En cours"
     }
   }
 }

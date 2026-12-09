@@ -17,6 +17,21 @@ import pytest
 from backend.utils import alloc_conf as ac
 
 ROOT = Path(__file__).resolve().parents[3]
+ON_WSL = ac.on_wsl()  # the machine's own answer, before the fixture below hides it
+
+
+@pytest.fixture(autouse=True)
+def _not_wsl(monkeypatch):
+    """The cases below are about CUDA and ROCm; WSL has its own test."""
+    monkeypatch.setattr(ac, "on_wsl", lambda: False)
+
+
+def test_wsl_gets_the_same_options_with_expandable_segments_off(monkeypatch):
+    # Issue #506: under WSL2 expandable segments broke CUDA mappings in the VAE decode.
+    monkeypatch.delenv(ac.VARIABLE, raising=False)
+    assert ac.for_this_torch(ac.BACKEND_DEFAULT, rocm=False, wsl=True) == (
+        "expandable_segments:False,max_split_size_mb:512,garbage_collection_threshold:0.8")
+    assert ac.apply("expandable_segments:True", rocm=False, wsl=True) == "expandable_segments:False"
 
 
 @pytest.mark.parametrize("options,rocm,want", [
@@ -77,7 +92,7 @@ def test_the_cli_prints_the_setting_for_this_torch(tmp_path):
     # As the start scripts run it: as a file, isolated, from any directory.
     out = subprocess.run([sys.executable, "-I", str(ROOT / "backend" / "utils" / "alloc_conf.py")],
                          cwd=tmp_path, capture_output=True, text=True, check=True).stdout.strip()
-    assert out == ac.for_this_torch(ac.BACKEND_DEFAULT)
+    assert out == ac.for_this_torch(ac.BACKEND_DEFAULT, wsl=ON_WSL)
 
 
 def test_the_cli_imports_nothing_from_the_backend(tmp_path):

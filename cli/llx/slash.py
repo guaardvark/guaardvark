@@ -542,11 +542,13 @@ class SlashRouter:
 
         if args:
             # Write to file
-            file_path = args[0]
+            # Relative to the /cd folder, like the other file commands.
+            from llx.local_tools import _resolve_path
+            file_path = _resolve_path(args[0], self._state.get("cwd"))
             try:
                 with open(file_path, "w") as f:
                     f.write(md_text)
-                self._console.print(f"[llx.success]Session exported to {file_path}[/llx.success]")
+                self._console.print(f"[llx.success]Session exported to {escape(str(file_path))}[/llx.success]")
             except OSError as e:
                 self._console.print(f"[llx.error]Failed to write file: {e}[/llx.error]")
         else:
@@ -1483,26 +1485,23 @@ class SlashRouter:
         self._console.print("[llx.dim]/apply is currently an alias for confirming the last /edit. Use /edit directly.[/llx.dim]")
 
     def _cmd_undo(self, args: list[str]):
-        # Very simple: restore the most recent .bak we can find next to active or arg
-        import glob
-        target = " ".join(args).strip()
+        """Restore the newest .bak-* next to the file; the current text is backed up first."""
+        from llx.local_tools import undo_edit
         from llx.working_memory import normalize_working_memory
+        target = " ".join(args).strip()
         mem = normalize_working_memory(self._state.get("working_memory"))
         p = target or mem.get("active_file") or mem.get("last_edit", {}).get("path")
         if not p:
             self._console.print("[llx.error]No target for undo. Pass a path or have an active edit.[/llx.error]")
             return
-        base = Path(p)
-        cands = sorted(glob.glob(str(base) + ".bak-*"), reverse=True)
-        if not cands:
-            self._console.print("[llx.error]No .bak-* backup found next to file.[/llx.error]")
+        res = undo_edit(p, cwd=self._state.get("cwd"))
+        if not res.get("success"):
+            self._console.print(f"[llx.error]{escape(str(res.get('error')))}[/llx.error]")
             return
-        bak = Path(cands[0])
-        try:
-            base.write_text(bak.read_text(encoding="utf-8"), encoding="utf-8")
-            self._console.print(f"[llx.success]Restored from {bak.name}[/llx.success]")
-        except Exception as ex:
-            self._console.print(f"[llx.error]Undo failed: {ex}[/llx.error]")
+        self._console.print(f"[llx.success]Restored from {Path(res['restored_from']).name}[/llx.success]")
+        if res.get("backup"):
+            self._console.print(f"[llx.dim]The text it replaced is in {Path(res['backup']).name}; "
+                                f"/undo again puts it back.[/llx.dim]")
 
     def _cmd_tools(self, args: list[str]):
         """List tools from the backend agent tool registry (the real powerful ones: read_code, edit_code, search_code, execute_python, save_memory, etc.)."""

@@ -190,11 +190,11 @@ def catalog_entry(name: str) -> Optional[Dict[str, Any]]:
 def license_entry(name: str) -> Dict[str, Any]:
     """``name`` as a model-table entry for backend/services/model_license.py.
 
-    A catalog model's licence is its ``license`` name (or the name in
-    ``license_terms`` when the tag ships no licence text) with the curated
+    A catalog model's license is its ``license`` name (or the name in
+    ``license_terms`` when the tag ships no license text) with the curated
     ``license_terms`` (commercial, url, condition) beside it; without the
-    terms nobody has read the licence, and it is "unknown". So is any name
-    outside the catalog: a typed name or a pasted link carries no licence.
+    terms nobody has read the license, and it is "unknown". So is any name
+    outside the catalog: a typed name or a pasted link carries no license.
     """
     entry = catalog_entry(name)
     if not entry:

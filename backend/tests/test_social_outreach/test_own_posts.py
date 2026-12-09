@@ -63,7 +63,7 @@ def test_the_image_form_is_refused_until_it_holds_the_title_and_one_image():
 
 
 SHEET = (
-    "The product is free and open source under the MIT licence.\n"
+    "The product is free and open source under the MIT license.\n"
     "It runs on your own PC with no cloud API keys.\n"
     "Models install from inside the app with the Install button.\n"
 )
@@ -74,7 +74,7 @@ def test_a_line_is_drawn_only_when_the_pitch_sheet_backs_it(monkeypatch):
 
     def llm(_system, _user):
         return {
-            "headline": {"text": "Free and open source", "backing": "The product is free and open source under the MIT licence."},
+            "headline": {"text": "Free and open source", "backing": "The product is free and open source under the MIT license."},
             "labels": [
                 {"text": "Runs on your PC", "backing": "It runs on your own PC with no cloud API keys."},
                 {"text": "One-click model installs", "backing": "Models install from inside the app with the Install button."},
@@ -125,7 +125,7 @@ def test_a_sentence_about_something_else_backs_nothing(monkeypatch):
 
     def llm(_system, _user):
         return {
-            "headline": {"text": "Your own video studio", "backing": "The product is free and open source under the MIT licence."},
+            "headline": {"text": "Your own video studio", "backing": "The product is free and open source under the MIT license."},
             "labels": [
                 {"text": "Runs on your PC", "backing": "It runs on your own PC with no cloud API keys."},
                 {"text": "One-click model installs", "backing": "Models install from inside the app with the Install button."},

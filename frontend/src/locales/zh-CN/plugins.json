@@ -78,31 +78,30 @@
     "id": "ID：{{id}}",
     "path": "路径：{{path}}",
     "coolingDownTooltip": "冷却中 — 请在 {{seconds}}s 后再次切换",
-    "disabledTooltip": "当前已禁用。开启后将启动并在重启后保持开启状态。",
     "savedTooltip": "偏好设置已保存，重启后依然有效",
-    "on": "开启",
-    "off": "关闭",
     "cooling": "{{state}} (冷却 {{seconds}}s)",
     "stopCamera": "停止摄像头",
     "startCamera": "启动摄像头",
-    "logs": "日志",
     "settings": "设置",
-    "less": "更少",
-    "more": "更多",
     "lifecycle": "生命周期",
     "menu": {
       "turnOff": "关闭",
       "turnOn": "开启",
-      "stopCamera": "停止摄像头",
-      "startCamera": "启动摄像头",
       "updateComfy": "将 ComfyUI 更新至 {{version}}…",
       "hideLogs": "隐藏日志",
       "showLogs": "显示日志",
-      "settings": "设置…",
-      "fewerDetails": "精简详情",
-      "moreDetails": "详细信息"
+      "settings": "设置…"
     },
-    "manageChatModels": "管理对话模型"
+    "manageChatModels": "管理对话模型",
+    "details": "详情、设置与日志",
+    "detailsFor": "{{name}} 的详情",
+    "close": "关闭",
+    "clickToTurnOn": "点击开启",
+    "clickToTurnOff": "点击关闭",
+    "clickToInstall": "尚未安装。点击安装。",
+    "needsInstall": "需要安装",
+    "updateAvailable": "可更新",
+    "seeDetails": "查看详情"
   },
   "config": {
     "tokenConfigured": "已配置 ({{hint}})。留空以保留当前设置，或输入新 Token。",
@@ -149,10 +148,11 @@
     "configSaveFailed": "保存配置失败",
     "title": "插件",
     "refresh": "刷新",
-    "intro": "管理 GPU 服务和可选功能。开启或关闭插件以控制 VRAM 使用量。",
+    "intro": "点击卡片可开启或关闭其插件。亮起的卡片表示正在运行，暗淡的卡片表示已停止，深色的卡片表示已关闭。齿轮图标可打开其详情、设置和日志。GPU 服务共享 GPU 卡上显示的 VRAM。",
     "loading": "正在加载插件...",
     "emptyTitle": "未找到插件",
-    "emptyBody": "将插件添加到 /plugins/ 目录并点击“刷新”。"
+    "emptyBody": "将插件添加到 /plugins/ 目录并点击“刷新”。",
+    "help": "关于此页面"
   },
   "install": {
     "notInstalled": "尚未安装。安装将一次性下载此插件所需的内容。",

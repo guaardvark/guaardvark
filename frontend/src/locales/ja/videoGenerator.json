@@ -171,7 +171,7 @@
     "lowVramTooltip": "メモリ不足のカード向けに、CogVideoXおよびWanのフレーム数、解像度、ステップ数を削減します。デフォルトではオフです。",
     "lowVramOtherModel": "CogVideoXおよびWanのみにフレーム数、解像度、ステップ数の制限を適用します。このモデルは表示されている設定でレンダリングされます。",
     "highConsistency": "高一貫性",
-    "highConsistencyTooltip": "Director、keyframe→I2V、cinema post、利用可能な場合はface restoreを有効にします。Low VRAMをオフにします。",
+    "highConsistencyTooltip": "Keyframe→I2V、シネマティックポスト、利用可能な場合は顔の修復を適用。Low VRAMをオフにします。",
     "needPrompt": "まずプロンプトを入力してください。",
     "needPromptAndReference": "まずプロンプトを入力し、参照を少なくとも1つ追加してください。",
     "needImage": "まず画像を選択してください。",
@@ -220,7 +220,8 @@
     "enhanceSkipped": "スキップ：そのままのプロンプト",
     "enhanceVerbatim": "「設定」で「そのままのプロンプト」がオンになっています。プロンプトは入力通りに送信されるため、この機能は機能しません。",
     "enhanceTooltip": "品質と動きの記述を追加します。オフの場合、モーションチップとプロンプトスタイルは機能しません。",
-    "previewEnhanced": "強化後のプレビュー"
+    "previewEnhanced": "強化後のプレビュー",
+    "exactTextSkipped": "スキップ：逐語的なプロンプト"
   },
   "common": {
     "none": "なし"
@@ -236,7 +237,7 @@
     "storyboard": "ストーリーボード",
     "storyboardTooltip": "1つのコンセプトがNの連続したショットになります。",
     "shots": "ショット",
-    "guidancePlaceholder": "ディレクターの指示（手持ち35mm、スローなプッシュイン…）",
+    "guidancePlaceholder": "ストーリーボードのガイダンス（手持ち35mm、スローなプッシュイン…）",
     "keyframeFromCast": "キーフレームモデルはキャラクターのトレーニングベースです。トレーニング画像は開始フレームとして使用されません。",
     "keyframeModel": "キーフレーム画像モデル",
     "cast": "キャスト",

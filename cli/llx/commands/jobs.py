@@ -178,6 +178,25 @@ def jobs_watch(
         raise output.fail(e)
 
 
+def cancel_route_id(job_id: str) -> str | None:
+    """The kind:native id the unified cancel route takes for `job_id`, or None
+    for an id only the progress system knows.
+
+    Batch and task ids are printed bare by the commands that start them; the
+    progress-system route cannot stop those, so they go to their own kind.
+    """
+    job_id = job_id.strip()
+    if ":" in job_id:
+        return job_id
+    if job_id.startswith("ImageBatch_") or job_id.startswith("batch_"):
+        return f"image_batch:{job_id}"
+    if job_id.startswith("VideoBatch_"):
+        return f"video_gen:{job_id}"
+    if job_id.isdigit():
+        return f"task:{job_id}"
+    return None
+
+
 @jobs_app.command("cancel")
 def jobs_cancel(
     job_id: str = typer.Argument(..., help="Job ID to cancel"),
@@ -190,14 +209,22 @@ def jobs_cancel(
     output.set_json_mode(json_out)
     try:
         client = get_client(server)
-        if ":" in job_id:
-            # Ids as `jobs list` prints them (kind:native id). This route says
-            # whether anything was cancelled; the legacy one answers 200 either way.
-            data = client.post(f"/api/jobs/{job_id}/cancel")
+        unified_id = cancel_route_id(job_id)
+        if unified_id:
+            # The unified route answers 200 with cancelled: false when nothing
+            # was stopped, so the flag decides success, not the status code.
+            data = client.post(f"/api/jobs/{unified_id}/cancel")
             if not data.get("cancelled"):
-                output.print_error(data.get("reason") or f"Job {job_id} was not cancelled", code="CANCEL_FAILED")
+                reason = data.get("reason") or f"Job {job_id} was not cancelled"
+                if json_out:
+                    output.print_json({"status": "error", "data": data,
+                                       "error": {"code": "CANCEL_FAILED", "message": reason}})
+                else:
+                    output.print_error(reason, code="CANCEL_FAILED")
                 raise typer.Exit(1)
         else:
+            # Progress-system ids. The route answers 404 for an unknown id and
+            # 409 for a job that already ended, which raise LlxError here.
             data = client.post(f"/api/meta/cancel_job/{job_id}")
 
         if json_out or output.is_pipe():

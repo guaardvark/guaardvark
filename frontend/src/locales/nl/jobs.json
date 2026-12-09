@@ -121,7 +121,8 @@
       "lesson_replay": "Les opnieuw afspelen",
       "tool_call": "Tool",
       "music": "Nummer",
-      "film_crew": "Film Crew"
+      "film_crew": "Film Crew",
+      "varkvid": "VarkVid"
     },
     "when": {
       "night": "Nachtdienst",

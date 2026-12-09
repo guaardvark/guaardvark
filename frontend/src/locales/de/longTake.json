@@ -1,0 +1,111 @@
+{
+  "title": "Long Take",
+  "subtitle": "Eine durchgehende Aufnahme, gerendert in einem einzigen Durchgang zwischen fixierten Keyframes",
+  "cards": {
+    "take": "Take",
+    "player": "Take fertig",
+    "filmstrip": "Keyframes"
+  },
+  "picker": {
+    "label": "Take",
+    "new": "Neuer Take",
+    "untitled": "Unbenannter Take",
+    "seconds": "{{seconds}} s"
+  },
+  "form": {
+    "brief": "Kurzbeschreibung",
+    "briefHelp": "Was die Aufnahme vom ersten bis zum letzten Frame zeigt",
+    "duration": "Länge (s)",
+    "durationHelp": "{{min}} bis {{max}} s; ein Keyframe alle {{step}} s",
+    "look": "Look",
+    "lookHelp": "Optional: Licht, Palette, Kunststil",
+    "camera": "Kamera",
+    "plan": "Take planen",
+    "planning": "Planung …",
+    "replan": "Erneut planen"
+  },
+  "facts": "{{seconds}} s · {{keyframes}} Keyframes · {{width}}×{{height}}",
+  "speed": {
+    "label": "Render-Geschwindigkeit",
+    "lightning": "Lightning",
+    "standard": "Standard",
+    "lightningMissing": "Die Lightning LoRAs sind nicht installiert, daher wird ein Lightning Take mit Standard-Schritten gerendert."
+  },
+  "actions": {
+    "makeKeyframes": "Keyframes erstellen",
+    "renderTake": "Take rendern",
+    "keyframesNeeded_one": "{{count}} Keyframe benötigt noch sein Bild.",
+    "keyframesNeeded_other": "{{count}} Keyframes benötigen noch ihre Bilder.",
+    "keyframesReady": "Jeder Keyframe hat sein Bild.",
+    "download": "Herunterladen"
+  },
+  "status": {
+    "new": "Noch nicht geplant",
+    "planned": "Geplant",
+    "keyframes_ready": "Keyframes bereit",
+    "ready": "Bereit",
+    "done": "Take gerendert",
+    "failed": "Fehlgeschlagen",
+    "running": "Läuft"
+  },
+  "progress": {
+    "plan": "Shot wird geplant · {{elapsed}}",
+    "keyframes": "Keyframes werden erstellt: {{done}} von {{total}} haben ein Bild · {{elapsed}}",
+    "segments": "Take wird gerendert · {{elapsed}}",
+    "join": "Clips werden zusammengefügt · {{elapsed}}"
+  },
+  "player": {
+    "empty": "Der Take wird hier abgespielt, sobald er gerendert ist.",
+    "cleared": "Der Plan hat sich seit dem letzten Render geändert. Render den Take erneut, um ihn zu sehen."
+  },
+  "strip": {
+    "empty": "Plane einen Take oder wähle einen aus, um seine Keyframes zu sehen.",
+    "noPlan": "Dieser Take hat noch keinen Plan.",
+    "noPicture": "Noch kein Bild",
+    "at": "{{seconds}} s",
+    "stretch": "{{seconds}} s",
+    "noMotion": "Keine Bewegung geschrieben",
+    "editMotion": "Klicke, um zu bearbeiten, was in diesem Stretch sich bewegt",
+    "menu": "Keyframe-Aktionen",
+    "hint": "Ziehe einen Keyframe, um ihn zu verschieben. Rechtsklick auf einen für mehr."
+  },
+  "keyframeStatus": {
+    "done": "Bereit",
+    "pending": "Bild benötigt",
+    "stale": "Veraltet",
+    "running": "Wird erstellt",
+    "failed": "Fehlgeschlagen"
+  },
+  "source": {
+    "file": "Dein Bild",
+    "render": "Generiert",
+    "nest": "Um seinen Nachbarn herum generiert"
+  },
+  "menu": {
+    "changePicture": "Bild ändern…",
+    "editDescription": "Beschreibung bearbeiten…",
+    "regenerate": "Neu generieren",
+    "generate": "Aus Beschreibung generieren",
+    "insertBefore": "Keyframe davor einfügen…",
+    "insertAfter": "Keyframe danach einfügen…",
+    "delete": "Löschen…"
+  },
+  "dialogs": {
+    "pickPicture": "Wähle ein Bild für Keyframe {{number}}",
+    "descriptionTitle": "Beschreibung von Keyframe {{number}}",
+    "descriptionLabel": "Was das Bild in diesem Moment zeigt",
+    "motionTitle": "Bewegung von {{from}} s bis {{to}} s",
+    "motionLabel": "Was sich in diesem Abschnitt bewegt, zuerst die Kamera",
+    "insertTitle": "Neuer Keyframe bei {{seconds}} s",
+    "insertNote": "Der Take wird {{seconds}} s lang.",
+    "save": "Speichern",
+    "insert": "Einfügen",
+    "deleteWithFile": "Keyframe {{number}} Löschen? Die Bilddatei wird von der Festplatte gelöscht und der Take wird {{seconds}} s lang.",
+    "deleteNoFile": "Keyframe {{number}} Löschen? Der Take wird {{seconds}} s lang.",
+    "deleteConfirm": "Keyframe Löschen"
+  },
+  "errors": {
+    "list": "Die Takes konnten nicht geladen werden",
+    "load": "Dieser Take konnte nicht geladen werden"
+  }
+}

@@ -94,8 +94,8 @@
     "summary_other": "有 {{count}} 个项目等待您的决策。",
     "empty": "没有待处理项目。",
     "showAll": "点击阅读全文",
-    "more": "在审批页面还有 {{count}} 个",
-    "openOn": "在{{page}}页面打开",
+    "more": "{{count}} 更多",
+    "openOn": "在第 {{page}} 页打开",
     "sections": {
       "outreach": "外联草稿",
       "ready": "已审批，准备发布",

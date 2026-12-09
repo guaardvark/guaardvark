@@ -106,7 +106,16 @@
   "gpuGate": {
     "queued": "{{reason}}. I nuovi Lavori attendono in coda e iniziano automaticamente quando la GPU è libera.",
     "blocked": "{{reason}}. I pulsanti si sbloccheranno quando la GPU sarà libera.",
-    "job": "Lavoro: {{detail}}"
+    "job": "Lavoro: {{detail}}",
+    "noGpu": {
+      "images": "Questa macchina non ha una GPU e la generazione di immagini ne richiede una: i modelli di immagine sono troppo grandi o troppo lenti per essere eseguiti sulla CPU.",
+      "imageEdit": "Questa macchina non ha una GPU e l'editing di foto ne richiede una: i modelli di editing girano in ComfyUI su una scheda grafica.",
+      "video": "Questa macchina non ha una GPU e la generazione di video ne richiede una: i modelli video girano solo su una scheda grafica.",
+      "musicVideo": "Questa macchina non ha una GPU e i video musicali ne richiedono una: ogni inquadratura è renderizzata da un modello di immagine e uno di video.",
+      "filmCrew": "Questa macchina non ha una GPU e Film Crew ne richiede una per renderizzare i suoi storyboard e le inquadrature.",
+      "upscaling": "Questa macchina non ha una GPU e l'upscaling ne richiede una: il servizio di upscaling esegue i suoi modelli su una scheda grafica.",
+      "works": "Chat, ricerca documenti, Voce e lo Swarm di coding funzionano senza una GPU (docs/HARDWARE.md)."
+    }
   },
   "shortcuts": {
     "groups": {
@@ -247,5 +256,37 @@
     "changeElsewhere": "L'Accesso alla rete si può attivare direttamente su {{machine}}, oppure da questo dispositivo dopo aver effettuato l'accesso con la chiave API in Impostazioni → Accesso.",
     "failed": "Impossibile modificare l'Accesso alla rete.",
     "failedWithError": "Impossibile modificare l'Accesso alla rete: {{error}}"
+  },
+  "promptWand": {
+    "rewrite": "Riscrivi questo prompt con il tuo modello di chat. Il risultato va nella casella per essere letto e modificato da te; la generazione non riscrive mai un prompt da sola.",
+    "rewriteMotion": "Riscrivi questo prompt di movimento con il tuo modello di chat: cosa si muove e come si comporta la telecamera, mai una nuova scena. Il risultato va nella casella per essere letto e modificato da te.",
+    "rewriteMusic": "Riscrivi questa descrizione, con i tag di genere, atmosfera e strumenti che hai scelto, in tag di stile con il tuo modello di chat. I tag vanno nella casella per essere letti e modificati, e i tag selezionati vengono cancellati perché ora sono inclusi nel testo.",
+    "rewriting": "Riscrittura con il tuo modello di chat...",
+    "more": "Altri modi per riscrivere",
+    "back": "Versione precedente ({{n}} di {{count}})",
+    "forward": "Versione successiva ({{n}} di {{count}})",
+    "detail": "Più dettagli",
+    "detailHelp": "Aggiunge materiali, luce, sfondo e piccoli dettagli",
+    "detailMotion": "Più dettagli sul movimento",
+    "detailMotionHelp": "Descrive come si muove ogni parte e il ritmo della telecamera",
+    "detailMusicHelp": "Indica più strumenti, il senso del tempo e la produzione",
+    "shorter": "Più breve",
+    "shorterHelp": "Mantiene il soggetto, l'azione e l'ambientazione, elimina il resto",
+    "shorterMotionHelp": "Una frase: il movimento principale e la telecamera",
+    "shorterMusicHelp": "Da quattro a sei tag: genere, strumenti principali, atmosfera",
+    "cinematic": "Più cinematografico",
+    "cinematicHelp": "Angolazione della telecamera, luce drammatica, profondità e color grading",
+    "cinematicMotion": "Movimento di telecamera più audace",
+    "cinematicMotionHelp": "Un movimento di telecamera deliberato; il movimento rimane",
+    "variations": "Variazioni",
+    "variationsHelp": "Tre diverse versioni tra cui scegliere",
+    "variationsOne": "Un prompt alla volta",
+    "instruction": "Dì alla bacchetta cosa cambiare",
+    "instructionPlaceholder": "Dì cosa cambiare, ad esempio: rendilo notturno",
+    "instructionSend": "Riscrivi con questa modifica",
+    "pick": "Scegli una variante da inserire nella scatola:",
+    "pickClose": "Chiudi le varianti",
+    "unchanged": "Nessun modello di chat lo ha riscritto. Controlla che Ollama sia in esecuzione con un modello di chat installato.",
+    "failed": "Riscrittura fallita: {{error}}"
   }
 }

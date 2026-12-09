@@ -1,20 +1,4 @@
 {
-  "recipe": {
-    "loaded": "已加载此文件制作时的设置。调整任何内容后点击“生成”。",
-    "modelUnknown": "该文件是使用 \"{{model}}\" 制作的，但当前安装中未列出此模型，因此模型保持不变。",
-    "lorasMissing": "未在此处找到 LoRA：{{names}}。",
-    "needsStartImage": "该文件是基于起始图像制作的：请添加一张图像以匹配。",
-    "needsStartImageNamed": "该文件是基于起始图像 ({{name}}) 制作的：请添加它以匹配。",
-    "noneInFile": "该文件不包含 Guaardvark 设置。",
-    "videoOnImagePage": "该文件包含视频设置。将其拖放到“视频生成”中以加载。",
-    "dropImageLabel": "拖入此处制作的图片以加载其设置",
-    "dropImageHint": "文件内保存的提示词、模型、种子和设置将重新填入表单。",
-    "dropVideoLabel": "拖入此处制作的片段以加载其设置",
-    "dropVideoHint": "片段中保存的提示词、模型、种子和设置将重新填入表单。图片将变为起始帧。",
-    "carriesSettings": "此文件包含其制作时的设置：{{label}}",
-    "openInImage": "在“图像生成”中打开",
-    "openInVideo": "在“视频生成”中打开"
-  },
   "export": {
     "open": "导出至 Shorts, TikTok, Reels",
     "openShort": "垂直导出",

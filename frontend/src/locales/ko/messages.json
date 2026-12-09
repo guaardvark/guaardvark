@@ -340,7 +340,8 @@
   "approvals": {
     "loadFailed": "대기 중인 승인을 불러올 수 없습니다.",
     "heldWaiting_other": "승인 대기 중인 코드 변경 사항이 {{count}}개 있습니다.",
-    "publishWaiting_other": "승인 대기 중인 게시물이 {{count}}개 있습니다."
+    "publishWaiting_other": "승인 대기 중인 게시물이 {{count}}개 있습니다.",
+    "draftWaiting_other": "{{count}}개의 아웃리치 초안이 승인을 기다리는 중입니다"
   },
   "slash": {
     "help": "## 사용 가능한 명령\n\n{{commands}}",
@@ -380,6 +381,7 @@
       "video": "사용법: `/video <prompt>`",
       "musicVideo": "사용법: `/music-video <song-path-or-id> <style>` — 계획을 시작합니다. 클립이 렌더링되기 전에 Studio에서 승인하세요.",
       "filmCrew": "사용법: `/film-crew <screenplay>` — 시나리오 작가를 시작합니다. 렌더링은 Studio에서 대기합니다.",
+      "varkvid": "사용법: `/varkvid <비디오 내용 또는 스크립트>` — 계획을 작성하고 여기에 표시합니다. Render는 나레이션이 포함된 비디오를 제작하며, Edit in VarkVid는 VarkVid 페이지에서 계획을 엽니다.",
       "websearch": "사용법: `/websearch <query>`, `/websearch site:<address>` (한 페이지 검토) 또는 `/websearch sitemap:<url>` (사이트맵 페이지 목록)",
       "plan": "사용법: `/plan [on|off|<request>]`",
       "training": "사용법: `/training <task>` — 예: `/training Work의 Comments Trainer — 배너를 따라가고, 완료 시 Start Over를 클릭하며, 중단하지 마세요.`",
@@ -568,16 +570,16 @@
   "videoPreview": {
     "conceptVerbatim": "입력한 대로의 컨셉 (설정에서 Verbatim 프롬프트가 켜져 있음); 스토리보드 단계에서 여전히 샷을 작성합니다",
     "conceptEnhanceOff": "입력한 대로의 컨셉 (프롬프트 강화가 꺼져 있음); 스토리보드 단계에서 여전히 샷을 작성합니다",
-    "conceptEnhanced": "전송되는 콘셉트: Storyboard 단계가 이를 바탕으로 샷을 작성하므로 클립마다 다른 프롬프트를 받습니다",
+    "conceptEnhanced": "전송된 컨셉 그대로; 스토리보드 단계에서 샷을 작성하므로 클립마다 다른 프롬프트가 생성됩니다",
     "promptVerbatim": "입력한 그대로의 프롬프트 (설정에서 Verbatim 프롬프트가 켜져 있음)",
     "promptEnhanceOff": "입력한 그대로의 프롬프트 (프롬프트 강화가 꺼져 있음)",
-    "promptEnhanced": "전송되는 프롬프트",
+    "promptEnhanced": "프롬프트 스타일과 모션을 반영해 전송되는 프롬프트",
     "promptsVerbatimFirst_other": "입력한 그대로의 프롬프트 (설정에서 Verbatim 프롬프트가 켜져 있음): {{count}}개 클립 중 첫 번째 {{shown}}",
     "promptsVerbatimAll_other": "입력한 그대로의 프롬프트 (설정에서 Verbatim 프롬프트가 켜져 있음): {{count}}개 클립, 각각 하나씩",
     "promptsEnhanceOffFirst_other": "입력한 프롬프트 (프롬프트 강화 비활성): {{count}}개 중 첫 {{shown}}개 클립",
     "promptsEnhanceOffAll_other": "입력한 프롬프트 (프롬프트 강화 비활성): {{count}}개 클립, 각각 하나씩",
-    "promptsEnhancedFirst_other": "전송되는 프롬프트: {{count}}개 클립 중 처음 {{shown}}개",
-    "promptsEnhancedAll_other": "전송되는 프롬프트: {{count}}개 클립, 각각 하나씩"
+    "promptsEnhancedFirst_other": "전송된 프롬프트: {{count}}개 클립 중 첫 번째 {{shown}}개",
+    "promptsEnhancedAll_other": "전송된 프롬프트: {{count}}개 클립, 각각 하나씩"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} 단계)",

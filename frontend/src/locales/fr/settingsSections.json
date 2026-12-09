@@ -38,11 +38,11 @@
     "on": "Modèles sécurisés pour usage commercial activé",
     "off": "Modèles sécurisés pour usage commercial désactivé : tous les modèles sont disponibles",
     "label": "Modèles sécurisés pour usage commercial",
-    "help": "Pour une entreprise qui ne peut utiliser que des modèles sous licence pour le Travail commercial. Désactivé : tous les modèles peuvent être installés et utilisés, comme toujours, et rien ne demande de licence. Activé : un modèle dont la licence autorise explicitement l'usage commercial fonctionne comme avant. Celui dont la licence impose des conditions (un plafond de revenus, un formulaire signé, des pays exclus, un crédit requis), ou n'a aucune licence enregistrée, affiche « Examiner la licence » : lisez les conditions, confirmez une fois que vous les respectez, et tous les modèles sous cette licence seront disponibles. Une licence non commerciale reste indisponible tant que cette option est activée. Les rendus en cours se terminent ; les autres parties de l'application prennent en compte le changement en quelques secondes.",
+    "help": "Pour une entreprise qui ne peut utiliser que des modèles sous licence pour un Travail commercial. Désactivé : chaque modèle peut être installé et utilisé, comme toujours, et rien ne demande de licence. Activé : un modèle dont la licence autorise explicitement l'usage commercial fonctionne comme avant. Celui dont la licence impose des conditions (un plafond de revenus, un formulaire signé, des pays exclus, un crédit requis), ou n'a aucune licence enregistrée, affiche « Examiner la licence » : lisez les conditions, confirmez que vous les respectez une fois, et chaque modèle sous cette licence sera disponible. Une licence non commerciale reste indisponible tant que cette option est activée. Les rendus en cours se terminent ; les autres parties de l'application prennent en compte le changement en quelques secondes.",
     "chip": "Licences commerciales uniquement",
-    "chipTooltip": "Activé : un modèle avec une licence non commerciale est refusé, et un modèle avec conditions vous demande de les confirmer une fois. Désactivé : aucun contrôle de licence.",
+    "chipTooltip": "Activé : un modèle avec une licence non commerciale est refusé, et un modèle avec des conditions vous demande de les confirmer une fois. Désactivé : aucun contrôle de licence.",
     "acknowledged": "Licences confirmées",
-    "acknowledgedNone": "Aucune pour l'instant. Un modèle en ayant besoin affiche « Examiner la licence ».",
+    "acknowledgedNone": "Aucune pour l'instant. Un modèle qui en a besoin affiche « Examiner la licence ».",
     "withdraw": "Retirer : les modèles sous cette licence seront demandés à nouveau",
     "withdrawn": "Retiré : {{name}}",
     "checkedByYou": "{{name}} (vérifié par vous)"
@@ -132,9 +132,7 @@
     "deactivated": "\"{{name}}\" est inactif : conservé sur disque, non interrogé.",
     "settingsSummary": "top_k {{topK}} · fenêtre {{window}} · rerank {{rerank}}.",
     "rerankOn": "activé",
-    "rerankOff": "désactivé",
-    "activeNote": "Actif : maintenu à jour et interrogé.",
-    "inactiveNote": "Inactif : l'activer le marque pour le prochain passage d'indexation ; rien n'est construit pour le moment."
+    "rerankOff": "désactivé"
   },
   "indexProfileEdit": {
     "saved": "Profil \"{{name}}\" enregistré. S'applique à la prochaine requête ; aucun reconstruction n'est nécessaire.",
@@ -305,7 +303,10 @@
     "systemVoiceHelp": "Ce que les outils, le bot Discord, la ligne de commande et la narration planifiée utilisent lorsqu'aucune voix n'est nommée.",
     "systemVoiceUse": "Utiliser {{name}}",
     "systemVoiceClear": "Effacer",
-    "systemVoiceSaveFailed": "La voix du Système n'a pas été modifiée : {{error}}"
+    "systemVoiceSaveFailed": "La voix du Système n'a pas été modifiée : {{error}}",
+    "singChip": "Le chanter avec ma Voix (expérimental)",
+    "singHelp": "Expérimental. Ajoute « Le chanter avec ma Voix » à l'onglet Musique du Studio Audio : la partie vocale d'une chanson est réinterprétée avec l'une de vos Voix enregistrées. Cela nécessite le modèle Hybrid Demucs, une installation de 335 Mo depuis « Gérer les modèles » du Studio Audio.",
+    "singNotSaved": "L'interrupteur n'a pas été enregistré."
   },
   "agentDisplay": {
     "components": {
@@ -398,7 +399,7 @@
       "failed": "Mise à jour non terminée"
     },
     "refusals": {
-      "web_access_off": "Guaardvark n'a pas contacté GitHub : la recherche de mises à jour nécessite l'Accès réseau réglé sur Internet. Modifiez-le dans Paramètres → Accès réseau, puis vérifiez à nouveau.",
+      "web_access_off": "Guaardvark n'a pas pu contacter GitHub : la vérification des mises à jour nécessite que l'Accès au réseau soit réglé sur Internet. Modifiez-le dans Paramètres → Accès au réseau, puis vérifiez à nouveau.",
       "kill_switch_on": "L'interrupteur d'urgence est activé (Codebase verrouillé), aucun changement n'est possible sur le code de Guaardvark. Désactivez Codebase verrouillé dans les Paramètres, puis vérifiez à nouveau.",
       "network_guard": "Votre garde réseau a bloqué la connexion à {{host}}{{reason}}. Autorisez {{host}} et vérifiez à nouveau.",
       "not_set_up": "Les mises à jour ne sont pas encore configurées sur cette installation. Cette version ne possède pas de clé de version pour vérifier les mises à jour ; une version plus récente de Guaardvark en aura une.",
@@ -460,5 +461,18 @@
     "addFailed": "Impossible d'ajouter le dossier : {{error}}",
     "removeFailed": "Impossible de supprimer le dossier : {{error}}",
     "rescanFailed": "Impossible de relister le dossier : {{error}}"
+  },
+  "agentBrowser": {
+    "installStartFailed": "Impossible de démarrer l'installation : {{error}}",
+    "size": "{{size}} Mo",
+    "installed": "Installé",
+    "installedTooltip": "{{browser}} pour Playwright {{version}}",
+    "installingPercent": "Installation de {{percent}}%",
+    "installing": "Installation en cours",
+    "notInstalled": "Non installé",
+    "unavailable": "Indisponible",
+    "install": "Installer ({{size}})",
+    "downloadTooltip": "Télécharge {{browser}} pour Playwright {{version}} ({{size}}) depuis {{host}}. D'ici là, les outils de navigation ne peuvent pas Ouvrir de pages ; la recherche web et la récupération de pages fonctionnent toujours.",
+    "installFailed": "Échec de l'installation : {{error}}"
   }
 }

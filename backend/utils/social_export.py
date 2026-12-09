@@ -8,7 +8,7 @@
 #          itself. Never cuts anyone off, so it is the default.
 #   crop   the centre of the frame, filling the output.
 #
-# The filter graph avoids two ffmpeg behaviours measured in this project:
+# The filter graph avoids two ffmpeg behaviors measured in this project:
 # zoompan rounds its crop to whole pixels and shakes, so no filter here moves
 # the frame; and a chain of overlays stalls when one input ends before the
 # others, so the end card's still is looped for exactly the card's length and

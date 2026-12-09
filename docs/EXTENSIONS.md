@@ -103,8 +103,11 @@ export default {
   logo:         AcmeLogo,
   landingRoute: "/acme",
   cards:        [{ id: "orders", title: "Orders", component: OrdersCard, w: 2, h: 1 }], // on the Dashboard
+  voiceSettings: [{ id: "team", label: "Voice Team", component: VoiceTeamSettings }], // a tab of Voice Settings
 };
 ```
+
+A `voiceSettings` entry adds a tab to the Voice Settings dialog (Settings → Chat → Voice chat), so an extension's voice settings sit with the app's own. `component` receives `showMessage`, and `/settings#settings-voice-<id>` opens the dialog on that tab.
 
 A `cards` entry adds a card to the Dashboard. `component` receives the same props as a core
 card (`id`, `cardColor`, `onCardColorChange`, `isMinimized`, `onToggleMinimize`,

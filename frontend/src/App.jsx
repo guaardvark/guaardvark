@@ -72,7 +72,6 @@ const ConnectionsPage = lazyWithReload(() => import("./pages/ConnectionsPage"));
 const SwarmPage = lazyWithReload(() => import("./pages/SwarmPage"));
 const AutoresearchPage = lazyWithReload(() => import("./pages/AutoresearchPage"));
 const OutreachPage = lazyWithReload(() => import("./pages/OutreachPage"));
-const VoiceChatPage = lazyWithReload(() => import("./pages/VoiceChatPage"));
 const SystemMapPage = lazyWithReload(() => import("./pages/SystemMapPage"));
 const SelfImprovementPage = lazyWithReload(() => import("./pages/SelfImprovementPage"));
 const FilmCrewPage = lazyWithReload(() => import("./pages/FilmCrewPage"));
@@ -614,11 +613,7 @@ const AppContainer = () => {
                       />
                       <Route
                         path="/voice-chat"
-                        element={
-                          <AppLayout>
-                            <VoiceChatPage />
-                          </AppLayout>
-                        }
+                        element={<Navigate to="/settings#settings-voice-status" replace />}
                       />
                       <Route
                         path="/progress-test"

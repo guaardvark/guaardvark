@@ -1,0 +1,34 @@
+{
+  "title": "Zdalny dostęp",
+  "settings": {
+    "help": "Pozwala aplikacji Guaardvark na Twoim telefonie korzystać z tej maszyny, zarówno w domu, jak i poza nim. Wyłączone: nic nie działa i nic nie nasłuchuje. Włączone: na tej maszynie uruchamia się usługa: telefony w Twojej domowej sieci łączą się z nią na porcie 8211 za pomocą klucza uzyskanego po zeskanowaniu kodu QR tutaj. Poza domem połączenie odbywa się przez Tailscale, który jest pobierany tylko wtedy, gdy naciśniesz Instaluj na stronie Zdalny dostęp. Dostęp sieciowy decyduje, z których miejsc telefony mogą się łączyć.",
+    "switch": "Zdalny dostęp",
+    "switchTooltip": "Uruchamia lub zatrzymuje usługę Zdalnego dostępu na tej maszynie. Telefony, które sparowałeś, pozostają sparowane, gdy usługa jest wyłączona.",
+    "reading": "Odczytywanie Zdalnego dostępu…",
+    "off": "Wyłączone. Nic nie działa ani nie nasłuchuje telefonów.",
+    "on": "Włączone. Usługa odpowiada na tej maszynie.",
+    "turningOn": "Włączanie…",
+    "turningOff": "Wyłączanie…",
+    "pair": "Sparuj telefon",
+    "atMachineOnly": "Zdalny dostęp jest włączony, a telefony są parowane bezpośrednio na maszynie. Otwórz Ustawienia w przeglądarce na {{machine}}.",
+    "atMachineOnlyUnnamed": "Zdalny dostęp jest włączony, a telefony są parowane bezpośrednio na maszynie. Otwórz Ustawienia w przeglądarce na tej maszynie.",
+    "turnedOn": "Zdalny dostęp jest włączony.",
+    "turnedOff": "Zdalny dostęp jest wyłączony."
+  },
+  "page": {
+    "notAtMachine": "Telefony są parowane bezpośrednio na maszynie. Otwórz tę stronę w przeglądarce na {{machine}}, aby wyświetlić kod QR do parowania i zarządzać sparowanymi telefonami.",
+    "notAtMachineUnnamed": "Telefony są parowane bezpośrednio na maszynie. Otwórz tę stronę w przeglądarce na tej maszynie, aby wyświetlić kod QR do parowania i zarządzać sparowanymi telefonami.",
+    "off": "Zdalny dostęp jest wyłączony. Włącz go, aby sparować aplikację Guaardvark na swoim telefonie z tą maszyną.",
+    "turnOn": "Włącz zdalny dostęp",
+    "tryAgain": "Spróbuj ponownie",
+    "turningOn": "Włączanie…",
+    "frameTitle": "Zdalny dostęp"
+  },
+  "errors": {
+    "noAnswer": "Guaardvark nie odpowiedział. Sprawdź, czy program jest uruchomiony, a następnie spróbuj ponownie.",
+    "didNotTurnOn": "Nie udało się włączyć zdalnego dostępu: {{reason}}",
+    "didNotTurnOff": "Nie udało się wyłączyć zdalnego dostępu: {{reason}}",
+    "startRefused": "Usługa nie została uruchomiona.",
+    "startTimedOut": "Zdalny dostęp został uruchomiony, ale nie odpowiedział w ciągu 20 sekund. Jego log znajduje się w folderze Guaardvark w ścieżce logs/remote_access.log."
+  }
+}

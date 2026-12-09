@@ -344,7 +344,7 @@ def selected_lora_paths(selection: CastLoraSelection) -> list[str]:
 def load_subject_lora_rows(subject_ids: Sequence[Any]) -> dict[int, list[dict]]:
     """``SubjectLora`` rows per subject id as plain dicts; {} when none or on error.
 
-    A failed read leaves members on their default LoRA, the behaviour before rows
+    A failed read leaves members on their default LoRA, the behavior before rows
     existed. The read uses its own connection, so it neither flushes the caller's
     pending changes nor aborts the caller's transaction when it fails; rows
     written in the caller's uncommitted transaction are not seen.

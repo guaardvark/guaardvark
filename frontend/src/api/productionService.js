@@ -258,7 +258,8 @@ const identityCheckCall = async (method, path) => {
     const response = await axios({ method, url: `${API_BASE}/cast-library/identity-check${path}` });
     return response.data;
   } catch (e) {
-    if (e.response?.data?.error) return e.response.data;
+    // Only a refusal that carries the status; any other error body is not one.
+    if (e.response?.data?.error && typeof e.response.data.installed === "boolean") return e.response.data;
     throw e;
   }
 };

@@ -1,7 +1,7 @@
 """Agent management commands."""
 
 import typer
-from llx.client import get_client, LlxError
+from llx.client import get_client, long_request_timeout, LlxError
 from llx.global_opts import get_global_json, get_global_server
 from llx import output
 from pathlib import Path
@@ -101,9 +101,9 @@ def run_agent(
             from rich.live import Live
             from rich.spinner import Spinner
             with Live(Spinner("dots", text="[llx.dim]Agent working...[/llx.dim]"), console=console, transient=True):
-                data = client.post("/api/agents/execute", json=body)
+                data = client.post("/api/agents/execute", json=body, timeout=long_request_timeout("agent_run"))
         else:
-            data = client.post("/api/agents/execute", json=body)
+            data = client.post("/api/agents/execute", json=body, timeout=long_request_timeout("agent_run"))
 
         result = data.get("result", data)
         # A run that gave up still answers 200; its own success flag says so.

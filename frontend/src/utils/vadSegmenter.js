@@ -3,7 +3,7 @@
  *
  * Fed one RMS level per audio frame with its timestamp, it reports where an
  * utterance starts and ends. The threshold is fixed, so how loud a person has
- * to speak does not move while they talk; the Voice page meter is where it is
+ * to speak does not move while they talk; the Settings → Voice meter is where it is
  * set. Speech has to stay above `threshold` for `startConfirmMs` to
  * start (a key click does not), stays going while the level is above
  * `threshold * hysteresis`, and ends after `silenceMs` below that. Utterances

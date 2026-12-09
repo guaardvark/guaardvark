@@ -186,14 +186,25 @@ def _saved_or_default(key: str) -> tuple[Any, str]:
 def resolve_server_url() -> tuple[str, str]:
     """(server URL, where it came from). Resolution order:
     1. GUAARDVARK_SERVER / LLX_SERVER env var
-    2. Auto-discovery from ~/.guaardvark/runtime.json (written by start.sh)
-    3. FLASK_PORT from repo .env via backend_bootstrap
-    4. ~/.guaardvark/cli.json (or legacy ~/.llx/config.json) user config
+    2. A saved server on another machine (~/.guaardvark/cli.json)
+    3. Auto-discovery from ~/.guaardvark/runtime.json (written by start.sh)
+    4. FLASK_PORT from repo .env via backend_bootstrap
+    5. ~/.guaardvark/cli.json (or legacy ~/.llx/config.json) user config
+
+    A saved local URL comes after discovery because the CLI writes one itself
+    (after bringing up a backend, after `launch --lite`, and as the default on
+    any config save), so it can name a port nothing listens on any more. A
+    saved remote URL is only ever typed by a person, and discovery cannot find
+    it. server_choice_note() says when a saved local URL was passed over.
     """
     for name in (ENV_SERVER, ENV_SERVER_ALT):
         url = os.environ.get(name)
         if url:
             return url.rstrip("/"), f"env {name}"
+    saved, saved_path = _saved_config()
+    saved_url = str(saved.get("server") or "").rstrip("/")
+    if saved_url and not _is_loopback_url(saved_url):
+        return saved_url, f"saved file ({saved_path})"
     discovered = _discover_runtime_server()
     if discovered:
         return discovered, f"runtime file ({RUNTIME_FILE}, written by start.sh)"
@@ -213,6 +224,35 @@ def resolve_server_url() -> tuple[str, str]:
 def get_server_url() -> str:
     """Get the server URL (see resolve_server_url for the order)."""
     return resolve_server_url()[0]
+
+
+def _same_server(a: str, b: str) -> bool:
+    from urllib.parse import urlparse
+
+    def key(url: str) -> tuple[str, int | None]:
+        parsed = urlparse(url.rstrip("/"))
+        host = (parsed.hostname or "").lower()
+        return ("loopback" if host in ("localhost", "127.0.0.1", "::1") else host), parsed.port
+
+    try:
+        return key(a) == key(b)
+    except ValueError:
+        return a.rstrip("/") == b.rstrip("/")
+
+
+def server_choice_note() -> str | None:
+    """One line naming the server in use when a saved local server was passed
+    over for a discovered one, else None. Only reads the network when a
+    non-default server is saved."""
+    saved, path = _saved_config()
+    saved_url = str(saved.get("server") or "").rstrip("/")
+    if not saved_url or saved_url == DEFAULT_CONFIG["server"]:
+        return None
+    url, source = resolve_server_url()
+    if source.startswith("saved") or _same_server(url, saved_url):
+        return None
+    return (f"Using {url} ({source}); the saved server {saved_url} in {path} is not used. "
+            f"--server or {ENV_SERVER} picks a server for one command or shell.")
 
 
 def resolve_timeout() -> tuple[float, str]:

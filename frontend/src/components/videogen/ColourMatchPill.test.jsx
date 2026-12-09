@@ -13,13 +13,13 @@ describe("ColourMatchPill", () => {
     render(<ColourMatchPill quality={{ colour_match: {
       label: "colour match", score: 0.82, frame_index: 24, frames: 49,
     } }} />);
-    expect(screen.getByText("Colour 82%")).toBeInTheDocument();
+    expect(screen.getByText("Color 82%")).toBeInTheDocument();
     expect(screen.queryByText(/^ID /)).not.toBeInTheDocument();
   });
 
   it("relabels an older batch's histogram score", () => {
     render(<ColourMatchPill quality={{ identity: { method: "hist", score: 0.4 } }} />);
-    expect(screen.getByText("Colour 40%")).toBeInTheDocument();
+    expect(screen.getByText("Color 40%")).toBeInTheDocument();
   });
 
   it("does not show an older file-size ratio", () => {

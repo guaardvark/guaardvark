@@ -182,14 +182,16 @@ const IndexProfileEditDialog = ({ open, profile, onClose, onSaved }) => {
               {t("settingsSections.indexProfileEdit.vectorWidth")}
             </Typography>
             <Typography variant="body2">
-              {profile.embed_dim ? `${profile.embed_dim}d` : t("settingsSections.indexProfileEdit.notBuiltYet")}
+              {(profile.embed_dim || profile.projection?.embed_dim)
+                ? `${profile.embed_dim || profile.projection.embed_dim}d`
+                : t("settingsSections.indexProfileEdit.notBuiltYet")}
             </Typography>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
               {t("settingsSections.indexProfileEdit.chunking")}
             </Typography>
             <Typography variant="body2">
               {profile.chunk_strategy || "auto"} ·{" "}
-              {t("settingsSections.indexProfileEdit.chunkChars", { chars: profile.chunk_chars || 600 })}
+              {t("settingsSections.indexProfileEdit.chunkChars", { chars: profile.chunk_chars || 820 })}
             </Typography>
           </Box>
         </Cluster>

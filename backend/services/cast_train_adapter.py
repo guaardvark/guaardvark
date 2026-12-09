@@ -6,13 +6,19 @@ base trained by ai-toolkit (Ideogram 4) needs its full training weights
 (``train_downloads``), which are not the files it renders from. Training uses
 them whenever they are on this machine and never fetches them; the download
 happens only from Install on the Cast page.
+
+Such a base also needs the trainer program itself, ai-toolkit, which the same
+Install sets up after the weights (plugins/lora_trainer/scripts/setup_ai_toolkit.sh:
+the source at a pinned commit from GitHub and its Python packages).
 """
 from __future__ import annotations
 
 import logging
 import os
+import subprocess
 import threading
 import time
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 from backend.services import model_license
@@ -31,6 +37,23 @@ def declared(base_model_id: str | None) -> Optional[dict[str, Any]]:
     of kind "weights" covering every repo in it."""
     from backend.services.media_model_registry import get_profile
     profile = get_profile(base_model_id) or {}
+    comfy_models = profile.get("train_comfy_models")
+    if comfy_models:
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_model_installed
+        entries = [VIDEO_MODEL_REGISTRY[mid] for mid in comfy_models if mid in VIDEO_MODEL_REGISTRY]
+        # The size left to fetch; the whole set once everything is installed.
+        missing = [VIDEO_MODEL_REGISTRY[mid] for mid in comfy_models
+                   if mid in VIDEO_MODEL_REGISTRY and not is_model_installed(mid)]
+        repos = list(dict.fromkeys(e["hf_repo"] for e in entries))
+        return {
+            "kind": "weights",
+            "name": f"{profile.get('name')} training files",
+            "hf_repo": repos[0],
+            "sources": repos,
+            "comfy_models": list(comfy_models),
+            "size_mb": int(sum(float(e.get("size_gb") or 0) for e in (missing or entries)) * 1000),
+            "license": profile.get("license"),
+        }
     downloads = profile.get("train_downloads")
     if downloads:
         return {
@@ -43,6 +66,43 @@ def declared(base_model_id: str | None) -> Optional[dict[str, Any]]:
             "license": profile.get("license"),
         }
     return profile.get("train_adapter") or None
+
+
+# What Install fetches for a base trained by ai-toolkit, besides its weights.
+# Size: the source, torch with its CUDA libraries and the requirements, as the
+# setup script's header gives it.
+AI_TOOLKIT = {
+    "name": "ai-toolkit",
+    "source": "github.com/ostris/ai-toolkit, pypi.org and download.pytorch.org",
+    "hosts": ["https://codeload.github.com", "https://pypi.org",
+              "https://files.pythonhosted.org", "https://download.pytorch.org"],
+    "size_mb": 10000,
+    "license": model_license.MIT,
+}
+# Progress shown while the setup script runs, by the line it last printed.
+_SETUP_MILESTONES = (
+    ("Fetching ai-toolkit", 3), ("Creating venv", 8), ("Installing torch", 12),
+    ("Installing ai-toolkit's requirements", 60), ("Checking the install", 95),
+)
+_SETUP_TIMEOUT_S = 90 * 60
+
+
+def trainer_status(base_model_id: str | None) -> Optional[dict[str, Any]]:
+    """The trainer program a base needs and whether it is installed; None for a
+    base the built-in trainers handle."""
+    try:
+        from plugins.lora_trainer.real_trainer import RealLoraTrainer
+    except Exception:  # noqa: BLE001 - the plugin folder is absent on a trimmed install
+        return None
+    if RealLoraTrainer._resolve_backend(base_model_id) != "ai_toolkit":
+        return None
+    return {
+        "name": AI_TOOLKIT["name"],
+        "installed": RealLoraTrainer.trainer_missing_message(base_model_id) is None,
+        "source": AI_TOOLKIT["source"],
+        "size_mb": AI_TOOLKIT["size_mb"],
+        "license": AI_TOOLKIT["license"]["name"],
+    }
 
 
 def adapter_path(base_model_id: str | None) -> Optional[str]:
@@ -76,10 +136,15 @@ def status(base_model_id: str | None) -> dict[str, Any]:
         return {"needed": False, "installed": False, "base_model_id": base_model_id}
     with _lock:
         job = dict(_installs.get(spec["hf_repo"]) or {"state": "idle"})
+    trainer = trainer_status(base_model_id)
+    files_installed = adapter_path(base_model_id) is not None
     return {
         "needed": True,
         "kind": spec.get("kind") or "adapter",
-        "installed": adapter_path(base_model_id) is not None,
+        # Ready to train: the files and, where the base needs one, its trainer.
+        "installed": files_installed and (trainer is None or trainer["installed"]),
+        "files_installed": files_installed,
+        "trainer": trainer,
         "base_model_id": base_model_id,
         "name": spec.get("name"),
         "source": ", ".join(spec.get("sources") or [spec["hf_repo"]]),
@@ -93,12 +158,21 @@ def status(base_model_id: str | None) -> dict[str, Any]:
 def start_install(base_model_id: str | None) -> dict[str, Any]:
     """Download the adapter in the background. The only path that fetches it."""
     spec = declared(base_model_id)
-    if not spec or adapter_path(base_model_id):
+    if not spec:
+        return status(base_model_id)
+    need_files = adapter_path(base_model_id) is None
+    trainer = trainer_status(base_model_id)
+    need_trainer = bool(trainer) and not trainer["installed"]
+    if not need_files and not need_trainer:
         return status(base_model_id)
     blocked = model_license.commercial_block_reason(spec, spec.get("name"))
     if blocked:
         return {**status(base_model_id), "error": blocked}
-    na.require(na.hugging_face_url(), "model-install")
+    if need_files:
+        na.require(na.hugging_face_url(), "model-install")
+    if need_trainer:
+        for host in AI_TOOLKIT["hosts"]:
+            na.require(host, "model-install")
     repo = spec["hf_repo"]
     with _lock:
         running = (_installs.get(repo) or {}).get("state") == "running"
@@ -106,9 +180,85 @@ def start_install(base_model_id: str | None) -> dict[str, Any]:
             _installs[repo] = {"state": "running", "progress": 0, "error": None,
                                "started_at": time.time()}
     if not running:
-        threading.Thread(target=_run_install, args=(dict(spec),), daemon=True,
-                         name="cast-train-adapter-install").start()
+        threading.Thread(target=_install_all, args=(dict(spec), need_files, need_trainer),
+                         daemon=True, name="cast-train-adapter-install").start()
     return status(base_model_id)
+
+
+def _install_all(spec: dict[str, Any], need_files: bool, need_trainer: bool) -> None:
+    """The base's files, then its trainer program; the second only if the first landed."""
+    repo = spec["hf_repo"]
+    if need_files:
+        _run_install(spec)
+        with _lock:
+            if (_installs.get(repo) or {}).get("state") != "done":
+                return
+    if need_trainer:
+        with _lock:
+            _installs[repo] = {"state": "running", "progress": 0, "error": None,
+                               "started_at": time.time(), "step": "trainer"}
+        _run_trainer_install(repo)
+
+
+def _run_trainer_install(repo: str, plugin_dir: Optional[str | Path] = None) -> None:
+    """Run the ai-toolkit setup script and report it under ``repo``'s install job.
+
+    ``plugin_dir`` installs under another folder than the lora_trainer plugin's.
+    """
+    from backend.config import LOG_DIR
+    from plugins.lora_trainer.real_trainer import RealLoraTrainer
+
+    script = RealLoraTrainer._PLUGIN_ROOT / "scripts" / "setup_ai_toolkit.sh"
+    # The script builds its own venv; the backend's must not leak into it.
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV") and not k.startswith("PIP_")}
+    # The backend hides the GPU from its own process to keep indexing on the
+    # CPU; the script's last step loads the trainer, which needs to see the card.
+    if not env.get("CUDA_VISIBLE_DEVICES"):
+        env.pop("CUDA_VISIBLE_DEVICES", None)
+    if plugin_dir:
+        env["LORA_TRAINER_DIR"] = str(plugin_dir)
+    log_path = Path(LOG_DIR) / "ai_toolkit_setup.log"
+    last = ""
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        logger.info("Cast trainer install: running %s", script)
+        with open(log_path, "a", encoding="utf-8") as log:
+            log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} ===\n")
+            proc = subprocess.Popen(["bash", str(script)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, env=env, start_new_session=True)
+            # The script's own session, so pip and curl end with it.
+            timer = threading.Timer(_SETUP_TIMEOUT_S, lambda: os.killpg(proc.pid, 9))
+            timer.daemon = True
+            timer.start()
+            try:
+                for line in proc.stdout:
+                    line = line.rstrip()
+                    if not line:
+                        continue
+                    log.write(line + "\n")
+                    log.flush()
+                    last = line
+                    for marker, percent in _SETUP_MILESTONES:
+                        if line.startswith(marker):
+                            with _lock:
+                                job = _installs.get(repo)
+                                if job and job.get("state") == "running":
+                                    job["progress"] = percent
+                rc = proc.wait()
+            finally:
+                timer.cancel()
+        if rc != 0:
+            raise RuntimeError(f"{last[:200] or 'the setup script failed'} (details in {log_path.name})")
+        with _lock:
+            _installs[repo] = {"state": "done", "progress": 100, "error": None, "finished_at": time.time()}
+        logger.info("Cast trainer install: ai-toolkit installed")
+    except Exception as e:  # noqa: BLE001 — shown on the Cast page
+        logger.error("Cast trainer install failed: %s", e)
+        with _lock:
+            _installs[repo] = {"state": "failed", "progress": None,
+                               "error": f"{e.__class__.__name__}: {str(e)[:260]}",
+                               "finished_at": time.time()}
 
 
 def _run_weights_install(spec: dict[str, Any]) -> None:
@@ -163,7 +313,46 @@ def _run_weights_install(spec: dict[str, Any]) -> None:
         stop.set()
 
 
+def _run_comfy_models_install(spec: dict[str, Any]) -> None:
+    """Fetch the ComfyUI registry models a base trains from that are not installed,
+    each to where its registry entry puts it."""
+    from backend.services.video_model_registry import (
+        VIDEO_MODEL_REGISTRY, download_entry_files, is_model_installed, resolve_entry_dir,
+    )
+
+    repo = spec["hf_repo"]
+    todo = [mid for mid in spec["comfy_models"] if not is_model_installed(mid)]
+    total_gb = sum(float(VIDEO_MODEL_REGISTRY[mid].get("size_gb") or 0) for mid in todo) or 1.0
+    done_gb = 0.0
+    try:
+        for mid in todo:
+            entry = VIDEO_MODEL_REGISTRY[mid]
+            logger.info("Cast training files: installing %s", entry.get("name") or mid)
+            folder = resolve_entry_dir(entry)
+            folder.mkdir(parents=True, exist_ok=True)
+            download_entry_files(entry, folder)
+            if not is_model_installed(mid):
+                raise RuntimeError(f"the download finished without {entry.get('name') or mid}")
+            done_gb += float(entry.get("size_gb") or 0)
+            with _lock:
+                job = _installs.get(repo)
+                if job and job.get("state") == "running":
+                    job["progress"] = min(99, int(100 * done_gb / total_gb))
+        with _lock:
+            _installs[repo] = {"state": "done", "progress": 100, "error": None, "finished_at": time.time()}
+        logger.info("Cast training files: %s installed", spec.get("name"))
+    except Exception as e:  # noqa: BLE001 — shown on the Cast page
+        logger.error("Cast training files install failed: %s", e)
+        with _lock:
+            _installs[repo] = {"state": "failed", "progress": None,
+                               "error": f"{e.__class__.__name__}: {str(e)[:200]}",
+                               "finished_at": time.time()}
+
+
 def _run_install(spec: dict[str, Any]) -> None:
+    if spec.get("comfy_models"):
+        _run_comfy_models_install(spec)
+        return
     if spec.get("kind") == "weights":
         _run_weights_install(spec)
         return

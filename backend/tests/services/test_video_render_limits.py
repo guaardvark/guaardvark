@@ -1,7 +1,7 @@
 """The render-limit resolver (backend/services/video_render_limits.py): every
 per-model rule the render enforces, read from the registry.
 
-The default tables below are today's behaviour; the strict tables are the
+The default tables below are today's behavior; the strict tables are the
 declared limits GUAARDVARK_VIDEO_STRICT_LIMITS=1 enforces instead.
 """
 import pytest

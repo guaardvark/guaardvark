@@ -8,7 +8,7 @@
     "bulkRows": "{{quantity}} rijen; dit kan een paar minuten duren.",
     "bulkRowsSeveral": "Verschillende rijen; dit kan een paar minuten duren.",
     "create": "Aanmaken",
-    "alwaysCreateTooltip": "Maak voortaan bestanden zoals deze aan zonder te vragen. Annuleer dit op de Goedkeuringen-pagina.",
+    "alwaysCreateTooltip": "Maak voortaan bestanden zoals deze aan zonder te vragen. Herstel dit op de Agent-tools pagina.",
     "alwaysCreate": "Altijd aanmaken",
     "notNow": "Niet nu"
   },

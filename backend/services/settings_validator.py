@@ -63,7 +63,7 @@ _MODEL_NOTES = {
                     "warnings": [
                         "Runs through ComfyUI 0.41 or newer (needs Comfy up + the FLUX 3 Klein weights).",
                         "Heavy VRAM — batch max_workers forced to 1.",
-                        "FLUX Kommunity Licence: commercial use only under US$5M annual revenue.",
+                        "FLUX Kommunity License: commercial use only under US$5M annual revenue.",
                     ]},
     "minimax-h3-t2i": {"best_for": ["text", "prompt_adherence"],
                        "warnings": [

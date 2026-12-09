@@ -1,0 +1,34 @@
+{
+  "title": "Acesso Remoto",
+  "settings": {
+    "help": "Permite que o app Guaardvark no seu telefone use esta máquina, em casa ou fora. Desativado, nada é executado e nada fica ouvindo. Ativado, um serviço inicia nesta máquina: telefones na sua rede doméstica o alcançam na porta 8211 com uma chave que obtêm ao escanear um código QR aqui. Fora de casa, o acesso é feito via Tailscale, que é baixado apenas quando você pressiona Instalar na página de Acesso Remoto. Acesso de Rede decide de onde os telefones podem se conectar.",
+    "switch": "Acesso remoto",
+    "switchTooltip": "Inicia ou para o serviço de Acesso Remoto nesta máquina. Os telefones que você pareou permanecem pareados enquanto ele estiver desativado.",
+    "reading": "Lendo Acesso Remoto…",
+    "off": "Desativado. Nada é executado ou fica ouvindo pelos telefones.",
+    "on": "Ativado. O serviço está respondendo nesta máquina.",
+    "turningOn": "Ativando…",
+    "turningOff": "Desativando…",
+    "pair": "Parear um telefone",
+    "atMachineOnly": "O Acesso Remoto está ativado e os telefones foram pareados na própria máquina. Abra as Configurações em um navegador em {{machine}}.",
+    "atMachineOnlyUnnamed": "O Acesso Remoto está ativado e os telefones foram pareados na própria máquina. Abra as Configurações em um navegador naquela máquina.",
+    "turnedOn": "O Acesso Remoto está ativado.",
+    "turnedOff": "O Acesso Remoto está desativado."
+  },
+  "page": {
+    "notAtMachine": "Os telefones foram pareados na própria máquina. Abra esta página em um navegador em {{machine}} para mostrar o código QR de pareamento e gerenciar os telefones pareados.",
+    "notAtMachineUnnamed": "Os telefones são pareados na própria máquina. Abrir esta página em um navegador nessa máquina para mostrar o código QR de pareamento e gerenciar os telefones pareados.",
+    "off": "O Acesso Remoto está desligado. Ative-o para parear o app Guaardvark no seu telefone com esta máquina.",
+    "turnOn": "Ativar Acesso Remoto",
+    "tryAgain": "Tentar novamente",
+    "turningOn": "Ativando…",
+    "frameTitle": "Acesso Remoto"
+  },
+  "errors": {
+    "noAnswer": "O Guaardvark não respondeu. Verifique se ele está em execução e tente novamente.",
+    "didNotTurnOn": "O Acesso Remoto não foi ativado: {{reason}}",
+    "didNotTurnOff": "O Acesso Remoto não foi desativado: {{reason}}",
+    "startRefused": "O serviço não iniciou.",
+    "startTimedOut": "O Acesso Remoto foi iniciado, mas não respondeu em 20 segundos. Seu log está em logs/remote_access.log na pasta do Guaardvark."
+  }
+}

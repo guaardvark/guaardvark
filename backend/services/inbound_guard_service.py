@@ -18,7 +18,7 @@ Mode (``inbound_guard_mode``): off, observe or enforce, read from the setting,
 then GUAARDVARK_INBOUND_GUARD, then `git config inboundguard.mode`. Saving it from
 Settings writes the git config as well, so the hooks and the swarm follow the
 same switch. With off, callers return before anything here imports the engine,
-so behaviour is exactly as before.
+so behavior is exactly as before.
 """
 from __future__ import annotations
 

@@ -121,6 +121,8 @@
     "moreLanguages": "22 weitere Sprachen hinzufügen...",
     "withoutPreprocessor": "ohne {{what}}",
     "pickUnconsented": "Importierte Clips ohne Zustimmung: Wähle einen aus, um ihn zu bestätigen",
+    "installPackFirst": "{{name}} installieren: es fügt {{adds}} hinzu",
+    "languagePacks": "Sprachpakete hinzufügen...",
     "speaksInLanguageDefault": "Keine Stimme gewählt: Es spricht deine Standardstimme für diese Sprache, {{name}}."
   },
   "music": {
@@ -343,6 +345,39 @@
       "denied": "Dem Browser wurde der Zugriff auf das Mikrofon verweigert. Erlaube ihn für diese Seite und nimm dann erneut auf.",
       "no-microphone": "Kein Mikrofon gefunden.",
       "failed": "Das Mikrofon konnte nicht gestartet werden."
+    }
+  },
+  "sing": {
+    "button": "In meiner Stimme singen",
+    "buttonRunning": "Wird in deiner Stimme gesungen…",
+    "buttonTooltip": "Experimentell: Singe die Gesangspur eines Songs in einer deiner gespeicherten Stimmen neu.",
+    "title": "In meiner Stimme singen",
+    "experimental": "Experimentell. Die Gesangspur des Songs wird getrennt, in deiner gespeicherten Stimme neu gesungen und wieder über die Musik gelegt. Wie nah das Ergebnis am Original liegt, hängt vom Song und vom Sprachclip ab. Ein dreiminütiger Song dauert eine Minute oder zwei.",
+    "song": "Song: {{name}}",
+    "songJustMade": "der gerade erstellte Song",
+    "noSong": "Noch kein Song ausgewählt.",
+    "choose": "Song wählen",
+    "chooseAnother": "Anderen wählen",
+    "pickerTitle": "Wähle den Song zum Neusingen",
+    "voice": "Stimme",
+    "noVoices": "Du hast noch keine gespeicherte Stimme. Nimm eine auf oder importiere eine im Sprach-Tab und komm dann zurück.",
+    "keepMelody": "Originalmelodie beibehalten",
+    "keepMelodyHelp": "An: Die neue Stimme singt die eigenen Noten des Songs. Aus: Sie behält die Wörter und das Timing, aber nicht die Melodie, und endet früher.",
+    "start": "Start",
+    "again": "Noch einmal singen",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "failed": "Der Song konnte nicht neu gesungen werden.",
+    "resultPlayer": "Der Song in deiner Stimme",
+    "saved": "In Dateien im Audio-Ordner gespeichert.",
+    "stages": {
+      "queued": "Wartet auf Start",
+      "waiting_for_gpu": "Wartet, bis ein anderer Job mit der GPU abgeschlossen ist",
+      "separate": "Trennung der Sprache von der Musik",
+      "convert": "Ändern der Sprache",
+      "melody": "Melodie wieder einfügen. Dies ist der längste Schritt und zeigt keinen Prozentsatz.",
+      "done": "Fertigstellung",
+      "working": "Verarbeitung"
     }
   }
 }

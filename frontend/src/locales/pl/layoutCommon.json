@@ -108,7 +108,16 @@
   "gpuGate": {
     "queued": "{{reason}}. Nowe Zlecenia czekają w kolejce i rozpoczną się automatycznie, gdy karta graficzna będzie wolna.",
     "blocked": "{{reason}}. Przyciski zostaną odblokowane, gdy karta graficzna będzie wolna.",
-    "job": "Zlecenie: {{detail}}"
+    "job": "Zlecenie: {{detail}}",
+    "noGpu": {
+      "images": "Ten komputer nie posiada GPU, a generowanie obrazów wymaga karty: modele obrazów są zbyt duże lub zbyt wolne, aby działać na procesorze.",
+      "imageEdit": "Ten komputer nie posiada GPU, a edycja zdjęć wymaga karty: modele edycyjne działają w ComfyUI na karcie graficznej.",
+      "video": "Ten komputer nie posiada GPU, a generowanie wideo wymaga karty: modele wideo działają tylko na karcie graficznej.",
+      "musicVideo": "Ten komputer nie posiada GPU, a klipy muzyczne wymagają karty: każdy kadr jest renderowany przez model obrazu i model wideo.",
+      "filmCrew": "Ten komputer nie posiada GPU, a Film Crew wymaga karty do renderowania storyboardów i ujęć.",
+      "upscaling": "Ten komputer nie posiada GPU, a upscaling wymaga karty: usługa upscalingu uruchamia swoje modele na karcie graficznej.",
+      "works": "Czat, wyszukiwanie dokumentów, Głos i kodujący Swarm działają bez GPU (docs/HARDWARE.md)."
+    }
   },
   "shortcuts": {
     "groups": {
@@ -251,5 +260,37 @@
     "changeElsewhere": "Dostęp sieciowy można włączyć na samym {{machine}} albo z tego urządzenia po zalogowaniu się kluczem API w Ustawienia → Dostęp.",
     "failed": "Nie udało się zmienić Dostępu sieciowego.",
     "failedWithError": "Nie udało się zmienić Dostępu sieciowego: {{error}}"
+  },
+  "promptWand": {
+    "rewrite": "Przepisz ten prompt za pomocą swojego modelu do Czat. Wynik pojawi się w polu do odczytu i edycji; generowanie nigdy nie przepisuje promptu samodzielnie.",
+    "rewriteMotion": "Przepisz ten prompt ruchu za pomocą swojego modelu do Czat: co się porusza i jak zachowuje się kamera, nigdy nowa scena. Wynik pojawi się w polu do odczytu i edycji.",
+    "rewriteMusic": "Przepisz ten opis, uwzględniając wybrane przez Ciebie tagi gatunku, nastroju i instrumentów, na tagi stylu za pomocą Twojego modelu Czat. Tagi pojawią się w polu do odczytu i edycji, a tagi wybrane wcześniej zostaną wyczyszczone, ponieważ są już w tagach.",
+    "rewriting": "Przepisywanie przez model Czat...",
+    "more": "Więcej sposobów na przepisanie",
+    "back": "Poprzednia wersja ({{n}} z {{count}})",
+    "forward": "Następna wersja ({{n}} z {{count}})",
+    "detail": "Więcej szczegółów",
+    "detailHelp": "Dodaje materiały, światło, tło i drobne detale",
+    "detailMotion": "Więcej szczegółów ruchu",
+    "detailMotionHelp": "Opisuje, jak porusza się każda część i tempo kamery",
+    "detailMusicHelp": "Wymienia więcej instrumentów, poczucie tempa i produkcję",
+    "shorter": "Krótsze",
+    "shorterHelp": "Zachowuje temat, akcję i otoczenie, usuwa resztę",
+    "shorterMotionHelp": "Jedno zdanie: główny ruch i kamera",
+    "shorterMusicHelp": "Cztery do sześciu tagów: gatunek, instrumenty prowadzące, nastrój",
+    "cinematic": "Bardziej filmowe",
+    "cinematicHelp": "Kąt kamery, dramatyczne światło, głębia i gradacja kolorów",
+    "cinematicMotion": "Odważniejszy ruch kamery",
+    "cinematicMotionHelp": "Jeden celowy ruch kamery; ruch pozostaje",
+    "variations": "Wariacje",
+    "variationsHelp": "Trzy różne wersje do wyboru",
+    "variationsOne": "Jeden prompt naraz",
+    "instruction": "Powiedz czarodzieju, co zmienić",
+    "instructionPlaceholder": "Powiedz, co zmienić, np. „zmień na noc”",
+    "instructionSend": "Przepisz z tą zmianą",
+    "pick": "Wybierz wariant do wstawienia do pola:",
+    "pickClose": "Zamknij warianty",
+    "unchanged": "Żaden model Czat nie przeredagował tekstu. Sprawdź, czy Ollama działa z zainstalowanym modelem Czat.",
+    "failed": "Błąd przepisywania: {{error}}"
   }
 }

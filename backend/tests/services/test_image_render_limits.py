@@ -116,7 +116,7 @@ OLD_MODEL_SETTINGS = {'epic-realism': {'best_for': ['faces', 'portraits', 'cinem
                      'steps_range': (4, 16),
                      'warnings': ['Runs through ComfyUI 0.41 or newer (needs Comfy up + the FLUX 3 Klein weights).',
                                   'Heavy VRAM — batch max_workers forced to 1.',
-                                  'FLUX Kommunity Licence: commercial use only under US$5M annual revenue.']},
+                                  'FLUX Kommunity License: commercial use only under US$5M annual revenue.']},
      'ideogram4': {'best_for': ['text', 'prompt_adherence', 'high_res'],
                    'engine': 'comfy',
                    'force_max_workers': 1,

@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("../../api/pluginsService", () => ({
   listPlugins: vi.fn(),
@@ -39,8 +39,11 @@ const audioFoundry = {
   config: { timeout: 120, start_timeout: 1800 },
 };
 
-const renderCard = (plugin) =>
-  render(<PluginCard plugin={plugin} onAction={vi.fn()} onConfigOpen={vi.fn()} showMessage={vi.fn()} />);
+// The note is in the card's details dialog, opened by its gear.
+const renderCard = (plugin) => {
+  render(<PluginCard plugin={plugin} onAction={vi.fn()} onConfigSave={vi.fn()} showMessage={vi.fn()} />);
+  fireEvent.click(screen.getByTestId(`plugin-details-button-${plugin.id}`));
+};
 
 describe("Plugin card first-start note", () => {
   it("says a first start sets up environments while a long-start plugin is starting", () => {

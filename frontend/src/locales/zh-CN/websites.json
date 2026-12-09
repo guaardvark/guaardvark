@@ -163,5 +163,10 @@
     "scheduleTask": "计划任务",
     "manageWordPress": "管理 WordPress 页面",
     "wordPressConnected": "已连接 WordPress"
+  },
+  "tabs": {
+    "websites": "网站",
+    "wordpressSites": "WordPress 站点",
+    "wordpressPages": "WordPress 页面"
   }
 }

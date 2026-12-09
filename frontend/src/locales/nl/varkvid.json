@@ -13,6 +13,7 @@
     "factsToggle": "Voeg feiten of cijfers toe",
     "facts": "Feiten die de video kan gebruiken",
     "factsHelp": "Plak Notities of getallen. Een getal verschijnt alleen in een statistiek of grafiek als het hier of in je brief staat.",
+    "count": "{{used}} van {{limit}} tekens",
     "length": "Lengte",
     "shape": "Vorm",
     "look": "Look",
@@ -143,7 +144,8 @@
     "voice": "Script hardop voorlezen",
     "draw": "Shots tekenen",
     "render": "Video renderen",
-    "done": "Klaar"
+    "done": "Klaar",
+    "planning": "Het plan schrijven"
   },
   "stageOf": "{{shape}} ({{position}} van {{count}}): {{stage}}",
   "cards": {
@@ -188,5 +190,17 @@
     "replanText": "Je hebt dit plan handmatig aangepast. De planner schrijft een nieuw plan op zijn plaats.",
     "replan": "Plan schrijven",
     "keeps": "je voltooide video's"
-  }
+  },
+  "chatCard": {
+    "render": "Renderen",
+    "edit": "Bewerken in VarkVid",
+    "open": "Openen in VarkVid",
+    "gone": "Deze VarkVid staat niet meer op deze machine.",
+    "sheetAlt": "De {{count}} shots van het plan, genummerd in volgorde"
+  },
+  "schedule": {
+    "name": "VarkVid: {{title}}",
+    "noPlan": "Schrijf eerst een plan."
+  },
+  "runMissing": "Die VarkVid-run staat niet op deze machine."
 }

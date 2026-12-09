@@ -1,7 +1,7 @@
 """Commercial-safe models for the upscaling plugin.
 
 The plugin is its own process and keeps its model table
-(plugins/upscaling/service/model_manager.py), licence records included. Its
+(plugins/upscaling/service/model_manager.py), license records included. Its
 model list returns them, and the backend, the only caller the plugin
 answers, decides here with backend/services/model_license.py like every
 other gate.
@@ -52,7 +52,7 @@ def license_entries():
 def model_block_reason(models: Dict[str, Any], name: str) -> Optional[str]:
     """Why Commercial-safe models refuses the upscaling model ``name``, or None.
 
-    A model the list does not hold a licence for (a file dropped into the
+    A model the list does not hold a license for (a file dropped into the
     models folder by hand, or a plugin that predates the records) is
     "unknown", like any other model without one.
     """

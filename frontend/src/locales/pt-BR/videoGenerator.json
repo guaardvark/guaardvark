@@ -173,7 +173,7 @@
     "lowVramTooltip": "Reduz quadros, resolução e passos para CogVideoX e Wan em placas que ficam sem memória. Desativado por padrão.",
     "lowVramOtherModel": "Limita quadros, resolução e passos apenas para CogVideoX e Wan; este modelo renderiza com as configurações exibidas.",
     "highConsistency": "Alta consistência",
-    "highConsistencyTooltip": "Diretor, keyframe→I2V, pós-produção de cinema, restauração de rosto quando disponível. Desativa o VRAM Baixo.",
+    "highConsistencyTooltip": "Keyframe→I2V, pós-produção de cinema, restauração facial quando disponível. Desativa Baixa VRAM.",
     "needPrompt": "Digite um prompt primeiro.",
     "needPromptAndReference": "Digite um prompt e adicione pelo menos uma referência primeiro.",
     "needImage": "Escolha uma imagem primeiro.",
@@ -222,7 +222,8 @@
     "enhanceSkipped": "pulado: Prompts literais",
     "enhanceVerbatim": "Prompts literais está ativado em Configurações: o prompt é enviado como digitado e isso não faz nada.",
     "enhanceTooltip": "Adiciona descritores de qualidade e movimento. Chips de movimento e Estilo de Prompt não funcionam quando isso está desativado.",
-    "previewEnhanced": "Prévia aprimorada"
+    "previewEnhanced": "Prévia aprimorada",
+    "exactTextSkipped": "pulado: Prompts literais"
   },
   "common": {
     "none": "Nenhum"
@@ -238,7 +239,7 @@
     "storyboard": "Storyboard",
     "storyboardTooltip": "Um conceito se torna N cenas conectadas.",
     "shots": "Cenas",
-    "guidancePlaceholder": "Direção do diretor (handheld 35mm, slow push-ins…)",
+    "guidancePlaceholder": "Orientação do storyboard (handheld 35mm, zooms lentos…)",
     "keyframeFromCast": "O modelo de Keyframe é a base de Treinamento do personagem. Imagens de Treinamento nunca são quadros iniciais.",
     "keyframeModel": "Modelo de imagem de Keyframe",
     "cast": "Elenco",

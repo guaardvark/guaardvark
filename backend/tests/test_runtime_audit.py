@@ -281,7 +281,7 @@ def test_reconcile_does_not_redispatch_prior_findings(app, monkeypatch, tmp_path
 # ============================================================================
 
 def test_route_liveness_middleware_records_hit(monkeypatch):
-    """Unit-test the after_request behaviour directly: a real route hit records a
+    """Unit-test the after_request behavior directly: a real route hit records a
     symbol hit; /api/health and 404s are skipped; an audit failure never breaks
     the request."""
     from backend.services.execution_context_tracker import (
@@ -295,7 +295,7 @@ def test_route_liveness_middleware_records_hit(monkeypatch):
 
     app = Flask(__name__)
 
-    # Re-create the middleware behaviour exactly as app.py wires it.
+    # Re-create the middleware behavior exactly as app.py wires it.
     @app.after_request
     def record_route_liveness(response):
         try:

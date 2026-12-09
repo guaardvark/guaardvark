@@ -1,0 +1,34 @@
+{
+  "title": "远程访问",
+  "settings": {
+    "help": "允许您手机上的 Guaardvark 应用在家里或在户外使用这台机器。关闭时，没有任何程序运行或监听。开启时，这台机器上将启动一个服务：位于您家庭网络内的手机可以通过扫描此处的 QR 码获取密钥，并在 8211 端口访问它。在户外时，连接将通过 Tailscale 进行，仅在您点击“远程访问”页面的“安装”按钮时才会下载。网络访问决定手机可以从何处连接。",
+    "switch": "远程访问",
+    "switchTooltip": "启动或停止这台机器上的远程访问服务。已配对的手机在服务关闭时仍保持配对状态。",
+    "reading": "正在读取远程访问……",
+    "off": "关闭。没有任何程序运行或监听手机。",
+    "on": "开启。服务正在这台机器上响应。",
+    "turningOn": "正在开启……",
+    "turningOff": "正在关闭……",
+    "pair": "配对手机",
+    "atMachineOnly": "远程访问已开启，且手机需在机器本身进行配对。请在 {{machine}} 上的浏览器中打开“设置”。",
+    "atMachineOnlyUnnamed": "远程访问已开启，且手机需在机器本身进行配对。请在那台机器上的浏览器中打开“设置”。",
+    "turnedOn": "远程访问已开启。",
+    "turnedOff": "远程访问已关闭。"
+  },
+  "page": {
+    "notAtMachine": "手机需在机器本身进行配对。请在 {{machine}} 上的浏览器中打开此页面，以显示配对 QR 码并管理已配对的手机。",
+    "notAtMachineUnnamed": "手机需在机器本身进行配对。请在該机器的浏览器中“打开”此页面，以显示配对二维码并管理已配对的手机。",
+    "off": "远程访问已关闭。请将其开启，以便将您手机上的 Guaardvark 应用与此机器配对。",
+    "turnOn": "开启远程访问",
+    "tryAgain": "重试",
+    "turningOn": "正在开启…",
+    "frameTitle": "远程访问"
+  },
+  "errors": {
+    "noAnswer": "Guaardvark 未响应。请检查程序是否正在运行，然后重试。",
+    "didNotTurnOn": "远程访问未能开启：{{reason}}",
+    "didNotTurnOff": "远程访问未能关闭：{{reason}}",
+    "startRefused": "服务未能启动。",
+    "startTimedOut": "远程访问已启动，但在 20 秒内未响应。其日志位于 Guaardvark 文件夹中的 logs/remote_access.log。"
+  }
+}

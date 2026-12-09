@@ -39,12 +39,12 @@
     "on": "Modele bezpieczne komercyjnie włączone",
     "off": "Modele bezpieczne komercyjnie wyłączone: wszystkie modele są dostępne",
     "label": "Modele bezpieczne komercyjnie",
-    "help": "Dla firm, które mogą używać tylko modeli licencjonowanych na Praca komercyjną. Wyłączone: każdy model może być instalowany i używany, tak jak dotychczas, i nic nie pyta o licencje. Włączone: model, którego licencja wyraźnie zezwala na użytek komercyjny, działa jak dotąd. Model, którego licencja określa warunki (limit przychodów, podpisany formularz, wykluczone kraje, wymagane przypisanie) lub nie posiada zarejestrowanej licencji, wyświetla „Przejrzyj licencję”: przeczytaj warunki, potwierdź raz, że je spełniasz, a każdy model pod tą licencją będzie dostępny. Licencja niekomercyjna pozostaje niedostępna, gdy ta opcja jest włączona. Renderowania w trakcie działania zostaną ukończone; inne części aplikacji wykryją zmianę w ciągu kilku sekund.",
+    "help": "Dla firm, które mogą używać tylko modeli licencjonowanych na cele komercyjne. Wyłączone: każdy model może być zainstalowany i używany, tak jak dotychczas, bez pytań o licencje. Włączone: model, którego licencja wyraźnie zezwala na użytek komercyjny, działa jak dotychczas. Model, którego licencja określa warunki (limit przychodów, podpisany formularz, wykluczone kraje, wymagane przypisanie) lub nie posiada zarejestrowanej licencji, wyświetla „Przejrzyj licencję”: przeczytaj warunki, potwierdź ich spełnienie raz, a każdy model pod tą licencją będzie dostępny. Licencja niekomercyjna pozostaje niedostępna, gdy ta opcja jest włączona. Renderowania w trakcie działania zostaną ukończone; inne części aplikacji uwzględnią zmianę w ciągu kilku sekund.",
     "chip": "Tylko licencje komercyjne",
     "chipTooltip": "Włączone: model z licencją niekomercyjną jest odrzucany, a model z warunkami prosi o ich jednorazowe potwierdzenie. Wyłączone: brak sprawdzania licencji.",
     "acknowledged": "Potwierdzone licencje",
     "acknowledgedNone": "Brak. Model wymagający potwierdzenia wyświetla „Przejrzyj licencję”.",
-    "withdraw": "Wycofaj: modele pod tą licencją będą ponownie pytać",
+    "withdraw": "Wycofaj: modele pod tą licencją będą wymagać ponownego potwierdzenia",
     "withdrawn": "Wycofano: {{name}}",
     "checkedByYou": "{{name}} (sprawdzone przez Ciebie)"
   },
@@ -133,9 +133,7 @@
     "deactivated": "\"{{name}}\" jest nieaktywne: przechowywane na dysku, nieużywane w zapytaniach.",
     "settingsSummary": "top_k {{topK}} · okno {{window}} · rerank {{rerank}}.",
     "rerankOn": "włącz.",
-    "rerankOff": "wyłącz.",
-    "activeNote": "Aktywne: aktualizowane i używane w zapytaniach.",
-    "inactiveNote": "Nieaktywne: włączenie go oznaczy je do następnego indeksowania; obecnie nic nie jest budowane."
+    "rerankOff": "wyłącz."
   },
   "indexProfileEdit": {
     "saved": "Profil \"{{name}}\" zapisany. Zastosuje się przy następnym zapytaniu; ponowne budowanie nie jest wymagane.",
@@ -306,7 +304,10 @@
     "systemVoiceHelp": "Głos, z którego korzystają narzędzia, bot Discord, wiersz poleceń i zaplanowana narracja, gdy nie określono głosu.",
     "systemVoiceUse": "Użyj {{name}}",
     "systemVoiceClear": "Wyczyść",
-    "systemVoiceSaveFailed": "Nie udało się zmienić głosu systemowego: {{error}}"
+    "systemVoiceSaveFailed": "Nie udało się zmienić głosu systemowego: {{error}}",
+    "singChip": "Śpiewaj moim głosem (eksperymentalne)",
+    "singHelp": "Eksperymentalne. Dodaje „Śpiewaj moim głosem” do zakładki Muzyka w Studio audio: wokal utworu śpiewany jednym z Twoich zapisanych głosów. Wymaga modelu Hybrid Demucs, instalacja 335 MB dostępna w sekcji Zarządzaj modelami w Studio audio.",
+    "singNotSaved": "Przełącznik nie został zapisany."
   },
   "agentDisplay": {
     "components": {
@@ -400,7 +401,7 @@
       "failed": "Aktualizacja nie została ukończona"
     },
     "refusals": {
-      "web_access_off": "Guaardvark nie łączył się z GitHub: sprawdzanie aktualizacji wymaga Dostępu sieciowego ustawionego na Internet. Zmień to w Ustawienia → Dostęp sieciowy, a potem sprawdź ponownie.",
+      "web_access_off": "Guaardvark nie skontaktował się z GitHub: sprawdzanie aktualizacji wymaga, aby Dostęp do sieci był ustawiony na Internet. Zmień to w Ustawienia → Dostęp do sieci, a następnie sprawdź ponownie.",
       "kill_switch_on": "Kill switch jest włączony (Kod zablokowany), więc nic nie może zmienić kodu Guaardvark. Wyłącz Kod zablokowany w Ustawieniach, a następnie sprawdź ponownie.",
       "network_guard": "Twoja ochrona sieci zablokowała połączenie do {{host}}{{reason}}. Zezwól na {{host}} w ochronie, a następnie sprawdź ponownie.",
       "not_set_up": "Aktualizacje nie zostały jeszcze skonfigurowane w tej instalacji. Ta wersja nie posiada klucza wydania do sprawdzania aktualizacji; nowsza wersja Guaardvark będzie go posiadać.",
@@ -462,5 +463,18 @@
     "addFailed": "Nie można dodać folderu: {{error}}",
     "removeFailed": "Nie można usunąć folderu: {{error}}",
     "rescanFailed": "Nie można ponownie wyświetlić folderu: {{error}}"
+  },
+  "agentBrowser": {
+    "installStartFailed": "Nie można rozpocząć instalacji: {{error}}",
+    "size": "{{size}} MB",
+    "installed": "Zainstalowano",
+    "installedTooltip": "{{browser}} dla Playwright {{version}}",
+    "installingPercent": "Instalowanie {{percent}}%",
+    "installing": "Instalowanie",
+    "notInstalled": "Nie zainstalowano",
+    "unavailable": "Niedostępne",
+    "install": "Zainstaluj ({{size}})",
+    "downloadTooltip": "Pobieranie {{browser}} dla Playwright {{version}} ({{size}}) z {{host}}. Do tego czasu narzędzia przeglądarkowe nie mogą otwierać stron; wyszukiwanie w sieci i pobieranie stron nadal działa.",
+    "installFailed": "Błąd instalacji: {{error}}"
   }
 }

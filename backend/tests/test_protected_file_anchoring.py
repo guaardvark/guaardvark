@@ -2,7 +2,7 @@
 
 The old guard used a naive `protected_norm in normalized` substring test, which
 over-blocked lookalikes (e.g. `quickstart.sh` matched protected `start.sh`) and
-was the wrong kind of check. These tests pin the ANCHORED behaviour:
+was the wrong kind of check. These tests pin the ANCHORED behavior:
 
   * every real PROTECTED_FILES entry is still blocked (true-positives preserved),
   * benign lookalikes are NOT blocked,

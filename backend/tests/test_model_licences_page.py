@@ -1,4 +1,4 @@
-"""docs/MODEL_LICENCES.md is generated from the licence records in the model tables."""
+"""docs/MODEL_LICENCES.md is generated from the license records in the model tables."""
 
 import importlib.util
 import sys
@@ -35,7 +35,7 @@ def test_committed_page_matches_the_tables(gen, rows):
 
 def test_check_mode_fails_on_a_stale_page(gen, tmp_path, monkeypatch):
     stale = tmp_path / "MODEL_LICENCES.md"
-    stale.write_text("# Model licences\n", encoding="utf-8")
+    stale.write_text("# Model licenses\n", encoding="utf-8")
     monkeypatch.setattr(gen, "PAGE", stale)
     monkeypatch.setattr(gen, "ROOT", tmp_path)
     assert gen.main(["--check"]) == 1
@@ -60,8 +60,8 @@ def test_a_condition_is_printed_with_its_row(gen):
 
 
 def test_html_fragment_escapes_names(gen):
-    record = {"name": "A <b> licence", "url": None, "commercial": "unknown", "condition": None}
+    record = {"name": "A <b> license", "url": None, "commercial": "unknown", "condition": None}
     fragment = gen.render_html_body([{"area": "other", "name": "x<script>", "record": record,
                                       "licence": record["name"]}])
     assert "<script>" not in fragment and "x&lt;script&gt;" in fragment
-    assert "A &lt;b&gt; licence" in fragment
+    assert "A &lt;b&gt; license" in fragment

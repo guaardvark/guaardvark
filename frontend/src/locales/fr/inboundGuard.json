@@ -187,17 +187,20 @@
     "approvedOne": "1 élément approuvé",
     "rejectedOne": "1 élément rejeté",
     "cleared": "{{total}} enregistrements décidés supprimés ({{rejected}} rejetés, {{cleared}} clos). {{approved}} approbations et {{open}} éléments ouverts n'ont pas été touchés.",
-    "reason": "{{item}} : {{reason}}"
+    "reason": "{{item}} : {{reason}}",
+    "batch": "Lot {{batch}} : chaque enregistrement écrit son nom.",
+    "staleCleared_one": "Fermé {{count}} bloc obsolète.",
+    "staleCleared_other": "Fermés {{count}} blocs obsolètes."
   },
   "confirm": {
     "approveTitle_one": "Approuver {{count}} élément ?",
     "approveTitle_other": "Approuver {{count}} éléments ?",
     "rejectTitle_one": "Rejeter {{count}} élément ?",
     "rejectTitle_other": "Rejeter {{count}} éléments ?",
-    "approveText": "Chaque élément est approuvé séparément, dans l'ordre, et reçoit son propre enregistrement d'approbation avec votre note. Un élément qui ne peut pas être approuvé reste ouvert, et la raison est affichée.",
+    "approveText": "Chaque élément est approuvé individuellement, dans l'ordre, et reçoit son propre enregistrement d'approbation. La note de l'enregistrement indique qu'il s'agissait d'une approbation groupée, avec l'ID du lot et votre note. Celui qui ne peut pas être approuvé reste ouvert, et la raison est affichée.",
     "approveNothing": "Rien ici ne peut être approuvé en groupe : chaque élément est bloqué ou touche une voie de sortie de la machine. Cochez ci-dessous pour inclure les éléments bloqués, ou annulez.",
     "approveNothingOwn": "Rien ici ne peut être approuvé en groupe : chaque élément touche une voie de sortie de la machine. Ouvrez-les un par un et approuvez-les séparément, avec une note.",
-    "rejectText": "Chaque élément est rejeté séparément et reçoit son propre enregistrement avec votre note. Les enregistrements git ne figurent pas dans cette liste : ils ne peuvent pas être rejetés ici.",
+    "rejectText": "Chaque élément est rejeté individuellement et reçoit son propre enregistrement, noté comme un rejet groupé avec l'ID du lot et votre note. Les enregistrements Git ne figurent pas dans cette liste : ils ne peuvent pas être rejetés ici.",
     "items": "Éléments",
     "itemsShown": "{{count}} sur {{total}} affichés",
     "itemsSelected": "{{count}} sur {{total}} sélectionnés",
@@ -218,7 +221,10 @@
     "keepsShown": "les lignes non affichées sous cet onglet ou ce filtre",
     "keepsSelected": "les lignes que vous n'avez pas sélectionnées",
     "approveLabel": "Approuver {{count}}",
-    "rejectLabel": "Rejeter {{count}}"
+    "rejectLabel": "Rejeter {{count}}",
+    "typeLabel": "Tapez {{phrase}} pour confirmer",
+    "typeHelp": "L'approbation de chaque ligne affichée, ou incluant les éléments bloqués, nécessite la saisie de la phrase.",
+    "typePhrase": "approuver {{count}}"
   },
   "history": {
     "clear": "Effacer l'historique…",
@@ -242,5 +248,18 @@
     "quotedPosture": "Ce qui a changé (cité)",
     "quoted": "{{label}} :",
     "more": "{{count}} autre(s) résultat(s) non affiché(s) ici."
+  },
+  "stale": {
+    "clear": "Effacer les obsolètes ({{count}})…",
+    "clearTooltip": "Fermer les blocages de surveillance source qui ne sont plus suivis : le fichier a changé à nouveau et un blocage plus récent le couvre, ou le fichier a disparu. Rien n'est approuvé.",
+    "chip": "Obsolète",
+    "chipTooltip": "La surveillance ne contient plus ce fichier pour cet élément : un blocage plus récent sur le même fichier couvre ce qu'il contient maintenant, ou le fichier a disparu. L'approuver n'accepterait rien. Effacer l'obsolète le ferme.",
+    "title_one": "Fermer {{count}} bloc obsolète ?",
+    "title_other": "Fermer {{count}} blocs obsolètes ?",
+    "text": "Chacun est fermé en tant que supprimé, non approuvé, avec une note indiquant qu'il s'agissait d'une suppression groupée de blocages obsolètes. Le blocage plus récent sur le même fichier reste ouvert pour que vous puissiez décider.",
+    "count": "Blocages obsolètes fermés",
+    "why": "Pourquoi ils sont obsolètes",
+    "keeps": "chaque blocage que la surveillance suit encore, chaque autre élément ouvert et chaque enregistrement décidé",
+    "confirm": "Fermer {{count}}"
   }
 }

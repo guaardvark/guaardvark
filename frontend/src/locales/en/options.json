@@ -35,7 +35,7 @@
     }
   },
   "tips": {
-    "dashboardCardMenu": "Right-click any card on the Dashboard to open its page, minimize it, give it a colour or hide it.",
+    "dashboardCardMenu": "Right-click any card on the Dashboard to open its page, minimize it, give it a color or hide it.",
     "shortcuts": "Press ? anywhere outside a text box to see the keyboard shortcuts.",
     "micHandsFree": "Click the microphone to talk hands-free: each pause sends what you said to the chat. Click it again to stop.",
     "floatingChat": "Ctrl+Shift+C opens the floating chat on any page. Its chip names the page you are on, and the chat is told which page and record you have open.",

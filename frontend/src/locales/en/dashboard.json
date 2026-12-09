@@ -206,7 +206,7 @@
   "missingCard": "Missing Card: {{id}}",
   "resetConfirm": {
     "title": "Reset the dashboard layout?",
-    "description": "Every card goes back to its default place and size, card colours are cleared and hidden cards are shown again.",
+    "description": "Every card goes back to its default place and size, card colors are cleared and hidden cards are shown again.",
     "keeps": "what the cards show (projects, tasks, chats, files)",
     "confirm": "Reset layout"
   },
@@ -214,8 +214,8 @@
     "openPage": "Open page",
     "expand": "Expand",
     "minimize": "Minimize",
-    "changeColour": "Change colour…",
-    "resetColour": "Reset colour",
+    "changeColour": "Change color…",
+    "resetColour": "Reset color",
     "hideCard": "Hide card",
     "changeColor": "Change card color"
   },

@@ -196,7 +196,7 @@ check_venv "video_editor"        "$REPO_ROOT/plugins/video_editor/venv/bin/pytho
 # backend/plugins/boot_autostart.py (stdlib only, loaded by path the way start.sh
 # loads it); it also merges plugin.local.json, so a local port override holds.
 # Prints "<port> <enabled 1|0>"; any failure falls back to the default port and
-# "enabled", the old behaviour.
+# "enabled", the old behavior.
 COMFY_STATE=$(python3 - "$REPO_ROOT" <<'PY' 2>/dev/null
 import importlib.util, pathlib, sys
 root = pathlib.Path(sys.argv[1])

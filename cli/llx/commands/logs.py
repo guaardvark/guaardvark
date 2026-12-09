@@ -161,7 +161,7 @@ def logs_search(
             break
 
     if json_out or output.is_pipe():
-        output.print_json(results)
+        output.print_json({"status": "success", "data": {"pattern": pattern, "matches": results}})
         return
 
     if not results:
@@ -209,7 +209,7 @@ def logs_stats(
             continue
 
     if json_out or output.is_pipe():
-        output.print_json(stats)
+        output.print_json({"status": "success", "data": {"services": stats}})
         return
 
     if not stats:

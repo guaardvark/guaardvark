@@ -44,7 +44,7 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
     open,
   });
   // Commercial-safe models: a non-commercial repo cannot be added. One whose
-  // licence can be confirmed is added, and its row asks before it installs.
+  // license can be confirmed is added, and its row asks before it installs.
   const licenceBlocked = Boolean(preview?.commercial_blocked && !preview.commercial_ack);
   const [role, setRole] = useState("generation");
   const [family, setFamily] = useState("");

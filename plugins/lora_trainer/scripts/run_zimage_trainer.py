@@ -40,6 +40,8 @@ from pathlib import Path
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 _RECLAIM_EVERY_STEPS = 5
+# Consecutive steps whose loss is not a number before a run is called diverged.
+_MAX_BAD_LOSSES = 3
 
 _pipeline = None
 _torch = None
@@ -480,6 +482,7 @@ def _do_train(cmd: dict) -> dict:
         transformer.train()
 
         stage = "train_loop"
+        bad_losses = 0
         for step in range(steps):
             idx = step % n_samples
             # Move only this sample's latent to the accelerator (tiny: single image
@@ -519,6 +522,19 @@ def _do_train(cmd: dict) -> dict:
             pred = -pred
 
             loss = F.mse_loss(pred, target)
+            # A loss that is not a number would write itself into the weights;
+            # the step is skipped, and a run of them means the weights already
+            # hold one, so the run stops rather than save a LoRA that draws noise.
+            if not _torch.isfinite(loss):
+                bad_losses += 1
+                opt.zero_grad(set_to_none=True)
+                if bad_losses >= _MAX_BAD_LOSSES:
+                    raise RuntimeError(
+                        f"training diverged at step {step + 1} of {steps} (the loss is not a "
+                        "number), so no LoRA was saved. Lower the learning rate and train again."
+                    )
+                continue
+            bad_losses = 0
             loss.backward()
             _torch.nn.utils.clip_grad_norm_(trainable, 1.0)
             opt.step()
@@ -557,9 +573,10 @@ def _do_train(cmd: dict) -> dict:
             # Flatten to single file path expected by cast (*.safetensors)
             candidates = list(tmp_dir.glob("*.safetensors"))
             if candidates:
-                # move first weights file to output_path
-                data = candidates[0].read_bytes()
-                out.write_bytes(data)
+                # The final name appears only once the file is whole.
+                part = out.with_name(out.name + ".part")
+                part.write_bytes(candidates[0].read_bytes())
+                part.replace(out)
             else:
                 # manual dump with transformer. prefix (same as save_lora_weights)
                 state = {

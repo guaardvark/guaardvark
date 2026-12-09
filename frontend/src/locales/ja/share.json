@@ -1,20 +1,4 @@
 {
-  "recipe": {
-    "loaded": "このファイルで使用された設定を読み込みました。調整後、Generateを押してください。",
-    "modelUnknown": "このインストールではリストされていない「{{model}}」で作成されたため、モデルはそのままの状態です。",
-    "lorasMissing": "LoRAが見つかりません: {{names}}。",
-    "needsStartImage": "開始画像から作成されました。一致させるために画像を追加してください。",
-    "needsStartImageNamed": "開始画像（{{name}}）から作成されました。一致させるために追加してください。",
-    "noneInFile": "そのファイルにはGuaardvarkの設定が含まれていません。",
-    "videoOnImagePage": "そのファイルにはビデオ設定が含まれています。ビデオ生成にドロップして読み込んでください。",
-    "dropImageLabel": "ここで作成した画像をドロップして設定を読み込む",
-    "dropImageHint": "ファイル内に保存されているプロンプト、モデル、シード、および設定がフォームに戻ります。",
-    "dropVideoLabel": "ここで作成したクリップをドロップして設定を読み込む",
-    "dropVideoHint": "クリップに保存されたプロンプト、モデル、シード、および設定がフォームに戻ります。画像は開始フレームになります。",
-    "carriesSettings": "このファイルには作成時の設定が含まれています: {{label}}",
-    "openInImage": "画像生成で開く",
-    "openInVideo": "ビデオ生成で開く"
-  },
   "export": {
     "open": "Shorts、TikTok、Reels用に書き出し",
     "openShort": "縦型書き出し",

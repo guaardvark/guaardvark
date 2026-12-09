@@ -342,7 +342,9 @@
     "heldWaiting_one": "Alteração de Código aguardando aprovação",
     "heldWaiting_other": "{{count}} alterações de Código aguardando aprovação",
     "publishWaiting_one": "Publicação aguardando aprovação",
-    "publishWaiting_other": "{{count}} publicações aguardando aprovação"
+    "publishWaiting_other": "{{count}} publicações aguardando aprovação",
+    "draftWaiting_one": "Rascunho de Alcance aguardando aprovação",
+    "draftWaiting_other": "{{count}} rascunhos de Alcance aguardando aprovação"
   },
   "slash": {
     "help": "## Comandos Disponíveis\n\n{{commands}}",
@@ -382,6 +384,7 @@
       "video": "Uso: `/video <prompt>`",
       "musicVideo": "Uso: `/music-video <song-path-or-id> <style>` — inicia um plano; aprove no Studio antes de renderizar os clipes.",
       "filmCrew": "Uso: `/film-crew <screenplay>` — inicia o roteirista; a renderização aguarda no Studio.",
+      "varkvid": "Uso: `/varkvid <sobre o que é o vídeo, ou seu roteiro>` — escreve um plano e o mostra aqui; Render cria o vídeo narrado, Edit in VarkVid abre o plano na página do VarkVid.",
       "websearch": "Uso: `/websearch <query>`, `/websearch site:<address>` (auditar uma página) ou `/websearch sitemap:<url>` (listar as páginas de um sitemap)",
       "plan": "Uso: `/plan [on|off|<request>]`",
       "training": "Uso: `/training <task>` — ex: `/training Work o Treinador de Comentários — siga o banner, clique em Start Over ao terminar, não pare.`",
@@ -576,10 +579,10 @@
   "videoPreview": {
     "conceptVerbatim": "Conceito conforme digitado (Verbatim prompts está ligado em Configurações); a etapa Storyboard ainda escreve as cenas",
     "conceptEnhanceOff": "Conceito conforme digitado (Enhance prompt está desligado); a etapa Storyboard ainda escreve as cenas",
-    "conceptEnhanced": "Conceito como será enviado; a etapa Storyboard escreve as tomadas a partir dele, então os clipes recebem prompts diferentes",
+    "conceptEnhanced": "Conceito como enviado; a etapa de Storyboard escreve as cenas a partir dele, então os clipes recebem prompts diferentes",
     "promptVerbatim": "Prompt conforme digitado (Prompts literais está ativado em Configurações)",
     "promptEnhanceOff": "Prompt conforme digitado (Aprimorar prompt está desativado)",
-    "promptEnhanced": "Prompt como será enviado",
+    "promptEnhanced": "Prompt como enviado, com seu estilo de Prompt e Movimento",
     "promptsVerbatimFirst_one": "Prompts conforme digitados (Prompts literais está ativado em Configurações): primeiro {{shown}} de {{count}} clipes",
     "promptsVerbatimFirst_other": "Prompts conforme digitados (Prompts literais está ativado em Configurações): primeiro {{shown}} de {{count}} clipes",
     "promptsVerbatimAll_one": "Prompts conforme digitados (Prompts literais está ativado em Configurações): {{count}} clipes, um para cada",
@@ -588,10 +591,10 @@
     "promptsEnhanceOffFirst_other": "Prompts conforme digitados (Aprimorar prompt está desativado): primeiro {{shown}} de {{count}} clipes",
     "promptsEnhanceOffAll_one": "Prompts conforme digitados (Aprimorar prompt está desativado): {{count}} clipes, um para cada",
     "promptsEnhanceOffAll_other": "Prompts conforme digitados (Aprimorar prompt está desativado): {{count}} clipes, um para cada",
-    "promptsEnhancedFirst_one": "Prompts como serão enviados: os primeiros {{shown}} de {{count}} clipes",
-    "promptsEnhancedFirst_other": "Prompts como serão enviados: os primeiros {{shown}} de {{count}} clipes",
-    "promptsEnhancedAll_one": "Prompts como serão enviados: {{count}} clipes, um para cada",
-    "promptsEnhancedAll_other": "Prompts como serão enviados: {{count}} clipes, um para cada"
+    "promptsEnhancedFirst_one": "Prompts como enviados: primeiro {{shown}} de {{count}} clipes",
+    "promptsEnhancedFirst_other": "Prompts como enviados: primeiros {{shown}} de {{count}} clipes",
+    "promptsEnhancedAll_one": "Prompts como enviados: {{count}} clipes, um para cada",
+    "promptsEnhancedAll_other": "Prompts como enviados: {{count}} clipes, um para cada"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} etapas)",

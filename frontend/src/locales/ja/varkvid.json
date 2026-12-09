@@ -13,6 +13,7 @@
     "factsToggle": "事実や数値を追加",
     "facts": "動画で使用する可能性のある事実",
     "factsHelp": "ノートや数値を貼り付けてください。数値は、ここまたはブリーフに含まれている場合のみ、統計やチャートに表示されます。",
+    "count": "{{used}} / {{limit}} 文字",
     "length": "長さ",
     "shape": "形状",
     "look": "ルック",
@@ -140,7 +141,8 @@
     "voice": "スクリプトを読み上げ中",
     "draw": "ショットを描画中",
     "render": "ビデオをレンダリング中",
-    "done": "完了"
+    "done": "完了",
+    "planning": "計画を執筆中"
   },
   "stageOf": "{{shape}} ({{count}} の {{position}}): {{stage}}",
   "cards": {
@@ -185,5 +187,17 @@
     "replanText": "このプランを手動で変更しました。プランナーが新しいプランを書き込みます。",
     "replan": "プランを書き込む",
     "keeps": "完成した動画を保持します"
-  }
+  },
+  "chatCard": {
+    "render": "レンダリング",
+    "edit": "VarkVidで編集",
+    "open": "VarkVidで開く",
+    "gone": "このVarkVidはこのマシン上にはありません。",
+    "sheetAlt": "計画の{{count}}カット（番号順）"
+  },
+  "schedule": {
+    "name": "VarkVid: {{title}}",
+    "noPlan": "先に計画を執筆してください。"
+  },
+  "runMissing": "そのVarkVidの実行データはこのマシン上にはありません。"
 }

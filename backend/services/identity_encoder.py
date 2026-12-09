@@ -89,27 +89,56 @@ def _read_record(folder: Path) -> Dict[str, Any]:
         return {}
 
 
+def _install_state(repo: Optional[str] = None) -> tuple:
+    """(folder, problem): ``problem`` is None for a verified install of the
+    pinned commit, else why the folder does not count as one."""
+    repo = repo or encoder_repo()
+    entry = IMAGE_ENCODERS.get(repo)
+    if entry is None:
+        return None, f"no image encoder is declared for {repo!r}"
+    folder = install_root() / entry["folder"]
+    if not folder.is_dir():
+        return folder, "not downloaded"
+    record = _read_record(folder)
+    if not record:
+        return folder, f"{RECORD_NAME} is missing or unreadable"
+    if record.get("revision") != entry["revision"]:
+        return folder, "the files are from another commit than the pinned one"
+    if record.get("weights_sha256") != entry["weights_sha256"]:
+        return folder, "the recorded weights are not the pinned ones"
+    from backend.utils.model_file_integrity import file_problem
+    for name in entry["files"]:
+        problem = file_problem(folder / name)
+        if problem is not None:
+            return folder, f"{name}: {problem}"
+    return folder, None
+
+
 def installed_path(repo: Optional[str] = None) -> Optional[Path]:
     """The encoder's folder when a verified install of the pinned commit is there.
 
     Cheap enough to call before every check: a record read and a few stats,
     no hashing (the hash was checked once, before the record was written).
     """
-    repo = repo or encoder_repo()
-    entry = IMAGE_ENCODERS.get(repo)
-    if entry is None:
+    folder, problem = _install_state(repo)
+    return folder if problem is None else None
+
+
+_reported_problem: Dict[str, Optional[str]] = {"value": None}
+
+
+def install_problem(repo: Optional[str] = None) -> Optional[str]:
+    """Why files that are on disk do not count as installed; None when they do,
+    or when nothing was downloaded. Logged once per distinct reason, so a
+    folder that stops counting leaves a trace of why."""
+    folder, problem = _install_state(repo)
+    if problem is None or folder is None or not folder.is_dir():
+        _reported_problem["value"] = None
         return None
-    folder = install_root() / entry["folder"]
-    record = _read_record(folder)
-    if record.get("revision") != entry["revision"]:
-        return None
-    if record.get("weights_sha256") != entry["weights_sha256"]:
-        return None
-    from backend.utils.model_file_integrity import file_complete
-    for name in entry["files"]:
-        if not file_complete(folder / name):
-            return None
-    return folder
+    if _reported_problem["value"] != problem:
+        _reported_problem["value"] = problem
+        logger.warning("Identity encoder at %s does not count as installed: %s", folder, problem)
+    return problem
 
 
 def _sha256(path: Path) -> str:
@@ -141,7 +170,7 @@ def _job_snapshot() -> Dict[str, Any]:
 
 def license_entries():
     """``(entry, name)`` for every identity image encoder, as the Commercial-safe models gates
-    hand them to model_license. model_license builds its index of licences
+    hand them to model_license. model_license builds its index of licenses
     that can be acknowledged from this."""
     for entry in IMAGE_ENCODERS.values():
         yield entry, entry["name"]
@@ -182,6 +211,8 @@ def status() -> Dict[str, Any]:
         "source": f"https://huggingface.co/{repo}",
         "location": f"data/models/identity_encoder/{entry['folder']}",
         "installed": installed,
+        # Files are on disk but do not pass as an install: the reason, for the page.
+        "problem": None if installed else install_problem(repo),
         # Whether a measured row lets this encoder's score be shown at all;
         # installed but unproven still runs and reports "not measured".
         "proven": proven,

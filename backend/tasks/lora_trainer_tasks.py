@@ -47,6 +47,59 @@ TRAINING_NOTE_KEY = "training_note"
 NOTE_LORA_SAVED = "lora_saved_worker_stopped"
 
 
+# How often a running train task checks whether its member was cancelled,
+# deleted or handed to a newer run.
+CANCEL_POLL_S = 5.0
+
+
+def _watch_for_cancel(app, subject_id: int, job_id: str | None, stop, cancelled) -> None:
+    """Stop this run's trainer when the member no longer belongs to it.
+
+    Cancel, delete and a newer Train are written to the member's row by the web
+    process; the trainer process is a child of this worker, so only the worker
+    can stop it. Runs on its own thread, with its own database session, until
+    ``stop`` is set. Sets ``cancelled`` before it stops the trainer.
+    """
+    with app.app_context():
+        try:
+            while not stop.wait(CANCEL_POLL_S):
+                try:
+                    row = db.session.execute(
+                        db.select(Subject.training_status, Subject.current_training_job_id)
+                        .where(Subject.id == subject_id)
+                    ).first()
+                except Exception as e:  # noqa: BLE001 - a failed read is retried on the next poll
+                    logger.debug("lora_trainer: cancel check failed for subject %s: %s", subject_id, e)
+                    continue
+                finally:
+                    db.session.rollback()
+                if row is not None and row[0] == "training" and (not job_id or row[1] == job_id):
+                    continue
+                logger.info("lora_trainer: subject %s no longer in this run; stopping its trainer", subject_id)
+                cancelled.set()
+                try:
+                    from plugins.lora_trainer.real_trainer import _TRAINER
+                    _TRAINER.cancel()
+                except Exception as e:  # noqa: BLE001
+                    logger.warning("lora_trainer: stopping the trainer for subject %s failed: %s", subject_id, e)
+                return
+        finally:
+            db.session.remove()
+
+
+def _time_left(started: float, first_step: int, step: int, total: int) -> str:
+    """", about 1 h 20 min left" from this run's own pace; empty until it is known."""
+    import time
+    done = step - first_step
+    if done < 20 or step >= total:
+        return ""
+    minutes = int((time.monotonic() - started) / done * (total - step) / 60)
+    if minutes < 1:
+        return ", under a minute left"
+    hours, mins = divmod(minutes, 60)
+    return f", about {hours} h {mins} min left" if hours else f", about {mins} min left"
+
+
 def _output_dir() -> str:
     from backend.config import STORAGE_DIR
     return (current_app.config.get("LORA_OUTPUT_DIR")
@@ -54,10 +107,11 @@ def _output_dir() -> str:
 
 
 def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
-    """Picks mock or real trainer based on:
-       1. GUAARDVARK_LORA_BACKEND env var (mock|real|auto, default auto)
-       2. Auto: real if plugins/lora_trainer/venv-torch/bin/python exists, else mock.
-       Logs which backend it picked."""
+    """Run one member's training with the real trainer and return its result.
+
+    GUAARDVARK_LORA_BACKEND (real|auto, default auto) picks the backend: auto
+    uses the real trainer when a train Python sees an accelerator and fails
+    otherwise. The mock backend is reachable only under pytest."""
     import os
     from backend.utils.unified_progress_system import get_unified_progress
 
@@ -152,6 +206,19 @@ def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
                 pass
         return {"status": "failed", "error": msg, "used_images": train_images}
 
+    # Before the card is claimed and the chat model evicted for a run that
+    # cannot start.
+    try:
+        from plugins.lora_trainer.real_trainer import RealLoraTrainer as _Trainer
+        blocked = (_Trainer.trainer_missing_message(train_profile.get("id"))
+                   or _Trainer.scratch_space_message(train_profile.get("id"), _output_dir()))
+    except Exception as e:  # noqa: BLE001 - the run itself reports what is missing
+        logger.debug("lora_trainer: pre-run check skipped: %s", e)
+        blocked = None
+    if blocked:
+        logger.error("lora_trainer: subject %s cannot train: %s", subject_id, blocked)
+        return {"status": "failed", "error": blocked, "used_images": train_images}
+
     backend = os.environ.get("GUAARDVARK_LORA_BACKEND", "auto").lower()
     # Mock training is a TEST-ONLY backend. Per the NO-MOCKS-IN-PRODUCTION policy
     # (CLAUDE.md), a production process must NEVER fall back to it: a 27-byte fake
@@ -181,7 +248,7 @@ def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
         logger.info(f"lora_trainer: using REAL backend for subject {subject_id}")
         if job_id:
             try:
-                get_unified_progress().update_process(job_id, 20, "Starting real LoRA trainer (SDXL)")
+                get_unified_progress().update_process(job_id, 20, "Waiting for the GPU")
             except Exception:
                 pass
         # Real LoRA training is a full GPU load on the shared 16GB card — claim
@@ -198,6 +265,14 @@ def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
         # storage format this run uses, not one figure shared by every base.
         from backend.services.media_model_registry import train_vram_mb as _train_vram_mb
         train_vram_mb = _train_vram_mb(train_profile, train_settings["base_storage"])
+        import threading
+        import time
+        from backend.services.gpu_resource_policy import GpuWaitStopped
+        watch_stop, cancelled = threading.Event(), threading.Event()
+        threading.Thread(
+            target=_watch_for_cancel, name=f"lora-cancel-watch-{s.id}", daemon=True,
+            args=(current_app._get_current_object(), s.id, job_id, watch_stop, cancelled),
+        ).start()
         try:
             # Cast train stage is reclaim-only (empty plugin list) — symmetry hook
             # for future requirements; lora_trainer is a tool, not a sidecar.
@@ -223,32 +298,33 @@ def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
             # the 8 s release cooldown alone.
             with gpu_session_when_free(JobKind.LORA_TRAIN, f"subject_{s.id}",
                                        wait_s=CAST_TRAIN_GPU_WAIT_S, on_wait=_waiting,
+                                       should_stop=cancelled.is_set,
                                        evict_ollama=True, free_comfyui=True,
                                        vram_estimate_mb=train_vram_mb, require_fit=True,
                                        cross_process=True, lease_seconds=CAST_TRAIN_GPU_LEASE_S,
                                        vram_reserve_mb=compositor_vram_reserve_mb()):
-                if job_id:
-                    try:
-                        get_unified_progress().update_process(job_id, 30, "GPU claimed, training epochs running (can take hours)")
-                    except Exception:
-                        pass
                 try:
                     if job_id:
                         try:
                             get_unified_progress().update_process(
                                 job_id, 25,
-                                f"Training {train_profile.get('name')} LoRA "
-                                f"(base={train_profile.get('id')})",
+                                f"Loading {train_profile.get('name')} for training",
                             )
                         except Exception:
                             pass
+                    pace = {}
+
                     def _on_step(step, total):
                         # A run outlasts the progress system's no-update timeout,
                         # so each step line the trainer logs keeps the job alive.
                         if job_id and total:
+                            # A continued run reports its first step well past 1.
+                            pace.setdefault("started", time.monotonic())
+                            pace.setdefault("first", step)
                             get_unified_progress().update_process(
                                 job_id, 30 + int(60 * step / total),
-                                f"Training step {step} of {total}",
+                                f"Training step {step} of {total}"
+                                + _time_left(pace["started"], pace["first"], step, total),
                             )
 
                     real_result = _TRAINER.train_subject_lora(
@@ -285,6 +361,9 @@ def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
                         _TRAINER.shutdown()
                     except Exception as _e:
                         logger.warning(f"lora_trainer: daemon shutdown after subject {subject_id} failed (non-fatal): {_e}")
+        except GpuWaitStopped:
+            return {"status": "failed", "error": "Cancelled by user", "cancelled": True,
+                    "used_images": train_images}
         except GpuCapacityError as e:
             # Waiting cannot help, so say what the base needs rather than "busy".
             logger.warning(f"lora_trainer: card too small for subject {subject_id}: {e}")
@@ -295,6 +374,8 @@ def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
         except GpuBusyError as e:
             logger.warning(f"lora_trainer: GPU busy for subject {subject_id}: {e}")
             return {"status": "failed", "error": f"GPU busy: {e}", "used_images": train_images}
+        finally:
+            watch_stop.set()
 
     # Reaching here means the real trainer was NOT selected. Outside of pytest that
     # is a hard failure — we do NOT silently produce a fake LoRA (NO-MOCKS policy).
@@ -584,7 +665,9 @@ def train_subject_lora_for_subject(subject_id: int, job_id: str | None = None) -
         logger.exception("lora train for %s crashed", subject_id)
         db.session.rollback()
         s = db.session.get(Subject, subject_id)
-        if s is not None and s.training_status == "training":
+        # A cancel followed by a new Train leaves the member 'training' under
+        # the new run, which this crash must not fail.
+        if s is not None and _superseded_by(s, job_id) is None:
             s.training_status = "failed"
             s.training_error = f"{type(e).__name__}: {e}"[:2000]
             db.session.commit()

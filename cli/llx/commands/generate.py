@@ -4,7 +4,7 @@ from pathlib import Path
 
 import typer
 
-from llx.client import get_client, LlxError
+from llx.client import get_client, long_request_timeout, LlxError
 from llx.global_opts import get_global_json, get_global_server
 from llx.theme import make_console
 from llx import output
@@ -40,7 +40,14 @@ def generate_csv(
         if project_name:
             body["project"] = project_name
 
-        data = api_client.post("/api/generate/csv", json=body)
+        timeout = long_request_timeout("generate_csv")
+        if not json_out and not output.is_pipe():
+            from rich.live import Live
+            from rich.spinner import Spinner
+            with Live(Spinner("dots", text="[llx.dim]Writing CSV...[/llx.dim]"), console=console, transient=True):
+                data = api_client.post("/api/generate/csv", json=body, timeout=timeout)
+        else:
+            data = api_client.post("/api/generate/csv", json=body, timeout=timeout)
         result = data.get("data", data)
 
         if json_out or output.is_pipe():

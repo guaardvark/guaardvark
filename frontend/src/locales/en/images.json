@@ -103,7 +103,8 @@
     "aiEdit": "Open in Image Edit",
     "publish": "Share / Publish (S)",
     "useSeedTooltip": "Use this image's seed ({{seed}})",
-    "useSeed": "Use seed {{seed}}"
+    "useSeed": "Use seed {{seed}}",
+    "copied": "Copied"
   },
   "grid": {
     "name": "Name",
@@ -121,7 +122,7 @@
       "purple": "Purple",
       "cyan": "Cyan",
       "coral": "Coral",
-      "grey": "Grey"
+      "grey": "Gray"
     },
     "newFolder": "New Folder",
     "selectAll": "Select All",
@@ -289,6 +290,7 @@
     "lyrics": "Lyrics",
     "copy": "Copy",
     "copyPrompt": "Copy prompt",
+    "copySentPrompt": "Copy the prompt sent to the model",
     "copyLyrics": "Copy lyrics",
     "copySeed": "Copy seed",
     "noSettings": "No generation settings were recorded for this file.",

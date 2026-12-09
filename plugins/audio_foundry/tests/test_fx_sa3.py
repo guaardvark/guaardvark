@@ -2,7 +2,7 @@
 
 A request that names no model behaves as SAO alone did. Stable Audio 3 asks the
 orchestrator for the whole card before its load, refuses when its environment or
-weights are missing (it never downloads), and its result names the model, licence,
+weights are missing (it never downloads), and its result names the model, license,
 seed and steps. Each model's length limit is checked before a job is queued. Stub
 engines, a stub orchestrator and a stubbed daemon; no subprocess, GPU or network.
 """

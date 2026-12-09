@@ -38,11 +38,11 @@
     "on": "Commercieel veilige modellen aan",
     "off": "Commercieel veilige modellen uit: elk model is beschikbaar",
     "label": "Commercieel veilige modellen",
-    "help": "Voor een bedrijf dat alleen modellen mag gebruiken die gelicentieerd zijn voor commercieel Werk. Uit: elk model kan worden geïnstalleerd en gebruikt, zoals altijd, en er wordt niet gevraagd naar licenties. Aan: een model waarvan de licentie duidelijk commercieel gebruik toestaat, werkt zoals voorheen. Een model waarvan de licentie voorwaarden stelt (een omzetplafond, een ondertekend formulier, uitgesloten landen, een vereiste bronvermelding), of geen licentie op record heeft, toont 'Licentie controleren': lees de voorwaarden, bevestig één keer dat je eraan voldoet, en elk model onder die licentie is beschikbaar. Een niet-commerciële licentie blijft onbeschikbaar zolang dit aan staat. Reeds draaiende renders worden voltooid; andere delen van de app nemen de wijziging binnen enkele seconden over.",
+    "help": "Voor een bedrijf dat alleen modellen mag gebruiken die gelicentieerd zijn voor commercieel Werk. Uit: elk model kan worden geïnstalleerd en gebruikt, zoals altijd, en er wordt niets gevraagd over licenties. Aan: een model waarvan de licentie duidelijk commercieel gebruik toestaat, werkt zoals voorheen. Een model waarvan de licentie voorwaarden stelt (een omzetplafond, een ondertekend formulier, uitgesloten landen, een vereiste bronvermelding), of geen licentie op naam heeft, toont Review license: lees de voorwaarden, bevestig één keer dat je eraan voldoet, en elk model onder die licentie is beschikbaar. Een niet-commerciële licentie blijft onbeschikbaar zolang dit aan staat. Reeds draaiende renders worden voltooid; andere delen van de app nemen de wijziging binnen enkele seconden over.",
     "chip": "Alleen commerciële licenties",
     "chipTooltip": "Aan: een model met een niet-commerciële licentie wordt geweigerd, en een model met voorwaarden vraagt je om deze één keer te bevestigen. Uit: geen licentiecontrole.",
-    "acknowledged": "Licenties die je hebt bevestigd",
-    "acknowledgedNone": "Nog geen. Een model dat dit nodig heeft, toont 'Licentie controleren'.",
+    "acknowledged": "Bevestigde licenties",
+    "acknowledgedNone": "Nog geen. Een model dat dit nodig heeft, toont Review license.",
     "withdraw": "Intrekken: modellen onder deze licentie vragen opnieuw",
     "withdrawn": "Introkken: {{name}}",
     "checkedByYou": "{{name}} (gecontroleerd door jou)"
@@ -132,9 +132,7 @@
     "deactivated": "\"{{name}}\" is inactief: bewaard op schijf, niet gebruikt voor zoekopdrachten.",
     "settingsSummary": "top_k {{topK}} · venster {{window}} · rerank {{rerank}}.",
     "rerankOn": "aan",
-    "rerankOff": "uit",
-    "activeNote": "Actief: bijgewerkt en gebruikt voor zoekopdrachten.",
-    "inactiveNote": "Inactief: door het aan te zetten wordt het gemarkeerd voor de volgende indexeringsronde; er wordt nu niets gebouwd."
+    "rerankOff": "uit"
   },
   "indexProfileEdit": {
     "saved": "Profiel \"{{name}}\" opgeslagen. Geldig voor de volgende query; geen herbouw nodig.",
@@ -305,7 +303,10 @@
     "systemVoiceHelp": "De stem die wordt gebruikt door tools, de Discord-bot, de opdrachtregel en geplande vertellingen wanneer er geen stem is opgegeven.",
     "systemVoiceUse": "Gebruik {{name}}",
     "systemVoiceClear": "Wissen",
-    "systemVoiceSaveFailed": "De systeemstem is niet gewijzigd: {{error}}"
+    "systemVoiceSaveFailed": "De systeemstem is niet gewijzigd: {{error}}",
+    "singChip": "Zing het in mijn Stem (experimenteel)",
+    "singHelp": "Experimenteel. Voegt \"Zing het in mijn Stem\" toe aan het Music-tabblad van de Audio Studio: de zang van een lied wordt opnieuw gezongen in een van je opgeslagen Stemmen. Het vereist het Hybrid Demucs-model, een installatie van 335 MB via Manage models in de Audio Studio.",
+    "singNotSaved": "De schakelaar is niet opgeslagen."
   },
   "agentDisplay": {
     "components": {
@@ -398,7 +399,7 @@
       "failed": "Update niet voltooid"
     },
     "refusals": {
-      "web_access_off": "Guaardvark heeft geen contact gemaakt met GitHub: zoeken naar updates vereist dat Netwerktoegang op Internet staat. Wijzig dit in Instellingen → Netwerktoegang en controleer daarna opnieuw.",
+      "web_access_off": "Guaardvark kon GitHub niet bereiken: het controleren op updates vereist dat Netwerktoegang op Internet staat. Wijzig dit in Instellingen → Netwerktoegang en controleer het opnieuw.",
       "kill_switch_on": "De kill switch staat aan (Codebase locked), dus niets mag de code van Guaardvark wijzigen. Zet Codebase locked uit in Instellingen en controleer het opnieuw.",
       "network_guard": "Je netwerkbeveiliging blokkeerde de verbinding naar {{host}}{{reason}}. Sta {{host}} daar toe en controleer het opnieuw.",
       "not_set_up": "Updates zijn nog niet ingesteld op deze installatie. Deze versie bevat geen release-sleutel om updates te controleren; een nieuwere versie van Guaardvark zal dat wel.",
@@ -460,5 +461,18 @@
     "addFailed": "Kon de map niet toevoegen: {{error}}",
     "removeFailed": "Kon de map niet verwijderen: {{error}}",
     "rescanFailed": "Kon de map niet opnieuw oplijsten: {{error}}"
+  },
+  "agentBrowser": {
+    "installStartFailed": "Install kon niet gestart worden: {{error}}",
+    "size": "{{size}} MB",
+    "installed": "Geïnstalleerd",
+    "installedTooltip": "{{browser}} voor Playwright {{version}}",
+    "installingPercent": "Installeren {{percent}}%",
+    "installing": "Installeren",
+    "notInstalled": "Niet geïnstalleerd",
+    "unavailable": "Niet beschikbaar",
+    "install": "Installeren ({{size}})",
+    "downloadTooltip": "Downloadt {{browser}} voor Playwright {{version}} ({{size}}) van {{host}}. Tot die tijd kunnen de browsertools geen pagina's Openen; webzoekopdrachten en het ophalen van pagina's werken nog wel.",
+    "installFailed": "Installatie mislukte: {{error}}"
   }
 }

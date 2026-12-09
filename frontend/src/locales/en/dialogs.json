@@ -54,8 +54,8 @@
       "packageFiles_other": "{{count}} files in {{folders}}",
       "copiedFolders_one": "{{count}} copied software folder",
       "copiedFolders_other": "{{count}} copied software folders",
-      "notNotes_one": "{{count}} licence, dependency or tokenizer file",
-      "notNotes_other": "{{count}} licence, dependency or tokenizer files",
+      "notNotes_one": "{{count}} license, dependency or tokenizer file",
+      "notNotes_other": "{{count}} license, dependency or tokenizer files",
       "notProse_one": "{{count}} file that are not prose",
       "notProse_other": "{{count}} files that are not prose",
       "credentialNames_one": "{{count}} file named for a credential",
@@ -1003,7 +1003,11 @@
     "upload": "Upload"
   },
   "voiceSettings": {
-    "title": "Voice Settings"
+    "title": "Voice Settings",
+    "tabs": {
+      "voice": "Voice and listening",
+      "status": "This machine"
+    }
   },
   "websiteAction": {
     "testFieldsRequired": "URL, username, and API key are required for testing",

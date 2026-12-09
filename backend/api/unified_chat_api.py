@@ -377,6 +377,15 @@ def unified_chat():
     if not image_data:
         options.update(_camera_frame_options(camera_frame_id))
 
+    # Written now, before the turn can stall, so a refresh or a restart never
+    # loses it and the next turn sees it even if this one never answers.
+    from backend.services.chat_turn import forget_arrived_question, save_question_on_arrival
+    save_question_on_arrival(
+        app, session_id=session_id, turn_mark=turn_mark, message=message, options=options,
+        project_id=project_id, image_url=image_url, image_urls=image_urls,
+        has_image=bool(image_data),
+    )
+
     def run_engine():
         run_chat_turn(
             session_id=session_id,
@@ -403,6 +412,7 @@ def unified_chat():
     # hard-aborted is wedged (stuck Ollama call, frozen tool): refuse.
     thread = start_turn_thread(session_id, run_engine, f"unified-chat-{request_id[:8]}")
     if thread is None:
+        forget_arrived_question(session_id, turn_mark)
         logger.warning(
             f"[UNIFIED_CHAT] Rejecting request {request_id[:8]} — session "
             f"{session_id} has a wedged chat thread that didn't unwind "

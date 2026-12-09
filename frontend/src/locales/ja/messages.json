@@ -340,7 +340,8 @@
   "approvals": {
     "loadFailed": "保留中の承認を読み込めませんでした",
     "heldWaiting_other": "承認待ちのコード変更が{{count}}件あります",
-    "publishWaiting_other": "承認待ちの公開が{{count}}件あります"
+    "publishWaiting_other": "承認待ちの公開が{{count}}件あります",
+    "draftWaiting_other": "{{count}} 件のアウトリーチ下書きの承認待ち"
   },
   "slash": {
     "help": "## 利用可能なコマンド\n\n{{commands}}",
@@ -380,6 +381,7 @@
       "video": "使い方: `/video <prompt>`",
       "musicVideo": "使い方: `/music-video <song-path-or-id> <style>` — プランを開始します。クリップのレンダリング前にスタジオで承認してください。",
       "filmCrew": "使い方: `/film-crew <screenplay>` — 脚本家を開始します。レンダリングはスタジオで待機します。",
+      "varkvid": "使い方: `/varkvid <動画の内容、またはスクリプト>` — 計画を作成してここに表示します。Renderでナレーション付きの動画を作成し、Edit in VarkVidでVarkVidページ上の計画を開きます。",
       "websearch": "使い方: `/websearch <query>`, `/websearch site:<address>` (1ページを調査) または `/websearch sitemap: <url>` (サイトマップのページをリスト表示)",
       "plan": "使い方: `/plan [on|off|<request>]`",
       "training": "使い方: `/training <task>` — 例: `/training WorkのComments Trainer — バナーに従い、完了時にStart Overをクリックしてください。中断しないでください。`",
@@ -560,7 +562,7 @@
     "enhanceOff": "プロンプト拡張がオフの時は効果なし",
     "verbatim": "「設定」でVerbatimプロンプトがオンの時、効果はありません",
     "viaReferenceCompiler": "リファレンスコンパイラ経由",
-    "viaPromptEnhancer": "プロンプトに追加",
+    "viaPromptEnhancer": "プロンプトに追加されました",
     "styleVerbatim": "プロンプトスタイル： 「設定」でVerbatimプロンプトがオンの時、効果はありません",
     "styleEnhanceOff": "プロンプトスタイル：プロンプト拡張がオフの時、効果はありません",
     "styleExactText": "プロンプトスタイル：Exact textがオンの時、効果はありません"
@@ -568,16 +570,16 @@
   "videoPreview": {
     "conceptVerbatim": "入力通り（「設定」でVerbatimプロンプトがオン）：Storyboardステップでショットが書き込まれます",
     "conceptEnhanceOff": "入力通り（プロンプト拡張がオフ）：Storyboardステップでショットが書き込まれます",
-    "conceptEnhanced": "送信されるコンセプト：Storyboardステップがこれからショットを書き出すため、各クリップに異なるプロンプトが割り当てられます",
+    "conceptEnhanced": "送信されたコンセプトのままです。ストーリーボード工程でショットを書き出すため、各クリップのプロンプトは異なります",
     "promptVerbatim": "入力通り（「設定」でVerbatimプロンプトがオン）",
     "promptEnhanceOff": "入力通り（プロンプト拡張がオフ）",
-    "promptEnhanced": "送信されるプロンプト",
+    "promptEnhanced": "プロンプトスタイルと動きを反映した、送信されるプロンプト",
     "promptsVerbatimFirst_other": "入力通り（「設定」でVerbatimプロンプトがオン）：{{count}}個のクリップのうち最初の{{shown}}個",
     "promptsVerbatimAll_other": "入力通り（「設定」でVerbatimプロンプトがオン）：{{count}}個のクリップ、それぞれに一つずつ",
     "promptsEnhanceOffFirst_other": "入力されたプロンプト（プロンプト強化オフ）: {{count}}個のうち最初の{{shown}}個のクリップ",
     "promptsEnhanceOffAll_other": "入力通りのプロンプト（プロンプトの強化はオフ）: {{count}}個のクリップ、各1つ",
-    "promptsEnhancedFirst_other": "送信されるプロンプト：{{count}}個のクリップのうち最初の{{shown}}個",
-    "promptsEnhancedAll_other": "送信されるプロンプト：{{count}}個のクリップ、各1つ"
+    "promptsEnhancedFirst_other": "送信されたプロンプト：{{count}} 個のうち最初の {{shown}} 個のクリップ",
+    "promptsEnhancedAll_other": "送信されたプロンプト：{{count}} 個のクリップすべて（各1つ）"
   },
   "videoSteps": {
     "profileSteps": "「{{label}}」（{{steps}}ステップ）",

@@ -1,9 +1,9 @@
-"""Commercial-safe models: the licence records and the gates that read them.
+"""Commercial-safe models: the license records and the gates that read them.
 
-With the switch off nothing is refused. With it on a "yes" licence passes, a
-"no" licence is refused, and a "conditional" or "unknown" one is refused
-until that licence is acknowledged; a refusal names the model and its
-licence. No network, GPU or database: the switch and the acknowledgements
+With the switch off nothing is refused. With it on a "yes" license passes, a
+"no" license is refused, and a "conditional" or "unknown" one is refused
+until that license is acknowledged; a refusal names the model and its
+license. No network, GPU or database: the switch and the acknowledgements
 are set through model_license's own per-process cache.
 """
 
@@ -32,7 +32,7 @@ def switch(monkeypatch):
 
 
 def _upscaler_licences() -> dict:
-    """{model name: licence record} read from the plugin's model table without
+    """{model name: license record} read from the plugin's model table without
     importing or running the module (it loads torch)."""
     tree = ast.parse((ROOT / "plugins" / "upscaling" / "service" / "model_manager.py").read_text())
     shared: dict = {}
@@ -73,7 +73,7 @@ def _upscaler_licences() -> dict:
     ("flux-1-dev-non-commercial-license", "unknown"),
     ("", "unknown"),
     (None, "unknown"),
-    ({"name": "Some licence"}, "unknown"),
+    ({"name": "Some license"}, "unknown"),
     ({"name": "Apache License 2.0", "spdx": "Apache-2.0"}, "yes"),
     ({"name": "X", "commercial": "conditional", "note": "a cap"}, "conditional"),
     ({"name": "X", "commercial": "maybe"}, "unknown"),
@@ -107,7 +107,7 @@ def test_on_refuses_everything_but_yes_and_names_the_licence(switch):
     assert ml.commercial_block_reason({"name": "M", "license": ml.APACHE_2}) is None
 
     no = ml.commercial_block_reason({"license": ml.FLUX_DEV_NON_COMMERCIAL}, "FLUX.1 [dev]")
-    assert no == ("FLUX.1 [dev] uses a non-commercial licence (FLUX.1 [dev] Non-Commercial "
+    assert no == ("FLUX.1 [dev] uses a non-commercial license (FLUX.1 [dev] Non-Commercial "
                   "License v1.1.1); Commercial-safe models is on in Settings.")
 
     conditional = ml.commercial_block_reason({"license": ml.STABILITY_COMMUNITY}, "SDXL Turbo")
@@ -118,7 +118,7 @@ def test_on_refuses_everything_but_yes_and_names_the_licence(switch):
                                 "Confirm you meet the conditions on the model's row to use it.")
 
     unknown = ml.commercial_block_reason({"license": None}, "my-upload")
-    assert "no licence on record" in unknown
+    assert "no license on record" in unknown
 
     tagged = ml.commercial_block_reason({"license": "other"}, "org/repo")
     assert "not confirmed for commercial use (other)" in tagged
@@ -127,7 +127,7 @@ def test_on_refuses_everything_but_yes_and_names_the_licence(switch):
 def test_first_block_reason_reports_the_first_refused_companion(switch):
     switch(True)
     pairs = [({"license": ml.MIT}, "A"), ({"license": ml.S_LAB_1}, "B"), ({"license": None}, "C")]
-    assert ml.first_block_reason(pairs).startswith("B uses a non-commercial licence")
+    assert ml.first_block_reason(pairs).startswith("B uses a non-commercial license")
     switch(False)
     assert ml.first_block_reason(pairs) is None
 
@@ -221,7 +221,7 @@ def test_every_ollama_catalog_entry_has_curated_terms():
         assert record["commercial"] == terms["commercial"]
         assert record["name"], entry["name"]
     assert ml.entry_license(omc.license_entry("lfm3:1.7b"))["commercial"] == "conditional"
-    # A name outside the catalog carries no licence.
+    # A name outside the catalog carries no license.
     assert ml.entry_license(omc.license_entry("someone/thing:latest"))["commercial"] == "unknown"
 
 
@@ -244,7 +244,7 @@ def test_a_blocked_companion_blocks_the_model_that_requires_it(switch):
     switch(True)
     reason = vmr.commercial_block_reason("pulid-flux")
     assert reason.startswith(f"{vmr.VIDEO_MODEL_REGISTRY['pulid-flux']['name']} needs ")
-    assert "non-commercial licence" in reason
+    assert "non-commercial license" in reason
     assert vmr.commercial_block_reason("wan22-14b") is None
     assert vmr.commercial_block_reason("qwen-image-edit") is None
     assert vmr.license_fields("flux-dev")["commercial_blocked"] is True
@@ -300,7 +300,7 @@ def test_listed_license_notice_is_unchanged_for_rows_that_had_one():
     reg = vmr.VIDEO_MODEL_REGISTRY
     assert vmr.license_notice(reg["minimax-h3-int8"])["attribution"] == "MiniMax H3"
     assert vmr.license_notice(reg["pan2-int8"])["name"] == "Apache License 2.0"
-    # Entries that never showed a licence in the pickers still show none.
+    # Entries that never showed a license in the pickers still show none.
     assert vmr.license_notice(reg["wan22-14b"]) is None
     assert vmr.license_notice(reg["flux-dev"]) is None
     assert vmr.license_notice({"license": "apache-2.0"}) is None
@@ -333,7 +333,7 @@ def test_listed_audio_license_strings_are_unchanged():
     assert shown["ace-step"] == "Apache-2.0"
     assert shown["ace-step-1.5"] == "MIT"
     assert shown["stable-audio-3-medium"] == "Stability AI Community License"
-    # These rows printed no licence before the records were added.
+    # These rows printed no license before the records were added.
     assert shown["chatterbox"] is None
     assert shown["kokoro"] is None
     assert shown["stable-audio-open"] is None
@@ -343,7 +343,7 @@ def test_training_bases(switch):
     from backend.services import media_model_registry as mmr
 
     switch(True)
-    with pytest.raises(ValueError, match="non-commercial licence"):
+    with pytest.raises(ValueError, match="non-commercial license"):
         mmr.assert_train_ready(mmr.FLUX_DEV)
     assert mmr.assert_train_ready(mmr.ZIMAGE_TURBO)["id"] == mmr.ZIMAGE_TURBO
 
@@ -355,8 +355,8 @@ def test_piper_voices(switch):
     assert voice_api.piper_block_reason("lessac") is None
     switch(True)
     assert voice_api.piper_block_reason("libritts") is None
-    assert "non-commercial licence" in voice_api.piper_block_reason("lessac")
-    assert "non-commercial licence" in voice_api.piper_file_block_reason("en_US-ryan-high.onnx")
+    assert "non-commercial license" in voice_api.piper_block_reason("lessac")
+    assert "non-commercial license" in voice_api.piper_file_block_reason("en_US-ryan-high.onnx")
     assert voice_api.piper_file_block_reason("a-voice-i-added.onnx") is None
     assert voice_api.whisper_block_reason("tiny.en") is None
 
@@ -370,7 +370,7 @@ def test_ollama_pull_and_switch_reasons(switch):
     assert "LFM Open License" in omc.commercial_block_reason("lfm3:1.7b")
     assert omc.commercial_block_reason("qwen3.5:4b") is None
     assert omc.commercial_block_reason("glm-ocr") is None
-    assert "no licence on record" in omc.commercial_block_reason("hf.co/someone/model:Q4_K_M")
+    assert "no license on record" in omc.commercial_block_reason("hf.co/someone/model:Q4_K_M")
 
 
 def test_upscale_requests(switch):
@@ -397,9 +397,9 @@ def test_upscale_requests(switch):
     assert payload == {"model": "RealESRGAN"}
     # A named model is refused, never replaced.
     payload = {"model": "Remacri"}
-    assert "non-commercial licence" in ul.request_block_reason(models, payload)
+    assert "non-commercial license" in ul.request_block_reason(models, payload)
     assert payload == {"model": "Remacri"}
-    assert "no licence on record" in ul.request_block_reason(models, {"model": "dropped-in"})
+    assert "no license on record" in ul.request_block_reason(models, {"model": "dropped-in"})
     assert "Face Enhancement" in ul.request_block_reason(models, {"model": "RealESRGAN", "face_enhance": "true"})
     assert ul.install_block_reason(models, "UltraSharp") is not None
     assert ul.install_block_reason(models, "GFPGANv1.4") is not None
@@ -446,14 +446,14 @@ def test_image_generator_lookups(switch):
     assert gen.commercial_block_reason("comfyui") is None
     assert "Stability AI Community License" in gen.commercial_block_reason("sdxl-turbo")
     assert "FLUX.1 [dev] Non-Commercial License" in gen.commercial_block_reason("flux-dev")
-    assert "non-commercial licence" in gen.commercial_block_reason("user-lora")
+    assert "non-commercial license" in gen.commercial_block_reason("user-lora")
     refusal = gen.license_refusal("sdxl-turbo")
     assert refusal.kind == "license_not_commercial"
     assert gen.license_refusal("zimage-turbo") is None
     assert gen._catalog_key_for("stabilityai/sdxl-turbo") == "sdxl-turbo"
 
 
-# ── acknowledging a licence ───────────────────────────────────────────────
+# ── acknowledging a license ───────────────────────────────────────────────
 
 def test_a_refusal_says_what_can_be_acknowledged(switch):
     switch(True)
@@ -467,8 +467,8 @@ def test_a_refusal_says_what_can_be_acknowledged(switch):
     }
     unknown = ml.commercial_block_reason({"license": None, "hf_repo": "Org/Repo"}, "Org/Repo")
     assert unknown.ack["kind"] == "unknown" and unknown.ack["key"] == "unknown:org-repo"
-    assert "checked its licence" in unknown
-    # A non-commercial licence offers nothing to acknowledge.
+    assert "checked its license" in unknown
+    # A non-commercial license offers nothing to acknowledge.
     no = ml.commercial_block_reason({"license": ml.FLUX_DEV_NON_COMMERCIAL}, "FLUX.1 [dev]")
     assert no.ack is None
     assert ml.license_fields({"license": ml.FLUX_DEV_NON_COMMERCIAL}, "F")["commercial_ack"] is None
@@ -497,7 +497,7 @@ def test_one_acknowledgement_covers_every_model_under_the_licence(switch):
     assert ready_reason["commercial_blocked"] is False and ready_reason["commercial_ack"] is None
     graph = {"1": {"inputs": {"unet_name": vmr.VIDEO_MODEL_REGISTRY["minimax-h3-int8"]["check_files"][0]}}}
     assert vmr.graph_block_reason(graph) is None
-    # Another licence, and a non-commercial one, are untouched.
+    # Another license, and a non-commercial one, are untouched.
     assert vmr.commercial_block_reason("minimax-music3-int8")
     assert vmr.commercial_block_reason("flux-dev")
 
@@ -550,7 +550,7 @@ def test_the_index_lists_only_licences_that_can_be_acknowledged(install):
     assert sorted(index) == [KREA_KEY, "unknown:org-repo"]
     assert index[KREA_KEY]["models"] == ["Krea 2 Turbo", "Krea 2 Raw"]
     assert index[KREA_KEY]["kind"] == "conditional"
-    # An unknown licence is shown by the model's name.
+    # An unknown license is shown by the model's name.
     assert index["unknown:org-repo"]["name"] == "My LoRA"
 
 
@@ -596,7 +596,7 @@ def test_acknowledge_takes_nothing_but_the_key():
 @pytest.mark.parametrize("key", ["a-licence-nobody-wrote", "unknown:some-other-repo", "", None, 7, {"key": KREA_KEY}])
 def test_a_key_no_model_carries_is_rejected(install, key):
     rows, _table = install
-    with pytest.raises(ml.NotAcknowledgeable, match="No model on this install carries that licence"):
+    with pytest.raises(ml.NotAcknowledgeable, match="No model on this install carries that license"):
         ml.acknowledge(key)
     assert ml.ACK_SETTING_KEY not in rows
 
@@ -631,7 +631,7 @@ def test_a_stale_stored_acknowledgement_is_dropped(install):
     ml.acknowledge("unknown:org-repo")
     assert sorted(json.loads(rows[ml.ACK_SETTING_KEY])) == [KREA_KEY, "unknown:org-repo"]
 
-    # A licence reclassified as non-commercial takes its acknowledgement with it.
+    # A license reclassified as non-commercial takes its acknowledgement with it.
     table[:2] = [({"license": {**ml.KREA2_COMMUNITY, "commercial": "no"}}, "Krea 2 Turbo")]
     ml.forget_license_index()
     assert sorted(ml.acknowledged()) == ["unknown:org-repo"]

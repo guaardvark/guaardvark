@@ -173,7 +173,7 @@
     "lowVramTooltip": "Vermindert frames, resolutie en stappen voor CogVideoX en Wan voor een kaart die uit geheugen raakt. Standaard uit.",
     "lowVramOtherModel": "Beperkt frames, resolutie en stappen alleen voor CogVideoX en Wan; dit model wordt gerenderd met de getoonde instellingen.",
     "highConsistency": "Hoge consistentie",
-    "highConsistencyTooltip": "Director, keyframe→I2V, cinema post, face restore indien beschikbaar. Zet Lage VRAM uit.",
+    "highConsistencyTooltip": "Keyframe→I2V, cinema post, face restore wanneer beschikbaar. Zet Low VRAM uit.",
     "needPrompt": "Typ een prompt eerst.",
     "needPromptAndReference": "Typ een prompt en voeg eerst ten minste één referentie toe.",
     "needImage": "Kies eerst een afbeelding.",
@@ -222,7 +222,8 @@
     "enhanceSkipped": "overgeslagen: Verbatim prompts",
     "enhanceVerbatim": "Verbatim prompts staat aan in Instellingen: de prompt wordt verzonden zoals getypt en dit doet niets.",
     "enhanceTooltip": "Voegt kwaliteits- en bewegingsbeschrijvingen toe. Motion chips en Prompt style doen niets als dit uit staat.",
-    "previewEnhanced": "Verbeterde preview"
+    "previewEnhanced": "Verbeterde preview",
+    "exactTextSkipped": "overgeslagen: letterlijke prompts"
   },
   "common": {
     "none": "Geen"
@@ -238,7 +239,7 @@
     "storyboard": "Storyboard",
     "storyboardTooltip": "Eén concept wordt N verbonden shots.",
     "shots": "Shots",
-    "guidancePlaceholder": "Regie-aanwijzingen (handheld 35mm, langzame push-ins…)",
+    "guidancePlaceholder": "Storyboardrichtlijnen (handheld 35mm, langzame push-ins…)",
     "keyframeFromCast": "Het keyframe-model is de trainingsbasis van het personage. Trainingsbeelden zijn nooit startframes.",
     "keyframeModel": "Keyframe-beeldmodel",
     "cast": "Cast",

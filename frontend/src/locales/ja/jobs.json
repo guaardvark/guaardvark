@@ -120,7 +120,8 @@
       "lesson_replay": "レッスンの再生",
       "tool_call": "ツール",
       "music": "楽曲",
-      "film_crew": "Film Crew"
+      "film_crew": "Film Crew",
+      "varkvid": "VarkVid"
     },
     "when": {
       "night": "夜間シフト",

@@ -172,7 +172,7 @@ def test_lyric_words_follow_the_sung_time():
     assert perf.lyric_words_for(12.0, 18.0, spans, lines) == ""
 
 
-# --- stock behaviour unchanged ---------------------------------------------
+# --- stock behavior unchanged ---------------------------------------------
 
 def test_clip_hash_unchanged_for_clips_without_a_kind():
     # Digests computed with the code before singing cuts existed.

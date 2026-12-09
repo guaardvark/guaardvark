@@ -86,7 +86,8 @@
     "backupNote": "Alle bestaande bestanden worden geback-upt voordat wijzigingen worden toegepast.",
     "completed": "Update succesvol voltooid",
     "applied": "Toegepast {{applied}} Bestanden ({{created}} nieuw, {{updated}} gewijzigd)",
-    "backupsSaved": "Back-ups opgeslagen naar: {{path}}"
+    "backupsSaved": "Back-ups opgeslagen naar: {{path}}",
+    "networkPaused": "Netwerktoegang: {{mode}} · update-controles gepauzeerd"
   },
   "fleet": {
     "thisKey": "Sleutel van deze machine: {{key}}",
@@ -111,6 +112,8 @@
     "disabled": "Netwerk Interconnector uitgeschakeld",
     "disableFailed": "Niet kunnen uitschakelen: {{error}}",
     "saved": "Configuratie succesvol opgeslagen",
+    "enabledSaved": "Netwerk Interconnector ingeschakeld en opgeslagen",
+    "enableNeedsFields": "Nog niet ingeschakeld. Vul {{fields}} in en druk dan op Opslaan Configuratie.",
     "savedNotEnrolled": "Configuratie opgeslagen, maar de master heeft deze machine niet geregistreerd: {{reason}}",
     "savedPending": "Configuratie opgeslagen. Keur deze machine goed op de master (sleutel {{fingerprint}}).",
     "savedInFleet": "Configuratie opgeslagen; deze machine maakt deel uit van de vloot",
@@ -160,6 +163,8 @@
     "disable": "Netwerk Interconnector uitschakelen",
     "enable": "Schakel Network Interconnector in",
     "statusHelp": "Sta deze instantie toe om verbinding te maken met andere Guaardvark-nodes",
+    "enabledNotSaved": "Nog niet ingeschakeld: deze instellingen zijn niet opgeslagen. Druk op Opslaan Configuratie om het in te schakelen.",
+    "enabledNotSavedMissing": "Nog niet ingeschakeld. Vul {{fields}} in en druk dan op Opslaan Configuratie.",
     "configuration": "Configuratie",
     "nodeMode": "Node-modus",
     "modeMaster": "Meester (Server)",
@@ -285,5 +290,34 @@
     "disconnectNode": "Node verbreken",
     "broadcastStartedId": "Broadcast gestart: {{id}}",
     "pending": "wachtend"
+  },
+  "preflight": {
+    "titleOk": "Klaar om te synchroniseren: {{n}} bestanden zullen van deze machine worden verzonden",
+    "titleWarn": "Controleer voor synchronisatie: {{n}} bestanden worden verzonden, maar de andere machine kan bestanden missen die nodig zijn om te starten",
+    "details": "Details",
+    "hide": "Verberg",
+    "recheck": "Opnieuw controleren",
+    "retry": "Opnieuw proberen",
+    "failed": "De synchronisatiecontrole kon niet worden gelezen: {{error}}",
+    "uncommittedNotSent": "Niet vastgelegd en buiten de synchronisatiepaden (niet verzonden)",
+    "uncommittedSent": "Niet vastgelegd, alleen verzonden vanaf deze schijf",
+    "trackedNotSent": "Geregistreerde bestanden die niet door een synchronisatie worden verzonden",
+    "modified": "Geregistreerde bestanden met wijzigingen die niet zijn vastgelegd (de versie op deze schijf wordt verzonden)",
+    "ignoredSent": "Genegeerd door git, binnen de synchronisatiepaden (verzonden vanaf deze schijf)",
+    "codes": {
+      "startup_files_left_out": "De andere machine krijgt {{n}} pakket(en) of bestand(en) niet die de backend of dev-server bij het opstarten laadt: {{names}}. Voeg ze toe aan default_sync_paths, anders faalt het bij de volgende start.",
+      "no_repository": "Deze installatie heeft geen git checkout en geen bestandsmanifest, dus alleen de mappen die in de synchronisatiepaden zijn genoemd, worden verzonden.",
+      "inventory_off": "{{n}} bijgehouden bestand(en) buiten de synchronisatiepaden worden niet verzonden (documenten, verpakking, container en bureaubestanden). Een voorraadsynchronisatie laat deze bewust buiten; de andere machine laadt ze niet.",
+      "uncommitted_not_sent": "{{n}} bestand(en) zijn niet vastgelegd en liggen buiten de synchronisatiepaden, dus worden ze niet verzonden; de andere machine laadt ze niet.",
+      "uncommitted_sent_from_disk": "{{n}} bestand(en) zijn niet vastgelegd. Ze worden van deze schijf verzonden, maar de repository heeft ze niet.",
+      "too_large": "{{n}} bijgehouden bestand(en) blijven achter omdat ze boven de groottebeperking per bestand liggen.",
+      "missing_on_disk": "{{n}} bijgehouden bestand(en) ontbreken op deze schijf, dus behoudt de andere machine de kopie die hij heeft.",
+      "over_bulk_limit": "De synchronisatieset ({{n}} bestanden) is boven de limiet voor één enkele aanvraag; een bestandspull van één aanvraag wordt afgebroken. Update Now wordt niet beïnvloed.",
+      "kept_back_by_rule": "{{n}} bijgehouden bestand(en) worden tegengehouden door een uitsluitingsregel, de nooit-synchroniseren-lijst of de private-folder guard (gegevens, geheimen, repository-onderhoud, eigen extensies van deze installatie).",
+      "too_large_media": "{{n}} bijgehouden mediabestand(en) blijven achter omdat ze boven de groottebeperking per bestand liggen.",
+      "links": "{{n}} bijgehouden symbolische link(s) naar mappen worden niet opnieuw aangemaakt op de andere machine; de Bestanden waar ze naar verwijzen worden verzonden.",
+      "modified_not_committed": "{{n}} bijgehouden bestand(en) hebben wijzigingen die niet zijn vastgelegd; de versie op deze schijf is degene die wordt verzonden.",
+      "ignored_sent_from_disk": "{{n}} bestand(en) die door git worden genegeerd, bevinden zich in de synchronisatiepaden en worden van deze schijf verzonden."
+    }
   }
 }

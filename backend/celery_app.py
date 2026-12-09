@@ -97,6 +97,8 @@ def create_celery_app():
             'backend.tasks.task_scheduler_celery.recover_stuck_tasks': {'queue': 'default'},
             'backend.tasks.task_scheduler_celery.scheduler_health_check': {'queue': 'health'},
             'indexing.resume_pending_tick': {'queue': 'indexing'},
+            'indexing.build_profile': {'queue': 'indexing'},
+            'indexing.resume_profile_builds': {'queue': 'indexing'},
             # The training worker supervises fine-tunes; the trainer itself is a
             # subprocess holding the cross-process GPU lease (training_runner).
             'training.finetune_model': {'queue': 'training'},
@@ -171,6 +173,13 @@ def create_celery_app():
             'resume-pending-indexing': {
                 'task': 'indexing.resume_pending_tick',
                 'schedule': float(os.environ.get("GUAARDVARK_INDEX_RESUME_INTERVAL_S", 900)),
+                'options': {'queue': 'indexing'},
+            },
+            # An index profile build lost to a worker restart continues from
+            # its last document instead of sitting at "building" for good.
+            'resume-index-profile-builds': {
+                'task': 'indexing.resume_profile_builds',
+                'schedule': 600.0,
                 'options': {'queue': 'indexing'},
             },
             'google-indexing-drip': {
@@ -668,6 +677,12 @@ def create_celery_app():
         logger.info("Index auto-resume task imported successfully")
     except Exception as e:  # noqa: BLE001
         logger.warning("Index auto-resume task not available: %s", e)
+
+    try:
+        from backend.tasks.index_profile_tasks import build_profile, resume_profile_builds  # noqa: F401
+        logger.info("Index profile build task registered")
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Index profile build task not available: %s", e)
 
     try:
         from backend.tasks.raptor_tasks import build_raptor_tree_task  # noqa: F401

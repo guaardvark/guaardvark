@@ -108,7 +108,7 @@
   },
   "history": {
     "cleared": "Cada lote está oculto desta lista. Nada foi excluído.",
-    "clear": "Limpar Lista de Lotes",
+    "clear": "Ocultar Tudo da Lista",
     "hideAll": "Ocultar todos os lotes desta lista (nada é excluído)",
     "viewRows": "Linhas",
     "viewGrid": "Miniaturas",
@@ -269,12 +269,12 @@
     "lorasNotInstalled_other": "{{count}} LoRAs foram adicionados mas não instalados, portanto não estão na lista."
   },
   "enhance": {
-    "label": "Melhorar prompts automaticamente",
-    "off": "Desligado — os prompts são enviados como escritos.",
+    "label": "Adicionar palavras de estilo e qualidade",
+    "off": "Desativado: cada prompt é enviado exatamente como escrito.",
     "prose": "Reescreve cada prompt em uma descrição mais completa com o modelo de chat antes da renderização. Se nenhum modelo de chat responder, o prompt é enviado como digitado. Etapas e orientações não são alteradas.",
-    "proseStyle": "Reescreve cada prompt em uma descrição mais completa com o modelo de chat antes da renderização. Se nenhum modelo de chat responder, o prompt é enviado como digitado mais uma frase pedindo o visual {{style}}. Etapas e orientações não são alteradas.",
-    "tagsNoNegative": "Adiciona a frase de qualidade e anatomia do tipo de conteúdo a cada prompt. Este modelo ignora prompts negativos. Etapas e orientações não são alteradas.",
-    "tags": "Adiciona a frase de qualidade e anatomia do tipo de conteúdo (e negativos) a cada prompt. Etapas e orientações não são alteradas.",
+    "proseStyle": "Adiciona uma frase pedindo o visual {{style}} após cada prompt. Suas palavras são enviadas como escritas; para reescrevê-las, use a varinha ao lado do prompt.",
+    "tagsNoNegative": "Adiciona palavras de qualidade e anatomia do tipo de conteúdo após cada prompt. Este modelo ignora prompts negativos. Suas palavras são enviadas como escritas; para reescrevê-las, use a varinha ao lado do prompt.",
+    "tags": "Adiciona palavras de qualidade e anatomia (e negativas) do tipo de conteúdo após cada prompt. Suas palavras são enviadas como escritas; para reescrevê-las, use a varinha ao lado do prompt.",
     "proseLoras": "Um LoRA está ativo, então o modelo de chat não reescreve os prompts: cada um vai para o modelo como digitado, o que mantém as palavras de gatilho do LoRA.",
     "proseStyleLoras": "Um LoRA está ativo, então o modelo de chat não reescreve os prompts: cada um vai como digitado mais uma frase pedindo o visual {{style}}, o que mantém as palavras de gatilho do LoRA.",
     "notWithLoras": "não com LoRAs"
@@ -292,6 +292,7 @@
     "zimageHelp": "Z-Image roda sem CFG — o guidance é fixo em 0. Use Steps para a qualidade.",
     "qwenHelp": "Qwen-Image 2.1 roda com guidance 1 no caminho oficial. Aumente apenas junto com um prompt negativo.",
     "h3StillHelp": "As imagens estáticas do MiniMax H3 são amostradas sem guidance (template oficial); os passos definem o detalhe.",
+    "ideogram4Help": "O Ideogram 4 guia com seu próprio modelo incondicional; o modelo oficial roda em 7, facilitando para 3 nos últimos passos.",
     "flux3KleinHelp": "O FLUX 3 Klein é destilado: o guidance permanece em 1 no caminho oficial, e seu upsampler de prompt escreve a legenda completa.",
     "mossHelp": "O MOSS-Image roda com guidance 2.5 no modelo oficial. Até 6 também renderiza limpo, com um pouco mais de contraste.",
     "autoHelp": "Rotas automáticas por prompt. A escolha usual (Z-Image) é sem CFG — mantenha em 0, a menos que você espere uma rota SDXL."
@@ -311,7 +312,7 @@
   },
   "queue": {
     "title": "Fila de Lote",
-    "clearCompleted": "Limpar Concluídas",
+    "clearCompleted": "Ocultar Concluídos",
     "active": "{{count}} ativas",
     "progressFailed": "{{done}}/{{total}} imagens ({{failed}} falhas)",
     "progress": "{{done}}/{{total}} imagens",
@@ -360,5 +361,10 @@
   "more": {
     "title": "Mais opções",
     "changed": "Algo aqui foi alterado em relação ao padrão e ainda se aplica."
+  },
+  "styleWords": {
+    "tags": "Adiciona as palavras do estilo {{style}} após cada prompt, e nada mais. Para reescrever um prompt, use a varinha ao lado do prompt.",
+    "prose": "Adiciona uma frase pedindo o visual {{style}} após cada prompt, e nada mais. Para reescrever um prompt, use a varinha ao lado do prompt.",
+    "proseRealistic": "Realistic não adiciona nada neste modelo: cada prompt é enviado como escrito. Para reescrever um, use a varinha ao lado do prompt."
   }
 }

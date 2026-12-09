@@ -108,7 +108,7 @@
   },
   "history": {
     "cleared": "Każda partia jest ukryta na tej liście. Nic nie zostało usunięte.",
-    "clear": "Wyczyść listę partii",
+    "clear": "Ukryj wszystko z listy",
     "hideAll": "Ukryj wszystkie partie na tej liście (nic nie jest usuwane)",
     "viewRows": "Wiersze",
     "viewGrid": "Miniatury",
@@ -273,12 +273,12 @@
     "lorasNotInstalled_one": "{{count}} LoRA zostało dodane, ale nie zainstalowane, więc nie jest wyświetlane."
   },
   "enhance": {
-    "label": "Ulepszaj prompty automatycznie",
-    "off": "Wyłączone — prompty są wysyłane w oryginalnej formie.",
+    "label": "Dodaj słowa stylu i jakości",
+    "off": "Wyłączone: każda prośba jest wysyłana dokładnie w takiej formie, w jakiej została napisana.",
     "prose": "Przepisuje każdy prompt na pełniejszy opis za pomocą modelu Czat przed renderowaniem. Jeśli model Czat nie odpowie, prompt zostanie wysłany w oryginalnej formie. Kroki i wytyczne nie są zmieniane.",
-    "proseStyle": "Przepisuje każdy prompt na pełniejszy opis za pomocą modelu Czat przed renderowaniem. Jeśli model Czat nie odpowie, prompt zostanie wysłany w oryginalnej formie z dodatkiem jednego zdania o wyglądzie {{style}}. Kroki i wytyczne nie są zmieniane.",
-    "tagsNoNegative": "Dodaje frazy dotyczące jakości i anatomii dla danego typu treści do każdego promptu. Ten model ignoruje prompty negatywne. Kroki i wytyczne nie są zmieniane.",
-    "tags": "Dodaje frazy dotyczące jakości i anatomii (oraz negatywy) dla danego typu treści do każdego promptu. Kroki i wytyczne nie są zmieniane.",
+    "proseStyle": "Dodaje jedno zdanie proszące o wygląd w stylu {{style}} po każdej prośbie. Twoje słowa są wysyłane w oryginalnej formie; aby je przeredagować, użyj różdżki obok prośby.",
+    "tagsNoNegative": "Dodaje słowa jakości i anatomii dla danego typu treści po każdej prośbie. Ten model ignoruje negatywne prompty. Twoje słowa są wysyłane w oryginalnej formie; aby je przeredagować, użyj różdżki obok prośby.",
+    "tags": "Dodaje słowa jakości i anatomii (oraz negatywy) dla danego typu treści po każdej prośbie. Twoje słowa są wysyłane w oryginalnej formie; aby je przeredagować, użyj różdżki obok prośby.",
     "proseLoras": "Aktywny jest LoRA, więc model Czat nie przeredagowuje promptów: każdy trafia do modelu w niezmienionej formie, co zachowuje słowa wyzwalające LoRA.",
     "proseStyleLoras": "Aktywny jest LoRA, więc model Czat nie przeredagowuje promptów: każdy trafia w niezmienionej formie z dodatkowym zdaniem o wyglądzie {{style}}, co zachowuje słowa wyzwalające LoRA.",
     "notWithLoras": "nie z LoRAs"
@@ -296,6 +296,7 @@
     "zimageHelp": "Z-Image działa bez CFG — guidance jest stałe na 0. Używaj Kroków do poprawy jakości.",
     "qwenHelp": "Qwen-Image 2.1 działa na guidance 1 na oficjalnej ścieżce. Zwiększaj go tylko w połączeniu z promptem negatywnym.",
     "h3StillHelp": "Kadry MiniMax H3 są próbkowane bez guidance (oficjalny szablon); szczegółowość ustalają kroki.",
+    "ideogram4Help": "Ideogram 4 kieruje się własnym modelem bezwarunkowym; oficjalny szablon uruchamia 7, zmniejszając do 3 w ostatnich krokach.",
     "flux3KleinHelp": "FLUX 3 Klein jest destylowany: guidance pozostaje na poziomie 1 na oficjalnej ścieżce, a jego upsampler promptu zapisuje pełny opis.",
     "mossHelp": "MOSS-Image działa przy guidance 2.5 na oficjalnym szablonie. Wartości do 6 również renderują czysto, z nieco większym kontrastem.",
     "autoHelp": "Automatyczne kierowanie na podstawie promptu. Standardowy wybór (Z-Image) jest bez CFG — zachowaj 0, chyba że spodziewasz się ścieżki SDXL."
@@ -315,7 +316,7 @@
   },
   "queue": {
     "title": "Kolejka wsadowa",
-    "clearCompleted": "Wyczyść ukończone",
+    "clearCompleted": "Ukryj ukończone",
     "active": "{{count}} aktywnych",
     "progressFailed": "{{done}}/{{total}} obrazów ({{failed}} nieudanych)",
     "progress": "{{done}}/{{total}} obrazów",
@@ -366,5 +367,10 @@
   "more": {
     "title": "Więcej opcji",
     "changed": "Coś tutaj zostało zmienione względem domyślnych ustawień i nadal obowiązuje."
+  },
+  "styleWords": {
+    "tags": "Dodaje słowa stylu {{style}} po każdej prośbie i nic więcej. Aby przeredagować prośbę, użyj różdżki obok prośby.",
+    "prose": "Dodaje jedno zdanie proszące o wygląd w stylu {{style}} po każdej prośbie i nic więcej. Aby przeredagować prośbę, użyj różdżki obok prośby.",
+    "proseRealistic": "Styl Realistic nie dodaje nic w tym modelu: każda prośba jest wysyłana w oryginalnej formie. Aby przeredagować jedną z nich, użyj różdżki obok prośby."
   }
 }

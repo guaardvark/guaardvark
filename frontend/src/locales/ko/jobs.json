@@ -120,7 +120,8 @@
       "lesson_replay": "레슨 재실행",
       "tool_call": "도구",
       "music": "노래",
-      "film_crew": "Film Crew"
+      "film_crew": "Film Crew",
+      "varkvid": "VarkVid"
     },
     "when": {
       "night": "야간 작업",

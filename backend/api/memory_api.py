@@ -597,7 +597,7 @@ def recall_debug():
 # (`get_memories_for_context`, `get_lessons_for_agent_prompt`) decide how the
 # selected rows render. All three callers — unified_chat_engine, agent_brain,
 # agent_control_service — go through this file so changes to ordering, source
-# filtering, or de-dup behaviour land in exactly one place.
+# filtering, or de-dup behavior land in exactly one place.
 
 
 def _app_context():

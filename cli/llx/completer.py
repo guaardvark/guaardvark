@@ -66,8 +66,20 @@ class SlashCompleter(Completer):
         get_dynamic_completions: Optional[
             Callable[[str, str], Optional[List[str]]]
         ] = None,
+        get_cwd: Optional[Callable[[], Optional[Path]]] = None,
     ) -> None:
         self.get_dynamic_completions = get_dynamic_completions
+        # The REPL's working folder, which /cd moves; paths complete against it.
+        self.get_cwd = get_cwd
+
+    def _cwd(self) -> Optional[Path]:
+        if self.get_cwd is None:
+            return None
+        try:
+            cwd = self.get_cwd()
+        except Exception:
+            return None
+        return Path(cwd) if cwd else None
 
     def get_completions(self, document: Document, complete_event):  # noqa: D401
         """Yield ``Completion`` objects for the current input."""
@@ -78,7 +90,7 @@ class SlashCompleter(Completer):
         last = text.rsplit(None, 1)[-1] if text.strip() else ""
         if last.startswith("@"):
             mention = last[1:]
-            yield from _path_completions(mention)
+            yield from _path_completions(mention, self._cwd())
             if not has_slash:
                 return
 
@@ -120,7 +132,7 @@ class SlashCompleter(Completer):
                         )
 
         if cmd in self.PATH_COMMANDS:
-            yield from _path_completions(rest.lstrip())
+            yield from _path_completions(rest.lstrip(), self._cwd())
 
         if cmd in {"tool", "tools"}:
             common_tools = [
@@ -147,6 +159,7 @@ class SlashCompleter(Completer):
 
 def make_completer(
     get_dynamic: Optional[Callable[[str, str], Optional[List[str]]]] = None,
+    get_cwd: Optional[Callable[[], Optional[Path]]] = None,
 ) -> FuzzyCompleter:
     """Return a ``FuzzyCompleter``-wrapped ``SlashCompleter``."""
-    return FuzzyCompleter(SlashCompleter(get_dynamic), enable_fuzzy=True)
+    return FuzzyCompleter(SlashCompleter(get_dynamic, get_cwd), enable_fuzzy=True)

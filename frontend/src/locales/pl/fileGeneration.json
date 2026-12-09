@@ -8,7 +8,7 @@
     "bulkRows": "{{quantity}} wierszy; może to potrwać kilka minut.",
     "bulkRowsSeveral": "Kilka wierszy; może to potrwać kilka minut.",
     "create": "Utwórz",
-    "alwaysCreateTooltip": "Twórz takie pliki bez pytania od teraz. Cofnij to na stronie Zatwierdzenia.",
+    "alwaysCreateTooltip": "Twórz pliki w ten sposób bez pytania od teraz. Cofnij to na stronie Narzędzia agenta.",
     "alwaysCreate": "Zawsze twórz",
     "notNow": "Nie teraz"
   },

@@ -78,31 +78,30 @@
     "id": "ID: {{id}}",
     "path": "Pfad: {{path}}",
     "coolingDownTooltip": "Abkühlung – warte {{seconds}}s, bevor du es erneut umschalten kannst",
-    "disabledTooltip": "Derzeit deaktiviert. Einschalten startet es UND aktiviert es für zukünftige Neustarts.",
     "savedTooltip": "Einstellung für zukünftige Neustarts gespeichert",
-    "on": "An",
-    "off": "Aus",
     "cooling": "{{state}} (Abkühlung {{seconds}}s)",
     "stopCamera": "Kamera stoppen",
     "startCamera": "Kamera starten",
-    "logs": "Logs",
     "settings": "Einstellungen",
-    "less": "Weniger",
-    "more": "Mehr",
     "lifecycle": "Lebenszyklus",
     "menu": {
       "turnOff": "Ausschalten",
       "turnOn": "Einschalten",
-      "stopCamera": "Kamera stoppen",
-      "startCamera": "Kamera starten",
       "updateComfy": "ComfyUI auf {{version}} aktualisieren…",
       "hideLogs": "Logs ausblenden",
       "showLogs": "Logs anzeigen",
-      "settings": "Einstellungen…",
-      "fewerDetails": "Weniger Details",
-      "moreDetails": "Mehr Details"
+      "settings": "Einstellungen…"
     },
-    "manageChatModels": "Chat-Modelle verwalten"
+    "manageChatModels": "Chat-Modelle verwalten",
+    "details": "Details, Einstellungen und Logs",
+    "detailsFor": "Details für {{name}}",
+    "close": "Schließen",
+    "clickToTurnOn": "Klicken zum Einschalten",
+    "clickToTurnOff": "Klicken zum Ausschalten",
+    "clickToInstall": "Noch nicht installiert. Klicken zum Installieren.",
+    "needsInstall": "Installation erforderlich",
+    "updateAvailable": "Update verfügbar",
+    "seeDetails": "Details ansehen"
   },
   "config": {
     "tokenConfigured": "Konfiguriert ({{hint}}). Lass es leer, um es zu behalten, oder gib ein neues Token ein.",
@@ -149,10 +148,11 @@
     "configSaveFailed": "Konfiguration konnte nicht gespeichert werden",
     "title": "Plugins",
     "refresh": "Aktualisieren",
-    "intro": "Verwalte GPU-Dienste und optionale Funktionen. Schalte Plugins ein oder aus, um den VRAM-Verbrauch zu steuern.",
+    "intro": "Klicke auf eine Karte, um ihr Plugin ein- oder auszuschalten. Eine leuchtende Karte läuft, eine gedimmte ist gestoppt, eine dunkle ist ausgeschaltet. Das Zahnrad öffnet Details, Einstellungen und Logs. GPU-Dienste teilen sich den auf der GPU-Karte angezeigten VRAM.",
     "loading": "Plugins werden geladen...",
     "emptyTitle": "Keine Plugins gefunden",
-    "emptyBody": "Füge Plugins zum /plugins/ Verzeichnis hinzu und klicke auf Aktualisieren."
+    "emptyBody": "Füge Plugins zum /plugins/ Verzeichnis hinzu und klicke auf Aktualisieren.",
+    "help": "Über diese Seite"
   },
   "install": {
     "notInstalled": "Noch nicht installiert. Install lädt die benötigten Dateien für dieses Plugin einmalig herunter.",

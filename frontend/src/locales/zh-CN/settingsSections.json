@@ -37,12 +37,12 @@
     "on": "商业安全模型已开启",
     "off": "商业安全模型已关闭：所有模型均可用",
     "label": "商业安全模型",
-    "help": "适用于仅允许使用获得商业工作授权的模型的业务。关闭：所有模型均可安装和使用，且不会询问授权信息。开启：明确允许商业使用的模型将按原样运行。若模型的授权包含特定条件（收入上限、签署表格、排除国家、要求的致谢）或无记录授权，则显示“审查授权”：阅读条件，确认您符合条件一次即可，随后该授权下的所有模型均可用。在开启此项时，非商业授权模型将保持不可用。正在运行的渲染将完成；应用的其他部分将在几秒内生效。",
+    "help": "适用于仅允许使用商业工作授权模型的业务。关闭：所有模型都可以像以前一样安装和使用，且不会询问授权信息。开启：明确允许商业使用的模型将照常工作。如果模型的授权包含特定条件（收入上限、签署表格、排除国家、要求的致谢）或未记录任何授权，则显示“审查授权”：阅读条件，确认您符合条件一次，随后该授权下的所有模型均可用。在开启此项时，非商业授权模型将保持不可用。正在运行的渲染将完成；应用的其他部分将在几秒内生效。",
     "chip": "仅限商业授权",
-    "chipTooltip": "开启：拒绝非商业授权模型，且带条件的模型要求您确认一次。关闭：不进行授权检查。",
+    "chipTooltip": "开启：拒绝非商业授权模型，并要求您确认有条件的模型。关闭：不进行授权检查。",
     "acknowledged": "已确认的授权",
     "acknowledgedNone": "暂无。需要授权的模型将显示“审查授权”。",
-    "withdraw": "撤回：此授权下的模型将再次要求确认",
+    "withdraw": "撤回：该授权下的模型将再次要求确认",
     "withdrawn": "已撤回：{{name}}",
     "checkedByYou": "{{name}}（由您确认）"
   },
@@ -131,9 +131,7 @@
     "deactivated": "\"{{name}}\" 已禁用：保留在磁盘上，不用于查询。",
     "settingsSummary": "top_k {{topK}} · 窗口 {{window}} · 重排序 {{rerank}}。",
     "rerankOn": "开启",
-    "rerankOff": "关闭",
-    "activeNote": "已激活：保持更新并用于查询。",
-    "inactiveNote": "未激活：开启后将在下次索引运行中标记；当前不会进行构建。"
+    "rerankOff": "关闭"
   },
   "indexProfileEdit": {
     "saved": "已保存配置文件 \"{{name}}\"。适用于下次查询；无需重新构建。",
@@ -304,7 +302,10 @@
     "systemVoiceHelp": "当未命名语音时，工具、Discord 机器人、命令行和计划朗读将使用的语音。",
     "systemVoiceUse": "使用 {{name}}",
     "systemVoiceClear": "清除",
-    "systemVoiceSaveFailed": "系统语音未更改：{{error}}"
+    "systemVoiceSaveFailed": "系统语音未更改：{{error}}",
+    "singChip": "用我的语音演唱（实验性）",
+    "singHelp": "实验性功能。在音频工作室的“音乐”标签页中添加“用我的语音演唱”：使用您保存的其中一个语音重新演唱歌曲的人声。此功能需要 Hybrid Demucs 模型，可通过音频工作室的“管理模型”进行 335 MB 的安装。",
+    "singNotSaved": "开关未保存。"
   },
   "agentDisplay": {
     "components": {
@@ -396,7 +397,7 @@
       "failed": "更新未完成"
     },
     "refusals": {
-      "web_access_off": "Guaardvark 未连接 GitHub：检查更新需要将网络访问设为“互联网”。请在“设置 → 网络访问”中更改，然后再次检查。",
+      "web_access_off": "Guaardvark 未能联系 GitHub：检查更新需要将“网络访问”设置为“互联网”。请在“设置”→“网络访问”中进行更改，然后重试。",
       "kill_switch_on": "终止开关已开启（代码库已锁定），因此任何更改都无法影响 Guaardvark 的代码。请在“设置”中关闭“代码库已锁定”，然后重试。",
       "network_guard": "您的网络守卫拦截了对 {{host}}{{reason}} 的连接。请允许 {{host}}，然后重试。",
       "not_set_up": "此安装尚未设置更新。此版本不包含用于检查更新的发布密钥；新版本的 Guaardvark 将包含该密钥。",
@@ -458,5 +459,18 @@
     "addFailed": "无法添加文件夹：{{error}}",
     "removeFailed": "无法移除文件夹：{{error}}",
     "rescanFailed": "无法重新列出文件夹：{{error}}"
+  },
+  "agentBrowser": {
+    "installStartFailed": "无法启动安装：{{error}}",
+    "size": "{{size}} MB",
+    "installed": "已安装",
+    "installedTooltip": "用于 Playwright 的 {{browser}} {{version}}",
+    "installingPercent": "正在安装 {{percent}}%",
+    "installing": "正在安装",
+    "notInstalled": "未安装",
+    "unavailable": "不可用",
+    "install": "安装 ({{size}})",
+    "downloadTooltip": "正从 {{host}} 下载用于 Playwright 的 {{browser}} {{version}} ({{size}})。在此之前，浏览器工具无法打开页面；网络搜索和页面获取仍可正常工作。",
+    "installFailed": "安装失败：{{error}}"
   }
 }

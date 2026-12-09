@@ -107,7 +107,8 @@
     "imageEdit": "Modification d'image",
     "infographic": "Infographie",
     "videoGen": "Gén. Vidéo",
-    "upscaling": "Upscaling"
+    "upscaling": "Upscaling",
+    "imageTo3d": "3D"
   },
   "videoPresets": {
     "quality": {
@@ -364,6 +365,11 @@
       "flux3Klein": {
         "standard": "Modèle ComfyUI officiel (15 étapes, cfg 1, upsampler de prompt activé)"
       },
+      "ideogram4": {
+        "fast": "Le préréglage Turbo du modèle officiel (12 étapes, cfg 7)",
+        "standard": "Modèle officiel ComfyUI (20 étapes, cfg 7, modèle inconditionnel activé)",
+        "high": "Le préréglage Qualité du modèle officiel (48 étapes), plus lent"
+      },
       "mossImage": {
         "fast": "Moins d'étapes (16), lettrage toujours précis",
         "standard": "Modèle ComfyUI officiel (25 étapes, cfg 2.5)",
@@ -384,11 +390,13 @@
   "slashCommands": {
     "imagine": "Générer une image à partir d'un prompt texte",
     "removebg": "Supprimer l'arrière-plan de la photo jointe (PNG transparent)",
+    "model3d": "Transformer l'image jointe en modèle 3D (.glb)",
     "inpaint": "Modifier ou supprimer un élément dans la photo jointe",
     "outpaint": "Étendre la photo jointe et remplir le nouveau canevas",
     "video": "Mettre en file d'attente un clip vidéo à partir d'un prompt texte",
     "musicVideo": "Démarrer un plan de Vidéo musicale à partir d'une chanson (approuver dans Studio avant le rendu des clips)",
     "filmCrew": "Démarrer une production Film Crew à partir d'un scénario (les rendus attendent dans Studio)",
+    "varkvid": "Créer une vidéo explicative narrée à partir d'un brief ou d'un script (VarkVid)",
     "imagemodel": "Changer le modèle d'image du chat (génération + édition) ou afficher le courant",
     "model": "Changer le modèle de chat LLM ou afficher le courant",
     "websearch": "Rechercher sur le web, auditer une page (site:<address>) ou lister un plan de site (sitemap:<url>)",

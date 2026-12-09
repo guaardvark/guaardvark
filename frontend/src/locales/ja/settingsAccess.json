@@ -44,6 +44,7 @@
     "removeTooltip": "{{location}}を削除します。インストールすると再表示されます。",
     "remove": "削除",
     "installHint": "インストールすると{{what}}をダウンロードします。クリックするまでダウンロードは開始されません。",
+    "problem": "{{location}} のファイルはインストールとして認められません: {{problem}}。",
     "now": "現在: {{checks}}",
     "installFailed": "インストール失敗: {{error}}",
     "removeTitle": "{{name}}を削除しますか？",

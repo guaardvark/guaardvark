@@ -1,0 +1,111 @@
+{
+  "title": "Long Take",
+  "subtitle": "Eén doorlopende opname, gerenderd in één keer tussen vastgepinde keyframes",
+  "cards": {
+    "take": "Take",
+    "player": "Afgeronde take",
+    "filmstrip": "Keyframes"
+  },
+  "picker": {
+    "label": "Take",
+    "new": "Nieuwe take",
+    "untitled": "Naamloze take",
+    "seconds": "{{seconds}} s"
+  },
+  "form": {
+    "brief": "Brief",
+    "briefHelp": "Wat de opname laat zien van het eerste tot het laatste frame",
+    "duration": "Lengte (s)",
+    "durationHelp": "{{min}} tot {{max}} s; één keyframe elke {{step}} s",
+    "look": "Look",
+    "lookHelp": "Optioneel: licht, palet, kunststijl",
+    "camera": "Camera",
+    "plan": "Plan take",
+    "planning": "Plannen…",
+    "replan": "Opnieuw plannen"
+  },
+  "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
+  "speed": {
+    "label": "Render-snelheid",
+    "lightning": "Lightning",
+    "standard": "Standaard",
+    "lightningMissing": "De Lightning LoRAs zijn niet geïnstalleerd, dus wordt een Lightning take gerenderd met standaard stappen."
+  },
+  "actions": {
+    "makeKeyframes": "Keyframes maken",
+    "renderTake": "Take renderen",
+    "keyframesNeeded_one": "Keyframe {{count}} heeft nog geen afbeelding.",
+    "keyframesNeeded_other": "Keyframes {{count}} hebben nog geen afbeeldingen.",
+    "keyframesReady": "Elk keyframe heeft een afbeelding.",
+    "download": "Downloaden"
+  },
+  "status": {
+    "new": "Nog niet gepland",
+    "planned": "Gepland",
+    "keyframes_ready": "Keyframes klaar",
+    "ready": "Klaar",
+    "done": "Take gerenderd",
+    "failed": "Mislukt",
+    "running": "Bezig"
+  },
+  "progress": {
+    "plan": "Shot plannen · {{elapsed}}",
+    "keyframes": "Keyframes maken: {{done}} van {{total}} hebben een beeld · {{elapsed}}",
+    "segments": "Take renderen · {{elapsed}}",
+    "join": "Clips samenvoegen · {{elapsed}}"
+  },
+  "player": {
+    "empty": "De take wordt hier afgespeeld zodra deze is gerenderd.",
+    "cleared": "Het plan is sinds de laatste render gewijzigd. Render de take opnieuw om deze te zien."
+  },
+  "strip": {
+    "empty": "Plan een take, of kies een bestaande, om de keyframes te zien.",
+    "noPlan": "Deze take heeft nog geen plan.",
+    "noPicture": "Nog geen beeld",
+    "at": "{{seconds}} s",
+    "stretch": "{{seconds}} s",
+    "noMotion": "Geen beweging geschreven",
+    "editMotion": "Klik om te bewerken wat in dit segment beweegt",
+    "menu": "Keyframe acties",
+    "hint": "Sleep een keyframe om het te verplaatsen. Klik met de rechtermuisknop voor meer."
+  },
+  "keyframeStatus": {
+    "done": "Klaar",
+    "pending": "Beeld nodig",
+    "stale": "Verouderd",
+    "running": "Bezig",
+    "failed": "Mislukt"
+  },
+  "source": {
+    "file": "Jouw beeld",
+    "render": "Genereerd",
+    "nest": "Genereerd rond zijn buurman"
+  },
+  "menu": {
+    "changePicture": "Beeld wijzigen…",
+    "editDescription": "Beschrijving bewerken…",
+    "regenerate": "Opnieuw genereren",
+    "generate": "Genereren vanuit beschrijving",
+    "insertBefore": "Keyframe invoegen voor…",
+    "insertAfter": "Keyframe invoegen na…",
+    "delete": "Verwijderen…"
+  },
+  "dialogs": {
+    "pickPicture": "Kies een afbeelding voor keyframe {{number}}",
+    "descriptionTitle": "Beschrijving keyframe {{number}}",
+    "descriptionLabel": "Wat de afbeelding op dit moment laat zien",
+    "motionTitle": "Beweging van {{from}} s tot {{to}} s",
+    "motionLabel": "Wat beweegt tijdens dit segment, eerst de camera",
+    "insertTitle": "Nieuw keyframe bij {{seconds}} s",
+    "insertNote": "De take wordt {{seconds}} s lang.",
+    "save": "Opslaan",
+    "insert": "Invoegen",
+    "deleteWithFile": "Keyframe {{number}} Verwijderen? Het bijbehorende afbeeldingsbestand wordt van de schijf verwijderd en de take wordt {{seconds}} s lang.",
+    "deleteNoFile": "Keyframe {{number}} Verwijderen? De take wordt {{seconds}} s lang.",
+    "deleteConfirm": "Keyframe Verwijderen"
+  },
+  "errors": {
+    "list": "Kon de takes niet laden",
+    "load": "Kon deze take niet laden"
+  }
+}

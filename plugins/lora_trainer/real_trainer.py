@@ -25,6 +25,64 @@ _STEP_LINE = re.compile(r"\bstep (\d+)/(\d+)\b")
 _AITK_STEP = re.compile(r"\|\s*(\d+)/(\d+)\s*\[")
 
 
+# A step save ai-toolkit wrote, e.g. "Sage_v1_000000250.safetensors".
+_AITK_STEP_SAVE = re.compile(r"_(\d{9})\.safetensors$")
+_CANCELLED = "Cancelled by user"
+_OUT_OF_MEMORY = (
+    "The GPU ran out of memory during training. Close other programs that are using "
+    "the GPU, then train again."
+)
+
+
+def _run_fingerprint(config: dict, images: list[str], captions: list[str]) -> str:
+    """Identifies a run by everything that shapes its result: the trainer config,
+    each picture (path, size, modified time) and each caption."""
+    import hashlib
+    pictures = []
+    for img in images:
+        st = Path(img).stat()
+        pictures.append([str(img), st.st_size, st.st_mtime_ns])
+    blob = json.dumps({"config": config, "pictures": pictures, "captions": captions},
+                      sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def _resumable_step(save_dir: Path, job_name: str) -> int | None:
+    """The step an interrupted ai-toolkit run in ``save_dir`` can continue from.
+
+    ai-toolkit continues from the newest save it finds, and a save cut short by
+    a kill is not readable, so incomplete saves are removed first. None when
+    nothing whole is left. A finished final save counts as the last step.
+    """
+    from backend.utils.model_file_integrity import file_complete
+
+    best: int | None = None
+    for f in sorted(save_dir.glob(f"{job_name}*.safetensors")):
+        if not file_complete(f):
+            logger.warning("ai-toolkit: removing incomplete save %s", f.name)
+            f.unlink(missing_ok=True)
+            continue
+        m = _AITK_STEP_SAVE.search(f.name)
+        step = int(m.group(1)) if m else None
+        if step is None:
+            return -1  # the final save: the run only has to be collected
+        best = step if best is None else max(best, step)
+    return best
+
+
+def _clear_run_scratch(work: Path) -> None:
+    """Remove a finished run's caches and saves; keep its config and captions."""
+    import shutil
+    shutil.rmtree(work / "output", ignore_errors=True)
+    dataset = work / "dataset"
+    if dataset.is_dir():
+        for entry in dataset.iterdir():
+            if entry.is_dir() and not entry.is_symlink():
+                shutil.rmtree(entry, ignore_errors=True)
+            elif entry.suffix.lower() != ".txt":
+                entry.unlink(missing_ok=True)
+
+
 def _new_group_with_pdeathsig():
     """Own process group (so cancel reaches ai-toolkit's workers), dying with the worker."""
     import os
@@ -86,6 +144,8 @@ class RealLoraTrainer:
         self._active_backend: str | None = None  # "sdxl" | "zimage"
         # Called with (step, total) for each step line the daemon logs.
         self._on_step = None
+        # Set by cancel(); the train call in flight reports the stop as a cancel.
+        self._cancel_requested = False
 
     @staticmethod
     def _gpu_env() -> dict:
@@ -176,6 +236,49 @@ class RealLoraTrainer:
             last,
         )
         return False
+
+    @classmethod
+    def trainer_missing_message(cls, base_model_id: str | None) -> str | None:
+        """Why the trainer program for this base cannot start, or None when it is
+        installed. Checked before a run claims the GPU."""
+        backend = cls._resolve_backend(base_model_id)
+        if backend == "ai_toolkit":
+            if not cls._AITK_PYTHON.exists() or not (cls._AITK_DIR / "run.py").exists():
+                return ("ai-toolkit, the program that trains on this base, is not installed. "
+                        "Press Install on the Cast page, then train again.")
+        return None
+
+    @staticmethod
+    def scratch_space_message(base_model_id: str | None, output_dir: str | Path) -> str | None:
+        """Why a run on this base would run out of disk, or None when there is room
+        for the saves and caches its recipe declares (``scratch_mb``)."""
+        import shutil
+        from backend.services.media_model_registry import get_profile, train_recipe
+        need_mb = int(train_recipe(base_model_id).get("scratch_mb") or 0)
+        if not need_mb:
+            return None
+        probe = Path(output_dir)
+        while not probe.exists() and probe != probe.parent:
+            probe = probe.parent
+        try:
+            free_mb = shutil.disk_usage(probe).free // (1024 * 1024)
+        except OSError:
+            return None
+        if free_mb >= need_mb:
+            return None
+        name = (get_profile(base_model_id) or {}).get("name") or "This"
+        return (f"{name} training needs about {need_mb / 1024:.1f} GB of free disk space for its "
+                f"saves and caches, and this disk has {free_mb / 1024:.1f} GB free. "
+                "Free some space, then train again.")
+
+    def cancel(self) -> None:
+        """Stop the run in flight. Its process is killed and the train call that
+        is waiting on it returns a failed result that says it was cancelled."""
+        if self._proc is None:
+            return
+        self._cancel_requested = True
+        logger.info("LoRA training cancelled; stopping the trainer process")
+        self._kill_proc()
 
     def _backend_paths(self, backend: str) -> tuple[Path, Path, str]:
         """Return (python, runner_script, load_model_id) for a train backend."""
@@ -374,6 +477,7 @@ class RealLoraTrainer:
 
         token = (trigger_word or "").strip() or subject_name
         backend = self._resolve_backend(base_model_id)
+        self._cancel_requested = False
         if backend == "ai_toolkit":
             from backend.services.media_model_registry import get_profile
             return self._train_ai_toolkit(
@@ -417,7 +521,12 @@ class RealLoraTrainer:
                 train_adapter = adapter_path(registry_base)
                 if train_adapter:
                     load_msg["train_adapter"] = train_adapter
-                load_resp = self._send(load_msg, timeout_s=self._LOAD_TIMEOUT_S)
+                try:
+                    load_resp = self._send(load_msg, timeout_s=self._LOAD_TIMEOUT_S)
+                except RuntimeError:
+                    if self._cancel_requested:
+                        return {"status": "failed", "error": _CANCELLED, "cancelled": True}
+                    raise
                 if not load_resp.get("ok"):
                     return {"status": "failed", "error": load_resp.get("error", "load failed")}
                 self._loaded = True
@@ -458,6 +567,10 @@ class RealLoraTrainer:
                     {"op": "train", "params": train_params},
                     timeout_s=self._train_budget_s(registry_base, steps, resolution),
                 )
+            except RuntimeError:
+                if self._cancel_requested:
+                    return {"status": "failed", "error": _CANCELLED, "cancelled": True}
+                raise
             finally:
                 self._on_step = None
 
@@ -524,10 +637,17 @@ class RealLoraTrainer:
     ) -> dict:
         """Train a character LoRA with ai-toolkit and write it with its sidecar.
 
-        The run reads the installed base from disk with Hugging Face offline, its
-        own sampling off, and each picture captioned as an Ideogram 4 caption
-        (ideogram_caption.to_caption) holding the Cast caption as written. One
-        run at a time; the process is killed on cancel, timeout or shutdown.
+        The base's registry entry declares the run (``ai_toolkit``): the model
+        class and its settings, and how captions are written (an Ideogram 4
+        caption holding the Cast caption as written, or the Cast caption as it
+        is). The run reads the installed weights from disk with Hugging Face
+        offline and its own sampling off. One run at a time; its process is
+        ended on cancel or timeout.
+
+        The run saves every ``save_every_steps`` of the base's recipe. A run that
+        was interrupted continues from its last save when the pictures, captions
+        and settings are the same; its saves and caches are removed once the
+        LoRA is in place.
         """
         import shutil
 
@@ -537,20 +657,31 @@ class RealLoraTrainer:
         from backend.services.media_model_registry import default_train_steps, write_lora_sidecar
 
         run_py = self._AITK_DIR / "run.py"
-        if not self._AITK_PYTHON.exists() or not run_py.exists():
-            return {"status": "failed", "error": (
-                "ai-toolkit is not installed. Run plugins/lora_trainer/scripts/setup_ai_toolkit.sh, "
-                "then train again.")}
+        not_installed = self.trainer_missing_message(registry_base)
+        if not_installed:
+            return {"status": "failed", "error": not_installed}
         try:
-            base = self._installed_base(registry_base)
+            self._installed_base(registry_base)
         except RuntimeError as e:
             return {"status": "failed", "error": str(e)}
-        from backend.services.media_model_registry import get_profile, train_text_encoder_path
-        text_encoder = train_text_encoder_path(get_profile(registry_base) or {})
+        from backend.services.media_model_registry import ai_toolkit_model, get_profile, train_recipe
+        profile = get_profile(registry_base) or {}
+        spec = profile.get("ai_toolkit") or {}
+        model_block = ai_toolkit_model(profile)
+        recipe = train_recipe(registry_base)
+        # Share of the transformer's layers kept in system RAM and streamed in.
+        offload = float(recipe.get("layer_offloading_percent") or 0)
+        try:
+            commit = (self._AITK_DIR / ".installed_commit").read_text().strip()
+        except OSError:
+            commit = None
 
         with self._lock:
             target_dir = Path(output_dir).resolve()
             target_dir.mkdir(parents=True, exist_ok=True)
+            no_room = self.scratch_space_message(registry_base, target_dir)
+            if no_room:
+                return {"status": "failed", "error": no_room}
             safe_name = "".join(c if c.isalnum() else "_" for c in subject_name) or "subject"
             v = 1
             while (target_dir / f"{safe_name}_v{v}.safetensors").exists():
@@ -558,29 +689,31 @@ class RealLoraTrainer:
             output_path = target_dir / f"{safe_name}_v{v}.safetensors"
             job_name = f"{safe_name}_v{v}"
             work = target_dir / "_ai_toolkit" / job_name
-            if work.exists():
-                shutil.rmtree(work)
             dataset = work / "dataset"
-            dataset.mkdir(parents=True)
+            save_dir = work / "output" / job_name
 
+            images = [str(Path(p).resolve()) for p in ref_image_paths]
             prompts = list(image_prompts or [])
-            while len(prompts) < len(ref_image_paths):
+            while len(prompts) < len(images):
                 prompts.append(prompts[-1] if prompts else f"a photo of {token}")
-            for i, (img, caption) in enumerate(zip(ref_image_paths, prompts)):
-                src = Path(img).resolve()
-                (dataset / f"{i:03d}{src.suffix.lower()}").symlink_to(src)
-                (dataset / f"{i:03d}.txt").write_text(to_caption(caption), encoding="utf-8")
+            captions = prompts[: len(images)]
+            if spec.get("caption_format") == "ideogram4":
+                captions = [to_caption(c) for c in captions]
 
             if steps is None:
-                steps = default_train_steps(registry_base, len(ref_image_paths)) or 2000
+                steps = default_train_steps(registry_base, len(images)) or 2000
             steps = int(steps)
+            # A save every so many steps lets an interrupted run continue; two are
+            # kept because a save cut short by a kill cannot be read.
+            save_every = int(recipe.get("save_every_steps") or 0) or steps
             buckets = sorted({r for r in (512, 768, int(resolution)) if r <= int(resolution)})
             config = {"job": "extension", "config": {"name": job_name, "process": [{
                 "type": "sd_trainer",
                 "training_folder": str(work / "output"),
                 "device": "cuda:0",
-                "network": {"type": "lora", "linear": int(rank), "linear_alpha": int(alpha)},
-                "save": {"dtype": "float16", "save_every": steps, "max_step_saves_to_keep": 1},
+                "network": {"type": "lora", "linear": int(rank), "linear_alpha": int(alpha),
+                            **({"network_kwargs": spec["network_kwargs"]} if spec.get("network_kwargs") else {})},
+                "save": {"dtype": "float16", "save_every": save_every, "max_step_saves_to_keep": 2},
                 "datasets": [{
                     "folder_path": str(dataset), "caption_ext": "txt", "caption_dropout_rate": 0.05,
                     "shuffle_tokens": False, "cache_latents_to_disk": True, "resolution": buckets,
@@ -590,98 +723,171 @@ class RealLoraTrainer:
                     "train_unet": True, "train_text_encoder": False, "gradient_checkpointing": True,
                     "noise_scheduler": "flowmatch", "optimizer": "adamw8bit", "lr": float(learning_rate),
                     "dtype": "bf16", "cache_text_embeddings": True, "disable_sampling": True,
+                    **(spec.get("train") or {}),
                 },
                 "model": {
-                    "name_or_path": base, "arch": "ideogram4",
-                    "quantize": True, "quantize_te": True, "low_vram": True,
-                    **({"model_kwargs": {"text_encoder_path": text_encoder}} if text_encoder else {}),
+                    **model_block,
+                    **({"layer_offloading": True, "layer_offloading_transformer_percent": offload,
+                        "layer_offloading_text_encoder_percent": 1.0} if offload else {}),
                 },
             }]}, "meta": {"name": "[name]", "version": "1.0"}}
+
+            # An interrupted run with the same pictures, captions and settings
+            # continues from its last save; anything else starts clean.
+            try:
+                fingerprint = _run_fingerprint({"config": config, "ai_toolkit": commit}, images, captions)
+            except OSError as e:
+                return {"status": "failed", "error": f"a training picture could not be read: {e}"}
+            run_file = work / "run.json"
+            resume_step: int | None = None
+            if work.exists():
+                try:
+                    same = json.loads(run_file.read_text(encoding="utf-8")).get("fingerprint") == fingerprint
+                except (OSError, ValueError):
+                    same = False
+                if same and save_dir.is_dir():
+                    resume_step = _resumable_step(save_dir, job_name)
+                if resume_step is None:
+                    shutil.rmtree(work)
+            if resume_step is None:
+                dataset.mkdir(parents=True)
+                for i, (src, caption) in enumerate(zip(images, captions)):
+                    (dataset / f"{i:03d}{Path(src).suffix.lower()}").symlink_to(src)
+                    (dataset / f"{i:03d}.txt").write_text(caption, encoding="utf-8")
+                run_file.write_text(json.dumps({
+                    "fingerprint": fingerprint, "started_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                }), encoding="utf-8")
             config_path = work / "config.yaml"
             config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
-
-            env = self._gpu_env()
-            env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
-                        "HF_HUB_DISABLE_TELEMETRY": "1", "DISABLE_TELEMETRY": "1", "WANDB_MODE": "disabled"})
+            finished_earlier = resume_step == -1
+            start_step = max(0, resume_step or 0)
+            produced = save_dir / f"{job_name}.safetensors"
             log_file = self._REPO_ROOT / "logs" / "lora_trainer_ai_toolkit.log"
             log_file.parent.mkdir(parents=True, exist_ok=True)
-            logger.info("ai-toolkit LoRA training: %s, %d pictures, %d steps", job_name, len(ref_image_paths), steps)
-            self._proc = subprocess.Popen(
-                [str(self._AITK_PYTHON), "-u", str(run_py), str(config_path)],
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
-                cwd=str(self._AITK_DIR), env=env, preexec_fn=_new_group_with_pdeathsig,
-            )
-            self._active_backend = "ai_toolkit"
-            proc = self._proc
-            budget = self._train_budget_s(registry_base, steps, int(resolution))
-            timed_out = threading.Event()
 
-            def _watchdog() -> None:
-                if proc.poll() is None:
-                    timed_out.set()
-                    logger.error("ai-toolkit run %s passed its %d s budget; killing it", job_name, budget)
-                    self._kill_proc()
-
-            timer = threading.Timer(budget, _watchdog)
-            timer.daemon = True
-            timer.start()
-            tail: list[str] = []
-            last_step = 0
-            try:
-                with open(log_file, "a", encoding="utf-8") as log:
-                    log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} {job_name} ===\n")
-                    for line in proc.stdout:
-                        line = line.rstrip()
-                        if not line:
-                            continue
-                        m = _AITK_STEP.search(line)
-                        if m and int(m.group(2)) == steps:
-                            step = int(m.group(1))
-                            if step != last_step:
-                                last_step = step
-                                if step % 10 == 0 or step == steps:
-                                    log.write(line + "\n")
-                                if on_step is not None:
-                                    try:
-                                        on_step(step, steps)
-                                    except Exception as e:  # noqa: BLE001 - reporting must not stop the run
-                                        logger.debug("ai-toolkit step report failed: %s", e)
-                            continue
-                        log.write(line + "\n")
-                        log.flush()
-                        tail = (tail + [line])[-20:]
-                rc = proc.wait()
-            finally:
-                timer.cancel()
-                if self._proc is proc:
-                    self._proc = None
-                    self._active_backend = None
-
-            if timed_out.is_set():
-                return {"status": "failed", "error": f"ai-toolkit training passed its {budget // 60} minute budget and was stopped."}
-            if rc != 0:
-                return {"status": "failed", "error": "ai-toolkit training failed: " + " | ".join(tail[-6:])}
-            produced = work / "output" / job_name / f"{job_name}.safetensors"
+            if finished_earlier:
+                logger.info("ai-toolkit LoRA training: %s finished in an earlier run; collecting it", job_name)
+            else:
+                failure = self._run_ai_toolkit(
+                    run_py=run_py, config_path=config_path, job_name=job_name, log_file=log_file,
+                    steps=steps, start_step=start_step, picture_count=len(images),
+                    budget=self._train_budget_s(registry_base, steps - start_step, int(resolution)),
+                    can_resume=save_every < steps, on_step=on_step,
+                )
+                if failure:
+                    return failure
             if not produced.is_file() or produced.stat().st_size < 1024:
                 return {"status": "failed", "error": f"ai-toolkit finished but wrote no LoRA at {produced}"}
-            shutil.copy2(produced, output_path)
+            # Renders pick a LoRA up by its final name, so it appears there whole.
+            part = output_path.with_name(output_path.name + ".part")
+            shutil.copy2(produced, part)
+            part.replace(output_path)
             try:
-                commit = (self._AITK_DIR / ".installed_commit").read_text().strip()
-            except OSError:
-                commit = None
-            write_lora_sidecar(
-                output_path, subject_id=subject_id, subject_name=subject_name, trigger_word=token,
-                base_model_id=registry_base, ref_count=len(ref_image_paths), steps=steps, mock=False,
-                extra={"train_backend": "ai_toolkit", "resolution": int(resolution), "resolutions": buckets,
-                       "rank": int(rank), "alpha": int(alpha), "ai_toolkit_commit": commit},
-            )
+                write_lora_sidecar(
+                    output_path, subject_id=subject_id, subject_name=subject_name, trigger_word=token,
+                    base_model_id=registry_base, ref_count=len(images), steps=steps, mock=False,
+                    extra={"train_backend": "ai_toolkit", "resolution": int(resolution), "resolutions": buckets,
+                           "rank": int(rank), "alpha": int(alpha), "ai_toolkit_commit": commit},
+                )
+            except Exception as e:  # noqa: BLE001 - hours of training must not be lost to a sidecar
+                logger.warning("write_lora_sidecar failed (%s); writing minimal sidecar", e)
+                output_path.with_suffix(".json").write_text(json.dumps({
+                    "subject_id": subject_id, "subject_name": subject_name, "trigger_word": token,
+                    "base_model_id": registry_base, "lora_format": profile.get("lora_format"),
+                    "ref_count": len(images), "mock": False, "steps": steps, "schema_version": 2,
+                }))
+            _clear_run_scratch(work)
             return {
                 "status": "ok",
                 "lora_path": str(output_path),
                 "lora_version": v,
                 "base_model_id": registry_base,
                 "resolution": int(resolution),
+                "resumed_from_step": start_step or None,
             }
+
+    def _run_ai_toolkit(
+        self, *, run_py: Path, config_path: Path, job_name: str, log_file: Path, steps: int,
+        start_step: int, picture_count: int, budget: int, can_resume: bool, on_step=None,
+    ) -> dict | None:
+        """Run ai-toolkit on a written config. None on success, else the failed result."""
+        env = self._gpu_env()
+        # The worker's PYTHONPATH holds the Guaardvark checkout, whose own
+        # extensions/ package would shadow ai-toolkit's extensions/.
+        env["PYTHONPATH"] = str(self._AITK_DIR)
+        env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
+                    "HF_HUB_DISABLE_TELEMETRY": "1", "DISABLE_TELEMETRY": "1", "WANDB_MODE": "disabled"})
+        logger.info("ai-toolkit LoRA training: %s, %d pictures, %d steps%s", job_name, picture_count, steps,
+                    f", continuing from step {start_step}" if start_step else "")
+        self._proc = subprocess.Popen(
+            [str(self._AITK_PYTHON), "-u", str(run_py), str(config_path)],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+            cwd=str(self._AITK_DIR), env=env, preexec_fn=_new_group_with_pdeathsig,
+        )
+        self._active_backend = "ai_toolkit"
+        proc = self._proc
+        timed_out = threading.Event()
+
+        def _watchdog() -> None:
+            if proc.poll() is None:
+                timed_out.set()
+                logger.error("ai-toolkit run %s passed its %d s budget; killing it", job_name, budget)
+                self._kill_proc()
+
+        timer = threading.Timer(budget, _watchdog)
+        timer.daemon = True
+        timer.start()
+        tail: list[str] = []
+        last_step = start_step
+        try:
+            with open(log_file, "a", encoding="utf-8") as log:
+                log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} {job_name}"
+                          f"{f' (from step {start_step})' if start_step else ''} ===\n")
+                for line in proc.stdout:
+                    line = line.rstrip()
+                    if not line:
+                        continue
+                    m = _AITK_STEP.search(line)
+                    if m and int(m.group(2)) == steps:
+                        step = int(m.group(1))
+                        if step != last_step:
+                            last_step = step
+                            if step % 10 == 0 or step == steps:
+                                log.write(line + "\n")
+                                log.flush()
+                            if on_step is not None:
+                                try:
+                                    on_step(step, steps)
+                                except Exception as e:  # noqa: BLE001 - reporting must not stop the run
+                                    logger.debug("ai-toolkit step report failed: %s", e)
+                        continue
+                    log.write(line + "\n")
+                    log.flush()
+                    tail = (tail + [line])[-20:]
+            rc = proc.wait()
+        finally:
+            timer.cancel()
+            if self._proc is proc:
+                self._proc = None
+                self._active_backend = None
+
+        if self._cancel_requested:
+            return {"status": "failed", "error": _CANCELLED, "cancelled": True}
+        again = (" Train again to continue from the last save instead of from the start."
+                 if can_resume and last_step > start_step else "")
+        if timed_out.is_set():
+            return {"status": "failed", "error": (
+                f"ai-toolkit training passed its {budget // 60} minute budget and was stopped "
+                f"at step {last_step} of {steps}.{again}")}
+        if rc != 0:
+            if any("out of memory" in ln.lower() for ln in tail):
+                return {"status": "failed", "error": _OUT_OF_MEMORY + again}
+            # The exception line says what went wrong; a traceback's tail is file paths.
+            cause = next((ln.strip() for ln in reversed(tail)
+                          if re.match(r"^\s*[A-Za-z_.]*(Error|Exception)\b.*:", ln)), None)
+            return {"status": "failed",
+                    "error": "ai-toolkit training failed: " + (cause or " | ".join(tail[-3:])) + again}
+        return None
 
     def shutdown(self) -> None:
         if self._proc is None:

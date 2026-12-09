@@ -1,20 +1,4 @@
 {
-  "recipe": {
-    "loaded": "Paramètres chargés pour ce fichier. Ajustez ce que vous voulez, puis Générez.",
-    "modelUnknown": "Il a été créé avec \"{{model}}\", qui n'est pas listé dans cette installation, le modèle a donc été laissé tel quel.",
-    "lorasMissing": "LoRA non trouvé ici : {{names}}.",
-    "needsStartImage": "Il a été créé à partir d'une image de départ : ajoutez-en une pour correspondre.",
-    "needsStartImageNamed": "Il a été créé à partir d'une image de départ ({{name}}) : ajoutez-la pour correspondre.",
-    "noneInFile": "Ce fichier ne contient pas de paramètres Guaardvark.",
-    "videoOnImagePage": "Ce fichier contient des paramètres vidéo. Déposez-le sur Gén. Vidéo pour les charger.",
-    "dropImageLabel": "Déposez une image créée ici pour charger ses paramètres",
-    "dropImageHint": "Le prompt, le modèle, la graine et les paramètres sauvegardés dans le fichier sont réintégrés dans le formulaire.",
-    "dropVideoLabel": "Déposez un clip créé ici pour charger ses paramètres",
-    "dropVideoHint": "Le prompt, le modèle, la graine et les paramètres sauvegardés du clip sont réintégrés dans le formulaire. Une image devient une image de départ.",
-    "carriesSettings": "Ce fichier contient les paramètres avec lesquels il a été créé : {{label}}",
-    "openInImage": "Ouvrir dans Gén. Image",
-    "openInVideo": "Ouvrir dans Gén. Vidéo"
-  },
   "export": {
     "open": "Exporter pour Shorts, TikTok, Reels",
     "openShort": "Export vertical",

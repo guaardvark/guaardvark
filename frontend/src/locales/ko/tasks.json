@@ -43,17 +43,54 @@
     "resumeHelp": "대기열 맨 뒤로 가서 아직 끝내지 못한 클립을 렌더링합니다.",
     "keepGoingHelp": "일시 중지를 취소하고 배치를 계속 진행합니다."
   },
+  "media": {
+    "title": "미디어 작업",
+    "intro": "비디오 배치, 뮤직비디오, 이미지 배치 및 실행 중인 에디터 렌더링이 표시됩니다. 완료된 배치는 이 목록에 유지됩니다.",
+    "refresh": "미디어 작업 새로고침",
+    "empty": "아직 미디어 작업이 없습니다.",
+    "emptyFiltered": "일치하는 미디어 작업이 없습니다.",
+    "showAll": "전체 보기",
+    "kind": "종류",
+    "kinds": {
+      "all": "전체",
+      "video": "비디오",
+      "musicVideo": "뮤직비디오",
+      "render": "렌더링",
+      "image": "이미지 배치"
+    },
+    "state": {
+      "label": "상태",
+      "all": "전체",
+      "active": "활성",
+      "finished": "완료"
+    },
+    "label": "라벨",
+    "status": "상태",
+    "progress": "진행률",
+    "actions": "작업",
+    "cancel": "취소",
+    "cancelTitle": "{{label}} 취소",
+    "cancelDescription": "이 작업이 중단됩니다. 현재 렌더링 중인 이미지나 클립이 중단됩니다.",
+    "keeps": {
+      "clips": "이미 작성된 클립",
+      "images": "이미 작성된 이미지"
+    },
+    "cancelled": "미디어 작업 취소됨",
+    "cancelRefused": "이 작업을 취소할 수 없습니다",
+    "cancelFailed": "취소 실패",
+    "loadFailed": "미디어 작업을 불러올 수 없습니다"
+  },
   "notFound": "작업 {{id}}를 찾을 수 없습니다",
   "queue": {
     "started": "작업 큐 처리 시작",
-    "failed": "큐 처리 실패: {{error}}"
+    "failed": "작업 큐 처리 실패: {{error}}"
   },
-  "created": "작업이 성공적으로 생성되었습니다",
-  "updated": "작업이 성공적으로 업데이트되었습니다",
+  "created": "작업 생성됨",
+  "updated": "작업 업데이트됨",
   "saveFailed": "작업 저장 실패: {{error}}",
-  "deleted": "작업이 성공적으로 삭제되었습니다",
-  "duplicatedWithId": "작업이 성공적으로 복제되었습니다 (ID: {{id}})",
-  "duplicated": "작업이 성공적으로 복제되었습니다.",
+  "deleted": "작업 삭제됨",
+  "duplicatedWithId": "작업 복제됨 (ID: {{id}})",
+  "duplicated": "작업 복제됨",
   "duplicateFailed": "작업 복제 실패: {{error}}",
   "delete": {
     "title": "이 작업 삭제",
@@ -68,10 +105,10 @@
     "starting": "작업 시작 중: {{name}}",
     "unnamed": "이름 없는 작업",
     "failed": "작업 시작 실패: {{error}}",
-    "started": "작업 \"{{name}}\"이(가) 성공적으로 시작되었습니다."
+    "started": "\"{{name}}\" 작업 시작됨"
   },
   "clear": {
-    "none": "삭제할 작업이 없습니다",
+    "none": "삭제할 작업 없음",
     "title": "모든 작업 삭제",
     "description": "필터로 숨겨진 작업을 포함해 모든 작업이 삭제됩니다.",
     "keeps": "이미 저장된 출력 파일",
@@ -79,7 +116,7 @@
     "onScreen": "화면에 표시됨",
     "confirm": "모두 삭제",
     "clearing": "모든 작업 삭제 중...",
-    "done": "작업 {{count}}개가 성공적으로 삭제되었습니다",
+    "done": "{{count}}개 작업 삭제됨",
     "failed": "작업 삭제 실패: {{error}}"
   },
   "title": "작업",
@@ -88,11 +125,12 @@
     "queued": "{{count}} 대기열",
     "running": "{{count}} 실행 중"
   },
-  "runQueue_other": "작업 {{count}}개 실행",
+  "runQueue_other": "{{count}}개 작업 실행",
   "clearAll": "모두 삭제",
   "newJob": "새 작업",
   "newMenu": {
-    "code": "코드 생성",
+    "text": "텍스트",
+    "code": "코드 파일",
     "csv": "CSV 파일",
     "content": "콘텐츠 생성",
     "analysis": "데이터 분석",
@@ -101,9 +139,9 @@
   "typeFilter": {
     "label": "유형",
     "all": "모든 유형",
-    "code": "코드 생성",
+    "code": "코드 파일",
     "csv": "CSV 파일",
-    "content": "콘텐츠",
+    "content": "텍스트",
     "analysis": "분석",
     "bulk": "대량 콘텐츠",
     "website": "웹사이트",
@@ -111,8 +149,8 @@
   },
   "types": {
     "file_generation": "CSV 파일",
-    "code_generation": "코드",
-    "content_generation": "콘텐츠",
+    "code_generation": "코드 파일",
+    "content_generation": "텍스트",
     "bulk_content_generation": "대량 콘텐츠",
     "data_analysis": "분석",
     "website_analysis": "웹사이트",
@@ -134,10 +172,11 @@
     "cancel": "취소",
     "edit": "편집",
     "duplicate": "복제",
-    "newCode": "새 코드 생성",
-    "newCsv": "새 CSV 파일",
+    "newCode": "새 코드 파일 작업",
+    "newCsv": "새 CSV 파일 작업",
     "newContent": "새 콘텐츠 생성",
     "newAnalysis": "새 데이터 분석",
-    "newCustom": "새 맞춤 작업"
+    "newCustom": "새 맞춤 작업",
+    "newText": "새 텍스트 작업"
   }
 }

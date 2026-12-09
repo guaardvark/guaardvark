@@ -121,6 +121,8 @@
     "moreLanguages": "Aggiungi altre 22 lingue...",
     "withoutPreprocessor": "senza {{what}}",
     "pickUnconsented": "Clip importate senza consenso: scegline una per confermarla",
+    "installPackFirst": "Installa {{name}}: aggiunge {{adds}}",
+    "languagePacks": "Aggiungi pacchetti lingua...",
     "speaksInLanguageDefault": "Nessuna voce scelta: parla la tua voce predefinita per questa lingua, {{name}}."
   },
   "music": {
@@ -343,6 +345,39 @@
       "denied": "Il browser non ha ricevuto il permesso di usare il microfono. Autorizzalo per questa pagina, poi registra di nuovo.",
       "no-microphone": "Nessun microfono trovato.",
       "failed": "Il microfono non è stato avviato."
+    }
+  },
+  "sing": {
+    "button": "Cantala con la mia Voce",
+    "buttonRunning": "Cantando con la tua Voce…",
+    "buttonTooltip": "Sperimentale: ricanta la traccia vocale di una canzone con una delle tue voci salvate.",
+    "title": "Cantala con la mia Voce",
+    "experimental": "Sperimentale. La traccia vocale della canzone viene separata, ricantata con la tua voce salvata e rimessa sopra la musica. Quanto sarà simile dipende dalla canzone e dal clip vocale. Una canzone di tre minuti richiede un minuto o due.",
+    "song": "Canzone: {{name}}",
+    "songJustMade": "la canzone appena creata",
+    "noSong": "Nessuna canzone scelta ancora.",
+    "choose": "Scegli una canzone",
+    "chooseAnother": "Scegline un'altra",
+    "pickerTitle": "Scegli la canzone da ricantare",
+    "voice": "Voce",
+    "noVoices": "Non hai ancora nessuna Voce salvata. Registrane una o importane una nella scheda Voce, poi torna indietro.",
+    "keepMelody": "Mantieni la melodia originale",
+    "keepMelodyHelp": "Attivo, la nuova voce canta le note della canzone. Disattivato, mantiene le parole e il tempismo ma non la melodia, e finisce prima.",
+    "start": "Avvia",
+    "again": "Cantala di nuovo",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "failed": "La canzone non è stata ricantata.",
+    "resultPlayer": "La canzone con la tua Voce",
+    "saved": "Salvato in File, nella cartella Audio.",
+    "stages": {
+      "queued": "In attesa di iniziare",
+      "waiting_for_gpu": "In attesa che un altro lavoro finisca sulla GPU",
+      "separate": "Separazione della Voce dalla musica",
+      "convert": "Conversione della Voce",
+      "melody": "Inserimento della melodia. Questo è il passaggio più lungo e non mostra la percentuale.",
+      "done": "Completato",
+      "working": "In corso"
     }
   }
 }

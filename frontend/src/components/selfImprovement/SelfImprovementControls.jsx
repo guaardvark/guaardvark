@@ -91,8 +91,10 @@ export default function SelfImprovementControls() {
             tooltip={t("selfImprovement.controls.enabledTooltip")}
           />
           <SettingChip
-            label={t("selfImprovement.controls.lockedChip")}
+            label={siStatus?.codebase_locked ? t("selfImprovement.controls.lockedChip") : t("selfImprovement.controls.unlockedChip")}
             on={!!siStatus?.codebase_locked}
+            actionOn={t("selfImprovement.controls.unlock")}
+            actionOff={t("selfImprovement.controls.lock")}
             onToggle={handleToggleCodebaseLock}
             disabled={!siStatus}
             tooltip={siStatus?.codebase_locked ? t("selfImprovement.controls.lockedOnTooltip") : t("selfImprovement.controls.lockedOffTooltip")}

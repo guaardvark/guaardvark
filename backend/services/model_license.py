@@ -1,22 +1,22 @@
-"""Model licences and the Commercial-safe models switch.
+"""Model licenses and the Commercial-safe models switch.
 
 Every model table declares a ``license`` next to each entry: one of the
-records below, or a record of its own for a licence only that model uses.
+records below, or a record of its own for a license only that model uses.
 A record is::
 
     {"name": ..., "spdx": ... or None, "url": ... or None,
      "commercial": "yes" | "no" | "conditional" | "unknown",
      "condition": the terms, in a sentence, when not a plain "yes"}
 
-``commercial`` is "conditional" when the licence allows commercial use only
+``commercial`` is "conditional" when the license allows commercial use only
 under terms (a revenue cap, a signed form, excluded territories, a required
-credit in the product) and "unknown" when the licence was not confirmed.
+credit in the product) and "unknown" when the license was not confirmed.
 
 Commercial-safe models (Settings, off by default) installs and runs a "yes"
 record freely and refuses a "no" record. A "conditional" or "unknown" record
-is refused until the person acknowledges that licence ("I meet these
-conditions", "I've checked this licence"); the acknowledgement is kept with
-the setting, covers every model under the same licence and can be withdrawn
+is refused until the person acknowledges that license ("I meet these
+conditions", "I've checked this license"); the acknowledgement is kept with
+the setting, covers every model under the same license and can be withdrawn
 in Settings. Every install route, model list and generation path asks this
 module; none of them decides on its own. Nothing here reads the network: the
 records are static data.
@@ -35,7 +35,7 @@ from typing import Any, Optional
 logger = logging.getLogger(__name__)
 
 SETTING_KEY = "commercial_safe_models"
-# A JSON object, licence key -> {name, kind, at}: the licences a person acknowledged.
+# A JSON object, license key -> {name, kind, at}: the licenses a person acknowledged.
 ACK_SETTING_KEY = "commercial_safe_acknowledged"
 ENV_VAR = "GUAARDVARK_COMMERCIAL_SAFE_MODELS"
 SETTING_LABEL = "Commercial-safe models"
@@ -50,7 +50,7 @@ def _record(name: str, spdx: Optional[str] = None, url: Optional[str] = None,
     return {"name": name, "spdx": spdx, "url": url, "commercial": commercial, "condition": condition}
 
 
-# ── Licences many entries share ───────────────────────────────────────────
+# ── Licenses many entries share ───────────────────────────────────────────
 APACHE_2 = _record("Apache License 2.0", "Apache-2.0",
                    "https://www.apache.org/licenses/LICENSE-2.0", "yes")
 MIT = _record("MIT License", "MIT", "https://opensource.org/license/mit", "yes")
@@ -74,35 +74,35 @@ CC_BY_NC_SA_4 = _record("Creative Commons Attribution-NonCommercial-ShareAlike 4
 WTFPL = _record("WTFPL", "WTFPL", "http://www.wtfpl.net/", "yes")
 PUBLIC_DOMAIN = _record("Public domain", None, None, "yes")
 
-# ── Licences with terms, used by more than one model table ────────────────
-# Each was read from the licence text on the date in its comment.
+# ── Licenses with terms, used by more than one model table ────────────────
+# Each was read from the license text on the date in its comment.
 # Read 2026-12-02 (github.com/black-forest-labs/flux, LICENSE-FLUX1-dev).
 FLUX_DEV_NON_COMMERCIAL = _record(
     "FLUX.1 [dev] Non-Commercial License v1.1.1", None,
     "https://huggingface.co/black-forest-labs/FLUX.1-dev/blob/main/LICENSE.md", "no",
-    "The model may be run for non-commercial purposes only; commercial use needs a licence "
+    "The model may be run for non-commercial purposes only; commercial use needs a license "
     "from Black Forest Labs. Pictures already made with it may be used commercially.")
 # Read 2026-12-02 (stabilityai/sdxl-turbo LICENSE.md; agreement dated 5 July 2024).
 STABILITY_COMMUNITY = _record(
     "Stability AI Community License", None,
     "https://huggingface.co/stabilityai/sdxl-turbo/blob/main/LICENSE.md", "conditional",
     "commercial use requires registering with Stability AI and ends once annual revenue "
-    "passes US$1,000,000, when an Enterprise licence is needed")
+    "passes US$1,000,000, when an Enterprise license is needed")
 # Read 2026-12-02 (Krea 2 Community License Agreement v1, 22 June 2026).
 KREA2_COMMUNITY = _record(
     "Krea 2 Community License v1", None, "https://huggingface.co/krea/Krea-2-Turbo", "conditional",
     "commercial use only while company-wide revenue over the last twelve months is under "
-    "US$1,000,000; above that an Enterprise licence is needed")
-# The licence named on the model card (license_name
+    "US$1,000,000; above that an Enterprise license is needed")
+# The license named on the model card (license_name
 # ideogram-non-commercial-model-agreement); its text was not read in full here.
 IDEOGRAM_NON_COMMERCIAL = _record(
     "Ideogram Non-Commercial Model Agreement", None,
     "https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md", "no",
-    "Non-commercial use only; Ideogram sells commercial licences for the weights.")
+    "Non-commercial use only; Ideogram sells commercial licenses for the weights.")
 # Read 2026-12-02 (github.com/deepinsight/insightface README, "License").
 INSIGHTFACE_MODELS = _record(
-    "InsightFace model licence", None, "https://github.com/deepinsight/insightface#license", "no",
-    "The pretrained models are for non-commercial research only; commercial licences are "
+    "InsightFace model license", None, "https://github.com/deepinsight/insightface#license", "no",
+    "The pretrained models are for non-commercial research only; commercial licenses are "
     "sold by InsightFace.")
 # Read 2026-12-02 (github.com/sczhou/CodeFormer LICENSE).
 S_LAB_1 = _record(
@@ -110,16 +110,16 @@ S_LAB_1 = _record(
     "Redistribution and use for non-commercial purposes only.")
 # Read 2026-12-02 (github.com/TencentARC/GFPGAN LICENSE): the repository is
 # Apache 2.0 "except for the third-party components" (StyleGAN2 code under
-# NVIDIA's non-commercial licence, DFDNet under CC BY-NC-SA), and nothing
+# NVIDIA's non-commercial license, DFDNet under CC BY-NC-SA), and nothing
 # published says which terms cover the weights.
 GFPGAN = _record(
     "Apache License 2.0 with non-commercial third-party components", None,
     "https://github.com/TencentARC/GFPGAN/blob/master/LICENSE", "unknown",
-    "the licence excepts third-party components that are non-commercial")
+    "the license excepts third-party components that are non-commercial")
 
 # Read 2026-12-03 (huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m LICENSE.md,
 # "DINOv3 License", last updated 19 August 2025). Section 1.a grants a worldwide,
-# royalty-free licence to use, copy, modify and distribute, with no
+# royalty-free license to use, copy, modify and distribute, with no
 # non-commercial clause; 1.b.i asks for a copy of the agreement with any
 # redistribution; 1.b.ii asks published research to acknowledge DINO; 1.b.v
 # excludes ITAR, trade-control, military, nuclear, espionage and weapons uses.
@@ -136,11 +136,11 @@ DINOV3_LICENSE = {
     "attribution": "Built with DINOv3",
 }
 
-UNKNOWN = _record("Licence not recorded", None, None, "unknown")
+UNKNOWN = _record("License not recorded", None, None, "unknown")
 
 # Short ids an entry (or a Hugging Face model card) may carry instead of a
 # record, lower-cased. A card tag that is not here reads as "unknown": a
-# custom licence ("other") has terms nobody here has read.
+# custom license ("other") has terms nobody here has read.
 _BY_ID = {
     "apache-2.0": APACHE_2,
     "mit": MIT,
@@ -185,7 +185,7 @@ def license_record(value: Any) -> dict:
 
     ``value`` is a record, a short id ("Apache-2.0", a model card's
     ``license`` tag) or nothing. An id this module does not know, and a
-    missing licence, read as "unknown", never as usable.
+    missing license, read as "unknown", never as usable.
     """
     if isinstance(value, dict):
         name = value.get("name") or value.get("spdx")
@@ -210,14 +210,14 @@ def license_record(value: Any) -> dict:
 
 
 def entry_license(entry: Any) -> dict:
-    """The licence record of a model table entry (its ``license`` key)."""
+    """The license record of a model table entry (its ``license`` key)."""
     if isinstance(entry, dict) and "license" in entry:
         return license_record(entry.get("license"))
     return dict(UNKNOWN)
 
 
 def is_commercially_usable(entry: Any) -> bool:
-    """True only when the entry's licence is recorded as a plain "yes"."""
+    """True only when the entry's license is recorded as a plain "yes"."""
     return entry_license(entry)["commercial"] == "yes"
 
 
@@ -307,10 +307,10 @@ def _slug(text: Any) -> str:
 def license_key(record: dict, subject: Any = None) -> str:
     """What an acknowledgement is filed under.
 
-    A named licence has one key however many models carry it, so one
-    acknowledgement of the MiniMax H3 licence covers every H3 entry. A model
-    with no confirmed licence is acknowledged on its own: "unknown" says
-    nothing about which licence it is, so the key names the model too.
+    A named license has one key however many models carry it, so one
+    acknowledgement of the MiniMax H3 license covers every H3 entry. A model
+    with no confirmed license is acknowledged on its own: "unknown" says
+    nothing about which license it is, so the key names the model too.
     """
     if record.get("commercial") == "unknown":
         name = record.get("name")
@@ -319,10 +319,10 @@ def license_key(record: dict, subject: Any = None) -> str:
     return _slug(record.get("spdx") or record.get("name")) or "licence"
 
 
-# ── Which licences can be acknowledged ────────────────────────────────────
+# ── Which licenses can be acknowledged ────────────────────────────────────
 # Every model table the gates read, each through the iterator its own gate
 # uses (``license_entries()``: the ``(entry, name)`` pairs handed to
-# commercial_block_reason), so the index cannot name a licence no gate asks
+# commercial_block_reason), so the index cannot name a license no gate asks
 # about or miss one a gate does.
 LICENSE_SOURCES = (
     "backend.services.video_model_registry",
@@ -348,11 +348,11 @@ def _source_entries(module_name: str):
 
 
 def _build_index() -> dict:
-    """{licence key: {name, kind, condition, url, models}} for every licence on
+    """{licence key: {name, kind, condition, url, models}} for every license on
     this install that a person may acknowledge ("conditional" or "unknown").
 
     A table that cannot be read now (a stopped plugin, an engine this process
-    has not built) contributes nothing, so its licences cannot be
+    has not built) contributes nothing, so its licenses cannot be
     acknowledged until it can.
     """
     keys: dict = {}
@@ -361,7 +361,7 @@ def _build_index() -> dict:
         try:
             pairs = list(_source_entries(module_name))
         except Exception as e:  # noqa: BLE001 - one unreadable table must not hide the rest
-            logger.debug("licence entries of %s not read: %s", module_name, e)
+            logger.debug("license entries of %s not read: %s", module_name, e)
             _index["complete"] = False
             continue
         for entry, name in pairs:
@@ -372,7 +372,7 @@ def _build_index() -> dict:
             label = str(name or (entry.get("name") if isinstance(entry, dict) else "") or "")
             key = license_key(record, _subject(entry, name))
             known = keys.setdefault(key, {
-                # An unknown licence has no name worth showing; the model has.
+                # An unknown license has no name worth showing; the model has.
                 "name": label if kind == "unknown" else record.get("name"),
                 "kind": kind,
                 "condition": record.get("condition"),
@@ -399,9 +399,9 @@ def forget_license_index() -> None:
 
 def acknowledged() -> dict:
     """{licence key: {name, kind, condition, url, at}} of the acknowledgements
-    in force, described from this install's own licence records.
+    in force, described from this install's own license records.
 
-    A stored key that no model here carries any more, or whose licence is no
+    A stored key that no model here carries any more, or whose license is no
     longer one that can be acknowledged, is left out; the gates never look
     such a key up, since they ask by the key of the record in front of them.
     """
@@ -431,7 +431,7 @@ def _store_acks(acks: dict) -> dict:
 
 
 class NotAcknowledgeable(ValueError):
-    """The key names no licence on this install that a person may acknowledge."""
+    """The key names no license on this install that a person may acknowledge."""
 
 
 def _non_commercial_keys() -> set:
@@ -448,11 +448,11 @@ def _non_commercial_keys() -> set:
 
 
 def acknowledge(key: Any) -> dict:
-    """Record that the person meets (or has checked) the licence filed under
+    """Record that the person meets (or has checked) the license filed under
     ``key``. Needs an app context (a route). Returns acknowledged().
 
     Only the key is taken from the caller, and only a key that a model on
-    this install carries with a "conditional" or "unknown" licence. What is
+    this install carries with a "conditional" or "unknown" license. What is
     stored (name, kind, condition, url) is this install's own record.
     """
     key = key.strip() if isinstance(key, str) else ""
@@ -460,8 +460,8 @@ def acknowledge(key: Any) -> dict:
     if not known:
         if key and key in _non_commercial_keys():
             raise NotAcknowledgeable(
-                "That licence does not allow commercial use and cannot be acknowledged.")
-        raise NotAcknowledgeable("No model on this install carries that licence.")
+                "That license does not allow commercial use and cannot be acknowledged.")
+        raise NotAcknowledgeable("No model on this install carries that license.")
     acks = _read_acks()
     if _index.get("complete"):
         # Every table was read, so a stored key none of them carries is stale.
@@ -486,7 +486,7 @@ def revoke(key: Any) -> dict:
 # ── What every gate asks ──────────────────────────────────────────────────
 class LicenseRefusal(str):
     """A refusal sentence that carries what the UI needs to offer the way
-    through: ``ack`` is {key, kind, name, condition, url} for a licence a
+    through: ``ack`` is {key, kind, name, condition, url} for a license a
     person may acknowledge, None for a non-commercial one."""
 
     ack: Optional[dict]
@@ -522,18 +522,18 @@ def license_reason(record: dict, name: str) -> Optional[str]:
     licence = record.get("name") or UNKNOWN["name"]
     condition = (record.get("condition") or "").strip().rstrip(".")
     if commercial == "no":
-        return f"{name} uses a non-commercial licence ({licence})"
+        return f"{name} uses a non-commercial license ({licence})"
     if commercial == "conditional":
         terms = f": {condition}" if condition else ""
         return f"{name} allows commercial use only under conditions ({licence}{terms})"
     if licence == UNKNOWN["name"]:
-        return f"{name} has no licence on record, so commercial use is not confirmed"
-    return f"{name} is under a licence not confirmed for commercial use ({licence})"
+        return f"{name} has no license on record, so commercial use is not confirmed"
+    return f"{name} is under a license not confirmed for commercial use ({licence})"
 
 
 ACK_HINT = {
     "conditional": "Confirm you meet the conditions on the model's row to use it.",
-    "unknown": "Confirm you have checked its licence on the model's row to use it.",
+    "unknown": "Confirm you have checked its license on the model's row to use it.",
 }
 
 
@@ -553,10 +553,10 @@ def _subject(entry: Any, name: Optional[str]) -> Any:
 def commercial_block_reason(entry: Any, name: Optional[str] = None) -> Optional[str]:
     """The refusal for installing or running ``entry``; None when it may be used.
 
-    None whenever Commercial-safe models is off, for a "yes" licence, and for
+    None whenever Commercial-safe models is off, for a "yes" license, and for
     a "conditional" or "unknown" one the person has acknowledged. ``entry``
     is a model table entry; ``name`` is what the person knows the model as.
-    The refusal is a LicenseRefusal: for a licence that can be acknowledged
+    The refusal is a LicenseRefusal: for a license that can be acknowledged
     it carries the key and terms to offer that in place.
     """
     if not commercial_safe_enabled():
@@ -585,7 +585,7 @@ def first_block_reason(entries) -> Optional[str]:
     """commercial_block_reason for the first blocked of ``(entry, name)`` pairs.
 
     For a model that loads companions (encoders, VAEs, speed LoRAs): each is
-    its own download with its own licence.
+    its own download with its own license.
     """
     if not commercial_safe_enabled():
         return None
@@ -601,14 +601,14 @@ def block_fields(reason: Any) -> dict:
     return {
         "commercial_blocked": bool(reason),
         "commercial_block_reason": str(reason) if reason else None,
-        # What "I meet these conditions" would record; None when the licence
+        # What "I meet these conditions" would record; None when the license
         # is non-commercial, the row is not blocked or the switch is off.
         "commercial_ack": refusal_details(reason),
     }
 
 
 def license_fields(entry: Any, name: Optional[str] = None) -> dict:
-    """What a model list row carries about the licence, for the pickers.
+    """What a model list row carries about the license, for the pickers.
 
     ``commercial_blocked`` is true only while the switch is on; the reason is
     the same sentence the install and generation gates return.

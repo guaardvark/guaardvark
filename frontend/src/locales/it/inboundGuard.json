@@ -187,17 +187,20 @@
     "approvedOne": "1 elemento approvato",
     "rejectedOne": "1 elemento rifiutato",
     "cleared": "Rimossi {{total}} record decisi ({{rejected}} rifiutati, {{cleared}} chiusi). {{approved}} approvazioni e {{open}} elementi aperti non sono stati toccati.",
-    "reason": "{{item}}: {{reason}}"
+    "reason": "{{item}}: {{reason}}",
+    "batch": "Batch {{batch}}: ogni record scritto ne riporta il nome.",
+    "staleCleared_one": "Chiuso {{count}} hold scaduto.",
+    "staleCleared_other": "Chiusi {{count}} hold scaduti."
   },
   "confirm": {
     "approveTitle_one": "Approvare {{count}} elemento?",
     "approveTitle_other": "Approvare {{count}} elementi?",
     "rejectTitle_one": "Rifiutare {{count}} elemento?",
     "rejectTitle_other": "Rifiutare {{count}} elementi?",
-    "approveText": "Ogni elemento viene approvato singolarmente, in ordine, e riceve il proprio record di approvazione con la tua nota. Un elemento che non si può approvare resta aperto, e ne viene mostrato il motivo.",
+    "approveText": "Ogni elemento viene approvato singolarmente, in ordine, e ottiene il proprio record di approvazione. La nota del record indica che si è trattato di un'approvazione massiva, con l'id del batch e la tua nota. Quello che non può essere approvato rimane aperto e la ragione viene mostrata.",
     "approveNothing": "Qui nulla si può approvare in blocco: ogni elemento è bloccato o tocca una via d'uscita dalla macchina. Spunta qui sotto per includere quelli bloccati, oppure annulla.",
     "approveNothingOwn": "Qui nulla si può approvare in blocco: ogni elemento tocca una via d'uscita dalla macchina. Aprili uno per uno e approvali singolarmente, con una nota.",
-    "rejectText": "Ogni elemento viene rifiutato singolarmente e riceve il proprio record con la tua nota. I record git non sono in questo elenco: qui non si possono rifiutare.",
+    "rejectText": "Ogni elemento viene rifiutato singolarmente e ottiene il proprio record, annotato come un rifiuto massivo con l'id del batch e la tua nota. I record Git non sono in questa lista: non possono essere rifiutati qui.",
     "items": "Elementi",
     "itemsShown": "{{count}} di {{total}} mostrati",
     "itemsSelected": "{{count}} di {{total}} selezionati",
@@ -218,7 +221,10 @@
     "keepsShown": "righe non mostrate in questa scheda o con questo filtro",
     "keepsSelected": "righe che non hai selezionato",
     "approveLabel": "Approva {{count}}",
-    "rejectLabel": "Rifiuta {{count}}"
+    "rejectLabel": "Rifiuta {{count}}",
+    "typeLabel": "Digita {{phrase}} per confermare",
+    "typeHelp": "L'approvazione di ogni riga mostrata, inclusi gli elementi bloccati, richiede la digitazione della frase.",
+    "typePhrase": "approva {{count}}"
   },
   "history": {
     "clear": "Cancella cronologia…",
@@ -242,5 +248,18 @@
     "quotedPosture": "Cosa è cambiato (citato)",
     "quoted": "{{label}}:",
     "more": "Altri {{count}} rilevamenti non mostrati qui."
+  },
+  "stale": {
+    "clear": "Pulisci scaduti ({{count}})…",
+    "clearTooltip": "Chiudi i source-watch che non tracciano più il watch: il file è cambiato di nuovo e un hold più recente lo copre, oppure il file è sparito. Nulla viene approvato.",
+    "chip": "Scaduto",
+    "chipTooltip": "Il watch non mantiene più questo file per questo elemento: un hold più recente sullo stesso file copre quello che mantiene ora, oppure il file è sparito. Approvarlo non accetterebbe nulla. Pulisci scaduti lo chiude.",
+    "title_one": "Chiudi {{count}} hold scaduto?",
+    "title_other": "Chiudi {{count}} hold scaduti?",
+    "text": "Ognuno è chiuso come rimosso, non approvato, con una nota che indica che si è trattato di una rimozione massiva di blocchi obsoleti. Il blocco più recente sullo stesso file rimane aperto per la tua decisione.",
+    "count": "Blocchi obsoleti chiusi",
+    "why": "Perché sono obsoleti",
+    "keeps": "ogni blocco che il monitor traccia ancora, ogni altro elemento aperto e ogni record deciso",
+    "confirm": "Chiudi {{count}}"
   }
 }

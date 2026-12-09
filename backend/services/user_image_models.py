@@ -659,7 +659,7 @@ def register_entry(generator, model_id: str, entry: dict) -> None:
         "applies_to": list(entry.get("applies_to") or []),
         "strength": entry.get("strength"),
         "slot": entry.get("slot"),
-        # The model card's licence tag, kept when the entry was added.
+        # The model card's license tag, kept when the entry was added.
         "license": entry.get("license"),
     }
 
@@ -710,7 +710,7 @@ def add_user_model(generator, **kwargs) -> tuple[str, dict]:
             raise DuplicateUserModel(dup)
         taken = set(catalog["models"]) | set(getattr(generator, "available_models", {}) or {})
         mid, entry = build_user_entry(taken=taken, **kwargs)
-        # The model card's licence tag (inspect_hf_repo); None when the card has none.
+        # The model card's license tag (inspect_hf_repo); None when the card has none.
         entry["license"] = licence
         register_entry(generator, mid, entry)
         catalog["models"][mid] = entry
@@ -1411,6 +1411,6 @@ def resolve_user_encoders(generator, model: str, encoder_ids: list) -> tuple[dic
 
 
 def _forget_license_index() -> None:
-    """The catalog changed: the licences that can be acknowledged are re-read."""
+    """The catalog changed: the licenses that can be acknowledged are re-read."""
     from backend.services import model_license
     model_license.forget_license_index()
