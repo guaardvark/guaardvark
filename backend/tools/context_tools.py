@@ -27,6 +27,7 @@ KIND_WORDS = {
     "rule": ("rule",), "rules": ("rule",), "document": ("doc",), "documents": ("doc",), "doc": ("doc",),
     "docs": ("doc",), "file": ("doc", "output"), "files": ("doc", "output"), "project": ("project",),
     "projects": ("project",), "client": ("client",), "clients": ("client",),
+    "lora": ("output",), "loras": ("output",), "lorafile": ("output",), "3d": ("output",), "model": ("output",),
 }
 # Words that mean one type of output, kept by file type.
 MEDIA_WORDS = {
@@ -94,6 +95,22 @@ def _where(ref: str) -> tuple:
     return None, None
 
 
+def _made_in(session_id: str) -> str:
+    """The outputs a chat made, with where each file is, for the end of that chat's page."""
+    from backend.services import page_store
+
+    rows = page_store.connect().execute(
+        "SELECT ref, title, date FROM pages WHERE kind = 'output' AND session_id = ? ORDER BY date LIMIT 10",
+        (session_id,)).fetchall()
+    if not rows:
+        return ""
+    lines = []
+    for ref, title, date in rows:
+        path, _ = _where(ref)
+        lines.append(f"- {title} ({(date or '')[:10]}) [{ref}]" + (f" file: {path}" if path else ""))
+    return "\n\nMade in this chat:\n" + "\n".join(lines)
+
+
 def _url(ref: str) -> Optional[str]:
     return _where(ref)[1]
 
@@ -114,7 +131,7 @@ class _ContextTool(BaseTool):
     def _scope(self) -> dict:
         ctx = getattr(self, "_context", None) or {}
         return {"project_id": ctx.get("project_id"), "request_id": ctx.get("request_id"),
-                "session_id": ctx.get("chat_session_id")}
+                "session_id": ctx.get("chat_session_id"), "user_message": ctx.get("user_message") or ""}
 
     @staticmethod
     def _unavailable() -> Optional[ToolResult]:
@@ -151,8 +168,8 @@ class SearchContextTool(_ContextTool):
                                description="Earliest date, YYYY-MM-DD."),
         "until": ToolParameter(name="until", type="string", required=False,
                                description="Latest date, YYYY-MM-DD."),
-        "limit": ToolParameter(name="limit", type="int", required=False, default=5, minimum=1, maximum=10,
-                               description="Most results, 1-10 (default 5)."),
+        "limit": ToolParameter(name="limit", type="int", required=False, default=5, minimum=1, maximum=20,
+                               description="Most results (default 5; at most 10 are returned)."),
     }
 
     def execute(self, query: str = "", kind: str = None, since: str = None, until: str = None,
@@ -170,7 +187,7 @@ class SearchContextTool(_ContextTool):
         except (TypeError, ValueError):
             limit = 5
         # No kind given: a kind the query names ("the picture of", "that chat about") is searched first.
-        hinted = None if kind else _kind_in(query)
+        hinted = None if kind else (_kind_in(query) or _kind_in(scope["user_message"]))
         hint_words = hinted or kind or ""
         exts = tuple(e for w in re.split(r"[\s,]+", hint_words.lower()) for e in MEDIA_WORDS.get(w, ()))
         own = scope["session_id"]
@@ -236,6 +253,8 @@ class ReadContextTool(_ContextTool):
         if scope["project_id"] and page.get("project_id") not in (None, int(scope["project_id"])):
             return ToolResult(success=False, error="That item belongs to another project.")
         body = page.get("body") or ""
+        if page.get("kind") == "session" and page.get("session_id"):
+            body += _made_in(page["session_id"])
         more = f"\n(cut at {READ_CHARS} of {len(body)} characters)" if len(body) > READ_CHARS else ""
         path, url = _where(ref)
         item = {"ref": ref, "kind": page.get("kind"), "title": page.get("title"),
