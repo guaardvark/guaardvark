@@ -152,7 +152,7 @@ def test_each_line_is_spoken_with_its_own_delivery_and_pauses_are_exact(tmp_path
     result = backend.generate(text="Steady now. [pause 1.5s] [angry]Get out![/angry]", emotion="calm")
 
     assert [(c["text"], c["exaggeration"], c["cfg_weight"]) for c in model.calls] == [
-        ("Steady now.", 0.2, 0.65), ("Get out!", 1.25, 0.35),
+        ("Steady now.", 0.2, 0.65), ("Get out!", 0.9, 0.5),
     ]
     audio, rate = sf.read(str(result.path), dtype="float32")
     assert rate == SR

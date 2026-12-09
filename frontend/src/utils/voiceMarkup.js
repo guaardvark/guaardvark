@@ -14,8 +14,8 @@ export const VOICE_EMOTION_PRESETS = {
   happy:     { exaggeration: 0.85, cfg_weight: 0.45, temperature: 0.90 },
   emphatic:  { exaggeration: 0.75, cfg_weight: 0.40, temperature: 0.90 },
   dramatic:  { exaggeration: 1.00, cfg_weight: 0.30, temperature: 1.00 },
-  angry:     { exaggeration: 1.25, cfg_weight: 0.35, temperature: 0.90 },
-  yell:      { exaggeration: 1.45, cfg_weight: 0.30, temperature: 0.95 },
+  angry:     { exaggeration: 0.90, cfg_weight: 0.50, temperature: 0.80 },
+  yell:      { exaggeration: 1.00, cfg_weight: 0.50, temperature: 0.60 },
 };
 
 // Other names a script may use for a preset (EMOTION_ALIASES there).
@@ -71,7 +71,7 @@ export const EXAMPLE_VOICE_SCRIPT = `[narration]Welcome back. Before we dive in,
 
 [calm]Notice how quiet the room gets when everything slows down.[/calm] [pause 1.2s]
 
-[angry]Wait a second — did anyone actually check the sensors before launching?![/angry]
+[angry]Wait a second, did anyone actually check the sensors before launching?[/angry]
 
 [yell]Shut the valve down right now![/yell] [pause 0.8s]
 

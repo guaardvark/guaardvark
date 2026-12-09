@@ -29,8 +29,8 @@ Chatterbox Standard and Multilingual read these. Wrap words in a tag to read jus
 | `[happy]` | `[excited]` | 0.85 / 0.45 / 0.90 | Bright and upbeat |
 | `[emphatic]` | | 0.75 / 0.40 / 0.90 | Firm, with stress on the words |
 | `[dramatic]` | | 1.00 / 0.30 / 1.00 | Big swings, slower pacing |
-| `[angry]` | | 1.25 / 0.35 / 0.90 | Hard and heated |
-| `[yell]` | `[shout]`, `[scream]` | 1.45 / 0.30 / 0.95 | The most intense read; its lines end in `!` |
+| `[angry]` | | 0.90 / 0.50 / 0.80 | Hard and heated |
+| `[yell]` | `[shout]`, `[scream]` | 1.00 / 0.50 / 0.60 | The most intense read; its lines end in `!` |
 
 `[tone: sad]` changes everything after it, with no closing tag, until `[tone: reset]` (or `[reset]`). It suits a long script where whole paragraphs share a mood.
 
@@ -40,7 +40,7 @@ Chatterbox Standard and Multilingual read these. Wrap words in a tag to read jus
 
 | Markup | What it does |
 |---|---|
-| `[intensity 1.3]…[/intensity]` | Intensity (Chatterbox's `exaggeration`) for the wrapped words, 0 to 2. Higher is more animated. `[exaggeration 1.3]` is the same. |
+| `[intensity 1.3]…[/intensity]` | Intensity (Chatterbox's `exaggeration`) for the wrapped words, 0 to 2. Higher is more animated; above about 1.0 words start to be cut off or slurred, which is why yell stops at 1.0. `[exaggeration 1.3]` is the same. |
 | `[pace 0.3]…[/pace]` | Pacing (Chatterbox's `cfg_weight`) for the wrapped words, 0 to 1. Lower is slower and freer; higher stays closer to the reference clip's own pace. `[cfg 0.3]` is the same. |
 | `[temperature 0.6]…[/temperature]` | Variation for the wrapped words. Lower reads the same way each time; higher varies more. `[temp 0.6]` is the same. |
 
@@ -69,7 +69,7 @@ With any other model, reactions are left out of the read and stay in the script,
 
 [calm]Notice how quiet the room gets when everything slows down.[/calm] [pause 1.2s]
 
-[angry]Wait a second — did anyone actually check the sensors before launching?![/angry]
+[angry]Wait a second, did anyone actually check the sensors before launching?[/angry]
 
 [yell]Shut the valve down right now![/yell] [pause 0.8s]
 

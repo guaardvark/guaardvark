@@ -55,9 +55,16 @@ EMOTION_PRESETS: dict[str, dict[str, float]] = {
     "happy":     {"exaggeration": 0.85, "cfg_weight": 0.45, "temperature": 0.90},
     "emphatic":  {"exaggeration": 0.75, "cfg_weight": 0.40, "temperature": 0.90},
     "dramatic":  {"exaggeration": 1.00, "cfg_weight": 0.30, "temperature": 1.00},
-    "angry":     {"exaggeration": 1.25, "cfg_weight": 0.35, "temperature": 0.90},
-    "yell":      {"exaggeration": 1.45, "cfg_weight": 0.30, "temperature": 0.95},
+    "angry":     {"exaggeration": 0.90, "cfg_weight": 0.50, "temperature": 0.80},
+    "yell":      {"exaggeration": 1.00, "cfg_weight": 0.50, "temperature": 0.60},
 }
+# angry and yell measured 2026-12-09 on Chatterbox English with a cloned voice (a 16 GB
+# card, the pinned chatterbox-tts build): each line spoken after a calm line in one file,
+# 6 seeds, transcribed with faster-whisper small.en. Above exaggeration 1.0 words were cut
+# off or slurred ("before l- L-", "long-long arching"): angry at 1.25/0.35/0.90 read every
+# word in 2 of 6 takes, 1.1/0.5/0.8 in 1 of 6; yell at 1.45/0.30/0.95 in 0 of 6. The values
+# above read every word in 6 of 6 (angry, 2.6 dB over the calm line) and 5 of 6 (yell,
+# 5.1 dB over; the sixth heard "bell" for "valve"). They are the strongest settings that stayed clean.
 
 DEFAULT_EMOTION = "neutral"
 
