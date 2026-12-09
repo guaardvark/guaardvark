@@ -510,6 +510,161 @@ def _chat_output_rows(conn) -> Iterable[tuple]:
                     yield ("output", f"file:{rel}", [page])
 
 
+# Files on disk that are results, by folder under the output folder. Images count only where an image is
+# the result; elsewhere they are frames, keyframes or previews of a video or model. Folders not named here
+# (progress files, training datasets, inputs) have no pages.
+DISK_OUTPUTS = {
+    "videos": (".mp4", ".webm", ".mov", ".gif"),
+    "long_shots": (".mp4",),
+    "varkvid": (".mp4",),
+    "narrations": (".wav", ".mp3", ".flac"),
+    "generated_3d": (".glb",),
+    "upscaling": (".png", ".jpg", ".jpeg", ".webp", ".mp4"),
+    "generated_images": (".png", ".jpg", ".jpeg", ".webp"),
+    "character_samples": (".png", ".jpg", ".jpeg"),
+    "storyboards": (".png", ".jpg"),
+    "terravark": (".jpg", ".png", ".html"),
+    "infographics": (".png", ".jpg", ".pdf"),
+    "productions": (".mp4",),
+}
+# Folders of sources and intermediate frames inside those, never results themselves.
+SKIP_DIRS = {"input", "inputs", "frames", "tmp", "temp", "cache"}
+# Keys in a run's JSON whose text describes what was made.
+DESCRIBING_KEYS = ("brief", "title", "summary", "prompt", "narration", "heading", "items", "style", "subject_name",
+                   "trigger_word", "instance_prompt", "name", "text", "caption", "description", "model", "mood",
+                   "base_model_id", "segment_model", "keyframe_model", "lyrics", "label")
+SIDE_CHARS = 3000
+
+
+def _describing_text(value, out: list, budget: list) -> None:
+    """Strings under DESCRIBING_KEYS anywhere in a JSON value, until the budget is spent."""
+    if budget[0] <= 0:
+        return
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k in DESCRIBING_KEYS and isinstance(v, (str, list)):
+                for t in ([v] if isinstance(v, str) else v):
+                    if isinstance(t, str) and t.strip() and not t.startswith(("/", "http")):
+                        out.append(t.strip()[:600])
+                        budget[0] -= len(out[-1])
+            elif isinstance(v, (dict, list)):
+                _describing_text(v, out, budget)
+    elif isinstance(value, list):
+        for v in value[:60]:
+            _describing_text(v, out, budget)
+
+
+def _side_text(path, run_dir) -> str:
+    """Words for a file from what sits beside it: a .txt or .srt of the same name, and the JSON files of the
+    run folder it was made in (one level, a few files)."""
+    from pathlib import Path
+
+    out: list = []
+    budget = [SIDE_CHARS]
+    for ext in (".txt", ".srt"):
+        side = Path(path).with_suffix(ext)
+        if side.is_file():
+            try:
+                text_ = side.read_text(encoding="utf-8", errors="ignore")
+                if ext == ".srt":
+                    text_ = " ".join(l for l in text_.splitlines() if l.strip() and not l.strip()[0].isdigit())
+                out.append(text_[:SIDE_CHARS])
+                budget[0] -= len(out[-1])
+            except OSError:
+                pass
+    stem = Path(path).stem
+    # The file's own JSON: same name, or a name its own starts with (model3d_x.json for model3d_x_vc.glb).
+    own = sorted((p for p in Path(path).parent.glob("*.json") if stem.startswith(p.stem)), key=lambda p: -len(p.stem))
+    sides = own[:1]
+    if run_dir is not None and not sides:
+        sides = sorted(Path(run_dir).glob("*.json"))[:4]
+    for side in sides:
+        try:
+            if side.stat().st_size > 2_000_000:
+                continue
+            _describing_text(json.loads(side.read_text(encoding="utf-8")), out, budget)
+        except (OSError, ValueError):
+            continue
+    return "\n".join(dict.fromkeys(out))[:SIDE_CHARS]
+
+
+def _disk_output_rows(conn, skip: set) -> Iterable[tuple]:
+    """Pages for results on disk that neither a documents row nor a chat tool call describes: long takes,
+    VarkVid and editor renders, narrations, 3D models, upscales, LoRAs. ``skip`` holds output-folder paths
+    already given a page."""
+    import os
+    from datetime import datetime
+    from pathlib import Path
+
+    from sqlalchemy import text
+
+    from backend.config import OUTPUT_DIR, STORAGE_DIR
+
+    for r in conn.execute(text("SELECT path FROM documents WHERE path LIKE 'data/outputs/%'")):
+        skip.add(r.path[len("data/outputs/"):])
+
+    def page(full: Path, rel: str, ref: str, run_dir) -> dict:
+        try:
+            date = datetime.fromtimestamp(full.stat().st_mtime).isoformat(timespec="seconds")
+        except OSError:
+            date = None
+        words = _side_text(full, run_dir)
+        name = full.stem.replace("_", " ").replace("-", " ")
+        return {"ref": ref, "title": full.name, "date": date,
+                "body": "\n".join(x for x in (words, name, rel) if x),
+                "tags": f"{rel.split('/', 1)[0].replace('_', ' ')} {output_words(rel)}".strip()}
+
+    root = Path(OUTPUT_DIR)
+    for top, exts in DISK_OUTPUTS.items():
+        base = root / top
+        if not base.is_dir():
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = [d for d in dirnames if not d.startswith(".") and d.lower() not in SKIP_DIRS]
+            has_json = any(f.endswith(".json") for f in filenames)
+            for f in filenames:
+                if not f.lower().endswith(exts):
+                    continue
+                full = Path(dirpath) / f
+                rel = full.relative_to(root).as_posix()
+                if rel in skip:
+                    continue
+                # A run folder (one result and its files) lends its JSON to every result in it; the top of a
+                # flat folder like generated_3d does not.
+                if Path(dirpath) == base:
+                    run_dir = None
+                elif has_json:
+                    run_dir = dirpath
+                else:
+                    parent = os.path.dirname(dirpath)
+                    run_dir = parent if Path(parent) != base and any(
+                        n.endswith(".json") for n in os.listdir(parent)) else None
+                yield ("output", f"file:{rel}", [page(full, rel, f"outfile:{rel}", run_dir)])
+
+    loras = Path(STORAGE_DIR) / "training" / "loras"
+    if loras.is_dir():
+        for full in sorted(loras.glob("*.safetensors")):
+            rel = f"training/loras/{full.name}"
+            p = page(full, rel, f"lorafile:{full.name}", None)
+            side = full.with_suffix(".json")
+            if side.is_file():
+                try:
+                    out: list = []
+                    _describing_text(json.loads(side.read_text(encoding="utf-8")), out, [SIDE_CHARS])
+                    p["body"] = "\n".join(out + [p["body"]])
+                except (OSError, ValueError):
+                    pass
+            yield ("output", f"lora:{full.name}", [p])
+
+
+def _chat_and_disk_rows(conn) -> Iterable[tuple]:
+    seen: set = set()
+    for row in _chat_output_rows(conn):
+        seen.add(row[1][len("file:"):])
+        yield row
+    yield from _disk_output_rows(conn, seen)
+
+
 def rebuild(kinds: Optional[Iterable[str]] = None) -> dict:
     """Write every page of ``kinds`` (default all) from its source and drop pages whose source is gone.
     Unchanged pages are skipped by content hash, so a rebuild of an up-to-date store only reads."""
@@ -564,7 +719,7 @@ def rebuild(kinds: Optional[Iterable[str]] = None) -> dict:
             if wanted & {"doc", "output"}:
                 import itertools
 
-                changed, removed = run(itertools.chain(_document_rows(conn), _chat_output_rows(conn)), ("doc", "output"))
+                changed, removed = run(itertools.chain(_document_rows(conn), _chat_and_disk_rows(conn)), ("doc", "output"))
                 report["documents"] = {"changed": changed, "orphans_removed": removed}
     finally:
         store.isolation_level = ""
