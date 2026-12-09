@@ -15,4 +15,9 @@ EXTRA=()
 for skip in data logs pids docs/local-workspace-only local-workspace-only; do
     EXTRA+=(-g "!$skip/**")
 done
-exec "$ZG" index "$ROOT" --embedding "$ZVEC_GREP_EMBEDDING" --device "$ZVEC_GREP_DEVICE" --mode direct "${EXTRA[@]}" "${@:2}"
+# An index written by an older zvec-grep does not open in this one, and a plain
+# --index refuses it; such an index is rebuilt from scratch.
+if [ -d "$ROOT/.zvec-grep" ] && "$ZG" --status "$ROOT" --mode direct 2>&1 | grep -q "rebuild required"; then
+    EXTRA+=(--rebuild)
+fi
+exec "$ZG" --index "$ROOT" --embedding "$ZVEC_GREP_EMBEDDING" --device "$ZVEC_GREP_DEVICE" --mode direct "${EXTRA[@]}" "${@:2}"
