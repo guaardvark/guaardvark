@@ -33,13 +33,17 @@ ENDS_SECONDS = 10.0
 _POINT = re.compile(r"^\s*(?:[-*•]|\d{1,2}[.)])\s+\S", re.MULTILINE)
 
 MOODS = {
-    # mood -> (look, music mood)
-    "upbeat": ("midnight", "upbeat"),
-    "calm": ("paper", "calm"),
-    "serious": ("signal", "tense"),
-    "warm": ("ember", "calm"),
-    "playful": ("tide", "playful"),
-    "natural": ("forest", "calm"),
+    # mood -> (style, music mood)
+    "upbeat": ("cool", "upbeat"),
+    "calm": ("calm", "calm"),
+    "serious": ("serious", "tense"),
+    "warm": ("inspiration", "calm"),
+    "playful": ("fun", "playful"),
+    "natural": ("calm", "calm"),
+    "techy": ("high-tech", "tense"),
+    "bold": ("badass", "tense"),
+    "elegant": ("suave", "calm"),
+    "driven": ("motivation", "upbeat"),
 }
 
 PLANNED_KINDS = ("title", "statement", "stat", "list", "steps", "compare", "quote", "chart", "closing")
@@ -463,7 +467,7 @@ def normalise(raw: Any, brief: str, *, seconds: int = 60, shapes: Sequence[str] 
         if mood:
             report.changed("unknown_mood", None, mood=mood)
         mood = "upbeat"
-    chosen_look = look if look in design.LOOKS else MOODS[mood][0]
+    chosen_look = design.look_id(look) or MOODS[mood][0]
 
     raw_shots = _reply_shots(data)
     shots: List[Dict] = []

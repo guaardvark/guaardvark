@@ -16,7 +16,7 @@
     "count": "{{used}} of {{limit}} characters",
     "length": "Length",
     "shape": "Shape",
-    "look": "Look",
+    "look": "Style",
     "lookAuto": "Match the mood",
     "plan": "Write a plan",
     "lookAutoNow": "Mood: {{look}}",
@@ -28,12 +28,26 @@
     "tall": "Tall 9:16"
   },
   "looks": {
-    "midnight": "Midnight",
-    "ember": "Ember",
-    "forest": "Forest",
-    "paper": "Paper",
-    "signal": "Signal",
-    "tide": "Tide"
+    "high-tech": "High-Tech",
+    "cool": "Cool",
+    "calm": "Calm",
+    "badass": "Badass",
+    "suave": "Suave",
+    "inspiration": "Inspiration",
+    "motivation": "Motivation",
+    "fun": "Fun",
+    "serious": "Serious"
+  },
+  "lookBlurbs": {
+    "high-tech": "Grid, HUD marks, text that types and glitches in",
+    "cool": "Neon gradients, turning arcs, smooth glides",
+    "calm": "Soft hills, slow fades, nothing sudden",
+    "badass": "Black, red and grit; words slam in and shake",
+    "suave": "Charcoal and gold, lines unveiled from behind a mask",
+    "inspiration": "A sunrise, turning rays of light, words that bloom",
+    "motivation": "Speed lines and chevrons; each word lands as it is said",
+    "fun": "Bright shapes and round letters that drop and bounce",
+    "serious": "Slate, one amber rule, plain and steady"
   },
   "plan": {
     "title": "Title",

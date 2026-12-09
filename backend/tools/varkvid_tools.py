@@ -17,7 +17,7 @@ import logging
 from typing import Optional
 
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
-from backend.services.varkvid.design import LOOKS
+from backend.services.varkvid.design import LOOKS, look_id
 from backend.services.varkvid.plan import LENGTHS
 from backend.services.varkvid.writer import MAX_BRIEF_CHARS, MAX_FACTS_CHARS, MAX_NOTES_CHARS
 from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend, ui_url
@@ -162,7 +162,8 @@ class VarkVidTool(BaseTool):
         "look": ToolParameter(
             name="look", type="string", required=False,
             enum=list(LOOKS),
-            description="The color scheme. Default: chosen to match the video's mood.",
+            description=("The style: its backgrounds, fonts, how text moves, the cut between shots and the "
+                         "captions. Default: chosen to match the video's mood."),
         ),
         "voice": ToolParameter(
             name="voice", type="string", required=False,
@@ -206,9 +207,9 @@ class VarkVidTool(BaseTool):
         shapes = SHAPE_CHOICES.get(str(shape or "wide").strip().lower())
         if shapes is None:
             return ToolResult(success=False, error=f"shape must be one of {', '.join(SHAPE_CHOICES)}")
-        look = (look or "").strip().lower() or None
-        if look and look not in LOOKS:
+        if look and not look_id(look):
             return ToolResult(success=False, error=f"look must be one of {', '.join(LOOKS)}")
+        look = look_id(look)
         asked, refused = service.prepare(str(brief or ""), facts=str(facts or ""), document=document,
                                          seconds=seconds)
         if refused:

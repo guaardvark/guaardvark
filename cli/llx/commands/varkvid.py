@@ -313,7 +313,7 @@ def varkvid_make(
     facts_file: str = typer.Option(None, "--facts-file", help="Read the facts from a UTF-8 text file"),
     seconds: str = typer.Option("auto", "--seconds", "-d", help="About how long: auto (from the brief), 30, 60, 90 or 120"),
     shape: str = typer.Option("wide", "--shape", help="wide (16:9), tall (9:16) or both"),
-    look: str = typer.Option(None, "--look", help="Color scheme (default: matches the mood)"),
+    look: str = typer.Option(None, "--look", help="Style: high-tech, cool, calm, badass, suave, inspiration, motivation, fun, serious (default: matches the mood)"),
     voice: str = typer.Option(None, "--voice", help="Narrator voice id (default: best available)"),
     music: str = typer.Option("auto", "--music", help="auto, none, or a track id"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Render without showing the plan first"),

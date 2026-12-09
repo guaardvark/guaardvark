@@ -304,3 +304,22 @@ def test_a_cast_splits_narration_between_its_voices():
     assert voice.parts("A: stays as written.", None) == [("A: stays as written.", None)]
     assert voice.parts("B: Vitamin A: good.", {"B": "am_michael"}) == [("Vitamin A: good.", "am_michael")]
     assert voice.spoken_text("A: Hello. B: Hi.", cast) == "Hello. Hi."
+
+
+def test_every_style_names_painters_that_exist():
+    from backend.services.varkvid import captions, style
+    for look in design.LOOKS.values():
+        assert look.ground in style.GROUNDS, look.id
+        assert look.decor in style.DECOR, look.id
+        assert look.cut in {"swipe", "wipe", "slash", "chevron", "glitch", "flash", "dip", "iris", "none"}, look.id
+        assert look.caption in {"pill", "block", "soft", "line", "bold"}, look.id
+        cue = captions.Cue("Two words", 0.0, 1.0, [("Two", 0.0, 0.5), ("words", 0.5, 1.0)])
+        assert captions.draw_cue(cue, Frame(960, 540), 0, captions.lit_colour(look), look).getbbox()
+
+
+def test_a_look_from_before_styles_opens_in_a_style():
+    assert design.look_id("midnight") == "cool"
+    assert design.look_id("High-Tech") == "high-tech"
+    assert design.look_id("no such style") is None
+    result = plan.normalise(_reply(), BRIEF, look="paper")
+    assert result["look"] == "calm"

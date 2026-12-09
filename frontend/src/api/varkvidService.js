@@ -38,6 +38,9 @@ export const openInShotcut = (runId, shape) =>
 
 // A still of the shot as it will look: { url } (an object URL), or { code } saying
 // why it cannot be drawn ("TOO_LONG" when the text does not fit the layout).
+// A small still of a title shot in one style, for the style menu.
+export const styleSampleUrl = (look) => `${BASE_URL}/styles/${encodeURIComponent(look)}/sample`;
+
 export const previewShot = async (payload, signal) => {
   const response = await fetch(`${BASE_URL}/preview`, {
     method: "POST",

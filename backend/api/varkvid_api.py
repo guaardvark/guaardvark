@@ -246,6 +246,17 @@ def file_route(run_id: str, shape: str, name: str):
     return send_file(path, conditional=True, as_attachment=request.args.get("download") == "1")
 
 
+@varkvid_bp.route("/styles/<look>/sample", methods=["GET"])
+def style_sample_route(look: str):
+    """A small still of a title shot in one style, for the page's style menu."""
+    image = _service().style_sample(look)
+    if image is None:
+        return error_response("No style by that name.", 404, "NOT_FOUND")
+    response = Response(image, mimetype="image/jpeg")
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    return response
+
+
 @varkvid_bp.route("/runs/<run_id>/poster/<shape>", methods=["GET"])
 def poster_route(run_id: str, shape: str):
     path = _service().poster(run_id, shape)

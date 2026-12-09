@@ -48,6 +48,7 @@ import {
   startPlan,
   startRender,
   stopRender,
+  styleSampleUrl,
 } from "../api/varkvidService";
 import PageLayout from "../components/layout/PageLayout";
 import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
@@ -647,10 +648,20 @@ export default function VarkVidPage() {
           >
             <MenuItem value="">{t("varkvid.brief.lookAuto")}</MenuItem>
             {(status?.looks || []).map((l) => (
-              <MenuItem key={l.id} value={l.id}>
-                <Box component="span" sx={{ display: "inline-block", width: 12, height: 12, mr: 1,
-                  borderRadius: "50%", bgcolor: l.accent, border: "2px solid", borderColor: l.base }} />
-                {lookName(l.id)}
+              <MenuItem key={l.id} value={l.id} sx={{ gap: 1.25, py: 0.75 }}>
+                <Box
+                  component="img"
+                  src={styleSampleUrl(l.id)}
+                  alt=""
+                  loading="lazy"
+                  sx={{ width: 96, height: 54, flexShrink: 0, borderRadius: 0.5, bgcolor: l.base, objectFit: "cover" }}
+                />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{lookName(l.id)}</Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: "block", whiteSpace: "normal", maxWidth: 260 }}>
+                    {t(`varkvid.lookBlurbs.${l.id}`, { defaultValue: l.blurb || "" })}
+                  </Typography>
+                </Box>
               </MenuItem>
             ))}
           </Select>

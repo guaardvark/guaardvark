@@ -20,6 +20,8 @@ from PIL import Image
 
 from backend.services.varkvid import design
 
+# Entrances that scale a layer about the middle of what it shows.
+_SCALED = {"pop", "slam", "punch", "bloom"}
 
 # Frames per second of every VarkVid.
 FPS = 30
@@ -58,6 +60,10 @@ class Layer:
     rect: Optional[str] = None
     # A video file rather than a picture.
     video: bool = False
+    # A box of the frame the layer shows through and nowhere else, so it can rise into view from behind an edge.
+    mask: Optional[Tuple[float, float, float, float]] = None
+    # ``reveal_box`` opened in steps: (scene-relative time, share of the box's width shown from then on).
+    reveal_points: Optional[List[Tuple[float, float]]] = None
 
 
 @dataclass
@@ -203,15 +209,79 @@ class SceneContext:
         return [(min(a for a, _ in hits[i]), max(b for _, b in hits[i])) for i in range(len(lines))]
 
     def add(self, picture: Image.Image, name: str, start: float = 0.0, *, enter: str = "rise",
-            enter_s: float = 0.45, exit: str = "fade", anchor: Tuple[float, float] = (0.5, 0.5),
+            enter_s: float = 0.45, exit: str = "fade", anchor: Optional[Tuple[float, float]] = None,
             end: Optional[float] = None, wipe_from: float = 0.0, **extra) -> Layer:
         path = self.assets / f"s{self.scene.index:02d}_{self._z:02d}_{name}.png"
         picture.save(path, compress_level=1)
+        if enter == "glitch":
+            enter = "flicker"
+        if enter in ("type", "unveil"):
+            box = layer_box(picture)
+            if box is None:
+                enter = "fade"
+            else:
+                pad = 12 * self.frame.u
+                shown = (box[0] - pad, box[1] - pad, box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2)
+                if enter == "unveil":
+                    extra["mask"] = shown
+                else:
+                    steps = int(max(4, min(26, shown[2] / (44 * self.frame.u))))
+                    extra["reveal_box"] = shown
+                    extra["reveal_points"] = [(start + enter_s * (k + 1) / steps, (k + 1) / steps) for k in range(steps)]
+                    enter = "none"
+        if anchor is None:
+            anchor = centre_of(picture) if enter in _SCALED else (0.5, 0.5)
         layer = Layer(str(path), start, self.duration if end is None else end, enter, enter_s, exit,
                       anchor=anchor, z=self._z, wipe_from=wipe_from, **extra)
         self._z += 1
         self.scene.layers.append(layer)
         return layer
+
+    def arrive(self, pictures: Sequence[Image.Image], name: str, start: float, role: str = "heading",
+               gap: Optional[float] = None) -> float:
+        """Bring ``pictures`` on in order the way the style moves ``role``; returns when the next thing may follow."""
+        enter, seconds = getattr(self.look.motion, role)
+        gap = self.look.motion.stagger if gap is None else gap
+        if enter == "glitch" and pictures:
+            # The whole block breaks up as one, then each line takes over where it settled.
+            count = int(round(seconds * FPS))
+            if not self.dry:
+                from backend.services.varkvid import style
+                whole = self.canvas()
+                for picture in pictures:
+                    whole.alpha_composite(picture)
+                self.add_sequence(style.glitch_frames(whole, self.look, self.seed, count), f"{name}_glitch", start)
+            for i, picture in enumerate(pictures):
+                self.add(picture, f"{name}{i}", start + count / FPS, enter="none", enter_s=0.0)
+            return start + count / FPS + gap
+        t = start
+        for i, picture in enumerate(pictures):
+            self.add(picture, f"{name}{i}", t, enter=enter, enter_s=seconds)
+            t += gap
+        return t
+
+    def word_times(self, lines: Sequence[str]) -> List[List[float]]:
+        """When the voice says each word of each on-screen line; words it never says share their line's time."""
+        windows = self.line_windows(lines)
+        spoken = [(word_key(w), start) for w, start, _ in self.words]
+        out: List[List[float]] = []
+        cursor = 0
+        for line, (begin, finish) in zip(lines, windows):
+            words = line.split()
+            times: List[float] = []
+            for i, word in enumerate(words):
+                found = None
+                key = word_key(word)
+                for j in range(cursor, len(spoken)):
+                    if spoken[j][0] == key and begin - 0.3 <= spoken[j][1] <= finish + 0.3:
+                        found, cursor = spoken[j][1], j + 1
+                        break
+                even = begin + (finish - begin) * i / max(1, len(words))
+                times.append(found if found is not None else even)
+            for i in range(1, len(times)):
+                times[i] = max(times[i], times[i - 1] + 0.04)
+            out.append(times)
+        return out
 
     def place(self, path: Path, *, drift: Optional[Tuple[float, float]] = None, video: bool = False) -> Layer:
         """A file already on disk filling the frame for the whole shot."""

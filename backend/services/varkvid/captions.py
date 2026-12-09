@@ -112,29 +112,37 @@ def _hold_long_enough(cues: List[Cue]) -> List[Cue]:
 
 
 def lit_colour(look: design.Look) -> Tuple[int, int, int, int]:
-    """The colour of the word being said: the accent, lifted until it reads on the dark pill."""
-    r, g, b = design.rgb(look.accent)
+    """The colour of the word being said, chosen to read on the style's caption."""
+    if look.caption == "soft":
+        return design.rgba(look.accent)
+    r, g, b = design.rgb(look.second if (look.caption == "bold" and look.second) else look.accent)
     while (0.299 * r + 0.587 * g + 0.114 * b) < 150:
         r, g, b = min(255, r + 18), min(255, g + 18), min(255, b + 18)
     return (r, g, b, 255)
 
 
 def draw_cue(cue: Cue, frame: Frame, lit: Optional[int] = None,
-             colour: Tuple[int, int, int, int] = (255, 214, 102, 255)) -> Image.Image:
-    """White words on a dark pill, low in the frame and clear of a tall video's buttons.
+             colour: Tuple[int, int, int, int] = (255, 214, 102, 255),
+             look: Optional[design.Look] = None) -> Image.Image:
+    """A caption low in the frame and clear of a tall video's buttons, in the style's own dress.
 
-    ``lit`` picks the word currently being said.
+    "pill" is white words on a dark pill; "block" a square plate with an accent bar;
+    "soft" dark words on a light pill; "line" a plate over a hairline; "bold" has no
+    plate, only large outlined capitals. ``lit`` picks the word currently being said.
     """
     u = frame.u
+    kind = look.caption if look else "pill"
+    caption_font = (look.caption_font if look and look.caption_font else None) or CAPTION_FONT
     picture = Image.new("RGBA", (frame.width, frame.height), (0, 0, 0, 0))
-    size = int((58 if frame.portrait else 46) * u)
+    bold = kind == "bold"
+    size = int((58 if frame.portrait else 46) * u * (1.3 if bold else 1.0))
     width_limit = frame.width - 2 * frame.left
-    text = cue.text
-    font = design.face(CAPTION_FONT, size, text)
+    text = cue.text.upper() if (bold or caption_font.upper) else cue.text
+    font = design.face(caption_font, size, text)
     lines = design.balanced_wrap(text, font, width_limit) or [text]
     while (len(lines) > 2 or font.getlength(max(lines, key=len)) > width_limit) and size > 26 * u:
         size -= 2
-        font = design.face(CAPTION_FONT, size, text)
+        font = design.face(caption_font, size, text)
         lines = design.balanced_wrap(text, font, width_limit) or [text]
     line_h = int(size * 1.26)
     pad_x, pad_y = int(30 * u), int(14 * u)
@@ -142,21 +150,45 @@ def draw_cue(cue: Cue, frame: Frame, lit: Optional[int] = None,
     box_h = line_h * len(lines) + pad_y * 2
     centre_y = (frame.height - 112 * u) if not frame.portrait else frame.height * 0.765
     x, y = (frame.width - box_w) / 2, centre_y - box_h / 2
-    design.paste(picture, design.rounded_rect((box_w, box_h), int(16 * u), (0, 0, 0, 176)), x, y)
+    words_colour = (255, 255, 255, 255)
+    stroke = 0
+    if kind == "block":
+        design.paste(picture, design.rounded_rect((box_w, box_h), max(1, int(2 * u)), (0, 0, 0, 200)), x, y)
+        bar = max(3, int(7 * u))
+        ImageDraw.Draw(picture).rectangle((x, y, x + bar, y + box_h - 1), fill=design.rgba(look.accent))
+    elif kind == "soft":
+        design.paste(picture, design.rounded_rect((box_w, box_h), box_h // 2 if len(lines) == 1 else int(30 * u),
+                                                  (255, 255, 255, 232)), x, y)
+        words_colour = design.rgba(look.ink)
+    elif kind == "line":
+        design.paste(picture, design.rounded_rect((box_w, box_h), max(1, int(3 * u)), (0, 0, 0, 150)), x, y)
+        rule = max(2, int(2 * u))
+        ImageDraw.Draw(picture).rectangle((x, y + box_h - rule, x + box_w - 1, y + box_h - 1), fill=design.rgba(look.accent))
+    elif bold:
+        stroke = max(3, int(size * 0.11))
+    else:
+        design.paste(picture, design.rounded_rect((box_w, box_h), int(16 * u), (0, 0, 0, 176)), x, y)
     draw = ImageDraw.Draw(picture)
+    outline = {"stroke_width": stroke, "stroke_fill": (0, 0, 0, 255)} if stroke else {}
     index = 0
-    white = (255, 255, 255, 255)
     for i, line in enumerate(lines):
         centre = y + pad_y + line_h * (i + 0.5)
         words = line.split(" ")
         if lit is None or not index <= lit < index + len(words):
-            draw.text((frame.width / 2, centre), line, font=font, fill=white, anchor="mm")
+            draw.text((frame.width / 2, centre), line, font=font, fill=words_colour, anchor="mm", **outline)
         else:
             x_at = (frame.width - font.getlength(line)) / 2
+            # Outlines overlap their neighbours, so every outline goes down before any letter.
+            places = []
             for position, word in enumerate(words):
                 chunk = word if position == len(words) - 1 else f"{word} "
-                draw.text((x_at, centre), word, font=font, fill=colour if index + position == lit else white, anchor="lm")
+                places.append((x_at, word, colour if index + position == lit else words_colour))
                 x_at += font.getlength(chunk)
+            if stroke:
+                for at, word, _fill in places:
+                    draw.text((at, centre), word, font=font, fill=(0, 0, 0, 255), anchor="lm", **outline)
+            for at, word, fill in places:
+                draw.text((at, centre), word, font=font, fill=fill, anchor="lm")
         index += len(words)
     return picture
 

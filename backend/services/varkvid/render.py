@@ -16,9 +16,9 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image
 
-from backend.services.varkvid import captions, design, mlt, music, voice
+from backend.services.varkvid import captions, design, mlt, music, style, voice
 from backend.services.varkvid.scene import (
-    CROSSFADE_S, FPS, Frame, Layer, Scene, SceneContext,
+    CROSSFADE_S, Frame, Layer, Scene, SceneContext,
 )
 from backend.services.varkvid.templates import BUILDERS
 
@@ -39,8 +39,6 @@ SPEAKER_GAP_S = 0.3
 # Tracks: two backgrounds that overlap to crossfade, one of drifting light, then
 # one per element of the busiest shot, then captions.
 _BACKGROUND_DRIFT = (1.03, 1.09)
-# The swipe between shots, in seconds; it hides the cut at its midpoint.
-SWIPE_S = 0.7
 ENDING_FADE_S = 0.8
 
 
@@ -89,16 +87,13 @@ class Result:
 
 def _background(ctx: SceneContext, look: design.Look, cache: Dict) -> None:
     frame = ctx.frame
-    variant = "flood" if ctx.flood else ctx.scene.index % 4
+    number = ctx.scene.index % style.GROUND_VARIANTS
+    variant = "flood" if ctx.flood else number
     key = (look.id, frame.width, frame.height, variant)
     path = cache.get(key)
     if path is None:
-        picture = design.mesh_background(look, frame.width, frame.height, seed=7 + ctx.scene.index % 4 * 13)
-        shade = design.vignette(frame.width, frame.height, 0.55 if look.dark else 0.14)
-        composed = picture.convert("RGBA")
-        composed.alpha_composite(shade)
         path = ctx.assets / f"background_{variant}.jpg"
-        composed.convert("RGB").save(path, quality=94, subsampling=0)
+        style.ground(look, frame.width, frame.height, number).save(path, quality=94, subsampling=0)
         cache[key] = path
     # Odd shots sit on the upper background track, so they fade in over the shot before
     # and out over the shot after. Even shots run underneath and need no fade of their own.
@@ -149,6 +144,12 @@ def _floods(shot: Dict, index: int, count: int) -> bool:
     return shot["template"] == "statement" and 0 < index < count - 1
 
 
+def _shot_look(look: design.Look, shot: Dict, index: int, count: int) -> Tuple[design.Look, bool]:
+    """The look a shot is drawn in, and whether that is the style turned inside out."""
+    flood = look.floods and _floods(shot, index, count)
+    return (design.flooded(look) if flood else look), flood
+
+
 def _ending(total: float, frame: Frame, assets: Path) -> mlt.Clip:
     """The last moments fade to black, so a video ends rather than stops."""
     path = assets / "ending.png"
@@ -156,24 +157,6 @@ def _ending(total: float, frame: Frame, assets: Path) -> mlt.Clip:
     length = mlt.frames(ENDING_FADE_S)
     return mlt.Clip(Layer(str(path), 0, ENDING_FADE_S, "fade", ENDING_FADE_S, "none", role="swipe"),
                     mlt.frames(total) - length, length, "swipe")
-
-
-def _swipes(scenes: Sequence[Scene], look: design.Look, frame: Frame, assets: Path) -> List[mlt.Clip]:
-    """A coloured panel across every other cut; the shots change while it covers the frame."""
-    path = assets / "swipe.png"
-    design.swipe_panel(frame.width, frame.height, look).save(path, compress_level=1)
-    span = mlt.frames(SWIPE_S)
-    w = frame.width
-    clips = []
-    for scene in scenes[1:]:
-        if scene.index % 2 == 0:
-            continue
-        start = mlt.frames(scene.start) - span // 2
-        rect = (f"0i={-1.75 * w:.1f} 0 {1.75 * w:.1f} {frame.height} 1;"
-                f"{span - 1}={w:.1f} 0 {1.75 * w:.1f} {frame.height} 1")
-        layer = Layer(str(path), 0, SWIPE_S, "none", 0, "none", role="swipe", rect=rect)
-        clips.append(mlt.Clip(layer, start, span, "swipe"))
-    return clips
 
 
 def _tracks(scenes: Sequence[Scene], caption_clips: Sequence[mlt.Clip],
@@ -290,8 +273,8 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
             voice_clips.append(mlt.AudioClip(said.path, mlt.frames(place["start"] + start),
                                              max(1, mlt.frames(end - start))))
             voice_spans.append((place["start"] + start, place["start"] + end))
-        flood = _floods(shot, index, len(shots))
-        ctx = SceneContext(scene, frame, design.flooded(look) if flood else look, assets, scene_words,
+        shot_look, flood = _shot_look(look, shot, index, len(shots))
+        ctx = SceneContext(scene, frame, shot_look, assets, scene_words,
                            place["voice_start"], place["voice_end"], flood=flood)
         _background(ctx, ctx.look, cache)
         BUILDERS[shot["template"]](ctx, shot)
@@ -304,7 +287,7 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
     for i, cue in enumerate(cues):
         for step, (word, start, end) in enumerate(captions.lit_steps(cue)):
             path = assets / f"caption_{i:03d}_{step:02d}.png"
-            captions.draw_cue(cue, frame, word, lit).save(path, compress_level=1)
+            captions.draw_cue(cue, frame, word, lit, look).save(path, compress_level=1)
             first = mlt.frames(start)
             length = mlt.frames(end) - first
             if length > 0:
@@ -317,9 +300,9 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         bed = music.write_bed(music_track, total, folder / "music_bed.wav")
         audio_tracks.append(("Music", [mlt.AudioClip(str(bed), 0, mlt.frames(total), music.duck_level(voice_spans, total))]))
 
-    swipes = _swipes(scenes, look, frame, assets)
-    if swipes:
-        swoosh = music.write_swoosh(folder / "swoosh.wav", SWIPE_S)
+    swipes, sound_s = style.cuts(scenes, look, frame, assets)
+    if swipes and sound_s:
+        swoosh = music.write_swoosh(folder / "swoosh.wav", sound_s)
         audio_tracks.append(("Sound effects", [mlt.AudioClip(str(swoosh), clip.start, clip.length) for clip in swipes]))
     moves = [*swipes, _ending(total, frame, assets)]
     project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, caption_clips, moves), audio_tracks)
@@ -361,18 +344,17 @@ def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: i
     """A small still of a shot as it will look once everything has arrived, as JPEG."""
     full = SHAPES[shape]
     frame = Frame(full.width // 2, full.height // 2)
-    base = design.get_look(look_id)
-    flood = _floods(shot, index, count)
-    look = design.flooded(base) if flood else base
+    look, flood = _shot_look(design.get_look(look_id), shot, index, count)
     scene = Scene(index, shot["template"], 0.0, 8.0)
     words = captions.word_times(shot.get("narration", ""), 0.4, 7.4)
     ctx = _Preview(scene, frame, look, Path("."), words, 0.4, 7.4, flood=flood)
     BUILDERS[shot["template"]](ctx, dict(shot))
-    canvas = design.mesh_background(look, frame.width, frame.height, seed=7 + index % 4 * 13).convert("RGBA")
-    canvas.alpha_composite(design.vignette(frame.width, frame.height, 0.55 if look.dark else 0.14))
+    canvas = style.ground(look, frame.width, frame.height, index).convert("RGBA")
     for picture, box in ctx.pictures:
         if box:
             layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+            if picture.size != (int(box[2]), int(box[3])):
+                picture = picture.resize((int(box[2]), int(box[3])), Image.BILINEAR)
             layer.paste(picture, (int(box[0]), int(box[1])), picture)
             picture = layer
         canvas.alpha_composite(picture)

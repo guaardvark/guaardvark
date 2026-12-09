@@ -11,7 +11,8 @@ The page is at `/varkvid`, in Studio beside Infographic.
 | `writer.py` | One model call: brief to reply, held to a JSON schema |
 | `plan.py` | The fixed plan shape and the code that repairs any reply |
 | `templates.py` | The designed shots; each owns its layout |
-| `design.py` | Looks, fonts, text fitting, shapes, backgrounds |
+| `design.py` | The named styles as data, fonts, text fitting, shapes |
+| `style.py` | Each style's ground, decor and cut between shots |
 | `icons.py` | Material icons picked from the words on screen |
 | `scene.py` | A shot's layers and their timing |
 | `mlt.py` | The Shotcut project |
@@ -31,6 +32,24 @@ planner writes a cast when the brief asks for a conversation, an interview or tw
 people talking, and the service gives each speaker a different installed voice;
 the Voice and music card lets a person change them. A speaker's voice that the engine reading
 the line does not have, and a speaker with no voice, use the render's voice.
+
+## Styles
+
+A plan's `look` names a style. A style is more than a palette: it picks its own ground, decor, fonts, the way text arrives, the cut between shots and the dress of the captions.
+
+| Style | Ground and decor | How text arrives | Cut | Captions |
+|---|---|---|---|---|
+| `high-tech` | Ruled grid with traces; HUD brackets, a scan line | Glitches in, rows type on | Glitch bars | Square plate, accent bar |
+| `cool` | Neon gradient; turning arcs | Glides in from the side | Slanted swipe | Dark pill |
+| `calm` | Soft hills; widening rings | Slow bloom | Crossfade only | Light pill |
+| `badass` | Halftone and grain; hard slashes | Slams in and shakes; statements go up word by word as spoken | Double slash | Outlined capitals |
+| `suave` | Spotlight and bokeh; hairline frame | Rises from behind a mask | Dip to dark | Plate over a gold rule |
+| `inspiration` | Sunrise; turning rays | Blooms | Flash of light | Dark pill |
+| `motivation` | Speed lines; chevrons and streaks | Punches in; statements go up word by word as spoken | Chevron | Outlined capitals |
+| `fun` | Confetti; a spinning star | Drops and bounces | Growing circle | Light pill |
+| `serious` | Slate with hairlines; one rule | Rises | Upright wipe | Square plate, accent bar |
+
+To add a style, add a `Look` to `design.LOOKS`. It may reuse any ground, decor or cut in `style.py`, any entrance in `mlt.layer_rect` and any caption kind in `captions.draw_cue`; a new one of those is a function under the matching name. The planner picks a style through `plan.MOODS`, and the names of the six looks that came before styles still open, through `design.FORMER_LOOKS`.
 
 Melt must be installed: it comes with Shotcut, or as the `melt` package.
 

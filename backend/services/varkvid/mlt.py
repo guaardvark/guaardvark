@@ -94,6 +94,40 @@ def layer_rect(layer: Layer, frame: Frame, length: int) -> Tuple[Optional[str], 
         points.append(f"0q={_rect(-90 * u, 0, frame.width, frame.height, 0)}")
     elif layer.enter == "pop":
         points.append(f"0q={_scaled(frame, 0.86, 0.86, *layer.anchor, 0)}")
+    elif layer.enter == "glide":
+        points.append(f"0q={_rect(170 * u, 0, frame.width, frame.height, 0)}")
+    elif layer.enter == "bloom":
+        points.append(f"0h={_scaled(frame, 0.94, 0.94, *layer.anchor, 0)}")
+    elif layer.enter == "punch":
+        # Back-out easing carries the scale past its size and settles it.
+        points.append(f"0w={_scaled(frame, 0.5, 0.5, *layer.anchor, 0)}")
+    elif layer.enter == "unveil" and layer.mask:
+        points.append(f"0q={_rect(0, layer.mask[3] * 1.05, frame.width, frame.height, 1)}")
+    elif layer.enter == "slam":
+        # Lands from oversize, then the hit knocks it about for a few frames.
+        points.append(f"0p={_scaled(frame, 1.9, 1.9, *layer.anchor, 0)}")
+        if enter + 9 < last - leave:
+            points.append(f"{enter}={rest}")
+            for step, (dx, dy) in enumerate(((10, -6), (-7, 4), (4, -2)), 1):
+                points.append(f"{enter + step * 2}={_rect(dx * u, dy * u, frame.width, frame.height, 1)}")
+            enter += 8
+    elif layer.enter == "drop":
+        # Falls, lands, and bounces twice, each lower.
+        fall, up1, down1, up2 = (max(1, int(enter * share)) for share in (0.42, 0.6, 0.78, 0.89))
+        if fall < up1 < down1 < up2 < enter < last:
+            points += [f"0g={_rect(0, -160 * u, frame.width, frame.height, 0)}", f"{fall}e={rest}",
+                       f"{up1}d={_rect(0, -36 * u, frame.width, frame.height, 1)}", f"{down1}e={rest}",
+                       f"{up2}d={_rect(0, -10 * u, frame.width, frame.height, 1)}"]
+        else:
+            points.append(f"0q={_rect(0, -160 * u, frame.width, frame.height, 0)}")
+    elif layer.enter == "flicker":
+        hidden = _rect(0, 0, frame.width, frame.height, 0)
+        dim = _rect(0, 0, frame.width, frame.height, 0.35)
+        if enter >= 8:
+            cuts = [max(1, int(enter * share)) for share in (0.2, 0.4, 0.55, 0.8)]
+            points += [f"0|={hidden}", f"{cuts[0]}|={rest}", f"{cuts[1]}|={hidden}", f"{cuts[2]}|={rest}", f"{cuts[3]}|={dim}"]
+        else:
+            points.append(f"0|={hidden}")
     elif layer.enter == "wipe_x":
         distort = True
         points.append(f"0q={_scaled(frame, 0.001, 1, layer.wipe_from, 0.5, 1)}")
@@ -200,19 +234,21 @@ class _Writer:
         else:
             _prop(producer, "resource", self._rel(layer.path))
         _prop(producer, "shotcut:caption", Path(layer.path).stem)
-        if layer.reveal_box and layer.reveal_span:
+        if layer.reveal_box and (layer.reveal_span or layer.reveal_points):
             x, y, w, h = layer.reveal_box
-            begin = max(0, frames(layer.reveal_span[0]) - frames(layer.start))
-            end = min(clip.length - 1, max(begin + 1, frames(layer.reveal_span[1]) - frames(layer.start)))
-            crop = etree.SubElement(producer, "filter")
-            _prop(crop, "mlt_service", "qtcrop")
-            spots = [f"{begin}={x:.1f} {y:.1f} 0 {h:.1f} 1", f"{end}={x:.1f} {y:.1f} {w:.1f} {h:.1f} 1"]
-            if begin > 0:
-                spots.insert(0, f"0={x:.1f} {y:.1f} 0 {h:.1f} 1")
-            _prop(crop, "rect", ";".join(spots))
-            _prop(crop, "color", "#00000000")
-            _prop(crop, "radius", 0)
-            _prop(crop, "circle", 0)
+            spots = [f"0|={x:.1f} {y:.1f} 0 {h:.1f} 1"]
+            if layer.reveal_points:
+                at = 0
+                for when, share in layer.reveal_points:
+                    at = min(clip.length - 1, max(at + 1, frames(when) - frames(layer.start)))
+                    spots.append(f"{at}|={x:.1f} {y:.1f} {w * share:.1f} {h:.1f} 1")
+            else:
+                begin = max(0, frames(layer.reveal_span[0]) - frames(layer.start))
+                end = min(clip.length - 1, max(begin + 1, frames(layer.reveal_span[1]) - frames(layer.start)))
+                spots = [f"{begin}={x:.1f} {y:.1f} 0 {h:.1f} 1", f"{end}={x:.1f} {y:.1f} {w:.1f} {h:.1f} 1"]
+                if begin > 0:
+                    spots.insert(0, f"0={x:.1f} {y:.1f} 0 {h:.1f} 1")
+            self._crop(producer, ";".join(spots))
         rect, distort = layer_rect(layer, self.project.frame, clip.length)
         if rect:
             flt = etree.SubElement(producer, "filter")
@@ -223,7 +259,20 @@ class _Writer:
             if layer.spin:
                 _prop(flt, "rotation", f"0={layer.spin[0]:.3f};{clip.length - 1}={layer.spin[1]:.3f}")
                 _prop(flt, "rotate_center", 1)
+        if layer.mask:
+            # After the move, so the window stays put while the picture slides behind it.
+            x, y, w, h = layer.mask
+            self._crop(producer, f"{x:.1f} {y:.1f} {w:.1f} {h:.1f} 1")
         return pid
+
+    @staticmethod
+    def _crop(producer, rect: str) -> None:
+        crop = etree.SubElement(producer, "filter")
+        _prop(crop, "mlt_service", "qtcrop")
+        _prop(crop, "rect", rect)
+        _prop(crop, "color", "#00000000")
+        _prop(crop, "radius", 0)
+        _prop(crop, "circle", 0)
 
     def sound(self, clip: AudioClip) -> str:
         pid = self._next_id("producer")

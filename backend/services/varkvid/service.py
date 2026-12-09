@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import functools
+import io
 import json
 import logging
 import os
@@ -13,6 +15,8 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from PIL import Image
 
 from backend.services import footer_jobs, tool_jobs
 from backend.services.agent_tools import ToolResult
@@ -157,13 +161,28 @@ def status() -> Dict:
         "voice_groups": groups,
         "model": planner_model(),
         "mood_looks": {mood: pair[0] for mood, pair in plan_module.MOODS.items()},
-        "looks": [{"id": l.id, "label": l.label, "dark": l.dark, "base": l.base, "accent": l.accent}
-                  for l in design.LOOKS.values()],
+        "looks": [{"id": l.id, "label": l.label, "dark": l.dark, "base": l.base, "accent": l.accent,
+                   "blurb": l.blurb} for l in design.LOOKS.values()],
         "lengths": list(plan_module.LENGTHS),
         "templates": list(FIELDS),
         "tracks": [{"id": t.id or t.path, "title": t.title or Path(t.path).stem, "mood": t.mood} for t in tracks()],
         "limits": limits(),
     }
+
+
+@functools.lru_cache(maxsize=32)
+def style_sample(look: str) -> Optional[bytes]:
+    """A title shot drawn in ``look`` as a small JPEG, or None when no style has that name."""
+    found = design.look_id(look)
+    if found is None:
+        return None
+    label = design.LOOKS[found].label
+    shot = {"template": "title", "heading": f"This is {label}", "kicker": "VarkVid style", "highlight": [label]}
+    picture = Image.open(io.BytesIO(render.preview(shot, found, "wide", 0, 1)))
+    picture.thumbnail((320, 180), Image.LANCZOS)
+    buffer = io.BytesIO()
+    picture.convert("RGB").save(buffer, "JPEG", quality=86)
+    return buffer.getvalue()
 
 
 WAITING = "Waiting for another video to finish"
