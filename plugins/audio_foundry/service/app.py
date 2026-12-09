@@ -21,7 +21,9 @@ from pydantic import BaseModel, Field, ConfigDict
 # Names only — this module keeps torch inside its methods, so importing it
 # here does not pull the ML stack into service startup.
 from backends.voice_gen_chatterbox import EMOTION_PRESETS
+from backends.voice_markup import ALL_EMOTION_NAMES, PauseSegment, parse_script, strip_markup
 from backends import voice_gen_chatterbox_mtl as chatterbox_mtl
+from backends import voice_gen_chatterbox_turbo as chatterbox_turbo
 from backends.kokoro_voices import UnknownVoice, check_voice_id
 from backends import saved_voices
 from backends import sing_in_voice
@@ -36,7 +38,7 @@ from service.registration import register_output, spoken_display_name, sung_disp
 
 logger = logging.getLogger(__name__)
 
-_EMOTION_PATTERN = "^(" + "|".join(sorted(EMOTION_PRESETS)) + ")$"
+_EMOTION_PATTERN = "^(?i)(" + "|".join(sorted(ALL_EMOTION_NAMES)) + ")$"
 
 # ---------- request models ---------------------------------------------------
 # Kept lenient at skeleton phase. Each backend tightens its own fields when wired.
@@ -77,8 +79,9 @@ class VoiceRequest(BaseModel):
     # backends/chatterbox_mtl_files.json. Anything but English needs the
     # optional Chatterbox Multilingual install.
     language: Optional[str] = Field(None, max_length=8)
-    # Chatterbox only: 'multilingual' speaks English with the multilingual model too.
-    chatterbox_model: Optional[str] = Field(None, pattern="^(english|multilingual)$")
+    # Chatterbox only: 'multilingual' speaks English with the multilingual model;
+    # 'turbo' uses the optional fast model with native reaction tags.
+    chatterbox_model: Optional[str] = Field(None, pattern="^(english|multilingual|turbo)$")
     output_format: str = Field("wav", pattern="^(wav|mp3)$")
     async_mode: bool = Field(False, alias="async")
     # With async: queue a job however short the text, so the caller always
@@ -338,7 +341,11 @@ _jobs = JobManager(
 
 def _estimate_seconds(intent: Intent, params: dict) -> float:
     if intent == Intent.VOICE:
-        return len(params.get("text", "")) / max(_CHARS_PER_SEC_EST, 1.0)
+        raw_text = params.get("text", "")
+        spoken = strip_markup(raw_text)
+        parsed = parse_script(raw_text, keep_reactions=True)
+        pause_s = sum(it.duration_s for it in parsed.items if isinstance(it, PauseSegment))
+        return (len(spoken) / max(_CHARS_PER_SEC_EST, 1.0)) + pause_s
     if intent == Intent.MUSIC:
         return float(params.get("duration_s", 60.0)) * _MUSIC_RT_FACTOR
     if intent == Intent.FX:
@@ -445,6 +452,7 @@ def list_voices() -> dict[str, Any]:
         lambda voice_id: cached_hub_file(repo, kokoro_voices.voice_file(voice_id)) is not None
     )
     missing = chatterbox_mtl.missing_weights()
+    turbo_missing = chatterbox_turbo.missing_weights()
     return {
         "saved": saved_voices.list_voices(),
         "kokoro": {"default": catalog["default"], "groups": groups},
@@ -462,6 +470,11 @@ def list_voices() -> dict[str, Any]:
                 "missing": missing,
                 "install": {"id": chatterbox_mtl.INSTALL_ID, "name": chatterbox_mtl.INSTALL_NAME},
                 "languages": chatterbox_mtl.language_rows(),
+            },
+            "turbo": {
+                "installed": not turbo_missing,
+                "missing": turbo_missing,
+                "install": {"id": chatterbox_turbo.INSTALL_ID, "name": chatterbox_turbo.INSTALL_NAME},
             },
         },
     }
@@ -555,18 +568,19 @@ def _with_saved_voice(req: VoiceRequest) -> VoiceRequest:
 
 
 def _check_chatterbox_language(req: VoiceRequest) -> None:
-    """The Chatterbox language checks of _checked_voice_request."""
+    """The Chatterbox language and model checks of _checked_voice_request."""
     if not req.language and not req.chatterbox_model:
         return
     try:
         multilingual = chatterbox_mtl.wants_multilingual(req.model_dump())
     except chatterbox_mtl.UnsupportedLanguage as e:
         raise HTTPException(status_code=400, detail=str(e))
+    turbo = chatterbox_turbo.wants_turbo(req.model_dump())
     kokoro = req.backend == "kokoro" or (req.voice_id and not req.reference_clip_path)
     if kokoro:
-        if multilingual:
+        if multilingual or turbo:
             raise HTTPException(status_code=400, detail=(
-                "language and chatterbox_model choose Chatterbox's language; a Kokoro voice "
+                "language and chatterbox_model choose Chatterbox; a Kokoro voice "
                 "speaks the language it was made for. Pick a Kokoro voice in that language, "
                 "or use Chatterbox without a voice_id."))
         return
@@ -575,6 +589,12 @@ def _check_chatterbox_language(req: VoiceRequest) -> None:
         try:
             chatterbox_mtl.require_installed()
             chatterbox_mtl.require_language(chatterbox_mtl.normalize_language(req.language))
+        except WeightsNotInstalled as e:
+            raise HTTPException(status_code=409, detail=str(e))
+    elif turbo:
+        from backends.hub_weights import WeightsNotInstalled
+        try:
+            chatterbox_turbo.require_installed()
         except WeightsNotInstalled as e:
             raise HTTPException(status_code=409, detail=str(e))
 

@@ -157,6 +157,14 @@ def _file_entry(result: dict) -> dict:
 
 
 MUSIC_MODELS = ("ace-step", "ace-step-1.5")
+SPEECH_EMOTIONS = (
+    "flat", "calm", "sad", "narration", "neutral",
+    "warm", "happy", "emphatic", "dramatic", "angry", "yell",
+)
+SPEECH_EMOTION_ALIASES = frozenset({
+    "soft", "whisper", "whispering", "somber", "excited", "shout", "scream", "yelling",
+})
+CHATTERBOX_MODELS = ("english", "multilingual", "turbo")
 
 
 class GenerateMusicTool(BaseTool):
@@ -301,7 +309,12 @@ class GenerateSpeechTool(BaseTool):
     parameters = {
         "text": ToolParameter(
             name="text", type="string", required=True,
-            description="What to say, as it should be spoken (spell out numbers and names the way they sound).",
+            description="What to say, as it should be spoken (spell out numbers and names the way they sound). "
+                        "Supports expressive markup: [pause 1.5s] / [pause 500ms] (blank lines insert a 0.45s breath), "
+                        "inline emotion spans ([calm]...[/calm], [sad]...[/sad], [warm]...[/warm], "
+                        "[dramatic]...[/dramatic], [angry]...[/angry], [yell]...[/yell]), and reaction tags "
+                        "([laugh], [chuckle], [sigh], [gasp], [cough], [sniff], [clear throat], [groan], [shush]) "
+                        "when chatterbox_model='turbo' (silently stripped on other engines).",
         ),
         "voice": ToolParameter(
             name="voice", type="string", required=False,
@@ -325,9 +338,52 @@ class GenerateSpeechTool(BaseTool):
                         "a saved voice, else the system voice when it is a saved voice, else its "
                         "one stock voice; do not combine with a Kokoro voice.",
         ),
+        "emotion": ToolParameter(
+            name="emotion", type="string", required=False,
+            enum=list(SPEECH_EMOTIONS),
+            description="Chatterbox Standard/Multilingual base delivery preset: "
+                        "flat, calm, sad, narration, neutral (default), warm, happy, emphatic, "
+                        "dramatic, angry, or yell. Ignored by Kokoro and Chatterbox Turbo.",
+        ),
+        "exaggeration": ToolParameter(
+            name="exaggeration", type="float", required=False, minimum=0.0, maximum=2.0,
+            description="Chatterbox Standard/Multilingual emotional intensity (0.0–2.0; default 0.5). "
+                        "Overrides the emotion preset's intensity.",
+        ),
+        "cfg_weight": ToolParameter(
+            name="cfg_weight", type="float", required=False, minimum=0.0, maximum=1.0,
+            description="Chatterbox Standard/Multilingual reference adherence & pacing (0.0–1.0; default 0.5). "
+                        "Lower values slow pacing for dramatic reads.",
+        ),
+        "temperature": ToolParameter(
+            name="temperature", type="float", required=False, minimum=0.05, maximum=2.0,
+            description="Chatterbox sampling variation (0.05–2.0; default 0.8).",
+        ),
+        "seed": ToolParameter(
+            name="seed", type="int", required=False,
+            description="Optional seed to reproduce a take consistently.",
+        ),
+        "chatterbox_model": ToolParameter(
+            name="chatterbox_model", type="string", required=False,
+            enum=list(CHATTERBOX_MODELS),
+            description="Chatterbox model variant: 'english' (default), 'multilingual' (23 languages), "
+                        "or 'turbo' (optional install; fast English with native [laugh]/[sigh] tags).",
+        ),
     }
 
-    def execute(self, text: str = "", voice: str = None, engine: str = None, **kwargs) -> ToolResult:
+    def execute(
+        self,
+        text: str = "",
+        voice: str = None,
+        engine: str = None,
+        emotion: str = None,
+        exaggeration: float = None,
+        cfg_weight: float = None,
+        temperature: float = None,
+        seed: int = None,
+        chatterbox_model: str = None,
+        **kwargs,
+    ) -> ToolResult:
         text = (text or "").strip()
         if not text:
             return ToolResult(success=False, error="text is required")
@@ -338,6 +394,33 @@ class GenerateSpeechTool(BaseTool):
         engine = (engine or "auto").strip().lower()
         if engine not in ("auto", "kokoro", "chatterbox"):
             return ToolResult(success=False, error="engine must be auto, kokoro or chatterbox")
+        emotion_val = (emotion or "").strip().lower() or None
+        if emotion_val and emotion_val not in SPEECH_EMOTIONS and emotion_val not in SPEECH_EMOTION_ALIASES:
+            return ToolResult(success=False, error=f"emotion must be one of {', '.join(SPEECH_EMOTIONS)}")
+        cb_model = (chatterbox_model or "").strip().lower() or None
+        if cb_model and cb_model not in CHATTERBOX_MODELS:
+            return ToolResult(success=False, error=f"chatterbox_model must be one of {', '.join(CHATTERBOX_MODELS)}")
+        if exaggeration is not None:
+            try:
+                exaggeration = float(exaggeration)
+            except (TypeError, ValueError):
+                return ToolResult(success=False, error="exaggeration must be a number from 0.0 to 2.0")
+            if not 0.0 <= exaggeration <= 2.0:
+                return ToolResult(success=False, error="exaggeration must be from 0.0 to 2.0")
+        if cfg_weight is not None:
+            try:
+                cfg_weight = float(cfg_weight)
+            except (TypeError, ValueError):
+                return ToolResult(success=False, error="cfg_weight must be a number from 0.0 to 1.0")
+            if not 0.0 <= cfg_weight <= 1.0:
+                return ToolResult(success=False, error="cfg_weight must be from 0.0 to 1.0")
+        if temperature is not None:
+            try:
+                temperature = float(temperature)
+            except (TypeError, ValueError):
+                return ToolResult(success=False, error="temperature must be a number from 0.05 to 2.0")
+            if not 0.0 < temperature <= 2.0:
+                return ToolResult(success=False, error="temperature must be greater than 0 and at most 2.0")
         voice = (voice or "").strip()
         if voice:
             # Validated here as well as in the plugin: Kokoro reads a value
@@ -378,6 +461,18 @@ class GenerateSpeechTool(BaseTool):
         payload: dict[str, Any] = {"text": text, "backend": engine, "async": True, "queue": True}
         if voice:
             payload["voice_id"] = voice
+        if emotion_val:
+            payload["emotion"] = emotion_val
+        if exaggeration is not None:
+            payload["exaggeration"] = exaggeration
+        if cfg_weight is not None:
+            payload["cfg_weight"] = cfg_weight
+        if temperature is not None:
+            payload["temperature"] = temperature
+        if seed is not None:
+            payload["seed"] = int(seed)
+        if cb_model:
+            payload["chatterbox_model"] = cb_model
 
         started = time.monotonic()
         body, err = _post("/api/audio-foundry/generate/voice", payload, read_timeout=SPEECH_SUBMIT_TIMEOUT_S)

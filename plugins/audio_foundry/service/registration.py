@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 
 from backends.base import GenerationResult
+from backends.voice_markup import strip_markup
 from service.config_loader import resolve_backend_url
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,8 @@ def spoken_display_name(text: str | None, suffix: str) -> str:
     The file on disk keeps its unique id name; the backend adds " (2)" when a
     sibling already holds this name.
     """
-    words = _UNSAFE_NAME_CHARS.sub(" ", text or "").split()[:_NAME_WORDS]
+    clean_text = strip_markup(text) if text else ""
+    words = _UNSAFE_NAME_CHARS.sub(" ", clean_text).split()[:_NAME_WORDS]
     name = " ".join(words)
     if len(name) > _NAME_MAX_CHARS:
         name = name[:_NAME_MAX_CHARS].rsplit(" ", 1)[0]

@@ -8,7 +8,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   Paper,
   Stack,
   Table,
@@ -22,228 +21,187 @@ import { ContentCopy as CopyIcon, PlaylistAdd as InsertIcon } from "@mui/icons-m
 import {
   EXAMPLE_VOICE_SCRIPT,
   TURBO_REACTION_TAGS,
+  VOICE_EMOTION_ALIASES,
   VOICE_EMOTION_ORDER,
   VOICE_EMOTION_PRESETS,
 } from "../../utils/voiceMarkup";
 import { useUiTranslation } from "../../i18n";
 
+const Code = ({ children }) => (
+  <Box component="code" sx={{ fontFamily: "monospace", fontSize: "0.8rem", whiteSpace: "nowrap" }}>{children}</Box>
+);
+Code.propTypes = { children: PropTypes.node };
+
+const Section = ({ title, children }) => (
+  <Box>
+    <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 0.75 }}>{title}</Typography>
+    {children}
+  </Box>
+);
+Section.propTypes = { title: PropTypes.string, children: PropTypes.node };
+
+// A tag beside what it does, one per line.
+const TagLine = ({ tag, children }) => (
+  <Typography variant="body2">
+    <Code>{tag}</Code> {children}
+  </Typography>
+);
+TagLine.propTypes = { tag: PropTypes.string, children: PropTypes.node };
+
+// The Voice tab's Markup guide: every tag the voice backends read
+// (plugins/audio_foundry/backends/voice_markup.py), which model uses which,
+// and an example script. docs/VOICE_MARKUP_GUIDE.md is the same guide on paper.
 const VoiceMarkupLegendDialog = ({ open, onClose, onInsertExample }) => {
   const { t } = useUiTranslation();
   const [copied, setCopied] = useState(false);
+  const m = (key, opts) => t(`audio.voiceMarkup.${key}`, opts);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(EXAMPLE_VOICE_SCRIPT);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    } catch (_) {
-      /* clipboard blocked in insecure context */
+    } catch {
+      // The clipboard is refused on a page served over plain http from another machine.
     }
   };
 
+  const used = m("used");
+  const leftOut = m("leftOut");
+
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth scroll="paper">
-      <DialogTitle sx={{ fontWeight: "bold" }}>
-        {t("audio.voice.legendTitle")}
-      </DialogTitle>
+      <DialogTitle sx={{ fontWeight: "bold" }}>{m("guideTitle")}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={3}>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {t("audio.voice.legendIntro")}
-          </Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>{m("guideIntro")}</Typography>
 
-          {/* Engine Compatibility Matrix */}
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>
-              {t("audio.voice.legendMatrixTitle")}
-            </Typography>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell><b>Feature</b></TableCell>
-                  <TableCell><b>Chatterbox Standard / Multilingual</b></TableCell>
-                  <TableCell><b>Chatterbox Turbo (Optional)</b></TableCell>
-                  <TableCell><b>Kokoro</b></TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                <TableRow>
-                  <TableCell>Voice Cloning</TableCell>
-                  <TableCell>Yes (any clip length)</TableCell>
-                  <TableCell>Yes (&gt; 5s clip required)</TableCell>
-                  <TableCell>No (built-in voices)</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Pauses &amp; Blank Lines</TableCell>
-                  <TableCell>Yes</TableCell>
-                  <TableCell>Yes</TableCell>
-                  <TableCell>Yes</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Emotion / Yell / Intensity</TableCell>
-                  <TableCell>Yes (global &amp; inline per-line)</TableCell>
-                  <TableCell>Filtered (model ignores CFG/intensity)</TableCell>
-                  <TableCell>Filtered cleanly</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Vocal Reactions ([laugh], [sigh], ...)</TableCell>
-                  <TableCell>Filtered cleanly</TableCell>
-                  <TableCell>Yes (native sound tokens)</TableCell>
-                  <TableCell>Filtered cleanly</TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </Box>
-
-          <Divider />
-
-          {/* 1. Pauses */}
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 0.75 }}>
-              1. Pauses &amp; Breathing
-            </Typography>
+          <Section title={m("pausesTitle")}>
             <Stack spacing={0.5}>
-              <Typography variant="body2">
-                <code>[pause 1.5s]</code> or <code>[pause 500ms]</code> or <code>[break 2s]</code> — inserts exact silence (0.05s to 30s) with click-free edge fades.
-              </Typography>
-              <Typography variant="body2">
-                <b>Blank lines (double Enter)</b> — automatically insert a natural <b>0.45s</b> breath pause between paragraphs.
-              </Typography>
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                Tip: Commas, dashes (<code>—</code>), and ellipses (<code>...</code>) also add natural micro-hesitations inside a sentence.
-              </Typography>
+              <TagLine tag="[pause 1.5s]">{m("pauseTag")}</TagLine>
+              <Typography variant="body2">{m("blankLine")}</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>{m("punctuation")}</Typography>
             </Stack>
-          </Box>
+          </Section>
 
-          {/* 2. Emotions & Yelling */}
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 0.75 }}>
-              2. Emotions, Acting &amp; Yelling (Standard / Multilingual)
-            </Typography>
+          <Section title={m("emotionsTitle")}>
             <Typography variant="body2" sx={{ mb: 1 }}>
-              Wrap a line with <code>[tag]...[/tag]</code> to shift delivery just for that line, or write <code>[tone: angry]</code> to switch forward until <code>[tone: reset]</code>.
+              <Code>[angry]…[/angry]</Code> {m("emotionsIntro")}
             </Typography>
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell><b>Tag</b></TableCell>
-                  <TableCell><b>Aliases</b></TableCell>
-                  <TableCell><b>Intensity / Pacing / Temp</b></TableCell>
-                  <TableCell><b>Delivery Feel</b></TableCell>
+                  <TableCell>{m("colTag")}</TableCell>
+                  <TableCell>{m("colAlso")}</TableCell>
+                  <TableCell>{m("colValues")}</TableCell>
+                  <TableCell>{m("colFeel")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {VOICE_EMOTION_ORDER.map((key) => {
                   const p = VOICE_EMOTION_PRESETS[key];
-                  const aliases = {
-                    calm: "soft, whisper",
-                    sad: "somber",
-                    happy: "excited",
-                    yell: "shout, scream",
-                  }[key] || "—";
                   return (
                     <TableRow key={key}>
-                      <TableCell><code>[{key}]</code></TableCell>
-                      <TableCell>{aliases}</TableCell>
+                      <TableCell><Code>[{key}]</Code></TableCell>
+                      <TableCell>{(VOICE_EMOTION_ALIASES[key] || []).map((a) => `[${a}]`).join(" ") || "—"}</TableCell>
                       <TableCell sx={{ fontFamily: "monospace", fontSize: "0.75rem" }}>
                         {p.exaggeration.toFixed(2)} / {p.cfg_weight.toFixed(2)} / {p.temperature.toFixed(2)}
                       </TableCell>
-                      <TableCell>{p.note}</TableCell>
+                      <TableCell>{m(`feel.${key}`)}</TableCell>
                     </TableRow>
                   );
                 })}
               </TableBody>
             </Table>
-          </Box>
+          </Section>
 
-          {/* 3. Fine-Tuning Overrides */}
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 0.75 }}>
-              3. Fine-Tuning Inline Overrides
-            </Typography>
+          <Section title={m("fineTitle")}>
             <Stack spacing={0.5}>
-              <Typography variant="body2">
-                <code>[intensity 1.35]...[/intensity]</code> (or <code>[exaggeration 1.35]</code>) — override emotional energy from <code>0.0</code> to <code>2.0</code>. Above <code>1.5</code> can speed up or distort long sentences; <code>0.2–1.45</code> is the sweet spot.
-              </Typography>
-              <Typography variant="body2">
-                <code>[pace 0.30]...[/pace]</code> (or <code>[cfg 0.30]</code>) — voice adherence &amp; cadence from <code>0.0</code> to <code>1.0</code>. Lower values slow down and dramatize; higher values match your reference clip&apos;s natural speed closely.
-              </Typography>
-              <Typography variant="body2">
-                <code>\[tag]</code> — backslash escapes brackets so a tag is spoken literally instead of parsed.
-              </Typography>
+              <TagLine tag="[intensity 1.3]…[/intensity]">{m("intensityTag")}</TagLine>
+              <TagLine tag="[pace 0.3]…[/pace]">{m("paceTag")}</TagLine>
+              <TagLine tag="[temperature 0.6]…[/temperature]">{m("temperatureTag")}</TagLine>
+              <TagLine tag={"\\[pause 2s]"}>{m("escapeTag")}</TagLine>
             </Stack>
-          </Box>
+          </Section>
 
-          {/* 4. Vocal Reactions (Turbo) */}
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 0.75 }}>
-              4. Vocal Reactions (Chatterbox Turbo)
-            </Typography>
-            <Typography variant="body2" sx={{ mb: 1 }}>
-              Place these tags inline where you want a non-speech vocal sound. In Standard/Kokoro mode they are cleanly filtered out without altering your script, and automatically become active again when you switch back to Turbo:
-            </Typography>
+          <Section title={m("reactionsTitle")}>
+            <Typography variant="body2" sx={{ mb: 1 }}>{m("reactionsIntro")}</Typography>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
               {TURBO_REACTION_TAGS.map((tag) => (
-                <Chip
-                  key={tag}
-                  label={`[${tag}]`}
-                  size="small"
-                  variant="outlined"
-                  sx={{ fontFamily: "monospace", fontSize: "0.75rem" }}
-                />
+                <Chip key={tag} label={`[${tag}]`} size="small" variant="outlined" sx={{ fontFamily: "monospace", fontSize: "0.75rem" }} />
               ))}
             </Box>
-          </Box>
+          </Section>
 
-          {/* 5. Example Script */}
+          <Section title={m("enginesTitle")}>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>{m("colFeature")}</TableCell>
+                  <TableCell>{m("colStandard")}</TableCell>
+                  <TableCell>{m("colTurbo")}</TableCell>
+                  <TableCell>{m("colKokoro")}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                <TableRow>
+                  <TableCell>{m("rowPauses")}</TableCell>
+                  <TableCell>{used}</TableCell>
+                  <TableCell>{used}</TableCell>
+                  <TableCell>{used}</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>{m("rowEmotions")}</TableCell>
+                  <TableCell>{used}</TableCell>
+                  <TableCell>{leftOut}</TableCell>
+                  <TableCell>{leftOut}</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>{m("rowReactions")}</TableCell>
+                  <TableCell>{leftOut}</TableCell>
+                  <TableCell>{used}</TableCell>
+                  <TableCell>{leftOut}</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </Section>
+
           <Box>
             <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 0.75 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: "bold" }}>
-                5. Multi-Emotion Example Script
-              </Typography>
+              <Typography variant="subtitle2" sx={{ fontWeight: "bold" }}>{m("exampleTitle")}</Typography>
               <Stack direction="row" spacing={1}>
                 <Button size="small" startIcon={<CopyIcon fontSize="small" />} onClick={handleCopy}>
-                  {copied ? "Copied" : "Copy"}
+                  {copied ? m("copied") : m("copy")}
                 </Button>
                 {onInsertExample && (
                   <Button
                     size="small"
                     variant="contained"
                     startIcon={<InsertIcon fontSize="small" />}
-                    onClick={() => {
-                      onInsertExample(EXAMPLE_VOICE_SCRIPT);
-                      onClose();
-                    }}
+                    onClick={() => { onInsertExample(EXAMPLE_VOICE_SCRIPT); onClose(); }}
                     sx={{ backgroundColor: "#9c27b0", "&:hover": { backgroundColor: "#7b1fa2" } }}
                   >
-                    Use Example Script
+                    {m("useExample")}
                   </Button>
                 )}
               </Stack>
             </Stack>
-            <Paper
-              variant="outlined"
-              sx={{ p: 1.5, borderRadius: 2, bgcolor: "rgba(0,0,0,0.25)", fontFamily: "monospace", fontSize: "0.8rem", whiteSpace: "pre-wrap" }}
-            >
+            <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, fontFamily: "monospace", fontSize: "0.8rem", whiteSpace: "pre-wrap" }}>
               {EXAMPLE_VOICE_SCRIPT}
             </Paper>
           </Box>
 
-          {/* 6. Long Voiceover & Cloning Tips */}
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 0.5 }}>
-              6. Voice Cloning &amp; Long Voiceover Tips
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              • Use a clean 10–20 s reference clip without background music or reverb (Turbo strictly requires &gt; 5 s).{"\n"}
-              • Long scripts automatically split near 220 spoken characters on sentence boundaries so quality never drifts.{"\n"}
-              • Once you hear a great take, copy its <b>Seed</b> from Studio Monitor to reproduce that exact voice performance while tweaking pauses or lines.
-            </Typography>
-          </Box>
+          <Section title={m("tipsTitle")}>
+            <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2.5 }}>
+              <Typography component="li" variant="body2">{m("tipClip")}</Typography>
+              <Typography component="li" variant="body2">{m("tipChunks")}</Typography>
+              <Typography component="li" variant="body2">{m("tipSeed")}</Typography>
+            </Stack>
+          </Section>
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose}>{m("close")}</Button>
       </DialogActions>
     </Dialog>
   );

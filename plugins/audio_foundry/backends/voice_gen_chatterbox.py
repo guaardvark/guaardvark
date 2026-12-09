@@ -21,26 +21,16 @@ from typing import Any
 from backends import voice_consent
 from backends.base import AudioBackend, GenerationResult
 from backends.import_failure import import_failure
+from backends.voice_markup import (
+    DEFAULT_EMOTION,
+    EMOTION_PRESETS,
+    PauseSegment,
+    SpeechSegment,
+    parse_script,
+    resolve_delivery,
+)
 
 logger = logging.getLogger(__name__)
-
-# Chatterbox has no "emotion" input. Delivery is shaped by three sampling
-# controls, so the named emotions callers ask for are presets over those:
-#   exaggeration — emotional intensity of the read
-#   cfg_weight   — adherence to the reference clip; lower loosens pacing
-#   temperature  — sampling randomness, and the main source of take-to-take
-#                  drift on long passages
-EMOTION_PRESETS: dict[str, dict[str, float]] = {
-    "flat":      {"exaggeration": 0.25, "cfg_weight": 0.6, "temperature": 0.5},
-    "narration": {"exaggeration": 0.40, "cfg_weight": 0.5, "temperature": 0.6},
-    "neutral":   {"exaggeration": 0.50, "cfg_weight": 0.5, "temperature": 0.8},
-    "warm":      {"exaggeration": 0.60, "cfg_weight": 0.45, "temperature": 0.8},
-    "emphatic":  {"exaggeration": 0.75, "cfg_weight": 0.4, "temperature": 0.9},
-    "dramatic":  {"exaggeration": 1.00, "cfg_weight": 0.3, "temperature": 1.0},
-}
-
-# Matches Chatterbox's own defaults, so callers who pass nothing are unaffected.
-DEFAULT_EMOTION = "neutral"
 
 
 class ChatterboxBackend(AudioBackend):
@@ -50,6 +40,10 @@ class ChatterboxBackend(AudioBackend):
     vram_mb_estimate = 2000  # ~1.7-2 GB observed in fp16 on consumer cards
     # Recorded in each result's meta, beside the backend name.
     model_label = "english"
+    # Whether this model natively understands Turbo paralinguistic tags ([laugh], etc.)
+    # and whether it honors exaggeration / cfg_weight delivery controls.
+    supports_reactions = False
+    supports_delivery_knobs = True
     # Where _split_for_synthesis may end a chunk. Each is cut after its first
     # character, so "。" works like ". ".
     sentence_ends: tuple[str, ...] = (". ", "! ", "? ")
@@ -165,53 +159,73 @@ class ChatterboxBackend(AudioBackend):
             # waited behind another sees consent withdrawn in the meantime.
             reference_clip = voice_consent.require_consent(reference_clip)
 
+        import numpy as np
         import torch
         import soundfile as sf
         from backends.base import GenerationCancelled
 
-        # Long-text chunking — single inference can OOM on very long inputs and
-        # quality degrades past a few hundred characters. Naive splitter on the
-        # last sentence end inside the chunk window.
-        chunks = self._split_for_synthesis(text)
+        base_delivery = resolve_delivery(
+            emotion=emotion,
+            exaggeration=params.get("exaggeration"),
+            cfg_weight=params.get("cfg_weight"),
+            temperature=params.get("temperature"),
+        )
+        parsed = parse_script(
+            text,
+            base_emotion=base_delivery["emotion"],
+            base_exaggeration=base_delivery["exaggeration"],
+            base_cfg_weight=base_delivery["cfg_weight"],
+            base_temperature=base_delivery["temperature"],
+            keep_reactions=self.supports_reactions,
+        )
 
-        gen_kwargs: dict[str, Any] = dict(EMOTION_PRESETS[DEFAULT_EMOTION])
-        if emotion:
-            preset = EMOTION_PRESETS.get(str(emotion).lower())
-            if preset is None:
-                raise ValueError(
-                    f"unknown emotion '{emotion}'; choose one of "
-                    f"{', '.join(sorted(EMOTION_PRESETS))}")
-            gen_kwargs.update(preset)
-        # Explicit values win over the preset, so a caller can nudge one knob
-        # without restating the rest.
-        for knob in ("exaggeration", "cfg_weight", "temperature"):
-            if params.get(knob) is not None:
-                gen_kwargs[knob] = float(params[knob])
         # The clip is read once, before the first chunk, so every chunk speaks
         # with the same conditionals and a clip deleted or withdrawn while this
         # runs does not stop it. A build without prepare_conditionals reads it
         # on every call instead.
         model, stock_conds = self._model, self._stock_conds
         prepare = getattr(model, "prepare_conditionals", None) if reference_clip else None
+        shared_kwargs: dict[str, Any] = {}
         if reference_clip and prepare is None:
-            gen_kwargs["audio_prompt_path"] = str(reference_clip)
+            shared_kwargs["audio_prompt_path"] = str(reference_clip)
         if seed is not None:
             torch.manual_seed(int(seed))
 
-        # Chatterbox builds differ in which sampling controls they accept, and
-        # an unknown keyword is a TypeError mid-generation rather than a
-        # warning. Drop anything this build does not declare.
-        gen_kwargs = self._supported_kwargs(gen_kwargs)
         # Not filtered: a model that needs one of these and lacks it should fail loudly.
         engine_kwargs = self._engine_kwargs(params)
-        gen_kwargs.update(engine_kwargs)
+
+        def _kwargs_for(seg: SpeechSegment) -> dict[str, Any]:
+            kw: dict[str, Any] = dict(shared_kwargs)
+            kw["temperature"] = seg.temperature
+            if self.supports_delivery_knobs:
+                kw["exaggeration"] = seg.exaggeration
+                kw["cfg_weight"] = seg.cfg_weight
+            kw = self._supported_kwargs(kw)
+            kw.update(engine_kwargs)
+            return kw
+
+        # Build execution plan of speech chunks and exact silence pauses.
+        plan: list[tuple[Any, ...]] = []
+        for item in parsed.items:
+            if isinstance(item, PauseSegment):
+                plan.append(("pause", item.duration_s))
+            else:
+                seg_kw = _kwargs_for(item)
+                for subchunk in self._split_for_synthesis(item.text):
+                    plan.append(("speech", subchunk, seg_kw, item.emotion))
+
+        total = sum(1 for step in plan if step[0] == "speech")
+        if total == 0:
+            raise ValueError("No speakable text remains after filtering markup tags.")
 
         logger.info(
-            "Chatterbox generate: chars=%d chunks=%d ref=%s emotion=%s "
+            "Chatterbox generate (%s): chars=%d chunks=%d pauses=%d ref=%s emotion=%s "
             "exaggeration=%s cfg_weight=%s temperature=%s seed=%s",
-            len(text), len(chunks), bool(reference_clip), emotion or DEFAULT_EMOTION,
-            gen_kwargs.get("exaggeration"), gen_kwargs.get("cfg_weight"),
-            gen_kwargs.get("temperature"), seed,
+            self.model_label, len(text), total, parsed.pauses_count, bool(reference_clip),
+            base_delivery["emotion"],
+            base_delivery["exaggeration"] if self.supports_delivery_knobs else None,
+            base_delivery["cfg_weight"] if self.supports_delivery_knobs else None,
+            base_delivery["temperature"], seed,
         )
 
         self._output_root.mkdir(parents=True, exist_ok=True)
@@ -221,8 +235,9 @@ class ChatterboxBackend(AudioBackend):
         # Stream each chunk straight to the WAV file. Buffering an hour of 24kHz
         # mono in a Python list then np.concatenate would cost ~345 MB+; the
         # SoundFile writer keeps memory flat regardless of total length.
-        total = len(chunks)
+        fade_len = max(1, int(0.005 * self._sample_rate))
         total_frames = 0
+        speech_done = 0
         t0 = time.monotonic()
         try:
             if prepare is not None:
@@ -233,18 +248,44 @@ class ChatterboxBackend(AudioBackend):
                 str(out_path), mode="w", samplerate=self._sample_rate,
                 channels=1, subtype="PCM_16",
             ) as writer:
-                for i, chunk in enumerate(chunks):
+                for idx, step in enumerate(plan):
+                    if step[0] == "pause":
+                        frames = int(round(step[1] * self._sample_rate))
+                        if frames > 0:
+                            writer.write(np.zeros(frames, dtype=np.float32))
+                            total_frames += frames
+                        continue
+
+                    _, chunk, seg_kwargs, _seg_emotion = step
                     if cancel_event is not None and cancel_event.is_set():
-                        raise GenerationCancelled(f"cancelled after {i}/{total} chunks")
-                    wav = self._model.generate(text=chunk, **gen_kwargs)
+                        raise GenerationCancelled(f"cancelled after {speech_done}/{total} chunks")
+                    wav = self._model.generate(text=chunk, **seg_kwargs)
                     if hasattr(wav, "cpu"):
                         wav = wav.cpu().numpy()
+                    wav = np.asarray(wav, dtype=np.float32)
                     if wav.ndim == 2:
                         wav = wav.squeeze(0)
+
+                    # Soften boundaries next to pauses or delivery shifts to prevent clicks.
+                    prev_is_boundary = idx > 0 and (
+                        plan[idx - 1][0] == "pause" or plan[idx - 1][3] != _seg_emotion
+                    )
+                    next_is_boundary = idx + 1 < len(plan) and (
+                        plan[idx + 1][0] == "pause" or plan[idx + 1][3] != _seg_emotion
+                    )
+                    n_fade = min(fade_len, wav.shape[0] // 4)
+                    if n_fade > 0 and (prev_is_boundary or next_is_boundary):
+                        wav = wav.copy()
+                        if prev_is_boundary:
+                            wav[:n_fade] *= np.linspace(0.0, 1.0, n_fade, dtype=np.float32)
+                        if next_is_boundary:
+                            wav[-n_fade:] *= np.linspace(1.0, 0.0, n_fade, dtype=np.float32)
+
                     writer.write(wav)
                     total_frames += int(wav.shape[0])
+                    speech_done += 1
                     if progress_cb is not None:
-                        progress_cb(i + 1, total, "synthesizing")
+                        progress_cb(speech_done, total, "synthesizing")
         except BaseException:
             # Cancel or failure: don't leak a partial WAV.
             out_path.unlink(missing_ok=True)
@@ -268,8 +309,8 @@ class ChatterboxBackend(AudioBackend):
 
         actual_duration = total_frames / self._sample_rate
         logger.info(
-            "Chatterbox wrote %s — %.2fs audio in %.1fs wall (%d chunks)",
-            final_path, actual_duration, gen_seconds, total,
+            "Chatterbox wrote %s — %.2fs audio in %.1fs wall (%d chunks, %d pauses)",
+            final_path, actual_duration, gen_seconds, total, parsed.pauses_count,
         )
 
         return GenerationResult(
@@ -282,12 +323,14 @@ class ChatterboxBackend(AudioBackend):
                 "language": engine_kwargs.get("language_id") or "en",
                 "text": text,
                 "chunks": total,
+                "pauses": parsed.pauses_count,
+                "markup_used": parsed.used_markup,
                 "reference_clip_path": str(reference_clip) if reference_clip else None,
-                "emotion": emotion or DEFAULT_EMOTION,
+                "emotion": base_delivery["emotion"] if self.supports_delivery_knobs else None,
                 # Recorded so a take that reads well can be reproduced exactly.
-                "exaggeration": gen_kwargs.get("exaggeration"),
-                "cfg_weight": gen_kwargs.get("cfg_weight"),
-                "temperature": gen_kwargs.get("temperature"),
+                "exaggeration": base_delivery["exaggeration"] if self.supports_delivery_knobs else None,
+                "cfg_weight": base_delivery["cfg_weight"] if self.supports_delivery_knobs else None,
+                "temperature": base_delivery["temperature"],
                 "seed": seed,
                 "requested_output_format": requested_format,
                 "actual_output_format": actual_format,

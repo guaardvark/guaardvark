@@ -4,7 +4,7 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's license, and some of those rule out
-paid work. This page lists the 182 models and model files Guaardvark can
+paid work. This page lists the 183 models and model files Guaardvark can
 install, the license each one is under (34 licenses in all) and whether
 that license allows commercial use.
 
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the license tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 182 rows, 111 allow commercial use, 49 allow it with conditions, 18 do not, and 4 are not confirmed.
+Of the 183 rows, 112 allow commercial use, 49 allow it with conditions, 18 do not, and 4 are not confirmed.
 
 ## Video
 
@@ -135,6 +135,7 @@ Of the 182 rows, 111 allow commercial use, 49 allow it with conditions, 18 do no
 | Chatterbox Hebrew | CC BY 4.0 (model) | Not confirmed | The terms were not confirmed for commercial use; read the license before any paid work. |
 | Chatterbox Russian | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | Chatterbox Chinese | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| Chatterbox Turbo | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | Hybrid Demucs | [MIT (model code)](https://github.com/facebookresearch/demucs/) | Not confirmed. Torchaudio ships the Hybrid Demucs model code under the MIT license (Facebook, Inc. and its affiliates; the header of torchaudio/models/\_hdemucs.py). Its documentation names no separate license for the trained weights. It says they were trained in the original Demucs repository on the training and test sets of MUSDB-HQ and 150 extra songs from an internal database produced for Meta. | The terms were not confirmed for commercial use; read the license before any paid work. |
 | ACE-Step v1 3.5B | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | ACE-Step 1.5 | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |

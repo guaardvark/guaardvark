@@ -69,6 +69,8 @@ PLUGIN_DIR = PLUGIN_SOURCE_DIR
 SA3_CATALOG = "backends/stable_audio3_files.json"
 # Chatterbox Multilingual's pinned files, languages and memory estimate (shared with the sidecar).
 CHATTERBOX_MTL_CATALOG = "backends/chatterbox_mtl_files.json"
+# Chatterbox Turbo's pinned files and memory estimate (shared with the sidecar).
+CHATTERBOX_TURBO_CATALOG = "backends/chatterbox_turbo_files.json"
 # Hybrid Demucs' weights file, where it is fetched from, its sha256 and its memory peak
 # (shared with the sidecar).
 HDEMUCS_CATALOG = "backends/hdemucs_high_files.json"
@@ -158,6 +160,30 @@ AUDIO_FOUNDRY_MODELS: List[Dict[str, Any]] = [
         "size_gb": 3.0,
         "gated": False,
         # Installed only by its own Install button, never by "Install all missing".
+        "optional": True,
+    },
+    {
+        "id": "chatterbox-turbo",
+        "name": "Chatterbox Turbo",
+        "description": (
+            "Chatterbox in English that performs vocal reactions written into the script: "
+            "[laugh], [chuckle], [sigh], [gasp], [cough], [sniff], [clear throat], [groan] "
+            "and [shush]. It has no emotion or intensity controls, which stay with the "
+            "standard model, and cloning needs a clip longer than 5 seconds. Optional. "
+            "3.0 GB download."
+        ),
+        "group": "voice",
+        "license": "MIT",
+        "hf_repo": "ResembleAI/chatterbox-turbo",
+        "probe_file": "t3_turbo_v1.safetensors",
+        "required_files_catalog": CHATTERBOX_TURBO_CATALOG,
+        # tts_turbo.py ships in the chatterbox-tts build requirements-nodeps.txt pins.
+        "venv_url_requirement": "chatterbox-tts",
+        "allow_patterns": _plugin_catalog(CHATTERBOX_TURBO_CATALOG)["files"],
+        "local_weights": True,
+        # Sum of the catalog's files at the pinned revision (2,987,680,596 bytes).
+        "size_gb": 3.0,
+        "gated": False,
         "optional": True,
     },
     {
@@ -593,6 +619,17 @@ def chatterbox_multilingual_voices() -> Dict[str, Any]:
         "missing": missing,
         "install": {"id": entry["id"], "name": entry["name"]},
         "languages": languages,
+    }
+
+
+def chatterbox_turbo_info() -> Dict[str, Any]:
+    """The ``chatterbox.turbo`` part of GET /voices when the plugin is stopped."""
+    entry = get_entry("chatterbox-turbo")
+    missing = missing_hub_files(entry)
+    return {
+        "installed": not missing,
+        "missing": missing,
+        "install": {"id": entry["id"], "name": entry["name"]},
     }
 
 

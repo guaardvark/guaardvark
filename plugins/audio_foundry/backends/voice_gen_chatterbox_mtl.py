@@ -49,6 +49,7 @@ INSTALL_NAME = "Chatterbox Multilingual"
 ENGLISH = "en"
 MODEL_ENGLISH = "english"
 MODEL_MULTILINGUAL = "multilingual"
+MODEL_TURBO = "turbo"
 
 
 class UnsupportedLanguage(ValueError):
@@ -86,11 +87,17 @@ def wants_multilingual(params: dict[str, Any]) -> bool:
     """
     language = normalize_language(params.get("language"))
     model = str(params.get("chatterbox_model") or "").strip().lower() or None
-    if model not in (None, MODEL_ENGLISH, MODEL_MULTILINGUAL):
+    if model not in (None, MODEL_ENGLISH, MODEL_MULTILINGUAL, MODEL_TURBO):
         raise UnsupportedLanguage(
-            f"chatterbox_model must be '{MODEL_ENGLISH}' or '{MODEL_MULTILINGUAL}', not '{model}'")
+            f"chatterbox_model must be '{MODEL_ENGLISH}', '{MODEL_MULTILINGUAL}', or '{MODEL_TURBO}', not '{model}'")
     if model == MODEL_MULTILINGUAL:
         return True
+    if model == MODEL_TURBO:
+        if language not in (None, ENGLISH):
+            raise UnsupportedLanguage(
+                f"Chatterbox Turbo speaks English only, so it cannot read "
+                f"{languages()[language]}. Switch to Standard/Multilingual for that language.")
+        return False
     if model == MODEL_ENGLISH:
         if language not in (None, ENGLISH):
             raise UnsupportedLanguage(

@@ -37,6 +37,7 @@ from backends.hub_weights import (
     cached_hub_file,
     require_hub_files,
 )
+from backends.voice_markup import PauseSegment, parse_script
 
 logger = logging.getLogger(__name__)
 
@@ -293,29 +294,55 @@ class KokoroBackend(AudioBackend):
         # Route to the phonemizer of this voice's language.
         lang_code = self._lang_code_for(voice)
         pipeline = self._get_or_load_pipeline(lang_code)
-        spoken = self._text_for(pipeline, lang_code, text)
+        parsed = parse_script(text, keep_reactions=False)
 
         import numpy as np
         import soundfile as sf
 
-        logger.info("Kokoro generate: chars=%d voice=%s lang=%s", len(text), voice, lang_code)
+        logger.info("Kokoro generate: chars=%d voice=%s lang=%s pauses=%d",
+                    len(text), voice, lang_code, parsed.pauses_count)
         t0 = time.monotonic()
 
         # KPipeline streams tuples: (graphemes, phonemes, audio_tensor).
-        # We concatenate all audio chunks; each is a 1-D float tensor at 24 kHz.
+        # We concatenate all audio chunks and exact pause silence segments.
         segments = []
         words: list[dict[str, Any]] = []
         spoken_s = 0.0
-        for result in pipeline(spoken, voice=voice_path):
-            _, _, audio_tensor = result
-            arr = audio_tensor.cpu().numpy() if hasattr(audio_tensor, "cpu") else np.asarray(audio_tensor)
-            segments.append(arr)
-            if params.get("word_times"):
-                for token in getattr(result, "tokens", None) or []:
-                    if token.start_ts is not None and token.end_ts is not None:
-                        words.append({"text": token.text, "start": round(spoken_s + token.start_ts, 3),
-                                      "end": round(spoken_s + token.end_ts, 3)})
-                spoken_s += arr.shape[0] / self._sample_rate
+        fade_len = max(1, int(0.005 * self._sample_rate))
+        items = parsed.items
+        for idx, item in enumerate(items):
+            if isinstance(item, PauseSegment):
+                frames = int(round(item.duration_s * self._sample_rate))
+                if frames > 0:
+                    segments.append(np.zeros(frames, dtype=np.float32))
+                    spoken_s += frames / self._sample_rate
+                continue
+
+            spoken = self._text_for(pipeline, lang_code, item.text)
+            seg_parts = []
+            for result in pipeline(spoken, voice=voice_path):
+                _, _, audio_tensor = result
+                arr = audio_tensor.cpu().numpy() if hasattr(audio_tensor, "cpu") else np.asarray(audio_tensor)
+                arr = np.asarray(arr, dtype=np.float32)
+                seg_parts.append(arr)
+                if params.get("word_times"):
+                    for token in getattr(result, "tokens", None) or []:
+                        if token.start_ts is not None and token.end_ts is not None:
+                            words.append({"text": token.text, "start": round(spoken_s + token.start_ts, 3),
+                                          "end": round(spoken_s + token.end_ts, 3)})
+                    spoken_s += arr.shape[0] / self._sample_rate
+            if seg_parts:
+                block = np.concatenate(seg_parts) if len(seg_parts) > 1 else seg_parts[0]
+                prev_pause = idx > 0 and isinstance(items[idx - 1], PauseSegment)
+                next_pause = idx + 1 < len(items) and isinstance(items[idx + 1], PauseSegment)
+                n_fade = min(fade_len, block.shape[0] // 4)
+                if n_fade > 0 and (prev_pause or next_pause):
+                    block = block.copy()
+                    if prev_pause:
+                        block[:n_fade] *= np.linspace(0.0, 1.0, n_fade, dtype=np.float32)
+                    if next_pause:
+                        block[-n_fade:] *= np.linspace(1.0, 0.0, n_fade, dtype=np.float32)
+                segments.append(block)
         gen_seconds = time.monotonic() - t0
 
         if not segments:
@@ -354,6 +381,8 @@ class KokoroBackend(AudioBackend):
                 "voice": voice,
                 "language": kokoro_voices.language_label(lang_code),
                 "device": str(getattr(self._model, "device", "")) or None,
+                "pauses": parsed.pauses_count,
+                "markup_used": parsed.used_markup,
                 "requested_output_format": requested_format,
                 "actual_output_format": actual_format,
                 "generation_seconds": round(gen_seconds, 2),
@@ -381,18 +410,29 @@ class KokoroBackend(AudioBackend):
         voice_path = self._voice_path(voice)
         lang_code = self._lang_code_for(voice)
         pipeline = self._get_or_load_pipeline(lang_code)
-        spoken = self._text_for(pipeline, lang_code, text)
+        parsed = parse_script(text, keep_reactions=False)
 
         import numpy as np
         import soundfile as sf
         import io
 
         first = True
-        for _, _, audio_tensor in pipeline(spoken, voice=voice_path):
-            arr = audio_tensor.cpu().numpy() if hasattr(audio_tensor, "cpu") else np.asarray(audio_tensor)
-            buf = io.BytesIO()
-            sf.write(buf, arr, self._sample_rate, format='WAV')
-            buf.seek(0)
-            chunk = buf.read()
-            yield chunk, first
-            first = False
+        for item in parsed.items:
+            if isinstance(item, PauseSegment):
+                frames = int(round(item.duration_s * self._sample_rate))
+                if frames > 0:
+                    buf = io.BytesIO()
+                    sf.write(buf, np.zeros(frames, dtype=np.float32), self._sample_rate, format='WAV')
+                    buf.seek(0)
+                    yield buf.read(), first
+                    first = False
+                continue
+            spoken = self._text_for(pipeline, lang_code, item.text)
+            for _, _, audio_tensor in pipeline(spoken, voice=voice_path):
+                arr = audio_tensor.cpu().numpy() if hasattr(audio_tensor, "cpu") else np.asarray(audio_tensor)
+                buf = io.BytesIO()
+                sf.write(buf, arr, self._sample_rate, format='WAV')
+                buf.seek(0)
+                chunk = buf.read()
+                yield chunk, first
+                first = False

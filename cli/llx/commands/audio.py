@@ -71,10 +71,17 @@ def _system_voice(client) -> str:
 
 @audio_app.command("tts")
 def audio_tts(
-    text: str = typer.Argument(..., help="Text to speak"),
+    text: str = typer.Argument(..., help="Text to speak (supports [pause 1s], [angry]...[/angry], etc.)"),
     voice: str = typer.Option(None, "--voice", help="A voice id from 'guaardvark audio voices': "
                               "a built-in voice (af_heart) or a saved voice (clone:my-voice.wav). "
                               "Default: the system voice, when one is set"),
+    engine: str = typer.Option(None, "--engine", help="Speech backend: auto, chatterbox, or kokoro"),
+    emotion: str = typer.Option(None, "--emotion", help="Chatterbox emotion preset (flat, calm, sad, narration, neutral, warm, happy, emphatic, dramatic, angry, yell)"),
+    exaggeration: float = typer.Option(None, "--exaggeration", help="Chatterbox intensity (0.0-2.0)"),
+    cfg_weight: float = typer.Option(None, "--cfg-weight", help="Chatterbox pacing / reference adherence (0.0-1.0)"),
+    temperature: float = typer.Option(None, "--temperature", help="Chatterbox sampling variation (0.05-2.0)"),
+    seed: int = typer.Option(None, "--seed", help="Random seed for repeatable delivery"),
+    chatterbox_model: str = typer.Option(None, "--model", help="Chatterbox model: english, multilingual, or turbo"),
     no_play: bool = typer.Option(False, "--no-play", help="Make the file without playing it"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
@@ -85,6 +92,20 @@ def audio_tts(
     client = _client(server)
     try:
         body = {"text": text}
+        if engine:
+            body["backend"] = engine
+        if emotion:
+            body["emotion"] = emotion
+        if exaggeration is not None:
+            body["exaggeration"] = exaggeration
+        if cfg_weight is not None:
+            body["cfg_weight"] = cfg_weight
+        if temperature is not None:
+            body["temperature"] = temperature
+        if seed is not None:
+            body["seed"] = seed
+        if chatterbox_model:
+            body["chatterbox_model"] = chatterbox_model
         voice_id = (voice or "").strip() or _system_voice(client)
         if voice_id:
             # The other speech route would answer in a different voice, so a

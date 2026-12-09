@@ -1,18 +1,32 @@
-// Client-side definitions & helpers matching plugins/audio_foundry/backends/voice_markup.py.
+// Voice script markup for the Voice tab: the tags plugins/audio_foundry/backends/voice_markup.py
+// reads, the presets it applies, and the caret helpers the toolbar inserts them with.
 
+// Chatterbox's emotion presets: the same values as EMOTION_PRESETS in
+// plugins/audio_foundry/backends/voice_markup.py, which is what the voice is made with.
+// Shown on the sliders and in the Markup guide; names and notes are in audio.json.
 export const VOICE_EMOTION_PRESETS = {
-  flat:      { label: "Flat",      exaggeration: 0.25, cfg_weight: 0.60, temperature: 0.50, note: "Subdued, steady read" },
-  calm:      { label: "Calm",      exaggeration: 0.20, cfg_weight: 0.65, temperature: 0.45, note: "Quiet, gentle, controlled" },
-  sad:       { label: "Sad",       exaggeration: 0.25, cfg_weight: 0.35, temperature: 0.55, note: "Slower, softer, heavier cadence" },
-  narration: { label: "Narration", exaggeration: 0.40, cfg_weight: 0.50, temperature: 0.60, note: "Clear documentary / audiobook style" },
-  neutral:   { label: "Neutral",   exaggeration: 0.50, cfg_weight: 0.50, temperature: 0.80, note: "Balanced default delivery" },
-  warm:      { label: "Warm",      exaggeration: 0.60, cfg_weight: 0.45, temperature: 0.80, note: "Friendly and conversational" },
-  happy:     { label: "Happy",     exaggeration: 0.85, cfg_weight: 0.45, temperature: 0.90, note: "Bright, upbeat, energetic" },
-  emphatic:  { label: "Emphatic",  exaggeration: 0.75, cfg_weight: 0.40, temperature: 0.90, note: "Strong emphasis and punch" },
-  dramatic:  { label: "Dramatic",  exaggeration: 1.00, cfg_weight: 0.30, temperature: 1.00, note: "Theatrical pacing and intensity" },
-  angry:     { label: "Angry",     exaggeration: 1.25, cfg_weight: 0.35, temperature: 0.90, note: "Sharp, heated, forceful" },
-  yell:      { label: "Yell",      exaggeration: 1.45, cfg_weight: 0.30, temperature: 0.95, note: "Shouting / intense high-energy peak" },
+  flat:      { exaggeration: 0.25, cfg_weight: 0.60, temperature: 0.50 },
+  calm:      { exaggeration: 0.20, cfg_weight: 0.65, temperature: 0.45 },
+  sad:       { exaggeration: 0.25, cfg_weight: 0.35, temperature: 0.55 },
+  narration: { exaggeration: 0.40, cfg_weight: 0.50, temperature: 0.60 },
+  neutral:   { exaggeration: 0.50, cfg_weight: 0.50, temperature: 0.80 },
+  warm:      { exaggeration: 0.60, cfg_weight: 0.45, temperature: 0.80 },
+  happy:     { exaggeration: 0.85, cfg_weight: 0.45, temperature: 0.90 },
+  emphatic:  { exaggeration: 0.75, cfg_weight: 0.40, temperature: 0.90 },
+  dramatic:  { exaggeration: 1.00, cfg_weight: 0.30, temperature: 1.00 },
+  angry:     { exaggeration: 1.25, cfg_weight: 0.35, temperature: 0.90 },
+  yell:      { exaggeration: 1.45, cfg_weight: 0.30, temperature: 0.95 },
 };
+
+// Other names a script may use for a preset (EMOTION_ALIASES there).
+export const VOICE_EMOTION_ALIASES = {
+  calm: ["soft", "whisper"],
+  sad: ["somber"],
+  happy: ["excited"],
+  yell: ["shout", "scream"],
+};
+
+export const DEFAULT_VOICE_EMOTION = "neutral";
 
 export const VOICE_EMOTION_ORDER = [
   "neutral",
@@ -65,13 +79,8 @@ export const EXAMPLE_VOICE_SCRIPT = `[narration]Welcome back. Before we dive in,
 
 const RECOGNIZED_EMOTION_WORDS = new Set([
   ...Object.keys(VOICE_EMOTION_PRESETS),
-  "soft",
-  "whisper",
+  ...Object.values(VOICE_EMOTION_ALIASES).flat(),
   "whispering",
-  "somber",
-  "excited",
-  "shout",
-  "scream",
   "yelling",
 ]);
 
@@ -110,7 +119,7 @@ export const inspectVoiceScript = (text) => {
   let pauseSeconds = 0;
   const reactions = [];
 
-  const tokenRe = /\\\[([^\[\]\n]+)\]|\[([^\[\]\n]+)\]|(\r?\n[ \t]*\r?\n+)/g;
+  const tokenRe = /\\\[([^[\]\n]+)\]|\[([^[\]\n]+)\]|(\r?\n[ \t]*\r?\n+)/g;
   let pos = 0;
   let match;
   let lastWasPause = false;

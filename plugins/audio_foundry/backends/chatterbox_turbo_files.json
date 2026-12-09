@@ -1,0 +1,64 @@
+{
+  "hf_repo": "ResembleAI/chatterbox-turbo",
+  "hf_revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
+  "local_dir": "data/models/chatterbox-turbo",
+  "loader": "chatterbox/tts_turbo.py ChatterboxTurboTTS.from_local(folder, device): ve.safetensors, t3_turbo_v1.safetensors, s3gen_meanflow.safetensors, conds.pt, and the GPT2 BPE tokenizer files with added_tokens.json for paralinguistic reaction tags ([laugh], [chuckle], [sigh], [gasp], [cough], [sniff], [clear throat], [groan], [shush]). s3gen.safetensors is not read by from_local.",
+  "license": {
+    "name": "MIT",
+    "url": "https://huggingface.co/ResembleAI/chatterbox-turbo",
+    "note": "Every output carries Resemble AI's Perth watermark, applied by the package.",
+    "commercial": "yes"
+  },
+  "sample_rate": 24000,
+  "vram": {
+    "reserve_mb": 3200,
+    "exclusive": false,
+    "card": "16 GB card"
+  },
+  "files": [
+    "ve.safetensors",
+    "t3_turbo_v1.safetensors",
+    "s3gen_meanflow.safetensors",
+    "conds.pt",
+    "vocab.json",
+    "merges.txt",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "added_tokens.json"
+  ],
+  "verify_published_files": true,
+  "file_details_source": "Hugging Face API /api/models/ResembleAI/chatterbox-turbo?blobs=true at revision 749d1c1a46eb10492095d68fbcf55691ccf137cd.",
+  "file_details": {
+    "ve.safetensors": {
+      "bytes": 5695784,
+      "sha256": "f0921cab452fa278bc25cd23ffd59d36f816d7dc5181dd1bef9751a7fb61f63c"
+    },
+    "t3_turbo_v1.safetensors": {
+      "bytes": 1915480052,
+      "sha256": "fcf1f8c1d651bb7e3acd69ee5be269b4ac10c02980b7708213d598bc9f7cdf87"
+    },
+    "s3gen_meanflow.safetensors": {
+      "bytes": 1064875036,
+      "sha256": "d65cb687a2ed581ee6cc297e919ffefa63386944f42364ae13b78a594945514f"
+    },
+    "conds.pt": {
+      "bytes": 169454,
+      "sha256": "b1852099306fd6a7814eb9d0bd10186caba7249596cc23868f78a0eefbfa5033"
+    },
+    "vocab.json": {
+      "bytes": 999186
+    },
+    "merges.txt": {
+      "bytes": 456318
+    },
+    "tokenizer_config.json": {
+      "bytes": 3878
+    },
+    "special_tokens_map.json": {
+      "bytes": 470
+    },
+    "added_tokens.json": {
+      "bytes": 418
+    }
+  }
+}

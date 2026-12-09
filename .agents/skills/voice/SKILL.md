@@ -25,8 +25,10 @@ Piper works without it. `B=${GUAARDVARK_URL:-http://localhost:5000}`.
 ## Speak a line or a script
 
 Over MCP, call `generate_speech` (`text` up to 3000 characters, optional `voice` such as
-`af_heart`, `engine` auto | kokoro | chatterbox); it waits and returns the file with a download
-link. Cloning is not offered over MCP. Without MCP, or for the Chatterbox knobs, use REST:
+`af_heart`, `engine` auto | kokoro | chatterbox, and for Chatterbox `emotion`, `exaggeration`,
+`cfg_weight`, `temperature`, `seed` and `chatterbox_model` english | multilingual | turbo); it
+waits and returns the file with a download link. Cloning is not offered over MCP. The CLI has
+the same options: `guaardvark audio tts "..." --emotion sad --seed 7`. Without MCP, use REST:
 
 ```bash
 curl -s -X POST $B/api/audio-foundry/generate/voice -H 'Content-Type: application/json' -d '{
@@ -35,7 +37,8 @@ curl -s -X POST $B/api/audio-foundry/generate/voice -H 'Content-Type: applicatio
   "voice_id": "af_heart",       # Kokoro voice, or omit
   "emotion": "calm",            # Chatterbox preset, or omit
   "exaggeration": 0.5, "cfg_weight": 0.5, "temperature": 0.8,   # Chatterbox knobs, optional
-  "seed": 7, "output_format": "wav", "async": true
+  "seed": 7, "output_format": "wav", "async": true,
+  "chatterbox_model": "turbo"   # optional install: performs [laugh], [sigh] and other reactions
 }'
 ```
 - Short text returns the file directly (`path`, `document_id`). With `"async": true` or long
@@ -44,6 +47,15 @@ curl -s -X POST $B/api/audio-foundry/generate/voice -H 'Content-Type: applicatio
 - Multi-section narration with pauses: `POST $B/api/voice/narrate`
   `{"script": "...", "engine": "kokoro", "voice": "...", "pause_between_sections": 0.6, "output_format": "wav"}`.
 - Piper only: `POST $B/api/voice/text-to-speech {"text", "voice": "libritts"}` returns `audio_url`.
+
+## Script markup
+
+The text may carry tags; they are never spoken. Full list: `docs/VOICE_MARKUP_GUIDE.md`.
+
+- `[pause 1.5s]`, `[pause 500ms]`: exact silence (0.05 to 30 s). A blank line adds a 0.45 s breath. All engines.
+- `[angry]...[/angry]`, also `calm`, `sad`, `warm`, `happy`, `emphatic`, `dramatic`, `yell`, `flat`, `narration`, `neutral`: reads the wrapped words with that preset, then returns to the request's `emotion`. `[tone: sad]` holds until `[tone: reset]`. `[intensity 1.3]...[/intensity]`, `[pace 0.3]...[/pace]`, `[temperature 0.6]...[/temperature]` set one knob for a passage. Chatterbox Standard and Multilingual only.
+- `[laugh]`, `[chuckle]`, `[sigh]`, `[gasp]`, `[cough]`, `[sniff]`, `[clear throat]`, `[groan]`, `[shush]`: performed by Chatterbox Turbo (English, cloning needs a clip over 5 s). Other engines leave them out of the read.
+- Other bracketed text (`[sic]`, `[1]`) is read as written; `\[pause 1s]` reads a tag as words.
 
 ## Clone a voice (consent-gated)
 

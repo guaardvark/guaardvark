@@ -58,6 +58,16 @@ import MyVoices from "../components/audio/MyVoices";
 import SingInMyVoice from "../components/audio/SingInMyVoice";
 import VoiceConsentDialog from "../components/audio/VoiceConsentDialog";
 import VoiceClipManager from "../components/audio/VoiceClipManager";
+import VoiceMarkupToolbar from "../components/audio/VoiceMarkupToolbar";
+import VoiceMarkupLegendDialog from "../components/audio/VoiceMarkupLegendDialog";
+import {
+  DEFAULT_VOICE_EMOTION,
+  VOICE_EMOTION_ORDER,
+  VOICE_EMOTION_PRESETS,
+  insertPointTag,
+  inspectVoiceScript,
+  wrapSelectionWithTag,
+} from "../utils/voiceMarkup";
 import { confirmVoiceClipConsent, voiceClipAudioUrl, writeSong } from "../api/audioFoundryService";
 import { languageDefaultOf } from "../api/savedVoicesService";
 import { SONG_RECIPES } from "../config/songRecipes";
@@ -233,6 +243,8 @@ const DEFAULT_VOICE = "default";
 // the optional Chatterbox Multilingual install (this Manage-models id).
 const CHATTERBOX_ENGLISH = "en";
 const CHATTERBOX_MTL = "chatterbox-multilingual";
+// The optional English model that performs [laugh], [sigh] and the other reactions.
+const CHATTERBOX_TURBO = "chatterbox-turbo";
 
 // The engine a voice request will use (plugins/audio_foundry/backends/voice_gen.py):
 // in auto a reference clip means Chatterbox, a picked built-in voice means Kokoro.
@@ -251,14 +263,15 @@ const voiceEngine = (voiceBackend, voiceId, referenceClip) => {
 // `chatterboxLanguage`: the language Chatterbox speaks; any but English is
 // Chatterbox Multilingual's (plugins/audio_foundry/backends/chatterbox_mtl_files.json).
 // `chatterboxPack`: the language pack that language also needs (Hebrew, Russian),
-// or null.
-const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, languageRow, fxModel, chatterboxLanguage, chatterboxPack) => {
+// or null. `turbo`: English is spoken with Chatterbox Turbo, which has no Kokoro fallback.
+const idsForTab = (tab, voiceBackend, musicModel, voiceId, referenceClip, languageRow, fxModel, chatterboxLanguage, chatterboxPack, turbo) => {
   if (tab === 0) {
     const engine = voiceEngine(voiceBackend, voiceId, referenceClip);
     if (engine === "kokoro") return { ids: languageRow ? ["kokoro", languageRow] : ["kokoro"], any: false };
     if (chatterboxLanguage && chatterboxLanguage !== CHATTERBOX_ENGLISH) {
       return { ids: chatterboxPack ? [CHATTERBOX_MTL, chatterboxPack] : [CHATTERBOX_MTL], any: false };
     }
+    if (turbo) return { ids: [CHATTERBOX_TURBO], any: false };
     if (engine === "chatterbox") return { ids: ["chatterbox"], any: false };
     return { ids: ["chatterbox", "kokoro"], any: true };
   }
@@ -430,6 +443,11 @@ const SETTING_DEFAULTS = {
   music3Limit: null,
   voiceBackend: "auto",
   voiceId: DEFAULT_VOICE,
+  voiceEmotion: DEFAULT_VOICE_EMOTION,
+  voiceTurbo: false,
+  // Slider values moved away from the emotion's preset, {exaggeration, cfg_weight,
+  // temperature}; a knob left out reads the preset's value.
+  voiceDelivery: {},
 };
 
 const AudioFoundryPage = () => {
@@ -613,10 +631,24 @@ const AudioFoundryPage = () => {
     || (!musicLyrics.trim() && !(musicModel === "ace-step-1.5" && musicArrange));
   const [voiceBackend, setVoiceBackend] = useState(["auto", "chatterbox", "kokoro"].includes(opening.voiceBackend) ? opening.voiceBackend : "auto");
   const [voiceId, setVoiceId] = useState(opening.voiceId);
+  const [voiceEmotion, setVoiceEmotion] = useState(
+    VOICE_EMOTION_PRESETS[opening.voiceEmotion] ? opening.voiceEmotion : DEFAULT_VOICE_EMOTION,
+  );
+  const [voiceTurbo, setVoiceTurbo] = useState(!!opening.voiceTurbo);
+  const [voiceDelivery, setVoiceDelivery] = useState(
+    opening.voiceDelivery && typeof opening.voiceDelivery === "object" ? opening.voiceDelivery : {},
+  );
+  const [voiceSeed, setVoiceSeed] = useState("");
+  const [deliveryOpen, setDeliveryOpen] = useState(false);
+  const [markupGuideOpen, setMarkupGuideOpen] = useState(false);
+  const voiceScriptInput = useRef(null);
   // Saved once the catalog has had its say on a restored music model.
   useSaveSettings(
     SAVED_SETTINGS_PAGE,
-    { activeTab, duration, fxDuration, fxModel, musicModel, musicInstrumental, musicArrange, music3Limit, voiceBackend, voiceId },
+    {
+      activeTab, duration, fxDuration, fxModel, musicModel, musicInstrumental, musicArrange, music3Limit,
+      voiceBackend, voiceId, voiceEmotion, voiceTurbo, voiceDelivery,
+    },
     catalogChecked,
   );
   // Reset settings: back to a first visit's values; text, lyrics and tags stay.
@@ -633,6 +665,10 @@ const AudioFoundryPage = () => {
     setMusic3Limit(SETTING_DEFAULTS.music3Limit);
     setVoiceBackend(SETTING_DEFAULTS.voiceBackend);
     setVoiceId(SETTING_DEFAULTS.voiceId);
+    setVoiceEmotion(SETTING_DEFAULTS.voiceEmotion);
+    setVoiceTurbo(SETTING_DEFAULTS.voiceTurbo);
+    setVoiceDelivery(SETTING_DEFAULTS.voiceDelivery);
+    setVoiceSeed("");
   };
   const [voiceGroups, setVoiceGroups] = useState(FALLBACK_VOICES);
   // Chatterbox's languages from /voices ({code, label, preprocessor,
@@ -986,7 +1022,13 @@ const AudioFoundryPage = () => {
   const missingPack = multilingualInstalled
     ? chatterboxLanguages.map(requiredPack).find((pack) => pack && !packInstalled(pack)) || null
     : null;
-  const tabNeed = idsForTab(activeTab, voiceBackend, musicModel, voiceId, referenceClip, voiceLanguageRow, fxModel, spokenLanguage, chatterboxPack);
+  // Turbo speaks English only; another language goes to the Multilingual model.
+  const speaksWithTurbo = speaksWithChatterbox && voiceTurbo && spokenLanguage === CHATTERBOX_ENGLISH;
+  const turboInstalled = !!catalog.find((m) => m.id === CHATTERBOX_TURBO)?.installed;
+  const emotionPreset = VOICE_EMOTION_PRESETS[voiceEmotion] || VOICE_EMOTION_PRESETS[DEFAULT_VOICE_EMOTION];
+  const deliveryValue = (knob) => voiceDelivery[knob] ?? emotionPreset[knob];
+  const scriptInfo = inspectVoiceScript(voiceText);
+  const tabNeed = idsForTab(activeTab, voiceBackend, musicModel, voiceId, referenceClip, voiceLanguageRow, fxModel, spokenLanguage, chatterboxPack, speaksWithTurbo);
   const missingRows = missingCatalogRows(catalog, tabNeed.ids, tabNeed.any);
   const openModels = (modelId) => {
     setHighlightModelId(modelId || missingRows[0]?.id || null);
@@ -1025,6 +1067,20 @@ const AudioFoundryPage = () => {
         // English is left unsaid, so it speaks with the English model as
         // before, unless English has a default voice, which the language picks.
         if (spokenLanguage !== CHATTERBOX_ENGLISH || languageDefault) payload.language = spokenLanguage;
+        // Delivery is Chatterbox's: Kokoro reads the script's pauses and leaves the rest out.
+        if (speaksWithChatterbox) {
+          if (speaksWithTurbo) {
+            payload.chatterbox_model = "turbo";
+          } else {
+            if (voiceEmotion !== DEFAULT_VOICE_EMOTION) payload.emotion = voiceEmotion;
+            for (const knob of ["exaggeration", "cfg_weight"]) {
+              if (voiceDelivery[knob] != null) payload[knob] = voiceDelivery[knob];
+            }
+          }
+          if (voiceDelivery.temperature != null) payload.temperature = voiceDelivery.temperature;
+          const seed = voiceSeed.trim();
+          if (/^\d+$/.test(seed)) payload.seed = Number(seed);
+        }
       } else if (type === "fx") {
         endpoint = "/generate/fx";
         payload = { prompt: fxPrompt, duration_s: fxDuration, model: fxModel };
@@ -1328,6 +1384,29 @@ const AudioFoundryPage = () => {
     setLastWrite(null);
     handleMusicLyricsChange(value);
   };
+
+  // Voice script markup from the toolbar, at the caret or around the selection.
+  const editVoiceScript = (edit) => {
+    const box = voiceScriptInput.current;
+    const start = box && typeof box.selectionStart === "number" ? box.selectionStart : null;
+    const end = box && typeof box.selectionEnd === "number" ? box.selectionEnd : start;
+    const { text, selectionStart, selectionEnd } = edit(voiceText, start, end);
+    setVoiceText(text);
+    requestAnimationFrame(() => {
+      const el = voiceScriptInput.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(selectionStart, selectionEnd);
+    });
+  };
+  const insertVoiceTag = (tag) => editVoiceScript((text, start, end) => insertPointTag(text, start, end, tag));
+  const wrapVoiceEmotion = (emotion) => editVoiceScript((text, start, end) => wrapSelectionWithTag(text, start, end, emotion));
+  const pickVoiceEmotion = (emotion) => {
+    setVoiceEmotion(emotion);
+    // A preset sets every knob; sliders moved for the last one would hide it.
+    setVoiceDelivery({});
+  };
+  const setDeliveryKnob = (knob, value) => setVoiceDelivery((prev) => ({ ...prev, [knob]: value }));
 
   const insertSectionTag = (section) => {
     const tag = section === "Verse" ? nextVerseTag(musicLyrics) : `[${section}]`;
@@ -1738,15 +1817,38 @@ const AudioFoundryPage = () => {
                 {activeTab === 0 && (
                   <Stack spacing={3}>
                     <Typography variant="h6" sx={{ fontWeight: "bold" }}>{t("audio.voice.title")}</Typography>
-                    <TextField
-                      multiline
-                      rows={8}
-                      fullWidth
-                      variant="filled"
-                      placeholder={t("audio.voice.scriptPlaceholder")}
-                      value={voiceText}
-                      onChange={(e) => setVoiceText(e.target.value)}
-                      sx={{ "& .MuiFilledInput-root": { borderRadius: 2 } }}
+                    <Box>
+                      <TextField
+                        multiline
+                        minRows={8}
+                        maxRows={20}
+                        fullWidth
+                        variant="filled"
+                        placeholder={t("audio.voice.scriptPlaceholder")}
+                        value={voiceText}
+                        inputRef={voiceScriptInput}
+                        onChange={(e) => setVoiceText(e.target.value)}
+                        sx={{ "& .MuiFilledInput-root": { borderRadius: 2 } }}
+                      />
+                      {scriptInfo.spokenChars > 0 && (
+                        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.5, textAlign: "right" }}>
+                          {scriptInfo.pauseSeconds > 0
+                            ? t("audio.voice.scriptCountPauses", { chars: scriptInfo.spokenChars, seconds: scriptInfo.pauseSeconds })
+                            : t("audio.voice.scriptCount", { chars: scriptInfo.spokenChars })}
+                        </Typography>
+                      )}
+                    </Box>
+                    <VoiceMarkupToolbar
+                      emotionsUsed={speaksWithChatterbox && !speaksWithTurbo}
+                      reactionsUsed={speaksWithTurbo}
+                      onInsertPoint={insertVoiceTag}
+                      onWrapEmotion={wrapVoiceEmotion}
+                      onOpenGuide={() => setMarkupGuideOpen(true)}
+                    />
+                    <VoiceMarkupLegendDialog
+                      open={markupGuideOpen}
+                      onClose={() => setMarkupGuideOpen(false)}
+                      onInsertExample={setVoiceText}
                     />
                     <Stack direction="row" spacing={1}>
                       {["auto", "chatterbox", "kokoro"].map((b) => (
@@ -1844,6 +1946,144 @@ const AudioFoundryPage = () => {
                           </Button>
                         )}
                       </FormControl>
+                    )}
+                    {speaksWithChatterbox && (
+                      <Stack spacing={1.5}>
+                        {spokenLanguage === CHATTERBOX_ENGLISH && (
+                          <Box>
+                            <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mb: 0.5 }}>
+                              {t("audio.voice.chatterboxModel")}
+                            </Typography>
+                            <Stack direction="row" spacing={1}>
+                              {[false, true].map((turbo) => (
+                                <Tooltip key={String(turbo)} title={t(turbo ? "audio.voice.modelTurboHelp" : "audio.voice.modelStandardHelp")}>
+                                  <Chip
+                                    label={t(turbo ? "audio.voice.modelTurbo" : "audio.voice.modelStandard")}
+                                    clickable
+                                    onClick={() => setVoiceTurbo(turbo)}
+                                    sx={{
+                                      fontWeight: "bold",
+                                      backgroundColor: voiceTurbo === turbo ? "#9c27b0" : "rgba(255,255,255,0.05)",
+                                      color: "white",
+                                      "&:hover": { backgroundColor: "#7b1fa2" },
+                                    }}
+                                  />
+                                </Tooltip>
+                              ))}
+                            </Stack>
+                            <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.5 }}>
+                              {t(voiceTurbo ? "audio.voice.modelTurboHelp" : "audio.voice.modelStandardHelp")}
+                            </Typography>
+                            {voiceTurbo && !turboInstalled && (
+                              <Button size="small" onClick={() => openModels(CHATTERBOX_TURBO)} sx={{ mt: 0.5 }}>
+                                {t("audio.voice.installTurbo")}
+                              </Button>
+                            )}
+                          </Box>
+                        )}
+                        {!speaksWithTurbo && (
+                          <FormControl variant="filled" fullWidth size="small">
+                            <InputLabel>{t("audio.voice.emotion")}</InputLabel>
+                            <Select
+                              value={voiceEmotion}
+                              onChange={(e) => pickVoiceEmotion(e.target.value)}
+                              MenuProps={{ slotProps: { paper: { sx: { maxHeight: 360 } } } }}
+                              sx={{ borderRadius: 2 }}
+                            >
+                              {VOICE_EMOTION_ORDER.map((key) => (
+                                <MenuItem key={key} value={key}>
+                                  {t(`audio.voiceMarkup.emotion.${key}`)}
+                                  <Typography component="span" variant="caption" sx={{ opacity: 0.6, ml: "auto", pl: 2 }}>
+                                    {t(`audio.voiceMarkup.feel.${key}`)}
+                                  </Typography>
+                                </MenuItem>
+                              ))}
+                            </Select>
+                          </FormControl>
+                        )}
+                        <Box>
+                          <Button
+                            size="small"
+                            onClick={() => setDeliveryOpen((open) => !open)}
+                            endIcon={<ExpandMoreIcon sx={{ transform: deliveryOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />}
+                            sx={{ textTransform: "none", px: 0 }}
+                          >
+                            {t("audio.voice.fineTune")}
+                          </Button>
+                          <Collapse in={deliveryOpen}>
+                            <Paper variant="outlined" sx={{ p: 2, mt: 1, borderRadius: 2 }}>
+                              <Stack spacing={1.5}>
+                                {!speaksWithTurbo && (
+                                  <Box>
+                                    <Typography variant="caption" sx={{ fontWeight: "bold" }}>
+                                      {t("audio.voice.intensity", { value: deliveryValue("exaggeration").toFixed(2) })}
+                                    </Typography>
+                                    <Slider
+                                      value={deliveryValue("exaggeration")}
+                                      min={0}
+                                      max={2}
+                                      step={0.05}
+                                      onChange={(e, v) => setDeliveryKnob("exaggeration", v)}
+                                      sx={{ color: "#9c27b0" }}
+                                    />
+                                    <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                                      {t("audio.voice.intensityHelp")}
+                                    </Typography>
+                                  </Box>
+                                )}
+                                {!speaksWithTurbo && (
+                                  <Box>
+                                    <Typography variant="caption" sx={{ fontWeight: "bold" }}>
+                                      {t("audio.voice.pace", { value: deliveryValue("cfg_weight").toFixed(2) })}
+                                    </Typography>
+                                    <Slider
+                                      value={deliveryValue("cfg_weight")}
+                                      min={0}
+                                      max={1}
+                                      step={0.05}
+                                      onChange={(e, v) => setDeliveryKnob("cfg_weight", v)}
+                                      sx={{ color: "#9c27b0" }}
+                                    />
+                                    <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                                      {t("audio.voice.paceHelp")}
+                                    </Typography>
+                                  </Box>
+                                )}
+                                <Box>
+                                  <Typography variant="caption" sx={{ fontWeight: "bold" }}>
+                                    {t("audio.voice.variation", { value: deliveryValue("temperature").toFixed(2) })}
+                                  </Typography>
+                                  <Slider
+                                    value={deliveryValue("temperature")}
+                                    min={0.1}
+                                    max={1.5}
+                                    step={0.05}
+                                    onChange={(e, v) => setDeliveryKnob("temperature", v)}
+                                    sx={{ color: "#9c27b0" }}
+                                  />
+                                  <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                                    {t("audio.voice.variationHelp")}
+                                  </Typography>
+                                </Box>
+                                <TextField
+                                  label={t("audio.voice.seed")}
+                                  value={voiceSeed}
+                                  onChange={(e) => setVoiceSeed(e.target.value.replace(/\D/g, ""))}
+                                  helperText={t("audio.voice.seedHelp")}
+                                  size="small"
+                                  variant="filled"
+                                  slotProps={{ htmlInput: { inputMode: "numeric" } }}
+                                />
+                                {Object.keys(voiceDelivery).length > 0 && (
+                                  <Button size="small" onClick={() => setVoiceDelivery({})} sx={{ alignSelf: "flex-start", textTransform: "none" }}>
+                                    {t("audio.voice.resetDelivery", { emotion: t(`audio.voiceMarkup.emotion.${voiceEmotion}`) })}
+                                  </Button>
+                                )}
+                              </Stack>
+                            </Paper>
+                          </Collapse>
+                        </Box>
+                      </Stack>
                     )}
                     {voiceBackend !== "kokoro" && (
                       <Stack spacing={1.5}>
@@ -2676,6 +2916,44 @@ const AudioFoundryPage = () => {
                                 {t("audio.music.useSeed")}
                               </Button>
                             )}
+                            {activeTab === 0 && String(result.meta.backend || "").startsWith("chatterbox") && (
+                              <Button
+                                size="small"
+                                onClick={() => setVoiceSeed(String(result.meta.seed))}
+                                sx={{ minWidth: 0, p: 0, textTransform: "none" }}
+                              >
+                                {t("audio.monitor.useVoiceSeed")}
+                              </Button>
+                            )}
+                          </Grid>
+                        )}
+                        {activeTab === 0 && result.meta?.model && String(result.meta.backend || "").startsWith("chatterbox") && (
+                          <Grid size={6}>
+                            <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.model")}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: "bold" }}>{result.meta.model}</Typography>
+                          </Grid>
+                        )}
+                        {activeTab === 0 && result.meta?.emotion && (
+                          <Grid size={6}>
+                            <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.emotion")}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: "bold" }}>
+                              {t(`audio.voiceMarkup.emotion.${result.meta.emotion}`, { defaultValue: result.meta.emotion })}
+                            </Typography>
+                          </Grid>
+                        )}
+                        {activeTab === 0 && result.meta?.exaggeration != null && (
+                          <Grid size={6}>
+                            <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.delivery")}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: "bold", fontFamily: "monospace" }}>
+                              {[result.meta.exaggeration, result.meta.cfg_weight, result.meta.temperature]
+                                .map((v) => (v == null ? "—" : Number(v).toFixed(2))).join(" / ")}
+                            </Typography>
+                          </Grid>
+                        )}
+                        {activeTab === 0 && result.meta?.pauses > 0 && (
+                          <Grid size={6}>
+                            <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.pauses")}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: "bold" }}>{result.meta.pauses}</Typography>
                           </Grid>
                         )}
                         <Grid size={12}>

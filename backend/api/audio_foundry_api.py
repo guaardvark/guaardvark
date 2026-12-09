@@ -277,8 +277,15 @@ def voices():
         return _not_running("voice catalog unreadable")
     body = {"kokoro": kokoro, "plugin_running": False, "saved": _saved().list_voices(_voice_ref_dir())}
     try:
-        from backend.services.audio_foundry_models import chatterbox_multilingual_voices
-        body["chatterbox"] = {"type": "reference_clip", "multilingual": chatterbox_multilingual_voices()}
+        from backend.services.audio_foundry_models import (
+            chatterbox_multilingual_voices,
+            chatterbox_turbo_info,
+        )
+        body["chatterbox"] = {
+            "type": "reference_clip",
+            "multilingual": chatterbox_multilingual_voices(),
+            "turbo": chatterbox_turbo_info(),
+        }
     except Exception as e:  # noqa: BLE001 - the Kokoro list stands on its own
         logger.warning("Chatterbox language list unreadable: %s", e)
     return jsonify(body), 200
