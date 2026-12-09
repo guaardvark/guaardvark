@@ -2496,7 +2496,7 @@ const AudioFoundryPage = () => {
                     </Box>
                     {/* ACE-Step 1.5 plays a library recording again in another style. */}
                     <CoverMyRecording onOpenModels={openModels} />
-                    {/* Experimental; renders nothing unless its switch in Settings is on. */}
+                    {/* Experimental; while its switch in Settings is off, a line links there. */}
                     <SingInMyVoice
                       clips={voiceClipLibrary}
                       madeSong={result?.document_id ? { id: result.document_id } : null}

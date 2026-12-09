@@ -59,7 +59,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.4.4",
     "jsdom": "^31.0.1",
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.1"
   },
