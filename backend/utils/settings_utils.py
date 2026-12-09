@@ -216,6 +216,7 @@ ENV_VAR_MAP = {
     # The page store (services/page_store): every chat, memory, rule, document and output as a searchable
     # page; off unless set.
     "context_page_store": "GUAARDVARK_CONTEXT_PAGE_STORE",
+    "context_cards": "GUAARDVARK_CONTEXT_CARDS",
     # Commercial-safe models (services/model_license.py); off unless set.
     "commercial_safe_models": "GUAARDVARK_COMMERCIAL_SAFE_MODELS",
 }

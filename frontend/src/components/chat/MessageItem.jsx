@@ -9,6 +9,7 @@ import ReactMarkdown from "react-markdown";
 import PlanCard from "./PlanCard";
 import OutreachDraftCards from "./OutreachDraftCards";
 import SelfAnalysisSources from "./SelfAnalysisSources";
+import ContextUsedChips from "./ContextUsedChips";
 import { usePlanActions } from "./planActions";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
@@ -824,6 +825,8 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }
             {t("chat.message.unverified")}
           </Typography>
         )}
+        {/* What the reply looked up in earlier chats, outputs, memories and rules */}
+        {message.role === "assistant" && <ContextUsedChips items={message.contextUsed} />}
         {/* Feedback + narrate for assistant replies (not system/command rows) */}
         {message.role === "assistant" && !isCommand && !isProgress && message.content && typeof message.content === 'string' && message.content.length > 10 && (
           <>
@@ -980,6 +983,7 @@ MessageItem.propTypes = {
     synthesized: PropTypes.bool,
     verified: PropTypes.bool,
     extra_data: PropTypes.object,
+    contextUsed: PropTypes.array,
     message_id: PropTypes.number,
     request_id: PropTypes.string,
   }).isRequired,

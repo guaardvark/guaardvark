@@ -52,8 +52,9 @@ DEFAULT_ALLOW_TOOLS: List[str] = ["update_memory", "delete_memory"]
 # Registered tools MCP clients are not offered. inpaint_image runs the same
 # edit as edit_image under a second name, kept for chat's slash commands and
 # turn router; a client choosing between two names for one operation gains
-# nothing.
-DEFAULT_DENY_TOOLS: List[str] = ["inpaint_image"]
+# nothing. search_context and read_context read the chat's page store, which
+# is off by default; they are chat's until offering them to clients is decided.
+DEFAULT_DENY_TOOLS: List[str] = ["inpaint_image", "search_context", "read_context"]
 
 class Toolset(NamedTuple):
     """A named slice of the exposed tools, for a client that wants one focused server."""

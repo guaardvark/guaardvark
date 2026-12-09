@@ -453,6 +453,23 @@ def register_research_tools() -> List[str]:
     return registered
 
 
+def register_context_tools() -> List[str]:
+    """Register search_context and read_context, the lookup over the page store. Chat offers them only
+    while the context_cards setting is on."""
+    global _tool_categories
+    registered = []
+    try:
+        from backend.tools.context_tools import ReadContextTool, SearchContextTool
+
+        for tool in (SearchContextTool(), ReadContextTool()):
+            register_tool(tool)
+            registered.append(tool.name)
+            _tool_categories[tool.name] = "records"
+    except Exception as e:
+        logger.error(f"Failed to register context tools: {e}")
+    return registered
+
+
 def register_records_tools() -> List[str]:
     """Register the lookup over Guaardvark's own records (projects, clients, ...)"""
     global _tool_categories
@@ -977,6 +994,7 @@ def initialize_all_tools() -> ToolRegistry:
     _registered_tools.extend(register_system_tools())
     _registered_tools.extend(register_memory_tools())
     _registered_tools.extend(register_records_tools())
+    _registered_tools.extend(register_context_tools())
     _registered_tools.extend(register_research_tools())
     _registered_tools.extend(register_rag_tools())
     _registered_tools.extend(register_media_tools())

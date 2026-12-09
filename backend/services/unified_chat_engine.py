@@ -3040,7 +3040,8 @@ def _artifact_for_result(res) -> Optional[Dict[str, Any]]:
     return artifact
 
 
-def emit_message_saved(emit_fn, session_id: str, request_id, message_id, role: str = "assistant") -> None:
+def emit_message_saved(emit_fn, session_id: str, request_id, message_id, role: str = "assistant",
+                       context_used: Optional[List[dict]] = None) -> None:
     """Tell the client which database row a reply became.
 
     `chat:complete` is emitted before the assistant row is written, so it
@@ -3049,12 +3050,16 @@ def emit_message_saved(emit_fn, session_id: str, request_id, message_id, role: s
     if not emit_fn or message_id is None:
         return
     try:
-        emit_fn("chat:message_saved", {
+        payload = {
             "session_id": session_id,
             "request_id": request_id or "",
             "message_id": message_id,
             "role": role,
-        })
+        }
+        if context_used:
+            # What the reply looked up (search_context, read_context): the chat shows it under the reply.
+            payload["context_used"] = context_used
+        emit_fn("chat:message_saved", payload)
     except Exception as e:  # noqa: BLE001
         logger.debug(f"chat:message_saved emit failed (non-fatal): {e}")
 
@@ -3510,6 +3515,16 @@ class UnifiedChatEngine:
                 if will_capture(message):
                     selected_tools = [t for t in selected_tools if t != "save_memory"]
 
+            # The lookup over earlier chats, outputs, memories and rules, while the cards are on.
+            try:
+                from backend.services import context_cards
+                if context_cards.enabled() and allowed_tools is None:
+                    known = set(self.registry.list_tools())
+                    selected_tools = selected_tools + [t for t in ("search_context", "read_context")
+                                                       if t in known and t not in selected_tools]
+            except Exception as _cc_err:
+                logger.debug(f"context tools not offered: {_cc_err}")
+
             tool_list = build_concise_tool_list(self.registry, selected_tools)
             mcp_section = build_mcp_inventory_for_prompt(selected_tools)
             if mcp_section:
@@ -3615,6 +3630,19 @@ class UnifiedChatEngine:
 
         # 5. Build Ollama messages array — static content first for prefix cache
         ollama_messages = [{"role": "system", "content": system_prompt}]
+        # The cards (context_cards) go at the end of the system prompt: the prompt before them stays the
+        # same cached prefix, and one system message reads the same under every model's template.
+        try:
+            from backend.services import context_cards
+            if context_cards.enabled():
+                _cards = context_cards.core_block(
+                    self._chat_context_window(), model=model_name, session_id=session_id,
+                    project_id=getattr(self, "_project_id", None), tools_offered=not _skip_tools)
+                if _cards:
+                    ollama_messages[0]["content"] = f"{system_prompt}\n\n{_cards}"
+                    self._prov_note("context_cards_chars", len(_cards))
+        except Exception as _cards_err:
+            logger.debug(f"context cards left out: {_cards_err}")
         hold_rag_for_code = False
         if "search_codebase" in (selected_tools or []) and _asks_about_code(message):
             ollama_messages.append({"role": "system", "content": _code_search_nudge()})
@@ -7712,6 +7740,13 @@ You are a private, local AI assistant running on the user's own hardware. There 
         if tools:
             prov["tools"] = tools
         try:
+            from backend.services import context_cards
+            used = context_cards.pop_used(prov.get("request_id"))
+            if used:
+                prov["context_used"] = used
+        except Exception:
+            pass
+        try:
             from backend.services.agent_control_service import get_agent_control_service
             prov.update(get_agent_control_service().drain_recipe_usage())
         except Exception:
@@ -7787,7 +7822,8 @@ You are a private, local AI assistant running on the user's own hardware. There 
                 pass
         if new_id is not None and role == "assistant":
             emit_message_saved(getattr(self, "_emit_fn", None), session_id,
-                               getattr(self, "_request_id", None), new_id, role)
+                               getattr(self, "_request_id", None), new_id, role,
+                               context_used=((extra_data or {}).get("provenance") or {}).get("context_used"))
         return new_id
 
     def _maybe_summarize_session(self, session_id: str, keep_recent: int = 24, chunk_size: int = 24):

@@ -672,6 +672,59 @@ def set_rules_enabled():
     return success_response({"rules_enabled": enabled})
 
 
+def _save_settings(values: dict) -> None:
+    for key, value in values.items():
+        row = db.session.get(Setting, key)
+        if row:
+            row.value = value
+        else:
+            db.session.add(Setting(key=key, value=value))
+    db.session.commit()
+
+
+def _context_cards_state() -> dict:
+    from backend.services import context_cards, page_store
+
+    context_cards.forget_settings()
+    page_store._setting_cache.clear()
+    return {"enabled": context_cards.enabled(), "page_store": page_store.enabled(),
+            "about_you": context_cards.about_text(), "about_max": context_cards.ABOUT_CHARS}
+
+
+@settings_bp.route("/context_cards", methods=["GET"])
+def get_context_cards():
+    """The chat's cards (About you, Project Now, Index) and its lookup over earlier chats and outputs, and
+    the About-you text. Default: off."""
+    return success_response(_context_cards_state())
+
+
+@settings_bp.route("/context_cards", methods=["POST"])
+def set_context_cards():
+    if not request.is_json:
+        return error_response("Request must be JSON")
+    data = request.get_json() or {}
+    from backend.services import context_cards
+
+    values = {}
+    if "enabled" in data:
+        on = bool(data.get("enabled"))
+        values[context_cards.SETTING] = "true" if on else "false"
+        if on:
+            # The Index card and the lookup read the page store.
+            values["context_page_store"] = "true"
+    if "about_you" in data:
+        values[context_cards.ABOUT_SETTING] = str(data.get("about_you") or "").strip()[:context_cards.ABOUT_CHARS]
+    if not values:
+        return error_response("Nothing to change: send enabled or about_you")
+    try:
+        _save_settings(values)
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Failed to save context cards settings: {e}", exc_info=True)
+        return error_response("Failed to update setting", status_code=500)
+    return success_response(_context_cards_state())
+
+
 @settings_bp.route("/plan_mode_default", methods=["GET"])
 def get_plan_mode_default():
     """Whether new chats start in plan mode (research first, act on an

@@ -1088,3 +1088,22 @@ export const setChatKeepReady = async (enabled) => {
   if (typeof data === "object" && data !== null && data.error) throw new Error(data.error);
   return data;
 };
+
+// Chat cards (About you, Project Now, Index) and the lookup over earlier chats and outputs.
+export const getContextCards = async () => {
+  const response = await fetch(`${BASE_URL}/settings/context_cards`);
+  const data = await handleResponse(response);
+  if (typeof data === "object" && data !== null && data.error) throw new Error(data.error);
+  return data?.data ?? data;
+};
+
+export const setContextCards = async (changes) => {
+  const response = await fetch(`${BASE_URL}/settings/context_cards`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(changes),
+  });
+  const data = await handleResponse(response);
+  if (typeof data === "object" && data !== null && data.error) throw new Error(data.error);
+  return data?.data ?? data;
+};

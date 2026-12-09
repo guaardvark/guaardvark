@@ -4,6 +4,7 @@
 import React from "react";
 import PageLayout from "../components/layout/PageLayout";
 import MemoryManagementSection from "../components/settings/MemoryManagementSection";
+import AboutYouCard from "../components/settings/AboutYouCard";
 import { useUiTranslation } from "../i18n";
 
 // The section is self-contained (it fetches /api/memory and owns its dialogs),
@@ -13,6 +14,7 @@ const AgentMemoryPage = () => {
   const { t } = useUiTranslation();
   return (
     <PageLayout title={t("agents.memoryPage.title")} variant="standard">
+      <AboutYouCard />
       <MemoryManagementSection title={null} icon={null} />
     </PageLayout>
   );

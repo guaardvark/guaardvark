@@ -434,5 +434,18 @@
       "startFailed": "The camera could not start: {{reason}}",
       "ended": "The camera stopped (unplugged, or taken by another application)."
     }
+  },
+  "contextUsed": {
+    "label": "Used:",
+    "kinds": {
+      "chat": "Chat",
+      "output": "Made",
+      "memory": "Memory",
+      "rule": "Rule",
+      "doc": "Document",
+      "project": "Project",
+      "client": "Client",
+      "other": "Item"
+    }
   }
 }

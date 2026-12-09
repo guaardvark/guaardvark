@@ -1,6 +1,14 @@
 {
   "memoryPage": {
-    "title": "Agent Memory"
+    "title": "Agent Memory",
+    "aboutTitle": "About you",
+    "aboutHelp": "What you write here goes into every chat while cards are on, so the assistant knows who it is talking with. Up to {{max}} characters.",
+    "aboutPlaceholder": "Your name, what you work on, how you like answers",
+    "cardsSwitch": "Cards and lookup in chat",
+    "cardsHelp": "Each chat starts with this card, the project it is in and a short index of recent chats and things you made, and the assistant can look up earlier chats, outputs, memories and rules. Off by default.",
+    "save": "Save",
+    "saved": "Saved",
+    "saveFailed": "Could not save"
   },
   "groups": {
     "create": "Create",

@@ -652,16 +652,8 @@ def _disk_output_rows(conn, skip: set) -> Iterable[tuple]:
     if loras.is_dir():
         for full in sorted(loras.glob("*.safetensors")):
             rel = f"training/loras/{full.name}"
-            p = page(full, rel, f"lorafile:{full.name}", None)
-            side = full.with_suffix(".json")
-            if side.is_file():
-                try:
-                    out: list = []
-                    _describing_text(json.loads(side.read_text(encoding="utf-8")), out, [SIDE_CHARS])
-                    p["body"] = "\n".join(out + [p["body"]])
-                except (OSError, ValueError):
-                    pass
-            yield ("output", f"lora:{full.name}", [p])
+            # page() reads the LoRA's own JSON (subject, trigger word, base model) beside it.
+            yield ("output", f"lora:{full.name}", [page(full, rel, f"lorafile:{full.name}", None)])
 
 
 def _chat_and_disk_rows(conn) -> Iterable[tuple]:
