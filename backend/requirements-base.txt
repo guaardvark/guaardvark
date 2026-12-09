@@ -111,7 +111,7 @@ Pillow>=13.0.0  # aligned with requirements.txt. 13.0.0 is the fixed release: ev
 
 # ComfyUI / Video Generation Dependencies
 torchsde>=0.2.6
-sentencepiece>=0.2.2
+sentencepiece>=0.2.3
 kornia>=0.7.1
 spandrel>=0.4.2
 av>=18.1.0
