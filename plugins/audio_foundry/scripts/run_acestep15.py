@@ -46,7 +46,10 @@ Commands:
         "seed": null,                # null: a fresh one; the seed used is reported back
         "thinking": true,            # the 1.7B planner writes metadata and audio codes first;
                                      # with this and all three use_cot flags false it does not run
-        "out_path": "/abs/path/to/output.wav"
+        "out_path": "/abs/path/to/output.wav",
+        "task": "text2music",        # or "cover": a new take of src_path in the style given
+        "src_path": null,            # cover: the recording, an absolute path; its length is the cover's
+        "cover_strength": 0.6        # cover: 0..1, how closely it follows the recording
      }}
         -> {"ok": true, "samples": <int>, "channels": <int>, "duration_s": <float>,
             "sample_rate": <int, as written: 48000>, "seed": <int, the seed used>,
@@ -93,6 +96,8 @@ _PLANNER_BACKEND = "pt"
 
 _dit: Any = None
 _lm: Any = None
+# How the planner was loaded, so one put away for a cover comes back the same way.
+_planner_offload = False
 _protocol: Any = None
 
 
@@ -166,7 +171,7 @@ def _skip_miopen(torch: Any) -> bool:
 
 
 def _do_load() -> dict[str, Any]:
-    global _dit, _lm
+    global _dit, _lm, _planner_offload
     if _dit is not None:
         return {"ok": True}
 
@@ -188,7 +193,6 @@ def _do_load() -> dict[str, Any]:
         _eprint("[run_acestep15] ROCm: convolutions use PyTorch's kernels, not MIOpen")
     _block_downloads()
     from acestep.handler import AceStepHandler
-    from acestep.llm_inference import LLMHandler
 
     def load(offload: bool, offload_dit: bool) -> tuple[Any, Any, str | None]:
         _eprint(f"[run_acestep15] loading {cat['dit']} + {cat['planner']} from {root / 'checkpoints'} "
@@ -202,15 +206,11 @@ def _do_load() -> dict[str, Any]:
             del dit
             _free_cuda()
             return None, None, f"ACE-Step 1.5 could not load {cat['dit']}: {msg}"
-        lm = LLMHandler()
-        msg, ok = lm.initialize(
-            checkpoint_dir=str(root / "checkpoints"), lm_model_path=cat["planner"],
-            backend=_PLANNER_BACKEND, device="cuda", offload_to_cpu=offload, dtype=None,
-        )
-        if not ok:
-            del dit, lm
+        lm, err = _load_planner(offload)
+        if err:
+            del dit
             _free_cuda()
-            return None, None, f"ACE-Step 1.5 could not load its planner {cat['planner']}: {msg}"
+            return None, None, err
         return dit, lm, None
 
     # A catalog whose model cannot share the GPU with its planner declares its
@@ -226,13 +226,55 @@ def _do_load() -> dict[str, Any]:
         from acestep.gpu_config import get_gpu_config
         tier = get_gpu_config()
         _eprint(f"[run_acestep15] full load did not fit the GPU; loading again with offload ({tier.tier})")
-        dit, lm, err = load(True, bool(tier.offload_dit_to_cpu_default))
+        offload = True
+        dit, lm, err = load(offload, bool(tier.offload_dit_to_cpu_default))
     if err:
         return {"ok": False, "error": err}
 
     _dit, _lm = dit, lm
+    _planner_offload = offload
     _eprint(f"[run_acestep15] loaded (dtype={getattr(dit, 'dtype', '?')}, planner={_PLANNER_BACKEND})")
     return {"ok": True}
+
+
+def _load_planner(offload: bool) -> tuple[Any, str | None]:
+    """The 1.7B planner, loaded from the installed checkpoints, or (None, why not)."""
+    from acestep.llm_inference import LLMHandler
+
+    cat = catalog()
+    lm = LLMHandler()
+    msg, ok = lm.initialize(
+        checkpoint_dir=str(model_root(cat) / "checkpoints"), lm_model_path=cat["planner"],
+        backend=_PLANNER_BACKEND, device="cuda", offload_to_cpu=offload, dtype=None,
+    )
+    if not ok:
+        del lm
+        _free_cuda()
+        return None, f"ACE-Step 1.5 could not load its planner {cat['planner']}: {msg}"
+    return lm, None
+
+
+def _ensure_planner() -> str | None:
+    """Load the planner again when a cover put it away. None when it is there."""
+    global _lm
+    if _lm is not None:
+        return None
+    _eprint("[run_acestep15] loading the planner again after a cover")
+    _lm, err = _load_planner(_planner_offload)
+    return err
+
+
+def _put_planner_away() -> None:
+    """Free the planner's VRAM: a cover does not use it (acestep skip_lm_tasks).
+    With it loaded, a 207 s cover ran out of memory in its VAE encode on a 24 GB card
+    (4.49 GiB asked for, 1.14 GiB free); without it the same cover peaked at 19.84 GiB
+    (RX 7900 XTX, 2026-12-09)."""
+    global _lm
+    if _lm is None:
+        return
+    _lm = None
+    _free_cuda()
+    _eprint("[run_acestep15] planner put away for a cover")
 
 
 def _locked_metadata(params: dict[str, Any]) -> dict[str, str]:
@@ -355,8 +397,11 @@ def _expand_query(query: str, instrumental: bool, locked: dict[str, str]) -> tup
 
 def _do_plan(params: dict[str, Any]) -> dict[str, Any]:
     """Ask the loaded 1.7B planner for a caption, lyrics and metadata. No audio."""
-    if _lm is None:
+    if _dit is None:
         return {"ok": False, "error": "model not loaded — send 'load' first"}
+    err = _ensure_planner()
+    if err:
+        return {"ok": False, "error": err}
 
     query = (params.get("query") or params.get("style_prompt") or "").strip()
     if not query:
@@ -392,6 +437,31 @@ def _do_generate(params: dict[str, Any]) -> dict[str, Any]:
     from acestep.inference import GenerationConfig, GenerationParams, generate_music
     import soundfile as sf
 
+    task = params.get("task") or "text2music"
+    if task not in ("text2music", "cover"):
+        return {"ok": False, "error": f"unknown task: {task!r}"}
+    cover = task == "cover"
+    task_args: dict[str, Any] = {}
+    if cover:
+        src = Path(params.get("src_path") or "")
+        if not src.is_absolute() or not src.is_file():
+            return {"ok": False, "error": "The recording to cover was not found."}
+        try:
+            src_info = sf.info(str(src))
+        except Exception as e:  # noqa: BLE001 - soundfile names the format problem
+            return {"ok": False, "error": f"The recording to cover could not be read as audio: {e}"}
+        strength = min(1.0, max(0.0, float(params.get("cover_strength", 0.6))))
+        task_args = {"src_audio": str(src), "audio_cover_strength": strength}
+        # The cover takes its length from the recording (acestep locks it to the source).
+        params = {**params, "duration_s": src_info.frames / src_info.samplerate,
+                  "thinking": False, "use_cot_caption": False, "use_cot_metas": False,
+                  "use_cot_language": False}
+        _put_planner_away()
+    else:
+        err = _ensure_planner()
+        if err:
+            return {"ok": False, "error": err}
+
     style_prompt = params["style_prompt"]
     instrumental_only = bool(params.get("instrumental_only", False))
     # "[Instrumental]" plus the instrumental flag is how ACE-Step 1.5 documents a track
@@ -410,7 +480,8 @@ def _do_generate(params: dict[str, Any]) -> dict[str, Any]:
     use_cot_caption = bool(params.get("use_cot_caption", True))
 
     gen_params = GenerationParams(
-        task_type="text2music",
+        task_type=task,
+        **task_args,
         caption=style_prompt,
         lyrics=lyrics,
         instrumental=instrumental_only,
@@ -436,7 +507,9 @@ def _do_generate(params: dict[str, Any]) -> dict[str, Any]:
     torch.cuda.manual_seed_all(seed)
 
     _eprint(
-        f"[run_acestep15] generate style={style_prompt[:60]!r} duration={duration_s:.1f}s "
+        f"[run_acestep15] generate task={task}"
+        + (f" strength={task_args['audio_cover_strength']:.2f}" if cover else "")
+        + f" style={style_prompt[:60]!r} duration={duration_s:.1f}s "
         f"lyrics={len(lyrics)}-chars instrumental={instrumental_only} bpm={bpm} "
         f"cot_caption={use_cot_caption} thinking={gen_params.thinking} shift={gen_params.shift} seed={seed}"
     )

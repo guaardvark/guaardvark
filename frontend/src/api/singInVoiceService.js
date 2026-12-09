@@ -56,7 +56,17 @@ export const singInSavedVoice = async ({
     if (!message) throw coded("failed");
     throw Object.assign(new Error(message), { needsInstall: data?.needs_install || null });
   }
-  if (!job.job_id) throw coded("failed");
+  return followAudioFoundryJob(job, { signal, leaveSignal, onProgress, intervalMs });
+};
+
+/**
+ * Follow the Audio Foundry job `job` (`{job_id}`, as a 202 answered) to its
+ * end and resolve with its result. `onProgress`, `signal` and `leaveSignal`
+ * work as singInSavedVoice describes; so do the codes an Error carries.
+ */
+export const followAudioFoundryJob = async (job, { signal, leaveSignal, onProgress, intervalMs = 1500 } = {}) => {
+  const coded = (code) => Object.assign(new Error(code), { code });
+  if (!job?.job_id) throw coded("failed");
   const jobUrl = `${API_BASE}/audio-foundry/jobs/${encodeURIComponent(job.job_id)}`;
   // The start request is not tied to `signal`: abandoning it would leave a
   // queued job with no id to cancel it by.

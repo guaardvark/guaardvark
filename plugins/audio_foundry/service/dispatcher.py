@@ -271,8 +271,13 @@ class Dispatcher:
                     progress_cb=progress_cb, cancel_event=cancel_event, **params,
                 )
                 self._last_used[intent] = time.monotonic()
-                # Signal success to orchestrator so eviction timer can reset
-                self._release(intent)
+                if not backend.is_loaded:
+                    # The backend ended its own model process after this job
+                    # (an ACE-Step 1.5 cover does): the slot holds nothing now.
+                    self._forget_slot(intent)
+                else:
+                    # Signal success to orchestrator so eviction timer can reset
+                    self._release(intent)
                 
                 # Update dynamic VRAM estimate if possible
                 try:
@@ -293,6 +298,8 @@ class Dispatcher:
                 # memory goes back to the job that needed it.
                 if _is_oom(e):
                     self._drop_after_oom(intent, backend)
+                elif not backend.is_loaded:
+                    self._forget_slot(intent)
                 raise
 
     def plan(self, intent: Intent, **params: Any) -> dict[str, Any]:
@@ -784,6 +791,14 @@ class Dispatcher:
         except Exception as e:  # noqa: BLE001
             logger.warning("Unload of %s after out-of-memory failed: %s", backend.name, e)
         _hand_back_vram()
+
+    def _forget_slot(self, intent: Intent) -> None:
+        """A backend that unloaded itself: hand back what torch cached here and
+        tell the orchestrator the slot is empty. Runs with the intent lock held."""
+        with self._state_lock:
+            _hand_back_vram()
+            self._claimed.discard(intent)
+            self._orch.evict(f"{_SLOT_PREFIX}:{intent.value}")
 
     def _drop_after_oom(self, intent: Intent, backend: AudioBackend) -> None:
         """Unload a backend whose generation ran out of memory and forget its slot.
