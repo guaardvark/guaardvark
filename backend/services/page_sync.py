@@ -28,9 +28,11 @@ logger = logging.getLogger(__name__)
 
 OPS_KEY = "page_store_ops"
 SWEEP_KEY = "page_store_sweep"
-# A path under one of these is a generated output, not a document someone added.
+# A path starting with one of these is a generated output, not a document someone added. Anchored at the
+# start: an indexed copy of this repository has folders of the same names (plugins/audio_foundry,
+# components/audio) whose files are documents.
 OUTPUT_PATH = re.compile(
-    r"(^|/)(outputs|Images/(Image|Infographic)Batch_|Videos/VideoBatch_|generated_|varkvid|narrations|long_shots|"
+    r"^(data/)?(outputs/|Images/(Image|Infographic)Batch_|Videos/|generated_|varkvid|narrations|long_shots|"
     r"music_videos?|audio_foundry|Audio/)", re.I)
 OUTPUT_SOURCES = ("batch_generation", "audio_foundry", "comfyui", "chat", "infographic", "music_video",
                   "upscale", "video_pipeline", "varkvid")
