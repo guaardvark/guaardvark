@@ -31,6 +31,17 @@
     "standard": "Standard",
     "lightningMissing": "Lightning LoRA가 설치되지 않아 Lightning 테이크가 Standard 단계로 렌더링됩니다."
   },
+  "keyframeModel": {
+    "label": "키프레임 모델",
+    "noLora": "선택한 캐스트에 이 모델에 대한 LoRA가 없습니다",
+    "nestNote": "이 카메라 움직임은 한 장의 사진으로부터 키프레임을 외부로 확장합니다: {{model}}이 해당 사진을 렌더링하고, {{painter}}가 다른 사진들의 주변 환경을 그립니다."
+  },
+  "cast": {
+    "label": "캐스트",
+    "none": "없음",
+    "empty": "학습된 LoRA를 가진 캐스트 라이브러리 멤버가 없습니다",
+    "noSharedModel": "선택한 캐스트가 공유하는 모델에 대한 LoRA가 없습니다"
+  },
   "actions": {
     "makeKeyframes": "키프레임 생성",
     "renderTake": "테이크 렌더링",

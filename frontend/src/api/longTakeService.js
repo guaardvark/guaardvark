@@ -9,22 +9,24 @@ const BASE = `${API_BASE}/long-shot`;
 // File URLs arrive as /api/long-shot/<id>/file/...; put the API's host in front.
 export const longTakeFileUrl = (url) => (url ? `${API_BASE.replace(/\/api\/?$/, "")}${url}` : null);
 
-// { long_shots: [...], lightning_installed }
+// { long_shots: [...], limits, lightning_installed, default_keyframe_model,
+//   keyframe_models: [{id, label}], cast: [{id, name, kind, models: [id]}] }
 export const listLongTakes = async () => (await axios.get(BASE)).data;
 
 export const getLongTake = async (id) => (await axios.get(`${BASE}/${id}`)).data;
 
 // Starts the plan stage; the take comes back with status "running".
-export const createLongTake = async ({ brief, durationS, style, speedProfile }) =>
+export const createLongTake = async ({ brief, durationS, style, speedProfile, keyframeModel, subjectIds }) =>
   (await axios.post(BASE, {
     brief,
     duration_s: durationS,
     style: style || undefined,
-    settings: { speed_profile: speedProfile },
+    settings: { speed_profile: speedProfile, keyframe_model: keyframeModel || undefined, subject_ids: subjectIds || [] },
   })).data;
 
 // patch: { camera?, look?, keyframes?: [{index, frame?, source?, image?}],
-//          segments?: [{index, motion}], settings?: {speed_profile} }
+//          segments?: [{index, motion}],
+//          settings?: {speed_profile?, keyframe_model?, subject_ids?} }
 export const patchLongTakePlan = async (id, patch) => (await axios.patch(`${BASE}/${id}/plan`, patch)).data;
 
 export const replanLongTake = async (id) => (await axios.post(`${BASE}/${id}/replan`, {})).data;

@@ -31,6 +31,17 @@
     "standard": "Standard",
     "lightningMissing": "LoRAs Lightning nie są zainstalowane, więc ujęcie Lightning renderuje się w standardowej liczbie kroków."
   },
+  "keyframeModel": {
+    "label": "Model kluczowych klatek",
+    "noLora": "Wybrany obsada nie posiada LoRA dla tego modelu",
+    "nestNote": "Ten ruch kamery buduje kluczowe klatki na zewnątrz od jednego obrazu: {{model}} renderuje ten obraz, a {{painter}} maluje otoczenie na pozostałych."
+  },
+  "cast": {
+    "label": "Obsada",
+    "none": "Brak",
+    "empty": "Żaden członek Biblioteki Obsady nie posiada wytrenowanego LoRA",
+    "noSharedModel": "Nie posiada LoRA dla modelu, który jest współdzielony przez wybraną obsadę"
+  },
   "actions": {
     "makeKeyframes": "Utwórz kluczowe klatki",
     "renderTake": "Renderuj ujęcie",

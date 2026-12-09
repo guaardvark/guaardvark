@@ -31,6 +31,17 @@
     "standard": "Standard",
     "lightningMissing": "Die Lightning LoRAs sind nicht installiert, daher wird ein Lightning Take mit Standard-Schritten gerendert."
   },
+  "keyframeModel": {
+    "label": "Keyframe-Modell",
+    "noLora": "Die gewählte Besetzung hat kein LoRA für dieses Modell",
+    "nestNote": "Diese Kamerabewegung baut ihre Keyframes von einem Bild aus nach außen auf: {{model}} rendert dieses Bild, und {{painter}} malt die Umgebung in den anderen."
+  },
+  "cast": {
+    "label": "Besetzung",
+    "none": "Keine",
+    "empty": "Kein Mitglied der Besetzungs-Bibliothek hat ein trainiertes LoRA",
+    "noSharedModel": "Hat kein LoRA für ein Modell, das die gewählte Besetzung gemeinsam nutzt"
+  },
   "actions": {
     "makeKeyframes": "Keyframes erstellen",
     "renderTake": "Take rendern",

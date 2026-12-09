@@ -31,6 +31,17 @@
     "standard": "标准",
     "lightningMissing": "未安装 Lightning LoRA，因此 Lightning 镜头将以标准步数渲染。"
   },
+  "keyframeModel": {
+    "label": "关键帧模型",
+    "noLora": "所选角色在此模型中没有 LoRA",
+    "nestNote": "此摄像机移动从一张图片向外构建其关键帧：{{model}} 渲染该图片，而 {{painter}} 在其他图片中绘制周围环境。"
+  },
+  "cast": {
+    "label": "角色",
+    "none": "无",
+    "empty": "库中没有角色拥有训练好的 LoRA",
+    "noSharedModel": "没有所选角色共用的模型 LoRA"
+  },
   "actions": {
     "makeKeyframes": "生成关键帧",
     "renderTake": "渲染镜头",

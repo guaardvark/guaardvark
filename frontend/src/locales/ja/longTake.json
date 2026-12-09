@@ -31,6 +31,17 @@
     "standard": "Standard",
     "lightningMissing": "Lightning LoRAがインストールされていないため、LightningテイクはStandardステップでレンダリングされます。"
   },
+  "keyframeModel": {
+    "label": "キーフレームモデル",
+    "noLora": "選択されたキャストにはこのモデル用のLoRAがありません",
+    "nestNote": "このカメラ移動は、1枚の画像から外側に向かってキーフレームを構築します：{{model}}がその画像をレンダリングし、{{painter}}が他の画像に周囲を描き込みます。"
+  },
+  "cast": {
+    "label": "キャスト",
+    "none": "なし",
+    "empty": "キャストライブラリのメンバーに学習済みLoRAはありません",
+    "noSharedModel": "選択されたキャストが共有するモデル用のLoRAがありません"
+  },
   "actions": {
     "makeKeyframes": "キーフレームを作成",
     "renderTake": "テイクをレンダリング",

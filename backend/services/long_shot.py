@@ -47,6 +47,9 @@ logger = logging.getLogger(__name__)
 
 SEGMENT_MODEL = "wan22-14b-i2v"
 KEYFRAME_MODEL = "moss-image"
+# The model that paints the surroundings of a nested keyframe (masked
+# sampling around a kept middle), whichever model rendered the middle.
+NEST_MODEL = "moss-image"
 # Camera moves the choreographer may pick, and how their keyframes are built.
 # Measured 2026-12-04 on a 30 s push-in (dead forest to faces on a tree):
 # MOSS-Image Edit asked to "move the viewpoint forward" painted a new scene
@@ -359,6 +362,9 @@ def default_settings() -> Dict[str, Any]:
         "height": DEFAULT_CANVAS[1],
         "interpolation_multiplier": 2,
         "keyframe_model": KEYFRAME_MODEL,
+        # Cast Library members whose LoRAs render the keyframes; each needs a
+        # LoRA for keyframe_model (check_keyframe_choice).
+        "subject_ids": [],
         "keyframe_width": DEFAULT_KEYFRAME_CANVAS[0],
         "keyframe_height": DEFAULT_KEYFRAME_CANVAS[1],
         "nest_zoom": DEFAULT_NEST_ZOOM,
@@ -388,6 +394,64 @@ def default_settings() -> Dict[str, Any]:
     }
 
 
+def keyframe_choices() -> Dict[str, Any]:
+    """What a take's keyframes can be rendered with: the installed image models
+    and the Cast Library members that hold a LoRA, each with the models it has
+    a LoRA for. Needs an app context (reads the Cast Library)."""
+    from backend.models import Subject
+    from backend.services.cast_lora_selection import AUTO_MODELS, load_subject_lora_rows, member_options
+    from backend.services.media_model_registry import lora_compatible_with_inference
+    from backend.services.offline_image_generator import get_image_generator
+
+    meta = get_image_generator().get_available_models() or {}
+    models = [
+        {"id": mid, "label": info.get("label") or mid}
+        for mid, info in sorted(meta.items(), key=lambda kv: kv[1].get("order", 99))
+        if info.get("availability") == "ready" and mid not in AUTO_MODELS
+    ]
+    subjects = Subject.query.order_by(Subject.name).all()
+    rows = load_subject_lora_rows([s.id for s in subjects])
+    cast = []
+    for subject in subjects:
+        bases = list(member_options(subject, rows.get(subject.id) or []))
+        if not bases:
+            continue
+        cast.append({
+            "id": subject.id, "name": subject.name, "kind": subject.kind,
+            "models": [m["id"] for m in models if any(lora_compatible_with_inference(b, m["id"]) for b in bases)],
+        })
+    return {"models": models, "cast": cast}
+
+
+def check_keyframe_choice(model: str, subject_ids: List[int]) -> None:
+    """Refuse a keyframe model that is not installed, a cast member without a
+    LoRA, and a member whose LoRAs do not fit the model, before any render."""
+    choices = keyframe_choices()
+    labels = {m["id"]: m["label"] for m in choices["models"]}
+    if model not in labels:
+        raise LongShotError(f"{model} is not an installed image model")
+    cast = {c["id"]: c for c in choices["cast"]}
+    for sid in subject_ids:
+        member = cast.get(sid)
+        if member is None:
+            raise LongShotError(f"cast member {sid} has no trained LoRA")
+        if model not in member["models"]:
+            have = ", ".join(labels[m] for m in member["models"]) or "no installed model"
+            raise LongShotError(f"{member['name']} has no LoRA for {labels[model]}; its LoRAs fit {have}")
+
+
+def _subject_ids(value: Any) -> List[int]:
+    if value in (None, ""):
+        return []
+    if not isinstance(value, (list, tuple)):
+        raise LongShotError("subject_ids must be a list of Cast Library ids")
+    try:
+        ids = [int(v) for v in value]
+    except (TypeError, ValueError):
+        raise LongShotError("subject_ids must be a list of Cast Library ids") from None
+    return list(dict.fromkeys(ids))
+
+
 def create(brief: str, duration_s: float, *, style: Optional[str] = None,
            start_image: Optional[str] = None, end_image: Optional[str] = None,
            settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -398,6 +462,9 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
     for k, v in (settings or {}).items():
         if k in s and v is not None:
             s[k] = v
+    s["subject_ids"] = _subject_ids(s["subject_ids"])
+    if s["keyframe_model"] != KEYFRAME_MODEL or s["subject_ids"]:
+        check_keyframe_choice(s["keyframe_model"], s["subject_ids"])
     if s["seed"] is None:
         s["seed"] = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
     layout = segment_layout(duration_s, s["segment_model"])
@@ -506,10 +573,11 @@ def run_plan(project_id: str) -> Dict[str, Any]:
 
 
 def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
-    """Change plan text, keyframe sources or the speed profile. A changed
-    keyframe goes back to pending with the segments on both sides of it; a
-    changed motion sends only its own segment back; a changed camera, look or
-    speed sends every segment back."""
+    """Change plan text, keyframe sources, the keyframe model and cast, or the
+    speed profile. A changed keyframe goes back to pending with the segments on
+    both sides of it; a changed motion sends only its own segment back; a
+    changed camera, look or speed sends every segment back; a changed keyframe
+    model or cast sends back every keyframe that is not a supplied picture."""
     p = load(project_id)
     if p.get("status") == "running":
         raise LongShotError(f"the {p.get('stage')} stage is running")
@@ -530,6 +598,18 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
                 raise LongShotError(f"unknown speed profile {speed}")
         p["settings"]["speed_profile"] = speed
         stale_seg.update(range(len(plan["segments"])))
+    asked = patch.get("settings") or {}
+    if "keyframe_model" in asked or "subject_ids" in asked:
+        model = str(asked.get("keyframe_model") or p["settings"].get("keyframe_model") or KEYFRAME_MODEL)
+        ids = _subject_ids(asked["subject_ids"]) if "subject_ids" in asked else list(p["settings"].get("subject_ids") or [])
+        if model != p["settings"].get("keyframe_model") or ids != list(p["settings"].get("subject_ids") or []):
+            check_keyframe_choice(model, ids)
+            p["settings"].update(keyframe_model=model, subject_ids=ids)
+            for i, k in enumerate(plan["keyframes"]):
+                if k["source"] != "file":
+                    if k["status"] == "done":
+                        k["status"] = "stale"
+                    stale_kf.add(i)
     for row in patch.get("keyframes") or []:
         i = int(row.get("index", -1))
         if not 0 <= i < len(plan["keyframes"]):
@@ -788,16 +868,33 @@ def _still_session(p: Dict[str, Any], label: str):
 
 
 def _render_still(p: Dict[str, Any], prompt: str, out: str, seed: int) -> str:
-    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
-    from backend.services.stills_defaults import resolve_stills_defaults
+    """One keyframe on the take's keyframe model, as the Images page renders
+    that model; with a cast, through the Cast still pipeline, which loads each
+    member's LoRA for the model and puts its identity words in the prompt."""
     s = p["settings"]
     w, h = _keyframe_canvas(s)
-    sampling = resolve_stills_defaults(s["keyframe_model"], width=w, height=h)
+    ids = list(s.get("subject_ids") or [])
     with _still_session(p, "still"):
-        return ComfyUIImageGenerator().generate_image(
-            prompt=prompt, output_path=out, width=w, height=h, seed=seed,
-            steps=sampling["steps"], cfg=sampling["guidance"], model=s["keyframe_model"],
-        )
+        if ids:
+            from backend.services.character_still_pipeline import render_character_still
+            still = render_character_still(
+                prompt, subject_ids=ids, image_model=s["keyframe_model"], source="video",
+                width=w, height=h, seed=seed, output_path=out, keep_pipeline=False,
+            )
+        else:
+            from backend.services.stills_pipeline import run_stills_pipeline
+            still = run_stills_pipeline(
+                [prompt], model=s["keyframe_model"], width=w, height=h, seed=seed, source="video",
+                enhance="none", verbatim=True, output="path", output_dir=Path(out).parent, hold_gpu=False,
+            )[0]
+    if not still.success or not still.image_path:
+        raise LongShotError(still.error or "the keyframe did not render")
+    made = Path(still.image_path)
+    if made.resolve() != Path(out).resolve():
+        # A file the pipeline wrote beside the keyframes is ours to rename; one
+        # in its own output folder stays there.
+        (shutil.move if made.parent.resolve() == Path(out).parent.resolve() else shutil.copy2)(str(made), out)
+    return out
 
 
 def nest_canvas(inner_path: str, size: tuple, zoom: float, anchor, feather: int = NEST_FEATHER):
@@ -823,10 +920,9 @@ def _nest_still(p: Dict[str, Any], inner_path: str, prompt: str, out: str, seed:
     pixel for pixel."""
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     from backend.services.stills_defaults import resolve_stills_defaults
+    from backend.services.image_render_limits import resolve_canvas
     s = p["settings"]
-    if s["keyframe_model"] != "moss-image":
-        raise LongShotError("nested keyframes are built on MOSS-Image only so far")
-    w, h = _keyframe_canvas(s)
+    w, h, _ = resolve_canvas(int(s["keyframe_width"]), int(s["keyframe_height"]), NEST_MODEL)
     canvas, mask = nest_canvas(inner_path, (w, h), float(s.get("nest_zoom") or DEFAULT_NEST_ZOOM),
                                s.get("nest_anchor") or (0.5, 0.5))
     work = Path(out).with_suffix("")
@@ -834,11 +930,13 @@ def _nest_still(p: Dict[str, Any], inner_path: str, prompt: str, out: str, seed:
     canvas.save(canvas_path)
     mask.convert("RGB").save(mask_path)
     gen = ComfyUIImageGenerator()
+    if not gen._registry_installed(NEST_MODEL):
+        raise LongShotError("nested keyframes are painted by MOSS-Image, which is not installed")
     img_name = gen._upload_image_to_comfyui(canvas_path)
     mask_name = gen._upload_image_to_comfyui(mask_path)
     if not img_name or not mask_name:
         raise LongShotError("could not upload the keyframe canvas to ComfyUI")
-    sampling = resolve_stills_defaults(s["keyframe_model"], width=w, height=h)
+    sampling = resolve_stills_defaults(NEST_MODEL, width=w, height=h)
     wf = gen._build_moss_workflow(prompt=prompt, negative="", width=w, height=h, seed=seed,
                                   steps=sampling["steps"], cfg=sampling["guidance"])
     wf["load"] = {"class_type": "LoadImage", "inputs": {"image": img_name}}
@@ -850,7 +948,7 @@ def _nest_still(p: Dict[str, Any], inner_path: str, prompt: str, out: str, seed:
         "mask": ["load_mask", 0]}}
     wf["save"]["inputs"]["images"] = ["composite", 0]
     from backend.services.comfyui_image_generator import _registry_vram
-    return gen._run_edit_graph(wf, out, job="long_shot_nest", vram_mb=_registry_vram("moss-image"),
+    return gen._run_edit_graph(wf, out, job="long_shot_nest", vram_mb=_registry_vram(NEST_MODEL),
                                timeout=900, gpu_wait={"wait_s": 900})
 
 

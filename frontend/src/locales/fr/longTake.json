@@ -31,6 +31,17 @@
     "standard": "Standard",
     "lightningMissing": "Les LoRAs Lightning ne sont pas installés, une prise Lightning est donc rendue avec des étapes standard."
   },
+  "keyframeModel": {
+    "label": "Modèle d'image clé",
+    "noLora": "Le casting choisi n'a pas de LoRA pour ce modèle",
+    "nestNote": "Ce mouvement de caméra construit ses images clés vers l'extérieur à partir d'une image : {{model}} génère cette image, et {{painter}} peint les environs dans les autres."
+  },
+  "cast": {
+    "label": "Casting",
+    "none": "Aucun",
+    "empty": "Aucun membre de la Bibliothèque de casting n'a de LoRA entraîné",
+    "noSharedModel": "N'a pas de LoRA pour un modèle partagé par le casting choisi"
+  },
   "actions": {
     "makeKeyframes": "Créer les images clés",
     "renderTake": "Rendre la prise",

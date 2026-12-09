@@ -11,6 +11,7 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
@@ -20,6 +21,7 @@ import {
   FormControl,
   InputLabel,
   LinearProgress,
+  ListItemText,
   MenuItem,
   Select,
   Stack,
@@ -123,6 +125,11 @@ const LongTakePage = () => {
   const [duration, setDuration] = useState("30");
   const [look, setLook] = useState("");
   const [newSpeed, setNewSpeed] = useState(LIGHTNING);
+  // Image models and Cast Library members a take's keyframes can render with.
+  const [keyframeModels, setKeyframeModels] = useState([]);
+  const [cast, setCast] = useState([]);
+  const [newModel, setNewModel] = useState("");
+  const [newCast, setNewCast] = useState([]);
 
   const [cameraDraft, setCameraDraft] = useState("");
   const [lookDraft, setLookDraft] = useState("");
@@ -147,6 +154,9 @@ const LongTakePage = () => {
       setTakes(data.long_shots || []);
       if (data.limits) setLimits(data.limits);
       if (typeof data.lightning_installed === "boolean") setLightningInstalled(data.lightning_installed);
+      setKeyframeModels(data.keyframe_models || []);
+      setCast(data.cast || []);
+      if (data.default_keyframe_model) setNewModel((current) => current || data.default_keyframe_model);
     } catch (e) {
       setError(apiError(e) || t("longTake.errors.list"));
     }
@@ -224,7 +234,10 @@ const LongTakePage = () => {
   const durationValid = Number.isFinite(durationNumber) && durationNumber >= limits.min_s && durationNumber <= limits.max_s;
 
   const handleCreate = async () => {
-    const data = await apply(() => createLongTake({ brief: brief.trim(), durationS: durationNumber, style: look.trim(), speedProfile: newSpeed }));
+    const data = await apply(() => createLongTake({
+      brief: brief.trim(), durationS: durationNumber, style: look.trim(), speedProfile: newSpeed,
+      keyframeModel: newModel, subjectIds: newCast,
+    }));
     if (data?.id) {
       openTake(data.id);
       refreshList();
@@ -241,6 +254,31 @@ const LongTakePage = () => {
     if (!value || value === speed) return;
     if (take) apply(() => patchLongTakePlan(take.id, { settings: { speed_profile: value } }));
     else setNewSpeed(value);
+  };
+
+  const keyframeModel = take ? take.settings?.keyframe_model || "" : newModel;
+  const castIds = useMemo(() => (take ? take.settings?.subject_ids || [] : newCast), [take, newCast]);
+  // The models every member in `ids` has a LoRA for; null when no member is chosen.
+  const sharedModels = useCallback((ids) => {
+    const members = cast.filter((member) => ids.includes(member.id));
+    if (!members.length) return null;
+    return keyframeModels.map((m) => m.id).filter((id) => members.every((member) => member.models.includes(id)));
+  }, [cast, keyframeModels]);
+  const castModels = useMemo(() => sharedModels(castIds), [sharedModels, castIds]);
+  const modelLabel = (id) => keyframeModels.find((m) => m.id === id)?.label || id;
+
+  const chooseKeyframes = (model, ids) => {
+    if (take) apply(() => patchLongTakePlan(take.id, { settings: { keyframe_model: model, subject_ids: ids } }));
+    else {
+      setNewModel(model);
+      setNewCast(ids);
+    }
+  };
+  const changeCast = (e) => {
+    const ids = e.target.value;
+    const shared = sharedModels(ids);
+    // A member renders only on a model it has a LoRA for, so the model follows the cast.
+    chooseKeyframes(shared && !shared.includes(keyframeModel) ? shared[0] : keyframeModel, ids);
   };
 
   const needPicture = keyframes.filter((k) => k.status !== "done" || !k.path).length;
@@ -360,6 +398,64 @@ const LongTakePage = () => {
     </Box>
   );
 
+  // A take keeps its model even when that model is no longer installed.
+  const modelRows = keyframeModel && !keyframeModels.some((m) => m.id === keyframeModel)
+    ? [{ id: keyframeModel, label: keyframeModel }, ...keyframeModels]
+    : keyframeModels;
+  const keyframeChoice = (
+    <Box>
+      <Box sx={{ display: "flex", gap: 1.25 }}>
+        <FormControl variant="filled" size="small" disabled={locked} sx={{ flex: 1, minWidth: 0 }}>
+          <InputLabel>{t("longTake.keyframeModel.label")}</InputLabel>
+          <Select value={keyframeModel} onChange={(e) => chooseKeyframes(e.target.value, castIds)}>
+            {modelRows.map((m) => {
+              const noLora = Boolean(castModels) && !castModels.includes(m.id);
+              return (
+                <MenuItem key={m.id} value={m.id} disabled={noLora}>
+                  <ListItemText primary={m.label} secondary={noLora ? t("longTake.keyframeModel.noLora") : null} />
+                </MenuItem>
+              );
+            })}
+          </Select>
+        </FormControl>
+        <FormControl variant="filled" size="small" disabled={locked || !cast.length} sx={{ flex: 1, minWidth: 0 }}>
+          <InputLabel shrink>{t("longTake.cast.label")}</InputLabel>
+          <Select
+            multiple
+            displayEmpty
+            value={castIds}
+            onChange={changeCast}
+            renderValue={(ids) =>
+              ids.length
+                ? ids.map((id) => cast.find((member) => member.id === id)?.name || `#${id}`).join(", ")
+                : t(cast.length ? "longTake.cast.none" : "longTake.cast.empty")
+            }
+          >
+            {cast.map((member) => {
+              const chosen = castIds.includes(member.id);
+              // Refused when no installed model has a LoRA from every chosen member and this one.
+              const fits = chosen || (sharedModels([...castIds, member.id]) || []).length > 0;
+              return (
+                <MenuItem key={member.id} value={member.id} disabled={!fits}>
+                  <Checkbox size="small" checked={chosen} sx={{ py: 0 }} />
+                  <ListItemText
+                    primary={member.name}
+                    secondary={fits ? member.models.map(modelLabel).join(", ") : t("longTake.cast.noSharedModel")}
+                  />
+                </MenuItem>
+              );
+            })}
+          </Select>
+        </FormControl>
+      </Box>
+      {take?.nest_model && (
+        <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
+          {t("longTake.keyframeModel.nestNote", { model: modelLabel(keyframeModel), painter: modelLabel(take.nest_model) })}
+        </Typography>
+      )}
+    </Box>
+  );
+
   const takeCard = (
     <Box sx={{ p: 1.5 }}>
       <Stack spacing={1.25}>
@@ -416,6 +512,7 @@ const LongTakePage = () => {
                 sx={{ flex: 1 }}
               />
             </Box>
+            {keyframeChoice}
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, flexWrap: "wrap" }}>
               {speedSwitch}
               <Button
@@ -486,6 +583,8 @@ const LongTakePage = () => {
                 />
               </Box>
             )}
+
+            {plan && keyframeChoice}
 
             {running && (
               <Box>

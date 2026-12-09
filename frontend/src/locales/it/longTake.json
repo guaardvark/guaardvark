@@ -31,6 +31,17 @@
     "standard": "Standard",
     "lightningMissing": "I LoRA Lightning non sono installati, quindi un piano Lightning viene renderizzato con i passi standard."
   },
+  "keyframeModel": {
+    "label": "Modello keyframe",
+    "noLora": "Il cast scelto non ha un LoRA per questo modello",
+    "nestNote": "Questo movimento di camera costruisce i suoi keyframe verso l'esterno da un'immagine: {{model}} renderizza quell'immagine, e {{painter}} dipinge i dintorni nelle altre."
+  },
+  "cast": {
+    "label": "Cast",
+    "none": "Nessuno",
+    "empty": "Nessun membro della Libreria Cast ha un LoRA addestrato",
+    "noSharedModel": "Non ha un LoRA per un modello condiviso dal cast scelto"
+  },
   "actions": {
     "makeKeyframes": "Crea keyframes",
     "renderTake": "Renderizza piano",

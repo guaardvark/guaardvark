@@ -31,6 +31,17 @@
     "standard": "Padrão",
     "lightningMissing": "Os LoRAs Lightning não estão instalados, então uma tomada Lightning será renderizada em passos padrão."
   },
+  "keyframeModel": {
+    "label": "Modelo de keyframe",
+    "noLora": "O elenco escolhido não possui LoRA para este modelo",
+    "nestNote": "Este movimento de câmera constrói seus keyframes a partir de uma imagem: {{model}} renderiza essa imagem, e {{painter}} pinta os arredores nas outras."
+  },
+  "cast": {
+    "label": "Elenco",
+    "none": "Nenhum",
+    "empty": "Nenhum membro da Biblioteca de Elenco possui um LoRA treinado",
+    "noSharedModel": "Não possui LoRA para um modelo que o elenco escolhido compartilha"
+  },
   "actions": {
     "makeKeyframes": "Criar keyframes",
     "renderTake": "Renderizar tomada",

@@ -1,9 +1,10 @@
 """Long shots: one continuous camera move built from first/last-frame clips.
 
 POST  /api/long-shot                      {brief, duration_s, style?, start_image?, end_image?, settings?} -> plans it
-GET   /api/long-shot                      recent long shots, the length limits, whether the Lightning LoRAs are installed
+GET   /api/long-shot                      recent long shots, the length limits, whether the Lightning LoRAs are installed,
+                                          the image models and Cast Library members keyframes can render with
 GET   /api/long-shot/<id>                 the project, with file URLs
-PATCH /api/long-shot/<id>/plan            edit camera, look, keyframes[], segments[], settings.speed_profile
+PATCH /api/long-shot/<id>/plan            edit camera, look, keyframes[], segments[], settings.{speed_profile, keyframe_model, subject_ids}
 POST  /api/long-shot/<id>/keyframes/reorder   {order: [i]} current indices in their new order
 POST  /api/long-shot/<id>/keyframes/insert    {at, frame?, image?} a new keyframe in slot at
 DELETE /api/long-shot/<id>/keyframes/<i>  remove a keyframe and its picture file
@@ -76,7 +77,11 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         ]
         plan["segments"] = [{**s, "url": _url(pid, s.get("path"))} for s in plan["segments"]]
         view["plan"] = plan
-    view["lightning_installed"] = _lightning_installed((p.get("settings") or {}).get("segment_model"))
+    settings = p.get("settings") or {}
+    view["lightning_installed"] = _lightning_installed(settings.get("segment_model"))
+    # Set when nested keyframes are painted by another model than the one chosen.
+    nests = any(k.get("source") == "nest" for k in (p.get("plan") or {}).get("keyframes") or [])
+    view["nest_model"] = long_shot.NEST_MODEL if nests and settings.get("keyframe_model") != long_shot.NEST_MODEL else None
     return view
 
 
@@ -147,8 +152,15 @@ def create():
 def list_all():
     limits = {"min_s": long_shot.MIN_DURATION_S, "max_s": long_shot.MAX_DURATION_S,
               "segment_s": long_shot.segment_layout(long_shot.MIN_DURATION_S)["segment_s"]}
+    try:
+        choices = long_shot.keyframe_choices()
+    except Exception as e:  # noqa: BLE001 — the takes still list; the page keeps the default model
+        logger.warning("long shot: keyframe choices unavailable: %s", e)
+        choices = {"models": [], "cast": []}
     return jsonify({"long_shots": long_shot.list_projects(), "limits": limits,
-                    "lightning_installed": _lightning_installed()})
+                    "lightning_installed": _lightning_installed(),
+                    "default_keyframe_model": long_shot.KEYFRAME_MODEL,
+                    "keyframe_models": choices["models"], "cast": choices["cast"]})
 
 
 @bp.get("/<pid>")

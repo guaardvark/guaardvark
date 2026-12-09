@@ -31,6 +31,17 @@
     "standard": "Standaard",
     "lightningMissing": "De Lightning LoRAs zijn niet geïnstalleerd, dus wordt een Lightning take gerenderd met standaard stappen."
   },
+  "keyframeModel": {
+    "label": "Keyframe-model",
+    "noLora": "De gekozen cast heeft geen LoRA voor dit model",
+    "nestNote": "Deze camerabeweging bouwt zijn keyframes naar buiten vanaf één afbeelding: {{model}} rendert die afbeelding, en {{painter}} schildert de omgeving in de andere."
+  },
+  "cast": {
+    "label": "Cast",
+    "none": "Geen",
+    "empty": "Geen lid van de Cast Bibliotheek heeft een getrainde LoRA",
+    "noSharedModel": "Heeft geen LoRA voor een model dat de gekozen cast deelt"
+  },
   "actions": {
     "makeKeyframes": "Keyframes maken",
     "renderTake": "Take renderen",
