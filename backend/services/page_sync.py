@@ -187,6 +187,9 @@ def document_pages(d, extra_prompt: str = "") -> tuple:
              "tags": " ".join(x for x in (_tags(_get(d, "tags")), _get(d, "content_category") or "") if x)}
     meta = _get(d, "file_metadata")
     if is_output(path, meta):
+        parsed = _json(meta)
+        if isinstance(parsed, dict) and parsed.get("chat_session_id"):
+            scope["session_id"] = str(parsed["chat_session_id"])
         prompt = "\n".join(x for x in (_prompt_text(meta), extra_prompt) if x)
         body = "\n".join(x for x in (prompt, path, (_get(d, "content") or "")[:page_store.PAGE_CHARS]) if x)
         scope["tags"] = " ".join(x for x in (scope["tags"], output_words(path)) if x)
