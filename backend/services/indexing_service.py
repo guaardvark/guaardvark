@@ -1228,6 +1228,32 @@ def _ensure_lookup_indexes(table: str) -> None:
             logger.warning("Could not ensure lookup indexes on data_%s: %s", table, e)
 
 
+_tables_with_indexes: set = set()
+_tables_with_indexes_lock = threading.Lock()
+
+
+def _ensure_indexes_after_write(project_id=None, profile: Optional[str] = None) -> None:
+    """The lookup indexes on a table that has just been written, once per process.
+
+    The store is built before PGVectorStore creates its table on the first
+    insert, so a table born in a running process (a new profile's projection, a
+    fresh install's first document) had none of them until a restart built the
+    store again. Without the document_id index the stats count walked the whole
+    table once per document: 15,600 rows held the Settings page for minutes.
+    """
+    if _vector_backend() != "pgvector":
+        return
+    table = _pg_table_name(project_id, profile)
+    if not table or table in _tables_with_indexes:
+        return
+    with _tables_with_indexes_lock:
+        if table in _tables_with_indexes:
+            return
+        _ensure_document_id_index(table)
+        _ensure_lookup_indexes(table)
+        _tables_with_indexes.add(table)
+
+
 def _pg_connect():
     from backend.config import DATABASE_URL
     m = re.match(r"postgresql(?:\+\w+)?://([^:]+):([^@]+)@([^:/]+):(\d+)/(.+)", DATABASE_URL)
@@ -1536,6 +1562,7 @@ def index_document_into_profile(profile, documents: list, db_document, code_node
     # Passages whose text the base index already embedded keep that vector.
     _reuse_stored_embeddings(nodes, project_id)
     idx.insert_nodes(nodes)
+    _ensure_indexes_after_write(project_id, profile.name)
     if before is not None:
         purge_document_vectors(getattr(db_document, "id", None), project_id,
                                profile=profile.name, up_to_row=before)
@@ -1662,6 +1689,7 @@ def _copy_text_record_to_profiles(nodes: list, project_id=None, identity: Option
             if identity:
                 purge_nodes_by_metadata(identity, profile=profile.name, project_id=project_id)
             profile_index(profile.name, project_id).insert_nodes([copy.deepcopy(n) for n in nodes])
+            _ensure_indexes_after_write(project_id, profile.name)
         except Exception as e:  # noqa: BLE001 - the base copy stands
             logger.warning("Profile %s: text record not copied: %s", profile.name, e)
 
@@ -3823,6 +3851,7 @@ def add_text_to_index(text: str, metadata: Dict[str, Any], project_id: Optional[
                 return None  # empty content, not a failure
 
             local_index.insert_nodes(valid_nodes)
+            _ensure_indexes_after_write(project_id)
             _record_index_embedding_model(project_id)  # stamp the model the index was built with
             _copy_text_record_to_profiles(valid_nodes, project_id,
                                           _identity if replace_where and _identity else None)
@@ -4766,6 +4795,7 @@ def add_file_to_index(file_path: str, db_document: DBDocument, progress_callback
                             nodes, getattr(db_document, "project_id", None))
                     with _phase("insert_ms", timings):
                         index.insert_nodes(nodes)
+                    _ensure_indexes_after_write(getattr(db_document, "project_id", None))
                 finally:
                     if _dispatcher is not None:
                         try:
