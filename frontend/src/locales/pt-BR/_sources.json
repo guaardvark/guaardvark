@@ -6433,6 +6433,208 @@
       "out": "2ae76d4e12e2"
     }
   },
+  "clipBridge": {
+    "open": {
+      "en": "e47719236eb5",
+      "out": "41189109d067"
+    },
+    "openHelp": {
+      "en": "3ead85b9cb41",
+      "out": "c4ee1588744e"
+    },
+    "title": {
+      "en": "e47719236eb5",
+      "out": "41189109d067"
+    },
+    "intro": {
+      "en": "31d1626b424a",
+      "out": "2d235483b80f"
+    },
+    "clipA": {
+      "en": "f64801ec4413",
+      "out": "aa42dfd6e58c"
+    },
+    "clipAHelp": {
+      "en": "c9c65ad9fe54",
+      "out": "c2158bb2930f"
+    },
+    "clipB": {
+      "en": "f0adbca110e1",
+      "out": "cf4db345bcea"
+    },
+    "clipBHelp": {
+      "en": "bb362a0ab5ab",
+      "out": "28996e6f108e"
+    },
+    "choose": {
+      "en": "11124ddf4738",
+      "out": "3c144d493dad"
+    },
+    "change": {
+      "en": "64fbd995d3b6",
+      "out": "b7863d569e92"
+    },
+    "pickA": {
+      "en": "18d6555bf3c3",
+      "out": "1f6642ea2103"
+    },
+    "pickB": {
+      "en": "5fecd083c0f7",
+      "out": "a426717d8d7a"
+    },
+    "clipFacts": {
+      "en": "c8bb9c26ba39",
+      "out": "c8bb9c26ba39"
+    },
+    "prompt": {
+      "en": "2bb7844e9899",
+      "out": "53ec4f60154d"
+    },
+    "promptHelp": {
+      "en": "760d805ccb1b",
+      "out": "bc6c15eb3a07"
+    },
+    "size.label": {
+      "en": "b7152342a267",
+      "out": "430469732c78"
+    },
+    "size.quick": {
+      "en": "7ef6f2ac8c65",
+      "out": "778dc9d08add"
+    },
+    "size.draft": {
+      "en": "23d33e22acfc",
+      "out": "c3780328e449"
+    },
+    "size.full": {
+      "en": "10b28a8c1e44",
+      "out": "35e01c791885"
+    },
+    "size.help": {
+      "en": "a87e23336628",
+      "out": "0effa6ff2706"
+    },
+    "estimate": {
+      "en": "ac0fbfda4bba",
+      "out": "719de3c93a9c"
+    },
+    "estimateScaled": {
+      "en": "f5a42e838455",
+      "out": "6f29270c308e"
+    },
+    "shapeNote": {
+      "en": "97accfb4689c",
+      "out": "fdf189bea955"
+    },
+    "make": {
+      "en": "f22b526b8bac",
+      "out": "73bc1e1662c4"
+    },
+    "makeAnother": {
+      "en": "7640428ae16f",
+      "out": "90de1c0e42d4"
+    },
+    "stop": {
+      "en": "9e253470c876",
+      "out": "af45a0df2311"
+    },
+    "close": {
+      "en": "bbfa773e5a63",
+      "out": "7b2006fd7af8"
+    },
+    "delete": {
+      "en": "f6fdbe48dc54",
+      "out": "8e7c1314fe0b"
+    },
+    "deleteConfirm": {
+      "en": "4a93229b0b51",
+      "out": "b08eb214d5c0"
+    },
+    "progress": {
+      "en": "6f08e618320b",
+      "out": "6f08e618320b"
+    },
+    "progressOf": {
+      "en": "44d281008826",
+      "out": "7a24f668b7c8"
+    },
+    "phase.queued": {
+      "en": "8a3513dfbb47",
+      "out": "baa89db495d2"
+    },
+    "phase.preparing": {
+      "en": "a3661794d857",
+      "out": "2f20e577f156"
+    },
+    "phase.describing": {
+      "en": "70820bc56d61",
+      "out": "861e79388843"
+    },
+    "phase.gpu_wait": {
+      "en": "70f95642b354",
+      "out": "970c4bfdd97e"
+    },
+    "phase.sampling": {
+      "en": "f3bf1df7a8a5",
+      "out": "09338a9a3a51"
+    },
+    "phase.joining": {
+      "en": "e5ea0f0f752c",
+      "out": "74b226e4db47"
+    },
+    "phase.measuring": {
+      "en": "1669c6d32846",
+      "out": "ba64f2e6c875"
+    },
+    "stopped": {
+      "en": "0a9953edce1b",
+      "out": "d9ca629e0182"
+    },
+    "failed": {
+      "en": "39b4edf270cb",
+      "out": "495fcc73eb62"
+    },
+    "done": {
+      "en": "e4c5d7e33eee",
+      "out": "daec08509494"
+    },
+    "joins": {
+      "en": "8c78a602cd59",
+      "out": "c0b3050296fd"
+    },
+    "joinsFlagged": {
+      "en": "b9c003f11e29",
+      "out": "a7e037763c0f"
+    },
+    "filed": {
+      "en": "cafda45fb77e",
+      "out": "697f199998dd"
+    },
+    "bridgeOnly": {
+      "en": "2ee00e18a043",
+      "out": "edd56ca4a4d3"
+    },
+    "joined": {
+      "en": "76ebba5ce7d1",
+      "out": "de6283099f7a"
+    },
+    "jumpTo": {
+      "en": "05d0dfb585e6",
+      "out": "656e3805c6e9"
+    },
+    "recent": {
+      "en": "de848d251476",
+      "out": "6f5d65304c70"
+    },
+    "recentItem": {
+      "en": "db36f12bddc5",
+      "out": "db36f12bddc5"
+    },
+    "loadFailed": {
+      "en": "297f03cc89a3",
+      "out": "34e1cc0e815b"
+    }
+  },
   "code": {
     "page.buildUnavailable": {
       "en": "0c959edb5637",

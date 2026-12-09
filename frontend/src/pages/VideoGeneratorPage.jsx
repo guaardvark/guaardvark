@@ -106,6 +106,7 @@ import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { clearSavedSettings, readSavedSettings, savedValue, writeSavedSettings } from "../utils/savedSettings";
 import { restoredImage } from "../components/videogen/restoredImage";
 import ShareExportDialog from "../components/share/ShareExportDialog";
+import BridgeClipsDialog from "../components/videogen/BridgeClipsDialog";
 
 // Lazy import for VideoModelsModal
 const VideoModelsModal = lazyWithReload(() => import("../components/modals/VideoModelsModal"));
@@ -229,6 +230,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const [inputMode, setInputMode] = useState(opening.inputMode);
   const [promptsText, setPromptsText] = useState("");
   const [videoModelsModalOpen, setVideoModelsModalOpen] = useState(false);
+  const [bridgeOpen, setBridgeOpen] = useState(false);
 
   // Image selection state
   const [selectedImages, setSelectedImages] = useState([]); // Array of {id, path, thumbnailUrl, name}
@@ -2195,6 +2197,16 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         <ResetSettingsButton onReset={resetSettings} disabled={controlsDisabled} />
         <PagePrimaryAction>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Tooltip arrow title={t("clipBridge.openHelp")}>
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => setBridgeOpen(true)}
+            sx={{ textTransform: "none", borderRadius: 1, whiteSpace: "nowrap" }}
+          >
+            {t("clipBridge.open")}
+          </Button>
+          </Tooltip>
           {/* The span takes the tooltip while the button is disabled. */}
           <Tooltip arrow title={queueBlockedWhy}>
           <span>
@@ -2579,6 +2591,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           }}
         />
       </React.Suspense>
+
+      <BridgeClipsDialog open={bridgeOpen} onClose={() => setBridgeOpen(false)} />
 
       <ShareExportDialog
         open={Boolean(shareSource)}

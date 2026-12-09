@@ -35,6 +35,7 @@ from llx.commands.style import style_app
 from llx.commands.film_crew import film_crew_app
 from llx.commands.varkvid import varkvid_app
 from llx.commands.long_take import long_take_app
+from llx.commands.bridge import bridge_app
 from llx.commands.gif import gif
 from llx.commands.launch import launch
 from llx.commands.quality import quality_app
@@ -233,6 +234,7 @@ app.add_typer(style_app, name="style", rich_help_panel=_CREATE)
 app.add_typer(film_crew_app, name="film-crew", rich_help_panel=_CREATE)
 app.add_typer(varkvid_app, name="varkvid", rich_help_panel=_CREATE)
 app.add_typer(long_take_app, name="long-take", rich_help_panel=_CREATE)
+app.add_typer(bridge_app, name="bridge", rich_help_panel=_CREATE)
 app.command("gif", rich_help_panel=_CREATE)(gif)
 app.add_typer(quality_app, name="quality", rich_help_panel=_SYSTEM)
 app.add_typer(outreach_app, name="outreach", rich_help_panel=_AGENTS)

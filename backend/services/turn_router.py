@@ -113,6 +113,7 @@ DIRECT_TOOL_SIDE_EFFECT: Dict[str, str] = {
     "start_film_crew": "gpu_job",
     "generate_long_take": "gpu_job",
     "long_take_step": "gpu_job",
+    "bridge_clips": "gpu_job",
     # Renders on the CPU (melt); what it leaves behind is a video file in Files.
     "generate_varkvid": "file_db_write",
     # ffmpeg on the CPU; leaves a GIF in Files.

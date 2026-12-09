@@ -724,6 +724,15 @@ def register_image_tools() -> List[str]:
         logger.warning(f"Failed to register long take tools: {e}")
 
     try:
+        from backend.tools.clip_bridge_tools import BridgeClipsTool
+        register_tool(BridgeClipsTool())
+        registered.append("bridge_clips")
+        _tool_categories["bridge_clips"] = "image"
+        logger.debug("Registered: bridge clips tool")
+    except Exception as e:
+        logger.warning(f"Failed to register bridge clips tool: {e}")
+
+    try:
         from backend.tools.gif_tools import MakeGifTool
         register_tool(MakeGifTool())
         registered.append("make_gif")

@@ -1084,6 +1084,8 @@ TOOL_CONTEXT_KEYWORDS = {
                 ["generate_varkvid", "render_varkvid", "revise_varkvid"]),
     "long_take": (["long take", "long-take", "one continuous shot", "one-take shot", "unbroken shot"],
                   ["generate_long_take", "long_take_step"]),
+    "bridge_clips": (["bridge clip", "bridge the clips", "bridge two clips", "bridge between", "bridge these",
+                      "connect these clips", "connect the two clips", "join these two clips"], ["bridge_clips"]),
     # Offered on any GIF mention; the model picks it or generate_animation from their descriptions.
     "gif": (["gif", "gifs", "video to gif"], ["make_gif"]),
     "agent_control": (["virtual screen", "virtual display", "virtual computer", "virtual browser",
@@ -1184,7 +1186,7 @@ def _wants_image_tools(message: str) -> bool:
 # without asking for a render, neither offers nor runs them.
 _MEDIA_CREATE_TOOLS = frozenset(IMAGE_TOOLS) | {"generate_music_video", "start_film_crew", "generate_varkvid",
                                                  "make_gif", "render_varkvid", "revise_varkvid",
-                                                 "generate_long_take", "long_take_step"}
+                                                 "generate_long_take", "long_take_step", "bridge_clips"}
 # "Write a prompt for Z-Image and render it": the render is asked for without
 # an image noun. "Make it" is left out, as in "make it 300 words".
 _RENDER_IT_RE = re.compile(r"\b(?:generate|render)\s+(?:it|that|this|one|them)\b", re.IGNORECASE)

@@ -1267,6 +1267,42 @@ VIDEO_MODEL_REGISTRY = {
             # this is the ratio of one 81-frame clip at each speed (793 s
             # against 155 s, 832x480, 2026-11-23, see below).
             "standard_slowdown": 5.1,
+            # A bridge is one clip between two videos: the last lead_frames of
+            # the first are pinned at its start and the first tail_frames of the
+            # second at its end. After the first frame this model packs four
+            # frames into each latent step, so the tail run starts on a step
+            # boundary: 8 frames from frame 73 arrived at 1.68x the motion
+            # around it, 9 frames from frame 72 at 4.48x (640x352, Lightning,
+            # 2026-12-09).
+            #
+            # "canvases" lists the sizes a bridge has been rendered and looked
+            # at (2026-12-09, Lightning): one pan into a crane shot of the same
+            # harbor at each 16:9 size, and a five-second gap in one push-in at
+            # 9:16 and 1:1. Each was one continuous move; the hardest change
+            # where the bridge leaves or arrives was 1.3-2.4x the motion around
+            # it. Two shots with little in common (a close-up into a wide view)
+            # got a near cut at the start of the bridge, 3.2x, at 1280x736.
+            # "measured" is the render time of each size.
+            "bridge": {
+                "frames": 81, "fps": 16, "lead_frames": 9, "tail_frames": 8,
+                "canvases": {
+                    "16:9": {"full": [1280, 736], "draft": [832, 480], "quick": [640, 352]},
+                    "9:16": {"draft": [480, 832]},
+                    "1:1": {"draft": [640, 640]},
+                },
+                "measured": [
+                    {"date": "2026-12-09", "card_vram_gb": 16, "width": 640, "height": 352,
+                     "speed_profile": "lightx2v-4", "seconds": 124},
+                    {"date": "2026-12-09", "card_vram_gb": 16, "width": 832, "height": 480,
+                     "speed_profile": "lightx2v-4", "seconds": 149},
+                    {"date": "2026-12-09", "card_vram_gb": 16, "width": 1280, "height": 736,
+                     "speed_profile": "lightx2v-4", "seconds": 418},
+                    {"date": "2026-12-09", "card_vram_gb": 16, "width": 480, "height": 832,
+                     "speed_profile": "lightx2v-4", "seconds": 139},
+                    {"date": "2026-12-09", "card_vram_gb": 16, "width": 640, "height": 640,
+                     "speed_profile": "lightx2v-4", "seconds": 134},
+                ],
+            },
         },
         # An 8 GB card runs these experts with the weights kept in system memory.
         # Measured 2026-11-23 on ComfyUI 0.46.0 with a second process holding the

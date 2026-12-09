@@ -21,6 +21,7 @@ invent an endpoint.
 | a short film from a script or logline | `film-crew` | MCP `start_film_crew`; REST `/api/production` (two gates) |
 | a narrated explainer video from a brief or script | none | MCP `generate_varkvid`; REST `/api/varkvid` |
 | one continuous camera move of up to a minute (push-in, pull-back, pan, crane) | none | MCP `generate_long_take`, then `long_take_step`; REST `/api/long-shot` |
+| the footage between the end of one video and the start of another, and the two joined | none | MCP `bridge_clips`; REST `/api/clip-bridge` |
 | an animated GIF from a video already made | none | MCP `make_gif`; REST `/api/video-gif` |
 | narration, a spoken line, a cloned voice | `voice` | REST `/api/audio-foundry`, `/api/voice` |
 | a song, a beat, a sound effect | `music` | REST `/api/audio-foundry` |

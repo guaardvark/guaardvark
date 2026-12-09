@@ -98,6 +98,7 @@ STEP_KINDS: Dict[str, Dict[str, Any]] = {
                   "generate_varkvid": "a narrated explainer video from a brief",
                   "generate_long_take": "one continuous camera move of up to a minute",
                   "long_take_step": "read a long take, make its keyframes or render it",
+                  "bridge_clips": "the footage between the end of one video and the start of another",
                   "make_gif": "an animated GIF from an existing video",
                   "render_varkvid": "render a checked explainer plan",
                   "revise_varkvid": "change an explainer plan"},
