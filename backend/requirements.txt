@@ -169,7 +169,7 @@ imageio-ffmpeg==0.6.0
 piper-tts==1.8.0
 onnxruntime==1.30.0
 pydub==0.25.1
-librosa>=0.10.2  # Audio decode + duration probe in voice_api.py
+librosa>=0.11.0  # Audio decode + duration probe in voice_api.py
 numba>=0.61  # librosa's JIT; its numpy ceiling is what bounds the numpy line in constraints.txt
 soundfile>=0.14.0  # WAV/FLAC IO for voice_api + audio_foundry backends
 
