@@ -23,7 +23,13 @@ vi.mock("../common/MediaPickerDialog", () => ({
   ) : null),
 }));
 
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import SingInMyVoice from "./SingInMyVoice";
+
+const SettingsAt = () => {
+  const { pathname, hash } = useLocation();
+  return <div data-testid="settings-at">{pathname + hash}</div>;
+};
 
 const clips = [
   { id: "mine", filename: "mine.wav", display_name: "My voice", voice_id: "clone:mine.wav", consented: true },
@@ -44,12 +50,34 @@ beforeEach(() => {
 });
 
 describe("SingInMyVoice", () => {
-  it("shows nothing while the switch in Settings is off", async () => {
+  it("says it is off and links to the voice settings while the switch is off", async () => {
     getSingSetting.mockResolvedValue({ enabled: false });
-    const { container } = render(<SingInMyVoice clips={clips} madeSong={{ id: 4 }} />);
-    await waitFor(() => expect(getSingSetting).toHaveBeenCalled());
-    await act(async () => {});
-    expect(container).toBeEmptyDOMElement();
+    render(
+      <MemoryRouter initialEntries={["/audio"]}>
+        <Routes>
+          <Route path="/audio" element={<SingInMyVoice clips={clips} madeSong={{ id: 4 }} />} />
+          <Route path="/settings" element={<SettingsAt />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const hint = await screen.findByTestId("sing-off-hint");
+    expect(hint).toHaveTextContent("It is experimental and turned off");
+    expect(screen.queryByRole("button", { name: "Sing it in my voice" })).not.toBeInTheDocument();
+    fireEvent.click(within(hint).getByRole("link", { name: "turn it on in the voice settings" }));
+    // SettingsPage opens the voice settings dialog for this hash.
+    expect(await screen.findByTestId("settings-at")).toHaveTextContent("/settings#settings-voice");
+  });
+
+  it("offers the feature instead of the line once the switch is on", async () => {
+    getSingSetting.mockResolvedValue({ enabled: false });
+    const first = render(<MemoryRouter><SingInMyVoice clips={clips} /></MemoryRouter>);
+    await screen.findByTestId("sing-off-hint");
+    first.unmount();
+    // Turned on in Settings; the Music tab reads the switch again when it is shown.
+    getSingSetting.mockResolvedValue({ enabled: true });
+    render(<MemoryRouter><SingInMyVoice clips={clips} /></MemoryRouter>);
+    expect(await screen.findByRole("button", { name: "Sing it in my voice" })).toBeInTheDocument();
+    expect(screen.queryByTestId("sing-off-hint")).not.toBeInTheDocument();
   });
 
   it("shows nothing when the switch cannot be read", async () => {

@@ -348,6 +348,7 @@
     }
   },
   "sing": {
+    "offHint": "Sing it in my voice re-sings a song's vocal in one of your saved voices. It is experimental and turned off; <settingsLink>turn it on in the voice settings</settingsLink>.",
     "button": "Sing it in my voice",
     "buttonRunning": "Singing in your voice…",
     "buttonTooltip": "Experimental: re-sing a song's vocal in one of your saved voices.",
@@ -379,5 +380,32 @@
       "done": "Finishing",
       "working": "Working"
     }
+  },
+  "cover": {
+    "button": "Cover my recording",
+    "buttonRunning": "Covering your recording…",
+    "buttonTooltip": "Play a recording from the library again in another style, at its own length.",
+    "title": "Cover my recording",
+    "help": "ACE-Step 1.5 plays the recording again in the style you describe. The cover is as long as the recording (at most 240 s).",
+    "recording": "Recording: {{name}}",
+    "noRecording": "No recording chosen yet.",
+    "choose": "Choose a recording",
+    "chooseAnother": "Choose another",
+    "pickerTitle": "Choose a recording to cover",
+    "caption": "Style",
+    "captionPlaceholder": "e.g. death metal, growled male vocals, distorted guitars",
+    "lyrics": "Lyrics",
+    "lyricsHelp": "The words sung in the recording, with [Verse] and [Chorus] tags if you have them.",
+    "strength": "Follow the recording: {{value}}",
+    "markLoose": "Loosely",
+    "markClose": "Closely",
+    "close": "Close",
+    "working": "Covering the recording…",
+    "failed": "The cover did not finish.",
+    "resultPlayer": "Cover",
+    "saved": "Saved to the library.",
+    "cancel": "Cancel",
+    "again": "Cover again",
+    "start": "Cover"
   }
 }
