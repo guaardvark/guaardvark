@@ -125,6 +125,17 @@ class TestReplyBudget:
     def test_reply_reserve_never_takes_more_than_half(self):
         assert context_budget.reply_reserve(1500, 4096) == 750
 
+    def test_reply_budget_is_what_was_asked_when_it_fits(self):
+        assert context_budget.reply_budget(65536, 3000, 8192, 8192) == 8192
+
+    def test_reply_budget_shrinks_to_the_room_left(self):
+        assert context_budget.reply_budget(8192, 6000, 8192, 1024) == 2192
+
+    def test_reply_budget_keeps_the_reserve_when_the_estimate_overshoots(self):
+        # qwen3.5:4b, 4,096 window: estimated 4,272, counted 2,330; was num_predict 1.
+        reserve = context_budget.reply_reserve(4096, 1024, 0)
+        assert context_budget.reply_budget(4096, 4272, 1024, reserve) == reserve
+
     def test_estimate_starts_cautious(self):
         messages = [{"role": "user", "content": "x" * 3000}]
         raw = context_budget.raw_tokens(messages)
