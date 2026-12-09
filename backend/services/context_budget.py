@@ -150,6 +150,18 @@ def reply_reserve(window: int, answer_tokens: int, thinking_tokens: int = 0) -> 
     return min(wanted, cap, max(1, int(window) // 2))
 
 
+def reply_budget(window: int, estimated: int, wanted: int, reserve: int) -> int:
+    """num_predict for a call: what is ``wanted``, cut to the room the prompt
+    leaves, but never below the ``reserve`` set aside for the reply.
+
+    The estimate is a guess and runs high before a model's first counted call
+    (STARTING_RATIO): qwen3.5:4b in a 4,096 window was estimated at 4,272 and
+    counted at 2,330, and the room left (none) became a one-token reply. A prompt
+    that really fills the window is refitted on Ollama's own count afterwards."""
+    room = int(window) - int(estimated)
+    return max(1, min(int(wanted), max(int(reserve), room)))
+
+
 def record(**row) -> None:
     """Append one chat call to the ledger; never raises."""
     if not _live():
@@ -182,5 +194,5 @@ def _reset_for_tests() -> None:
 
 
 __all__: List[str] = [
-    "raw_tokens", "ratio", "estimate", "observe", "reply_reserve", "record", "filled_window",
+    "raw_tokens", "ratio", "estimate", "observe", "reply_reserve", "reply_budget", "record", "filled_window",
 ]
