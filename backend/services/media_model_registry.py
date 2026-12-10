@@ -440,6 +440,14 @@ IMAGE_FAMILY_SPECS: dict[str, dict[str, Any]] = {
         # and 33.5 let the render RAM stop abort step 0 twice, so the row carries the
         # LoRA peak plus a little room.
         "group_offload_at_or_below_vram_gb": 18.0, "group_offload_pin_rss_gb": 39.5,
+        # RAM when GUAARDVARK_ZIMAGE_USE_COMFYUI=1 sends Z-Image to ComfyUI: the
+        # offline pipeline's ram_gb above is not loaded then. Measured 2026-12-10,
+        # RX 7900 XTX (24 GB), 28 GB RAM, ComfyUI 0.46.0 in its own container with
+        # --cache-none, z_image_turbo_bf16 + qwen_3_4b + ae, 1024², 9 steps: the
+        # container's anonymous memory went from 2.9 GB idle to 13.6 GB, with and
+        # without a Cast LoRA (+10.7 GB); system MemAvailable fell from ~22.0 GB to
+        # 11.5 GB. Other card sizes and canvases not measured.
+        "comfyui_ram_gb": 11.0,
     },
     # Krea 2: native 2K, same canvas as Z-Image. The family row is Turbo
     # (8 steps, CFG-free); Raw overrides below. Model-offload peak ~14 GB on a
