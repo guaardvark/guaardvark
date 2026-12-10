@@ -55,7 +55,7 @@ _HELP_GROUPS: list[tuple[str, list[str]]] = [
     ("Local Coding (agentic)", ["ls", "cd", "pwd", "read", "grep", "edit", "run", "test", "todo", "diff", "apply", "undo"]),
     ("Backend Tools", ["tools", "tool"]),
     ("Context & State", ["context", "suggest", "analyze", "init", "load", "skills"]),
-    ("Multi-Modal Commands", ["imagine", "video", "music-video", "style", "film-crew", "varkvid", "long-take", "gif", "voice", "ingest", "agent", "web"]),
+    ("Multi-Modal Commands", ["imagine", "video", "music-video", "style", "film-crew", "varkvid", "long-take", "bridge", "gif", "voice", "ingest", "agent", "web"]),
     ("Admin Commands", ["jobs", "outreach", "logs", "backup", "family", "recipes"]),
     ("Studio Commands", ["plugins", "gpu", "audio", "swarm", "lessons", "mcp"]),
     ("Config Commands", ["config", "settings", "theme", "quality"]),
@@ -259,6 +259,7 @@ class SlashRouter:
         from llx.commands.film_crew import film_crew_app
         from llx.commands.varkvid import varkvid_app
         from llx.commands.long_take import long_take_app
+        from llx.commands.bridge import bridge_app
         from llx.commands.system import models_app
         from llx.commands.quality import quality_app
         from llx.commands.outreach import outreach_app
@@ -294,6 +295,7 @@ class SlashRouter:
             "film-crew": film_crew_app,
             "varkvid": varkvid_app,
             "long-take": long_take_app,
+            "bridge": bridge_app,
             "models": models_app,
             "quality": quality_app,
             "recipes": recipes_app,
