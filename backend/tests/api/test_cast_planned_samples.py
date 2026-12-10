@@ -2,7 +2,8 @@
 
 "Plan reference sheet" stores shots as ``planned``; Generate renders those rows
 instead of planning again; a shot without an image cannot be approved (the API
-refuses it); and planned rows approved before this change go back to planned.
+refuses it); planned rows approved before this change go back to planned; and
+Generate checks the sheet's model before the job starts.
 """
 from contextlib import contextmanager
 from pathlib import Path
@@ -106,6 +107,36 @@ def test_approve_accepts_a_sample_with_an_image_and_unapprove_always_works(clien
     with app.app_context():
         assert db.session.get(SubjectSample, drawn).approved
         assert not db.session.get(SubjectSample, legacy).approved
+
+
+def test_generate_is_refused_before_the_job_when_the_sheet_model_is_missing(client, app, monkeypatch):
+    sid = _subject(app)
+    sentence = "'zimage-turbo' is not installed (Tongyi-MAI/Z-Image-Turbo). Install it from Manage models"
+    monkeypatch.setattr(cg, "sheet_model_problem", lambda subject, use_lora=False: sentence)
+    monkeypatch.setattr("backend.utils.unified_progress_system.get_unified_progress",
+                        lambda: pytest.fail("no job may be created"))
+    resp = client.post(f"/api/cast-library/subjects/{sid}/generate", json={})
+    assert resp.status_code == 409
+    assert resp.get_json()["message"] == sentence
+
+
+def test_sheet_model_problem_names_a_missing_offline_base(app, monkeypatch):
+    sid = _subject(app)
+
+    class _Gen:
+        def missing_model_message(self, key):
+            return f"'{key}' is not installed"
+
+    monkeypatch.setattr(cg, "_resolve_cast_still_route",
+                        lambda s, loras: {"engine": "offline", "model_key": "zimage-turbo"})
+    monkeypatch.setattr("backend.services.offline_image_generator.get_image_generator",
+                        lambda *a, **k: _Gen())
+    with app.app_context():
+        assert cg.sheet_model_problem(db.session.get(Subject, sid)) == "'zimage-turbo' is not installed"
+    monkeypatch.setattr(cg, "_resolve_cast_still_route",
+                        lambda s, loras: {"engine": "comfy", "comfy_model": "flux-dev"})
+    with app.app_context():
+        assert cg.sheet_model_problem(db.session.get(Subject, sid)) is None
 
 
 class _FakeGate:

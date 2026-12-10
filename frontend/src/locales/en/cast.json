@@ -93,6 +93,7 @@
     "queued": "queued",
     "planned": "Planned",
     "approveNeedsImage": "A sample can be approved once it has an image",
+    "drawnWithBase": "Drawn with {{model}}, this character's train base",
     "failedSample": "failed",
     "shot": "Shot {{number}}",
     "angleUnverifiedHelp": "The vision check could not read this image, so the angle is the planned one and does not count toward framing coverage.",

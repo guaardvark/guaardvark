@@ -820,6 +820,13 @@ def dispatch_generate_samples(subject_id: int):
     # samples instead of wiping them. Pass append=false to start a clean slate.
     append = bool(body.get("append", True))
 
+    # The model that draws the sheet is checked before the job starts, so a base
+    # that is not installed is refused once instead of failing every shot (#530).
+    from backend.tasks.character_generation_tasks import sheet_model_problem
+    problem = sheet_model_problem(s, use_lora)
+    if problem:
+        return jsonify({"error": "sheet_model_missing", "message": problem}), 409
+
     from backend.celery_app import celery
     from backend.utils.unified_progress_system import get_unified_progress, ProcessType
 

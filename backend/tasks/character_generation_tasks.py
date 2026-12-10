@@ -155,6 +155,22 @@ def _resolve_cast_still_route(subject, lora_paths: list[str] | None = None) -> d
     }
 
 
+def sheet_model_problem(subject, use_lora: bool = False) -> str | None:
+    """Why the model that would draw this subject's sheet cannot render here, in
+    the sentence a render would fail with, or None when it can.
+
+    Checked before a Generate job starts, so a train base that is not installed
+    is refused once instead of failing every planned shot. Only the offline
+    engine is checked: ComfyUI routes report missing files themselves.
+    """
+    loras = [subject.lora_path] if use_lora and subject.lora_path else []
+    route = _resolve_cast_still_route(subject, loras)
+    if route.get("engine") != "offline" or not route.get("model_key"):
+        return None
+    from backend.services.offline_image_generator import get_image_generator
+    return get_image_generator().missing_model_message(route["model_key"])
+
+
 def _render_cast_still(
     *,
     route: dict,

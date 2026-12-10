@@ -625,7 +625,8 @@ const CastMemberPage = () => {
       startPolling();
     } catch (e) {
       setGenerateActive(false);
-      setError(formatUiError(e.response?.data?.error) || t('cast.errors.generateFailed'));
+      setError(e.response?.data?.message || formatUiError(e.response?.data?.error)
+        || t('cast.errors.generateFailed'));
     } finally {
       setBusy(false);
     }
@@ -1216,6 +1217,11 @@ const CastMemberPage = () => {
                   color={approvedCount > 0 ? 'success' : 'default'} variant="outlined" />
           </Box>
 
+          {!subject.lora_path && subject.base_model_name && (
+            <Typography variant="body2" sx={{ display: 'block', mb: 0.5 }}>
+              {t('cast.generate.drawnWithBase', { model: subject.base_model_name })}
+            </Typography>
+          )}
           <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 2 }}>
             {subject.lora_path ? (
               subject.base_model_name ? (
