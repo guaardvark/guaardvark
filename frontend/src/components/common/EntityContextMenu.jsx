@@ -1,9 +1,11 @@
 // Reusable context menu component for entity pages (Clients, Websites, Projects, Tasks)
 // Uses MUI Menu with anchorPosition pattern matching DocumentsContextMenu styling
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Menu, MenuItem, Divider, ListItemIcon, ListItemText } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
 const menuStyles = {
   '& .MuiPaper-root': {
@@ -31,7 +33,8 @@ const menuStyles = {
  * @param {Array} actions - array of action objects:
  *   { label, onClick, icon?, dividerBefore?, disabled?, color?, checked? }
  *   `checked` (true/false) marks one choice of a set, e.g. a tier; it draws a
- *   tick in the icon column. Falsy entries are skipped, so callers can write
+ *   tick in the icon column. An action with `children` (actions of the same
+ *   shape) opens them in place of the menu's items, under a way back. Falsy entries are skipped, so callers can write
  *   `cond && {...}` inline.
  *
  * Pair it with hooks/useContextMenu, which supplies anchorPosition and onClose.
@@ -40,7 +43,13 @@ const menuStyles = {
  */
 const EntityContextMenu = ({ anchorPosition, onClose, actions = [] }) => {
   const open = Boolean(anchorPosition);
-  const shown = actions.filter(Boolean);
+  // The submenu shown, kept with the position it was opened at so a menu
+  // opened again elsewhere starts at its top level.
+  const [sub, setSub] = useState(null);
+  const subAction = sub && sub.at === anchorPosition ? actions.filter(Boolean)[sub.index] : null;
+  const shown = subAction?.children
+    ? [{ label: subAction.label, icon: <ChevronLeftIcon fontSize="small" />, back: true }, ...subAction.children.filter(Boolean).map((a, i) => (i === 0 ? { ...a, dividerBefore: true } : a))]
+    : actions.filter(Boolean);
 
   if (!open || shown.length === 0) return null;
 
@@ -71,7 +80,10 @@ const EntityContextMenu = ({ anchorPosition, onClose, actions = [] }) => {
           <MenuItem
             key={`${index}-${action.label}`}
             onClick={() => {
+              if (action.back) return setSub(null);
+              if (action.children) return setSub({ index, at: anchorPosition });
               action.onClick?.();
+              setSub(null);
               onClose();
             }}
             disabled={action.disabled}
@@ -94,6 +106,7 @@ const EntityContextMenu = ({ anchorPosition, onClose, actions = [] }) => {
             ) : (
               action.label
             )}
+            {action.children && <ChevronRightIcon fontSize="small" sx={{ ml: 'auto', pl: 1, opacity: 0.7 }} />}
           </MenuItem>
         );
 

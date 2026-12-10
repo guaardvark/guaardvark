@@ -3,7 +3,7 @@
 // freely; `grid` below is LayoutContext's gridSettings.
 
 /** A card's title bar, in px: what a minimized card shows. */
-export const CARD_BAR_PX = 40;
+export const CARD_BAR_PX = 30;
 
 /** Width of the bars the stacked presets place down the right edge, in px. */
 export const BAR_PRESET_WIDTH_PX = 300;

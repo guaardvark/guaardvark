@@ -15,6 +15,7 @@ import CardBoard, { TILED } from "./CardBoard";
 const SPACING = { marginScale: 1, paddingScale: 1, barPx: TILED.barPx };
 import { barRows, clampToRows, fitRows, layoutBottom, narrowReflow, repackRows } from "./boardGeometry";
 import { loadBoardState, saveBoardState } from "./boardState";
+import { CardFrameContext, useCardTabs } from "./useCardTabs";
 import { useAvailableHeight, useBoardGestures, useCardStacking, useMeasuredWidth } from "./useBoard";
 import DashboardCardWrapper from "../dashboard/DashboardCardWrapper";
 import EntityContextMenu from "../common/EntityContextMenu";
@@ -154,6 +155,16 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
   colorsRef.current = colors;
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
+  const tabGroupsRef = useRef({});
+  // The save below, for the tab changes made before it is defined.
+  const saveRef = useRef(() => {});
+  const cardTabs = useCardTabs(
+    cards.map((card) => card.id),
+    (id) => cards.find((card) => card.id === id)?.title || id,
+    (tabGroups) => saveRef.current({ tabGroups }),
+  );
+  tabGroupsRef.current = cardTabs.groups;
+  const loadTabs = cardTabs.load;
   const gestures = useBoardGestures(
     useCallback(() => layoutRef.current, []),
     useCallback(() => minimizedRef.current, []),
@@ -167,6 +178,8 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
         setLayout(workspaceLayout(defaults, saved, version));
         // Colours belong to a card, not to an arrangement, so they outlive a new version.
         if (saved?.cardColors) setColors(saved.cardColors);
+        // Like colours, which cards share a card is the person's, whatever the arrangement.
+        if (saved?.tabGroups) loadTabs(saved.tabGroups);
         if (saved?.version === version) {
           if (saved.minimizedCards) setMinimized(saved.minimizedCards);
           if (saved.hiddenCards) setHidden(saved.hiddenCards);
@@ -180,7 +193,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     return () => {
       cancelled = true;
     };
-  }, [boardKey, version, defaults]);
+  }, [boardKey, version, defaults, loadTabs]);
 
   const save = useCallback(
     (next = {}) => {
@@ -192,11 +205,13 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
         cardColors: next.colors ?? colorsRef.current,
         minimizedCards: next.minimized ?? minimizedRef.current,
         hiddenCards: next.hidden ?? hiddenRef.current,
+        tabGroups: next.tabGroups ?? tabGroupsRef.current,
         lastSaved: new Date().toISOString(),
       }).catch((err) => console.warn(`${boardKey}: arrangement not saved:`, err));
     },
     [boardKey, version],
   );
+  saveRef.current = save;
 
   // On a narrow page the cards are shown stacked at a readable width instead of
   // shrinking; that view is derived and nothing done in it is kept.
@@ -208,7 +223,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
   const margin = CARD_MARGIN_PX * SPACING.marginScale;
   const padding = CONTAINER_PADDING_PX * SPACING.paddingScale;
   const shown = useMemo(() => {
-    const visible = layout.filter((item) => !hidden[item.i]);
+    const visible = layout.filter((item) => !hidden[item.i] && !cardTabs.tabbed.has(item.i));
     if (!reflow.isNarrow) return clampToRows(visible, boardRows);
     // A minimized card keeps a bar's worth of rows. The board draws that bar
     // in the rows it is fitted to, which are shorter than the grid's own, so
@@ -232,7 +247,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
       out = packed(rows);
     }
     return out;
-  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, padding, availHeight, COLS_COUNT, cardInset]);
+  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, cardTabs.tabbed, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, padding, availHeight, COLS_COUNT, cardInset]);
   // The shortest card is taken from the page's own arrangement, so resizing
   // one card small never tips the whole board into scrolling. The stacked
   // view fits too, when its rows would still be usable.
@@ -279,8 +294,9 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     setMinimized({});
     setColors({});
     setHidden({});
+    cardTabs.load({});
     stacking.reset();
-    save({ layout: defaults, minimized: {}, colors: {}, hidden: {} });
+    save({ layout: defaults, minimized: {}, colors: {}, hidden: {}, tabGroups: {} });
   };
 
   // A ready-made arrangement: every card shown and open, each in the preset's place.
@@ -349,7 +365,9 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
         onResizeStop={(reported) => onUserLayoutChange(reported, false)}
         renderCard={(item, isMinimized) => {
           const card = byId.get(item.i);
+          const onBoard = shown.map((placed) => placed.i);
           return (
+            <CardFrameContext.Provider value={cardTabs.frameFor(item.i, onBoard, (id) => byId.get(id)?.body)}>
             <DashboardCardWrapper
               id={`${boardKey}-${item.i}`}
               title={card.title}
@@ -365,6 +383,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
             >
               {card.body}
             </DashboardCardWrapper>
+            </CardFrameContext.Provider>
           );
         }}
       />

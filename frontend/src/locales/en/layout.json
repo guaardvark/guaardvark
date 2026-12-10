@@ -131,7 +131,12 @@
       "none": "None chosen"
     },
     "fullScreen": "Full screen",
-    "exitFullScreen": "Exit full screen"
+    "exitFullScreen": "Exit full screen",
+    "tabs": {
+      "addAsTab": "Add as a tab to…",
+      "ownCard": "Move {{card}} to its own card",
+      "separateAll": "Split the tabs into cards"
+    }
   },
   "power": {
     "button": "Power",
