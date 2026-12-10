@@ -16,6 +16,8 @@ const SPACING = { marginScale: 1, paddingScale: 1, barPx: TILED.barPx };
 import { barRows, clampToRows, fitRows, layoutBottom, narrowReflow, repackRows } from "./boardGeometry";
 import { loadBoardState, saveBoardState } from "./boardState";
 import { CardFrameContext, useCardTabs } from "./useCardTabs";
+import { layoutShortcutLabel, useLayoutShortcuts } from "./useLayoutShortcuts";
+import TextInputDialog from "../common/TextInputDialog";
 import { useAvailableHeight, useBoardGestures, useCardStacking, useMeasuredWidth } from "./useBoard";
 import DashboardCardWrapper from "../dashboard/DashboardCardWrapper";
 import EntityContextMenu from "../common/EntityContextMenu";
@@ -143,6 +145,11 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
   const [minimized, setMinimized] = useState({});
   const [colors, setColors] = useState({});
   const [hidden, setHidden] = useState({});
+  // Arrangements the person saved under a name: places, minimized, hidden and tabbed cards.
+  const [savedLayouts, setSavedLayouts] = useState([]);
+  const [namingLayout, setNamingLayout] = useState(false);
+  const savedLayoutsRef = useRef(savedLayouts);
+  savedLayoutsRef.current = savedLayouts;
   const loaded = useRef(false);
   const stacking = useCardStacking();
   const menu = useContextMenu();
@@ -180,6 +187,8 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
         if (saved?.cardColors) setColors(saved.cardColors);
         // Like colours, which cards share a card is the person's, whatever the arrangement.
         if (saved?.tabGroups) loadTabs(saved.tabGroups);
+        // Saved layouts name their cards, so they outlive a new version too.
+        if (Array.isArray(saved?.savedLayouts)) setSavedLayouts(saved.savedLayouts);
         if (saved?.version === version) {
           if (saved.minimizedCards) setMinimized(saved.minimizedCards);
           if (saved.hiddenCards) setHidden(saved.hiddenCards);
@@ -206,6 +215,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
         minimizedCards: next.minimized ?? minimizedRef.current,
         hiddenCards: next.hidden ?? hiddenRef.current,
         tabGroups: next.tabGroups ?? tabGroupsRef.current,
+        savedLayouts: next.savedLayouts ?? savedLayoutsRef.current,
         lastSaved: new Date().toISOString(),
       }).catch((err) => console.warn(`${boardKey}: arrangement not saved:`, err));
     },
@@ -310,6 +320,43 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     save({ layout: next, minimized: {}, hidden: {} });
   };
 
+  const known = new Set(defaults.map((item) => item.i));
+  const onlyKnown = (map) => Object.fromEntries(Object.entries(map || {}).filter(([id]) => known.has(id)));
+
+  const saveCurrentLayout = (label) => {
+    const entry = {
+      id: `saved-${Date.now()}`,
+      label,
+      layout: Object.fromEntries(layoutRef.current.map(({ i, x, y, w, h }) => [i, { x, y, w, h }])),
+      minimized: minimizedRef.current,
+      hidden: hiddenRef.current,
+      tabGroups: tabGroupsRef.current,
+    };
+    const next = [...savedLayoutsRef.current, entry];
+    setSavedLayouts(next);
+    save({ savedLayouts: next });
+  };
+
+  // A saved layout as it was, for the cards the page still has.
+  const applySavedLayout = (entry) => {
+    const next = defaults.map((item) => ({ ...item, ...(entry.layout?.[item.i] || {}) }));
+    const nextMinimized = onlyKnown(entry.minimized);
+    const nextHidden = onlyKnown(entry.hidden);
+    setLayout(next);
+    setMinimized(nextMinimized);
+    setHidden(nextHidden);
+    cardTabs.load(entry.tabGroups || {});
+    tabGroupsRef.current = entry.tabGroups || {};
+    stacking.reset();
+    save({ layout: next, minimized: nextMinimized, hidden: nextHidden, tabGroups: tabGroupsRef.current });
+  };
+
+  const removeSavedLayout = (id) => {
+    const next = savedLayoutsRef.current.filter((entry) => entry.id !== id);
+    setSavedLayouts(next);
+    save({ savedLayouts: next });
+  };
+
   const hideCard = (cardId) => {
     const next = { ...hiddenRef.current, [cardId]: true };
     setHidden(next);
@@ -328,11 +375,24 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
 
   // The same items on a card's bar and on the empty board: tiled cards can leave no board to right-click.
   const offered = presets || standardPresets(defaults, COLS_COUNT, t, boardRows);
+  // Every layout the page offers, in menu order; the first nine have shortcuts.
+  const layoutChoices = [
+    ...offered.map((preset) => ({ label: preset.label, apply: () => applyPreset(preset) })),
+    ...savedLayouts.map((entry) => ({ label: entry.label, apply: () => applySavedLayout(entry) })),
+  ];
+  useLayoutShortcuts(layoutChoices.map((choice) => choice.apply));
   const boardActions = () => [
-    ...offered.map((preset) => ({
-      label: t("layout.board.useLayout", { name: preset.label }),
-      onClick: () => applyPreset(preset),
+    ...layoutChoices.map((choice, idx) => ({
+      label: t("layout.board.useLayout", { name: choice.label }),
+      hint: layoutShortcutLabel(idx),
+      onClick: choice.apply,
+      dividerBefore: idx === offered.length && idx > 0,
     })),
+    { label: t("layout.board.saveLayout"), onClick: () => setNamingLayout(true), dividerBefore: true },
+    savedLayouts.length > 0 && {
+      label: t("layout.board.removeSavedLayout"),
+      children: savedLayouts.map((entry) => ({ label: entry.label, onClick: () => removeSavedLayout(entry.id) })),
+    },
     { label: t("layout.board.resetLayout"), onClick: resetLayout },
     ...hiddenIds.map((id, idx) => ({
       label: t("dashboard.menu.showCard", { card: byId.get(id).title }),
@@ -403,6 +463,18 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
           </Badge>,
           headerSlot,
         )}
+      <TextInputDialog
+        open={namingLayout}
+        title={t("layout.board.saveLayoutTitle")}
+        label={t("layout.board.layoutName")}
+        initialValue={t("layout.board.defaultLayoutName", { n: savedLayouts.length + 1 })}
+        submitLabel={t("layout.board.saveLayoutButton")}
+        onSubmit={(name) => {
+          setNamingLayout(false);
+          saveCurrentLayout(name);
+        }}
+        onClose={() => setNamingLayout(false)}
+      />
       <EntityContextMenu
         anchorPosition={menu.anchorPosition}
         onClose={menu.close}

@@ -6,3 +6,4 @@ export { default as CardWorkspace, workspaceLayout } from "./CardWorkspace";
 export { default as CardTabs, groupCards } from "./CardTabs";
 export * from "./cardTabs";
 export { BareCard, CardFrameContext, useCardFrame, useCardTabs } from "./useCardTabs";
+export * from "./useLayoutShortcuts";

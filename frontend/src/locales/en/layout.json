@@ -136,7 +136,13 @@
       "addAsTab": "Add as a tab to…",
       "ownCard": "Move {{card}} to its own card",
       "separateAll": "Split the tabs into cards"
-    }
+    },
+    "saveLayout": "Save this layout…",
+    "saveLayoutTitle": "Save this layout",
+    "layoutName": "Name",
+    "defaultLayoutName": "My layout {{n}}",
+    "saveLayoutButton": "Save",
+    "removeSavedLayout": "Remove a saved layout"
   },
   "power": {
     "button": "Power",

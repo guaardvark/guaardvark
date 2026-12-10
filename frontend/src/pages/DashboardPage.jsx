@@ -81,6 +81,8 @@ import {
   useBoardWidth,
   useCardStacking,
   useCardTabs,
+  useLayoutShortcuts,
+  layoutShortcutLabel,
   tabbedIds,
   CardFrameContext,
 } from "../components/board";
@@ -609,8 +611,7 @@ const DashboardPage = () => {
 
   // Each mode change is a one-shot placement: the cards are put where the mode
   // has them and are then free to move.
-  const handleCycleLayoutMode = useCallback(() => {
-    const mode = nextMode(LAYOUT_MODES, layoutMode);
+  const handleSetLayoutMode = useCallback((mode) => {
 
     if (layoutMode === "normal") {
       normalLayoutRef.current = layout;
@@ -637,12 +638,17 @@ const DashboardPage = () => {
     setMinimizedCards(newMinimizedCards);
     saveDashboardState(normalLayoutRef.current || newLayout, cardColors, newMinimizedCards, mode);
   }, [layoutMode, layout, cardColors, defaultFixedLayout, compactLayout, barsLayout, allMinimized, saveDashboardState, putNarrowLayouts]);
+  const handleCycleLayoutMode = useCallback(
+    () => handleSetLayoutMode(nextMode(LAYOUT_MODES, layoutMode)),
+    [handleSetLayoutMode, layoutMode],
+  );
+  // Alt+Shift+1-4 put the board in each mode, in the order the menu lists them.
+  useLayoutShortcuts(LAYOUT_MODES.map((mode) => () => handleSetLayoutMode(mode)));
 
   // What the board shows: the visible cards of the arrangement in use.
   const boardLayout = useMemo(() => visibleLayout(activeLayout, offBoard), [activeLayout, offBoard]);
 
   const LayoutModeIcon = LAYOUT_MODE_ICONS[layoutMode];
-  const nextLayoutMode = nextMode(LAYOUT_MODES, layoutMode);
 
   // Right-click on the grid's empty space; cards open their own menus.
   const handleBackgroundContextMenu = (e) => {
@@ -656,8 +662,13 @@ const DashboardPage = () => {
   const hiddenIds = hiddenCardIds(hiddenCards);
   const backgroundActions = backgroundMenu.isOpen
     ? [
-        { label: t("dashboard.menu.cycleLayout", { mode: layoutModeLabels()[nextLayoutMode] }), onClick: handleCycleLayoutMode },
-        { label: t("dashboard.menu.tileCards"), onClick: handleTileCards },
+        ...LAYOUT_MODES.map((mode, idx) => ({
+          label: t("layout.board.useLayout", { name: layoutModeLabels()[mode] }),
+          hint: layoutShortcutLabel(idx),
+          checked: mode === layoutMode,
+          onClick: () => handleSetLayoutMode(mode),
+        })),
+        { label: t("dashboard.menu.tileCards"), onClick: handleTileCards, dividerBefore: true },
         { label: t("dashboard.menu.fitScreen"), onClick: handleFitScreen },
         { label: t("dashboard.menu.resetLayout"), onClick: () => setResetConfirmOpen(true) },
         hiddenIds.length === 0 && { label: t("dashboard.menu.noHiddenCards"), disabled: true, dividerBefore: true },

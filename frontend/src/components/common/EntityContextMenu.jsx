@@ -2,7 +2,7 @@
 // Uses MUI Menu with anchorPosition pattern matching DocumentsContextMenu styling
 
 import React, { useState } from 'react';
-import { Menu, MenuItem, Divider, ListItemIcon, ListItemText } from '@mui/material';
+import { Menu, MenuItem, Divider, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -34,7 +34,8 @@ const menuStyles = {
  *   { label, onClick, icon?, dividerBefore?, disabled?, color?, checked? }
  *   `checked` (true/false) marks one choice of a set, e.g. a tier; it draws a
  *   tick in the icon column. An action with `children` (actions of the same
- *   shape) opens them in place of the menu's items, under a way back. Falsy entries are skipped, so callers can write
+ *   shape) opens them in place of the menu's items, under a way back. `hint`
+ *   is shown at the right of the item, e.g. its keyboard shortcut. Falsy entries are skipped, so callers can write
  *   `cond && {...}` inline.
  *
  * Pair it with hooks/useContextMenu, which supplies anchorPosition and onClose.
@@ -105,6 +106,11 @@ const EntityContextMenu = ({ anchorPosition, onClose, actions = [] }) => {
               </ListItemText>
             ) : (
               action.label
+            )}
+            {action.hint && (
+              <Typography component="span" variant="caption" sx={{ ml: 'auto', pl: 2, opacity: 0.55 }}>
+                {action.hint}
+              </Typography>
             )}
             {action.children && <ChevronRightIcon fontSize="small" sx={{ ml: 'auto', pl: 1, opacity: 0.7 }} />}
           </MenuItem>
