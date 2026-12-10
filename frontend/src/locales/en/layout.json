@@ -181,5 +181,11 @@
     "reset": "Reset settings",
     "resetHint": "Reset this page's settings to the defaults. Your choices here are remembered until you do.",
     "resetDone": "Settings are back to the defaults."
+  },
+  "statusBar": {
+    "ready": "Ready",
+    "connecting": "Connecting to Guaardvark…",
+    "model": "Chat model: {{model}}",
+    "modelTitle": "The chat model loaded now"
   }
 }
