@@ -103,6 +103,48 @@ def _respond(payload: dict[str, Any]) -> None:
     sys.stdout.flush()
 
 
+def _route_torchaudio_through_soundfile() -> None:
+    """Point torchaudio.save/load, which ACE-Step calls, at soundfile.
+
+    torchaudio 2.9+ reads and writes every file through TorchCodec, whose
+    native libraries must match this venv's torch and CUDA build exactly. When
+    they don't (pip resolved a TorchCodec built for another CUDA), the library
+    fails to load and every song is lost at the WAV write, after the whole
+    render. soundfile needs neither. It writes 16-bit PCM WAV, the format the
+    TorchCodec path wrote. Reads soundfile cannot decode still go to torchaudio.
+    """
+    import numpy as np
+    import soundfile as sf
+    import torch
+    import torchaudio
+
+    if getattr(torchaudio, "_guaardvark_soundfile_io", False):
+        return
+    original_load = torchaudio.load
+
+    def save(uri, src, sample_rate, channels_first=True, **_ignored):
+        data = src.detach().to("cpu", torch.float32)
+        if data.ndim == 1:
+            data = data.unsqueeze(0)
+        if channels_first:
+            data = data.transpose(0, 1)
+        sf.write(os.fspath(uri), np.ascontiguousarray(data.numpy()), int(sample_rate))
+
+    def load(uri, frame_offset=0, num_frames=-1, normalize=True, channels_first=True, **kwargs):
+        try:
+            data, sr = sf.read(os.fspath(uri), dtype="float32", always_2d=True,
+                               start=int(frame_offset), frames=int(num_frames))
+        except (sf.LibsndfileError, TypeError):
+            return original_load(uri, frame_offset=frame_offset, num_frames=num_frames,
+                                 normalize=normalize, channels_first=channels_first, **kwargs)
+        wav = torch.from_numpy(data)
+        return (wav.transpose(0, 1).contiguous() if channels_first else wav), sr
+
+    torchaudio.save = save
+    torchaudio.load = load
+    torchaudio._guaardvark_soundfile_io = True
+
+
 def _do_load(model_id: str) -> dict[str, Any]:
     global _pipeline, _torch
     if _pipeline is not None:
@@ -136,6 +178,7 @@ def _do_load(model_id: str) -> dict[str, Any]:
 
     try:
         from acestep.pipeline_ace_step import ACEStepPipeline
+        _route_torchaudio_through_soundfile()
     except ImportError as e:
         return {
             "ok": False,
