@@ -1482,6 +1482,21 @@ try:
                     except Exception:
                         pass
 
+            # Planned Cast shots that were approved before they had an image go back
+            # to planned and unapproved, so nothing empty joins a training set (#530).
+            # Idempotent; the same statement is revision v3_11_0_cast_planned_samples.
+            try:
+                from sqlalchemy import text as _sa_text
+                from backend.models import CAST_PLANNED_SAMPLES_SQL
+                db.session.execute(_sa_text(CAST_PLANNED_SAMPLES_SQL))
+                db.session.commit()
+            except Exception as fix_err:
+                app.logger.warning(f"subject_samples planned reconcile skipped: {fix_err}")
+                try:
+                    db.session.rollback()
+                except Exception:
+                    pass
+
             try:
                 from sqlalchemy import text as _sa_text
                 db.session.execute(_sa_text(
