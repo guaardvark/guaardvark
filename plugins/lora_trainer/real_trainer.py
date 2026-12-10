@@ -172,9 +172,11 @@ class RealLoraTrainer:
             env["CUDA_VISIBLE_DEVICES"] = "0"
         # Reduce VRAM fragmentation on tight 16GB cards — the OOM error message
         # explicitly recommends this when "reserved but unallocated" is large.
-        env.setdefault(
-            "PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True"
-        )
+        # Not on ROCm or WSL (backend/utils/alloc_conf.py): on an RX 7900 XTX the
+        # Z-Image run went to loss=nan from step 51 with it and stayed a number
+        # without it. A value someone set is kept, with that one option turned off.
+        from backend.utils.alloc_conf import VARIABLE, for_this_torch
+        env[VARIABLE] = for_this_torch(env.get(VARIABLE) or "expandable_segments:True")
         # Apple Silicon: let unsupported MPS ops fall back to CPU rather than
         # raising, so LoRA training can proceed on unified memory.
         env.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
