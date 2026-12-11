@@ -464,6 +464,7 @@ jobs:
             backend/tests/services/test_media_model_registry.py \
             backend/tests/services/test_facexlib_shared_folder.py \
             backend/tests/services/test_comfyui_gguf_patch.py \
+            backend/tests/services/test_ltx25_gguf.py \
             backend/tests/services/test_pulid_backend_packages.py \
             backend/tests/services/test_also_link_readiness.py \
             backend/tests/tasks/test_lora_usable_once_saved.py \
