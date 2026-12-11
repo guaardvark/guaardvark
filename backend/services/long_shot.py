@@ -677,6 +677,23 @@ def _nest_anchor(value: Any) -> List[float]:
     return [round(x, 3), round(y, 3)]
 
 
+def _store_video_choices(settings: Dict[str, Any], asked: Dict[str, Any]) -> bool:
+    """Check the LoRAs and text encoder ``asked`` names for the take's video
+    model (video_adapter_choices) and keep them in ``settings``. True when the
+    stored choice changed."""
+    from backend.services import video_adapter_choices as choices
+    keys = (choices.ADAPTERS_KEY, choices.ENCODER_KEY)
+    if not any(k in asked for k in keys):
+        return False
+    adapters, encoder = (asked.get(k, settings.get(k)) for k in keys)
+    problem = choices.problem(adapters, encoder, [settings.get("segment_model") or SEGMENT_MODEL])
+    if problem:
+        raise LongShotError(problem)
+    before = [settings.get(k) for k in keys]
+    choices.store(settings, adapters, encoder)
+    return before != [settings.get(k) for k in keys]
+
+
 def create(brief: str, duration_s: float, *, style: Optional[str] = None,
            start_image: Optional[str] = None, end_image: Optional[str] = None,
            settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -699,6 +716,7 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
         s["keyframe_width"], s["keyframe_height"] = stills_canvas(ratio, s["segment_model"]) if ratio \
             else (s["width"], s["height"])
     s["subject_ids"] = _subject_ids(s["subject_ids"])
+    _store_video_choices(s, given)
     s["nest_zoom"] = _nest_zoom(s["nest_zoom"])
     s["nest_anchor"] = _nest_anchor(s["nest_anchor"])
     if s["shift_step"] is not None:
@@ -1031,7 +1049,7 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     (quick, draft or full). A changed keyframe
     goes back to pending with the segments on both sides of it; a changed
     stretch note sends only its own segment back; a changed motion, camera,
-    look, speed or size sends every segment back; a changed keyframe model or cast
+    look, speed, size, LoRA or text encoder sends every segment back; a changed keyframe model or cast
     sends back every keyframe that is not a supplied picture; a changed zoom
     or travel point sends back every nested keyframe. The brief is what the
     next plan is made from and changes nothing else."""
@@ -1061,6 +1079,8 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
         p["settings"]["speed_profile"] = speed
         stale_seg.update(range(len(plan["segments"])))
     asked = patch.get("settings") or {}
+    if _store_video_choices(p["settings"], asked):
+        stale_seg.update(range(len(plan["segments"])))
     if "keyframe_model" in asked or "subject_ids" in asked:
         model = str(asked.get("keyframe_model") or p["settings"].get("keyframe_model") or KEYFRAME_MODEL)
         ids = _subject_ids(asked["subject_ids"]) if "subject_ids" in asked else list(p["settings"].get("subject_ids") or [])
@@ -1593,6 +1613,7 @@ def _render_clip(*, model: str, prompt: str, frames: int, pinned: List[Dict[str,
     )
     from backend.services.gpu_resource_policy import gpu_session_when_free
     from backend.services.job_types import JobKind
+    from backend.services import video_adapter_choices
     from backend.services.video_model_registry import admission_vram_mb
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1606,6 +1627,7 @@ def _render_clip(*, model: str, prompt: str, frames: int, pinned: List[Dict[str,
         interpolation_multiplier=interpolation, output_dir=out_dir,
         metadata={"image_path": pinned[0]["path"], "item_id": f"{owner}_{label}",
                   "comfy_owner": job_owner("long_shot", owner)},
+        **video_adapter_choices.effective(settings, model),
     )
     if on_phase:
         on_phase("gpu_wait")

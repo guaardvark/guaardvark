@@ -121,6 +121,29 @@ def _singer_install_problem(settings: dict) -> str | None:
     return None
 
 
+def _clip_models(settings: dict) -> list:
+    """The video models a music video's cuts render with."""
+    from backend.services.music_video_performance import PERFORMANCE_MODEL
+    models = [_shown_i2v_model(settings)]
+    if settings.get("performance_enabled"):
+        models.append(settings.get("performance_model") or PERFORMANCE_MODEL)
+    return models
+
+
+def _store_video_choices(settings: dict, asked: dict) -> str | None:
+    """Check the LoRAs and text encoder ``asked`` names against the video's
+    models and write them into ``settings``. Returns why they cannot be used,
+    or None."""
+    from backend.services import video_adapter_choices as choices
+    adapters = asked.get(choices.ADAPTERS_KEY, settings.get(choices.ADAPTERS_KEY))
+    encoder = asked.get(choices.ENCODER_KEY, settings.get(choices.ENCODER_KEY))
+    problem = choices.problem(adapters, encoder, _clip_models(settings))
+    if problem:
+        return problem
+    choices.store(settings, adapters, encoder)
+    return None
+
+
 def _cut_history() -> dict:
     """{render key: [elapsed_s of every cut finished on this box]}."""
     now = time.monotonic()
@@ -323,8 +346,12 @@ def _mv_dict(mv: MusicVideo) -> dict:
     out["use_lora_consistency"] = s.get("use_lora_consistency", False)
     out["keyframe_model"] = s.get("keyframe_model", "flux-schnell")
     out["i2v_model"] = _shown_i2v_model(s)
+    for key in ("video_adapters", "video_text_encoder"):
+        if s.get(key):
+            out[key] = s[key]
     if s.get("performance_enabled"):
         out["performance_enabled"] = True
+        out["performance_model"] = _clip_models(s)[-1]
         out["performance_share"] = s.get("performance_share") or "some"
         out["vocal_stem"] = bool((s.get("vocal_stem") or {}).get("path"))
         out["singing_cuts"] = sum(1 for c in clips if c.get("kind") == "performance")
@@ -449,6 +476,9 @@ def create():
     if resolve_err:
         return jsonify({"error": resolve_err}), 400
     settings["i2v_model"] = picked
+    choice_problem = _store_video_choices(settings, settings)
+    if choice_problem:
+        return jsonify({"error": choice_problem}), 400
 
     if project_id in ("", None):
         project_id = None
@@ -722,7 +752,8 @@ def reassemble(mv_id):
 def update_plan(mv_id):
     """Accept operator edits to the per-cut prompts (and optionally global style).
 
-    Body: { "prompts": { "<index>": "new visual prompt text", ... }, "style_prompt"?: "..." }
+    Body: { "prompts": { "<index>": "new visual prompt text", ... }, "style_prompt"?: "...",
+            "video_adapters"?: [{"id", "strength"?}], "video_text_encoder"?: "<id>" }
     Only allowed while the video is parked at awaiting_approval (before any GPU work).
     The edited prompts will be used when generation starts.
     """
@@ -762,6 +793,15 @@ def update_plan(mv_id):
                     pass
 
     updated = svc.update_clip_prompts(mv_id, prompt_updates)
+
+    # The LoRAs and text encoder for the clips; cuts whose model they reach
+    # go stale by their input hash and render again on approval.
+    if "video_adapters" in body or "video_text_encoder" in body:
+        s = dict(mv.settings_json or {})
+        choice_problem = _store_video_choices(s, body)
+        if choice_problem:
+            return jsonify({"error": choice_problem}), 400
+        mv.settings_json = s
 
     # Support editing the treatment / story directly (user pasted or refined the creative treatment)
     if "treatment" in body and isinstance(body["treatment"], str):
@@ -1536,13 +1576,16 @@ def split_sung_cuts(mv_id):
 @bp.post("/<int:mv_id>/cut/<int:idx>")
 def edit_cut(mv_id, idx):
     """Edit one cut: {prompt?, seed? (int|null), locked? (bool), subject_ids? (list|null),
-    kind? ("performance"|"visual")}.
+    video_adapters? (list|null), kind? ("performance"|"visual")}.
 
     ``kind`` makes a cut a singing cut or a plain one, in a video with Singer
     on camera; a change clears the storyboard so the framing is drawn again.
 
     ``subject_ids`` names the Cast subjects this cut's keyframe carries (null goes
     back to the video's own list).
+
+    ``video_adapters`` gives this cut its own video LoRAs ([{id, strength?}]; an
+    empty list renders it with none; null goes back to the video's own).
 
     At the approval gate: changes the plan (a changed prompt clears that cut's
     storyboard). While generating, a changed prompt/seed sends just this cut
@@ -1612,6 +1655,23 @@ def edit_cut(mv_id, idx):
                 cut["subject_ids"] = new_ids
             cut["storyboard_path"] = None
             cut.pop("storyboard_variation", None)
+            changed_render = True
+
+    if "video_adapters" in body:
+        from backend.services import video_adapter_choices as choices
+        raw = body.get("video_adapters")
+        if raw is None:
+            new_adapters = None
+        else:
+            problem = choices.problem(raw, None, _clip_models(mv.settings_json or {}))
+            if problem:
+                return jsonify({"error": problem}), 400
+            new_adapters = choices.clean_adapters(raw)
+        if new_adapters != cut.get("video_adapters"):
+            if new_adapters is None:
+                cut.pop("video_adapters", None)
+            else:
+                cut["video_adapters"] = new_adapters
             changed_render = True
 
     if "kind" in body:

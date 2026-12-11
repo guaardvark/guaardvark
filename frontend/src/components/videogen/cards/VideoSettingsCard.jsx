@@ -44,6 +44,7 @@ import {
 import { comfyUiLink } from "../../../utils/comfyUiLink";
 import VideoGenEffectiveSettings from "../VideoGenEffectiveSettings";
 import SpeakLineDialog from "../SpeakLineDialog";
+import { VideoAdapterChips, VideoTextEncoderSelect } from "../VideoLoraPanel";
 import { Trans } from "../../../i18n";
 import { stripGlyph, composeCardSx } from "../videoGenPage";
 import { useUiTranslation } from "../../../i18n";
@@ -414,29 +415,16 @@ function VideoSettingsCard({
         <CommercialBlockNote row={meta} sx={{ mt: -0.5 }} />
         <CommercialBlockChip row={meta} sx={{ alignSelf: "flex-start" }} />
         {anyModelReady === false && <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.clip.noModel")}</Hint>}
-        {applicableAdapters.length > 0 && (
-          <Line>
-            {applicableAdapters.map((a) => {
-              const on = (advancedParams.adapters || []).includes(a.id);
-              return (
-                <SettingChip
-                  key={a.id}
-                  label={a.name}
-                  on={on}
-                  onToggle={() => {
-                    setAdvancedParams((prev) => {
-                      const cur = prev.adapters || [];
-                      return { ...prev, adapters: on ? cur.filter((id) => id !== a.id) : [...cur, a.id] };
-                    });
-                  }}
-                />
-              );
-            })}
-            <Tooltip title={t("videoGenerator.clip.adaptersHint")} arrow>
-              <InfoOutlined sx={{ ...infoSx, ml: 0 }} />
-            </Tooltip>
-          </Line>
-        )}
+        <VideoAdapterChips
+          adapters={applicableAdapters}
+          selected={advancedParams.adapters || []}
+          onToggle={(id, on) => {
+            setAdvancedParams((prev) => {
+              const cur = prev.adapters || [];
+              return { ...prev, adapters: on ? [...cur, id] : cur.filter((x) => x !== id) };
+            });
+          }}
+        />
         {qualityChipOptions.length > 0 && (
           <ChipRow
             label={t("videoGenerator.clip.steps")}
@@ -727,28 +715,11 @@ function VideoSettingsCard({
                   </Select>
                 </FormControl>
               )}
-              {applicableEncoders.length > 0 && (
-                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                  <FormControl size="small" fullWidth>
-                    <InputLabel>{t("videoGenerator.clip.textEncoder")}</InputLabel>
-                    <Select
-                      value={applicableEncoders.some((e) => e.id === advancedParams.text_encoder) ? advancedParams.text_encoder : ""}
-                      label={t("videoGenerator.clip.textEncoder")}
-                      onChange={(e) => setAdvancedParams((prev) => ({ ...prev, text_encoder: e.target.value }))}
-                    >
-                      <MenuItem value="">{t("videoGenerator.clip.shippedEncoder")}</MenuItem>
-                      {applicableEncoders.map((e) => (
-                        <MenuItem key={e.id} value={e.id}>
-                          {e.name}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                  <Tooltip title={t("videoGenerator.clip.encodersHint")} arrow>
-                    <InfoOutlined fontSize="small" sx={{ color: "text.secondary", flexShrink: 0 }} />
-                  </Tooltip>
-                </Box>
-              )}
+              <VideoTextEncoderSelect
+                encoders={applicableEncoders}
+                value={advancedParams.text_encoder}
+                onChange={(id) => setAdvancedParams((prev) => ({ ...prev, text_encoder: id }))}
+              />
             </Box>
           </Collapse>
         </Box>

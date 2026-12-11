@@ -80,7 +80,8 @@
     "sings": "Sings",
     "singsTooltip": "Click to make this cut a singing shot, or a plain one",
     "singsCoverage": "The vocal is heard through {{pct}}% of this cut. Click to switch between singing and plain.",
-    "singsAria": "Singing shot for cut {{index}}"
+    "singsAria": "Singing shot for cut {{index}}",
+    "videoLoras": "Video LoRAs: {{names}}"
   },
   "versions": {
     "loadFailed": "Could not load versions",

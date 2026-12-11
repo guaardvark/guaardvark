@@ -40,6 +40,7 @@ import EntityContextMenu from "../components/common/EntityContextMenu";
 import ConfirmPopover from "../components/common/ConfirmPopover";
 import MediaPickerDialog from "../components/common/MediaPickerDialog";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
+import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
 import useContextMenu from "../hooks/useContextMenu";
 import {
   createLongTake,
@@ -220,6 +221,11 @@ const LongTakePage = () => {
   const [duration, setDuration] = useState("30");
   const [look, setLook] = useState("");
   const [newSpeed, setNewSpeed] = useState(LIGHTNING);
+  // The video model every take's segments render with, and the LoRAs and text
+  // encoder a new take adds to it.
+  const [segmentModel, setSegmentModel] = useState("");
+  const [newLoras, setNewLoras] = useState({ adapters: [], text_encoder: "" });
+  const { rows: videoModelRows } = useVideoModelRows();
   // Image models and Cast Library members a take's keyframes can render with.
   const [keyframeModels, setKeyframeModels] = useState([]);
   const [cast, setCast] = useState([]);
@@ -266,6 +272,7 @@ const LongTakePage = () => {
       setKeyframeModels(data.keyframe_models || []);
       setCast(data.cast || []);
       if (data.default_keyframe_model) setNewModel((current) => current || data.default_keyframe_model);
+      if (data.segment_model) setSegmentModel(data.segment_model);
     } catch (e) {
       setError(apiError(e) || t("longTake.errors.list"));
     }
@@ -364,6 +371,7 @@ const LongTakePage = () => {
       startImage: startPicture ? String(startPicture.id) : null, endImage: endPicture ? String(endPicture.id) : null,
       aspectRatio: newRatio,
       size: formSize,
+      loras: loraChoicePayload(newLoras, offeredFor(videoModelRows, [segmentModel])),
     }));
     if (data?.id) {
       openTake(data.id);
@@ -442,6 +450,24 @@ const LongTakePage = () => {
     if (!value || value === speed) return;
     if (take) apply(() => patchLongTakePlan(take.id, { settings: { speed_profile: value } }));
     else setNewSpeed(value);
+  };
+
+  const loraModels = useMemo(
+    () => [take?.settings?.segment_model || segmentModel].filter(Boolean),
+    [take?.settings?.segment_model, segmentModel],
+  );
+  const loraChoice = useMemo(
+    () => (take
+      ? { adapters: take.settings?.video_adapters || [], text_encoder: take.settings?.video_text_encoder || "" }
+      : newLoras),
+    [take, newLoras],
+  );
+  const changeLoras = (next) => {
+    if (take) {
+      apply(() => patchLongTakePlan(take.id, {
+        settings: { video_adapters: next.adapters || [], video_text_encoder: next.text_encoder || "" },
+      }));
+    } else setNewLoras(next);
   };
 
   const keyframeModel = take ? take.settings?.keyframe_model || "" : newModel;
@@ -620,6 +646,17 @@ const LongTakePage = () => {
     </Box>
   );
 
+  const loraPanel = loraModels.length > 0 && (
+    <VideoLoraPanel
+      models={loraModels}
+      rows={videoModelRows}
+      value={loraChoice}
+      onChange={changeLoras}
+      disabled={locked}
+      title={t("videoGenerator.loras.title")}
+    />
+  );
+
   // A take keeps its model even when that model is no longer installed.
   const modelRows = keyframeModel && !keyframeModels.some((m) => m.id === keyframeModel)
     ? [{ id: keyframeModel, label: keyframeModel }, ...keyframeModels]
@@ -792,6 +829,7 @@ const LongTakePage = () => {
               )}
               {keyframeChoice}
               {speedSwitch}
+              {loraPanel}
               {formEstimate && (
                 <Typography variant="caption" sx={{ opacity: 0.8 }}>{estimateText(formEstimate)}</Typography>
               )}
@@ -950,6 +988,7 @@ const LongTakePage = () => {
 
                 {plan && keyframeChoice}
                 {plan && speedSwitch}
+                {plan && loraPanel}
 
                 {running && (
                   <Box>

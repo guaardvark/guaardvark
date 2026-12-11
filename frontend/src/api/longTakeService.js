@@ -21,7 +21,7 @@ export const getLongTake = async (id) => (await axios.get(`${BASE}/${id}`)).data
 
 // Starts the plan stage; the take comes back with status "running".
 // startImage and endImage are library document ids: the pictures the take opens and ends on.
-export const createLongTake = async ({ brief, durationS, style, speedProfile, keyframeModel, subjectIds, startImage, endImage, aspectRatio, size }) =>
+export const createLongTake = async ({ brief, durationS, style, speedProfile, keyframeModel, subjectIds, startImage, endImage, aspectRatio, size, loras }) =>
   (await axios.post(BASE, {
     brief,
     duration_s: durationS,
@@ -34,12 +34,15 @@ export const createLongTake = async ({ brief, durationS, style, speedProfile, ke
       subject_ids: subjectIds || [],
       aspect_ratio: aspectRatio || undefined,
       size: size || undefined,
+      // {video_adapters?, video_text_encoder?} (VideoLoraPanel's loraChoicePayload)
+      ...(loras || {}),
     },
   })).data;
 
 // patch: { brief?, motion?, camera?, look?, keyframes?: [{index, frame?, source?, image?}],
 //          segments?: [{index, motion}],
-//          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?} }
+//          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
+//                      video_adapters?: [{id, strength?}], video_text_encoder?} }
 export const patchLongTakePlan = async (id, patch) => (await axios.patch(`${BASE}/${id}/plan`, patch)).data;
 
 // Deletes the take and its folder on disk.

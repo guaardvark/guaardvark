@@ -1577,6 +1577,12 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                 req_kwargs["speed_profile"] = _fast_profile(i2v_model, s)
             if chosen_seed is not None:
                 req_kwargs["seed"] = chosen_seed
+            # The person's LoRAs (the cut's own list when it has one) and text
+            # encoder for the model this cut renders on; a speed profile's own
+            # LoRAs are added by the engine besides.
+            from backend.services import video_adapter_choices
+            req_kwargs.update(video_adapter_choices.effective(
+                s, req_kwargs["model"], clip.get(video_adapter_choices.ADAPTERS_KEY)))
             req = VideoGenerationRequest(**{k: v for k, v in req_kwargs.items() if not k.startswith("_")})
             vg = get_video_generator()
             if not getattr(vg, "service_available", True):

@@ -32,7 +32,181 @@ def film_clip_generator(model: str, settings: dict | None):
         model=model,
         fps=int(model_capabilities(model).get("native_fps") or 24),
         canvas=shape["clip"] if shape else None,
+        settings=settings,
     )
+
+
+def film_video_model(settings: dict | None) -> str | None:
+    """The video model a production's clips render with, or None when none can
+    be named. A stopped ComfyUI does not count against a model."""
+    from backend.services.video_model_registry import resolve_active_video_model
+    explicit = str((settings or {}).get("video_model") or "").strip() or None
+    model, err = resolve_active_video_model("i2v", explicit, surface="film-crew", comfyui_down_ok=True)
+    return None if err else model
+
+
+def film_clip_models(settings: dict | None) -> list:
+    """Every video model a production's clips may render with: its own, and a
+    scene-window model's reference build."""
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, model_capabilities
+    model = film_video_model(settings)
+    if not model:
+        return []
+    models = [model]
+    caps = model_capabilities(model)
+    if renders_scene_windows(caps):
+        family = (VIDEO_MODEL_REGISTRY.get(model) or {}).get("type")
+        models += [
+            mid for mid, entry in VIDEO_MODEL_REGISTRY.items()
+            if mid != model and entry.get("type") == family and "ref2v" in model_capabilities(mid).get("modes", [])
+        ]
+    return models
+
+
+def store_video_choices(settings: dict, asked: dict) -> str | None:
+    """Check the LoRAs and text encoder ``asked`` names against the
+    production's video models and write them into ``settings``. Returns why
+    they cannot be used, or None."""
+    from backend.services import video_adapter_choices as choices
+    keys = (choices.ADAPTERS_KEY, choices.ENCODER_KEY)
+    if not any(asked.get(k) or settings.get(k) for k in keys):
+        for k in keys:
+            settings.pop(k, None)
+        return None
+    adapters, encoder = (asked.get(k, settings.get(k)) for k in keys)
+    problem = choices.problem(adapters, encoder, film_clip_models(settings))
+    if problem:
+        return problem
+    choices.store(settings, adapters, encoder)
+    return None
+
+
+# settings_json key: shot id -> that shot's own video LoRAs ([{"id", "strength"?}]).
+# A shot without an entry renders with the production's.
+SHOT_ADAPTERS_KEY = "shot_video_adapters"
+
+
+def shot_adapter_overrides(settings: dict | None) -> dict:
+    """Shot id (str) -> its own LoRA list, for a production rendered per shot
+    by a generator that takes video LoRAs."""
+    if legacy_film_engine():
+        return {}
+    found = (settings or {}).get(SHOT_ADAPTERS_KEY)
+    return {str(k): v for k, v in found.items() if isinstance(v, list)} if isinstance(found, dict) else {}
+
+
+def store_shot_adapters(settings: dict, asked: dict, shot_ids: set) -> str | None:
+    """Merge ``asked`` ({shot id: LoRA list, or None for the production's})
+    into ``settings``. Returns why an entry cannot be used, or None."""
+    from backend.services import video_adapter_choices as choices
+    from backend.services.film_talking_shots import TALKING_MODEL, lip_sync_on
+    if not isinstance(asked, dict):
+        return f"{SHOT_ADAPTERS_KEY} must map shot ids to LoRA lists"
+    models = film_clip_models(settings) + ([TALKING_MODEL] if lip_sync_on(settings) else [])
+    kept = dict(shot_adapter_overrides(settings))
+    for raw_id, picks in asked.items():
+        shot_id = str(raw_id)
+        if shot_id not in shot_ids:
+            return f"shot {shot_id} is not in this production"
+        if picks is None:
+            kept.pop(shot_id, None)
+            continue
+        problem = choices.problem(picks, None, models)
+        if problem:
+            return problem
+        kept[shot_id] = choices.clean_adapters(picks)
+    if kept:
+        settings[SHOT_ADAPTERS_KEY] = kept
+    else:
+        settings.pop(SHOT_ADAPTERS_KEY, None)
+    return None
+
+
+# settings_json key: shot id -> {"hash", "voice", "clip", "voiceover"} as of the
+# last finished render, so a revised production renders only what changed.
+SHOT_RENDERS_KEY = "shot_renders"
+
+
+def shot_talks(shot, settings: dict | None, voices_available: bool = True) -> bool:
+    """Whether a shot (an Editor ShotInput) renders as a talking shot."""
+    from backend.services.film_talking_shots import lip_sync_on
+    return bool(lip_sync_on(settings) and voices_available and shot.dialogue_text and shot.speaker_on_camera)
+
+
+def _digest(payload: dict) -> str:
+    import hashlib
+    import json
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
+
+
+def shot_voice_hash(shot) -> str:
+    """Digest of what decides a shot's voiceover: the line and who speaks it."""
+    return _digest({"line": shot.dialogue_text, "voice": shot.voice_id})
+
+
+def shot_render_hash(shot, settings: dict | None, model: str, talks: bool) -> str:
+    """Digest of everything that decides a shot's clip (an Editor ShotInput,
+    rendered on ``model`` or, when it ``talks``, on the talking model)."""
+    from backend.services import video_adapter_choices as choices
+    from backend.services.film_talking_shots import TALKING_MODEL
+    from backend.services.music_video_service import _file_signature
+    clip_model = TALKING_MODEL if talks else model
+    payload = {
+        "prompt": shot.image_prompt,
+        "duration": round(float(shot.duration_seconds or 0), 3),
+        "storyboard": _file_signature(shot.storyboard_image_path),
+        "model": clip_model,
+        "aspect": (settings or {}).get("aspect_ratio"),
+        "choice": choices.effective(settings, clip_model, shot.video_adapters),
+    }
+    if talks:
+        payload["talks"] = [shot.dialogue_text, shot.voice_id, shot.character_name]
+    return _digest(payload)
+
+
+def kept_shot_renders(settings: dict | None, shot_ids: list, shots: list, model: str,
+                      voices_available: bool = True, exists=None) -> dict:
+    """Shots whose last render still stands, as the Editor's ``reuse`` map:
+    ``(scene, shot number) -> {"clip", "voiceover"}``. A shot is kept when its
+    inputs hash as they did then and its clip is on disk; a talking shot also
+    needs the voiceover its lips were rendered to."""
+    exists = exists or os.path.exists
+    recorded = (settings or {}).get(SHOT_RENDERS_KEY) or {}
+    kept = {}
+    for shot_id, shot in zip(shot_ids, shots):
+        entry = recorded.get(str(shot_id))
+        if not isinstance(entry, dict) or not entry.get("clip") or not exists(entry["clip"]):
+            continue
+        talks = shot_talks(shot, settings, voices_available)
+        if entry.get("hash") != shot_render_hash(shot, settings, model, talks):
+            continue
+        voiceover = entry.get("voiceover")
+        if not (voiceover and exists(voiceover) and entry.get("voice") == shot_voice_hash(shot)):
+            voiceover = None
+        if talks and not voiceover:
+            continue
+        kept[(shot.scene_number or 1, shot.shot_number)] = {"clip": entry["clip"], "voiceover": voiceover}
+    return kept
+
+
+def shot_render_records(settings: dict | None, shot_ids: list, shots: list, model: str,
+                        clip_paths: list, voiceover_paths: list, voices_available: bool = True) -> dict:
+    """What to store under SHOT_RENDERS_KEY after a finished per-shot render."""
+    records = {}
+    for i, (shot_id, shot) in enumerate(zip(shot_ids, shots)):
+        if i >= len(clip_paths) or not clip_paths[i]:
+            continue
+        voiceover = voiceover_paths[i] if i < len(voiceover_paths) else None
+        # A talking shot whose line could not be voiced rendered without lips;
+        # it is recorded as the plain clip it is, so a later render tries again.
+        talks = shot_talks(shot, settings, voices_available) and bool(voiceover)
+        records[str(shot_id)] = {
+            "hash": shot_render_hash(shot, settings, model, talks),
+            "voice": shot_voice_hash(shot),
+            "clip": clip_paths[i],
+            "voiceover": voiceover,
+        }
+    return records
 
 
 def renders_scene_windows(caps: dict) -> bool:

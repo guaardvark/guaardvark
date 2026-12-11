@@ -24,6 +24,7 @@ import {
   regenerateShot,
   deleteProduction,
   retryProduction,
+  reviseProduction,
 } from '../api/productionService';
 import { useUiTranslation } from '../i18n';
 import { CardWorkspace } from '../components/board';
@@ -42,6 +43,7 @@ const FilmCrewPage = () => {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [approving, setApproving] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [revising, setRevising] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(null);
   // A step the backend saved but could not queue ({dispatched: false,
@@ -198,6 +200,19 @@ const FilmCrewPage = () => {
     }
   };
 
+  const handleRevise = async (id) => {
+    setRevising(true);
+    setError(null);
+    try {
+      setProductionDetail(await reviseProduction(id));
+      await fetchProductions();
+    } catch (err) {
+      setError(formatUiError(err?.response?.data?.error) || t('filmCrew.page.reviseFailed'));
+    } finally {
+      setRevising(false);
+    }
+  };
+
   const handleDelete = async (id) => {
     if (!window.confirm(t('filmCrew.page.deleteConfirm'))) {
       return;
@@ -283,6 +298,9 @@ const FilmCrewPage = () => {
                 onApproveStoryboard={handleApprove}
                 onRetry={handleRetry}
                 onDelete={handleDelete}
+                onRevise={handleRevise}
+                onProductionChanged={setProductionDetail}
+                revising={revising}
               />
                     </>
                   ),

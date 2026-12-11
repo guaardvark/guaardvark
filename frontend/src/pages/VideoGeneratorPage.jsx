@@ -64,7 +64,10 @@ import {
 } from "../constants/videoGeneratorPresets";
 import { refusalText } from "../utils/renderFailure";
 import { CommercialAckAction, licenseAckFrom, useCommercialAckRefresh } from "../components/models/CommercialBlock";
-import { applicableAdapters as applicableAdapterModels } from "../utils/videoAdapters";
+import {
+  applicableAdapters as applicableAdapterModels,
+  applicableEncoders as applicableEncoderModels,
+} from "../utils/videoAdapters";
 import { stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
 import { promptControlsState } from "../utils/videoPromptControls";
 import { joinPreviews,  promptsToPreview } from "../utils/videoPreviewPrompts";
@@ -918,7 +921,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     [adapterModels, model, modelCaps],
   );
   const applicableEncoders = useMemo(
-    () => (encoderModels || []).filter((m) => (m.applies_to || []).includes(model)),
+    () => applicableEncoderModels(encoderModels, model),
     [encoderModels, model],
   );
 
