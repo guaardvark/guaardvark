@@ -201,14 +201,17 @@ def judge(score: Optional[Dict[str, Any]], early_margin_s: float = 0.0,
         out["state"] = UNREADABLE
     elif r is None or best is None:
         out["state"] = LOW
-    elif r >= MIN_R:
-        out["state"] = IN_SYNC
     elif best >= MIN_R and best - r >= MIN_GAIN:
+        # A believed offset comes first: a late clip can still reach MIN_R at
+        # no shift (a 2.3 s cut of the seed-777 render: 0.62 as cut, 0.90 at
+        # 0.875 s; 0.87 once trimmed by its offset).
         if -float(early_margin_s) <= float(offset) <= float(late_margin_s):
             out["state"] = CORRECTABLE
             out["correction_s"] = float(offset)
         else:
             out["state"] = OFFSET
+    elif r >= MIN_R:
+        out["state"] = IN_SYNC
     else:
         out["state"] = LOW
     return out
